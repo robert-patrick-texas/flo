@@ -5,9 +5,13 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/enrich"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
 // environment is what a service gets from the package service. A test makes its own.
@@ -43,9 +47,34 @@ type parts struct {
 type makeParts func(context.Context, environment, model.Clock, model.SettingsSource) (parts, error)
 
 // newParts joins the packages enrich, spool and chstore to flod.
-//
-// They are not here yet: until they are, flod receives, reads and measures, and stores no flow. Its status says so. Whoever
-// joins them puts enrich.New, chstore.New and spool.Open here, and moves noStorage to the tests.
-func newParts(context.Context, environment, model.Clock, model.SettingsSource) (parts, error) {
-	return parts{enricher: noSettings{}, storage: noStorage{}}, nil
+func newParts(ctx context.Context, env environment, clock model.Clock, settings model.SettingsSource) (parts, error) {
+	enricher, err := enrich.New(settings.Current(), env.Log)
+	if err != nil {
+		return parts{}, err
+	}
+	c := env.Config()
+	where, err := chdb.OptionsFrom(c, false)
+	if err != nil { // flod collects all the same: the flows wait in the spool
+		env.Log.Error("flows wait in the spool until flod starts again with a password for the flow database", "error", err)
+	}
+	db := chstore.New(chstore.Options{Options: where, Name: "main", Keep: func() chstore.Keep { return chstore.KeepFrom(env.Config()) }, Clock: clock})
+	s, err := spool.Open(ctx, spool.Options{Directory: c.Text("spool.directory"), Collector: uint16(c.Int("node.collector")), Databases: []spool.Database{db},
+		Settings: settings, Limits: func() spool.Limits { return spool.LimitsFrom(env.Config()) }, Clock: clock, Log: env.Log})
+	if err != nil {
+		db.Close()
+		return parts{}, err
+	}
+	return parts{enricher: enricher, storage: stored{s, db}}, nil
+}
+
+// stored is the spool with the database that it feeds.
+type stored struct {
+	*spool.Spool
+	db *chstore.Store
+}
+
+// Run feeds the database until ctx ends, and then ends the connections.
+func (s stored) Run(ctx context.Context) error {
+	defer s.db.Close()
+	return s.Spool.Run(ctx)
 }

@@ -7,12 +7,16 @@ package chdb
 import (
 	"context"
 	"fmt"
+	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/ClickHouse/ch-go/proto"
+
+	"github.com/robert-patrick-texas/flo/internal/config"
 )
 
 // Options say where the database is.
@@ -22,7 +26,27 @@ type Options struct {
 	User     string
 	Password string
 	Conns    int32 // connections at once. 0: 8
-	Read     bool  // the user may only read (clickhouse.read_user). Then nothing is made and no setting is changed
+	Read     bool  // the user may only read (clickhouse.read_user). Then nothing is made. A question sets its own limits
+}
+
+// OptionsFrom reads the options clickhouse.*, with the password from its file. read takes the user who may only read. When
+// the file cannot be read, the options have no password, and the error says so.
+func OptionsFrom(c *config.Config, read bool) (Options, error) {
+	o := Options{Address: c.Text("clickhouse.address"), Database: c.Text("clickhouse.database"), User: c.Text("clickhouse.user"), Read: read}
+	key := "clickhouse.password_file"
+	if read {
+		o.User, key = c.Text("clickhouse.read_user"), "clickhouse.read_password_file"
+	}
+	file := c.Text(key)
+	if file == "" {
+		return o, nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return o, fmt.Errorf("the password of the user %s of the flow database cannot be read. flo setup makes the file that %s names: %w", o.User, key, err)
+	}
+	o.Password = strings.TrimSpace(string(data))
+	return o, nil
 }
 
 var databaseName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)

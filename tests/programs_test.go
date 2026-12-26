@@ -40,8 +40,8 @@ func stopCleanly(t *testing.T, program string) {
 		t.Fatal(err)
 	}
 	defer ready.Close()
-	// Ports and folders of its own: the usual ones are for a server.
-	options := fmt.Sprintf("[collector]\nlisten = [\"127.0.0.1:0\"]\ndirectory = %q\n[settings]\ndirectory = %q\n[spool]\ndirectory = %q\n", filepath.Join(dir, "collector"), dir, filepath.Join(dir, "spool"))
+	// Ports and folders of its own: the usual ones are for a server. No flow database answers: flod collects without one.
+	options := fmt.Sprintf("[collector]\nlisten = [\"127.0.0.1:0\"]\ndirectory = %q\n[settings]\ndirectory = %q\n[spool]\ndirectory = %q\n[clickhouse]\naddress = \"127.0.0.1:1\"\n", filepath.Join(dir, "collector"), dir, filepath.Join(dir, "spool"))
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(options), 0o600); err != nil {
 		t.Fatal(err)
 	}
