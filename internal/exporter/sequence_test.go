@@ -79,3 +79,18 @@ func TestSequenceAfterRecordsThatCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+// TestOnePacketAtATime loses packets one by one, of 1.5 records each. None is rounded down, the first packet does not rule
+// the mean, and a packet with only templates says nothing of it.
+func TestOnePacketAtATime(t *testing.T) {
+	d := newDomain(1, decode.V9, 0)
+	for _, n := range []int{1, 0, 2, 0, 1, 2} {
+		d.count(n)
+	}
+	for range 10 {
+		d.lose(1000, 2000, 1, true, 0)
+	}
+	if c := d.at(2000); c.LostPackets != 10 || c.LostRecords != 15 {
+		t.Errorf("%d packets and %d records are lost, want 10 and 15", c.LostPackets, c.LostRecords)
+	}
+}

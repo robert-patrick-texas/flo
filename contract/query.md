@@ -69,7 +69,7 @@ comes from the flow records, and reaches back only as far as they are kept. *Par
 | `range` | Number | yes | | The smallest known range, or a provider's list |
 | `scope` | `private`, `internet` and so on | yes | | As it was when the flow arrived |
 | `class` | `extranet`, `threat` and so on | yes | | As it was when the flow arrived. In a term: has it. In `group_by`: the first that matches |
-| `provider` | Number | yes | | A published address list. 0: none |
+| `provider` | Number | yes | | A published address list. 0: none. A known range that lies whole inside a list is in the list too. When a list holds only a part of a known range, the flows of that part do not show in the list |
 | `group` | ID | yes | | Traffic group. Alone: of the far end. In `group_by` each flow is in one: the first by the order of the groups, or 0, not grouped |
 | `as` | AS number | yes | | Of an outside address |
 | `host` | Address | yes | yes | One address. `host_5m` answers for enterprise hosts at the near end |

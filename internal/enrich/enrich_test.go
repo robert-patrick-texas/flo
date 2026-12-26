@@ -19,18 +19,22 @@ func toInternet() model.Record {
 
 // The class of an interface is for who arrives there, and takes the place of the usual class only.
 func TestClassOfAnInterface(t *testing.T) {
-	for _, c := range []struct{ of, on, want model.Class }{
-		{model.ClassInternal, 0, model.ClassInternal},
-		{model.ClassInternal, model.ClassExtranet, model.ClassExtranet},
-		{model.ClassInternal | model.ClassThreat, model.ClassExtranet, model.ClassExtranet | model.ClassThreat},
-		{model.ClassWatched | model.ClassExtranet, model.ClassInternal, model.ClassWatched | model.ClassExtranet | model.ClassInternal},
+	for _, c := range []struct {
+		of, on, want model.Class
+		given        bool // a source gave the class of the range
+	}{
+		{model.ClassInternal, 0, model.ClassInternal, false},
+		{model.ClassInternal, model.ClassExtranet, model.ClassExtranet, false},
+		{model.ClassInternal, model.ClassExtranet, model.ClassInternal, true},
+		{model.ClassInternal | model.ClassThreat, model.ClassExtranet, model.ClassExtranet | model.ClassThreat, false},
+		{model.ClassWatched | model.ClassExtranet, model.ClassInternal, model.ClassWatched | model.ClassExtranet, true},
 	} {
 		s := network(t)
 		for i := range s.Interfaces {
 			s.Interfaces[i].Class = c.on
 		}
 		for i := range s.Ranges {
-			s.Ranges[i].Class = c.of
+			s.Ranges[i].Class, s.Ranges[i].ClassGiven = c.of, c.given
 		}
 		r, f := toInternet(), model.Flow{}
 		enricher(t, s).Enrich(&r, &f)

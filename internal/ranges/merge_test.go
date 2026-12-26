@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -151,6 +152,25 @@ func TestMergeRanges(t *testing.T) {
 	}
 	if _, _, err := MergeRanges(rows{{Source: "CSV"}}, names); err == nil {
 		t.Error("a row without a prefix was taken")
+	}
+}
+
+// A class that a source gave is told from the usual one: the class of an interface replaces only the second.
+func TestClassGiven(t *testing.T) {
+	got, _, err := MergeRanges(rows{ofCSV("192.0.2.0/24", "site=S01"), ofCSV("192.0.2.8/29", "class=internal"), ofCSV("192.0.2.16/29", "class=threat")}, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := time.Now()
+	for i := range got {
+		got[i].Number = uint32(1000 + i)
+	}
+	got = append(got, model.Range{Number: 1099, Prefix: netip.MustParsePrefix("192.0.2.12/30"), Ended: &ended})
+	Finish(got, nil)
+	for _, r := range got {
+		if want := netip.MustParsePrefix("192.0.2.8/29").Contains(r.Prefix.Addr()); r.ClassGiven != want {
+			t.Errorf("%s: a source gave its class %s: %v, want %v", r.Prefix, r.Class, r.ClassGiven, want)
+		}
 	}
 }
 

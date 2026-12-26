@@ -271,3 +271,22 @@ func TestTheZoneOfTheConnectionDoesNotMatter(t *testing.T) {
 	must(t, err)
 	pool.Close()
 }
+
+// Groups that stand too deep in each other would stop the collector: the change that makes them is refused, also as a dry run.
+func TestSettingsThatTheCollectorRefuses(t *testing.T) {
+	b := newBench(t)
+	inner := apitypes.GroupMembers{Prefixes: []string{"192.0.2.0/24"}}
+	for n := 1; ; n++ {
+		in := apitypes.GroupInput{Name: fmt.Sprintf("Level %d", n), Enabled: true, Includes: inner}
+		if n > model.MaxGroupDepth {
+			for _, dry := range []bool{true, false} {
+				_, _, err := b.Groups.Create(b.ctx, b.admin, in, dry)
+				b.wants(err, "not_possible")
+			}
+			return
+		}
+		g, _, err := b.Groups.Create(b.ctx, b.admin, in, false)
+		must(t, err)
+		inner = apitypes.GroupMembers{Groups: []int64{g.Id}}
+	}
+}
