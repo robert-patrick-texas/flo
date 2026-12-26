@@ -1,0 +1,18 @@
+about = "A router that flo does not know yet sends flows"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 10
+
+[network]
+centers = 2
+gateways = 1
+site_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+extras = true
+
+[traffic]
+records_per_second = 60
+ipv6 = 0.25
+
+[[fault]]
+kind = "unregistered"
+router = "s03-wan-r01"

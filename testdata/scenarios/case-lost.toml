@@ -1,0 +1,28 @@
+about = "Export packets that are lost: the total lacks them, and the coverage says so"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 10
+
+[network]
+centers = 2
+gateways = 1
+site_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+extras = true
+
+[traffic]
+records_per_second = 60
+ipv6 = 0.25
+
+[[fault]]
+kind = "drop"
+router = "s03-wan-r01"
+every = 4
+from = 120
+to = 480
+
+[[fault]]
+kind = "drop"
+router = "dc1-inside-r01"
+every = 10
+from = 120
+to = 480

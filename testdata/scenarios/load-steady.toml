@@ -1,0 +1,14 @@
+about = "100,000 records a second for an hour. Send it with --now"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 60
+
+[network]
+centers = 5
+gateways = 2
+sites = 100
+extras = true
+
+[traffic]
+records_per_second = 100000
+ipv6 = 0.25

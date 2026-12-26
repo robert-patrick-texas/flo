@@ -1,0 +1,86 @@
+about = "Ranges inside ranges: the smallest one says the label and the organization"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 4
+
+[network]
+centers = 1
+gateways = 1
+site_list = [1, 2, 5, 10, 99]
+
+[[flow]]
+from = "S01 site 1"
+to = "DC1 servers 1"
+start = 5
+length = 20
+bytes = 60000
+packets = 61
+count = 5
+reply_bytes = 9000
+reply_packets = 90
+[[flow]]
+from = "S01 users 1"
+to = "DC1 servers 1"
+start = 5
+length = 20
+bytes = 60001
+packets = 61
+count = 5
+reply_bytes = 9000
+reply_packets = 90
+[[flow]]
+from = "S01 voice 1"
+to = "DC1 servers 1"
+start = 5
+length = 20
+bytes = 60002
+packets = 61
+count = 5
+reply_bytes = 9000
+reply_packets = 90
+[[flow]]
+from = "S01 servers 1"
+to = "DC1 servers 1"
+start = 5
+length = 20
+bytes = 60003
+packets = 61
+count = 5
+reply_bytes = 9000
+reply_packets = 90
+[[flow]]
+from = "S01 contractors 1"
+to = "DC1 servers 1"
+start = 5
+length = 20
+bytes = 60004
+packets = 61
+count = 5
+reply_bytes = 9000
+reply_packets = 90
+[[flow]]
+from = "S01 users 1"
+to = "threat 1"
+start = 5
+length = 20
+bytes = 5000
+packets = 50
+count = 3
+[[flow]]
+from = "S01 users 1"
+to = "watched 1"
+start = 5
+length = 20
+bytes = 5000
+packets = 50
+count = 3
+[[flow]]
+from = "partner 1"
+to = "DC1 servers 1"
+start = 5
+length = 20
+bytes = 5000
+packets = 50
+count = 3
+reply_bytes = 9000
+reply_packets = 90

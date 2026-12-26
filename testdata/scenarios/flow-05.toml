@@ -1,0 +1,18 @@
+about = "S01 to S02"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 2
+
+[network]
+centers = 1
+gateways = 1
+site_list = [1, 2, 5, 10, 99]
+
+[[flow]]
+from = "S01 users 3"
+to = "S02 servers 1"
+app = "files"
+start = 5
+length = 8
+bytes = 6000
+packets = 10
