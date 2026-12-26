@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // maxGroupDepth stops a circle that slipped through: publishing refuses it.
@@ -71,7 +72,7 @@ func (b *builder) anyOf(m *model.Members, side string, depth int) string {
 		r := &ix.s.Ranges[i]
 		named := r.Label != 0 && slices.Contains(m.Labels, r.Label) || len(m.Providers) > 0 && slices.Contains(m.Providers, ix.listOf(r))
 		for _, p := range m.Prefixes {
-			named = named || holds(p.Masked(), r.Prefix)
+			named = named || ranges.Holds(p.Masked(), r.Prefix)
 		}
 		if named {
 			numbers = append(numbers, r.Number)

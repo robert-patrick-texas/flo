@@ -6,6 +6,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // builder writes the SQL that reads one table for one period. Its names in the SQL begin with c_:
@@ -156,7 +157,7 @@ func (b *builder) end(t term, side string) string {
 	}
 	var any []string // address
 	for _, p := range t.prefixes {
-		low, high := bounds(p)
+		low, high := p.Masked().Addr(), ranges.Last(p)
 		any = append(any, "("+side+"_addr BETWEEN "+b.a.address(low)+" AND "+b.a.address(high)+")")
 	}
 	return or(any...)

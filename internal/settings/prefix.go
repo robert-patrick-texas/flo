@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // maxPieces is how many prefixes one range of addresses may become. The worst case of IPv4 is 62.
@@ -57,7 +59,7 @@ func span(from, to netip.Addr) ([]netip.Prefix, error) {
 		p := netip.PrefixFrom(from, from.BitLen())
 		for p.Bits() > 1 {
 			wider := netip.PrefixFrom(from, p.Bits()-1)
-			if wider.Masked() != wider || to.Less(last(wider)) {
+			if wider.Masked() != wider || to.Less(ranges.Last(wider)) {
 				break
 			}
 			p = wider
@@ -65,21 +67,11 @@ func span(from, to netip.Addr) ([]netip.Prefix, error) {
 		if out = append(out, p); len(out) > maxPieces {
 			return nil, fmt.Errorf("%s-%s becomes more than %d prefixes: give prefixes instead", from, to, maxPieces)
 		}
-		if last(p) == to {
+		if ranges.Last(p) == to {
 			return out, nil
 		}
-		from = last(p).Next()
+		from = ranges.Last(p).Next()
 	}
-}
-
-// last gives the highest address of a prefix.
-func last(p netip.Prefix) netip.Addr {
-	b := p.Addr().AsSlice()
-	for i := p.Bits(); i < len(b)*8; i++ {
-		b[i/8] |= 0x80 >> (i % 8)
-	}
-	a, _ := netip.AddrFromSlice(b) // 4 or 16 bytes
-	return a
 }
 
 // without takes out of a prefix what lies in cut.
@@ -91,7 +83,7 @@ func without(p, cut netip.Prefix) []netip.Prefix {
 		return nil
 	}
 	low := netip.PrefixFrom(p.Addr(), p.Bits()+1)
-	high := netip.PrefixFrom(last(low).Next(), p.Bits()+1)
+	high := netip.PrefixFrom(ranges.Last(low).Next(), p.Bits()+1)
 	return append(without(low, cut), without(high, cut)...)
 }
 

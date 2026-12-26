@@ -210,7 +210,7 @@ func slowly(all rows, a netip.Addr, field string) string {
 	for _, r := range all {
 		if r.Prefix.Contains(a) && !slices.ContainsFunc(all, func(by model.SourceRange) bool {
 			fills := slices.ContainsFunc(fields(&by), func(s said) bool { return s.field == field })
-			return by.Rank < r.Rank && holds(by.Prefix, r.Prefix) && (by.Overrule == "all" || by.Overrule == "fields" && fills)
+			return by.Rank < r.Rank && Holds(by.Prefix, r.Prefix) && (by.Overrule == "all" || by.Overrule == "fields" && fills)
 		}) {
 			in = append(in, r)
 		}

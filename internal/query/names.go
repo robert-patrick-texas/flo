@@ -129,7 +129,7 @@ func (ix *index) key(field, text string, hosts map[netip.Addr]string, as map[uin
 		k.Id, k.Name = a.String(), a.String()
 		if n := hosts[a]; n != "" {
 			k.Name, k.Detail = n, a.String()
-		} else if r := ix.lookup(a); r != nil && ix.sites[r.Site] != nil {
+		} else if r := ix.ranges[ix.table().Find(a).Range]; r != nil && ix.sites[r.Site] != nil {
 			k.Detail = ix.sites[r.Site].Code
 		}
 		return k

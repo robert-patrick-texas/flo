@@ -139,7 +139,7 @@ func Finish(ranges []model.Range, labels map[netip.Prefix]uint32) {
 	})
 	var around []*model.Range // in force, each inside the one before
 	for _, r := range order {
-		for len(around) > 0 && !holds(around[len(around)-1].Prefix, r.Prefix) {
+		for len(around) > 0 && !Holds(around[len(around)-1].Prefix, r.Prefix) {
 			around = around[:len(around)-1]
 		}
 		in := unlisted(r.Prefix)

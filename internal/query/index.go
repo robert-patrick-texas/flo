@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // index has the lookups that a question needs of one version of the settings. Nobody changes it after newIndex.
@@ -31,8 +32,8 @@ type index struct {
 	carriers  []string                  // each one once; a carrier's number is its place, from 1
 	entries   []entry
 
-	once     sync.Once
-	prefixes prefixes // trees gives them
+	once      sync.Once
+	addresses *ranges.Table // table gives it
 }
 
 // ruleOf is a rule with the category or the tag that it belongs to.
@@ -178,15 +179,11 @@ func (ix *index) routerSites() pairs {
 func (ix *index) inside(prefix netip.Prefix) []uint32 {
 	var out []uint32
 	for i := range ix.s.Ranges {
-		if r := &ix.s.Ranges[i]; holds(prefix, r.Prefix) {
+		if r := &ix.s.Ranges[i]; ranges.Holds(prefix, r.Prefix) {
 			out = append(out, r.Number)
 		}
 	}
 	return out
-}
-
-func holds(outer, inner netip.Prefix) bool {
-	return outer.Bits() <= inner.Bits() && outer.Contains(inner.Addr())
 }
 
 // family gives an organization and all below it.

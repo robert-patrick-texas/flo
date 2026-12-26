@@ -32,9 +32,22 @@ func prefixes(texts ...string) []netip.Prefix {
 	return out
 }
 
-// holds says that all of b is inside a.
-func holds(a, b netip.Prefix) bool { return a.Bits() <= b.Bits() && a.Contains(b.Addr()) }
+// Holds says that all of b is inside a.
+func Holds(a, b netip.Prefix) bool { return a.Bits() <= b.Bits() && a.Contains(b.Addr()) }
 
 func within(space []netip.Prefix, p netip.Prefix) bool {
-	return slices.ContainsFunc(space, func(s netip.Prefix) bool { return holds(s, p) })
+	return slices.ContainsFunc(space, func(s netip.Prefix) bool { return Holds(s, p) })
+}
+
+// Private says that an address is nobody's on the Internet, whatever the settings say.
+func Private(a netip.Addr) bool { return within(privateSpace, netip.PrefixFrom(a, a.BitLen())) }
+
+// Last gives the highest address of a prefix.
+func Last(p netip.Prefix) netip.Addr {
+	b := p.Addr().AsSlice()
+	for i := p.Bits(); i < len(b)*8; i++ {
+		b[i/8] |= 0x80 >> (i % 8)
+	}
+	a, _ := netip.AddrFromSlice(b) // 4 or 16 bytes
+	return a
 }

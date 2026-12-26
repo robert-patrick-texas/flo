@@ -33,18 +33,27 @@ type Table struct {
 	as        *bart.Table[uint32]
 }
 
-// NewTable makes the table of the ranges in force. as may be nil: then no AS number is known.
+// NewTable makes the table of the ranges in force, for the collector: it refuses a range that is not complete. as may be nil:
+// then no AS number is known.
 func NewTable(s *model.Settings, as *AS) (*Table, error) {
-	t := &Table{ranges: new(bart.Table[End]), providers: new(bart.Table[uint32]), as: new(bart.Table[uint32])}
-	if as != nil {
-		t.as = as.table
-	}
 	for i := range s.Ranges {
 		r := &s.Ranges[i]
 		if !r.Prefix.IsValid() || r.Number == 0 || r.Site == 0 || r.Scope == 0 || r.Class == 0 {
 			return nil, fmt.Errorf("range %d (%s) lacks a number, a site, a scope or a class: publish the settings again", r.Number, r.Prefix)
 		}
-		if r.Ended == nil {
+	}
+	t := TableOf(s)
+	if as != nil {
+		t.as = as.table
+	}
+	return t, nil
+}
+
+// TableOf makes the table without AS numbers, from settings that are published.
+func TableOf(s *model.Settings) *Table {
+	t := &Table{ranges: new(bart.Table[End]), providers: new(bart.Table[uint32]), as: new(bart.Table[uint32])}
+	for i := range s.Ranges {
+		if r := &s.Ranges[i]; r.Ended == nil {
 			t.ranges.Insert(r.Prefix, End{Facts: model.Facts{Range: r.Number, Site: r.Site, Scope: r.Scope, Class: r.Class}, Label: r.Label, ClassGiven: r.ClassGiven})
 		}
 	}
@@ -69,8 +78,17 @@ func NewTable(s *model.Settings, as *AS) (*Table, error) {
 			t.providers.Insert(p, l.Number)
 		}
 	}
-	return t, nil
+	return t
 }
+
+// ListOf gives the published list that holds all of a prefix. 0: none.
+func (t *Table) ListOf(p netip.Prefix) uint32 {
+	n, _ := t.providers.LookupPrefix(p)
+	return n
+}
+
+// Listed says that a published list holds a part of a prefix.
+func (t *Table) Listed(p netip.Prefix) bool { return t.providers.OverlapsPrefix(p) }
 
 // Find gives the facts of an address: those of the smallest range that holds it, else of the provider whose list
 // holds it, else of the kind of address space. The AS number is that of the AS data, for an outside address only.

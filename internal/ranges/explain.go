@@ -59,7 +59,7 @@ func Unmasked(rows []model.SourceRange) []model.SourceRange {
 	var out []model.SourceRange
 	for _, r := range rows {
 		if slices.ContainsFunc(rows, func(by model.SourceRange) bool {
-			return by.Overrule == "all" && beats(&by, &r) && holds(by.Prefix.Masked(), r.Prefix.Masked())
+			return by.Overrule == "all" && beats(&by, &r) && Holds(by.Prefix.Masked(), r.Prefix.Masked())
 		}) {
 			if r.Class == nil || *r.Class != 0 && !r.Class.Restricted() {
 				continue

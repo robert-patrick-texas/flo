@@ -72,7 +72,7 @@ func (k *known) walk(rows []model.SourceRange, yield func(*node, []loss)) error 
 		if n < 0 {
 			n = len(sorted)
 		}
-		for len(around) > 1 && !holds(around[len(around)-1].prefix, p) {
+		for len(around) > 1 && !Holds(around[len(around)-1].prefix, p) {
 			around = around[:len(around)-1]
 		}
 		settled, lost := k.settle(around[len(around)-1], p, sorted[:n])

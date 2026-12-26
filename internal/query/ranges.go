@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // renumber finds the new ranges that change the answer, and the moment up to which records carry the number of a larger
@@ -81,7 +82,7 @@ func (q *question) matters(r *model.Range) bool {
 				return true
 			}
 		case "provider":
-			if q.ix.listed(r.Prefix) {
+			if q.ix.table().Listed(r.Prefix) {
 				return true
 			}
 		case "group":
@@ -90,7 +91,7 @@ func (q *question) matters(r *model.Range) bool {
 			}
 		}
 	}
-	if q.has("provider") && q.ix.listed(r.Prefix) {
+	if q.has("provider") && q.ix.table().Listed(r.Prefix) {
 		return true
 	}
 	return q.has("group") && slices.ContainsFunc(q.ix.s.Groups, func(g model.Group) bool { return q.ix.regrouped(g.ID, r, around, 0) })
@@ -104,9 +105,9 @@ func (ix *index) regrouped(id uint32, r, around *model.Range, depth int) bool {
 	}
 	for _, m := range []*model.Members{&g.Includes, &g.Excludes} {
 		held := func(x *model.Range) bool {
-			return slices.Contains(m.Labels, x.Label) || slices.ContainsFunc(m.Prefixes, func(p netip.Prefix) bool { return x.Prefix.IsValid() && holds(p.Masked(), x.Prefix) })
+			return slices.Contains(m.Labels, x.Label) || slices.ContainsFunc(m.Prefixes, func(p netip.Prefix) bool { return x.Prefix.IsValid() && ranges.Holds(p.Masked(), x.Prefix) })
 		}
-		if held(r) != held(around) || (len(m.Providers) > 0 && ix.listed(r.Prefix)) {
+		if held(r) != held(around) || (len(m.Providers) > 0 && ix.table().Listed(r.Prefix)) {
 			return true
 		}
 		if slices.ContainsFunc(m.Groups, func(id uint32) bool { return ix.regrouped(id, r, around, depth+1) }) {
@@ -130,7 +131,7 @@ func (q *question) around(r *model.Range) *model.Range {
 
 // named says that a prefix is in one of the ranges that a term names.
 func (ix *index) named(ids []uint32, p netip.Prefix) bool {
-	return p.IsValid() && slices.ContainsFunc(ids, func(id uint32) bool { return ix.ranges[id] != nil && holds(ix.ranges[id].Prefix, p) })
+	return p.IsValid() && slices.ContainsFunc(ids, func(id uint32) bool { return ix.ranges[id] != nil && ranges.Holds(ix.ranges[id].Prefix, p) })
 }
 
 // ranged says that the range numbers of a row are worked out, and not used as they are stored.
@@ -153,7 +154,7 @@ func (b *builder) number(side string) string {
 		fresh = nil // a summary has no addresses
 	}
 	for _, r := range fresh {
-		low, high := bounds(r.Prefix)
+		low, high := r.Prefix.Masked().Addr(), ranges.Last(r.Prefix)
 		out += address + " BETWEEN " + b.a.address(low) + " AND " + b.a.address(high) + " AND " + stored + " NOT IN " + b.a.ids(b.q.ix.inside(r.Prefix)) + ", toUInt32(" + b.a.number(int64(r.Number)) + "), "
 	}
 	if out += stored + ")"; len(fresh) == 0 {
@@ -163,19 +164,6 @@ func (b *builder) number(side string) string {
 		out = "transform(" + out + ", " + b.a.ids(b.q.hidden.from) + ", " + b.a.ids(b.q.hidden.to) + ")" // any other number stays
 	}
 	return out
-}
-
-// bounds gives the first and the last address of a prefix, as the table holds them.
-func bounds(p netip.Prefix) (low, high netip.Addr) {
-	a, ones := p.Masked().Addr().As16(), p.Bits()
-	if p.Addr().Is4() {
-		ones += 96
-	}
-	z := a
-	for i := ones; i < 128; i++ {
-		z[i/8] |= 1 << (7 - i%8)
-	}
-	return netip.AddrFrom16(a), netip.AddrFrom16(z)
 }
 
 // visible gives for each restricted range the first range around it that a reader may know.
@@ -201,9 +189,7 @@ func (ix *index) shown(number uint32) uint32 {
 		number = cmp.Or(r.Parent, model.RangeUnassigned)
 	}
 	if number == model.RangeInternet && inside != nil {
-		if list, held := ix.trees().providers.LookupPrefix(inside.Prefix); held {
-			return list
-		}
+		return cmp.Or(ix.table().ListOf(inside.Prefix), number)
 	}
 	return number
 }
