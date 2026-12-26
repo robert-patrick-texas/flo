@@ -1,0 +1,14 @@
+about = "One hour of the whole network without what no CSV file brings: for a test that imports the files"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 60
+hosts = 50
+
+[network]
+centers = 5
+gateways = 2
+sites = 100
+
+[traffic]
+records_per_second = 500
+ipv6 = 0.25

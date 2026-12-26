@@ -1,0 +1,15 @@
+about = "The hour that flogen history repeats for days: the plan size of 250 sites"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 60
+hosts = 50
+
+[network]
+centers = 5
+gateways = 2
+sites = 250
+extras = true
+
+[traffic]
+records_per_second = 400
+ipv6 = 0.25

@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -69,12 +70,9 @@ func (n *Network) WriteFiles(dir string) error {
 func (n *Network) tables() map[string][][]string {
 	s, t := n.Settings, map[string][][]string{}
 	add := func(kind string, row ...string) { t[kind] = append(t[kind], row) }
-	region, router := map[uint32]string{}, map[uint32]string{}
-	for _, r := range s.Regions {
-		region[r.ID] = r.Name
-	}
+	router := map[uint32]string{}
 	for i, x := range s.Sites {
-		add("sites", x.Code, x.Name, region[x.Region], x.Kind.String(), fmt.Sprintf("%.2f", 30+float64(i*7%17)), fmt.Sprintf("%.2f", -120+float64(i*11%47)))
+		add("sites", x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String(), fmt.Sprintf("%.2f", 30+float64(i*7%17)), fmt.Sprintf("%.2f", -120+float64(i*11%47)))
 	}
 	for _, r := range s.Routers {
 		router[r.ID] = r.Name
@@ -116,7 +114,7 @@ func (n *Network) tables() map[string][][]string {
 			add("labels", label[r.Label], r.Prefix.String())
 		}
 	}
-	for _, z := range append(append(n.outside[:len(n.outside):len(n.outside)], n.providers...), n.threat[0], n.threat[1], n.watched[0], n.watched[1]) {
+	for _, z := range slices.Concat(n.outside, n.providers, n.threat[:], n.watched[:]) {
 		add("as-data", z.prefix.String(), strconv.Itoa(int(z.AS)), fmt.Sprintf("Example network %d", z.AS))
 	}
 	for _, g := range n.Centers[:n.gateways] {

@@ -1,0 +1,18 @@
+about = "The Internet to a server in DC1, in by one Internet edge router and out by the other"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 2
+
+[network]
+centers = 1
+gateways = 1
+site_list = [1, 2, 5, 10, 99]
+
+[[flow]]
+from = "internet 5"
+to = "DC1 servers 1"
+start = 5
+length = 8
+bytes = 6000
+packets = 10
+via = ["published", "across"]

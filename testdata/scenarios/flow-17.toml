@@ -1,0 +1,18 @@
+about = "The Internet to S05 by the own line of that site"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 2
+
+[network]
+centers = 1
+gateways = 1
+site_list = [1, 2, 5, 10, 99]
+
+[[flow]]
+from = "internet 5"
+to = "S05 servers 1"
+start = 5
+length = 8
+bytes = 6000
+packets = 10
+via = ["line"]

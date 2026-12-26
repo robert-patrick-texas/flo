@@ -36,15 +36,8 @@ func (r *reader) packet(p Packet) error {
 	if from == nil {
 		return nil // not registered
 	}
-	b := p.Data
-	format := be.Uint16(b)
-	head, sequence, domain := 20, be.Uint32(b[12:]), be.Uint32(b[16:])
-	if format == 10 {
-		head, sequence, domain = 16, be.Uint32(b[8:]), be.Uint32(b[12:])
-		if int(be.Uint16(b[2:])) != len(b) {
-			r.t.Errorf("IPFIX packet of %d bytes says %d", len(b), be.Uint16(b[2:]))
-		}
-	}
+	b, format := p.Data, be.Uint16(p.Data)
+	head, sequence, domain := r.header(b)
 	key := fmt.Sprintf("%s/%d", from.Name, domain)
 	if bytes.Equal(r.last[key], b) {
 		return nil // a copy
@@ -56,6 +49,8 @@ func (r *reader) packet(p Packet) error {
 		at = int64(be.Uint32(b[8:])) * 1000
 		boot = at - int64(be.Uint32(b[4:]))
 	}
+	shift := p.Seconds*1000 - at // the clock of the router is wrong
+	at, boot = at+shift, boot+shift
 	n, dataRecords, ok := 0, 0, true
 	for rest := b[head:]; len(rest) >= 4; {
 		id, length := be.Uint16(rest), int(be.Uint16(rest[2:]))
@@ -72,12 +67,12 @@ func (r *reader) packet(p Packet) error {
 		case setSampling:
 			n, dataRecords = n+1, dataRecords+1
 		default:
-			k, known := r.data(from, fmt.Sprintf("%s/%d", key, id), body, at, boot)
+			k, known := r.data(from, fmt.Sprintf("%s/%d", key, id), body, at, boot, shift)
 			n, dataRecords, ok = n+k, dataRecords+k, ok && known
 		}
 	}
 	if !ok {
-		r.waiting = append(r.waiting, Packet{Router: p.Router, Data: bytes.Clone(b)})
+		r.waiting = append(r.waiting, Packet{Router: p.Router, Seconds: p.Seconds, Data: bytes.Clone(b)})
 		delete(r.last, key)
 		return nil
 	}
@@ -93,6 +88,16 @@ func (r *reader) packet(p Packet) error {
 	}
 	r.next[key] = sequence + step
 	return nil
+}
+
+func (r *reader) header(b []byte) (size int, sequence, domain uint32) {
+	if be.Uint16(b) == 9 {
+		return 20, be.Uint32(b[12:]), be.Uint32(b[16:])
+	}
+	if int(be.Uint16(b[2:])) != len(b) {
+		r.t.Errorf("IPFIX packet of %d bytes says %d", len(b), be.Uint16(b[2:]))
+	}
+	return 16, be.Uint32(b[8:]), be.Uint32(b[12:])
 }
 
 func (r *reader) learn(key string, b []byte) (n int) {
@@ -131,7 +136,7 @@ func (r *reader) interfaces(from *model.Router, format uint16, b []byte) (n int)
 	return n
 }
 
-func (r *reader) data(from *model.Router, key string, b []byte, at, boot int64) (n int, known bool) {
+func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift int64) (n int, known bool) {
 	fields := r.templates[key]
 	if fields == nil {
 		return 0, false
@@ -153,7 +158,10 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot int64) 
 			}
 			rec[f.id], b = b[:l], b[l:]
 		}
-		if boot != 0 { // v9 counts from the start of the router
+		if rec[22] == nil {
+			rec[152] = be.AppendUint64(nil, num(rec[152])+uint64(shift))
+			rec[153] = be.AppendUint64(nil, num(rec[153])+uint64(shift))
+		} else { // v9 counts from the start of the router
 			rec[152] = be.AppendUint64(nil, uint64(boot+int64(be.Uint32(rec[22]))))
 			rec[153] = be.AppendUint64(nil, uint64(boot+int64(be.Uint32(rec[21]))))
 		}

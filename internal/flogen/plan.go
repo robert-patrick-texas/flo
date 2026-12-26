@@ -57,7 +57,6 @@ type Router struct {
 	format uint16 // 9 or 10
 	clock  truth.Clock
 	idle   int64 // inactive timeout in ms
-	boot   int64 // when it started, in ms
 	exp    *exporter
 }
 
