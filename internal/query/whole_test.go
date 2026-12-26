@@ -2,6 +2,7 @@ package query
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"encoding/json/v2"
 	"strings"
@@ -211,7 +212,11 @@ func TestAUserThatOnlyReads(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		t.Cleanup(func() { _ = chdb.Exec(t.Context(), p, "DROP USER IF EXISTS "+user) })
+		t.Cleanup(func() { // the context of the test has ended by then
+			if err := chdb.Exec(context.WithoutCancel(t.Context()), p, "DROP USER "+user); err != nil {
+				t.Error(err)
+			}
+		})
 		pool, err := chdb.Open(t.Context(), chdb.Options{Address: "127.0.0.1:" + where, Database: database, User: user, Read: true})
 		if err != nil {
 			t.Fatal(err)
