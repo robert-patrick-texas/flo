@@ -144,7 +144,7 @@ func (s *Store) newest(ctx context.Context, db querier) (*model.Settings, error)
 	if now := s.Current(); version == now.Version || version == 0 {
 		return now, nil
 	}
-	n, err := version1(ctx, db, version)
+	n, err := readVersion(ctx, db, version)
 	if err != nil {
 		return nil, err
 	}
@@ -152,8 +152,8 @@ func (s *Store) newest(ctx context.Context, db querier) (*model.Settings, error)
 	return n, nil
 }
 
-// version1 reads one published version.
-func version1(ctx context.Context, db querier, version uint32) (*model.Settings, error) {
+// readVersion reads one published version.
+func readVersion(ctx context.Context, db querier, version uint32) (*model.Settings, error) {
 	raw, err := stored(ctx, db, "file", version)
 	if err != nil {
 		return nil, err

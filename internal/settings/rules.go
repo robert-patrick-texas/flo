@@ -226,3 +226,11 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 	return list[apitypes.Saved](ctx, s.db, `SELECT jsonb_build_object('revision', v.revision, 'at', v.at, 'by', coalesce(a.name, 'flo'), 'content', v.content)
 		FROM object_version v LEFT JOIN account a ON a.id = v.account_id WHERE v.kind = $1 AND v.object_id = $2 ORDER BY v.revision DESC`, kind, id)
 }
+
+// Audit gives who did what, newest first.
+func (s *Store) Audit(ctx context.Context, who audit.Actor, f audit.Filter) (*apitypes.AuditEntryList, error) {
+	if err := Check(who.Viewer, "listAudit"); err != nil {
+		return nil, err
+	}
+	return audit.List(ctx, s.db, f)
+}

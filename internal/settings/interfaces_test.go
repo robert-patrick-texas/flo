@@ -101,6 +101,28 @@ func TestAnIndexThatNothingNames(t *testing.T) {
 	}
 }
 
+// The router numbered its interfaces anew, and flows with the new index came before anything told flo its name.
+func TestAStandInGoesWhenTheNameIsKnown(t *testing.T) {
+	b := newBench(t)
+	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
+	b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 1})
+	b.setRole("Te0/0/0", "wan")
+	b.observe(r.Id, "router", model.ImportedInterface{Name: "if7", Index: 7})
+	seen := time.Now().Add(-10 * time.Minute).UTC().Truncate(time.Microsecond)
+	_, err := b.db.Exec(b.ctx, "UPDATE interface_index SET valid = tstzrange($1, NULL) WHERE index = 7", seen)
+	must(t, err)
+	_, err = b.db.Exec(b.ctx, "UPDATE interface_index SET valid = tstzrange($1, NULL) WHERE index = 1", seen.Add(-time.Hour))
+	must(t, err)
+	o := b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 7})
+	s := b.published()
+	if !o.RebuildFrom.Equal(seen) || meant(s, r.Id, 7, seen) != "Te0/0/0" || meant(s, r.Id, 1, seen.Add(-time.Second)) != "Te0/0/0" || meant(s, r.Id, 1, seen) != "" {
+		t.Errorf("the marks since %v are wrong: %+v, %+v", seen, o, s.Interfaces)
+	}
+	if n := b.count("SELECT count(*) FROM interface WHERE deleted_at IS NULL"); n != 1 {
+		t.Errorf("%d interfaces stay, want 1", n)
+	}
+}
+
 // Traffic between two routers of a site counts twice when flo does not know their addresses.
 func TestTheWarningsOfRoles(t *testing.T) {
 	b := newBench(t)

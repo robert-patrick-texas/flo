@@ -181,10 +181,22 @@ func (o *observer) index(ctx context.Context, id int64, i model.ImportedInterfac
 	case i.Since.IsZero() && added && used == 0:
 		from = o.registered // nobody ever had this index, so it was this interface since flo knows the router
 	}
+	if i.Since.IsZero() {
+		// Flows named the index first, so it has been this interface for as long as the stand-in had it.
+		err := o.QueryRow(ctx, "SELECT least($1, min(lower(p.valid))) FROM interface_index p JOIN interface x ON x.id = p.interface_id WHERE x.router_id = $2 AND x.name = $3 AND x.id <> $4 AND x.deleted_at IS NULL AND p.index = $5 AND upper_inf(p.valid)",
+			from, o.router, placeholder(i.Index), id, int64(i.Index)).Scan(&from)
+		if err != nil {
+			return false, err
+		}
+	}
 	if err := o.endAt(ctx, from, "router_id = $2 AND (index = $3 OR interface_id = $4)", o.router, int64(i.Index), id); err != nil {
 		return false, err
 	}
 	if _, err := o.Exec(ctx, "INSERT INTO interface_index (interface_id, router_id, index, valid) VALUES ($1, $2, $3, tstzrange($4, NULL))", id, o.router, int64(i.Index), from); err != nil {
+		return false, err
+	}
+	if _, err := o.Exec(ctx, `UPDATE interface x SET deleted_at = now() WHERE router_id = $1 AND name = $2 AND id <> $3 AND deleted_at IS NULL AND NOT EXISTS (SELECT FROM interface_index p WHERE p.interface_id = x.id)
+		AND NOT EXISTS (SELECT FROM circuit c WHERE c.interface_id = x.id AND c.deleted_at IS NULL)`, o.router, placeholder(i.Index), id); err != nil {
 		return false, err
 	}
 	if from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
