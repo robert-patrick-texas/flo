@@ -12,6 +12,9 @@ const (
 	faultQueue
 	faultHealth
 	faultSave
+	faultFormat
+	faultSenders
+	faultDomains
 	faultKinds
 )
 

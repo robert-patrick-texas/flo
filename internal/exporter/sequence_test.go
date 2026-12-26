@@ -36,6 +36,9 @@ func TestSequence(t *testing.T) {
 		{"only the export began again", decode.V9, []step{{5000, 100, 1, 900_000, 0, verdict{}}, {0, 101, 1, 901_000, 1000, again}}},
 		{"a restart in IPFIX", decode.IPFIX, []step{{500_000, 100, 10, 0, 0, verdict{}}, {0, 101, 10, 0, 1000, again}, {10, 102, 10, 0, 0, verdict{}}}},
 		{"a restart from far up", decode.IPFIX, []step{{3_900_000_000, 100, 10, 0, 0, verdict{}}, {0, 160, 10, 0, 60_000, again}}},
+		{"a restart from far up, after 5 minutes", decode.IPFIX, []step{{3_900_000_000, 100, 10, 0, 0, verdict{}}, {0, 400, 10, 0, 300_000, again}}},
+		{"a restart from far up whose first packets are lost", decode.IPFIX, []step{{3_900_000_000, 100, 10, 0, 0, verdict{}}, {70, 400, 10, 0, 300_000, again}}},
+		{"IPFIX goes past its end", decode.IPFIX, []step{{1<<32 - 15, 100, 10, 0, 0, verdict{}}, {5, 101, 10, 0, 1000, lost(10)}}},
 		{"the counter goes past its end", decode.V9, []step{{1<<32 - 1, 100, 1, 1000, 0, verdict{}}, {0, 101, 1, 2000, 0, verdict{}}, {2, 102, 1, 3000, 0, lost(1)}, {1, 102, 1, 3000, 0, filled(1)}}},
 		{"the uptime goes past its end", decode.V9, []step{{7, 100, 1, 1<<32 - 500, 0, verdict{}}, {8, 101, 1, 500, 0, verdict{}}}},
 		// Such a router does not count its option records: each time the counter seems to step back. No restart, and no loss.
@@ -44,7 +47,7 @@ func TestSequence(t *testing.T) {
 		s := new(sequence)
 		for i, p := range c.steps {
 			got := s.see(&decode.Header{Version: c.version, Sequence: p.seq, Uptime: p.uptime, Exported: p.seconds * 1000}, p.records, p.idle, 1)
-			got.hole = hole{}
+			got.minute = 0
 			if got != p.want {
 				t.Errorf("%s, packet %d: %+v, want %+v", c.name, i+1, got, p.want)
 			}
@@ -62,15 +65,15 @@ func TestSequenceAfterRecordsThatCannotBeRead(t *testing.T) {
 	}{
 		{"all of them wait", 0, 20, 60, 18, verdict{waited: 18, exact: true}},
 		{"some wait and some are broken", 5, 20, 65, 23, verdict{waited: 18, exact: true}},
-		{"more is missing than could stand there", 0, 20, 60, 200, lost(180)},
+		{"more is missing than could stand there", 0, 20, 60, 200, verdict{lost: 180, waited: 20, exact: true}},
 		{"broken, and the guess is right", 20, 0, 0, 20, verdict{}},
 		{"broken, and more is missing", 20, 0, 0, 50, lost(30)},
 	} {
 		s := new(sequence)
 		s.see(&decode.Header{Version: decode.IPFIX, Exported: 1000}, 0, 0, 1)
-		s.broken, s.waits, s.most = c.broken, c.waits, c.most
+		s.Broken, s.Waits, s.Most = c.broken, c.waits, c.most
 		got := s.see(&decode.Header{Version: decode.IPFIX, Sequence: c.next, Exported: 2000}, 1, 1000, 1)
-		got.hole = hole{}
+		got.minute = 0
 		if got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}

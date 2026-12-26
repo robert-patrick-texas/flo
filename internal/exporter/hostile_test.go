@@ -46,16 +46,18 @@ func FuzzRouter(f *testing.F) {
 	f.Add(wire.V9(h, wire.Set(1, wire.OptionsV9(260, []wire.Field{{ID: 1, Length: 4}}, []wire.Field{{ID: 34, Length: 4}})), wire.Set(260, wire.U32(nil, 1, 100))), wire.IPFIX(h, wire.Set(300, make([]byte, 60))))
 	f.Add(wire.IPFIX(h, wire.Set(2, wire.Template(256, wire.FlowIPFIX...))), wire.IPFIX(h, wire.Set(256, wire.Flow{Src: addresses[r01], Dst: addresses[r02], NextHop: addresses[r03], Start: -1, End: math.MaxInt64}.Record(nil, 0))))
 	f.Fuzz(func(t *testing.T, a, b []byte) {
-		w := r.group.newRouter(r01, start/minute)
+		w := r.group.newRouter(r01, start)
 		at := start + 10_000
-		w.read(a, at)
-		w.read(b, at+70_000)
+		w.read(&queued{data: a, at: at})
+		w.read(&queued{data: b, at: at + 70_000, port: 1})
 		for m := start / minute; m < start/minute+2; m++ {
-			round := &round{minute: m, begin: start / minute, window: []int64{start / minute, start/minute + 1}, rows: map[int64][]model.RouterMinute{}, from: map[int64]map[uint32]bool{start / minute: {}, start/minute + 1: {}}}
-			w.collect(round, s01)
+			round := &round{plan: newPlan(network()), minute: m, begin: start / minute, window: []int64{start / minute, start/minute + 1}, rows: map[int64][]routerRows{}, from: map[int64]map[uint32]bool{start / minute: {}, start/minute + 1: {}}}
+			w.collect(round)
 			for _, rows := range round.rows {
-				if c := model.RouterCoverage(rows); c < 0 || c > 1 {
-					t.Fatalf("coverage %v of %+v", c, rows)
+				for _, x := range rows {
+					if c := model.RouterCoverage(x.rows); c < 0 || c > 1 {
+						t.Fatalf("coverage %v of %+v", c, x)
+					}
 				}
 			}
 		}

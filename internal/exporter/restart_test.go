@@ -191,9 +191,10 @@ func (e slowEnricher) Enrich(r *model.Record, f *model.Flow) {
 func TestAFullQueue(t *testing.T) {
 	r := newRig(t)
 	wait := make(chan struct{})
-	r.group.Enricher = slowEnricher{wait: wait}
+	const room = 100
+	r.group.Enricher, r.group.routers[r01].in.limit = slowEnricher{wait: wait}, room*usualSize
 	r.at(10)
-	for range queueLength + 100 {
+	for range room + 100 {
 		r.v9(r01, template, wire.Set(256, r.flows(1, s01, 1)))
 	}
 	r.normal(r02, s02) // another router is not held up
@@ -203,7 +204,7 @@ func TestAFullQueue(t *testing.T) {
 	r.v9(r01, wire.Set(256, r.flows(1, s01, 1)))
 	r.at(62.5)
 	got := r.row(r01, 0)
-	if got.LostPackets < 95 || got.LostPackets > 101 || got.Packets+got.LostPackets != queueLength+102 || r.row(r02, 0).Records != 10 {
+	if got.LostPackets < 95 || got.LostPackets > 101 || got.Packets+got.LostPackets != room+102 || r.row(r02, 0).Records != 10 {
 		t.Errorf("%+v", got)
 	}
 	if f := r.group.Faults(); len(f) != 1 {
@@ -213,9 +214,9 @@ func TestAFullQueue(t *testing.T) {
 
 func TestTheBudgetForWaitingPackets(t *testing.T) {
 	b := newBudget(1000)
-	first := b.take(make([]byte, 900), 1)
+	first := b.take(make([]byte, 900), 1, 0)
 	second := make(chan *queued)
-	go func() { second <- b.take(make([]byte, 200), 2) }()
+	go func() { second <- b.take(make([]byte, 200), 2, 0) }()
 	select {
 	case <-second:
 		t.Fatal("more than the limit is on its way")

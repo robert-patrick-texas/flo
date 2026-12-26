@@ -50,6 +50,7 @@ type Group struct {
 	workers sync.WaitGroup
 	plan    atomic.Pointer[plan]
 	begin   atomic.Int64 // the first minute that this flod, or the one right before it, measured
+	waited  struct{ flows, packets, bytes atomic.Uint64 }
 	wait    atomic.Int64 // Limits.TemplateWait in ms
 
 	receiving sync.Mutex // one packet at a time, with the clock of the traffic only
@@ -57,6 +58,7 @@ type Group struct {
 	mu      sync.RWMutex
 	routers map[uint32]*Router
 	closed  bool
+	used    bool // the first settings are in force
 
 	ticking  sync.Mutex // for the rest
 	done     int64      // the newest minute that went out
@@ -87,36 +89,73 @@ func (g *Group) SetLimits(l Limits) {
 	g.wait.Store(l.TemplateWait.Milliseconds())
 }
 
-// Use takes new settings: it starts work for new routers and ends it for those that are gone. The Enricher must have
-// these settings already.
+// Use takes new settings: it starts work for new routers and ends it for those that are gone. A router with a new address
+// is another box: it begins again. The Enricher must have these settings already.
 func (g *Group) Use(s *model.Settings) {
 	p := newPlan(s)
 	now := g.Clock.Now().UnixMilli()
+	g.ticking.Lock()
+	defer g.ticking.Unlock()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.closed {
 		return
 	}
+	old := g.plan.Load()
 	g.plan.Store(p)
 	for id, r := range g.routers {
-		if p.routers[id] == nil {
-			close(r.in)
-			delete(g.routers, id)
+		if was, is := old.routers[id], p.routers[id]; was != nil && (is == nil || sender(is.Address) != sender(was.Address)) {
+			r.leave(old, now)
 		}
 	}
 	for id, m := range p.routers {
-		if g.routers[id] != nil {
+		r := g.routers[id]
+		if r != nil && !r.gone {
 			continue
 		}
-		r := g.newRouter(id, now/minute)
-		g.loadRouter(r)
-		if list := g.senders.accept(sender(m.Address)); len(list) > 0 && len(r.decoder.Templates.List()) == 0 {
-			r.decoder.Templates.Load(list)
+		// What the box said while it waited in the list is newer than all that flo kept.
+		fresh := g.senders.accept(sender(m.Address))
+		if r != nil {
+			r.enter(now)
+			r.in.put(&queued{renew: &renewal{fresh}})
+			continue
 		}
-		g.routers[id] = r
-		g.workers.Add(1)
-		go r.work()
+		r = g.newRouter(id, now)
+		g.loadRouter(r, sender(m.Address))
+		if len(fresh) > 0 {
+			r.decoder.Templates.Load(fresh)
+			r.decoder.Templates.Dirty = true
+		}
+		g.start(r)
 	}
+	g.loadGone()
+	g.used = true
+}
+
+func (g *Group) start(r *Router) {
+	g.routers[r.id] = r
+	g.workers.Add(1)
+	go r.work()
+}
+
+// bury ends the work for routers that are gone, once their minutes cannot change any more.
+func (g *Group) bury() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for id, r := range g.routers {
+		if !g.closed && r.over() {
+			r.in.close()
+			delete(g.routers, id)
+		}
+	}
+}
+
+// nameOf gives the name of a router for a message.
+func (g *Group) nameOf(id uint32) string {
+	if r := g.plan.Load().routers[id]; r != nil {
+		return r.Name
+	}
+	return "that was taken out"
 }
 
 // Receive takes one packet as it arrived. The packet is copied.
@@ -124,33 +163,64 @@ func (g *Group) Receive(d capture.Datagram) {
 	from := sender(d.From.Addr())
 	at := d.At.UnixMilli()
 	p := g.plan.Load()
-	id, known := p.senders[from]
+	_, known := p.senders[from]
 	if g.traffic != nil {
 		g.receiving.Lock()
 		defer g.receiving.Unlock()
 		at = g.trafficTime(d.Data, known)
 	}
 	if !known {
-		g.senders.see(from, d.Data, at, p.ignored[from])
+		g.unknown(from, d.Data, at, p.ignored[from])
 		return
 	}
 	if m := at / minute; m < g.begin.Load() && time.Since(g.opened) < heldFor {
 		g.beginAt(m)
 	}
-	q := g.budget.take(d.Data, at)
+	q := g.budget.take(d.Data, at, d.From.Port())
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	r := g.routers[id]
+	r := g.routers[g.plan.Load().senders[from]] // the settings can have changed since
 	if r == nil || g.closed {
 		g.budget.give(q)
 		return
 	}
-	select {
-	case r.in <- q:
-	default: // the sequence numbers will show the loss
+	if !r.in.put(q) { // the sequence numbers will show the loss
 		g.budget.give(q)
-		g.fault(faultQueue, "a router sends faster than flo can read it, and packets of it are dropped: "+p.routers[id].Name)
+		g.fault(faultQueue, "a router sends faster than flo can read it, and packets of it are dropped: "+g.nameOf(r.id))
 	}
+}
+
+// unknown takes a packet of a sender that is not registered.
+func (g *Group) unknown(from netip.Addr, b []byte, at int64, hidden bool) {
+	switch version, full := g.senders.see(from, b, at, hidden); {
+	case full:
+		g.fault(faultSenders, "the list of senders that wait is full, so new routers are missing from it: raise collector.waiting_senders, or ignore the senders that do not belong here")
+	case version != 0:
+		g.strange(from.String(), version)
+	}
+}
+
+// strange reports a sender that uses another format.
+func (g *Group) strange(who string, version uint16) {
+	if version == 5 {
+		g.fault(faultFormat, who+" sends NetFlow version 5, which flo does not read: set it to version 9 or to IPFIX")
+		return
+	}
+	g.fault(faultFormat, who+" sends packets that are neither NetFlow version 9 nor IPFIX: look at what it exports")
+}
+
+// addWaited counts flows that could be read only after their template came.
+func (g *Group) addWaited(flows []model.Record) {
+	for i := range flows {
+		g.waited.packets.Add(flows[i].Packets)
+		g.waited.bytes.Add(flows[i].Bytes)
+	}
+	g.waited.flows.Add(uint64(len(flows)))
+}
+
+// Waited gives all flows that came before their template. A program that does not wait for it lacks them.
+func (g *Group) Waited() model.Amount {
+	return model.Amount{Flows: g.waited.flows.Load(), Packets: g.waited.packets.Load(), Bytes: g.waited.bytes.Load()}
 }
 
 // trafficTime moves the clock of a test to the export time of a packet. Before a new minute begins, the minute before is
@@ -170,7 +240,7 @@ func (g *Group) trafficTime(b []byte, known bool) int64 {
 			g.mu.RLock()
 			for _, r := range g.routers {
 				r.mu.Lock()
-				r.since = max(r.since, g.started)
+				r.since = max(r.since, g.started*minute)
 				r.mu.Unlock()
 			}
 			g.mu.RUnlock()
@@ -203,7 +273,7 @@ func (g *Group) Close() error {
 	}
 	g.closed = true
 	for _, r := range g.routers {
-		close(r.in)
+		r.in.close()
 	}
 	g.mu.Unlock()
 	g.workers.Wait()

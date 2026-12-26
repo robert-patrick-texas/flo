@@ -34,6 +34,7 @@ type Template struct {
 	least   int  // bytes of its shortest record
 	flow    bool // it has both addresses
 	leaving bool // it counts only what leaves the router
+	refused bool
 }
 
 // prepare works out what every record needs. It says whether the template is one that flo accepts.
@@ -89,7 +90,11 @@ func (s *Store) add(t *Template, at int64) (change *Change, isNew bool) {
 	}
 	if !t.prepare() || (old == nil && len(s.m) >= limit) {
 		s.Refused++
-		delete(s.m, t.Key) // the router uses the new form now, so the old one would read its data wrong
+		t.refused = true
+		if old != nil {
+			delete(s.m, t.Key) // the router uses the new form now, so the old one would read its data wrong
+			s.Dirty = true
+		}
 		return nil, false
 	}
 	if old != nil && old.Options == t.Options && slices.Equal(old.Scopes, t.Scopes) && slices.Equal(old.Fields, t.Fields) {

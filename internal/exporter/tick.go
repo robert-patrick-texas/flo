@@ -23,10 +23,16 @@ type round struct {
 	minute, begin int64
 	window        []int64
 	plan          *plan
-	rows          map[int64][]model.RouterMinute // of the window, sorted by router
-	from          map[int64]map[uint32]bool      // sites that records came from
+	rows          map[int64][]routerRows    // of the window, sorted by router
+	from          map[int64]map[uint32]bool // sites that records came from
 	tens          [6]uint32
 	health        model.Health
+}
+
+// routerRows are the rows of one router in one minute, one for each domain, and what it was in that minute.
+type routerRows struct {
+	part
+	rows []model.RouterMinute
 }
 
 // Tick sends the measures of each minute that is over. Call it every second. With the clock of the traffic, Receive
@@ -58,32 +64,33 @@ func (g *Group) Tick() {
 			g.minute(m, g.begin.Load())
 		}
 		g.done = closed
+		g.bury()
 	}
 	g.send()
 }
 
 func (g *Group) minute(m, begin int64) {
-	t := &round{minute: m, begin: begin, plan: g.plan.Load(), rows: map[int64][]model.RouterMinute{}, from: map[int64]map[uint32]bool{}}
+	t := &round{minute: m, begin: begin, plan: g.plan.Load(), rows: map[int64][]routerRows{}, from: map[int64]map[uint32]bool{}}
 	for w := max(begin, m-kept+1); w <= m; w++ {
 		t.window = append(t.window, w)
 		t.from[w] = map[uint32]bool{}
 	}
 	for _, r := range g.sorted() {
-		if site := t.plan.routers[r.id]; site != nil {
-			r.mu.Lock()
-			r.collect(t, site.Site)
-			r.mu.Unlock()
-		}
+		r.mu.Lock()
+		r.collect(t)
+		r.mu.Unlock()
 	}
 	g.cover(t)
 	c := &t.health.Collector
 	c.Time, c.Settings, c.Peak10s = m*60, t.plan.version, slices.Max(t.tens[:])
-	for i := range t.rows[m] {
-		row := &t.rows[m][i]
-		c.Packets += row.Packets
-		c.Records += row.Records
-		c.Broken += row.Broken
-		c.NotStored += row.NotStored
+	for _, r := range t.rows[m] {
+		for i := range r.rows {
+			row := &r.rows[i]
+			c.Packets += row.Packets
+			c.Records += row.Records
+			c.Broken += row.Broken
+			c.NotStored += row.NotStored
+		}
 	}
 	t.health.Senders, c.Unknown = g.senders.minute(m)
 	if g.Collector != nil {
@@ -107,8 +114,11 @@ func (g *Group) send() {
 }
 
 // collect adds the measures of one router.
-func (r *Router) collect(t *round, site uint32) {
+func (r *Router) collect(t *round) {
 	now := (t.minute + 1) * minute
+	if !r.gone {
+		r.mark(t.plan, t.window[0], t.minute)
+	}
 	ids := make([]uint32, 0, len(r.domains))
 	for id := range r.domains {
 		ids = append(ids, id)
@@ -116,43 +126,52 @@ func (r *Router) collect(t *round, site uint32) {
 	slices.Sort(ids)
 	reporting, known, sampling := false, false, uint32(0)
 	for _, d := range r.domains {
+		if d.expire() {
+			_, changed := d.highest()
+			d.News = d.News || changed
+		}
 		sampling = max(sampling, d.Sampling)
 	}
 	for _, w := range t.window {
-		if w < r.since {
+		x, there := r.parts[w]
+		if !there {
 			continue
 		}
-		unmetered, any := r.ports.unmetered(w, now), false
+		if r.ports.unmetered(w, now) {
+			r.unmetered[w] = true
+		}
+		mine := routerRows{part: x}
 		for _, id := range ids {
 			d := r.domains[id]
 			if w < d.First/minute {
 				continue
 			}
-			any = true
 			row := d.row(w, t.minute, t.begin)
-			row.Router, row.Site, row.Unmetered = r.id, site, unmetered
+			row.Router, row.Site, row.Unmetered = r.id, x.Site, r.unmetered[w]
 			if row.Sampling == 0 {
 				row.Sampling = sampling // some routers say it in one domain for all of them
 			}
 			known = known || w == t.minute
 			reporting = reporting || (w == t.minute && row.Reporting)
-			t.add(row, &d.sent)
+			t.add(&mine, row, &d.sent)
 		}
-		if !any { // accepted, and it never sent
-			t.add(model.RouterMinute{Time: w * 60, Router: r.id, Site: site}, &r.sent)
+		if len(mine.rows) == 0 { // accepted, and it never sent
+			t.add(&mine, model.RouterMinute{Time: w * 60, Router: r.id, Site: x.Site}, &r.sent)
 		}
+		t.rows[w] = append(t.rows[w], mine)
 		for s := range r.from[w] {
 			t.from[w][s] = true
 		}
 	}
+	_, there := r.parts[t.minute]
 	for _, id := range ids {
 		d := r.domains[id]
-		if c := d.Minutes[t.minute]; c != nil {
+		if c := d.Minutes[t.minute]; c != nil && there {
 			for i, n := range c.Tens {
 				t.tens[i] += n
 			}
 		}
-		if d.News || t.minute-d.Told >= stateEvery {
+		if there && decode.Reads(d.Version) && (d.News || t.minute-d.Told >= stateEvery) {
 			t.health.States = append(t.health.States, r.state(d))
 			d.times.next()
 			d.News, d.Told = false, t.minute
@@ -166,9 +185,9 @@ func (r *Router) collect(t *round, site uint32) {
 }
 
 // add keeps a row, and sends it when it differs from what was sent before.
-func (t *round) add(row model.RouterMinute, sent *map[int64]model.RouterMinute) {
+func (t *round) add(to *routerRows, row model.RouterMinute, sent *map[int64]model.RouterMinute) {
 	m := row.Time / 60
-	t.rows[m] = append(t.rows[m], row)
+	to.rows = append(to.rows, row)
 	if *sent == nil {
 		*sent = map[int64]model.RouterMinute{}
 	}
@@ -217,6 +236,8 @@ func (r *Router) forget(m int64) {
 	}
 	drop(r.sent, oldest)
 	drop(r.from, oldest)
+	drop(r.parts, oldest)
+	drop(r.unmetered, oldest)
 }
 
 func drop[V any](m map[int64]V, oldest int64) {
@@ -232,6 +253,10 @@ func (r *Router) state(d *domain) model.RouterState {
 	s := model.RouterState{Router: r.id, Domain: d.ID, Format: decode.FormatName(d.Version), First: time.UnixMilli(d.First).UTC(), Last: time.UnixMilli(d.Last).UTC(),
 		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, Options: append([]string{}, d.Options...)}
 	s.ActiveMs, s.IdleMs = d.times.seen()
+	if d.times.rounds < 2 { // flod has just started, and has not seen enough yet: the values from before hold
+		s.ActiveMs, s.IdleMs = cmp.Or(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])
+	}
+	d.Timeouts = [2]int64{s.ActiveMs, s.IdleMs}
 	var mine []*decode.Template
 	every := int64(math.MaxInt64)
 	for _, t := range r.decoder.Templates.List() {

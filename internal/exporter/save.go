@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 
@@ -31,11 +32,16 @@ type savedGroup struct {
 }
 
 type savedRouter struct {
-	Since   int64                     `json:"since"`
+	Since   int64                     `json:"since_ms"`
+	Address netip.Addr                `json:"address"`
+	Gone    bool                      `json:"gone"`
+	Parts   map[int64]part            `json:"parts"`
 	Silent  bool                      `json:"silent"`
 	Domains []*domain                 `json:"domains"`
 	From    map[int64]map[uint32]bool `json:"from"`
 	Events  []model.RouterEvent       `json:"events"` // of the open minute
+	Uses    map[uint32]*use           `json:"uses"`   // ports.uses
+	Missed  map[int64]bool            `json:"unmetered"`
 }
 
 // savedTemplates is the file of one router.
@@ -102,8 +108,9 @@ func (g *Group) states() []routerState {
 			out = append(out, r.marshal())
 			continue
 		}
-		r.in <- &queued{save: answers}
-		asked++
+		if r.in.put(&queued{save: answers}) {
+			asked++
+		}
 	}
 	g.mu.RUnlock()
 	for range asked {
@@ -130,7 +137,10 @@ func (r *Router) marshal() (out routerState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out.Router = r
-	s := savedRouter{Since: r.since, Silent: r.silent, From: r.from, Events: r.events}
+	s := savedRouter{Since: r.since, Gone: r.gone, Parts: r.parts, Silent: r.silent, From: r.from, Events: r.events, Uses: r.ports.uses, Missed: r.unmetered}
+	if m := r.group.plan.Load().routers[r.id]; m != nil {
+		s.Address = sender(m.Address)
+	}
 	for _, d := range r.domains {
 		s.Domains = append(s.Domains, d)
 	}
@@ -162,22 +172,20 @@ func (g *Group) loadCounters() {
 	}
 }
 
-// loadRouter puts back what was saved of a router.
-func (g *Group) loadRouter(r *Router) {
-	if s, ok := g.before.Routers[r.id]; ok {
-		r.since, r.silent, r.events = s.Since, s.Silent, s.Events
-		if s.From != nil {
-			r.from = s.From
+// loadRouter puts back what was saved of a router. The templates hold only for the box that sent before: a router that
+// was not registered then, or had another address, may have others now.
+func (g *Group) loadRouter(r *Router, address netip.Addr) {
+	s, had := g.before.Routers[r.id]
+	same := had && !s.Gone && (s.Address == address || !s.Address.IsValid())
+	if had {
+		since := r.since
+		g.restore(r, &s)
+		if !same {
+			r.since, r.gone = since, false
+			r.again(nil)
 		}
-		for _, d := range s.Domains {
-			if d != nil {
-				d.News = true
-				r.domains[d.ID] = d
-			}
-		}
-		delete(g.before.Routers, r.id)
 	}
-	if g.Directory == "" {
+	if g.Directory == "" || g.used || (!same && g.before.Routers != nil) {
 		return
 	}
 	var t savedTemplates
@@ -187,6 +195,45 @@ func (g *Group) loadRouter(r *Router) {
 	}
 	r.decoder.Templates.Load(t.Templates)
 	r.decoder.Names = t.Names
+}
+
+// loadGone puts back the routers that the settings no longer have. Their last minutes still count.
+func (g *Group) loadGone() {
+	for id, s := range g.before.Routers {
+		r := g.newRouter(id, 0)
+		g.restore(r, &s)
+		if !s.Gone { // it was taken out while flod was down
+			last := int64(0)
+			for m := range r.parts {
+				last = max(last, m)
+			}
+			for m := last + 1; last > 0 && m <= g.before.Minute; m++ {
+				r.parts[m] = part{Site: r.parts[last].Site}
+			}
+			r.gone = true
+		}
+		g.start(r)
+	}
+}
+
+func (g *Group) restore(r *Router, s *savedRouter) {
+	r.since, r.gone, r.silent, r.events, r.ports.uses = s.Since, s.Gone, s.Silent, s.Events, s.Uses
+	if s.Parts != nil {
+		r.parts = s.Parts
+	}
+	if s.From != nil {
+		r.from = s.From
+	}
+	if s.Missed != nil {
+		r.unmetered = s.Missed
+	}
+	for _, d := range s.Domains {
+		if d != nil {
+			d.News = true
+			r.domains[d.ID] = d
+		}
+	}
+	delete(g.before.Routers, r.id)
 }
 
 func load(path string, into any) error {

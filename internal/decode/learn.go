@@ -44,8 +44,9 @@ type Interface struct {
 
 // Sampler takes one packet in Rate.
 type Sampler struct {
-	ID   uint64
-	Rate uint32
+	Interface uint32 // 0: the router did not say one
+	ID        uint64
+	Rate      uint32
 }
 
 func (l *Learned) kind(k string) {
@@ -103,7 +104,7 @@ func (d *Decoder) learn(p *Packet, rec *nf.OptionsDataRecord) {
 	}
 	if o.rate > 0 {
 		p.Learned.kind(OptionSampling)
-		p.Learned.Samplers = append(p.Learned.Samplers, Sampler{ID: o.sampler, Rate: uint32(min((o.rate+o.space)/o.rateBase(), 1<<31))})
+		p.Learned.Samplers = append(p.Learned.Samplers, Sampler{Interface: uint32(o.iface), ID: o.sampler, Rate: uint32(min((o.rate+o.space)/o.rateBase(), 1<<31))})
 	}
 }
 
@@ -139,6 +140,7 @@ func (d *Decoder) optionField(p *Packet, o *option, f *nf.DataField) {
 		o.space = num(b)
 	case bootTime:
 		d.Names.boot(p.Domain, int64(num(b)))
+		p.Booted = true
 	}
 }
 
@@ -150,6 +152,14 @@ func (n *Names) app(id uint64, name string) {
 		return
 	}
 	n.Apps[id], n.Dirty = name, true
+}
+
+// Forget drops the start time of a domain: the router started again.
+func (n *Names) Forget(domain uint32) {
+	if _, had := n.Boot[domain]; had {
+		delete(n.Boot, domain)
+		n.Dirty = true
+	}
 }
 
 func (n *Names) boot(domain uint32, ms int64) {

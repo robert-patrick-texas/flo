@@ -23,6 +23,7 @@ type counts struct {
 	Records     uint64    `json:"records,omitempty"`
 	LostPackets uint64    `json:"lost_packets,omitempty"`
 	LostRecords uint64    `json:"lost_records,omitempty"`
+	Unpriced    uint64    `json:"unpriced,omitempty"` // of LostPackets, in NetFlow v9: nobody knows yet how many records a packet has
 	Copies      uint64    `json:"copies,omitempty"`
 	Late        uint64    `json:"late,omitempty"`
 	NoTemplate  uint64    `json:"no_template,omitempty"`
@@ -38,30 +39,38 @@ type counts struct {
 
 // domain is one observation domain of a router, such as a line card.
 type domain struct {
-	ID       uint32            `json:"id"`
-	Version  uint16            `json:"version"`
-	First    int64             `json:"first"` // ms
-	Last     int64             `json:"last"`
-	Sequence sequence          `json:"sequence"`
-	Size     float64           `json:"size"`  // bytes of a record
-	Pause    float64           `json:"pause"` // ms between two packets
-	Minutes  map[int64]*counts `json:"minutes"`
-	Samplers map[uint64]uint32 `json:"samplers"`
-	Sampling uint32            `json:"sampling"`
-	Egress   bool              `json:"egress"`
-	ClockOff bool              `json:"clock_off"`
-	Clocks   []int64           `json:"clocks"` // of the last packets
-	Options  []string          `json:"options"`
-	Told     int64             `json:"-"` // minute in which its state was last given out
-	News     bool              `json:"-"`
+	ID       uint32             `json:"id"`
+	Version  uint16             `json:"version"`
+	First    int64              `json:"first"` // ms
+	Last     int64              `json:"last"`
+	Streams  []*stream          `json:"streams"`
+	Mean     float64            `json:"mean"`  // records in a packet. 0: not known yet
+	Size     float64            `json:"size"`  // bytes of a record
+	Pause    float64            `json:"pause"` // ms between two packets
+	Minutes  map[int64]*counts  `json:"minutes"`
+	Samplers map[string]sampler `json:"samplers"`
+	Sampling uint32             `json:"sampling"`
+	Egress   bool               `json:"egress"`
+	ClockOff bool               `json:"clock_off"`
+	Clocks   []int64            `json:"clocks"` // of the last packets
+	Options  []string           `json:"options"`
+	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
+	Told     int64              `json:"-"`        // minute in which its state was last given out
+	News     bool               `json:"-"`
 
 	times timeouts
 	sent  map[int64]model.RouterMinute
-	open  *waiting // IPFIX: the packet before, when it waits
 }
 
 func newDomain(id uint32, version uint16, at int64) *domain {
 	return &domain{ID: id, Version: version, First: at, Last: at, Size: 60, News: true}
+}
+
+// again gives the domain to another box: only what is measured stays.
+func (d *domain) again() *domain {
+	n := newDomain(d.ID, d.Version, d.First)
+	n.Last, n.Minutes, n.sent = d.Last, d.Minutes, d.sent
+	return n
 }
 
 // at gives the measures of the minute that a time in ms falls in.
@@ -91,13 +100,16 @@ func (d *domain) usual(bytes int) uint64 {
 func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
 	records := float64(n)
 	if v9 {
-		records *= d.Sequence.Mean
+		records *= d.Mean
 	}
 	add := func(m int64, share float64, left *[2]uint64) {
 		c := d.at(max(m, oldest) * minute)
 		p, r := min(left[0], uint64(math.Round(float64(n)*share))), min(left[1], uint64(math.Round(records*share)))
 		if v9 {
 			c.LostPackets += p
+			if d.Mean == 0 {
+				c.Unpriced += p
+			}
 		}
 		c.LostRecords += r
 		left[0], left[1] = left[0]-p, left[1]-r
@@ -118,16 +130,38 @@ func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
 	add(from/minute+1, 1, &left) // what the rounding left: the first minute of the silence
 }
 
-// unlose takes back what a late packet brought.
-func (d *domain) unlose(v verdict, v9 bool) {
-	c := d.Minutes[v.hole.minute]
-	if c == nil {
+// unlose takes back what a late packet brought. In NetFlow v9 it takes the same part of the records as of the packets: so
+// nothing is left when no packet is missing.
+func (d *domain) unlose(n uint32, m int64, v9 bool) {
+	c := d.Minutes[m]
+	if c == nil || n == 0 {
 		return
 	}
-	if v9 {
-		c.LostPackets -= min(c.LostPackets, uint64(v.filled))
+	if !v9 {
+		c.LostRecords -= min(c.LostRecords, uint64(n))
+		return
 	}
-	c.LostRecords -= min(c.LostRecords, uint64(math.Round(float64(v.filled)*v.hole.each)))
+	if back := min(c.LostPackets, uint64(n)); back > 0 {
+		c.LostRecords -= uint64(math.Round(float64(c.LostRecords) * float64(back) / float64(c.LostPackets)))
+		c.LostPackets -= back
+		c.Unpriced -= min(c.Unpriced, back)
+	}
+}
+
+// count adds a packet to the usual number of records. The first one also says what the packets before it had that were
+// lost while flo could read none.
+func (d *domain) count(records int) {
+	if d.Mean > 0 {
+		d.Mean += (float64(records) - d.Mean) / 64
+		return
+	}
+	if d.Mean = float64(records); records == 0 {
+		return
+	}
+	for _, c := range d.Minutes {
+		c.LostRecords += uint64(math.Round(float64(c.Unpriced) * d.Mean))
+		c.Unpriced = 0
+	}
 }
 
 // measureClock keeps how far the router's clock is behind, from the last 5 packets. The middle one counts, so that one
@@ -147,24 +181,6 @@ func (d *domain) clock() int64 {
 	s := slices.Clone(d.Clocks)
 	slices.Sort(s)
 	return s[(len(s)-1)/2]
-}
-
-// sampler takes in what a router says about sampling, and gives the new rate when it changed.
-func (d *domain) sampler(id uint64, rate uint32) (uint32, bool) {
-	if d.Samplers == nil {
-		d.Samplers = map[uint64]uint32{}
-	}
-	if _, had := d.Samplers[id]; !had && len(d.Samplers) >= 64 {
-		return 0, false
-	}
-	d.Samplers[id] = rate
-	highest := uint32(0)
-	for _, r := range d.Samplers {
-		highest = max(highest, r)
-	}
-	changed := highest != d.Sampling
-	d.Sampling = highest
-	return highest, changed
 }
 
 // reporting says whether the domain was there in a minute. closed is the newest full minute, and begin the first one that

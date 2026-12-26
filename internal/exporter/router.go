@@ -3,7 +3,6 @@ package exporter
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sync"
 	"time"
 
@@ -12,31 +11,32 @@ import (
 )
 
 const (
-	queueLength = 4096 // packets that wait for the worker of one router
-	batchFlows  = 2000 // a batch goes when it has so many. The last packet can bring more
-	mostFlows   = 5000 // in one Put. Data that waited for its template comes all at once
-	batchTime   = 200 * time.Millisecond
-	maxDomains  = 64
-	maxEvents   = 200  // of one router, between two minutes
-	maxNames    = 4096 // interfaces of one router
+	batchFlows = 2000 // a batch goes when it has so many. The last packet can bring more
+	mostFlows  = 5000 // in one Put. Data that waited for its template comes all at once
+	batchTime  = 200 * time.Millisecond
+	maxDomains = 64
+	maxEvents  = 200  // of one router, between two minutes
+	maxNames   = 4096 // interfaces of one router
 )
 
 // Router is the work for one router. One goroutine reads all its packets, so its templates and its data stay together.
 type Router struct {
 	id    uint32
-	since int64 // the first minute in which it was accepted
-	in    chan *queued
+	in    *queue
 	group *Group
 
-	mu         sync.Mutex // for all below, but batch
+	mu sync.Mutex // for all below, but batch
+	membership
 	decoder    decode.Decoder
 	packet     decode.Packet
 	domains    map[uint32]*domain
 	copies     copies
 	waits      []*waiting
-	waitBytes  int
+	waitBytes  int                       // with what each packet and set costs
 	from       map[int64]map[uint32]bool // by minute: the sites that records came from
 	ports      ports
+	unmetered  map[int64]bool  // minutes in which traffic left that nothing counted. That stays so, whatever comes later
+	useless    map[uint16]bool // templates that were reported as of no use
 	interfaces map[uint32]decode.Interface
 	news       []model.RouterInterface
 	events     []model.RouterEvent
@@ -53,9 +53,11 @@ type tally struct {
 	flows  int
 }
 
+// newRouter makes a router that is accepted from a time in ms on.
 func (g *Group) newRouter(id uint32, since int64) *Router {
-	return &Router{id: id, since: since, in: make(chan *queued, queueLength), group: g, domains: map[uint32]*domain{}, copies: newCopies(),
-		from: map[int64]map[uint32]bool{}, interfaces: map[uint32]decode.Interface{}, batch: make([]model.Flow, 0, batchFlows)}
+	return &Router{id: id, membership: membership{since: since, parts: map[int64]part{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
+		copies: newCopies(), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
+		batch: make([]model.Flow, 0, batchFlows)}
 }
 
 // work reads packets until the queue is closed. Flows go on in batches: when one is full, or after a short time.
@@ -63,31 +65,45 @@ func (r *Router) work() {
 	defer r.group.workers.Done()
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
+	var list []*queued
 	for {
 		select {
-		case q, ok := <-r.in:
-			if !ok {
+		case <-r.in.more:
+			var end bool
+			list, end = r.in.take(list)
+			for _, q := range list {
+				r.handle(q, timer)
+			}
+			if end {
 				r.store()
 				return
 			}
-			if q.save != nil {
-				r.store() // first: what the state counts as read must live through a kill
-				q.save <- r.marshal()
-				continue
-			}
-			before := len(r.batch)
-			r.read(q.data, q.at)
-			if before == 0 && len(r.batch) > 0 {
-				timer.Reset(batchTime)
-			}
-			if len(r.batch) >= batchFlows {
-				r.store()
-			}
-			r.group.budget.give(q)
 		case <-timer.C:
 			r.store()
 		}
 	}
+}
+
+func (r *Router) handle(q *queued, timer *time.Timer) {
+	switch {
+	case q.save != nil:
+		r.store() // first: what the state counts as read must live through a kill
+		q.save <- r.marshal()
+		return
+	case q.renew != nil:
+		r.again(q.renew.templates)
+		return
+	}
+	before := len(r.batch)
+	r.read(q)
+	if before == 0 && len(r.batch) > 0 {
+		timer.Reset(batchTime)
+	}
+	if len(r.batch) >= batchFlows {
+		r.store()
+	}
+	r.in.done(q)
+	r.group.budget.give(q)
 }
 
 // store hands the batch to the spool. What it does not take is given up and counted.
@@ -120,44 +136,53 @@ func (r *Router) refused(from, to int) {
 	}
 }
 
-// read takes one packet that came at a time in ms.
-func (r *Router) read(b []byte, at int64) {
+// read takes one packet.
+func (r *Router) read(q *queued) {
+	b, at := q.data, q.at
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	h, _, err := decode.ReadHeader(b)
-	d := r.domain(&h, at, err != nil)
+	d, own := r.domain(&h, at, err != nil)
 	c := d.at(at)
 	c.Seen = true
 	if err != nil {
 		c.Broken += d.usual(len(b))
+		r.group.strange(r.group.nameOf(r.id), h.Version)
 		return
 	}
 	if r.copies.seen(b) {
 		c.Copies++
 		return
 	}
-	idle := at - d.Last
-	before := d.Last
 	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
 	p := &r.packet
-	r.sequence(d, c, uint32(p.Records), before, at, idle)
+	s := new(stream)
+	if own {
+		s = d.stream(q.port, &h, at)
+	}
+	order := r.sequence(d, s, c, at)
+	idle := at - d.Last
+	d.quiet(idle)
 	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
 		d.Pause += (float64(idle) - d.Pause) / 16
 	}
 	c.Packets++
 	c.Clock = d.measureClock(at - p.Exported)
 	r.checkClock(d, at)
-	d.Sequence.count(len(p.Flows))
 	if n := len(p.Flows); n > 0 {
 		d.Size += (float64(len(b))/float64(n) - d.Size) / 16
 	}
 	broken := d.usual(p.Broken)
 	c.Broken += broken
-	w, bytes := r.hold(d, at)
+	w, bytes := r.hold(d, s, at)
+	if w == nil {
+		d.count(len(p.Flows))
+	}
 	if p.Version == decode.IPFIX && (broken > 0 || w != nil) {
-		d.open, d.Sequence.broken = w, uint32(broken)
-		if w != nil {
-			d.Sequence.waits, d.Sequence.most = uint32(w.records), uint32(broken)+uint32(bytes/8)
+		if order != late {
+			s.note(w, broken, bytes)
+		} else if w != nil {
+			w.late = true
 		}
 	}
 	r.learn(d, at)
@@ -170,42 +195,65 @@ func (r *Router) read(b []byte, at int64) {
 }
 
 // domain finds the domain of a packet. A sender could name thousands of them: what is too much goes to the first one.
-func (r *Router) domain(h *decode.Header, at int64, broken bool) *domain {
+// own is false then: its numbers have nothing to do with those of that domain, so nobody knows what is lost.
+func (r *Router) domain(h *decode.Header, at int64, broken bool) (d *domain, own bool) {
 	if d := r.domains[h.Domain]; d != nil && !broken {
 		if d.Version != h.Version {
-			d.Version, d.News, d.Sequence = h.Version, true, sequence{}
+			d.Version, d.News, d.Streams, d.Mean = h.Version, true, nil, 0
 		}
-		return d
+		return d, true
 	}
 	if len(r.domains) > 0 && (broken || len(r.domains) >= maxDomains) {
 		first := uint32(1<<32 - 1)
 		for id := range r.domains {
 			first = min(first, id)
 		}
-		return r.domains[first]
+		if !broken {
+			r.group.fault(faultDomains, fmt.Sprintf("the router %s sends from more than %d source IDs (observation domains): flo counts the flows of all, and does not see what is lost from the others", r.group.nameOf(r.id), maxDomains))
+		}
+		return r.domains[first], false
 	}
-	d := newDomain(h.Domain, h.Version, at)
+	d = newDomain(h.Domain, h.Version, at)
 	r.domains[h.Domain] = d
-	return d
+	return d, true
 }
 
-func (r *Router) sequence(d *domain, c *counts, records uint32, before, at, idle int64) {
+// sequence gives the packet just read to the count of its stream, and books what is missing before it.
+func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 	v9 := d.Version == decode.V9
-	v := d.Sequence.see(&r.packet.Header, records, idle, at/minute)
-	if v.exact && d.open != nil {
-		d.open.correct(uint64(v.waited))
+	v := s.see(&r.packet.Header, uint32(r.packet.Records), at-s.Last, at/minute)
+	if v.exact && s.open != nil {
+		s.open.correct(v, at)
 	}
-	if v.order != late {
-		d.open = nil
+	if v.order == inOrder || v.order == restarted {
+		s.open = nil
 	}
 	switch {
 	case v.order == late:
 		c.Late++
-		d.unlose(v, v9)
+		d.unlose(v.filled, v.minute, v9)
 	case v.order == restarted:
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
+		r.forgetBoot(d)
 	case v.lost > 0:
-		d.lose(before, at, v.lost, v9, max(at/minute-kept+1, d.First/minute))
+		d.lose(s.Last, at, v.lost, v9, max(at/minute-kept+1, d.First/minute))
+	}
+	s.Last = max(s.Last, at)
+	return v.order
+}
+
+// forgetBoot drops the time at which the router started, after it started again. Until the router says the new one, the
+// times of its flows are not known: the old one would put them hours into the past.
+func (r *Router) forgetBoot(d *domain) {
+	p := &r.packet
+	if p.Booted {
+		return // this packet said the new one
+	}
+	r.decoder.Names.Forget(d.ID)
+	if p.ByBoot {
+		for i := range p.Flows {
+			p.Flows[i].Start, p.Flows[i].End = 0, 0
+		}
 	}
 }
 
@@ -272,61 +320,4 @@ func (r *Router) port(d *domain, index uint32, at int64) {
 		return
 	}
 	r.event(d, at, model.EventNewIndex, fmt.Sprintf("Flows name interface %d, and the settings do not have it. What arrives there is not counted until it has a role.", index))
-}
-
-// learn takes in templates and option data.
-func (r *Router) learn(d *domain, at int64) {
-	p := &r.packet
-	d.News = d.News || p.News
-	for _, c := range p.Changes {
-		r.event(d, at, model.EventTemplate, describe(c))
-	}
-	for _, k := range p.Learned.Kinds {
-		if !slices.Contains(d.Options, k) {
-			d.Options, d.News = append(d.Options, k), true
-			slices.Sort(d.Options)
-		}
-	}
-	for _, i := range p.Learned.Interfaces {
-		if old, had := r.interfaces[i.Index]; old == i || (!had && len(r.interfaces) >= maxNames) {
-			continue
-		}
-		r.interfaces[i.Index] = i
-		if len(r.news) < 2*maxNames {
-			r.news = append(r.news, model.RouterInterface{Time: at / 1000, Router: r.id, Index: i.Index, Name: i.Name, Description: i.Description})
-		}
-	}
-	samplers := p.Learned.Samplers
-	if p.Rate > 0 {
-		samplers = append(samplers, decode.Sampler{ID: 1<<64 - 1, Rate: p.Rate}) // what the flow records say
-	}
-	for _, s := range samplers {
-		if rate, changed := d.sampler(s.ID, s.Rate); changed {
-			d.News = true
-			if rate > 1 {
-				r.event(d, at, model.EventSampled, fmt.Sprintf("The router reports one packet in %d. Every total that it touches is incomplete: turn sampling off.", rate))
-			}
-		}
-	}
-}
-
-func (r *Router) event(d *domain, at int64, kind model.EventKind, detail string) {
-	if len(r.events) < maxEvents {
-		r.events = append(r.events, model.RouterEvent{Time: at / 1000, Router: r.id, Domain: d.ID, Kind: kind, Detail: detail})
-	}
-}
-
-// checkClock reports a clock that is wrong by more than flo lets pass, once.
-func (r *Router) checkClock(d *domain, at int64) {
-	const wrong = 60_000 // as in model.Record.ShiftFor
-	ms := d.clock()
-	off := ms > wrong || ms < -wrong
-	if off && !d.ClockOff {
-		word, by := "behind", time.Duration(ms)*time.Millisecond
-		if ms < 0 {
-			word, by = "ahead", -by
-		}
-		r.event(d, at, model.EventClock, fmt.Sprintf("The clock of the router is %s %s. flo corrects the times of its flows: set NTP on the router.", by.Round(time.Second), word))
-	}
-	d.ClockOff = off
 }

@@ -11,6 +11,7 @@ import (
 type plan struct {
 	version uint32
 	sites   []model.Site
+	kinds   map[uint32]model.SiteKind // by site
 	routers map[uint32]*model.Router
 	senders map[netip.Addr]uint32 // the router that sends from an address
 	ignored map[netip.Addr]bool
@@ -21,13 +22,16 @@ type plan struct {
 func sender(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
 
 func newPlan(s *model.Settings) *plan {
-	p := &plan{version: s.Version, sites: s.Sites, routers: map[uint32]*model.Router{}, senders: map[netip.Addr]uint32{}, ignored: map[netip.Addr]bool{},
+	p := &plan{version: s.Version, sites: s.Sites, kinds: map[uint32]model.SiteKind{}, routers: map[uint32]*model.Router{}, senders: map[netip.Addr]uint32{}, ignored: map[netip.Addr]bool{},
 		periods: map[uint32]map[uint32][]model.IndexPeriod{}, entries: map[uint32][]*model.Interface{}}
 	for i := range s.Routers {
 		if r := &s.Routers[i]; !r.Retired {
 			p.routers[r.ID], p.senders[sender(r.Address)] = r, r.ID
 			p.periods[r.ID] = map[uint32][]model.IndexPeriod{}
 		}
+	}
+	for _, x := range s.Sites {
+		p.kinds[x.ID] = x.Kind
 	}
 	for _, a := range s.Ignored {
 		p.ignored[sender(a)] = true

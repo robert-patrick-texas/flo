@@ -45,26 +45,17 @@ func (s share) row(k coverageKey) model.CoverageMinute {
 // cover works out the coverage of each site for the minutes of a round (model.CoverageMinute has the rules), and sends
 // what differs from before.
 func (g *Group) cover(t *round) {
-	kinds := map[uint32]model.SiteKind{}
-	for _, s := range t.plan.sites {
-		kinds[s.ID] = s.Kind
-	}
 	for _, m := range t.window {
 		out, in := map[uint32]share{}, share{}
-		for rows := t.rows[m]; len(rows) > 0; {
-			n := 1
-			for n < len(rows) && rows[n].Router == rows[0].Router {
-				n++
+		for _, r := range t.rows[m] {
+			if r.Out {
+				s := out[r.Site]
+				s.add(r.rows)
+				out[r.Site] = s
 			}
-			if site := rows[0].Site; t.plan.counting(rows[0].Router, m) {
-				s := out[site]
-				s.add(rows[:n])
-				out[site] = s
-				if k := kinds[site]; k == model.DataCenter || k == model.Gateway {
-					in.add(rows[:n])
-				}
+			if r.In {
+				in.add(r.rows)
 			}
-			rows = rows[n:]
 		}
 		for _, s := range t.plan.sites {
 			if s.ID < model.FirstNumber {

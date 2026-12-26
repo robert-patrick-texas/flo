@@ -77,6 +77,7 @@ func TestFieldsThatNeedCare(t *testing.T) {
 		return field{wire.Field{ID: id, Length: uint16(len(value))}, value}
 	}
 	long := append([]byte{255, 1, 44}, make([]byte, 300)...)
+	const boot = int64(unix)*1000 - 100_000
 	// A router sends an unknown field, vendor fields, and values of variable length, short and long. All of it is passed over (R-03).
 	r := one(t, true, f(9999, 1, 2, 3), field{wire.Field{ID: 12242, Length: 2, Vendor: 9}, []byte{1, 2}}, field{wire.Field{ID: 82, Length: variable}, []byte{2, 'a', 'b'}},
 		field{wire.Field{ID: 460, Length: variable, Vendor: 9}, long}, f(1, 7))
@@ -100,8 +101,8 @@ func TestFieldsThatNeedCare(t *testing.T) {
 		{"microseconds, as NTP writes them", one(t, true, f(154, wire.U32(nil, 2_208_988_800+unix, 1<<31)...)), func(r model.Record) bool { return r.Start == unix*1000+500 && r.End == r.Start }},
 		{"before the export", one(t, true, f(158, wire.U32(nil, 3_000_000)...), f(159, wire.U32(nil, 1_000_000)...)), func(r model.Record) bool { return r.Start == (unix-3)*1000 && r.End == (unix-1)*1000 }},
 		{"a start and a duration", one(t, true, f(150, wire.U32(nil, unix)...), f(161, 0x27, 0x10)), func(r model.Record) bool { return r.End == (unix+10)*1000 }},
-		{"uptime in IPFIX, with the start of the router", one(t, true, f(22, wire.U32(nil, 1000)...), f(21, wire.U32(nil, 2000)...), f(160, 0, 0, 1, 0, 0, 0, 0, 0)),
-			func(r model.Record) bool { return r.Start == 1<<40+1000 && r.End == 1<<40+2000 }},
+		{"uptime in IPFIX, with the start of the router", one(t, true, f(22, wire.U32(nil, 1000)...), f(21, wire.U32(nil, 2000)...), f(160, wire.U32(nil, uint32(boot>>32), uint32(boot&0xffffffff))...)),
+			func(r model.Record) bool { return r.Start == boot+1000 && r.End == boot+2000 }},
 		{"no time at all", one(t, true, f(1, 1)), func(r model.Record) bool { return r.Start == 0 && r.End == 0 }},
 	} {
 		if !c.check(c.got) {
@@ -152,7 +153,7 @@ func TestOptionData(t *testing.T) {
 	} {
 		d := new(Decoder)
 		p := decodeAll(t, d, packets[0])
-		learned := Learned{Kinds: []string{OptionInterfaces, OptionSampling, OptionApplications}, Interfaces: []Interface{{5, "Te0/0/0", "To the WAN"}}, Samplers: []Sampler{{3, 100}}}
+		learned := Learned{Kinds: []string{OptionInterfaces, OptionSampling, OptionApplications}, Interfaces: []Interface{{5, "Te0/0/0", "To the WAN"}}, Samplers: []Sampler{{ID: 3, Rate: 100}}}
 		if !reflect.DeepEqual(p.Learned, learned) || p.Records != 3 || len(p.Flows) != 0 {
 			t.Errorf("%s: %+v, %d records", name, p.Learned, p.Records)
 		}
@@ -204,5 +205,52 @@ func TestSavedTemplatesReadTheSame(t *testing.T) {
 	}
 	if after.Templates.Dirty || !reflect.DeepEqual(after.Templates.List(), d.Templates.List()) {
 		t.Error("the templates changed on the way")
+	}
+}
+
+// The uptime in a flow record has 32 bits and begins again after 49.7 days. The start of the router comes as option data.
+func TestUptimeInIPFIXAfterItsEnd(t *testing.T) {
+	const now, day = int64(1_798_000_000_000), int64(24 * 3600 * 1000)
+	head := wire.Head{Time: uint32(now / 1000), Sequence: 1}
+	for _, days := range []int64{1, 49, 50, 60, 1000} {
+		boot, d := now-days*day, new(Decoder)
+		up := func(ms int64) uint32 { return uint32(ms - boot) }
+		decodeAll(t, d, wire.IPFIX(head, wire.Set(3, wire.OptionsIPFIX(260, []wire.Field{{ID: 149, Length: 4}}, []wire.Field{{ID: 160, Length: 8}})),
+			wire.Set(260, wire.U32(nil, 0, uint32(uint64(boot)>>32), uint32(boot)))))
+		p := decodeAll(t, d, wire.IPFIX(head, wire.Set(2, wire.Template(256, wire.Field{ID: 8, Length: 4}, wire.Field{ID: 12, Length: 4}, wire.Field{ID: 22, Length: 4}, wire.Field{ID: 21, Length: 4})),
+			wire.Set(256, wire.U32(nil, 0xc0000201, 0xc0000202, up(now-30_000), up(now-1000)))))
+		if r := p.Flows[0]; r.Start != now-30_000 || r.End != now-1000 || !p.ByBoot {
+			t.Errorf("%d days up: the flow ran from %d to %d ms before now", days, now-r.Start, now-r.End)
+		}
+	}
+}
+
+// A host that asks for its address sends from 0.0.0.0. In a record with a field for each family, the empty one is not used.
+func TestEmptyAddresses(t *testing.T) {
+	v4 := func(id uint16, a string) field {
+		return field{wire.Field{ID: id, Length: 4}, netip.MustParseAddr(a).AsSlice()}
+	}
+	v6 := func(id uint16, a string) field {
+		return field{wire.Field{ID: id, Length: 16}, netip.MustParseAddr(a).AsSlice()}
+	}
+	for _, c := range []struct {
+		fields   []field
+		src, dst string
+	}{
+		{[]field{v4(8, "0.0.0.0"), v4(12, "255.255.255.255")}, "0.0.0.0", "255.255.255.255"},
+		{[]field{v4(8, "0.0.0.0"), v4(12, "0.0.0.0"), v6(27, "2001:db8::1"), v6(28, "2001:db8::2")}, "2001:db8::1", "2001:db8::2"},
+		{[]field{v4(8, "192.0.2.1"), v4(12, "192.0.2.2"), v6(27, "::"), v6(28, "::")}, "192.0.2.1", "192.0.2.2"},
+		{[]field{v4(8, "0.0.0.0"), v4(12, "0.0.0.0"), v6(27, "::"), v6(28, "ff02::1")}, "::", "ff02::1"},
+		{[]field{v6(27, "::"), v6(28, "::"), v4(8, "0.0.0.0"), v4(12, "255.255.255.255")}, "0.0.0.0", "255.255.255.255"},
+	} {
+		var template []wire.Field
+		var data []byte
+		for _, f := range c.fields {
+			template, data = append(template, f.Field), append(data, f.value...)
+		}
+		p := decodeAll(t, new(Decoder), wire.IPFIX(wire.Head{Time: unix}, wire.Set(2, wire.Template(256, template...)), wire.Set(256, data)))
+		if r := p.Flows[0]; r.Src.String() != c.src || r.Dst.String() != c.dst {
+			t.Errorf("%v to %v, want %s to %s", r.Src, r.Dst, c.src, c.dst)
+		}
 	}
 }

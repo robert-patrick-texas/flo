@@ -277,6 +277,7 @@ func TestAnUnknownInterfaceIsReportedOnce(t *testing.T) {
 		if version == 2 { // somebody sets it, and takes it away again
 			s.Interfaces = append(s.Interfaces, model.Interface{ID: 9999, Router: r01, Role: model.RoleHosts, Indexes: []model.IndexPeriod{{Index: 77}}})
 		}
+		r.group.Settle() // the packet before belongs to the settings before
 		r.group.Use(s)
 		r.at(float64(version)*60 + 10)
 		r.v9(r01, template, wire.Set(256, r.flows(2, s01, 77)))

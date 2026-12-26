@@ -91,7 +91,7 @@ func (w *work) field(id uint16, b []byte) {
 	case dstV4, dstV6:
 		address(&r.Dst, b)
 	case 15, 62:
-		address(&r.NextHop, b)
+		nextHop(&r.NextHop, b)
 	case inBytes:
 		r.Bytes = num(b)
 	case 2:
@@ -174,10 +174,27 @@ func (w *work) rare(id uint16, b []byte) {
 	}
 }
 
-// address keeps an address, and leaves out the empty one: a record can have a field for IPv4 and one for IPv6.
+// address keeps an address. A record can have a field for IPv4 and one for IPv6, and the one that it does not use is empty.
+// So an empty address stays only when no other comes: a host that asks for an address sends from 0.0.0.0.
 func address(to *netip.Addr, b []byte) {
+	if a, ok := netip.AddrFromSlice(b); ok && (!to.IsValid() || !a.IsUnspecified()) {
+		*to = a.Unmap()
+	}
+}
+
+// nextHop leaves out the empty address: it says that there is no next hop.
+func nextHop(to *netip.Addr, b []byte) {
 	if a, ok := netip.AddrFromSlice(b); ok && !a.IsUnspecified() {
 		*to = a.Unmap()
+	}
+}
+
+// sameFamily gives an empty source address the family of the destination. Both fields of the source can be empty.
+func sameFamily(r *model.Record) {
+	if r.Src.IsUnspecified() && r.Dst.IsValid() && r.Src.Is4() != r.Dst.Is4() {
+		if r.Src = netip.IPv6Unspecified(); r.Dst.Is4() {
+			r.Src = netip.IPv4Unspecified()
+		}
 	}
 }
 
@@ -190,8 +207,11 @@ func ntp(v uint64) int64 {
 // finish settles the times, and what depends on the protocol. base is when the router started, 0: not known.
 func (w *work) finish(p *Packet, base int64) {
 	r := w.r
+	sameFamily(r)
 	if w.boot != 0 {
 		base = w.boot
+	} else if p.Version == IPFIX && base != 0 && (w.hasUpStart || w.hasUpEnd) {
+		p.ByBoot = true
 	}
 	if base != 0 {
 		if w.hasUpStart && !w.hasStart {
@@ -220,11 +240,12 @@ func (w *work) finish(p *Packet, base int64) {
 	}
 }
 
-// since turns ms after the start of the router into a time. In NetFlow v9 that count begins again every 49 days, so
-// it is read against the count in the header.
+// since turns ms after the start of the router into a time. That count begins again every 49 days, so it is read against
+// the count at the export: NetFlow v9 has it in the header, and in IPFIX it follows from the start of the router.
 func (p *Packet) since(base, up int64) int64 {
-	if p.Version == V9 {
-		return p.Exported + int64(int32(uint32(up)-p.Uptime))
+	now := p.Uptime
+	if p.Version == IPFIX {
+		now = uint32(p.Exported - base)
 	}
-	return base + up
+	return p.Exported + int64(int32(uint32(up)-now))
 }

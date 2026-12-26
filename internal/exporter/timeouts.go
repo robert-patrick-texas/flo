@@ -13,6 +13,7 @@ const longest = 600
 // minutes: next begins a new time.
 type timeouts struct {
 	active         int64                  // seconds, as seen last
+	rounds         int                    // calls of next
 	lasted, waited [2][longest + 1]uint32 // flows by how long they lasted, and by how long the router waited after the last packet
 }
 
@@ -39,6 +40,7 @@ func (t *timeouts) see(r *model.Record) {
 }
 
 func (t *timeouts) next() {
+	t.rounds++
 	t.lasted[1], t.waited[1] = t.lasted[0], t.waited[0]
 	t.lasted[0], t.waited[0] = [longest + 1]uint32{}, [longest + 1]uint32{}
 }

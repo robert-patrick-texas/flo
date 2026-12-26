@@ -61,12 +61,21 @@ func ReadHeader(b []byte) (h Header, sets []byte, err error) {
 	return h, nil, ErrFormat
 }
 
+// Reads says whether flo reads a version of the format.
+func Reads(version uint16) bool { return version == V9 || version == IPFIX }
+
 // FormatName is the word for a format in lists and in stored rows.
 func FormatName(version uint16) string {
 	if version == V9 {
 		return "netflow-v9"
 	}
 	return "ipfix"
+}
+
+// Refusal is a template that flo does not take.
+type Refusal struct {
+	ID     uint16
+	Fields int
 }
 
 // Set is a data set as it came.
@@ -86,6 +95,9 @@ type Packet struct {
 	Changes []Change
 	Learned Learned
 	Rate    uint32 // the highest sampling rate that a flow record named. 0: none did
+	Refused []Refusal
+	Booted  bool // option data said when the router started
+	ByBoot  bool // IPFIX: times of flow records rest on what option data said of that
 }
 
 // Decoder reads the packets of one router. It is not safe for use by several goroutines.
@@ -131,7 +143,7 @@ func (d *Decoder) Read(h Header, sets []Set, p *Packet) {
 }
 
 func (d *Decoder) begin(h Header, p *Packet) {
-	*p = Packet{Header: h, Flows: p.Flows[:0], Missing: p.Missing[:0], Changes: p.Changes[:0]}
+	*p = Packet{Header: h, Flows: p.Flows[:0], Missing: p.Missing[:0], Changes: p.Changes[:0], Refused: p.Refused[:0]}
 }
 
 func (d *Decoder) set(p *Packet, s Set, at int64) {
@@ -206,6 +218,9 @@ func (d *Decoder) templates(p *Packet, b []byte, options bool, at int64) {
 			}
 		}
 		change, isNew := d.Templates.add(t, at)
+		if t.refused {
+			p.Refused = append(p.Refused, Refusal{k.ID, fields})
+		}
 		p.News = p.News || isNew
 		if change != nil {
 			p.Changes = append(p.Changes, *change)
