@@ -89,8 +89,11 @@ func play(t *testing.T, program, file string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := check{T: t, truth: &truth, routers: map[string]model.Router{}}
+	c := check{T: t, truth: &truth, routers: map[string]model.Router{}, sites: map[string]uint32{}}
 	want := model.Amount{}
+	for _, s := range settings.Sites {
+		c.sites[s.Code] = s.ID
+	}
 	for _, r := range settings.Routers {
 		c.routers[r.Name] = r
 	}
@@ -121,6 +124,7 @@ type check struct {
 	told
 	truth   *model.Truth
 	routers map[string]model.Router
+	sites   map[string]uint32
 }
 
 // sent compares the packets and records of each router and domain.
@@ -152,7 +156,7 @@ func (c check) expected() {
 	wrong := map[coverage]float64{}
 	kinds := map[model.EventKind]map[uint32]bool{}
 	for _, e := range c.truth.Expect {
-		site := c.routers[e.Router].Site
+		site := c.sites[e.Site] // also one whose router nobody registered
 		if e.Share != nil && site != 0 {
 			sum, n := 0.0, 0.0
 			for m := e.From.Unix(); m < e.To.Unix(); m += 60 {
