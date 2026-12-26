@@ -40,7 +40,14 @@ func TestRefusals(t *testing.T) {
 		"a typed name that is wrong":    {operator, model.Query{View: "counted", Kind: "total", Search: "site:S77"}, "unknown_name"},
 		"a reader asks for the watched": {reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("class", "watched")}}, "refused"},
 		"a reader types threat":         {reader, model.Query{View: "counted", Kind: "total", Search: "threat"}, "refused"},
-		"a reader names such a range":   {reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("range", "1003")}}, "refused"},
+		"a reader names such a range":   {reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("range", "1003")}}, "unknown_name"},
+		"a range that is not there":     {reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("range", "1777")}}, "unknown_name"},
+		"a total by data center":        {operator, model.Query{View: "interface", Kind: "total", GroupBy: []string{"near.site", "data_center"}}, "not_possible"},
+		"a size over 2^63":              {operator, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"conversation"}, Selection: []model.Term{{Field: "bytes", Op: "over", Values: []string{"10000000000000000000"}}}}, "invalid"},
+		"a total by size":               {operator, model.Query{View: "counted", Kind: "total", GroupBy: []string{"conversation"}, Search: ">1GB"}, "not_possible"},
+		"a series by size":              {operator, model.Query{View: "counted", Kind: "series", GroupBy: []string{"conversation"}, Search: ">1GB"}, "not_possible"},
+		"a matrix by size":              {operator, model.Query{View: "counted", Kind: "cross", GroupBy: []string{"conversation"}, Search: ">1GB"}, "not_possible"},
+		"a part of a conversation":      {operator, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"conversation", "app"}, Search: ">1GB"}, "not_possible"},
 		"a reader names such a group":   {reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("group", "110")}}, "refused"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -178,6 +185,9 @@ func TestExplain(t *testing.T) {
 	}
 	if i, err = q.ExplainInterface(t.Context(), operator, 3111, at(13, 30)); err != nil || i.CountedShare != 0 {
 		t.Errorf("%+v %v", i, err)
+	}
+	if i, err = q.ExplainInterface(t.Context(), operator, 3012, at(9, 30)); err != nil || !strings.Contains(i.Counts, "the share that was counted is not known") {
+		t.Errorf("an hour without a record: %+v %v", i, err)
 	}
 	if _, err = q.ExplainInterface(t.Context(), operator, 5, at(13, 30)); problem(err).Status != 404 {
 		t.Errorf("%v", err)

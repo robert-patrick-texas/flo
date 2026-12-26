@@ -1,7 +1,6 @@
 package query
 
 import (
-	"net/netip"
 	"slices"
 	"time"
 
@@ -31,8 +30,9 @@ type question struct {
 
 	need   map[string]bool // the facts of a flow that the question reads
 	family family
+	hidden pairs          // for a reader: from each watched or threat range to the range around it that shows in its place
 	fresh  []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
-	until  int64          // ms: up to when they do
+	until  int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
 	notes  []string
 }
 
@@ -84,6 +84,9 @@ func (q *question) has(field string) bool {
 // prepare works out which facts the question needs and which family of tables answers it.
 func (q *question) prepare() error {
 	q.need = map[string]bool{}
+	if q.reader {
+		q.hidden = q.ix.visible()
+	}
 	for _, t := range q.terms {
 		q.needs(t.field, t.ids)
 	}
@@ -114,7 +117,7 @@ func (q *question) prepare() error {
 func (q *question) needs(field string, ids []uint32) {
 	if field == "group" {
 		if slices.Contains(ids, 0) {
-			for _, g := range q.ix.ordered(false) {
+			for _, g := range q.ix.ordered(q.reader) {
 				ids = append(ids, g.ID)
 			}
 		}
@@ -214,7 +217,8 @@ func (q *question) scopesAreOutside() bool {
 }
 
 // ofHosts says that host_5m can answer: a ranking of enterprise hosts at the near end, or one enterprise host. With two
-// hosts, one row cannot say whether the other end is selected too.
+// hosts, one row cannot say whether the other end is selected too. Beside a place, a host without an end can be the far
+// one, and host_5m keeps the row of the near one.
 func (q *question) ofHosts() bool {
 	for _, c := range q.by {
 		if c.field == "host" && c.end != "near" || c.field == "initiator" {
@@ -226,7 +230,8 @@ func (q *question) ofHosts() bool {
 		if t.field != "host" {
 			continue
 		}
-		if named++; named > 1 || t.not || len(t.addrs) != 1 || (t.end != "" && t.end != "near") || !q.ix.enterprise(t.addrs[0]) {
+		anchor := t.end == "near" || t.end == "" && q.anchors()[0].rank == t.rank
+		if named++; named > 1 || t.not || len(t.addrs) != 1 || !anchor || !q.ix.enterprise(t.addrs[0]) {
 			return false
 		}
 	}
@@ -241,12 +246,4 @@ func (q *question) ofHosts() bool {
 // hostTerm says that the question is held to one host.
 func (q *question) hostTerm() bool {
 	return slices.ContainsFunc(q.terms, func(t term) bool { return t.field == "host" })
-}
-
-// enterprise says what the collector says of an address on arrival: a range decides, else private space is ours.
-func (ix *index) enterprise(a netip.Addr) bool {
-	if r := ix.lookup(a); r != nil {
-		return r.Scope.Enterprise()
-	}
-	return a.IsPrivate()
 }

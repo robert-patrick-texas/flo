@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -23,24 +24,22 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 	a = a.Unmap()
 	ix := q.current()
 	reader := !v.Role.Allows(model.Operator)
-	f := ix.factsOf(a)
-	n, class := f.Range, f.Class
+	f, provider := ix.factsOf(a)
 	if reader {
-		n, class = ix.shown(n), class.ForReader()
+		f.Range, f.Class = ix.shown(f.Range), f.Class.ForReader()
 	}
-	out := &model.AddressExplained{Address: a.String(), Site: ix.ref("site", f.Site), Range: ix.ref("range", n), Scope: f.Scope.String(), Class: class.First().String(), Groups: []apitypes.Ref{}, Facts: []apitypes.Fact{}, Ranges: []string{}}
-	if r := ix.lookup(a); r != nil {
+	out := &model.AddressExplained{Address: a.String(), Site: ix.ref("site", f.Site), Range: ix.ref("range", f.Range), Scope: f.Scope.String(), Class: f.Class.First().String(), Groups: []apitypes.Ref{}, Facts: []apitypes.Fact{}, Ranges: []string{}}
+	if r := ix.ranges[f.Range]; r != nil {
 		out.Organization = ix.ref("organization", r.Organization)
 		if r.Label != 0 {
 			out.Label = ix.ref("label", r.Label)
 		}
 	}
-	provider := ix.providerOf(a)
 	if provider != nil {
 		out.Provider = ix.ref("provider", provider.Number)
 	}
 	for _, g := range ix.ordered(reader) {
-		if ix.memberOf(g, f, provider, 0) {
+		if ix.memberOf(g, f, 0) {
 			out.Groups = append(out.Groups, ix.ref("group", g.ID))
 		}
 	}
@@ -57,6 +56,7 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 	err := q.Gate(ctx, v, func(ctx context.Context) error { return q.sighted(ctx, a, out) })
 	var p apitypes.Problem
 	if errors.As(err, &p) {
+		slog.WarnContext(ctx, "an address is explained without the times when it was seen", "reason", p.Title)
 		err = nil // the database is away, busy or too slow: what the settings say is still right
 	}
 	return out, err
@@ -74,18 +74,28 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, reader bool, out *m
 		return err
 	}
 	if reader {
-		for i := range rows {
-			if rows[i].Class != nil && rows[i].Class.Restricted() {
-				rows[i].Class = nil // not said, for a person who may not know
-			}
-		}
-		rows = slices.DeleteFunc(rows, func(r model.SourceRange) bool {
-			return r.Class == nil && r.Site == nil && r.Scope == nil && r.Organization == nil && r.Function == nil
-		})
+		rows = unwatched(rows)
 	}
 	facts := q.o.Explain(rows, a)
 	out.Facts = append(out.Facts, facts[:min(len(facts), 100)]...)
 	return nil
+}
+
+// unwatched leaves out the rows of watched and threat ranges: the range alone can reveal an investigation. A row with
+// another class too stays without that class and without its tags, because a tag can hold the reason.
+func unwatched(rows []model.SourceRange) []model.SourceRange {
+	var out []model.SourceRange
+	for _, r := range rows {
+		if r.Class != nil && r.Class.Restricted() {
+			c := r.Class.ForReader()
+			if c == 0 {
+				continue
+			}
+			r.Class, r.Tags = &c, nil
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // sighted finds the first and the last record of an address, and its AS number.
@@ -108,55 +118,6 @@ func (q *Querier) sighted(ctx context.Context, a netip.Addr, out *model.AddressE
 		out.AsName = names[uint32(out.AsNumber)]
 	}
 	return err
-}
-
-// factsOf says what an address is by the settings in force.
-func (ix *index) factsOf(a netip.Addr) model.Facts {
-	if r := ix.lookup(a); r != nil {
-		return model.Facts{Range: r.Number, Site: r.Site, Scope: r.Scope, Class: r.Class}
-	}
-	switch {
-	case a.IsMulticast() || a.IsLinkLocalUnicast() || a.IsUnspecified() || a == netip.AddrFrom4([4]byte{255, 255, 255, 255}):
-		return model.Facts{Range: model.RangeNone, Site: model.SiteNone, Scope: model.ScopeNone, Class: model.ClassInternal}
-	case a.IsPrivate():
-		return model.Facts{Range: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
-	}
-	f := model.Facts{Range: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}
-	if p := ix.providerOf(a); p != nil {
-		f.Range = p.Number
-	}
-	return f
-}
-
-// providerOf gives the list with the smallest prefix that holds an address. For the same size, the order of the lists.
-func (ix *index) providerOf(a netip.Addr) *model.Provider {
-	var best *model.Provider
-	bits := -1
-	for i := range ix.s.Providers {
-		x := &ix.s.Providers[i]
-		for _, p := range x.Prefixes {
-			if p.Contains(a) && (p.Bits() > bits || p.Bits() == bits && x.Order < best.Order) {
-				best, bits = x, p.Bits()
-			}
-		}
-	}
-	return best
-}
-
-// memberOf is builder.member for one address and not for a table.
-func (ix *index) memberOf(g *model.Group, f model.Facts, p *model.Provider, depth int) bool {
-	if g == nil || depth > maxGroupDepth {
-		return false
-	}
-	r := ix.ranges[f.Range]
-	any := func(m *model.Members) bool {
-		return m.Enterprise && !f.Scope.Outside() || slices.Contains(m.Sites, f.Site) || m.Classes&f.Class != 0 ||
-			r == nil && p != nil && slices.Contains(m.Providers, p.Number) ||
-			r != nil && r.Label != 0 && slices.Contains(m.Labels, r.Label) ||
-			r != nil && slices.ContainsFunc(m.Prefixes, func(x netip.Prefix) bool { return holds(x.Masked(), r.Prefix) }) ||
-			slices.ContainsFunc(m.Groups, func(id uint32) bool { return ix.memberOf(ix.groups[id], f, p, depth+1) })
-	}
-	return (g.Rest || any(&g.Includes)) && !any(&g.Excludes)
 }
 
 var countsWords = map[model.Role]string{
@@ -192,7 +153,13 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 	return out, q.Gate(ctx, v, func(ctx context.Context) error {
 		a := &args{}
 		var share proto.ColFloat64
-		return q.ask(ctx, "SELECT if(count() = 0, 0., countIf(mark = 1) / count()) AS share FROM flow WHERE time >= "+a.seconds(from)+" AND time < "+a.seconds(from+3600)+" AND router = "+a.number(int64(x.Router))+" AND in_if = "+a.number(out.Index), a,
-			proto.Results{{Name: "share", Data: &share}}, func(int) error { out.CountedShare = share.Row(0); return nil })
+		var n proto.ColUInt64
+		return q.ask(ctx, "SELECT if(count() = 0, 0., countIf(mark = 1) / count()) AS share, count() AS n FROM flow WHERE time >= "+a.seconds(from)+" AND time < "+a.seconds(from+3600)+" AND router = "+a.number(int64(x.Router))+" AND in_if = "+a.number(out.Index), a,
+			proto.Results{{Name: "share", Data: &share}, {Name: "n", Data: &n}}, func(int) error {
+				if out.CountedShare = share.Row(0); n.Row(0) == 0 {
+					out.Counts += " Nothing arrived here in this hour, so the share that was counted is not known."
+				}
+				return nil
+			})
 	})
 }

@@ -22,8 +22,7 @@ func (q *Querier) silent(ctx context.Context, qu *question, r covRows, p *period
 		return nil, 0, nil
 	}
 	a := &args{}
-	rows := "SELECT router, toInt64(toUnixTimestamp(time)) AS t, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l FROM router_1m FINAL WHERE time >= " + a.seconds(p.from/60000*60) +
-		" AND time < " + a.seconds((p.to+999)/1000) + " AND router IN " + a.ids(routers) + " GROUP BY router, time"
+	rows := "SELECT router, toInt64(toUnixTimestamp(time)) AS t, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l FROM router_1m FINAL WHERE " + p.minutes(a) + " AND router IN " + a.ids(routers) + " GROUP BY router, time"
 	var lost, got proto.ColUInt64
 	share := 0.0
 	err := q.ask(ctx, "SELECT sum(l) AS lost, sum(r) AS got FROM ("+rows+") WHERE up", a, proto.Results{{Name: "lost", Data: &lost}, {Name: "got", Data: &got}}, func(int) error {
@@ -57,28 +56,18 @@ func (qu *question) countedBy(r covRows) []uint32 {
 	if r.routers != nil {
 		return r.routers
 	}
-	if r.near == nil && r.far == nil {
-		return qu.ix.countingRouters(nil)
-	}
 	sites := map[uint32]bool{}
-	add := func(list []uint32) {
+	for _, d := range qu.directions() {
+		list := r.senders(d)
+		switch {
+		case list != nil:
+		case d == model.In && r.sites[d].near != nil && !r.centers:
+			list = qu.ix.centers
+		default: // any site can have sent it, and every field site sends to a data center
+			return qu.ix.countingRouters(nil)
+		}
 		for _, id := range list {
 			sites[id] = true
-		}
-	}
-	for _, d := range qu.directions() {
-		switch {
-		case d == model.Out && r.near == nil, d == model.In && r.far == nil && r.near == nil:
-			return qu.ix.countingRouters(nil)
-		case d == model.Out:
-			add(r.near)
-		case r.far != nil:
-			add(r.far)
-		default:
-			add(qu.ix.centers)
-			if r.centers {
-				return qu.ix.countingRouters(nil) // every field site sends to a data center
-			}
 		}
 	}
 	return qu.ix.countingRouters(sites)
@@ -91,62 +80,61 @@ func (q *Querier) gaps(ctx context.Context, qu *question, r covRows, p *period) 
 		return nil, nil
 	}
 	a := &args{}
-	where := "time >= " + a.seconds(p.from/60000*60) + " AND time < " + a.seconds((p.to+999)/1000) + " AND direction = 2 AND share < 1"
-	switch {
-	case qu.dir == model.Out && r.near != nil:
-		where += " AND " + in("site", a.ids(r.near))
-	case qu.dir != model.Out && r.far != nil:
-		where += " AND " + in("site", a.ids(append(r.far, r.near...)))
-	case r.near != nil:
-		where += " AND (site NOT IN " + a.ids(qu.ix.centers) + " OR " + in("site", a.ids(r.near)) + ")"
-	}
+	// A site that no router counts has one row in the result. The others have one for each gap.
+	islands := "SELECT site, share, expected = 0 AS none, share = 0 AS zero, toInt64(toUnixTimestamp(time)) AS t, " +
+		"if(none, 0, t - 60 * row_number() OVER (PARTITION BY site, none, zero ORDER BY time)) AS g FROM coverage_1m FINAL WHERE " + and(p.minutes(a), "direction = 2 AND share < 1", qu.gapSites(a, r))
 	var site proto.ColUInt32
 	var from, to proto.ColInt64
-	var worst proto.ColFloat64
+	var best proto.ColFloat64
 	var none proto.ColUInt8
+	var all proto.ColUInt64
 	var notes, unmeasured []string
-	more := 0
-	err := q.ask(ctx, "SELECT site, none, min(t) AS a, max(t) + 60 AS z, toFloat64(max(share)) AS best FROM (SELECT site, share, toUInt8(expected = 0) AS none, toInt64(toUnixTimestamp(time)) AS t, "+
-		"t - 60 * row_number() OVER (PARTITION BY site, expected = 0, share = 0 ORDER BY time) AS g, share = 0 AS zero FROM coverage_1m FINAL WHERE "+where+") GROUP BY site, none, zero, g ORDER BY z - a DESC, site, a LIMIT 1000",
-		a, proto.Results{{Name: "site", Data: &site}, {Name: "none", Data: &none}, {Name: "a", Data: &from}, {Name: "z", Data: &to}, {Name: "best", Data: &worst}}, func(n int) error {
+	gaps, silent := 0, 0
+	err := q.ask(ctx, "SELECT site, toUInt8(none) AS none, min(t) AS a, max(t) + 60 AS z, toFloat64(max(share)) AS best, count() OVER (PARTITION BY none) AS all FROM ("+islands+
+		") GROUP BY site, none, zero, g ORDER BY z - a DESC, site, a LIMIT "+itoa(few)+" BY none",
+		a, proto.Results{{Name: "site", Data: &site}, {Name: "none", Data: &none}, {Name: "a", Data: &from}, {Name: "z", Data: &to}, {Name: "best", Data: &best}, {Name: "all", Data: &all}}, func(n int) error {
 			for i := range n {
 				code := qu.ix.ref("site", site.Row(i)).Name
 				if none.Row(i) == 1 {
-					unmeasured = appendNew(unmeasured, code)
-					continue
-				}
-				if len(notes) == 3 {
-					more++
+					unmeasured, silent = append(unmeasured, code), int(all.Row(i))
 					continue
 				}
 				what := "is missing"
-				if worst.Row(i) > 0 {
+				if best.Row(i) > 0 {
 					what = "is missing in part"
 				}
+				gaps = int(all.Row(i))
 				notes = append(notes, fmt.Sprintf("What %s sent %s %s.", code, qu.between(max(from.Row(i)*1000, p.from), min(to.Row(i)*1000, p.to)), what))
 			}
 			return nil
 		})
-	if more > 0 {
-		notes = append(notes, fmt.Sprintf("There are %d more gaps like these.", more))
+	if gaps > few {
+		notes = append(notes, fmt.Sprintf("There are %d more gaps like these.", gaps-few))
 	}
-	switch len(unmeasured) {
+	switch silent {
 	case 0:
 	case 1:
 		notes = append(notes, "1 site sends, and no router of flo counts what it sends: "+unmeasured[0]+".")
 	default:
-		notes = append(notes, fmt.Sprintf("%d sites send, and no router of flo counts what they send: %s.", len(unmeasured), some(unmeasured)))
+		notes = append(notes, fmt.Sprintf("%d sites send, and no router of flo counts what they send: %s.", silent, some(unmeasured, silent)))
 	}
 	return notes, err
 }
 
-func appendNew(list []string, s string) []string {
-	for _, x := range list {
-		if x == s {
-			return list
+// gapSites holds the gaps to the sites whose traffic can be in the answer. "": all.
+func (qu *question) gapSites(a *args, r covRows) string {
+	var any []string
+	for _, d := range qu.directions() {
+		switch near := r.sites[d].near; {
+		case r.senders(d) != nil:
+			any = append(any, in("site", a.ids(r.senders(d))))
+		case d == model.In && near != nil:
+			any = append(any, "site NOT IN "+a.ids(qu.ix.centers), in("site", a.ids(near)))
+		default:
+			return ""
 		}
 	}
-	return append(list, s)
+	return or(any...)
 }
 
 // between writes two moments in the time zone of flo.

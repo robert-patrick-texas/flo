@@ -55,13 +55,13 @@ func (b *builder) columns(s shape, bytes, packets, flows string) string {
 
 // frame puts the parts of one SELECT together. with has the names that orient does not need.
 func (b *builder) frame(with []string, columns, where string) string {
-	if b.t == flow && len(b.q.fresh) > 0 {
+	if b.ranged() {
 		with = append(with, b.number("src")+" AS c_range_src", b.number("dst")+" AS c_range_dst")
 	}
 	near, tie, keep := b.orient()
 	with = append(with, "("+near+") AS c_o", "("+tie+") AS c_tie", "toUInt8("+b.direction()+") AS c_d")
 	conds := append([]string{where, keep}, b.conditions()...)
-	if b.q.dir != 0 {
+	if b.q.dir != 0 && (len(b.q.sizes) == 0 || b.once) { // a size tests both directions of a conversation: having
 		conds = append(conds, "c_d = "+itoa(b.q.dir))
 	}
 	if b.t == hosts5m[0] {
@@ -116,18 +116,14 @@ func (b *builder) summary(spans []span, s shape) string {
 // totals, as in the summaries, so both add up to the same bytes.
 func (b *builder) records(x span, s shape) string {
 	from, to := b.a.number(x.from), b.a.number(x.to)
-	where := []string{
-		"time >= " + b.a.seconds((x.from-longest)/1000) + " AND time < " + b.a.seconds((x.to+999)/1000),
-		"from_ms < " + to + " AND (to_ms > " + from + " OR from_ms >= " + from + ")",
-		b.marks(),
-	}
+	where := []string{b.during(x), b.marks()}
 	if b.q.view == apitypes.QueryViewInterface {
 		where = append(where, b.chosen())
 	}
 	if b.q.joined {
 		where = append(where, b.best())
 	}
-	if b.q.family[0] == hosts5m[0] {
+	if b.q.family[0] == hosts5m[0] && !b.q.hostTerm() {
 		where = append(where, "if(c_o, src_scope, dst_scope) BETWEEN 1 AND 3") // as host_5m, which has enterprise hosts only
 	}
 	step := s.cells.step
@@ -148,6 +144,13 @@ func (b *builder) records(x span, s shape) string {
 	with = append(with, "intDiv(c_lo, 1000) AS c_t")
 	flows := "toUInt64(from_ms >= c_lo AND from_ms < c_hi)"
 	return b.frame(with, b.columns(s, part("bytes"), part("packets"), flows), and(where...))
+}
+
+// during is the condition that a record has a part in a stretch of time. The time comes first: the table is sorted by it.
+func (b *builder) during(x span) string {
+	from, to := b.a.number(x.from), b.a.number(x.to)
+	return "time >= " + b.a.seconds((x.from-longest)/1000) + " AND time < " + b.a.seconds((x.to+999)/1000) +
+		" AND from_ms < " + to + " AND (to_ms > " + from + " OR from_ms >= " + from + ")"
 }
 
 // part is the share of an amount that falls between c_lo and c_hi. Multiplied in 128 bits: 64 overflow without an error.
@@ -185,15 +188,15 @@ func (b *builder) ofChosen(line string) string {
 	return and(in("router", b.a.ids(sorted(c.routers))), any)
 }
 
-// best keeps of each direction of a conversation the records of one router: the one that saw the most of it. For the
-// same amount, the one at the site with the higher rank, then the older one.
+// best keeps of each direction of a conversation the records of one router: the one that saw the most of it in the period.
+// For the same amount, the one at the site with the higher rank, then the older one.
 func (b *builder) best() string {
 	inner := *b.q
 	inner.joined = false
 	ib := &builder{q: &inner, a: b.a, t: flow, p: b.p}
 	const key = "src_addr, dst_addr, src_port, dst_port, protocol"
 	site := b.lead("router", b.q.ix.routerSites())
-	return "(" + key + ", router) IN (SELECT " + key + ", argMax(router, (c_sum, c_field, -toInt64(router))) FROM (SELECT " + key + ", router, sum(bytes) AS c_sum, any(" + site + " NOT IN " + b.a.ids(b.q.ix.centers) + ") AS c_field FROM " + ib.from() +
-		" WHERE time >= " + b.a.seconds((b.p.from-longest)/1000) + " AND time < " + b.a.seconds((b.p.to+999)/1000) + " AND to_ms >= " + b.a.number(b.p.from) + " AND mark != 4 AND " + ib.chosen() +
+	return "(" + key + ", router) IN (SELECT " + key + ", argMax(router, (c_sum, c_field, -toInt64(router))) FROM (WITH " + b.a.number(b.p.from) + " AS c_lo, " + b.a.number(b.p.to) + " AS c_hi SELECT " + key + ", router, sum(" + part("bytes") + ") AS c_sum, any(" + site + " NOT IN " + b.a.ids(b.q.ix.centers) + ") AS c_field FROM " + ib.from() +
+		" WHERE " + and(b.during(span{b.p.from, b.p.to}), b.marks(), ib.chosen()) +
 		" GROUP BY " + key + ", router) GROUP BY " + key + ")"
 }

@@ -25,14 +25,6 @@ type covCell struct {
 	share   *float64
 }
 
-// covRows are the rows of coverage that a question reads.
-type covRows struct {
-	near    []uint32 // sites. nil: all
-	far     []uint32 // nil: no term names a far site
-	centers bool     // a data center or gateway is selected
-	routers []uint32 // of the views interface and outside. nil: the view is counted
-}
-
 const maxNotes = 20
 
 // coverage reads how complete a period is. now is the end of the newest full minute, in ms.
@@ -55,7 +47,7 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	if err != nil {
 		return nil, err
 	}
-	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(qu, p), gaps, qu.doubles(r))
+	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, qu.doubles(r))
 	cov.out.Notes = cov.out.Notes[:min(len(cov.out.Notes), maxNotes)]
 	switch {
 	case !seen.any:
@@ -75,7 +67,7 @@ type seen struct {
 	missing int64
 }
 
-func (s seen) notes(_ *question, _ *period) []string {
+func (s seen) notes() []string {
 	if s.missing == 0 || !s.any {
 		return nil
 	}
@@ -94,12 +86,12 @@ func duration(seconds int64) string {
 	return itoa(seconds/86400) + " days"
 }
 
-// sideRows gives the SELECT of the rows for one direction, with the columns t, share and n.
+// sideRows gives the SELECT of the rows for one direction, with the columns side, t and share.
 func (qu *question) sideRows(a *args, r covRows, d model.Direction, p *period) string {
-	when := "time >= " + a.seconds(p.from/60000*60) + " AND time < " + a.seconds((p.to+999)/1000)
+	when := p.minutes(a)
 	head := "SELECT " + itoa(d) + " AS side, toInt64(toUnixTimestamp(time)) AS t, "
 	if r.routers != nil {
-		return head + "any(1) AS one, " + routerShare + " AS share FROM router_1m FINAL WHERE " + when + " AND router IN " + a.ids(r.routers) + " GROUP BY router, time"
+		return head + routerShare + " AS share FROM router_1m FINAL WHERE " + when + " AND router IN " + a.ids(r.routers) + " GROUP BY router, time"
 	}
 	sites := func(list []uint32) string {
 		if list == nil {
@@ -109,17 +101,20 @@ func (qu *question) sideRows(a *args, r covRows, d model.Direction, p *period) s
 	}
 	var which string
 	switch {
-	case d == model.Out:
-		which = and("direction = 2", sites(r.near))
-	case r.far != nil:
-		which = and("direction = 2", sites(r.far))
+	case d == model.Out || r.senders(d) != nil:
+		which = and("direction = 2", sites(r.senders(d)))
 	default:
-		which = and("direction = 1", sites(r.near))
+		which = and("direction = 1", sites(r.sites[d].near))
 		if r.centers {
 			which = or(which, and("direction = 2", "site NOT IN "+a.ids(qu.ix.centers)))
 		}
 	}
-	return head + "1 AS one, toFloat64(share) AS share FROM coverage_1m FINAL WHERE " + when + " AND " + which
+	return head + "toFloat64(share) AS share FROM coverage_1m FINAL WHERE " + when + " AND " + which
+}
+
+// minutes is the condition that a row of health or coverage is for a minute of the period.
+func (p *period) minutes(a *args) string {
+	return "time >= " + a.seconds(p.from/60000*60) + " AND time < " + a.seconds((p.to+999)/1000)
 }
 
 // routerShare is model.RouterCoverage in SQL, for the rows of one router and minute.

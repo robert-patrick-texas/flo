@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"net/netip"
 	"slices"
 	"strings"
@@ -53,6 +54,7 @@ var typed = map[string]string{
 	"port:445":                      "port is 445",
 	"tcp/443":                       "service is tcp/443",
 	"udp":                           "protocol is 17",
+	"udp-lite/443":                  "service is udp-lite/443",
 	"dscp:46":                       "dscp is 46",
 	"as:64500":                      "as is 64500",
 	"threat":                        "class is threat",
@@ -66,10 +68,12 @@ var typed = map[string]string{
 	"<5s":                           "seconds under 5",
 	"-app:backup":                   "app not 102",
 	"-S01":                          "site not 101",
-	"192.0.2.111 <-> 198.51.100.14": "host is 192.0.2.111; host is 198.51.100.14",
+	"192.0.2.111 <-> 198.51.100.14": "near.host is 192.0.2.111; far.host is 198.51.100.14",
+	"S01 \u2194 port 443 udp":       "near.site is 101; far.port is 443; protocol is 17",
 	"S01 port 445 >1GB":             "site is 101; port is 445; bytes over 1000000000",
 	"range:198.18.1.0/24":           "range is 1001",
 	"near.class:extranet":           "near.class is extranet",
+	`label:"contractors"`:           "label is 101",
 	"":                              "",
 }
 
@@ -113,6 +117,12 @@ func TestMistakes(t *testing.T) {
 		"site:":                   {0, 5, "Write what to look for after site:", 0},
 		"started:now":             {0, 11, "Write started:here or started:there.", 0},
 		"-":                       {0, 1, "This is not a word that flo knows.", 0},
+		"S01 <->":                 {4, 7, "Write one address, site or range at each side of <->", 1},
+		"<-> S01":                 {0, 3, "Write one address, site or range at each side of <->", 1},
+		"S01 <-> udp":             {8, 11, "Write one address, site or range at each side of <->", 2},
+		"S01 <-> S02 <-> S05":     {16, 19, "Write one address, site or range at each side of <->", 3},
+		"dscp:99":                 {0, 7, `"99" is not a value of DSCP. Write a number from 0 to 63.`, 0},
+		"weekday:0":               {0, 9, "Write a number from 1 to 7.", 0},
 	} {
 		p, err := q.Parse(t.Context(), operator, text)
 		if err != nil || len(p.Mistakes) == 0 {
@@ -149,6 +159,59 @@ func TestSuggest(t *testing.T) {
 	}
 	if s, err := q.Suggest(t.Context(), operator, ""); err != nil || len(s.Items) != 0 {
 		t.Errorf("an empty box suggests %+v", s)
+	}
+}
+
+// TestEverySuggestionIsUnderstood: what the search box suggests leads to the thing that it showed.
+func TestEverySuggestionIsUnderstood(t *testing.T) {
+	q := offline(func(s *model.Settings) {
+		s.Circuits[0].Name, s.Circuits[1].Name = "MPLS,primary", `S02 "main", or not`
+		s.Routers[0].Name, s.Interfaces[0].Name = `"r1"`, "Te0/0/0, WAN"
+		s.Organizations[1].Name = "OPS" // the code of another one
+	})
+	p := &parser{q: q, ix: q.current(), v: operator}
+	for _, field := range []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface", "carrier"} {
+		list, _ := p.things(field)
+		for _, x := range list {
+			text := spelled(field) + ":" + quoted(x.typed)
+			got, err := q.Parse(t.Context(), operator, text)
+			if err != nil || len(got.Terms) != 1 || strings.Join(got.Terms[0].Values, " ") != x.id {
+				t.Errorf("%s: %+v %v, want %s", text, got, err, x.id)
+			}
+		}
+	}
+	s, err := q.Suggest(t.Context(), operator, "circuit:mpls")
+	if err != nil || len(s.Items) != 1 || s.Items[0].Text != `circuit:"MPLS,primary"` {
+		t.Errorf("%+v %v", s, err)
+	}
+}
+
+// asked counts the lookups of host names.
+type asked struct {
+	fake.Directory
+	n *int
+}
+
+func (a asked) FindHosts(context.Context, string) ([]netip.Addr, error) { *a.n++; return nil, nil }
+
+// TestLookupsHaveALimit: one text asks the directory once for each word, and no more after it is refused or nobody waits.
+func TestLookupsHaveALimit(t *testing.T) {
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	many := ""
+	for i := range 100 {
+		many += "z" + itoa(i) + " "
+	}
+	for _, c := range []struct {
+		ctx  context.Context
+		text string
+		most int
+	}{{t.Context(), strings.Repeat("a ", 250), 1}, {t.Context(), many, maxMistakes}, {gone, many, 0}} {
+		n := 0
+		q := querier(nil, settings(), func(o *Options) { o.Directory = asked{n: &n} })
+		if _, err := q.Parse(c.ctx, operator, c.text); n > c.most || (c.most == 0) != (err != nil) {
+			t.Errorf("%d lookups, %d at most, %v", n, c.most, err)
+		}
 	}
 }
 

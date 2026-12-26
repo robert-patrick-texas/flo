@@ -67,12 +67,8 @@ func (q *Querier) Flows(ctx context.Context, v model.Viewer, in model.FlowQuery)
 	}
 	page := &model.FlowPage{Items: []apitypes.FlowRecord{}}
 	err = q.Gate(ctx, v, func(ctx context.Context) error {
-		k, err := q.horizon(ctx)
+		k, err := q.open(ctx, l)
 		if err != nil {
-			return err
-		}
-		l.keep(k)
-		if err := q.cover(ctx, l.qu, l.p); err != nil {
 			return err
 		}
 		rows, err := q.newestFirst(ctx, l, limit+1)
@@ -100,8 +96,8 @@ func (q *Querier) listing(ctx context.Context, v model.Viewer, in model.FlowQuer
 	if in.View == apitypes.FlowQueryViewAll {
 		view = apitypes.QueryViewCounted
 	}
-	if !slices.Contains([]apitypes.QueryView{apitypes.QueryViewCounted, apitypes.QueryViewInterface, apitypes.QueryViewOutside}, view) {
-		return nil, invalid("The question has no view.", "Use counted, interface, outside or all.")
+	if err := checkView(view, "Use counted, interface, outside or all."); err != nil {
+		return nil, err
 	}
 	qu, err := q.question(ctx, v, model.Question{View: view, Whole: true}, in.Selection, in.Search)
 	if err != nil {
@@ -131,6 +127,16 @@ func (q *Querier) stretch(t model.TimeRange, cursor string) (*period, *mark, err
 		return nil, nil, err
 	}
 	return &period{from: from.UnixMilli(), to: to.UnixMilli()}, nil, nil
+}
+
+// open fits a list to what the tables keep, and reads its coverage.
+func (q *Querier) open(ctx context.Context, l *listing) (*kept, error) {
+	k, err := q.horizon(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l.keep(k)
+	return k, q.cover(ctx, l.qu, l.p)
 }
 
 // keep shortens the period to what the records still hold, and finds the new ranges.
@@ -212,22 +218,12 @@ func (q *Querier) records(ctx context.Context, l *listing, begun span, limit int
 	case apitypes.FlowQueryOrderLongest:
 		value = "to_ms - from_ms"
 	}
-	from, to := a.number(l.p.from), a.number(l.p.to)
 	where := []string{"time >= " + a.seconds(begun.from/1000) + " AND time < " + a.seconds((begun.to+999)/1000), "from_ms >= " + a.number(begun.from) + " AND from_ms < " + a.number(begun.to),
-		"from_ms < " + to + " AND (to_ms > " + from + " OR from_ms >= " + from + ")", b.marks()}
+		b.during(span{l.p.from, l.p.to}), b.marks()}
 	with := []string{value + " AS c_v", "cityHash64(router, domain, batch, src_addr, dst_addr, src_port, dst_port, protocol, start, end, bytes, packets, in_if, out_if) AS c_h", "intDiv(from_ms, 1000) AS c_t"}
-	if l.qu.view == apitypes.QueryViewInterface {
-		with = append(with, "("+b.chosenAt("in_if")+") AS c_in", "if(c_in, 1, 2) AS c_side", "if(c_in, in_if, out_if) AS c_if")
-		where = append(where, "(c_in OR "+b.chosenAt("out_if")+")")
-	}
-	for _, t := range l.qu.sizes {
-		what := map[string]string{"bytes": "bytes", "packets": "packets", "seconds": "intDiv(to_ms - from_ms, 1000)"}[t.field]
-		sign := " < "
-		if t.over {
-			sign = " > "
-		}
-		where = append(where, what+sign+itoa(t.number))
-	}
+	side, chosen := b.side()
+	with, where = append(with, side...), append(where, chosen)
+	where = append(where, l.qu.sizeTests(map[string]string{"bytes": "bytes", "packets": "packets", "seconds": "intDiv(to_ms - from_ms, 1000)"})...)
 	page := ""
 	if m := l.mark; m != nil {
 		sign := map[string]string{" DESC": " < ", "": " > "}[desc]
@@ -248,6 +244,22 @@ func (q *Querier) records(ctx context.Context, l *listing, begun span, limit int
 		}
 		return nil
 	})
+}
+
+// side gives the names and the condition for the view interface of a list, which has each record once, also when it arrived
+// and left by chosen interfaces. It then stands under in, or under the direction that the list is held to.
+func (b *builder) side() (with []string, where string) {
+	if b.q.view != apitypes.QueryViewInterface {
+		return nil, ""
+	}
+	in, out := "("+b.chosenAt("in_if")+")", "("+b.chosenAt("out_if")+")"
+	switch b.q.dir {
+	case model.In:
+		return []string{"1 AS c_side", "in_if AS c_if"}, in
+	case model.Out:
+		return []string{"2 AS c_side", "out_if AS c_if"}, out
+	}
+	return []string{in + " AS c_in", "if(c_in, 1, 2) AS c_side", "if(c_in, in_if, out_if) AS c_if"}, "(c_in OR " + out + ")"
 }
 
 // named turns records into those of the API. The names of all addresses are looked up at once.

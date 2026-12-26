@@ -7,20 +7,38 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+// covRows are the rows of coverage that a question reads.
+type covRows struct {
+	sites   [3]ends  // by model.Direction
+	centers bool     // a data center or gateway is selected
+	routers []uint32 // of the views interface and outside. nil: the view is counted
+}
+
+// ends are the sites at both ends of the traffic. nil: no term names one, so it can be any.
+type ends struct{ near, far []uint32 }
+
 // covRows chooses the rows of coverage: those of the near sites and of the far ones, or of the routers.
 func (qu *question) covRows() covRows {
-	near, far := qu.sitesOf("near"), qu.sitesOf("far")
-	switch {
-	case qu.view == apitypes.QueryViewInterface:
+	switch qu.view {
+	case apitypes.QueryViewInterface:
 		return covRows{routers: sorted(qu.chosen.routers)}
-	case qu.view == apitypes.QueryViewOutside:
-		return covRows{routers: qu.outsideRouters(near)}
+	case apitypes.QueryViewOutside:
+		return covRows{routers: qu.outsideRouters(qu.sitesOf("near"))}
 	}
-	r := covRows{near: near, far: far}
-	for _, id := range near {
+	// The source is the near end of what goes out, and the far end of what comes in.
+	r := covRows{sites: [3]ends{model.In: {qu.sitesOf("near", "dst"), qu.sitesOf("far", "src")}, model.Out: {qu.sitesOf("near", "src"), qu.sitesOf("far", "dst")}}}
+	for _, id := range r.sites[model.In].near {
 		r.centers = r.centers || slices.Contains(qu.ix.centers, id)
 	}
 	return r
+}
+
+// senders gives the sites whose own traffic a direction is made of. nil: any site can have sent it.
+func (r *covRows) senders(d model.Direction) []uint32 {
+	if d == model.Out {
+		return r.sites[d].near
+	}
+	return r.sites[d].far
 }
 
 // outsideRouters are those with an interface outside the firewall, at the near sites.
@@ -45,21 +63,22 @@ func sorted(set map[uint32]bool) []uint32 {
 	return out
 }
 
-// sitesOf gives the real sites that the terms name for an end. nil: none is named. Terms narrow each other. Two terms
+// sitesOf gives the real sites that the terms name for an end, which has two names: near or far, and src or dst. nil: none
+// is named. Terms narrow each other. Two terms
 // without an end can name the two ends of the traffic: then both sites are near.
-func (qu *question) sitesOf(end string) []uint32 {
+func (qu *question) sitesOf(names ...string) []uint32 {
 	var sets []map[uint32]bool
 	terms := []term{}
-	if end == "near" {
+	if slices.Contains(names, "near") {
 		terms = append(terms, qu.anchors()...)
 	}
 	for _, t := range qu.terms {
-		if t.end == end && !t.not {
+		if slices.Contains(names, t.end) && !t.not {
 			terms = append(terms, t)
 		}
 	}
 	for _, t := range terms {
-		if set := qu.ix.sitesNamed(t); len(set) > 0 {
+		if set := qu.sitesNamed(t); len(set) > 0 {
 			sets = append(sets, set)
 		}
 	}
@@ -88,9 +107,10 @@ func (qu *question) sitesOf(end string) []uint32 {
 }
 
 // sitesNamed gives the sites of a term: itself, those of a region, or those of the ranges of a host, a label or an
-// organization.
-func (ix *index) sitesNamed(t term) map[uint32]bool {
-	out := map[uint32]bool{}
+// organization. For a reader, a watched or threat range names no site: it would tell that there is one.
+func (qu *question) sitesNamed(t term) map[uint32]bool {
+	ix, out := qu.ix, map[uint32]bool{}
+	hidden := func(r *model.Range) bool { return r.Ended != nil || qu.reader && r.Class.Restricted() }
 	add := func(id uint32) {
 		if ix.sites[id] != nil {
 			out[id] = true
@@ -110,14 +130,13 @@ func (ix *index) sitesNamed(t term) map[uint32]bool {
 		}
 	case "host":
 		for _, a := range t.addrs {
-			if r := ix.lookup(a); r != nil {
-				add(r.Site)
-			}
+			f, _ := ix.factsOf(a)
+			add(f.Site)
 		}
 	case "address":
 		for i := range ix.s.Ranges {
 			r := &ix.s.Ranges[i]
-			if slices.ContainsFunc(t.prefixes, r.Prefix.Overlaps) && r.Ended == nil {
+			if slices.ContainsFunc(t.prefixes, r.Prefix.Overlaps) && !hidden(r) {
 				add(r.Site)
 			}
 		}
@@ -130,7 +149,7 @@ func (ix *index) sitesNamed(t term) map[uint32]bool {
 		}
 		for i := range ix.s.Ranges {
 			r := &ix.s.Ranges[i]
-			if r.Ended != nil {
+			if hidden(r) {
 				continue
 			}
 			if t.field == "label" && r.Label != 0 && slices.Contains(ids, r.Label) ||
@@ -163,22 +182,25 @@ func (qu *question) doubles(r covRows) []string {
 		facing[router.Site][router.ID] = true
 		blind[router.Site] = blind[router.Site] || len(x.Addresses) == 0
 	}
+	near := r.sites[model.Out].near
 	var names []string
 	for i := range qu.ix.s.Sites {
 		s := &qu.ix.s.Sites[i]
-		if len(facing[s.ID]) > 1 && blind[s.ID] && (r.near == nil || slices.Contains(r.near, s.ID)) {
+		if len(facing[s.ID]) > 1 && blind[s.ID] && (near == nil || slices.Contains(near, s.ID)) {
 			names = append(names, s.Code)
 		}
 	}
 	if len(names) == 0 {
 		return nil
 	}
-	return []string{"Two routers face the hosts of " + some(names) + ", and flo does not know the addresses of all their interfaces. Traffic between them can count twice."}
+	return []string{"Two routers face the hosts of " + some(names, len(names)) + ", and flo does not know the addresses of all their interfaces. Traffic between them can count twice."}
 }
 
-// some names the first three of a list, and says how many more there are.
-func some(names []string) string {
-	const few = 3
+// few is how many things of one kind a note names.
+const few = 3
+
+// some names the first ones of a list, and says how many more there are.
+func some(names []string, all int) string {
 	out := ""
 	for i, n := range names[:min(len(names), few)] {
 		if i > 0 {
@@ -186,8 +208,8 @@ func some(names []string) string {
 		}
 		out += n
 	}
-	if len(names) > few {
-		out += " and " + itoa(len(names)-few) + " more"
+	if all > few {
+		out += " and " + itoa(all-few) + " more"
 	}
 	return out
 }

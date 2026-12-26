@@ -100,9 +100,11 @@ func (p *parser) lineThings(field string) ([]thing, bool) {
 
 // find looks a name up. Upper and lower case are the same, and a name works as well as its slug.
 func find(field string, list []thing, v string) (id, label string, err error) {
-	for _, t := range list {
-		if strings.EqualFold(t.typed, v) || strings.EqualFold(t.name, v) {
-			return t.id, strings.TrimSpace(t.name + " " + siteName(field, t.detail)), nil
+	for _, of := range []func(thing) string{func(t thing) string { return t.typed }, func(t thing) string { return t.name }} {
+		for _, t := range list {
+			if strings.EqualFold(of(t), v) {
+				return t.id, strings.TrimSpace(t.name + " " + siteName(field, t.detail)), nil
+			}
 		}
 	}
 	m := "There is no " + strings.ToLower(titles[field]) + " " + v + "."
@@ -163,9 +165,13 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 		}
 	}
 	if p.q.o.Directory != nil {
-		found, err := p.q.hostsNamed(ctx, w)
-		if err != nil {
-			return model.Term{}, "", err
+		found, known := p.hosts[w]
+		if !known {
+			var err error
+			if found, err = p.q.hostsNamed(ctx, w); err != nil {
+				return model.Term{}, "", err
+			}
+			p.hosts[w] = found
 		}
 		if len(found) > 0 {
 			t := model.Term{Field: "host"}
@@ -269,9 +275,10 @@ func spelled(field string) string {
 	return field
 }
 
+// quoted writes a name as split reads it.
 func quoted(s string) string {
-	if strings.ContainsAny(s, " \t") {
-		return `"` + s + `"`
+	if strings.ContainsAny(s, " \t\n,\"") {
+		return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 	}
 	return s
 }

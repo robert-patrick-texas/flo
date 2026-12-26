@@ -31,6 +31,9 @@ func (b *builder) lead(column string, p pairs) string {
 
 // col gives a fact of the source (side src) or of the destination (side dst).
 func (b *builder) col(fact, side string) string {
+	if fact == "range" && b.ranged() {
+		return "c_range_" + side // frame gives it: the text is long
+	}
 	switch b.t {
 	case flow:
 		return b.recordCol(fact, side)
@@ -66,10 +69,6 @@ func (b *builder) col(fact, side string) string {
 
 func (b *builder) recordCol(fact, side string) string {
 	switch fact {
-	case "range":
-		if len(b.q.fresh) > 0 {
-			return "c_range_" + side // frame gives it: the text is long
-		}
 	case "host":
 		return side + "_addr"
 	case "site":
@@ -172,7 +171,7 @@ func (b *builder) grouped(ids []uint32, side string) string {
 			continue
 		}
 		var all []string
-		for _, g := range b.q.ix.ordered(false) {
+		for _, g := range b.q.ix.ordered(b.q.reader) {
 			all = append(all, b.member(g.ID, side, 0))
 		}
 		if len(all) == 0 {
@@ -306,7 +305,7 @@ func (b *builder) fact(field string) string {
 		return "multiIf(initiator = 1, if(c_o, 1, 2), initiator = 2, if(c_o, 2, 1), 3)"
 	case "service":
 		server := "multiIf(initiator = 1, dst_port, initiator = 2, src_port, least(src_port, dst_port))"
-		return "bitOr(bitShiftLeft(toUInt32(protocol), 16), if(protocol IN (6, 17, 33, 132), toUInt32(" + server + "), toUInt32(0)))"
+		return "bitOr(bitShiftLeft(toUInt32(protocol), 16), if(protocol IN " + b.a.ids(portProtocols) + ", toUInt32(" + server + "), toUInt32(0)))"
 	case "hour":
 		return "toHour(toDateTime(c_t), " + b.a.text(b.q.zone.String()) + ")"
 	case "weekday":

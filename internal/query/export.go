@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,8 +22,12 @@ import (
 // exportTime is how long an export may read. It runs in the background, so it gets more than a page.
 const exportTime = 10 * time.Minute
 
-// maxExportRows is the most rows of a ranking or of conversations: flo holds them in memory. Records go straight to the file.
-const maxExportRows = 1_000_000
+// The most rows of a ranking and of conversations: flo holds them in memory, about 1 KB for each row of a ranking. Records
+// go straight to the file.
+const (
+	maxRankedRows = 250_000
+	maxTalkRows   = 1_000_000
+)
 
 // errStop ends an export at its limit. The file says so.
 var errStop = errors.New("the limit of an export")
@@ -35,6 +40,7 @@ type sheet struct {
 	rows    int64
 	limits  Limits
 	stopped bool
+	note    string // what a person must know of the rows, beside the limit
 }
 
 func (s *sheet) Write(p []byte) (int, error) {
@@ -84,18 +90,20 @@ func (s *sheet) end(err error) (int64, error) {
 	if err != nil && !errors.Is(err, errStop) {
 		return s.rows, err
 	}
-	note := ""
+	stopped := ""
 	if s.stopped {
-		note = fmt.Sprintf("The export stopped at its limit after %d rows. There are more.", s.rows)
+		stopped = fmt.Sprintf("The export stopped at its limit after %d rows. There are more.", s.rows)
 	}
 	if s.csv != nil {
-		if note != "" {
-			_ = s.csv.Write([]string{note}) // Error below has it
+		for _, note := range []string{stopped, s.note} {
+			if note != "" {
+				_ = s.csv.Write([]string{note}) // Error below has it
+			}
 		}
 		s.csv.Flush()
 		return s.rows, errors.Join(s.csv.Error(), s.w.Flush())
 	}
-	_, err = fmt.Fprintf(s, "],\"stopped\":%s}\n", strconv.Quote(note))
+	_, err = fmt.Fprintf(s, "],\"stopped\":%s,\"note\":%s}\n", strconv.Quote(stopped), strconv.Quote(s.note))
 	return s.rows, errors.Join(err, s.w.Flush())
 }
 
@@ -137,7 +145,7 @@ func amountText(p *float64) string {
 }
 
 func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Query, s *sheet) (int64, error) {
-	most := int(min(s.limits.ExportRows, maxExportRows))
+	most := int(min(s.limits.ExportRows, maxRankedRows))
 	asked := in
 	in.Limit = int64(most)
 	if in.Kind == apitypes.QueryKindCross || in.Kind == apitypes.QueryKindSeries {
@@ -155,7 +163,12 @@ func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Quer
 		names = append([]string{"time"}, names...)
 	}
 	names = append(names, "in", "out")
-	if in.Compare.With != "" {
+	series := in.Kind == apitypes.QueryKindSeries
+	switch {
+	case in.Compare.With == "":
+	case series:
+		s.note = "These points are of the first period only. Export a ranking to compare two periods."
+	default:
 		names = append(names, "before_in", "before_out")
 	}
 	if err := s.begin(names, asked, a.Info, string(a.Measure)); err != nil {
@@ -165,8 +178,16 @@ func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Quer
 	if len(a.Columns) == 0 {
 		rows = []model.Row{a.Total}
 	}
+	if rest := a.Rest; series && rest.Count > 0 {
+		if rest.Row.PointsIn == nil { // rows that cannot be added up
+			s.note = strings.TrimSpace(fmt.Sprintf("Rows that the chart leaves out: %d. Raise its limit to see more. ", rest.Count) + s.note)
+		} else {
+			rest.Row.Key = slices.Repeat([]apitypes.Key{otherKey}, len(a.Columns))
+			rows = append(slices.Clip(rows), rest.Row)
+		}
+	}
 	for _, r := range rows {
-		if err := s.lines(a, r, in.Kind == apitypes.QueryKindSeries, in.Compare.With != ""); err != nil {
+		if err := s.lines(a, r, series, in.Compare.With != ""); err != nil {
 			return s.end(err)
 		}
 	}

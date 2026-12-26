@@ -72,7 +72,14 @@ func (q *question) groupedSQL(a *args, periods []*period, keys []column, column 
 	if len(names) > 0 {
 		sql += " GROUP BY " + strings.Join(names, ", ")
 	}
-	return sql + q.having()
+	if tests := q.sizeTests(map[string]string{"bytes": "sumIf(b, w = 0)", "packets": "sumIf(p, w = 0)", "seconds": "intDiv(maxIf(e, w = 0) - minIf(s, w = 0), 1000)"}); len(tests) > 0 {
+		there := "countIf(w = 0) > 0" // a conversation of the other period alone has no size in this one
+		if q.dir != 0 {
+			there = "countIf(w = 0 AND d = " + itoa(q.dir) + ") > 0"
+		}
+		sql += " HAVING " + strings.Join(append(tests, there), " AND ")
+	}
+	return sql
 }
 
 // A size or a duration tests the whole conversation. It needs the times of its records.
@@ -83,23 +90,17 @@ func (q *question) sizeColumns() []string {
 	return []string{"from_ms AS s", "to_ms AS e"}
 }
 
-func (q *question) having() string {
+// sizeTests gives the condition of each size. of has the SQL of what it tests.
+func (q *question) sizeTests(of map[string]string) []string {
 	var tests []string
 	for _, t := range q.sizes {
-		what := map[string]string{"bytes": "sumIf(b, w = 0)", "packets": "sumIf(p, w = 0)", "seconds": "intDiv(max(e) - min(s), 1000)"}[t.field]
 		sign := " < "
 		if t.over {
 			sign = " > "
 		}
-		if t.not {
-			what = "NOT " + what
-		}
-		tests = append(tests, what+sign+itoa(t.number))
+		tests = append(tests, of[t.field]+sign+itoa(t.number))
 	}
-	if len(tests) == 0 {
-		return ""
-	}
-	return " HAVING " + strings.Join(tests, " AND ")
+	return tests
 }
 
 // rank gives the first rows by the order, and what all rows hold together.

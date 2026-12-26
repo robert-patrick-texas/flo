@@ -157,7 +157,12 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 	last := len(q.family) - 1
 	if until := min(q.until, b); until > a && level < last {
 		have := min(max(a, k.since[flow.name]), until)
-		if have > a {
+		switch {
+		case have <= a:
+		case q.family[0] == hosts5m[0]: // the summary does not have this host
+			p.notes = append(p.notes, "This host is in a range that is newer than the start of this period, and its older records have expired. The period begins at "+pl.day(have)+".")
+			p.from = have
+		default:
 			p.notes = append(p.notes, "Flows from before "+pl.day(have)+" are counted in the range around each new range: their records have expired.")
 			pl.cover(a, have, level)
 		}
@@ -173,7 +178,7 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 		p.pieces = []piece{{flow, []span{{0, 0}}}} // nothing is kept: a SELECT that finds nothing
 	}
 	if pl.mixed {
-		p.notes = append(p.notes, "In an hour or minute of this period an interface index began to mean another interface, and the records have expired. That step mixes the two.")
+		p.notes = append(p.notes, "A router gave its interfaces new numbers in this period, and the records have expired. In that hour or minute the figures of two interfaces are mixed.")
 	}
 	return p
 }

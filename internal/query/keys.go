@@ -41,11 +41,6 @@ func (b *builder) endKey(field, side string) string {
 		return b.lead(b.col("site", side), ix.siteOf(field))
 	case "label", "organization", "provider":
 		return b.lead(b.col("range", side), ix.rangeOf(field))
-	case "range":
-		if hidden := ix.visible(); b.q.reader && len(hidden.from) > 0 {
-			n := b.col("range", side)
-			return "transform(" + n + ", " + b.a.ids(hidden.from) + ", " + b.a.ids(hidden.to) + ", " + n + ")"
-		}
 	case "class":
 		return b.class(side)
 	case "group":

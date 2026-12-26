@@ -72,6 +72,11 @@ var choices = []choice{
 			one := func(a string) bool { return t.src.addr == ip(a) || t.dst.addr == ip(a) }
 			return one("198.18.1.10") && one("198.18.200.5")
 		}},
+	{name: "a site and a host of it", terms: []model.Term{is("site", "101"), is("host", "198.18.1.10")}, anchor: atSite(s01), keep: hasHost("198.18.1.10")},
+	{name: "a site and a host of another one", terms: []model.Term{is("site", "101"), is("host", "198.18.2.10")}, anchor: atSite(s01), keep: hasHost("198.18.2.10")},
+	{name: "a region and a host", terms: []model.Term{is("region", "101"), is("host", "198.18.1.10")}, anchor: atSite(s01, s02), keep: hasHost("198.18.1.10")},
+	{name: "a kind of site and a host", terms: []model.Term{is("site_kind", "field"), is("host", "198.18.1.10")}, anchor: atSite(s01, s02, s05), keep: hasHost("198.18.1.10")},
+	{name: "the site of a host", terms: []model.Term{is("near.site", "101"), is("host", "198.18.1.10")}, anchor: inPrefix("198.18.1.10/32"), near: atSite(s01)},
 	{name: "a prefix that is no range", terms: []model.Term{is("address", "198.18.1.8/29")}, anchor: inPrefix("198.18.1.8/29")},
 	{name: "a service", terms: []model.Term{is("site", "101"), is("service", "tcp/443")}, anchor: atSite(s01), keep: func(t talk, _ bool) bool {
 		return t.proto == 6 && (t.started == model.BySource && t.dport == 443 || t.started == model.ByDestination && t.sport == 443)
@@ -79,6 +84,10 @@ var choices = []choice{
 	{name: "a tag", terms: []model.Term{is("tag", "101")}, keep: func(t talk, _ bool) bool { return len(t.tags) > 0 }},
 	{name: "started far away", terms: []model.Term{is("site", "101"), is("initiator", "far")}, anchor: atSite(s01), keep: func(t talk, out bool) bool { return out == (t.started == model.ByDestination) }},
 	{name: "a class", terms: []model.Term{is("class", "internet")}, keep: func(t talk, _ bool) bool { return outsideEnd(t.src) || outsideEnd(t.dst) }},
+}
+
+func hasHost(a string) func(talk, bool) bool {
+	return func(t talk, _ bool) bool { return t.src.addr == ip(a) || t.dst.addr == ip(a) }
 }
 
 func farOf(t talk, out bool) host {

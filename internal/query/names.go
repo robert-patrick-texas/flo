@@ -2,6 +2,8 @@ package query
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/netip"
 	"strings"
 	"time"
@@ -207,18 +209,22 @@ func address(text string) netip.Addr {
 }
 
 // namer looks up host names and AS names for the rows of one answer. A directory that does not answer costs the names
-// and not the numbers.
+// and not the numbers. The log says so.
 func (q *Querier) names(ctx context.Context, addrs []netip.Addr, numbers []uint32) (map[netip.Addr]string, map[uint32]string) {
 	if q.o.Directory == nil {
 		return nil, nil
 	}
 	var hosts map[netip.Addr]string
 	var as map[uint32]string
+	var noHosts, noAS error
 	if len(addrs) > 0 {
-		hosts, _ = q.o.Directory.HostNames(ctx, addrs)
+		hosts, noHosts = q.o.Directory.HostNames(ctx, addrs)
 	}
 	if len(numbers) > 0 {
-		as, _ = q.o.Directory.ASNames(ctx, numbers)
+		as, noAS = q.o.Directory.ASNames(ctx, numbers)
+	}
+	if err := errors.Join(noHosts, noAS); err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "an answer shows addresses and AS numbers without their names", "error", err)
 	}
 	return hosts, as
 }

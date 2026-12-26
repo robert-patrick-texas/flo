@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -16,7 +17,8 @@ import (
 )
 
 // Settings give the limits of one SQL query: time, memory, rows read and cores. The time is what ctx has left. The
-// database refuses a query that would read too much before it starts.
+// database refuses a query that would read too much before it starts. So the user of clickhouse.read_user needs the right to
+// change settings: readonly = 2, or no readonly at all and only GRANT SELECT.
 func (q *Querier) Settings(ctx context.Context) []ch.Setting {
 	l := q.o.Limits()
 	left := l.Timeout
@@ -62,6 +64,8 @@ func problemOf(ctx context.Context, err error) error {
 		return notPossible("The answer needs more memory than one question may use.", smaller)
 	case errors.As(err, &e) && e.IsCode(proto.ErrTooManyRows):
 		return notPossible("The answer would read too many flows.", smaller)
+	case errors.As(err, &e) && e.IsCode(proto.ErrReadonly):
+		return fmt.Errorf("the user of clickhouse.read_user may not set the limits of a query: give it readonly = 2: %w", err)
 	}
 	var away net.Error
 	if errors.As(err, &e) || !(errors.As(err, &away) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, ch.ErrClosed)) {

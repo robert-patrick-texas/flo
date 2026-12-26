@@ -99,24 +99,10 @@ func (j *job) ranking(ctx context.Context) ([]group, totals, error) {
 
 // total is what the rows and the rest add up to. Where rows can overlap, or leave out flows, it is asked by itself.
 func (j *job) total(ctx context.Context, all totals) (amount, error) {
-	apart := j.qu.hosts || j.qu.has("tag") || (j.qu.family[0] == hosts5m[0] && !j.qu.hostTerm())
-	if len(j.qu.by) > 0 && !apart {
+	if len(j.qu.by) > 0 && !j.apart() {
 		return all.amount, nil
 	}
-	qu, periods := j.qu, j.periods
-	if len(j.qu.by) > 0 {
-		alone := *j.qu
-		alone.by, alone.need, alone.parts, alone.notes = nil, map[string]bool{}, 0, nil
-		for _, t := range alone.terms {
-			alone.needs(t.field, t.ids)
-		}
-		alone.family = alone.pick()
-		qu, periods = &alone, nil
-		for _, p := range j.periods {
-			periods = append(periods, alone.plan(j.kept, time.UnixMilli(p.from), time.UnixMilli(p.to)))
-		}
-	}
-	return j.q.one(ctx, qu, periods, j.column)
+	return j.q.one(ctx, j.alone, j.alonePeriods, j.column)
 }
 
 // lines adds the points of a series, or the small line of each row.
@@ -147,12 +133,7 @@ func (j *job) lines(ctx context.Context, rows []group) error {
 	for _, c := range p.cov.cells {
 		j.a.Covered = append(j.a.Covered, c.share)
 	}
-	alone := *j.qu
-	alone.by = nil
-	if j.qu.family[0] == hosts5m[0] && !j.qu.hostTerm() {
-		return nil // the rows leave out what has no host at its near end: no line for the total
-	}
-	all, err := j.q.points(ctx, &alone, p, nil, nil, j.column, j.cells)
+	all, err := j.q.points(ctx, j.alone, j.alonePeriods[0], nil, nil, j.column, j.cells)
 	if err != nil {
 		return err
 	}

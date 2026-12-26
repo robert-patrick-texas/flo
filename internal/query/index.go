@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/gaissmai/bart"
-
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -33,8 +31,8 @@ type index struct {
 	carriers  []string                  // each one once; a carrier's number is its place, from 1
 	entries   []entry
 
-	tree     sync.Once // the tree of prefixes is made when the first question needs it
-	prefixes bart.Table[uint32]
+	once     sync.Once
+	prefixes prefixes // trees gives them
 }
 
 // ruleOf is a rule with the category or the tag that it belongs to.
@@ -100,22 +98,6 @@ func newIndex(s *model.Settings) *index {
 	}
 	ix.entries = entriesOf(s)
 	return ix
-}
-
-// lookup gives the smallest range in force that holds an address, or nil.
-func (ix *index) lookup(a netip.Addr) *model.Range {
-	ix.tree.Do(func() {
-		for i := range ix.s.Ranges {
-			if r := &ix.s.Ranges[i]; r.Ended == nil {
-				ix.prefixes.Insert(r.Prefix.Masked(), r.Number)
-			}
-		}
-	})
-	n, ok := ix.prefixes.Lookup(a.Unmap())
-	if !ok {
-		return nil
-	}
-	return ix.ranges[n]
 }
 
 // siteOf leads from a site to its region or its kind.

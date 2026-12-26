@@ -244,10 +244,10 @@ func TestTwoRoutersOnOneNetwork(t *testing.T) {
 		both := *s
 		both.Interfaces = append(slices.Clone(s.Interfaces), x)
 		qu := &question{ix: newIndex(&both)}
-		if notes := qu.doubles(covRows{near: []uint32{s01}}); len(notes) != map[bool]int{true: 0, false: 1}[known] {
+		if notes := qu.doubles(covRows{sites: [3]ends{model.Out: {near: []uint32{s01}}}}); len(notes) != map[bool]int{true: 0, false: 1}[known] {
 			t.Errorf("addresses known: %v, notes %q", known, notes)
 		}
-		if notes := qu.doubles(covRows{near: []uint32{s02}}); len(notes) != 0 {
+		if notes := qu.doubles(covRows{sites: [3]ends{model.Out: {near: []uint32{s02}}}}); len(notes) != 0 {
 			t.Errorf("S02 has one router, and the note %q", notes)
 		}
 	}

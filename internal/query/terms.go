@@ -52,14 +52,14 @@ func (q *Querier) resolve(ctx context.Context, ix *index, v model.Viewer, in []m
 func (q *Querier) values(ctx context.Context, ix *index, v model.Viewer, r *term, t model.Term) error {
 	switch r.field {
 	case "bytes", "packets", "seconds":
-		n, err := strconv.ParseUint(t.Values[0], 10, 64)
+		n, err := strconv.ParseUint(t.Values[0], 10, 63) // the database compares it as an Int64
 		if err != nil || len(t.Values) != 1 {
-			return badValue(t.Field, t.Values[0], "Write one whole number.")
+			return badValue(t.Field, t.Values[0], "Write one whole number, below 9,223,372,036,854,775,808.")
 		}
 		r.over, r.number = t.Op == apitypes.TermOpOver, n
 		return nil
 	case "host", "address":
-		return q.addresses(ctx, ix, r, t.Values)
+		return q.addresses(ctx, ix, !v.Role.Allows(model.Operator), r, t.Values)
 	case "router_app":
 		r.words = t.Values
 		return nil
@@ -86,8 +86,9 @@ func (q *Querier) values(ctx context.Context, ix *index, v model.Viewer, r *term
 }
 
 // addresses reads the values of host and address. A prefix that is a known range becomes that range, so that a summary
-// can answer. A host name stands for all of its addresses.
-func (q *Querier) addresses(ctx context.Context, ix *index, r *term, values []string) error {
+// can answer. For a reader, a watched or threat range stays a prefix: nothing may tell that there is such a range. A host
+// name stands for all of its addresses.
+func (q *Querier) addresses(ctx context.Context, ix *index, reader bool, r *term, values []string) error {
 	var ranges []uint32
 	for _, w := range values {
 		if a, err := netip.ParseAddr(w); err == nil && a.Zone() == "" {
@@ -98,7 +99,7 @@ func (q *Querier) addresses(ctx context.Context, ix *index, r *term, values []st
 			p = p.Masked()
 			r.prefixes = append(r.prefixes, p)
 			for i := range ix.s.Ranges {
-				if x := &ix.s.Ranges[i]; x.Prefix == p && x.Ended == nil {
+				if x := &ix.s.Ranges[i]; x.Prefix == p && x.Ended == nil && !(reader && x.Class.Restricted()) {
 					ranges = append(ranges, x.Number)
 				}
 			}
@@ -170,12 +171,17 @@ func valueOf(field, w string) (uint32, error) {
 		return n, nil
 	}
 	n, err := strconv.ParseUint(w, 10, 32)
-	if err != nil || n > maxValue(field) {
-		return 0, badValue(field, w, "Use a number that this field can have.")
+	low, high := uint64(0), maxValue(field)
+	if field == "weekday" {
+		low = 1
+	}
+	if err != nil || n < low || n > high {
+		return 0, badValue(field, w, "Write a number from "+itoa(low)+" to "+itoa(high)+".")
 	}
 	return uint32(n), nil
 }
 
+// maxValue is the highest number that a field can have.
 func maxValue(field string) uint64 {
 	switch field {
 	case "port", "app":
@@ -209,7 +215,7 @@ func (ix *index) exists(v model.Viewer, field string, n uint32, text string) err
 		r := ix.ranges[n]
 		found = r != nil || ix.providers[n] != nil || (n >= model.RangeInternet && n <= model.RangeNone)
 		if r != nil && r.Class.Restricted() && !v.Role.Allows(model.Operator) {
-			return refused()
+			found = false // a refusal would say that there is such a range
 		}
 	case "provider":
 		found = ix.providers[n] != nil || n == 0
@@ -250,7 +256,20 @@ func unknown(field, value string) error {
 }
 
 func badValue(field, value, next string) error {
-	return invalid(fmt.Sprintf("%q is not a value of %s.", value, strings.ReplaceAll(field, "_", " ")), next)
+	return invalid(fmt.Sprintf("%q is not a value of %s.", value, spoken(field)), next)
+}
+
+// spoken gives the name of a field for the middle of a sentence.
+func spoken(field string) string {
+	_, f, _ := model.FindField(field)
+	title := titles[f.Name]
+	switch {
+	case title == "":
+		return strings.ReplaceAll(field, "_", " ")
+	case title == strings.ToUpper(title):
+		return title
+	}
+	return strings.ToLower(title)
 }
 
 // A service is one number: the protocol and the port. Protocols without ports have port 0.
@@ -275,7 +294,7 @@ func serviceName(n uint32) string {
 	return strings.ToLower(protocolName(p)) + "/" + strconv.Itoa(int(n&0xffff))
 }
 
-var protocols = map[uint8]string{1: "ICMP", 2: "IGMP", 4: "IPIP", 6: "TCP", 17: "UDP", 33: "DCCP", 41: "IPv6", 46: "RSVP", 47: "GRE", 50: "ESP", 51: "AH", 58: "ICMPv6", 88: "EIGRP", 89: "OSPF", 103: "PIM", 112: "VRRP", 115: "L2TP", 132: "SCTP"}
+var protocols = map[uint8]string{1: "ICMP", 2: "IGMP", 4: "IPIP", 6: "TCP", 17: "UDP", 33: "DCCP", 41: "IPv6", 46: "RSVP", 47: "GRE", 50: "ESP", 51: "AH", 58: "ICMPv6", 88: "EIGRP", 89: "OSPF", 103: "PIM", 112: "VRRP", 115: "L2TP", 132: "SCTP", 136: "UDP-Lite"}
 
 func protocolName(p uint8) string {
 	if n, ok := protocols[p]; ok {
@@ -294,4 +313,7 @@ func protocolNumber(name string) (uint8, bool) {
 	return uint8(n), err == nil
 }
 
-func hasPorts(p uint8) bool { return p == 6 || p == 17 || p == 33 || p == 132 }
+// portProtocols are those whose packets have ports: TCP, UDP, DCCP, SCTP and UDP-Lite.
+var portProtocols = []uint32{6, 17, 33, 132, 136}
+
+func hasPorts(p uint8) bool { return slices.Contains(portProtocols, uint32(p)) }

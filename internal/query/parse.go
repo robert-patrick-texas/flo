@@ -28,7 +28,8 @@ type word struct {
 // comma stands for a comma inside quotes: it belongs to the name.
 const comma = '\x01'
 
-// split cuts text at spaces. Quotes hold a name with spaces together.
+// split cuts text at spaces. Quotes hold a name with spaces together. Two quotes inside quotes are one that belongs to the
+// name, as in a CSV.
 func split(text string) []word {
 	var out []word
 	var b strings.Builder
@@ -40,9 +41,13 @@ func split(text string) []word {
 		b.Reset()
 		open = false
 	}
-	at := 0
-	for _, r := range text {
+	runes := []rune(text)
+	for at := 0; at < len(runes); at++ {
+		r := runes[at]
 		switch {
+		case r == '"' && quoted && at+1 < len(runes) && runes[at+1] == '"':
+			b.WriteRune(r)
+			at++
 		case r == '"':
 			quoted = !quoted
 			if !open {
@@ -59,9 +64,8 @@ func split(text string) []word {
 			}
 			b.WriteRune(r)
 		}
-		at++
 	}
-	flush(at)
+	flush(len(runes))
 	return out
 }
 
@@ -71,6 +75,8 @@ type parser struct {
 	ix  *index
 	v   model.Viewer
 	out *model.Parsed
+
+	hosts map[string][]netip.Addr // what the directory said of a word
 }
 
 // mistake is a word that means nothing. It is never left out without a word about it.
@@ -80,42 +86,96 @@ func (m mistake) Error() string { return string(m) }
 
 // Parse reads the text of the search box: contract/query.md, "The search box".
 func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*model.Parsed, error) {
-	p := &parser{q: q, ix: q.current(), v: v, out: &model.Parsed{Terms: []model.Term{}, Chips: []apitypes.Chip{}, Mistakes: []apitypes.SearchMistake{}}}
+	p := &parser{q: q, ix: q.current(), v: v, hosts: map[string][]netip.Addr{}, out: &model.Parsed{Terms: []model.Term{}, Chips: []apitypes.Chip{}, Mistakes: []apitypes.SearchMistake{}}}
 	if utf8.RuneCountInString(text) > maxText {
 		return nil, invalid("The search text is too long.", "Use "+itoa(maxText)+" characters at most.")
 	}
 	words := split(text)
-	for i := 0; i < len(words); i++ {
-		w := words[i]
-		if i+1 < len(words) {
-			switch lower := strings.ToLower(w.text); {
-			case lower == "port" || lower == "-port" || w.text == ">" || w.text == "<": // the next word belongs to it
-				join := ""
-				if strings.HasSuffix(lower, "port") {
-					join = ":"
-				}
-				w = word{w.text + join + words[i+1].text, w.start, words[i+1].end}
-				i++
-			case w.text == "<->" || w.text == "\u2194":
-				continue // both ends are terms of their own: only traffic between the two has both
-			}
-		}
-		terms, chips, err := p.word(ctx, w.text)
-		if m, ok := err.(mistake); ok {
-			if len(p.out.Mistakes) < maxMistakes {
-				p.out.Mistakes = append(p.out.Mistakes, apitypes.SearchMistake{Start: int64(w.start), End: int64(w.end), Message: string(m)})
-			}
-			continue
-		}
-		if err != nil {
+	last, left := -1, -1 // the term of the word before, and of the one at the left of <->. -1: none
+	for i := 0; i < len(words) && len(p.out.Mistakes) < maxMistakes; i++ {
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if len(p.out.Terms)+len(terms) > maxTerms {
-			return nil, invalid("The search has too many parts.", "Use "+itoa(maxTerms)+" at most.")
+		w := words[i]
+		if w.text == "<->" || w.text == "\u2194" {
+			if i == 0 || i+1 == len(words) || left >= 0 {
+				p.wrong(w, oneAtEachSide)
+			}
+			left, last = last, -1
+			continue
 		}
-		p.out.Terms, p.out.Chips = append(p.out.Terms, terms...), append(p.out.Chips, chips...)
+		if lower := strings.ToLower(w.text); i+1 < len(words) && (lower == "port" || lower == "-port" || w.text == ">" || w.text == "<") { // the next word belongs to it
+			join := ""
+			if strings.HasSuffix(lower, "port") {
+				join = ":"
+			}
+			i++
+			w = word{w.text + join + words[i].text, w.start, words[i].end}
+		}
+		n := len(p.out.Terms)
+		if err := p.add(ctx, w); err != nil {
+			return nil, err
+		}
+		if last = -1; len(p.out.Terms) > n {
+			last = n
+		}
+		if left >= 0 && last >= 0 && !p.between(left, last) {
+			p.wrong(w, oneAtEachSide)
+		}
+		left = -1
 	}
 	return p.out, nil
+}
+
+const oneAtEachSide = "Write one address, site or range at each side of <->, such as S01 <-> S02."
+
+func (p *parser) wrong(w word, message string) {
+	p.out.Mistakes = append(p.out.Mistakes, apitypes.SearchMistake{Start: int64(w.start), End: int64(w.end), Message: message})
+}
+
+// add reads one word and keeps its terms, or the mistake.
+func (p *parser) add(ctx context.Context, w word) error {
+	terms, chips, err := p.word(ctx, w.text)
+	if m, ok := err.(mistake); ok {
+		p.wrong(w, string(m))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(p.out.Terms)+len(terms) > maxTerms {
+		return invalid("The search has too many parts.", "Use "+itoa(maxTerms)+" at most.")
+	}
+	p.out.Terms, p.out.Chips = append(p.out.Terms, terms...), append(p.out.Chips, chips...)
+	return nil
+}
+
+// between holds two terms to the two ends of the traffic. As two terms for either end, one end could satisfy both: a host
+// and the range around it.
+func (p *parser) between(left, right int) bool {
+	for _, x := range []struct {
+		n   int
+		end string
+	}{{left, "near"}, {right, "far"}} {
+		t, c := &p.out.Terms[x.n], &p.out.Chips[x.n]
+		if _, f, _ := model.FindField(t.Field); !f.Ends || strings.Contains(t.Field, ".") || t.Op == apitypes.TermOpNot {
+			return false
+		}
+		t.Field = x.end + "." + t.Field
+		c.Field, c.Label = t.Field, atEnd(x.end, c.Label)
+	}
+	return true
+}
+
+// atEnd says in a label which end it is about.
+func atEnd(end, label string) string {
+	for field, title := range titles {
+		if strings.HasPrefix(label, title+" ") {
+			label = spoken(field) + label[len(title):]
+			break
+		}
+	}
+	return map[string]string{"near": "Near ", "far": "Far ", "src": "Source ", "dst": "Destination "}[end] + label
 }
 
 // word reads one word. It gives one term, or an error of the type mistake.
@@ -139,11 +199,27 @@ func (p *parser) word(ctx context.Context, text string) ([]model.Term, []apitype
 }
 
 func (p *parser) restricted(t model.Term) bool {
+	if !p.v.Role.Allows(model.Operator) {
+		return false // nothing tells a reader that a prefix is such a range
+	}
 	_, f, _ := model.FindField(t.Field)
 	return slices.ContainsFunc(t.Values, func(v string) bool {
 		n, _ := strconv.ParseUint(v, 10, 32)
-		r := p.ix.ranges[uint32(n)]
-		return f.Name == "class" && (v == "threat" || v == "watched") || f.Name == "range" && r != nil && r.Class.Restricted()
+		switch f.Name {
+		case "class":
+			return v == "threat" || v == "watched"
+		case "range":
+			r := p.ix.ranges[uint32(n)]
+			return r != nil && r.Class.Restricted()
+		case "group":
+			g := p.ix.groups[uint32(n)]
+			return g != nil && p.ix.restricted(g, 0)
+		case "address":
+			return slices.ContainsFunc(p.ix.s.Ranges, func(r model.Range) bool {
+				return r.Ended == nil && r.Class.Restricted() && r.Prefix.String() == v
+			})
+		}
+		return false
 	})
 }
 
@@ -242,10 +318,11 @@ func (p *parser) values(name string, values []string) (model.Term, string, error
 		}
 		t.Values, shown = append(t.Values, id), append(shown, label)
 	}
+	label := title + " " + strings.Join(shown, " or ")
 	if both {
-		title = map[string]string{"near": "Near ", "far": "Far ", "src": "Source ", "dst": "Destination "}[end] + strings.ToLower(title[:1]) + title[1:]
+		label = atEnd(end, label)
 	}
-	return t, title + " " + strings.Join(shown, " or "), nil
+	return t, label, nil
 }
 
 // value turns one typed value into that of a Term.

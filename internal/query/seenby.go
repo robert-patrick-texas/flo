@@ -24,9 +24,7 @@ func (q *Querier) seenBy(ctx context.Context, qu *question, p *period, rows []jo
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	place := map[talkKey]int{}
-	var keys []string
-	var addrs []netip.Addr
+	place, keys, addrs := map[talkKey]int{}, []string{}, []netip.Addr{}
 	for i := range rows {
 		k := rows[i].key
 		place[k] = i
@@ -38,9 +36,10 @@ func (q *Querier) seenBy(ctx context.Context, qu *question, p *period, rows []jo
 	b := &builder{q: all, a: a, t: flow, p: p}
 	key := "(if(c_sf, src_addr, dst_addr), if(c_sf, src_port, dst_port), if(c_sf, dst_addr, src_addr), if(c_sf, dst_port, src_port), protocol)"
 	list := a.addresses(addrs)
-	where := and(in("src_addr", list), in("dst_addr", list), b.inPeriod(), in(key, a.array("Tuple(IPv6, UInt16, IPv6, UInt16, UInt8)", keys)))
+	with, where := b.whole()
+	where = and(in("src_addr", list), in("dst_addr", list), where, in(key, a.array("Tuple(IPv6, UInt16, IPv6, UInt16, UInt8)", keys)))
 	sql := "SELECT a1, q1, a2, q2, protocol, toUInt8(sf) AS sf, router, toUInt8(mark) AS mark, in_if, out_if, sum(b) AS bytes_all, sum(p) AS packets_all, count() AS n, max(sent) AS at FROM (" +
-		b.frame(b.whole(), "if(c_sf, src_addr, dst_addr) AS a1, if(c_sf, src_port, dst_port) AS q1, if(c_sf, dst_addr, src_addr) AS a2, if(c_sf, dst_port, src_port) AS q2, protocol, c_sf AS sf, router, mark, in_if, out_if, "+
+		b.frame(with, "if(c_sf, src_addr, dst_addr) AS a1, if(c_sf, src_port, dst_port) AS q1, if(c_sf, dst_addr, src_addr) AS a2, if(c_sf, dst_port, src_port) AS q2, protocol, c_sf AS sf, router, mark, in_if, out_if, "+
 			part("bytes")+" AS b, "+part("packets")+" AS p, toInt64("+sent+") AS sent", where) +
 		") GROUP BY a1, q1, a2, q2, protocol, sf, router, mark, in_if, out_if ORDER BY bytes_all DESC, router, in_if, out_if LIMIT " + itoa(maxSeenBy) + " BY a1, q1, a2, q2, protocol"
 	ips := make([]proto.ColIPv6, 2)

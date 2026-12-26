@@ -25,6 +25,9 @@ type job struct {
 	limit    int
 	maxLimit int
 	a        *model.Answer
+
+	alone        *question // the same without group_by: for the total, and for the points of the total
+	alonePeriods []*period
 }
 
 // Query answers one question.
@@ -111,18 +114,31 @@ func (q *Querier) question(ctx context.Context, v model.Viewer, in model.Questio
 	return qu, nil
 }
 
+func checkView(v apitypes.QueryView, next string) error {
+	switch v {
+	case apitypes.QueryViewCounted, apitypes.QueryViewInterface, apitypes.QueryViewOutside:
+		return nil
+	}
+	return invalid("The question has no view.", next)
+}
+
 // check looks at what belongs to a Query alone, and prepares the question.
 func (j *job) check() error {
 	in := &j.in
+	if err := checkView(in.View, "Use counted, interface or outside."); err != nil {
+		return err
+	}
 	switch {
-	case !slices.Contains([]apitypes.QueryView{apitypes.QueryViewCounted, apitypes.QueryViewInterface, apitypes.QueryViewOutside}, in.View):
-		return invalid("The question has no view.", "Use counted, interface or outside.")
 	case (in.Kind == apitypes.QueryKindRanking || in.Kind == apitypes.QueryKindCross) && len(in.GroupBy) == 0:
 		return invalid("A ranking needs to know what its rows are.", "Give group_by, such as app.")
 	case len(in.GroupBy) > 4:
 		return invalid("Too many columns.", "Group by 4 fields at most.")
 	case j.limit < 1 || j.limit > j.maxLimit:
 		return invalid("The limit is not possible.", "Use 1 to "+itoa(j.maxLimit)+".")
+	case len(j.qu.sizes) > 0 && (in.Kind != apitypes.QueryKindRanking || len(in.GroupBy) != 1):
+		return notPossible("A size or a duration belongs to one conversation, so each row must be one.", "Ask for a ranking by conversation alone, or open Conversations.")
+	case in.Kind == apitypes.QueryKindTotal && j.qu.has("data_center"):
+		return notPossible("The data center on the way has no total: traffic that crosses two of them stands in both rows.", "Ask for a ranking. Its total is the sum of the rows.")
 	}
 	if in.Kind == apitypes.QueryKindTotal {
 		j.qu.by = nil
@@ -193,12 +209,13 @@ func (j *job) plan(ctx context.Context, times [][2]time.Time) error {
 	for _, t := range times {
 		j.periods = append(j.periods, j.qu.plan(k, t[0], t[1]))
 	}
+	j.planAlone()
 	p := j.periods[0]
 	switch {
 	case j.in.Kind == apitypes.QueryKindSeries:
-		j.cells = cut(p, j.in.Step*1000, 600, j.qu.zone)
+		j.cells = cut(p, max(p.coarsest(), j.alonePeriods[0].coarsest()), j.in.Step*1000, 600, j.qu.zone)
 	case j.in.Trend:
-		j.cells = cut(p, 0, 48, j.qu.zone)
+		j.cells = cut(p, p.coarsest(), 0, 48, j.qu.zone)
 	}
 	now := model.Settled(j.q.o.Clock.Now()).UnixMilli()
 	for i, p := range j.periods {
@@ -213,13 +230,38 @@ func (j *job) plan(ctx context.Context, times [][2]time.Time) error {
 	return nil
 }
 
+// apart says that the rows do not add up to the total, or leave out flows: then the total is asked by itself.
+func (j *job) apart() bool {
+	return j.qu.hosts || j.qu.has("tag") || (j.qu.family[0] == hosts5m[0] && !j.qu.hostTerm())
+}
+
+// planAlone makes the question without group_by. Asked by itself, it chooses its own tables.
+func (j *job) planAlone() {
+	alone := *j.qu
+	alone.by = nil
+	j.alone, j.alonePeriods = &alone, j.periods
+	if len(j.qu.by) == 0 || !j.apart() {
+		return
+	}
+	alone.need, alone.parts, alone.notes = map[string]bool{}, 0, nil
+	for _, t := range alone.terms {
+		alone.needs(t.field, t.ids)
+	}
+	alone.family = alone.pick()
+	j.alonePeriods = nil
+	for _, p := range j.periods {
+		j.alonePeriods = append(j.alonePeriods, alone.plan(j.kept, time.UnixMilli(p.from), time.UnixMilli(p.to)))
+	}
+}
+
 var niceSteps = []int64{60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400, 7 * 86400, 30 * 86400}
 
 // cut chooses the length of a point: what was asked for, where the tables have it and it gives most points or fewer.
+// coarsest is the longest step of those tables.
 // Points of a day or a part of one begin at midnight in the time zone of flo.
-func cut(p *period, step int64, most int, zone *time.Location) cells {
+func cut(p *period, coarsest, step int64, most int, zone *time.Location) cells {
 	fits := func(s int64) bool {
-		return s >= p.coarsest() && s%max(p.coarsest(), 1000) == 0 && (p.to-p.from)/s < int64(most)
+		return s >= coarsest && s%max(coarsest, 1000) == 0 && (p.to-p.from)/s < int64(most)
 	}
 	if step > 0 && !fits(step) {
 		step = 0
@@ -243,7 +285,9 @@ func (j *job) worth() [2][3]float64 {
 	for i, p := range j.periods {
 		for _, d := range []model.Direction{model.In, model.Out} {
 			w[i][d] = 1
-			if j.perSec > 0 {
+			if j.qu.dir != 0 && j.qu.dir != d {
+				w[i][d] = 0 // not asked for
+			} else if j.perSec > 0 {
 				w[i][d] = 0
 				if s := p.cov.seconds[d]; s > 0 {
 					w[i][d] = j.perSec / float64(s)
@@ -288,21 +332,28 @@ func (q *Querier) info(ix *index, p *period, k *kept) model.Info {
 	return i
 }
 
-// keysOf names the keys of all rows at once.
+// keysOf names the keys of many rows at once.
 func (q *Querier) keysOf(ctx context.Context, ix *index, by []column, rows []group) [][]apitypes.Key {
-	hosts, as := q.namesFor(ctx, by, rows)
-	out := make([][]apitypes.Key, len(rows))
-	for i, g := range rows {
-		for c, text := range g.keys {
-			if text == cutOff {
-				out[i] = append(out[i], apitypes.Key{Id: "", Name: "Other", Rest: true})
-				continue
+	out := make([][]apitypes.Key, 0, len(rows))
+	for batch := range slices.Chunk(rows, exportBatch) {
+		hosts, as := q.namesFor(ctx, by, batch)
+		for _, g := range batch {
+			var keys []apitypes.Key
+			for c, text := range g.keys {
+				k := otherKey
+				if text != cutOff {
+					k = ix.key(by[c].field, text, hosts, as)
+				}
+				keys = append(keys, k)
 			}
-			out[i] = append(out[i], ix.key(by[c].field, text, hosts, as))
+			out = append(out, keys)
 		}
 	}
 	return out
 }
+
+// otherKey stands for all values that a limit cut off.
+var otherKey = apitypes.Key{Name: "Other", Rest: true}
 
 func numbersIn(text string) uint32 {
 	n, _ := strconv.ParseUint(text, 10, 32) // the database wrote it

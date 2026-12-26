@@ -23,12 +23,8 @@ func (q *Querier) exportFlows(ctx context.Context, v model.Viewer, in model.Flow
 		return 0, err
 	}
 	err = q.gated(ctx, v, exportTime, func(ctx context.Context) error {
-		k, err := q.horizon(ctx)
+		k, err := q.open(ctx, l)
 		if err != nil {
-			return err
-		}
-		l.keep(k)
-		if err := q.cover(ctx, l.qu, l.p); err != nil {
 			return err
 		}
 		names := slices.Concat([]string{"start", "end", "exported", "received", "router"}, prefixed("src_", endNames), prefixed("dst_", endNames),
@@ -81,19 +77,15 @@ func (q *Querier) exportTalks(ctx context.Context, v model.Viewer, in model.Conv
 		return 0, err
 	}
 	err = q.gated(ctx, v, exportTime, func(ctx context.Context) error {
-		k, err := q.horizon(ctx)
+		k, err := q.open(ctx, &listing{qu: qu, p: p})
 		if err != nil {
-			return err
-		}
-		(&listing{qu: qu, p: p}).keep(k)
-		if err := q.cover(ctx, qu, p); err != nil {
 			return err
 		}
 		names := slices.Concat([]string{"start", "end"}, prefixed("near_", endNames), prefixed("far_", endNames), []string{"protocol", "category", "initiator", "bytes_in", "bytes_out", "packets_in", "packets_out"})
 		if err := s.begin(names, in, q.info(qu.ix, p, k), "bytes"); err != nil {
 			return err
 		}
-		rows, err := q.joinedRows(ctx, qu, p, in, int(min(s.limits.ExportRows, maxExportRows))+1, 0)
+		rows, err := q.joinedRows(ctx, qu, p, in, int(min(s.limits.ExportRows, maxTalkRows))+1, 0)
 		if err != nil {
 			return err
 		}
