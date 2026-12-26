@@ -1428,6 +1428,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quality/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last good run of each source
+         * @description Without addresses and errors of the sources: those are for admins (GET /sources).
+         */
+        get: operations["listImportHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quality/loss": {
         parameters: {
             query?: never;
@@ -4215,6 +4235,38 @@ export interface components {
              * @example false
              */
             replace_edits?: boolean;
+        };
+        ImportHealth: {
+            /** @example It runs every hour. */
+            detail: string;
+            /** @example infoblox */
+            kind: string;
+            /**
+             * Format: date-time
+             * @description null: never
+             * @example 2026-12-26T14:00:00Z
+             */
+            last_good_at?: string | null;
+            /** @example Infoblox */
+            name: string;
+            /**
+             * @description late: it ran, but not when it should. waiting: a person must approve
+             * @example good
+             * @enum {string}
+             */
+            state: "good" | "late" | "failed" | "waiting";
+        };
+        /** @description A page of sources and their last good run. */
+        ImportHealthList: {
+            items: components["schemas"]["ImportHealth"][];
+            /** @description Give this as cursor for the next page. Missing on the last one */
+            next?: string;
+            /**
+             * Format: int64
+             * @description All that match, not only this page
+             * @example 1
+             */
+            total: number;
         };
         ImportInput: {
             /**
@@ -11506,6 +11558,29 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    listImportHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHealthList"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     getLoss: {
         parameters: {
             query?: {
@@ -11649,6 +11724,11 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Only this source. The first one holds CSV rows and edits */
                 source?: number;
+                /**
+                 * @description Only those that win over smaller ranges
+                 * @example false
+                 */
+                overrule?: boolean;
             };
             header?: never;
             path?: never;
@@ -11838,6 +11918,11 @@ export interface operations {
                 organization?: number;
                 label?: number;
                 source?: number;
+                /**
+                 * @description Only ranges without traffic in all the kept records
+                 * @example false
+                 */
+                quiet?: boolean;
                 /**
                  * @description Only inside this prefix
                  * @example 192.0.2.0/24

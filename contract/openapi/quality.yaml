@@ -115,6 +115,21 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /quality/imports:
+    get:
+      operationId: listImportHealth
+      summary: The last good run of each source
+      description: 'Without addresses and errors of the sources: those are for admins (GET /sources).'
+      tags: [quality]
+      x-role: read-only
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/ImportHealthList'}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /quality/balance:
     get:
       operationId: getBalance
@@ -296,6 +311,35 @@ components:
       required: [items, total]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/UnknownTraffic'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ImportHealth:
+      type: object
+      description: ''
+      properties:
+        name: {type: string, example: Infoblox}
+        kind: {type: string, example: infoblox}
+        state:
+          type: string
+          enum: [good, late, failed, waiting]
+          description: 'late: it ran, but not when it should. waiting: a person must approve'
+          example: good
+        last_good_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'null: never'
+          example: '2026-12-26T14:00:00Z'
+        detail: {type: string, example: It runs every hour.}
+      required: [name, kind, state, detail]
+
+    ImportHealthList:
+      type: object
+      description: A page of sources and their last good run.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ImportHealth'}}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
 

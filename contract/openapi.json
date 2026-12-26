@@ -3740,6 +3740,74 @@
     },
     "type": "object"
    },
+   "ImportHealth": {
+    "description": "",
+    "properties": {
+     "detail": {
+      "example": "It runs every hour.",
+      "type": "string"
+     },
+     "kind": {
+      "example": "infoblox",
+      "type": "string"
+     },
+     "last_good_at": {
+      "description": "null: never",
+      "example": "2026-12-26T14:00:00Z",
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "name": {
+      "example": "Infoblox",
+      "type": "string"
+     },
+     "state": {
+      "description": "late: it ran, but not when it should. waiting: a person must approve",
+      "enum": [
+       "good",
+       "late",
+       "failed",
+       "waiting"
+      ],
+      "example": "good",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "state",
+     "detail"
+    ],
+    "type": "object"
+   },
+   "ImportHealthList": {
+    "description": "A page of sources and their last good run.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ImportHealth"
+      },
+      "type": "array"
+     },
+     "next": {
+      "description": "Give this as cursor for the next page. Missing on the last one",
+      "type": "string"
+     },
+     "total": {
+      "description": "All that match, not only this page",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "type": "object"
+   },
    "ImportInput": {
     "description": "",
     "properties": {
@@ -16153,6 +16221,38 @@
     "x-role": "read-only"
    }
   },
+  "/quality/imports": {
+   "get": {
+    "description": "Without addresses and errors of the sources: those are for admins (GET /sources).",
+    "operationId": "listImportHealth",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportHealthList"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "The last good run of each source",
+    "tags": [
+     "quality"
+    ],
+    "x-role": "read-only"
+   }
+  },
   "/quality/loss": {
    "get": {
     "operationId": "getLoss",
@@ -16431,6 +16531,15 @@
       "schema": {
        "format": "int64",
        "type": "integer"
+      }
+     },
+     {
+      "description": "Only those that win over smaller ranges",
+      "example": false,
+      "in": "query",
+      "name": "overrule",
+      "schema": {
+       "type": "boolean"
       }
      }
     ],
@@ -16729,6 +16838,15 @@
       "schema": {
        "format": "int64",
        "type": "integer"
+      }
+     },
+     {
+      "description": "Only ranges without traffic in all the kept records",
+      "example": false,
+      "in": "query",
+      "name": "quiet",
+      "schema": {
+       "type": "boolean"
       }
      },
      {

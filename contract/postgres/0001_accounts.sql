@@ -80,7 +80,7 @@ CREATE TABLE audit (
     address inet,
     action text COLLATE "C" NOT NULL,
     kind text COLLATE "C" NOT NULL,
-    object_id text,
+    object_id text COLLATE "C",
     name text,
     before jsonb,
     after jsonb,

@@ -17,6 +17,11 @@ paths:
         - {name: organization, in: query, description: '0: ranges with none', schema: {type: integer, format: int64}}
         - {name: label, in: query, schema: {type: integer, format: int64}}
         - {name: source, in: query, schema: {type: integer, format: int64}}
+        - name: quiet
+          in: query
+          description: Only ranges without traffic in all the kept records
+          schema: {type: boolean}
+          example: false
         - name: within
           in: query
           description: Only inside this prefix
@@ -44,6 +49,11 @@ paths:
           in: query
           description: Only this source. The first one holds CSV rows and edits
           schema: {type: integer, format: int64}
+        - name: overrule
+          in: query
+          description: Only those that win over smaller ranges
+          schema: {type: boolean}
+          example: false
       responses:
         '200':
           description: Done

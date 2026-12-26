@@ -649,6 +649,30 @@ func (e ImportState) Valid() bool {
 	}
 }
 
+// Defines values for ImportHealthState.
+const (
+	ImportHealthStateFailed  ImportHealthState = "failed"
+	ImportHealthStateGood    ImportHealthState = "good"
+	ImportHealthStateLate    ImportHealthState = "late"
+	ImportHealthStateWaiting ImportHealthState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ImportHealthState enum.
+func (e ImportHealthState) Valid() bool {
+	switch e {
+	case ImportHealthStateFailed:
+		return true
+	case ImportHealthStateGood:
+		return true
+	case ImportHealthStateLate:
+		return true
+	case ImportHealthStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportInputKind.
 const (
 	ImportInputKindAsData           ImportInputKind = "as-data"
@@ -4556,6 +4580,46 @@ type ImportChoice struct {
 	//
 	// Example: false
 	ReplaceEdits bool `json:"replace_edits,omitempty,omitzero"`
+}
+
+// ImportHealth defines model for ImportHealth.
+type ImportHealth struct {
+	// Detail Example: It runs every hour.
+	Detail string `json:"detail"`
+
+	// Kind Example: infoblox
+	Kind string `json:"kind"`
+
+	// LastGoodAt null: never
+	//
+	// Example: 2026-12-26T14:00:00Z
+	LastGoodAt *time.Time `json:"last_good_at"`
+
+	// Name Example: Infoblox
+	Name string `json:"name"`
+
+	// State late: it ran, but not when it should. waiting: a person must approve
+	//
+	// Example: good
+	State ImportHealthState `json:"state"`
+}
+
+// ImportHealthState late: it ran, but not when it should. waiting: a person must approve
+//
+// Example: good
+type ImportHealthState string
+
+// ImportHealthList A page of sources and their last good run.
+type ImportHealthList struct {
+	Items []ImportHealth `json:"items"`
+
+	// Next Give this as cursor for the next page. Missing on the last one
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Total All that match, not only this page
+	//
+	// Example: 1
+	Total int64 `json:"total"`
 }
 
 // ImportInput defines model for ImportInput.
@@ -9179,6 +9243,9 @@ type ListRangeEntriesParams struct {
 
 	// Source Only this source. The first one holds CSV rows and edits
 	Source int64 `form:"source,omitempty" json:"source,omitempty,omitzero"`
+
+	// Overrule Only those that win over smaller ranges
+	Overrule bool `form:"overrule,omitempty" json:"overrule,omitempty,omitzero"`
 }
 
 // ListRangeEntriesParamsState defines parameters for ListRangeEntries.
@@ -9223,6 +9290,9 @@ type ListRangesParams struct {
 	Organization int64 `form:"organization,omitempty" json:"organization,omitempty,omitzero"`
 	Label        int64 `form:"label,omitempty" json:"label,omitempty,omitzero"`
 	Source       int64 `form:"source,omitempty" json:"source,omitempty,omitzero"`
+
+	// Quiet Only ranges without traffic in all the kept records
+	Quiet bool `form:"quiet,omitempty" json:"quiet,omitempty,omitzero"`
 
 	// Within Only inside this prefix
 	Within string `form:"within,omitempty" json:"within,omitempty,omitzero"`

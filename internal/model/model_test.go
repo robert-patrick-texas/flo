@@ -259,3 +259,28 @@ func TestCSVColumnsAreThoseOfThePage(t *testing.T) {
 		t.Errorf("the page has %d kinds, csv.go has %d and %d", found, len(CSVColumns), len(CSVNeeded))
 	}
 }
+
+// The API has the same words as the model. Each list stands in both, because one is generated.
+func TestTheAPIHasTheSameWords(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		words []string
+		valid func(string) bool
+	}{
+		{"role", roleWords, func(w string) bool { return apitypes.InterfaceRole(w).Valid() }},
+		{"mark", markWords, func(w string) bool { return apitypes.FlowRecordMark(w).Valid() }},
+		{"initiator", initiatorWords, func(w string) bool { return apitypes.FlowRecordInitiator(w).Valid() }},
+		{"kind of site", siteKindWords, func(w string) bool { return apitypes.SiteKind(w).Valid() }},
+	} {
+		for _, w := range c.words[1:] {
+			if !c.valid(w) {
+				t.Errorf("the API has no %s %q", c.name, w)
+			}
+		}
+	}
+	for _, k := range []EventKind{EventTemplate, EventRestart, EventSilent, EventBack, EventSampled, EventEgress, EventClock, EventNewIndex} {
+		if !apitypes.RouterEventKind(k).Valid() {
+			t.Errorf("the API has no event %q", k)
+		}
+	}
+}
