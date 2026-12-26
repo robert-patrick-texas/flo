@@ -3066,6 +3066,9 @@ type Answer struct {
 	// Example: 2026-12-26T14:00:00Z
 	Start time.Time `json:"start,omitempty,omitzero"`
 
+	// Starts When each point begins. It is there only when the clocks changed in the period and a point is longer than an hour: then the points are not all of one length, and each one still begins at midnight or at its hour of the clock
+	Starts []time.Time `json:"starts,omitempty,omitzero"`
+
 	// Total One line. In a series, a point without data is null. It is never 0.
 	Total Row `json:"total"`
 }

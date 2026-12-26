@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -46,8 +45,8 @@ func (j *job) run(ctx context.Context) error {
 	rest := whole.less(cut)
 	j.a.Total = j.row(total, []apitypes.Key{})
 	j.a.Rest = apitypes.Rest{Count: max(0, all.count-int64(len(rows))), Row: j.row(rest, []apitypes.Key{})}
-	if j.qu.hosts && len(j.qu.by) > 0 {
-		j.a.Rest.Row = model.Row{Key: []apitypes.Key{}} // different hosts cannot be added: not known
+	if j.qu.hosts && len(j.qu.by) > 0 || j.perSec > 0 && j.a.Rest.Count > 0 && len(j.qu.clocks()) > 0 {
+		j.a.Rest.Row = model.Row{Key: []apitypes.Key{}} // different hosts cannot be added, nor rates of other hours: not known
 	}
 	for i, keys := range j.q.keysOf(ctx, j.qu.ix, j.qu.by, rows) {
 		j.a.Rows = append(j.a.Rows, j.row(rows[i].amount, keys))
@@ -129,10 +128,13 @@ func (j *job) lines(ctx context.Context, rows []group) error {
 	if j.in.Kind != apitypes.QueryKindSeries {
 		return nil
 	}
-	j.a.Start, j.a.Points = time.UnixMilli(j.cells.origin).UTC(), int64(len(p.cov.cells))
+	j.a.Start, j.a.Points = j.cells.begin(0), int64(len(p.cov.cells))
 	j.a.Info.Step = j.cells.step / 1000
-	for _, c := range p.cov.cells {
+	for i, c := range p.cov.cells {
 		j.a.Covered = append(j.a.Covered, c.share)
+		if len(j.cells.eras) > 1 {
+			j.a.Starts = append(j.a.Starts, j.cells.begin(i))
+		}
 	}
 	all, err := j.q.points(ctx, j.alone, j.alonePeriods[0], nil, nil, j.column, j.cells)
 	if err != nil {
@@ -210,7 +212,7 @@ func (j *job) peak() {
 		for i, v := range points {
 			if v != nil && *v > best {
 				best = *v
-				j.a.Peak = apitypes.Peak{At: j.a.Start.Add(time.Duration(int64(i)*j.cells.step) * time.Millisecond), Direction: d, Value: *v}
+				j.a.Peak = apitypes.Peak{At: j.cells.begin(i), Direction: d, Value: *v}
 			}
 		}
 	}

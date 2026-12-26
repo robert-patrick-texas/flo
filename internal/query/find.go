@@ -210,7 +210,7 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 	} else {
 		last = text[strings.LastIndexAny(text[:strings.LastIndex(text, `"`)], " \t")+1:]
 	}
-	last = strings.TrimPrefix(strings.ReplaceAll(last, `"`, ""), "-")
+	last, minus := strings.CutPrefix(strings.ReplaceAll(last, `"`, ""), "-")
 	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface"}
 	name, begin, given := strings.Cut(last, ":")
 	lead := ""
@@ -223,6 +223,9 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 		}
 		if s, ok := short[field]; ok {
 			field = s
+		}
+		if _, _, known := model.FindField(lead + field); !known {
+			return out, nil // no such end, or a field that belongs to none
 		}
 		fields = []string{field}
 	} else {
@@ -246,7 +249,13 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 			}
 		}
 	}
-	return out, p.suggestHosts(ctx, begin, given, out)
+	err := p.suggestHosts(ctx, begin, given, out)
+	for i := range out.Items {
+		if minus {
+			out.Items[i].Text = "-" + out.Items[i].Text // the page puts it in the place of the whole word
+		}
+	}
+	return out, err
 }
 
 // suggestHosts fills the room that is left with host names.

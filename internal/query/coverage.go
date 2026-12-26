@@ -16,8 +16,9 @@ import (
 // coverage says how complete one period is: contract/query.md, "Coverage".
 type coverage struct {
 	out     model.Coverage
-	seconds [3]int64  // by model.Direction: the minutes with data
-	cells   []covCell // one for each point of a series
+	seconds [3]int64            // by model.Direction: the minutes with data
+	cells   []covCell           // one for each point of a series
+	clocks  map[string][3]int64 // the seconds of each hour of the day or weekday that the rows are about
 }
 
 type covCell struct {
@@ -31,12 +32,15 @@ const maxNotes = 20
 func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells, now int64) (*coverage, error) {
 	r := qu.covRows()
 	cov := &coverage{}
-	if c.step > 0 {
-		cov.cells = make([]covCell, (p.to-c.origin+c.step-1)/c.step)
-	}
+	cov.cells = make([]covCell, c.count(p.to))
 	seen, err := q.shares(ctx, qu, r, p, c, cov)
 	if err != nil {
 		return nil, err
+	}
+	if clocks := qu.clocks(); len(clocks) > 0 {
+		if cov.clocks, err = q.clocked(ctx, qu, r, p, clocks); err != nil {
+			return nil, err
+		}
 	}
 	silent, lost, err := q.silent(ctx, qu, r, p, now)
 	if err != nil {
@@ -56,6 +60,10 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 		cov.out.Status = apitypes.CoverageStatusComplete
 	default:
 		cov.out.Status = apitypes.CoverageStatusIncomplete
+	}
+	if p.uneven && seen.any {
+		cov.out.Status = apitypes.CoverageStatusIncomplete
+		cov.out.Notes = append([]string{"flo could not read two periods of the same length, so their amounts do not compare. Choose whole hours, or compare a rate."}, cov.out.Notes...)
 	}
 	return cov, nil
 }
@@ -141,20 +149,48 @@ func (c *coverage) fill(means []mean) {
 	}
 }
 
-// shares reads the rows and fills the seconds, the share and the cells of cov.
-func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period, c cells, cov *coverage) (seen, error) {
-	a := &args{}
+// minuteRows gives the SELECT of each minute and direction: how much of it is in the period, and what its rows say.
+func (qu *question) minuteRows(a *args, r covRows, p *period) string {
 	var parts []string
 	for _, d := range qu.directions() {
 		parts = append(parts, qu.sideRows(a, r, d, p))
 	}
+	return "SELECT side, t, greatest(0, least(t + 60, " + a.number((p.to+999)/1000) + ") - greatest(t, " + a.number(p.from/1000) + ")) AS len, max(share) AS best, min(share) AS worst, sum(share) AS total, count() AS rows FROM (" +
+		strings.Join(parts, " UNION ALL ") + ") GROUP BY side, t"
+}
+
+// clocked gives the seconds with data of each hour of the day or weekday, or of each mix of the two. A space parts the two.
+func (q *Querier) clocked(ctx context.Context, qu *question, r covRows, p *period, clocks []column) (map[string][3]int64, error) {
+	a := &args{}
+	b := &builder{q: qu, a: a, t: flow, p: p}
+	var keys []string
+	for _, c := range clocks {
+		keys = append(keys, "toString("+b.fact(c.field)+")")
+	}
+	var side proto.ColUInt8
+	var key proto.ColStr
+	var good proto.ColInt64
+	out := map[string][3]int64{}
+	sql := "SELECT toUInt8(side) AS d, arrayStringConcat([" + strings.Join(keys, ", ") + "], ' ') AS k, sumIf(len, best > 0) AS good FROM (SELECT *, t AS c_t FROM (" + qu.minuteRows(a, r, p) + ")) GROUP BY d, k"
+	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "k", Data: &key}, {Name: "good", Data: &good}}, func(rows int) error {
+		for i := range rows {
+			s := out[key.Row(i)]
+			s[side.Row(i)] = good.Row(i)
+			out[strings.Clone(key.Row(i))] = s
+		}
+		return nil
+	})
+	return out, err
+}
+
+// shares reads the rows and fills the seconds, the share and the cells of cov.
+func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period, c cells, cov *coverage) (seen, error) {
+	a := &args{}
 	cell := "toUInt32(0)"
 	if c.step > 0 {
-		cell = "toUInt32(greatest(intDiv(t - " + a.number(c.origin/1000) + ", " + a.number(c.step/1000) + "), 0))"
+		cell = c.number(a, "t")
 	}
-	sql := "SELECT toUInt8(side) AS d, " + cell + " AS c, sum(len) AS have, sumIf(len, best > 0) AS good, sum(total) AS s, toUInt64(sum(rows)) AS n, min(worst) AS w FROM (" +
-		"SELECT side, t, greatest(0, least(t + 60, " + a.number((p.to+999)/1000) + ") - greatest(t, " + a.number(p.from/1000) + ")) AS len, max(share) AS best, min(share) AS worst, sum(share) AS total, count() AS rows FROM (" +
-		strings.Join(parts, " UNION ALL ") + ") GROUP BY side, t) GROUP BY d, c"
+	sql := "SELECT toUInt8(side) AS d, " + cell + " AS c, sum(len) AS have, sumIf(len, best > 0) AS good, sum(total) AS s, toUInt64(sum(rows)) AS n, min(worst) AS w FROM (" + qu.minuteRows(a, r, p) + ") GROUP BY d, c"
 	var side proto.ColUInt8
 	var at proto.ColUInt32
 	var have, good proto.ColInt64

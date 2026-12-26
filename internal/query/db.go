@@ -14,6 +14,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // Settings give the limits of one SQL query: time, memory, rows read and cores. The time is what ctx has left. The
@@ -72,4 +73,19 @@ func problemOf(ctx context.Context, err error) error {
 		return err // a fault in the SQL of this package, or of the file that an export writes
 	}
 	return apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "Flows are safe in the spool. Try again in a minute."}
+}
+
+// strangers says that traffic between two outside addresses is in a stretch of time. In the summary such a row has the site
+// outside at its enterprise end.
+func (q *Querier) strangers(ctx context.Context, view apitypes.QueryView, s stretch) (bool, error) {
+	mark := model.Counted
+	if view == apitypes.QueryViewOutside {
+		mark = model.Outside
+	}
+	a := &args{}
+	var one proto.ColUInt8
+	found := false
+	err := q.ask(ctx, "SELECT toUInt8(1) AS one FROM outside_1h WHERE time >= "+a.seconds(s.from.Unix()/3600*3600)+" AND time < "+a.seconds(s.to.Unix()+1)+" AND mark = "+itoa(mark)+" AND site = "+itoa(model.SiteOutside)+" LIMIT 1",
+		a, proto.Results{{Name: "one", Data: &one}}, func(int) error { found = true; return nil })
+	return found, err
 }

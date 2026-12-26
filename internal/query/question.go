@@ -28,12 +28,13 @@ type question struct {
 	joined  bool    // routers in a row: each direction of a conversation from one router
 	centers bool    // the data center on the way: contract/query.md
 
-	need   map[string]bool // the facts of a flow that the question reads
-	family family
-	hidden pairs          // for a reader: from each watched or threat range to the range around it that shows in its place
-	fresh  []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
-	until  int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
-	notes  []string
+	need      map[string]bool // the facts of a flow that the question reads
+	family    family
+	strangers bool           // traffic between two outside addresses is in the period: see eitherEnd
+	hidden    pairs          // for a reader: from each watched or threat range to the range around it that shows in its place
+	fresh     []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
+	until     int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
+	notes     []string
 }
 
 // column is one field of group_by.
@@ -107,10 +108,7 @@ func (q *question) prepare() error {
 			return err
 		}
 	}
-	q.family = q.pick()
-	if q.need["provider"] && !slices.Equal(q.family, outside) {
-		q.need["range"] = true // the number of a list is a range number
-	}
+	q.pick()
 	return nil
 }
 
@@ -124,15 +122,23 @@ func (q *question) needs(field string, ids []uint32) {
 		q.ix.facts(ids, q.need, 0)
 		return
 	}
-	if field == "hour" || field == "weekday" {
-		q.parts = 3600_000
-		if _, offset := time.Now().In(q.zone).Zone(); offset%3600 != 0 {
-			q.parts = 900_000
-		}
+	if isClock(field) {
+		q.parts = hour
 	}
 	if f := factOf(field); f != "" {
 		q.need[f] = true
 	}
+}
+
+func isClock(field string) bool { return field == "hour" || field == "weekday" }
+
+func (q *question) clocks() (out []column) {
+	for _, c := range q.by {
+		if isClock(c.field) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func (q *question) within(facts []string) bool {
@@ -144,8 +150,16 @@ func (q *question) within(facts []string) bool {
 	return true
 }
 
-// pick chooses the family of tables: the first one of the view that holds every fact (contract/query.md, "Which table").
-func (q *question) pick() family {
+// pick chooses the family of tables.
+func (q *question) pick() {
+	q.family = q.choice()
+	if q.need["provider"] && !slices.Equal(q.family, outside) {
+		q.need["range"] = true // the number of a list is a range number
+	}
+}
+
+// choice is the first family of the view that holds every fact (contract/query.md, "Which table").
+func (q *question) choice() family {
 	switch {
 	case q.hosts || q.every || q.joined || q.centers || len(q.sizes) > 0:
 		return records
@@ -193,7 +207,7 @@ func (q *question) heldOutside() bool {
 // question about a scope that it can answer is "the far end is outside". It has a flow of a known range inside a published
 // list under no list.
 func (q *question) outside() bool {
-	if q.need["provider"] && q.ix.listed() {
+	if q.need["provider"] && q.ix.listed() || q.strangers && q.eitherEnd() {
 		return false
 	}
 	need := q.need
@@ -206,6 +220,14 @@ func (q *question) outside() bool {
 		q.need["scope"], q.need["outside-scope"] = false, true
 	}
 	return q.within(outsideFacts)
+}
+
+// eitherEnd says that the question is about the provider or the AS number of another end than the far one. When both ends
+// are outside, the summary outside has those of the destination only.
+func (q *question) eitherEnd() bool {
+	theirs := func(field string) bool { return field == "as" || field == "provider" || field == "group" }
+	return slices.ContainsFunc(q.terms, func(t term) bool { return theirs(t.field) && !t.narrows }) ||
+		slices.ContainsFunc(q.by, func(c column) bool { return theirs(c.field) && c.end != "far" })
 }
 
 func (q *question) scopesAreOutside() bool {
@@ -234,8 +256,10 @@ func (q *question) ofHosts() bool {
 		if t.field != "host" {
 			continue
 		}
-		anchor := t.end == "near" || t.end == "" && q.anchors()[0].rank == t.rank
-		if named++; named > 1 || t.not || len(t.addrs) != 1 || !anchor || !q.ix.enterprise(t.addrs[0]) {
+		if named++; named > 1 || t.not || len(t.addrs) != 1 || !q.ix.enterprise(t.addrs[0]) {
+			return false
+		}
+		if t.end != "near" && (t.end != "" || q.anchors()[0].rank != t.rank) {
 			return false
 		}
 	}

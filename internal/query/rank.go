@@ -203,7 +203,7 @@ func (q *Querier) points(ctx context.Context, qu *question, p *period, keys []co
 	var text proto.ColStr
 	var cell proto.ColUInt32
 	var in, out proto.ColUInt64
-	n := int((p.to - c.origin + c.step - 1) / c.step)
+	n := c.count(p.to)
 	found := map[string][][2]uint64{}
 	err := q.ask(ctx, sql, a, proto.Results{{Name: "t", Data: &text}, {Name: "c", Data: &cell}, {Name: "i", Data: &in}, {Name: "o", Data: &out}}, func(count int) error {
 		for r := range count {
@@ -212,7 +212,7 @@ func (q *Querier) points(ctx context.Context, qu *question, p *period, keys []co
 				line = make([][2]uint64, n)
 				found[text.Row(r)] = line
 			}
-			if at := int(cell.Row(r)); at < n {
+			if at := int64(cell.Row(r)); at < n {
 				line[at] = [2]uint64{in.Row(r), out.Row(r)}
 			}
 		}

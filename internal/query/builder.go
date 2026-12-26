@@ -76,12 +76,10 @@ func (b *builder) recordCol(fact, side string) string {
 		if b.q.view != apitypes.QueryViewOutside {
 			break
 		}
-		// Seen outside the firewall, the enterprise end is the site of the router: its address is translated.
-		router := b.lead("router", b.q.ix.routerSites())
-		if side == "src" {
-			return "if(" + leaves + ", " + router + ", toUInt32(1))"
+		if side == "src" { // as in the summary: one end is the enterprise, and the other one is outside
+			return "if(" + leaves + ", src_site, toUInt32(1))"
 		}
-		return "if(" + leaves + ", toUInt32(1), " + router + ")"
+		return "if(" + leaves + ", toUInt32(1), dst_site)"
 	}
 	return side + "_" + fact
 }
