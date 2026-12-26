@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** The whole period, always in view, with the part on show. The strip below it is the coverage. */
-	import { period, ticks, when } from '../time.ts';
+	import { HOUR, period, ticks, when } from '../time.ts';
 	import type { Series } from './series.ts';
 	import { sides, stretches, yOf, area } from './stack.ts';
 	import type { Part } from '../state/terms.ts';
@@ -80,7 +80,7 @@
 	const key =
 		(what: 'from' | 'to') =>
 		(e: KeyboardEvent): void => {
-			const hour = Math.max(3_600_000, series.step);
+			const hour = Math.max(HOUR, series.step);
 			const by = {
 				ArrowLeft: -series.step,
 				ArrowRight: series.step,

@@ -5,35 +5,18 @@
 import { save } from './csv.ts';
 
 /** What a chart needs to look the same. The full list of the browser has 400 names, and is slow for a large chart. */
-const STYLES = [
-	...'align-items align-self background-color background-image background-position background-repeat background-size'.split(
-		' '
-	),
-	...'border-bottom border-collapse border-left border-radius border-right border-spacing border-top box-shadow box-sizing'.split(
-		' '
-	),
-	...'clip-path color column-gap display dominant-baseline fill flex-basis flex-direction flex-grow flex-shrink flex-wrap'.split(
-		' '
-	),
-	...'font-family font-size font-style font-variant-numeric font-weight grid-auto-rows grid-column-end grid-column-start'.split(
-		' '
-	),
-	...'grid-template-columns grid-template-rows height justify-content justify-items justify-self left letter-spacing'.split(
-		' '
-	),
-	...'line-height list-style-type margin-bottom margin-left margin-right margin-top max-height max-width min-height min-width'.split(
-		' '
-	),
-	...'opacity order overflow-x overflow-y padding-bottom padding-left padding-right padding-top paint-order position right'.split(
-		' '
-	),
-	...'rotate row-gap stroke stroke-dasharray stroke-linecap stroke-linejoin stroke-width table-layout text-align text-anchor'.split(
-		' '
-	),
-	...'text-decoration-line text-overflow top transform translate vertical-align visibility white-space width writing-mode'.split(
-		' '
-	)
-];
+const STYLES = `
+	align-items align-self background-color background-image background-position background-repeat background-size
+	border-bottom border-collapse border-left border-radius border-right border-spacing border-top box-shadow box-sizing
+	clip-path color column-gap display dominant-baseline fill flex-basis flex-direction flex-grow flex-shrink flex-wrap
+	font-family font-size font-style font-variant-numeric font-weight grid-auto-rows grid-column-end grid-column-start
+	grid-template-columns grid-template-rows height justify-content justify-items justify-self left letter-spacing
+	line-height list-style-type margin-bottom margin-left margin-right margin-top max-height max-width min-height min-width
+	opacity order overflow-x overflow-y padding-bottom padding-left padding-right padding-top paint-order position right
+	rotate row-gap stroke stroke-dasharray stroke-linecap stroke-linejoin stroke-width table-layout text-align text-anchor
+	text-decoration-line text-overflow top transform translate vertical-align visibility white-space width writing-mode`
+	.trim()
+	.split(/\s+/);
 const PAD = 16;
 /** The room for the caption. */
 const FOOT = 14;

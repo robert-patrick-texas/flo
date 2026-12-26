@@ -3,7 +3,7 @@
 	 * Traffic over time: inbound above the line, outbound below it, on one scale. Or two charts on one time axis, or
 	 * one direction, or both added up. The pointer or the arrow keys show one moment, and the readout beside it says it.
 	 */
-	import { ticks } from '../time.ts';
+	import { HOUR, ticks } from '../time.ts';
 	import FlowSide from './FlowSide.svelte';
 	import { chosen, peakSpot, saying } from './labels.ts';
 	import { motion } from './motion.svelte.ts';
@@ -106,7 +106,7 @@
 	}
 	function key(e: KeyboardEvent): void {
 		pressed = false;
-		const hour = Math.max(1, Math.round(3_600_000 / series.step));
+		const hour = Math.max(1, Math.round(HOUR / series.step));
 		const by = { ArrowLeft: -1, ArrowRight: 1, PageDown: -hour, PageUp: hour, Home: -n, End: n }[
 			e.key
 		];

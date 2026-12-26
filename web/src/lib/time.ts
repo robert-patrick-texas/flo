@@ -1,6 +1,6 @@
 /** Times as people read them, in the time zone of flo and not of the browser. A time is in milliseconds. */
 
-const MINUTE = 60_000;
+export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 

@@ -1,7 +1,7 @@
 /** Moving in time: earlier, later, in and out. A window is the part of the whole period that the charts show. */
+import { MINUTE } from '../time.ts';
 import { exact, type Part, type TimeRange } from './terms.ts';
 
-const MINUTE = 60_000;
 /** Less than this has too few points to draw. */
 export const LEAST = 10 * MINUTE;
 
