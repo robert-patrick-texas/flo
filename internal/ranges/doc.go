@@ -1,0 +1,40 @@
+// Package ranges says what an address is. It ranks what the sources say of each prefix (MergeRanges, for
+// publishing), explains the result for one address (ExplainRange), and finds the facts of an address when a flow
+// arrives (Table). docs/design/addresses.md has the rules.
+package ranges
+
+import (
+	"net/netip"
+	"slices"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+var (
+	_ model.MergeRanges  = MergeRanges
+	_ model.ExplainRange = ExplainRange
+)
+
+// Address space that is nobody's on the Internet. An enterprise uses it without telling anyone.
+var privateSpace = prefixes("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
+	"100.64.0.0/10", // shared by carriers
+	"198.18.0.0/15") // for tests of network devices, and for the made-up networks of flogen
+
+// Address space that no site can hold: multicast, broadcast, link-local, and an address that is not set.
+var noSiteSpace = prefixes("224.0.0.0/4", "255.255.255.255/32", "169.254.0.0/16", "0.0.0.0/8", "127.0.0.0/8",
+	"ff00::/8", "fe80::/10", "::/128", "::1/128")
+
+func prefixes(texts ...string) []netip.Prefix {
+	out := make([]netip.Prefix, len(texts))
+	for i, t := range texts {
+		out[i] = netip.MustParsePrefix(t)
+	}
+	return out
+}
+
+// holds says that all of b is inside a.
+func holds(a, b netip.Prefix) bool { return a.Bits() <= b.Bits() && a.Contains(b.Addr()) }
+
+func within(space []netip.Prefix, p netip.Prefix) bool {
+	return slices.ContainsFunc(space, func(s netip.Prefix) bool { return holds(s, p) })
+}
