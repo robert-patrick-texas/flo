@@ -23,7 +23,7 @@ Three rules keep the parts independent:
 
 - **One query engine.** Counting rules live in the collector and the API, never in a chart or a CLI command.
 - **One path for changes.** Every setting change is validated, versioned and logged through the API. The collector loads the last published version.
-- **Separate permissions.** The collector can write flows but not read user accounts. The API can read flows but not change them. Only the worker holds credentials for Infoblox and other sources, and only it can rebuild summaries.
+- **Separate permissions.** The collector can write flows but not read user accounts. The API can read flows but not change them. Only the worker can open the credentials for Infoblox and other sources, and only it can rebuild summaries. [Each one has a system user of its own](../../contract/README.md#who-runs-as-whom).
 
 ## 1. Flow collector
 
@@ -306,7 +306,7 @@ flo asks every router for its interfaces once a day, spread over 30 minutes, exc
 - **Once a day is not enough alone.** A router can renumber its interfaces when it restarts, and flows would carry the wrong names until the next day. flo also asks again when the router’s uptime resets or a flow names an unknown interface. Turn on persistent interface numbering on the routers where it is available.
 - **Keep the history.** Store each name with the dates it was valid, so old flows keep the name they had.
 - **New interfaces need a role.** The role says whether an interface faces hosts, a WAN link, another router or the Internet firewall. Counting each conversation once depends on it. flo suggests a role from the description. Traffic on an interface without one is kept but left out of totals.
-- **Credentials live in one place.** The first credential becomes the default. They are stored encrypted, never shown again, and only the poller can read them. SNMP v2c sends its community as plain text, so prefer v3 with signing and encryption.
+- **Credentials live in one place.** The first credential becomes the default. They are stored encrypted, never shown again, and only `flo-worker`, which polls, can read them. SNMP v2c sends its community as plain text, so prefer v3 with signing and encryption.
 
 ## Regions, sites and locations
 
@@ -336,7 +336,7 @@ Every filter, traffic group, time range, direction and chart choice fits in one 
 - **A link never grants access.** The reader signs in and sees only what their own role allows. If that hides something, flo says so.
 - **Exact or moving time.** The sender chooses these exact times, for an incident, or the last few hours, for a daily check.
 - **Links outlive the data.** After the 10 to 30 day limit, an old link opens on summaries, or says that the detail is gone.
-- **Groups can change.** A link records the version of each group it uses. If the definition has changed since, the reader can choose the old or the current one.
+- **Groups can change.** A link records the version of each group it uses. If the definition has changed since, the page says so and leads to its history. It shows the current one.
 
 ### Source data, export and images
 
@@ -357,7 +357,7 @@ Right-clicking a graph, or choosing its ⋯ button, opens one menu.
 
 ### Custom dashboards
 
-A dashboard is a saved set of panels. A panel is one API query plus a visual, so anything seen on a built-in page can be added with one click.
+A dashboard is a saved set of panels. A panel is one API query plus a visual, so every chart that comes from the query route can be added with one click. So can the circuits against their rate, and the graph of relationships. Any chart can be pinned to an investigation.
 
 | Capability | How it works |
 | --- | --- |
@@ -367,7 +367,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 | Cross-filter | Click a site or application in one panel to filter the others |
 | Share | Personal or shared. Each viewer sees only the data their own role allows |
 | Versions | Every save is kept and can be restored; dashboards import and export as JSON |
-| Wall display | Fills the window. Panels keep their order, but flo chooses new sizes that use the full width and height and keep each chart near its natural shape. A map gets a page of its own, and so does a Sankey or relationship graph with more than 10 items on one side. Larger diagrams name more items, and number panels stay a low strip. Each panel can override this, and any one panel can fill the window alone. On a portrait screen every panel shares pages. Pages change every 20 seconds. Uses a read-only token and follows the chosen time range |
+| Wall display | Fills the window. Panels keep their order, but flo chooses new sizes that use the full width and height and keep each chart near its natural shape. A map gets a page of its own, and so does a Sankey or relationship graph with more than 10 items on one side. Larger diagrams name more items, and number panels stay a low strip. Each panel can override this, and any one panel can fill the window alone. On a portrait screen every panel shares pages. Pages change every 20 seconds. Uses a read-only token, which opens one dashboard and reads what a read-only account reads, and follows the chosen time range |
 
 **Refresh limit:** routers export active flows every 60 seconds under the recommended settings. Refreshing a panel faster adds database load without newer data, so 60 seconds is the default.
 

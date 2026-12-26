@@ -28,7 +28,7 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | PT-05 Database away | `tests/e2e/outage_test.go`, and the kill tests of `internal/chstore` | `make e2e`, `make test-db` |
 | PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
 | PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
-| PT-08 Install to remove | `packaging/tests/` | `make package-test` |
+| PT-08 Install to remove | `packaging/tests/`, and the numbers after a restore in `internal/numbers` | `make package-test` |
 | PT-09 Security | `internal/api` (each route with each role, from the contract), fuzz tests of `internal/decode` and `internal/imports` | `make check` |
 | PT-10 Web pages | `web/e2e/`: nine themes, keyboard, three widths, five states | `make web-e2e` |
 | PT-11 Against nfdump | `tests/e2e/nfdump_test.go` | `make e2e` |

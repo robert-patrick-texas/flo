@@ -36,6 +36,8 @@ For each router (sending address and observation domain):
   time, bytes, packets, next hop, DSCP, TCP flags, application ID, direction, VRF
 - the numbers of fields that flo does not know
 - whether it sends option data: interface names, application names, sampling rate
+- at a site with two routers on one LAN: what each one reports for a multicast packet, above all
+  the output interface. Both may count it today ([why](../contract/flows.md))
 
 For the collector: packets the kernel dropped on the socket, receive buffer size asked for
 and granted, CPU and memory.

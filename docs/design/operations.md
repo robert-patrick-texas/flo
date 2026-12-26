@@ -8,7 +8,7 @@
 
 | Area | flo does the same as vakr | Phase |
 | --- | --- | --- |
-| Package | One signed `.deb` for Ubuntu 26.04 under `/opt/flo`, systemd services under a `flo` user, settings in `/etc/flo`. Removing the package keeps settings and data | 1 |
+| Package | One signed `.deb` for Ubuntu 26.04 under `/opt/flo`, systemd services under a user for each ([list](../../contract/README.md#who-runs-as-whom)), settings in `/etc/flo`. Removing the package keeps settings and data | 1 |
 | Self-update | `flo self-update` from signed GitHub releases, with a health check and automatic rollback | 1 |
 | Offline and proxy | Install from files carried by hand; support for a proxy and for a company certificate | 1 |
 | Settings | `flo config edit`, `validate`, `show-effective`, `upgrade` and `new-options`. A file with a mistake is never saved, and no service restarts on one | 1 |
@@ -31,7 +31,7 @@ vakr does not send alerts itself. flo does, because a traffic threshold cannot b
 2. Find the newest release allowed by the channel and by `hold_version`.
 3. Check the current settings. Stop here if a service would refuse them.
 4. Download the package, its checksums and their signature, and verify both.
-5. Back up settings and the PostgreSQL database, and keep the current package.
+5. Back up settings, the PostgreSQL database, the published settings file and the collector's last good copy of it, and keep the current package.
 6. Keep the package of the running version, for the way back.
 7. Install, check the settings again with the new program, then upgrade settings and databases.
 8. Check health and that each service runs again. If not, put the old version back.
@@ -47,6 +47,8 @@ The daily timer is off until someone turns it on. `--check` only reports, `--rol
 - **`Timestamping=us` on the socket** gives each packet the time when it arrived. Without it, packets that waited look like a wrong clock.
 - **Two databases come from other packages.** ClickHouse and PostgreSQL have their own releases. `flo self-update` never upgrades them. flo states which versions it was tested with, `flo doctor` reports any other. Unattended apt updates install fixes only; a new release line is a planned step.
 - **Flow data is not backed up before an update.** It is too large, as in vakr. So each release may only add columns or tables to it, never change or remove what the previous release reads.
+- **`flod` starts on the settings file of the release before.** So each release reads that format and its own. The same holds for the files of the spool, in both directions.
+- **A restored PostgreSQL copy does not know the newest numbers.** A rollback and `flo restore` raise them before any service starts ([rule](../../contract/README.md#numbers-after-a-restore)).
 - **A rollback also restores the PostgreSQL copy.** Labels, groups and dashboards changed after the update would be lost. flo should list them before it rolls back by hand, and in the record after an automatic rollback.
 - **With two VMs, update the backup first.** Check it, switch to it, then update the other. The two versions run side by side for a while, so each release must work with the one before it.
 - **The daily timer must not run on both VMs together.** With two VMs, the timer updates only the backup, and a person does the switch.

@@ -55,6 +55,7 @@ The pilot is planned on these. They need the maintainer's yes before they count 
 | P-13 | **Summaries by the hour stand beside those by the minute.** Minutes are kept 30 days and hours 400, range pairs by the hour 90. |
 | P-14 | **`contract/openapi` is the one source of the API's types.** The Go types and the web's types are made from it, and it names the role of each route. |
 | P-15 | **A saved change is in force at once,** as a new version of the settings that an admin can take back. Before saving, a person can see its effect (`dry_run`). There is no list of drafts to publish. Imports that would remove much, or replace an edit, wait for an admin. |
+| P-16 | **Each service has a system user of its own,** and `flod` cannot open the settings database. `flo-api` seals a secret with a public key, and only `flo-worker` can open it. ([who runs as whom](../contract/README.md#who-runs-as-whom)) |
 
 O-02, how flo is deployed, is answered by D-16 to D-19.
 
@@ -67,5 +68,5 @@ O-02, how flo is deployed, is answered by D-16 to D-19.
 | O-09 | **BGP or VRRP between two VMs?** VRRP is simpler, but only where both share one network. | Phase 3 |
 | O-10 | **Do data center servers reach the Internet without crossing the hub router?** If they do, no interface role counts that traffic today. ([counting](design/counting.md#data-center-servers-that-skip-the-hub)) | Before the pilot counts data center traffic |
 | O-11 | **Do address ranges overlap, or do routers use VRFs?** If so, an address alone does not name a host. flo stores the VRF from the start, but matches ranges without it. | Before partner traffic is counted |
-| O-12 | **Who counts people who come in by a VPN that ends at the firewall?** They have enterprise addresses and arrive on an interface with the role `firewall`, which counts only sources outside. So today nothing counts what they send. Proposed: a scope of its own for such address pools, counted at the firewall. Until then, the scope `internet` counts them, as outside. | Before VPN traffic is counted |
+| O-12 | **Who counts what comes from behind the firewall with an enterprise address: servers in a DMZ, and people on a VPN that ends at the firewall?** It arrives on an interface with the role `firewall`, which counts only sources outside. So today nothing counts what they send to the inside. Data quality shows how much it is. Proposed: a scope of its own for such ranges, counted at the firewall. Until then, the scope `internet` counts them, as outside. | Before VPN or DMZ traffic is counted |
 | O-13 | **Should one leg of a proxied connection stay out of totals?** The first design said so, and the pilot counts both: each one crossed the network. To leave one out, flo must know every proxy. | After the first use |

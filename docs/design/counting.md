@@ -32,7 +32,9 @@ Every record is stored. The `counted` flag is set at ingest, so summary tables o
 
 The second row is the easiest to get wrong. If the edge interface facing a site core keeps an entry role, all outbound traffic from that site counts twice.
 
-An Internet edge router is a trap too: each of its interfaces has the role `outside`, also the one that faces the firewall. With the role `firewall` there, translated outbound traffic would add to inside totals.
+An Internet edge router is a trap too: each of its interfaces has the role `outside`, also the one that faces the firewall. With the role `firewall` there, translated outbound traffic would add to inside totals. The one exception is a link to a second Internet edge router: it has the role `router`, or what comes in by one and leaves by the other would add to the outside totals twice.
+
+**A site with a line of its own to the Internet** gives that port the role `firewall`, and not `outside`: what comes in there enters the monitored network. The public address of the site is a range `registered-no-nat` with its site.
 
 The hub interface facing a cloud edge router is the same trap. Cloud edge routers export flows, so they count traffic from cloud. If the hub also treats that link as an entry, cloud traffic counts twice.
 
@@ -79,8 +81,11 @@ real layout, before the pilot counts that traffic.
   shows as spikes of 600 Mbps. The [data model](data-model.md#bytes-are-spread-over-time)
   has the rule.
 - **Count a tunnel once.** On a router that ends encrypted tunnels, the same traffic can
-  appear inside the tunnel and again as ESP or GRE outside it. The outer interface gets the
-  role `wan`, so the outer traffic is kept and not counted.
+  appear inside the tunnel and again as ESP or GRE outside it. The outer interface keeps its
+  role, such as `wan`, and the interface of the tunnel gets the role `tunnel`. Both are kept
+  and not counted. A page about the router shows the outer packets, which fill the line.
+- **Give the far end of a tunnel over the Internet a range:** `registered-no-nat`, with its site.
+  Else its public address is outside, and the inside router counts the outer packets too.
 - **A web proxy hides the real destination.** The flow shows the proxy as the other end.
   Label the proxy's address, so that a page can say so.
 - **Multicast counts once, on arrival,** however many interfaces it leaves by.
@@ -90,6 +95,10 @@ real layout, before the pilot counts that traffic.
 Traffic that never crosses a monitored router: local traffic at a site without a core
 router, traffic within one subnet, switched data center traffic, and remote users who go
 straight to a cloud service. The pages say so where it matters.
+
+**Seen, but counted nowhere:** what a server in a DMZ, or a person on a VPN that ends at the
+firewall, sends to the inside. It arrives from the firewall with an enterprise address, and the
+role `firewall` counts only sources outside (O-12). Data quality shows its volume.
 
 ## Where matching flows still helps
 
@@ -113,11 +122,14 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 
 | Case | Handling |
 | --- | --- |
-| Two routers at a site pass traffic to each other over the user LAN | Keep, and do not count, records whose next hop is an interface address of another router of the site. That router counts them. It needs the addresses of the interfaces: from vakr, SNMP or a CSV |
+| Two routers at a site pass traffic to each other over the user LAN | Keep, and do not count, a record that arrives on `hosts` or `cloud` when its next hop is an address of an interface with the role `hosts` or `cloud` on another router of the site. Only then does that router count it: a next hop on a `router` interface, such as from a core to its edge, changes nothing. It needs the addresses of the interfaces, link-local and shared ones too: from vakr, SNMP or a CSV. Where they are missing, Data quality and the coverage say so |
+| A second router passes traffic from the WAN on over the user LAN, or both report one multicast packet | Counts twice. A known limit, on Data quality as `wrong-site` where the source shows it ([why](../../contract/flows.md)) |
 | Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise |
 | Proxy or load balancer rewrites addresses | Both legs count: each one is traffic that crossed the network. Give the address a label, so that a page can say so. Leaving one leg out of totals is open (O-13) |
-| A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported |
+| A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported. Where the interface that the traffic entered by is not metered at all, nothing counts, so the coverage of the router is 0 |
 | A router samples | Its records are stored as sent and never multiplied. Its coverage is 1 divided by the rate, so each total that it touches is incomplete, and says so |
 | Copies of an export packet | Drop when router, domain, sequence number, export time and a hash of the packet are all the same. The sequence number alone is not enough: in IPFIX it counts data records, so a template and the next data packet can share one, and it starts again after a restart |
 
-**Built-in check:** bytes entering the monitored network should roughly equal bytes leaving it. A persistent gap means a wrong role, a missing exporter or real packet loss.
+**Outside means the scope `internet`,** and nothing else (`Scope.Outside`). The role `firewall` counts by it. A NAT address of the firewall, a multicast group and a link-local address are not outside.
+
+**Built-in check:** bytes entering the monitored network should roughly equal bytes leaving it. Leave out what goes to a peer router of the same site, and to a NAT address of the firewall: it comes back. A persistent gap means a wrong role, a missing exporter or real packet loss.

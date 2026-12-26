@@ -49,16 +49,16 @@ lives, and what runs it: [testing](development/testing.md).
 | PT-02 | Hard cases: copies, late packets, router restarts, long transfers, tunnels, two routers at a site, and the rest of the [list](design/requirements.md#test-flows-with-a-known-answer) | Each case has the right total, or the page says what is missing |
 | PT-03 | Load: 100,000 records a second for one hour, and 250,000 for 15 minutes | No record is lost without being reported, and the spool empties after the burst |
 | PT-04 | Restart `flod` under load, with systemd holding the socket | The number of lost records is known for each buffer size |
-| PT-05 | Stop ClickHouse for 10 minutes under load | Nothing is lost, and nothing is counted twice |
+| PT-05 | Stop ClickHouse for 10 minutes under load | Nothing is lost, and nothing is counted twice. The coverage and the rate of that hour are those of a run without the stop. The same with an empty spool folder after a restart |
 | PT-06 | Pages, with 10 days and one billion records stored, and 25 people at once | 95% of page loads take under 2 seconds. A filter by group, label or organization counts too |
 | PT-07 | A heavy search during the load of PT-03 | The collector loses nothing |
-| PT-08 | Install, set up, update, back up, restore and remove in a clean Ubuntu 26.04 | Each step works from the guide alone. Removing keeps settings and data. A restore brings back settings and roles, and a spool that is read again counts nothing twice |
+| PT-08 | Install, set up, update, back up, restore and remove in a clean Ubuntu 26.04 | Each step works from the guide alone. Removing keeps settings and data. A restore brings back settings and roles, and a spool that is read again counts nothing twice. A site and a range that are added after the restore get numbers that no stored flow has |
 | PT-09 | Security: sign-in, roles, bad packets, bad files, limits | No role can do more than its table allows. No packet or file stops a service. No secret is in a log or an answer |
 | PT-10 | The web interface in the nine themes, by keyboard, at 390, 1440 and 1920 pixels wide | Every page works, and says so when data is loading, empty, partial, failed or refused |
 | PT-11 | One capture file, read by `flod`, and its payloads sent to the collector of [nfdump](https://github.com/phaag/nfdump) (Ubuntu's nfdump cannot read the file itself) | Both report the same flows, packets and bytes |
 | PT-12 | The [questions flo must answer](design/requirements.md#the-questions-flo-must-answer), one by one, on the demo network | Each one has an answer in the web, and the command line gives the same numbers |
 | PT-13 | Alerts: each kind of rule, with a planted cause | One alert for each cause, none without one, and it closes when the cause ends |
-| PT-14 | Self-update from one test release to the next, and a forced failure | The new version runs with all data, and the failure rolls back by itself |
+| PT-14 | Self-update from one test release to the next, and a forced failure | The new version runs with all data, and the failure rolls back by itself. One of the two releases has a higher format of the settings file and the spool: `flod` collects right after the update and right after the rollback. What is added after the rollback gets new numbers |
 
 ## Installing it
 

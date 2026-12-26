@@ -51,8 +51,12 @@ complete. So the smallest range says everything, and nobody looks at the larger 
 A table in memory leads from the number to the region, organization, labels and groups of
 that range. So these can change at any time without touching a stored flow.
 
+**A range that is gone keeps its row there,** marked as ended, as long as the longest summary is
+kept. Stored flows still carry its number. Its facts are those of the range that holds the prefix
+now. A prefix that comes back gets a new number.
+
 **A new, smaller range is the exception.** Flows stored before it carry the number of the
-larger range. Until the worker has rebuilt the summary, a filter on the new range reads the
+larger range, or of one around that: look on until one is older than the flow. Until the worker has rebuilt the summary, a filter on the new range reads the
 detail records, and the page says so.
 
 ## Flow records (ClickHouse)
@@ -95,9 +99,9 @@ Narrow summaries, written with the same batch as the records:
 |---|---|---|---|
 | `interface` | 1 minute, 1 hour | router, interface, direction, category, DSCP | Every record, counted or not, but *extra* ones ([counting](counting.md#cases-that-break-the-simple-rule)) |
 | `site_pair` | 1 minute, 1 hour | source site, destination site, category, who started it | Counted records |
-| `range_pair` | 5 minutes, 1 hour | source range, destination range, the two sites, category, who started it | Counted records |
-| `outside` | 5 minutes, 1 hour | mark, site, direction, provider list, AS number, category | Records with an end outside: the counted ones, and beside them those seen outside the firewall |
-| `host_5m` | 5 minutes | site, enterprise host, direction | Counted records |
+| `range_pair` | 5 minutes, 1 hour | source range, destination range, the two sites, scopes and classes, category, who started it | Counted records |
+| `outside` | 5 minutes, 1 hour | mark, site, direction, provider list, AS number, category | Counted records with an end outside, and beside them every record seen outside the firewall |
+| `host_5m` | 5 minutes | site, site of the other end, enterprise host, direction | Counted records |
 
 Each holds bytes, packets and flows, the collector, and the highest batch number in the row.
 Each has its own table for each step, such as `site_pair_1h`, written from the same batch.
@@ -117,11 +121,21 @@ made-up records of one day, the sites, who started it and the collector added no
 rows to 26 million, and 6.5% to the size. There, the client always started the conversation;
 real traffic can add more.
 
+**Scope and class are in it too,** because both are written on arrival. An interface can give a
+class that its range does not have, and a range can change its own. Taken from the range as it is
+today, the same question would then have two answers. [ESTIMATE] They add as few rows as the sites.
+
+**Why the other site is in `host_5m`.** A flow between two enterprise hosts has two rows. The
+other site says which of the two is the near end, so that a ranking counts the flow once
+([rule](../../contract/query.md#which-table)). [ESTIMATE] It adds one row for each data center or
+site that a host talks to. The store measures it.
+
 **Hosts contacted are counted from the records.** A sketch in `host_5m` was 80 to 98% of its
 size. Outside addresses are not in it: there can be millions.
 
 **A record is in `outside` once.** With its destination outside, it is outbound of its source's
-site. Else, with its source outside, it is inbound of its destination's site.
+site. Else, with its source outside, it is inbound of its destination's site. A record from outside
+the firewall with neither end outside is there too, as outbound, so that the total stays true.
 
 **Why a site pair.** A flow from Site 01 to Site 02 belongs to both. One row for the pair
 lets either site show it, and a total over both still counts it once.
@@ -140,6 +154,10 @@ row of spikes.
   start. So minutes, 5 minutes and hours also agree with each other. A rule such as "the last
   minute takes the remainder" does not do that.
 - **A flow counts once,** in the first step that it covers.
+- **Multiply in 128 bits:** `bits.Mul64` in Go, `toUInt128` in ClickHouse. A large record times its
+  length in ms does not fit in 64, and ClickHouse gives a wrong number without an error.
+- **A total from the records takes only the part inside the period.** So it reads from one hour
+  before the period on, and equals the total of the summaries.
 - A record longer than one hour is spread over its last hour, counts its flow in the first
   minute of that hour, and is reported. It means a wrong timeout or a wrong clock.
 
@@ -157,6 +175,18 @@ database, and after sending everything twice.
 **ClickHouse's own deduplication is not used.** It notes a batch before it stores it. A server
 that is killed between the two then calls the batch a double, and it is lost: 3 inserts in
 324 kills. Materialized views rest on the same mechanism.
+
+**Numbers never begin again.** A new number is above the highest one in the spool and in every
+table of the flow database for this collector. A spool can begin new: on a new disk, on a new
+server, or after a power loss. Then the collector asks the tables, and when they do not answer it
+begins at the time in ms, which is higher than any number before. With a low number, the question
+above would call new flows stored, and they would be lost without an error.
+
+**The measures of the routers wait in the spool too,** with coverage and events. Else a database
+that was away for 10 minutes would leave a gap in coverage, although no flow is missing.
+
+**A rebuild holds the delivery** while it copies and swaps a partition. Its rules are in
+[`0002_summaries.sql`](../../contract/clickhouse/0002_summaries.sql).
 
 **The spool holds flows with their facts added,** not packets. A batch that is sent again after
 a change of the settings must have the same rows as before.
@@ -186,12 +216,22 @@ One list for the collector, the pages and the CSV:
 | `firewall` | The Internet firewall, seen from inside | Counted when the source is outside the enterprise |
 | `wan` | The WAN | Kept |
 | `router` | Another router of the enterprise: a core, a hub, a peer | Kept |
+| `tunnel` | The far end of a tunnel that this router ends. Its outer packets arrive on another interface | Kept |
 | `outside` | The Internet, seen from outside the firewall | Outside totals only |
 | `unused` | Nothing | Kept, and reported |
 | `not-set` | Not known yet | Kept, and listed on the Data quality page with its volume |
 
 **Every interface of an Internet edge router has the role `outside`,** also the one that faces
 the firewall. With the role `firewall` there, all outbound Internet traffic would count twice.
+The one exception is a link between two such routers, with the role `router`: else a packet that
+crosses both adds to the outside totals twice.
+
+**A port to the Internet at a site has the role `firewall`,** also where the router itself
+translates the addresses.
+
+**The interface index of a record is looked up by the time when the router sent it,** with the
+clock shift. When a changed index is published late, the records in between have the role of the
+old one. So the worker rebuilds the marks from that time on.
 
 A router with an interface whose role is `hosts`, `cloud` or `firewall` is a *counting
 router*. When it is silent, totals are incomplete.
@@ -211,13 +251,24 @@ this, so a page can show a gap as a gap.
 
 - **Outbound traffic of a site** is counted by the site's own counting routers.
 - **Inbound traffic** is counted where it entered: nearly all of it at data centers and
-  gateways. So its coverage is that of their counting routers. The part that comes from other
-  field sites follows those sites, and their own rows say so.
+  gateways. So its coverage is that of their counting routers, the site's own too when it is one.
+  The part that comes from other field sites follows those sites, and their own rows say so.
+  [`contract/query.md`](../../contract/query.md#coverage) says which rows an answer reads.
 - **A router reports** when any packet came from it in the last 3 minutes. A quiet router still
-  sends templates, so quiet is not silent.
+  sends templates, so quiet is not silent. When the 3 minutes have passed, the collector writes
+  them again as silent: else each outage would begin with 3 minutes that look complete.
+- **A router is one router,** however many observation domains it has. It reports when one of them
+  does, and its share is that of all its records together. A domain that was silent for a day is
+  forgotten, with an event.
+- **These lower the share too:** records without a template, packets that cannot be read, records
+  given up because the spool was full, records from an interface without a role, and sampling. A
+  router that meters traffic only as it leaves has the share 0.
 - **A minute without a row has no coverage:** the collector did not run.
-- A site without a counting router has no outbound row. Its page says that nothing measures
-  what leaves it.
+- A site without a counting router has an outbound row only while some router sees traffic from
+  it: 0 routers expected, share 0. So a total says that it lacks the sites that are not
+  connected yet. The page of the site says that nothing measures what leaves it.
+- **After a role is set and old flows are counted again,** the worker writes the coverage of that
+  time again too.
 
 ## Settings (PostgreSQL)
 
@@ -235,18 +286,18 @@ this, so a page can show a gap as a gap.
 | Group | name, what it includes, what it leaves out |
 | Provider list | name, source, ranges, last update |
 | Category and rules | name, color, order; for each rule: DSCP, protocol and ports, ranges, provider list, application name |
-| Dashboard and panels | name, owner, shared or personal; for each panel: query, visual, size, order |
-| Share link | short code, page, selection, time, versions of its groups |
+| Dashboard and panels | name, owner, shared or personal, or built in with a key and no owner; for each panel: query, visual, size, order |
+| Share link | short code, page, selection, time, versions of its groups, to say when one has changed |
 | Account | sign-in name, shown name, role, state, password hash |
-| Session, service token, display token | owner, hash, expiry, last use |
+| Session, service token, display token | owner, hash, expiry, last use. A service token has no account, so it owns no dashboard |
 | Tag | name, rules, start and end if any, state |
 | Dashboard version | dashboard, number, author, content |
 | Investigation | title, ticket number, author, pinned queries with their time, notes |
 | Alert rule and alert | kind, selection, limit, minimum; opened, closed, cause, seen by |
 | Published server | name, public address and port, server address and port, site, valid from, valid to |
 | Source and conflict | kind, address, last good run; range, field, both values |
-| SNMP credential | name, version, user, level; the secrets encrypted, never shown again |
-| Watched or threat range | prefix, class, owner, reason, expires |
+| SNMP credential | name, version, user, level; the secrets sealed for `flo-worker`, never shown again |
+| Watched or threat range | prefix, class, owner, reason, expires. Those from a CSV too |
 | Settings version | number, author, time, change, the published file |
 | Audit record | who, when, what, before, after |
 | Job | kind, state, started, ended, result |
@@ -255,12 +306,16 @@ A deleted or disabled object keeps its row, so history still has its name. Each 
 revision that grows with each change. A change names the revision that it began with, so two
 people never overwrite each other unseen.
 
-**A range gets its number when the settings are published.** The number is never used again.
+**A range gets its number when the settings are published.** The number is never used again, also
+not after an older copy of the database is put back
+([rule](../../contract/README.md#numbers-after-a-restore)).
 The ranking of sources lives in one package, which the imports and the collector share.
 
 The collector never reads PostgreSQL while flows arrive. `flo-api` and `flo-worker` publish a
 checked settings file with a version. `flod` looks for a newer one every 2 seconds, loads it, and
-keeps the last good one on disk.
+keeps the last good one on disk. Whoever publishes holds one lock from the new version in the
+database to the file in its place. Each minute `flo-worker` compares the two, and writes the file
+again when it differs.
 
 **An interface that nothing names still gets a row,** called `if3` for index 3, when flows name
 it. Else nobody could give it a role, and its traffic would stay out of the totals unseen.
