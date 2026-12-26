@@ -177,6 +177,7 @@ func one(row pgx.CollectableRow) (e apitypes.AuditEntry, err error) {
 	if err = row.Scan(&raw); err == nil {
 		err = json.Unmarshal(raw, &e)
 	}
+	e.At = e.At.UTC() // PostgreSQL writes it in the zone of the connection
 	return e, err
 }
 

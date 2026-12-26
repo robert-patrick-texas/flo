@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -196,6 +197,7 @@ func (t *Set[In, Out]) read(raw []byte) (*Out, error) {
 	if err := json.Unmarshal(raw, out); err != nil {
 		return nil, fmt.Errorf("a stored %s does not fit the contract: %w", t.name(), err)
 	}
+	utc(reflect.ValueOf(out))
 	if t.fix != nil {
 		t.fix(out)
 	}
@@ -272,6 +274,7 @@ func list[T any](ctx context.Context, db querier, sql string, args ...any) ([]T,
 		if err = row.Scan(&raw); err == nil {
 			err = json.Unmarshal(raw, &v)
 		}
+		utc(reflect.ValueOf(&v))
 		return v, err
 	})
 }

@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -236,4 +239,35 @@ func TestTheFileIsTheVersion(t *testing.T) {
 	if string(raw) != string(file) || !json.Valid(raw) {
 		t.Error("the file differs from the stored version")
 	}
+}
+
+// The database gives times in the zone of the connection. Two programs with other zones must make the same version.
+func TestTheZoneOfTheConnectionDoesNotMatter(t *testing.T) {
+	b := newBench(t)
+	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
+	b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 1})
+	config := b.db.Config()
+	config.ConnConfig.RuntimeParams["timezone"] = "Asia/Kolkata"
+	db, err := pgxpool.NewWithConfig(b.ctx, config)
+	must(t, err)
+	defer db.Close()
+	far := New(db, b.o)
+	p, err := far.Republish(b.ctx)
+	must(t, err)
+	if p.Version != 0 {
+		t.Error("another zone made another version")
+	}
+	got, err := far.Routers.Get(b.ctx, b.admin, r.Id)
+	must(t, err)
+	if _, offset := got.CreatedAt.Zone(); offset != 0 || !strings.HasSuffix(text(t, got.CreatedAt), `Z"`) {
+		t.Errorf("the answer has the time %v", got.CreatedAt)
+	}
+	raw, err := os.ReadFile(b.file())
+	must(t, err)
+	if strings.Contains(string(raw), "+05:30") || strings.Contains(string(raw), "-05:00") {
+		t.Error("the published file has a time that is not UTC")
+	}
+	pool, err := Open(b.ctx, "host=/var/run/postgresql dbname="+config.ConnConfig.Database, "flo-test")
+	must(t, err)
+	pool.Close()
 }

@@ -223,7 +223,7 @@ func (a *Auth) Cookie(ctx context.Context, cookie string) (*Identity, error) {
 			return nil, err
 		}
 	}
-	who.Me.CsrfToken = CSRF(cookie)
+	who.Me.CsrfToken, who.Me.ExpiresAt = CSRF(cookie), who.Me.ExpiresAt.UTC()
 	who.finish(token, dashboard)
 	return who, nil
 }

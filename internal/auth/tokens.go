@@ -47,6 +47,10 @@ func token(row pgx.CollectableRow) (t apitypes.Token, err error) {
 	if err = row.Scan(&raw); err == nil {
 		err = json.Unmarshal(raw, &t)
 	}
+	t.CreatedAt, t.ExpiresAt = t.CreatedAt.UTC(), t.ExpiresAt.UTC() // PostgreSQL writes them in the zone of the connection
+	if !t.LastUsedAt.IsZero() {
+		t.LastUsedAt = t.LastUsedAt.UTC()
+	}
 	return t, err
 }
 

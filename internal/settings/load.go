@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -46,6 +47,7 @@ func (tx *Tx) plain(ctx context.Context, n *model.Settings, since time.Time) err
 		if err := json.Unmarshal(raw, x.into); err != nil {
 			return fmt.Errorf("the stored settings do not fit the published ones: %w", err)
 		}
+		utc(reflect.ValueOf(x.into))
 	}
 	var err error
 	if n.Ignored, err = list[netip.Addr](ctx, tx, "SELECT to_jsonb(address) FROM router WHERE state = 'ignored' AND deleted_at IS NULL ORDER BY address"); err != nil {

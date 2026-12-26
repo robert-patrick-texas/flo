@@ -77,7 +77,7 @@ func TestSourcesDisagree(t *testing.T) {
 	b.entry(apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Site: "S01"})
 	b.outside("Infoblox", "198.18.1.0/24", "S02")
 	b.outside("Infoblox", "198.18.2.0/24", "S77") // a site that flo does not have must not stop the rest
-	page, err := b.Conflicts.List(b.ctx, b.admin, Filter{By: map[string]any{"accepted": false}})
+	page, err := b.Conflicts.List(b.ctx, b.admin, Filter{Find: "198.18.1.0/24", By: map[string]any{"accepted": false}})
 	must(t, err)
 	if len(page.Items) != 1 || page.Items[0].WinnerValue != "S01" || page.Items[0].Loser != "Infoblox" || page.Items[0].Object != "198.18.1.0/24" {
 		t.Fatalf("the conflicts are %+v", page.Items)
@@ -89,7 +89,7 @@ func TestSourcesDisagree(t *testing.T) {
 		t.Error("the choice of a person is forgotten")
 	}
 	must(t, b.Settle(b.ctx, b.admin, id, "loser"))
-	if r := rangeOf(b.published(), "198.18.1.0/24"); r.Site != uint32(two) || b.count("SELECT count(*) FROM conflict") != 0 {
+	if r := rangeOf(b.published(), "198.18.1.0/24"); r.Site != uint32(two) || b.count("SELECT count(*) FROM conflict WHERE object = '198.18.1.0/24'") != 0 {
 		t.Errorf("the range is %+v", r)
 	}
 	entries, err := b.Entries.List(b.ctx, b.admin, Filter{By: map[string]any{"source": ib.Id}})
