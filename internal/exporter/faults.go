@@ -11,6 +11,8 @@ const (
 	faultStore = iota
 	faultQueue
 	faultHealth
+	faultUnsent
+	faultClock
 	faultSave
 	faultFormat
 	faultSenders

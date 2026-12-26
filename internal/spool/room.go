@@ -84,7 +84,7 @@ func (s *Spool) tick(ctx context.Context) {
 		}
 		s.sealInTime()
 		if time.Since(last) >= syncEvery {
-			s.sync()
+			s.Flush()
 			last = time.Now()
 		}
 	}
@@ -107,8 +107,10 @@ func (s *Spool) sealInTime() {
 	}
 }
 
-// sync flushes the batch that is filled, and those that were sealed since the last call.
-func (s *Spool) sync() {
+// Flush brings the batch that is filled to the disk, and those that were sealed since the last call.
+func (s *Spool) Flush() {
+	s.flushing.Lock()
+	defer s.flushing.Unlock()
 	s.mu.Lock()
 	sealed := s.unsynced
 	s.unsynced = nil
@@ -143,6 +145,6 @@ func (s *Spool) close() error {
 	s.closed = true
 	s.tell()
 	s.mu.Unlock()
-	s.sync()
+	s.Flush()
 	return s.lock.Close()
 }

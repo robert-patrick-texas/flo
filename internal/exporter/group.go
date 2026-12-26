@@ -23,7 +23,7 @@ type Limits struct {
 	Senders      int           // how many unknown senders are remembered
 }
 
-// Config is what a Group needs. All of it is required but Collector.
+// Config is what a Group needs. All of it is required but Collector and Flush.
 type Config struct {
 	Directory string // for templates and counters. They live through a restart. Empty: nothing is kept
 	Clock     model.Clock
@@ -32,6 +32,7 @@ type Config struct {
 	Flows     model.FlowSink
 	Health    model.HealthSink
 	Collector func(*model.CollectorMinute) // adds what others measure: the sockets, the host, the spool
+	Flush     func()                       // brings what Flows and Health took to the disk
 	Limits
 }
 
@@ -62,6 +63,7 @@ type Group struct {
 
 	ticking  sync.Mutex // for the rest
 	done     int64      // the newest minute that went out
+	newest   int64      // the newest minute that Tick or the flod before saw
 	before   savedGroup // of the flod before this one
 	coverage map[coverageKey]model.CoverageMinute
 	unsent   []model.Health
@@ -80,6 +82,7 @@ func New(c Config) *Group {
 	g.begin.Store(g.started)
 	g.done = g.started - 1
 	g.loadCounters()
+	g.newest = max(g.started, g.done+1)
 	return g
 }
 

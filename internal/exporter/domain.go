@@ -99,8 +99,8 @@ func (d *domain) usual(bytes int) uint64 {
 }
 
 // lose counts what is missing. After a long silence it belongs to the minutes of the silence, by their length: else the
-// first minute after it would look as if nearly nothing had come. What is older than oldest goes to that minute.
-func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
+// first minute after it would look as if nearly nothing had come. oldest gives the minute that can still say so.
+func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest func(m int64) int64) {
 	records := float64(n)
 	if v9 { // one packet at a time is lost, of 1.4 records or so: without the part, each would be rounded down
 		records = records*d.Mean + d.Part
@@ -108,7 +108,7 @@ func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
 		records = math.Floor(records)
 	}
 	add := func(m int64, share float64, left *[2]uint64) {
-		c := d.at(max(m, oldest) * minute)
+		c := d.at(oldest(m) * minute)
 		p, r := min(left[0], uint64(math.Round(float64(n)*share))), min(left[1], uint64(math.Round(records*share)))
 		if v9 {
 			c.LostPackets += p

@@ -50,6 +50,9 @@ func (g *Group) Tick() {
 	g.mu.RLock()
 	ended := g.closed
 	g.mu.RUnlock()
+	if !ended {
+		g.checkClock(now)
+	}
 	if closed > g.done && !ended { // after its end flod measures nothing: the next one takes over the open minute
 		for _, r := range g.sorted() {
 			r.mu.Lock()
@@ -97,8 +100,12 @@ func (g *Group) minute(m, begin int64) {
 	if g.Collector != nil {
 		g.Collector(c)
 	}
+	if len(g.unsent) == maxUnsent { // or the clock went ahead: then the spool takes them
+		g.send()
+	}
 	if len(g.unsent) == maxUnsent {
 		g.unsent = g.unsent[1:]
+		g.fault(faultUnsent, "the spool has taken no measures for 2 hours, and the oldest are given up: the time before that shows as a time without a collector")
 	}
 	g.unsent = append(g.unsent, t.health)
 }
@@ -156,6 +163,9 @@ func (r *Router) collect(t *round) {
 		}
 	}
 	r.forget(t.minute)
+	if t.minute >= r.stopped {
+		r.stopped = 0
+	}
 	t.health.Events = append(t.health.Events, r.events...)
 	t.health.Interfaces = append(t.health.Interfaces, r.news...)
 	r.events, r.news = nil, nil

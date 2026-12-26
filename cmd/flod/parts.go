@@ -18,6 +18,7 @@ type storage interface {
 	model.FlowSink
 	model.HealthSink
 	Run(context.Context) error // until the context ends, after the last Put
+	Flush()
 	Measure(*model.CollectorMinute)
 	Status() control.SpoolStatus
 	Faults() []string

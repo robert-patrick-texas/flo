@@ -17,8 +17,9 @@ type membership struct {
 // dropped the rest of its flows, and the coverage must not call them complete.
 type part struct {
 	Site uint32 `json:"site"`
-	Out  bool   `json:"out,omitempty"` // it counts what its site sends
-	In   bool   `json:"in,omitempty"`  // and what all sites get: it stands at a data center or a gateway
+	Out  bool   `json:"out,omitempty"`  // it counts what its site sends
+	In   bool   `json:"in,omitempty"`   // and what all sites get: it stands at a data center or a gateway
+	Line bool   `json:"line,omitempty"` // and what its own site gets from the Internet: a field site with a line of its own
 }
 
 // mark writes down what the router is in the minutes up to one. A minute that has its part keeps it.
@@ -31,9 +32,11 @@ func (r *Router) mark(p *plan, from, to int64) {
 		if _, had := r.parts[w]; had {
 			continue
 		}
-		x := part{Site: m.Site, Out: r.since <= w*minute && p.counting(r.id, w)}
+		counts, line := p.counting(r.id, w)
+		x := part{Site: m.Site, Out: r.since <= w*minute && counts}
 		kind := p.kinds[m.Site]
 		x.In = x.Out && (kind == model.DataCenter || kind == model.Gateway)
+		x.Line = x.Out && !x.In && line
 		r.parts[w] = x
 	}
 }

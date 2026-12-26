@@ -51,7 +51,7 @@ openapi-check:
 	$(TOOL) oapi-codegen -config tools/openapi/types.yaml -o bin/types.gen.txt bin/openapi-for-go.json
 	@cmp bin/types.gen.txt internal/apitypes/types.gen.go || { echo "run make openapi" >&2; exit 1; }
 
-.PHONY: test test-db e2e load
+.PHONY: test test-db e2e outage load
 test: ## Go tests with the race detector, without a database. PKG= and RUN= choose some
 	CGO_ENABLED=1 $(GOTEST) -race $(PKG)
 
@@ -59,7 +59,11 @@ test-db: ## The same with PostgreSQL and a ClickHouse of its own. LANE= and PORT
 	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) -race $(PKG)
 
 e2e: build ## The whole of flo with generated flows: PT-01, PT-02, PT-04, PT-05, PT-11, PT-12
-	$(WITH_CLICKHOUSE) $(LANE)-e2e $(PORT) 32g 16 $(GOTEST) -tags e2e -timeout 60m -count 1 -v ./tests/e2e/
+	FLO_TEST_CONTAINER=flo-$(LANE)-e2e-ch $(WITH_CLICKHOUSE) $(LANE)-e2e $(PORT) 32g 16 $(GOTEST) -tags e2e -timeout 60m -count 1 -v ./tests/e2e/
+
+outage: ## PT-05 for the store alone: ClickHouse is killed 20 times, and then stops for FLO_TEST_OUTAGE (10m)
+	FLO_TEST_CONTAINER=flo-$(LANE)-outage-ch CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE)-outage $(PORT) 8g 8 \
+		go test -race -timeout 60m -count 1 -v -run 'TestAServerThatIsKilledAndStopped$$' ./internal/chstore
 
 load: build ## Load: PT-03, PT-06, PT-07. Hours, alone on the host
 	$(WITH_CLICKHOUSE) $(LANE)-load $(PORT) 64g 32 $(GOTEST) -tags load -timeout 6h -count 1 -v ./tests/load/

@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -195,5 +196,31 @@ func TestACaptureOfALinkLocalAddress(t *testing.T) {
 	}
 	if err := r.Stop(); err != nil || r.Status().Packets != 3 {
 		t.Errorf("%+v, %v", r.Status(), err)
+	}
+}
+
+// A capture that failed long ago is no error of flod when it ends. Whoever stops the capture hears of it.
+func TestAFailedCaptureIsNoErrorAtTheEnd(t *testing.T) {
+	var all syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &all); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRecorder(t.TempDir())
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 100, Max: all.Max}); err != nil { // in place of a full disk
+		t.Fatal(err)
+	}
+	err := r.Start(Request{File: "a.pcap", Bytes: 1 << 20})
+	for range 10 {
+		r.See(v4)
+	}
+	stopped := r.Stop()
+	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &all); err != nil || back != nil {
+		t.Fatal(err, back)
+	}
+	if stopped == nil || r.Status().Err == nil {
+		t.Error("nobody hears that the capture failed")
+	}
+	if err := r.Close(); err != nil {
+		t.Errorf("flod ends with %v", err)
 	}
 }

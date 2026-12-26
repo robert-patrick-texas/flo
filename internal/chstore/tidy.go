@@ -27,9 +27,9 @@ const (
 	leastShare = 10
 )
 
-// Tidy removes each partition whose last day is too old. When the disk is too full, the oldest day of flow records goes
-// too, one day at a time, and never the newest one. A partition that cannot be removed does not stop the others. See
-// spool.Database.
+// Tidy removes each partition whose last day is too old, by a clock that it can trust. When the disk is too full, the
+// oldest day of flow records goes too, one day at a time, and never the newest one. A partition that cannot be removed does
+// not stop the others. See spool.Database.
 func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 	db, err := s.db(ctx)
 	if err != nil {
@@ -50,25 +50,33 @@ func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 	}
 	var days []uint32 // of flow records that stay
 	var errs []error
+	sure, spared := clockIsSure(now, parts["flow"], removed), false
 	for _, t := range all {
 		for _, p := range parts[t.name] {
-			switch flow := t.name == "flow"; {
-			case !t.end(p).AddDate(0, 0, t.days(keep)).After(now), flow && removed[p]: // late records of a day that is gone
-				errs = append(errs, drop(ctx, db, t.name, p))
+			flow, old := t.name == "flow", !t.end(p).AddDate(0, 0, t.days(keep)).After(now)
+			spared = spared || (old && !sure)
+			switch {
+			case old && sure, flow && removed[p]: // late records of a day that is gone
+				errs = append(errs, s.makeRoom(ctx, db, func() error { return drop(ctx, db, t.name, p) }))
 			case flow:
 				days = append(days, p)
 			}
 		}
 	}
+	if spared {
+		disk.Notes = append(disk.Notes, fmt.Sprintf("There are no flow records of the two days before %s, so the clock of this server may be wrong. flo removes no old data until there are: if the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly)))
+	}
 	if disk.Used, disk.All, err = s.disk(ctx, db); err != nil || disk.All == 0 {
 		return disk, errors.Join(append(errs, err)...)
 	}
 	percent := disk.Used * 100 / disk.All
-	if percent > uint64(keep.DiskPercent) && len(days) > 1 && now.Sub(last) >= earlyEvery {
+	if percent <= uint64(keep.DiskPercent) {
+		errs = append(errs, s.keepReserve(ctx, db))
+	} else if len(days) > 1 && now.Sub(last).Abs() >= earlyEvery {
 		note, err := s.dropEarly(ctx, db, slices.Min(days), percent, disk.Used)
 		errs = append(errs, err)
 		if note != "" {
-			disk.Notes = []string{note}
+			disk.Notes = append(disk.Notes, note)
 		}
 	}
 	return disk, errors.Join(errs...)
@@ -92,14 +100,29 @@ func (s *Store) dropEarly(ctx context.Context, db *chpool.Pool, day uint32, perc
 	var removed proto.ColDateTime
 	removed.Append(s.o.Clock.Now())
 	in := proto.Input{{Name: "day", Data: &date}, {Name: "removed", Data: &removed}, {Name: "disk_percent", Data: proto.ColUInt8{uint8(percent)}}}
-	if err := db.Do(ctx, ch.Query{Body: in.Into("removed_day"), Input: in}); err != nil {
-		return "", fmt.Errorf("the disk is too full, and flo cannot write down which day it removes: %w", err)
-	}
-	if err := drop(ctx, db, "flow", day); err != nil {
+	err = s.makeRoom(ctx, db, func() error {
+		if err := db.Do(ctx, ch.Query{Body: in.Into("removed_day"), Input: in}); err != nil {
+			return fmt.Errorf("flo cannot write down which day it removes: %w", err)
+		}
+		return drop(ctx, db, "flow", day)
+	})
+	if err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("The disk of the flow database was %d%% full, and retention.disk_percent is %d. So flo removed the flow records of %s before their time. The summaries stay.",
 		percent, limit, at.Format(time.DateOnly)), nil
+}
+
+// clockIsSure says whether there are flow records of both days before today, or were until the disk was too full. By a clock that
+// is far ahead all data would be too old: so nothing goes by its age before flod has collected for a day at that time.
+func clockIsSure(now time.Time, flow []uint32, removed map[uint32]bool) bool {
+	for back := 1; back <= 2; back++ {
+		y, m, d := now.UTC().AddDate(0, 0, -back).Date()
+		if day := uint32(y*10_000 + int(m)*100 + d); !slices.Contains(flow, day) && !removed[day] {
+			return false
+		}
+	}
+	return true
 }
 
 // removedDays gives the days that went before their time, as partitions of the table flow, and when the last one went.

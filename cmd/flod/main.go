@@ -28,6 +28,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "flod: there is no command %q. flod read FILE says what is in a capture file, and flod alone collects\n", os.Args[1])
 		os.Exit(2)
 	}
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "flod                collects flows. systemd starts it so\nflod read FILE      says what is in a capture file. flod read -help has more\n\nOptions of flod:")
+		flag.PrintDefaults()
+	}
 	socket := flag.String("control", control.Socket, "socket for the commands on this server")
 	service.Main("flod", func(ctx context.Context, env *service.Env) error {
 		return collect(ctx, env, *socket, newParts)

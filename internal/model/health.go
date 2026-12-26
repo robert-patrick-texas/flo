@@ -23,7 +23,7 @@ type RouterMinute struct {
 	NoTemplate       uint64 // records dropped because their template never came
 	BadTime          uint64 // records with a time of no use; see Record.ShiftFor
 	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too
-	NotStored        uint64 // of Records: given up because the spool was full
+	NotStored        uint64 // of Records: given up because the spool was full, or lost with a damaged file of it
 	NotSet           uint64 // of Records: arrived on an interface whose role nobody has set, so a total may miss them
 	Extra            uint64 // of Records: metered on leaving
 	Unmetered        bool   // traffic left that came in by an entry interface, and that interface sent no record of it for 10 minutes
@@ -65,7 +65,8 @@ func RouterCoverage(domains []RouterMinute) float64 {
 // centers and Internet gateways. So Share is the mean of RouterCoverage over
 //   - Out: the counting routers of the site itself;
 //   - In: the counting routers of every data center and gateway, the site's own too: the inside router of a
-//     data center counts what comes to it from the Internet.
+//     data center counts what comes to it from the Internet. For a field site with a line of its own to the Internet,
+//     also those of its routers that have an interface with the role firewall: number 17 of contract/flows.md.
 //
 // What other field sites send is not in In: their own rows say it, and contract/query.md says when a question
 // reads those.

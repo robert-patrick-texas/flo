@@ -76,7 +76,7 @@ func collect(ctx context.Context, env *service.Env, socket string, build makePar
 		return err
 	}
 	f.routers = exporter.New(exporter.Config{Directory: f.directory, Clock: f.clock, Log: env.Log, Enricher: f.enricher, Flows: f.storage, Health: f.storage,
-		Collector: f.measure, Limits: limits(c)})
+		Collector: f.measure, Flush: f.storage.Flush, Limits: limits(c)})
 	f.routers.Use(f.settings.Current())
 	return f.run(ctx, socket)
 }
@@ -124,7 +124,7 @@ func (f *collector) run(ctx context.Context, socket string) error {
 	}
 	stopWorking()
 	<-worked
-	err = errors.Join(err, f.routers.Close(), f.sockets.Save(f.directory), f.recorder.Stop())
+	err = errors.Join(err, f.routers.Close(), f.sockets.Save(f.directory), f.recorder.Close())
 	stopStoring()
 	<-stored
 	return errors.Join(err, notStored)

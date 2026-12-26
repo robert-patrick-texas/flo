@@ -27,7 +27,7 @@ func (v Viewer) Check(q Question) error {
 	for _, name := range q.GroupBy {
 		_, f, ok := FindField(name)
 		if !ok || !f.Group {
-			return apitypes.Invalid(fmt.Sprintf("Nothing can be grouped by %q.", name), "contract/query.md lists the fields.")
+			return apitypes.Invalid(fmt.Sprintf("Nothing can be grouped by %q.", name), "Choose another grouping, such as site or application.")
 		}
 		if f.Name == "data_center" && (q.View != apitypes.QueryViewInterface || !slices.Contains(q.GroupBy, "near.site")) {
 			return apitypes.NotPossible("The data center on the way is known only for each site, from what its routers saw.", "Ask for the view interface, and group by near.site too. Or select far.site.")
@@ -42,7 +42,7 @@ func (v Viewer) Check(q Question) error {
 func (v Viewer) checkTerm(t Term, whole bool) error {
 	_, f, ok := FindField(t.Field)
 	if !ok || !f.Select {
-		return apitypes.Invalid(fmt.Sprintf("Nothing can be selected by %q.", t.Field), "contract/query.md lists the fields.")
+		return apitypes.Invalid(fmt.Sprintf("Nothing can be selected by %q.", t.Field), "Take this part out of the selection.")
 	}
 	if len(t.Values) == 0 {
 		return apitypes.Invalid("A part of the selection has no value.", "Take it away, or choose one.")

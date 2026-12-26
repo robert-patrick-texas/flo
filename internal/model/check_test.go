@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,5 +75,18 @@ func TestSettled(t *testing.T) {
 	from, to, err := Resolve(TimeRange{Preset: apitypes.TimeRangePresetToday}, got, time.UTC)
 	if err != nil || to.Sub(from) != 24*time.Hour-time.Minute {
 		t.Errorf("just after midnight, today is %v to %v (%v)", from, to, err)
+	}
+}
+
+// What a person reads names no file and no word of the code.
+func TestWordsForWhatIsNotKnown(t *testing.T) {
+	if got := Role(0).String() + " " + Scope(9).String(); got != "unknown(0) unknown(9)" {
+		t.Errorf("unknown values are %q", got)
+	}
+	for _, q := range []Question{{Terms: []Term{{Field: "nosuch", Values: []string{"1"}}}}, {GroupBy: []string{"nosuch"}}} {
+		var p apitypes.Problem
+		if err := (Viewer{Role: Admin}).Check(q); !errors.As(err, &p) || p.Next == "" || strings.Contains(p.Next, "contract") {
+			t.Errorf("%+v: %+v", q, err)
+		}
 	}
 }

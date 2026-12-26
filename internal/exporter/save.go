@@ -28,6 +28,7 @@ type savedGroup struct {
 	Minute  int64                  `json:"minute"` // when it was saved
 	Begin   int64                  `json:"begin"`
 	Done    int64                  `json:"done"` // the newest minute that went out
+	Unsent  []model.Health         `json:"unsent"`
 	Routers map[uint32]savedRouter `json:"routers"`
 }
 
@@ -77,7 +78,7 @@ func (g *Group) save() error {
 	s := struct {
 		savedGroup
 		Routers map[uint32]json.RawMessage `json:"routers"`
-	}{savedGroup{Minute: g.Clock.Now().UnixMilli() / minute, Begin: g.begin.Load(), Done: g.done}, map[uint32]json.RawMessage{}}
+	}{savedGroup{Minute: g.Clock.Now().UnixMilli() / minute, Begin: g.begin.Load(), Done: g.done, Unsent: g.unsent}, map[uint32]json.RawMessage{}}
 	var all error
 	for _, r := range g.states() {
 		if r.err == nil && r.templates != nil {
@@ -89,6 +90,9 @@ func (g *Group) save() error {
 		}
 		s.Routers[r.id] = r.counters
 		all = errors.Join(all, r.err)
+	}
+	if g.Flush != nil { // first: after a loss of power the counters must not know flows that are gone
+		g.Flush()
 	}
 	data, err := json.Marshal(s)
 	if err == nil {
@@ -167,9 +171,11 @@ func (g *Group) loadCounters() {
 		g.traffic.See(g.before.Minute * minute)
 		g.started = g.before.Minute
 	}
-	if g.before.Minute > g.started { // the clock of the server went back
-		g.before = savedGroup{}
+	if g.before.Minute > g.started {
+		g.clockWentBack(g.before.Minute - g.started)
+		g.before = savedGroup{Unsent: g.before.Unsent}
 	}
+	g.unsent, g.before.Unsent = g.before.Unsent, nil
 	if g.before.Minute == g.started {
 		g.begin.Store(g.before.Begin)
 		g.done = g.before.Done
@@ -222,7 +228,7 @@ func (g *Group) loadGone() {
 }
 
 func (g *Group) restore(r *Router, s *savedRouter) {
-	r.since, r.gone, r.silent, r.events, r.ports.uses = s.Since, s.Gone, s.Silent, s.Events, s.Uses
+	r.since, r.gone, r.silent, r.events, r.ports.uses, r.stopped = s.Since, s.Gone, s.Silent, s.Events, s.Uses, g.before.Minute
 	if s.Parts != nil {
 		r.parts = s.Parts
 	}

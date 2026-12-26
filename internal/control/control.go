@@ -70,8 +70,8 @@ type SpoolStatus struct {
 	Bytes     uint64    `json:"bytes"`
 	Limit     uint64    `json:"limit"`
 	Records   uint64    `json:"records"`
-	Oldest    time.Time `json:"oldest"` // zero: nothing waits
-	Batch     uint64    `json:"batch"`  // newest number
+	Oldest    time.Time `json:"oldest,omitzero"` // not there: nothing waits
+	Batch     uint64    `json:"batch"`           // newest number
 	Databases []Feed    `json:"databases"`
 	Hold      *Hold     `json:"hold"` // nil: delivery goes on
 }

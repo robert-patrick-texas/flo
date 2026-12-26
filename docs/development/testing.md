@@ -10,6 +10,7 @@ changed.
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
 | `make e2e` | The whole of flo with generated flows | PostgreSQL, Docker |
+| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter | the same |
 | `make load` | Load. Hours, alone on the host | the same |
 | `make package-test` | Install, update and remove in clean containers | Docker |
 
@@ -25,7 +26,7 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | PT-02 Hard cases | `tests/e2e/cases_test.go`, one case for each file in [`testdata/scenarios`](../../testdata/scenarios/README.md), and for what `flod` measures `cmd/flod/scenarios_test.go` | `make e2e`, `make check` |
 | PT-03 Load | `tests/load/rate_test.go` | `make load` |
 | PT-04 Restart under load | `cmd/flod/restart_test.go`, and `tests/e2e/restart_test.go` | `make check`, `make e2e` |
-| PT-05 Database away | `tests/e2e/outage_test.go`, and the kill tests of `internal/chstore` | `make e2e`, `make test-db` |
+| PT-05 Database away | `tests/e2e/outage_test.go`, and `internal/chstore/outage_test.go`. An empty spool folder after a restart: `TestNumbersNeverBeginAgain` in `internal/spool` | `make e2e`, `make outage`, `make check` |
 | PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
 | PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
 | PT-08 Install to remove | `packaging/tests/`, and the numbers after a restore in `internal/numbers` | `make package-test` |

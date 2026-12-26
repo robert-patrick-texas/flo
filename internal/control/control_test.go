@@ -1,6 +1,7 @@
 package control_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http/httptest"
@@ -74,5 +75,15 @@ func TestNobodyThereSaysWhatToDo(t *testing.T) {
 	_, err := control.Dial(filepath.Join(t.TempDir(), "none.sock")).Status(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "systemctl status flod") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// The JSON of an empty spool gives no time for its oldest flow, and not one in the year 1.
+func TestAnEmptySpoolHasNoOldestFlow(t *testing.T) {
+	if b, err := json.Marshal(control.SpoolStatus{}); err != nil || strings.Contains(string(b), "oldest") {
+		t.Errorf("%s (%v)", b, err)
+	}
+	if b, err := json.Marshal(control.SpoolStatus{Oldest: time.Unix(1_798_000_020, 0).UTC()}); err != nil || !strings.Contains(string(b), `"oldest":"2026-12-2`) {
+		t.Errorf("%s (%v)", b, err)
 	}
 }

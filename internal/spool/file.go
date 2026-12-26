@@ -192,18 +192,17 @@ func (e entry) read(dir string, flush func(*os.File) error) (*Batch, error) {
 		return new(Batch), damaged{e, 0, errors.New("the file is gone")}
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: let the user of flod read this file, or move it away to go on without its flows", err)
 	}
 	defer f.Close()
 	if err := errors.Join(flush(f), syncDir(dir)); err != nil {
 		return nil, err
 	}
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return nil, err
-	}
+	data, unread := io.ReadAll(f)
 	b, err := decodeBatch(data, e.records)
 	switch {
+	case unread != nil: // a bad place on the disk: waiting would stop the delivery for good
+		return b, damaged{e, len(b.Flows), unread}
 	case errors.As(err, new(newer)):
 		return nil, fmt.Errorf("%s in the spool cannot be read: %w", e.name(), err)
 	case err != nil:

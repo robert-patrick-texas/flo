@@ -37,7 +37,7 @@ type Database interface {
 // Disk is the disk of a flow database, and what Tidy removed from it before its time.
 type Disk struct {
 	Used, All uint64
-	Notes     []string // in words: each day of flow records that went early, or why none did
+	Notes     []string // in words: each day of flow records that went early, or why data stays that should go
 }
 
 const (
@@ -61,9 +61,10 @@ type feed struct {
 	fault  string // of the last try
 
 	// Of the goroutine of the feed alone:
-	loads map[uint64]*load
-	tidy  time.Time
-	work  sync.WaitGroup
+	loads  map[uint64]*load
+	losses []loss
+	tidy   time.Time
+	work   sync.WaitGroup
 }
 
 // load is a batch that is read and prepared while the one before it is on its way.
@@ -72,6 +73,7 @@ type load struct {
 	send    func(context.Context, bool) error
 	err     error
 	damage  error
+	losses  []loss // of this batch, and of those before it
 	flows   int
 	arrival float64 // sum of the times when the flows arrived, in ms
 }
@@ -155,10 +157,11 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 	if !waits {
 		return d, nil // a clean-up took it: every database has it
 	}
-	d.load = s.prepare(f, d.entry)
-	keep := map[uint64]*load{d.number: d.load}
+	now := s.prepare(f, d.entry, func() ([]loss, error) { return f.losses, nil })
+	d.load = now
+	keep := map[uint64]*load{d.number: now}
 	if more {
-		keep[following.number] = s.prepare(f, following)
+		keep[following.number] = s.prepare(f, following, func() ([]loss, error) { <-now.done; return now.losses, now.err })
 	}
 	f.loads = keep
 	select {
@@ -167,7 +170,7 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 		return d, ctx.Err()
 	}
 	if d.load.err != nil {
-		delete(f.loads, d.number) // read it again at the next try
+		f.loads = nil // read them again at the next try
 		return d, d.load.err
 	}
 	s.mu.Lock()
@@ -229,8 +232,8 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	return nil
 }
 
-// prepare reads a batch and makes its rows, once.
-func (s *Spool) prepare(f *feed, e entry) *load {
+// prepare reads a batch and makes its rows, once. before waits for the batch before it, and gives what was lost until then.
+func (s *Spool) prepare(f *feed, e entry, before func() ([]loss, error)) *load {
 	if l := f.loads[e.number]; l != nil {
 		return l
 	}
@@ -238,11 +241,22 @@ func (s *Spool) prepare(f *feed, e entry) *load {
 	f.work.Go(func() {
 		defer close(l.done)
 		b, err := e.read(s.o.Directory, s.flush)
-		if d := (damaged{}); errors.As(err, &d) {
-			l.damage = d // what can be read is stored
-		} else if err != nil {
+		d := damaged{}
+		if errors.As(err, &d) {
+			l.damage, err = d, nil // what can be read is stored
+		}
+		if err == nil {
+			l.losses, err = before()
+		}
+		if err != nil {
 			l.err = err
 			return
+		}
+		if l.damage != nil {
+			l.losses = addLoss(l.losses, s.lossOf(d, b.Flows))
+		}
+		for _, x := range l.losses {
+			x.lower(b.Health)
 		}
 		b.Number = e.number
 		l.flows = len(b.Flows)
@@ -279,6 +293,9 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 	s.mu.Unlock()
 	if err != nil || d.load == nil {
 		return
+	}
+	if f.losses = d.losses; d.damage != nil {
+		s.keepLosses(f)
 	}
 	err = model.WriteFile(cursorPath(s.o.Directory, f.db.Name()), []byte(strconv.FormatUint(cursor, 10)+"\n"), 0o600)
 	s.mu.Lock()

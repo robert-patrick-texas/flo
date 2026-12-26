@@ -13,7 +13,7 @@ func word(words []string, v uint8) string {
 	if int(v) < len(words) && v > 0 {
 		return words[v]
 	}
-	return fmt.Sprintf("apitypes.Invalid(%d)", v)
+	return fmt.Sprintf("unknown(%d)", v)
 }
 
 func toText(what string, words []string, v uint8) ([]byte, error) {

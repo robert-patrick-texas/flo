@@ -28,7 +28,8 @@ database. It stays until the database has it. The measures of the routers go the
 | The spool is full | `Put` refuses new flows with `ErrSpoolFull`, and `flod` counts them for each router. Flows that wait are never given up. One twentieth of the space is kept for the measures that say so |
 | The disk is full | The same, and the fault names the disk |
 | The disk refuses for another reason | `Put` gives the error, and a fault says why flows are given up |
-| A file is damaged | What can be read is stored, also behind the damage. A fault says how many flows are lost, or how many bytes when the damage hides the number |
+| A file is damaged | What can be read is stored, also behind the damage. A fault says how many flows are lost, or how many bytes when the damage hides the number. The coverage of its minutes falls by the share that is lost, for every site: nobody knows whose flows they were. The file `losses-<database>` remembers it for measures that come later |
+| `flod` may not open a file | It waits, and all batches after it. A fault says what to do |
 | A file comes from a newer `flod` that this one cannot read | It waits, and all batches after it. A fault says to install the newer release again. New flows are still taken |
 | `node.collector` changes | Waiting batches keep the number that they were written with |
 | The folder is new or older than the database | A new batch number is above every number in the database. When that does not answer, the numbers go on from the time in ms |
@@ -44,7 +45,8 @@ nothing about the time until a flow is searchable.
 
 **Nobody has tested this.** It is what the settings cover:
 
-- **The spool:** the last second of flows can be lost, and what the kernel held for `flod`. A batch is always flushed before it goes to
+- **The spool:** the last second of flows can be lost, and what the kernel held for `flod`. The counters of `flod` go to disk after the
+  flows that they count, so the sequence numbers show that loss. A batch is always flushed before it goes to
   a database. The disk must keep what it says it has flushed.
 - **ClickHouse:** every table that gets a batch has `fsync_after_insert` and `fsync_part_directory`. So the files of an insert, and their
   folder, are on disk before the server answers and the cursor moves.

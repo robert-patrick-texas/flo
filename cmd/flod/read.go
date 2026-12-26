@@ -52,35 +52,53 @@ type domainReport struct {
 	minutes  map[int64]model.RouterMinute
 }
 
+const readUsage = "flod read [-json] [-to ADDRESS:PORT] FILE"
+
 func readCapture(args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("read", flag.ContinueOnError)
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), readUsage+"\n\nSays what is in a capture file (pcap), and stores nothing.")
+		flags.PrintDefaults()
+	}
 	asJSON := flags.Bool("json", false, "print JSON")
 	to := flags.String("to", "", "send the packets to this address and port, and read nothing")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	if flags.NArg() != 1 {
-		return errors.New("give one capture file: flod read [-json] [-to ADDRESS:PORT] FILE")
-	}
+	err := flags.Parse(args)
 	file := flags.Arg(0)
+	if err == nil && flags.NArg() > 1 { // options can stand after the file too
+		err = flags.Parse(flags.Args()[1:])
+		if flags.NArg() > 0 {
+			file = ""
+		}
+	}
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		return nil
+	case err != nil:
+		return err
+	case file == "":
+		return errors.New("give one capture file: " + readUsage)
+	}
 	if *to != "" {
 		n, err := sendCapture(file, *to)
-		if err == nil {
+		if err == nil || errors.As(err, new(damaged)) {
 			fmt.Fprintf(out, "sent %d packets to %s\n", n, *to)
 		}
 		return err
 	}
 	r, err := readFile(file)
-	if err != nil {
+	if err != nil && !errors.As(err, new(damaged)) {
 		return err
 	}
 	if *asJSON {
 		e := json.NewEncoder(out)
 		e.SetIndent("", "  ")
-		return e.Encode(r)
+		return errors.Join(e.Encode(r), err)
 	}
-	return r.print(out)
+	return errors.Join(r.print(out), err)
 }
+
+// damaged says that a capture ends too early, such as after a full disk. What stands before that is good.
+type damaged struct{ error }
 
 // each gives every packet of a capture to f.
 func each(file string, f func(capture.Datagram) error) (*capture.Reader, error) {
@@ -101,16 +119,17 @@ func each(file string, f func(capture.Datagram) error) (*capture.Reader, error) 
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			err = errors.New("the file ends in the middle of a packet")
 		}
-		if err == nil {
-			err = f(d)
-		}
 		if err != nil {
+			return r, damaged{fmt.Errorf("%s: %w. The packets before that are read", file, err)}
+		}
+		if err := f(d); err != nil {
 			return r, fmt.Errorf("%s: %w", file, err)
 		}
 	}
 }
 
-// readFile measures a capture with the same code that measures the routers. Every sender in it counts as registered.
+// readFile measures a capture with the same code that measures the routers. Every sender in it counts as registered. Of a
+// damaged file it gives what is good, beside the error.
 func readFile(file string) (*report, error) {
 	s := &model.Settings{Format: model.SettingsFormat, Version: 1}
 	r := &readSink{report: new(report), byID: map[uint32]*routerReport{}}
@@ -130,14 +149,14 @@ func readFile(file string) (*report, error) {
 		r.Routers = append(r.Routers, r.byID[id])
 		return nil
 	})
-	if err != nil {
+	if err != nil && !errors.As(err, new(damaged)) {
 		return nil, err
 	}
 	r.Skipped, r.Fragments, r.Cut = in.Skipped, in.Fragments, in.Cut
 	clock := new(model.TestClock)
 	var g *exporter.Group
 	last := int64(0)
-	if _, err = each(file, func(d capture.Datagram) error {
+	_, err = each(file, func(d capture.Datagram) error {
 		at := d.At.UnixMilli()
 		if g == nil {
 			clock.Set(d.At)
@@ -153,7 +172,8 @@ func readFile(file string) (*report, error) {
 		last = max(last, at)
 		g.Receive(d)
 		return nil
-	}); err != nil || g == nil {
+	})
+	if g == nil {
 		return r.report, err
 	}
 	g.Settle()
@@ -163,7 +183,7 @@ func readFile(file string) (*report, error) {
 		return nil, err
 	}
 	r.Waited = g.Waited()
-	return r.finish(), nil
+	return r.finish(), err
 }
 
 // noSettings knows nothing: a capture has no settings, so no interface has a role and no address a site.

@@ -88,7 +88,7 @@ func TestOnePacketAtATime(t *testing.T) {
 		d.count(n)
 	}
 	for range 10 {
-		d.lose(1000, 2000, 1, true, 0)
+		d.lose(1000, 2000, 1, true, func(m int64) int64 { return m })
 	}
 	if c := d.at(2000); c.LostPackets != 10 || c.LostRecords != 15 {
 		t.Errorf("%d packets and %d records are lost, want 10 and 15", c.LostPackets, c.LostRecords)
