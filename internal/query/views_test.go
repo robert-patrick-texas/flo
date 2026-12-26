@@ -231,3 +231,24 @@ func TestARouterWithoutRoles(t *testing.T) {
 		}
 	}
 }
+
+// TestTwoRoutersOnOneNetwork: flo cannot tell whether two routers count one packet when it does not know their addresses.
+func TestTwoRoutersOnOneNetwork(t *testing.T) {
+	s := settings()
+	x := line(3142, 314, "Te0/0/1", model.RoleHosts)
+	s.Routers = append(s.Routers, model.Router{ID: 314, Name: "s01-wan-r02", Site: s01})
+	for _, known := range []bool{true, false} {
+		if !known {
+			x.Addresses = nil
+		}
+		both := *s
+		both.Interfaces = append(slices.Clone(s.Interfaces), x)
+		qu := &question{ix: newIndex(&both)}
+		if notes := qu.doubles(covRows{near: []uint32{s01}}); len(notes) != map[bool]int{true: 0, false: 1}[known] {
+			t.Errorf("addresses known: %v, notes %q", known, notes)
+		}
+		if notes := qu.doubles(covRows{near: []uint32{s02}}); len(notes) != 0 {
+			t.Errorf("S02 has one router, and the note %q", notes)
+		}
+	}
+}

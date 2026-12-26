@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,17 +21,20 @@ type talkKey struct {
 	protocol              uint8
 }
 
-// joined is one conversation as the database gives it: n has the numbers by the names in talkNumbers.
+// joined is one conversation as the database gives it: the numbers are in the order of talkNumbers. An export holds
+// very many of these.
 type joined struct {
-	key talkKey
-	n   map[string]int64
+	key     talkKey
+	numbers [22]int64
 }
 
-func (j *joined) nearFirst() bool { return j.n["near_first"] == 1 }
+func (j *joined) n(name string) int64 { return j.numbers[slices.Index(talkNumbers[:], name)] }
+
+func (j *joined) nearFirst() bool { return j.n("near_first") == 1 }
 
 // talkNumbers are the numbers of a conversation. b, p and n are the bytes, packets and records from the first end (1) and
 // from the second (2). started says which end began: 1, 2, or 3 for unknown.
-var talkNumbers = []string{"near_first", "started", "b1", "b2", "p1", "p2", "n1", "n2", "begun", "ended", "cat",
+var talkNumbers = [22]string{"near_first", "started", "b1", "b2", "p1", "p2", "n1", "n2", "begun", "ended", "cat",
 	"range1", "range2", "site1", "site2", "scope1", "scope2", "class1", "class2", "as1", "as2", "one_ways"}
 
 // Conversations joins both directions of each conversation. The bytes are those inside the period. In and out are seen
@@ -64,7 +68,7 @@ func (q *Querier) Conversations(ctx context.Context, v model.Viewer, in model.Co
 			return err
 		}
 		if len(rows) > 0 {
-			page.OneWay = rows[0].n["one_ways"]
+			page.OneWay = rows[0].n("one_ways")
 		}
 		if len(rows) > limit {
 			rows = rows[:limit]
@@ -166,9 +170,9 @@ func (q *Querier) readTalks(ctx context.Context, sql string, a *args) ([]joined,
 	var out []joined
 	err := q.ask(ctx, sql, a, result, func(n int) error {
 		for r := range n {
-			j := joined{key: talkKey{first: netip.AddrFrom16(addrs[0].Row(r)), second: netip.AddrFrom16(addrs[1].Row(r)), firstPort: ports[0].Row(r), secondPort: ports[1].Row(r), protocol: protocol.Row(r)}, n: map[string]int64{}}
-			for i, name := range talkNumbers {
-				j.n[name] = nums[i].Row(r)
+			j := joined{key: talkKey{first: netip.AddrFrom16(addrs[0].Row(r)), second: netip.AddrFrom16(addrs[1].Row(r)), firstPort: ports[0].Row(r), secondPort: ports[1].Row(r), protocol: protocol.Row(r)}}
+			for i := range nums {
+				j.numbers[i] = nums[i].Row(r)
 			}
 			out = append(out, j)
 		}
@@ -205,7 +209,7 @@ func (q *Querier) talksOf(ctx context.Context, qu *question, rows []joined) []ap
 	var as []uint32
 	for i := range rows {
 		addrs = append(addrs, rows[i].key.first.Unmap(), rows[i].key.second.Unmap())
-		as = append(as, uint32(rows[i].n["as1"]), uint32(rows[i].n["as2"]))
+		as = append(as, uint32(rows[i].n("as1")), uint32(rows[i].n("as2")))
 	}
 	hosts, numbers := q.lookup(ctx, addrs, as)
 	out := make([]apitypes.Conversation, len(rows))
@@ -216,18 +220,18 @@ func (q *Querier) talksOf(ctx context.Context, qu *question, rows []joined) []ap
 			if first {
 				n, a, port = "1", j.key.first, j.key.firstPort
 			}
-			f := model.Facts{Range: uint32(j.n["range"+n]), Site: uint32(j.n["site"+n]), Scope: model.Scope(j.n["scope"+n]), Class: model.Class(j.n["class"+n]), AS: uint32(j.n["as"+n])}
+			f := model.Facts{Range: uint32(j.n("range" + n)), Site: uint32(j.n("site" + n)), Scope: model.Scope(j.n("scope" + n)), Class: model.Class(j.n("class" + n)), AS: uint32(j.n("as" + n))}
 			return qu.end(a.Unmap(), port, f, hosts, numbers)
 		}
-		c := apitypes.Conversation{Near: side(j.nearFirst()), Far: side(!j.nearFirst()), Protocol: int64(j.key.protocol), ProtocolName: protocolName(j.key.protocol), Category: qu.ix.ref("category", uint32(j.n["cat"])),
-			Start: time.UnixMilli(j.n["begun"]).UTC(), End: time.UnixMilli(j.n["ended"]).UTC(), Initiator: apitypes.ConversationInitiatorUnknown, SeenBy: []apitypes.SeenBy{}}
+		c := apitypes.Conversation{Near: side(j.nearFirst()), Far: side(!j.nearFirst()), Protocol: int64(j.key.protocol), ProtocolName: protocolName(j.key.protocol), Category: qu.ix.ref("category", uint32(j.n("cat"))),
+			Start: time.UnixMilli(j.n("begun")).UTC(), End: time.UnixMilli(j.n("ended")).UTC(), Initiator: apitypes.ConversationInitiatorUnknown, SeenBy: []apitypes.SeenBy{}}
 		from, to := "1", "2"
 		if !j.nearFirst() {
 			from, to = to, from
 		}
 		c.BytesOut, c.PacketsOut = j.seen(from)
 		c.BytesIn, c.PacketsIn = j.seen(to)
-		switch s := j.n["started"]; {
+		switch s := j.n("started"); {
 		case s == 3:
 		case (s == 1) == j.nearFirst():
 			c.Initiator = apitypes.ConversationInitiatorNear
@@ -241,9 +245,9 @@ func (q *Querier) talksOf(ctx context.Context, qu *question, rows []joined) []ap
 
 // seen gives the amounts of one direction. nil: no record of it, which is not 0.
 func (j *joined) seen(from string) (bytes, packets *int64) {
-	if j.n["n"+from] == 0 {
+	if j.n("n"+from) == 0 {
 		return nil, nil
 	}
-	b, p := j.n["b"+from], j.n["p"+from]
+	b, p := j.n("b"+from), j.n("p"+from)
 	return &b, &p
 }

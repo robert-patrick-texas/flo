@@ -161,6 +161,9 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 			p.notes = append(p.notes, "Flows from before "+pl.day(have)+" are counted in the range around each new range: their records have expired.")
 			pl.cover(a, have, level)
 		}
+		if have < until {
+			p.notes = append(p.notes, "A range is newer than the start of this period. Up to "+pl.day(until)+" its flows are found by their addresses, in the records.")
+		}
 		pl.cover(have, until, last)
 		a = until
 	}

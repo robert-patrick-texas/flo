@@ -38,7 +38,7 @@ func TestANewRange(t *testing.T) {
 	want := label.truth(list, when.From.UnixMilli(), when.To.UnixMilli())
 	in := model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("label", "102")}, Time: when}
 	a := ask(t, querier(p, s), in)
-	if both(a.Total) != [2]uint64{want.In.Bytes, want.Out.Bytes} || want.Out.Bytes == 0 {
+	if both(a.Total) != [2]uint64{want.In.Bytes, want.Out.Bytes} || want.Out.Bytes == 0 || !strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "by their addresses") {
 		t.Errorf("%v from %s, want %+v", both(a.Total), a.Info.Resolution, want)
 	}
 	// A period that begins less than an hour before the range does.
