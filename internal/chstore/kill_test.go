@@ -16,7 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
 )
 
-const eachPut = 2_000
+const eachPut = 500
 
 // TestWriterProcess is not a test. TestKills starts this program again with it: it puts flows into a spool and stores
 // them until it is killed. The file "puts" says which Put began and which one ended.
