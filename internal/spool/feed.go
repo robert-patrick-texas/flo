@@ -182,6 +182,16 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 // lookBack asks after a start or an error. When the database lost batches that it had, such as after the loss of its
 // disk, the cursor goes back to the last one that it still has, as far as the spool holds them.
 func (s *Spool) lookBack(ctx context.Context, f *feed) error {
+	s.mu.Lock()
+	first, waits := s.after(f.stored)
+	s.mu.Unlock()
+	// A batch keeps the number of the collector that wrote it: node.collector may have changed since. An insert that
+	// still runs is one of the first batch that waits.
+	if old := first.collector(s.o.Directory, s.o.Collector); waits && old != s.o.Collector {
+		if err := f.db.Begin(ctx, old); err != nil {
+			return err
+		}
+	}
 	if err := f.db.Begin(ctx, s.o.Collector); err != nil {
 		return err
 	}
@@ -196,7 +206,6 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	if len(stored) == 0 {
 		return nil
 	}
-	// The collector is that of the batch: node.collector may have changed since.
 	has := func(e entry) (bool, error) {
 		return f.db.Has(ctx, e.collector(s.o.Directory, s.o.Collector), e.number)
 	}

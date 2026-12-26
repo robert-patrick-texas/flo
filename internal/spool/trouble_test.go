@@ -178,8 +178,16 @@ func TestAReplayIsNoDelay(t *testing.T) {
 	})
 }
 
-// numbered is a database that knows the batches of collector 1 only.
-type numbered struct{ *memory }
+// numbered is a database that knows the batches of collector 1 only, and remembers for which collectors it waited.
+type numbered struct {
+	*memory
+	began map[uint16]bool
+}
+
+func (d numbered) Begin(ctx context.Context, collector uint16) error {
+	d.set(func() { d.began[collector] = true })
+	return d.memory.Begin(ctx, collector)
+}
 
 func (d numbered) Has(ctx context.Context, collector uint16, batch uint64) (bool, error) {
 	has, err := d.memory.Has(ctx, collector, batch)
@@ -189,18 +197,26 @@ func (d numbered) Has(ctx context.Context, collector uint16, batch uint64) (bool
 func TestANewCollectorNumberIsNoLoss(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		db := newMemory()
-		o := options(t.TempDir(), small, numbered{db})
+		flow := numbered{db, map[uint16]bool{}}
+		o := options(t.TempDir(), small, flow)
 		s := open(t, o)
 		stop := run(t, s)
 		put(t, s, 1, 100)
 		time.Sleep(time.Second)
+		db.set(func() { db.away = true })
+		put(t, s, 2, 100)
+		time.Sleep(time.Second)
 		stop()
+		db.set(func() { db.away = false; clear(flow.began) })
 		o.Collector = 2
 		s = open(t, o)
 		stop = run(t, s)
-		put(t, s, 2, 100)
-		if err := s.Drain(t.Context()); err != nil || db.stored() != 200 || len(s.Faults()) > 0 {
-			t.Errorf("the database has %d flows, want 200 (%v), and the faults are %q", db.stored(), err, s.Faults())
+		put(t, s, 3, 100)
+		if err := s.Drain(t.Context()); err != nil || db.stored() != 300 || len(s.Faults()) > 0 {
+			t.Errorf("the database has %d flows, want 300 (%v), and the faults are %q", db.stored(), err, s.Faults())
+		}
+		if !flow.began[1] || !flow.began[2] {
+			t.Errorf("the spool waited for the inserts of %v, want those of the old number and the new one", flow.began)
 		}
 		stop()
 	})
