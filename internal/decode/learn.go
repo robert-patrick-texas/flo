@@ -166,4 +166,6 @@ func (n *Names) Forget(domain uint32) {
 	}
 }
 
-func (n *Names) boot(domain uint32, ms int64) { n.Dirty = keep(&n.Boot, domain, ms, maxDomains) || n.Dirty }
+func (n *Names) boot(domain uint32, ms int64) {
+	n.Dirty = keep(&n.Boot, domain, ms, maxDomains) || n.Dirty
+}
