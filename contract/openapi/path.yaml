@@ -26,7 +26,7 @@ components:
         - type: object
           properties:
             near: {type: string, maxLength: 64, description: 'A host, or site/ID', example: site/114}
-            far: {type: string, maxLength: 64, description: site/101}
+            far: {type: string, maxLength: 64, example: site/101}
             port: {type: integer, format: int64, minimum: 0, maximum: 65535}
           required: [near, far]
 
@@ -60,7 +60,7 @@ components:
         site: {$ref: '#/components/schemas/Ref'}
         in_interface: {$ref: '#/components/schemas/Ref'}
         out_interface: {$ref: '#/components/schemas/Ref'}
-        bytes: {type: number, format: double, description: '912345678'}
+        bytes: {type: number, format: double, example: 912345678}
         share:
           type: number
           format: double
@@ -73,8 +73,8 @@ components:
       type: object
       description: ''
       properties:
-        at: {type: string, format: date-time, description: '2026-12-26T11:20:00Z'}
-        direction: {type: string, enum: [in, out], description: out}
+        at: {type: string, format: date-time, example: '2026-12-26T11:20:00Z'}
+        direction: {type: string, enum: [in, out], example: out}
         from: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
         to: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
       required: [at, direction, from, to]

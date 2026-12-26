@@ -19,7 +19,7 @@
     }
    },
    "Find": {
-    "description": "Text to look for in names and codes",
+    "example": "Text to look for in names and codes",
     "in": "query",
     "name": "find",
     "schema": {
@@ -240,22 +240,22 @@
     "description": "",
     "properties": {
      "address": {
-      "description": "192.0.2.77",
+      "example": "192.0.2.77",
       "maxLength": 45,
       "type": "string"
      },
      "name": {
-      "description": "s02-wan-r01",
+      "example": "s02-wan-r01",
       "maxLength": 120,
       "type": "string"
      },
      "position": {
-      "description": "site-edge",
+      "example": "site-edge",
       "maxLength": 32,
       "type": "string"
      },
      "site_id": {
-      "description": "102",
+      "example": 102,
       "format": "int64",
       "type": "integer"
      }
@@ -278,17 +278,17 @@
      {
       "properties": {
        "last_sign_in": {
-        "description": "2026-12-26T12:00:00Z",
+        "example": "2026-12-26T12:00:00Z",
         "format": "date-time",
         "type": "string"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
        "sessions": {
-        "description": "1",
+        "example": 1,
         "format": "int64",
         "type": "integer"
        }
@@ -311,7 +311,7 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Example Operator",
+      "example": "Example Operator",
       "maxLength": 120,
       "type": "string"
      },
@@ -372,21 +372,21 @@
     "description": "What an address is, and which source says so.",
     "properties": {
      "address": {
-      "description": "192.0.2.73",
+      "example": "192.0.2.73",
       "maxLength": 45,
       "type": "string"
      },
      "as_name": {
-      "description": "\"\"",
+      "example": "",
       "type": "string"
      },
      "as_number": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
      "class": {
-      "description": "internal",
+      "example": "internal",
       "type": "string"
      },
      "facts": {
@@ -417,7 +417,7 @@
       "type": "string"
      },
      "name": {
-      "description": "s01-ph-073.example.com",
+      "example": "s01-ph-073.example.com",
       "type": "string"
      },
      "organization": {
@@ -442,7 +442,7 @@
       "type": "array"
      },
      "scope": {
-      "description": "private",
+      "example": "private",
       "type": "string"
      },
      "site": {
@@ -482,26 +482,26 @@
       "$ref": "#/components/schemas/Focus"
      },
      "id": {
-      "description": "81",
+      "example": 81,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "circuit",
+      "example": "circuit",
       "type": "string"
      },
      "last_at": {
-      "description": "2026-12-26T14:59:00Z",
+      "example": "2026-12-26T14:59:00Z",
       "format": "date-time",
       "type": "string"
      },
      "limit": {
-      "description": "900000000",
+      "example": 900000000,
       "format": "double",
       "type": "number"
      },
      "opened_at": {
-      "description": "2026-12-26T14:50:00Z",
+      "example": "2026-12-26T14:50:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -511,7 +511,7 @@
       "type": "string"
      },
      "restricted": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "rule": {
@@ -522,36 +522,36 @@
       "type": "string"
      },
      "seen_by": {
-      "description": "Example Operator",
+      "example": "Example Operator",
       "type": "string"
      },
      "severity": {
-      "description": "warning",
       "enum": [
        "warning",
        "critical"
       ],
+      "example": "warning",
       "type": "string"
      },
      "state": {
-      "description": "open",
       "enum": [
        "open",
        "closed"
       ],
+      "example": "open",
       "type": "string"
      },
      "title": {
-      "description": "S14 main is 96% full, inbound",
+      "example": "S14 main is 96% full, inbound",
       "type": "string"
      },
      "value": {
-      "description": "963000000",
+      "example": 963000000,
       "format": "double",
       "type": "number"
      },
      "why": {
-      "description": "963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.",
+      "example": "963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.",
       "type": "string"
      }
     },
@@ -576,7 +576,7 @@
     "description": "Where alerts go. Off until an admin turns it on.",
     "properties": {
      "has_webhook_secret": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "last_error": {
@@ -597,11 +597,11 @@
       "type": "string"
      },
      "syslog_enabled": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "webhook_enabled": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "webhook_secret": {
@@ -610,7 +610,7 @@
       "type": "string"
      },
      "webhook_url": {
-      "description": "https://chat.example.com/hook",
+      "example": "https://chat.example.com/hook",
       "maxLength": 500,
       "type": "string"
      }
@@ -659,11 +659,11 @@
      {
       "properties": {
        "in_words": {
-        "description": "When a circuit is over 90% of its rate for 5 minutes",
+        "example": "When a circuit is over 90% of its rate for 5 minutes",
         "type": "string"
        },
        "open": {
-        "description": "1",
+        "example": 1,
         "format": "int64",
         "type": "integer"
        },
@@ -674,11 +674,11 @@
         "type": "integer"
        },
        "restricted": {
-        "description": "false",
+        "example": false,
         "type": "boolean"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        }
@@ -720,16 +720,16 @@
       "type": "string"
      },
      "name": {
-      "description": "Circuit nearly full",
+      "example": "Circuit nearly full",
       "maxLength": 120,
       "type": "string"
      },
      "severity": {
-      "description": "warning",
       "enum": [
        "warning",
        "critical"
       ],
+      "example": "warning",
       "type": "string"
      }
     },
@@ -850,7 +850,7 @@
       "$ref": "#/components/schemas/Category"
      },
      "hosts": {
-      "description": "4100",
+      "example": 4100,
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -866,7 +866,7 @@
       "type": "array"
      },
      "sites": {
-      "description": "98",
+      "example": 98,
       "format": "int64",
       "type": "integer"
      }
@@ -891,7 +891,9 @@
       "type": "integer"
      },
      "ranges": {
-      "description": "[\"192.0.2.0/25\"]",
+      "example": [
+       "192.0.2.0/25"
+      ],
       "items": {
        "maxLength": 50,
        "type": "string"
@@ -915,7 +917,7 @@
       "type": "string"
      },
      "address": {
-      "description": "192.0.2.25",
+      "example": "192.0.2.25",
       "type": "string"
      },
      "after": {
@@ -923,7 +925,7 @@
       "type": "object"
      },
      "at": {
-      "description": "2026-12-26T14:00:00Z",
+      "example": "2026-12-26T14:00:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -932,24 +934,24 @@
       "type": "object"
      },
      "by": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "id": {
-      "description": "9001",
+      "example": 9001,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "label",
+      "example": "label",
       "type": "string"
      },
      "name": {
-      "description": "Contractors",
+      "example": "Contractors",
       "type": "string"
      },
      "object_id": {
-      "description": "\"101\"",
+      "example": "101",
       "type": "string"
      },
      "reason": {
@@ -1037,12 +1039,12 @@
     "description": "",
     "properties": {
      "entered": {
-      "description": "9123456789",
+      "example": 9123456789,
       "format": "double",
       "type": "number"
      },
      "left": {
-      "description": "9023456789",
+      "example": 9023456789,
       "format": "double",
       "type": "number"
      },
@@ -1079,12 +1081,12 @@
         "type": "integer"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
        "share_day": {
-        "description": "0.12",
+        "example": 0.12,
         "format": "double",
         "type": "number"
        },
@@ -1094,7 +1096,7 @@
         "type": "boolean"
        },
        "slug": {
-        "description": "voice-and-video",
+        "example": "voice-and-video",
         "type": "string"
        },
        "used_by": {
@@ -1128,7 +1130,7 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Voice and video",
+      "example": "Voice and video",
       "maxLength": 80,
       "type": "string"
      },
@@ -1191,11 +1193,11 @@
     "description": "",
     "properties": {
      "field": {
-      "description": "site",
+      "example": "site",
       "type": "string"
      },
      "label": {
-      "description": "Site S14 Georgia",
+      "example": "Site S14 Georgia",
       "type": "string"
      },
      "restricted": {
@@ -1224,7 +1226,7 @@
         "$ref": "#/components/schemas/Ref"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -1235,7 +1237,7 @@
         "$ref": "#/components/schemas/Ref"
        },
        "source": {
-        "description": "flo",
+        "example": "flo",
         "type": "string"
        }
       },
@@ -1257,7 +1259,7 @@
       "type": "boolean"
      },
      "carrier": {
-      "description": "Example Carrier",
+      "example": "Example Carrier",
       "maxLength": 120,
       "type": "string"
      },
@@ -1279,7 +1281,7 @@
       "type": "boolean"
      },
      "name": {
-      "description": "S01 main",
+      "example": "S01 main",
       "maxLength": 120,
       "type": "string"
      },
@@ -1337,7 +1339,9 @@
     "description": "",
     "properties": {
      "assumptions": {
-      "description": "[\"Straight line through the 95th percentile of 30 working days.\"]",
+      "example": [
+       "Straight line through the 95th percentile of 30 working days."
+      ],
       "items": {
        "type": "string"
       },
@@ -1422,37 +1426,37 @@
       "type": "number"
      },
      "buffer_asked": {
-      "description": "134217728",
+      "example": 134217728,
       "format": "int64",
       "type": "integer"
      },
      "buffer_got": {
-      "description": "268435456",
+      "example": 268435456,
       "format": "int64",
       "type": "integer"
      },
      "disk_days_left": {
-      "description": "41",
+      "example": 41,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "id": {
-      "description": "1",
+      "example": 1,
       "format": "int64",
       "type": "integer"
      },
      "kernel_drops_hour": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
      "name": {
-      "description": "flo01",
+      "example": "flo01",
       "type": "string"
      },
      "newest": {
-      "description": "2026-12-26T14:59:00Z",
+      "example": "2026-12-26T14:59:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -1469,21 +1473,21 @@
       "type": "number"
      },
      "peak_at": {
-      "description": "2026-12-26T14:10:00Z",
+      "example": "2026-12-26T14:10:00Z",
       "format": "date-time",
       "type": "string"
      },
      "records_per_second": {
-      "description": "8120",
+      "example": 8120,
       "format": "double",
       "type": "number"
      },
      "role": {
-      "description": "primary",
       "enum": [
        "primary",
        "backup"
       ],
+      "example": "primary",
       "type": "string"
      },
      "searchable_ms": {
@@ -1493,17 +1497,17 @@
       "type": "number"
      },
      "spool_bytes": {
-      "description": "1048576",
+      "example": 1048576,
       "format": "int64",
       "type": "integer"
      },
      "spool_limit": {
-      "description": "107374182400",
+      "example": 107374182400,
       "format": "int64",
       "type": "integer"
      },
      "spool_records": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
@@ -1514,11 +1518,11 @@
       "type": "integer"
      },
      "version": {
-      "description": "0.1.0",
+      "example": "0.1.0",
       "type": "string"
      },
      "warnings": {
-      "description": "[]",
+      "example": [],
       "items": {
        "type": "string"
       },
@@ -1526,7 +1530,7 @@
       "type": "array"
      },
      "write_ms": {
-      "description": "210",
+      "example": 210,
       "format": "double",
       "type": "number"
      }
@@ -1670,12 +1674,12 @@
       "type": "array"
      },
      "start": {
-      "description": "2026-12-25T15:00:00Z",
+      "example": "2026-12-25T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "step": {
-      "description": "300",
+      "example": 300,
       "format": "int64",
       "type": "integer"
      }
@@ -1724,25 +1728,25 @@
       "type": "boolean"
      },
      "field": {
-      "description": "organization",
+      "example": "organization",
       "type": "string"
      },
      "first_at": {
-      "description": "2026-12-20T00:00:00Z",
+      "example": "2026-12-20T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "id": {
-      "description": "12",
+      "example": 12,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "range",
+      "example": "range",
       "type": "string"
      },
      "loser": {
-      "description": "Infoblox",
+      "example": "Infoblox",
       "type": "string"
      },
      "loser_value": {
@@ -1751,15 +1755,15 @@
       "type": "string"
      },
      "object": {
-      "description": "192.0.2.0/24",
+      "example": "192.0.2.0/24",
       "type": "string"
      },
      "winner": {
-      "description": "CSV",
+      "example": "CSV",
       "type": "string"
      },
      "winner_value": {
-      "description": "facilities",
+      "example": "facilities",
       "type": "string"
      }
     },
@@ -1825,28 +1829,28 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "48211",
+      "example": 48211,
       "format": "double",
       "type": "number"
      },
      "direction": {
-      "description": "out",
       "enum": [
        "in",
        "out"
       ],
+      "example": "out",
       "type": "string"
      },
      "far": {
       "$ref": "#/components/schemas/FlowEnd"
      },
      "first": {
-      "description": "2026-12-26T09:00:00Z",
+      "example": "2026-12-26T09:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "flows": {
-      "description": "12",
+      "example": 12,
       "format": "int64",
       "type": "integer"
      },
@@ -1854,7 +1858,7 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "last": {
-      "description": "2026-12-26T14:00:00Z",
+      "example": "2026-12-26T14:00:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -1873,7 +1877,7 @@
       "$ref": "#/components/schemas/WatchRange"
      },
      "why": {
-      "description": "Only the Internet edge saw it.",
+      "example": "Only the Internet edge saw it.",
       "type": "string"
      }
     },
@@ -1922,7 +1926,7 @@
       "type": "integer"
      },
      "bytes_out": {
-      "description": "48000",
+      "example": 48000,
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -1931,7 +1935,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "end": {
-      "description": "2026-12-26T14:09:12Z",
+      "example": "2026-12-26T14:09:12Z",
       "format": "date-time",
       "type": "string"
      },
@@ -1939,36 +1943,36 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "initiator": {
-      "description": "near",
       "enum": [
        "near",
        "far",
        "unknown"
       ],
+      "example": "near",
       "type": "string"
      },
      "near": {
       "$ref": "#/components/schemas/FlowEnd"
      },
      "packets_in": {
-      "description": "800",
+      "example": 800,
       "format": "int64",
       "nullable": true,
       "type": "integer"
      },
      "packets_out": {
-      "description": "410",
+      "example": 410,
       "format": "int64",
       "nullable": true,
       "type": "integer"
      },
      "protocol": {
-      "description": "6",
+      "example": 6,
       "format": "int64",
       "type": "integer"
      },
      "protocol_name": {
-      "description": "TCP",
+      "example": "TCP",
       "type": "string"
      },
      "seen_by": {
@@ -1980,7 +1984,7 @@
       "type": "array"
      },
      "start": {
-      "description": "2026-12-26T14:03:12Z",
+      "example": "2026-12-26T14:03:12Z",
       "format": "date-time",
       "type": "string"
      }
@@ -2147,7 +2151,7 @@
       "type": "array"
      },
      "start": {
-      "description": "2026-12-25T15:00:00Z",
+      "example": "2026-12-25T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -2169,7 +2173,12 @@
     "description": "",
     "properties": {
      "in": {
-      "description": "[1, 1, 1, null]",
+      "example": [
+       1,
+       1,
+       1,
+       null
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -2231,20 +2240,20 @@
         "type": "string"
        },
        "mine": {
-        "description": "true",
+        "example": true,
         "type": "boolean"
        },
        "opened_at": {
-        "description": "2026-12-26T13:00:00Z",
+        "example": "2026-12-26T13:00:00Z",
         "format": "date-time",
         "type": "string"
        },
        "owner": {
-        "description": "Example Operator",
+        "example": "Example Operator",
         "type": "string"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        }
@@ -2293,12 +2302,12 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Site traffic",
+      "example": "Site traffic",
       "maxLength": 120,
       "type": "string"
      },
      "shared": {
-      "description": "true",
+      "example": true,
       "type": "boolean"
      }
     },
@@ -2340,25 +2349,25 @@
     "description": "",
     "properties": {
      "at": {
-      "description": "2026-11-01T00:00:00Z",
+      "example": "2026-11-01T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "by": {
-      "description": "Example Operator",
+      "example": "Example Operator",
       "type": "string"
      },
      "id": {
-      "description": "101",
+      "example": 101,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "tag",
+      "example": "tag",
       "type": "string"
      },
      "name": {
-      "description": "Old name",
+      "example": "Old name",
       "type": "string"
      },
      "still": {
@@ -2396,27 +2405,27 @@
     "description": "",
     "properties": {
      "action": {
-      "description": "delete",
       "enum": [
        "enable",
        "delete"
       ],
+      "example": "delete",
       "type": "string"
      },
      "kind": {
-      "description": "tag",
+      "example": "tag",
       "maxLength": 20,
       "type": "string"
      },
      "older_than_days": {
-      "description": "30",
+      "example": 30,
       "format": "int64",
       "maximum": 3650,
       "minimum": 0,
       "type": "integer"
      },
      "reason": {
-      "description": "Yearly cleanup",
+      "example": "Yearly cleanup",
       "maxLength": 500,
       "type": "string"
      }
@@ -2576,7 +2585,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "210000000",
+      "example": 210000000,
       "format": "int64",
       "type": "integer"
      },
@@ -2585,16 +2594,16 @@
       "type": "string"
      },
      "expires_at": {
-      "description": "2026-12-27T15:00:00Z",
+      "example": "2026-12-27T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "file_name": {
-      "description": "flo-flows-2026-12-26.csv",
+      "example": "flo-flows-2026-12-26.csv",
       "type": "string"
      },
      "id": {
-      "description": "7",
+      "example": 7,
       "format": "int64",
       "type": "integer"
      },
@@ -2605,18 +2614,18 @@
       "type": "number"
      },
      "rows": {
-      "description": "1200000",
+      "example": 1200000,
       "format": "int64",
       "type": "integer"
      },
      "state": {
-      "description": "done",
       "enum": [
        "waiting",
        "running",
        "done",
        "failed"
       ],
+      "example": "done",
       "type": "string"
      }
     },
@@ -2662,27 +2671,27 @@
     "description": "",
     "properties": {
      "field": {
-      "description": "site",
+      "example": "site",
       "type": "string"
      },
      "prefix": {
-      "description": "192.0.2.0/24",
+      "example": "192.0.2.0/24",
       "type": "string"
      },
      "source": {
-      "description": "Infoblox",
+      "example": "Infoblox",
       "type": "string"
      },
      "value": {
-      "description": "S01",
+      "example": "S01",
       "type": "string"
      },
      "why": {
-      "description": "The smallest range with a site",
+      "example": "The smallest range with a site",
       "type": "string"
      },
      "won": {
-      "description": "true",
+      "example": true,
       "type": "boolean"
      }
     },
@@ -2767,13 +2776,13 @@
       "type": "number"
      },
      "p95": {
-      "description": "620000000",
+      "example": 620000000,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "port_speed": {
-      "description": "10000000000",
+      "example": 10000000000,
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -2792,12 +2801,12 @@
     "description": "",
     "properties": {
      "address": {
-      "description": "192.0.2.25",
+      "example": "192.0.2.25",
       "maxLength": 45,
       "type": "string"
      },
      "as_name": {
-      "description": "\"\"",
+      "example": "",
       "type": "string"
      },
      "as_number": {
@@ -2817,7 +2826,7 @@
       "type": "string"
      },
      "port": {
-      "description": "51234",
+      "example": 51234,
       "format": "int64",
       "type": "integer"
      },
@@ -2825,7 +2834,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "scope": {
-      "description": "private",
+      "example": "private",
       "type": "string"
      },
      "site": {
@@ -2921,7 +2930,7 @@
     "description": "A record as stored, with names. Times and amounts are as the router sent them.",
     "properties": {
      "bytes": {
-      "description": "48211",
+      "example": 48211,
       "format": "int64",
       "type": "integer"
      },
@@ -2929,17 +2938,17 @@
       "$ref": "#/components/schemas/Ref"
      },
      "clock_shift_ms": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
      "domain": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
      "dscp": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
@@ -2947,12 +2956,12 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "end": {
-      "description": "2026-12-26T14:04:12.118Z",
+      "example": "2026-12-26T14:04:12.118000Z",
       "format": "date-time",
       "type": "string"
      },
      "exported": {
-      "description": "2026-12-26T14:04:13Z",
+      "example": "2026-12-26T14:04:13Z",
       "format": "date-time",
       "type": "string"
      },
@@ -2960,50 +2969,50 @@
       "$ref": "#/components/schemas/Ref"
      },
      "in_role": {
-      "description": "hosts",
+      "example": "hosts",
       "type": "string"
      },
      "initiator": {
-      "description": "source",
       "enum": [
        "source",
        "destination",
        "unknown"
       ],
+      "example": "source",
       "type": "string"
      },
      "mark": {
-      "description": "counted",
       "enum": [
        "counted",
        "kept",
        "outside"
       ],
+      "example": "counted",
       "type": "string"
      },
      "next_hop": {
-      "description": "192.0.2.1",
+      "example": "192.0.2.1",
       "type": "string"
      },
      "out_interface": {
       "$ref": "#/components/schemas/Ref"
      },
      "packets": {
-      "description": "61",
+      "example": 61,
       "format": "int64",
       "type": "integer"
      },
      "protocol": {
-      "description": "6",
+      "example": 6,
       "format": "int64",
       "type": "integer"
      },
      "protocol_name": {
-      "description": "TCP",
+      "example": "TCP",
       "type": "string"
      },
      "received": {
-      "description": "2026-12-26T14:04:13.020Z",
+      "example": "2026-12-26T14:04:13.020000Z",
       "format": "date-time",
       "type": "string"
      },
@@ -3016,7 +3025,7 @@
       "type": "string"
      },
      "settings_version": {
-      "description": "57",
+      "example": 57,
       "format": "int64",
       "type": "integer"
      },
@@ -3024,12 +3033,12 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "start": {
-      "description": "2026-12-26T14:03:12.120Z",
+      "example": "2026-12-26T14:03:12.120000Z",
       "format": "date-time",
       "type": "string"
      },
      "stored": {
-      "description": "2026-12-26T14:04:16Z",
+      "example": "2026-12-26T14:04:16Z",
       "format": "date-time",
       "type": "string"
      },
@@ -3040,11 +3049,11 @@
       "type": "array"
      },
      "tcp_flags": {
-      "description": "SAF",
+      "example": "SAF",
       "type": "string"
      },
      "vrf": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
@@ -3160,7 +3169,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "91234567",
+      "example": 91234567,
       "format": "double",
       "type": "number"
      },
@@ -3168,20 +3177,20 @@
       "$ref": "#/components/schemas/Ref"
      },
      "from": {
-      "description": "192.0.2.25",
+      "example": "192.0.2.25",
       "type": "string"
      },
      "initiator": {
-      "description": "from",
       "enum": [
        "from",
        "to",
        "unknown"
       ],
+      "example": "from",
       "type": "string"
      },
      "to": {
-      "description": "198.51.100.14",
+      "example": "198.51.100.14",
       "type": "string"
      }
     },
@@ -3198,7 +3207,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "912345678",
+      "example": 912345678,
       "format": "double",
       "type": "number"
      },
@@ -3214,21 +3223,21 @@
       "type": "integer"
      },
      "name": {
-      "description": "s01-ws-025",
+      "example": "s01-ws-025",
       "type": "string"
      },
      "open": {
-      "description": "true",
+      "example": true,
       "type": "boolean"
      },
      "role": {
-      "description": "client",
       "enum": [
        "client",
        "server",
        "both",
        "rest"
       ],
+      "example": "client",
       "type": "string"
      },
      "site": {
@@ -3303,7 +3312,7 @@
         "type": "boolean"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -3314,7 +3323,7 @@
         "type": "number"
        },
        "slug": {
-        "description": "internet-business",
+        "example": "internet-business",
         "type": "string"
        },
        "used_by": {
@@ -3353,7 +3362,7 @@
       "$ref": "#/components/schemas/GroupMembers"
      },
      "name": {
-      "description": "Internet business",
+      "example": "Internet business",
       "maxLength": 80,
       "type": "string"
      },
@@ -3478,7 +3487,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "912345678",
+      "example": 912345678,
       "format": "double",
       "type": "number"
      },
@@ -3527,12 +3536,12 @@
       "type": "number"
      },
      "at": {
-      "description": "2026-12-26T13:00:00Z",
+      "example": "2026-12-26T13:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "bytes": {
-      "description": "91234",
+      "example": 91234,
       "format": "double",
       "type": "number"
      },
@@ -3577,7 +3586,7 @@
       "$ref": "#/components/schemas/AddressExplained"
      },
      "first_seen": {
-      "description": "2026-12-16T08:00:00Z",
+      "example": "2026-12-16T08:00:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -3598,7 +3607,7 @@
       "$ref": "#/components/schemas/Info"
      },
      "last_seen": {
-      "description": "2026-12-26T14:59:00Z",
+      "example": "2026-12-26T14:59:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -3611,7 +3620,7 @@
       "type": "array"
      },
      "out": {
-      "description": "812345678",
+      "example": 812345678,
       "format": "double",
       "nullable": true,
       "type": "number"
@@ -3644,25 +3653,25 @@
       "type": "string"
      },
      "at": {
-      "description": "2026-12-26T14:00:00Z",
+      "example": "2026-12-26T14:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "by": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "id": {
-      "description": "42",
+      "example": 42,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "ranges",
+      "example": "ranges",
       "type": "string"
      },
      "name": {
-      "description": "ranges.csv",
+      "example": "ranges.csv",
       "type": "string"
      },
      "needs_approval": {
@@ -3674,7 +3683,7 @@
       "$ref": "#/components/schemas/ImportPlan"
      },
      "settings_version": {
-      "description": "57",
+      "example": 57,
       "format": "int64",
       "type": "integer"
      },
@@ -3682,7 +3691,6 @@
       "$ref": "#/components/schemas/Ref"
      },
      "state": {
-      "description": "planned",
       "enum": [
        "checking",
        "refused",
@@ -3691,6 +3699,7 @@
        "rolled-back",
        "dropped"
       ],
+      "example": "planned",
       "type": "string"
      }
     },
@@ -3792,12 +3801,12 @@
     "description": "What an import would change. Nothing is half imported: one mistake stops all of it.",
     "properties": {
      "added": {
-      "description": "12",
+      "example": 12,
       "format": "int64",
       "type": "integer"
      },
      "changed": {
-      "description": "3",
+      "example": 3,
       "format": "int64",
       "type": "integer"
      },
@@ -3821,7 +3830,7 @@
       "type": "array"
      },
      "removed": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
@@ -3834,7 +3843,7 @@
       "type": "array"
      },
      "same": {
-      "description": "1840",
+      "example": 1840,
       "format": "int64",
       "type": "integer"
      }
@@ -3858,32 +3867,36 @@
       "additionalProperties": {
        "type": "string"
       },
-      "description": "{\"site\": \"S01\"}",
+      "example": {
+       "site": "S01"
+      },
       "type": "object"
      },
      "before": {
       "additionalProperties": {
        "type": "string"
       },
-      "description": "{\"site\": \"S02\"}",
+      "example": {
+       "site": "S02"
+      },
       "type": "object"
      },
      "change": {
-      "description": "added",
       "enum": [
        "added",
        "changed",
        "removed"
       ],
+      "example": "added",
       "type": "string"
      },
      "line": {
-      "description": "14",
+      "example": 14,
       "format": "int64",
       "type": "integer"
      },
      "object": {
-      "description": "192.0.2.0/25",
+      "example": "192.0.2.0/25",
       "type": "string"
      }
     },
@@ -3897,12 +3910,12 @@
     "description": "",
     "properties": {
      "from": {
-      "description": "2026-12-01T00:00:00Z",
+      "example": "2026-12-01T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "index": {
-      "description": "3",
+      "example": 3,
       "format": "int64",
       "type": "integer"
      },
@@ -3965,7 +3978,7 @@
       "type": "integer"
      },
      "settings_version": {
-      "description": "57",
+      "example": 57,
       "format": "int64",
       "type": "integer"
      },
@@ -3976,12 +3989,12 @@
       "type": "integer"
      },
      "to": {
-      "description": "2026-12-26T15:00:00Z",
+      "example": "2026-12-26T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "took_ms": {
-      "description": "38",
+      "example": 38,
       "format": "int64",
       "type": "integer"
      }
@@ -4044,7 +4057,7 @@
         "type": "number"
        },
        "description": {
-        "description": "To the WAN",
+        "example": "To the WAN",
         "type": "string"
        },
        "index": {
@@ -4063,11 +4076,11 @@
         "type": "array"
        },
        "name": {
-        "description": "Te0/0/0",
+        "example": "Te0/0/0",
         "type": "string"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -4101,7 +4114,7 @@
         "description": "From the description"
        },
        "suggested_why": {
-        "description": "The description holds the word WAN",
+        "example": "The description holds the word WAN",
         "type": "string"
        }
       },
@@ -4129,7 +4142,7 @@
     "description": "How flo treats what arrives on an interface.",
     "properties": {
      "at": {
-      "description": "2026-12-26T10:05:00Z",
+      "example": "2026-12-26T10:05:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -4154,7 +4167,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "role": {
-      "description": "hosts",
+      "example": "hosts",
       "type": "string"
      },
      "router": {
@@ -4244,7 +4257,9 @@
       "type": "array"
      },
      "counter_out": {
-      "description": "[112000000]",
+      "example": [
+       112000000
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -4254,7 +4269,7 @@
       "type": "array"
      },
      "drops": {
-      "description": "12",
+      "example": 12,
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -4280,7 +4295,9 @@
       "type": "array"
      },
      "flow_out": {
-      "description": "[108000000]",
+      "example": [
+       108000000
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -4307,12 +4324,12 @@
       "$ref": "#/components/schemas/FiveFigures"
      },
      "start": {
-      "description": "2026-12-25T15:00:00Z",
+      "example": "2026-12-25T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "step": {
-      "description": "300",
+      "example": 300,
       "format": "int64",
       "type": "integer"
      },
@@ -4374,11 +4391,11 @@
         "type": "integer"
        },
        "owner": {
-        "description": "Example Operator",
+        "example": "Example Operator",
         "type": "string"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        }
@@ -4398,7 +4415,7 @@
     "description": "All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts.",
     "properties": {
      "note": {
-      "description": "What happened",
+      "example": "What happened",
       "maxLength": 20000,
       "type": "string"
      },
@@ -4415,12 +4432,12 @@
       "type": "array"
      },
      "ticket": {
-      "description": "INC-1234",
+      "example": "INC-1234",
       "maxLength": 100,
       "type": "string"
      },
      "title": {
-      "description": "S14 slow on Friday",
+      "example": "S14 slow on Friday",
       "maxLength": 200,
       "type": "string"
      }
@@ -4462,11 +4479,11 @@
     "description": "",
     "properties": {
      "by": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "created_at": {
-      "description": "2026-12-26T14:00:00Z",
+      "example": "2026-12-26T14:00:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -4478,12 +4495,12 @@
       "type": "string"
      },
      "id": {
-      "description": "41",
+      "example": 41,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "discover",
+      "example": "discover",
       "type": "string"
      },
      "last_good_at": {
@@ -4492,7 +4509,7 @@
       "type": "string"
      },
      "progress": {
-      "description": "1",
+      "example": 1,
       "format": "double",
       "type": "number"
      },
@@ -4501,7 +4518,6 @@
       "type": "string"
      },
      "state": {
-      "description": "done",
       "enum": [
        "waiting",
        "running",
@@ -4509,6 +4525,7 @@
        "failed",
        "cancelled"
       ],
+      "example": "done",
       "type": "string"
      },
      "summary": {
@@ -4582,7 +4599,7 @@
       "type": "string"
      },
      "name": {
-      "description": "Web browsing",
+      "example": "Web browsing",
       "type": "string"
      },
      "rest": {
@@ -4614,12 +4631,12 @@
      {
       "properties": {
        "bytes_day": {
-        "description": "1234567890",
+        "example": 1234567890,
         "format": "double",
         "type": "number"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -4656,7 +4673,7 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Contractors",
+      "example": "Contractors",
       "maxLength": 80,
       "type": "string"
      },
@@ -4745,12 +4762,12 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Room 12",
+      "example": "Room 12",
       "maxLength": 120,
       "type": "string"
      },
      "site_id": {
-      "description": "101",
+      "example": 101,
       "format": "int64",
       "type": "integer"
      }
@@ -4807,12 +4824,12 @@
       "type": "boolean"
      },
      "expires_at": {
-      "description": "2026-12-26T23:00:00Z",
+      "example": "2026-12-26T23:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "id": {
-      "description": "100",
+      "example": 100,
       "format": "int64",
       "type": "integer"
      },
@@ -4822,14 +4839,14 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "role": {
       "$ref": "#/components/schemas/AccountRole"
      },
      "sign_in": {
-      "description": "example-admin",
+      "example": "example-admin",
       "type": "string"
      }
     },
@@ -4861,7 +4878,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "812345",
+      "example": 812345,
       "format": "double",
       "type": "number"
      },
@@ -4872,7 +4889,7 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "first": {
-      "description": "2026-12-26T13:12:00Z",
+      "example": "2026-12-26T13:12:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -4962,11 +4979,11 @@
     "description": "One line of /etc/flo as it is in force. Secrets show as set or not set.",
     "properties": {
      "default": {
-      "description": "10",
+      "example": "10",
       "type": "string"
      },
      "description": {
-      "description": "How long flow records are kept",
+      "example": "How long flow records are kept",
       "type": "string"
      },
      "from": {
@@ -4975,11 +4992,11 @@
       "type": "string"
      },
      "key": {
-      "description": "retention.flow_days",
+      "example": "retention.flow_days",
       "type": "string"
      },
      "value": {
-      "description": "10",
+      "example": "10",
       "type": "string"
      }
     },
@@ -5052,7 +5069,7 @@
      {
       "properties": {
        "bytes_day": {
-        "description": "81234567890",
+        "example": 81234567890,
         "format": "double",
         "type": "number"
        },
@@ -5060,17 +5077,17 @@
         "$ref": "#/components/schemas/Ref"
        },
        "ranges": {
-        "description": "14",
+        "example": 14,
         "format": "int64",
         "type": "integer"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
        "share_day": {
-        "description": "0.21",
+        "example": 0.21,
         "format": "double",
         "type": "number"
        }
@@ -5090,7 +5107,7 @@
     "description": "",
     "properties": {
      "code": {
-      "description": "ops-field",
+      "example": "ops-field",
       "maxLength": 64,
       "type": "string"
      },
@@ -5100,7 +5117,7 @@
       "type": "boolean"
      },
      "name": {
-      "description": "Field operations",
+      "example": "Field operations",
       "maxLength": 120,
       "type": "string"
      },
@@ -5149,16 +5166,16 @@
     "description": "",
     "properties": {
      "last": {
-      "description": "2026-12-26",
+      "example": "2026-12-26",
       "format": "date",
       "type": "string"
      },
      "page": {
-      "description": "/explore",
+      "example": "/explore",
       "type": "string"
      },
      "views_30_days": {
-      "description": "412",
+      "example": 412,
       "format": "int64",
       "type": "integer"
      }
@@ -5247,12 +5264,11 @@
       "type": "string"
      },
      "title": {
-      "description": "Traffic by application",
+      "example": "Traffic by application",
       "maxLength": 120,
       "type": "string"
      },
      "visual": {
-      "description": "area",
       "enum": [
        "line",
        "area",
@@ -5269,6 +5285,7 @@
        "slider",
        "text"
       ],
+      "example": "area",
       "type": "string"
      },
      "wall": {
@@ -5344,7 +5361,7 @@
       "type": "string"
      },
      "old": {
-      "description": "the old password",
+      "example": "the old password",
       "maxLength": 256,
       "type": "string"
      }
@@ -5393,16 +5410,16 @@
     "description": "",
     "properties": {
      "at": {
-      "description": "2026-12-26T11:20:00Z",
+      "example": "2026-12-26T11:20:00Z",
       "format": "date-time",
       "type": "string"
      },
      "direction": {
-      "description": "out",
       "enum": [
        "in",
        "out"
       ],
+      "example": "out",
       "type": "string"
      },
      "from": {
@@ -5436,7 +5453,7 @@
      {
       "properties": {
        "far": {
-        "description": "site/101",
+        "example": "site/101",
         "maxLength": 64,
         "type": "string"
        },
@@ -5489,20 +5506,20 @@
     "description": "The highest point of the total.",
     "properties": {
      "at": {
-      "description": "2026-12-26T14:10:00Z",
+      "example": "2026-12-26T14:10:00Z",
       "format": "date-time",
       "type": "string"
      },
      "direction": {
-      "description": "in",
       "enum": [
        "in",
        "out"
       ],
+      "example": "in",
       "type": "string"
      },
      "value": {
-      "description": "19000000000",
+      "example": 19000000000,
       "format": "double",
       "type": "number"
      }
@@ -5521,27 +5538,27 @@
       "$ref": "#/components/schemas/Answer"
      },
      "at": {
-      "description": "2026-12-26T15:00:00Z",
+      "example": "2026-12-26T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "by": {
-      "description": "Example Operator",
+      "example": "Example Operator",
       "maxLength": 120,
       "type": "string"
      },
      "id": {
-      "description": "n1",
+      "example": "n1",
       "maxLength": 40,
       "type": "string"
      },
      "note": {
-      "description": "Backup began at 10:00.",
+      "example": "Backup began at 10:00.",
       "maxLength": 10000,
       "type": "string"
      },
      "page": {
-      "description": "/explore",
+      "example": "/explore",
       "maxLength": 200,
       "type": "string"
      },
@@ -5549,12 +5566,12 @@
       "$ref": "#/components/schemas/Query"
      },
      "title": {
-      "description": "Traffic of S14 by application",
+      "example": "Traffic of S14 by application",
       "maxLength": 200,
       "type": "string"
      },
      "visual": {
-      "description": "area",
+      "example": "area",
       "maxLength": 20,
       "type": "string"
      }
@@ -5640,17 +5657,17 @@
       "type": "array"
      },
      "bytes_day": {
-      "description": "1234567890",
+      "example": 1234567890,
       "format": "double",
       "type": "number"
      },
      "fetched_at": {
-      "description": "2026-12-26T02:00:00Z",
+      "example": "2026-12-26T02:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "id": {
-      "description": "101",
+      "example": 101,
       "format": "int64",
       "type": "integer"
      },
@@ -5663,26 +5680,26 @@
       "type": "array"
      },
      "name": {
-      "description": "Microsoft 365",
+      "example": "Microsoft 365",
       "type": "string"
      },
      "number": {
-      "description": "1300",
+      "example": 1300,
       "format": "int64",
       "type": "integer"
      },
      "prefixes": {
-      "description": "84",
+      "example": 84,
       "format": "int64",
       "type": "integer"
      },
      "revision": {
-      "description": "3",
+      "example": 3,
       "format": "int64",
       "type": "integer"
      },
      "slug": {
-      "description": "microsoft-365",
+      "example": "microsoft-365",
       "type": "string"
      },
      "source": {
@@ -5765,7 +5782,7 @@
      {
       "properties": {
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -5773,7 +5790,7 @@
         "$ref": "#/components/schemas/Ref"
        },
        "source": {
-        "description": "csv",
+        "example": "csv",
         "type": "string"
        }
       },
@@ -5795,19 +5812,19 @@
       "type": "string"
      },
      "name": {
-      "description": "Partner portal",
+      "example": "Partner portal",
       "maxLength": 120,
       "type": "string"
      },
      "protocol": {
-      "description": "6",
+      "example": 6,
       "format": "int64",
       "maximum": 255,
       "minimum": 0,
       "type": "integer"
      },
      "public_address": {
-      "description": "203.0.113.80",
+      "example": "203.0.113.80",
       "maxLength": 45,
       "type": "string"
      },
@@ -5820,19 +5837,19 @@
       "type": "integer"
      },
      "server_address": {
-      "description": "192.0.2.215",
+      "example": "192.0.2.215",
       "maxLength": 45,
       "type": "string"
      },
      "server_port": {
-      "description": "8443",
+      "example": 8443,
       "format": "int64",
       "maximum": 65535,
       "minimum": 0,
       "type": "integer"
      },
      "site_id": {
-      "description": "103",
+      "example": 103,
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -5882,25 +5899,25 @@
     "description": "",
     "properties": {
      "conflicts": {
-      "description": "4",
+      "example": 4,
       "format": "int64",
       "type": "integer"
      },
      "coverage": {
-      "description": "0.987",
+      "example": 0.987,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "headline": {
-      "description": "98.7% of site minutes are covered. 3 routers need attention.",
+      "example": "98.7% of site minutes are covered. 3 routers need attention.",
       "type": "string"
      },
      "info": {
       "$ref": "#/components/schemas/Info"
      },
      "no_organization": {
-      "description": "0.18",
+      "example": 0.18,
       "format": "double",
       "type": "number"
      },
@@ -6033,16 +6050,16 @@
     "description": "One row of the merged table, with the source of each value.",
     "properties": {
      "bytes_day": {
-      "description": "81234567890",
+      "example": 81234567890,
       "format": "double",
       "type": "number"
      },
      "class": {
-      "description": "internal",
+      "example": "internal",
       "type": "string"
      },
      "function": {
-      "description": "voice",
+      "example": "voice",
       "type": "string"
      },
      "label": {
@@ -6058,7 +6075,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "prefix": {
-      "description": "192.0.2.0/25",
+      "example": "192.0.2.0/25",
       "type": "string"
      },
      "rebuilt": {
@@ -6067,7 +6084,7 @@
       "type": "boolean"
      },
      "scope": {
-      "description": "private",
+      "example": "private",
       "type": "string"
      },
      "since": {
@@ -6094,7 +6111,9 @@
       "additionalProperties": {
        "type": "string"
       },
-      "description": "{\"region\": \"west\"}",
+      "example": {
+       "region": "west"
+      },
       "type": "object"
      }
     },
@@ -6127,7 +6146,7 @@
         "type": "string"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -6158,7 +6177,7 @@
       "type": "string"
      },
      "function": {
-      "description": "user",
+      "example": "user",
       "maxLength": 64,
       "type": "string"
      },
@@ -6204,7 +6223,9 @@
       "additionalProperties": {
        "type": "string"
       },
-      "description": "{\"region\": \"west\"}",
+      "example": {
+       "region": "west"
+      },
       "type": "object"
      }
     },
@@ -6269,7 +6290,11 @@
     "description": "Highest first. CSV is always first.",
     "properties": {
      "addresses": {
-      "description": "[\"csv\", \"infoblox\", \"hirdir\"]",
+      "example": [
+       "csv",
+       "infoblox",
+       "hirdir"
+      ],
       "items": {
        "type": "string"
       },
@@ -6277,7 +6302,11 @@
       "type": "array"
      },
      "published_servers": {
-      "description": "[\"csv\", \"palo-alto\", \"infoblox\"]",
+      "example": [
+       "csv",
+       "palo-alto",
+       "infoblox"
+      ],
       "items": {
        "type": "string"
       },
@@ -6285,7 +6314,11 @@
       "type": "array"
      },
      "routers": {
-      "description": "[\"csv\", \"hirdir\", \"vakr\"]",
+      "example": [
+       "csv",
+       "hirdir",
+       "vakr"
+      ],
       "items": {
        "type": "string"
       },
@@ -6304,7 +6337,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "91234",
+      "example": 91234,
       "format": "double",
       "type": "number"
      },
@@ -6312,22 +6345,22 @@
       "$ref": "#/components/schemas/Conversation"
      },
      "first": {
-      "description": "2026-12-26T13:12:00Z",
+      "example": "2026-12-26T13:12:00Z",
       "format": "date-time",
       "type": "string"
      },
      "hosts": {
-      "description": "2",
+      "example": 2,
       "format": "int64",
       "type": "integer"
      },
      "port": {
-      "description": "4444",
+      "example": 4444,
       "format": "int64",
       "type": "integer"
      },
      "protocol": {
-      "description": "6",
+      "example": 6,
       "format": "int64",
       "type": "integer"
      }
@@ -6366,7 +6399,7 @@
     "description": "Correct stored flows. Raw fields never change. Command line only: the web has no page for it.",
     "properties": {
      "from": {
-      "description": "2026-12-14T00:00:00Z",
+      "example": "2026-12-14T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -6377,7 +6410,6 @@
       "type": "integer"
      },
      "kind": {
-      "description": "tag",
       "enum": [
        "category",
        "tag",
@@ -6386,6 +6418,7 @@
        "role",
        "range"
       ],
+      "example": "tag",
       "type": "string"
      },
      "match": {
@@ -6401,7 +6434,7 @@
       "type": "string"
      },
      "to": {
-      "description": "2026-12-15T00:00:00Z",
+      "example": "2026-12-15T00:00:00Z",
       "format": "date-time",
       "type": "string"
      }
@@ -6434,7 +6467,7 @@
       "type": "string"
      },
      "name": {
-      "description": "S01",
+      "example": "S01",
       "type": "string"
      }
     },
@@ -6474,7 +6507,7 @@
     "description": "",
     "properties": {
      "code": {
-      "description": "west",
+      "example": "west",
       "maxLength": 32,
       "type": "string"
      },
@@ -6484,7 +6517,7 @@
       "type": "boolean"
      },
      "name": {
-      "description": "West",
+      "example": "West",
       "maxLength": 120,
       "type": "string"
      }
@@ -6544,7 +6577,10 @@
     "description": "",
     "properties": {
      "interfaces": {
-      "description": "[201, 202]",
+      "example": [
+       201,
+       202
+      ],
       "items": {
        "format": "int64",
        "type": "integer"
@@ -6582,7 +6618,7 @@
         "type": "string"
        },
        "discovered_at": {
-        "description": "2026-12-26T02:10:00Z",
+        "example": "2026-12-26T02:10:00Z",
         "format": "date-time",
         "type": "string"
        },
@@ -6590,12 +6626,12 @@
         "$ref": "#/components/schemas/RouterHealth"
        },
        "interfaces": {
-        "description": "6",
+        "example": 6,
         "format": "int64",
         "type": "integer"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -6603,7 +6639,7 @@
         "$ref": "#/components/schemas/Ref"
        },
        "source": {
-        "description": "flo",
+        "example": "flo",
         "type": "string"
        },
        "without_role": {
@@ -6637,7 +6673,7 @@
       "type": "number"
      },
      "domain": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
@@ -6647,26 +6683,26 @@
       "type": "boolean"
      },
      "first": {
-      "description": "2026-12-01T00:00:00Z",
+      "example": "2026-12-01T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "format": {
-      "description": "netflow-v9",
       "enum": [
        "netflow-v9",
        "ipfix"
       ],
+      "example": "netflow-v9",
       "type": "string"
      },
      "idle_seconds": {
-      "description": "15",
+      "example": 15,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "last": {
-      "description": "2026-12-26T14:59:40Z",
+      "example": "2026-12-26T14:59:40Z",
       "format": "date-time",
       "type": "string"
      },
@@ -6692,12 +6728,12 @@
       "type": "array"
      },
      "packets_per_second": {
-      "description": "4.2",
+      "example": 4.2,
       "format": "double",
       "type": "number"
      },
      "records_per_second": {
-      "description": "82",
+      "example": 82,
       "format": "double",
       "type": "number"
      },
@@ -6756,16 +6792,15 @@
     "description": "",
     "properties": {
      "at": {
-      "description": "2026-12-20T02:00:00Z",
+      "example": "2026-12-20T02:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "detail": {
-      "description": "The router restarted. Its interface numbers may have changed.",
+      "example": "The router restarted. Its interface numbers may have changed.",
       "type": "string"
      },
      "kind": {
-      "description": "restarted",
       "enum": [
        "template-changed",
        "restarted",
@@ -6776,6 +6811,7 @@
        "clock",
        "unknown-interface"
       ],
+      "example": "restarted",
       "type": "string"
      },
      "router": {
@@ -6820,11 +6856,10 @@
     "description": "",
     "properties": {
      "detail": {
-      "description": "Nothing came for 12 minutes. It usually sends every 15 seconds.",
+      "example": "Nothing came for 12 minutes. It usually sends every 15 seconds.",
       "type": "string"
      },
      "fault": {
-      "description": "silent",
       "enum": [
        "silent",
        "losing",
@@ -6834,17 +6869,18 @@
        "missing-field",
        "bad-times"
       ],
+      "example": "silent",
       "type": "string"
      },
      "next": {
-      "description": "Look at the router and at the way to flo.",
+      "example": "Look at the router and at the way to flo.",
       "type": "string"
      },
      "router": {
       "$ref": "#/components/schemas/Ref"
      },
      "since": {
-      "description": "2026-12-26T14:47:00Z",
+      "example": "2026-12-26T14:47:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -6938,7 +6974,7 @@
       "type": "number"
      },
      "peak_at": {
-      "description": "2026-12-26T14:10:00Z",
+      "example": "2026-12-26T14:10:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -6949,12 +6985,12 @@
       "type": "number"
      },
      "state": {
-      "description": "reporting",
       "enum": [
        "reporting",
        "silent",
        "never"
       ],
+      "example": "reporting",
       "type": "string"
      },
      "trend": {
@@ -7019,7 +7055,7 @@
       "type": "integer"
      },
      "name": {
-      "description": "s01-wan-r01",
+      "example": "s01-wan-r01",
       "maxLength": 120,
       "type": "string"
      },
@@ -7034,12 +7070,12 @@
       "type": "string"
      },
      "site_id": {
-      "description": "101",
+      "example": 101,
       "format": "int64",
       "type": "integer"
      },
      "snmp_address": {
-      "description": "Where to ask. Without it: the sending address",
+      "example": "Where to ask. Without it: the sending address",
       "maxLength": 45,
       "type": "string"
      },
@@ -7145,13 +7181,13 @@
     "description": "One line. In a series, a point without data is null. It is never 0.",
     "properties": {
      "before_in": {
-      "description": "371000000",
+      "example": 371000000,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "before_out": {
-      "description": "97000000",
+      "example": 97000000,
       "format": "double",
       "nullable": true,
       "type": "number"
@@ -7172,13 +7208,17 @@
       "type": "array"
      },
      "out": {
-      "description": "98000000",
+      "example": 98000000,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "points_in": {
-      "description": "[410000000, null, 414000000]",
+      "example": [
+       410000000,
+       null,
+       414000000
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -7188,7 +7228,11 @@
       "type": "array"
      },
      "points_out": {
-      "description": "[97000000, null, 99000000]",
+      "example": [
+       97000000,
+       null,
+       99000000
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -7330,7 +7374,11 @@
       "type": "array"
      },
      "dscp": {
-      "description": "[46, 34, 24]",
+      "example": [
+       46,
+       34,
+       24
+      ],
       "items": {
        "format": "int64",
        "maximum": 63,
@@ -7371,7 +7419,9 @@
       "type": "array"
      },
      "prefixes": {
-      "description": "[\"192.0.2.0/25\"]",
+      "example": [
+       "192.0.2.0/25"
+      ],
       "items": {
        "maxLength": 50,
        "type": "string"
@@ -7380,7 +7430,9 @@
       "type": "array"
      },
      "protocols": {
-      "description": "[17]",
+      "example": [
+       17
+      ],
       "items": {
        "format": "int64",
        "maximum": 255,
@@ -7426,12 +7478,12 @@
     "description": "One earlier version. PUT its content to restore it.",
     "properties": {
      "at": {
-      "description": "2026-12-20T14:00:00Z",
+      "example": "2026-12-20T14:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "by": {
-      "description": "Example Operator",
+      "example": "Example Operator",
       "type": "string"
      },
      "content": {
@@ -7440,7 +7492,7 @@
       "type": "object"
      },
      "revision": {
-      "description": "2",
+      "example": 2,
       "format": "int64",
       "type": "integer"
      }
@@ -7483,12 +7535,12 @@
     "description": "",
     "properties": {
      "end": {
-      "description": "8",
+      "example": 8,
       "format": "int64",
       "type": "integer"
      },
      "message": {
-      "description": "There is no site S1O. Did you mean S10?",
+      "example": "There is no site S1O. Did you mean S10?",
       "type": "string"
      },
      "start": {
@@ -7524,40 +7576,40 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "912000",
+      "example": 912000,
       "format": "int64",
       "type": "integer"
      },
      "direction": {
-      "description": "in",
       "enum": [
        "in",
        "out"
       ],
+      "example": "in",
       "type": "string"
      },
      "in_interface": {
       "$ref": "#/components/schemas/Ref"
      },
      "mark": {
-      "description": "counted",
       "enum": [
        "counted",
        "kept",
        "outside"
       ],
+      "example": "counted",
       "type": "string"
      },
      "out_interface": {
       "$ref": "#/components/schemas/Ref"
      },
      "packets": {
-      "description": "800",
+      "example": 800,
       "format": "int64",
       "type": "integer"
      },
      "records": {
-      "description": "6",
+      "example": 6,
       "format": "int64",
       "type": "integer"
      },
@@ -7585,26 +7637,26 @@
     "description": "An address that sends and is not registered. flo counts its packets and drops them.",
     "properties": {
      "address": {
-      "description": "192.0.2.77",
+      "example": "192.0.2.77",
       "maxLength": 45,
       "type": "string"
      },
      "domain": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
      "first": {
-      "description": "2026-12-26T13:00:00Z",
+      "example": "2026-12-26T13:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "format": {
-      "description": "ipfix",
       "enum": [
        "netflow-v9",
        "ipfix"
       ],
+      "example": "ipfix",
       "type": "string"
      },
      "gone": {
@@ -7616,16 +7668,16 @@
       "description": "A router that went silent when this one began: perhaps the same one"
      },
      "ignored": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "last": {
-      "description": "2026-12-26T14:59:00Z",
+      "example": "2026-12-26T14:59:00Z",
       "format": "date-time",
       "type": "string"
      },
      "packets_per_second": {
-      "description": "3.1",
+      "example": 3.1,
       "format": "double",
       "type": "number"
      },
@@ -7653,7 +7705,7 @@
     "description": "",
     "properties": {
      "address": {
-      "description": "192.0.2.77",
+      "example": "192.0.2.77",
       "maxLength": 45,
       "type": "string"
      },
@@ -7725,13 +7777,13 @@
       "$ref": "#/components/schemas/PublishedServer"
      },
      "state": {
-      "description": "both",
       "enum": [
        "both",
        "outside-only",
        "inside-only",
        "none"
       ],
+      "example": "both",
       "type": "string"
      }
     },
@@ -7797,17 +7849,17 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "912345678",
+      "example": 912345678,
       "format": "double",
       "type": "number"
      },
      "clients": {
-      "description": "31",
+      "example": 31,
       "format": "int64",
       "type": "integer"
      },
      "last": {
-      "description": "2026-12-26T14:59:00Z",
+      "example": "2026-12-26T14:59:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -7827,12 +7879,12 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "8123456789",
+      "example": 8123456789,
       "format": "double",
       "type": "number"
      },
      "clients": {
-      "description": "212",
+      "example": 212,
       "format": "int64",
       "type": "integer"
      },
@@ -7840,7 +7892,7 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "sites": {
-      "description": "14",
+      "example": 14,
       "format": "int64",
       "type": "integer"
      }
@@ -7877,7 +7929,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "91234567",
+      "example": 91234567,
       "format": "double",
       "type": "number"
      },
@@ -7885,7 +7937,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "flows": {
-      "description": "1200",
+      "example": 1200,
       "format": "int64",
       "type": "integer"
      },
@@ -7905,7 +7957,7 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "8123456789",
+      "example": 8123456789,
       "format": "double",
       "type": "number"
      },
@@ -7913,17 +7965,17 @@
       "$ref": "#/components/schemas/Ref"
      },
      "clients": {
-      "description": "212",
+      "example": 212,
       "format": "int64",
       "type": "integer"
      },
      "port": {
-      "description": "443",
+      "example": 443,
       "format": "int64",
       "type": "integer"
      },
      "protocol": {
-      "description": "6",
+      "example": 6,
       "format": "int64",
       "type": "integer"
      }
@@ -7941,12 +7993,12 @@
     "description": "",
     "properties": {
      "at": {
-      "description": "2026-12-26T14:00:00Z",
+      "example": "2026-12-26T14:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "by": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "can_restore": {
@@ -7964,11 +8016,11 @@
       "type": "integer"
      },
      "summary": {
-      "description": "Import of ranges.csv: 12 added, 3 changed",
+      "example": "Import of ranges.csv: 12 added, 3 changed",
       "type": "string"
      },
      "version": {
-      "description": "57",
+      "example": 57,
       "format": "int64",
       "type": "integer"
      }
@@ -8013,12 +8065,12 @@
     "description": "",
     "properties": {
      "at": {
-      "description": "2026-12-26T15:00:00Z",
+      "example": "2026-12-26T15:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "by": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "changed": {
@@ -8030,11 +8082,11 @@
       "type": "array"
      },
      "code": {
-      "description": "k7m2p9",
+      "example": "k7m2p9",
       "type": "string"
      },
      "exact": {
-      "description": "true",
+      "example": true,
       "type": "boolean"
      },
      "focus": {
@@ -8050,11 +8102,11 @@
       "type": "object"
      },
      "page": {
-      "description": "/explore",
+      "example": "/explore",
       "type": "string"
      },
      "url": {
-      "description": "/s/k7m2p9",
+      "example": "/s/k7m2p9",
       "type": "string"
      },
      "versions": {
@@ -8119,7 +8171,7 @@
       "type": "string"
      },
      "sign_in": {
-      "description": "example-admin",
+      "example": "example-admin",
       "maxLength": 64,
       "type": "string"
      }
@@ -8134,7 +8186,7 @@
     "description": "A router that sent nothing for a time.",
     "properties": {
      "from": {
-      "description": "2026-12-26T10:10:00Z",
+      "example": "2026-12-26T10:10:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -8171,7 +8223,7 @@
         "$ref": "#/components/schemas/SiteBusy"
        },
        "ranges": {
-        "description": "8",
+        "example": 8,
         "format": "int64",
         "type": "integer"
        },
@@ -8179,12 +8231,12 @@
         "$ref": "#/components/schemas/Ref"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
        "routers": {
-        "description": "2",
+        "example": 2,
         "format": "int64",
         "type": "integer"
        },
@@ -8212,11 +8264,11 @@
       "$ref": "#/components/schemas/Ref"
      },
      "direction": {
-      "description": "in",
       "enum": [
        "in",
        "out"
       ],
+      "example": "in",
       "type": "string"
      },
      "share": {
@@ -8269,7 +8321,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "why": {
-      "description": "71% of its traffic crosses DC1 only to leave again.",
+      "example": "71% of its traffic crosses DC1 only to leave again.",
       "type": "string"
      }
     },
@@ -8329,24 +8381,24 @@
       "type": "string"
      },
      "latitude": {
-      "description": "32.8",
+      "example": 32.8,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "longitude": {
-      "description": "-96.8",
+      "example": -96.8,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
      "name": {
-      "description": "Example site 1",
+      "example": "Example site 1",
       "maxLength": 120,
       "type": "string"
      },
      "region_id": {
-      "description": "101",
+      "example": 101,
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -8457,12 +8509,12 @@
      {
       "properties": {
        "auth_protocol": {
-        "description": "SHA-256",
         "enum": [
          "SHA",
          "SHA-256",
          "SHA-512"
         ],
+        "example": "SHA-256",
         "type": "string"
        },
        "default": {
@@ -8476,29 +8528,29 @@
         "type": "boolean"
        },
        "level": {
-        "description": "authPriv",
         "enum": [
          "noAuthNoPriv",
          "authNoPriv",
          "authPriv"
         ],
+        "example": "authPriv",
         "type": "string"
        },
        "name": {
-        "description": "default",
+        "example": "default",
         "maxLength": 120,
         "type": "string"
        },
        "priv_protocol": {
-        "description": "AES",
         "enum": [
          "AES",
          "AES-256"
         ],
+        "example": "AES",
         "type": "string"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -8509,7 +8561,7 @@
         "type": "integer"
        },
        "user_name": {
-        "description": "flo",
+        "example": "flo",
         "maxLength": 64,
         "type": "string"
        },
@@ -8540,12 +8592,12 @@
     "description": "How to ask routers. No answer ever holds a secret.",
     "properties": {
      "auth_protocol": {
-      "description": "SHA-256",
       "enum": [
        "SHA",
        "SHA-256",
        "SHA-512"
       ],
+      "example": "SHA-256",
       "type": "string"
      },
      "auth_secret": {
@@ -8569,25 +8621,25 @@
       "type": "boolean"
      },
      "level": {
-      "description": "authPriv",
       "enum": [
        "noAuthNoPriv",
        "authNoPriv",
        "authPriv"
       ],
+      "example": "authPriv",
       "type": "string"
      },
      "name": {
-      "description": "default",
+      "example": "default",
       "maxLength": 120,
       "type": "string"
      },
      "priv_protocol": {
-      "description": "AES",
       "enum": [
        "AES",
        "AES-256"
       ],
+      "example": "AES",
       "type": "string"
      },
      "priv_secret": {
@@ -8596,7 +8648,7 @@
       "type": "string"
      },
      "user_name": {
-      "description": "flo",
+      "example": "flo",
       "maxLength": 64,
       "type": "string"
      },
@@ -8652,24 +8704,24 @@
      {
       "properties": {
        "address": {
-        "description": "https://infoblox.example.com",
+        "example": "https://infoblox.example.com",
         "type": "string"
        },
        "enabled": {
-        "description": "false",
+        "example": false,
         "type": "boolean"
        },
        "every_minutes": {
-        "description": "60",
+        "example": 60,
         "format": "int64",
         "type": "integer"
        },
        "has_secret": {
-        "description": "true",
+        "example": true,
         "type": "boolean"
        },
        "kind": {
-        "description": "infoblox",
+        "example": "infoblox",
         "type": "string"
        },
        "last_error": {
@@ -8677,17 +8729,17 @@
         "type": "string"
        },
        "last_good_at": {
-        "description": "2026-12-26T14:00:00Z",
+        "example": "2026-12-26T14:00:00Z",
         "format": "date-time",
         "type": "string"
        },
        "last_run_at": {
-        "description": "2026-12-26T14:00:00Z",
+        "example": "2026-12-26T14:00:00Z",
         "format": "date-time",
         "type": "string"
        },
        "name": {
-        "description": "Infoblox",
+        "example": "Infoblox",
         "type": "string"
        },
        "objects": {
@@ -8702,7 +8754,7 @@
         "type": "object"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -8712,7 +8764,7 @@
         "type": "string"
        },
        "user": {
-        "description": "flo-read",
+        "example": "flo-read",
         "type": "string"
        }
       },
@@ -8742,18 +8794,17 @@
       "type": "string"
      },
      "enabled": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "every_minutes": {
-      "description": "60",
+      "example": 60,
       "format": "int64",
       "maximum": 43200,
       "minimum": 5,
       "type": "integer"
      },
      "kind": {
-      "description": "infoblox",
       "enum": [
        "infoblox",
        "hirdir",
@@ -8762,10 +8813,11 @@
        "as-data",
        "palo-alto"
       ],
+      "example": "infoblox",
       "type": "string"
      },
      "name": {
-      "description": "Infoblox",
+      "example": "Infoblox",
       "maxLength": 120,
       "type": "string"
      },
@@ -8783,7 +8835,7 @@
       "type": "string"
      },
      "user": {
-      "description": "flo-read",
+      "example": "flo-read",
       "maxLength": 120,
       "type": "string"
      }
@@ -8826,7 +8878,7 @@
     "description": "What flo status prints, and the header of the web shows.",
     "properties": {
      "age_seconds": {
-      "description": "42",
+      "example": 42,
       "format": "int64",
       "type": "integer"
      },
@@ -8874,17 +8926,17 @@
       "type": "number"
      },
      "routers_expected": {
-      "description": "144",
+      "example": 144,
       "format": "int64",
       "type": "integer"
      },
      "routers_reporting": {
-      "description": "143",
+      "example": 143,
       "format": "int64",
       "type": "integer"
      },
      "senders_waiting": {
-      "description": "1",
+      "example": 1,
       "format": "int64",
       "type": "integer"
      },
@@ -9011,12 +9063,12 @@
         "type": "integer"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
        "slug": {
-        "description": "teams-unmarked",
+        "example": "teams-unmarked",
         "type": "string"
        },
        "used_by": {
@@ -9052,7 +9104,7 @@
       "type": "string"
      },
      "name": {
-      "description": "Teams unmarked",
+      "example": "Teams unmarked",
       "maxLength": 80,
       "type": "string"
      },
@@ -9113,15 +9165,15 @@
       "$ref": "#/components/schemas/DashboardContent"
      },
      "key": {
-      "description": "site",
+      "example": "site",
       "type": "string"
      },
      "name": {
-      "description": "One site",
+      "example": "One site",
       "type": "string"
      },
      "note": {
-      "description": "What fills the circuits of a site",
+      "example": "What fills the circuits of a site",
       "type": "string"
      }
     },
@@ -9163,7 +9215,10 @@
     "description": "",
     "properties": {
      "fields": {
-      "description": "[\"IPV4_SRC_ADDR\", \"IPV4_DST_ADDR\"]",
+      "example": [
+       "IPV4_SRC_ADDR",
+       "IPV4_DST_ADDR"
+      ],
       "items": {
        "type": "string"
       },
@@ -9171,12 +9226,12 @@
       "type": "array"
      },
      "id": {
-      "description": "256",
+      "example": 256,
       "format": "int64",
       "type": "integer"
      },
      "since": {
-      "description": "2026-12-01T00:00:00Z",
+      "example": "2026-12-01T00:00:00Z",
       "format": "date-time",
       "type": "string"
      }
@@ -9192,7 +9247,7 @@
     "description": "One part of the selection, and one chip on the page. Several values widen it, and several terms narrow it. contract/query.md lists the fields.",
     "properties": {
      "field": {
-      "description": "site",
+      "example": "site",
       "maxLength": 40,
       "type": "string"
      },
@@ -9261,33 +9316,33 @@
     "description": "",
     "properties": {
      "created_at": {
-      "description": "2026-12-01T00:00:00Z",
+      "example": "2026-12-01T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "created_by": {
-      "description": "Example Admin",
+      "example": "Example Admin",
       "type": "string"
      },
      "dashboard": {
       "$ref": "#/components/schemas/Ref"
      },
      "expires_at": {
-      "description": "2026-12-31T00:00:00Z",
+      "example": "2026-12-31T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "id": {
-      "description": "7",
+      "example": 7,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "service",
       "enum": [
        "service",
        "display"
       ],
+      "example": "service",
       "type": "string"
      },
      "last_used_at": {
@@ -9295,7 +9350,7 @@
       "type": "string"
      },
      "name": {
-      "description": "Report script",
+      "example": "Report script",
       "type": "string"
      },
      "role": {
@@ -9339,7 +9394,7 @@
       "type": "string"
      },
      "name": {
-      "description": "Report script",
+      "example": "Report script",
       "maxLength": 120,
       "type": "string"
      },
@@ -9385,7 +9440,7 @@
     "description": "Where the other tools are, for links. {name} and {code} stand for the router and the site.",
     "properties": {
      "hirdir_router": {
-      "description": "https://hirdir.example.com/devices?name={name}",
+      "example": "https://hirdir.example.com/devices?name={name}",
       "maxLength": 500,
       "type": "string"
      },
@@ -9402,7 +9457,7 @@
       "type": "string"
      },
      "vakr_router": {
-      "description": "https://vakr.example.com/devices?name={name}",
+      "example": "https://vakr.example.com/devices?name={name}",
       "maxLength": 500,
       "type": "string"
      }
@@ -9413,27 +9468,27 @@
     "description": "",
     "properties": {
      "bytes": {
-      "description": "91234567",
+      "example": 91234567,
       "format": "double",
       "type": "number"
      },
      "detail": {
-      "description": "Private addresses that no range covers",
+      "example": "Private addresses that no range covers",
       "type": "string"
      },
      "hosts": {
-      "description": "12",
+      "example": 12,
       "format": "int64",
       "type": "integer"
      },
      "kind": {
-      "description": "no-range",
       "enum": [
        "no-range",
        "wrong-site",
        "nat-gap",
        "spoofed"
       ],
+      "example": "no-range",
       "type": "string"
      },
      "prefix": {
@@ -9497,12 +9552,12 @@
       "type": "number"
      },
      "minutes_over_80": {
-      "description": "42",
+      "example": 42,
       "format": "int64",
       "type": "integer"
      },
      "minutes_over_95": {
-      "description": "3",
+      "example": 3,
       "format": "int64",
       "type": "integer"
      },
@@ -9521,7 +9576,7 @@
       "type": "number"
      },
      "peak_at": {
-      "description": "2026-12-26T14:10:00Z",
+      "example": "2026-12-26T14:10:00Z",
       "format": "date-time",
       "type": "string"
      },
@@ -9546,7 +9601,10 @@
     "description": "Now beside the usual value for each hour and weekday: the median of up to 4 weeks.",
     "properties": {
      "high": {
-      "description": "[1400, 1500]",
+      "example": [
+       1400,
+       1500
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -9559,7 +9617,10 @@
       "$ref": "#/components/schemas/Info"
      },
      "low": {
-      "description": "[900, 1000]",
+      "example": [
+       900,
+       1000
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -9569,12 +9630,12 @@
       "type": "array"
      },
      "start": {
-      "description": "2026-12-26T00:00:00Z",
+      "example": "2026-12-26T00:00:00Z",
       "format": "date-time",
       "type": "string"
      },
      "step": {
-      "description": "3600",
+      "example": 3600,
       "format": "int64",
       "type": "integer"
      },
@@ -9593,7 +9654,10 @@
       "type": "array"
      },
      "value": {
-      "description": "[1200, 1300]",
+      "example": [
+       1200,
+       1300
+      ],
       "items": {
        "format": "double",
        "nullable": true,
@@ -9649,7 +9713,7 @@
     "description": "",
     "properties": {
      "commit": {
-      "description": "1a2b3c4",
+      "example": "1a2b3c4",
       "type": "string"
      },
      "demo": {
@@ -9663,7 +9727,7 @@
       "type": "string"
      },
      "version": {
-      "description": "0.1.0",
+      "example": "0.1.0",
       "type": "string"
      }
     },
@@ -9682,16 +9746,16 @@
       "$ref": "#/components/schemas/Ref"
      },
      "severity": {
-      "description": "warning",
       "enum": [
        "good",
        "warning",
        "critical"
       ],
+      "example": "warning",
       "type": "string"
      },
      "text": {
-      "description": "S14 main is 96% full",
+      "example": "S14 main is 96% full",
       "type": "string"
      }
     },
@@ -9706,11 +9770,11 @@
     "description": "",
     "properties": {
      "direction": {
-      "description": "in",
       "enum": [
        "in",
        "out"
       ],
+      "example": "in",
       "type": "string"
      },
      "load": {
@@ -9724,13 +9788,13 @@
       "$ref": "#/components/schemas/Site"
      },
      "state": {
-      "description": "good",
       "enum": [
        "good",
        "warning",
        "critical",
        "no-data"
       ],
+      "example": "good",
       "type": "string"
      },
      "trend": {
@@ -9761,7 +9825,7 @@
     "description": "",
     "properties": {
      "headline": {
-      "description": "S14 and S61 are full",
+      "example": "S14 and S61 are full",
       "type": "string"
      },
      "info": {
@@ -9790,7 +9854,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "headline": {
-      "description": "30% of traffic is backup",
+      "example": "30% of traffic is backup",
       "type": "string"
      },
      "info": {
@@ -9835,12 +9899,12 @@
         "type": "string"
        },
        "number": {
-        "description": "1401",
+        "example": 1401,
         "format": "int64",
         "type": "integer"
        },
        "revision": {
-        "description": "3",
+        "example": 3,
         "format": "int64",
         "type": "integer"
        },
@@ -9867,11 +9931,11 @@
     "description": "A range to watch or to block.",
     "properties": {
      "class": {
-      "description": "threat",
       "enum": [
        "watched",
        "threat"
       ],
+      "example": "threat",
       "type": "string"
      },
      "confirm": {
@@ -9892,17 +9956,17 @@
       "type": "string"
      },
      "owner": {
-      "description": "Security desk",
+      "example": "Security desk",
       "maxLength": 120,
       "type": "string"
      },
      "prefix": {
-      "description": "203.0.113.200/32",
+      "example": "203.0.113.200/32",
       "maxLength": 50,
       "type": "string"
      },
      "reason": {
-      "description": "Ticket 1234",
+      "example": "Ticket 1234",
       "maxLength": 500,
       "type": "string"
      }
@@ -9947,7 +10011,7 @@
     "description": "",
     "properties": {
      "demo": {
-      "description": "false",
+      "example": false,
       "type": "boolean"
      },
      "steps": {
@@ -9968,16 +10032,16 @@
     "description": "",
     "properties": {
      "count": {
-      "description": "0",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
      "detail": {
-      "description": "No range yet. Import a CSV, or connect Infoblox.",
+      "example": "No range yet. Import a CSV, or connect Infoblox.",
       "type": "string"
      },
      "key": {
-      "description": "ranges",
+      "example": "ranges",
       "type": "string"
      },
      "page": {
@@ -9986,17 +10050,17 @@
       "type": "string"
      },
      "state": {
-      "description": "next",
       "enum": [
        "done",
        "next",
        "later",
        "problem"
       ],
+      "example": "next",
       "type": "string"
      },
      "title": {
-      "description": "Address ranges",
+      "example": "Address ranges",
       "type": "string"
      }
     },
@@ -11848,7 +11912,7 @@
       "$ref": "#/components/parameters/Find"
      },
      {
-      "description": "false",
+      "example": false,
       "in": "query",
       "name": "accepted",
       "schema": {
@@ -12372,7 +12436,7 @@
       }
      },
      {
-      "description": "30",
+      "example": 30,
       "in": "query",
       "name": "older_than_days",
       "schema": {

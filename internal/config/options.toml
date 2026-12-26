@@ -1,0 +1,579 @@
+# Every option of flo: the one place that names them. The checks, the defaults, the page
+# docs/operations/configuration.md and `flo config show-effective` all come from this file.
+#
+#   key          as people write it: "retention.flow_days" is flow_days in the table [retention]
+#   type         text, int, bool, duration ("90s", "15m", "12h", "30d"), size ("128 MB", "100 GB"), or list
+#   default      must pass its own checks
+#   since        the release that brought it
+#   reload       live: systemctl reload is enough. restart: the service must start again
+#   description  for the person who runs flo
+# Checks: choices, min and max (int, duration, size), and form: address (host:port), url, zone, path,
+# prefix or version. A list checks each of its values.
+#
+# To add one: put it here, then run `make config-docs`. A rename or a new meaning needs a step in
+# `flo config upgrade`, and a higher number in config_version. This file may name releases.
+
+config_version = 1
+
+[[options]]
+key = "node.name"
+type = "text"
+default = ""
+since = "0.1.0"
+reload = "restart"
+description = "Name of this server on the pages. Empty: its host name."
+
+[[options]]
+key = "node.collector"
+type = "int"
+min = 1
+max = 65535
+default = 1
+since = "0.1.0"
+reload = "restart"
+description = "Number of this collector. It stands in every flow record. Two servers never share one, and it never changes."
+
+[[options]]
+key = "node.role"
+type = "text"
+choices = ["primary", "backup"]
+default = "primary"
+since = "0.1.0"
+reload = "restart"
+description = "Role of this server. With one server it is primary. backup is for a later release."
+
+[[options]]
+key = "time.zone"
+type = "text"
+form = "zone"
+default = "America/New_York"
+since = "0.1.0"
+reload = "restart"
+description = "The time zone of every page, for everybody, such as Europe/Berlin. A day begins at its midnight. Storage, the API and exported files use UTC."
+
+[[options]]
+key = "collector.listen"
+type = "list"
+form = "address"
+default = ["[::]:2055", "[::]:4739"]
+since = "0.1.0"
+reload = "restart"
+description = "Where flows arrive (UDP), for IPv4 and IPv6. systemd holds these sockets, so a change needs flo-listen.socket too: flo config edit does both. Give the service address here when the server has one."
+
+[[options]]
+key = "collector.receive_buffer"
+type = "size"
+min = "1 MB"
+max = "1 GB"
+default = "128 MB"
+since = "0.1.0"
+reload = "restart"
+description = "What the kernel may hold for each socket while nobody reads it. 128 MB covered a gap of 22 seconds at 100,000 records a second in a test. net.core.rmem_max must allow it: flo doctor checks."
+
+[[options]]
+key = "collector.directory"
+type = "text"
+form = "path"
+default = "/var/lib/flo/collector"
+since = "0.1.0"
+reload = "restart"
+description = "Where the collector keeps templates and the last good settings, so that it starts without the databases."
+
+[[options]]
+key = "collector.waiting_senders"
+type = "int"
+min = 10
+max = 100000
+default = 1000
+since = "0.1.0"
+reload = "live"
+description = "How many senders that are not registered flo remembers, with their templates. More are dropped and counted, so false senders cannot fill the memory."
+
+[[options]]
+key = "collector.template_wait"
+type = "duration"
+min = "0s"
+max = "10m"
+default = "90s"
+since = "0.1.0"
+reload = "live"
+description = "How long a packet waits for its template before its records are given up and counted."
+
+[[options]]
+key = "collector.clock"
+type = "text"
+choices = ["system", "traffic"]
+default = "system"
+since = "0.1.0"
+reload = "restart"
+description = "traffic takes the newest export time as now, so that a test sends a made-up day in minutes. Never on a real server: flo doctor reports it as a fault."
+
+[[options]]
+key = "spool.directory"
+type = "text"
+form = "path"
+default = "/var/lib/flo/spool"
+since = "0.1.0"
+reload = "restart"
+description = "Where flows wait for the database. Best on a disk of its own."
+
+[[options]]
+key = "spool.max_size"
+type = "size"
+min = "100 MB"
+max = "100 TB"
+default = "100 GB"
+since = "0.1.0"
+reload = "live"
+description = "Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour."
+
+[[options]]
+key = "spool.batch_records"
+type = "int"
+min = 1000
+max = 1000000
+default = 250000
+since = "0.1.0"
+reload = "live"
+description = "Most records in one batch to the database."
+
+[[options]]
+key = "spool.batch_time"
+type = "duration"
+min = "1s"
+max = "60s"
+default = "3s"
+since = "0.1.0"
+reload = "live"
+description = "A batch goes after this time, also when it is not full. Longer means fewer, larger writes and later pages."
+
+[[options]]
+key = "capture.directory"
+type = "text"
+form = "path"
+default = "/var/lib/flo/capture"
+since = "0.1.0"
+reload = "restart"
+description = "Where flo capture writes. A capture holds real addresses: treat it like the flows."
+
+[[options]]
+key = "capture.max_size"
+type = "size"
+min = "1 MB"
+max = "100 GB"
+default = "1 GB"
+since = "0.1.0"
+reload = "live"
+description = "A capture stops at this size."
+
+[[options]]
+key = "clickhouse.address"
+type = "text"
+form = "address"
+default = "127.0.0.1:9000"
+since = "0.1.0"
+reload = "restart"
+description = "The flow database, at its native port."
+
+[[options]]
+key = "clickhouse.database"
+type = "text"
+default = "flo"
+since = "0.1.0"
+reload = "restart"
+description = "Name of the database that holds the flows."
+
+[[options]]
+key = "clickhouse.demo_database"
+type = "text"
+default = "flo_demo"
+since = "0.1.0"
+reload = "restart"
+description = "Name of the database that flo demo fills. Real flows never go there."
+
+[[options]]
+key = "clickhouse.user"
+type = "text"
+default = "flo"
+since = "0.1.0"
+reload = "restart"
+description = "User of the flow database."
+
+[[options]]
+key = "clickhouse.password_file"
+type = "text"
+form = "path"
+default = "/etc/flo/clickhouse.password"
+since = "0.1.0"
+reload = "restart"
+description = "A file that holds only the password. flo setup makes it. Empty: no password."
+
+[[options]]
+key = "postgres.connection"
+type = "text"
+default = "host=/var/run/postgresql user=flo dbname=flo"
+since = "0.1.0"
+reload = "restart"
+description = "The settings database, as a connection string. Never put a password here: use the socket, or a .pgpass file."
+
+[[options]]
+key = "retention.flow_days"
+type = "int"
+min = 1
+max = 90
+default = 10
+since = "0.1.0"
+reload = "live"
+description = "Days that each flow record is kept. 10, 15 and 30 are the planned choices. Single hosts, ports and tags reach back only this far."
+
+[[options]]
+key = "retention.minute_days"
+type = "int"
+min = 1
+max = 400
+default = 30
+since = "0.1.0"
+reload = "live"
+description = "Days that the summaries by 1 and 5 minutes are kept: sites, interfaces, ranges, providers and hosts."
+
+[[options]]
+key = "retention.hour_days"
+type = "int"
+min = 1
+max = 3660
+default = 400
+since = "0.1.0"
+reload = "live"
+description = "Days that the summaries by hour are kept, for sites, interfaces and providers."
+
+[[options]]
+key = "retention.range_hour_days"
+type = "int"
+min = 1
+max = 3660
+default = 90
+since = "0.1.0"
+reload = "live"
+description = "Days that the summary of range pairs by hour is kept. It is the largest one. Filters by group, label and organization reach back this far."
+
+[[options]]
+key = "retention.health_days"
+type = "int"
+min = 7
+max = 3660
+default = 400
+since = "0.1.0"
+reload = "live"
+description = "Days that coverage, interface counters and the measures of routers are kept. Keep it as long as the longest summary: without coverage a page cannot say how complete a total is."
+
+[[options]]
+key = "retention.audit_days"
+type = "int"
+min = 30
+max = 3660
+default = 730
+since = "0.1.0"
+reload = "live"
+description = "Days that the audit and the log of searches are kept."
+
+[[options]]
+key = "retention.disk_percent"
+type = "int"
+min = 30
+max = 95
+default = 70
+since = "0.1.0"
+reload = "live"
+description = "When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so."
+
+[[options]]
+key = "query.timeout"
+type = "duration"
+min = "1s"
+max = "10m"
+default = "20s"
+since = "0.1.0"
+reload = "live"
+description = "A question that takes longer is stopped, and the page says what to make smaller."
+
+[[options]]
+key = "query.memory"
+type = "size"
+min = "100 MB"
+max = "1 TB"
+default = "4 GB"
+since = "0.1.0"
+reload = "live"
+description = "Most memory of the database for one question."
+
+[[options]]
+key = "query.at_once"
+type = "int"
+min = 1
+max = 200
+default = 16
+since = "0.1.0"
+reload = "live"
+description = "Questions that run at the same time. The others wait in line. The collector goes first in any case."
+
+[[options]]
+key = "query.at_once_per_account"
+type = "int"
+min = 1
+max = 50
+default = 6
+since = "0.1.0"
+reload = "live"
+description = "Of these, most for one person."
+
+[[options]]
+key = "query.cores"
+type = "int"
+min = 0
+max = 512
+default = 0
+since = "0.1.0"
+reload = "live"
+description = "Most processor cores for one question. 0: half of the server."
+
+[[options]]
+key = "query.export_rows"
+type = "int"
+min = 1000
+max = 1000000000
+default = 10000000
+since = "0.1.0"
+reload = "live"
+description = "An export stops at this many rows, and the file says so."
+
+[[options]]
+key = "query.export_size"
+type = "size"
+min = "1 MB"
+max = "1 TB"
+default = "2 GB"
+since = "0.1.0"
+reload = "live"
+description = "An export stops at this size."
+
+[[options]]
+key = "api.listen"
+type = "text"
+form = "address"
+default = "127.0.0.1:8480"
+since = "0.1.0"
+reload = "restart"
+description = "Where the web pages and the API answer, without TLS. Put nginx or another proxy with TLS before it."
+
+[[options]]
+key = "api.socket"
+type = "text"
+form = "path"
+default = "/run/flo/api.sock"
+since = "0.1.0"
+reload = "restart"
+description = "The API for commands on this server. root is an admin there."
+
+[[options]]
+key = "api.trusted_proxies"
+type = "list"
+form = "prefix"
+default = ["127.0.0.1/32", "::1/128"]
+since = "0.1.0"
+reload = "restart"
+description = "Proxies whose X-Forwarded-For and X-Forwarded-Proto flo believes."
+
+[[options]]
+key = "api.metrics_from"
+type = "list"
+form = "prefix"
+default = ["127.0.0.1/32", "::1/128"]
+since = "0.1.0"
+reload = "live"
+description = "Who may read /api/v1/metrics without a token."
+
+[[options]]
+key = "auth.idle_timeout"
+type = "duration"
+min = "5m"
+max = "24h"
+default = "30m"
+since = "0.1.0"
+reload = "live"
+description = "A session ends after this time without a request."
+
+[[options]]
+key = "auth.lifetime"
+type = "duration"
+min = "10m"
+max = "7d"
+default = "12h"
+since = "0.1.0"
+reload = "live"
+description = "A session ends after this time in any case."
+
+[[options]]
+key = "auth.password_length"
+type = "int"
+min = 8
+max = 128
+default = 15
+since = "0.1.0"
+reload = "live"
+description = "Fewest characters of a new password."
+
+[[options]]
+key = "auth.wait_after"
+type = "int"
+min = 1
+max = 100
+default = 5
+since = "0.1.0"
+reload = "live"
+description = "After this many failed sign-ins for one name from one address, each try waits: 1 second, then twice as long each time, up to auth.longest_wait."
+
+[[options]]
+key = "auth.longest_wait"
+type = "duration"
+min = "1s"
+max = "5m"
+default = "30s"
+since = "0.1.0"
+reload = "live"
+description = "Longest wait between two failed sign-ins."
+
+[[options]]
+key = "worker.secret_key_file"
+type = "text"
+form = "path"
+default = "/etc/flo/worker.key"
+since = "0.1.0"
+reload = "restart"
+description = "The key that encrypts the secrets of SNMP and of other systems. flo setup makes it. Back it up: without it they must be typed again."
+
+[[options]]
+key = "worker.stop_percent"
+type = "int"
+min = 1
+max = 100
+default = 5
+since = "0.1.0"
+reload = "live"
+description = "An import that would remove more than this share of what a source supplies waits for an admin."
+
+[[options]]
+key = "worker.reverse_dns"
+type = "bool"
+default = true
+since = "0.1.0"
+reload = "live"
+description = "Look up the names of enterprise addresses. flo never asks about an outside address: its owner could see that."
+
+[[options]]
+key = "worker.dns_servers"
+type = "list"
+form = "address"
+default = []
+since = "0.1.0"
+reload = "live"
+description = "Name servers for that, such as 192.0.2.53:53. Empty: those of this server."
+
+[[options]]
+key = "snmp.discover_at"
+type = "text"
+form = "time"
+default = "02:00"
+since = "0.1.0"
+reload = "live"
+description = "When flo asks the routers for their interfaces each day, in time.zone. It spreads them over 30 minutes."
+
+[[options]]
+key = "snmp.counters_every"
+type = "duration"
+min = "1m"
+max = "15m"
+default = "5m"
+since = "0.1.0"
+reload = "live"
+description = "How often flo reads the counters of interfaces that have a circuit."
+
+[[options]]
+key = "snmp.timeout"
+type = "duration"
+min = "1s"
+max = "60s"
+default = "5s"
+since = "0.1.0"
+reload = "live"
+description = "How long flo waits for an answer. It asks twice more."
+
+[[options]]
+key = "network.https_proxy"
+type = "text"
+form = "url"
+default = ""
+since = "0.1.0"
+reload = "restart"
+description = "Proxy for what leaves the server: updates, provider lists, webhooks. Empty: none."
+
+[[options]]
+key = "network.no_proxy"
+type = "list"
+default = []
+since = "0.1.0"
+reload = "restart"
+description = "Names, addresses and prefixes that flo reaches without the proxy."
+
+[[options]]
+key = "network.ca_file"
+type = "text"
+form = "path"
+default = ""
+since = "0.1.0"
+reload = "restart"
+description = "A company certificate to trust beside those of the system."
+
+[[options]]
+key = "update.repository"
+type = "text"
+default = "robert-patrick-texas/flo"
+since = "0.1.0"
+reload = "live"
+description = "GitHub repository that flo self-update reads."
+
+[[options]]
+key = "update.channel"
+type = "text"
+choices = ["stable", "prerelease"]
+default = "prerelease"
+since = "0.1.0"
+reload = "live"
+description = "stable leaves out releases that are marked as a preview. The pilot is one."
+
+[[options]]
+key = "update.hold_version"
+type = "text"
+form = "version"
+default = ""
+since = "0.1.0"
+reload = "live"
+description = "Never go past this version. Empty: no hold."
+
+[[options]]
+key = "update.settle"
+type = "duration"
+min = "0s"
+max = "10m"
+default = "30s"
+since = "0.1.0"
+reload = "live"
+description = "How long an update waits before it checks the health of the new version."
+
+[[options]]
+key = "log.level"
+type = "text"
+choices = ["debug", "info", "warn", "error"]
+default = "info"
+since = "0.1.0"
+reload = "live"
+description = "How much the services write to the journal. No level writes a secret."

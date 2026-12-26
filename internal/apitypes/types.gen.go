@@ -2388,16 +2388,16 @@ func (e ListWatchRangesParamsState) Valid() bool {
 
 // AcceptSender defines model for AcceptSender.
 type AcceptSender struct {
-	// Address 192.0.2.77
+	// Address Example: 192.0.2.77
 	Address string `json:"address"`
 
-	// Name s02-wan-r01
+	// Name Example: s02-wan-r01
 	Name string `json:"name"`
 
-	// Position site-edge
+	// Position Example: site-edge
 	Position string `json:"position,omitempty,omitzero"`
 
-	// SiteId 102
+	// SiteId Example: 102
 	SiteId int64 `json:"site_id"`
 }
 
@@ -2424,19 +2424,19 @@ type Account struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// LastSignIn 2026-12-26T12:00:00Z
+	// LastSignIn Example: 2026-12-26T12:00:00Z
 	LastSignIn time.Time `json:"last_sign_in,omitempty,omitzero"`
 
-	// Name Example Operator
+	// Name Example: Example Operator
 	Name string `json:"name"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Role What a person or a token may do. Each one may do all that the one before it may.
 	Role AccountRole `json:"role"`
 
-	// Sessions 1
+	// Sessions Example: 1
 	Sessions int64 `json:"sessions"`
 
 	// SignIn Small letters, digits, dot, dash
@@ -2462,7 +2462,7 @@ type AccountInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name Example Operator
+	// Name Example: Example Operator
 	Name string `json:"name"`
 
 	// Role What a person or a token may do. Each one may do all that the one before it may.
@@ -2492,16 +2492,16 @@ type AccountRole string
 
 // AddressExplained What an address is, and which source says so.
 type AddressExplained struct {
-	// Address 192.0.2.73
+	// Address Example: 192.0.2.73
 	Address string `json:"address"`
 
-	// AsName ""
+	// AsName Example:
 	AsName string `json:"as_name"`
 
-	// AsNumber 0
+	// AsNumber Example: 0
 	AsNumber int64 `json:"as_number"`
 
-	// Class internal
+	// Class Example: internal
 	Class string `json:"class"`
 
 	// Facts Each value with the source that won, and those that lost
@@ -2517,7 +2517,7 @@ type AddressExplained struct {
 	Label    Ref       `json:"label,omitempty,omitzero"`
 	LastSeen time.Time `json:"last_seen,omitempty,omitzero"`
 
-	// Name s01-ph-073.example.com
+	// Name Example: s01-ph-073.example.com
 	Name string `json:"name"`
 
 	// Organization A thing with its name, so that a page can link to it.
@@ -2534,7 +2534,7 @@ type AddressExplained struct {
 	// Example: ["192.0.2.64/26","192.0.2.0/24"]
 	Ranges []string `json:"ranges"`
 
-	// Scope private
+	// Scope Example: private
 	Scope string `json:"scope"`
 
 	// Site A thing with its name, so that a page can link to it.
@@ -2549,19 +2549,19 @@ type Alert struct {
 	// Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
 	Focus Focus `json:"focus"`
 
-	// Id 81
+	// Id Example: 81
 	Id int64 `json:"id"`
 
-	// Kind circuit
+	// Kind Example: circuit
 	Kind string `json:"kind"`
 
-	// LastAt 2026-12-26T14:59:00Z
+	// LastAt Example: 2026-12-26T14:59:00Z
 	LastAt time.Time `json:"last_at"`
 
-	// Limit 900000000
+	// Limit Example: 900000000
 	Limit float64 `json:"limit,omitempty,omitzero"`
 
-	// OpenedAt 2026-12-26T14:50:00Z
+	// OpenedAt Example: 2026-12-26T14:50:00Z
 	OpenedAt time.Time `json:"opened_at"`
 
 	// Page Where to look
@@ -2569,41 +2569,41 @@ type Alert struct {
 	// Example: /explore
 	Page string `json:"page"`
 
-	// Restricted false
+	// Restricted Example: false
 	Restricted bool `json:"restricted"`
 
 	// Rule A thing with its name, so that a page can link to it.
 	Rule   Ref       `json:"rule"`
 	SeenAt time.Time `json:"seen_at,omitempty,omitzero"`
 
-	// SeenBy Example Operator
+	// SeenBy Example: Example Operator
 	SeenBy string `json:"seen_by,omitempty,omitzero"`
 
-	// Severity warning
+	// Severity Example: warning
 	Severity AlertSeverity `json:"severity"`
 
-	// State open
+	// State Example: open
 	State AlertState `json:"state"`
 
-	// Title S14 main is 96% full, inbound
+	// Title Example: S14 main is 96% full, inbound
 	Title string `json:"title"`
 
-	// Value 963000000
+	// Value Example: 963000000
 	Value float64 `json:"value,omitempty,omitzero"`
 
-	// Why 963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.
+	// Why Example: 963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.
 	Why string `json:"why"`
 }
 
-// AlertSeverity warning
+// AlertSeverity Example: warning
 type AlertSeverity string
 
-// AlertState open
+// AlertState Example: open
 type AlertState string
 
 // AlertChannels Where alerts go. Off until an admin turns it on.
 type AlertChannels struct {
-	// HasWebhookSecret false
+	// HasWebhookSecret Example: false
 	HasWebhookSecret bool   `json:"has_webhook_secret,omitempty,omitzero"`
 	LastError        string `json:"last_error,omitempty,omitzero"`
 
@@ -2617,16 +2617,16 @@ type AlertChannels struct {
 	// Example: udp://syslog.example.com:514
 	SyslogAddress string `json:"syslog_address,omitempty,omitzero"`
 
-	// SyslogEnabled false
+	// SyslogEnabled Example: false
 	SyslogEnabled bool `json:"syslog_enabled"`
 
-	// WebhookEnabled false
+	// WebhookEnabled Example: false
 	WebhookEnabled bool `json:"webhook_enabled"`
 
 	// WebhookSecret Write only. Signs each message (HMAC-SHA256)
 	WebhookSecret string `json:"webhook_secret,omitempty,omitzero"`
 
-	// WebhookUrl https://chat.example.com/hook
+	// WebhookUrl Example: https://chat.example.com/hook
 	WebhookUrl string `json:"webhook_url,omitempty,omitzero"`
 }
 
@@ -2669,7 +2669,7 @@ type AlertRule struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// InWords When a circuit is over 90% of its rate for 5 minutes
+	// InWords Example: When a circuit is over 90% of its rate for 5 minutes
 	InWords string `json:"in_words"`
 
 	// Kind contact is about watched and threat ranges
@@ -2677,10 +2677,10 @@ type AlertRule struct {
 	// Example: circuit
 	Kind AlertRuleKind `json:"kind"`
 
-	// Name Circuit nearly full
+	// Name Example: Circuit nearly full
 	Name string `json:"name"`
 
-	// Open 1
+	// Open Example: 1
 	Open int64 `json:"open"`
 
 	// OpenedWeek How often it opened in the past 7 days
@@ -2688,13 +2688,13 @@ type AlertRule struct {
 	// Example: 4
 	OpenedWeek int64 `json:"opened_week"`
 
-	// Restricted false
+	// Restricted Example: false
 	Restricted bool `json:"restricted"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Severity warning
+	// Severity Example: warning
 	Severity AlertRuleSeverity `json:"severity"`
 
 	// UpdatedAt Last change
@@ -2713,7 +2713,7 @@ type AlertRule struct {
 // Example: circuit
 type AlertRuleKind string
 
-// AlertRuleSeverity warning
+// AlertRuleSeverity Example: warning
 type AlertRuleSeverity string
 
 // AlertRuleInput defines model for AlertRuleInput.
@@ -2731,10 +2731,10 @@ type AlertRuleInput struct {
 	// Example: circuit
 	Kind AlertRuleInputKind `json:"kind"`
 
-	// Name Circuit nearly full
+	// Name Example: Circuit nearly full
 	Name string `json:"name"`
 
-	// Severity warning
+	// Severity Example: warning
 	Severity AlertRuleInputSeverity `json:"severity"`
 }
 
@@ -2743,7 +2743,7 @@ type AlertRuleInput struct {
 // Example: circuit
 type AlertRuleInputKind string
 
-// AlertRuleInputSeverity warning
+// AlertRuleInputSeverity Example: warning
 type AlertRuleInputSeverity string
 
 // AlertRuleList A page of AlertRule.
@@ -2803,14 +2803,14 @@ type ApplicationPage struct {
 	// Category CategoryInput as stored.
 	Category Category `json:"category"`
 
-	// Hosts 4100
+	// Hosts Example: 4100
 	Hosts *int64 `json:"hosts"`
 
 	// Info Stands on every answer that has numbers.
 	Info    Info        `json:"info"`
 	Servers []ServerUse `json:"servers"`
 
-	// Sites 98
+	// Sites Example: 98
 	Sites int64 `json:"sites"`
 }
 
@@ -2821,7 +2821,7 @@ type Assign struct {
 	// Example: 101
 	OrganizationId *int64 `json:"organization_id"`
 
-	// Ranges ["192.0.2.0/25"]
+	// Ranges Example: ["192.0.2.0/25"]
 	Ranges []string `json:"ranges"`
 }
 
@@ -2832,27 +2832,27 @@ type AuditEntry struct {
 	// Example: changed
 	Action string `json:"action"`
 
-	// Address 192.0.2.25
+	// Address Example: 192.0.2.25
 	Address string         `json:"address,omitempty,omitzero"`
 	After   map[string]any `json:"after,omitempty,omitzero"`
 
-	// At 2026-12-26T14:00:00Z
+	// At Example: 2026-12-26T14:00:00Z
 	At     time.Time      `json:"at"`
 	Before map[string]any `json:"before,omitempty,omitzero"`
 
-	// By Example Admin
+	// By Example: Example Admin
 	By string `json:"by"`
 
-	// Id 9001
+	// Id Example: 9001
 	Id int64 `json:"id"`
 
-	// Kind label
+	// Kind Example: label
 	Kind string `json:"kind"`
 
-	// Name Contractors
+	// Name Example: Contractors
 	Name string `json:"name,omitempty,omitzero"`
 
-	// ObjectId "101"
+	// ObjectId Example: 101
 	ObjectId string `json:"object_id,omitempty,omitzero"`
 	Reason   string `json:"reason,omitempty,omitzero"`
 }
@@ -2896,10 +2896,10 @@ type Balance struct {
 
 // BalanceRow defines model for BalanceRow.
 type BalanceRow struct {
-	// Entered 9123456789
+	// Entered Example: 9123456789
 	Entered float64 `json:"entered"`
 
-	// Left 9023456789
+	// Left Example: 9023456789
 	Left float64 `json:"left"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -2934,7 +2934,7 @@ type Category struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name Voice and video
+	// Name Example: Voice and video
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -2943,13 +2943,13 @@ type Category struct {
 	// Example: 1
 	Place int64 `json:"place"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Rules Any one is enough
 	Rules []RuleTests `json:"rules"`
 
-	// ShareDay 0.12
+	// ShareDay Example: 0.12
 	ShareDay float64 `json:"share_day"`
 
 	// Shipped It comes with flo
@@ -2962,7 +2962,7 @@ type Category struct {
 	// Example: 3
 	Slot int64 `json:"slot"`
 
-	// Slug voice-and-video
+	// Slug Example: voice-and-video
 	Slug string `json:"slug"`
 
 	// UpdatedAt Last change
@@ -2984,7 +2984,7 @@ type CategoryInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name Voice and video
+	// Name Example: Voice and video
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -3012,10 +3012,10 @@ type CategoryList struct {
 
 // Chip defines model for Chip.
 type Chip struct {
-	// Field site
+	// Field Example: site
 	Field string `json:"field"`
 
-	// Label Site S14 Georgia
+	// Label Example: Site S14 Georgia
 	Label string `json:"label"`
 
 	// Restricted It names a watched or threat range
@@ -3031,7 +3031,7 @@ type Circuit struct {
 	// Example: false
 	Backup bool `json:"backup"`
 
-	// Carrier Example Carrier
+	// Carrier Example: Example Carrier
 	Carrier string `json:"carrier,omitempty,omitzero"`
 
 	// CreatedAt When
@@ -3068,7 +3068,7 @@ type Circuit struct {
 	// Example: false
 	Internet bool `json:"internet"`
 
-	// Name S01 main
+	// Name Example: S01 main
 	Name string `json:"name"`
 
 	// RateIn bit/s
@@ -3081,7 +3081,7 @@ type Circuit struct {
 	// Example: 1000000000
 	RateOut int64 `json:"rate_out"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -3090,7 +3090,7 @@ type Circuit struct {
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site,omitempty,omitzero"`
 
-	// Source flo
+	// Source Example: flo
 	Source string `json:"source"`
 
 	// UpdatedAt Last change
@@ -3111,7 +3111,7 @@ type CircuitInput struct {
 	// Example: false
 	Backup bool `json:"backup"`
 
-	// Carrier Example Carrier
+	// Carrier Example: Example Carrier
 	Carrier string `json:"carrier,omitempty,omitzero"`
 
 	// Enabled false disables it; docs/design/addresses.md says what still works then
@@ -3129,7 +3129,7 @@ type CircuitInput struct {
 	// Example: false
 	Internet bool `json:"internet"`
 
-	// Name S01 main
+	// Name Example: S01 main
 	Name string `json:"name"`
 
 	// RateIn bit/s
@@ -3158,7 +3158,7 @@ type CircuitList struct {
 
 // CircuitUse defines model for CircuitUse.
 type CircuitUse struct {
-	// Assumptions ["Straight line through the 95th percentile of 30 working days."]
+	// Assumptions Example: ["Straight line through the 95th percentile of 30 working days."]
 	Assumptions []string `json:"assumptions"`
 
 	// Circuit CircuitInput as stored.
@@ -3202,25 +3202,25 @@ type Collector struct {
 	// Example: 6100
 	Average float64 `json:"average"`
 
-	// BufferAsked 134217728
+	// BufferAsked Example: 134217728
 	BufferAsked int64 `json:"buffer_asked"`
 
-	// BufferGot 268435456
+	// BufferGot Example: 268435456
 	BufferGot int64 `json:"buffer_got"`
 
-	// DiskDaysLeft 41
+	// DiskDaysLeft Example: 41
 	DiskDaysLeft *float64 `json:"disk_days_left"`
 
-	// Id 1
+	// Id Example: 1
 	Id int64 `json:"id"`
 
-	// KernelDropsHour 0
+	// KernelDropsHour Example: 0
 	KernelDropsHour int64 `json:"kernel_drops_hour"`
 
-	// Name flo01
+	// Name Example: flo01
 	Name string `json:"name"`
 
-	// Newest 2026-12-26T14:59:00Z
+	// Newest Example: 2026-12-26T14:59:00Z
 	Newest time.Time `json:"newest"`
 
 	// NotStoredHour Records given up because the spool was full
@@ -3233,13 +3233,13 @@ type Collector struct {
 	// Example: 21400
 	Peak float64 `json:"peak"`
 
-	// PeakAt 2026-12-26T14:10:00Z
+	// PeakAt Example: 2026-12-26T14:10:00Z
 	PeakAt time.Time `json:"peak_at"`
 
-	// RecordsPerSecond 8120
+	// RecordsPerSecond Example: 8120
 	RecordsPerSecond float64 `json:"records_per_second"`
 
-	// Role primary
+	// Role Example: primary
 	Role CollectorRole `json:"role"`
 
 	// SearchableMs From arrival to searchable
@@ -3247,13 +3247,13 @@ type Collector struct {
 	// Example: 4100
 	SearchableMs float64 `json:"searchable_ms"`
 
-	// SpoolBytes 1048576
+	// SpoolBytes Example: 1048576
 	SpoolBytes int64 `json:"spool_bytes"`
 
-	// SpoolLimit 107374182400
+	// SpoolLimit Example: 107374182400
 	SpoolLimit int64 `json:"spool_limit"`
 
-	// SpoolRecords 0
+	// SpoolRecords Example: 0
 	SpoolRecords int64 `json:"spool_records"`
 
 	// UnknownHour Packets from unregistered senders
@@ -3261,17 +3261,17 @@ type Collector struct {
 	// Example: 120
 	UnknownHour int64 `json:"unknown_hour"`
 
-	// Version 0.1.0
+	// Version Example: 0.1.0
 	Version string `json:"version"`
 
-	// Warnings []
+	// Warnings Example: []
 	Warnings []string `json:"warnings"`
 
-	// WriteMs 210
+	// WriteMs Example: 210
 	WriteMs float64 `json:"write_ms"`
 }
 
-// CollectorRole primary
+// CollectorRole Example: primary
 type CollectorRole string
 
 // CollectorList A page of collectors.
@@ -3319,10 +3319,10 @@ type CollectorSeries struct {
 	// Example: [0,0]
 	Spool []*float64 `json:"spool"`
 
-	// Start 2026-12-25T15:00:00Z
+	// Start Example: 2026-12-25T15:00:00Z
 	Start time.Time `json:"start"`
 
-	// Step 300
+	// Step Example: 300
 	Step int64 `json:"step"`
 }
 
@@ -3349,19 +3349,19 @@ type Conflict struct {
 	// Example: false
 	Accepted bool `json:"accepted"`
 
-	// Field organization
+	// Field Example: organization
 	Field string `json:"field"`
 
-	// FirstAt 2026-12-20T00:00:00Z
+	// FirstAt Example: 2026-12-20T00:00:00Z
 	FirstAt time.Time `json:"first_at"`
 
-	// Id 12
+	// Id Example: 12
 	Id int64 `json:"id"`
 
-	// Kind range
+	// Kind Example: range
 	Kind string `json:"kind"`
 
-	// Loser Infoblox
+	// Loser Example: Infoblox
 	Loser string `json:"loser"`
 
 	// LoserValue "" when it is masked and you are not an admin
@@ -3369,13 +3369,13 @@ type Conflict struct {
 	// Example: it
 	LoserValue string `json:"loser_value"`
 
-	// Object 192.0.2.0/24
+	// Object Example: 192.0.2.0/24
 	Object string `json:"object"`
 
-	// Winner CSV
+	// Winner Example: CSV
 	Winner string `json:"winner"`
 
-	// WinnerValue facilities
+	// WinnerValue Example: facilities
 	WinnerValue string `json:"winner_value"`
 }
 
@@ -3407,21 +3407,21 @@ type ConflictList struct {
 
 // Contact defines model for Contact.
 type Contact struct {
-	// Bytes 48211
+	// Bytes Example: 48211
 	Bytes float64 `json:"bytes"`
 
-	// Direction out
+	// Direction Example: out
 	Direction ContactDirection `json:"direction"`
 	Far       FlowEnd          `json:"far"`
 
-	// First 2026-12-26T09:00:00Z
+	// First Example: 2026-12-26T09:00:00Z
 	First time.Time `json:"first"`
 
-	// Flows 12
+	// Flows Example: 12
 	Flows int64   `json:"flows"`
 	Host  FlowEnd `json:"host"`
 
-	// Last 2026-12-26T14:00:00Z
+	// Last Example: 2026-12-26T14:00:00Z
 	Last time.Time `json:"last"`
 
 	// Verdict From where it was seen. not-known while coverage is short
@@ -3432,11 +3432,11 @@ type Contact struct {
 	// Watch WatchRangeInput as stored.
 	Watch WatchRange `json:"watch"`
 
-	// Why Only the Internet edge saw it.
+	// Why Example: Only the Internet edge saw it.
 	Why string `json:"why"`
 }
 
-// ContactDirection out
+// ContactDirection Example: out
 type ContactDirection string
 
 // ContactVerdict From where it was seen. not-known while coverage is short
@@ -3458,40 +3458,40 @@ type Conversation struct {
 	// Example: 912000
 	BytesIn *int64 `json:"bytes_in"`
 
-	// BytesOut 48000
+	// BytesOut Example: 48000
 	BytesOut *int64 `json:"bytes_out"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
-	// End 2026-12-26T14:09:12Z
+	// End Example: 2026-12-26T14:09:12Z
 	End time.Time `json:"end"`
 	Far FlowEnd   `json:"far"`
 
-	// Initiator near
+	// Initiator Example: near
 	Initiator ConversationInitiator `json:"initiator"`
 	Near      FlowEnd               `json:"near"`
 
-	// PacketsIn 800
+	// PacketsIn Example: 800
 	PacketsIn *int64 `json:"packets_in"`
 
-	// PacketsOut 410
+	// PacketsOut Example: 410
 	PacketsOut *int64 `json:"packets_out"`
 
-	// Protocol 6
+	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
 
-	// ProtocolName TCP
+	// ProtocolName Example: TCP
 	ProtocolName string `json:"protocol_name"`
 
 	// SeenBy The routers that recorded it, in the order of the path where it is known
 	SeenBy []SeenBy `json:"seen_by"`
 
-	// Start 2026-12-26T14:03:12Z
+	// Start Example: 2026-12-26T14:03:12Z
 	Start time.Time `json:"start"`
 }
 
-// ConversationInitiator near
+// ConversationInitiator Example: near
 type ConversationInitiator string
 
 // ConversationPage defines model for ConversationPage.
@@ -3594,7 +3594,7 @@ type CoverageStatus string
 type CoverageGrid struct {
 	Sites []CoverageRow `json:"sites"`
 
-	// Start 2026-12-25T15:00:00Z
+	// Start Example: 2026-12-25T15:00:00Z
 	Start time.Time `json:"start"`
 
 	// Step Seconds of one cell
@@ -3605,7 +3605,7 @@ type CoverageGrid struct {
 
 // CoverageRow defines model for CoverageRow.
 type CoverageRow struct {
-	// In [1, 1, 1, null]
+	// In Example: [1,1,1,null]
 	In []*float64 `json:"in"`
 
 	// NoRouter No router counts what leaves this site
@@ -3656,22 +3656,22 @@ type Dashboard struct {
 	// Example: network-today
 	Key string `json:"key,omitempty,omitzero"`
 
-	// Mine true
+	// Mine Example: true
 	Mine bool `json:"mine"`
 
-	// Name Site traffic
+	// Name Example: Site traffic
 	Name string `json:"name"`
 
-	// OpenedAt 2026-12-26T13:00:00Z
+	// OpenedAt Example: 2026-12-26T13:00:00Z
 	OpenedAt time.Time `json:"opened_at,omitempty,omitzero"`
 
-	// Owner Example Operator
+	// Owner Example: Example Operator
 	Owner string `json:"owner"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Shared true
+	// Shared Example: true
 	Shared bool `json:"shared"`
 
 	// UpdatedAt Last change
@@ -3703,10 +3703,10 @@ type DashboardInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name Site traffic
+	// Name Example: Site traffic
 	Name string `json:"name"`
 
-	// Shared true
+	// Shared Example: true
 	Shared bool `json:"shared"`
 }
 
@@ -3725,19 +3725,19 @@ type DashboardList struct {
 
 // Disabled defines model for Disabled.
 type Disabled struct {
-	// At 2026-11-01T00:00:00Z
+	// At Example: 2026-11-01T00:00:00Z
 	At time.Time `json:"at"`
 
-	// By Example Operator
+	// By Example: Example Operator
 	By string `json:"by"`
 
-	// Id 101
+	// Id Example: 101
 	Id int64 `json:"id"`
 
-	// Kind tag
+	// Kind Example: tag
 	Kind string `json:"kind"`
 
-	// Name Old name
+	// Name Example: Old name
 	Name string `json:"name"`
 
 	// Still What it still does
@@ -3754,20 +3754,20 @@ type Disabled struct {
 
 // DisabledAction defines model for DisabledAction.
 type DisabledAction struct {
-	// Action delete
+	// Action Example: delete
 	Action DisabledActionAction `json:"action"`
 
-	// Kind tag
+	// Kind Example: tag
 	Kind string `json:"kind,omitempty,omitzero"`
 
-	// OlderThanDays 30
+	// OlderThanDays Example: 30
 	OlderThanDays int64 `json:"older_than_days,omitempty,omitzero"`
 
-	// Reason Yearly cleanup
+	// Reason Example: Yearly cleanup
 	Reason string `json:"reason,omitempty,omitzero"`
 }
 
-// DisabledActionAction delete
+// DisabledActionAction Example: delete
 type DisabledActionAction string
 
 // DisabledList A page of disabled things.
@@ -3844,19 +3844,19 @@ type Effect struct {
 
 // Export defines model for Export.
 type Export struct {
-	// Bytes 210000000
+	// Bytes Example: 210000000
 	Bytes int64 `json:"bytes"`
 
 	// Error Why it failed
 	Error string `json:"error,omitempty,omitzero"`
 
-	// ExpiresAt 2026-12-27T15:00:00Z
+	// ExpiresAt Example: 2026-12-27T15:00:00Z
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// FileName flo-flows-2026-12-26.csv
+	// FileName Example: flo-flows-2026-12-26.csv
 	FileName string `json:"file_name"`
 
-	// Id 7
+	// Id Example: 7
 	Id int64 `json:"id"`
 
 	// Progress 0 to 1
@@ -3864,14 +3864,14 @@ type Export struct {
 	// Example: 1
 	Progress float64 `json:"progress"`
 
-	// Rows 1200000
+	// Rows Example: 1200000
 	Rows int64 `json:"rows"`
 
-	// State done
+	// State Example: done
 	State ExportState `json:"state"`
 }
 
-// ExportState done
+// ExportState Example: done
 type ExportState string
 
 // ExportRequest All rows that match, made in the background. One of the three.
@@ -3898,22 +3898,22 @@ type ExportRequestFormat string
 
 // Fact defines model for Fact.
 type Fact struct {
-	// Field site
+	// Field Example: site
 	Field string `json:"field"`
 
-	// Prefix 192.0.2.0/24
+	// Prefix Example: 192.0.2.0/24
 	Prefix string `json:"prefix"`
 
-	// Source Infoblox
+	// Source Example: Infoblox
 	Source string `json:"source"`
 
-	// Value S01
+	// Value Example: S01
 	Value string `json:"value"`
 
-	// Why The smallest range with a site
+	// Why Example: The smallest range with a site
 	Why string `json:"why"`
 
-	// Won true
+	// Won Example: true
 	Won bool `json:"won"`
 }
 
@@ -3959,19 +3959,19 @@ type FiveFigures struct {
 	// Example: 512000000
 	Measured *float64 `json:"measured"`
 
-	// P95 620000000
+	// P95 Example: 620000000
 	P95 *float64 `json:"p95"`
 
-	// PortSpeed 10000000000
+	// PortSpeed Example: 10000000000
 	PortSpeed *int64 `json:"port_speed"`
 }
 
 // FlowEnd defines model for FlowEnd.
 type FlowEnd struct {
-	// Address 192.0.2.25
+	// Address Example: 192.0.2.25
 	Address string `json:"address"`
 
-	// AsName ""
+	// AsName Example:
 	AsName string `json:"as_name"`
 
 	// AsNumber 0: none
@@ -3989,13 +3989,13 @@ type FlowEnd struct {
 	// Example: s01-ws-025.example.com
 	Name string `json:"name"`
 
-	// Port 51234
+	// Port Example: 51234
 	Port int64 `json:"port"`
 
 	// Range A thing with its name, so that a page can link to it.
 	Range Ref `json:"range"`
 
-	// Scope private
+	// Scope Example: private
 	Scope string `json:"scope"`
 
 	// Site A thing with its name, so that a page can link to it.
@@ -4066,56 +4066,56 @@ type FlowQueryView string
 
 // FlowRecord A record as stored, with names. Times and amounts are as the router sent them.
 type FlowRecord struct {
-	// Bytes 48211
+	// Bytes Example: 48211
 	Bytes int64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
-	// ClockShiftMs 0
+	// ClockShiftMs Example: 0
 	ClockShiftMs int64 `json:"clock_shift_ms"`
 
-	// Domain 0
+	// Domain Example: 0
 	Domain int64 `json:"domain"`
 
-	// Dscp 0
+	// Dscp Example: 0
 	Dscp int64   `json:"dscp"`
 	Dst  FlowEnd `json:"dst"`
 
-	// End 2026-12-26T14:04:12.118Z
+	// End Example: 2026-12-26T14:04:12.118000Z
 	End time.Time `json:"end"`
 
-	// Exported 2026-12-26T14:04:13Z
+	// Exported Example: 2026-12-26T14:04:13Z
 	Exported time.Time `json:"exported"`
 
 	// InInterface A thing with its name, so that a page can link to it.
 	InInterface Ref `json:"in_interface"`
 
-	// InRole hosts
+	// InRole Example: hosts
 	InRole string `json:"in_role"`
 
-	// Initiator source
+	// Initiator Example: source
 	Initiator FlowRecordInitiator `json:"initiator"`
 
-	// Mark counted
+	// Mark Example: counted
 	Mark FlowRecordMark `json:"mark"`
 
-	// NextHop 192.0.2.1
+	// NextHop Example: 192.0.2.1
 	NextHop string `json:"next_hop"`
 
 	// OutInterface A thing with its name, so that a page can link to it.
 	OutInterface Ref `json:"out_interface"`
 
-	// Packets 61
+	// Packets Example: 61
 	Packets int64 `json:"packets"`
 
-	// Protocol 6
+	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
 
-	// ProtocolName TCP
+	// ProtocolName Example: TCP
 	ProtocolName string `json:"protocol_name"`
 
-	// Received 2026-12-26T14:04:13.020Z
+	// Received Example: 2026-12-26T14:04:13.020000Z
 	Received time.Time `json:"received"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -4126,21 +4126,21 @@ type FlowRecord struct {
 	// Example:
 	RouterApp string `json:"router_app"`
 
-	// SettingsVersion 57
+	// SettingsVersion Example: 57
 	SettingsVersion int64   `json:"settings_version"`
 	Src             FlowEnd `json:"src"`
 
-	// Start 2026-12-26T14:03:12.120Z
+	// Start Example: 2026-12-26T14:03:12.120000Z
 	Start time.Time `json:"start"`
 
-	// Stored 2026-12-26T14:04:16Z
+	// Stored Example: 2026-12-26T14:04:16Z
 	Stored time.Time `json:"stored"`
 	Tags   []Ref     `json:"tags"`
 
-	// TcpFlags SAF
+	// TcpFlags Example: SAF
 	TcpFlags string `json:"tcp_flags"`
 
-	// Vrf 0
+	// Vrf Example: 0
 	Vrf int64 `json:"vrf"`
 
 	// WhyCategory The rule and its kind of evidence
@@ -4154,10 +4154,10 @@ type FlowRecord struct {
 	WhyMark string `json:"why_mark"`
 }
 
-// FlowRecordInitiator source
+// FlowRecordInitiator Example: source
 type FlowRecordInitiator string
 
-// FlowRecordMark counted
+// FlowRecordMark Example: counted
 type FlowRecordMark string
 
 // Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
@@ -4194,28 +4194,28 @@ type Graph struct {
 
 // GraphLink defines model for GraphLink.
 type GraphLink struct {
-	// Bytes 91234567
+	// Bytes Example: 91234567
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
-	// From 192.0.2.25
+	// From Example: 192.0.2.25
 	From string `json:"from"`
 
-	// Initiator from
+	// Initiator Example: from
 	Initiator GraphLinkInitiator `json:"initiator"`
 
-	// To 198.51.100.14
+	// To Example: 198.51.100.14
 	To string `json:"to"`
 }
 
-// GraphLinkInitiator from
+// GraphLinkInitiator Example: from
 type GraphLinkInitiator string
 
 // GraphNode defines model for GraphNode.
 type GraphNode struct {
-	// Bytes 912345678
+	// Bytes Example: 912345678
 	Bytes float64 `json:"bytes"`
 
 	// Id An address, or rest/ADDRESS for the neighbors that were cut
@@ -4228,20 +4228,20 @@ type GraphNode struct {
 	// Example: 40
 	More int64 `json:"more"`
 
-	// Name s01-ws-025
+	// Name Example: s01-ws-025
 	Name string `json:"name"`
 
-	// Open true
+	// Open Example: true
 	Open bool `json:"open"`
 
-	// Role client
+	// Role Example: client
 	Role GraphNodeRole `json:"role"`
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
 }
 
-// GraphNodeRole client
+// GraphNodeRole Example: client
 type GraphNodeRole string
 
 // GraphQuery Opens one host at a time. It never draws the whole network.
@@ -4312,7 +4312,7 @@ type Group struct {
 	// Includes The lists add up.
 	Includes GroupMembers `json:"includes"`
 
-	// Name Internet business
+	// Name Example: Internet business
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -4321,7 +4321,7 @@ type Group struct {
 	// Example: false
 	Rest bool `json:"rest"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// ShareDay Share of the traffic of the past day, 0 to 1
@@ -4329,7 +4329,7 @@ type Group struct {
 	// Example: 0.31
 	ShareDay float64 `json:"share_day"`
 
-	// Slug internet-business
+	// Slug Example: internet-business
 	Slug string `json:"slug"`
 
 	// UpdatedAt Last change
@@ -4357,7 +4357,7 @@ type GroupInput struct {
 	// Includes The lists add up.
 	Includes GroupMembers `json:"includes"`
 
-	// Name Internet business
+	// Name Example: Internet business
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 }
@@ -4406,7 +4406,7 @@ type HealthStatus string
 
 // Hop defines model for Hop.
 type Hop struct {
-	// Bytes 912345678
+	// Bytes Example: 912345678
 	Bytes float64 `json:"bytes"`
 
 	// InInterface A thing with its name, so that a page can link to it.
@@ -4439,10 +4439,10 @@ type HostFanOut struct {
 	// Example: 0.02
 	Answered float64 `json:"answered"`
 
-	// At 2026-12-26T13:00:00Z
+	// At Example: 2026-12-26T13:00:00Z
 	At time.Time `json:"at"`
 
-	// Bytes 91234
+	// Bytes Example: 91234
 	Bytes float64 `json:"bytes"`
 	Host  FlowEnd `json:"host"`
 
@@ -4467,7 +4467,7 @@ type HostPage struct {
 	// About What an address is, and which source says so.
 	About AddressExplained `json:"about"`
 
-	// FirstSeen 2026-12-16T08:00:00Z
+	// FirstSeen Example: 2026-12-16T08:00:00Z
 	FirstSeen time.Time `json:"first_seen,omitempty,omitzero"`
 
 	// Hosts Different far hosts
@@ -4483,13 +4483,13 @@ type HostPage struct {
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// LastSeen 2026-12-26T14:59:00Z
+	// LastSeen Example: 2026-12-26T14:59:00Z
 	LastSeen time.Time `json:"last_seen,omitempty,omitzero"`
 
 	// New Networks that it contacts for the first time
 	New []Ref `json:"new"`
 
-	// Out 812345678
+	// Out Example: 812345678
 	Out *float64 `json:"out"`
 
 	// Serves Ports on which it answers
@@ -4500,19 +4500,19 @@ type HostPage struct {
 type Import struct {
 	AppliedAt time.Time `json:"applied_at,omitempty,omitzero"`
 
-	// At 2026-12-26T14:00:00Z
+	// At Example: 2026-12-26T14:00:00Z
 	At time.Time `json:"at"`
 
-	// By Example Admin
+	// By Example: Example Admin
 	By string `json:"by"`
 
-	// Id 42
+	// Id Example: 42
 	Id int64 `json:"id"`
 
-	// Kind ranges
+	// Kind Example: ranges
 	Kind string `json:"kind"`
 
-	// Name ranges.csv
+	// Name Example: ranges.csv
 	Name string `json:"name"`
 
 	// NeedsApproval Why it did not publish by itself
@@ -4523,17 +4523,17 @@ type Import struct {
 	// Plan What an import would change. Nothing is half imported: one mistake stops all of it.
 	Plan ImportPlan `json:"plan,omitempty,omitzero"`
 
-	// SettingsVersion 57
+	// SettingsVersion Example: 57
 	SettingsVersion int64 `json:"settings_version,omitempty,omitzero"`
 
 	// Source A thing with its name, so that a page can link to it.
 	Source Ref `json:"source"`
 
-	// State planned
+	// State Example: planned
 	State ImportState `json:"state"`
 }
 
-// ImportState planned
+// ImportState Example: planned
 type ImportState string
 
 // ImportChoice defines model for ImportChoice.
@@ -4587,10 +4587,10 @@ type ImportList struct {
 
 // ImportPlan What an import would change. Nothing is half imported: one mistake stops all of it.
 type ImportPlan struct {
-	// Added 12
+	// Added Example: 12
 	Added int64 `json:"added"`
 
-	// Changed 3
+	// Changed Example: 3
 	Changed int64 `json:"changed"`
 
 	// Effect What a change would do. Nothing is saved.
@@ -4602,43 +4602,43 @@ type ImportPlan struct {
 	// Questions Edits made in flo that the file would replace
 	Questions []Conflict `json:"questions"`
 
-	// Removed 0
+	// Removed Example: 0
 	Removed int64 `json:"removed"`
 
 	// Rows The first 1,000 changes
 	Rows []ImportRow `json:"rows"`
 
-	// Same 1840
+	// Same Example: 1840
 	Same int64 `json:"same"`
 }
 
 // ImportRow defines model for ImportRow.
 type ImportRow struct {
-	// After {"site": "S01"}
+	// After Example: {"site":"S01"}
 	After map[string]string `json:"after,omitempty,omitzero"`
 
-	// Before {"site": "S02"}
+	// Before Example: {"site":"S02"}
 	Before map[string]string `json:"before,omitempty,omitzero"`
 
-	// Change added
+	// Change Example: added
 	Change ImportRowChange `json:"change"`
 
-	// Line 14
+	// Line Example: 14
 	Line int64 `json:"line,omitempty,omitzero"`
 
-	// Object 192.0.2.0/25
+	// Object Example: 192.0.2.0/25
 	Object string `json:"object"`
 }
 
-// ImportRowChange added
+// ImportRowChange Example: added
 type ImportRowChange string
 
 // IndexPeriod defines model for IndexPeriod.
 type IndexPeriod struct {
-	// From 2026-12-01T00:00:00Z
+	// From Example: 2026-12-01T00:00:00Z
 	From time.Time `json:"from"`
 
-	// Index 3
+	// Index Example: 3
 	Index int64 `json:"index"`
 
 	// To Missing: still so
@@ -4680,7 +4680,7 @@ type Info struct {
 	// Example: 3600
 	Seconds int64 `json:"seconds"`
 
-	// SettingsVersion 57
+	// SettingsVersion Example: 57
 	SettingsVersion int64 `json:"settings_version"`
 
 	// Step Seconds of one point in points
@@ -4688,10 +4688,10 @@ type Info struct {
 	// Example: 60
 	Step int64 `json:"step,omitempty,omitzero"`
 
-	// To 2026-12-26T15:00:00Z
+	// To Example: 2026-12-26T15:00:00Z
 	To time.Time `json:"to"`
 
-	// TookMs 38
+	// TookMs Example: 38
 	TookMs int64 `json:"took_ms"`
 }
 
@@ -4731,7 +4731,7 @@ type Interface struct {
 	// Example: 2026-12-01T14:00:00Z
 	CreatedAt time.Time `json:"created_at"`
 
-	// Description To the WAN
+	// Description Example: To the WAN
 	Description string `json:"description"`
 
 	// DisabledAt When it was disabled
@@ -4753,10 +4753,10 @@ type Interface struct {
 	// Indexes All of them, newest first
 	Indexes []IndexPeriod `json:"indexes"`
 
-	// Name Te0/0/0
+	// Name Example: Te0/0/0
 	Name string `json:"name"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Role What is on the far side. docs/design/data-model.md says which ones count.
@@ -4781,7 +4781,7 @@ type Interface struct {
 	// SuggestedRole From the description
 	SuggestedRole InterfaceRole `json:"suggested_role,omitempty,omitzero"`
 
-	// SuggestedWhy The description holds the word WAN
+	// SuggestedWhy Example: The description holds the word WAN
 	SuggestedWhy string `json:"suggested_why,omitempty,omitzero"`
 
 	// UpdatedAt Last change
@@ -4797,7 +4797,7 @@ type Interface struct {
 
 // InterfaceExplained How flo treats what arrives on an interface.
 type InterfaceExplained struct {
-	// At 2026-12-26T10:05:00Z
+	// At Example: 2026-12-26T10:05:00Z
 	At time.Time `json:"at"`
 
 	// CountedShare Share of its records in that hour that were counted
@@ -4818,7 +4818,7 @@ type InterfaceExplained struct {
 	// Interface A thing with its name, so that a page can link to it.
 	Interface Ref `json:"interface"`
 
-	// Role hosts
+	// Role Example: hosts
 	Role string `json:"role"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -4867,10 +4867,10 @@ type InterfacePage struct {
 	// Example: [512000000]
 	CounterIn []*float64 `json:"counter_in"`
 
-	// CounterOut [112000000]
+	// CounterOut Example: [112000000]
 	CounterOut []*float64 `json:"counter_out"`
 
-	// Drops 12
+	// Drops Example: 12
 	Drops *int64 `json:"drops"`
 
 	// Errors null: nobody reads the counters
@@ -4883,7 +4883,7 @@ type InterfacePage struct {
 	// Example: [498000000]
 	FlowIn []*float64 `json:"flow_in"`
 
-	// FlowOut [108000000]
+	// FlowOut Example: [108000000]
 	FlowOut []*float64  `json:"flow_out"`
 	In      FiveFigures `json:"in"`
 
@@ -4899,10 +4899,10 @@ type InterfacePage struct {
 	Note string      `json:"note"`
 	Out  FiveFigures `json:"out"`
 
-	// Start 2026-12-25T15:00:00Z
+	// Start Example: 2026-12-25T15:00:00Z
 	Start time.Time `json:"start"`
 
-	// Step 300
+	// Step Example: 300
 	Step    int64  `json:"step"`
 	VakrUrl string `json:"vakr_url,omitempty,omitzero"`
 }
@@ -4938,7 +4938,7 @@ type Investigation struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Note What happened
+	// Note Example: What happened
 	Note string `json:"note,omitempty,omitzero"`
 
 	// Open false: closed
@@ -4946,17 +4946,17 @@ type Investigation struct {
 	// Example: true
 	Open bool `json:"open"`
 
-	// Owner Example Operator
+	// Owner Example: Example Operator
 	Owner string `json:"owner"`
 	Pins  []Pin  `json:"pins"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Ticket INC-1234
+	// Ticket Example: INC-1234
 	Ticket string `json:"ticket,omitempty,omitzero"`
 
-	// Title S14 slow on Friday
+	// Title Example: S14 slow on Friday
 	Title string `json:"title"`
 
 	// UpdatedAt Last change
@@ -4972,7 +4972,7 @@ type Investigation struct {
 
 // InvestigationInput All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts.
 type InvestigationInput struct {
-	// Note What happened
+	// Note Example: What happened
 	Note string `json:"note,omitempty,omitzero"`
 
 	// Open false: closed
@@ -4981,10 +4981,10 @@ type InvestigationInput struct {
 	Open bool  `json:"open"`
 	Pins []Pin `json:"pins"`
 
-	// Ticket INC-1234
+	// Ticket Example: INC-1234
 	Ticket string `json:"ticket,omitempty,omitzero"`
 
-	// Title S14 slow on Friday
+	// Title Example: S14 slow on Friday
 	Title string `json:"title"`
 }
 
@@ -5003,28 +5003,28 @@ type InvestigationList struct {
 
 // Job defines model for Job.
 type Job struct {
-	// By Example Admin
+	// By Example: Example Admin
 	By string `json:"by,omitempty,omitzero"`
 
-	// CreatedAt 2026-12-26T14:00:00Z
+	// CreatedAt Example: 2026-12-26T14:00:00Z
 	CreatedAt time.Time `json:"created_at"`
 	EndedAt   time.Time `json:"ended_at,omitempty,omitzero"`
 	Error     string    `json:"error,omitempty,omitzero"`
 
-	// Id 41
+	// Id Example: 41
 	Id int64 `json:"id"`
 
-	// Kind discover
+	// Kind Example: discover
 	Kind string `json:"kind"`
 
 	// LastGoodAt For a job that repeats
 	LastGoodAt time.Time `json:"last_good_at,omitempty,omitzero"`
 
-	// Progress 1
+	// Progress Example: 1
 	Progress  float64   `json:"progress"`
 	StartedAt time.Time `json:"started_at,omitempty,omitzero"`
 
-	// State done
+	// State Example: done
 	State JobState `json:"state"`
 
 	// Summary In words: what it did or will do
@@ -5033,7 +5033,7 @@ type Job struct {
 	Summary string `json:"summary"`
 }
 
-// JobState done
+// JobState Example: done
 type JobState string
 
 // JobList A page of jobs.
@@ -5069,7 +5069,7 @@ type Key struct {
 	// Example: 104
 	Id string `json:"id"`
 
-	// Name Web browsing
+	// Name Example: Web browsing
 	Name string `json:"name"`
 
 	// Rest In cross: all values that were cut from this column
@@ -5085,7 +5085,7 @@ type Key struct {
 
 // Label LabelInput as stored.
 type Label struct {
-	// BytesDay 1234567890
+	// BytesDay Example: 1234567890
 	BytesDay float64 `json:"bytes_day"`
 
 	// CreatedAt When
@@ -5109,7 +5109,7 @@ type Label struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name Contractors
+	// Name Example: Contractors
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -5118,7 +5118,7 @@ type Label struct {
 	// Example: ["192.0.2.128/26","2001:db8:42:7::/64"]
 	Ranges []string `json:"ranges"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Slug In a search: label:contractors
@@ -5145,7 +5145,7 @@ type LabelInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name Contractors
+	// Name Example: Contractors
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -5191,7 +5191,7 @@ type Location struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name Room 12
+	// Name Example: Room 12
 	Name string `json:"name"`
 
 	// Revision Grows with each change
@@ -5199,7 +5199,7 @@ type Location struct {
 	// Example: 3
 	Revision int64 `json:"revision"`
 
-	// SiteId 101
+	// SiteId Example: 101
 	SiteId int64 `json:"site_id"`
 
 	// UpdatedAt Last change
@@ -5220,10 +5220,10 @@ type LocationInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name Room 12
+	// Name Example: Room 12
 	Name string `json:"name"`
 
-	// SiteId 101
+	// SiteId Example: 101
 	SiteId int64 `json:"site_id"`
 }
 
@@ -5255,10 +5255,10 @@ type Me struct {
 	// Example: false
 	Display bool `json:"display"`
 
-	// ExpiresAt 2026-12-26T23:00:00Z
+	// ExpiresAt Example: 2026-12-26T23:00:00Z
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// Id 100
+	// Id Example: 100
 	Id int64 `json:"id"`
 
 	// MustChange The password must be changed before anything else
@@ -5266,13 +5266,13 @@ type Me struct {
 	// Example: false
 	MustChange bool `json:"must_change"`
 
-	// Name Example Admin
+	// Name Example: Example Admin
 	Name string `json:"name"`
 
 	// Role What a person or a token may do. Each one may do all that the one before it may.
 	Role AccountRole `json:"role"`
 
-	// SignIn example-admin
+	// SignIn Example: example-admin
 	SignIn string `json:"sign_in"`
 }
 
@@ -5281,14 +5281,14 @@ type Measure string
 
 // NewContact defines model for NewContact.
 type NewContact struct {
-	// Bytes 812345
+	// Bytes Example: 812345
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref     `json:"category"`
 	Far      FlowEnd `json:"far"`
 
-	// First 2026-12-26T13:12:00Z
+	// First Example: 2026-12-26T13:12:00Z
 	First time.Time `json:"first"`
 	Host  FlowEnd   `json:"host"`
 
@@ -5330,10 +5330,10 @@ type NewToken struct {
 
 // Option One line of /etc/flo as it is in force. Secrets show as set or not set.
 type Option struct {
-	// Default 10
+	// Default Example: 10
 	Default string `json:"default"`
 
-	// Description How long flow records are kept
+	// Description Example: How long flow records are kept
 	Description string `json:"description"`
 
 	// From The file and the line, or default
@@ -5341,10 +5341,10 @@ type Option struct {
 	// Example: /etc/flo/config.toml:12
 	From string `json:"from"`
 
-	// Key retention.flow_days
+	// Key Example: retention.flow_days
 	Key string `json:"key"`
 
-	// Value 10
+	// Value Example: 10
 	Value string `json:"value"`
 }
 
@@ -5371,10 +5371,10 @@ type Order struct {
 
 // Organization OrganizationInput as stored.
 type Organization struct {
-	// BytesDay 81234567890
+	// BytesDay Example: 81234567890
 	BytesDay float64 `json:"bytes_day"`
 
-	// Code ops-field
+	// Code Example: ops-field
 	Code string `json:"code"`
 
 	// CreatedAt When
@@ -5398,7 +5398,7 @@ type Organization struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name Field operations
+	// Name Example: Field operations
 	Name string `json:"name"`
 
 	// Parent A thing with its name, so that a page can link to it.
@@ -5409,13 +5409,13 @@ type Organization struct {
 	// Example: 100
 	ParentId *int64 `json:"parent_id"`
 
-	// Ranges 14
+	// Ranges Example: 14
 	Ranges int64 `json:"ranges"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// ShareDay 0.21
+	// ShareDay Example: 0.21
 	ShareDay float64 `json:"share_day"`
 
 	// UpdatedAt Last change
@@ -5431,7 +5431,7 @@ type Organization struct {
 
 // OrganizationInput defines model for OrganizationInput.
 type OrganizationInput struct {
-	// Code ops-field
+	// Code Example: ops-field
 	Code string `json:"code"`
 
 	// Enabled false disables it; docs/design/addresses.md says what still works then
@@ -5439,7 +5439,7 @@ type OrganizationInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name Field operations
+	// Name Example: Field operations
 	Name string `json:"name"`
 
 	// ParentId A parent includes its children
@@ -5463,13 +5463,13 @@ type OrganizationList struct {
 
 // PageUse defines model for PageUse.
 type PageUse struct {
-	// Last 2026-12-26
+	// Last Example: 2026-12-26
 	Last string `json:"last"`
 
-	// Page /explore
+	// Page Example: /explore
 	Page string `json:"page"`
 
-	// Views30Days 412
+	// Views30Days Example: 412
 	Views30Days int64 `json:"views_30_days"`
 }
 
@@ -5520,10 +5520,10 @@ type Panel struct {
 	// Text For text
 	Text string `json:"text,omitempty,omitzero"`
 
-	// Title Traffic by application
+	// Title Example: Traffic by application
 	Title string `json:"title"`
 
-	// Visual area
+	// Visual Example: area
 	Visual PanelVisual `json:"visual"`
 
 	// Wall On a wall display
@@ -5537,7 +5537,7 @@ type Panel struct {
 	Width int64 `json:"width"`
 }
 
-// PanelVisual area
+// PanelVisual Example: area
 type PanelVisual string
 
 // PanelWall On a wall display
@@ -5562,7 +5562,7 @@ type PasswordChange struct {
 	// Example: a new and longer password
 	New string `json:"new"`
 
-	// Old the old password
+	// Old Example: the old password
 	Old string `json:"old"`
 }
 
@@ -5583,16 +5583,16 @@ type PathAnswer struct {
 
 // PathChange defines model for PathChange.
 type PathChange struct {
-	// At 2026-12-26T11:20:00Z
+	// At Example: 2026-12-26T11:20:00Z
 	At time.Time `json:"at"`
 
-	// Direction out
+	// Direction Example: out
 	Direction PathChangeDirection `json:"direction"`
 	From      []Ref               `json:"from"`
 	To        []Ref               `json:"to"`
 }
 
-// PathChangeDirection out
+// PathChangeDirection Example: out
 type PathChangeDirection string
 
 // PathQuery A conversation, or two sites.
@@ -5602,7 +5602,7 @@ type PathQuery struct {
 	// Example: both
 	Direction PathQueryDirection `json:"direction,omitempty,omitzero"`
 
-	// Far site/101
+	// Far Example: site/101
 	Far string `json:"far"`
 
 	// Near A host, or site/ID
@@ -5641,45 +5641,45 @@ type PathWay struct {
 
 // Peak The highest point of the total.
 type Peak struct {
-	// At 2026-12-26T14:10:00Z
+	// At Example: 2026-12-26T14:10:00Z
 	At time.Time `json:"at"`
 
-	// Direction in
+	// Direction Example: in
 	Direction PeakDirection `json:"direction"`
 
-	// Value 19000000000
+	// Value Example: 19000000000
 	Value float64 `json:"value"`
 }
 
-// PeakDirection in
+// PeakDirection Example: in
 type PeakDirection string
 
 // Pin A chart as it was: its question with fixed times, and its answer then.
 type Pin struct {
 	Answer Answer `json:"answer,omitempty,omitzero"`
 
-	// At 2026-12-26T15:00:00Z
+	// At Example: 2026-12-26T15:00:00Z
 	At time.Time `json:"at"`
 
-	// By Example Operator
+	// By Example: Example Operator
 	By string `json:"by"`
 
-	// Id n1
+	// Id Example: n1
 	Id string `json:"id"`
 
-	// Note Backup began at 10:00.
+	// Note Example: Backup began at 10:00.
 	Note string `json:"note,omitempty,omitzero"`
 
-	// Page /explore
+	// Page Example: /explore
 	Page string `json:"page"`
 
 	// Query One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix.
 	Query Query `json:"query"`
 
-	// Title Traffic of S14 by application
+	// Title Example: Traffic of S14 by application
 	Title string `json:"title"`
 
-	// Visual area
+	// Visual Example: area
 	Visual string `json:"visual"`
 }
 
@@ -5720,31 +5720,31 @@ type Provider struct {
 	// Added Added here
 	Added []string `json:"added"`
 
-	// BytesDay 1234567890
+	// BytesDay Example: 1234567890
 	BytesDay float64 `json:"bytes_day"`
 
-	// FetchedAt 2026-12-26T02:00:00Z
+	// FetchedAt Example: 2026-12-26T02:00:00Z
 	FetchedAt time.Time `json:"fetched_at,omitempty,omitzero"`
 
-	// Id 101
+	// Id Example: 101
 	Id int64 `json:"id"`
 
 	// LeftOut Left out here
 	LeftOut []string `json:"left_out"`
 
-	// Name Microsoft 365
+	// Name Example: Microsoft 365
 	Name string `json:"name"`
 
-	// Number 1300
+	// Number Example: 1300
 	Number int64 `json:"number"`
 
-	// Prefixes 84
+	// Prefixes Example: 84
 	Prefixes int64 `json:"prefixes"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Slug microsoft-365
+	// Slug Example: microsoft-365
 	Slug string `json:"slug"`
 
 	// Source A thing with its name, so that a page can link to it.
@@ -5791,13 +5791,13 @@ type PublishedServer struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name Partner portal
+	// Name Example: Partner portal
 	Name string `json:"name"`
 
-	// Protocol 6
+	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
 
-	// PublicAddress 203.0.113.80
+	// PublicAddress Example: 203.0.113.80
 	PublicAddress string `json:"public_address"`
 
 	// PublicPort 0: all
@@ -5805,22 +5805,22 @@ type PublishedServer struct {
 	// Example: 443
 	PublicPort int64 `json:"public_port"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// ServerAddress 192.0.2.215
+	// ServerAddress Example: 192.0.2.215
 	ServerAddress string `json:"server_address"`
 
-	// ServerPort 8443
+	// ServerPort Example: 8443
 	ServerPort int64 `json:"server_port"`
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site,omitempty,omitzero"`
 
-	// SiteId 103
+	// SiteId Example: 103
 	SiteId *int64 `json:"site_id"`
 
-	// Source csv
+	// Source Example: csv
 	Source string    `json:"source"`
 	To     time.Time `json:"to,omitempty,omitzero"`
 
@@ -5840,13 +5840,13 @@ type PublishedServerInput struct {
 	// From Older flows keep the older mapping
 	From time.Time `json:"from,omitempty,omitzero"`
 
-	// Name Partner portal
+	// Name Example: Partner portal
 	Name string `json:"name"`
 
-	// Protocol 6
+	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
 
-	// PublicAddress 203.0.113.80
+	// PublicAddress Example: 203.0.113.80
 	PublicAddress string `json:"public_address"`
 
 	// PublicPort 0: all
@@ -5854,13 +5854,13 @@ type PublishedServerInput struct {
 	// Example: 443
 	PublicPort int64 `json:"public_port"`
 
-	// ServerAddress 192.0.2.215
+	// ServerAddress Example: 192.0.2.215
 	ServerAddress string `json:"server_address"`
 
-	// ServerPort 8443
+	// ServerPort Example: 8443
 	ServerPort int64 `json:"server_port"`
 
-	// SiteId 103
+	// SiteId Example: 103
 	SiteId *int64    `json:"site_id"`
 	To     time.Time `json:"to,omitempty,omitzero"`
 }
@@ -5880,19 +5880,19 @@ type PublishedServerList struct {
 
 // Quality defines model for Quality.
 type Quality struct {
-	// Conflicts 4
+	// Conflicts Example: 4
 	Conflicts int64 `json:"conflicts"`
 
-	// Coverage 0.987
+	// Coverage Example: 0.987
 	Coverage *float64 `json:"coverage"`
 
-	// Headline 98.7% of site minutes are covered. 3 routers need attention.
+	// Headline Example: 98.7% of site minutes are covered. 3 routers need attention.
 	Headline string `json:"headline"`
 
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// NoOrganization 0.18
+	// NoOrganization Example: 0.18
 	NoOrganization float64 `json:"no_organization"`
 
 	// Unclassified Share of counted bytes without a category
@@ -5993,13 +5993,13 @@ type QueryView string
 
 // Range One row of the merged table, with the source of each value.
 type Range struct {
-	// BytesDay 81234567890
+	// BytesDay Example: 81234567890
 	BytesDay float64 `json:"bytes_day"`
 
-	// Class internal
+	// Class Example: internal
 	Class string `json:"class"`
 
-	// Function voice
+	// Function Example: voice
 	Function string `json:"function,omitempty,omitzero"`
 
 	// Label A thing with its name, so that a page can link to it.
@@ -6013,7 +6013,7 @@ type Range struct {
 	// Organization A thing with its name, so that a page can link to it.
 	Organization Ref `json:"organization,omitempty,omitzero"`
 
-	// Prefix 192.0.2.0/25
+	// Prefix Example: 192.0.2.0/25
 	Prefix string `json:"prefix"`
 
 	// Rebuilt true: the summaries know it for all the time that they hold
@@ -6021,7 +6021,7 @@ type Range struct {
 	// Example: true
 	Rebuilt bool `json:"rebuilt"`
 
-	// Scope private
+	// Scope Example: private
 	Scope string `json:"scope"`
 
 	// Since Older flows carry the number of the range around it
@@ -6037,7 +6037,7 @@ type Range struct {
 	// Example: {"organization":"CSV","site":"Infoblox"}
 	Sources map[string]string `json:"sources"`
 
-	// Tags {"region": "west"}
+	// Tags Example: {"region":"west"}
 	Tags map[string]string `json:"tags"`
 }
 
@@ -6060,7 +6060,7 @@ type RangeEntry struct {
 	DisabledBy string `json:"disabled_by,omitempty,omitzero"`
 	Expires    string `json:"expires,omitempty,omitzero"`
 
-	// Function user
+	// Function Example: user
 	Function string `json:"function,omitempty,omitzero"`
 
 	// Id Never used again
@@ -6087,7 +6087,7 @@ type RangeEntry struct {
 	Prefix string `json:"prefix"`
 	Reason string `json:"reason,omitempty,omitzero"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Scope private, registered-internal, registered-no-nat, firewall-nat, none, or ""
@@ -6103,7 +6103,7 @@ type RangeEntry struct {
 	// Source A thing with its name, so that a page can link to it.
 	Source Ref `json:"source"`
 
-	// Tags {"region": "west"}
+	// Tags Example: {"region":"west"}
 	Tags map[string]string `json:"tags,omitempty,omitzero"`
 
 	// UpdatedAt Last change
@@ -6130,7 +6130,7 @@ type RangeEntryInput struct {
 	Class   string `json:"class,omitempty,omitzero"`
 	Expires string `json:"expires,omitempty,omitzero"`
 
-	// Function user
+	// Function Example: user
 	Function string `json:"function,omitempty,omitzero"`
 
 	// Organization A code, none, or ""
@@ -6159,7 +6159,7 @@ type RangeEntryInput struct {
 	// Example: S01
 	Site string `json:"site,omitempty,omitzero"`
 
-	// Tags {"region": "west"}
+	// Tags Example: {"region":"west"}
 	Tags map[string]string `json:"tags,omitempty,omitzero"`
 }
 
@@ -6196,32 +6196,32 @@ type RangeList struct {
 
 // Ranking Highest first. CSV is always first.
 type Ranking struct {
-	// Addresses ["csv", "infoblox", "hirdir"]
+	// Addresses Example: ["csv","infoblox","hirdir"]
 	Addresses []string `json:"addresses"`
 
-	// PublishedServers ["csv", "palo-alto", "infoblox"]
+	// PublishedServers Example: ["csv","palo-alto","infoblox"]
 	PublishedServers []string `json:"published_servers"`
 
-	// Routers ["csv", "hirdir", "vakr"]
+	// Routers Example: ["csv","hirdir","vakr"]
 	Routers []string `json:"routers"`
 }
 
 // RarePort defines model for RarePort.
 type RarePort struct {
-	// Bytes 91234
+	// Bytes Example: 91234
 	Bytes   float64      `json:"bytes"`
 	Example Conversation `json:"example"`
 
-	// First 2026-12-26T13:12:00Z
+	// First Example: 2026-12-26T13:12:00Z
 	First time.Time `json:"first"`
 
-	// Hosts 2
+	// Hosts Example: 2
 	Hosts int64 `json:"hosts"`
 
-	// Port 4444
+	// Port Example: 4444
 	Port int64 `json:"port"`
 
-	// Protocol 6
+	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
 }
 
@@ -6234,7 +6234,7 @@ type RarePorts struct {
 
 // Rebuild Correct stored flows. Raw fields never change. Command line only: the web has no page for it.
 type Rebuild struct {
-	// From 2026-12-14T00:00:00Z
+	// From Example: 2026-12-14T00:00:00Z
 	From time.Time `json:"from"`
 
 	// Id Tag, interface or range. Without it: all categories
@@ -6242,7 +6242,7 @@ type Rebuild struct {
 	// Example: 101
 	Id int64 `json:"id,omitempty,omitzero"`
 
-	// Kind tag
+	// Kind Example: tag
 	Kind RebuildKind `json:"kind"`
 
 	// Match For tag-add: a search
@@ -6255,11 +6255,11 @@ type Rebuild struct {
 	// Example: Case 1234
 	Reason string `json:"reason,omitempty,omitzero"`
 
-	// To 2026-12-15T00:00:00Z
+	// To Example: 2026-12-15T00:00:00Z
 	To time.Time `json:"to"`
 }
 
-// RebuildKind tag
+// RebuildKind Example: tag
 type RebuildKind string
 
 // Ref A thing with its name, so that a page can link to it.
@@ -6279,13 +6279,13 @@ type Ref struct {
 	// Example: site
 	Kind string `json:"kind"`
 
-	// Name S01
+	// Name Example: S01
 	Name string `json:"name"`
 }
 
 // Region RegionInput as stored.
 type Region struct {
-	// Code west
+	// Code Example: west
 	Code string `json:"code,omitempty,omitzero"`
 
 	// CreatedAt When
@@ -6309,7 +6309,7 @@ type Region struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name West
+	// Name Example: West
 	Name string `json:"name"`
 
 	// Revision Grows with each change
@@ -6330,7 +6330,7 @@ type Region struct {
 
 // RegionInput defines model for RegionInput.
 type RegionInput struct {
-	// Code west
+	// Code Example: west
 	Code string `json:"code,omitempty,omitzero"`
 
 	// Enabled false disables it; docs/design/addresses.md says what still works then
@@ -6338,7 +6338,7 @@ type RegionInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Name West
+	// Name Example: West
 	Name string `json:"name"`
 }
 
@@ -6368,7 +6368,7 @@ type Rest struct {
 
 // RoleChange defines model for RoleChange.
 type RoleChange struct {
-	// Interfaces [201, 202]
+	// Interfaces Example: [201,202]
 	Interfaces []int64 `json:"interfaces"`
 
 	// RebuildFrom Count stored flows again from here on. Without it, only new flows change
@@ -6399,7 +6399,7 @@ type Router struct {
 	// DiscoverError Why the last discovery failed, and what to do
 	DiscoverError string `json:"discover_error,omitempty,omitzero"`
 
-	// DiscoveredAt 2026-12-26T02:10:00Z
+	// DiscoveredAt Example: 2026-12-26T02:10:00Z
 	DiscoveredAt time.Time `json:"discovered_at,omitempty,omitzero"`
 
 	// Enabled false disables it; docs/design/addresses.md says what still works then
@@ -6413,7 +6413,7 @@ type Router struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Interfaces 6
+	// Interfaces Example: 6
 	Interfaces int64 `json:"interfaces"`
 
 	// InterfacesFrom Who names its interfaces (P-06). router: the table that it sends with its flows
@@ -6422,7 +6422,7 @@ type Router struct {
 	InterfacesFrom RouterInterfacesFrom `json:"interfaces_from"`
 	LocationId     *int64               `json:"location_id"`
 
-	// Name s01-wan-r01
+	// Name Example: s01-wan-r01
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -6431,22 +6431,22 @@ type Router struct {
 	// Example: site-edge
 	Position string `json:"position,omitempty,omitzero"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
 
-	// SiteId 101
+	// SiteId Example: 101
 	SiteId int64 `json:"site_id"`
 
-	// SnmpAddress Where to ask. Without it: the sending address
+	// SnmpAddress Example: Where to ask. Without it: the sending address
 	SnmpAddress string `json:"snmp_address,omitempty,omitzero"`
 
 	// SnmpCredentialId Needed for snmp
 	SnmpCredentialId *int64 `json:"snmp_credential_id"`
 
-	// Source flo
+	// Source Example: flo
 	Source string `json:"source"`
 
 	// UpdatedAt Last change
@@ -6477,7 +6477,7 @@ type RouterDomain struct {
 	// Example: 60
 	ActiveSeconds *float64 `json:"active_seconds"`
 
-	// Domain 0
+	// Domain Example: 0
 	Domain int64 `json:"domain"`
 
 	// Egress It also meters leaving traffic: a fault
@@ -6485,16 +6485,16 @@ type RouterDomain struct {
 	// Example: false
 	Egress bool `json:"egress"`
 
-	// First 2026-12-01T00:00:00Z
+	// First Example: 2026-12-01T00:00:00Z
 	First time.Time `json:"first"`
 
-	// Format netflow-v9
+	// Format Example: netflow-v9
 	Format RouterDomainFormat `json:"format"`
 
-	// IdleSeconds 15
+	// IdleSeconds Example: 15
 	IdleSeconds *float64 `json:"idle_seconds"`
 
-	// Last 2026-12-26T14:59:40Z
+	// Last Example: 2026-12-26T14:59:40Z
 	Last time.Time `json:"last"`
 
 	// Missing Needed fields that no template has
@@ -6507,10 +6507,10 @@ type RouterDomain struct {
 	// Example: ["interfaces","sampling"]
 	Options []string `json:"options"`
 
-	// PacketsPerSecond 4.2
+	// PacketsPerSecond Example: 4.2
 	PacketsPerSecond float64 `json:"packets_per_second"`
 
-	// RecordsPerSecond 82
+	// RecordsPerSecond Example: 82
 	RecordsPerSecond float64 `json:"records_per_second"`
 
 	// Sampling 1: off. 0: it did not say. Any other makes totals wrong
@@ -6530,25 +6530,25 @@ type RouterDomain struct {
 	Unknown []string `json:"unknown"`
 }
 
-// RouterDomainFormat netflow-v9
+// RouterDomainFormat Example: netflow-v9
 type RouterDomainFormat string
 
 // RouterEvent defines model for RouterEvent.
 type RouterEvent struct {
-	// At 2026-12-20T02:00:00Z
+	// At Example: 2026-12-20T02:00:00Z
 	At time.Time `json:"at"`
 
-	// Detail The router restarted. Its interface numbers may have changed.
+	// Detail Example: The router restarted. Its interface numbers may have changed.
 	Detail string `json:"detail"`
 
-	// Kind restarted
+	// Kind Example: restarted
 	Kind RouterEventKind `json:"kind"`
 
 	// Router A thing with its name, so that a page can link to it.
 	Router Ref `json:"router"`
 }
 
-// RouterEventKind restarted
+// RouterEventKind Example: restarted
 type RouterEventKind string
 
 // RouterEventList A page of events.
@@ -6566,26 +6566,26 @@ type RouterEventList struct {
 
 // RouterFault defines model for RouterFault.
 type RouterFault struct {
-	// Detail Nothing came for 12 minutes. It usually sends every 15 seconds.
+	// Detail Example: Nothing came for 12 minutes. It usually sends every 15 seconds.
 	Detail string `json:"detail"`
 
-	// Fault silent
+	// Fault Example: silent
 	Fault RouterFaultFault `json:"fault"`
 
-	// Next Look at the router and at the way to flo.
+	// Next Example: Look at the router and at the way to flo.
 	Next string `json:"next"`
 
 	// Router A thing with its name, so that a page can link to it.
 	Router Ref `json:"router"`
 
-	// Since 2026-12-26T14:47:00Z
+	// Since Example: 2026-12-26T14:47:00Z
 	Since time.Time `json:"since"`
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
 }
 
-// RouterFaultFault silent
+// RouterFaultFault Example: silent
 type RouterFaultFault string
 
 // RouterFaultList A page of routers that need attention.
@@ -6638,7 +6638,7 @@ type RouterHealth struct {
 	// Example: 410
 	Peak float64 `json:"peak"`
 
-	// PeakAt 2026-12-26T14:10:00Z
+	// PeakAt Example: 2026-12-26T14:10:00Z
 	PeakAt time.Time `json:"peak_at,omitempty,omitzero"`
 
 	// RecordsPerSecond Past 5 minutes
@@ -6646,7 +6646,7 @@ type RouterHealth struct {
 	// Example: 82
 	RecordsPerSecond float64 `json:"records_per_second"`
 
-	// State reporting
+	// State Example: reporting
 	State RouterHealthState `json:"state"`
 
 	// Trend Records a second over the past day
@@ -6655,7 +6655,7 @@ type RouterHealth struct {
 	Trend []*float64 `json:"trend"`
 }
 
-// RouterHealthState reporting
+// RouterHealthState Example: reporting
 type RouterHealthState string
 
 // RouterInput A router that may send flows. Its sending address belongs to it alone.
@@ -6676,7 +6676,7 @@ type RouterInput struct {
 	InterfacesFrom RouterInputInterfacesFrom `json:"interfaces_from"`
 	LocationId     *int64                    `json:"location_id"`
 
-	// Name s01-wan-r01
+	// Name Example: s01-wan-r01
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
@@ -6685,10 +6685,10 @@ type RouterInput struct {
 	// Example: site-edge
 	Position string `json:"position,omitempty,omitzero"`
 
-	// SiteId 101
+	// SiteId Example: 101
 	SiteId int64 `json:"site_id"`
 
-	// SnmpAddress Where to ask. Without it: the sending address
+	// SnmpAddress Example: Where to ask. Without it: the sending address
 	SnmpAddress string `json:"snmp_address,omitempty,omitzero"`
 
 	// SnmpCredentialId Needed for snmp
@@ -6738,10 +6738,10 @@ type RouterReport struct {
 
 // Row One line. In a series, a point without data is null. It is never 0.
 type Row struct {
-	// BeforeIn 371000000
+	// BeforeIn Example: 371000000
 	BeforeIn *float64 `json:"before_in"`
 
-	// BeforeOut 97000000
+	// BeforeOut Example: 97000000
 	BeforeOut *float64 `json:"before_out"`
 
 	// In null: no data
@@ -6752,13 +6752,13 @@ type Row struct {
 	// Key One for each column. Empty for the total
 	Key []Key `json:"key"`
 
-	// Out 98000000
+	// Out Example: 98000000
 	Out *float64 `json:"out"`
 
-	// PointsIn [410000000, null, 414000000]
+	// PointsIn Example: [410000000,null,414000000]
 	PointsIn []*float64 `json:"points_in,omitempty,omitzero"`
 
-	// PointsOut [97000000, null, 99000000]
+	// PointsOut Example: [97000000,null,99000000]
 	PointsOut []*float64 `json:"points_out,omitempty,omitzero"`
 
 	// Trend in and out together
@@ -6828,7 +6828,7 @@ type RuleTests struct {
 	// Classes threat and watched make the rule restricted
 	Classes []string `json:"classes,omitempty,omitzero"`
 
-	// Dscp [46, 34, 24]
+	// Dscp Example: [46,34,24]
 	Dscp []int64 `json:"dscp,omitempty,omitzero"`
 
 	// Groups Tags only
@@ -6842,10 +6842,10 @@ type RuleTests struct {
 	// Example: ["3478-3481"]
 	Ports []string `json:"ports,omitempty,omitzero"`
 
-	// Prefixes ["192.0.2.0/25"]
+	// Prefixes Example: ["192.0.2.0/25"]
 	Prefixes []string `json:"prefixes,omitempty,omitzero"`
 
-	// Protocols [17]
+	// Protocols Example: [17]
 	Protocols []int64 `json:"protocols,omitempty,omitzero"`
 
 	// Providers Provider IDs
@@ -6860,16 +6860,16 @@ type RuleTests struct {
 
 // Saved One earlier version. PUT its content to restore it.
 type Saved struct {
-	// At 2026-12-20T14:00:00Z
+	// At Example: 2026-12-20T14:00:00Z
 	At time.Time `json:"at"`
 
-	// By Example Operator
+	// By Example: Example Operator
 	By string `json:"by"`
 
 	// Content {"name": "Contractors", "ranges": ["192.0.2.128/26"], "enabled": true}
 	Content map[string]any `json:"content"`
 
-	// Revision 2
+	// Revision Example: 2
 	Revision int64 `json:"revision"`
 }
 
@@ -6888,10 +6888,10 @@ type SavedList struct {
 
 // SearchMistake defines model for SearchMistake.
 type SearchMistake struct {
-	// End 8
+	// End Example: 8
 	End int64 `json:"end"`
 
-	// Message There is no site S1O. Did you mean S10?
+	// Message Example: There is no site S1O. Did you mean S10?
 	Message string `json:"message"`
 
 	// Start Place in the text, from 0
@@ -6910,25 +6910,25 @@ type SearchText struct {
 
 // SeenBy defines model for SeenBy.
 type SeenBy struct {
-	// Bytes 912000
+	// Bytes Example: 912000
 	Bytes int64 `json:"bytes"`
 
-	// Direction in
+	// Direction Example: in
 	Direction SeenByDirection `json:"direction"`
 
 	// InInterface A thing with its name, so that a page can link to it.
 	InInterface Ref `json:"in_interface"`
 
-	// Mark counted
+	// Mark Example: counted
 	Mark SeenByMark `json:"mark"`
 
 	// OutInterface A thing with its name, so that a page can link to it.
 	OutInterface Ref `json:"out_interface"`
 
-	// Packets 800
+	// Packets Example: 800
 	Packets int64 `json:"packets"`
 
-	// Records 6
+	// Records Example: 6
 	Records int64 `json:"records"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -6938,48 +6938,48 @@ type SeenBy struct {
 	Site Ref `json:"site"`
 }
 
-// SeenByDirection in
+// SeenByDirection Example: in
 type SeenByDirection string
 
-// SeenByMark counted
+// SeenByMark Example: counted
 type SeenByMark string
 
 // Sender An address that sends and is not registered. flo counts its packets and drops them.
 type Sender struct {
-	// Address 192.0.2.77
+	// Address Example: 192.0.2.77
 	Address string `json:"address"`
 
-	// Domain 0
+	// Domain Example: 0
 	Domain int64 `json:"domain"`
 
-	// First 2026-12-26T13:00:00Z
+	// First Example: 2026-12-26T13:00:00Z
 	First time.Time `json:"first"`
 
-	// Format ipfix
+	// Format Example: ipfix
 	Format SenderFormat `json:"format"`
 
 	// Gone A router that went silent when this one began: perhaps the same one
 	Gone Ref `json:"gone,omitempty,omitzero"`
 
-	// Ignored false
+	// Ignored Example: false
 	Ignored bool `json:"ignored"`
 
-	// Last 2026-12-26T14:59:00Z
+	// Last Example: 2026-12-26T14:59:00Z
 	Last time.Time `json:"last"`
 
-	// PacketsPerSecond 3.1
+	// PacketsPerSecond Example: 3.1
 	PacketsPerSecond float64 `json:"packets_per_second"`
 
 	// Propose A router of hirdir or vakr with this address
 	Propose Ref `json:"propose,omitempty,omitzero"`
 }
 
-// SenderFormat ipfix
+// SenderFormat Example: ipfix
 type SenderFormat string
 
 // SenderAddress defines model for SenderAddress.
 type SenderAddress struct {
-	// Address 192.0.2.77
+	// Address Example: 192.0.2.77
 	Address string `json:"address"`
 
 	// Ignored false takes it back into the list
@@ -7026,11 +7026,11 @@ type ServerJoined struct {
 	// Server PublishedServerInput as stored.
 	Server PublishedServer `json:"server"`
 
-	// State both
+	// State Example: both
 	State ServerJoinedState `json:"state"`
 }
 
-// ServerJoinedState both
+// ServerJoinedState Example: both
 type ServerJoinedState string
 
 // ServerPage defines model for ServerPage.
@@ -7056,13 +7056,13 @@ type ServerPage struct {
 
 // ServerSite defines model for ServerSite.
 type ServerSite struct {
-	// Bytes 912345678
+	// Bytes Example: 912345678
 	Bytes float64 `json:"bytes"`
 
-	// Clients 31
+	// Clients Example: 31
 	Clients int64 `json:"clients"`
 
-	// Last 2026-12-26T14:59:00Z
+	// Last Example: 2026-12-26T14:59:00Z
 	Last time.Time `json:"last"`
 
 	// Site A thing with its name, so that a page can link to it.
@@ -7071,14 +7071,14 @@ type ServerSite struct {
 
 // ServerUse defines model for ServerUse.
 type ServerUse struct {
-	// Bytes 8123456789
+	// Bytes Example: 8123456789
 	Bytes float64 `json:"bytes"`
 
-	// Clients 212
+	// Clients Example: 212
 	Clients int64   `json:"clients"`
 	Server  FlowEnd `json:"server"`
 
-	// Sites 14
+	// Sites Example: 14
 	Sites int64 `json:"sites"`
 }
 
@@ -7091,41 +7091,41 @@ type ServersJoined struct {
 
 // ServiceNeed defines model for ServiceNeed.
 type ServiceNeed struct {
-	// Bytes 91234567
+	// Bytes Example: 91234567
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
-	// Flows 1200
+	// Flows Example: 1200
 	Flows  int64   `json:"flows"`
 	Server FlowEnd `json:"server"`
 }
 
 // ServiceUse defines model for ServiceUse.
 type ServiceUse struct {
-	// Bytes 8123456789
+	// Bytes Example: 8123456789
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
-	// Clients 212
+	// Clients Example: 212
 	Clients int64 `json:"clients"`
 
-	// Port 443
+	// Port Example: 443
 	Port int64 `json:"port"`
 
-	// Protocol 6
+	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
 }
 
 // SettingsVersion defines model for SettingsVersion.
 type SettingsVersion struct {
-	// At 2026-12-26T14:00:00Z
+	// At Example: 2026-12-26T14:00:00Z
 	At time.Time `json:"at"`
 
-	// By Example Admin
+	// By Example: Example Admin
 	By string `json:"by"`
 
 	// CanRestore The last 50 can
@@ -7139,10 +7139,10 @@ type SettingsVersion struct {
 	Loaded   bool  `json:"loaded"`
 	Restores int64 `json:"restores,omitempty,omitzero"`
 
-	// Summary Import of ranges.csv: 12 added, 3 changed
+	// Summary Example: Import of ranges.csv: 12 added, 3 changed
 	Summary string `json:"summary"`
 
-	// Version 57
+	// Version Example: 57
 	Version int64 `json:"version"`
 }
 
@@ -7161,19 +7161,19 @@ type SettingsVersionList struct {
 
 // Share defines model for Share.
 type Share struct {
-	// At 2026-12-26T15:00:00Z
+	// At Example: 2026-12-26T15:00:00Z
 	At time.Time `json:"at"`
 
-	// By Example Admin
+	// By Example: Example Admin
 	By string `json:"by"`
 
 	// Changed Groups and labels that changed since. The page offers the old ones
 	Changed []Ref `json:"changed"`
 
-	// Code k7m2p9
+	// Code Example: k7m2p9
 	Code string `json:"code"`
 
-	// Exact true
+	// Exact Example: true
 	Exact bool `json:"exact"`
 
 	// Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
@@ -7185,10 +7185,10 @@ type Share struct {
 	Hidden  bool           `json:"hidden"`
 	Options map[string]any `json:"options,omitempty,omitzero"`
 
-	// Page /explore
+	// Page Example: /explore
 	Page string `json:"page"`
 
-	// Url /s/k7m2p9
+	// Url Example: /s/k7m2p9
 	Url string `json:"url"`
 
 	// Versions Kind and ID to the revision at the time of sharing
@@ -7221,13 +7221,13 @@ type SignIn struct {
 	// Password A password of 15 characters or more
 	Password string `json:"password"`
 
-	// SignIn example-admin
+	// SignIn Example: example-admin
 	SignIn string `json:"sign_in"`
 }
 
 // Silence A router that sent nothing for a time.
 type Silence struct {
-	// From 2026-12-26T10:10:00Z
+	// From Example: 2026-12-26T10:10:00Z
 	From time.Time `json:"from"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -7275,28 +7275,28 @@ type Site struct {
 	// Example: field
 	Kind SiteKind `json:"kind"`
 
-	// Latitude 32.8
+	// Latitude Example: 32.8
 	Latitude *float64 `json:"latitude"`
 
-	// Longitude -96.8
+	// Longitude Example: -96.8
 	Longitude *float64 `json:"longitude"`
 
-	// Name Example site 1
+	// Name Example: Example site 1
 	Name string `json:"name"`
 
-	// Ranges 8
+	// Ranges Example: 8
 	Ranges int64 `json:"ranges"`
 
 	// Region A thing with its name, so that a page can link to it.
 	Region Ref `json:"region,omitempty,omitzero"`
 
-	// RegionId 101
+	// RegionId Example: 101
 	RegionId *int64 `json:"region_id"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Routers 2
+	// Routers Example: 2
 	Routers int64 `json:"routers"`
 
 	// Source flo, csv, hirdir or vakr
@@ -7325,7 +7325,7 @@ type SiteBusy struct {
 	// Circuit A thing with its name, so that a page can link to it.
 	Circuit Ref `json:"circuit"`
 
-	// Direction in
+	// Direction Example: in
 	Direction SiteBusyDirection `json:"direction"`
 
 	// Share 95th percentile of the past day against the rate, 0 to 1
@@ -7334,7 +7334,7 @@ type SiteBusy struct {
 	Share float64 `json:"share"`
 }
 
-// SiteBusyDirection in
+// SiteBusyDirection Example: in
 type SiteBusyDirection string
 
 // SiteExit A site that might gain from an Internet exit of its own.
@@ -7363,7 +7363,7 @@ type SiteExit struct {
 	// Through A thing with its name, so that a page can link to it.
 	Through Ref `json:"through"`
 
-	// Why 71% of its traffic crosses DC1 only to leave again.
+	// Why Example: 71% of its traffic crosses DC1 only to leave again.
 	Why string `json:"why"`
 }
 
@@ -7391,16 +7391,16 @@ type SiteInput struct {
 	// Example: field
 	Kind SiteInputKind `json:"kind"`
 
-	// Latitude 32.8
+	// Latitude Example: 32.8
 	Latitude *float64 `json:"latitude"`
 
-	// Longitude -96.8
+	// Longitude Example: -96.8
 	Longitude *float64 `json:"longitude"`
 
-	// Name Example site 1
+	// Name Example: Example site 1
 	Name string `json:"name"`
 
-	// RegionId 101
+	// RegionId Example: 101
 	RegionId *int64 `json:"region_id"`
 }
 
@@ -7449,7 +7449,7 @@ type SitePage struct {
 
 // SnmpCredential SnmpCredentialInput without its secrets.
 type SnmpCredential struct {
-	// AuthProtocol SHA-256
+	// AuthProtocol Example: SHA-256
 	AuthProtocol SnmpCredentialAuthProtocol `json:"auth_protocol,omitempty,omitzero"`
 
 	// CreatedAt When
@@ -7478,16 +7478,16 @@ type SnmpCredential struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Level authPriv
+	// Level Example: authPriv
 	Level SnmpCredentialLevel `json:"level,omitempty,omitzero"`
 
-	// Name default
+	// Name Example: default
 	Name string `json:"name"`
 
-	// PrivProtocol AES
+	// PrivProtocol Example: AES
 	PrivProtocol SnmpCredentialPrivProtocol `json:"priv_protocol,omitempty,omitzero"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Routers How many use it
@@ -7505,7 +7505,7 @@ type SnmpCredential struct {
 	// Example: Example Admin
 	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
 
-	// UserName flo
+	// UserName Example: flo
 	UserName string `json:"user_name,omitempty,omitzero"`
 
 	// Version v2c sends its community as plain text: prefer v3
@@ -7514,13 +7514,13 @@ type SnmpCredential struct {
 	Version SnmpCredentialVersion `json:"version"`
 }
 
-// SnmpCredentialAuthProtocol SHA-256
+// SnmpCredentialAuthProtocol Example: SHA-256
 type SnmpCredentialAuthProtocol string
 
-// SnmpCredentialLevel authPriv
+// SnmpCredentialLevel Example: authPriv
 type SnmpCredentialLevel string
 
-// SnmpCredentialPrivProtocol AES
+// SnmpCredentialPrivProtocol Example: AES
 type SnmpCredentialPrivProtocol string
 
 // SnmpCredentialVersion v2c sends its community as plain text: prefer v3
@@ -7530,7 +7530,7 @@ type SnmpCredentialVersion string
 
 // SnmpCredentialInput How to ask routers. No answer ever holds a secret.
 type SnmpCredentialInput struct {
-	// AuthProtocol SHA-256
+	// AuthProtocol Example: SHA-256
 	AuthProtocol SnmpCredentialInputAuthProtocol `json:"auth_protocol,omitempty,omitzero"`
 
 	// AuthSecret Write only. Without it, the stored one stays
@@ -7549,19 +7549,19 @@ type SnmpCredentialInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Level authPriv
+	// Level Example: authPriv
 	Level SnmpCredentialInputLevel `json:"level,omitempty,omitzero"`
 
-	// Name default
+	// Name Example: default
 	Name string `json:"name"`
 
-	// PrivProtocol AES
+	// PrivProtocol Example: AES
 	PrivProtocol SnmpCredentialInputPrivProtocol `json:"priv_protocol,omitempty,omitzero"`
 
 	// PrivSecret Write only
 	PrivSecret string `json:"priv_secret,omitempty,omitzero"`
 
-	// UserName flo
+	// UserName Example: flo
 	UserName string `json:"user_name,omitempty,omitzero"`
 
 	// Version v2c sends its community as plain text: prefer v3
@@ -7570,13 +7570,13 @@ type SnmpCredentialInput struct {
 	Version SnmpCredentialInputVersion `json:"version"`
 }
 
-// SnmpCredentialInputAuthProtocol SHA-256
+// SnmpCredentialInputAuthProtocol Example: SHA-256
 type SnmpCredentialInputAuthProtocol string
 
-// SnmpCredentialInputLevel authPriv
+// SnmpCredentialInputLevel Example: authPriv
 type SnmpCredentialInputLevel string
 
-// SnmpCredentialInputPrivProtocol AES
+// SnmpCredentialInputPrivProtocol Example: AES
 type SnmpCredentialInputPrivProtocol string
 
 // SnmpCredentialInputVersion v2c sends its community as plain text: prefer v3
@@ -7599,7 +7599,7 @@ type SnmpCredentialList struct {
 
 // Source defines model for Source.
 type Source struct {
-	// Address https://infoblox.example.com
+	// Address Example: https://infoblox.example.com
 	Address string `json:"address"`
 
 	// CreatedAt When
@@ -7613,13 +7613,13 @@ type Source struct {
 	// DisabledBy Who did it
 	DisabledBy string `json:"disabled_by,omitempty,omitzero"`
 
-	// Enabled false
+	// Enabled Example: false
 	Enabled bool `json:"enabled"`
 
-	// EveryMinutes 60
+	// EveryMinutes Example: 60
 	EveryMinutes int64 `json:"every_minutes"`
 
-	// HasSecret true
+	// HasSecret Example: true
 	HasSecret bool `json:"has_secret"`
 
 	// Id Never used again
@@ -7627,19 +7627,19 @@ type Source struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Kind infoblox
+	// Kind Example: infoblox
 	Kind string `json:"kind"`
 
 	// LastError What failed, and what to do
 	LastError string `json:"last_error,omitempty,omitzero"`
 
-	// LastGoodAt 2026-12-26T14:00:00Z
+	// LastGoodAt Example: 2026-12-26T14:00:00Z
 	LastGoodAt time.Time `json:"last_good_at,omitempty,omitzero"`
 
-	// LastRunAt 2026-12-26T14:00:00Z
+	// LastRunAt Example: 2026-12-26T14:00:00Z
 	LastRunAt time.Time `json:"last_run_at,omitempty,omitzero"`
 
-	// Name Infoblox
+	// Name Example: Infoblox
 	Name string `json:"name"`
 
 	// Objects Ranges, routers or lists that it supplies now
@@ -7650,7 +7650,7 @@ type Source struct {
 	// Options {"view": "default"}
 	Options map[string]any `json:"options"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// SecretExpiresAt flo warns before
@@ -7666,7 +7666,7 @@ type Source struct {
 	// Example: Example Admin
 	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
 
-	// User flo-read
+	// User Example: flo-read
 	User string `json:"user,omitempty,omitzero"`
 }
 
@@ -7677,16 +7677,16 @@ type SourceInput struct {
 	// Example: https://infoblox.example.com
 	Address string `json:"address,omitempty,omitzero"`
 
-	// Enabled false
+	// Enabled Example: false
 	Enabled bool `json:"enabled"`
 
-	// EveryMinutes 60
+	// EveryMinutes Example: 60
 	EveryMinutes int64 `json:"every_minutes"`
 
-	// Kind infoblox
+	// Kind Example: infoblox
 	Kind SourceInputKind `json:"kind"`
 
-	// Name Infoblox
+	// Name Example: Infoblox
 	Name string `json:"name"`
 
 	// Options Per kind, such as the network view, or which fields hold the site
@@ -7697,11 +7697,11 @@ type SourceInput struct {
 	// Secret Write only: a password or a token. Without it, the stored one stays
 	Secret string `json:"secret,omitempty,omitzero"`
 
-	// User flo-read
+	// User Example: flo-read
 	User string `json:"user,omitempty,omitzero"`
 }
 
-// SourceInputKind infoblox
+// SourceInputKind Example: infoblox
 type SourceInputKind string
 
 // SourceList A page of sources.
@@ -7719,7 +7719,7 @@ type SourceList struct {
 
 // Status What flo status prints, and the header of the web shows.
 type Status struct {
-	// AgeSeconds 42
+	// AgeSeconds Example: 42
 	AgeSeconds int64 `json:"age_seconds"`
 
 	// AlertsOpen Only those that your role may see
@@ -7752,13 +7752,13 @@ type Status struct {
 	// Example: 8120
 	RecordsPerSecond float64 `json:"records_per_second"`
 
-	// RoutersExpected 144
+	// RoutersExpected Example: 144
 	RoutersExpected int64 `json:"routers_expected"`
 
-	// RoutersReporting 143
+	// RoutersReporting Example: 143
 	RoutersReporting int64 `json:"routers_reporting"`
 
-	// SendersWaiting 1
+	// SendersWaiting Example: 1
 	SendersWaiting int64 `json:"senders_waiting"`
 
 	// SpoolRecords Records that wait for the database
@@ -7848,15 +7848,15 @@ type Tag struct {
 	// Example: 101
 	Id int64 `json:"id"`
 
-	// Name Teams unmarked
+	// Name Example: Teams unmarked
 	Name string `json:"name"`
 	Note string `json:"note,omitempty,omitzero"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64       `json:"revision"`
 	Rules    []RuleTests `json:"rules"`
 
-	// Slug teams-unmarked
+	// Slug Example: teams-unmarked
 	Slug string `json:"slug"`
 
 	// To Marks nothing after
@@ -7884,7 +7884,7 @@ type TagInput struct {
 	// From Marks nothing before
 	From time.Time `json:"from,omitempty,omitzero"`
 
-	// Name Teams unmarked
+	// Name Example: Teams unmarked
 	Name  string      `json:"name"`
 	Note  string      `json:"note,omitempty,omitzero"`
 	Rules []RuleTests `json:"rules"`
@@ -7910,13 +7910,13 @@ type TagList struct {
 type Template struct {
 	Content DashboardContent `json:"content"`
 
-	// Key site
+	// Key Example: site
 	Key string `json:"key"`
 
-	// Name One site
+	// Name Example: One site
 	Name string `json:"name"`
 
-	// Note What fills the circuits of a site
+	// Note Example: What fills the circuits of a site
 	Note string `json:"note"`
 }
 
@@ -7935,19 +7935,19 @@ type TemplateList struct {
 
 // TemplateReport defines model for TemplateReport.
 type TemplateReport struct {
-	// Fields ["IPV4_SRC_ADDR", "IPV4_DST_ADDR"]
+	// Fields Example: ["IPV4_SRC_ADDR","IPV4_DST_ADDR"]
 	Fields []string `json:"fields"`
 
-	// Id 256
+	// Id Example: 256
 	Id int64 `json:"id"`
 
-	// Since 2026-12-01T00:00:00Z
+	// Since Example: 2026-12-01T00:00:00Z
 	Since time.Time `json:"since"`
 }
 
 // Term One part of the selection, and one chip on the page. Several values widen it, and several terms narrow it. contract/query.md lists the fields.
 type Term struct {
-	// Field site
+	// Field Example: site
 	Field string `json:"field"`
 
 	// Op is, unless said otherwise. over and under are for bytes, packets and seconds
@@ -7988,33 +7988,33 @@ type TimeRangePreset string
 
 // Token defines model for Token.
 type Token struct {
-	// CreatedAt 2026-12-01T00:00:00Z
+	// CreatedAt Example: 2026-12-01T00:00:00Z
 	CreatedAt time.Time `json:"created_at"`
 
-	// CreatedBy Example Admin
+	// CreatedBy Example: Example Admin
 	CreatedBy string `json:"created_by"`
 
 	// Dashboard A thing with its name, so that a page can link to it.
 	Dashboard Ref `json:"dashboard,omitempty,omitzero"`
 
-	// ExpiresAt 2026-12-31T00:00:00Z
+	// ExpiresAt Example: 2026-12-31T00:00:00Z
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// Id 7
+	// Id Example: 7
 	Id int64 `json:"id"`
 
-	// Kind service
+	// Kind Example: service
 	Kind       TokenKind `json:"kind"`
 	LastUsedAt time.Time `json:"last_used_at,omitempty,omitzero"`
 
-	// Name Report script
+	// Name Example: Report script
 	Name string `json:"name"`
 
 	// Role What a person or a token may do. Each one may do all that the one before it may.
 	Role AccountRole `json:"role"`
 }
 
-// TokenKind service
+// TokenKind Example: service
 type TokenKind string
 
 // TokenInput defines model for TokenInput.
@@ -8032,7 +8032,7 @@ type TokenInput struct {
 	// Example: service
 	Kind TokenInputKind `json:"kind"`
 
-	// Name Report script
+	// Name Example: Report script
 	Name string `json:"name"`
 
 	// Role What a person or a token may do. Each one may do all that the one before it may.
@@ -8059,28 +8059,28 @@ type TokenList struct {
 
 // ToolLinks Where the other tools are, for links. {name} and {code} stand for the router and the site.
 type ToolLinks struct {
-	// HirdirRouter https://hirdir.example.com/devices?name={name}
+	// HirdirRouter Example: https://hirdir.example.com/devices?name={name}
 	HirdirRouter  string `json:"hirdir_router,omitempty,omitzero"`
 	HirdirSite    string `json:"hirdir_site,omitempty,omitzero"`
 	SunstoneSite  string `json:"sunstone_site,omitempty,omitzero"`
 	VakrInterface string `json:"vakr_interface,omitempty,omitzero"`
 
-	// VakrRouter https://vakr.example.com/devices?name={name}
+	// VakrRouter Example: https://vakr.example.com/devices?name={name}
 	VakrRouter string `json:"vakr_router,omitempty,omitzero"`
 }
 
 // UnknownTraffic defines model for UnknownTraffic.
 type UnknownTraffic struct {
-	// Bytes 91234567
+	// Bytes Example: 91234567
 	Bytes float64 `json:"bytes"`
 
-	// Detail Private addresses that no range covers
+	// Detail Example: Private addresses that no range covers
 	Detail string `json:"detail"`
 
-	// Hosts 12
+	// Hosts Example: 12
 	Hosts int64 `json:"hosts"`
 
-	// Kind no-range
+	// Kind Example: no-range
 	Kind UnknownTrafficKind `json:"kind"`
 
 	// Prefix A /24 or /64 that holds the addresses
@@ -8092,7 +8092,7 @@ type UnknownTraffic struct {
 	SiteOfRouter Ref `json:"site_of_router"`
 }
 
-// UnknownTrafficKind no-range
+// UnknownTrafficKind Example: no-range
 type UnknownTrafficKind string
 
 // UnknownTrafficList A page of traffic from unknown or wrong ranges.
@@ -8115,10 +8115,10 @@ type UseOneWay struct {
 	// Example: 710000000
 	BusinessP95 *float64 `json:"business_p95"`
 
-	// MinutesOver80 42
+	// MinutesOver80 Example: 42
 	MinutesOver80 int64 `json:"minutes_over_80"`
 
-	// MinutesOver95 3
+	// MinutesOver95 Example: 3
 	MinutesOver95 int64 `json:"minutes_over_95"`
 
 	// P95 95th percentile of means over 15 minutes
@@ -8131,7 +8131,7 @@ type UseOneWay struct {
 	// Example: 940000000
 	Peak *float64 `json:"peak"`
 
-	// PeakAt 2026-12-26T14:10:00Z
+	// PeakAt Example: 2026-12-26T14:10:00Z
 	PeakAt time.Time `json:"peak_at,omitempty,omitzero"`
 
 	// Rate bit/s
@@ -8142,19 +8142,19 @@ type UseOneWay struct {
 
 // Usual Now beside the usual value for each hour and weekday: the median of up to 4 weeks.
 type Usual struct {
-	// High [1400, 1500]
+	// High Example: [1400,1500]
 	High []*float64 `json:"high"`
 
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// Low [900, 1000]
+	// Low Example: [900,1000]
 	Low []*float64 `json:"low"`
 
-	// Start 2026-12-26T00:00:00Z
+	// Start Example: 2026-12-26T00:00:00Z
 	Start time.Time `json:"start"`
 
-	// Step 3600
+	// Step Example: 3600
 	Step int64 `json:"step"`
 
 	// Usual null: fewer than 2 earlier weeks
@@ -8162,7 +8162,7 @@ type Usual struct {
 	// Example: [1100,1250]
 	Usual []*float64 `json:"usual"`
 
-	// Value [1200, 1300]
+	// Value Example: [1200,1300]
 	Value []*float64 `json:"value"`
 
 	// Weeks How many earlier weeks there were
@@ -8200,7 +8200,7 @@ type UsualQueryDirection string
 
 // Version defines model for Version.
 type Version struct {
-	// Commit 1a2b3c4
+	// Commit Example: 1a2b3c4
 	Commit string `json:"commit"`
 
 	// Demo flo shows the demo network
@@ -8213,7 +8213,7 @@ type Version struct {
 	// Example: America/New_York
 	TimeZone string `json:"time_zone"`
 
-	// Version 0.1.0
+	// Version Example: 0.1.0
 	Version string `json:"version"`
 }
 
@@ -8222,19 +8222,19 @@ type WallNote struct {
 	// About A thing with its name, so that a page can link to it.
 	About Ref `json:"about"`
 
-	// Severity warning
+	// Severity Example: warning
 	Severity WallNoteSeverity `json:"severity"`
 
-	// Text S14 main is 96% full
+	// Text Example: S14 main is 96% full
 	Text string `json:"text"`
 }
 
-// WallNoteSeverity warning
+// WallNoteSeverity Example: warning
 type WallNoteSeverity string
 
 // WallSite defines model for WallSite.
 type WallSite struct {
-	// Direction in
+	// Direction Example: in
 	Direction WallSiteDirection `json:"direction,omitempty,omitzero"`
 
 	// Load Busiest circuit against its rate, 0 to 1. null: no circuit is known
@@ -8245,7 +8245,7 @@ type WallSite struct {
 	// Site SiteInput as stored.
 	Site Site `json:"site"`
 
-	// State good
+	// State Example: good
 	State WallSiteState `json:"state"`
 
 	// Trend The shape of its day
@@ -8254,15 +8254,15 @@ type WallSite struct {
 	Trend []*float64 `json:"trend"`
 }
 
-// WallSiteDirection in
+// WallSiteDirection Example: in
 type WallSiteDirection string
 
-// WallSiteState good
+// WallSiteState Example: good
 type WallSiteState string
 
 // WallSites defines model for WallSites.
 type WallSites struct {
-	// Headline S14 and S61 are full
+	// Headline Example: S14 and S61 are full
 	Headline string `json:"headline"`
 
 	// Info Stands on every answer that has numbers.
@@ -8277,7 +8277,7 @@ type WallToday struct {
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category,omitempty,omitzero"`
 
-	// Headline 30% of traffic is backup
+	// Headline Example: 30% of traffic is backup
 	Headline string `json:"headline"`
 
 	// Info Stands on every answer that has numbers.
@@ -8288,7 +8288,7 @@ type WallToday struct {
 
 // WatchRange WatchRangeInput as stored.
 type WatchRange struct {
-	// Class threat
+	// Class Example: threat
 	Class WatchRangeClass `json:"class"`
 
 	// Confirm Needed for a range inside the enterprise: it is almost always a mistake
@@ -8328,19 +8328,19 @@ type WatchRange struct {
 	Id          int64     `json:"id"`
 	LastContact time.Time `json:"last_contact,omitempty,omitzero"`
 
-	// Number 1401
+	// Number Example: 1401
 	Number int64 `json:"number"`
 
-	// Owner Security desk
+	// Owner Example: Security desk
 	Owner string `json:"owner"`
 
-	// Prefix 203.0.113.200/32
+	// Prefix Example: 203.0.113.200/32
 	Prefix string `json:"prefix"`
 
-	// Reason Ticket 1234
+	// Reason Example: Ticket 1234
 	Reason string `json:"reason"`
 
-	// Revision 3
+	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
 	// Search The job that searches backward
@@ -8357,12 +8357,12 @@ type WatchRange struct {
 	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
 }
 
-// WatchRangeClass threat
+// WatchRangeClass Example: threat
 type WatchRangeClass string
 
 // WatchRangeInput A range to watch or to block.
 type WatchRangeInput struct {
-	// Class threat
+	// Class Example: threat
 	Class WatchRangeInputClass `json:"class"`
 
 	// Confirm Needed for a range inside the enterprise: it is almost always a mistake
@@ -8380,17 +8380,17 @@ type WatchRangeInput struct {
 	// Example: 2027-03-31
 	Expires *string `json:"expires"`
 
-	// Owner Security desk
+	// Owner Example: Security desk
 	Owner string `json:"owner"`
 
-	// Prefix 203.0.113.200/32
+	// Prefix Example: 203.0.113.200/32
 	Prefix string `json:"prefix"`
 
-	// Reason Ticket 1234
+	// Reason Example: Ticket 1234
 	Reason string `json:"reason"`
 }
 
-// WatchRangeInputClass threat
+// WatchRangeInputClass Example: threat
 type WatchRangeInputClass string
 
 // WatchRangeList A page of WatchRange.
@@ -8408,20 +8408,20 @@ type WatchRangeList struct {
 
 // Welcome defines model for Welcome.
 type Welcome struct {
-	// Demo false
+	// Demo Example: false
 	Demo  bool          `json:"demo"`
 	Steps []WelcomeStep `json:"steps"`
 }
 
 // WelcomeStep defines model for WelcomeStep.
 type WelcomeStep struct {
-	// Count 0
+	// Count Example: 0
 	Count int64 `json:"count,omitempty,omitzero"`
 
-	// Detail No range yet. Import a CSV, or connect Infoblox.
+	// Detail Example: No range yet. Import a CSV, or connect Infoblox.
 	Detail string `json:"detail"`
 
-	// Key ranges
+	// Key Example: ranges
 	Key string `json:"key"`
 
 	// Page Where to do it
@@ -8429,14 +8429,14 @@ type WelcomeStep struct {
 	// Example: /admin/addresses
 	Page string `json:"page"`
 
-	// State next
+	// State Example: next
 	State WelcomeStepState `json:"state"`
 
-	// Title Address ranges
+	// Title Example: Address ranges
 	Title string `json:"title"`
 }
 
-// WelcomeStepState next
+// WelcomeStepState Example: next
 type WelcomeStepState string
 
 // Cursor defines model for Cursor.
@@ -8492,7 +8492,6 @@ type ErrorOther = Problem
 
 // ListAccountsParams defines parameters for ListAccounts.
 type ListAccountsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8531,7 +8530,6 @@ type UpdateAccountParams struct {
 
 // ListAlertRulesParams defines parameters for ListAlertRules.
 type ListAlertRulesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8588,7 +8586,6 @@ type ListAlertsParamsState string
 
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
-	// Find Text to look for in names and codes
 	Find   Find   `form:"find,omitempty" json:"find,omitempty,omitzero"`
 	Kind   string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
 	Action string `form:"action,omitempty" json:"action,omitempty,omitzero"`
@@ -8607,7 +8604,6 @@ type ListAuditParams struct {
 
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8652,7 +8648,6 @@ type OrderCategoriesParams struct {
 
 // ListCircuitsParams defines parameters for ListCircuits.
 type ListCircuitsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8700,10 +8695,7 @@ type GetCollectorSeriesParams struct {
 
 // ListConflictsParams defines parameters for ListConflicts.
 type ListConflictsParams struct {
-	// Find Text to look for in names and codes
-	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
-
-	// Accepted false
+	Find     Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 	Accepted bool `form:"accepted,omitempty" json:"accepted,omitempty,omitzero"`
 
 	// Cursor From next of the page before
@@ -8715,7 +8707,6 @@ type ListConflictsParams struct {
 
 // ListDashboardsParams defines parameters for ListDashboards.
 type ListDashboardsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8760,10 +8751,8 @@ type UpdateDashboardParams struct {
 
 // ListDisabledParams defines parameters for ListDisabled.
 type ListDisabledParams struct {
-	Kind string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
-
-	// OlderThanDays 30
-	OlderThanDays int64 `form:"older_than_days,omitempty" json:"older_than_days,omitempty,omitzero"`
+	Kind          string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+	OlderThanDays int64  `form:"older_than_days,omitempty" json:"older_than_days,omitempty,omitzero"`
 }
 
 // ChangeDisabledParams defines parameters for ChangeDisabled.
@@ -8780,7 +8769,6 @@ type ExplainInterfaceParams struct {
 
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8830,7 +8818,6 @@ type ListImportsParams struct {
 
 // ListInterfacesParams defines parameters for ListInterfaces.
 type ListInterfacesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8874,7 +8861,6 @@ type UpdateInterfaceParams struct {
 
 // ListInvestigationsParams defines parameters for ListInvestigations.
 type ListInvestigationsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8925,7 +8911,6 @@ type ListJobsParams struct {
 
 // ListLabelsParams defines parameters for ListLabels.
 type ListLabelsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -8964,7 +8949,6 @@ type UpdateLabelParams struct {
 
 // ListLocationsParams defines parameters for ListLocations.
 type ListLocationsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9006,7 +8990,6 @@ type UpdateLocationParams struct {
 
 // ListOrganizationsParams defines parameters for ListOrganizations.
 type ListOrganizationsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9060,7 +9043,6 @@ type UpdateProviderParams struct {
 
 // ListPublishedServersParams defines parameters for ListPublishedServers.
 type ListPublishedServersParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9139,7 +9121,6 @@ type ListUnknownTrafficParams struct {
 
 // ListRangeEntriesParams defines parameters for ListRangeEntries.
 type ListRangeEntriesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9181,7 +9162,6 @@ type UpdateRangeEntryParams struct {
 
 // ListRangesParams defines parameters for ListRanges.
 type ListRangesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9214,7 +9194,6 @@ type CreateRebuildParams struct {
 
 // ListRegionsParams defines parameters for ListRegions.
 type ListRegionsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9267,7 +9246,6 @@ type ListRouterEventsParams struct {
 
 // ListRoutersParams defines parameters for ListRouters.
 type ListRoutersParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9333,7 +9311,6 @@ type RestoreSettingsParams struct {
 
 // ListSitesParams defines parameters for ListSites.
 type ListSitesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9382,7 +9359,6 @@ type UpdateSiteParams struct {
 
 // ListSnmpCredentialsParams defines parameters for ListSnmpCredentials.
 type ListSnmpCredentialsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9439,7 +9415,6 @@ type UpdateSourceParams struct {
 
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise
@@ -9478,7 +9453,6 @@ type UpdateTagParams struct {
 
 // ListWatchRangesParams defines parameters for ListWatchRanges.
 type ListWatchRangesParams struct {
-	// Find Text to look for in names and codes
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
 	// State on, unless said otherwise

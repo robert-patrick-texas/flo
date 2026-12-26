@@ -335,19 +335,19 @@ components:
           maxItems: 4
           description: One for each column. Empty for the total
         in: {type: number, format: double, nullable: true, description: 'null: no data', example: 412000000}
-        out: {type: number, format: double, nullable: true, description: '98000000'}
-        before_in: {type: number, format: double, nullable: true, description: '371000000'}
-        before_out: {type: number, format: double, nullable: true, description: '97000000'}
+        out: {type: number, format: double, nullable: true, example: 98000000}
+        before_in: {type: number, format: double, nullable: true, example: 371000000}
+        before_out: {type: number, format: double, nullable: true, example: 97000000}
         points_in:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 600
-          description: '[410000000, null, 414000000]'
+          example: [410000000, null, 414000000]
         points_out:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 600
-          description: '[97000000, null, 99000000]'
+          example: [97000000, null, 99000000]
         trend:
           type: array
           items: {type: number, format: double, nullable: true}
@@ -361,7 +361,7 @@ components:
       description: A value of one column.
       properties:
         id: {type: string, description: The value for a Term. "" for a value that is not known, example: '104'}
-        name: {type: string, description: Web browsing}
+        name: {type: string, example: Web browsing}
         detail: {type: string, description: A short second line, example: S14}
         slot: {type: integer, format: int64, description: 'Color of a category, 1 to 8. 0: none', example: 4}
         rest: {type: boolean, description: 'In cross: all values that were cut from this column', example: false}
@@ -379,9 +379,9 @@ components:
       type: object
       description: The highest point of the total.
       properties:
-        at: {type: string, format: date-time, description: '2026-12-26T14:10:00Z'}
-        direction: {type: string, enum: [in, out], description: in}
-        value: {type: number, format: double, description: '19000000000'}
+        at: {type: string, format: date-time, example: '2026-12-26T14:10:00Z'}
+        direction: {type: string, enum: [in, out], example: in}
+        value: {type: number, format: double, example: 19000000000}
       required: [at, direction, value]
 
     FlowQuery:
@@ -414,28 +414,28 @@ components:
       type: object
       description: A record as stored, with names. Times and amounts are as the router sent them.
       properties:
-        start: {type: string, format: date-time, description: '2026-12-26T14:03:12.120Z'}
-        end: {type: string, format: date-time, description: '2026-12-26T14:04:12.118Z'}
-        exported: {type: string, format: date-time, description: '2026-12-26T14:04:13Z'}
-        received: {type: string, format: date-time, description: '2026-12-26T14:04:13.020Z'}
-        stored: {type: string, format: date-time, description: '2026-12-26T14:04:16Z'}
-        clock_shift_ms: {type: integer, format: int64, description: '0'}
+        start: {type: string, format: date-time, example: '2026-12-26T14:03:12.120000Z'}
+        end: {type: string, format: date-time, example: '2026-12-26T14:04:12.118000Z'}
+        exported: {type: string, format: date-time, example: '2026-12-26T14:04:13Z'}
+        received: {type: string, format: date-time, example: '2026-12-26T14:04:13.020000Z'}
+        stored: {type: string, format: date-time, example: '2026-12-26T14:04:16Z'}
+        clock_shift_ms: {type: integer, format: int64, example: 0}
         router: {$ref: '#/components/schemas/Ref'}
-        domain: {type: integer, format: int64, description: '0'}
+        domain: {type: integer, format: int64, example: 0}
         src: {$ref: '#/components/schemas/FlowEnd'}
         dst: {$ref: '#/components/schemas/FlowEnd'}
-        protocol: {type: integer, format: int64, description: '6'}
-        protocol_name: {type: string, description: TCP}
-        tcp_flags: {type: string, description: SAF}
-        dscp: {type: integer, format: int64, description: '0'}
-        vrf: {type: integer, format: int64, description: '0'}
-        next_hop: {type: string, description: 192.0.2.1}
-        bytes: {type: integer, format: int64, description: '48211'}
-        packets: {type: integer, format: int64, description: '61'}
+        protocol: {type: integer, format: int64, example: 6}
+        protocol_name: {type: string, example: TCP}
+        tcp_flags: {type: string, example: SAF}
+        dscp: {type: integer, format: int64, example: 0}
+        vrf: {type: integer, format: int64, example: 0}
+        next_hop: {type: string, example: 192.0.2.1}
+        bytes: {type: integer, format: int64, example: 48211}
+        packets: {type: integer, format: int64, example: 61}
         in_interface: {$ref: '#/components/schemas/Ref'}
         out_interface: {$ref: '#/components/schemas/Ref'}
-        in_role: {type: string, description: hosts}
-        mark: {type: string, enum: [counted, kept, outside], description: counted}
+        in_role: {type: string, example: hosts}
+        mark: {type: string, enum: [counted, kept, outside], example: counted}
         why_mark:
           type: string
           description: Why it counts or not, in words
@@ -445,10 +445,10 @@ components:
           type: string
           description: The rule and its kind of evidence
           example: Port 443 in the category Web browsing
-        initiator: {type: string, enum: [source, destination, unknown], description: source}
+        initiator: {type: string, enum: [source, destination, unknown], example: source}
         tags: {type: array, items: {$ref: '#/components/schemas/Ref'}}
         router_app: {type: string, description: The application that the router named, example: ''}
-        settings_version: {type: integer, format: int64, description: '57'}
+        settings_version: {type: integer, format: int64, example: 57}
       required:
         - start
         - end
@@ -484,18 +484,18 @@ components:
       type: object
       description: ''
       properties:
-        address: {type: string, maxLength: 45, description: 192.0.2.25}
-        port: {type: integer, format: int64, description: '51234'}
+        address: {type: string, maxLength: 45, example: 192.0.2.25}
+        port: {type: integer, format: int64, example: 51234}
         name: {type: string, description: 'From reverse DNS, or ""', example: s01-ws-025.example.com}
         site: {$ref: '#/components/schemas/Ref'}
         range: {$ref: '#/components/schemas/Ref'}
-        scope: {type: string, description: private}
+        scope: {type: string, example: private}
         class:
           type: string
           description: One class, the first that matches. A read-only account never sees threat or watched
           example: internal
         as_number: {type: integer, format: int64, description: '0: none', example: 0}
-        as_name: {type: string, description: '""'}
+        as_name: {type: string, example: ''}
       required: [address, port, name, site, range, scope, class, as_number, as_name]
 
     FlowPage:
@@ -534,21 +534,21 @@ components:
       properties:
         near: {$ref: '#/components/schemas/FlowEnd'}
         far: {$ref: '#/components/schemas/FlowEnd'}
-        protocol: {type: integer, format: int64, description: '6'}
-        protocol_name: {type: string, description: TCP}
+        protocol: {type: integer, format: int64, example: 6}
+        protocol_name: {type: string, example: TCP}
         category: {$ref: '#/components/schemas/Ref'}
-        initiator: {type: string, enum: [near, far, unknown], description: near}
-        start: {type: string, format: date-time, description: '2026-12-26T14:03:12Z'}
-        end: {type: string, format: date-time, description: '2026-12-26T14:09:12Z'}
+        initiator: {type: string, enum: [near, far, unknown], example: near}
+        start: {type: string, format: date-time, example: '2026-12-26T14:03:12Z'}
+        end: {type: string, format: date-time, example: '2026-12-26T14:09:12Z'}
         bytes_in:
           type: integer
           format: int64
           nullable: true
           description: 'null: that direction was not seen'
           example: 912000
-        bytes_out: {type: integer, format: int64, nullable: true, description: '48000'}
-        packets_in: {type: integer, format: int64, nullable: true, description: '800'}
-        packets_out: {type: integer, format: int64, nullable: true, description: '410'}
+        bytes_out: {type: integer, format: int64, nullable: true, example: 48000}
+        packets_in: {type: integer, format: int64, nullable: true, example: 800}
+        packets_out: {type: integer, format: int64, nullable: true, example: 410}
         seen_by:
           type: array
           items: {$ref: '#/components/schemas/SeenBy'}
@@ -575,13 +575,13 @@ components:
       properties:
         router: {$ref: '#/components/schemas/Ref'}
         site: {$ref: '#/components/schemas/Ref'}
-        direction: {type: string, enum: [in, out], description: in}
-        mark: {type: string, enum: [counted, kept, outside], description: counted}
+        direction: {type: string, enum: [in, out], example: in}
+        mark: {type: string, enum: [counted, kept, outside], example: counted}
         in_interface: {$ref: '#/components/schemas/Ref'}
         out_interface: {$ref: '#/components/schemas/Ref'}
-        bytes: {type: integer, format: int64, description: '912000'}
-        packets: {type: integer, format: int64, description: '800'}
-        records: {type: integer, format: int64, description: '6'}
+        bytes: {type: integer, format: int64, example: 912000}
+        packets: {type: integer, format: int64, example: 800}
+        records: {type: integer, format: int64, example: 6}
       required: [router, site, direction, mark, in_interface, out_interface, bytes, packets, records]
 
     ConversationPage:
@@ -631,8 +631,8 @@ components:
       type: object
       description: ''
       properties:
-        field: {type: string, description: site}
-        label: {type: string, description: Site S14 Georgia}
+        field: {type: string, example: site}
+        label: {type: string, example: Site S14 Georgia}
         restricted: {type: boolean, description: It names a watched or threat range, example: false}
       required: [field, label]
 
@@ -641,8 +641,8 @@ components:
       description: ''
       properties:
         start: {type: integer, format: int64, description: 'Place in the text, from 0', example: 4}
-        end: {type: integer, format: int64, description: '8'}
-        message: {type: string, description: 'There is no site S1O. Did you mean S10?'}
+        end: {type: integer, format: int64, example: 8}
+        message: {type: string, example: 'There is no site S1O. Did you mean S10?'}
       required: [start, end, message]
 
     Suggestions:
@@ -664,17 +664,17 @@ components:
       type: object
       description: What an address is, and which source says so.
       properties:
-        address: {type: string, maxLength: 45, description: 192.0.2.73}
-        name: {type: string, description: s01-ph-073.example.com}
+        address: {type: string, maxLength: 45, example: 192.0.2.73}
+        name: {type: string, example: s01-ph-073.example.com}
         site: {$ref: '#/components/schemas/Ref'}
         range: {$ref: '#/components/schemas/Ref'}
-        scope: {type: string, description: private}
-        class: {type: string, description: internal}
+        scope: {type: string, example: private}
+        class: {type: string, example: internal}
         organization: {$ref: '#/components/schemas/Ref'}
         label: {$ref: '#/components/schemas/Ref'}
         provider: {$ref: '#/components/schemas/Ref'}
-        as_number: {type: integer, format: int64, description: '0'}
-        as_name: {type: string, description: '""'}
+        as_number: {type: integer, format: int64, example: 0}
+        as_name: {type: string, example: ''}
         groups: {type: array, items: {$ref: '#/components/schemas/Ref'}, description: Traffic groups that hold it}
         facts:
           type: array
@@ -695,12 +695,12 @@ components:
       type: object
       description: ''
       properties:
-        field: {type: string, description: site}
-        value: {type: string, description: S01}
-        prefix: {type: string, description: 192.0.2.0/24}
-        source: {type: string, description: Infoblox}
-        won: {type: boolean, description: 'true'}
-        why: {type: string, description: The smallest range with a site}
+        field: {type: string, example: site}
+        value: {type: string, example: S01}
+        prefix: {type: string, example: 192.0.2.0/24}
+        source: {type: string, example: Infoblox}
+        won: {type: boolean, example: true}
+        why: {type: string, example: The smallest range with a site}
       required: [field, value, prefix, source, won, why]
 
     InterfaceExplained:
@@ -709,9 +709,9 @@ components:
       properties:
         interface: {$ref: '#/components/schemas/Ref'}
         router: {$ref: '#/components/schemas/Ref'}
-        at: {type: string, format: date-time, description: '2026-12-26T10:05:00Z'}
+        at: {type: string, format: date-time, example: '2026-12-26T10:05:00Z'}
         index: {type: integer, format: int64, description: The index at that time, example: 3}
-        role: {type: string, description: hosts}
+        role: {type: string, example: hosts}
         counts:
           type: string
           description: In words
@@ -742,14 +742,14 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '7'}
-        state: {type: string, enum: [waiting, running, done, failed], description: done}
+        id: {type: integer, format: int64, example: 7}
+        state: {type: string, enum: [waiting, running, done, failed], example: done}
         progress: {type: number, format: double, description: 0 to 1, example: 1}
-        file_name: {type: string, description: flo-flows-2026-12-26.csv}
-        rows: {type: integer, format: int64, description: '1200000'}
-        bytes: {type: integer, format: int64, description: '210000000'}
+        file_name: {type: string, example: flo-flows-2026-12-26.csv}
+        rows: {type: integer, format: int64, example: 1200000}
+        bytes: {type: integer, format: int64, example: 210000000}
         error: {type: string, description: Why it failed}
-        expires_at: {type: string, format: date-time, description: '2026-12-27T15:00:00Z'}
+        expires_at: {type: string, format: date-time, example: '2026-12-27T15:00:00Z'}
       required: [id, state, progress, file_name, rows, bytes, expires_at]
 
     ShareInput:
@@ -769,14 +769,14 @@ components:
       type: object
       description: ''
       properties:
-        code: {type: string, description: k7m2p9}
-        url: {type: string, description: /s/k7m2p9}
-        page: {type: string, description: /explore}
+        code: {type: string, example: k7m2p9}
+        url: {type: string, example: /s/k7m2p9}
+        page: {type: string, example: /explore}
         focus: {$ref: '#/components/schemas/Focus'}
-        exact: {type: boolean, description: 'true'}
+        exact: {type: boolean, example: true}
         options: {type: object, additionalProperties: true}
-        by: {type: string, description: Example Admin}
-        at: {type: string, format: date-time, description: '2026-12-26T15:00:00Z'}
+        by: {type: string, example: Example Admin}
+        at: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
         changed:
           type: array
           items: {$ref: '#/components/schemas/Ref'}

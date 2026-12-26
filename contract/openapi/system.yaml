@@ -69,8 +69,8 @@ components:
       type: object
       description: ''
       properties:
-        version: {type: string, description: 0.1.0}
-        commit: {type: string, description: 1a2b3c4}
+        version: {type: string, example: 0.1.0}
+        commit: {type: string, example: 1a2b3c4}
         time_zone: {type: string, description: The zone of every page, example: America/New_York}
         demo: {type: boolean, description: flo shows the demo network, example: false}
       required: [version, commit, time_zone, demo]
@@ -95,10 +95,10 @@ components:
           format: date-time
           description: The newest data that can be searched
           example: '2026-12-26T14:59:00Z'
-        age_seconds: {type: integer, format: int64, description: '42'}
+        age_seconds: {type: integer, format: int64, example: 42}
         records_per_second: {type: number, format: double, description: Mean of the last full minute, example: 8120}
-        routers_reporting: {type: integer, format: int64, description: '143'}
-        routers_expected: {type: integer, format: int64, description: '144'}
+        routers_reporting: {type: integer, format: int64, example: 143}
+        routers_expected: {type: integer, format: int64, example: 144}
         coverage_hour:
           type: number
           format: double
@@ -114,7 +114,7 @@ components:
           description: 'Days until the flow disk is full. null: it does not grow'
           example: 41
         alerts_open: {type: integer, format: int64, description: Only those that your role may see, example: 2}
-        senders_waiting: {type: integer, format: int64, description: '1'}
+        senders_waiting: {type: integer, format: int64, example: 1}
         faults:
           type: array
           items: {type: string}

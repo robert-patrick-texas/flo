@@ -121,11 +121,11 @@ components:
       description: ''
       properties:
         id: {type: string, maxLength: 40, description: Fixed within the dashboard, example: p1}
-        title: {type: string, maxLength: 120, description: Traffic by application}
+        title: {type: string, maxLength: 120, example: Traffic by application}
         visual:
           type: string
           enum: [line, area, bars, table, number, heatmap, waffle, sankey, matrix, graph, scatter, map, slider, text]
-          description: area
+          example: area
         query: {$ref: '#/components/schemas/Query'}
         own_focus:
           type: boolean
@@ -163,8 +163,8 @@ components:
       type: object
       description: A set of panels. It is personal until it is shared. Operators change their own and shared ones.
       properties:
-        name: {type: string, maxLength: 120, description: Site traffic}
-        shared: {type: boolean, description: 'true'}
+        name: {type: string, maxLength: 120, example: Site traffic}
+        shared: {type: boolean, example: true}
         content: {$ref: '#/components/schemas/DashboardContent'}
         enabled:
           type: boolean
@@ -179,12 +179,12 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            owner: {type: string, description: Example Operator}
-            mine: {type: boolean, description: 'true'}
+            revision: {type: integer, format: int64, example: 3}
+            owner: {type: string, example: Example Operator}
+            mine: {type: boolean, example: true}
             builtin: {type: boolean, description: 'It comes with flo: copy it to change it', example: false}
             key: {type: string, description: Fixed word of a built-in one, example: network-today}
-            opened_at: {type: string, format: date-time, description: '2026-12-26T13:00:00Z'}
+            opened_at: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
           required: [revision, owner, mine, builtin]
 
     DashboardList:
@@ -200,9 +200,9 @@ components:
       type: object
       description: ''
       properties:
-        key: {type: string, description: site}
-        name: {type: string, description: One site}
-        note: {type: string, description: What fills the circuits of a site}
+        key: {type: string, example: site}
+        name: {type: string, example: One site}
+        note: {type: string, example: What fills the circuits of a site}
         content: {$ref: '#/components/schemas/DashboardContent'}
       required: [key, name, note, content]
 

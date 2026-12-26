@@ -1,0 +1,94 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func dir(t *testing.T, files map[string]string) string {
+	t.Helper()
+	d := t.TempDir()
+	if err := os.Mkdir(filepath.Join(d, "conf.d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(d, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return d
+}
+
+func TestDefaults(t *testing.T) {
+	c, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Size("collector.receive_buffer") != 128<<20 || c.Duration("auth.lifetime") != 12*time.Hour || c.Zone().String() != "America/New_York" ||
+		len(c.List("collector.listen")) != 2 || !c.Bool("worker.reverse_dns") || c.Int("retention.flow_days") != 10 {
+		t.Error("a default has another value than options.toml")
+	}
+	for _, o := range Options() {
+		if o.Description == "" || o.Since == "" || (o.Reload != "live" && o.Reload != "restart") {
+			t.Errorf("%s needs a description, since, and reload", o.Key)
+		}
+	}
+}
+
+func TestALaterFileWins(t *testing.T) {
+	d := dir(t, map[string]string{
+		"config.toml":      "[retention]\nflow_days = 15\nhour_days = 100\n",
+		"conf.d/10-a.toml": "retention.flow_days = 20\n",
+		"conf.d/20-b.toml": "[retention]\n# a comment\nflow_days = 30\n",
+	})
+	c, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Int("retention.flow_days") != 30 || c.Int("retention.hour_days") != 100 {
+		t.Errorf("got %d and %d", c.Int("retention.flow_days"), c.Int("retention.hour_days"))
+	}
+	if want := filepath.Join(d, "conf.d/20-b.toml") + ":3"; c.From("retention.flow_days") != want {
+		t.Errorf("from %s, want %s", c.From("retention.flow_days"), want)
+	}
+}
+
+func TestAMistakeNamesTheFileAndTheLine(t *testing.T) {
+	for _, c := range []struct{ text, want string }{
+		{"[retention]\n\nflow_days = 0\n", "config.toml:3: retention.flow_days must be at least 1"},
+		{"[retention]\nflow_days = \"10\"\n", ":2: retention.flow_days must be a whole number"},
+		{"[retention]\nflow_day = 10\n", ":2: retention.flow_day is not an option"},
+		{"[collector]\nflow_days = 10\n", "Did you mean retention.flow_days?"},
+		{"[time]\nzone = \"Mars/Base\"\n", ":2: time.zone \"Mars/Base\" must be the name of a time zone"},
+		{"[node]\nrole = \"king\"\n", ":2: node.role must be one of: primary, backup"},
+		{"[collector]\nlisten = [\n \"[::]:2055\",\n \"port 4739\"]\n", ":2: collector.listen \"port 4739\" must be an address and a port"},
+		{"[spool]\nmax_size = \"lots\"\n", ":2: spool.max_size must be a size"},
+		{"[spool\n", ":1: is not TOML"},
+		{"[api]\nlisten = \"\"\n", ":2: api.listen must not be empty"},
+	} {
+		_, err := Load(dir(t, map[string]string{"config.toml": c.text}))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q gave %v, want %q", c.text, err, c.want)
+		}
+	}
+}
+
+func TestAllMistakesShowAtOnce(t *testing.T) {
+	_, err := Load(dir(t, map[string]string{"config.toml": "[retention]\nflow_days = 0\n[log]\nlevel = \"loud\"\n"}))
+	if err == nil || !strings.Contains(err.Error(), "flow_days") || !strings.Contains(err.Error(), "log.level") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestThePageIsNew(t *testing.T) {
+	page, err := os.ReadFile("../../docs/operations/configuration.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(page) != Markdown() {
+		t.Error("docs/operations/configuration.md is old: run make config-docs")
+	}
+}

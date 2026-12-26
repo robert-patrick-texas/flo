@@ -18,17 +18,17 @@ components:
       description: ''
       properties:
         steps: {type: array, items: {$ref: '#/components/schemas/WelcomeStep'}, maxItems: 20}
-        demo: {type: boolean, description: 'false'}
+        demo: {type: boolean, example: false}
       required: [steps, demo]
 
     WelcomeStep:
       type: object
       description: ''
       properties:
-        key: {type: string, description: ranges}
-        title: {type: string, description: Address ranges}
-        state: {type: string, enum: [done, next, later, problem], description: next}
-        detail: {type: string, description: 'No range yet. Import a CSV, or connect Infoblox.'}
+        key: {type: string, example: ranges}
+        title: {type: string, example: Address ranges}
+        state: {type: string, enum: [done, next, later, problem], example: next}
+        detail: {type: string, example: 'No range yet. Import a CSV, or connect Infoblox.'}
         page: {type: string, description: Where to do it, example: /admin/addresses}
-        count: {type: integer, format: int64, description: '0'}
+        count: {type: integer, format: int64, example: 0}
       required: [key, title, state, detail, page]

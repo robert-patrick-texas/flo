@@ -619,19 +619,19 @@ components:
           type: array
           items: {type: integer, format: int64, minimum: 0, maximum: 63}
           maxItems: 64
-          description: '[46, 34, 24]'
+          example: [46, 34, 24]
         protocols:
           type: array
           items: {type: integer, format: int64, minimum: 0, maximum: 255}
           maxItems: 20
-          description: '[17]'
+          example: [17]
         ports:
           type: array
           items: {type: string, maxLength: 11}
           maxItems: 50
           description: Single ports and ranges
           example: [3478-3481]
-        prefixes: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000, description: '["192.0.2.0/25"]'}
+        prefixes: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000, example: [192.0.2.0/25]}
         labels: {type: array, items: {type: integer, format: int64}, maxItems: 50, description: Label IDs}
         providers:
           type: array
@@ -656,7 +656,7 @@ components:
       type: object
       description: ''
       properties:
-        name: {type: string, maxLength: 80, description: Contractors}
+        name: {type: string, maxLength: 80, example: Contractors}
         note: {type: string, maxLength: 1000}
         ranges:
           type: array
@@ -677,9 +677,9 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
             slug: {type: string, description: 'In a search: label:contractors', example: contractors}
-            bytes_day: {type: number, format: double, description: '1234567890'}
+            bytes_day: {type: number, format: double, example: 1234567890}
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
           required: [revision, slug, bytes_day, used_by]
 
@@ -718,7 +718,7 @@ components:
         A filter on the far end of a conversation. Internet and Internet other are worked out from
         the others and cannot be changed.
       properties:
-        name: {type: string, maxLength: 80, description: Internet business}
+        name: {type: string, maxLength: 80, example: Internet business}
         note: {type: string, maxLength: 1000}
         includes: {$ref: '#/components/schemas/GroupMembers'}
         excludes: {$ref: '#/components/schemas/GroupMembers'}
@@ -735,8 +735,8 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            slug: {type: string, description: internet-business}
+            revision: {type: integer, format: int64, example: 3}
+            slug: {type: string, example: internet-business}
             builtin: {type: boolean, description: It cannot be deleted, example: true}
             rest: {type: boolean, description: Everything that the groups in excludes do not hold, example: false}
             share_day:
@@ -760,7 +760,7 @@ components:
       type: object
       description: What the traffic is. The rules are tried in the order of the list, and the first match wins.
       properties:
-        name: {type: string, maxLength: 80, description: Voice and video}
+        name: {type: string, maxLength: 80, example: Voice and video}
         note: {type: string, maxLength: 1000}
         slot:
           type: integer
@@ -787,12 +787,12 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            slug: {type: string, description: voice-and-video}
+            revision: {type: integer, format: int64, example: 3}
+            slug: {type: string, example: voice-and-video}
             place: {type: integer, format: int64, description: 'Its place in the order, from 1', example: 1}
             shipped: {type: boolean, description: It comes with flo, example: true}
             changed: {type: boolean, description: Its rules differ from the shipped ones, example: false}
-            share_day: {type: number, format: double, description: '0.12'}
+            share_day: {type: number, format: double, example: 0.12}
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
           required: [revision, slug, place, shipped, changed, share_day, used_by]
 
@@ -821,7 +821,7 @@ components:
       type: object
       description: A mark that rules write on a flow when it arrives.
       properties:
-        name: {type: string, maxLength: 80, description: Teams unmarked}
+        name: {type: string, maxLength: 80, example: Teams unmarked}
         note: {type: string, maxLength: 1000}
         rules: {type: array, items: {$ref: '#/components/schemas/RuleTests'}, maxItems: 100}
         from: {type: string, format: date-time, description: Marks nothing before}
@@ -839,8 +839,8 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            slug: {type: string, description: teams-unmarked}
+            revision: {type: integer, format: int64, example: 3}
+            slug: {type: string, example: teams-unmarked}
             flows_day: {type: integer, format: int64, description: Flows marked in the past day, example: 1200}
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
           required: [revision, slug, flows_day, used_by]
@@ -858,8 +858,8 @@ components:
       type: object
       description: ''
       properties:
-        code: {type: string, maxLength: 64, description: ops-field}
-        name: {type: string, maxLength: 120, description: Field operations}
+        code: {type: string, maxLength: 64, example: ops-field}
+        name: {type: string, maxLength: 120, example: Field operations}
         parent_id:
           type: integer
           format: int64
@@ -879,11 +879,11 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
             parent: {$ref: '#/components/schemas/Ref'}
-            ranges: {type: integer, format: int64, description: '14'}
-            bytes_day: {type: number, format: double, description: '81234567890'}
-            share_day: {type: number, format: double, description: '0.21'}
+            ranges: {type: integer, format: int64, example: 14}
+            bytes_day: {type: number, format: double, example: 81234567890}
+            share_day: {type: number, format: double, example: 0.21}
           required: [revision, ranges, bytes_day, share_day]
 
     OrganizationList:
@@ -899,7 +899,7 @@ components:
       type: object
       description: ''
       properties:
-        ranges: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000, description: '["192.0.2.0/25"]'}
+        ranges: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000, example: [192.0.2.0/25]}
         organization_id: {type: integer, format: int64, nullable: true, description: 'null: none', example: 101}
       required: [ranges, organization_id]
 
@@ -907,17 +907,17 @@ components:
       type: object
       description: A published address list. All its ranges share one number in flow records.
       properties:
-        id: {type: integer, format: int64, description: '101'}
-        number: {type: integer, format: int64, description: '1300'}
-        name: {type: string, description: Microsoft 365}
-        slug: {type: string, description: microsoft-365}
-        prefixes: {type: integer, format: int64, description: '84'}
+        id: {type: integer, format: int64, example: 101}
+        number: {type: integer, format: int64, example: 1300}
+        name: {type: string, example: Microsoft 365}
+        slug: {type: string, example: microsoft-365}
+        prefixes: {type: integer, format: int64, example: 84}
         added: {type: array, items: {type: string}, maxItems: 1000, description: Added here}
         left_out: {type: array, items: {type: string}, maxItems: 1000, description: Left out here}
-        fetched_at: {type: string, format: date-time, description: '2026-12-26T02:00:00Z'}
+        fetched_at: {type: string, format: date-time, example: '2026-12-26T02:00:00Z'}
         source: {$ref: '#/components/schemas/Ref'}
-        revision: {type: integer, format: int64, description: '3'}
-        bytes_day: {type: number, format: double, description: '1234567890'}
+        revision: {type: integer, format: int64, example: 3}
+        bytes_day: {type: number, format: double, example: 1234567890}
       required: [id, number, name, slug, prefixes, added, left_out, revision, bytes_day]
 
     ProviderList:
@@ -941,9 +941,9 @@ components:
       type: object
       description: One earlier version. PUT its content to restore it.
       properties:
-        revision: {type: integer, format: int64, description: '2'}
-        at: {type: string, format: date-time, description: '2026-12-20T14:00:00Z'}
-        by: {type: string, description: Example Operator}
+        revision: {type: integer, format: int64, example: 2}
+        at: {type: string, format: date-time, example: '2026-12-20T14:00:00Z'}
+        by: {type: string, example: Example Operator}
         content:
           type: object
           additionalProperties: true
@@ -963,14 +963,14 @@ components:
       type: object
       description: 'Correct stored flows. Raw fields never change. Command line only: the web has no page for it.'
       properties:
-        kind: {type: string, enum: [category, tag, tag-add, tag-remove, role, range], description: tag}
+        kind: {type: string, enum: [category, tag, tag-add, tag-remove, role, range], example: tag}
         id:
           type: integer
           format: int64
           description: 'Tag, interface or range. Without it: all categories'
           example: 101
         match: {type: string, maxLength: 500, description: 'For tag-add: a search', example: 'site:S01 port:445'}
-        from: {type: string, format: date-time, description: '2026-12-14T00:00:00Z'}
-        to: {type: string, format: date-time, description: '2026-12-15T00:00:00Z'}
+        from: {type: string, format: date-time, example: '2026-12-14T00:00:00Z'}
+        to: {type: string, format: date-time, example: '2026-12-15T00:00:00Z'}
         reason: {type: string, maxLength: 500, description: 'Needed, unless dry_run', example: Case 1234}
       required: [kind, from, to]

@@ -79,7 +79,7 @@ components:
       type: object
       description: ''
       properties:
-        sign_in: {type: string, maxLength: 64, description: example-admin}
+        sign_in: {type: string, maxLength: 64, example: example-admin}
         password: {type: string, maxLength: 256, description: A password of 15 characters or more}
       required: [sign_in, password]
 
@@ -87,22 +87,22 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '100'}
-        sign_in: {type: string, description: example-admin}
-        name: {type: string, description: Example Admin}
+        id: {type: integer, format: int64, example: 100}
+        sign_in: {type: string, example: example-admin}
+        name: {type: string, example: Example Admin}
         role: {$ref: '#/components/schemas/AccountRole'}
         display: {type: boolean, description: true for a wall screen, example: false}
         dashboard_id: {type: integer, format: int64, description: The one dashboard of a display token}
         must_change: {type: boolean, description: The password must be changed before anything else, example: false}
         csrf_token: {type: string, description: Send it as X-CSRF-Token with every change, example: made-up-token}
-        expires_at: {type: string, format: date-time, description: '2026-12-26T23:00:00Z'}
+        expires_at: {type: string, format: date-time, example: '2026-12-26T23:00:00Z'}
       required: [id, sign_in, name, role, display, must_change, csrf_token, expires_at]
 
     PasswordChange:
       type: object
       description: ''
       properties:
-        old: {type: string, maxLength: 256, description: the old password}
+        old: {type: string, maxLength: 256, example: the old password}
         new:
           type: string
           maxLength: 256

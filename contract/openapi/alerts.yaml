@@ -241,13 +241,13 @@ components:
       type: object
       description: ''
       properties:
-        name: {type: string, maxLength: 120, description: Circuit nearly full}
+        name: {type: string, maxLength: 120, example: Circuit nearly full}
         kind:
           type: string
           enum: [traffic, unusual, circuit, router, contact, fan-out]
           description: contact is about watched and threat ranges
           example: circuit
-        severity: {type: string, enum: [warning, critical], description: warning}
+        severity: {type: string, enum: [warning, critical], example: warning}
         content: {$ref: '#/components/schemas/RuleContent'}
         enabled:
           type: boolean
@@ -262,10 +262,10 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            in_words: {type: string, description: When a circuit is over 90% of its rate for 5 minutes}
-            restricted: {type: boolean, description: 'false'}
-            open: {type: integer, format: int64, description: '1'}
+            revision: {type: integer, format: int64, example: 3}
+            in_words: {type: string, example: When a circuit is over 90% of its rate for 5 minutes}
+            restricted: {type: boolean, example: false}
+            open: {type: integer, format: int64, example: 1}
             opened_week:
               type: integer
               format: int64
@@ -286,24 +286,24 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '81'}
+        id: {type: integer, format: int64, example: 81}
         rule: {$ref: '#/components/schemas/Ref'}
-        kind: {type: string, description: circuit}
-        severity: {type: string, enum: [warning, critical], description: warning}
-        state: {type: string, enum: [open, closed], description: open}
-        title: {type: string, description: 'S14 main is 96% full, inbound'}
-        why: {type: string, description: 963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.}
+        kind: {type: string, example: circuit}
+        severity: {type: string, enum: [warning, critical], example: warning}
+        state: {type: string, enum: [open, closed], example: open}
+        title: {type: string, example: 'S14 main is 96% full, inbound'}
+        why: {type: string, example: 963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.}
         about: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
         focus: {$ref: '#/components/schemas/Focus'}
         page: {type: string, description: Where to look, example: /explore}
-        opened_at: {type: string, format: date-time, description: '2026-12-26T14:50:00Z'}
-        last_at: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
+        opened_at: {type: string, format: date-time, example: '2026-12-26T14:50:00Z'}
+        last_at: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
         closed_at: {type: string, format: date-time}
-        value: {type: number, format: double, description: '963000000'}
-        limit: {type: number, format: double, description: '900000000'}
-        seen_by: {type: string, description: Example Operator}
+        value: {type: number, format: double, example: 963000000}
+        limit: {type: number, format: double, example: 900000000}
+        seen_by: {type: string, example: Example Operator}
         seen_at: {type: string, format: date-time}
-        restricted: {type: boolean, description: 'false'}
+        restricted: {type: boolean, example: false}
       required: [id, rule, kind, severity, state, title, why, about, focus, page, opened_at, last_at, restricted]
 
     AlertList:
@@ -319,11 +319,11 @@ components:
       type: object
       description: Where alerts go. Off until an admin turns it on.
       properties:
-        webhook_enabled: {type: boolean, description: 'false'}
-        webhook_url: {type: string, maxLength: 500, description: 'https://chat.example.com/hook'}
+        webhook_enabled: {type: boolean, example: false}
+        webhook_url: {type: string, maxLength: 500, example: 'https://chat.example.com/hook'}
         webhook_secret: {type: string, maxLength: 200, description: Write only. Signs each message (HMAC-SHA256)}
-        has_webhook_secret: {type: boolean, description: 'false'}
-        syslog_enabled: {type: boolean, description: 'false'}
+        has_webhook_secret: {type: boolean, example: false}
+        syslog_enabled: {type: boolean, example: false}
         syslog_address:
           type: string
           maxLength: 200

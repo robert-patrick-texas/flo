@@ -109,15 +109,15 @@ components:
       type: object
       description: 'A chart as it was: its question with fixed times, and its answer then.'
       properties:
-        id: {type: string, maxLength: 40, description: n1}
-        title: {type: string, maxLength: 200, description: Traffic of S14 by application}
-        page: {type: string, maxLength: 200, description: /explore}
-        visual: {type: string, maxLength: 20, description: area}
+        id: {type: string, maxLength: 40, example: n1}
+        title: {type: string, maxLength: 200, example: Traffic of S14 by application}
+        page: {type: string, maxLength: 200, example: /explore}
+        visual: {type: string, maxLength: 20, example: area}
         query: {$ref: '#/components/schemas/Query'}
         answer: {$ref: '#/components/schemas/Answer'}
-        note: {type: string, maxLength: 10000, description: 'Backup began at 10:00.'}
-        at: {type: string, format: date-time, description: '2026-12-26T15:00:00Z'}
-        by: {type: string, maxLength: 120, description: Example Operator}
+        note: {type: string, maxLength: 10000, example: 'Backup began at 10:00.'}
+        at: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
+        by: {type: string, maxLength: 120, example: Example Operator}
       required: [id, title, page, visual, query, at, by]
 
     InvestigationInput:
@@ -126,9 +126,9 @@ components:
         All of them are seen by everyone who signs in. A pin about a watched or threat range is
         hidden from read-only accounts.
       properties:
-        title: {type: string, maxLength: 200, description: S14 slow on Friday}
-        ticket: {type: string, maxLength: 100, description: INC-1234}
-        note: {type: string, maxLength: 20000, description: What happened}
+        title: {type: string, maxLength: 200, example: S14 slow on Friday}
+        ticket: {type: string, maxLength: 100, example: INC-1234}
+        note: {type: string, maxLength: 20000, example: What happened}
         open: {type: boolean, description: 'false: closed', example: true}
         pins: {type: array, items: {$ref: '#/components/schemas/Pin'}, maxItems: 100}
       required: [title, open, pins]
@@ -140,8 +140,8 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            owner: {type: string, description: Example Operator}
+            revision: {type: integer, format: int64, example: 3}
+            owner: {type: string, example: Example Operator}
             hidden_pins: {type: integer, format: int64, description: Pins that your role may not see, example: 0}
             expired_pins:
               type: integer

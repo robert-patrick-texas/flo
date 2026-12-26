@@ -493,9 +493,9 @@ components:
       type: object
       description: A router that may send flows. Its sending address belongs to it alone.
       properties:
-        name: {type: string, maxLength: 120, description: s01-wan-r01}
+        name: {type: string, maxLength: 120, example: s01-wan-r01}
         address: {type: string, maxLength: 45, description: The address that it sends from, example: 192.0.2.1}
-        site_id: {type: integer, format: int64, description: '101'}
+        site_id: {type: integer, format: int64, example: 101}
         location_id: {type: integer, format: int64, nullable: true}
         position:
           type: string
@@ -507,7 +507,7 @@ components:
           enum: [vakr, snmp, router, csv]
           description: 'Who names its interfaces (P-06). router: the table that it sends with its flows'
           example: router
-        snmp_address: {type: string, maxLength: 45, description: 'Where to ask. Without it: the sending address'}
+        snmp_address: {type: string, maxLength: 45, example: 'Where to ask. Without it: the sending address'}
         snmp_credential_id: {type: integer, format: int64, nullable: true, description: Needed for snmp}
         note: {type: string, maxLength: 2000}
         enabled:
@@ -523,13 +523,13 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
             site: {$ref: '#/components/schemas/Ref'}
-            source: {type: string, description: flo}
+            source: {type: string, example: flo}
             health: {$ref: '#/components/schemas/RouterHealth'}
-            interfaces: {type: integer, format: int64, description: '6'}
+            interfaces: {type: integer, format: int64, example: 6}
             without_role: {type: integer, format: int64, description: Interfaces whose role nobody set, example: 1}
-            discovered_at: {type: string, format: date-time, description: '2026-12-26T02:10:00Z'}
+            discovered_at: {type: string, format: date-time, example: '2026-12-26T02:10:00Z'}
             discover_error: {type: string, description: 'Why the last discovery failed, and what to do'}
           required: [revision, site, source, health, interfaces, without_role]
 
@@ -546,7 +546,7 @@ components:
       type: object
       description: ''
       properties:
-        state: {type: string, enum: [reporting, silent, never], description: reporting}
+        state: {type: string, enum: [reporting, silent, never], example: reporting}
         last:
           type: string
           format: date-time
@@ -557,7 +557,7 @@ components:
         average: {type: number, format: double, description: Past day, example: 61}
         low: {type: number, format: double, description: Lowest full minute of the past day, example: 12}
         peak: {type: number, format: double, description: Highest 10 seconds of the past day, example: 410}
-        peak_at: {type: string, format: date-time, description: '2026-12-26T14:10:00Z'}
+        peak_at: {type: string, format: date-time, example: '2026-12-26T14:10:00Z'}
         lost:
           type: number
           format: double
@@ -585,12 +585,12 @@ components:
       type: object
       description: ''
       properties:
-        domain: {type: integer, format: int64, description: '0'}
-        format: {type: string, enum: [netflow-v9, ipfix], description: netflow-v9}
-        first: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
-        last: {type: string, format: date-time, description: '2026-12-26T14:59:40Z'}
-        packets_per_second: {type: number, format: double, description: '4.2'}
-        records_per_second: {type: number, format: double, description: '82'}
+        domain: {type: integer, format: int64, example: 0}
+        format: {type: string, enum: [netflow-v9, ipfix], example: netflow-v9}
+        first: {type: string, format: date-time, example: '2026-12-01T00:00:00Z'}
+        last: {type: string, format: date-time, example: '2026-12-26T14:59:40Z'}
+        packets_per_second: {type: number, format: double, example: 4.2}
+        records_per_second: {type: number, format: double, example: 82}
         templates: {type: array, items: {$ref: '#/components/schemas/TemplateReport'}, maxItems: 100}
         unknown:
           type: array
@@ -615,7 +615,7 @@ components:
           nullable: true
           description: Active timeout, as seen
           example: 60
-        idle_seconds: {type: number, format: double, nullable: true, description: '15'}
+        idle_seconds: {type: number, format: double, nullable: true, example: 15}
         template_seconds:
           type: number
           format: double
@@ -650,22 +650,22 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '256'}
-        since: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
-        fields: {type: array, items: {type: string}, maxItems: 200, description: '["IPV4_SRC_ADDR", "IPV4_DST_ADDR"]'}
+        id: {type: integer, format: int64, example: 256}
+        since: {type: string, format: date-time, example: '2026-12-01T00:00:00Z'}
+        fields: {type: array, items: {type: string}, maxItems: 200, example: [IPV4_SRC_ADDR, IPV4_DST_ADDR]}
       required: [id, since, fields]
 
     RouterEvent:
       type: object
       description: ''
       properties:
-        at: {type: string, format: date-time, description: '2026-12-20T02:00:00Z'}
+        at: {type: string, format: date-time, example: '2026-12-20T02:00:00Z'}
         router: {$ref: '#/components/schemas/Ref'}
         kind:
           type: string
           enum: [template-changed, restarted, silent, back, sampled, egress-metering, clock, unknown-interface]
-          description: restarted
-        detail: {type: string, description: The router restarted. Its interface numbers may have changed.}
+          example: restarted
+        detail: {type: string, example: The router restarted. Its interface numbers may have changed.}
       required: [at, router, kind, detail]
 
     RouterEventList:
@@ -700,13 +700,13 @@ components:
       type: object
       description: An address that sends and is not registered. flo counts its packets and drops them.
       properties:
-        address: {type: string, maxLength: 45, description: 192.0.2.77}
-        domain: {type: integer, format: int64, description: '0'}
-        format: {type: string, enum: [netflow-v9, ipfix], description: ipfix}
-        first: {type: string, format: date-time, description: '2026-12-26T13:00:00Z'}
-        last: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
-        packets_per_second: {type: number, format: double, description: '3.1'}
-        ignored: {type: boolean, description: 'false'}
+        address: {type: string, maxLength: 45, example: 192.0.2.77}
+        domain: {type: integer, format: int64, example: 0}
+        format: {type: string, enum: [netflow-v9, ipfix], example: ipfix}
+        first: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
+        last: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
+        packets_per_second: {type: number, format: double, example: 3.1}
+        ignored: {type: boolean, example: false}
         propose:
           allOf: [{$ref: '#/components/schemas/Ref'}]
           description: A router of hirdir or vakr with this address
@@ -728,17 +728,17 @@ components:
       type: object
       description: ''
       properties:
-        address: {type: string, maxLength: 45, description: 192.0.2.77}
-        name: {type: string, maxLength: 120, description: s02-wan-r01}
-        site_id: {type: integer, format: int64, description: '102'}
-        position: {type: string, maxLength: 32, description: site-edge}
+        address: {type: string, maxLength: 45, example: 192.0.2.77}
+        name: {type: string, maxLength: 120, example: s02-wan-r01}
+        site_id: {type: integer, format: int64, example: 102}
+        position: {type: string, maxLength: 32, example: site-edge}
       required: [address, name, site_id]
 
     SenderAddress:
       type: object
       description: ''
       properties:
-        address: {type: string, maxLength: 45, description: 192.0.2.77}
+        address: {type: string, maxLength: 45, example: 192.0.2.77}
         ignored: {type: boolean, description: false takes it back into the list, example: true}
       required: [address, ignored]
 
@@ -755,8 +755,8 @@ components:
           properties:
             router: {$ref: '#/components/schemas/Ref'}
             site: {$ref: '#/components/schemas/Ref'}
-            name: {type: string, description: Te0/0/0}
-            description: {type: string, description: To the WAN}
+            name: {type: string, example: Te0/0/0}
+            description: {type: string, example: To the WAN}
             index: {type: integer, format: int64, nullable: true, description: 'Now. null: gone', example: 3}
             indexes:
               type: array
@@ -771,7 +771,7 @@ components:
               example: 10000000000
             role: {$ref: '#/components/schemas/InterfaceRole'}
             suggested_role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: From the description}
-            suggested_why: {type: string, description: The description holds the word WAN}
+            suggested_why: {type: string, example: The description holds the word WAN}
             class: {type: string, description: 'Default class of what arrives, or ""', example: ''}
             circuit: {$ref: '#/components/schemas/Ref'}
             source: {type: string, description: 'vakr, snmp, router or csv', example: router}
@@ -781,7 +781,7 @@ components:
               format: double
               description: Share of it that was counted, 0 to 1
               example: 0
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
           required:
             - router
             - site
@@ -801,8 +801,8 @@ components:
       type: object
       description: ''
       properties:
-        index: {type: integer, format: int64, description: '3'}
-        from: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
+        index: {type: integer, format: int64, example: 3}
+        from: {type: string, format: date-time, example: '2026-12-01T00:00:00Z'}
         to: {type: string, format: date-time, description: 'Missing: still so'}
       required: [index, from]
 
@@ -831,7 +831,7 @@ components:
       type: object
       description: ''
       properties:
-        interfaces: {type: array, items: {type: integer, format: int64}, maxItems: 1000, description: '[201, 202]'}
+        interfaces: {type: array, items: {type: integer, format: int64}, maxItems: 1000, example: [201, 202]}
         role: {$ref: '#/components/schemas/InterfaceRole'}
         rebuild_from:
           type: string
@@ -843,8 +843,8 @@ components:
       type: object
       description: ''
       properties:
-        name: {type: string, maxLength: 120, description: S01 main}
-        carrier: {type: string, maxLength: 120, description: Example Carrier}
+        name: {type: string, maxLength: 120, example: S01 main}
+        carrier: {type: string, maxLength: 120, example: Example Carrier}
         interface_id: {type: integer, format: int64, nullable: true, description: 'null: not known yet', example: 201}
         rate_in: {type: integer, format: int64, description: bit/s, example: 1000000000}
         rate_out: {type: integer, format: int64, description: bit/s, example: 1000000000}
@@ -863,11 +863,11 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
             interface: {$ref: '#/components/schemas/Ref'}
             router: {$ref: '#/components/schemas/Ref'}
             site: {$ref: '#/components/schemas/Ref'}
-            source: {type: string, description: flo}
+            source: {type: string, example: flo}
           required: [revision, source]
 
     CircuitList:
@@ -883,16 +883,16 @@ components:
       type: object
       description: How to ask routers. No answer ever holds a secret.
       properties:
-        name: {type: string, maxLength: 120, description: default}
+        name: {type: string, maxLength: 120, example: default}
         version:
           type: string
           enum: [v2c, v3]
           description: 'v2c sends its community as plain text: prefer v3'
           example: v3
-        user_name: {type: string, maxLength: 64, description: flo}
-        level: {type: string, enum: [noAuthNoPriv, authNoPriv, authPriv], description: authPriv}
-        auth_protocol: {type: string, enum: [SHA, SHA-256, SHA-512], description: SHA-256}
-        priv_protocol: {type: string, enum: [AES, AES-256], description: AES}
+        user_name: {type: string, maxLength: 64, example: flo}
+        level: {type: string, enum: [noAuthNoPriv, authNoPriv, authPriv], example: authPriv}
+        auth_protocol: {type: string, enum: [SHA, SHA-256, SHA-512], example: SHA-256}
+        priv_protocol: {type: string, enum: [AES, AES-256], example: AES}
         auth_secret: {type: string, maxLength: 200, description: 'Write only. Without it, the stored one stays'}
         priv_secret: {type: string, maxLength: 200, description: Write only}
         community: {type: string, maxLength: 200, description: 'Write only, for v2c'}
@@ -909,22 +909,22 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            name: {type: string, maxLength: 120, description: default}
+            name: {type: string, maxLength: 120, example: default}
             version:
               type: string
               enum: [v2c, v3]
               description: 'v2c sends its community as plain text: prefer v3'
               example: v3
-            user_name: {type: string, maxLength: 64, description: flo}
-            level: {type: string, enum: [noAuthNoPriv, authNoPriv, authPriv], description: authPriv}
-            auth_protocol: {type: string, enum: [SHA, SHA-256, SHA-512], description: SHA-256}
-            priv_protocol: {type: string, enum: [AES, AES-256], description: AES}
+            user_name: {type: string, maxLength: 64, example: flo}
+            level: {type: string, enum: [noAuthNoPriv, authNoPriv, authPriv], example: authPriv}
+            auth_protocol: {type: string, enum: [SHA, SHA-256, SHA-512], example: SHA-256}
+            priv_protocol: {type: string, enum: [AES, AES-256], example: AES}
             default: {type: boolean, description: For routers without one of their own, example: true}
             enabled:
               type: boolean
               description: false disables it; docs/design/addresses.md says what still works then
               example: true
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
             routers: {type: integer, format: int64, description: How many use it, example: 12}
           required: [name, version, default, enabled, revision, routers]
 

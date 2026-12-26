@@ -65,7 +65,7 @@ components:
             server, circuit, range, provider, alert_rule
           example: site
         id: {type: string, maxLength: 64, description: 'Its ID, or the address of a host', example: '101'}
-        name: {type: string, description: S01}
+        name: {type: string, example: S01}
         detail: {type: string, description: A short second line, example: Georgia}
       required: [kind, id, name]
 
@@ -124,7 +124,7 @@ components:
         One part of the selection, and one chip on the page. Several values widen it, and several
         terms narrow it. contract/query.md lists the fields.
       properties:
-        field: {type: string, maxLength: 40, description: site}
+        field: {type: string, maxLength: 40, example: site}
         op:
           type: string
           enum: [is, not, over, under]
@@ -202,7 +202,7 @@ components:
       properties:
         router: {$ref: '#/components/schemas/Ref'}
         site: {$ref: '#/components/schemas/Ref'}
-        from: {type: string, format: date-time, description: '2026-12-26T10:10:00Z'}
+        from: {type: string, format: date-time, example: '2026-12-26T10:10:00Z'}
         to: {type: string, format: date-time, description: 'Missing: still silent'}
       required: [router, site, from]
 
@@ -215,7 +215,7 @@ components:
           format: date-time
           description: The period that was read, after moving times were worked out
           example: '2026-12-26T14:00:00Z'
-        to: {type: string, format: date-time, description: '2026-12-26T15:00:00Z'}
+        to: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
         seconds:
           type: integer
           format: int64
@@ -233,10 +233,10 @@ components:
           description: The newest data that can be searched
           example: '2026-12-26T14:59:00Z'
         age_seconds: {type: integer, format: int64, description: Its age, example: 42}
-        settings_version: {type: integer, format: int64, description: '57'}
+        settings_version: {type: integer, format: int64, example: 57}
         coverage: {$ref: '#/components/schemas/Coverage'}
         demo: {type: boolean, description: The numbers belong to the demo network, example: false}
-        took_ms: {type: integer, format: int64, description: '38'}
+        took_ms: {type: integer, format: int64, example: 38}
       required: [from, to, seconds, resolution, newest, age_seconds, settings_version, coverage, demo, took_ms]
   responses:
 
@@ -354,8 +354,8 @@ components:
     Find:
       name: find
       in: query
-      description: Text to look for in names and codes
       schema: {type: string, maxLength: 200}
+      example: Text to look for in names and codes
 
     State:
       name: state

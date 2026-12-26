@@ -255,8 +255,8 @@ paths:
         - {name: kind, in: query, schema: {type: string, maxLength: 20}}
         - name: older_than_days
           in: query
-          description: '30'
           schema: {type: integer, format: int64, minimum: 0, maximum: 3650}
+          example: 30
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/DisabledList'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -367,7 +367,7 @@ components:
           maxLength: 64
           description: Small letters, digits, dot, dash
           example: example-operator
-        name: {type: string, maxLength: 120, description: Example Operator}
+        name: {type: string, maxLength: 120, example: Example Operator}
         role: {$ref: '#/components/schemas/AccountRole'}
         enabled:
           type: boolean
@@ -382,9 +382,9 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            last_sign_in: {type: string, format: date-time, description: '2026-12-26T12:00:00Z'}
-            sessions: {type: integer, format: int64, description: '1'}
+            revision: {type: integer, format: int64, example: 3}
+            last_sign_in: {type: string, format: date-time, example: '2026-12-26T12:00:00Z'}
+            sessions: {type: integer, format: int64, example: 1}
           required: [revision, sessions]
 
     AccountList:
@@ -416,7 +416,7 @@ components:
           enum: [service, display]
           description: 'display: a wall screen, read-only'
           example: service
-        name: {type: string, maxLength: 120, description: Report script}
+        name: {type: string, maxLength: 120, example: Report script}
         role: {$ref: '#/components/schemas/AccountRole'}
         days:
           type: integer
@@ -432,13 +432,13 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '7'}
-        kind: {type: string, enum: [service, display], description: service}
-        name: {type: string, description: Report script}
+        id: {type: integer, format: int64, example: 7}
+        kind: {type: string, enum: [service, display], example: service}
+        name: {type: string, example: Report script}
         role: {$ref: '#/components/schemas/AccountRole'}
-        created_at: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
-        created_by: {type: string, description: Example Admin}
-        expires_at: {type: string, format: date-time, description: '2026-12-31T00:00:00Z'}
+        created_at: {type: string, format: date-time, example: '2026-12-01T00:00:00Z'}
+        created_by: {type: string, example: Example Admin}
+        expires_at: {type: string, format: date-time, example: '2026-12-31T00:00:00Z'}
         last_used_at: {type: string, format: date-time}
         dashboard: {$ref: '#/components/schemas/Ref'}
       required: [id, kind, name, role, created_at, created_by, expires_at]
@@ -464,10 +464,10 @@ components:
       type: object
       description: ''
       properties:
-        version: {type: integer, format: int64, description: '57'}
-        at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
-        by: {type: string, description: Example Admin}
-        summary: {type: string, description: 'Import of ranges.csv: 12 added, 3 changed'}
+        version: {type: integer, format: int64, example: 57}
+        at: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}
+        by: {type: string, example: Example Admin}
+        summary: {type: string, example: 'Import of ranges.csv: 12 added, 3 changed'}
         restores: {type: integer, format: int64}
         can_restore: {type: boolean, description: The last 50 can, example: true}
         loaded: {type: boolean, description: The collector uses it, example: true}
@@ -486,17 +486,17 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '41'}
-        kind: {type: string, description: discover}
-        state: {type: string, enum: [waiting, running, done, failed, cancelled], description: done}
-        progress: {type: number, format: double, description: '1'}
+        id: {type: integer, format: int64, example: 41}
+        kind: {type: string, example: discover}
+        state: {type: string, enum: [waiting, running, done, failed, cancelled], example: done}
+        progress: {type: number, format: double, example: 1}
         summary:
           type: string
           description: 'In words: what it did or will do'
           example: 6 interfaces found on s01-wan-r01
         error: {type: string}
-        by: {type: string, description: Example Admin}
-        created_at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+        by: {type: string, example: Example Admin}
+        created_at: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}
         started_at: {type: string, format: date-time}
         ended_at: {type: string, format: date-time}
         last_good_at: {type: string, format: date-time, description: For a job that repeats}
@@ -515,11 +515,11 @@ components:
       type: object
       description: ''
       properties:
-        kind: {type: string, description: tag}
-        id: {type: integer, format: int64, description: '101'}
-        name: {type: string, description: Old name}
-        by: {type: string, description: Example Operator}
-        at: {type: string, format: date-time, description: '2026-11-01T00:00:00Z'}
+        kind: {type: string, example: tag}
+        id: {type: integer, format: int64, example: 101}
+        name: {type: string, example: Old name}
+        by: {type: string, example: Example Operator}
+        at: {type: string, format: date-time, example: '2026-11-01T00:00:00Z'}
         still: {type: string, description: What it still does, example: It still marks new flows.}
         uses_30_days: {type: integer, format: int64, description: How often someone tried to use it, example: 0}
         used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
@@ -538,10 +538,10 @@ components:
       type: object
       description: ''
       properties:
-        action: {type: string, enum: [enable, delete], description: delete}
-        kind: {type: string, maxLength: 20, description: tag}
-        older_than_days: {type: integer, format: int64, minimum: 0, maximum: 3650, description: '30'}
-        reason: {type: string, maxLength: 500, description: Yearly cleanup}
+        action: {type: string, enum: [enable, delete], example: delete}
+        kind: {type: string, maxLength: 20, example: tag}
+        older_than_days: {type: integer, format: int64, minimum: 0, maximum: 3650, example: 30}
+        reason: {type: string, maxLength: 500, example: Yearly cleanup}
       required: [action]
 
     DisabledResult:
@@ -559,19 +559,19 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, description: '9001'}
-        at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
-        by: {type: string, description: Example Admin}
-        address: {type: string, description: 192.0.2.25}
+        id: {type: integer, format: int64, example: 9001}
+        at: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}
+        by: {type: string, example: Example Admin}
+        address: {type: string, example: 192.0.2.25}
         action:
           type: string
           description: >-
             created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in,
             sign-in-failed, corrected
           example: changed
-        kind: {type: string, description: label}
-        object_id: {type: string, description: '"101"'}
-        name: {type: string, description: Contractors}
+        kind: {type: string, example: label}
+        object_id: {type: string, example: '101'}
+        name: {type: string, example: Contractors}
         before: {type: object, additionalProperties: true}
         after: {type: object, additionalProperties: true}
         reason: {type: string}
@@ -590,11 +590,11 @@ components:
       type: object
       description: One line of /etc/flo as it is in force. Secrets show as set or not set.
       properties:
-        key: {type: string, description: retention.flow_days}
-        value: {type: string, description: '10'}
-        default: {type: string, description: '10'}
+        key: {type: string, example: retention.flow_days}
+        value: {type: string, example: '10'}
+        default: {type: string, example: '10'}
         from: {type: string, description: 'The file and the line, or default', example: '/etc/flo/config.toml:12'}
-        description: {type: string, description: How long flow records are kept}
+        description: {type: string, example: How long flow records are kept}
       required: [key, value, default, from, description]
 
     OptionList:
@@ -610,9 +610,9 @@ components:
       type: object
       description: Where the other tools are, for links. {name} and {code} stand for the router and the site.
       properties:
-        vakr_router: {type: string, maxLength: 500, description: 'https://vakr.example.com/devices?name={name}'}
+        vakr_router: {type: string, maxLength: 500, example: 'https://vakr.example.com/devices?name={name}'}
         vakr_interface: {type: string, maxLength: 500}
-        hirdir_router: {type: string, maxLength: 500, description: 'https://hirdir.example.com/devices?name={name}'}
+        hirdir_router: {type: string, maxLength: 500, example: 'https://hirdir.example.com/devices?name={name}'}
         hirdir_site: {type: string, maxLength: 500}
         sunstone_site: {type: string, maxLength: 500}
 
@@ -620,9 +620,9 @@ components:
       type: object
       description: ''
       properties:
-        page: {type: string, description: /explore}
-        views_30_days: {type: integer, format: int64, description: '412'}
-        last: {type: string, format: date, description: '2026-12-26'}
+        page: {type: string, example: /explore}
+        views_30_days: {type: integer, format: int64, example: 412}
+        last: {type: string, format: date, example: '2026-12-26'}
       required: [page, views_30_days, last]
 
     PageUseList:

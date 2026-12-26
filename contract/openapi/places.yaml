@@ -294,8 +294,8 @@ components:
       type: object
       description: ''
       properties:
-        name: {type: string, maxLength: 120, description: West}
-        code: {type: string, maxLength: 32, description: west}
+        name: {type: string, maxLength: 120, example: West}
+        code: {type: string, maxLength: 32, example: west}
         enabled:
           type: boolean
           description: false disables it; docs/design/addresses.md says what still works then
@@ -331,7 +331,7 @@ components:
           format: double
           description: 95th percentile of the past day against the rate, 0 to 1
           example: 0.62
-        direction: {type: string, enum: [in, out], description: in}
+        direction: {type: string, enum: [in, out], example: in}
       required: [circuit, share, direction]
 
     SiteInput:
@@ -339,15 +339,15 @@ components:
       description: ''
       properties:
         code: {type: string, maxLength: 32, description: 'What people type, and what a CSV names', example: S01}
-        name: {type: string, maxLength: 120, description: Example site 1}
-        region_id: {type: integer, format: int64, nullable: true, description: '101'}
+        name: {type: string, maxLength: 120, example: Example site 1}
+        region_id: {type: integer, format: int64, nullable: true, example: 101}
         kind:
           type: string
           enum: [field, data-center, gateway]
           description: 'gateway: it leads to the Internet'
           example: field
-        latitude: {type: number, format: double, nullable: true, description: '32.8'}
-        longitude: {type: number, format: double, nullable: true, description: '-96.8'}
+        latitude: {type: number, format: double, nullable: true, example: 32.8}
+        longitude: {type: number, format: double, nullable: true, example: -96.8}
         enabled:
           type: boolean
           description: false disables it; docs/design/addresses.md says what still works then
@@ -361,11 +361,11 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
+            revision: {type: integer, format: int64, example: 3}
             region: {$ref: '#/components/schemas/Ref'}
             source: {type: string, description: 'flo, csv, hirdir or vakr', example: flo}
-            routers: {type: integer, format: int64, description: '2'}
-            ranges: {type: integer, format: int64, description: '8'}
+            routers: {type: integer, format: int64, example: 2}
+            ranges: {type: integer, format: int64, example: 8}
             busiest: {$ref: '#/components/schemas/SiteBusy'}
           required: [revision, source, routers, ranges]
 
@@ -382,8 +382,8 @@ components:
       type: object
       description: ''
       properties:
-        site_id: {type: integer, format: int64, description: '101'}
-        name: {type: string, maxLength: 120, description: Room 12}
+        site_id: {type: integer, format: int64, example: 101}
+        name: {type: string, maxLength: 120, example: Room 12}
         enabled:
           type: boolean
           description: false disables it; docs/design/addresses.md says what still works then

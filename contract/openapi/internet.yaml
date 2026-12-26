@@ -76,7 +76,7 @@ components:
         outside_bytes: {type: number, format: double, description: Seen at the public address, example: 9123456}
         inside_bytes: {type: number, format: double, description: Seen at the server, example: 9023456}
         clients: {type: integer, format: int64, description: Far addresses, example: 312}
-        state: {type: string, enum: [both, outside-only, inside-only, none], description: both}
+        state: {type: string, enum: [both, outside-only, inside-only, none], example: both}
         detail: {type: string, description: In words, example: The firewall let 312 of 340 clients through.}
       required: [server, outside_bytes, inside_bytes, clients, state, detail]
 
@@ -106,7 +106,7 @@ components:
           example: 0.44
         through: {$ref: '#/components/schemas/Ref'}
         providers: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 5, description: The largest}
-        why: {type: string, description: 71% of its traffic crosses DC1 only to leave again.}
+        why: {type: string, example: 71% of its traffic crosses DC1 only to leave again.}
       required: [site, internet_share, internet_p95, circuit_share, through, providers, why]
 
     SiteExits:

@@ -177,10 +177,10 @@ components:
       type: object
       description: A range to watch or to block.
       properties:
-        prefix: {type: string, maxLength: 50, description: 203.0.113.200/32}
-        class: {type: string, enum: [watched, threat], description: threat}
-        owner: {type: string, maxLength: 120, description: Security desk}
-        reason: {type: string, maxLength: 500, description: Ticket 1234}
+        prefix: {type: string, maxLength: 50, example: 203.0.113.200/32}
+        class: {type: string, enum: [watched, threat], example: threat}
+        owner: {type: string, maxLength: 120, example: Security desk}
+        reason: {type: string, maxLength: 500, example: Ticket 1234}
         expires:
           type: string
           format: date
@@ -204,8 +204,8 @@ components:
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
-            revision: {type: integer, format: int64, description: '3'}
-            number: {type: integer, format: int64, description: '1401'}
+            revision: {type: integer, format: int64, example: 3}
+            number: {type: integer, format: int64, example: 1401}
             contacts_week: {type: integer, format: int64, description: Records with it in the past 7 days, example: 4}
             last_contact: {type: string, format: date-time}
             search: {allOf: [{$ref: '#/components/schemas/Ref'}], description: The job that searches backward}
@@ -227,17 +227,17 @@ components:
         watch: {$ref: '#/components/schemas/WatchRange'}
         host: {$ref: '#/components/schemas/FlowEnd'}
         far: {$ref: '#/components/schemas/FlowEnd'}
-        direction: {type: string, enum: [in, out], description: out}
-        first: {type: string, format: date-time, description: '2026-12-26T09:00:00Z'}
-        last: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
-        flows: {type: integer, format: int64, description: '12'}
-        bytes: {type: number, format: double, description: '48211'}
+        direction: {type: string, enum: [in, out], example: out}
+        first: {type: string, format: date-time, example: '2026-12-26T09:00:00Z'}
+        last: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}
+        flows: {type: integer, format: int64, example: 12}
+        bytes: {type: number, format: double, example: 48211}
         verdict:
           type: string
           enum: [blocked, tried, through, not-known]
           description: From where it was seen. not-known while coverage is short
           example: blocked
-        why: {type: string, description: Only the Internet edge saw it.}
+        why: {type: string, example: Only the Internet edge saw it.}
       required: [watch, host, far, direction, first, last, flows, bytes, verdict, why]
 
     Contacts:
@@ -262,8 +262,8 @@ components:
           example: 14
         ports: {type: integer, format: int64, description: Different ports, example: 1}
         answered: {type: number, format: double, description: 'Share of them that answered, 0 to 1', example: 0.02}
-        at: {type: string, format: date-time, description: '2026-12-26T13:00:00Z'}
-        bytes: {type: number, format: double, description: '91234'}
+        at: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
+        bytes: {type: number, format: double, example: 91234}
       required: [host, hosts, usual, ports, answered, at, bytes]
 
     FanOuts:
@@ -281,8 +281,8 @@ components:
         host: {$ref: '#/components/schemas/FlowEnd'}
         far: {$ref: '#/components/schemas/FlowEnd'}
         network: {$ref: '#/components/schemas/Ref'}
-        first: {type: string, format: date-time, description: '2026-12-26T13:12:00Z'}
-        bytes: {type: number, format: double, description: '812345'}
+        first: {type: string, format: date-time, example: '2026-12-26T13:12:00Z'}
+        bytes: {type: number, format: double, example: 812345}
         category: {$ref: '#/components/schemas/Ref'}
       required: [host, far, network, first, bytes, category]
 
@@ -303,11 +303,11 @@ components:
       type: object
       description: ''
       properties:
-        protocol: {type: integer, format: int64, description: '6'}
-        port: {type: integer, format: int64, description: '4444'}
-        hosts: {type: integer, format: int64, description: '2'}
-        bytes: {type: number, format: double, description: '91234'}
-        first: {type: string, format: date-time, description: '2026-12-26T13:12:00Z'}
+        protocol: {type: integer, format: int64, example: 6}
+        port: {type: integer, format: int64, example: 4444}
+        hosts: {type: integer, format: int64, example: 2}
+        bytes: {type: number, format: double, example: 91234}
+        first: {type: string, format: date-time, example: '2026-12-26T13:12:00Z'}
         example: {$ref: '#/components/schemas/Conversation'}
       required: [protocol, port, hosts, bytes, first, example]
 

@@ -58,21 +58,21 @@ components:
           type: string
           description: An address, or rest/ADDRESS for the neighbors that were cut
           example: 192.0.2.25
-        name: {type: string, description: s01-ws-025}
+        name: {type: string, example: s01-ws-025}
         site: {$ref: '#/components/schemas/Ref'}
-        role: {type: string, enum: [client, server, both, rest], description: client}
-        open: {type: boolean, description: 'true'}
+        role: {type: string, enum: [client, server, both, rest], example: client}
+        open: {type: boolean, example: true}
         more: {type: integer, format: int64, description: Neighbors that are not shown, example: 40}
-        bytes: {type: number, format: double, description: '912345678'}
+        bytes: {type: number, format: double, example: 912345678}
       required: [id, name, site, role, open, more, bytes]
 
     GraphLink:
       type: object
       description: ''
       properties:
-        from: {type: string, description: 192.0.2.25}
-        to: {type: string, description: 198.51.100.14}
-        bytes: {type: number, format: double, description: '91234567'}
+        from: {type: string, example: 192.0.2.25}
+        to: {type: string, example: 198.51.100.14}
+        bytes: {type: number, format: double, example: 91234567}
         category: {$ref: '#/components/schemas/Ref'}
-        initiator: {type: string, enum: [from, to, unknown], description: from}
+        initiator: {type: string, enum: [from, to, unknown], example: from}
       required: [from, to, bytes, category, initiator]

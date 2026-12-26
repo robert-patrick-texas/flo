@@ -138,10 +138,10 @@ components:
       description: ''
       properties:
         about: {$ref: '#/components/schemas/AddressExplained'}
-        first_seen: {type: string, format: date-time, description: '2026-12-16T08:00:00Z'}
-        last_seen: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
+        first_seen: {type: string, format: date-time, example: '2026-12-16T08:00:00Z'}
+        last_seen: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
         in: {type: number, format: double, nullable: true, description: Bytes of the period, example: 9123456789}
-        out: {type: number, format: double, nullable: true, description: '812345678'}
+        out: {type: number, format: double, nullable: true, example: 812345678}
         hosts: {type: integer, format: int64, description: Different far hosts, example: 41}
         serves:
           type: array
@@ -160,11 +160,11 @@ components:
       type: object
       description: ''
       properties:
-        protocol: {type: integer, format: int64, description: '6'}
-        port: {type: integer, format: int64, description: '443'}
+        protocol: {type: integer, format: int64, example: 6}
+        port: {type: integer, format: int64, example: 443}
         category: {$ref: '#/components/schemas/Ref'}
-        clients: {type: integer, format: int64, description: '212'}
-        bytes: {type: number, format: double, description: '8123456789'}
+        clients: {type: integer, format: int64, example: 212}
+        bytes: {type: number, format: double, example: 8123456789}
       required: [protocol, port, category, clients, bytes]
 
     ServerPage:
@@ -195,9 +195,9 @@ components:
       description: ''
       properties:
         site: {$ref: '#/components/schemas/Ref'}
-        clients: {type: integer, format: int64, description: '31'}
-        bytes: {type: number, format: double, description: '912345678'}
-        last: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
+        clients: {type: integer, format: int64, example: 31}
+        bytes: {type: number, format: double, example: 912345678}
+        last: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
       required: [site, clients, bytes, last]
 
     ServiceNeed:
@@ -206,8 +206,8 @@ components:
       properties:
         server: {$ref: '#/components/schemas/FlowEnd'}
         category: {$ref: '#/components/schemas/Ref'}
-        bytes: {type: number, format: double, description: '91234567'}
-        flows: {type: integer, format: int64, description: '1200'}
+        bytes: {type: number, format: double, example: 91234567}
+        flows: {type: integer, format: int64, example: 1200}
       required: [server, category, bytes, flows]
 
     InterfacePage:
@@ -218,8 +218,8 @@ components:
         circuit: {$ref: '#/components/schemas/Circuit'}
         in: {$ref: '#/components/schemas/FiveFigures'}
         out: {$ref: '#/components/schemas/FiveFigures'}
-        start: {type: string, format: date-time, description: '2026-12-25T15:00:00Z'}
-        step: {type: integer, format: int64, description: '300'}
+        start: {type: string, format: date-time, example: '2026-12-25T15:00:00Z'}
+        step: {type: integer, format: int64, example: 300}
         counter_in:
           type: array
           items: {type: number, format: double, nullable: true}
@@ -230,7 +230,7 @@ components:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 600
-          description: '[112000000]'
+          example: [112000000]
         flow_in:
           type: array
           items: {type: number, format: double, nullable: true}
@@ -241,14 +241,14 @@ components:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 600
-          description: '[108000000]'
+          example: [108000000]
         errors:
           type: integer
           format: int64
           nullable: true
           description: 'null: nobody reads the counters'
           example: 0
-        drops: {type: integer, format: int64, nullable: true, description: '12'}
+        drops: {type: integer, format: int64, nullable: true, example: 12}
         note:
           type: string
           description: What the gap means
@@ -275,7 +275,7 @@ components:
       description: ''
       properties:
         circuit_rate: {type: integer, format: int64, nullable: true, description: bit/s, example: 1000000000}
-        port_speed: {type: integer, format: int64, nullable: true, description: '10000000000'}
+        port_speed: {type: integer, format: int64, nullable: true, example: 10000000000}
         measured:
           type: number
           format: double
@@ -288,7 +288,7 @@ components:
           nullable: true
           description: Share of it that flows explain, 0 to 1
           example: 0.97
-        p95: {type: number, format: double, nullable: true, description: '620000000'}
+        p95: {type: number, format: double, nullable: true, example: 620000000}
       required: [circuit_rate, port_speed, measured, explained, p95]
 
     RouterPage:
@@ -329,8 +329,8 @@ components:
       description: ''
       properties:
         category: {$ref: '#/components/schemas/Category'}
-        sites: {type: integer, format: int64, description: '98'}
-        hosts: {type: integer, format: int64, nullable: true, description: '4100'}
+        sites: {type: integer, format: int64, example: 98}
+        hosts: {type: integer, format: int64, nullable: true, example: 4100}
         servers: {type: array, items: {$ref: '#/components/schemas/ServerUse'}, maxItems: 100}
         info: {$ref: '#/components/schemas/Info'}
       required: [category, sites, hosts, servers, info]
@@ -340,7 +340,7 @@ components:
       description: ''
       properties:
         server: {$ref: '#/components/schemas/FlowEnd'}
-        clients: {type: integer, format: int64, description: '212'}
-        sites: {type: integer, format: int64, description: '14'}
-        bytes: {type: number, format: double, description: '8123456789'}
+        clients: {type: integer, format: int64, example: 212}
+        sites: {type: integer, format: int64, example: 14}
+        bytes: {type: number, format: double, example: 8123456789}
       required: [server, clients, sites, bytes]
