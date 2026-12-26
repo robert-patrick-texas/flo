@@ -23,7 +23,7 @@ Python fits test data and offline analysis. Rust has no clear job here until pro
 | View | Built from | Watch for |
 | --- | --- | --- |
 | Top talkers, top applications | Counted records | Compute “Other” from the true total |
-| Hosts contacting many hosts | Counted records | Unique counts cannot be added across time; store mergeable sketches |
+| Hosts contacting many hosts | Counted records | Unique counts cannot be added across time: flo counts them from the flow records ([data model](data-model.md#summaries)) |
 | Interface utilization | SNMP counters from vakr, with flow data as the breakdown | Show the unexplained difference as its own band |
 | Application volume | Counted records | Show the unclassified share |
 | Heatmaps | Site-pair summary | A 100 × 100 site matrix is only 10,000 cells |
