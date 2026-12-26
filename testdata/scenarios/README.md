@@ -1,0 +1,83 @@
+# Scenarios
+
+Each file is a made-up network with its traffic, and the faults that it has on purpose. `flogen` plays one, and works out
+what flo must show for it. All addresses are for examples and tests.
+
+```
+make build
+bin/flogen send testdata/scenarios/hour.toml --out bin/hour --loopback
+```
+
+`--out` names a folder. flogen writes the settings there before it sends anything: `settings.json` for `flod`, the same
+as CSV files for `flo import`, and at the end `truth.json`.
+
+| Command | Does |
+|---|---|
+| `flogen files` | Writes the settings and the truth, and sends nothing |
+| `flogen send` | Sends the packets over UDP, each router from its own address |
+| `flogen pcap` | Writes the packets to a capture file |
+| `flogen history` | Writes days of flows into an empty ClickHouse, for tests of the pages |
+
+- **As fast as it can, or live.** Without `--now`, a scenario is sent at `--rate` records a second, whatever its own time
+  is. Then `flod` needs `collector.clock = "traffic"`. With `--now` it begins with this minute and takes as long as it says.
+- **`--loopback`** gives the routers addresses in `127.0.0.0/8`, so that one host can send as each of them.
+
+## The files
+
+| Name | Holds |
+|---|---|
+| `hour`, `day` | The whole network: 5 data centers, 100 sites, 128 routers |
+| `import` | The hour without what no CSV file brings: address lists of providers, and a group and a rule that use them |
+| `flow-01` to `flow-20` | The flows of [`contract/flows.md`](../../contract/flows.md), each in IPv4 and in IPv6 |
+| `flow-in-time` | Its last example: one transfer in two records and three minutes |
+| `case-*` | The hard cases of [the requirements](../../docs/design/requirements.md#test-flows-with-a-known-answer) |
+| `case-outage` | Steady traffic. The test itself stops the database, or changes to a backup collector |
+| `load-steady`, `load-burst` | 100,000 records a second, and 250,000 for 15 minutes |
+| `history` | The hour that `flogen history` repeats: 250 sites |
+
+## The truth
+
+- **It comes from the conversations,** and never from the records sent. The tests of `internal/flogen` work each total out
+  a second time, from the packets and the roles, and hold the two against each other.
+- **`total` is what the network carried.** Where a scenario takes something away on purpose, flo shows less:
+  `sent[].missing` has the exact difference, for lost packets, for a sampled router, and for a router or a role that flo
+  does not know. `truth.MustShow` works out what is left.
+- **`sent`** counts each packet once. On the wire there are `packets` and `copied` together.
+- **`expect`** says what flo must report beside the numbers. An empty `kind` has no event: only the share, or nothing.
+- **A minute may differ** by one byte and one packet for each record that touches it.
+
+## The network
+
+The last digit of a site's number says what it has. Every site has users, phones, servers and contractors.
+
+| Site | Has |
+|---|---|
+| S01, S11 and so on | A second router on the same user LAN |
+| S02, S12 | A tunnel over the WAN, and a backup tunnel over the Internet |
+| S05, S15 | A line of its own to the Internet |
+| S10, S20 | A core router behind the edge router |
+| S99, S199 | No router in flo. Nothing counts what it sends |
+| DC1, DC2 | A hub, an inside router, two Internet edge routers, and a cloud edge router |
+| DC3 to DC5 | A hub |
+| CLOUD1, CLOUD2 | A cloud network behind DC1 or DC2. The cloud edge router belongs to this site |
+
+## Write one
+
+A named flow has a client, a server and what each of them sends:
+
+```toml
+[[flow]]
+from = "S01 users 3"        # or "internet 5", "partner 1", "threat 1", "unknown 1"
+to = "DC1 servers 1"        # or "multicast 1"
+app = "web"                 # a word of internal/flogen/apps.go
+start = 5                   # seconds
+length = 8
+bytes = 6000
+packets = 10
+reply_bytes = 90000         # without them, the server says nothing
+reply_packets = 90
+via = ["second"]            # second, over-lan, backup, inet2, across, line, published
+```
+
+`[traffic]` makes conversations at random, `[[router]]` changes the timeouts, the format or the number of domains of one
+router, and `[[fault]]` plants a fault. `internal/flogen/scenario.go` and `fault.go` have every field.

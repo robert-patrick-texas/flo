@@ -66,15 +66,21 @@ func TestHistory(t *testing.T) {
 		}
 	}
 	check("s01-wan-r01, in from the WAN", "interface_1h WHERE direction = 1 AND interface = 1 AND router = "+itoa(r.Network.routers["s01-wan-r01"].ID), want.Interfaces["s01-wan-r01:Te0/0/0"].In)
-	minute := want.Minutes[len(want.Minutes)/2]
-	near := ask("SELECT sum(bytes) AS n FROM site_pair_1m WHERE time = toDateTime(" + itoa(uint32(minute.Time.Unix())) + ", 'UTC')")
-	if d := max(near, minute.Amount.Bytes) - min(near, minute.Amount.Bytes); d > minute.Amount.Bytes/1000 {
-		t.Errorf("the minute %s has %d bytes, and the truth is %d", minute.Time, near, minute.Amount.Bytes)
-	}
+	oneMinute(t, want, ask)
 	if n := ask("SELECT uniqExact(site, time) AS n FROM coverage_1m WHERE direction = 2 AND share = 1"); n != uint64(2*1440*(len(r.Network.Settings.Sites)-1)) {
 		t.Errorf("%d minutes have a full coverage", n)
 	}
 	if _, err := h.Fill(t.Context(), func(string) {}); err == nil {
 		t.Error("history went into a database that is not empty")
+	}
+}
+
+// oneMinute holds a minute of the summary against the truth: a byte for each record may differ.
+func oneMinute(t *testing.T, want *model.Truth, ask func(string) uint64) {
+	t.Helper()
+	m := want.Minutes[len(want.Minutes)/2]
+	got := ask("SELECT sum(bytes) AS n FROM site_pair_1m WHERE time = toDateTime(" + itoa(uint32(m.Time.Unix())) + ", 'UTC')")
+	if d := max(got, m.Amount.Bytes) - min(got, m.Amount.Bytes); d > m.Amount.Bytes/1000 {
+		t.Errorf("the minute %s has %d bytes, and the truth is %d", m.Time, got, m.Amount.Bytes)
 	}
 }

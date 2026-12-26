@@ -1,6 +1,6 @@
 about = "One day of the whole network, quiet at night and busy in the afternoon"
 seed = 1
-from = 2026-12-14T10:00:00Z
+from = 2026-12-14T00:00:00Z
 minutes = 1440
 hosts = 50
 
