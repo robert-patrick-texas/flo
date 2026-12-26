@@ -48,7 +48,11 @@ func TestInterfaces(t *testing.T) {
 	p, s := database(t), settings()
 	list := talks(s, 700, 5*time.Hour, 4)
 	flows := counted(list)
-	store(t, p, flows)
+	double := slices.Clone(flows) // the routers meter what leaves them, too: such a record is stored, and in no total
+	for i := range double {
+		double[i].Mark = model.Extra
+	}
+	store(t, p, slices.Concat(flows, double))
 	healthy(t, p, now.Add(-7*time.Hour).Truncate(time.Hour), now, nil)
 	q := querier(p, s)
 	when := lastHours(6)

@@ -181,6 +181,8 @@ var stretches = []struct {
 func TestTotals(t *testing.T) {
 	p, s := database(t), settings()
 	list := append(talks(s, 700, 7*time.Hour, 1), talks(s, 700, 4*24*time.Hour, 2)...)
+	// A petabyte in an hour, over the start of two of the stretches: bytes times ms do not fit in 64 bits.
+	list = append(list, talk{src: hostOf(s, ip("198.18.1.10")), dst: hostOf(s, ip("198.18.200.5")), sport: 40000, dport: 443, proto: 6, app: web, bytes: 1<<50 + 12345, packets: 1 << 40, from: at(8, 20).UnixMilli() + 7, to: at(9, 20).UnixMilli() + 3, started: model.BySource})
 	store(t, p, counted(list))
 	healthy(t, p, now.Add(-7*time.Hour).Truncate(time.Hour), now, nil)
 	q := querier(p, s)

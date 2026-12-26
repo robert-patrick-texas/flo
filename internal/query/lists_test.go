@@ -27,8 +27,9 @@ func TestFlowPages(t *testing.T) {
 	p, s := database(t), settings()
 	list := talks(s, 150, 4*time.Hour, 31)
 	flows := counted(list)
-	twin := flows[0] // sent twice, in two batches
-	flows = append(flows, twin, twin, twin)
+	for range 50 { // alike in everything, and more than fit on a page
+		flows = append(flows, flows[0])
+	}
 	store(t, p, flows)
 	healthy(t, p, at(8, 0), at(15, 0), nil)
 	q := querier(p, s)
@@ -114,7 +115,7 @@ func upAndDown(list []talk, when model.TimeRange) map[string]*sums {
 func TestConversations(t *testing.T) {
 	p, s := database(t), settings()
 	list := talks(s, 200, 3*time.Hour, 32)
-	alone := talk{src: hostOf(s, ip("198.18.1.10")), dst: hostOf(s, ip("198.18.200.5")), sport: 40000, dport: 22, proto: 6, app: web, bytes: 1 << 41, packets: 5, from: at(13, 0).UnixMilli(), to: at(13, 1).UnixMilli(), started: model.BySource}
+	alone := talk{src: hostOf(s, ip("198.18.1.10")), dst: hostOf(s, ip("198.18.200.5")), sport: 40000, dport: 22, proto: 6, app: web, bytes: 1 << 46, packets: 5, from: at(13, 0).UnixMilli(), to: at(13, 1).UnixMilli(), started: model.BySource}
 	store(t, p, counted(append(slices.Clone(list), alone)))
 	healthy(t, p, at(8, 0), at(15, 0), nil)
 	q := querier(p, s)
@@ -140,7 +141,7 @@ func TestConversations(t *testing.T) {
 		if len(c.SeenBy) == 0 || c.SeenBy[0].Mark != "counted" {
 			t.Errorf("%s was seen by %+v", k, c.SeenBy)
 		}
-		if i == 0 && (c.BytesIn != nil || *c.BytesOut != 1<<41) {
+		if i == 0 && (c.BytesIn != nil || *c.BytesOut != 1<<46) {
 			t.Errorf("the largest is %+v", c)
 		}
 	}
