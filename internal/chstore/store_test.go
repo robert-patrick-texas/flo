@@ -102,6 +102,21 @@ func TestAnInsertIsOnePart(t *testing.T) {
 	}
 }
 
+// The spool counts a batch as stored when the server answers. So the server must have it on disk by then.
+func TestEveryTableOfABatchIsFlushed(t *testing.T) {
+	db, _ := database(t)
+	names := []string{"router_1m", "coverage_1m", "collector_1m", "sender_1m", "router_state", "router_event", "router_interface"}
+	for _, t := range tables {
+		names = append(names, t.name)
+	}
+	for _, name := range names {
+		if count(t, db, "SELECT count() AS n FROM system.tables WHERE database = currentDatabase() AND name = '"+name+
+			"' AND engine_full LIKE '%fsync_after_insert = 1%' AND engine_full LIKE '%fsync_part_directory = 1%'") != 1 {
+			t.Errorf("an insert into %s is not flushed to disk", name)
+		}
+	}
+}
+
 func TestHighestAndHas(t *testing.T) {
 	_, o := database(t)
 	s := newStore(t, o)

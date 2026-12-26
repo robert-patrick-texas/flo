@@ -16,7 +16,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
-	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
@@ -161,7 +160,7 @@ func checkRecords(t testing.TB, db *chpool.Pool, flows []model.Flow) {
 	for i := range flows {
 		want.Add(model.Amount{Bytes: flows[i].Bytes, Packets: flows[i].Packets, Flows: 1})
 	}
-	got := model.Amount{Bytes: count(t, db, "SELECT sum(bytes) AS n FROM flow"), Packets: count(t, db, "SELECT sum(packets) AS n FROM flow"), Flows: count(t, db, "SELECT count() AS n FROM flow")}
+	got := amount(t, db, "count()", "flow")
 	if got != want {
 		t.Errorf("the records add up to %+v, want %+v", got, want)
 	}
@@ -170,8 +169,24 @@ func checkRecords(t testing.TB, db *chpool.Pool, flows []model.Flow) {
 // quiet is a log for tests that make many errors on purpose.
 func quiet() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
-func limits() spool.Limits {
-	return spool.Limits{Bytes: 1 << 30, Records: 20_000, Wait: time.Second}
+func execute(t testing.TB, db *chpool.Pool, sql string) error { return chdb.Exec(t.Context(), db, sql) }
+
+// amount gives the sums of a table. count is what counts a flow there: count() for records, sum(flows) for a summary.
+func amount(t testing.TB, db *chpool.Pool, flows, from string) model.Amount {
+	t.Helper()
+	return model.Amount{Bytes: count(t, db, "SELECT sum(bytes) AS n FROM "+from), Packets: count(t, db, "SELECT sum(packets) AS n FROM "+from), Flows: count(t, db, "SELECT "+flows+" AS n FROM "+from)}
 }
 
-func execute(t testing.TB, db *chpool.Pool, sql string) error { return chdb.Exec(t.Context(), db, sql) }
+func double(a model.Amount) model.Amount {
+	a.Add(a)
+	return a
+}
+
+// contents says how many rows a table has, and gives a number for what is in them.
+func contents(t *testing.T, db *chpool.Pool, table string) string {
+	t.Helper()
+	if err := execute(t, db, "OPTIMIZE TABLE "+table+" FINAL"); err != nil {
+		t.Fatal(err)
+	}
+	return text(t, db, "SELECT concat(toString(count()), ' rows, ', toString(groupBitXor(cityHash64(*)))) AS n FROM "+table)
+}

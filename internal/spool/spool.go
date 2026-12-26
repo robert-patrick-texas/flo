@@ -1,5 +1,5 @@
-// Package spool keeps flows and measures on disk until the flow database has them. docs/design/data-model.md, "Written
-// once", and docs/design/resilience.md have the rules.
+// Package spool keeps flows and measures on disk until the flow database has them. README.md beside this file says what
+// it promises, and what each fault costs. The rules are those of docs/design/data-model.md, "Written once".
 //
 // What it promises:
 //   - When Put returns nil, the flows survive the end of flod, also by a kill. A loss of power can take those of the

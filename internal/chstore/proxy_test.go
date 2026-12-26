@@ -210,15 +210,8 @@ func TestAnOutageLeavesNoTrace(t *testing.T) {
 		names = append(names, t.name)
 	}
 	for _, name := range names {
-		var got [2]string
-		for i, db := range []*chpool.Pool{always, broken} {
-			if err := execute(t, db, "OPTIMIZE TABLE "+name+" FINAL"); err != nil {
-				t.Fatal(err)
-			}
-			got[i] = text(t, db, "SELECT concat(toString(count()), ' rows, ', toString(groupBitXor(cityHash64(*)))) AS n FROM "+name)
-		}
-		if got[0] != got[1] || got[0] == "0 rows, 0" {
-			t.Errorf("%s: %s without the outage, and %s with it", name, got[0], got[1])
+		if one, two := contents(t, always, name), contents(t, broken, name); one != two || one == "0 rows, 0" {
+			t.Errorf("%s: %s without the outage, and %s with it", name, one, two)
 		}
 	}
 	if n := count(t, broken, "SELECT count() AS n FROM coverage_1m FINAL"); n != uint64(minute*10) {

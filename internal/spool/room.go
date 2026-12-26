@@ -126,6 +126,9 @@ func (s *Spool) sync() {
 		open = s.filling.file
 	}
 	s.mu.Unlock()
+	if open == nil && len(sealed) == 0 {
+		return
+	}
 	var err error
 	if open != nil {
 		err = open.Sync()

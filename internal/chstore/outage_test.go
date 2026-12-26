@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
+
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/spool"
@@ -62,6 +64,36 @@ func (l *load) run(t *testing.T, s *spool.Spool, rate int, end <-chan struct{}) 
 			}
 			l.health++
 		}
+	}
+}
+
+// check holds every table against what was put into the spool.
+func (l *load) check(t *testing.T, db *chpool.Pool) {
+	const counted, outside = "flow WHERE mark = 1", "flow WHERE mark = 3 OR (mark = 1 AND (src_scope = 5 OR dst_scope = 5))"
+	var sum model.Amount
+	for minute, want := range l.minutes {
+		sum.Add(want)
+		if got := amount(t, db, "sum(flows)", fmt.Sprintf("site_pair_1m WHERE time = fromUnixTimestamp(%d)", minute)); got != want {
+			t.Errorf("the minute %s adds up to %+v, want %+v", time.Unix(minute, 0).UTC(), got, want)
+		}
+	}
+	for _, c := range []struct {
+		flows, from string
+		want        model.Amount
+	}{
+		{"count()", "flow", l.flows}, {"count()", counted, sum},
+		{"sum(flows)", "site_pair_1h", sum}, {"sum(flows)", "range_pair_5m", sum}, {"sum(flows)", "range_pair_1h", sum},
+		{"sum(flows)", "outside_5m", amount(t, db, "count()", outside)}, {"sum(flows)", "outside_1h", amount(t, db, "count()", outside)},
+		{"sum(flows)", "interface_1m", double(amount(t, db, "count()", "flow WHERE mark != 4"))}, {"sum(flows)", "interface_1h", double(amount(t, db, "count()", "flow WHERE mark != 4"))},
+		{"sum(flows)", "host_5m WHERE direction = 2", amount(t, db, "count()", counted+" AND src_scope <= 3")},
+		{"sum(flows)", "host_5m WHERE direction = 1", amount(t, db, "count()", counted+" AND dst_scope <= 3")},
+	} {
+		if got := amount(t, db, c.flows, c.from); got != c.want {
+			t.Errorf("%s adds up to %+v, want %+v", c.from, got, c.want)
+		}
+	}
+	if n := count(t, db, "SELECT count() AS n FROM coverage_1m FINAL"); n != uint64(l.health*10) {
+		t.Errorf("the coverage has %d rows, want 10 for each of %d minutes", n, l.health)
 	}
 }
 
@@ -120,40 +152,7 @@ func TestAServerThatIsKilledAndStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-
-	got := model.Amount{Bytes: count(t, db, "SELECT sum(bytes) AS n FROM flow"), Packets: count(t, db, "SELECT sum(packets) AS n FROM flow"), Flows: count(t, db, "SELECT count() AS n FROM flow")}
-	if got != l.flows {
-		t.Errorf("the records add up to %+v, want %+v", got, l.flows)
-	}
-	var counted model.Amount
-	for minute, want := range l.minutes {
-		counted.Add(want)
-		where := fmt.Sprintf(" AS n FROM site_pair_1m WHERE time = fromUnixTimestamp(%d)", minute)
-		got := model.Amount{Bytes: count(t, db, "SELECT sum(bytes)"+where), Packets: count(t, db, "SELECT sum(packets)"+where), Flows: count(t, db, "SELECT sum(flows)"+where)}
-		if got != want {
-			t.Errorf("the minute %s adds up to %+v, want %+v", time.Unix(minute, 0).UTC(), got, want)
-		}
-	}
-	for _, table := range []string{"site_pair_1h", "range_pair_5m", "range_pair_1h"} {
-		got := model.Amount{Bytes: count(t, db, "SELECT sum(bytes) AS n FROM "+table), Packets: count(t, db, "SELECT sum(packets) AS n FROM "+table), Flows: count(t, db, "SELECT sum(flows) AS n FROM "+table)}
-		if got != counted {
-			t.Errorf("%s adds up to %+v, want %+v", table, got, counted)
-		}
-	}
-	for table, where := range map[string]string{"interface_1m": "mark != 4", "interface_1h": "mark != 4"} {
-		if got, want := count(t, db, "SELECT sum(bytes) AS n FROM "+table), 2*count(t, db, "SELECT sum(bytes) AS n FROM flow WHERE "+where); got != want {
-			t.Errorf("%s has %d bytes, want %d", table, got, want)
-		}
-	}
-	outside := "SELECT sum(bytes) AS n FROM flow WHERE mark = 3 OR (mark = 1 AND (src_scope = 5 OR dst_scope = 5))"
-	for _, table := range []string{"outside_5m", "outside_1h"} {
-		if got, want := count(t, db, "SELECT sum(bytes) AS n FROM "+table), count(t, db, outside); got != want {
-			t.Errorf("%s has %d bytes, want %d", table, got, want)
-		}
-	}
-	if n := count(t, db, "SELECT count() AS n FROM coverage_1m FINAL"); n != uint64(l.health*10) {
-		t.Errorf("the coverage has %d rows, want 10 for each of %d minutes", n, l.health)
-	}
+	l.check(t, db)
 	if err := execute(t, db, "DROP DATABASE flo_test_outage_"+strings.TrimPrefix(o.Database, "flo_test_outage_")+" SYNC"); err != nil {
 		t.Error(err)
 	}
