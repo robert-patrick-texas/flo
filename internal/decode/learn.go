@@ -144,14 +144,18 @@ func (d *Decoder) optionField(p *Packet, o *option, f *nf.DataField) {
 	}
 }
 
-func (n *Names) app(id uint64, name string) {
-	if n.Apps == nil {
-		n.Apps = map[uint64]string{}
+func (n *Names) app(id uint64, name string) { n.Dirty = keep(&n.Apps, id, name, maxApps) || n.Dirty }
+
+// keep notes a value under its key, unless the map is full. It says whether something changed.
+func keep[K, V comparable](m *map[K]V, key K, value V, most int) bool {
+	if *m == nil {
+		*m = map[K]V{}
 	}
-	if old, had := n.Apps[id]; old == name || (!had && len(n.Apps) >= maxApps) {
-		return
+	if old, had := (*m)[key]; old == value || (!had && len(*m) >= most) {
+		return false
 	}
-	n.Apps[id], n.Dirty = name, true
+	(*m)[key] = value
+	return true
 }
 
 // Forget drops the start time of a domain: the router started again.
@@ -162,12 +166,4 @@ func (n *Names) Forget(domain uint32) {
 	}
 }
 
-func (n *Names) boot(domain uint32, ms int64) {
-	if n.Boot == nil {
-		n.Boot = map[uint32]int64{}
-	}
-	if old, had := n.Boot[domain]; old == ms || (!had && len(n.Boot) >= maxDomains) {
-		return
-	}
-	n.Boot[domain], n.Dirty = ms, true
-}
+func (n *Names) boot(domain uint32, ms int64) { n.Dirty = keep(&n.Boot, domain, ms, maxDomains) || n.Dirty }

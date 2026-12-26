@@ -13,23 +13,10 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-func lower(s string) string { return strings.ToLower(s) }
-
 // Settings is a SettingsSource that always gives the same settings.
 type Settings struct{ S *model.Settings }
 
 func (s Settings) Current() *model.Settings { return s.S }
-
-// Enricher gives every record the same facts: from S01 to the Internet, counted, web browsing.
-type Enricher struct{}
-
-func (Enricher) Use(*model.Settings) error { return nil }
-
-func (Enricher) Enrich(r *model.Record, f *model.Flow) {
-	*f = model.Flow{Record: *r, InRole: model.RoleHosts, Mark: model.Counted, Category: 106, Rule: 101, Initiator: model.BySource, Settings: 57,
-		SrcFacts: model.Facts{Range: 1000, Site: firstSite, Scope: model.ScopePrivate, Class: model.ClassInternal},
-		DstFacts: model.Facts{Range: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}}
-}
 
 // Sink keeps in memory what a FlowSink, a HealthSink and a CounterSink are given. Limit is the number of
 // flows that it holds before it says that the spool is full. 0: no limit.
@@ -81,26 +68,6 @@ func (s *Sink) Counters() []model.InterfaceCounters {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]model.InterfaceCounters(nil), s.counters...)
-}
-
-// MergeRanges takes the first row for each prefix and knows no ranking.
-func MergeRanges(rows []model.SourceRange, names *model.Settings) ([]model.Range, []model.RangeConflict, error) {
-	seen := map[netip.Prefix]bool{}
-	var out []model.Range
-	for _, r := range rows {
-		if seen[r.Prefix] {
-			continue
-		}
-		seen[r.Prefix] = true
-		merged := model.Range{Prefix: r.Prefix, Parent: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
-		for _, s := range names.Sites {
-			if r.Site != nil && s.Code == *r.Site {
-				merged.Site = s.ID
-			}
-		}
-		out = append(out, merged)
-	}
-	return out, nil, nil
 }
 
 // ExplainRange says that the first row won with its site.

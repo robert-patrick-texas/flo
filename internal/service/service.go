@@ -18,20 +18,14 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 )
 
-// Env is what a service gets.
+// Env is what a service gets. A test makes its own.
 type Env struct {
-	Log *slog.Logger
+	Config func() *config.Config // the options in force. Call it each time: systemctl reload changes them
+	Log    *slog.Logger
 	// Reload gets a signal after new options are in force. Options that need a restart keep their old value.
-	Reload chan struct{}
-
-	config atomic.Pointer[config.Config]
+	Reload <-chan struct{}
+	Ready  func() // tells systemd that the service does its work (Type=notify). Outside systemd it does nothing
 }
-
-// Config gives the options in force. Call it each time: systemctl reload changes them.
-func (e *Env) Config() *config.Config { return e.config.Load() }
-
-// Ready tells systemd that the service does its work (Type=notify). Outside systemd it does nothing.
-func (e *Env) Ready() { notify("READY=1") }
 
 func notify(state string) {
 	conn, err := net.Dial("unixgram", os.Getenv("NOTIFY_SOCKET"))
@@ -66,9 +60,11 @@ func start(ctx context.Context, dir string, run func(context.Context, *Env) erro
 		return err
 	}
 	level := new(slog.LevelVar)
-	env := &Env{Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})), Reload: make(chan struct{}, 1)}
+	var inForce atomic.Pointer[config.Config]
+	reload := make(chan struct{}, 1)
+	env := &Env{Config: inForce.Load, Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})), Reload: reload, Ready: func() { notify("READY=1") }}
 	use := func(c *config.Config) {
-		env.config.Store(c)
+		inForce.Store(c)
 		_ = level.UnmarshalText([]byte(c.Text("log.level"))) // the catalogue allows only words that slog knows
 	}
 	use(c)
@@ -86,7 +82,7 @@ func start(ctx context.Context, dir string, run func(context.Context, *Env) erro
 			}
 			use(next)
 			select {
-			case env.Reload <- struct{}{}:
+			case reload <- struct{}{}:
 			default: // one is waiting already
 			}
 		}

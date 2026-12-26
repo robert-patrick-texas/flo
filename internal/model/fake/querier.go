@@ -335,7 +335,7 @@ func plainValues(field string) []apitypes.Key {
 func (q Querier) host(n int) apitypes.FlowEnd {
 	site := q.S.Sites[n%len(q.S.Sites)]
 	address := netip.AddrFrom4([4]byte{198, 18, byte(n % len(q.S.Sites)), byte(10 + n)})
-	return apitypes.FlowEnd{Address: address.String(), Name: fmt.Sprintf("%s-ws-%03d.example.com", lower(site.Code), n+10), Port: 443, Scope: "private", Class: "internal",
+	return apitypes.FlowEnd{Address: address.String(), Name: fmt.Sprintf("%s-ws-%03d.example.com", strings.ToLower(site.Code), n+10), Port: 443, Scope: "private", Class: "internal",
 		Site: ref("site", int64(site.ID), site.Code), Range: ref("range", 1000+int64(n), "")}
 }
 

@@ -5,6 +5,7 @@ package fake
 import (
 	"fmt"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -70,7 +71,7 @@ func addSite(s *model.Settings, id uint32, code, name string, kind model.SiteKin
 	s.Ranges = append(s.Ranges, model.Range{Number: 1000 + n, Prefix: site24, Parent: model.RangeUnassigned, Since: Start, Site: id,
 		Scope: model.ScopePrivate, Class: model.ClassInternal, Organization: 101 + n%3, Label: 0})
 	router := 301 + n
-	s.Routers = append(s.Routers, model.Router{ID: router, Name: fmt.Sprintf("%s-wan-r01", lower(code)), Address: site24.Addr().Next(), Site: id, Position: "site-edge"})
+	s.Routers = append(s.Routers, model.Router{ID: router, Name: fmt.Sprintf("%s-wan-r01", strings.ToLower(code)), Address: site24.Addr().Next(), Site: id, Position: "site-edge"})
 	for i, role := range []model.Role{model.RoleWAN, model.RoleHosts} {
 		s.Interfaces = append(s.Interfaces, model.Interface{ID: 501 + 2*n + uint32(i), Router: router, Name: fmt.Sprintf("Te0/0/%d", i), Speed: 10_000_000_000,
 			Description: []string{"To the WAN", "Users and servers"}[i], Role: role, Indexes: []model.IndexPeriod{{Index: uint32(i + 1), From: Start}}})

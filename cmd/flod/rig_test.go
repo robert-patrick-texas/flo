@@ -10,14 +10,15 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
+	"github.com/robert-patrick-texas/flo/internal/enrich"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/service"
 )
 
 const deadline = 20 * time.Second
@@ -32,9 +33,9 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 }
 
 // journal is a storage that writes what it gets to a file, line by line. So a test can count what a flod that was killed
-// had stored.
+// had stored. It has no spool to hold or to replay.
 type journal struct {
-	noStorage
+	storage
 	file *os.File
 }
 
@@ -74,7 +75,11 @@ func (j *journal) Put(_ context.Context, flows []model.Flow) error {
 func (j *journal) PutHealth(_ context.Context, h model.Health) error {
 	return j.write(journalLine{Routers: h.Routers, Senders: h.Senders, Coverage: h.Coverage, Events: h.Events, Collector: h.Collector})
 }
-func (j *journal) Faults() []string { return nil }
+func (j *journal) Run(ctx context.Context) error  { <-ctx.Done(); return nil }
+func (j *journal) Drain(context.Context) error    { return nil }
+func (j *journal) Measure(*model.CollectorMinute) {}
+func (j *journal) Status() control.SpoolStatus    { return control.SpoolStatus{} }
+func (j *journal) Faults() []string               { return nil }
 
 // told is what a journal says in the end: a row that was sent twice replaces itself.
 type told struct {
@@ -172,13 +177,13 @@ func (p place) publish(t *testing.T, version uint32, routers int) {
 }
 
 // parts is makeParts with a journal.
-func (p place) parts(_ context.Context, _ environment, _ model.Clock, s model.SettingsSource) (parts, error) {
+func (p place) parts(_ context.Context, _ *service.Env, _ model.Clock, s model.SettingsSource) (parts, error) {
 	j, err := openJournal(p.journal)
 	if err != nil {
 		return parts{}, err
 	}
-	e := new(rolesOnly)
-	return parts{enricher: e, storage: j}, e.Use(s.Current())
+	e, err := enrich.New(s.Current(), slog.New(slog.DiscardHandler))
+	return parts{enricher: e, storage: j}, err
 }
 
 // startError runs a flod that must refuse to start.
@@ -188,7 +193,7 @@ func startError(t *testing.T, p place) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return collect(t.Context(), environment{Config: func() *config.Config { return c }, Log: slog.New(slog.DiscardHandler), Ready: func() { t.Error("it started") }}, p.socket, p.parts)
+	return collect(t.Context(), &service.Env{Config: func() *config.Config { return c }, Log: slog.New(slog.DiscardHandler), Ready: func() { t.Error("it started") }}, p.socket, p.parts)
 }
 
 // start runs flod in this process, until stop.
@@ -200,7 +205,7 @@ func (p place) start(t *testing.T) (flod control.Collector, stop func()) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	ready, ended := make(chan struct{}), make(chan error, 1)
-	env := environment{Config: func() *config.Config { return c }, Log: slog.New(slog.NewTextHandler(t.Output(), nil)), Ready: func() { close(ready) }}
+	env := &service.Env{Config: func() *config.Config { return c }, Log: slog.New(slog.NewTextHandler(t.Output(), nil)), Ready: func() { close(ready) }}
 	go func() { ended <- collect(ctx, env, p.socket, p.parts) }()
 	select {
 	case <-ready:
@@ -349,45 +354,4 @@ func openMinutes(t *testing.T, dir string) (out []model.RouterMinute) {
 		}
 	}
 	return out
-}
-
-// rolesOnly knows the role of each interface and nothing of addresses. It stands in for the package enrich.
-type rolesOnly struct {
-	roles atomic.Pointer[map[[2]uint32][]rolePeriod] // by router and index
-}
-
-type rolePeriod struct {
-	model.IndexPeriod
-	role model.Role
-}
-
-func (e *rolesOnly) Use(s *model.Settings) error {
-	roles := map[[2]uint32][]rolePeriod{}
-	for _, i := range s.Interfaces {
-		for _, x := range i.Indexes {
-			k := [2]uint32{i.Router, x.Index}
-			roles[k] = append(roles[k], rolePeriod{x, i.Role})
-		}
-	}
-	e.roles.Store(&roles)
-	return nil
-}
-
-func (e *rolesOnly) Enrich(r *model.Record, f *model.Flow) {
-	role := model.RoleNotSet
-	if r.InIf == 0 {
-		role = model.RoleUnused
-	}
-	at := time.UnixMilli(r.Exported + r.ClockShift)
-	for _, p := range (*e.roles.Load())[[2]uint32{r.Router, r.InIf}] {
-		if !p.From.After(at) && (p.To == nil || at.Before(*p.To)) {
-			role = p.role
-		}
-	}
-	unknown := model.Facts{Range: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
-	*f = model.Flow{Record: *r, InRole: role, Mark: model.Kept, Category: model.Unclassified, Rule: model.RuleNone, Initiator: model.ByUnknown,
-		SrcFacts: unknown, DstFacts: unknown}
-	if r.Leaving {
-		f.Mark = model.Extra
-	}
 }

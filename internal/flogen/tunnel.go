@@ -59,17 +59,7 @@ func (w *walk) tunnel(s, center *Site, exit *Router) bool {
 	if !s.tunnel || center.inside == nil {
 		return false
 	}
-	port := "tunnel"
-	if w.via.Backup {
-		port = "backup"
-	}
-	w.leave(exit.ifs[port], center.hub.ifs[port])
-	if w.via.Backup {
-		w.outerByInternet(s, center, true)
-	} else {
-		w.outer(center.hub.ifs["wan"], nil, w.n.linkEnd(exit.ifs["wan"], w.f), w.n.linkEnd(center.hub.ifs["wan"], w.f), model.Kept)
-	}
-	w.enter(center.hub.ifs[port], model.Kept)
+	w.through(s, center, exit, center.hub, true)
 	return true
 }
 
@@ -78,19 +68,24 @@ func (w *walk) fromHubByTunnel(center, s *Site, exit *Router) bool {
 	if !s.tunnel || center.inside == nil || exit != center.hub {
 		return false
 	}
+	w.through(s, center, exit, s.edge, false)
+	w.leave(s.edge.ifs["hosts"], nil)
+	return true
+}
+
+// through takes a flow from the router at one end of a tunnel to the one at the other end. up means to the hub.
+func (w *walk) through(s, center *Site, from, to *Router, up bool) {
 	port := "tunnel"
 	if w.via.Backup {
 		port = "backup"
 	}
-	w.leave(exit.ifs[port], s.edge.ifs[port])
+	w.leave(from.ifs[port], to.ifs[port])
 	if w.via.Backup {
-		w.outerByInternet(s, center, false)
+		w.outerByInternet(s, center, up)
 	} else {
-		w.outer(s.edge.ifs["wan"], nil, w.n.linkEnd(exit.ifs["wan"], w.f), w.n.linkEnd(s.edge.ifs["wan"], w.f), model.Kept)
+		w.outer(to.ifs["wan"], nil, w.n.linkEnd(from.ifs["wan"], w.f), w.n.linkEnd(to.ifs["wan"], w.f), model.Kept)
 	}
-	w.enter(s.edge.ifs[port], model.Kept)
-	w.leave(s.edge.ifs["hosts"], nil)
-	return true
+	w.enter(to.ifs[port], model.Kept)
 }
 
 func (w *walk) outerByInternet(s, center *Site, up bool) {

@@ -20,6 +20,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/exporter"
 	"github.com/robert-patrick-texas/flo/internal/listen"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/service"
 )
 
 const (
@@ -30,7 +31,7 @@ const (
 // collector is flod at work. It implements control.Collector.
 type collector struct {
 	parts
-	env       environment
+	env       *service.Env
 	clock     model.Clock
 	settings  *published
 	sockets   *listen.Sockets
@@ -50,7 +51,7 @@ func limits(c *config.Config) exporter.Limits {
 }
 
 // collect runs flod until ctx ends. The kernel keeps what arrives after that, when systemd holds the sockets.
-func collect(ctx context.Context, env environment, socket string, build makeParts) error {
+func collect(ctx context.Context, env *service.Env, socket string, build makeParts) error {
 	c := env.Config()
 	f := &collector{env: env, clock: model.SystemClock{}, started: time.Now().UTC(), directory: c.Text("collector.directory"), reading: make(chan struct{}),
 		recorder: capture.NewRecorder(c.Text("capture.directory"))}

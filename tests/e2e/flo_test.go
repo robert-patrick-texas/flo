@@ -22,6 +22,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
@@ -91,14 +92,10 @@ func (p *played) read(t *testing.T) {
 	}
 	clock := new(model.TestClock)
 	clock.Set(p.truth.To.Add(time.Hour))
-	p.query = query.New(query.Options{Pool: p.flows, Settings: fixed{p.settings}, Explain: ranges.Explain, Clock: clock, Limits: func() query.Limits {
+	p.query = query.New(query.Options{Pool: p.flows, Settings: fake.Settings{S: p.settings}, Explain: ranges.Explain, Clock: clock, Limits: func() query.Limits {
 		return query.Limits{Timeout: time.Minute, Memory: 16 << 30, ReadRecords: 1e10, AtOnce: 8, PerAccount: 8, Cores: 8, ExportRows: 1e6, ExportSize: 1 << 30}
 	}})
 }
-
-type fixed struct{ s *model.Settings }
-
-func (f fixed) Current() *model.Settings { return f.s }
 
 func databaseName(t *testing.T, p *chpool.Pool) (name string) {
 	t.Helper()

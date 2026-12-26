@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/service"
 )
 
 // These tests run this test program again as flod, with a socket that the test holds as systemd does. FLO_TEST_FLOD is
@@ -37,7 +38,7 @@ func child(dir string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
 	p := place{dir: dir, socket: dir + "/run/control.sock", journal: dir + "/journal"}
-	return collect(ctx, environment{Config: func() *config.Config { return c }, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)), Ready: func() {}}, p.socket, p.parts)
+	return collect(ctx, &service.Env{Config: func() *config.Config { return c }, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)), Ready: func() {}}, p.socket, p.parts)
 }
 
 // held is a flod in a process of its own, with a socket that outlives it.

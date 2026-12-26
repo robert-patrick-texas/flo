@@ -30,6 +30,6 @@ func main() {
 	}
 	socket := flag.String("control", control.Socket, "socket for the commands on this server")
 	service.Main("flod", func(ctx context.Context, env *service.Env) error {
-		return collect(ctx, environment{Config: env.Config, Log: env.Log, Reload: env.Reload, Ready: env.Ready}, *socket, newParts)
+		return collect(ctx, env, *socket, newParts)
 	})
 }
