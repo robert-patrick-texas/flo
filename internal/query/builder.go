@@ -306,7 +306,7 @@ func (b *builder) fact(field string) string {
 		return "multiIf(initiator = 1, if(c_o, 1, 2), initiator = 2, if(c_o, 2, 1), 3)"
 	case "service":
 		server := "multiIf(initiator = 1, dst_port, initiator = 2, src_port, least(src_port, dst_port))"
-		return "bitOr(bitShiftLeft(toUInt32(protocol), 16), if(protocol IN " + b.a.ids(portProtocols) + ", toUInt32(" + server + "), toUInt32(0)))"
+		return "bitOr(bitShiftLeft(toUInt32(protocol), 16), if(protocol IN " + b.a.ids(portProtocols()) + ", toUInt32(" + server + "), toUInt32(0)))"
 	case "hour":
 		return "toHour(toDateTime(c_t), " + b.a.text(b.q.zone.String()) + ")"
 	case "weekday":

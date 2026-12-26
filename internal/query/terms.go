@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/category"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -277,7 +278,7 @@ func spoken(field string) string {
 func parseService(w string) (uint32, bool) {
 	name, port, both := strings.Cut(strings.ToLower(w), "/")
 	p, ok := protocolNumber(name)
-	if !ok || both != hasPorts(p) {
+	if !ok || both != category.HasPorts(p) {
 		return 0, false
 	}
 	if !both {
@@ -289,7 +290,7 @@ func parseService(w string) (uint32, bool) {
 
 func serviceName(n uint32) string {
 	p := uint8(n >> 16)
-	if !hasPorts(p) {
+	if !category.HasPorts(p) {
 		return strings.ToLower(protocolName(p))
 	}
 	return strings.ToLower(protocolName(p)) + "/" + strconv.Itoa(int(n&0xffff))
@@ -314,7 +315,12 @@ func protocolNumber(name string) (uint8, bool) {
 	return uint8(n), err == nil
 }
 
-// portProtocols are those whose packets have ports: TCP, UDP, DCCP, SCTP and UDP-Lite.
-var portProtocols = []uint32{6, 17, 33, 132, 136}
-
-func hasPorts(p uint8) bool { return slices.Contains(portProtocols, uint32(p)) }
+// portProtocols are those whose packets have ports.
+func portProtocols() (out []uint32) {
+	for p := range uint32(256) {
+		if category.HasPorts(uint8(p)) {
+			out = append(out, p)
+		}
+	}
+	return out
+}

@@ -58,6 +58,7 @@ type Interface struct {
 	ID          uint32        `json:"id"`
 	Router      uint32        `json:"router"`
 	Name        string        `json:"name"`
+	Source      string        `json:"source,omitempty"` // who gave its name: "vakr", "snmp", "router", "csv" or "flo"
 	Description string        `json:"description"`
 	Speed       uint64        `json:"speed"` // bit/s; 0: not known
 	Role        Role          `json:"role"`

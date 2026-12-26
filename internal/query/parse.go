@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/category"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -240,7 +241,7 @@ func (p *parser) meaning(ctx context.Context, w string) (model.Term, string, err
 		return model.Term{Field: "address", Values: []string{x.Masked().String()}}, x.Masked().String(), nil
 	}
 	if name, _, both := strings.Cut(lower, "/"); both {
-		if n, ok := protocolNumber(name); ok && hasPorts(n) {
+		if n, ok := protocolNumber(name); ok && category.HasPorts(n) {
 			return p.values("service", []string{lower})
 		}
 	} else if n, ok := protocolNumber(lower); ok && protocols[n] != "" && !strings.ContainsAny(lower[:1], "0123456789") {

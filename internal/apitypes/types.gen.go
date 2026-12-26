@@ -2693,6 +2693,11 @@ type Account struct {
 	// Example: example-operator
 	SignIn string `json:"sign_in"`
 
+	// Tokens Live tokens that this person made. They work on without the account
+	//
+	// Example: 0
+	Tokens int64 `json:"tokens"`
+
 	// UpdatedAt Last change
 	//
 	// Example: 2026-12-20T14:00:00Z

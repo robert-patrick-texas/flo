@@ -130,7 +130,7 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 	if at.IsZero() {
 		at = q.o.Clock.Now()
 	}
-	out := &model.InterfaceExplained{Interface: ix.ref("interface", x.ID), Router: ix.ref("router", x.Router), At: at.UTC(), Role: x.Role.String(), Counts: countsWords[x.Role]}
+	out := &model.InterfaceExplained{Interface: ix.ref("interface", x.ID), Router: ix.ref("router", x.Router), At: at.UTC(), Role: x.Role.String(), Source: x.Source, Counts: countsWords[x.Role]}
 	i := slices.IndexFunc(x.Indexes, func(p model.IndexPeriod) bool { return !at.Before(p.From) && (p.To == nil || at.Before(*p.To)) })
 	if i < 0 {
 		out.Counts += " The settings know no index of it at this time."

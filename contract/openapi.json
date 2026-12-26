@@ -291,11 +291,18 @@
         "example": 1,
         "format": "int64",
         "type": "integer"
+       },
+       "tokens": {
+        "description": "Live tokens that this person made. They work on without the account",
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
        }
       },
       "required": [
        "revision",
-       "sessions"
+       "sessions",
+       "tokens"
       ],
       "type": "object"
      }

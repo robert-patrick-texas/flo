@@ -2545,6 +2545,12 @@ export interface components {
              * @example 1
              */
             sessions: number;
+            /**
+             * Format: int64
+             * @description Live tokens that this person made. They work on without the account
+             * @example 0
+             */
+            tokens: number;
         };
         /** @description Nobody can disable, remove or demote themselves or the last admin: 422. */
         AccountInput: {

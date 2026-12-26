@@ -123,7 +123,6 @@ CREATE TABLE interface (
     description text NOT NULL DEFAULT '',
     speed bigint,
     role text COLLATE "C" NOT NULL DEFAULT 'not-set' CHECK (role IN ('not-set', 'hosts', 'cloud', 'firewall', 'wan', 'router', 'outside', 'unused', 'tunnel')),
-    suggested_role text COLLATE "C",
     class text COLLATE "C" NOT NULL DEFAULT '',
     addresses inet[] NOT NULL DEFAULT '{}',
     source text COLLATE "C" NOT NULL DEFAULT 'router',

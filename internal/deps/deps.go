@@ -9,8 +9,5 @@ import (
 	_ "charm.land/bubbles/v2/table"
 	_ "charm.land/bubbletea/v2"
 	_ "charm.land/lipgloss/v2"
-	_ "github.com/gaissmai/bart"
 	_ "github.com/gosnmp/gosnmp"
-	_ "github.com/netsampler/goflow2/v2/decoders/netflow"
-	_ "golang.org/x/crypto/argon2"
 )
