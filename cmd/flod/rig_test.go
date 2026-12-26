@@ -38,11 +38,13 @@ type journal struct {
 }
 
 type journalLine struct {
-	Flows     int                   `json:"flows,omitempty"`
-	Bytes     uint64                `json:"bytes,omitempty"`
-	Routers   []model.RouterMinute  `json:"routers,omitempty"`
-	Senders   []model.Sender        `json:"senders,omitempty"`
-	Collector model.CollectorMinute `json:"collector,omitzero"`
+	Flows     int                    `json:"flows,omitempty"`
+	Bytes     uint64                 `json:"bytes,omitempty"`
+	Routers   []model.RouterMinute   `json:"routers,omitempty"`
+	Senders   []model.Sender         `json:"senders,omitempty"`
+	Coverage  []model.CoverageMinute `json:"coverage,omitempty"`
+	Events    []model.RouterEvent    `json:"events,omitempty"`
+	Collector model.CollectorMinute  `json:"collector,omitzero"`
 }
 
 func openJournal(path string) (*journal, error) {
@@ -68,7 +70,7 @@ func (j *journal) Put(_ context.Context, flows []model.Flow) error {
 }
 
 func (j *journal) PutHealth(_ context.Context, h model.Health) error {
-	return j.write(journalLine{Routers: h.Routers, Senders: h.Senders, Collector: h.Collector})
+	return j.write(journalLine{Routers: h.Routers, Senders: h.Senders, Coverage: h.Coverage, Events: h.Events, Collector: h.Collector})
 }
 func (j *journal) Faults() []string { return nil }
 
@@ -79,6 +81,15 @@ type told struct {
 	rows    map[[3]int64]model.RouterMinute
 	drops   uint64
 	senders []model.Sender
+	events  []model.RouterEvent
+	shares  map[coverage]float64
+}
+
+// coverage names one row of the coverage.
+type coverage struct {
+	site      uint32
+	direction model.Direction
+	time      int64
 }
 
 func readJournal(t *testing.T, path string) told {
@@ -88,13 +99,17 @@ func readJournal(t *testing.T, path string) told {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	out := told{rows: map[[3]int64]model.RouterMinute{}}
+	out := told{rows: map[[3]int64]model.RouterMinute{}, shares: map[coverage]float64{}}
 	for d := json.NewDecoder(f); d.More(); {
 		var l journalLine
 		if err := d.Decode(&l); err != nil {
 			t.Fatal(err)
 		}
 		out.flows, out.bytes, out.drops, out.senders = out.flows+uint64(l.Flows), out.bytes+l.Bytes, out.drops+l.Collector.KernelDrops, append(out.senders, l.Senders...)
+		out.events = append(out.events, l.Events...)
+		for _, c := range l.Coverage {
+			out.shares[coverage{c.Site, c.Direction, c.Time}] = float64(c.Share)
+		}
 		for _, r := range l.Routers {
 			out.rows[[3]int64{int64(r.Router), int64(r.Domain), r.Time}] = r
 		}
@@ -102,8 +117,13 @@ func readJournal(t *testing.T, path string) told {
 	return out
 }
 
-func (t told) sum() (s model.RouterMinute) {
+func (t told) sum() model.RouterMinute { return t.sumOf(func(model.RouterMinute) bool { return true }) }
+
+func (t told) sumOf(which func(model.RouterMinute) bool) (s model.RouterMinute) {
 	for _, r := range t.rows {
+		if !which(r) {
+			continue
+		}
 		s.Packets, s.Records, s.LostPackets, s.LostRecords = s.Packets+r.Packets, s.Records+r.Records, s.LostPackets+r.LostPackets, s.LostRecords+r.LostRecords
 		s.NoTemplate, s.Copies, s.Late, s.Broken, s.NotStored = s.NoTemplate+r.NoTemplate, s.Copies+r.Copies, s.Late+r.Late, s.Broken+r.Broken, s.NotStored+r.NotStored
 	}

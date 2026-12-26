@@ -8,9 +8,9 @@ import (
 )
 
 // kept is how many closed minutes can still be corrected: a silence that is known after 3 minutes, a template that came
-// after its data, a late packet.
+// after its data, a late packet, and an interface that is not metered, which is sure after 10 minutes.
 const (
-	kept   = 10
+	kept   = 12
 	silent = 3 // minutes without a packet
 	minute = 60_000
 	day    = 24 * 60 // minutes
@@ -43,7 +43,8 @@ type domain struct {
 	First    int64             `json:"first"` // ms
 	Last     int64             `json:"last"`
 	Sequence sequence          `json:"sequence"`
-	Size     float64           `json:"size"` // bytes of a record
+	Size     float64           `json:"size"`  // bytes of a record
+	Pause    float64           `json:"pause"` // ms between two packets
 	Minutes  map[int64]*counts `json:"minutes"`
 	Samplers map[uint64]uint32 `json:"samplers"`
 	Sampling uint32            `json:"sampling"`
@@ -106,6 +107,9 @@ func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
 		add(to/minute, 1, &left)
 		return
 	}
+	// The router was quiet for a moment before it went, and after it came back: that is no loss.
+	usual := int64(min(3*d.Pause, 10_000))
+	from, to = from+usual, to-usual
 	for t := from; t < to; {
 		end := min((t/minute+1)*minute, to)
 		add(t/minute, float64(end-t)/float64(to-from), &left)

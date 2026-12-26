@@ -13,16 +13,20 @@ import (
 // rolesOnly knows the role of each interface and nothing of addresses. It stands in for the package enrich, and flod
 // read uses it: a capture has no settings.
 type rolesOnly struct {
-	roles atomic.Pointer[map[[2]uint32]model.Role]
+	roles atomic.Pointer[map[[2]uint32][]rolePeriod] // by router and index
+}
+
+type rolePeriod struct {
+	model.IndexPeriod
+	role model.Role
 }
 
 func (e *rolesOnly) Use(s *model.Settings) error {
-	roles := map[[2]uint32]model.Role{}
+	roles := map[[2]uint32][]rolePeriod{}
 	for _, i := range s.Interfaces {
 		for _, x := range i.Indexes {
-			if x.To == nil {
-				roles[[2]uint32{i.Router, x.Index}] = i.Role
-			}
+			k := [2]uint32{i.Router, x.Index}
+			roles[k] = append(roles[k], rolePeriod{x, i.Role})
 		}
 	}
 	e.roles.Store(&roles)
@@ -30,12 +34,15 @@ func (e *rolesOnly) Use(s *model.Settings) error {
 }
 
 func (e *rolesOnly) Enrich(r *model.Record, f *model.Flow) {
-	role := (*e.roles.Load())[[2]uint32{r.Router, r.InIf}]
-	switch {
-	case r.InIf == 0:
+	role := model.RoleNotSet
+	if r.InIf == 0 {
 		role = model.RoleUnused
-	case role == 0:
-		role = model.RoleNotSet
+	}
+	at := time.UnixMilli(r.Exported + r.ClockShift)
+	for _, p := range (*e.roles.Load())[[2]uint32{r.Router, r.InIf}] {
+		if !p.From.After(at) && (p.To == nil || at.Before(*p.To)) {
+			role = p.role
+		}
 	}
 	unknown := model.Facts{Range: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
 	*f = model.Flow{Record: *r, InRole: role, Mark: model.Kept, Category: model.Unclassified, Rule: model.RuleNone, Initiator: model.ByUnknown,

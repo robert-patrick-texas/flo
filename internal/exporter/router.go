@@ -128,7 +128,9 @@ func (r *Router) read(b []byte, at int64) {
 	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
 	p := &r.packet
 	r.sequence(d, c, uint32(p.Records), before, at, idle)
-	d.Last = max(d.Last, at)
+	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
+		d.Pause += (float64(idle) - d.Pause) / 16
+	}
 	c.Packets++
 	c.Clock = d.measureClock(at - p.Exported)
 	r.checkClock(d, at)
