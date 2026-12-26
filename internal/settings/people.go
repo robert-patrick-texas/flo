@@ -65,6 +65,12 @@ func (s *Store) people() {
 					return err
 				}
 			}
+			for _, table := range []string{"dashboard", "investigation"} { // they pass to whoever removes the person, or to another admin
+				if _, err := tx.Exec(ctx, "UPDATE "+table+` SET owner_id = coalesce($2, (SELECT min(a.id) FROM account a WHERE a.id <> $1 AND a.role = 'admin' AND a.disabled_at IS NULL AND a.deleted_at IS NULL), owner_id)
+					WHERE owner_id = $1 AND deleted_at IS NULL`, id, tx.Who.ID()); err != nil {
+					return err
+				}
+			}
 			_, err := tx.Exec(ctx, "DELETE FROM session WHERE account_id = $1", id)
 			return err
 		}}
