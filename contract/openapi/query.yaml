@@ -353,13 +353,13 @@ components:
           items: {$ref: '#/components/schemas/Key'}
           maxItems: 4
           description: One for each column. Empty for the total
-        in: {type: number, format: double, nullable: true, description: 'null: no data', example: 412000000}
+        in: {type: number, format: double, nullable: true, description: 'null: no data, or a direction that the question left out', example: 412000000}
         out: {type: number, format: double, nullable: true, example: 98000000}
         before_in:
           type: number
           format: double
           nullable: true
-          description: 'In the other period. 0: nothing then, so the row is new. null: no data'
+          description: 'In the other period. 0: nothing then, so the row is new. null: no data, or no compare was asked'
           example: 371000000
         before_out: {type: number, format: double, nullable: true, example: 97000000}
         points_in:
@@ -725,7 +725,12 @@ components:
           example: [192.0.2.64/26, 192.0.2.0/24]
         first_seen: {type: string, format: date-time, description: In the stored records}
         last_seen: {type: string, format: date-time}
-      required: [address, name, site, range, scope, class, as_number, as_name, groups, facts, ranges]
+        notes:
+          type: array
+          items: {type: string}
+          description: What the answer lacks, each a sentence, such as why first_seen and last_seen are not there
+          example: []
+      required: [address, name, site, range, scope, class, as_number, as_name, groups, facts, ranges, notes]
 
     Fact:
       type: object
@@ -756,7 +761,8 @@ components:
         counted_share:
           type: number
           format: double
-          description: Share of its records in that hour that were counted
+          nullable: true
+          description: "Share of its records in that hour that were counted. null: no record arrived in it"
           example: 0.99
       required: [interface, router, at, index, role, counts, source, counted_share]
 
@@ -830,6 +836,6 @@ components:
         page:
           type: string
           maxLength: 100
-          description: The route, without IDs. A name that the web app does not have is not counted
+          description: The route up to its first ID, such as /sites for /sites/101. A name that the web app does not have is not counted
           example: /explore
       required: [page]

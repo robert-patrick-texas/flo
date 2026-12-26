@@ -3,7 +3,6 @@ package settings
 import (
 	"cmp"
 	"context"
-	"errors"
 	"net/netip"
 	"slices"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // WatchList is the name of the source of watched and threat ranges, where flo explains an address.
@@ -130,10 +130,7 @@ func (tx *Tx) mergeAll(ctx context.Context, n *model.Settings, since time.Time) 
 		bare(g.Excludes.Prefixes)
 	}
 	eachRule(n, func(r *model.Rule) { bare(r.Prefixes) })
-	if tx.s.o.Merge == nil || tx.s.o.Finish == nil {
-		return nil, errors.New("settings.New was called without Options.Merge and Options.Finish: package ranges has both")
-	}
-	merged, conflicts, err := tx.s.o.Merge(rows, n)
+	merged, conflicts, err := ranges.MergeRanges(rows, n)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +143,7 @@ func (tx *Tx) mergeAll(ctx context.Context, n *model.Settings, since time.Time) 
 			enabled[p] = l.id
 		}
 	}
-	tx.s.o.Finish(n.Ranges, enabled)
+	ranges.Finish(n.Ranges, enabled)
 	slices.SortFunc(n.Ranges, func(a, b model.Range) int { return cmp.Compare(a.Number, b.Number) })
 	return conflicts, nil
 }

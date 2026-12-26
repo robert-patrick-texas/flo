@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 )
 
-// maxSettingsFile is more than 500 routers and 100,000 ranges need.
-const maxSettingsFile = 256 << 20
+// MaxSettingsFile is more than 500 routers and 100,000 ranges need.
+const MaxSettingsFile = 256 << 20
 
 // oldestSettingsFormat is the format of the release before, or this one when they are the same. After an update flod
 // starts on the file that the old release published. A new field must then have a good meaning when it is missing.
@@ -23,12 +23,12 @@ func ReadSettings(path string) (*Settings, error) {
 		return nil, fmt.Errorf("the settings file cannot be read: %w", err)
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxSettingsFile+1))
+	data, err := io.ReadAll(io.LimitReader(f, MaxSettingsFile+1))
 	if err != nil {
 		return nil, fmt.Errorf("the settings file cannot be read: %w", err)
 	}
-	if len(data) > maxSettingsFile {
-		return nil, fmt.Errorf("%s is larger than %d MB: publish the settings again", path, maxSettingsFile>>20)
+	if len(data) > MaxSettingsFile {
+		return nil, fmt.Errorf("%s is larger than %d MB: publish the settings again", path, MaxSettingsFile>>20)
 	}
 	s := new(Settings)
 	if err := json.Unmarshal(data, s); err != nil {

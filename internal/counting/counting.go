@@ -119,9 +119,7 @@ func (c *Rules) Mark(r *model.Record, role model.Role, src model.Scope) model.Ma
 		return model.Extra
 	case role == model.RoleOutside:
 		return model.Outside
-	case role == model.RoleFirewall && src.Outside():
-		return model.Counted
-	case meets(role) && !c.peerCounts(r):
+	case (meets(role) || role == model.RoleFirewall && src.Outside()) && !c.peerCounts(r):
 		return model.Counted
 	}
 	return model.Kept

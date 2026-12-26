@@ -22,14 +22,14 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | ID | Place | Command |
 |---|---|---|
 | PT-01 Totals | `tests/e2e/totals_test.go` | `make e2e` |
-| PT-02 Hard cases | `tests/e2e/cases_test.go`, one case for each file in `testdata/scenarios` | `make e2e` |
+| PT-02 Hard cases | `tests/e2e/cases_test.go`, one case for each file in [`testdata/scenarios`](../../testdata/scenarios/README.md), and for what `flod` measures `cmd/flod/scenarios_test.go` | `make e2e`, `make check` |
 | PT-03 Load | `tests/load/rate_test.go` | `make load` |
-| PT-04 Restart under load | `tests/e2e/restart_test.go` | `make e2e` |
+| PT-04 Restart under load | `cmd/flod/restart_test.go`, and `tests/e2e/restart_test.go` | `make check`, `make e2e` |
 | PT-05 Database away | `tests/e2e/outage_test.go`, and the kill tests of `internal/chstore` | `make e2e`, `make test-db` |
 | PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
 | PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
 | PT-08 Install to remove | `packaging/tests/`, and the numbers after a restore in `internal/numbers` | `make package-test` |
-| PT-09 Security | `internal/api` (each route with each role, from the contract), fuzz tests of `internal/decode` and `internal/imports` | `make check` |
+| PT-09 Security | `internal/api` (each route with each role, from the contract), fuzz tests of `internal/decode`, `internal/exporter`, `internal/capture` and `internal/imports` | `make check` |
 | PT-10 Web pages | `web/e2e/`: nine themes, keyboard, three widths, five states | `make web-e2e` |
 | PT-11 Against nfdump | `tests/e2e/nfdump_test.go` | `make e2e` |
 | PT-12 The questions | `tests/e2e/questions_test.go` | `make e2e` |

@@ -1426,7 +1426,9 @@ func (e RouterInterfacesFrom) Valid() bool {
 // Defines values for RouterDomainFormat.
 const (
 	RouterDomainFormatIpfix     RouterDomainFormat = "ipfix"
+	RouterDomainFormatNetflowV5 RouterDomainFormat = "netflow-v5"
 	RouterDomainFormatNetflowV9 RouterDomainFormat = "netflow-v9"
+	RouterDomainFormatOther     RouterDomainFormat = "other"
 )
 
 // Valid indicates whether the value is a known member of the RouterDomainFormat enum.
@@ -1434,7 +1436,11 @@ func (e RouterDomainFormat) Valid() bool {
 	switch e {
 	case RouterDomainFormatIpfix:
 		return true
+	case RouterDomainFormatNetflowV5:
+		return true
 	case RouterDomainFormatNetflowV9:
+		return true
+	case RouterDomainFormatOther:
 		return true
 	default:
 		return false
@@ -1609,7 +1615,9 @@ func (e SeenByMark) Valid() bool {
 // Defines values for SenderFormat.
 const (
 	SenderFormatIpfix     SenderFormat = "ipfix"
+	SenderFormatNetflowV5 SenderFormat = "netflow-v5"
 	SenderFormatNetflowV9 SenderFormat = "netflow-v9"
+	SenderFormatOther     SenderFormat = "other"
 )
 
 // Valid indicates whether the value is a known member of the SenderFormat enum.
@@ -1617,7 +1625,11 @@ func (e SenderFormat) Valid() bool {
 	switch e {
 	case SenderFormatIpfix:
 		return true
+	case SenderFormatNetflowV5:
+		return true
 	case SenderFormatNetflowV9:
+		return true
+	case SenderFormatOther:
 		return true
 	default:
 		return false
@@ -2756,6 +2768,11 @@ type AddressExplained struct {
 
 	// Name Example: s01-ph-073.example.com
 	Name string `json:"name"`
+
+	// Notes What the answer lacks, each a sentence, such as why first_seen and last_seen are not there
+	//
+	// Example: []
+	Notes []string `json:"notes"`
 
 	// Organization A thing with its name, so that a page can link to it.
 	Organization Ref `json:"organization,omitempty,omitzero"`
@@ -3968,7 +3985,7 @@ type DashboardContent struct {
 	Panels []Panel `json:"panels"`
 }
 
-// DashboardInput A set of panels. It is personal until it is shared. Operators change their own and shared ones.
+// DashboardInput A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share.
 type DashboardInput struct {
 	Content DashboardContent `json:"content"`
 
@@ -5175,10 +5192,10 @@ type InterfaceExplained struct {
 	// At Example: 2026-12-26T10:05:00Z
 	At time.Time `json:"at"`
 
-	// CountedShare Share of its records in that hour that were counted
+	// CountedShare Share of its records in that hour that were counted. null: no record arrived in it
 	//
 	// Example: 0.99
-	CountedShare float64 `json:"counted_share"`
+	CountedShare *float64 `json:"counted_share"`
 
 	// Counts In words
 	//
@@ -5212,7 +5229,7 @@ type InterfaceInput struct {
 	// Example: ["192.0.2.1","fe80::1"]
 	Addresses []string `json:"addresses,omitempty,omitzero"`
 
-	// Class extranet, for a line that leads to a partner. "" takes it away
+	// Class extranet, for a line that leads to a partner. none takes it away, and without it nothing changes
 	//
 	// Example:
 	Class string `json:"class,omitempty,omitzero"`
@@ -5893,7 +5910,7 @@ type PageUseList struct {
 
 // PageView defines model for PageView.
 type PageView struct {
-	// Page The route, without IDs. A name that the web app does not have is not counted
+	// Page The route up to its first ID, such as /sites for /sites/101. A name that the web app does not have is not counted
 	//
 	// Example: /explore
 	Page string `json:"page"`
@@ -7262,7 +7279,7 @@ type RouterReport struct {
 
 // Row One line. In a series, a point without data is null. It is never 0.
 type Row struct {
-	// BeforeIn In the other period. 0: nothing then, so the row is new. null: no data
+	// BeforeIn In the other period. 0: nothing then, so the row is new. null: no data, or no compare was asked
 	//
 	// Example: 371000000
 	BeforeIn *float64 `json:"before_in"`
@@ -7270,7 +7287,7 @@ type Row struct {
 	// BeforeOut Example: 97000000
 	BeforeOut *float64 `json:"before_out"`
 
-	// In null: no data
+	// In null: no data, or a direction that the question left out
 	//
 	// Example: 412000000
 	In *float64 `json:"in"`
@@ -8198,7 +8215,9 @@ type SourceInput struct {
 	// Example: https://infoblox.example.com
 	Address string `json:"address,omitempty,omitzero"`
 
-	// Enabled Example: false
+	// Enabled A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source
+	//
+	// Example: false
 	Enabled bool `json:"enabled"`
 
 	// EveryMinutes Example: 60

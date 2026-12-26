@@ -37,14 +37,14 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `directory` | `"/var/lib/flo/collector"` | a path | Where the collector keeps templates and the last good settings, so that it starts without the databases. *Needs a restart.* |
 | `waiting_senders` | `1000` | 10 to 100000 | How many senders that are not registered flo remembers, with their templates. More are dropped and counted, so false senders cannot fill the memory. |
 | `template_wait` | `"90s"` | 0s to 10m | How long a packet waits for its template before its records are given up and counted. |
-| `clock` | `"system"` | system, traffic | traffic takes the newest export time as now, so that a test sends a made-up day in minutes. Never on a real server: flo doctor reports it as a fault. *Needs a restart.* |
+| `clock` | `"system"` | system, traffic | traffic takes the newest export time as now, so that a test sends a made-up day in minutes. It needs exactly one address in collector.listen. Never on a real server: flo doctor reports it as a fault. *Needs a restart.* |
 
 ## [spool]
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
 | `directory` | `"/var/lib/flo/spool"` | a path | Where flows wait for the database. Best on a disk of its own. *Needs a restart.* |
-| `max_size` | `"100 GB"` | 100 MB to 100 TB | Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. |
+| `max_size` | `"100 GB"` | 100 MB to 100 TB | Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. Stored batches stay for a day, in a quarter of it at most, and go first when flows need the space. |
 | `batch_records` | `250000` | 1000 to 1000000 | Most records in one batch to the database. |
 | `batch_time` | `"3s"` | 1s to 60s | A batch goes after this time, also when it is not full. Longer means fewer, larger writes and later pages. |
 
@@ -83,7 +83,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `range_hour_days` | `90` | 1 to 3660 | Days that the summary of range pairs by hour is kept. It is the largest one. Filters by group, label and organization reach back this far. |
 | `health_days` | `400` | 7 to 3660 | Days that coverage, interface counters and the measures of routers are kept. Keep it as long as the longest summary: without coverage a page cannot say how complete a total is. |
 | `audit_days` | `730` | 30 to 3660 | Days that the audit and the log of searches are kept. |
-| `disk_percent` | `70` | 30 to 95 | When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so. |
+| `disk_percent` | `70` | 30 to 95 | When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so. It removes none when flow records take less than a tenth of the used space: then other files fill the disk. |
 
 ## [query]
 

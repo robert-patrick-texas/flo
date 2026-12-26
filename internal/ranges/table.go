@@ -14,8 +14,10 @@ import (
 // End is what flo knows of one end of a flow.
 type End struct {
 	model.Facts
-	Label    uint32 // the label of the range. 0: none
-	Provider uint32 // the published list that holds an outside address. 0: none
+	Label uint32 // the label of the range. 0: none
+	// ClassGiven says that a source gave the class, so that of an interface does not replace it.
+	ClassGiven bool
+	Provider   uint32 // the published list that holds an outside address. 0: none
 }
 
 var (
@@ -43,7 +45,7 @@ func NewTable(s *model.Settings, as *AS) (*Table, error) {
 			return nil, fmt.Errorf("range %d (%s) lacks a number, a site, a scope or a class: publish the settings again", r.Number, r.Prefix)
 		}
 		if r.Ended == nil {
-			t.ranges.Insert(r.Prefix, End{Facts: model.Facts{Range: r.Number, Site: r.Site, Scope: r.Scope, Class: r.Class}, Label: r.Label})
+			t.ranges.Insert(r.Prefix, End{Facts: model.Facts{Range: r.Number, Site: r.Site, Scope: r.Scope, Class: r.Class}, Label: r.Label, ClassGiven: r.ClassGiven})
 		}
 	}
 	// Private space that no range of the enterprise holds is still not on the Internet, not even with a range for all

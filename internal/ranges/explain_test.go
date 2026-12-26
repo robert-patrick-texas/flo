@@ -14,14 +14,15 @@ import (
 
 func explain(rows []model.SourceRange, address string) string {
 	var out []string
-	for _, f := range ExplainRange(rows, netip.MustParseAddr(address)) {
+	var all *known // every site and organization is one that flo has
+	for _, f := range all.explain(rows, netip.MustParseAddr(address)) {
 		out = append(out, strings.Join([]string{map[bool]string{true: "+", false: "-"}[f.Won], f.Field, f.Value, f.Prefix, f.Source + ":", f.Why}, " "))
 	}
 	return strings.Join(out, "\n")
 }
 
 // The example of docs/design/addresses.md.
-func TestExplainRange(t *testing.T) {
+func TestExplain(t *testing.T) {
 	all := rows{
 		ofCSV("192.0.2.0/24", "tag.owner=facilities"), ofInfoblox("192.0.2.0/24", "site=S01", "tag.owner=it"),
 		ofInfoblox("192.0.2.64/26", "function=voice"), ofInfoblox("192.0.2.128/26", "site=S02"),
@@ -117,7 +118,7 @@ func TestExplainTheScope(t *testing.T) {
 	}
 }
 
-// What ExplainRange says and what MergeRanges does come from the same rows, so the winners must agree.
+// What Explain says and what MergeRanges does come from the same rows, so the winners must agree.
 func TestExplainAgreesWithMerge(t *testing.T) {
 	for _, c := range mergeCases {
 		merged, _, err := MergeRanges(c.rows, names)

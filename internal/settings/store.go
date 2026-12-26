@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/netip"
 	"path/filepath"
 	"sync/atomic"
 	"time"
@@ -33,15 +32,9 @@ const FileName = "settings.json"
 // Options is what a Store needs.
 type Options struct {
 	Directory string               // settings.directory
-	Merge     model.MergeRanges    // ranges.MergeRanges
-	Finish    FinishRanges         // ranges.Finish
 	Sealer    *secret.Sealer       // nil: a secret is refused, with the reason
 	Keep      func() time.Duration // how long an ended range stays: retention.hour_days, or longer
 }
-
-// FinishRanges completes the merged ranges once each one has its number: the parent, the label, and the facts of those
-// that have ended. labels has the ranges of the labels that are not disabled. Package ranges.
-type FinishRanges func(merged []model.Range, labels map[netip.Prefix]uint32)
 
 // Store is safe for several goroutines.
 type Store struct {

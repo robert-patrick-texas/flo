@@ -348,7 +348,7 @@ components:
             status: 429
 
     Error503:
-      description: A part of flo does not answer
+      description: "A part of flo does not answer. The code says which: database_away, busy (too many questions at once), or too_slow (over query.timeout)"
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}

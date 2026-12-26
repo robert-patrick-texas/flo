@@ -174,7 +174,7 @@ components:
 
     DashboardInput:
       type: object
-      description: A set of panels. It is personal until it is shared. Operators change their own and shared ones.
+      description: A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share.
       properties:
         name: {type: string, maxLength: 120, example: Site traffic}
         shared: {type: boolean, example: true}

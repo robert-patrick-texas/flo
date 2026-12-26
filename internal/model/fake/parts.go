@@ -104,7 +104,7 @@ func MergeRanges(rows []model.SourceRange, names *model.Settings) ([]model.Range
 }
 
 // ExplainRange says that the first row won with its site.
-func ExplainRange(rows []model.SourceRange, _ netip.Addr) []apitypes.Fact {
+func ExplainRange(rows []model.SourceRange, _ *model.Settings, _ netip.Addr) []apitypes.Fact {
 	var facts []apitypes.Fact
 	for i, r := range rows {
 		if r.Site != nil {

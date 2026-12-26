@@ -83,5 +83,13 @@ Each service has a system user, so that a fault in the one that reads packets fr
 - The role `flo` owns the tables of the settings database. Nobody signs in as `flo`.
 - All three are in the group `flo`, which can read `/etc/flo` and the published settings. `flo-api` and `flo-worker` write those,
   and the unit of `flod` allows it only to read them.
-- `flod` serves `control.Socket`. root and `flo-worker` may open it, and `flo-api` may not: it could stop the collection.
+- `flod` serves `control.Socket`. root and `flo-worker` may open it, and `flo-api` may not: it could stop the collection. The socket
+  has the mode 0660 and the group of its folder, `/run/flo-collector`. So `flod` and `flo-worker` are in that group, and `flo-api`
+  is not.
+- `flo-listen.socket` needs `ReceiveBuffer=128M` and `TriggerLimitIntervalSec=0`. An update restarts `flod.service` only: the socket
+  keeps what arrives in that time.
+- In ClickHouse, the user of `flod` and `flo-worker` needs all rights on the database of flo, and `SELECT` on `system.parts`,
+  `system.disks` and `system.processes` (`chstore.Rights`).
+- `clickhouse.read_user` needs `readonly = 2`, or no `readonly` and only `GRANT SELECT` on the database. With `readonly = 1` every
+  question fails, because each one sets its own limits of time and memory.
 - A stored secret goes through `internal/secret`: `flo-api` seals it, and only `flo-worker` opens it.

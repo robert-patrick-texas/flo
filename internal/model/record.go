@@ -69,14 +69,25 @@ func (r *Record) Span() (from, to int64) {
 // Limits for a router's clock and for the times in a record, in ms.
 const (
 	clockTolerance = 60_000     // a smaller difference is not corrected
+	clockGood      = 50_000     // and a clock that was off is good again below this one. Between the two the flows would jump
 	oldest         = 86_400_000 // a record that ended longer before its arrival has a wrong time
 )
 
+// ClockIsOff says whether flo corrects the times of a router. clock is how far its clock is behind the collector's, in ms,
+// and was says whether flo corrected them until now.
+func ClockIsOff(clock int64, was bool) bool {
+	limit := int64(clockTolerance)
+	if was {
+		limit = clockGood
+	}
+	return clock > limit || clock < -limit
+}
+
 // ShiftFor gives the clock shift of a record. clock is how far the router's clock is behind the
-// collector's, in ms, as the collector measured it. When the times are of no use even so, the shift
-// puts the end of the record at its arrival, and bad is true: the router's page then reports it.
-func (r *Record) ShiftFor(clock int64) (shift int64, bad bool) {
-	if clock > clockTolerance || clock < -clockTolerance {
+// collector's, in ms, as the collector measured it, and off is what ClockIsOff says of it. When the times are of no use
+// even so, the shift puts the end of the record at its arrival, and bad is true: the router's page then reports it.
+func (r *Record) ShiftFor(clock int64, off bool) (shift int64, bad bool) {
+	if off {
 		shift = clock
 	}
 	end := max(r.End, r.Start) + shift

@@ -116,16 +116,28 @@ func (a *asker) pairs(got *model.Truth, s *model.Settings) {
 	}
 }
 
+// minutes asks for 6 hours at a time: a longer series has longer steps.
 func (a *asker) minutes(got *model.Truth) {
 	list := map[int64]*model.Amount{}
-	for measure := range measures(new(model.Amount)) {
-		x := a.ask(model.Query{View: "counted", Kind: "series", Step: 60, Measure: measure})
-		for i := range x.Total.PointsIn {
-			at := x.Start.Add(time.Duration(i) * time.Minute).Unix()
-			if list[at] == nil {
-				list[at] = new(model.Amount)
+	whole := a.when
+	defer func() { a.when = whole }()
+	for from := whole.From; from.Before(whole.To); from = a.when.To {
+		a.when = model.TimeRange{From: from, To: from.Add(6 * time.Hour)}
+		if a.when.To.After(whole.To) {
+			a.when.To = whole.To
+		}
+		for measure := range measures(new(model.Amount)) {
+			x := a.ask(model.Query{View: "counted", Kind: "series", Step: 60, Measure: measure})
+			if all := int(a.when.To.Sub(from) / time.Minute); len(x.Total.PointsIn) != all && a.err == nil {
+				a.err = fmt.Errorf("a series of minutes from %v has %d points and not %d", from, len(x.Total.PointsIn), all)
 			}
-			*measures(list[at])[measure] = number(x.Total.PointsIn[i]) + number(x.Total.PointsOut[i])
+			for i := range x.Total.PointsIn {
+				at := x.Start.Add(time.Duration(i) * time.Minute).Unix()
+				if list[at] == nil {
+					list[at] = new(model.Amount)
+				}
+				*measures(list[at])[measure] = number(x.Total.PointsIn[i]) + number(x.Total.PointsOut[i])
+			}
 		}
 	}
 	for _, at := range slices.Sorted(maps.Keys(list)) {

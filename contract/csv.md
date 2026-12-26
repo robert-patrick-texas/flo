@@ -32,7 +32,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `backup`, `internet` | `yes` or `no` |
 | `addresses` | The interface's own, with `;` between them: IPv4, IPv6, link-local (`fe80::1`), and those that it shares with another router (HSRP, VRRP). A site with two routers needs them, or [traffic between the two counts twice](flows.md). A router that names its interfaces itself does not send them |
 | `prefix`, `range` | `192.0.2.0/24`, or `192.0.2.10-192.0.2.20`, which becomes prefixes |
-| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat`. Or `internet`: outside the firewall, whatever the address looks like, such as a partner's private range behind a VPN. The public address of a site's own line, or of the far end of a tunnel, is `registered-no-nat` with its `site` |
+| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat`. Or `internet`: outside the firewall, whatever the address looks like, such as a partner's private range behind a VPN. The public address of a site's own line, or of the far end of a tunnel, is `registered-no-nat` with its `site`. A range with the scope `internet` always gets the site outside, whatever the column `site` says |
 | `class` | `extranet`, `watched`, `threat` or `internal`, with `;` between them. A row with `watched` or `threat` also goes to the list of the page Security, with the name of the file as its owner. There an operator sees it |
 | `tags` | `key=value`, with `;` between them |
 | `overrule` | `fields` or `all`: [what it does](../docs/design/addresses.md#overruling-smaller-ranges) |
@@ -40,6 +40,8 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `protocol` | `tcp`, `udp` or a number |
 
 In `ranges`, the word `none` clears a value on purpose.
+
+**A row of AS data** has 64 KB at most, and an IPv4 prefix stands in its own form, not mapped to IPv6.
 
 **AS data does not go through `flo import`:** a full table has over a million rows. Make a source of the kind `as-data` with a path
 or a URL, 3,000,000 rows at most. The collector reads the same file beside the published settings (`as_file`).

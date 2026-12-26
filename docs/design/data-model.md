@@ -123,12 +123,16 @@ real traffic can add more.
 
 **Scope and class are in it too,** because both are written on arrival. An interface can give a
 class that its range does not have, and a range can change its own. Taken from the range as it is
-today, the same question would then have two answers. [ESTIMATE] They add as few rows as the sites.
+today, the same question would then have two answers. In 34 million
+made-up records they added 0.6% to the rows at full load, and 0.1% at the load of a pilot.
 
 **Why the other site is in `host_5m`.** A flow between two enterprise hosts has two rows. The
 other site says which of the two is the near end, so that a ranking counts the flow once
-([rule](../../contract/query.md#which-table)). [ESTIMATE] It adds one row for each data center or
-site that a host talks to. The store measures it.
+([rule](../../contract/query.md#which-table)). It costs much, measured with
+made-up flows: 39 million rows and 315 MB against 18 million and 110 MB at the load of a pilot, and
+38 million rows and 304 MB against 1.5 million and 12 MB at full load. Made-up flows choose their
+sites more freely than people do. [SPECULATION] So real traffic adds fewer rows. Measure it in the
+pilot. If it is large there too, keep this table for a shorter time than `retention.minute_days`.
 
 **Hosts contacted are counted from the records.** A sketch in `host_5m` was 80 to 98% of its
 size. Outside addresses are not in it: there can be millions.
@@ -164,7 +168,8 @@ row of spikes.
 ### Written once
 
 Each batch has a number. A batch that is sent again changes nothing, in the records and in
-every summary.
+every summary. The batch also holds which range numbers were lists of providers when its flows
+arrived.
 
 **The collector asks before it sends again.** One insert holds one table and one partition, so
 it is stored whole or not at all. Batches go in order. After any error, and at each start, the
@@ -199,7 +204,8 @@ a change of the settings must have the same rows as before.
   other end. Traffic without a field site still shows, so that the total stays true: the near
   end is then the data center or gateway, else the enterprise address whose site is not known.
   Where both ends rank the same, the flow is outbound of its sender.
-- **Both ends selected:** the flow shows once, as outbound of its sender.
+- **Both ends selected:** the flow shows once, as outbound of its sender. Where the selection names
+  a near and a far end and both ways fit, the end with the higher rank is near.
 - **For an interface,** inbound is traffic that arrives on it, and outbound is traffic that
   leaves by it. The page names which of the two meanings it uses.
 - **Other selections** (a label, a host, an organization), and what a router stands for:

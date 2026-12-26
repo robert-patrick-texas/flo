@@ -110,14 +110,15 @@ type Label struct {
 type Range struct {
 	Number       uint32            `json:"number"`
 	Prefix       netip.Prefix      `json:"prefix"`
-	Parent       uint32            `json:"parent"` // the smallest range around it, or RangeInternet or RangeUnassigned
+	Parent       uint32            `json:"parent"` // the smallest range around it, or RangeInternet, RangeUnassigned, or RangeNone for multicast
 	Since        time.Time         `json:"since"`  // published first. Older flows carry another number: contract/query.md, "Range numbers"
 	Ended        *time.Time        `json:"ended"`  // nil: in force. Else no new flow gets the number: flod skips the row
 	Site         uint32            `json:"site"`   // SiteOutside and SiteUnknown are values too
 	Scope        Scope             `json:"scope"`
 	Class        Class             `json:"class"`
-	Organization uint32            `json:"organization"` // 0: none, which is a value in reports
-	Label        uint32            `json:"label"`        // the label that applies; disabled ones are passed over. 0: none
+	ClassGiven   bool              `json:"class_given,omitempty"` // a source gave it internal, extranet or internet: the class of an interface does not replace it
+	Organization uint32            `json:"organization"`          // 0: none, which is a value in reports
+	Label        uint32            `json:"label"`                 // the label that applies; disabled ones are passed over. 0: none
 	Function     string            `json:"function"`
 	Tags         map[string]string `json:"tags,omitempty"` // address tags, looked up when a query runs
 }

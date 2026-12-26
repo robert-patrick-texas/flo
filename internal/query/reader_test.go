@@ -5,6 +5,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // investigated has a threat range on the Internet with a label and an organization of its own, and 5000 bytes to it.
@@ -67,7 +68,7 @@ func TestTheAddressPageOfAReader(t *testing.T) {
 	if err != nil || a.Range.Name != "Internet" || a.Class != "internet" || a.Label.Name != "" || a.Organization.Name != "" || len(a.Ranges) != 0 || len(a.Groups) != 0 {
 		t.Errorf("%+v %v", a, err)
 	}
-	rows := unwatched(q.o.Directory.(fake.Directory).Rows)
+	rows := ranges.Unwatched(q.o.Directory.(fake.Directory).Rows)
 	if len(rows) != 1 || *rows[0].Class != model.ClassInternal || rows[0].Tags != nil {
 		t.Errorf("the sources say %+v", rows)
 	}

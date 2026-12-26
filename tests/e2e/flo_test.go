@@ -64,7 +64,7 @@ func play(t *testing.T, name string) *played {
 	}
 	clock := new(model.TestClock)
 	clock.Set(p.truth.To.Add(time.Hour))
-	p.query = query.New(query.Options{Pool: p.flows, Settings: fixed{p.settings}, Explain: ranges.ExplainRange, Clock: clock, Limits: func() query.Limits {
+	p.query = query.New(query.Options{Pool: p.flows, Settings: fixed{p.settings}, Explain: ranges.Explain, Clock: clock, Limits: func() query.Limits {
 		return query.Limits{Timeout: time.Minute, Memory: 16 << 30, ReadRecords: 1e10, AtOnce: 8, PerAccount: 8, Cores: 8, ExportRows: 1e6, ExportSize: 1 << 30}
 	}})
 	return p

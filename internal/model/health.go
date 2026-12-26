@@ -74,6 +74,9 @@ func RouterCoverage(domains []RouterMinute) float64 {
 // Expected 0 and Share 0, for traffic that is there and that nothing counts. A minute without any rows has no
 // coverage: flod did not run.
 //
+// A router counts in the minutes in which it was registered from start to end. A minute keeps the routers that it had:
+// new settings do not change it.
+//
 // flod writes these rows, and flo-worker writes them again when it rebuilds after a change of a role.
 type CoverageMinute struct {
 	Time      int64
@@ -114,12 +117,12 @@ type Sender struct {
 	Time    int64 // start of the minute
 	Address netip.Addr
 	Domain  uint32
-	Format  string // "netflow-v9" or "ipfix"
+	Format  string // "netflow-v9", "ipfix", "netflow-v5" or "other"
 	Packets uint64
 }
 
 // RouterState is what flod learned about one router and domain: the answer to Phase 0. flod writes it
-// when it changes, and every 5 minutes.
+// when it changes, and every 5 minutes. 0 in ActiveMs, IdleMs and TemplateS means not known: the API gives null.
 type RouterState struct {
 	Router    uint32         `json:"router"`
 	Domain    uint32         `json:"domain"`

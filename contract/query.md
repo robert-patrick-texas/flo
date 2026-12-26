@@ -44,7 +44,8 @@ source is near. **In** means that the destination is near.
   `router`. So traffic between two routers of one site is not counted twice, and a line to the Internet at the site is there.
   A tunnel is there as its outer packets, which fill the line. Choose the interface of the tunnel (role `tunnel`) to see what is
   inside. Several routers in a row are
-  joined from the records: each direction of a conversation once, from the router that saw the most of it.
+  joined from the records: each direction of a conversation once, from the router that saw the most of it. Only in and out follow
+  the interface: near and far follow the table above.
 
 ## The selection
 
@@ -100,12 +101,13 @@ against the rules of this page.
 themselves, in `view: interface`: records that arrive on an interface with the role `wan` at a router of a data center or gateway
 are out of their source's site, and those that leave by one are in to their destination's. The site of that router is the data
 center. It needs no term for a router. Traffic that crosses two data centers stands in both rows, so `total` is the sum of the
-rows and not the total of the enterprise. The lines of the map and the middle of a Sankey ask in this way. **The picker "data
+rows and not the total of the enterprise. A question of the kind `total` with it is refused with 422. The lines of the map and the middle of a Sankey ask in this way. **The picker "data
 center" is another thing:** it makes the term `far.site`.
 
 **A size or a duration belongs to a whole conversation** in the period: in `POST /conversations`, and in `/query` grouped by
 `conversation`. A router sends a record each minute, so a copy of 5 GB is ten records, and none of them is over 1 GB. In
-`POST /flows` it tests one record. Any other question with it is refused with 422.
+`POST /flows` it tests one record. Any other question with it is refused with 422: `/query` takes it only for the kind `ranking`,
+grouped by `conversation` alone.
 
 ## Which table
 
@@ -117,7 +119,7 @@ The query layer chooses, and `info.resolution` says what it read. The first one 
 | `outside` | `outside` (mark 3) | site, region and kind of site of the enterprise end, app, provider, AS number. Not who started it |
 | `outside` | `counted` (mark 1) | the same. Only where a term holds the question to traffic with an end of scope `internet` |
 | `range_pair` | `counted` | site, region, kind of site, app, initiator, range, label, organization, group, provider, scope, class |
-| `host_5m` | `counted` | host as a near end, with site. Only without an application |
+| `host_5m` | `counted` | host as a near end, with site. Only without an application, and not beside a site, region or kind of site without an end. A host whose range is newer than the period comes from the records up to then |
 | `interface` | `interface` | router, interface, role, circuit, carrier, app, dscp |
 | `flow` | all | everything |
 
@@ -137,6 +139,9 @@ two minutes are never full. `info.to` says so. Lists of records and conversation
 
 **An hour in which the index of an interface changed** is read from the minutes: `interface_1h` has the index, and one index then
 stood for two interfaces. When the minutes are gone, a note says that the hour mixes two interfaces.
+
+**A day of records can go early,** because the disk was too full. The table `removed_day` names it. A few late records can fill a
+part of such a day again, so no answer comes from them: the summaries answer, or a note says that the records are gone.
 
 Minutes for a period up to 6 hours, 5 minutes up to 3 days, hours beyond that, or the next one that is still kept.
 
@@ -197,17 +202,17 @@ Words are joined by "and". Upper and lower case are the same.
 | Type | Means |
 |---|---|
 | `192.0.2.77`, `192.0.2.0/24`, `2001:db8:42::/48` | That address or range, at either end |
-| `s01-ws-149` | A host name, or a word that starts one. Then a site, router, label or application with this name |
+| `s01-ws-149` | A site or router with exactly this name. Then a host name, or a word that starts one. Then a label or application with this name |
 | `S01`, `site:S01`, `site:S01,S02` | A site, or one of two |
 | `far.site:DC1` | The far end is there |
-| `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces |
+| `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces. Two quote signs inside quotes are one that belongs to the name |
 | `label:contractors` `org:ops-field` `group:internet-business` `app:voice-and-video` `tag:teams-unmarked` `provider:microsoft-365` | By slug: small letters, and a dash for all else |
 | `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `as:64500` | |
 | `threat`, `watched`, `extranet`, `internal`, `internet` | A class. The first two need an operator |
 | `started:here`, `started:there` | Who started it, seen from the near end |
 | `>1GB`, `<10KB`, `>1h`, `<5s` | Size or duration of a conversation. 1 GB is 1,000,000,000 bytes |
 | `-app:backup`, `-S01` | Not |
-| `192.0.2.111 <-> 198.51.100.14` | Only traffic between the two |
+| `192.0.2.111 <-> 198.51.100.14` | Only traffic between the two. The left one is the near end |
 
 A thing that is disabled is not found by its name. A query that still names it by its ID, such as a panel of a
 dashboard, is refused with 422 and the code `disabled`: the page says so, and never shows a zero.

@@ -216,7 +216,7 @@
       }
      }
     },
-    "description": "A part of flo does not answer"
+    "description": "A part of flo does not answer. The code says which: database_away, busy (too many questions at once), or too_slow (over query.timeout)"
    },
    "ErrorOther": {
     "content": {
@@ -420,6 +420,14 @@
       "example": "s01-ph-073.example.com",
       "type": "string"
      },
+     "notes": {
+      "description": "What the answer lacks, each a sentence, such as why first_seen and last_seen are not there",
+      "example": [],
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
      "organization": {
       "$ref": "#/components/schemas/Ref"
      },
@@ -460,7 +468,8 @@
      "as_name",
      "groups",
      "facts",
-     "ranges"
+     "ranges",
+     "notes"
     ],
     "type": "object"
    },
@@ -2347,7 +2356,7 @@
     "type": "object"
    },
    "DashboardInput": {
-    "description": "A set of panels. It is personal until it is shared. Operators change their own and shared ones.",
+    "description": "A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share.",
     "properties": {
      "content": {
       "$ref": "#/components/schemas/DashboardContent"
@@ -4343,9 +4352,10 @@
       "type": "string"
      },
      "counted_share": {
-      "description": "Share of its records in that hour that were counted",
+      "description": "Share of its records in that hour that were counted. null: no record arrived in it",
       "example": 0.99,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "counts": {
@@ -4404,7 +4414,7 @@
       "type": "array"
      },
      "class": {
-      "description": "extranet, for a line that leads to a partner. \"\" takes it away",
+      "description": "extranet, for a line that leads to a partner. none takes it away, and without it nothing changes",
       "example": "",
       "maxLength": 100,
       "type": "string"
@@ -5511,7 +5521,7 @@
     "description": "",
     "properties": {
      "page": {
-      "description": "The route, without IDs. A name that the web app does not have is not counted",
+      "description": "The route up to its first ID, such as /sites for /sites/101. A name that the web app does not have is not counted",
       "example": "/explore",
       "maxLength": 100,
       "type": "string"
@@ -7155,7 +7165,9 @@
      "format": {
       "enum": [
        "netflow-v9",
-       "ipfix"
+       "ipfix",
+       "netflow-v5",
+       "other"
       ],
       "example": "netflow-v9",
       "type": "string"
@@ -7652,7 +7664,7 @@
     "description": "One line. In a series, a point without data is null. It is never 0.",
     "properties": {
      "before_in": {
-      "description": "In the other period. 0: nothing then, so the row is new. null: no data",
+      "description": "In the other period. 0: nothing then, so the row is new. null: no data, or no compare was asked",
       "example": 371000000,
       "format": "double",
       "nullable": true,
@@ -7665,7 +7677,7 @@
       "type": "number"
      },
      "in": {
-      "description": "null: no data",
+      "description": "null: no data, or a direction that the question left out",
       "example": 412000000,
       "format": "double",
       "nullable": true,
@@ -8127,7 +8139,9 @@
      "format": {
       "enum": [
        "netflow-v9",
-       "ipfix"
+       "ipfix",
+       "netflow-v5",
+       "other"
       ],
       "example": "ipfix",
       "type": "string"
@@ -9258,6 +9272,7 @@
       "type": "string"
      },
      "enabled": {
+      "description": "A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source",
       "example": false,
       "type": "boolean"
      },

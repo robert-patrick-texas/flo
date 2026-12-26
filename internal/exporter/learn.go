@@ -63,9 +63,8 @@ func (r *Router) event(d *domain, at int64, kind model.EventKind, detail string)
 
 // checkClock reports a clock that is wrong by more than flo lets pass, once.
 func (r *Router) checkClock(d *domain, at int64) {
-	const wrong, right = 60_000, 50_000 // as in model.Record.ShiftFor. A clock near the limit is news once
 	ms := max(d.clock(), -d.clock())
-	off := ms > wrong || (d.ClockOff && ms > right)
+	off := model.ClockIsOff(d.clock(), d.ClockOff)
 	if off && !d.ClockOff {
 		word, by := "behind", time.Duration(ms)*time.Millisecond
 		if d.clock() < 0 {

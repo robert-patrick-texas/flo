@@ -155,7 +155,7 @@ SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 -- direction is out and the site is the source's; else, with a source outside, it is in and the site is
 -- the destination's. So the two never count one record twice.
 -- mark 1 holds the counted records. mark 3 holds every record seen outside the firewall, with the site of
--- the router. One with neither end outside, such as management traffic or a gap in the NAT, is there too, as out: so
+-- its enterprise end: the source's, or the destination's when only the source is outside. One with neither end outside, such as management traffic or a gap in the NAT, is there too, as out: so
 -- the total is that of the records. The two marks are never added together.
 CREATE TABLE IF NOT EXISTS outside_5m
 (

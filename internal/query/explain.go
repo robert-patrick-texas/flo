@@ -13,6 +13,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // ExplainAddress says what an address is, which source says so, and when it was seen in the stored records. It works
@@ -28,7 +29,7 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 	if reader {
 		f.Range, f.Class = ix.shown(f.Range), f.Class.ForReader()
 	}
-	out := &model.AddressExplained{Address: a.String(), Site: ix.ref("site", f.Site), Range: ix.ref("range", f.Range), Scope: f.Scope.String(), Class: f.Class.First().String(), Groups: []apitypes.Ref{}, Facts: []apitypes.Fact{}, Ranges: []string{}}
+	out := &model.AddressExplained{Address: a.String(), Site: ix.ref("site", f.Site), Range: ix.ref("range", f.Range), Scope: f.Scope.String(), Class: f.Class.First().String(), Groups: []apitypes.Ref{}, Facts: []apitypes.Fact{}, Ranges: []string{}, Notes: []string{}}
 	if r := ix.ranges[f.Range]; r != nil {
 		out.Organization = ix.ref("organization", r.Organization)
 		if r.Label != 0 {
@@ -50,20 +51,21 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 	}
 	slices.SortFunc(out.Ranges, func(x, y string) int { return netip.MustParsePrefix(y).Bits() - netip.MustParsePrefix(x).Bits() })
 	out.Ranges = out.Ranges[:min(len(out.Ranges), 50)]
-	if err := q.sources(ctx, a, reader, out); err != nil {
+	if err := q.sources(ctx, a, v.Role, out); err != nil {
 		return nil, err
 	}
 	err := q.Gate(ctx, v, func(ctx context.Context) error { return q.sighted(ctx, a, out) })
 	var p apitypes.Problem
 	if errors.As(err, &p) {
 		slog.WarnContext(ctx, "an address is explained without the times when it was seen", "reason", p.Title)
+		out.Notes = append(out.Notes, "When it was seen is not known now: "+p.Title)
 		err = nil // the database is away, busy or too slow: what the settings say is still right
 	}
 	return out, err
 }
 
 // sources adds what each source says of the address, its host name and the owner of its AS number.
-func (q *Querier) sources(ctx context.Context, a netip.Addr, reader bool, out *model.AddressExplained) error {
+func (q *Querier) sources(ctx context.Context, a netip.Addr, role model.AccountRole, out *model.AddressExplained) error {
 	if q.o.Directory == nil {
 		return nil
 	}
@@ -73,29 +75,15 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, reader bool, out *m
 	if err != nil || q.o.Explain == nil {
 		return err
 	}
-	if reader {
-		rows = unwatched(rows)
+	if role != model.Admin {
+		rows = ranges.Unmasked(rows)
 	}
-	facts := q.o.Explain(rows, a)
+	if !role.Allows(model.Operator) {
+		rows = ranges.Unwatched(rows)
+	}
+	facts := q.o.Explain(rows, q.current().s, a)
 	out.Facts = append(out.Facts, facts[:min(len(facts), 100)]...)
 	return nil
-}
-
-// unwatched leaves out the rows of watched and threat ranges: the range alone can reveal an investigation. A row with
-// another class too stays without that class and without its tags, because a tag can hold the reason.
-func unwatched(rows []model.SourceRange) []model.SourceRange {
-	var out []model.SourceRange
-	for _, r := range rows {
-		if r.Class != nil && r.Class.Restricted() {
-			c := r.Class.ForReader()
-			if c == 0 {
-				continue
-			}
-			r.Class, r.Tags = &c, nil
-		}
-		out = append(out, r)
-	}
-	return out
 }
 
 // sighted finds the first and the last record of an address, and its AS number.
@@ -156,8 +144,10 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 		var n proto.ColUInt64
 		return q.ask(ctx, "SELECT if(count() = 0, 0., countIf(mark = 1) / count()) AS share, count() AS n FROM flow WHERE time >= "+a.seconds(from)+" AND time < "+a.seconds(from+3600)+" AND router = "+a.number(int64(x.Router))+" AND in_if = "+a.number(out.Index), a,
 			proto.Results{{Name: "share", Data: &share}, {Name: "n", Data: &n}}, func(int) error {
-				if out.CountedShare = share.Row(0); n.Row(0) == 0 {
+				if n.Row(0) == 0 {
 					out.Counts += " Nothing arrived here in this hour, so the share that was counted is not known."
+				} else {
+					out.CountedShare = new(share.Row(0))
 				}
 				return nil
 			})

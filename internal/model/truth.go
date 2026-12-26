@@ -64,13 +64,15 @@ type SentBy struct {
 	Packets uint64 `json:"packets"`
 	Dropped uint64 `json:"dropped"`
 	Copied  uint64 `json:"copied"`
-	Amount  Amount `json:"amount"`  // of the records sent once
-	Missing Amount `json:"missing"` // of the counted records in the dropped packets: what the total lacks
+	Amount  Amount `json:"amount"` // of the records sent once
+	// Missing is what the total lacks of this router: dropped packets, sampling, a role that nobody set, a router that is not
+	// registered, or metering on leaving only.
+	Missing Amount `json:"missing"`
 }
 
 // Expect is a fault that the scenario plants and that flo must report.
 type Expect struct {
-	Kind   EventKind `json:"kind"` // or an alert rule's kind
+	Kind   EventKind `json:"kind"` // or an alert rule's kind, or empty when only the share is expected
 	Router string    `json:"router,omitempty"`
 	Site   string    `json:"site,omitempty"`
 	From   time.Time `json:"from"`

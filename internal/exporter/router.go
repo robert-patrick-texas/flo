@@ -270,7 +270,7 @@ func (r *Router) take(d *domain, c *counts, at int64) {
 		rec := &flows[i]
 		rec.Router, rec.Received = r.id, at
 		d.times.see(rec)
-		shift, bad := rec.ShiftFor(clock)
+		shift, bad := rec.ShiftFor(clock, d.ClockOff)
 		rec.ClockShift = shift
 		if bad {
 			c.BadTime++

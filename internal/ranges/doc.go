@@ -1,5 +1,5 @@
 // Package ranges says what an address is. It ranks what the sources say of each prefix (MergeRanges, for
-// publishing), explains the result for one address (ExplainRange), and finds the facts of an address when a flow
+// publishing), explains the result for one address (Explain), and finds the facts of an address when a flow
 // arrives (Table). docs/design/addresses.md has the rules.
 package ranges
 
@@ -12,7 +12,7 @@ import (
 
 var (
 	_ model.MergeRanges  = MergeRanges
-	_ model.ExplainRange = ExplainRange
+	_ model.ExplainRange = Explain
 )
 
 // Address space that is nobody's on the Internet. An enterprise uses it without telling anyone.

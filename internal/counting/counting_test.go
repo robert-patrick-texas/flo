@@ -125,7 +125,8 @@ func TestPeerRouter(t *testing.T) {
 		{"link-local, over a link that the settings do not have", "fe80::a", 9, model.RoleHosts, model.Counted},
 		{"link-local, on two: over the LAN", "fe80::1", 1, model.RoleHosts, model.Kept},
 		{"link-local, on two: over the link between the routers", "fe80::1", 2, model.RoleHosts, model.Counted},
-		{"from the firewall: the rule is not for it", "198.18.1.1", 1, model.RoleFirewall, model.Counted},
+		{"from the site's own line to the Internet, over the LAN to the peer", "198.18.1.1", 1, model.RoleFirewall, model.Kept},
+		{"from the firewall, to a router that does not count it", "198.18.2.1", 2, model.RoleFirewall, model.Counted},
 	} {
 		r := &model.Record{Router: 302, InIf: 9, OutIf: x.out, Exported: at}
 		if x.next != "" {

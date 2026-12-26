@@ -2,6 +2,8 @@
 
 flo imports IPv4 and IPv6 ranges from several ranked sources, merges them into one versioned prefix table, and uses it to label every flow address with a site, scope, class and tags. CSV ranks highest. The scopes themselves are defined in [counting](counting.md).
 
+**What makes public address space ours.** A site, a scope other than `internet`, or the class `internal`. A public range that has only an organization, a function or tags stays outside, because a partner has those too. Where a range has the scope `internet`, a smaller range inside it that names a site is ours again, unless the outer one overrules.
+
 ## Source ranking
 
 Each kind of information has its own ranked list. CSV is fixed at the top and public registries at the bottom. An administrator can move everything between them up or down.
@@ -225,6 +227,8 @@ Anything a person can create can also be disabled and deleted: labels, groups, c
 | Label | Hidden, and its ranges stay reserved. A larger label around them applies | Works for past and new flows |
 | Category | New flows go to the next category that matches, or to Unclassified if none does | New flows only. An admin can rebuild the gap |
 | Dashboard | Hidden from readers. People who can edit it still see it | Unchanged |
+| Source of addresses | It is not read any more. What it said last stays in use | It is read again |
+| SNMP credentials | flo does not ask the routers that use them | flo asks them again. The gap stays |
 
 - **Deleting a tag stops tagging new flows at once.** Marks already written stay in storage, unseen, until those flows expire or an admin removes them.
 - **Something in use cannot be deleted.** flo refuses while another group or a tag rule depends on it, and says which one.

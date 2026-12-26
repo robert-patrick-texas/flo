@@ -15,14 +15,12 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/category"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // versionsWhole is how many published versions keep their content.
 const versionsWhole = 50
-
-// maxFile is what model.ReadSettings takes.
-const maxFile = 256 << 20
 
 // build makes the settings from the tables, as they are in this transaction.
 func (tx *Tx) build(ctx context.Context) (*model.Settings, []model.RangeConflict, error) {
@@ -62,6 +60,10 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	if err != nil {
 		return err
 	}
+	// flod refuses settings whose groups or rules lead nowhere, and a flod that starts with them does not start.
+	if _, err := category.New(n); err != nil {
+		return notPossible("The collector cannot use these settings: "+err.Error()+".", "Correct the group or the rule that it names.")
+	}
 	if !dry {
 		if err := tx.keepConflicts(ctx, conflicts); err != nil {
 			return err
@@ -91,7 +93,7 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	if err != nil {
 		return err
 	}
-	if len(raw) > maxFile {
+	if len(raw) > model.MaxSettingsFile {
 		return notPossible("The settings are larger than the collector can read.", "Leave out ranges that lie inside a larger one with the same facts.")
 	}
 	if err := tx.keep(ctx, n.Version, raw); err != nil {

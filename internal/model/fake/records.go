@@ -146,7 +146,7 @@ func (q Querier) Suggest(_ context.Context, _ model.Viewer, text string) (*model
 
 // ExplainAddress says the same of every address but its site.
 func (q Querier) ExplainAddress(_ context.Context, _ model.Viewer, a netip.Addr) (*model.AddressExplained, error) {
-	out := &model.AddressExplained{Address: a.String(), Site: ref("site", int64(model.SiteUnknown), "Not known"), Range: ref("range", int64(model.RangeUnassigned), "Private, in no range"),
+	out := &model.AddressExplained{Notes: []string{}, Address: a.String(), Site: ref("site", int64(model.SiteUnknown), "Not known"), Range: ref("range", int64(model.RangeUnassigned), "Private, in no range"),
 		Scope: "private", Class: "internal"}
 	for _, r := range q.S.Ranges {
 		if r.Prefix.Contains(a) {
@@ -165,7 +165,7 @@ func (q Querier) ExplainInterface(_ context.Context, _ model.Viewer, id int64, a
 		if int64(i.ID) == id {
 			r := q.S.Routers[i.Router-q.S.Routers[0].ID]
 			return &model.InterfaceExplained{Interface: ref("interface", id, i.Name), Router: ref("router", int64(r.ID), r.Name), At: at, Index: int64(i.Indexes[0].Index),
-				Role: i.Role.String(), Counts: "Every record that arrives here is counted.", Source: "router", CountedShare: 1}, nil
+				Role: i.Role.String(), Counts: "Every record that arrives here is counted.", Source: "router", CountedShare: new(1.0)}, nil
 		}
 	}
 	return nil, apitypes.Problem{Code: "not_found", Status: 404, Title: "There is no such interface.", Next: "Look in the list of interfaces."}

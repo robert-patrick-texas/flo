@@ -24,7 +24,8 @@ type Enricher interface {
 var ErrSpoolFull = errors.New("the spool is full: the flow database has been away for too long, or is too slow")
 
 // FlowSink takes flows for storage. Package spool. When Put returns nil, the flows survive a crash of
-// flod. When the spool is full it returns ErrSpoolFull, and the caller counts them as NotStored, for each router.
+// flod. When the spool is full it returns ErrSpoolFull, and the caller counts them as NotStored, for each router. Put does
+// not keep the slice: the caller fills it again.
 type FlowSink interface {
 	Put(context.Context, []Flow) error
 }
@@ -79,7 +80,7 @@ type SourceRange struct {
 
 // MergeRanges ranks what the sources say (docs/design/addresses.md). It gives one Range for each prefix,
 // with codes already turned into numbers by names, and the values that lost. It does not set Number and
-// Since: publishing does. Package ranges.
+// Since: publishing does, and ranges.Finish then sets Parent and Label. Package ranges.
 type MergeRanges func(rows []SourceRange, names *Settings) ([]Range, []RangeConflict, error)
 
 // RangeConflict is a value that a higher source replaced by another one for the same prefix.
@@ -92,8 +93,10 @@ type RangeConflict struct {
 }
 
 // ExplainRange says for one address which source gave each fact, and which ones lost, by the rules of
-// MergeRanges. rows are those whose prefix holds the address. Package ranges.
-type ExplainRange func(rows []SourceRange, address netip.Addr) []apitypes.Fact
+// MergeRanges. rows are those whose prefix holds the address, and names the settings: a site that flo does not have
+// never wins. The caller first passes the rows through ranges.Unmasked for everyone but an admin, and through
+// ranges.Unwatched for a read-only account. Package ranges: Explain.
+type ExplainRange func(rows []SourceRange, names *Settings, address netip.Addr) []apitypes.Fact
 
 // Directory looks up what the settings database knows and the settings file does not hold. The query layer
 // uses it for names. Package settings. A name that is not known is missing from the map, and is no error.

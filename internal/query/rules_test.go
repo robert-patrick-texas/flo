@@ -180,10 +180,10 @@ func TestExplain(t *testing.T) {
 		t.Errorf("%+v %v", a, err)
 	}
 	i, err := q.ExplainInterface(t.Context(), operator, 3012, at(13, 30))
-	if err != nil || i.Index != 2 || i.Role != "hosts" || i.CountedShare != 1 || !strings.HasPrefix(i.Counts, "Every record") {
+	if err != nil || i.Index != 2 || i.Role != "hosts" || i.CountedShare == nil || *i.CountedShare != 1 || !strings.HasPrefix(i.Counts, "Every record") {
 		t.Errorf("%+v %v", i, err)
 	}
-	if i, err = q.ExplainInterface(t.Context(), operator, 3111, at(13, 30)); err != nil || i.CountedShare != 0 {
+	if i, err = q.ExplainInterface(t.Context(), operator, 3111, at(13, 30)); err != nil || i.CountedShare != nil {
 		t.Errorf("%+v %v", i, err)
 	}
 	if i, err = q.ExplainInterface(t.Context(), operator, 3012, at(9, 30)); err != nil || !strings.Contains(i.Counts, "the share that was counted is not known") {

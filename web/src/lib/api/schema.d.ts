@@ -2606,6 +2606,11 @@ export interface components {
             last_seen?: string;
             /** @example s01-ph-073.example.com */
             name: string;
+            /**
+             * @description What the answer lacks, each a sentence, such as why first_seen and last_seen are not there
+             * @example []
+             */
+            notes: string[];
             organization?: components["schemas"]["Ref"];
             provider?: components["schemas"]["Ref"];
             range: components["schemas"]["Ref"];
@@ -3590,7 +3595,7 @@ export interface components {
             /** @description In reading order. The page fills rows from it, so nobody stores a place */
             panels: components["schemas"]["Panel"][];
         };
-        /** @description A set of panels. It is personal until it is shared. Operators change their own and shared ones. */
+        /** @description A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share. */
         DashboardInput: {
             content: components["schemas"]["DashboardContent"];
             /**
@@ -4622,10 +4627,10 @@ export interface components {
             at: string;
             /**
              * Format: double
-             * @description Share of its records in that hour that were counted
+             * @description Share of its records in that hour that were counted. null: no record arrived in it
              * @example 0.99
              */
-            counted_share: number;
+            counted_share: number | null;
             /**
              * @description In words
              * @example Every record that arrives here is counted, but those whose next hop is s01-wan-r02.
@@ -4658,7 +4663,7 @@ export interface components {
              */
             addresses?: string[];
             /**
-             * @description extranet, for a line that leads to a partner. "" takes it away
+             * @description extranet, for a line that leads to a partner. none takes it away, and without it nothing changes
              * @example
              */
             class?: string;
@@ -5206,7 +5211,7 @@ export interface components {
         };
         PageView: {
             /**
-             * @description The route, without IDs. A name that the web app does not have is not counted
+             * @description The route up to its first ID, such as /sites for /sites/101. A name that the web app does not have is not counted
              * @example /explore
              */
             page: string;
@@ -6029,7 +6034,7 @@ export interface components {
              * @example netflow-v9
              * @enum {string}
              */
-            format: "netflow-v9" | "ipfix";
+            format: "netflow-v9" | "ipfix" | "netflow-v5" | "other";
             /**
              * Format: double
              * @example 15
@@ -6284,7 +6289,7 @@ export interface components {
         Row: {
             /**
              * Format: double
-             * @description In the other period. 0: nothing then, so the row is new. null: no data
+             * @description In the other period. 0: nothing then, so the row is new. null: no data, or no compare was asked
              * @example 371000000
              */
             before_in?: number | null;
@@ -6295,7 +6300,7 @@ export interface components {
             before_out?: number | null;
             /**
              * Format: double
-             * @description null: no data
+             * @description null: no data, or a direction that the question left out
              * @example 412000000
              */
             in: number | null;
@@ -6539,7 +6544,7 @@ export interface components {
              * @example ipfix
              * @enum {string}
              */
-            format: "netflow-v9" | "ipfix";
+            format: "netflow-v9" | "ipfix" | "netflow-v5" | "other";
             /** @description A router that went silent when this one began: perhaps the same one */
             gone?: components["schemas"]["Ref"];
             /** @example false */
@@ -7109,7 +7114,10 @@ export interface components {
              * @example https://infoblox.example.com
              */
             address?: string;
-            /** @example false */
+            /**
+             * @description A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source
+             * @example false
+             */
             enabled: boolean;
             /**
              * Format: int64
@@ -7915,7 +7923,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description A part of flo does not answer */
+        /** @description A part of flo does not answer. The code says which: database_away, busy (too many questions at once), or too_slow (over query.timeout) */
         Error503: {
             headers: {
                 [name: string]: unknown;

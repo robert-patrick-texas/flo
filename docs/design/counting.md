@@ -30,7 +30,7 @@ Every record is stored. The `counted` flag is set at ingest, so summary tables o
 | Inside router at the firewall | Internet firewall | Data center and WAN |
 | Internet edge router | Feeds the outside totals only | Never adds to inside totals |
 
-The second row is the easiest to get wrong. If the edge interface facing a site core keeps an entry role, all outbound traffic from that site counts twice.
+The second row is the easiest to get wrong. If the edge interface facing a site core keeps an entry role, and flo has no address of that interface, all outbound traffic from that site counts twice. With its address in the settings, the peer router rule keeps the record of the core, and only the count moves to the edge.
 
 An Internet edge router is a trap too: each of its interfaces has the role `outside`, also the one that faces the firewall. With the role `firewall` there, translated outbound traffic would add to inside totals. The one exception is a link to a second Internet edge router: it has the role `router`, or what comes in by one and leaves by the other would add to the outside totals twice.
 

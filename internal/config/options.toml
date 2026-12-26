@@ -115,7 +115,7 @@ choices = ["system", "traffic"]
 default = "system"
 since = "0.1.0"
 reload = "restart"
-description = "traffic takes the newest export time as now, so that a test sends a made-up day in minutes. Never on a real server: flo doctor reports it as a fault."
+description = "traffic takes the newest export time as now, so that a test sends a made-up day in minutes. It needs exactly one address in collector.listen. Never on a real server: flo doctor reports it as a fault."
 
 [[options]]
 key = "spool.directory"
@@ -134,7 +134,7 @@ max = "100 TB"
 default = "100 GB"
 since = "0.1.0"
 reload = "live"
-description = "Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour."
+description = "Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. Stored batches stay for a day, in a quarter of it at most, and go first when flows need the space."
 
 [[options]]
 key = "spool.batch_records"
@@ -311,7 +311,7 @@ max = 95
 default = 70
 since = "0.1.0"
 reload = "live"
-description = "When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so."
+description = "When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so. It removes none when flow records take less than a tenth of the used space: then other files fill the disk."
 
 [[options]]
 key = "query.timeout"

@@ -32,7 +32,7 @@ Three rules keep the parts independent:
 | Stage | What it does | What it must handle |
 | --- | --- | --- |
 | Listen | Receives UDP on 2055 and 4739 from approved routers only | Bursts, kernel drops, one busy router overloading one worker |
-| Decode | GoFlow2 reads the headers, the templates and the option data of NetFlow v9 and IPFIX. flo's own reader takes the flow records from the raw sets that GoFlow2 hands back | Templates kept per router and observation domain, and saved to disk for restarts |
+| Decode | flo reads the headers, the sets and the flow records of NetFlow v9 and IPFIX, and GoFlow2 the templates and the option data | Templates kept per router and observation domain, and saved to disk for restarts |
 | Normalize | Turns Cisco and Junos records into one format | Different fields, timestamps and interface numbering |
 | Process | Drops duplicate exports; adds site, address scope and class, interface role, application and ASN; sets the `counted` flag | Lookups from memory, tagged with the settings version used |
 | Spool | Writes to local disk before the database | Database outages and restarts |
@@ -49,8 +49,9 @@ GoFlow2 passes on without an error. Guards around GoFlow2, each found by a test:
   it, and drops unknown senders before decoding.
 - The store never answers GoFlow2 with an error, because GoFlow2 then drops the rest of the
   packet. It counts the refusal.
-- A withdrawn data template leaves the store. A withdrawn options template, or a set number
-  from 4 to 255, stops GoFlow2 in the middle of a packet: flo counts such packets as broken.
+- A withdrawn data template leaves the store. A withdrawn options template, or a set number from 4
+  to 255, stops GoFlow2 in the middle of a packet. flo walks the sets itself, so it reads the rest of
+  such a packet, and counts only a set with a number from 4 to 255 as broken.
 
 **Keep each router on one worker.** Linux spreads UDP packets by hashing their headers, which is [uneven when there are few senders](https://github.com/akvorado/akvorado/blob/main/console/data/docs/81-internals.md). Spreading packets at random would separate templates from their data. Assign routers to workers by address and rebalance the busiest ones.
 
@@ -204,7 +205,7 @@ Side-by-side charts are left out because the times no longer line up. Never comp
 **How flo decides who started it**
 
 1. Compare the start times of the two directions as recorded by the same router, which avoids clock differences between routers. The earlier one started it.
-2. If only one direction was seen or the times tie, use the ports: the side on a well-known service port is the server.
+2. If only one direction was seen or the times tie, use the ports: the side on a well-known service port is the server. Two starts less than a second apart are a tie, because NetFlow v9 gives the time of a packet in whole seconds.
 3. If neither settles it, label it unknown and show how much traffic that covers.
 
 The collector makes this decision when a record arrives and stores it, so summaries can use it. It remembers recent conversations in a table with a limit. When the other direction has already arrived, it compares the start times. When it has not, it uses the ports. So the two directions can disagree: a page that joins them shows the answer of the record that arrived last. This follows the [IETF model for two-way flows](https://www.rfc-editor.org/rfc/rfc5103.html), which also treats the first packet seen as the initiator. It is an estimate: a conversation already running when flo starts, or one using different routers each way, can be labeled wrongly.

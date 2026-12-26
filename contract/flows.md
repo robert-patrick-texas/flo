@@ -9,14 +9,15 @@ these. [counting.md](../docs/design/counting.md) has the rules.
 (`hosts`, and `router` toward its edge), and an edge router (`router` toward the core, and `wan`). DC1 is a gateway with a hub
 (`hosts`, `wan`, and `router` toward the inside router and the cloud edge), an inside router (`router` toward the hub,
 `firewall`), two Internet edge routers (`outside` toward the firewall and toward the Internet, and `router` on the link between
-the two) and a cloud edge router (`cloud`, and `router` toward the hub). S99 has no router in flo.
+the two) and a cloud edge router (`cloud`, and `router` toward the hub). The cloud edge router stands in DC1 and belongs to the
+site of the cloud: the coverage of what a site sends comes from the counting routers of that site. S99 has no router in flo.
 
 "Counts" is the one record with the mark *counted*. The others are *kept*, unless the last column says otherwise. "Row" is the
 row of `site_pair`.
 
-**The peer router rule.** A record that arrives on `hosts` or `cloud` is kept, and not counted, when its next hop is an address of
-an interface with the role `hosts` or `cloud` on another accepted router of the same site. Only then does that router count the
-packet. A next hop on an interface with another role changes nothing: S10's core sends to its edge, and the hub of DC1 to the
+**The peer router rule.** A record that would count is kept, and not counted, when its next hop is an address of an interface with
+the role `hosts` or `cloud` on another accepted router of the same site. Only then does that router count the packet. This holds
+for `firewall` too: a site with a line of its own to the Internet can have a second router on its user LAN. A next hop on an interface with another role changes nothing: S10's core sends to its edge, and the hub of DC1 to the
 inside router, and neither of those counts it. A retired router is no peer.
 
 | # | Traffic | Counts, and where it arrived | Row | Nothing selected | Other records |

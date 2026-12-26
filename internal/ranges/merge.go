@@ -85,7 +85,7 @@ func (k *known) complete(n *node) model.Range {
 		r.Site = model.SiteUnknown
 	}
 	_ = r.Class.UnmarshalText([]byte(value(fieldClass))) // the text is from Class.String
-	if r.Class == 0 {
+	if r.ClassGiven = r.Class != 0; !r.ClassGiven {
 		r.Class = model.ClassInternal
 		if r.Scope.Outside() {
 			r.Class = model.ClassInternet
@@ -148,7 +148,7 @@ func Finish(ranges []model.Range, labels map[netip.Prefix]uint32) {
 		}
 		r.Parent = in.Number
 		if r.Ended != nil {
-			r.Site, r.Scope, r.Class, r.Organization, r.Label, r.Function, r.Tags = in.Site, in.Scope, in.Class, in.Organization, in.Label, in.Function, in.Tags
+			r.Site, r.Scope, r.Class, r.ClassGiven, r.Organization, r.Label, r.Function, r.Tags = in.Site, in.Scope, in.Class, in.ClassGiven, in.Organization, in.Label, in.Function, in.Tags
 			continue
 		}
 		if r.Label = labels[r.Prefix]; r.Label == 0 {

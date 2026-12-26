@@ -618,7 +618,7 @@ components:
           description: 'Write only: a password or a token. Without it, the stored one stays'
         user: {type: string, maxLength: 120, example: flo-read}
         every_minutes: {type: integer, format: int64, minimum: 5, maximum: 43200, example: 60}
-        enabled: {type: boolean, example: false}
+        enabled: {type: boolean, example: false, description: 'A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source'}
       required: [kind, name, every_minutes, enabled]
 
     Source:

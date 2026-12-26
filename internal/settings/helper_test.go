@@ -41,7 +41,7 @@ func newBench(t *testing.T) *bench {
 	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
 	must(t, err)
 	b := &bench{t: t, ctx: t.Context(), opener: opener,
-		Store: New(db, Options{Directory: t.TempDir(), Merge: mergeRanges, Finish: finishRanges, Sealer: sealer, Keep: func() time.Duration { return 100 * 24 * time.Hour }})}
+		Store: New(db, Options{Directory: t.TempDir(), Sealer: sealer, Keep: func() time.Duration { return 100 * 24 * time.Hour }})}
 	root := audit.Actor{Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}}
 	for name, role := range map[string]apitypes.AccountRole{"admin": model.Admin, "operator": model.Operator, "read-only": model.ReadOnly} {
 		a, _, err := b.Accounts.Create(b.ctx, root, apitypes.AccountInput{SignIn: "example-" + name, Name: "Example " + name, Role: role, Enabled: true}, false)

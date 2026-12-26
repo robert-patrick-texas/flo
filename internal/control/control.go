@@ -124,7 +124,7 @@ func Handler(c Collector) http.Handler {
 		if limit := in.duration(); limit > 0 && limit <= MaxHold {
 			return c.Hold(ctx, limit)
 		}
-		return nil, fmt.Errorf("a hold lasts from 1 second to %s", MaxHold)
+		return nil, fmt.Errorf("a hold lasts from 1 second to %d minutes", int(MaxHold.Minutes()))
 	})
 	handle(mux, "/held", func(ctx context.Context, in name) (*Hold, error) { return c.Held(ctx, in.ID) })
 	handle(mux, "/release", func(ctx context.Context, in name) (none, error) { return none{}, c.Release(ctx, in.ID) })

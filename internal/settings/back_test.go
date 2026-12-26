@@ -262,7 +262,7 @@ func TestAnEditOfAnExpiredEntry(t *testing.T) {
 	p, err := b.Assign(b.ctx, b.admin, apitypes.Assign{Ranges: []string{"198.18.1.0/24"}, OrganizationId: &o.Id}, false)
 	must(t, err)
 	r := rangeOf(b.published(), "198.18.1.0/24")
-	if r == nil || int64(r.Organization) != o.Id || r.Site != model.SiteOutside || p.Summary != "1 range goes to Operations." {
+	if r == nil || int64(r.Organization) != o.Id || r.Site != model.SiteUnknown || p.Summary != "1 range goes to Operations." {
 		t.Errorf("%q, and the range is %+v", p.Summary, r)
 	}
 }

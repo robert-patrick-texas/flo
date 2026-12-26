@@ -594,7 +594,7 @@ components:
       description: ''
       properties:
         domain: {type: integer, format: int64, example: 0}
-        format: {type: string, enum: [netflow-v9, ipfix], example: netflow-v9}
+        format: {type: string, enum: [netflow-v9, ipfix, netflow-v5, other], example: netflow-v9}
         first: {type: string, format: date-time, example: '2026-12-01T00:00:00Z'}
         last: {type: string, format: date-time, example: '2026-12-26T14:59:40Z'}
         packets_per_second: {type: number, format: double, example: 4.2}
@@ -711,7 +711,7 @@ components:
       properties:
         address: {type: string, maxLength: 45, example: 192.0.2.77}
         domain: {type: integer, format: int64, example: 0}
-        format: {type: string, enum: [netflow-v9, ipfix], example: ipfix}
+        format: {type: string, enum: [netflow-v9, ipfix, netflow-v5, other], example: ipfix}
         first: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
         last: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
         packets_per_second: {type: number, format: double, example: 3.1}
@@ -839,7 +839,7 @@ components:
         class:
           type: string
           maxLength: 100
-          description: extranet, for a line that leads to a partner. "" takes it away
+          description: extranet, for a line that leads to a partner. none takes it away, and without it nothing changes
           example: ''
         description: {type: string, maxLength: 500, description: Only where the source of the router is csv}
         addresses:

@@ -14,13 +14,6 @@ import (
 // maxFacts is what the API lets an answer hold (AddressExplained.facts).
 const maxFacts = 100
 
-// ExplainRange is Explain without the settings, as model.ExplainRange describes. So it takes every site and organization as
-// one that flo has.
-func ExplainRange(rows []model.SourceRange, address netip.Addr) []apitypes.Fact {
-	var all *known
-	return all.explain(rows, address)
-}
-
 // Explain says which source gave each fact of an address, by the rules of MergeRanges. What decided comes first, then
 // what lost. Values are the codes that the sources sent. What an overruling row masks is for admins only: for
 // anyone else, give it Unmasked(rows), and for a read-only account Unwatched of that.
