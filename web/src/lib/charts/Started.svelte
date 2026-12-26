@@ -94,8 +94,11 @@
 	button:hover:enabled {
 		background: var(--tint);
 	}
-	.off {
-		opacity: 0.5;
+	.off :is(th, button) {
+		color: var(--ink-muted);
+	}
+	.off i {
+		opacity: 0.4;
 	}
 	span {
 		font-size: 17px;

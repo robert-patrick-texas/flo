@@ -81,7 +81,8 @@
 	.k3 {
 		box-shadow: inset 0 0 0 1.5px var(--c);
 	}
-	.off {
+	i.off,
+	.off i {
 		opacity: 0.3;
 	}
 	ul {
@@ -99,8 +100,8 @@
 		align-items: center;
 		padding: 5px 0;
 	}
-	li.off {
-		opacity: 0.5;
+	li.off :is(b, span, button) {
+		color: var(--ink-muted);
 	}
 	li + li {
 		border-top: 1px solid var(--border);

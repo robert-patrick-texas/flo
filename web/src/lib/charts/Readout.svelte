@@ -137,8 +137,12 @@
 		margin-left: 2px;
 		font-weight: 400;
 	}
-	.off {
-		opacity: 0.5;
+	.off,
+	.off .t {
+		color: var(--ink-muted);
+	}
+	.off i {
+		opacity: 0.4;
 	}
 	@media (max-width: 760px) {
 		/* On a phone the picture comes first and the numbers follow it. */

@@ -55,7 +55,7 @@
 		height,
 		steps,
 		step = $bindable(0),
-		stepNames = ['Fewer', 'More'],
+		stepNames = ['Fewer rows', 'More rows'],
 		full
 	}: Props = $props();
 	let asTable = $state(false);
@@ -177,7 +177,8 @@
 		.panel {
 			padding: 10px 12px 12px;
 		}
-		.note {
+		.note,
+		.tools :global(.seg) {
 			display: none;
 		}
 	}

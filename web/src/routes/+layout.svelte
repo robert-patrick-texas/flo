@@ -26,11 +26,10 @@
 
 	$effect(() => {
 		if (!session.ready || session.trouble || open) return;
-		if (session.me?.must_change) void goto('/login?password', { replace: true });
-		else if (!session.me) {
-			const to = page.url.pathname + page.url.search;
-			void goto('/login' + (to === '/' ? '' : `?to=${encodeURIComponent(to)}`), { replace: true });
-		}
+		const here = page.url.pathname + page.url.search;
+		const to = here === '/' ? '' : `to=${encodeURIComponent(here)}`;
+		if (session.me?.must_change) void goto(`/login?password&${to}`, { replace: true });
+		else if (!session.me) void goto('/login' + (to && `?${to}`), { replace: true });
 	});
 	/** What one person saw is not shown to the next one. */
 	$effect(() => {

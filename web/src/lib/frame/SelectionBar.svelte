@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Search and pickers, direction and time, the slider, and the note that is always there. */
-	import { chart, useAnswer } from '../ask/ask.ts';
+	import { chart, moves, useAnswer } from '../ask/ask.ts';
 	import { seriesOf } from '../charts/series.ts';
 	import TimeSlider from '../charts/TimeSlider.svelte';
 	import { covered } from '../format.ts';
@@ -28,6 +28,8 @@
 		['far', 'Started at the other end'],
 		['unknown', 'Not known who started']
 	];
+	/** The newest two minutes are never full (contract/query.md). */
+	const SETTLED = 120_000;
 	let open = $state(false);
 
 	/** The slider always shows both directions of the whole period, whatever part and direction the page shows. */
@@ -41,7 +43,10 @@
 		whole.data
 			? {
 					whole: { from: Date.parse(whole.data.info.from), to: Date.parse(whole.data.info.to) },
-					newest: Date.parse(whole.data.info.newest)
+					// A period that follows the clock already ends with the newest full minute.
+					newest: moves(['query', { time: focus.view.whole }])
+						? Date.parse(whole.data.info.to)
+						: Date.parse(whole.data.info.newest) - SETTLED
 				}
 			: null
 	);
@@ -68,6 +73,13 @@
 			{#each PICKERS as p (p.name)}<Picker of={p} />{/each}
 		</div>
 	</div>
+	{#if focus.view.lost}
+		<p class="lost" role="alert">
+			<span aria-hidden="true">●</span> A part of this selection is not here: an address or a host
+			stays in the tab where it was chosen. Type it again, or ask for a shared link.
+			<button class="quiet" onclick={() => focus.forget()}>Go on without it</button>
+		</p>
+	{/if}
 	<div class="row two">
 		<div class="seg" role="group" aria-label="Direction">
 			{#each DIRECTIONS as [id, name] (id)}
@@ -145,6 +157,11 @@
 	}
 	.two {
 		margin: 8px 0 12px;
+	}
+	.lost {
+		margin: 8px 0 0;
+		color: var(--ink-warning);
+		font-size: 13px;
 	}
 	.picks {
 		display: flex;

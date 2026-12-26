@@ -1,0 +1,83 @@
+/**
+ * Opens a page of the mock API as flo-api would serve it: with the content policy. Any script error, and anything that the
+ * policy refuses, fails the test.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+export const HOME = 'http://127.0.0.1:8480';
+const hashes = (
+	JSON.parse(readFileSync(new URL('../build/csp.json', import.meta.url), 'utf8')) as {
+		script_hashes: string[];
+	}
+).script_hashes;
+const POLICY = [
+	"default-src 'self'",
+	`script-src 'self' ${hashes.map((h) => `'${h}'`).join(' ')}`,
+	"style-src 'self'",
+	"img-src 'self' data:",
+	"font-src 'self'",
+	"connect-src 'self'",
+	"object-src 'none'",
+	"base-uri 'none'",
+	"form-action 'self'",
+	"frame-ancestors 'none'"
+].join('; ');
+
+export interface Scene {
+	/** The scene of the mock API, such as "state=partial" or "role=operator". */
+	scene?: string;
+	theme?: string;
+	width?: number;
+}
+
+export async function open(
+	page: Page,
+	path: string,
+	{ scene, theme, width }: Scene = {}
+): Promise<void> {
+	if (width) await page.setViewportSize({ width, height: 900 });
+	if (scene)
+		await page
+			.context()
+			.addCookies([{ name: 'flo_mock', value: encodeURIComponent(scene), url: HOME }]);
+	if (theme) await page.addInitScript((name) => localStorage.setItem('flo.theme', name), theme);
+	await page.route(
+		(url) => !/^\/(api|_app|themes|fonts)\/|\.svg$/.test(url.pathname),
+		async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({
+				response,
+				headers: { ...response.headers(), 'content-security-policy': POLICY }
+			});
+		}
+	);
+	page.on('pageerror', (e) => {
+		throw e;
+	});
+	page.on('console', (m) => {
+		if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
+			throw new Error(`the console says: ${m.text()}`);
+	});
+	await page.goto(path);
+}
+
+/** WCAG 2.2, A and AA. */
+export async function accessible(page: Page): Promise<void> {
+	const found = await new AxeBuilder({ page })
+		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+		.analyze();
+	expect(
+		found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+	).toEqual([]);
+}
+
+export async function noSidewaysScroll(page: Page): Promise<void> {
+	expect(
+		await page.evaluate(() => {
+			const { scrollWidth, clientWidth } = document.documentElement;
+			return scrollWidth - clientWidth;
+		})
+	).toBeLessThanOrEqual(0);
+}

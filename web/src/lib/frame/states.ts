@@ -35,10 +35,11 @@ const time = (at: number, long: boolean): string => (long ? `${day(at)}, ${clock
 
 /** "s14-wan-r01 at S14 was silent from 10:10 to 10:20." */
 export function silence(s: Silence, long: boolean): string {
-	const from = time(Date.parse(s.from), long);
+	const start = Date.parse(s.from);
+	const from = time(start, long);
 	const where = s.site.name ? ` at ${s.site.name}` : '';
 	return s.to
-		? `${s.router.name}${where} was silent from ${from} to ${time(Date.parse(s.to), long)}.`
+		? `${s.router.name}${where} was silent from ${from} to ${time(Date.parse(s.to), day(start) !== day(Date.parse(s.to)))}.`
 		: `${s.router.name}${where} has been silent since ${from}.`;
 }
 

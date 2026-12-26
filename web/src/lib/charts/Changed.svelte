@@ -121,8 +121,12 @@
 	button[aria-pressed='true'] {
 		background: var(--fill-selected);
 	}
-	.off {
-		opacity: 0.5;
+	.off,
+	.off .share {
+		color: var(--ink-muted);
+	}
+	.off :is(.track, .name i) {
+		opacity: 0.4;
 	}
 	.name i {
 		display: inline-block;

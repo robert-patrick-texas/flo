@@ -19,7 +19,7 @@
 	{#if trouble}
 		<p class={{ bad: !trouble.refused }}>
 			<b>
-				{#if !trouble.refused}<span aria-hidden="true">▲ </span>{/if}{trouble.title}
+				{#if !trouble.refused}<span aria-hidden="true">▲&nbsp;</span>{/if}{trouble.title}
 			</b>
 			{trouble.next}
 		</p>

@@ -137,6 +137,12 @@ class Focus {
 		this.set({ choices: this.view.choices.filter((c) => !sameTerm(c.term, term)) });
 	}
 
+	/** Takes the key of private terms that this tab does not have out of the address. */
+	forget(): void {
+		const { choices, direction, whole, part } = this.view;
+		this.#go({ choices, direction, whole, part }, this.options(), true);
+	}
+
 	/** Undoes the last step of this page. */
 	back(): void {
 		if (this.steps > 0) history.back();

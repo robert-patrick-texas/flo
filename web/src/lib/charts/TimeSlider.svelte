@@ -238,6 +238,6 @@
 	.grip::after {
 		content: '';
 		position: absolute;
-		inset: -8px -16px;
+		inset: -8px -14px;
 	}
 </style>

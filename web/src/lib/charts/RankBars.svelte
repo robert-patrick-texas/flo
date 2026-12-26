@@ -106,7 +106,8 @@
 		color: var(--ink);
 		font-size: calc(13px * var(--s));
 	}
-	button.row {
+	.bars,
+	.trend {
 		transition: opacity 160ms var(--ease);
 	}
 	button.row:hover {
@@ -116,8 +117,12 @@
 		background: var(--fill-selected);
 		font-weight: 600;
 	}
+	/* What is not chosen steps back, and its words can still be read. */
 	.off {
-		opacity: 0.5;
+		color: var(--ink-muted);
+	}
+	.off :is(.bars, .trend, .dot) {
+		opacity: 0.4;
 	}
 	.name {
 		white-space: nowrap;

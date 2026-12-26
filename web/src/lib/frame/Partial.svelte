@@ -14,7 +14,7 @@
 	<div class="t-attention partial" role="status">
 		<p>
 			<b>
-				<span aria-hidden="true">●</span>
+				<span aria-hidden="true">●&nbsp;</span>
 				{info.coverage.status === 'none' ? 'No data' : covered(info.coverage.share)}.
 			</b>
 			{all.slice(0, SHOWN).join(' ')}

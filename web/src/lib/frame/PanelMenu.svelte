@@ -49,7 +49,7 @@
 	}
 </script>
 
-<Pop kind="menu" look="icon-button" label="More: {title}" caret={false}>
+<Pop kind="menu" look="icon-button" label="Menu: {title}" caret={false}>
 	{#snippet icon()}<Icon name="more" size={16} />{/snippet}
 	{#snippet children(close)}
 		<button class="item" onclick={() => (close(), void picture())}>Copy as picture</button>

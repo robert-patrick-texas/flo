@@ -125,8 +125,7 @@ export function ranked(answer: Answer, column = 0): Ranked[] {
 		if (key.detail) known.detail = key.detail;
 		if (isApp) known.slot = slotOf(key);
 		if (row.trend) known.trend = row.trend;
-		if (row.before_in !== undefined || row.before_out !== undefined)
-			known.before = { in: row.before_in ?? null, out: row.before_out ?? null };
+		if (answer.before) known.before = { in: row.before_in ?? null, out: row.before_out ?? null };
 		return [known];
 	});
 }

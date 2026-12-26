@@ -7,6 +7,7 @@
 	import { answer, api, type Schema } from '../api/client.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { chipText, need } from '../state/names.svelte.ts';
+	import { isPrivate } from '../state/terms.ts';
 	import Icon from './Icon.svelte';
 
 	const id = $props.id();
@@ -61,11 +62,13 @@
 			at = -1;
 		}
 	}
+	/** A suggestion is about the last word. The words before it stay. */
+	const withLast = (word = ''): string => text.replace(/(?:"[^"]*"?|[^\s"])*$/, '') + word;
 	function key(e: KeyboardEvent): void {
 		const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
 		if (by !== undefined && items.length > 0) {
 			at = Math.max(-1, Math.min(items.length - 1, at + by));
-		} else if (e.key === 'Enter') void use(items[at]?.text ?? text);
+		} else if (e.key === 'Enter') void use(at >= 0 ? withLast(items[at]?.text) : text);
 		else if (e.key === 'Escape' && open) open = false;
 		else if (e.key === 'Backspace' && text === '' && focus.terms.length > 0) {
 			const last = focus.terms.at(-1);
@@ -95,7 +98,10 @@
 	<div class={['search', { bad: mistakes.length > 0 }]} role="search">
 		<Icon name="search" size={16} />
 		{#each focus.view.choices as c (JSON.stringify(c.term))}
-			{const t = $derived(chipText(c.term))}
+			{const t = $derived(
+				// The API has a name for a host. The page alone knows only its address.
+				c.label && isPrivate(c.term) ? { kind: '', value: c.label } : chipText(c.term)
+			)}
 			<button class={['chip', { restricted: c.restricted }]} onclick={() => remove(c.term)}>
 				<span>{t.kind}</span>
 				{t.value}<Icon name="close" size={13} /><span class="sr-only">, remove</span>
@@ -149,7 +155,7 @@
 				role="option"
 				aria-selected={i === at}
 				onpointerdown={(e) => e.preventDefault()}
-				onclick={() => use(s.text)}
+				onclick={() => use(withLast(s.text))}
 			>
 				{s.ref.name}{#if s.ref.detail}<small>{s.ref.detail}</small>{/if}<small class="kind">
 					{s.ref.kind.replace('_', ' ')}

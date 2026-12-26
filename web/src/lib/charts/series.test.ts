@@ -69,7 +69,10 @@ test('a series without groups is one plain band', () => {
 
 test('a ranking keeps what the API says of before', () => {
 	const r = ranked(
-		answer({ rows: [{ ...row([key('106', 'Backup', 6)], 30), before_in: null, before_out: 4 }] })
+		answer({
+			rows: [{ ...row([key('106', 'Backup', 6)], 30), before_in: null, before_out: 4 }],
+			before: info
+		})
 	);
 	expect(r[0]).toMatchObject({ slot: 6, before: { in: null, out: 4 } });
 });

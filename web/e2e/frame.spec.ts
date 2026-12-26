@@ -1,0 +1,113 @@
+/** Signing in, the header, and what each role sees. */
+import { expect, test } from '@playwright/test';
+import { accessible, open } from './open.ts';
+
+test('signing in leads to the page that was asked for', async ({ page, context }) => {
+	await open(page, '/parts?is=site:114', { scene: 'state=signed-out' });
+	await expect(page).toHaveURL(/\/login\?to=/);
+	await accessible(page);
+	await page.getByLabel('Name').fill('example-admin');
+	await page.getByLabel('Password').fill('a made-up password');
+	await context.clearCookies();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/\/parts\?is=site(:|%3A)114$/);
+	await expect(page.getByRole('button', { name: /Site S14 .*, remove/ })).toBeVisible();
+});
+
+test('a wrong password is said, and what was typed stays', async ({ page }) => {
+	await page.route('**/api/v1/session', (route) =>
+		route.fulfill({
+			status: 401,
+			contentType: 'application/problem+json',
+			body: JSON.stringify({
+				code: 'not_signed_in',
+				status: 401,
+				title: 'The name or the password is wrong.',
+				next: 'Try again.'
+			})
+		})
+	);
+	await open(page, '/login', { theme: 'dark' });
+	await page.getByLabel('Name').fill('example-admin');
+	await page.getByLabel('Password').fill('wrong');
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page.getByRole('alert')).toContainText('The name or the password is wrong.');
+	await expect(page.getByLabel('Name')).toHaveValue('example-admin');
+	await accessible(page);
+});
+
+test('a first password must be changed before anything else', async ({ page }) => {
+	let must = true;
+	await page.route('**/api/v1/session', async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({ response, json: { ...(await response.json()), must_change: must } });
+	});
+	await open(page, '/parts');
+	await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+	await accessible(page);
+	await page.getByLabel('Password now').fill('the old password');
+	await page.getByLabel('New password', { exact: true }).fill('a new and longer password');
+	await page.getByLabel('New password again').fill('another one entirely');
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(page.getByText('The two are not the same.')).toBeVisible();
+	await page.getByLabel('New password again').fill('a new and longer password');
+	must = false;
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(page.getByText('Your password is changed.')).toBeVisible();
+	await expect(page).not.toHaveURL(/login/);
+});
+
+test('a session that ends leads to signing in', async ({ page, context }) => {
+	await open(page, '/parts');
+	await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+	await context.addCookies([
+		{ name: 'flo_mock', value: encodeURIComponent('state=signed-out'), url: page.url() }
+	]);
+	await page.getByRole('button', { name: 'Inbound', exact: true }).click();
+	await expect(page).toHaveURL(/\/login\?to=/);
+	await expect(page.getByRole('banner')).toHaveCount(0);
+});
+
+test('menus open and close by keyboard, and links keep the selection', async ({ page }) => {
+	await open(page, '/parts?is=site:114');
+	const insight = page.getByRole('button', { name: 'Insight' });
+	await insight.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('link', { name: 'Internet and cloud' })).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	const link = page.getByRole('link', { name: 'Relationships' });
+	await expect(link).toBeFocused();
+	await expect(link).toHaveAttribute('href', /^\/insight\/relationships\?is=site(:|%3A)114$/);
+	await page.keyboard.press('Escape');
+	await expect(link).toHaveCount(0);
+	await expect(insight).toBeFocused();
+	await insight.click();
+	await page.locator('main').click({ position: { x: 5, y: 5 } });
+	await expect(link).toHaveCount(0);
+});
+
+test('only admins have the link to Admin', async ({ page }) => {
+	await open(page, '/parts', { scene: 'role=operator' });
+	const nav = page.getByRole('navigation', { name: 'Pages' });
+	await expect(nav.getByRole('link', { name: 'Data quality' })).toBeVisible();
+	await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+	await page.goto('about:blank');
+	await open(page, '/parts', { scene: 'role=admin' });
+	await expect(nav.getByRole('link', { name: 'Admin' })).toBeVisible();
+	await expect(page.getByRole('link', { name: '2 open alerts' })).toBeVisible();
+});
+
+test('on a phone every page is behind one button', async ({ page }) => {
+	await open(page, '/parts', { width: 390 });
+	await page.getByRole('button', { name: 'Pages' }).click();
+	await expect(page.getByRole('link', { name: 'Capacity' })).toBeVisible();
+	await accessible(page);
+});
+
+test('signing out forgets who was here', async ({ page }) => {
+	await open(page, '/parts');
+	await page.getByRole('button', { name: 'Account' }).click();
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});

@@ -124,7 +124,6 @@
 		border: 0;
 		padding: 0;
 		background: none;
-		transition: opacity 160ms var(--ease);
 	}
 	thead th {
 		font-weight: 400;
@@ -160,7 +159,7 @@
 		justify-content: center;
 		gap: 5px;
 		width: 100%;
-		height: 25px;
+		height: max(25px, var(--touch));
 		padding: 0;
 		border: 0;
 		border-radius: 3px;
@@ -190,8 +189,16 @@
 		font-weight: 700;
 		line-height: 1;
 	}
-	.dim {
-		opacity: 0.3;
+	/* A column that is not chosen loses its colors and keeps its numbers. */
+	th.dim {
+		color: var(--ink-muted);
+	}
+	.dim .cell {
+		background: var(--surface-alt) !important;
+		color: var(--ink-muted) !important;
+	}
+	.dim b {
+		background: var(--ink-muted);
 	}
 	.dense {
 		border-spacing: 1.5px;

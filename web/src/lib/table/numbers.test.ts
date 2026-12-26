@@ -15,6 +15,7 @@ const answer = {
 		},
 		{ key: [{ id: '102', name: 'S02' }], in: null, out: null }
 	],
+	before: {},
 	rest: { count: 82, row: { key: [], in: 1e6, out: 2e6 } }
 } as unknown as Schema['Answer'];
 

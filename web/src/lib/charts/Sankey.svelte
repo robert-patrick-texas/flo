@@ -108,7 +108,6 @@
 				role="button"
 				tabindex="0"
 				aria-pressed={picked.includes(n.id)}
-				aria-label="{n.name}, {words(n.value, measure)}"
 				onpointerenter={() => (over = n.id)}
 				onpointerleave={() => (over = null)}
 				onfocus={() => (over = n.id)}
@@ -131,7 +130,7 @@
 					dy=".35em"
 					text-anchor={end(n.col) ? 'end' : 'start'}
 				>
-					{small ? n.short : n.name}<tspan class="v" dx="5">
+					{small ? n.short : n.name}&#32;<tspan class="v" dx="2">
 						{a.n}{small ? (a.u[0] ?? '') : ' ' + a.u}
 					</tspan>
 				</text>

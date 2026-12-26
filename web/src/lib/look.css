@@ -20,7 +20,9 @@
 	--edge: max(24px, calc((100vw - 1640px) / 2));
 	--corner: min(var(--radius-small), 7px);
 	--tint: color-mix(in srgb, var(--ink) 7%, transparent);
-	/* The least height of what a finger touches. */
+}
+/* The least height of what a finger touches. */
+:root {
 	--touch: 0px;
 }
 @media (pointer: coarse) {
@@ -160,6 +162,10 @@ h1 mark {
 }
 
 /* Controls */
+.t-menu-button {
+	min-width: var(--touch);
+	min-height: var(--touch);
+}
 .control {
 	display: inline-flex;
 	align-items: center;
