@@ -58,7 +58,7 @@ func TestSpoolDrainAndReplay(t *testing.T) {
 	if want := []string{"drain", "replay"}; !slices.Equal(flod.Calls(), want) {
 		t.Errorf("flod was asked %v, want %v", flod.Calls(), want)
 	}
-	for _, args := range [][]string{{"replay"}, {"drain", "--limit", "0s"}} {
+	for _, args := range [][]string{{"replay"}, {"drain", "--limit", "0s"}, {"drain", "--server", "https://flo.example.com"}} {
 		if _, errOut, code := runMock(t, "", append([]string{"spool"}, args...)...); code != ExitUsage {
 			t.Errorf("%v ended with %d: %s", args, code, errOut)
 		}

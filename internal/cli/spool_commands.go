@@ -18,6 +18,12 @@ func newSpool(a *App) *cobra.Command {
 		Use:   "spool",
 		Short: "Flows that wait on disk for the flow database",
 		Long:  "The spool keeps each flow on disk until the flow database has it. Run these commands as root on the server of flo.",
+		PersistentPreRunE: func(*cobra.Command, []string) error {
+			if a.server != "" { // else a drain meant for another server would stop this one
+				return usage("flo spool works only on the server of flo itself: sign in there, and leave out --server and FLO_SERVER")
+			}
+			return nil
+		},
 	}
 	c.PersistentFlags().StringVar(&socket, "socket", control.Socket, "socket of the collector")
 	_ = c.PersistentFlags().MarkHidden("socket") // for tests
