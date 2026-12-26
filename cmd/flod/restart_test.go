@@ -135,6 +135,18 @@ func (h *held) told(t *testing.T) told {
 	return out
 }
 
+// settle waits until no new flows come.
+func (h *held) settle(t *testing.T) {
+	t.Helper()
+	last, since := uint64(0), time.Now()
+	waitFor(t, "an end of the flows", func() bool {
+		if n := readJournal(t, h.journal).flows; n != last {
+			last, since = n, time.Now()
+		}
+		return time.Since(since) > 500*time.Millisecond
+	})
+}
+
 // TestRates is step 1 of docs/PHASE-0.md: the records sent are the records read.
 func TestRates(t *testing.T) {
 	for _, rate := range []int{50_000, 100_000, 250_000} {
@@ -171,6 +183,7 @@ func TestRestartUnderLoad(t *testing.T) {
 		{"killed", os.Kill, 64, 100 * time.Millisecond},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			const routers = 10
 			h := newHeld(t, routers, c.buffer)
 			h.run(t)
@@ -179,7 +192,7 @@ func TestRestartUnderLoad(t *testing.T) {
 				_, err := os.Stat(h.journal)
 				return err == nil && readJournal(t, h.journal).flows > 20_000
 			})
-			time.Sleep(2500 * time.Millisecond) // so that the state was saved once
+			waitFor(t, "the first state on disk", func() bool { _, err := os.Stat(h.dir + "/collector/counters.json"); return err == nil })
 			h.end(t, c.how)
 			time.Sleep(c.gap)
 			h.run(t)
@@ -187,7 +200,7 @@ func TestRestartUnderLoad(t *testing.T) {
 			waitFor(t, "flows after the restart", func() bool { return readJournal(t, h.journal).flows > before+20_000 })
 			time.Sleep(seconds() / 2)
 			records, _ := stop()
-			time.Sleep(time.Second) // what is on its way
+			h.settle(t)
 			h.end(t, syscall.SIGTERM)
 			got := h.told(t)
 			lost, sum := records-got.flows, got.sum()

@@ -257,3 +257,21 @@ func TestTheClockOfTheTraffic(t *testing.T) {
 		t.Errorf("%d flows", n)
 	}
 }
+
+// A flod that is killed right after it saved its state: what the state counts as read is stored.
+func TestTheStateNeverCountsWhatIsNotStored(t *testing.T) {
+	r := newRig(t)
+	r.at(10)
+	r.everybody()
+	if err := r.group.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(r.sink.Flows()); n != 40 {
+		t.Errorf("the state is on disk, and only %d of 40 flows are stored", n)
+	}
+	r.open() // the one before was killed: it closes nothing
+	r.at(62.5)
+	if got := r.row(r01, 0); got.Records != 10 {
+		t.Errorf("%+v", got)
+	}
+}

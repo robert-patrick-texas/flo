@@ -251,3 +251,36 @@ func TestWhatARouterSaysOfItself(t *testing.T) {
 		t.Errorf("events %+v, %d states", last.Events, len(last.States))
 	}
 }
+
+// A router may say in one domain that it samples, and send its flows in another one.
+func TestSamplingInAnotherDomain(t *testing.T) {
+	r := newRig(t)
+	r.at(10)
+	r.normal(r01, s01)
+	h := r.head(r01)
+	h.Domain = 9
+	r.packet(r01, wire.V9(h, wire.Set(1, wire.OptionsV9(260, []wire.Field{{ID: 1, Length: 4}}, []wire.Field{{ID: 34, Length: 4}})), wire.Set(260, wire.U32(nil, 1, 100))))
+	r.at(62.5)
+	if c, _ := r.share(s01, model.Out, 0); c.Share != 0.01 {
+		t.Errorf("%+v", c)
+	}
+}
+
+// Each saved change makes new settings. An unknown interface is news once, and not each time.
+func TestAnUnknownInterfaceIsReportedOnce(t *testing.T) {
+	r := newRig(t)
+	for version := range uint32(4) {
+		s := network()
+		s.Version = version + 1
+		if version == 2 { // somebody sets it, and takes it away again
+			s.Interfaces = append(s.Interfaces, model.Interface{ID: 9999, Router: r01, Role: model.RoleHosts, Indexes: []model.IndexPeriod{{Index: 77}}})
+		}
+		r.group.Use(s)
+		r.at(float64(version)*60 + 10)
+		r.v9(r01, template, wire.Set(256, r.flows(2, s01, 77)))
+	}
+	r.at(242.5)
+	if got := r.events(r01); !slices.Equal(got, []model.EventKind{model.EventNewIndex, model.EventNewIndex}) {
+		t.Errorf("events: %v", got)
+	}
+}

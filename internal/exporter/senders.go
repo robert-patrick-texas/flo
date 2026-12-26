@@ -13,6 +13,7 @@ import (
 const (
 	senderTemplates = 32          // that flo keeps for a sender which nobody has accepted yet
 	senderDomains   = 8           // that it lists for one
+	senderReads     = 100         // packets of one in a minute that flo looks into: the others only count
 	senderKept      = 60 * minute // after its last packet
 )
 
@@ -75,7 +76,9 @@ func (s *senders) see(from netip.Addr, b []byte, at int64, hidden bool) {
 		w.domains[h.Domain] = d
 	}
 	d.version = h.Version
-	d.packets[at/minute]++
+	if d.packets[at/minute]++; d.packets[at/minute] > senderReads {
+		return
+	}
 	_ = w.decoder.Decode(b, at, &w.packet) // the header is good, so there is no other error
 }
 

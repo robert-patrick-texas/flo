@@ -15,8 +15,9 @@ const notMetered = 10 * minute
 
 // ports are the interfaces that the flows of a router name.
 type ports struct {
-	version uint32          // of the settings that known belongs to
-	known   map[uint32]bool // looked up already
+	version uint32          // of the settings that seen belongs to
+	seen    map[uint32]bool // looked up already
+	strange map[uint32]bool // not in the settings, and reported
 	uses    map[uint32]*use // only for a router that also meters leaving traffic
 }
 
@@ -26,15 +27,27 @@ type use struct {
 	since, last int64 // the first and the last record of traffic that came in here and left, since the last arrival
 }
 
-// first says whether an index is seen for the first time with these settings.
-func (p *ports) first(index, version uint32) bool {
-	if p.known == nil || p.version != version {
-		p.version, p.known = version, map[uint32]bool{}
+// news says whether an index is one that the settings do not have, and that nobody was told of. It looks once for each
+// version of the settings.
+func (p *ports) news(index, version uint32, known func() bool) bool {
+	if p.seen == nil || p.version != version {
+		p.version, p.seen = version, map[uint32]bool{}
 	}
-	if p.known[index] || len(p.known) >= maxNames {
+	if p.seen[index] || len(p.seen) >= maxNames {
 		return false
 	}
-	p.known[index] = true
+	p.seen[index] = true
+	if known() {
+		delete(p.strange, index)
+		return false
+	}
+	if p.strange[index] || len(p.strange) >= maxNames {
+		return false
+	}
+	if p.strange == nil {
+		p.strange = map[uint32]bool{}
+	}
+	p.strange[index] = true
 	return true
 }
 

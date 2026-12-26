@@ -9,10 +9,11 @@ const maxQueued = 256 << 20
 // usualSize is enough for a packet on a network of 1,500 bytes.
 const usualSize = 2048
 
-// queued is a packet on its way to a worker.
+// queued is a packet on its way to a worker, or a wish for the state of the router as it is then.
 type queued struct {
 	data []byte
 	at   int64 // ms
+	save chan<- routerState
 }
 
 // budget limits the memory of waiting packets.

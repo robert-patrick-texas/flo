@@ -69,6 +69,11 @@ func (r *Router) work() {
 				r.store()
 				return
 			}
+			if q.save != nil {
+				r.store() // first: what the state counts as read must live through a kill
+				q.save <- r.marshal()
+				continue
+			}
 			before := len(r.batch)
 			r.read(q.data, q.at)
 			r.group.budget.give(q)
@@ -245,10 +250,10 @@ func (r *Router) look(d *domain, c *counts, f *model.Flow, at int64) {
 	}
 }
 
-// port reports an interface that the settings do not name, once for each version of the settings.
+// port reports an interface that the settings do not name, once.
 func (r *Router) port(d *domain, index uint32, at int64) {
 	p := r.group.plan.Load()
-	if index == 0 || !r.ports.first(index, p.version) || p.knows(r.id, index, at) {
+	if index == 0 || !r.ports.news(index, p.version, func() bool { return p.knows(r.id, index, at) }) {
 		return
 	}
 	r.event(d, at, model.EventNewIndex, fmt.Sprintf("Flows name interface %d, and the settings do not have it. What arrives there is not counted until it has a role.", index))

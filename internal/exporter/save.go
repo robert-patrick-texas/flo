@@ -73,23 +73,43 @@ func (g *Group) save() error {
 		Routers map[uint32]json.RawMessage `json:"routers"`
 	}{savedGroup{Minute: g.Clock.Now().UnixMilli() / minute, Begin: g.begin.Load(), Done: g.done}, map[uint32]json.RawMessage{}}
 	var all error
-	for _, r := range g.sorted() {
-		counters, templates, err := r.marshal()
-		if err == nil && templates != nil {
-			if err = model.WriteFile(g.routerFile(r.id), templates, 0o640); err != nil {
+	for _, r := range g.states() {
+		if r.err == nil && r.templates != nil {
+			if r.err = model.WriteFile(g.routerFile(r.id), r.templates, 0o640); r.err != nil {
 				r.mu.Lock()
 				r.decoder.Templates.Dirty = true
 				r.mu.Unlock()
 			}
 		}
-		s.Routers[r.id] = counters
-		all = errors.Join(all, err)
+		s.Routers[r.id] = r.counters
+		all = errors.Join(all, r.err)
 	}
 	data, err := json.Marshal(s)
 	if err == nil {
 		err = model.WriteFile(filepath.Join(g.Directory, countersFile), data, 0o640)
 	}
 	return g.notSaved(errors.Join(all, err))
+}
+
+// states asks every worker for the state of its router. Each one stores first what it has read: a state that counts flows
+// which a kill then takes would hide their loss.
+func (g *Group) states() []routerState {
+	g.mu.RLock()
+	answers, asked := make(chan routerState, len(g.routers)), 0
+	var out []routerState
+	for _, r := range g.routers {
+		if g.closed { // the workers have ended
+			out = append(out, r.marshal())
+			continue
+		}
+		r.in <- &queued{save: answers}
+		asked++
+	}
+	g.mu.RUnlock()
+	for range asked {
+		out = append(out, <-answers)
+	}
+	return out
 }
 
 func (g *Group) notSaved(err error) error {
@@ -99,22 +119,29 @@ func (g *Group) notSaved(err error) error {
 	return err
 }
 
-// marshal gives both files of a router. templates is nil when nothing changed.
-func (r *Router) marshal() (counters, templates []byte, err error) {
+// routerState is what is saved of one router. templates is nil when nothing changed.
+type routerState struct {
+	*Router
+	counters, templates []byte
+	err                 error
+}
+
+func (r *Router) marshal() (out routerState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	out.Router = r
 	s := savedRouter{Since: r.since, Silent: r.silent, From: r.from, Events: r.events}
 	for _, d := range r.domains {
 		s.Domains = append(s.Domains, d)
 	}
-	if counters, err = json.Marshal(s); err != nil {
-		return nil, nil, err
+	if out.counters, out.err = json.Marshal(s); out.err != nil {
+		return out
 	}
 	if r.decoder.Templates.Dirty || r.decoder.Names.Dirty {
-		templates, err = json.Marshal(savedTemplates{r.decoder.Templates.List(), r.decoder.Names})
+		out.templates, out.err = json.Marshal(savedTemplates{r.decoder.Templates.List(), r.decoder.Names})
 		r.decoder.Templates.Dirty, r.decoder.Names.Dirty = false, false
 	}
-	return counters, templates, err
+	return out
 }
 
 // loadCounters reads the counters file. Without it flod starts from nothing: it says so when the file is damaged.

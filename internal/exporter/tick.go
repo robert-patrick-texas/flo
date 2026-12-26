@@ -114,7 +114,10 @@ func (r *Router) collect(t *round, site uint32) {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	reporting, known := false, false
+	reporting, known, sampling := false, false, uint32(0)
+	for _, d := range r.domains {
+		sampling = max(sampling, d.Sampling)
+	}
 	for _, w := range t.window {
 		if w < r.since {
 			continue
@@ -128,6 +131,9 @@ func (r *Router) collect(t *round, site uint32) {
 			any = true
 			row := d.row(w, t.minute, t.begin)
 			row.Router, row.Site, row.Unmetered = r.id, site, unmetered
+			if row.Sampling == 0 {
+				row.Sampling = sampling // some routers say it in one domain for all of them
+			}
 			known = known || w == t.minute
 			reporting = reporting || (w == t.minute && row.Reporting)
 			t.add(row, &d.sent)

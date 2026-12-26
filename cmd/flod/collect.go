@@ -81,8 +81,8 @@ func (f *collector) run(ctx context.Context, socket string) error {
 	// The storage outlives the readers: it takes the last flows after them.
 	storing, stopStoring := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopStoring()
-	stored := make(chan error, 1)
-	go func() { stored <- f.storage.Run(storing) }()
+	stored := make(chan struct{})
+	var notStored error
 
 	stopServing := f.serve(ctx, socket)
 	defer stopServing()
@@ -94,6 +94,12 @@ func (f *collector) run(ctx context.Context, socket string) error {
 	reading, stopRead := context.WithCancel(ctx)
 	defer stopRead()
 	f.stopRead = stopRead
+	go func() {
+		defer close(stored)
+		if notStored = f.storage.Run(storing); storing.Err() == nil {
+			stopRead() // it broke: flod ends, the kernel keeps what comes, and systemd starts flod again
+		}
+	}()
 	f.env.Ready()
 	f.env.Log.Info("flod collects", "listen", f.sockets.Addresses(), "settings", f.settings.Current().Version)
 	err := f.sockets.Read(reading, func(d capture.Datagram) {
@@ -101,14 +107,19 @@ func (f *collector) run(ctx context.Context, socket string) error {
 		f.routers.Receive(d)
 	})
 	close(f.reading)
-	if err == nil {
-		<-ctx.Done() // after a drain flod waits for its end
+	if err == nil { // after a drain flod waits for its end
+		select {
+		case <-ctx.Done():
+		case <-stored:
+			err = errors.New("the spool stopped by itself")
+		}
 	}
 	stopWorking()
 	<-worked
 	err = errors.Join(err, f.routers.Close(), f.sockets.Save(f.directory), f.recorder.Stop())
 	stopStoring()
-	return errors.Join(err, <-stored)
+	<-stored
+	return errors.Join(err, notStored)
 }
 
 // work does what comes back again: the measures of each minute, the state on disk, new settings and new options.
