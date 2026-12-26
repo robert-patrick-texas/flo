@@ -6,6 +6,9 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+// latest is in the year 2109, in ms.
+const latest = 1 << 42
+
 // num reads a number of any length, as both formats allow shorter forms.
 func num(b []byte) (n uint64) {
 	for _, c := range b {
@@ -204,6 +207,9 @@ func (w *work) finish(p *Packet, base int64) {
 		w.end = w.start + w.lasted
 	case w.hasEnd:
 		w.start = w.end - w.lasted
+	}
+	if min(w.start, w.end) < 0 || max(w.start, w.end) > latest {
+		w.start, w.end = 0, 0 // no clock says so. Such numbers would also run over in a sum
 	}
 	r.Start, r.End = w.start, w.end // 0 and 0 when the record has no time: ShiftFor reports it
 	if (r.Protocol == 1 || r.Protocol == 58) && w.icmp != 0 {

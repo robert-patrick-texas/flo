@@ -227,11 +227,19 @@ func TestTheBudgetForWaitingPackets(t *testing.T) {
 	}
 }
 
+// lateEnricher is slower than the clock of the traffic.
+type lateEnricher struct{ enricher }
+
+func (e lateEnricher) Enrich(r *model.Record, f *model.Flow) {
+	time.Sleep(10 * time.Microsecond)
+	e.enricher.Enrich(r, f)
+}
+
 // With the clock of the traffic, a day can be sent in moments, and each minute has its own numbers.
 func TestTheClockOfTheTraffic(t *testing.T) {
 	r := newRig(t)
 	clock := new(model.TrafficClock)
-	g := New(Config{Clock: clock, Log: slog.New(slog.DiscardHandler), Enricher: enricher{}, Flows: r.sink, Health: r.sink, Limits: Limits{TemplateWait: time.Minute, Senders: 10}})
+	g := New(Config{Clock: clock, Log: slog.New(slog.DiscardHandler), Enricher: lateEnricher{}, Flows: r.sink, Health: r.sink, Limits: Limits{TemplateWait: time.Minute, Senders: 10}})
 	g.Use(network())
 	const minutes = 300
 	for m := range int64(minutes) {
