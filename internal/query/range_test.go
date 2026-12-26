@@ -96,6 +96,32 @@ func TestAnEndedRange(t *testing.T) {
 	}
 }
 
+// TestManyNewRanges has as many new ranges as one question looks up by address, and then one more.
+func TestManyNewRanges(t *testing.T) {
+	p, s := database(t), settings()
+	list := talks(s, 100, 2*time.Hour, 26)
+	store(t, p, counted(list))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	add := func(n int) {
+		a := prefix("198.19.0.0/16").Addr().As4()
+		a[2], a[3] = byte(n/256), byte(n%256)
+		s.Ranges = append(s.Ranges, model.Range{Number: uint32(2000 + n), Prefix: netip.PrefixFrom(netip.AddrFrom4(a), 32), Parent: model.RangeUnassigned, Since: at(14, 0), Site: s01, Scope: model.ScopePrivate, Class: model.ClassInternal, Label: contractors})
+	}
+	for n := range maxFresh {
+		add(n)
+	}
+	in := model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.label", "far.label"}, Selection: []model.Term{is("label", "101")}, Time: lastHours(6)}
+	few := ask(t, querier(p, s), in)
+	add(maxFresh)
+	many := ask(t, querier(p, s), in)
+	noted := func(a *model.Answer) bool {
+		return strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "are newer than the start of this period")
+	}
+	if both(few.Total) != both(many.Total) || number(few.Total.Out) == 0 || noted(few) || !noted(many) {
+		t.Errorf("%v and %v, notes %q and %q", both(few.Total), both(many.Total), few.Info.Coverage.Notes, many.Info.Coverage.Notes)
+	}
+}
+
 // TestNothingIsKept asks for a time whose records have expired, and for a kind of traffic that never was.
 func TestNothingIsKept(t *testing.T) {
 	p, s := database(t), settings()

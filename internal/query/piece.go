@@ -55,6 +55,9 @@ func (b *builder) columns(s shape, bytes, packets, flows string) string {
 
 // frame puts the parts of one SELECT together. with has the names that orient does not need.
 func (b *builder) frame(with []string, columns, where string) string {
+	if b.t == flow && len(b.q.fresh) > 0 {
+		with = append(with, b.number("src")+" AS c_range_src", b.number("dst")+" AS c_range_dst")
+	}
 	near, tie, keep := b.orient()
 	with = append(with, "("+near+") AS c_o", "("+tie+") AS c_tie", "toUInt8("+b.direction()+") AS c_d")
 	conds := append([]string{where, keep}, b.conditions()...)

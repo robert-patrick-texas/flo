@@ -192,6 +192,7 @@ func (pl *planner) cover(a, b int64, level int) {
 	if k := pl.kept.since[t.name]; a < k {
 		gone := min(b, k)
 		if level > 0 {
+			pl.p.notes = append(pl.p.notes, "Detail before "+pl.day(gone)+" has expired. That part comes from the hourly summary.")
 			pl.cover(a, gone, level-1)
 		} else {
 			pl.p.notes = append(pl.p.notes, "What this page needs is kept only since "+pl.day(k)+". It begins there.")

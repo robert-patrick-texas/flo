@@ -119,9 +119,6 @@ func (ix *index) named(ids []uint32, p netip.Prefix) bool {
 func (b *builder) number(side string) string {
 	stored := side + "_range"
 	address := side + "_addr"
-	if len(b.q.fresh) == 0 {
-		return stored
-	}
 	out := "multiIf("
 	for _, r := range b.q.fresh {
 		low, high := bounds(r.Prefix)

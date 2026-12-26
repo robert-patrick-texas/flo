@@ -12,7 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// ask1 is one Query on its way to an Answer.
+// job is one Query on its way to an Answer.
 type job struct {
 	q        *Querier
 	qu       *question
@@ -49,13 +49,14 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 	if err != nil {
 		return nil, err
 	}
+	to = j.settled(from, to)
 	times := [][2]time.Time{{from, to}}
 	if in.Compare.With != "" {
 		bf, bt, err := q.other(in.Compare, from, to)
 		if err != nil {
 			return nil, err
 		}
-		times = append(times, [2]time.Time{bf, bt})
+		times = append(times, [2]time.Time{bf, j.settled(bf, bt)})
 	}
 	err = q.gated(ctx, v, cmp.Or(timeout, q.o.Limits().Timeout), func(ctx context.Context) error {
 		if err := j.plan(ctx, times); err != nil {
@@ -68,6 +69,14 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 	}
 	j.a.Info.TookMs = time.Since(begin).Milliseconds()
 	return j.a, nil
+}
+
+// settled ends a period with the newest full minute. The two minutes after it still fill up: a total of them is too low.
+func (j *job) settled(from, to time.Time) time.Time {
+	if full := model.Settled(j.q.o.Clock.Now()); to.After(full) && from.Before(full) {
+		return full
+	}
+	return to
 }
 
 // question checks and looks up what all kinds of questions have in common.

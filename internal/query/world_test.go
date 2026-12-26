@@ -194,7 +194,7 @@ func talks(s *model.Settings, n int, over time.Duration, seed uint64) []talk {
 			continue
 		}
 		t := talk{src: a, dst: b, sport: uint16(50000 + r.IntN(1000)), dport: []uint16{443, 445, 53}[r.IntN(3)], proto: []uint8{6, 6, 17}[r.IntN(3)], app: []uint16{web, backup, model.Unclassified}[r.IntN(3)], started: model.BySource}
-		t.bytes, t.packets = 1+r.Uint64N(1<<uint(5+r.IntN(35))), 1+r.Uint64N(5000)
+		t.bytes, t.packets = 1+r.Uint64N(1<<uint(5+r.IntN(40))), 1+r.Uint64N(5000)
 		length := []int64{0, 7, 59_999, 60_000, 61_001, 1_800_000, 3_600_000}[r.IntN(7)]
 		t.to = last - r.Int64N(over.Milliseconds())
 		t.from = t.to - length

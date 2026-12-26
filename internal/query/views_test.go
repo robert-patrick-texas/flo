@@ -1,6 +1,7 @@
 package query
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -201,6 +202,28 @@ func TestAnIndexThatMoves(t *testing.T) {
 		}
 		if a := ask(t, q, model.Query{View: "interface", Kind: "total", Selection: []model.Term{is("interface", "3011")}, Time: when}); both(a.Total) != want {
 			t.Errorf("from %s: %v, want %v", a.Info.Resolution, both(a.Total), want)
+		}
+	}
+}
+
+// TestARouterWithoutRoles stands for all of its interfaces, with a note: in is all that arrived.
+func TestARouterWithoutRoles(t *testing.T) {
+	p, s := database(t), settings()
+	for i := range s.Interfaces {
+		if s.Interfaces[i].Router == r01 {
+			s.Interfaces[i].Role = model.RoleNotSet
+		}
+	}
+	s.Interfaces = slices.DeleteFunc(s.Interfaces, func(x model.Interface) bool { return x.ID == 3012 }) // nobody knows index 2
+	flows := counted(talks(s, 300, 3*time.Hour, 8))
+	store(t, p, flows)
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	when := lastHours(6)
+	want := passing(flows, when, func(r, _ uint32) bool { return r == r01 })
+	for _, terms := range [][]model.Term{{is("router", "301")}, {is("router", "301"), is("protocol", "6", "17")}} {
+		a := ask(t, querier(p, s), model.Query{View: "interface", Kind: "total", Selection: terms, Time: when})
+		if both(a.Total) != want || want[0] == 0 || !strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "No interface of s01-wan-r01 has the role") {
+			t.Errorf("%v from %s, want %v, notes %q", both(a.Total), a.Info.Resolution, want, a.Info.Coverage.Notes)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -14,7 +15,7 @@ import (
 )
 
 // ExplainAddress says what an address is, which source says so, and when it was seen in the stored records. It works
-// while the flow database is away: then it was never seen, as far as flo can tell.
+// while the flow database is away: then first_seen and last_seen are missing.
 func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Addr) (*model.AddressExplained, error) {
 	if !a.IsValid() || a.Zone() != "" {
 		return nil, invalid("This is not an address.", "Write one such as 192.0.2.77.")
@@ -54,8 +55,9 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 		return nil, err
 	}
 	err := q.Gate(ctx, v, func(ctx context.Context) error { return q.sighted(ctx, a, out) })
-	if p, ok := err.(apitypes.Problem); ok && p.Code == "database_away" {
-		err = nil
+	var p apitypes.Problem
+	if errors.As(err, &p) {
+		err = nil // the database is away, busy or too slow: what the settings say is still right
 	}
 	return out, err
 }

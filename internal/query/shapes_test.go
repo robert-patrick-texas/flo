@@ -116,6 +116,18 @@ func TestCompare(t *testing.T) {
 	})
 }
 
+// TestByName sorts by the names, which the database does not know. A period up to now ends with the newest full minute.
+func TestByName(t *testing.T) {
+	q, _ := working(t, 16)
+	a := ask(t, q, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"app"}, Order: "name", Limit: 2, Time: model.TimeRange{From: at(9, 0), To: now}})
+	if len(a.Rows) != 2 || a.Rows[0].Key[0].Name != "Backup" || a.Rows[1].Key[0].Name != "Unclassified" || a.Rest.Count != 1 {
+		t.Errorf("%+v", a.Rows)
+	}
+	if !a.Info.To.Equal(at(15, 0)) || a.Info.Coverage.Status != "complete" {
+		t.Errorf("it ends at %v, %+v", a.Info.To, a.Info.Coverage)
+	}
+}
+
 // TestCross asks for a matrix. What each column cuts off joins in one value, so the cells add up to the total.
 func TestCross(t *testing.T) {
 	q, list := working(t, 13)

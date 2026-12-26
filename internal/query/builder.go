@@ -67,7 +67,9 @@ func (b *builder) col(fact, side string) string {
 func (b *builder) recordCol(fact, side string) string {
 	switch fact {
 	case "range":
-		return b.number(side)
+		if len(b.q.fresh) > 0 {
+			return "c_range_" + side // frame gives it: the text is long
+		}
 	case "host":
 		return side + "_addr"
 	case "site":
