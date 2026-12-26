@@ -1,5 +1,5 @@
 /** From an answer of the API to what the charts draw. A point without data stays null all the way. */
-import { figure, sum, whole, type Measure, type Value } from '../format.ts';
+import { both, figure, sum, whole, type Measure, type Value } from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
 
@@ -91,7 +91,7 @@ export function seriesOf(answer: Answer): Series {
 	// Bands that stand on each other are a sum, and different hosts have none.
 	const hosts = answer.measure === 'hosts';
 	const own: Band[] = [];
-	const rest: Row[] = answer.rest.count > 0 && !hosts ? [answer.rest.row] : [];
+	const rest: Row[] = restOf(answer) && !hosts ? [answer.rest.row] : [];
 	for (const [i, row] of hosts ? [] : answer.rows.entries()) {
 		const key = row.key[0];
 		if (!key) continue;
@@ -149,11 +149,15 @@ export function ranked(answer: Answer, column = 0): Ranked[] {
 /** The color of a row: that of its application, or the neutral one. */
 export const colorOf = (r: Ranked): string => fill(r.slot ?? PLAIN);
 
-/** What the limit of a ranking cut off, as one row without a page. null: nothing was. */
+/**
+ * What has no row in a ranking, as one row without a page: what the limit cut off, and for hosts also the traffic without an
+ * enterprise host at its near end. null: there is nothing.
+ */
 export function restOf(answer: Answer): Ranked | null {
 	const { count, row } = answer.rest;
-	if (count === 0) return null;
-	const rest: Ranked = { id: '', name: `${count} more`, in: row.in, out: row.out };
+	if (count === 0 && both(row) === 0) return null;
+	const name = count > 0 ? `${count} more` : 'Other';
+	const rest: Ranked = { id: '', name, in: row.in, out: row.out };
 	if (answer.before) rest.before = { in: row.before_in, out: row.before_out };
 	return rest;
 }

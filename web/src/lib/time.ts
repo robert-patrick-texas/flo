@@ -72,7 +72,10 @@ export function stamp(at: number): string {
 	return `${new Date(shown).toISOString().slice(0, 19)}${minutes < 0 ? '-' : '+'}${two(h)}:${two(m)}`;
 }
 
-/** "Dec 15, 00:00 to Dec 16, 14:40 EST". It has years when one of them is not this year, or `years` asks for them. */
+/**
+ * "Dec 15, 00:00 to Dec 16, 14:40 EST". It has years when one of them is not this year, or `years` asks for them. When the
+ * clock changes in between, both times have their zone: "Nov 1, 01:30 CDT to 01:30 CST".
+ */
 export function period(
 	from: number,
 	to: number,
@@ -82,7 +85,9 @@ export function period(
 	const long = years ?? (year(from) !== now || year(to) !== now);
 	const same = day(from) === day(to) && to - from <= DAY;
 	const end = same ? clock(to) : `${dated(to, long)}, ${clock(to)}`;
-	return `${dated(from, long)}, ${clock(from)} to ${end}${zone ? ' ' + shortZone(to) : ''}`;
+	const [a, b] = [shortZone(from), shortZone(to)];
+	const start = `${dated(from, long)}, ${clock(from)}`;
+	return a === b ? `${start} to ${end}${zone ? ' ' + b : ''}` : `${start} ${a} to ${end} ${b}`;
 }
 
 function shortZone(at: number): string {

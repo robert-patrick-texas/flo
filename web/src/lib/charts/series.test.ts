@@ -183,6 +183,17 @@ test('what a ranking cut off keeps its period before, and is not 0 when nobody k
 	expect(restWords(answer({}))).toBeUndefined();
 });
 
+test('traffic without a host is said, also when the limit cut off no row', () => {
+	const part = {
+		columns: ['near.host'],
+		rows: [row([key('192.0.2.77', '192.0.2.77')], 50)],
+		rest: { count: 0, row: { ...row([], 0), out: 50, points_out: [50, 50, 50] } }
+	};
+	expect(restOf(answer(part))).toEqual({ id: '', name: 'Other', in: 0, out: 50 });
+	expect(restWords(answer(part))).toBe('Other, 50 bps');
+	expect(seriesOf(answer(part)).bands.at(-1)).toMatchObject({ key: 'other', out: [50, 50, 50] });
+});
+
 test('only applications wear the colors of applications', () => {
 	const rows = Array.from({ length: 12 }, (_, i) => row([key(String(101 + i), `S${i}`)], 10));
 	const s = seriesOf(answer({ columns: ['near.site'], rows }));
