@@ -45,6 +45,9 @@ test('an address stays out of the address of the page', async ({ page, context }
 	await box.fill('address:192.0.2.77');
 	await box.press('Enter');
 	await expect(chip(page, /192\.0\.2\.77 ?, remove/)).toBeVisible();
+	await box.fill('router_app:ssl');
+	await box.press('Enter');
+	await expect(chip(page, /Named by router ssl ?, remove/)).toBeVisible();
 	expect(page.url()).toMatch(/\?own=\w+$/);
 	await page.reload();
 	await expect(chip(page, /192\.0\.2\.77 ?, remove/)).toBeVisible();
