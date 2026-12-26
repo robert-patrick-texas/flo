@@ -111,7 +111,7 @@ var countsWords = map[model.Role]string{
 	model.RoleNotSet:   "Nobody has set its role. So nothing that arrives here is counted, and Data quality lists it.",
 	model.RoleHosts:    "Every record that arrives here is counted, but those whose next hop faces the hosts at another router of this site.",
 	model.RoleCloud:    "Every record that arrives here is counted, but those whose next hop faces the hosts at another router of this site.",
-	model.RoleFirewall: "A record that arrives here is counted when its source is outside the enterprise.",
+	model.RoleFirewall: "A record that arrives here is counted when its source is outside the enterprise, but not one whose next hop faces the hosts at another router of this site.",
 	model.RoleWAN:      "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleRouter:   "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleTunnel:   "Nothing that arrives here is counted. The router where it entered the network counts it.",

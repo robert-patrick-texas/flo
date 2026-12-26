@@ -39,14 +39,38 @@ func (q *Querier) Settings(ctx context.Context) []ch.Setting {
 }
 
 // ask runs one SELECT. each is called for every block of the result.
+//
+// A restart of the database leaves dead connections in the pool. Each one costs a try, and is gone then.
 func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Results, each func(rows int) error) error {
-	return q.o.Pool.Do(ctx, ch.Query{Body: sql, Parameters: a.list, Settings: q.Settings(ctx), Result: result,
-		OnResult: func(_ context.Context, b proto.Block) error {
-			if b.Rows == 0 {
-				return nil
-			}
-			return each(b.Rows)
-		}})
+	begin := time.Now()
+	for tries := q.o.Pool.Stat().MaxResources(); ; tries-- {
+		heard := false // the database said something: it works on the question
+		err := q.o.Pool.Do(ctx, ch.Query{Body: sql, Parameters: a.list, Settings: q.Settings(ctx), Result: result,
+			OnProgress: func(context.Context, proto.Progress) error { heard = true; return nil },
+			OnResult: func(_ context.Context, b proto.Block) error {
+				heard = true
+				if b.Rows == 0 {
+					return nil
+				}
+				return each(b.Rows)
+			}})
+		switch {
+		case err == nil || heard:
+			return err
+		case errors.Is(ctx.Err(), context.DeadlineExceeded) && time.Since(begin) > time.Second:
+			return away
+		case ctx.Err() != nil || tries <= 0 || !lost(err):
+			return err
+		}
+	}
+}
+
+var away = apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "Flows are safe in the spool. Try again in a minute."}
+
+// lost says that a connection ended which was there before. One that cannot be made is another matter.
+func lost(err error) bool {
+	var op *net.OpError
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, ch.ErrClosed) || errors.As(err, &op) && op.Op != "dial"
 }
 
 // problemOf turns an error of the database into words. An error that is a Problem stays, and one that the caller made
@@ -68,11 +92,11 @@ func problemOf(ctx context.Context, err error) error {
 	case errors.As(err, &e) && e.IsCode(proto.ErrReadonly):
 		return fmt.Errorf("the user of clickhouse.read_user may not set the limits of a query: give it readonly = 2: %w", err)
 	}
-	var away net.Error
-	if errors.As(err, &e) || !(errors.As(err, &away) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, ch.ErrClosed)) {
+	var network net.Error
+	if errors.As(err, &e) || !(errors.As(err, &network) || lost(err)) {
 		return err // a fault in the SQL of this package, or of the file that an export writes
 	}
-	return apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "Flows are safe in the spool. Try again in a minute."}
+	return away
 }
 
 // strangers says that traffic between two outside addresses is in a stretch of time. In the summary such a row has the site

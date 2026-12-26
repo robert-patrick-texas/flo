@@ -23,6 +23,15 @@ var classOrder = []struct {
 	word string
 }{{ClassThreat, "threat"}, {ClassWatched, "watched"}, {ClassExtranet, "extranet"}, {ClassInternal, "internal"}, {ClassInternet, "internet"}}
 
+// Classes gives every class, the first match first.
+func Classes() []Class {
+	var out []Class
+	for _, o := range classOrder {
+		out = append(out, o.bit)
+	}
+	return out
+}
+
 // First gives the one class that a chart shows.
 func (c Class) First() Class {
 	for _, o := range classOrder {

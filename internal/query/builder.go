@@ -329,7 +329,7 @@ func (b *builder) fact(field string) string {
 func (b *builder) line() string {
 	switch {
 	case b.t != flow:
-		return b.interfaceID("router", "interface", "toInt64(toUnixTimestamp(time))", b.t.step/1000)
+		return b.interfaceID("router", "interface", "toInt64(toUnixTimestamp(time)) * 1000", b.t.step)
 	case b.q.view == apitypes.QueryViewInterface:
 		return b.interfaceID("router", "c_if", sent, 0)
 	}
@@ -338,5 +338,5 @@ func (b *builder) line() string {
 
 func (b *builder) lineAt(index string) string { return b.interfaceID("router", index, sent, 0) }
 
-// sent is when a router sent a record, in seconds by the collector's clock: it says what an interface index meant.
-const sent = "intDiv(toUnixTimestamp64Milli(exported) + clock_shift, 1000)"
+// sent is when a router sent a record, in ms by the collector's clock: it says what an interface index meant.
+const sent = "(toUnixTimestamp64Milli(exported) + clock_shift)"

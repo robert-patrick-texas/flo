@@ -147,7 +147,8 @@ stood for two interfaces. When the minutes are gone, a note says that the hour m
 **A day of records can go early,** because the disk was too full. The table `removed_day` names it. A few late records can fill a
 part of such a day again, so no answer comes from them: the summaries answer, or a note says that the records are gone.
 
-Minutes for a period up to 6 hours, 5 minutes up to 3 days, hours beyond that, or the next one that is still kept.
+For a period up to 3 days the steps are the finest ones of the table: minutes for `site_pair` and `interface`, 5 minutes for
+the others. Beyond that they are hours, or the next ones that are still kept.
 
 ### Range numbers
 
@@ -160,9 +161,14 @@ comes from the range around it, and a note says so.
 
 ## Numbers
 
-- `rows` and `rest` add up to `total`, but for `tag`, and for `hosts`: different hosts cannot be added.
+- `rows` and `rest` add up to `total`, but for `tag`, for `hosts`, because different hosts cannot be added, and for a rate by
+  `hour` or `weekday`.
 - A rate of in is over `info.seconds_in`, and one of out over `info.seconds_out`: the minutes whose coverage in that direction is
-  above 0. So a gap never lowers a rate. A rate of both is the sum of the two rates.
+  above 0. So a gap in all that the question reads never lowers a rate. A gap in a part of it does: when one site is silent, its
+  row in a ranking of several sites is too low, and when one of two routers that count the traffic from the Internet is silent,
+  that rate is too low. The answer is incomplete then. A rate of both is the sum of the two rates.
+- **A rate by `hour` or `weekday`** is over the minutes of that hour of the day or that day of the week, and `total` is over the
+  whole period. When the limit cuts rows off, `rest` is null. Their points have no rate: a series or a trend is refused with 422.
 - A point is null by the same rule. `covered` gives the coverage of each point.
 - `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
   `rest.count` plus 1 is the number of active hosts.

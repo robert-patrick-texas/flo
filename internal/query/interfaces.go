@@ -9,7 +9,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// entry says that an index of a router meant an interface for a time. from and to are in seconds.
+// entry says that an index of a router meant an interface for a time. from and to are in ms.
 type entry struct {
 	key      uint64 // router and index: keyOf
 	id       uint32
@@ -25,9 +25,9 @@ func entriesOf(s *model.Settings) []entry {
 	for i := range s.Interfaces {
 		x := &s.Interfaces[i]
 		for _, p := range x.Indexes {
-			e := entry{key: keyOf(x.Router, p.Index), id: x.ID, router: x.Router, from: p.From.Unix(), to: math.MaxUint32}
+			e := entry{key: keyOf(x.Router, p.Index), id: x.ID, router: x.Router, from: p.From.UnixMilli(), to: math.MaxInt64}
 			if p.To != nil {
-				e.to = p.To.Unix()
+				e.to = p.To.UnixMilli()
 			}
 			out = append(out, e)
 		}
@@ -202,9 +202,9 @@ func (q *question) join() {
 const maxLayers = 32
 
 // interfaceID is the interface behind an index at a time, as SQL. 0: none that the settings or the selection name. step
-// is the length of a row of a summary in seconds, or 0 for a record.
+// is the length of a row of a summary in ms, or 0 for a record.
 func (b *builder) interfaceID(router, index, at string, step int64) string {
-	from, to := b.p.from/1000-3600, b.p.to/1000+3600
+	from, to := b.p.from-hour, b.p.to+hour
 	var layers [][]entry
 	n := 0
 	for i, e := range b.q.ix.entries {
@@ -226,23 +226,25 @@ func (b *builder) interfaceID(router, index, at string, step int64) string {
 	out := ""
 	for i := len(layers) - 1; i >= 0; i-- {
 		var keys []uint64
-		var ids, froms, tos []uint32
+		var ids []uint32
+		var froms, tos []uint64
 		whole := true
 		for _, e := range layers[i] {
 			keys, ids = append(keys, e.key), append(ids, e.id)
-			froms, tos = append(froms, uint32(max(e.from, 0))), append(tos, uint32(e.to))
+			froms, tos = append(froms, uint64(max(e.from, 0))), append(tos, uint64(e.to))
 			whole = whole && e.from <= from && e.to >= to
 		}
-		look := func(values []uint32) string {
-			return "transform(" + key + ", " + b.a.keys(keys) + ", " + b.a.ids(values) + ", toUInt32(0))"
+		look := func(values, none string) string {
+			return "transform(" + key + ", " + b.a.keys(keys) + ", " + values + ", " + none + ")"
 		}
+		id := look(b.a.ids(ids), "toUInt32(0)")
 		if whole && i == 0 && len(layers) == 1 {
-			return look(ids)
+			return id
 		}
 		if out == "" {
 			out = "toUInt32(0)"
 		}
-		out = "if(" + at + " + " + itoa(step) + " > " + look(froms) + minusOne(step) + " AND " + at + " < " + look(tos) + ", " + look(ids) + ", " + out + ")"
+		out = "if(" + at + " + " + itoa(step) + " > " + look(b.a.keys(froms), "toUInt64(0)") + minusOne(step) + " AND " + at + " < " + look(b.a.keys(tos), "toUInt64(0)") + ", " + id + ", " + out + ")"
 	}
 	return cmp.Or(out, "toUInt32(0)")
 }
@@ -261,7 +263,7 @@ func (q *question) cuts(from, to int64) []int64 {
 	list := q.ix.entries
 	for i := 0; i+1 < len(list); i++ {
 		e, older := list[i], list[i+1]
-		at := e.from * 1000
+		at := e.from
 		if e.key == older.key && at > from && at < to && (q.chosen.has(e) || q.chosen.has(older)) {
 			out = append(out, at)
 		}

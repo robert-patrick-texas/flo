@@ -108,11 +108,13 @@ func parseLast(s string) (time.Duration, bool) {
 	unit := map[byte]time.Duration{'m': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour}[s[len(s)-1]]
 	n := time.Duration(0)
 	for _, c := range []byte(s[:len(s)-1]) {
-		if c < '0' || c > '9' || n > 1_000_000 {
+		if c < '0' || c > '9' || n > maxLast/time.Minute {
 			return 0, false
 		}
 		n = n*10 + time.Duration(c-'0')
 	}
-	d := n * unit
-	return d, d > 0 && d <= maxLast
+	if unit == 0 || n > maxLast/unit { // n * unit can run over
+		return 0, false
+	}
+	return n * unit, n > 0
 }
