@@ -7,9 +7,9 @@
 	import Field from '#lib/forms/Field.svelte';
 	import { Wrong } from '#lib/forms/wrong.svelte.ts';
 	import Mark from '#lib/frame/Mark.svelte';
+	import { inside } from '#lib/inside.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
-	import { pageAfter } from './to.ts';
 
 	const LEAST = 15;
 	const wrong = new Wrong();
@@ -21,8 +21,7 @@
 	const change = $derived(
 		session.me !== null && (session.me.must_change || page.url.searchParams.has('password'))
 	);
-	const go = (): Promise<void> =>
-		goto(pageAfter(page.url.searchParams.get('to')), { replace: true });
+	const go = (): Promise<void> => goto(inside(page.url.searchParams.get('to')), { replace: true });
 	$effect(() => {
 		if (session.me && !change) void go();
 	});

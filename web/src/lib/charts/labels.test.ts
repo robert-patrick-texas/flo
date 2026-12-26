@@ -29,7 +29,7 @@ const series = (at: number): Series => ({
 });
 
 test('a name is as large as its band allows, and a thin band has none', () => {
-	const names = namesOf(bands, all[0]!, frame, null);
+	const names = namesOf(bands, all[0]!, frame, []);
 	expect(names.map((p) => [p.word, p.px])).toEqual([['Backup', 22]]);
 });
 
@@ -44,9 +44,9 @@ test('the words of the peak stay on the chart', () => {
 });
 
 test('a name gives way to the peak', () => {
-	const free = namesOf(bands, all[0]!, frame, null)[0]!;
+	const free = namesOf(bands, all[0]!, frame, [])[0]!;
 	const keep = { x0: free.x - 60, x1: free.x + 60, y0: free.y - 200, y1: free.y + 200 };
-	expect(namesOf(bands, all[0]!, frame, keep)).toEqual([]);
+	expect(namesOf(bands, all[0]!, frame, [keep])).toEqual([]);
 });
 
 test('the words of a gap stand beside it, and not on the peak', () => {
@@ -57,6 +57,18 @@ test('the words of a gap stand beside it, and not on the peak', () => {
 	expect(meet(keep, { x0: left.x - 50, x1: left.x, y0: 24, y1: 40 })).toBe(true);
 	expect(gapSpot(gap as never, 'no data', frame, keep)!.anchor).toBe('start');
 	expect(gapSpot({ ...all[0]!, gaps: [] }, 'no data', frame, null)).toBeNull();
+});
+
+test('the words of a gap go where they cover no band', () => {
+	const rise = Array.from({ length: n }, (_, i) => (i < 100 ? 50e6 : 5e6));
+	const one = {
+		...band('a', 'Backup', 50e6),
+		in: rise.map((v, i) => (i > 99 && i < 111 ? null : v))
+	};
+	const [up] = sides([one], n, 'both', true, 24, 350, 8);
+	expect(gapSpot(up!, 'no data', frame, null)!.anchor).toBe('start');
+	const [down] = sides([{ ...one, in: one.in.toReversed() }], n, 'both', true, 24, 350, 8);
+	expect(gapSpot(down!, 'no data', frame, null)!.anchor).toBe('end');
 });
 
 test('a point is said in words, and a gap is no number', () => {

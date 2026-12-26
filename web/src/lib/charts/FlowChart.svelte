@@ -184,7 +184,7 @@
 				{t.text}
 			</text>
 		{/each}
-		{#each all as side (side.dir)}
+		{#each all as side, k (side.dir)}
 			<FlowSide
 				{series}
 				{side}
@@ -195,6 +195,7 @@
 				{size}
 				{picked}
 				{id}
+				first={k === 0 || split}
 				gap={gap ?? ''}
 				most={width < 520 ? 14 : most}
 				slide={moving.slide}

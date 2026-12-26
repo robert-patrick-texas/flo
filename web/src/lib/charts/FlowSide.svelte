@@ -21,8 +21,10 @@
 		slide: number;
 		/** Where the words of the peak stand: a name goes elsewhere. */
 		keep: Box | null;
+		/** It says the unit and the 0. */
+		first: boolean;
 	}
-	let { series, side, bands, x, x0, x1, size, picked, id, gap, most, slide, keep }: Props =
+	let { series, side, bands, x, x0, x1, size, picked, id, gap, most, slide, keep, first }: Props =
 		$props();
 
 	/** Below this share of the routers a part of the picture is missing, and the chart says so. */
@@ -41,21 +43,28 @@
 			return c != null && c < ENOUGH && c > 0;
 		})
 	);
-	const names = $derived(namesOf(bands, side, { x, x0, x1, n, size, most }, keep));
 	const head = $derived(side.up ? side.top + 12 * size : side.bottom - 8 * size);
 	const missing = $derived(gapSpot(side, gap, { x, x0, x1, size }, keep));
+	const names = $derived(
+		namesOf(
+			bands,
+			side,
+			{ x, x0, x1, n, size, most },
+			[keep, missing?.box].filter((b) => b != null)
+		)
+	);
 </script>
 
 <g>
 	{#each [0, ...lines(side)] as v (v)}
 		{#if v > 0}<line class="grid" {x1} x2={x0} y1={yOf(side, v)} y2={yOf(side, v)} />{/if}
-		{#if v > 0 || side.up}
+		{#if v > 0 || first}
 			<text class="tick" x={x0 - 7 * size} y={yOf(side, v)} dy=".35em" text-anchor="end">
 				{+(v / unit.per).toFixed(2)}
 			</text>
 		{/if}
 	{/each}
-	{#if side.up}
+	{#if first || side.up}
 		<text class="tick" x={x0 - 7 * size} y={side.top - 15 * size} text-anchor="end">
 			{unit.unit}
 		</text>

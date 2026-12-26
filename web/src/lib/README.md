@@ -13,17 +13,29 @@ Look here before you write a helper. The page `/parts` shows each part with data
 
 ```svelte
 <script lang="ts">
-	const question = $derived(chart({ kind: 'ranking', group_by: ['near.site'], limit: 10 }, 'near.site'));
+	const question = $derived(
+		chart({ kind: 'ranking', group_by: ['near.site'], limit: 10 }, 'near.site')
+	);
 	const sites = useAnswer(() => question);
 </script>
 
 <Partial info={sites.data?.info} />
 <div class="grid">
-	<Panel title="Busiest sites" span={5} ask={sites} {question}
-		empty={(a) => a.rows.length === 0} table={(a) => ofRanking(a, 'Site')}>
+	<Panel
+		title="Busiest sites"
+		span={5}
+		ask={sites}
+		{question}
+		empty={(a) => a.rows.length === 0}
+		table={(a) => ofRanking(a, 'Site')}
+	>
 		{#snippet children(a)}
-			<RankBars rows={ranked(a)} picked={focus.picked('site')}
-				onpick={(id, name, add) => focus.toggle('site', id, name, add)} href={(id) => linkOf('site', id)} />
+			<RankBars
+				rows={ranked(a)}
+				picked={focus.picked('site')}
+				onpick={(id, name, add) => focus.toggle('site', id, name, add)}
+				href={(id) => linkOf('site', id)}
+			/>
 		{/snippet}
 	</Panel>
 </div>
@@ -34,16 +46,16 @@ those that are not chosen.
 
 ## The parts
 
-| Folder | Holds |
-|---|---|
-| `ask/` | `useAnswer` for `POST /query`, `useGet` for any other route, `exportAll`, live updates |
-| `state/` | `focus`, `session` (who is signed in, `session.may('operator')`), `notices.say(...)`, names of IDs |
-| `frame/` | `Panel` with its five states and its menu, `Partial`, `Pop` (a button with a small panel), `Said`, `Waiting`. `pages.ts` lists the pages of the header |
-| `charts/` | `FlowChart` with `Readout`, `RankBars`, `Changed`, `Started`, `Circuit`, `HeatTable`, `Waffle`, `Sankey`, `SiteMap`, `SmallLine`, `TimeSlider` |
-| `charts/series.ts` | From an answer to what a chart draws: `seriesOf`, `ranked`, `grid`. `sankey.ts` has `flowsOf` |
-| `table/` | `DataTable` for every list. `numbers.ts` makes the numbers behind a chart: `ofRanking`, `ofSeries`, `ofGrid` |
-| `forms/` | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field |
-| `format.ts`, `time.ts`, `csv.ts`, `links.ts`, `picture.ts` | Numbers, times in the zone of flo, files, the page of a thing, a picture of a panel |
+| Folder                                                     | Holds                                                                                                                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ask/`                                                     | `useAnswer` for `POST /query`, `useGet` for any other route, `exportAll`, live updates                                                                 |
+| `state/`                                                   | `focus`, `session` (who is signed in, `session.may('operator')`), `notices.say(...)`, names of IDs                                                     |
+| `frame/`                                                   | `Panel` with its five states and its menu, `Partial`, `Pop` (a button with a small panel), `Said`, `Waiting`. `pages.ts` lists the pages of the header |
+| `charts/`                                                  | `FlowChart` with `Readout`, `RankBars`, `Changed`, `Started`, `Circuit`, `HeatTable`, `Waffle`, `Sankey`, `SiteMap`, `SmallLine`, `TimeSlider`         |
+| `charts/series.ts`                                         | From an answer to what a chart draws: `seriesOf`, `ranked`, `grid`. `sankey.ts` has `flowsOf`                                                          |
+| `table/`                                                   | `DataTable` for every list. `numbers.ts` makes the numbers behind a chart: `ofRanking`, `ofSeries`, `ofGrid`                                           |
+| `forms/`                                                   | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field                                                |
+| `format.ts`, `time.ts`, `csv.ts`, `links.ts`, `picture.ts` | Numbers, times in the zone of flo, files, the page of a thing, a picture of a panel                                                                    |
 
 **To add an entry to the menu of every panel,** such as "Add to dashboard", push it to `ACTIONS` in `frame/actions.ts`.
 

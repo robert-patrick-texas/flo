@@ -28,7 +28,8 @@ export function namesOf(
 	bands: readonly Band[],
 	side: Side,
 	f: Frame & { n: number; most: number },
-	keep: Box | null
+	/** The words that a name gives way to. */
+	keep: readonly Box[]
 ): Name[] {
 	const wide = (f.x1 - f.x0) / Math.max(1, f.n - 1);
 	return bands.flatMap((b, k) => {
@@ -46,7 +47,7 @@ export function namesOf(
 				if (spot.room < px * 1.2) continue;
 				const x = f.x(spot.i);
 				const box = { x0: x - w / 2, x1: x + w / 2, y0: spot.y - px / 2, y1: spot.y + px / 2 };
-				if (keep && meet(keep, box)) continue;
+				if (keep.some((k) => meet(k, box))) continue;
 				return [{ key: b.key, word, slot: b.slot, x, y: spot.y, px }];
 			}
 		return [];
@@ -92,29 +93,41 @@ export function peakSpot(series: Series, all: readonly Side[], f: Frame): Peak |
 	return { x, y, text, left, box };
 }
 
-/** Beside the first gap, where there is room for the words. */
-export function gapSpot(
-	side: Side,
-	text: string,
-	f: Frame,
-	keep: Box | null
-): { x: number; y: number; anchor: 'start' | 'end' } | null {
+export interface GapWords {
+	x: number;
+	y: number;
+	anchor: 'start' | 'end';
+	box: Box;
+}
+/** How much of a box the bands of a side cover, as a number of points. */
+function covered(side: Side, box: Box, x: (i: number) => number): number {
+	const top = side.edges.at(-1)?.hi ?? [];
+	let n = 0;
+	for (const [a, b] of side.runs)
+		for (let i = a; i <= b; i++) {
+			const y = yOf(side, top[i] ?? 0);
+			if (x(i) > box.x0 && x(i) < box.x1 && (side.up ? y < box.y1 : y > box.y0)) n++;
+		}
+	return n;
+}
+
+/** Beside the first gap, on the side where the words cover the least of the bands. */
+export function gapSpot(side: Side, text: string, f: Frame, keep: Box | null): GapWords | null {
 	const gap = side.gaps[0];
 	if (!gap || text === '') return null;
 	const wide = text.length * 12 * f.size * LETTER;
 	const y = side.up ? side.top + 12 * f.size : side.bottom - 8 * f.size;
 	const head = f.x0 + 90 * f.size;
+	let best: (GapWords & { cost: number }) | null = null;
 	for (const anchor of ['end', 'start'] as const) {
 		const x = anchor === 'end' ? f.x(Math.max(0, gap[0] - 1)) - 6 : f.x(gap[1] + 1) + 6;
-		const box = {
-			x0: anchor === 'end' ? x - wide : x,
-			x1: anchor === 'end' ? x : x + wide,
-			y0: y - 12 * f.size,
-			y1: y + 4 * f.size
-		};
-		if (box.x0 >= head && box.x1 <= f.x1 && !(keep && meet(keep, box))) return { x, y, anchor };
+		const x0 = anchor === 'end' ? x - wide : x;
+		const box = { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size };
+		if (box.x0 < head || box.x1 > f.x1 || (keep && meet(keep, box))) continue;
+		const cost = covered(side, box, f.x);
+		if (!best || cost < best.cost) best = { x, y, anchor, box, cost };
 	}
-	return null;
+	return best;
 }
 
 /** What a screen reader says at a point, or about the period that is being chosen. */

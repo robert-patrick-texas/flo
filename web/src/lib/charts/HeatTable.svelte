@@ -248,7 +248,9 @@
 			display: inline;
 		}
 		table:not(.dense) {
-			font-size: 11px;
+			border-spacing: 1px;
+			font-size: 10.5px;
+			letter-spacing: -0.03em;
 		}
 		table:not(.dense) thead th:not(:first-child) {
 			vertical-align: bottom;
@@ -262,7 +264,7 @@
 			display: none;
 		}
 		th:first-child {
-			width: 27%;
+			width: 22%;
 		}
 		.dense th:first-child {
 			width: 30px;

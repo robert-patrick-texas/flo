@@ -6,6 +6,7 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { inside } from '#lib/inside.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Choice } from '#lib/state/terms.ts';
@@ -39,8 +40,7 @@
 			);
 			say(share);
 			// Only a page of flo, whatever is stored.
-			const to =
-				share.page.startsWith('/') && !share.page.startsWith('//') ? share.page : '/explore';
+			const to = inside(share.page, '/explore');
 			const extra = await typed(share.focus.search);
 			await goto(focus.hrefOf(to, share.focus, { extra, options, total: total === true }), {
 				replace: true
