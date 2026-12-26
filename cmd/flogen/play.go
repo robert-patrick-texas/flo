@@ -118,9 +118,9 @@ needs collector.clock = "traffic". With --now it begins with this minute and tak
 				return err
 			}
 			if send.Refused > 0 {
-				_, err = fmt.Fprintf(c.OutOrStdout(), "nobody listened for %d packets: they are lost, and the truth does not know it\n", send.Refused)
+				return fmt.Errorf("nobody listened for %d packets on %s: they are lost, and the truth does not know it", send.Refused, to)
 			}
-			return err
+			return nil
 		}}
 	s.flags(c)
 	c.Flags().StringVar(&to, "to", "127.0.0.1:2055,127.0.0.1:4739", "where the collector listens: for NetFlow v9, and after a comma for IPFIX")
