@@ -118,7 +118,7 @@ func (q *Querier) Export(ctx context.Context, v model.Viewer, in apitypes.Export
 		return 0, apitypes.Invalid("The format is not known.", "Use csv or json.")
 	}
 	asked := 0
-	for _, there := range []bool{in.Query.View != "", in.Flows.View != "", !zeroTime(in.Conversations.Time)} {
+	for _, there := range []bool{in.Query.View != "", in.Flows.View != "", in.Conversations.Time != model.TimeRange{}} {
 		if there {
 			asked++
 		}
@@ -134,8 +134,6 @@ func (q *Querier) Export(ctx context.Context, v model.Viewer, in apitypes.Export
 	}
 	return q.exportTalks(ctx, v, in.Conversations, s)
 }
-
-func zeroTime(t model.TimeRange) bool { return t == model.TimeRange{} }
 
 func amountText(p *float64) string {
 	if p == nil {

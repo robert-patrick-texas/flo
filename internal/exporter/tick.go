@@ -3,6 +3,7 @@ package exporter
 import (
 	"cmp"
 	"context"
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -119,11 +120,7 @@ func (r *Router) collect(t *round) {
 	if !r.gone {
 		r.mark(t.plan, t.window[0], t.minute)
 	}
-	ids := make([]uint32, 0, len(r.domains))
-	for id := range r.domains {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
+	ids := slices.Sorted(maps.Keys(r.domains))
 	sampling := uint32(0)
 	for _, d := range r.domains {
 		if d.expire() {

@@ -5,7 +5,6 @@ import (
 	"context"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -359,5 +358,3 @@ func numbersIn(text string) uint32 {
 	n, _ := strconv.ParseUint(text, 10, 32) // the database wrote it
 	return uint32(n)
 }
-
-func splitConversation(text string) []string { return strings.Split(text, " ") }

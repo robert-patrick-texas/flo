@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/pgjson"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -39,19 +39,7 @@ func (a *Auth) Tokens(ctx context.Context, who audit.Actor) ([]apitypes.Token, e
 	if err != nil {
 		return nil, err
 	}
-	return pgx.AppendRows([]apitypes.Token{}, rows, token)
-}
-
-func token(row pgx.CollectableRow) (t apitypes.Token, err error) {
-	var raw []byte
-	if err = row.Scan(&raw); err == nil {
-		err = json.Unmarshal(raw, &t)
-	}
-	t.CreatedAt, t.ExpiresAt = t.CreatedAt.UTC(), t.ExpiresAt.UTC() // PostgreSQL writes them in the zone of the connection
-	if !t.LastUsedAt.IsZero() {
-		t.LastUsedAt = t.LastUsedAt.UTC()
-	}
-	return t, err
+	return pgx.AppendRows([]apitypes.Token{}, rows, pgjson.Row[apitypes.Token])
 }
 
 // checkToken gives the dashboard of a display token.
@@ -116,7 +104,7 @@ func (a *Auth) NewToken(ctx context.Context, who audit.Actor, in apitypes.TokenI
 		if err != nil {
 			return err
 		}
-		if out.Token, err = pgx.CollectExactlyOneRow(rows, token); err != nil {
+		if out.Token, err = pgx.CollectExactlyOneRow(rows, pgjson.Row[apitypes.Token]); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, audit.Entry{Who: who, Action: audit.Created, Kind: "token", ObjectID: objectID(id), Name: in.Name,

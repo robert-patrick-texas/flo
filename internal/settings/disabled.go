@@ -12,6 +12,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/pgjson"
 )
 
 // maxDisabled is how many disabled things of one kind the report shows.
@@ -67,10 +68,9 @@ func (t *Set[In, Out]) disabledOnes(ctx context.Context, who audit.Actor, before
 			return nil, err
 		}
 		var common apitypes.Stored
-		if err := json.Unmarshal(raw, &common); err != nil {
+		if err := pgjson.Read(raw, &common); err != nil {
 			return nil, err
 		}
-		utc(reflect.ValueOf(&common))
 		thing, err := t.read(who.Viewer, raw)
 		if err != nil {
 			return nil, err

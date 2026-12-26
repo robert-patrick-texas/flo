@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/pgjson"
 )
 
 // Set is one kind of thing: how to list, read, create, change, disable and delete it. In is what a person sends, and Out
@@ -205,10 +205,9 @@ func plainSearch(text string) error {
 
 func (t *Set[In, Out]) read(v model.Viewer, raw []byte) (*Out, error) {
 	out := new(Out)
-	if err := json.Unmarshal(raw, out); err != nil {
+	if err := pgjson.Read(raw, out); err != nil {
 		return nil, fmt.Errorf("a stored %s does not fit the contract: %w", t.name(), err)
 	}
-	utc(reflect.ValueOf(out))
 	if t.fix != nil {
 		t.fix(v, out)
 	}
@@ -280,14 +279,7 @@ func list[T any](ctx context.Context, db querier, sql string, args ...any) ([]T,
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (v T, err error) {
-		var raw []byte
-		if err = row.Scan(&raw); err == nil {
-			err = json.Unmarshal(raw, &v)
-		}
-		utc(reflect.ValueOf(&v))
-		return v, err
-	})
+	return pgx.CollectRows(rows, pgjson.Row[T])
 }
 
 func cursor(key string, id int64) string {

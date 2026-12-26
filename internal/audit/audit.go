@@ -4,7 +4,6 @@ package audit
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/netip"
 	"reflect"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/pgjson"
 )
 
 // Actor is who does something, from where, and why when a reason was given.
@@ -172,7 +172,7 @@ func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error
 	if err != nil {
 		return nil, err
 	}
-	out.Items, err = pgx.AppendRows(out.Items, rows, one)
+	out.Items, err = pgx.AppendRows(out.Items, rows, pgjson.Row[apitypes.AuditEntry])
 	if err != nil {
 		return nil, err
 	}
@@ -181,15 +181,6 @@ func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error
 		out.Next = strconv.FormatInt(out.Items[f.Limit-1].Id, 10)
 	}
 	return out, nil
-}
-
-func one(row pgx.CollectableRow) (e apitypes.AuditEntry, err error) {
-	var raw []byte
-	if err = row.Scan(&raw); err == nil {
-		err = json.Unmarshal(raw, &e)
-	}
-	e.At = e.At.UTC() // PostgreSQL writes it in the zone of the connection
-	return e, err
 }
 
 func moment(t time.Time) *time.Time {

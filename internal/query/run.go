@@ -230,7 +230,7 @@ func (q *Querier) namesFor(ctx context.Context, by []column, rows []group) (map[
 			case col.field == "host":
 				addrs = append(addrs, address(text))
 			case col.field == "conversation":
-				for _, one := range splitConversation(text) {
+				for _, one := range strings.Split(text, " ") {
 					addrs = append(addrs, address(one))
 				}
 			case col.field == "as":

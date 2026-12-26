@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -189,7 +190,7 @@ func (m *mock) example(w http.ResponseWriter, r *http.Request, route contract.Ro
 }
 
 func successOf(op *openapi3.Operation) string {
-	for _, code := range slices.Sorted(mapKeys(op.Responses.Map())) {
+	for _, code := range slices.Sorted(maps.Keys(op.Responses.Map())) {
 		if code >= "200" && code < "300" {
 			return code
 		}
