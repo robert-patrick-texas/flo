@@ -271,3 +271,12 @@ func TestTheZoneOfTheConnectionDoesNotMatter(t *testing.T) {
 	must(t, err)
 	pool.Close()
 }
+
+// A program that forgets the two functions of package ranges gets an error that says so, and does not stop.
+func TestAStoreWithoutTheMerge(t *testing.T) {
+	b := newBench(t)
+	_, _, err := New(b.db, Options{Directory: t.TempDir()}).Regions.Create(b.ctx, b.admin, apitypes.RegionInput{Name: "West", Enabled: true}, false)
+	if err == nil || !strings.Contains(err.Error(), "Options.Merge") {
+		t.Errorf("got %v", err)
+	}
+}
