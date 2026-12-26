@@ -78,7 +78,7 @@ func (b *builder) direction() string {
 }
 
 func (b *builder) from() string {
-	if b.t == flow && b.q.view == apitypes.QueryViewInterface {
+	if b.t == flow && b.q.view == apitypes.QueryViewInterface && !b.once {
 		return "flow ARRAY JOIN [in_if, out_if] AS c_if, [1, 2] AS c_side"
 	}
 	return b.t.name
@@ -168,14 +168,18 @@ func (b *builder) marks() string {
 }
 
 // chosen is the condition that a row is about one of the chosen interfaces.
-func (b *builder) chosen() string {
+func (b *builder) chosen() string { return b.ofChosen(b.line()) }
+
+// chosenAt is the same for one of the two interfaces of a record.
+func (b *builder) chosenAt(index string) string { return b.ofChosen(b.lineAt(index)) }
+
+func (b *builder) ofChosen(line string) string {
 	c := b.q.chosen
-	return and(in("router", b.a.ids(sorted(c.routers))), or(b.line()+" != 0", func() string {
-		if len(c.whole) == 0 {
-			return ""
-		}
-		return in("router", b.a.ids(c.whole))
-	}()))
+	any := line + " != 0"
+	if len(c.whole) > 0 {
+		any = or(any, in("router", b.a.ids(c.whole)))
+	}
+	return and(in("router", b.a.ids(sorted(c.routers))), any)
 }
 
 // best keeps of each direction of a conversation the records of one router: the one that saw the most of it. For the
@@ -186,7 +190,7 @@ func (b *builder) best() string {
 	ib := &builder{q: &inner, a: b.a, t: flow, p: b.p}
 	const key = "src_addr, dst_addr, src_port, dst_port, protocol"
 	site := b.lead("router", b.q.ix.routerSites())
-	return "(" + key + ", router) IN (SELECT " + key + ", argMax(router, (c_sum, c_field, -toInt64(router))) FROM (SELECT " + key + ", router, sum(bytes) AS c_sum, any(" + site + " NOT IN " + b.a.ids(b.q.ix.centers) + ") AS c_field FROM " + b.from() +
+	return "(" + key + ", router) IN (SELECT " + key + ", argMax(router, (c_sum, c_field, -toInt64(router))) FROM (SELECT " + key + ", router, sum(bytes) AS c_sum, any(" + site + " NOT IN " + b.a.ids(b.q.ix.centers) + ") AS c_field FROM " + ib.from() +
 		" WHERE time >= " + b.a.seconds((b.p.from-longest)/1000) + " AND time < " + b.a.seconds((b.p.to+999)/1000) + " AND to_ms >= " + b.a.number(b.p.from) + " AND mark != 4 AND " + ib.chosen() +
 		" GROUP BY " + key + ", router) GROUP BY " + key + ")"
 }

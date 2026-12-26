@@ -1,0 +1,277 @@
+package query
+
+import (
+	"context"
+	"strings"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// thing is something that a person can name: what to type for it, and what to show.
+type thing struct {
+	id     string
+	typed  string // a code, a slug or a name
+	name   string
+	detail string
+}
+
+// things lists what a field can name. Disabled things are not in it: they are found by ID only.
+func (p *parser) things(field string) ([]thing, bool) {
+	var out []thing
+	add := func(id uint32, typed, name, detail string) {
+		out = append(out, thing{itoa(id), typed, name, detail})
+	}
+	s := p.ix.s
+	switch field {
+	case "site":
+		for _, x := range s.Sites {
+			add(x.ID, x.Code, x.Code, x.Name)
+		}
+	case "region":
+		for _, x := range s.Regions {
+			add(x.ID, model.Slug(x.Name), x.Name, "")
+		}
+	case "label":
+		for _, x := range s.Labels {
+			if !x.Disabled {
+				add(x.ID, x.Slug, x.Name, "")
+			}
+		}
+	case "organization":
+		for _, x := range s.Organizations {
+			add(x.ID, x.Code, x.Name, x.Code)
+		}
+	case "group":
+		for i := range s.Groups {
+			if x := &s.Groups[i]; !x.Disabled && (p.v.Role.Allows(model.Operator) || !p.ix.restricted(x, 0)) {
+				add(x.ID, x.Slug, x.Name, "")
+			}
+		}
+	case "provider":
+		for _, x := range s.Providers {
+			add(x.Number, x.Slug, x.Name, "")
+		}
+	case "app":
+		for _, x := range s.Categories {
+			if !x.Disabled {
+				add(uint32(x.ID), x.Slug, x.Name, "")
+			}
+		}
+		add(uint32(model.Unclassified), "unclassified", "Unclassified", "")
+	case "tag":
+		for _, x := range s.Tags {
+			if !x.Disabled && !x.Deleted {
+				add(x.ID, x.Slug, x.Name, "")
+			}
+		}
+	default:
+		return p.lineThings(field)
+	}
+	return out, true
+}
+
+func (p *parser) lineThings(field string) ([]thing, bool) {
+	var out []thing
+	s := p.ix.s
+	switch field {
+	case "router":
+		for _, x := range s.Routers {
+			out = append(out, thing{itoa(x.ID), x.Name, x.Name, p.ix.ref("site", x.Site).Name})
+		}
+	case "interface":
+		for _, x := range s.Interfaces {
+			name, detail := p.ix.name("interface", x.ID)
+			out = append(out, thing{itoa(x.ID), name, name, detail})
+		}
+	case "circuit":
+		for _, x := range s.Circuits {
+			out = append(out, thing{itoa(x.ID), x.Name, x.Name, x.Carrier})
+		}
+	case "carrier":
+		for _, x := range p.ix.carriers {
+			out = append(out, thing{x, x, x, ""})
+		}
+	default:
+		return nil, false
+	}
+	return out, true
+}
+
+// find looks a name up. Upper and lower case are the same, and a name works as well as its slug.
+func find(field string, list []thing, v string) (id, label string, err error) {
+	for _, t := range list {
+		if strings.EqualFold(t.typed, v) || strings.EqualFold(t.name, v) {
+			return t.id, strings.TrimSpace(t.name + " " + siteName(field, t.detail)), nil
+		}
+	}
+	m := "There is no " + strings.ToLower(titles[field]) + " " + v + "."
+	if near := nearest(list, v); near != "" {
+		m += " Did you mean " + near + "?"
+	}
+	return "", "", mistake(m)
+}
+
+func siteName(field, detail string) string {
+	if field == "site" {
+		return detail
+	}
+	return ""
+}
+
+// nearest gives the one that differs in the fewest letters, or "" when none is close.
+func nearest(list []thing, v string) string {
+	best, name := 1+min(2, len(v)/2), ""
+	for _, t := range list {
+		if d := distance(strings.ToLower(t.typed), strings.ToLower(v), best); d < best {
+			best, name = d, t.typed
+		}
+	}
+	return name
+}
+
+// distance is how many letters to change, add or take away. It stops at limit.
+func distance(a, b string, limit int) int {
+	if len(a)-len(b) >= limit || len(b)-len(a) >= limit {
+		return limit
+	}
+	row := make([]int, len(b)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := range len(a) {
+		last := row[0]
+		row[0] = i + 1
+		for j := range len(b) {
+			cost := last
+			if a[i] != b[j] {
+				cost++
+			}
+			last = row[j+1]
+			row[j+1] = min(cost, row[j]+1, row[j+1]+1)
+		}
+	}
+	return row[len(b)]
+}
+
+// bare finds a word without a field: a site or a router with exactly this name, then a host name or the start of one,
+// then a label or an application.
+func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error) {
+	for _, field := range []string{"site", "router"} {
+		if t, label, err := p.values(field, []string{w}); err == nil {
+			return t, label, nil
+		}
+	}
+	if p.q.o.Directory != nil {
+		found, err := p.q.hostsNamed(ctx, w)
+		if err != nil {
+			return model.Term{}, "", err
+		}
+		if len(found) > 0 {
+			t := model.Term{Field: "host"}
+			for _, a := range found {
+				t.Values = append(t.Values, a.String())
+			}
+			label := "Host " + w
+			if len(found) > 1 {
+				label = "Hosts " + w + "\u2026"
+			}
+			return t, label, nil
+		}
+	}
+	for _, field := range []string{"label", "app"} {
+		if t, label, err := p.values(field, []string{w}); err == nil {
+			return t, label, nil
+		}
+	}
+	m := "flo does not know " + w + "."
+	sites, _ := p.things("site")
+	if near := nearest(sites, w); near != "" {
+		m = "There is no site " + w + ". Did you mean " + near + "?"
+	}
+	return model.Term{}, "", mistake(m)
+}
+
+const maxSuggestions = 20
+
+// Suggest gives names for the last word of the text: those that begin with it come before those that hold it.
+func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*model.Suggestions, error) {
+	p := &parser{q: q, ix: q.current(), v: v}
+	out := &model.Suggestions{Items: []apitypes.Suggestion{}}
+	last := text
+	if open := strings.Count(text, `"`)%2 == 1; !open {
+		last = text[strings.LastIndexAny(text, " \t")+1:]
+	} else {
+		last = text[strings.LastIndexAny(text[:strings.LastIndex(text, `"`)], " \t")+1:]
+	}
+	last = strings.TrimPrefix(strings.ReplaceAll(last, `"`, ""), "-")
+	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface"}
+	name, begin, given := strings.Cut(last, ":")
+	lead := ""
+	if given {
+		end, field, both := strings.Cut(strings.ToLower(name), ".")
+		if !both {
+			end, field = "", strings.ToLower(name)
+		} else {
+			lead = end + "."
+		}
+		if s, ok := short[field]; ok {
+			field = s
+		}
+		fields = []string{field}
+	} else {
+		begin = last
+	}
+	begin = strings.ToLower(begin)
+	if begin == "" && !given {
+		return out, nil
+	}
+	for _, first := range []bool{true, false} {
+		for _, field := range fields {
+			list, _ := p.things(field)
+			for _, t := range list {
+				typed, shown := strings.ToLower(t.typed), strings.ToLower(t.name)
+				starts := strings.HasPrefix(typed, begin) || strings.HasPrefix(shown, begin)
+				held := strings.Contains(shown, begin) || strings.Contains(strings.ToLower(t.detail), begin)
+				if starts != first || (!starts && !held) || len(out.Items) == maxSuggestions {
+					continue
+				}
+				out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: field, Id: t.id, Name: t.name, Detail: t.detail}, Text: lead + spelled(field) + ":" + quoted(t.typed)})
+			}
+		}
+	}
+	return out, p.suggestHosts(ctx, begin, given, out)
+}
+
+// suggestHosts fills the room that is left with host names.
+func (p *parser) suggestHosts(ctx context.Context, begin string, given bool, out *model.Suggestions) error {
+	if given || p.q.o.Directory == nil || len(begin) < 3 || len(out.Items) >= maxSuggestions {
+		return nil
+	}
+	found, err := p.q.hostsNamed(ctx, begin)
+	if err != nil {
+		return err
+	}
+	found = found[:min(len(found), maxSuggestions-len(out.Items))]
+	names, _ := p.q.names(ctx, found, nil)
+	for _, a := range found {
+		if n := names[a]; n != "" {
+			out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: "host", Id: a.String(), Name: n, Detail: a.String()}, Text: a.String()})
+		}
+	}
+	return nil
+}
+
+func spelled(field string) string {
+	if field == "organization" {
+		return "org"
+	}
+	return field
+}
+
+func quoted(s string) string {
+	if strings.ContainsAny(s, " \t") {
+		return `"` + s + `"`
+	}
+	return s
+}

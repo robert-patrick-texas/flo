@@ -20,9 +20,11 @@ type builder struct {
 	a *args
 	t *table
 	p *period
+
+	once bool // a list of records: each one once, also when it arrived and left by chosen interfaces
 }
 
-// of begins an array of numbers that a transform reads.
+// lead gives what a number leads to, or 0.
 func (b *builder) lead(column string, p pairs) string {
 	return "transform(" + column + ", " + b.a.ids(p.from) + ", " + b.a.ids(p.to) + ", toUInt32(0))"
 }
@@ -330,8 +332,10 @@ func (b *builder) line() string {
 	case b.q.view == apitypes.QueryViewInterface:
 		return b.interfaceID("router", "c_if", sent, 0)
 	}
-	return b.interfaceID("router", "in_if", sent, 0)
+	return b.lineAt("in_if")
 }
+
+func (b *builder) lineAt(index string) string { return b.interfaceID("router", index, sent, 0) }
 
 // sent is when a router sent a record, in seconds by the collector's clock: it says what an interface index meant.
 const sent = "intDiv(toUnixTimestamp64Milli(exported) + clock_shift, 1000)"

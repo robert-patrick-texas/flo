@@ -257,9 +257,7 @@ func (q *Querier) namesFor(ctx context.Context, by []column, rows []group) (map[
 			}
 		}
 	}
-	slices.SortFunc(addrs, netip.Addr.Compare)
-	slices.Sort(as)
-	return q.names(ctx, slices.Compact(addrs), slices.Compact(as))
+	return q.lookup(ctx, addrs, as)
 }
 
 // cutOff is the text of a key that stands for all values which cross cut from its column. No key begins with it.

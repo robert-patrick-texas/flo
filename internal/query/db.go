@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"runtime"
+	"time"
 
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/proto"
@@ -12,16 +13,20 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
 
-// Settings give the limits of one SQL query: time, memory, rows read and cores. The database refuses a query that would
-// read too much before it starts.
-func (q *Querier) Settings() []ch.Setting {
+// Settings give the limits of one SQL query: time, memory, rows read and cores. The time is what ctx has left. The
+// database refuses a query that would read too much before it starts.
+func (q *Querier) Settings(ctx context.Context) []ch.Setting {
 	l := q.o.Limits()
+	left := l.Timeout
+	if end, ok := ctx.Deadline(); ok {
+		left = time.Until(end)
+	}
 	cores := l.Cores
 	if cores == 0 {
 		cores = max(1, runtime.NumCPU()/2)
 	}
 	return []ch.Setting{
-		ch.SettingInt("max_execution_time", max(1, int(l.Timeout.Seconds()))),
+		ch.SettingInt("max_execution_time", max(1, int(left.Seconds()+1))),
 		{Key: "max_memory_usage", Value: itoa(l.Memory), Important: true},
 		{Key: "max_rows_to_read", Value: itoa(l.ReadRecords), Important: true},
 		ch.SettingInt("max_threads", cores),
@@ -30,7 +35,7 @@ func (q *Querier) Settings() []ch.Setting {
 
 // ask runs one SELECT. each is called for every block of the result.
 func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Results, each func(rows int) error) error {
-	return q.o.Pool.Do(ctx, ch.Query{Body: sql, Parameters: a.list, Settings: q.Settings(), Result: result,
+	return q.o.Pool.Do(ctx, ch.Query{Body: sql, Parameters: a.list, Settings: q.Settings(ctx), Result: result,
 		OnResult: func(_ context.Context, b proto.Block) error {
 			if b.Rows == 0 {
 				return nil

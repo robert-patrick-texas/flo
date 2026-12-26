@@ -225,11 +225,13 @@ func TestRankings(t *testing.T) {
 	}
 	ids := func(n uint32) string { return itoa(n) }
 	for field, key := range map[string]func(t talk, out bool) string{
-		"site":              func(t talk, out bool) string { return ids(near(t, out).Site) },
-		"far.site":          func(t talk, out bool) string { return ids(farOf(t, out).Site) },
-		"app":               func(t talk, _ bool) string { return ids(uint32(t.app)) },
-		"near.range":        func(t talk, out bool) string { return ids(near(t, out).Range) },
-		"far.provider":      func(t talk, out bool) string { return map[bool]string{true: "1301", false: "0"}[farOf(t, out).Range == microsoft] },
+		"site":       func(t talk, out bool) string { return ids(near(t, out).Site) },
+		"far.site":   func(t talk, out bool) string { return ids(farOf(t, out).Site) },
+		"app":        func(t talk, _ bool) string { return ids(uint32(t.app)) },
+		"near.range": func(t talk, out bool) string { return ids(near(t, out).Range) },
+		"far.provider": func(t talk, out bool) string {
+			return map[bool]string{true: "1301", false: "0"}[farOf(t, out).Range == microsoft]
+		},
 		"near.host":         func(t talk, out bool) string { return near(t, out).addr.String() },
 		"far.host":          func(t talk, out bool) string { return farOf(t, out).addr.String() },
 		"protocol":          func(t talk, _ bool) string { return ids(uint32(t.proto)) },
