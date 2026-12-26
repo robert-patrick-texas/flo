@@ -1,0 +1,80 @@
+package flogen
+
+import (
+	"net/netip"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
+)
+
+// TestHistory fills two days and asks every table for the totals of the truth.
+func TestHistory(t *testing.T) {
+	pool := testdb.ClickHouse(t)
+	s := load(t, "history")
+	s.Network.Sites, s.Network.SiteList = 0, []int{1, 2, 3, 5, 10, 99}
+	s.Traffic.RecordsPerSecond = 40
+	r := &Run{Scenario: s}
+	if err := r.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	h := &History{Pool: pool, Run: r, Days: 2, Records: 20_000_000, To: time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC)}
+	want, err := h.Fill(t.Context(), func(line string) { t.Log(line) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func(sql string) uint64 {
+		t.Helper()
+		n, err := chdb.Number(t.Context(), pool, sql)
+		if err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return n
+	}
+	check := func(what, from string, a model.Amount) {
+		t.Helper()
+		got := model.Amount{Bytes: ask("SELECT sum(bytes) AS n FROM " + from), Packets: ask("SELECT sum(packets) AS n FROM " + from), Flows: ask("SELECT sum(flows) AS n FROM " + from)}
+		if got != a {
+			t.Errorf("%s: %+v, and the truth is %+v", what, got, a)
+		}
+	}
+	check("the records", "(SELECT bytes, packets, 1 AS flows FROM flow WHERE mark = 1)", want.Total)
+	check("seen outside", "(SELECT bytes, packets, 1 AS flows FROM flow WHERE mark = 3)", want.Outside)
+	for _, table := range []string{"site_pair_1m", "site_pair_1h", "range_pair_5m", "range_pair_1h"} {
+		check(table, table, want.Total)
+	}
+	site := uint32(0)
+	for _, x := range r.Network.Settings.Sites {
+		if x.Code == "S01" {
+			site = x.ID
+		}
+	}
+	if site != 108 {
+		t.Fatalf("S01 has the number %d: change it in the questions below", site)
+	}
+	check("S01 out", "site_pair_1h WHERE src_site = 108", want.Sites["S01"].Out)
+	check("S01 in", "site_pair_1m WHERE dst_site = 108 AND src_site != 108", want.Sites["S01"].In)
+	for _, table := range []string{"outside_5m", "outside_1h"} {
+		check(table, table+" WHERE mark = 3", want.Outside)
+	}
+	for a, x := range want.Hosts {
+		if netip.MustParseAddr(a).Is4() {
+			check(a, "host_5m WHERE direction = 2 AND host = toIPv6('::ffff:"+a+"')", x.Out)
+			check(a, "host_5m WHERE direction = 1 AND host = toIPv6('::ffff:"+a+"')", x.In)
+		}
+	}
+	check("s01-wan-r01, in from the WAN", "interface_1h WHERE direction = 1 AND interface = 1 AND router = "+itoa(r.Network.routers["s01-wan-r01"].ID), want.Interfaces["s01-wan-r01:Te0/0/0"].In)
+	minute := want.Minutes[len(want.Minutes)/2]
+	near := ask("SELECT sum(bytes) AS n FROM site_pair_1m WHERE time = toDateTime(" + itoa(uint32(minute.Time.Unix())) + ", 'UTC')")
+	if d := max(near, minute.Amount.Bytes) - min(near, minute.Amount.Bytes); d > minute.Amount.Bytes/1000 {
+		t.Errorf("the minute %s has %d bytes, and the truth is %d", minute.Time, near, minute.Amount.Bytes)
+	}
+	if n := ask("SELECT uniqExact(site, time) AS n FROM coverage_1m WHERE direction = 2 AND share = 1"); n != uint64(2*1440*(len(r.Network.Settings.Sites)-1)) {
+		t.Errorf("%d minutes have a full coverage", n)
+	}
+	if _, err := h.Fill(t.Context(), func(string) {}); err == nil {
+		t.Error("history went into a database that is not empty")
+	}
+}

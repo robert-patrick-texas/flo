@@ -182,3 +182,5 @@ func (r *reader) again() {
 		r.t.Errorf("%d packets never got a template", len(r.waiting))
 	}
 }
+
+func itoa(v uint32) string { return fmt.Sprint(v) }

@@ -1,0 +1,101 @@
+package flogen
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"syscall"
+	"time"
+)
+
+// Sender sends the packets over UDP, each router from its own address.
+type Sender struct {
+	To   [2]netip.AddrPort // for NetFlow v9 and for IPFIX
+	Rate int               // records a second at most. 0: no limit
+	Live bool              // a packet waits for its time by the clock of this host
+
+	Refused uint64 // packets that found nobody at the port. They were sent again once
+
+	conns map[*Router]*net.UDPConn
+	free  time.Time // when the next packet may go
+}
+
+// Send sends one packet, when its time has come.
+func (s *Sender) Send(ctx context.Context, p Packet) error {
+	c, err := s.conn(p.Router)
+	if err != nil {
+		return err
+	}
+	if err := s.wait(ctx, p); err != nil {
+		return err
+	}
+	_, err = c.Write(p.Data)
+	if errors.Is(err, syscall.ECONNREFUSED) { // the answer to the packet before: this one has not left
+		s.Refused++
+		_, err = c.Write(p.Data)
+	}
+	if err != nil && !errors.Is(err, syscall.ECONNREFUSED) {
+		return fmt.Errorf("a packet of %s cannot be sent: %w", p.Router.Name, err)
+	}
+	return nil
+}
+
+// wait holds the rate. Packets go in small groups, because no timer is good enough for one.
+func (s *Sender) wait(ctx context.Context, p Packet) error {
+	now := time.Now()
+	if at := time.Unix(p.Seconds, 0); s.Live && at.After(now) {
+		if err := sleep(ctx, at.Sub(now)); err != nil {
+			return err
+		}
+		now = time.Now()
+	}
+	if s.Rate == 0 {
+		return ctx.Err()
+	}
+	if s.free.Before(now) {
+		s.free = now
+	}
+	if ahead := s.free.Sub(now); ahead > 2*time.Millisecond {
+		if err := sleep(ctx, ahead); err != nil {
+			return err
+		}
+	}
+	s.free = s.free.Add(time.Duration(max(1, p.Records)) * time.Second / time.Duration(s.Rate))
+	return nil
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func (s *Sender) conn(r *Router) (*net.UDPConn, error) {
+	if c := s.conns[r]; c != nil {
+		return c, nil
+	}
+	to := s.To[b2i(r.format == 10)]
+	c, err := net.DialUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(r.Address, 0)), net.UDPAddrFromAddrPort(to))
+	if err != nil {
+		return nil, fmt.Errorf("this host cannot send as %s, the address of %s: add it to an interface, or use --loopback: %w", r.Address, r.Name, err)
+	}
+	if s.conns == nil {
+		s.conns = map[*Router]*net.UDPConn{}
+	}
+	s.conns[r] = c
+	return c, nil
+}
+
+// Close closes the sockets.
+func (s *Sender) Close() {
+	for _, c := range s.conns {
+		_ = c.Close() // everything is sent
+	}
+}

@@ -130,3 +130,15 @@ func (s *Scenario) check() error {
 }
 
 func (s *Scenario) to() time.Time { return s.From.Add(time.Duration(s.Minutes) * time.Minute) }
+
+// Busiest is the highest rate of the scenario, in records a second.
+func (s *Scenario) Busiest() int {
+	r := s.Traffic.RecordsPerSecond
+	if s.Traffic.Day {
+		r = r * 9 / 5
+	}
+	for _, b := range s.Traffic.Bursts {
+		r = max(r, b.RecordsPerSecond)
+	}
+	return r
+}

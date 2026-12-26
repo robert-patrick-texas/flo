@@ -85,11 +85,11 @@ func (n *Network) tables() map[string][][]string {
 		if f.Role != model.RoleNotSet {
 			role = f.Role.String()
 		}
-		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, number(f.Speed), role, f.Class.String(), join(f.Addresses))
+		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, amount(f.Speed), role, f.Class.String(), join(f.Addresses))
 	}
 	for _, c := range s.Circuits {
 		if f, ok := port[c.Interface]; ok {
-			add("circuits", c.Name, router[f.Router], f.Name, number(c.RateIn), number(c.RateOut), c.Carrier, yes(c.Backup), yes(c.Internet))
+			add("circuits", c.Name, router[f.Router], f.Name, amount(c.RateIn), amount(c.RateOut), c.Carrier, yes(c.Backup), yes(c.Internet))
 		}
 	}
 	org, label := map[uint32]string{0: "none"}, map[uint32]string{}
@@ -134,7 +134,7 @@ func join(a []netip.Addr) string {
 	return strings.Join(s, ";")
 }
 
-func number(v uint64) string {
+func amount(v uint64) string {
 	if v == 0 {
 		return ""
 	}
