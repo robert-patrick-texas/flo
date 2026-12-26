@@ -17,48 +17,42 @@ func (s *Spool) everywhere() uint64 {
 	return low
 }
 
-// used is the space of all files, and stored the part of it that every database has.
-func (s *Spool) used() (used, stored int64) {
-	if s.filling != nil {
-		used = s.filling.bytes
-	}
-	all := s.everywhere()
-	for _, e := range s.sealed {
-		used += e.bytes
-		if e.number <= all {
-			stored += e.bytes
-		}
-	}
-	return used, stored
-}
-
 // room makes place for n more bytes: stored batches go, the oldest first. Flows that wait never go.
 func (s *Spool) room(n, limit int64) bool {
-	used, stored := s.used()
-	for used+n > limit && stored > 0 {
-		size := s.dropFirst()
-		used, stored = used-size, stored-size
+	for s.size+n > limit && s.dropStored() {
 	}
-	return used+n <= limit
+	return s.size+n <= limit
 }
 
 // clean removes stored batches that are too old or take too much space.
 func (s *Spool) clean() {
 	limit := s.o.Limits().Bytes / keepShare
 	old := s.o.Clock.Now().Add(-keepFor)
-	for _, stored := s.used(); stored > 0 && (stored > limit || s.sealed[0].first.Before(old)); {
-		stored -= s.dropFirst()
+	all, stored := s.everywhere(), int64(0)
+	for _, e := range s.sealed {
+		if e.number <= all {
+			stored += e.bytes
+		}
+	}
+	for stored > limit || (stored > 0 && s.sealed[0].first.Before(old)) {
+		stored -= s.sealed[0].bytes
+		s.dropStored()
 	}
 }
 
-// dropFirst removes the oldest file, and gives its size. A file that cannot be removed is found again at the next start.
-func (s *Spool) dropFirst() int64 {
+// dropStored removes the oldest batch, if every database has it. A file that cannot be removed is found again at the
+// next start.
+func (s *Spool) dropStored() bool {
+	if len(s.sealed) == 0 || s.sealed[0].number > s.everywhere() {
+		return false
+	}
 	e := s.sealed[0]
 	s.sealed = s.sealed[1:]
+	s.size -= e.bytes
 	if err := os.Remove(filepath.Join(s.o.Directory, e.name())); err != nil {
 		s.o.Log.Error("a stored batch cannot be removed from the spool", "error", err)
 	}
-	return e.bytes
+	return true
 }
 
 // Run feeds the databases until ctx ends. Then it closes the spool: call it before flod ends, and after the last Put.

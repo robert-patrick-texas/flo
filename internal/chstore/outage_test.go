@@ -116,7 +116,7 @@ func TestAServerThatIsKilledAndStopped(t *testing.T) {
 		outage = 10 * time.Minute
 	}
 	// Not package testdb: its time to clean up is over after a minute, and its connections do not outlive the server.
-	o := Options{Name: "main", Settings: providers(), Keep: keepAll, Clock: model.SystemClock{},
+	o := Options{Name: "main", Keep: keepAll, Clock: model.SystemClock{},
 		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: "flo_test_outage_" + strings.ToLower(crand.Text()[:8]), User: "default"}}
 	so := spoolOptions(t.TempDir(), newStore(t, o))
 	so.Clock = model.SystemClock{}

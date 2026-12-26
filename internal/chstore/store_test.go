@@ -1,12 +1,19 @@
 package chstore
 
 import (
+	"context"
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net/netip"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
 )
@@ -15,7 +22,11 @@ import (
 var midnight = time.Date(2027, 1, 1, 0, 0, 1, 0, time.UTC)
 
 func batch(number uint64, n int, at time.Time) *spool.Batch {
-	return &spool.Batch{Number: number, Collector: 1, Flows: madeup.Flows(number, n, at)}
+	b := &spool.Batch{Number: number, Collector: 1, Flows: madeup.Flows(number, n, at)}
+	for _, p := range providers().S.Providers {
+		b.Lists = append(b.Lists, p.Number)
+	}
+	return b
 }
 
 func TestSummariesEqualTheRecords(t *testing.T) {
@@ -52,7 +63,7 @@ func TestAKillAfterEachInsert(t *testing.T) {
 			t.Fatal(err)
 		}
 		var inserts []piece
-		for _, pieces := range dies.pieces(b) {
+		for _, pieces := range pieces(b) {
 			inserts = append(inserts, pieces...)
 		}
 		steps = len(inserts)
@@ -80,7 +91,8 @@ func TestAKillAfterEachInsert(t *testing.T) {
 	}
 }
 
-// An insert makes one part, also with the largest batch that the options allow. So it is stored whole or not at all.
+// An insert makes one part, also with the largest batch that the options allow, where each flow has hosts of its own. So
+// it is stored whole or not at all. A block of the server has 1,048,449 rows: host_5m gets more in one insert.
 func TestAnInsertIsOnePart(t *testing.T) {
 	db, o := database(t)
 	s := newStore(t, o)
@@ -88,17 +100,28 @@ func TestAnInsertIsOnePart(t *testing.T) {
 	for len(flows) < 1_000_000 {
 		flows = append(flows, flows[:250_000]...)
 	}
+	for i := range flows {
+		f, a, b := &flows[i], [4]byte{198, 18}, [4]byte{198, 19}
+		binary.BigEndian.PutUint16(a[2:], uint16(i))
+		binary.BigEndian.PutUint16(b[2:], uint16(i))
+		f.Src, f.Dst, f.Mark = netip.AddrFrom4(a), netip.AddrFrom4(b), model.Counted
+		f.SrcFacts.Site, f.DstFacts.Site = uint32(100+i>>16), uint32(200+i>>16) // the same host at another site is another row
+		f.SrcFacts.Scope, f.DstFacts.Scope = model.ScopePrivate, model.ScopePrivate
+	}
 	if err := s.Prepare(&spool.Batch{Number: 1, Collector: 1, Flows: flows})(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
+	if err := execute(t, db, "SYSTEM FLUSH LOGS part_log"); err != nil {
+		t.Fatal(err)
+	}
+	const parts = " FROM (SELECT count() AS c, sum(rows) AS r FROM system.part_log WHERE database = currentDatabase() AND table = '%s' AND event_type = 'NewPart' GROUP BY partition_id)"
 	for _, table := range tables {
-		sql := fmt.Sprintf("SELECT max(c) AS n FROM (SELECT count() AS c FROM system.part_log WHERE database = currentDatabase() AND table = '%s' AND event_type = 'NewPart' GROUP BY partition_id)", table.name)
-		if err := execute(t, db, "SYSTEM FLUSH LOGS part_log"); err != nil {
-			t.Fatal(err)
-		}
-		if n := count(t, db, sql); n != 1 {
+		if n := count(t, db, fmt.Sprintf("SELECT max(c) AS n"+parts, table.name)); n > 1 || (n == 0 && !strings.HasPrefix(table.name, "outside")) {
 			t.Errorf("an insert into %s made %d parts", table.name, n)
 		}
+	}
+	if n := count(t, db, fmt.Sprintf("SELECT max(r) AS n"+parts, "host_5m")); n <= 1_048_449 {
+		t.Errorf("the largest insert into host_5m has %d rows: the test proves too little", n)
 	}
 }
 
@@ -235,92 +258,121 @@ func TestCounters(t *testing.T) {
 	}
 }
 
-func TestTidy(t *testing.T) {
+// The measures of a batch have a name too, so that Begin finds an insert whose answer was lost.
+func TestEveryInsertHasAName(t *testing.T) {
 	db, o := database(t)
-	keep := Keep{Flows: 2, Minutes: 3, Hours: 40, RangeHours: 10, Health: 60, DiskPercent: 100}
-	o.Keep = func() Keep { return keep }
-	clock := o.Clock.(*model.TestClock)
-	s := newStore(t, o)
-	for i, day := range []int{0, 1, 2, 3, 4, 45, 100} { // days ago
-		b := batch(uint64(100-i), 2_000, ten.AddDate(0, 0, -day))
-		b.Health = []model.Health{{Collector: model.CollectorMinute{Time: ten.AddDate(0, 0, -day).Unix()}}}
-		if err := s.Prepare(b)(t.Context(), false); err != nil {
-			t.Fatal(err)
-		}
-	}
-	clock.Set(ten)
-	if _, err := s.Tidy(t.Context()); err != nil {
+	b := batch(1, 1_000, ten)
+	b.Health = []model.Health{health(0)}
+	if err := newStore(t, o).Prepare(b)(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
-	days := func(table string) string {
-		return text(t, db, "SELECT arrayStringConcat(arraySort(groupUniqArray(partition)), ' ') AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"'")
+	if err := execute(t, db, "SYSTEM FLUSH LOGS query_log"); err != nil {
+		t.Fatal(err)
 	}
-	for table, want := range map[string]string{
-		"flow": "20261224 20261225 20261226", "interface_1m": "20261223 20261224 20261225 20261226", "host_5m": "20261223 20261224 20261225 20261226",
-		"site_pair_1h": "202611 202612", "range_pair_1h": "202612", "collector_1m": "202611 202612",
-	} {
-		if got := days(table); got != want {
-			t.Errorf("%s keeps %q, want %q", table, got, want)
-		}
-	}
-	keep.DiskPercent = 0 // so the disk is too full
-	for _, c := range []struct {
-		wait bool // since the last day that went early
-		left string
-	}{{true, "20261225 20261226"}, {false, "20261225 20261226"}, {true, "20261226"}, {true, "20261226"}} {
-		if c.wait {
-			s.early = time.Time{}
-		}
-		before := days("flow")
-		disk, err := s.Tidy(t.Context())
-		if err != nil || disk.All == 0 || disk.Used == 0 {
-			t.Fatalf("the disk is %+v (%v)", disk, err)
-		}
-		if got := days("flow"); got != c.left || (len(disk.Early) > 0) != (got != before) {
-			t.Errorf("a full disk leaves %q and says %q, want %q", got, disk.Early, c.left)
-		}
-	}
-	if got := days("interface_1m"); got != "20261223 20261224 20261225 20261226" {
-		t.Errorf("a full disk took a summary: %q stays", got)
+	const inserts = "SELECT count() AS n FROM system.query_log WHERE current_database = currentDatabase() AND type = 'QueryFinish' AND query_kind = 'Insert' AND query NOT LIKE '%migration%'"
+	all := count(t, db, inserts)
+	if named := count(t, db, inserts+" AND startsWith(query_id, 'flod-"+o.Database+"-1-')"); named != all || named < 13 {
+		t.Errorf("%d of %d inserts have a name, want all, and 13 or more", named, all)
 	}
 }
 
-// rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them.
-var rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes"}
-
-func TestTheRightsOfFlod(t *testing.T) {
+// flo-worker wrote the coverage of a minute again. A replay must not put the old one back.
+func TestAReplayLeavesCorrectedCoverage(t *testing.T) {
 	db, o := database(t)
-	user := o.Database // each test has a name of its own, and flo_test_ begins it
-	do := func(sql string) {
-		t.Helper()
-		if err := execute(t, db, sql); err != nil {
+	so := spoolOptions(t.TempDir(), newStore(t, o))
+	s, err := spool.Open(t.Context(), so)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := runSpool(t, s)
+	for minute := range 2 {
+		h := model.Health{Collector: model.CollectorMinute{Time: ten.Unix()}}
+		if minute == 0 {
+			h.Coverage = []model.CoverageMinute{{Time: ten.Unix(), Site: 100, Direction: model.Out}}
+		}
+		if err := s.PutHealth(t.Context(), h); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Put(t.Context(), madeup.Flows(uint64(minute), 100, ten)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Drain(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	do("CREATE USER " + user)
-	defer do("DROP USER " + user)
-	do("GRANT CREATE DATABASE, CREATE TABLE, SELECT, INSERT, ALTER ON " + o.Database + ".* TO " + user)
-	for _, r := range rights {
-		do("GRANT " + r + " TO " + user)
+	coverage := func() string {
+		return text(t, db, "SELECT concat(toString(expected), ' expected, share ', toString(share)) AS n FROM coverage_1m FINAL")
 	}
-	o.User = user
-	keep := keepAll()
-	keep.Flows, keep.DiskPercent = 1, 0
-	o.Keep = func() Keep { return keep }
-	s := newStore(t, o)
-	b := batch(1, 1_000, ten.AddDate(0, 0, -5))
-	b.Health = []model.Health{health(0)}
-	if err := s.Prepare(b)(t.Context(), false); err != nil {
+	if got := coverage(); got != "0 expected, share 0" {
+		t.Fatalf("flod wrote %q", got)
+	}
+	if err := execute(t, db, "INSERT INTO coverage_1m (time, site, direction, collector, expected, reporting, share) VALUES ('2026-12-26 10:00:00', 100, 2, 1, 1, 1, 1)"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Begin(t.Context(), 1); err != nil {
-		t.Error(err)
+	if err := s.Replay(t.Context(), so.Clock.Now()); err != nil {
+		t.Fatal(err)
 	}
-	if n, err := s.Highest(t.Context(), 1, 1); n != 1 || err != nil {
-		t.Errorf("the highest batch is %d (%v)", n, err)
+	if err := s.Drain(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	disk, err := s.Tidy(t.Context())
-	if err != nil || disk.All == 0 || count(t, db, "SELECT count() AS n FROM flow") != 0 {
-		t.Errorf("after a clean-up the disk is %+v (%v)", disk, err)
+	stop()
+	if got := coverage(); got != "1 expected, share 1" {
+		t.Errorf("after a replay the coverage is %q", got)
+	}
+}
+
+// The settings change between two tries. The lists of providers are in the batch, so every table gets the same ones.
+func TestAProviderThatGoes(t *testing.T) {
+	db, o := database(t)
+	settings := providers()
+	db2 := &dies{Store: newStore(t, o), after: "outside_5m"}
+	so := spoolOptions(t.TempDir(), db2)
+	so.Settings = settings
+	s, err := spool.Open(t.Context(), so)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flows := madeup.Flows(1, 5_000, ten)
+	if err := s.Put(t.Context(), flows); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	db2.died = cancel
+	if err := s.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	so.Settings, so.Databases = fake.Settings{S: new(model.Settings)}, []spool.Database{newStore(t, o)}
+	if s, err = spool.Open(t.Context(), so); err != nil {
+		t.Fatal(err)
+	}
+	stop := runSpool(t, s)
+	if err := s.Drain(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	checkRecords(t, db, flows)
+	checkSummaries(t, db)
+}
+
+// dies stores one table of its first batch, and then no more.
+type dies struct {
+	*Store
+	after string
+	died  func()
+}
+
+func (d *dies) Prepare(b *spool.Batch) func(context.Context, bool) error {
+	return func(ctx context.Context, _ bool) error {
+		defer d.died()
+		db, err := d.db(ctx)
+		if err != nil {
+			return err
+		}
+		for _, p := range slices.Concat(pieces(b)...) {
+			if p.table.name == d.after {
+				err = errors.Join(err, d.send(ctx, db, b, p, false))
+			}
+		}
+		return errors.Join(err, errors.New("the writer died"))
 	}
 }

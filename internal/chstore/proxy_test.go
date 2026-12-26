@@ -23,7 +23,7 @@ func testClock(at time.Time) *model.TestClock {
 }
 
 func spoolOptions(dir string, dbs ...spool.Database) spool.Options {
-	return spool.Options{Directory: dir, Collector: 1, Databases: dbs, Clock: testClock(midnight), Log: quiet(),
+	return spool.Options{Directory: dir, Collector: 1, Databases: dbs, Settings: providers(), Clock: testClock(midnight), Log: quiet(),
 		Limits: func() spool.Limits { return spool.Limits{Bytes: 1 << 30, Records: 5_000, Wait: 100 * time.Millisecond} }}
 }
 

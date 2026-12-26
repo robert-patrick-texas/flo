@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"sync"
 	"time"
 
@@ -40,7 +41,7 @@ var tables = []table{
 	{"host_5m", true, minuteDays},
 }
 
-// partition gives the partition of a time in seconds, and the condition that names it in a query.
+// partition gives the partition of a time in seconds, and where the condition that names it in a query.
 func (t table) partition(seconds uint32) uint32 {
 	at := time.Unix(int64(seconds), 0).UTC()
 	month := uint32(at.Year()*100 + int(at.Month()))
@@ -113,7 +114,7 @@ func named(name string) table {
 
 // Prepare makes the rows of a batch, and gives the function that stores them. See spool.Database.
 func (s *Store) Prepare(b *spool.Batch) func(ctx context.Context, ask bool) error {
-	byTable := s.pieces(b)
+	byTable := pieces(b)
 	health := healthRows(b)
 	return func(ctx context.Context, ask bool) error {
 		db, err := s.db(ctx)
@@ -131,7 +132,7 @@ func (s *Store) Prepare(b *spool.Batch) func(ctx context.Context, ask bool) erro
 				}
 			})
 		}
-		all.Go(func() { errs[len(byTable)] = sendHealth(ctx, db, health) })
+		all.Go(func() { errs[len(byTable)] = s.sendHealth(ctx, db, b, health, ask) })
 		all.Wait() // the others end well also when one fails: then less is left for the next try
 		return errors.Join(errs...)
 	}
@@ -145,23 +146,29 @@ func (s *Store) send(ctx context.Context, db *chpool.Pool, b *spool.Batch, p pie
 		}
 	}
 	if p.stored != nil {
-		p.stored.Data = repeat(proto.ToDateTime(s.o.Clock.Now()), len(p.stored.Data))
+		p.stored.Data = slices.Repeat([]proto.DateTime{proto.ToDateTime(s.o.Clock.Now())}, len(p.stored.Data))
 	}
-	id := fmt.Sprintf("%s%d-%s-%d", s.queryName(b.Collector), b.Number, p.table.name, p.partition)
+	id := fmt.Sprintf("%s-%d", s.insertName(b, p.table.name), p.partition)
 	if err := db.Do(ctx, ch.Query{Body: p.in.Into(p.table.name), Input: p.in, QueryID: id}); err != nil {
 		return fmt.Errorf("batch %d for the table %s: %w", b.Number, p.table.name, err)
 	}
 	return nil
 }
 
-// pieces makes the rows of every table, each on a core of its own.
-func (s *Store) pieces(b *spool.Batch) [][]piece {
+// insertName is the ID of an insert, for Begin.
+func (s *Store) insertName(b *spool.Batch, table string) string {
+	return fmt.Sprintf("%s%d-%s", s.queryName(b.Collector), b.Number, table)
+}
+
+// pieces makes the rows of every table, each on a core of its own. They come from the batch alone: made again, they
+// are the same.
+func pieces(b *spool.Batch) [][]piece {
 	if len(b.Flows) == 0 {
 		return nil
 	}
 	lists := map[uint32]bool{}
-	for _, p := range s.o.Settings.Current().Providers {
-		lists[p.Number] = true
+	for _, number := range b.Lists {
+		lists[number] = true
 	}
 	var flows []piece
 	var all sync.WaitGroup

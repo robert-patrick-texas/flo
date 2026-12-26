@@ -2,6 +2,7 @@ package chstore
 
 import (
 	"net/netip"
+	"slices"
 
 	"github.com/ClickHouse/ch-go/proto"
 )
@@ -20,14 +21,6 @@ func values[V, R any](rows []R, get func(*R) V) []V {
 	out := make([]V, len(rows))
 	for i := range rows {
 		out[i] = get(&rows[i])
-	}
-	return out
-}
-
-func repeat[V any](v V, n int) []V {
-	out := make([]V, n)
-	for i := range out {
-		out[i] = v
 	}
 	return out
 }
@@ -105,8 +98,12 @@ func (c *columns[R]) known(name string, get func(*R) *uint64) {
 	c.add(name, col)
 }
 
+func (c *columns[R]) collector(number uint16) {
+	c.add("collector", proto.ColUInt16(slices.Repeat([]uint16{number}, len(c.rows))))
+}
+
 // origin says where the rows of a batch come from.
 func (c *columns[R]) origin(collector uint16, batch uint64) {
-	c.add("collector", proto.ColUInt16(repeat(collector, len(c.rows))))
-	c.add("batch", proto.ColUInt64(repeat(batch, len(c.rows))))
+	c.collector(collector)
+	c.add("batch", proto.ColUInt64(slices.Repeat([]uint64{batch}, len(c.rows))))
 }

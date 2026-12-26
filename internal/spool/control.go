@@ -27,7 +27,7 @@ func (h *hold) allows(f *feed) bool { return h == nil || (!h.granted && !f.sure)
 // is on its way, until ctx ends.
 func (s *Spool) Hold(ctx context.Context, limit time.Duration) (*control.Hold, error) {
 	if limit <= 0 || limit > control.MaxHold {
-		return nil, fmt.Errorf("a hold lasts %s at most", control.MaxHold)
+		return nil, fmt.Errorf("a hold lasts %.0f minutes at most", control.MaxHold.Minutes())
 	}
 	s.mu.Lock()
 	if s.hold != nil {
@@ -46,7 +46,7 @@ func (s *Spool) Hold(ctx context.Context, limit time.Duration) (*control.Hold, e
 	})
 	if err != nil || ctx.Err() != nil { // nobody would release it
 		s.drop(h)
-		return nil, errors.New("a batch is stored only in part, and the flow database does not take the rest: look at flo spool status, and try again later")
+		return nil, errors.New("the flow database does not take flows now, and may have the last batch only in part: look at flo spool status, and try again later")
 	}
 	time.AfterFunc(time.Until(h.Ends), func() { s.drop(h) })
 	out := h.Hold
@@ -97,10 +97,14 @@ func (s *Spool) Drain(ctx context.Context) error {
 		n := len(s.sealed)
 		return (s.filling == nil || s.filling.frames == 0) && (n == 0 || s.everywhere() >= s.sealed[n-1].number)
 	})
-	if err != nil {
-		return fmt.Errorf("%d flows still wait in the spool. They are safe there, and flod stores them after its next start", s.Status().Records)
+	if err == nil {
+		return nil
 	}
-	return nil
+	what := "only measures of the routers"
+	if n := s.Status().Records; n > 0 {
+		what = fmt.Sprintf("%d flows", n)
+	}
+	return fmt.Errorf("%s still wait in the spool. They are safe there, and flod stores them after its next start", what)
 }
 
 // Replay moves every cursor back to the batch that was filled at a time. A batch that a table has is not stored in it
@@ -112,7 +116,7 @@ func (s *Spool) Replay(_ context.Context, from time.Time) error {
 		return errors.New("the spool holds no batch")
 	}
 	if oldest := s.sealed[0].first; from.Before(oldest) {
-		return fmt.Errorf("the spool keeps stored batches for %s at most, and its oldest one is from %s: give that time or a later one", keepFor, oldest.UTC().Format(time.RFC3339))
+		return fmt.Errorf("the oldest batch in the spool is from %s: ask for the last %s at most", oldest.UTC().Format(time.RFC3339), s.o.Clock.Now().Sub(oldest).Truncate(time.Second))
 	}
 	i := sort.Search(len(s.sealed), func(i int) bool { return !s.sealed[i].first.Before(from) })
 	if i == len(s.sealed) || s.sealed[i].first.After(from) {
@@ -128,9 +132,12 @@ func (s *Spool) Replay(_ context.Context, from time.Time) error {
 	return nil
 }
 
-// waiting counts what a database does not have yet.
+// waiting counts what a database has never had. What a replay sends again does not wait: it is searchable.
 func (s *Spool) waiting() (out control.SpoolStatus) {
-	all := s.everywhere()
+	all := s.next
+	for _, f := range s.feeds {
+		all = min(all, f.had)
+	}
 	entries := s.sealed[sort.Search(len(s.sealed), func(i int) bool { return s.sealed[i].number > all }):]
 	if s.filling != nil {
 		entries = append(slices.Clip(entries), s.filling.entry)
@@ -173,12 +180,19 @@ const (
 	maxFaults  = 20
 )
 
-// note writes a fault down once. blame does the same with an error, and logs it.
+// note writes a fault down, and logs it when it is new. blame does the same with an error.
 func (s *Spool) note(text string) {
-	s.faults = slices.DeleteFunc(s.faults, func(f fault) bool { return f.text == text || time.Since(f.at) > faultsStay })
+	known := false
+	s.faults = slices.DeleteFunc(s.faults, func(f fault) bool {
+		old := time.Since(f.at) > faultsStay
+		known = known || (f.text == text && !old)
+		return f.text == text || old
+	})
 	s.faults = append(s.faults, fault{text, time.Now()})
 	s.faults = s.faults[max(0, len(s.faults)-maxFaults):]
-	s.o.Log.Warn(text)
+	if !known {
+		s.o.Log.Warn(text)
+	}
 }
 
 func (s *Spool) blame(what string, err error) { s.note(fmt.Sprintf("%s: %v", what, err)) }
@@ -188,12 +202,12 @@ func (s *Spool) Faults() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []string
-	if s.full {
-		out = append(out, model.ErrSpoolFull.Error()+". New flows are given up and counted.")
+	if s.refused != nil {
+		out = append(out, s.refused.Error()+". New flows are given up and counted.")
 	}
 	for _, f := range s.feeds {
 		if f.fault != "" {
-			out = append(out, fmt.Sprintf("Flows wait in the spool: the flow database %s does not take them: %s", f.db.Name(), f.fault))
+			out = append(out, fmt.Sprintf("Flows wait in the spool for the flow database %s: %s", f.db.Name(), f.fault))
 		}
 	}
 	for _, f := range slices.Backward(s.faults) {

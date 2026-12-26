@@ -30,14 +30,14 @@ type Database interface {
 	// Prepare does the work that needs no database, and gives the function that stores the batch. With ask, that
 	// function asks each table first, and sends only what is missing.
 	Prepare(*Batch) (send func(ctx context.Context, ask bool) error)
-	// Tidy removes data that is older than the options say, and gives the state of the disk.
+	// Tidy removes data that is older than the options say, and gives the state of the disk, also beside an error.
 	Tidy(ctx context.Context) (Disk, error)
 }
 
 // Disk is the disk of a flow database, and what Tidy removed from it before its time.
 type Disk struct {
 	Used, All uint64
-	Early     []string // in words, one for each day of flow records
+	Notes     []string // in words: each day of flow records that went early, or why none did
 }
 
 const (
@@ -53,6 +53,7 @@ type feed struct {
 
 	// With the lock of the spool:
 	stored uint64 // the cursor: the database has every batch up to this one
+	had    uint64 // the highest batch that it was ever given whole: a replay goes over those up to it again
 	sent   uint64 // the highest batch that the database may have, whole or in part: up to it, each table is asked first
 	sure   bool   // no try has failed since the last batch that was stored
 	busy   bool   // a batch is on its way, or the database is being asked
@@ -90,7 +91,7 @@ func (s *Spool) feed(ctx context.Context, f *feed) {
 		}
 		if text := err.Error(); text != said { // once, and not every few seconds of an outage
 			said = text
-			s.o.Log.Warn("flows wait in the spool: the flow database did not take them", "database", f.db.Name(), "error", err)
+			s.o.Log.Warn("flows wait in the spool", "database", f.db.Name(), "error", err)
 		}
 		select {
 		case <-time.After(wait):
@@ -185,22 +186,26 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 		return err
 	}
 	s.mu.Lock()
-	var stored []uint64 // batches with flows: the others leave no number in the database
+	var stored []entry // batches with flows: the others leave no number in the database
 	for _, e := range s.sealed {
 		if e.records > 0 && e.number <= f.stored {
-			stored = append(stored, e.number)
+			stored = append(stored, e)
 		}
 	}
 	s.mu.Unlock()
 	if len(stored) == 0 {
 		return nil
 	}
-	if has, err := f.db.Has(ctx, s.o.Collector, stored[len(stored)-1]); has || err != nil {
+	// The collector is that of the batch: node.collector may have changed since.
+	has := func(e entry) (bool, error) {
+		return f.db.Has(ctx, e.collector(s.o.Directory, s.o.Collector), e.number)
+	}
+	if has, err := has(stored[len(stored)-1]); has || err != nil {
 		return err
 	}
 	var failed error
 	missing := sort.Search(len(stored), func(i int) bool {
-		has, err := f.db.Has(ctx, s.o.Collector, stored[i])
+		has, err := has(stored[i])
 		failed = errors.Join(failed, err)
 		return !has
 	})
@@ -209,7 +214,8 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f.stored = stored[missing] - 1
+	f.stored = stored[missing].number - 1
+	f.had = f.stored
 	s.note(fmt.Sprintf("The flow database %s lost %d batches that it had. The spool sends them again.", f.db.Name(), len(stored)-missing))
 	return nil
 }
@@ -222,7 +228,7 @@ func (s *Spool) prepare(f *feed, e entry) *load {
 	l := &load{done: make(chan struct{})}
 	f.work.Go(func() {
 		defer close(l.done)
-		b, err := e.read(s.o.Directory)
+		b, err := e.read(s.o.Directory, s.flush)
 		if d := (damaged{}); errors.As(err, &d) {
 			l.damage = d // what can be read is stored
 		} else if err != nil {
@@ -251,7 +257,10 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 		f.stored = max(f.stored, d.number)
 	}
 	if err == nil && d.load != nil {
-		s.measure.add(d.load, d.took, s.o.Clock.Now())
+		if d.number > f.had { // else a replay: its flows were searchable before
+			s.measure.add(d.load, d.took, s.o.Clock.Now())
+			f.had = d.number
+		}
 		if d.damage != nil {
 			s.blame("flows are lost", d.damage)
 		}
@@ -262,7 +271,7 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 	if err != nil || d.load == nil {
 		return
 	}
-	err = model.WriteFile(cursorPath(s.o.Directory, f.db.Name()), []byte(strconv.FormatUint(cursor, 10)+"\n"), 0o640)
+	err = model.WriteFile(cursorPath(s.o.Directory, f.db.Name()), []byte(strconv.FormatUint(cursor, 10)+"\n"), 0o600)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
@@ -278,12 +287,13 @@ func (s *Spool) tidy(ctx context.Context, f *feed) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
-		s.blame("old flows cannot be removed from the flow database "+f.db.Name(), err)
-		return
+		s.blame("the clean-up of the flow database "+f.db.Name()+" is not complete", err)
 	}
-	s.measure.disk = disk
-	for _, day := range disk.Early {
-		s.note(day)
+	if disk.All > 0 {
+		s.measure.disk = disk
+	}
+	for _, text := range disk.Notes {
+		s.note(text)
 	}
 }
 

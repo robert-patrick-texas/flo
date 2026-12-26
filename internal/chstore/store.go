@@ -10,9 +10,7 @@ package chstore
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"sync"
 	"time"
@@ -30,13 +28,15 @@ import (
 // Options say where the database is, and what the store needs to know.
 type Options struct {
 	chdb.Options
-	Name     string               // of the feed: it stands in flo spool status
-	Settings model.SettingsSource // which range numbers are lists of providers
-	Keep     func() Keep          // the options in force now
-	Clock    model.Clock
+	Name  string      // of the feed: it stands in flo spool status
+	Keep  func() Keep // the options in force now
+	Clock model.Clock
 	// WithoutTables leaves the tables as they are. Only flod makes and changes them: flo-worker sets this.
 	WithoutTables bool
 }
+
+// Rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them.
+var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes"}
 
 // Keep says how many days each kind of data stays, and how full the disk may be.
 type Keep struct {
@@ -54,15 +54,16 @@ func KeepFrom(c *config.Config) Keep {
 type Store struct {
 	o Options
 
-	mu    sync.Mutex
-	pool  *chpool.Pool // nil: the next call connects
-	early time.Time    // when Tidy last removed a day before its time
+	mu   sync.Mutex
+	pool *chpool.Pool // nil: the next call connects
+
+	least uint64 // the flow records take this percentage of what is used, or no day goes early
 }
 
 // New makes a store. It connects at the first call: flod collects also while the database is away.
 func New(o Options) *Store {
 	o.Conns = int32(len(tables)) + 4 // one for each table of a batch, and some for questions
-	return &Store{o: o}
+	return &Store{o: o, least: leastShare}
 }
 
 func (s *Store) Name() string { return s.o.Name }
@@ -116,9 +117,6 @@ func (s *Store) Highest(ctx context.Context, collector uint16, from uint64) (uin
 			return 0, fmt.Errorf("the highest batch number of %s: %w", t.name, err)
 		}
 		highest = max(highest, n)
-	}
-	if highest == math.MaxUint64 {
-		return 0, errors.New("the flow database holds the batch number 18446744073709551615: no number is higher")
 	}
 	return highest, nil
 }

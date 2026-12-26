@@ -61,7 +61,8 @@ type Options struct {
 	Directory string
 	Collector uint16 // node.collector
 	Databases []Database
-	Limits    func() Limits // those in force now
+	Settings  model.SettingsSource // which range numbers are lists of providers
+	Limits    func() Limits        // those in force now
 	Clock     model.Clock
 	Log       *slog.Logger
 }
@@ -71,15 +72,19 @@ type Spool struct {
 	o     Options
 	lock  *os.File
 	feeds []*feed
+	flush func(*os.File) error // of a batch, before it goes to a database
 
 	mu       sync.Mutex
 	changed  chan struct{} // closed, and made new, when a waiting goroutine should look again
 	filling  *filling      // nil: the next Put begins a batch
 	next     uint64        // number of the next batch
 	sealed   []entry       // by number: those that wait, and stored ones that stay for a while
+	size     int64         // of all batches, with the one that is filled
 	unsynced []file        // sealed and not flushed yet
+	settings *model.Settings
+	lists    []uint32 // the range numbers of all lists of providers since the start
 	hold     *hold
-	full     bool // the last Put was refused
+	refused  error // why the last Put was refused. nil: it was not
 	closed   bool
 	faults   []fault
 	measure  measure
@@ -97,23 +102,24 @@ type filling struct {
 	entry
 	file   file
 	frames int
+	lists  int       // how many of Spool.lists are in it
 	since  time.Time // by the real clock, for Limits.Wait
 }
 
 // Open takes over the folder. It seals what the last flod left, and settles the number of the next batch. It needs no
 // database, but waits for one for a few seconds.
 func Open(ctx context.Context, o Options) (*Spool, error) {
-	if err := os.MkdirAll(o.Directory, 0o750); err != nil {
+	if err := os.MkdirAll(o.Directory, 0o700); err != nil {
 		return nil, fmt.Errorf("the spool folder cannot be made: %w", err)
 	}
-	lock, err := os.OpenFile(filepath.Join(o.Directory, "lock"), os.O_CREATE|os.O_RDWR, 0o640)
+	lock, err := os.OpenFile(filepath.Join(o.Directory, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("the spool cannot be used: %w", err)
 	}
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return nil, errors.Join(fmt.Errorf("another flod uses the spool %s: stop it first", o.Directory), lock.Close())
 	}
-	s := &Spool{o: o, lock: lock, changed: make(chan struct{}), next: 1}
+	s := &Spool{o: o, lock: lock, flush: (*os.File).Sync, changed: make(chan struct{}), next: 1}
 	if err := s.read(); err != nil {
 		return nil, errors.Join(fmt.Errorf("the spool %s cannot be read: %w", o.Directory, err), lock.Close())
 	}
@@ -149,6 +155,9 @@ func (s *Spool) read() error {
 		return err
 	}
 	slices.SortFunc(s.sealed, func(a, b entry) int { return cmp.Compare(a.number, b.number) })
+	for _, e := range s.sealed {
+		s.size += e.bytes
+	}
 	if n := len(s.sealed); n > 0 {
 		s.next = s.sealed[n-1].number + 1
 	}
@@ -157,6 +166,7 @@ func (s *Spool) read() error {
 		if f.stored, err = readCursor(s.o.Directory, db.Name()); err != nil {
 			return err
 		}
+		f.had = f.stored
 		s.next = max(s.next, f.stored+1)
 		s.feeds = append(s.feeds, f)
 	}
@@ -216,12 +226,18 @@ func (s *Spool) add(kind, records int, payload []byte) error {
 	if s.filling != nil && s.filling.records > 0 && s.filling.records+records > limits.Records {
 		s.seal()
 	}
+	if kind == kindFlows {
+		b = append(s.newLists(), b...)
+	}
 	err := s.write(b, limits.Bytes)
-	if full := errors.Is(err, model.ErrSpoolFull); full || kind == kindFlows {
-		s.full = full
+	if err != nil || kind == kindFlows {
+		s.refused = err
 	}
 	if err != nil {
 		return err
+	}
+	if kind == kindFlows {
+		s.filling.lists = len(s.lists)
 	}
 	s.filling.records += records
 	if s.filling.records >= limits.Records {
@@ -230,21 +246,53 @@ func (s *Spool) add(kind, records int, payload []byte) error {
 	return nil
 }
 
-// write adds a frame to the batch that is filled, whole or not at all. When the disk is full before the spool is,
+// newLists gives a frame with the lists of providers that the batch does not name yet. They go into the file, and are not
+// looked up when the batch is stored: a batch that is sent after a change of the settings must have the same rows as
+// before. A list that is gone from the settings stays here: its number is never used again, so a flow that has it means
+// that list.
+func (s *Spool) newLists() []byte {
+	if now := s.o.Settings.Current(); now != nil && now != s.settings { // nil: then no flow can name a list
+		s.settings = now
+		for _, p := range now.Providers {
+			if !slices.Contains(s.lists, p.Number) {
+				s.lists = append(s.lists, p.Number)
+			}
+		}
+	}
+	has := 0
+	if s.filling != nil {
+		has = s.filling.lists
+	}
+	if has == len(s.lists) {
+		return nil
+	}
+	payload, _ := json.Marshal(s.lists[has:]) // numbers
+	return frame(kindLists, 0, payload)
+}
+
+// noSpace says that the disk is full before the spool is. For the caller of Put it is the same.
+type noSpace struct{}
+
+func (noSpace) Error() string {
+	return "the disk of the spool has no space left: remove other files from it, or give it more space"
+}
+func (noSpace) Is(target error) bool { return target == model.ErrSpoolFull }
+
+// write adds frames to the batch that is filled, whole or not at all. When the disk is full before the spool is,
 // stored batches make place.
 func (s *Spool) write(b []byte, limit int64) error {
 	if !s.room(int64(len(b)+headSize), limit) {
 		return model.ErrSpoolFull
 	}
 	for {
-		err := s.append(b)
-		if !errors.Is(err, syscall.ENOSPC) && !errors.Is(err, syscall.EDQUOT) {
-			return err
+		switch err := s.append(b); {
+		case err == nil:
+			return nil
+		case !errors.Is(err, syscall.ENOSPC) && !errors.Is(err, syscall.EDQUOT):
+			return fmt.Errorf("the spool cannot be written: %w", err)
+		case !s.dropStored():
+			return noSpace{}
 		}
-		if _, stored := s.used(); stored == 0 {
-			return fmt.Errorf("%w. The disk has no space left", model.ErrSpoolFull)
-		}
-		s.dropFirst()
 	}
 }
 
@@ -259,6 +307,7 @@ func (s *Spool) append(b []byte) error {
 		return errors.Join(err, f.file.Truncate(f.bytes))
 	}
 	f.bytes += int64(len(b))
+	s.size += int64(len(b))
 	f.frames++
 	return nil
 }
@@ -267,7 +316,7 @@ func (s *Spool) begin() error {
 	now := s.o.Clock.Now()
 	e := entry{number: s.next, first: now, bytes: headSize}
 	path := filepath.Join(s.o.Directory, openName(e.number))
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o640)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
 	}
@@ -277,6 +326,7 @@ func (s *Spool) begin() error {
 		return errors.Join(err, file.Close(), os.Remove(path))
 	}
 	s.next++
+	s.size += headSize
 	s.filling = &filling{entry: e, file: file, since: time.Now()}
 	return nil
 }

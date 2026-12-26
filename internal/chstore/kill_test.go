@@ -25,7 +25,7 @@ func TestWriterProcess(t *testing.T) {
 	if dir == "" {
 		t.Skip("only TestKills starts this")
 	}
-	o := Options{Name: "main", Settings: providers(), Keep: keepAll, Clock: testClock(midnight)}
+	o := Options{Name: "main", Keep: keepAll, Clock: testClock(midnight)}
 	o.Address, o.Database, o.User = os.Getenv("FLO_TEST_CLICKHOUSE"), os.Getenv("FLO_TEST_DATABASE"), "default"
 	s, err := spool.Open(t.Context(), spoolOptions(dir, New(o)))
 	if err != nil {

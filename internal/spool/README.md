@@ -6,7 +6,8 @@ database. It stays until the database has it. The measures of the routers go the
 ## The way of a flow
 
 1. **Put.** `flod` writes the flow, with its facts, to the batch that is being filled. When `Put` returns, the flow survives
-   the end of `flod`, also by a kill.
+   the end of `flod`, also by a kill. The numbers of the lists of providers go into the batch too. So a batch that is stored
+   later, or again, gives the same rows, whatever happened to the settings.
 2. **Flush.** Once a second the spool flushes that file to disk.
 3. **Seal.** The batch ends when it has `spool.batch_records` flows, or after `spool.batch_time`. While the database is
    behind, only the size counts: a few large batches are stored faster than many small ones. A sealed batch never changes.
@@ -25,9 +26,19 @@ database. It stays until the database has it. The measures of the routers go the
 | The database does not answer, or an answer is lost | Flows wait. After 1 to 5 seconds the spool stops the inserts that still run, asks what is there, and goes on |
 | The database lost batches that it had | The spool sees it at the next start or error, goes back as far as it keeps them, and says so |
 | The spool is full | `Put` refuses new flows with `ErrSpoolFull`, and `flod` counts them for each router. Flows that wait are never given up. One twentieth of the space is kept for the measures that say so |
-| The disk is full | The same |
-| A file is damaged | What can be read is stored. A fault says how many flows are lost |
+| The disk is full | The same, and the fault names the disk |
+| The disk refuses for another reason | `Put` gives the error, and a fault says why flows are given up |
+| A file is damaged | What can be read is stored, also behind the damage. A fault says how many flows are lost, or how many bytes when the damage hides the number |
+| A file comes from a newer `flod` that this one cannot read | It waits, and all batches after it. A fault says to install the newer release again. New flows are still taken |
+| `node.collector` changes | Waiting batches keep the number that they were written with |
 | The folder is new or older than the database | A new batch number is above every number in the database. When that does not answer, the numbers go on from the time in ms |
+
+## A replay
+
+`flo spool replay` moves the cursor back, and the way begins again at step 4. A batch that a table has is not stored in it
+again. The measures of a batch are sent only when the database has no later batch with flows. Else a replay would put
+back the old coverage of a time that `flo-worker` has corrected. What a replay sends does not count as waiting, and says
+nothing about the time until a flow is searchable.
 
 ## Loss of power
 
@@ -44,7 +55,7 @@ database. It stays until the database has it. The measures of the routers go the
 ## The files
 
 A name says all that `flo spool status` needs: `<number>-<flows>-<ms of the first flow>.batch`. `<number>.open` is the batch that is
-being filled. A file has a head with its format, and then frames with a checksum each. A flow takes about 81 bytes: 100,000 a second
+being filled. Only the user of `flod` can read them. A file has a head with its format, and then frames with a checksum each. A flow takes about 81 bytes: 100,000 a second
 are 29 GB an hour.
 
 **The release before must read what this one leaves.** So a new field goes at the end of a flow on disk, and nothing else changes. When

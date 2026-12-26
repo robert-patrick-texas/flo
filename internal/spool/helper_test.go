@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
 )
 
@@ -117,7 +120,7 @@ func (m *memory) stored() (n int) {
 func options(dir string, limits Limits, dbs ...Database) Options {
 	clock := new(model.TestClock)
 	clock.Set(ten)
-	return Options{Directory: dir, Collector: 1, Databases: dbs, Clock: clock, Log: slog.New(slog.DiscardHandler), Limits: func() Limits { return limits }}
+	return Options{Directory: dir, Collector: 1, Databases: dbs, Settings: fake.Settings{}, Clock: clock, Log: slog.New(slog.DiscardHandler), Limits: func() Limits { return limits }}
 }
 
 func open(t *testing.T, o Options) *Spool {
@@ -151,4 +154,23 @@ func put(t *testing.T, s *Spool, seed uint64, n int) {
 	if err := s.Put(t.Context(), madeup.Flows(seed, n, ten)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// onDisk is the size of all batches in the folder.
+func onDisk(t *testing.T, s *Spool) (bytes int64) {
+	t.Helper()
+	for _, pattern := range []string{"*.batch", "*.open"} {
+		files, err := filepath.Glob(filepath.Join(s.o.Directory, pattern))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			info, err := os.Stat(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			bytes += info.Size()
+		}
+	}
+	return bytes
 }

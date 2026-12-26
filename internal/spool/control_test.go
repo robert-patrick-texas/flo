@@ -241,7 +241,7 @@ func TestADatabaseThatForgot(t *testing.T) {
 func TestMeasure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		db := newMemory()
-		db.disk = Disk{Used: 30, All: 100, Early: []string{"A day went early."}}
+		db.disk = Disk{Used: 30, All: 100, Notes: []string{"A day went early."}}
 		o := options(t.TempDir(), small, db)
 		o.Clock.(*model.TestClock).Add(5 * time.Second)
 		s := open(t, o)

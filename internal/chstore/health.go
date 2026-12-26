@@ -16,7 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
-// measures is one insert into a table where a row that is written twice replaces itself. So nobody asks first.
+// measures is one insert into a table where a row that is written twice replaces itself.
 type measures struct {
 	table string
 	in    proto.Input
@@ -24,14 +24,21 @@ type measures struct {
 
 // rowsOf gives the insert for one table, or nothing when it has no rows. The rows keep their order: of two with one key
 // the later one stays.
-func rowsOf[R any](table string, collector uint16, rows []R, fill func(*columns[R])) []measures {
+func rowsOf[R any](table string, rows []R, fill func(*columns[R])) []measures {
 	if len(rows) == 0 {
 		return nil
 	}
 	c := columns[R]{rows: rows}
-	c.add("collector", proto.ColUInt16(repeat(collector, len(rows))))
 	fill(&c)
 	return []measures{{table, c.in}}
+}
+
+// of adds the number of the collector to the rows.
+func of[R any](collector uint16, fill func(*columns[R])) func(*columns[R]) {
+	return func(c *columns[R]) {
+		c.collector(collector)
+		fill(c)
+	}
 }
 
 // healthRows makes the rows of all measures of a batch.
@@ -47,17 +54,19 @@ func healthRows(b *spool.Batch) (out []measures) {
 		all.Events = append(all.Events, h.Events...)
 		all.Interfaces = append(all.Interfaces, h.Interfaces...)
 	}
-	out = append(out, rowsOf("collector_1m", b.Collector, collectors, collectorColumns)...)
-	out = append(out, rowsOf("router_1m", b.Collector, all.Routers, routerColumns)...)
-	out = append(out, rowsOf("coverage_1m", b.Collector, all.Coverage, coverageColumns)...)
-	out = append(out, rowsOf("sender_1m", b.Collector, all.Senders, func(c *columns[model.Sender]) {
+	out = append(out, rowsOf("collector_1m", collectors, of(b.Collector, collectorColumns))...)
+	out = append(out, rowsOf("router_1m", all.Routers, of(b.Collector, routerColumns))...)
+	out = append(out, rowsOf("coverage_1m", all.Coverage, of(b.Collector, coverageColumns))...)
+	out = append(out, rowsOf("sender_1m", all.Senders, func(c *columns[model.Sender]) {
+		c.collector(b.Collector)
 		c.time("time", func(r *model.Sender) uint32 { return uint32(r.Time) })
 		c.ip("address", func(r *model.Sender) netip.Addr { return r.Address })
 		c.u32("domain", func(r *model.Sender) uint32 { return r.Domain })
 		c.word("format", func(r *model.Sender) string { return r.Format })
 		c.u64("packets", func(r *model.Sender) uint64 { return r.Packets })
 	})...)
-	out = append(out, rowsOf("router_state", b.Collector, all.States, func(c *columns[model.RouterState]) {
+	out = append(out, rowsOf("router_state", all.States, func(c *columns[model.RouterState]) {
+		c.collector(b.Collector)
 		c.u32("router", func(r *model.RouterState) uint32 { return r.Router })
 		c.u32("domain", func(r *model.RouterState) uint32 { return r.Domain })
 		c.time("time", func(r *model.RouterState) uint32 { return uint32(r.Last.Unix()) })
@@ -66,25 +75,21 @@ func healthRows(b *spool.Batch) (out []measures) {
 			return string(state)
 		})
 	})...)
-	out = append(out, rowsOf("router_event", b.Collector, all.Events, func(c *columns[model.RouterEvent]) {
+	out = append(out, rowsOf("router_event", all.Events, func(c *columns[model.RouterEvent]) {
+		c.collector(b.Collector)
 		c.time("time", func(r *model.RouterEvent) uint32 { return uint32(r.Time) })
 		c.u32("router", func(r *model.RouterEvent) uint32 { return r.Router })
 		c.u32("domain", func(r *model.RouterEvent) uint32 { return r.Domain })
 		c.word("kind", func(r *model.RouterEvent) string { return string(r.Kind) })
 		c.text("detail", func(r *model.RouterEvent) string { return r.Detail })
 	})...)
-	interfaces := rowsOf("router_interface", b.Collector, all.Interfaces, func(c *columns[model.RouterInterface]) {
+	return append(out, rowsOf("router_interface", all.Interfaces, func(c *columns[model.RouterInterface]) {
 		c.u32("router", func(r *model.RouterInterface) uint32 { return r.Router })
 		c.u32("interface", func(r *model.RouterInterface) uint32 { return r.Index })
 		c.time("time", func(r *model.RouterInterface) uint32 { return uint32(r.Time) })
 		c.text("name", func(r *model.RouterInterface) string { return r.Name })
 		c.text("description", func(r *model.RouterInterface) string { return r.Description })
-	})
-	for _, m := range interfaces {
-		m.in = m.in[1:] // this table has no collector
-		out = append(out, m)
-	}
-	return out
+	})...)
 }
 
 func coverageColumns(c *columns[model.CoverageMinute]) {
@@ -149,12 +154,25 @@ func collectorColumns(c *columns[model.CollectorMinute]) {
 	c.u64("buffer_got", func(r *row) uint64 { return r.BufferGot })
 }
 
-func sendHealth(ctx context.Context, db *chpool.Pool, rows []measures) error {
+// sendHealth stores the measures of a batch. With ask it stores none when a later batch is there: then this one was
+// stored whole, and flo-worker may have written coverage again since. A replay must not put the old one back.
+func (s *Store) sendHealth(ctx context.Context, db *chpool.Pool, b *spool.Batch, rows []measures, ask bool) error {
+	if ask && len(rows) > 0 {
+		later, err := has(ctx, db, "flow", "1", b.Collector, b.Number+1)
+		if later || err != nil {
+			return err
+		}
+	}
+	return insert(ctx, db, rows, func(table string) string { return s.insertName(b, table) })
+}
+
+// insert stores rows. name gives each insert its ID. "" lets the driver choose one.
+func insert(ctx context.Context, db *chpool.Pool, rows []measures, name func(table string) string) error {
 	errs := make([]error, len(rows))
 	var all sync.WaitGroup
 	for i, m := range rows {
 		all.Go(func() {
-			if err := db.Do(ctx, ch.Query{Body: m.in.Into(m.table), Input: m.in}); err != nil {
+			if err := db.Do(ctx, ch.Query{Body: m.in.Into(m.table), Input: m.in, QueryID: name(m.table)}); err != nil {
 				errs[i] = fmt.Errorf("measures for the table %s: %w", m.table, err)
 			}
 		})
@@ -166,7 +184,7 @@ func sendHealth(ctx context.Context, db *chpool.Pool, rows []measures) error {
 // PutCounters stores the byte counters of interfaces. See model.CounterSink.
 func (s *Store) PutCounters(ctx context.Context, counters []model.InterfaceCounters) error {
 	type row = model.InterfaceCounters
-	rows := rowsOf("interface_counter", 0, counters, func(c *columns[row]) {
+	rows := rowsOf("interface_counter", counters, func(c *columns[row]) {
 		c.time("time", func(r *row) uint32 { return uint32(r.Time) })
 		c.u32("router", func(r *row) uint32 { return r.Router })
 		c.u32("interface", func(r *row) uint32 { return r.Index })
@@ -182,10 +200,9 @@ func (s *Store) PutCounters(ctx context.Context, counters []model.InterfaceCount
 	if len(rows) == 0 {
 		return nil
 	}
-	rows[0].in = rows[0].in[1:] // this table has no collector
 	db, err := s.db(ctx)
 	if err != nil {
 		return err
 	}
-	return sendHealth(ctx, db, rows)
+	return insert(ctx, db, rows, func(string) string { return "" })
 }

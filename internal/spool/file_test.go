@@ -8,10 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
 )
 
@@ -68,7 +70,9 @@ func TestFormat1(t *testing.T) {
 	health := model.Health{Collector: model.CollectorMinute{Time: ten.Unix(), Name: "flo1", Records: 20},
 		Coverage: []model.CoverageMinute{{Time: ten.Unix(), Site: 100, Direction: model.Out, Expected: 1, Reporting: 1, Share: 1}}}
 	if *update {
-		s := open(t, options(t.TempDir(), Limits{Bytes: 1 << 20, Records: 1_000}))
+		o := options(t.TempDir(), Limits{Bytes: 1 << 20, Records: 1_000})
+		o.Settings = fake.Settings{S: withLists(1301, 1302)}
+		s := open(t, o)
 		if err := s.Put(t.Context(), flows); err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +92,8 @@ func TestFormat1(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, err := decodeBatch(data, len(flows))
-	if err != nil || b.Number != 1 || b.Collector != 1 || !reflect.DeepEqual(b.Flows, flows) || !reflect.DeepEqual(b.Health, []model.Health{health}) {
+	if err != nil || b.Number != 1 || b.Collector != 1 || !reflect.DeepEqual(b.Flows, flows) || !reflect.DeepEqual(b.Health, []model.Health{health}) ||
+		!slices.Equal(b.Lists, []uint32{1301, 1302}) {
 		t.Errorf("format 1 reads as %+v (%v)", b, err)
 	}
 }
@@ -140,7 +145,7 @@ func TestACutAtEachByte(t *testing.T) {
 		if !ok {
 			continue
 		}
-		b, err := e.read(dir)
+		b, err := e.read(dir, (*os.File).Sync)
 		if (want > 0 && err != nil) || len(b.Flows) != want {
 			t.Fatalf("cut at byte %d: the sealed file has %d flows (%v), want %d", cut, len(b.Flows), err, want)
 		}
@@ -160,7 +165,11 @@ func TestADamagedByte(t *testing.T) {
 		data := append([]byte(nil), clean...)
 		data[i] ^= 0x10
 		b, err := decodeBatch(data, 3)
-		if err == nil || len(b.Flows) > 2 || (len(b.Flows) > 0 && !reflect.DeepEqual(b.Flows, flows[:len(b.Flows)])) {
+		want := flows[:2] // the other frame is whole
+		if i < headSize+frameSize+len(encodeFlows(flows[:2])) {
+			want = flows[2:]
+		}
+		if err == nil || !reflect.DeepEqual(b.Flows, want) {
 			t.Fatalf("a change of byte %d gives %d flows and %v", i, len(b.Flows), err)
 		}
 	}

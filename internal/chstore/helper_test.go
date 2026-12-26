@@ -38,9 +38,7 @@ func keepAll() Keep {
 func database(t testing.TB) (*chpool.Pool, Options) {
 	t.Helper()
 	pool := testdb.ClickHouse(t)
-	clock := new(model.TestClock)
-	clock.Set(ten)
-	return pool, Options{Name: "main", Settings: providers(), Keep: keepAll, Clock: clock,
+	return pool, Options{Name: "main", Keep: keepAll, Clock: testClock(ten),
 		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: text(t, pool, "SELECT currentDatabase() AS n"), User: "default"}}
 }
 
