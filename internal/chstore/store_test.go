@@ -145,6 +145,25 @@ func TestHighestAndHas(t *testing.T) {
 	}
 }
 
+// Two collectors number their batches each for itself, and write to one database.
+func TestTwoCollectors(t *testing.T) {
+	db, o := database(t)
+	s := newStore(t, o)
+	var all []model.Flow
+	for _, collector := range []uint16{1, 2} {
+		b := batch(uint64(collector), 5_000, midnight)
+		b.Number, b.Collector = 7, collector
+		all = append(all, b.Flows...)
+		for range 2 {
+			if err := s.Prepare(b)(t.Context(), true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	checkRecords(t, db, all)
+	checkSummaries(t, db)
+}
+
 // R-11: four times, and every other field, arrive as they were.
 func TestARecordKeepsItsFields(t *testing.T) {
 	db, o := database(t)
