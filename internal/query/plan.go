@@ -157,7 +157,7 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 	p := &period{from: from.UnixMilli(), to: to.UnixMilli()}
 	pl := &planner{family: q.family, kept: k, p: p, zone: q.zone}
 	if p.from == p.to {
-		p.notes = append(p.notes, "This period begins in the newest two minutes. They still fill up, so no amount is known yet.")
+		p.notes = append(p.notes, "This period begins after the newest full minute, so no amount of it is known yet.")
 	}
 	if q.parts != 0 && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
 		q.parts = hour / 4

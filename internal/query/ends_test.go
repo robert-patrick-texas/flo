@@ -56,6 +56,17 @@ func TestTheSiteSeenOutside(t *testing.T) {
 			t.Errorf("S02 from %s: %v, %+v", a.Info.Resolution, both(a.Total), a.Info.Coverage)
 		}
 	}
+	// Neither end is outside, and only the records know that.
+	for _, by := range []string{"app", "protocol"} {
+		a := ask(t, q, model.Query{View: "outside", Kind: "ranking", GroupBy: []string{by}, Selection: []model.Term{is("scope", "internet")}, Time: lastHours(6)})
+		if both(a.Total) != [2]uint64{} {
+			t.Errorf("with an end outside, by %s from %s: %v", by, a.Info.Resolution, both(a.Total))
+		}
+	}
+	// The addresses of S01 are translated: nobody knows its part of what is seen there.
+	if a := ask(t, q, model.Query{View: "outside", Kind: "total", Selection: []model.Term{is("site", "101")}, Time: lastHours(6)}); a.Total.Out != nil || a.Info.Coverage.Status != "none" {
+		t.Errorf("S01: %+v, %+v", a.Total, a.Info.Coverage)
+	}
 }
 
 // TestBothEndsOutside: a provider sends to a public address that the settings do not have yet. The summary outside knows

@@ -148,7 +148,7 @@ func TestTheNewestTwoMinutes(t *testing.T) {
 	q := querier(p, s)
 	for _, from := range []time.Time{at(15, 0), at(15, 1)} {
 		a := ask(t, q, model.Query{View: "counted", Kind: "series", Time: model.TimeRange{From: from, To: at(15, 2)}})
-		if a.Total.Out != nil || a.Info.Coverage.Status != "none" || !hasNote(a, "newest two minutes") || hasNote(a, "no collector") {
+		if a.Total.Out != nil || a.Info.Coverage.Status != "none" || !hasNote(a, "newest full minute") || hasNote(a, "no collector") {
 			t.Errorf("from %v: %+v, %+v", from, a.Total, a.Info.Coverage)
 		}
 	}
@@ -176,7 +176,7 @@ func TestCompareEqualLengths(t *testing.T) {
 			Compare: apitypes.Compare{With: "period", Period: model.TimeRange{From: from.AddDate(0, 0, -35), To: to.AddDate(0, 0, -35)}}})
 	}
 	a := query(d(0, 9, 50), d(0, 13, 10), "bytes")
-	if r := a.Rows[0]; number(r.Out) != 180_000 || number(r.BeforeOut) != 180_000 || !a.Info.From.Equal(d(0, 10, 0)) || !a.Info.To.Equal(d(0, 13, 0)) || !hasNote(a, "whole hours") ||
+	if r := a.Rows[0]; number(r.Out) != 180_000 || number(r.BeforeOut) != 180_000 || !a.Info.From.Equal(d(0, 10, 0)) || !a.Info.To.Equal(d(0, 13, 0)) || !hasNote(a, "steps of 60 minutes") ||
 		a.Info.Coverage.Status != "complete" || a.Before.Coverage.Status != "complete" {
 		t.Errorf("now %v, before %v, %+v", number(r.Out), number(r.BeforeOut), a.Info)
 	}

@@ -230,7 +230,12 @@ func (q *question) eitherEnd() bool {
 		slices.ContainsFunc(q.by, func(c column) bool { return theirs(c.field) && c.end != "far" })
 }
 
+// scopesAreOutside says that every scope in the question is "outside, at the far end". What is seen outside the firewall can
+// have no end outside, such as a tunnel between two sites, and the summary does not tell it from the rest.
 func (q *question) scopesAreOutside() bool {
+	if q.view == apitypes.QueryViewOutside {
+		return false
+	}
 	for _, t := range q.terms {
 		if t.field == "group" {
 			return false

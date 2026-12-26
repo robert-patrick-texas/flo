@@ -87,7 +87,7 @@ func (j *job) planEach(times []stretch) error {
 		}
 		again[1] = again[1].inner(step)
 		if even := plans(again); again[1].from.Before(again[1].to) && longer(even) == want {
-			even[0].notes = append(even[0].notes, "Of one period only whole hours are left. So both are cut to whole hours, to compare the same length.")
+			even[0].notes = append(even[0].notes, "Of one period only steps of "+duration(int64(step.Seconds()))+" are left. So both are cut to such steps, to compare the same length.")
 			j.periods = even
 			return nil
 		}
