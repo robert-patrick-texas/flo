@@ -154,6 +154,9 @@ func (t *Set[In, Out]) assignments(tx *Tx, args pgx.NamedArgs, old *Out, in *In)
 		set = append(set, name+" = @"+name)
 	}
 	set = append(set, "revision = x.revision + 1", "updated_at = now()", "updated_by = @who")
+	if t.sourced { // what a person changes is no longer that of the CSV file. What hirdir supplies stays so
+		args["source"], set = tx.source(), append(set, "source = CASE WHEN x.source IN ('flo', 'csv') OR @source <> 'flo' THEN @source ELSE x.source END")
+	}
 	switch was, is := enabled(old), enabled(in); {
 	case was == on && is == off:
 		action, set = audit.Disabled, append(set, "disabled_at = now()", "disabled_by = @who")
