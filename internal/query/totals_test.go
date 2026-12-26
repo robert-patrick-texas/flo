@@ -1,7 +1,6 @@
 package query
 
 import (
-	"net/netip"
 	"testing"
 	"time"
 
@@ -290,5 +289,3 @@ func groupOf(h host) string {
 	}
 	return "102"
 }
-
-var _ netip.Addr

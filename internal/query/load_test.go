@@ -1,7 +1,6 @@
 package query
 
 import (
-	"context"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -219,6 +218,9 @@ func querier(p *chpool.Pool, s *model.Settings, change ...func(*Options)) *Queri
 var operator = model.Viewer{Key: "account:100", Account: 100, Name: "Example Operator", Role: model.Operator}
 var reader = model.Viewer{Key: "account:101", Account: 101, Name: "Example Reader", Role: model.ReadOnly}
 
-func database(t *testing.T) *chpool.Pool { return testdb.ClickHouse(t) }
-
-var _ context.Context
+// database gives a test tables of its own, so the tests run side by side.
+func database(t *testing.T) *chpool.Pool {
+	t.Helper()
+	t.Parallel()
+	return testdb.ClickHouse(t)
+}

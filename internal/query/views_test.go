@@ -75,6 +75,14 @@ func TestInterfaces(t *testing.T) {
 			}
 		})
 	}
+	t.Run("routers in a row", func(t *testing.T) { inARow(t, q, list, flows) })
+	t.Run("the data center on the way", func(t *testing.T) { byCenter(t, q, flows) })
+	t.Run("seen outside the firewall", func(t *testing.T) { fromOutside(t, q, list) })
+}
+
+// inARow asks for routers of several sites: together, each direction counts once. By interface, each row stands for itself.
+func inARow(t *testing.T, q *Querier, list []talk, flows []model.Flow) {
+	when := lastHours(6)
 	t.Run("routers in a row count each direction once", func(t *testing.T) {
 		// Everything between S01 and DC1 passes both routers. The hub also carries the other sites.
 		a := ask(t, q, model.Query{View: "interface", Kind: "total", Selection: []model.Term{is("router", "301", "311")}, Time: when})
@@ -102,47 +110,53 @@ func TestInterfaces(t *testing.T) {
 			}
 		}
 	})
-	t.Run("the data center on the way", func(t *testing.T) {
-		a := ask(t, q, model.Query{View: "interface", Kind: "cross", GroupBy: []string{"near.site", "data_center"}, Time: when})
-		want := map[string][2]uint64{}
-		for i := range flows {
-			f := &flows[i]
-			from, to := f.Span()
-			n := talk{bytes: f.Bytes, from: from, to: to}.within(when.From.UnixMilli(), when.To.UnixMilli()).Bytes
-			if f.Router == hub && f.InIf == 1 {
-				v := want[itoa(f.SrcFacts.Site)]
-				want[itoa(f.SrcFacts.Site)] = [2]uint64{v[0], v[1] + n}
-			}
-			if f.Router == hub && f.OutIf == 1 {
-				v := want[itoa(f.DstFacts.Site)]
-				want[itoa(f.DstFacts.Site)] = [2]uint64{v[0] + n, v[1]}
-			}
+}
+
+// byCenter asks which data center the traffic of a site crossed.
+func byCenter(t *testing.T, q *Querier, flows []model.Flow) {
+	when := lastHours(6)
+	a := ask(t, q, model.Query{View: "interface", Kind: "cross", GroupBy: []string{"near.site", "data_center"}, Time: when})
+	want := map[string][2]uint64{}
+	for i := range flows {
+		f := &flows[i]
+		from, to := f.Span()
+		n := talk{bytes: f.Bytes, from: from, to: to}.within(when.From.UnixMilli(), when.To.UnixMilli()).Bytes
+		if f.Router == hub && f.InIf == 1 {
+			v := want[itoa(f.SrcFacts.Site)]
+			want[itoa(f.SrcFacts.Site)] = [2]uint64{v[0], v[1] + n}
 		}
-		for _, r := range a.Rows {
-			if r.Key[1].Name != "DC1" || both(r) != want[r.Key[0].Id] {
-				t.Errorf("%s by %s: %v, want %v", r.Key[0].Name, r.Key[1].Name, both(r), want[r.Key[0].Id])
-			}
+		if f.Router == hub && f.OutIf == 1 {
+			v := want[itoa(f.DstFacts.Site)]
+			want[itoa(f.DstFacts.Site)] = [2]uint64{v[0] + n, v[1]}
 		}
-		if len(a.Rows) != 3 {
-			t.Errorf("%d rows", len(a.Rows))
+	}
+	for _, r := range a.Rows {
+		if r.Key[1].Name != "DC1" || both(r) != want[r.Key[0].Id] {
+			t.Errorf("%s by %s: %v, want %v", r.Key[0].Name, r.Key[1].Name, both(r), want[r.Key[0].Id])
 		}
-	})
-	t.Run("seen outside the firewall", func(t *testing.T) {
-		want := [2]uint64{}
-		for _, x := range list {
-			if n := x.within(when.From.UnixMilli(), when.To.UnixMilli()).Bytes; outsideEnd(x.dst) {
-				want[1] += n
-			} else if outsideEnd(x.src) {
-				want[0] += n
-			}
+	}
+	if len(a.Rows) != 3 {
+		t.Errorf("%d rows", len(a.Rows))
+	}
+}
+
+// fromOutside asks for what the Internet edge router saw, from the summary and from the records.
+func fromOutside(t *testing.T, q *Querier, list []talk) {
+	when := lastHours(6)
+	want := [2]uint64{}
+	for _, x := range list {
+		if n := x.within(when.From.UnixMilli(), when.To.UnixMilli()).Bytes; outsideEnd(x.dst) {
+			want[1] += n
+		} else if outsideEnd(x.src) {
+			want[0] += n
 		}
-		for _, terms := range [][]model.Term{nil, {is("site", "201")}, {is("port", "443", "445", "53")}} {
-			a := ask(t, q, model.Query{View: "outside", Kind: "ranking", GroupBy: []string{"near.site"}, Selection: terms, Time: when})
-			if both(a.Total) != want || len(a.Rows) != 1 || a.Rows[0].Key[0].Name != "DC1" {
-				t.Errorf("%v: %v, want %v, %d rows", terms, both(a.Total), want, len(a.Rows))
-			}
+	}
+	for _, terms := range [][]model.Term{nil, {is("site", "201")}, {is("port", "443", "445", "53")}} {
+		a := ask(t, q, model.Query{View: "outside", Kind: "ranking", GroupBy: []string{"near.site"}, Selection: terms, Time: when})
+		if both(a.Total) != want || len(a.Rows) != 1 || a.Rows[0].Key[0].Name != "DC1" {
+			t.Errorf("%v: %v, want %v, %d rows", terms, both(a.Total), want, len(a.Rows))
 		}
-	})
+	}
 }
 
 // TestAnIndexThatMoves gives index 1 of a router to another interface in the middle of an hour. Each interface keeps its

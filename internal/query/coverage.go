@@ -134,6 +134,18 @@ func (qu *question) directions() []model.Direction {
 	return []model.Direction{model.In, model.Out}
 }
 
+type mean struct{ sum, n float64 }
+
+// fill gives each cell its share. One without a row has none: not known.
+func (c *coverage) fill(means []mean) {
+	for i, m := range means {
+		if m.n > 0 {
+			v := m.sum / m.n
+			c.cells[i].share = &v
+		}
+	}
+}
+
 // shares reads the rows and fills the seconds, the share and the cells of cov.
 func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period, c cells, cov *coverage) (seen, error) {
 	a := &args{}
@@ -153,9 +165,8 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	var have, good proto.ColInt64
 	var sum, worst proto.ColFloat64
 	var n proto.ColUInt64
-	all, had, shares, rows := int64(0), int64(0), 0.0, 0.0
+	had, shares, rows := int64(0), 0.0, 0.0
 	s := seen{perfect: true}
-	type mean struct{ sum, n float64 }
 	means := make([]mean, len(cov.cells))
 	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "c", Data: &at}, {Name: "have", Data: &have}, {Name: "good", Data: &good}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}, {Name: "w", Data: &worst}}, func(count int) error {
 		for i := range count {
@@ -175,14 +186,9 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	if err != nil {
 		return s, err
 	}
-	for i, m := range means {
-		if m.n > 0 {
-			v := m.sum / m.n
-			cov.cells[i].share = &v
-		}
-	}
+	cov.fill(means)
 	sides := int64(len(qu.directions()))
-	all = sides * ((p.to+999)/1000 - p.from/1000)
+	all := sides * ((p.to+999)/1000 - p.from/1000)
 	if rows > 0 {
 		// A minute without any row counts as a minute without data: the collector did not run.
 		v := shares / rows * float64(had) / float64(all)

@@ -3,7 +3,6 @@ package query
 import (
 	"context"
 	"net/netip"
-	"strconv"
 	"strings"
 	"time"
 
@@ -142,8 +141,25 @@ func (ix *index) key(field, text string, hosts map[netip.Addr]string, as map[uin
 		}
 		return k
 	}
-	n64, _ := strconv.ParseUint(text, 10, 32) // the database wrote it: every other key is a UInt32
-	n := uint32(n64)
+	if field == "as" {
+		return asKey(numbersIn(text), as)
+	}
+	ix.numbered(&k, field, numbersIn(text)) // every other key is a UInt32
+	return k
+}
+
+func asKey(n uint32, names map[uint32]string) apitypes.Key {
+	switch {
+	case n == 0:
+		return apitypes.Key{Id: "0", Name: "No AS number"}
+	case names[n] == "":
+		return apitypes.Key{Id: itoa(n), Name: "AS" + itoa(n)}
+	}
+	return apitypes.Key{Id: itoa(n), Name: names[n], Detail: "AS" + itoa(n)}
+}
+
+// numbered names a key that is a number.
+func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {
 	switch field {
 	case "site_kind", "initiator", "scope":
 		k.Id, k.Name = "", "Not known"
@@ -166,14 +182,6 @@ func (ix *index) key(field, text string, hosts map[netip.Addr]string, as map[uin
 	case "service":
 		k.Id = serviceName(n)
 		k.Name = k.Id
-	case "as":
-		k.Name = as[n]
-		k.Detail = "AS" + text
-		if n == 0 {
-			k.Name, k.Detail = "No AS number", ""
-		} else if k.Name == "" {
-			k.Name, k.Detail = "AS"+text, ""
-		}
 	case "hour":
 		k.Name = time.Date(2000, 1, 1, int(n), 0, 0, 0, time.UTC).Format("15:04")
 	case "weekday":
@@ -191,7 +199,6 @@ func (ix *index) key(field, text string, hosts map[netip.Addr]string, as map[uin
 			k.Slot = int64(c.Slot)
 		}
 	}
-	return k
 }
 
 func address(text string) netip.Addr {

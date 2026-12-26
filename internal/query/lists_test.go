@@ -14,6 +14,14 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+// sortedBy gives what a list is sorted by, so that it never goes down.
+var sortedBy = map[apitypes.FlowQueryOrder]func(apitypes.FlowRecord) int64{
+	"newest":  func(r apitypes.FlowRecord) int64 { return -r.Start.UnixMilli() },
+	"oldest":  func(r apitypes.FlowRecord) int64 { return r.Start.UnixMilli() },
+	"largest": func(r apitypes.FlowRecord) int64 { return -r.Bytes },
+	"longest": func(r apitypes.FlowRecord) int64 { return -r.End.Sub(r.Start).Milliseconds() },
+}
+
 // TestFlowPages reads all records page by page, in each order. Every one is there once, also records that are alike.
 func TestFlowPages(t *testing.T) {
 	p, s := database(t), settings()
@@ -35,12 +43,7 @@ func TestFlowPages(t *testing.T) {
 				want++
 			}
 		}
-		for order, value := range map[apitypes.FlowQueryOrder]func(apitypes.FlowRecord) int64{
-			"newest":  func(r apitypes.FlowRecord) int64 { return -r.Start.UnixMilli() },
-			"oldest":  func(r apitypes.FlowRecord) int64 { return r.Start.UnixMilli() },
-			"largest": func(r apitypes.FlowRecord) int64 { return -r.Bytes },
-			"longest": func(r apitypes.FlowRecord) int64 { return -r.End.Sub(r.Start).Milliseconds() },
-		} {
+		for order, value := range sortedBy {
 			t.Run(string(view)+" "+string(order), func(t *testing.T) {
 				got, last, cursor := 0, int64(-1<<62), ""
 				for page := 0; page == 0 || cursor != ""; page++ {
@@ -49,11 +52,11 @@ func TestFlowPages(t *testing.T) {
 						t.Fatal(err)
 					}
 					for _, r := range a.Items {
-						if v := value(r); v < last {
+						v := value(r)
+						if v < last {
 							t.Fatalf("%d after %d", v, last)
-						} else {
-							last = v
 						}
+						last = v
 						if r.WhyMark == "" || r.Router.Name == "" || r.Src.Site.Name == "" {
 							t.Fatalf("%+v lacks a name", r)
 						}
@@ -70,13 +73,8 @@ func TestFlowPages(t *testing.T) {
 		}
 	}
 	big, err := q.Flows(t.Context(), operator, model.FlowQuery{View: "counted", Limit: 1000, Time: when, Search: ">1GB"})
-	if err != nil || len(big.Items) == 0 {
-		t.Fatal(len(big.Items), err)
-	}
-	for _, r := range big.Items {
-		if r.Bytes <= 1e9 {
-			t.Errorf("%d bytes are not over 1 GB", r.Bytes)
-		}
+	if err != nil || len(big.Items) == 0 || slices.ContainsFunc(big.Items, func(r apitypes.FlowRecord) bool { return r.Bytes <= 1e9 }) {
+		t.Errorf("over 1 GB: %d records, %v", len(big.Items), err)
 	}
 	if _, err := q.Flows(t.Context(), operator, model.FlowQuery{View: "counted", Cursor: "1.2'; DROP", Time: when}); problem(err).Code != "invalid" {
 		t.Errorf("a wrong cursor gives %v", err)
@@ -86,6 +84,30 @@ func TestFlowPages(t *testing.T) {
 func problem(err error) apitypes.Problem {
 	p, _ := err.(apitypes.Problem)
 	return p
+}
+
+type sums struct{ up, down uint64 }
+
+// upAndDown works out what each conversation holds in both directions, from its client.
+func upAndDown(list []talk, when model.TimeRange) map[string]*sums {
+	want := map[string]*sums{}
+	name := func(a, b host, p, q uint16) string { return fmt.Sprintf("%v %d %v %d ", a.addr, p, b.addr, q) }
+	for _, x := range list {
+		client := x
+		if x.started == model.ByDestination {
+			client.src, client.dst, client.sport, client.dport = x.dst, x.src, x.dport, x.sport
+		}
+		k := name(client.src, client.dst, client.sport, client.dport) + fmt.Sprint(x.proto)
+		if want[k] == nil {
+			want[k] = &sums{}
+		}
+		if n := x.within(when.From.UnixMilli(), when.To.UnixMilli()).Bytes; x.started == model.BySource {
+			want[k].up += n
+		} else {
+			want[k].down += n
+		}
+	}
+	return want
 }
 
 // TestConversations joins both directions, and finds the direction that the question did not see.
@@ -101,24 +123,7 @@ func TestConversations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	type sums struct{ up, down uint64 }
-	want := map[string]*sums{}
-	name := func(a, b host, p, q uint16) string { return fmt.Sprintf("%v %d %v %d ", a.addr, p, b.addr, q) }
-	for _, x := range append(slices.Clone(list), alone) {
-		client := x
-		if x.started == model.ByDestination {
-			client.src, client.dst, client.sport, client.dport = x.dst, x.src, x.dport, x.sport
-		}
-		k := name(client.src, client.dst, client.sport, client.dport) + fmt.Sprint(x.proto)
-		if want[k] == nil {
-			want[k] = &sums{}
-		}
-		if n := x.within(in.Time.From.UnixMilli(), in.Time.To.UnixMilli()).Bytes; x.started == model.BySource {
-			want[k].up += n
-		} else {
-			want[k].down += n
-		}
-	}
+	want := upAndDown(append(slices.Clone(list), alone), in.Time)
 	for i, c := range page.Items {
 		// Every conversation begins at a client: near for a field site, and where both ends rank the same.
 		k := fmt.Sprintf("%s %d %s %d %d", c.Near.Address, c.Near.Port, c.Far.Address, c.Far.Port, c.Protocol)
