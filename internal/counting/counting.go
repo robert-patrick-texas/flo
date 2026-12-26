@@ -26,7 +26,7 @@ type period struct {
 	is       *model.Interface
 }
 
-// link says what kinds of interface have an address. A link-local address can be on several of one router.
+// link says what kinds of interface have an address.
 type link uint8
 
 const (
@@ -130,19 +130,19 @@ func (c *Rules) Mark(r *model.Record, role model.Role, src model.Scope) model.Ma
 // peerCounts is the peer router rule: the next hop is another accepted router of the site, on an interface where that
 // router counts what arrives. So it, and not this one, counts the packet.
 //
-// The same link-local address can be on two kinds of interface of the peer. The next hop is on the link that the
-// record leaves by, and both ends of a link have one kind, so the interface that it leaves by decides then.
+// A link-local address means something only on the link that the record leaves by: the provider's router on the WAN can have the
+// one that the peer has on the LAN. Any other address can be on two kinds of interface, too. Both ends of a link have one
+// kind, so the interface that the record leaves by decides then.
 func (c *Rules) peerCounts(r *model.Record) bool {
 	own := c.routers[r.Router]
 	if own == nil || !r.NextHop.IsValid() {
 		return false
 	}
-	switch own.peers[r.NextHop.Unmap()] {
-	case entryLink:
+	next := r.NextHop.Unmap()
+	link := own.peers[next]
+	if link == entryLink && !next.IsLinkLocalUnicast() {
 		return true
-	case entryLink | otherLink:
-		out := c.Interface(r.Router, r.OutIf, sent(r))
-		return out != nil && meets(out.Role)
 	}
-	return false
+	out := c.Interface(r.Router, r.OutIf, sent(r))
+	return link&entryLink != 0 && out != nil && meets(out.Role)
 }
