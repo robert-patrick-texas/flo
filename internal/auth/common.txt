@@ -1,0 +1,8 @@
+password password1 password12 password123 password1234 passw0rd p@ssw0rd p@ssword pa$$word
+12345678 123456789 1234567890 11111111 00000000 87654321 abcd1234 abc12345 1q2w3e4r 1q2w3e4r5t 1qaz2wsx
+qwerty12 qwerty123 qwertyui qwertyuiop asdfghjkl zxcvbnm1 iloveyou sunshine princess football baseball
+superman trustno1 letmein1 welcome1 welcome123 whatever starwars computer internet changeme changeme1
+changeme123 administrator administrator1 admin123 admin1234 administrator123 network123 cisco123 ciscocisco
+default123 secret123 secretsecret monitoring monitoring123 letmeinletmein correcthorsebatterystaple
+correct-horse-battery-staple thisisapassword thisismypassword mypassword123456 passwordpassword1
+welcomewelcome1 changemechangeme iloveyouiloveyou administratoradmin password12345678 qwertyqwerty123
