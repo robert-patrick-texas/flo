@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** A ranking. The length of the whole bar is the figure beside it: solid is inbound, striped is outbound. */
-	import { amount, both, words, type Measure } from '../format.ts';
+	import { amount, both, words, type Measure, type Value } from '../format.ts';
 	import Open from './Open.svelte';
 	import { fill, type Ranked } from './series.ts';
 	import SmallLine from './SmallLine.svelte';
@@ -29,8 +29,11 @@
 		href
 	}: Props = $props();
 	const top = $derived(Math.max(1e-9, ...rows.map(both)));
+	/** One direction is known and the other is not: the figure says which one it is. */
+	const only = (r: Ranked): string =>
+		r.in === null ? (r.out == null ? '' : 'out only') : r.out === null ? 'in only' : '';
 	const color = (r: Ranked): string => (r.slot === undefined ? 'var(--flow-in)' : fill(r.slot));
-	const wide = $derived((v: number | null) => `${((v ?? 0) / top) * 100}%`);
+	const wide = $derived((v: Value) => `${((v ?? 0) / top) * 100}%`);
 </script>
 
 {#snippet inside(r: Ranked)}
@@ -39,15 +42,17 @@
 			></i>{/if}{r.name}{#if r.detail}&nbsp;<small>{r.detail}</small>{/if}
 	</span>
 	<span class="bars" style:--c={color(r)}>
-		<i style:width={wide(r.in)}></i>{#if !single && r.out !== null}<i
+		<i style:width={wide(r.in)}></i>{#if !single && r.out != null}<i
 				class="stripe"
 				style:width={wide(r.out)}
 			></i>{/if}
 	</span>
 	{#if r.trend}<span class="trend"><SmallLine values={r.trend} /></span>{/if}
 	<span class="figure">
-		{#if r.in === null && r.out === null}<small class="none">no data</small>{:else}{const a =
-				$derived(amount(both(r), measure))}{a.n}{#if a.u !== ''}<small>&nbsp;{a.u}</small>{/if}{/if}
+		{#if r.in == null && r.out == null}<small class="none">no data</small>{:else}{const a =
+				$derived(amount(both(r), measure))}{a.n}{#if a.u !== ''}<small>
+					&nbsp;{a.u}
+				</small>{/if}{#if only(r)}<small>&nbsp;{only(r)}</small>{/if}{/if}
 	</span>
 {/snippet}
 

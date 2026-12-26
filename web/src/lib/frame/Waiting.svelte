@@ -1,6 +1,12 @@
 <script lang="ts">
 	/** Gray bars where the rows will be. After two seconds it says what takes so long. */
-	let { height, rows = 6 }: { height?: number | undefined; rows?: number } = $props();
+	interface Props {
+		height?: number | undefined;
+		rows?: number;
+		/** "14 days of records" */
+		reading?: string;
+	}
+	let { height, rows = 6, reading = 'the records' }: Props = $props();
 	const LATE = 2000;
 	let late = $state(false);
 	$effect(() => {
@@ -13,7 +19,7 @@
 	<span class="sr-only">Loading</span>
 	{#each Array.from({ length: rows }, (_, i) => i) as i (i)}<i style:width="{92 - ((i * 37) % 60)}%"
 		></i>{/each}
-	{#if late}<p>Still reading the records</p>{/if}
+	{#if late}<p>Still reading {reading}</p>{/if}
 </div>
 
 <style>

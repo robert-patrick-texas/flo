@@ -1,5 +1,16 @@
 import { expect, test } from 'vitest';
-import { amount, axis, covered, percent, plural, signed, step, sum, words } from './format.ts';
+import {
+	amount,
+	axis,
+	covered,
+	percent,
+	plural,
+	signed,
+	step,
+	sum,
+	whole,
+	words
+} from './format.ts';
 
 test('a rate has three figures and a unit', () => {
 	expect(words(6.56e9)).toBe('6.56 Gbps');
@@ -53,4 +64,10 @@ test('an axis has round lines', () => {
 	expect(step(0, 4)).toBe(1);
 	expect(axis(19e9, 'bits_per_second')).toEqual({ unit: 'Gbps', per: 1e9 });
 	expect(axis(400, 'bits_per_second')).toEqual({ unit: 'bps', per: 1 });
+});
+
+test('in and out are only added when both are known, or when only one was asked for', () => {
+	expect(whole({ in: 3, out: 4 })).toBe(7);
+	expect(whole({ in: 3, out: null })).toBeNull();
+	expect(whole({ in: 3, out: undefined })).toBe(3);
 });

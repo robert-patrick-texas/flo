@@ -15,6 +15,7 @@
 	import NumbersTable from '../table/NumbersTable.svelte';
 	import Icon from './Icon.svelte';
 	import PanelMenu from './PanelMenu.svelte';
+	import { recordsOf } from './periods.ts';
 	import Said from './Said.svelte';
 	import { nothing, troubleOf } from './states.ts';
 	import Waiting from './Waiting.svelte';
@@ -109,7 +110,7 @@
 	{#if ask.error}
 		<Said trouble={troubleOf(ask.error)} {height} again={() => void ask.refetch()} />
 	{:else if ask.data === undefined}
-		<Waiting {height} />
+		<Waiting {height} reading={recordsOf(question?.time)} />
 	{:else if blank}
 		<Said nothing={nothing(focus.terms)} {height} />
 	{:else}

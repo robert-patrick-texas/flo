@@ -30,9 +30,9 @@ test('partial names the router and the time', () => {
 
 test('a change is sure only when both periods are complete', () => {
 	expect(unsure(info('complete'), info('complete'))).toBeUndefined();
-	expect(unsure(info('complete'), info('incomplete'))).toBe('the period before is not complete.');
+	expect(unsure(info('complete'), info('incomplete'))).toBe('the period before is 90.0% covered.');
 	expect(unsure(info('none'), info('incomplete'))).toBe(
-		'this period and the period before are not complete.'
+		'this period has no data, and the period before is 90.0% covered.'
 	);
 });
 

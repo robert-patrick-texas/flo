@@ -1,5 +1,5 @@
 /** From an answer of the API to what the charts draw. A point without data stays null all the way. */
-import { both, sum, type Measure, type Value } from '../format.ts';
+import { sum, whole, type Measure, type Value } from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
 
@@ -109,9 +109,10 @@ export interface Ranked {
 	name: string;
 	detail?: string;
 	slot?: number;
-	in: number | null;
-	out: number | null;
-	before?: { in: number | null; out: number | null };
+	/** null: no data. undefined: this direction was not asked for. */
+	in: Value;
+	out: Value;
+	before?: { in: Value; out: Value };
 	trend?: Values;
 }
 
@@ -125,7 +126,7 @@ export function ranked(answer: Answer, column = 0): Ranked[] {
 		if (key.detail) known.detail = key.detail;
 		if (isApp) known.slot = slotOf(key);
 		if (row.trend) known.trend = row.trend;
-		if (answer.before) known.before = { in: row.before_in ?? null, out: row.before_out ?? null };
+		if (answer.before) known.before = { in: row.before_in, out: row.before_out };
 		return [known];
 	});
 }
@@ -137,9 +138,6 @@ export interface Grid {
 	value: (number | null)[][];
 }
 
-const total = (row: { in: Value; out: Value }): number | null =>
-	row.in == null && row.out == null ? null : both(row);
-
 /** The two columns of a cross as a table, the largest first. Applications keep the order of the stack. */
 export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
 	const rows = new Map<string, Key>();
@@ -150,7 +148,7 @@ export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
 		const r = row.key[rowAt];
 		const c = row.key[colAt];
 		if (!r || !c) continue;
-		const v = total(row);
+		const v = whole(row);
 		rows.set(idOf(r), r);
 		cols.set(idOf(c), c);
 		const at = idOf(r) + '\n' + idOf(c);

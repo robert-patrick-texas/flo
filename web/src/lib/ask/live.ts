@@ -1,6 +1,6 @@
 /** Listens to GET /live. An event only says that something is new: what is on the page is then asked again. */
 import type { QueryClient } from '@tanstack/svelte-query';
-import { moves } from './ask.ts';
+import { due } from './ask.ts';
 
 const AGAIN = 30_000;
 
@@ -8,16 +8,23 @@ const AGAIN = 30_000;
 export function listen(client: QueryClient): () => void {
 	let source: EventSource | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	let missed = false;
+	/** The end of the newest data. */
+	let newest = 0;
 
+	/** A page that nobody looks at asks nothing. It catches up when it is shown. */
 	function fresh(): void {
-		// A page that nobody looks at asks nothing. It catches up when it is shown.
-		missed = document.hidden;
-		if (!missed) void client.invalidateQueries({ predicate: (q) => moves(q.queryKey) });
+		if (newest === 0 || document.hidden) return;
+		void client.invalidateQueries({ predicate: (q) => due(q.queryKey, q.state.data, newest) });
+	}
+	function heard(e: MessageEvent<string>): void {
+		const at = Date.parse((JSON.parse(e.data) as { newest?: string }).newest ?? '');
+		if (Number.isNaN(at)) return;
+		newest = at;
+		fresh();
 	}
 	function open(): void {
 		source = new EventSource('/api/v1/live');
-		source.addEventListener('newest', fresh);
+		source.addEventListener('newest', heard);
 		source.addEventListener('alerts', () => {
 			void client.invalidateQueries({ queryKey: ['status'] });
 			void client.invalidateQueries({ queryKey: ['alerts'] });
@@ -34,14 +41,11 @@ export function listen(client: QueryClient): () => void {
 			timer = setTimeout(open, AGAIN);
 		};
 	}
-	const shown = (): void => {
-		if (!document.hidden && missed) fresh();
-	};
-	document.addEventListener('visibilitychange', shown);
+	document.addEventListener('visibilitychange', fresh);
 	open();
 	return () => {
 		clearTimeout(timer);
 		source?.close();
-		document.removeEventListener('visibilitychange', shown);
+		document.removeEventListener('visibilitychange', fresh);
 	};
 }

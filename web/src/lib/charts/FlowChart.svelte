@@ -77,6 +77,9 @@
 		live || width < 520 || n === 0 ? null : peakSpot(series, all, { x, x0, x1, size })
 	);
 
+	/** After a zoom the points are others. */
+	$effect(() => void (at !== null && at >= n && (at = null)));
+
 	const near = (e: PointerEvent): number => {
 		const box = (e.currentTarget as Element).getBoundingClientRect();
 		const i = Math.round(((e.clientX - box.left - x0) / (x1 - x0)) * (n - 1));
@@ -253,16 +256,17 @@
 	.tickmark {
 		stroke: var(--chart-axis);
 	}
-	.tick {
+	/* The words of FlowSide.svelte too. */
+	.plot :global(.tick) {
 		fill: var(--ink-muted);
 		font-size: calc(11.5px * var(--s));
 		font-variant-numeric: tabular-nums;
 	}
-	.tick.strong {
+	.plot .tick.strong {
 		fill: var(--ink-secondary);
 		font-weight: 600;
 	}
-	.side {
+	.plot :global(.side) {
 		fill: var(--ink-secondary);
 		font-size: calc(12px * var(--s));
 		font-weight: 600;
@@ -276,8 +280,7 @@
 		stroke: var(--ink-muted);
 		stroke-width: 1.6px;
 	}
-	.cursor,
-	.drag {
+	:is(.cursor, .drag, .dot) {
 		pointer-events: none;
 	}
 	.cursor {
@@ -292,6 +295,5 @@
 		fill: var(--ink);
 		stroke: var(--surface);
 		stroke-width: calc(2px * var(--s));
-		pointer-events: none;
 	}
 </style>

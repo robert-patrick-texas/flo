@@ -89,3 +89,9 @@ test('boxes that touch', () => {
 	expect(meet(box, { x0: 9, x1: 20, y0: 9, y1: 20 })).toBe(true);
 	expect(meet(box, { x0: 10, x1: 20, y0: 0, y1: 10 })).toBe(false);
 });
+
+test('both halves of a mirrored chart have one unit, and two charts have their own', () => {
+	const large = [band('a', [1.6e9, 1.6e9], [6e8, 6e8])];
+	expect(sides(large, 2, 'both', false, 0, 100, 5).map((s) => s.most)).toEqual([1.6e9, 1.6e9]);
+	expect(sides(large, 2, 'both', true, 0, 100, 5).map((s) => s.most)).toEqual([1.6e9, 6e8]);
+});

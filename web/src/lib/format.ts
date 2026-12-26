@@ -91,5 +91,9 @@ export function axis(max: number, measure: Measure): { unit: string; per: number
 export const sum = (values: readonly Value[]): number | null =>
 	values.reduce<number | null>((a, v) => (a === null || v == null ? null : a + v), 0);
 
-/** In and out together, where at least one is known. Only for the order and the length of a bar. */
+/** In and out together: null when one of them has no data. undefined is a direction that nobody asked for. */
+export const whole = (row: { in: Value; out: Value }): number | null =>
+	row.in === null || row.out === null ? null : both(row);
+
+/** What is known of in and out. Only for the order and the length of a bar: a figure says which part it is. */
 export const both = (row: { in: Value; out: Value }): number => (row.in ?? 0) + (row.out ?? 0);

@@ -1,5 +1,6 @@
 /** The usual periods, and what a period is called. */
 import type { TimeRange } from '../state/terms.ts';
+import { length } from '../time.ts';
 
 export const PERIODS: readonly { name: string; time: TimeRange }[] = [
 	{ name: 'Last 15 minutes', time: { last: '15m' } },
@@ -21,4 +22,14 @@ export function periodName(t: TimeRange): string {
 	);
 	if (known) return known.name;
 	return t.last ? `Last ${t.last.slice(0, -1)} ${UNIT[t.last.slice(-1)] ?? ''}` : 'Exact period';
+}
+
+/** What a slow question reads: "7 days of records", "the records of today and yesterday". */
+export function recordsOf(t: TimeRange | undefined): string {
+	if (t?.preset) return `the records of ${periodName(t).toLowerCase()}`;
+	if (t?.last === '1h') return 'the records of the last hour';
+	if (t?.last) return `${t.last.slice(0, -1)} ${UNIT[t.last.slice(-1)] ?? ''} of records`;
+	if (t?.from && t.to)
+		return `${length((Date.parse(t.to) - Date.parse(t.from)) / 1000)} of records`;
+	return 'the records';
 }

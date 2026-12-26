@@ -24,8 +24,10 @@
 	let draft = $state<Part | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const now = $derived(draft ?? part);
+	/** A new answer for the same period does not end a drag. */
+	const place = $derived(`${part.from}/${part.to}`);
 	$effect(() => {
-		void part;
+		void place;
 		draft = null;
 	});
 	$effect(() => () => clearTimeout(timer));

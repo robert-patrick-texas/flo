@@ -9,7 +9,9 @@ test('loading keeps the size, and says after two seconds what takes so long', as
 	const chart = page.getByRole('region', { name: panel });
 	await expect(chart).toHaveAttribute('aria-busy', 'true');
 	const before = await chart.boundingBox();
-	await expect(chart.getByText('Still reading the records')).toBeVisible({ timeout: 4000 });
+	await expect(chart.getByText('Still reading the records of today and yesterday')).toBeVisible({
+		timeout: 4000
+	});
 	await accessible(page);
 	await expect(page.getByRole('slider', { name: panel })).toBeVisible({ timeout: 8000 });
 	const after = await chart.boundingBox();
@@ -37,7 +39,7 @@ test('partial shows the gap, names the router, and never draws a zero', async ({
 	const path = await chart.locator('path.band').first().getAttribute('d');
 	expect(path?.match(/M/g)).toHaveLength(2);
 	await expect(page.getByRole('region', { name: 'What changed' })).toContainText(
-		'Not sure: this period is not complete.'
+		'Not sure: this period is 90.0% covered.'
 	);
 	await accessible(page);
 	// In the gap the readout has no number.

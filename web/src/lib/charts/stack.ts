@@ -25,6 +25,8 @@ export interface Side {
 	zero: number;
 	per: number;
 	max: number;
+	/** The largest value on the same scale: both halves of a mirrored chart have one unit. */
+	most: number;
 	tick: number;
 	edges: Edge[];
 	runs: Run[];
@@ -79,7 +81,7 @@ function side(
 	bands: readonly Band[],
 	dir: Dir,
 	n: number
-): Omit<Side, 'up' | 'top' | 'bottom' | 'zero' | 'per' | 'tick'> {
+): Omit<Side, 'up' | 'top' | 'bottom' | 'zero' | 'per' | 'tick' | 'most'> {
 	const all = bands.map((b) => valuesOf(b, dir));
 	const e = edges(all, n);
 	const r = runs(all, n);
@@ -109,9 +111,10 @@ export function sides(
 		const per = height / (a + b);
 		const zero = top + a * per;
 		const tick = step(a + b, lines);
+		const most = Math.max(up.max, down.max);
 		return [
-			{ ...up, up: true, top, bottom: zero, zero, per, tick },
-			{ ...down, up: false, top: zero, bottom, zero, per, tick }
+			{ ...up, up: true, top, bottom: zero, zero, per, tick, most },
+			{ ...down, up: false, top: zero, bottom, zero, per, tick, most }
 		];
 	}
 	const dirs: Dir[] = mode === 'both' ? ['in', 'out'] : [mode === 'total' ? 'sum' : mode];
@@ -129,6 +132,7 @@ export function sides(
 			bottom: from + each,
 			zero: up ? from + each : from,
 			per: each / room,
+			most: s.max,
 			tick: step(room, lines / dirs.length)
 		};
 	});

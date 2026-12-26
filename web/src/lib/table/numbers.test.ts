@@ -31,7 +31,7 @@ test('a ranking as numbers: no data is never 0, and what was cut stands last', (
 			'In, before, bits per second',
 			'Out, before, bits per second'
 		],
-		['S01', 'Georgia', 5e6, null, 5e6, 4e6, 0],
+		['S01', 'Georgia', 5e6, null, null, 4e6, 0],
 		['S02', '', null, null, null, null, null],
 		['82 more', '', 1e6, 2e6, 3e6, null, null]
 	]);
@@ -51,4 +51,13 @@ test('a cross keeps its columns', () => {
 		'Other end'
 	);
 	expect(toCells(n)[1]).toEqual(['DC1', 1, null]);
+});
+
+test('a direction that nobody asked for has no column', () => {
+	const row = { key: [{ id: '101', name: 'S01' }], in: 5, out: undefined };
+	const n = ofRanking(
+		{ ...answer, rows: [row], rest: { count: 0, row }, before: undefined } as never,
+		'Site'
+	);
+	expect(n.columns.map((c) => c.name)).toEqual(['Site', 'In']);
 });

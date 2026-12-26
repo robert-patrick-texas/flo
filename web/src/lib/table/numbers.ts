@@ -1,8 +1,8 @@
 /** The numbers behind a chart, as rows. One form for the table on the page, the CSV file and the screen reader. */
 import type { Schema } from '../api/client.ts';
-import { both, words, type Measure } from '../format.ts';
+import { whole, words, type Measure } from '../format.ts';
 import { linkOf } from '../links.ts';
-import { ranked, type Grid, type Series } from '../charts/series.ts';
+import { ranked, type Grid, type Ranked, type Series } from '../charts/series.ts';
 import { valuesOf } from '../charts/stack.ts';
 import type { Cell } from '../csv.ts';
 import { when } from '../time.ts';
@@ -44,56 +44,48 @@ export function toCells(n: Numbers): Cell[][] {
 	return [head, ...n.rows.map((r) => r.cells)];
 }
 
-/** A ranking: name, detail, in, out, both, and the period before where it was asked for. */
+/** A ranking: name, detail, in, out and both, and the period before where it was asked for. */
 export function ofRanking(answer: Answer, name: string): Numbers {
-	const rows = ranked(answer);
-	const { measure } = answer;
-	const before = rows.some((r) => r.before);
-	const detail = rows.some((r) => r.detail);
+	const { measure, rest } = answer;
+	const rows: Ranked[] = ranked(answer);
 	const field = answer.columns[0] ?? '';
-	const known = (r: { in: number | null; out: number | null }): number | null =>
-		r.in === null && r.out === null ? null : both(r);
-	const list =
-		answer.rest.count > 0
-			? [
-					...rows,
-					{
-						id: '',
-						name: `${answer.rest.count} more`,
-						in: answer.rest.row.in,
-						out: answer.rest.row.out
-					}
-				]
-			: rows;
+	if (rest.count > 0)
+		rows.push({ id: '', name: `${rest.count} more`, in: rest.row.in, out: rest.row.out });
+	const columns: { name: string; value: (r: Ranked) => Cell; number: boolean; have: boolean }[] = [
+		{ name, value: (r) => r.name, number: false, have: true },
+		{
+			name: 'Detail',
+			value: (r) => r.detail ?? '',
+			number: false,
+			have: rows.some((r) => r.detail)
+		},
+		{ name: 'In', value: (r) => r.in, number: true, have: rows.some((r) => r.in !== undefined) },
+		{ name: 'Out', value: (r) => r.out, number: true, have: rows.some((r) => r.out !== undefined) },
+		{
+			name: 'Both',
+			value: whole,
+			number: true,
+			have: rows.some((r) => r.in !== undefined && r.out !== undefined)
+		},
+		{
+			name: 'In, before',
+			value: (r) => r.before?.in,
+			number: true,
+			have: rows.some((r) => r.before?.in !== undefined)
+		},
+		{
+			name: 'Out, before',
+			value: (r) => r.before?.out,
+			number: true,
+			have: rows.some((r) => r.before?.out !== undefined)
+		}
+	];
+	const shown = columns.filter((c) => c.have);
 	return {
-		columns: [
-			{ name },
-			...(detail ? [{ name: 'Detail' }] : []),
-			{ name: 'In', measure },
-			{ name: 'Out', measure },
-			{ name: 'Both', measure },
-			...(before
-				? [
-						{ name: 'In, before', measure },
-						{ name: 'Out, before', measure }
-					]
-				: [])
-		],
-		rows: list.map((r) => ({
+		columns: shown.map((c) => ({ name: c.name, ...(c.number ? { measure } : {}) })),
+		rows: rows.map((r) => ({
 			href: linkOf(field, r.id),
-			cells: [
-				r.name,
-				...(detail ? [('detail' in r ? r.detail : '') ?? ''] : []),
-				r.in,
-				r.out,
-				known(r),
-				...(before
-					? [
-							('before' in r ? r.before?.in : null) ?? null,
-							('before' in r ? r.before?.out : null) ?? null
-						]
-					: [])
-			]
+			cells: shown.map((c) => c.value(r) ?? null)
 		}))
 	};
 }

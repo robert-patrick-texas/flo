@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** What changed: less to the left, more to the right, the largest change first. */
-	import { both, percent, signed, type Measure } from '../format.ts';
+	import { percent, signed, whole, words, type Measure } from '../format.ts';
 	import Open from './Open.svelte';
 	import { fill, type Ranked } from './series.ts';
 
@@ -29,9 +29,8 @@
 
 	/** null: one of the two is not known, so nobody can say how much it changed. */
 	function change(r: Ranked): number | null {
-		const b = r.before;
-		if (!b || r.in === null || r.out === null || b.in === null || b.out === null) return null;
-		return both(r) - both(b);
+		const [now, was] = [whole(r), r.before ? whole(r.before) : null];
+		return now === null || was === null ? null : now - was;
 	}
 	const list = $derived(
 		rows
@@ -41,7 +40,7 @@
 	);
 	const top = $derived(Math.max(1e-9, ...list.map((x) => Math.abs(x.d ?? 0))));
 	function share(r: Ranked, d: number): string {
-		const was = both(r.before ?? { in: 0, out: 0 });
+		const was = (r.before && whole(r.before)) ?? 0;
 		if (d === 0) return 'no change';
 		return was === 0 ? 'new' : `${d < 0 ? '↓' : '↑'} ${percent(Math.abs(d) / was)}`;
 	}
@@ -56,6 +55,10 @@
 				this={onpick ? 'button' : 'div'}
 				role={onpick ? undefined : 'group'}
 				class={['row', { off: picked.length > 0 && !picked.includes(r.id) }]}
+				title="{words(whole(r.before ?? { in: null, out: null }), measure)} before, {words(
+					whole(r),
+					measure
+				)} now"
 				aria-pressed={onpick ? picked.includes(r.id) : undefined}
 				onclick={(e: MouseEvent) => onpick?.(r.id, r.name, e.shiftKey || e.ctrlKey || e.metaKey)}
 			>

@@ -29,7 +29,7 @@
 	const ENOUGH = 0.95;
 	const HEADS = { in: '↑ Inbound', out: '↓ Outbound', sum: 'In and out' };
 	const n = $derived(series.n);
-	const unit = $derived(axis(side.max, series.measure));
+	const unit = $derived(axis(side.most, series.measure));
 	const half = $derived((x1 - x0) / Math.max(1, n - 1) / 2);
 	const wide = $derived((a: number, b: number) => {
 		const left = Math.max(x0, x(a) - half * 2);
@@ -117,21 +117,6 @@
 	.zero {
 		stroke: var(--ink);
 		stroke-width: calc(1px * var(--s));
-	}
-	.tick {
-		fill: var(--ink-muted);
-		font-size: calc(11.5px * var(--s));
-		font-variant-numeric: tabular-nums;
-	}
-	.side {
-		fill: var(--ink-secondary);
-		font-size: calc(12px * var(--s));
-		font-weight: 600;
-		paint-order: stroke;
-		stroke: var(--surface);
-		stroke-width: 4px;
-		stroke-linejoin: round;
-		pointer-events: none;
 	}
 	.band {
 		stroke: var(--surface);

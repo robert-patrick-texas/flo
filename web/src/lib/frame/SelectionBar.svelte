@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Search and pickers, direction and time, the slider, and the note that is always there. */
-	import { chart, moves, useAnswer } from '../ask/ask.ts';
+	import { chart, moves, SETTLED, useAnswer } from '../ask/ask.ts';
 	import { seriesOf } from '../charts/series.ts';
 	import TimeSlider from '../charts/TimeSlider.svelte';
 	import { covered } from '../format.ts';
@@ -28,8 +28,6 @@
 		['far', 'Started at the other end'],
 		['unknown', 'Not known who started']
 	];
-	/** The newest two minutes are never full (contract/query.md). */
-	const SETTLED = 120_000;
 	let open = $state(false);
 
 	/** The slider always shows both directions of the whole period, whatever part and direction the page shows. */
@@ -55,6 +53,13 @@
 	const move = (by: 'earlier' | 'later' | 'in' | 'out') => (): void => {
 		if (now && windows) focus.moved(by, now, windows);
 	};
+	/** The age grows while the page is open. The clock of the browser only measures how long that is. */
+	let clock = $state(Date.now());
+	$effect(() => {
+		const timer = setInterval(() => (clock = Date.now()), 10_000);
+		return () => clearInterval(timer);
+	});
+	const age = $derived((info?.age_seconds ?? 0) + Math.max(0, clock - part.dataUpdatedAt) / 1000);
 	const share = $derived(
 		info?.coverage.status === 'none' ? 'No data' : covered(info?.coverage.share)
 	);
@@ -122,7 +127,7 @@
 		<p class="note">
 			{#if info}
 				<span>{points(info.step ?? 60)}</span>
-				<span>{length(info.age_seconds)} old</span>
+				<span>{length(age)} old</span>
 				<a href={focus.href('/quality')}><i class={mark}></i>{share}</a>
 			{:else if part.error}<span>The age and the coverage are not known</span>{/if}
 		</p>

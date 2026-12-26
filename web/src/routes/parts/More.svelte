@@ -13,7 +13,7 @@
 	import Check from '#lib/forms/Check.svelte';
 	import Dialog from '#lib/forms/Dialog.svelte';
 	import Field from '#lib/forms/Field.svelte';
-	import { sum } from '#lib/format.ts';
+	import { whole } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { linkOf } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -33,9 +33,7 @@
 	const every = useAnswer(() =>
 		chart({ kind: 'ranking', group_by: ['near.site'], limit: 500 }, 'near.site')
 	);
-	const value = $derived(
-		new Map(every.data?.rows.map((r) => [r.key[0]?.id ?? '', sum([r.in, r.out])]))
-	);
+	const value = $derived(new Map(every.data?.rows.map((r) => [r.key[0]?.id ?? '', whole(r)])));
 	const near = useAnswer(() =>
 		chart({ kind: 'cross', group_by: ['near.region', 'app'], limit: 8 })
 	);
@@ -119,10 +117,10 @@
 				latitude: s.latitude,
 				value: value.get(String(s.id)) ?? null
 			}))}
-			picked={focus.picked('near.site')}
+			picked={focus.picked('site')}
 			{lines}
 			bind:zoom
-			onpick={(id, n, add) => focus.toggle('near.site', id, n, add)}
+			onpick={(id, n, add) => focus.toggle('site', id, n, add)}
 		/>
 	{/snippet}
 </Panel>
@@ -160,7 +158,7 @@
 		table={(a) => ofRanking(a, 'Other end')}
 	>
 		{#snippet children(a)}<Waffle
-				parts={ranked(a).map((r) => ({ id: r.id, name: r.name, value: sum([r.in, r.out]) }))}
+				parts={ranked(a).map((r) => ({ id: r.id, name: r.name, value: whole(r) }))}
 			/>{/snippet}
 	</Panel>
 	<Panel

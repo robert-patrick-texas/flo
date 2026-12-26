@@ -40,6 +40,26 @@ export function newClient(onSignedOut: () => void): QueryClient {
 	});
 }
 
+/**
+ * A question about one direction has an answer about one. The other is then undefined: it was not asked for, and that is
+ * something else than null, no data.
+ */
+export function onlyAsked(a: Answer, direction: Question['direction']): Answer {
+	if (!direction || direction === 'both') return a;
+	const gone =
+		direction === 'in'
+			? { out: undefined, points_out: undefined, before_out: undefined }
+			: { in: undefined, points_in: undefined, before_in: undefined };
+	const cut = (row: Schema['Row']): Schema['Row'] =>
+		({ ...row, ...gone }) as unknown as Schema['Row'];
+	return {
+		...a,
+		total: cut(a.total),
+		rows: a.rows.map(cut),
+		rest: { ...a.rest, row: cut(a.rest.row) }
+	};
+}
+
 type Part = Omit<Partial<Question>, 'selection' | 'search'> & Pick<Question, 'kind'>;
 
 /**
@@ -65,7 +85,7 @@ export const useAnswer = (question: () => Question | null) =>
 			enabled: body !== null,
 			queryFn: ({ signal }: { signal: AbortSignal }): Promise<Answer> =>
 				body
-					? answer(api.POST('/query', { body, signal }))
+					? answer(api.POST('/query', { body, signal })).then((a) => onlyAsked(a, body.direction))
 					: Promise.reject(new Error('no question'))
 		};
 	});
@@ -89,9 +109,28 @@ export const useStatus = () =>
 		(signal) => api.GET('/status', { signal })
 	);
 
-/** Whether an answer changes as time passes. */
+/** Whether an answer changes as time passes: some part of its key has a period that follows the clock. */
 export function moves(key: readonly unknown[]): boolean {
 	if (key[0] === 'status') return true;
-	const time = (key[1] as { time?: Schema['TimeRange'] } | null | undefined)?.time;
+	const time = key
+		.map((k) => (k as { time?: Schema['TimeRange'] } | null | undefined)?.time)
+		.find(Boolean);
 	return time !== undefined && !(time.from && time.to) && time.preset !== 'yesterday';
+}
+
+/** The newest two minutes are never full, so an answer ends before them (contract/query.md). */
+export const SETTLED = 120_000;
+/** An answer by the hour is asked again more often than that, so that its age stays small. */
+const OFTEN = 300;
+
+/**
+ * Whether new data gives an answer a new point. Data arrives every few seconds, and a page with twelve charts for 25 people
+ * would ask the database without a pause.
+ */
+export function due(key: readonly unknown[], data: unknown, newest: number): boolean {
+	if (!moves(key)) return false;
+	const info = (data as { info?: Schema['Info'] } | undefined)?.info;
+	if (!info) return true;
+	const step = Math.min(info.step ?? 60, OFTEN) * 1000;
+	return newest - SETTLED - Date.parse(info.to) >= step;
 }

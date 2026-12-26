@@ -1,5 +1,6 @@
 /** The words of the states of a page: what is wrong, and what to do next. */
 import { ApiProblem, type Schema } from '../api/client.ts';
+import { covered } from '../format.ts';
 import { clock, day, DAY } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
@@ -71,9 +72,17 @@ export function unsure(
 	before: Schema['Info'] | undefined
 ): string | undefined {
 	const parts = [
-		now && now.coverage.status !== 'complete' ? 'this period' : '',
-		before && before.coverage.status !== 'complete' ? 'the period before' : ''
-	].filter((p) => p !== '');
-	if (parts.length === 0) return undefined;
-	return `${parts.join(' and ')} ${parts.length > 1 ? 'are' : 'is'} not complete.`;
+		['this period', now],
+		['the period before', before]
+	].flatMap(([name, info]) => {
+		const c = (info as Schema['Info'] | undefined)?.coverage;
+		if (!c || c.status === 'complete') return [];
+		if (c.status === 'none') return [`${name as string} has no data`];
+		return [
+			c.share == null
+				? `the coverage of ${name as string} is not known`
+				: `${name as string} is ${covered(c.share)}`
+		];
+	});
+	return parts.length > 0 ? parts.join(', and ') + '.' : undefined;
 }

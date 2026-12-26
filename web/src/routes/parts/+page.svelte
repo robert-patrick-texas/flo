@@ -77,9 +77,11 @@
 						{lead.name}
 					</mark>{/if}
 			</h1>
-			<p class="lead">
-				{words(apps.data?.total.in)} in and {words(apps.data?.total.out)} out on average.
-			</p>
+			{#if apps.data}
+				<p class="lead">
+					{words(apps.data.total.in)} in and {words(apps.data.total.out)} out on average.
+				</p>
+			{/if}
 		</div>
 		{#if starters.data}
 			<Started
@@ -162,8 +164,8 @@
 				<RankBars
 					rows={ranked(a)}
 					rest="{a.rest.count} more, {words((a.rest.row.in ?? 0) + (a.rest.row.out ?? 0))}"
-					picked={focus.picked('near.site')}
-					onpick={pick('near.site')}
+					picked={focus.picked('site')}
+					onpick={pick('site')}
 					href={(id) => linkOf('site', id)}
 				/>
 			{/snippet}

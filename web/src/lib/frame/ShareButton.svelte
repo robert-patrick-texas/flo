@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Makes a short link to what is on the page. The server keeps the selection, so no address stands in the link. */
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { answer, api } from '../api/client.ts';
 	import { copyText } from '../copy.ts';
 	import { focus } from '../state/focus.svelte.ts';
@@ -16,7 +17,9 @@
 	let field = $state<HTMLInputElement>();
 
 	$effect(() => {
-		if (open) void make(fixed);
+		const isFixed = fixed;
+		// One link for each opening: a page that moves on makes no more of them.
+		if (open) untrack(() => void make(isFixed));
 	});
 	async function make(isFixed: boolean): Promise<void> {
 		link = bad = '';

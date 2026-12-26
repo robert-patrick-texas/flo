@@ -125,6 +125,10 @@ test('direction, starter and period stand in the address, and Total adds up', as
 	await page.getByRole('button', { name: 'Total', exact: true }).click();
 	await expect(values).toContainText('In and out');
 	await expect(values).not.toContainText('↓ Out');
+	await page.getByRole('button', { name: 'Inbound', exact: true }).click();
+	await expect(values).not.toContainText('no data');
+	await expect(page.getByRole('region', { name: 'Busiest sites' })).not.toContainText('only');
+	await page.getByRole('button', { name: 'Total', exact: true }).click();
 	await page.getByRole('button', { name: 'Started by anyone' }).click();
 	await page.getByRole('button', { name: 'Started here' }).click();
 	await page.getByRole('button', { name: 'Today and yesterday' }).click();
