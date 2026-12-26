@@ -12,15 +12,8 @@ import (
 
 // TestHistory fills two days and asks every table for the totals of the truth.
 func TestHistory(t *testing.T) {
-	pool := testdb.ClickHouse(t)
-	s := load(t, "history")
-	s.Network.Sites, s.Network.SiteList = 0, []int{1, 2, 3, 5, 10, 99}
-	s.Traffic.RecordsPerSecond = 40
-	r := &Run{Scenario: s}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	h := &History{Pool: pool, Run: r, Days: 2, Records: 20_000_000, To: time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC)}
+	h := twoDays(t)
+	pool, r := h.Pool, h.Run
 	want, err := h.Fill(t.Context(), func(line string) { t.Log(line) })
 	if err != nil {
 		t.Fatal(err)
@@ -83,4 +76,17 @@ func oneMinute(t *testing.T, want *model.Truth, ask func(string) uint64) {
 	if d := max(got, m.Amount.Bytes) - min(got, m.Amount.Bytes); d > m.Amount.Bytes/1000 {
 		t.Errorf("the minute %s has %d bytes, and the truth is %d", m.Time, got, m.Amount.Bytes)
 	}
+}
+
+func twoDays(t *testing.T) *History {
+	t.Helper()
+	pool := testdb.ClickHouse(t)
+	s := load(t, "history")
+	s.Network.Sites, s.Network.SiteList = 0, []int{1, 2, 3, 5, 10, 99}
+	s.Traffic.RecordsPerSecond = 40
+	r := &Run{Scenario: s}
+	if err := r.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	return &History{Pool: pool, Run: r, Days: 2, Records: 20_000_000, To: time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC)}
 }
