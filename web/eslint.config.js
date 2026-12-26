@@ -56,6 +56,8 @@ export default ts.config(
 		files: ['**/*.svelte', '**/*.svelte.ts'],
 		languageOptions: { parserOptions: { parser: ts.parser, extraFileExtensions: ['.svelte'] } }
 	},
+	// A test that finds nothing where it expects something should fail there.
+	{ files: ['**/*.test.ts'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
 	{ files: ['src/lib/charts/graph/**'], rules: { 'no-restricted-imports': 'off' } },
 	{
 		files: ['scripts/**', 'e2e/**', '*.config.*'],

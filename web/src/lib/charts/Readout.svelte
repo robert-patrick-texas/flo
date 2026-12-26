@@ -1,0 +1,183 @@
+<script lang="ts">
+	/** The key that is also the table: the average at rest, and one moment under the pointer. */
+	import { amount, isRate } from '../format.ts';
+	import { when } from '../time.ts';
+	import { adds, isOff } from './pick.ts';
+	import { fill, type Band, type Series } from './series.ts';
+	import { modeOf, valuesOf, type Dir, type Mode } from './stack.ts';
+
+	interface Props {
+		series: Series;
+		at?: number | null;
+		mode?: Mode;
+		picked?: readonly string[];
+		onpick?: (key: string, name: string, add: boolean) => void;
+	}
+	let { series, at = null, mode = 'both', picked = [], onpick }: Props = $props();
+
+	const HEADS: Record<Dir, string> = { in: '↑ In', out: '↓ Out', sum: 'In and out' };
+	const drawn = $derived(modeOf(series, mode));
+	const dirs = $derived<Dir[]>(
+		drawn === 'both' ? ['in', 'out'] : [drawn === 'total' ? 'sum' : drawn]
+	);
+	function value(b: Band, dir: Dir): number | null {
+		if (at !== null) return valuesOf(b, dir)[at] ?? null;
+		if (dir !== 'sum') return b.mean[dir];
+		return b.mean.in === null || b.mean.out === null ? null : b.mean.in + b.mean.out;
+	}
+	const can = (b: Band): boolean => onpick !== undefined && b.key !== 'other' && b.key !== 'total';
+</script>
+
+{#snippet number(v: number | null)}
+	{#if v === null}<span class="u">no data</span>{:else}{const a = $derived(
+			amount(v, series.measure)
+		)}<span class="n">{a.n}</span><span class="u">
+			<span aria-hidden="true">{a.u[0]}</span><span class="sr-only">{a.u}</span>
+		</span>{/if}
+{/snippet}
+
+{#snippet cells(b: Band)}
+	<span class="t">
+		{#if b.key !== 'total'}<i style:background={fill(b.slot)}></i>{/if}{b.name}
+	</span>
+	{#each dirs as d (d)}<span class="v">{@render number(value(b, d))}</span>{/each}
+{/snippet}
+
+<div class="readout" role="group" aria-label="Values" style:--rows={dirs.length}>
+	<div class="col head">
+		<span class="t">
+			{at !== null
+				? when(series.start + at * series.step)
+				: isRate(series.measure)
+					? 'Average'
+					: 'Whole period'}
+		</span>
+		{#each dirs as d (d)}<span>{HEADS[d]}</span>{/each}
+	</div>
+	{#each series.bands as b (b.key)}
+		{#if can(b)}
+			<button
+				class={['col', { off: isOff(picked, b.key) }]}
+				aria-pressed={picked.includes(b.key)}
+				onclick={(e) => onpick?.(b.key, b.name, adds(e))}
+			>
+				{@render cells(b)}
+			</button>
+		{:else}
+			<div class={['col', { off: picked.length > 0 }]}>{@render cells(b)}</div>
+		{/if}
+	{/each}
+	{#if series.bands.length > 1}
+		<div class="col total">{@render cells(series.total)}</div>
+	{/if}
+</div>
+
+<style>
+	.readout {
+		display: flex;
+		gap: 2px;
+		margin: 0 0 10px;
+		font-size: 12.5px;
+		line-height: 19px;
+	}
+	.col {
+		flex: 1 1 auto;
+		display: grid;
+		grid-template-rows: 20px repeat(var(--rows), 19px);
+		justify-items: start;
+		padding: 4px 9px 3px;
+		border: 1px solid transparent;
+		border-radius: var(--radius-small);
+		background: none;
+		text-align: left;
+		color: var(--ink);
+		min-width: 0;
+	}
+	button.col:hover {
+		background: var(--surface-alt);
+	}
+	button.col[aria-pressed='true'] {
+		border-color: var(--edge-control);
+		background: var(--surface-alt);
+	}
+	.head {
+		flex: 0 0 82px;
+		color: var(--ink-secondary);
+		padding-left: 0;
+	}
+	.head .t {
+		font-weight: 600;
+		color: var(--ink);
+		overflow: visible;
+	}
+	.t {
+		white-space: nowrap;
+		color: var(--ink-secondary);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 100%;
+	}
+	.t i {
+		display: inline-block;
+		width: 9px;
+		height: 9px;
+		border-radius: 2px;
+		margin-right: 6px;
+	}
+	.v {
+		padding-left: 15px;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+	.total {
+		border-left: 1px solid var(--border);
+		border-radius: 0;
+	}
+	.total .v,
+	.total .t {
+		padding-left: 0;
+		font-weight: 600;
+		color: var(--ink);
+	}
+	.n {
+		font-weight: 600;
+	}
+	.u {
+		color: var(--ink-muted);
+		margin-left: 2px;
+		font-weight: 400;
+	}
+	.off,
+	.off .t {
+		color: var(--ink-muted);
+	}
+	.off i {
+		opacity: 0.4;
+	}
+	@media (max-width: 760px) {
+		/* On a phone the picture comes first and the numbers follow it. */
+		.readout {
+			flex-direction: column;
+			gap: 0;
+			order: 2;
+			margin: 10px 0 0;
+		}
+		.col,
+		.head {
+			grid-template: max(26px, var(--touch)) / minmax(0, 1fr) repeat(var(--rows), 72px);
+			align-items: center;
+			width: 100%;
+			padding: 0 6px 0 2px;
+			flex: none;
+			border-radius: 4px;
+		}
+		.col > :not(.t) {
+			justify-self: end;
+			padding: 0;
+		}
+		.total {
+			border: 0;
+			border-top: 1px solid var(--border);
+		}
+	}
+</style>

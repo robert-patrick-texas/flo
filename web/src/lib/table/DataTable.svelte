@@ -1,0 +1,171 @@
+<script module lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { SortValue } from './sort.ts';
+
+	export interface Col<R> {
+		id: string;
+		name: string;
+		/** The words of a cell. */
+		text?: (row: R) => string;
+		/** Or its content, for a badge, a switch or a button. */
+		cell?: Snippet<[R]>;
+		href?: (row: R) => string | undefined;
+		/** Without it the column cannot be sorted. */
+		sort?: (row: R) => SortValue;
+		right?: boolean;
+		/** Goes first on a small screen. */
+		minor?: boolean;
+	}
+</script>
+
+<script lang="ts" generics="R">
+	/** A table for every list of flo: its head stays in place, a click on a head sorts, and numbers stand at the right. */
+	import { sorted } from './sort.ts';
+
+	interface Props {
+		caption: string;
+		cols: readonly Col<R>[];
+		rows: readonly R[];
+		key: (row: R) => string;
+		/** Higher tables scroll inside. */
+		height?: number;
+		/** The column that sorts at first. "-3" is column 3, the largest first. */
+		order?: string;
+		/** The list comes in pages, so the server sorts it. */
+		onorder?: (order: string) => void;
+		/** In the place of the rows, when there are none. */
+		nothing?: string;
+		chosen?: (row: R) => boolean;
+	}
+	let {
+		caption,
+		cols,
+		rows,
+		key,
+		height,
+		order = $bindable(''),
+		onorder,
+		nothing = 'Nothing here yet.',
+		chosen
+	}: Props = $props();
+	const by = $derived(cols.find((c) => c.id === order.replace(/^-/, '')));
+	const down = $derived(order.startsWith('-'));
+	const list = $derived(by?.sort && !onorder ? sorted(rows, by.sort, down) : rows);
+	function sort(c: Col<R>): void {
+		const was = order.replace(/^-/, '') === c.id;
+		// Numbers begin with the largest, and names with A.
+		order = was ? (down ? c.id : `-${c.id}`) : c.right ? `-${c.id}` : c.id;
+		onorder?.(order);
+	}
+	const state = $derived((c: Col<R>) =>
+		by?.id !== c.id ? undefined : down ? 'descending' : 'ascending'
+	);
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+	class="scroll"
+	style:max-height={height ? `${height}px` : undefined}
+	tabindex="0"
+	role="region"
+	aria-label={caption}
+>
+	<table>
+		<caption class="sr-only">{caption}</caption>
+		<thead>
+			<tr>
+				{#each cols as c (c.id)}
+					<th scope="col" class={{ right: c.right, minor: c.minor }} aria-sort={state(c)}>
+						{#if c.sort}<button onclick={() => sort(c)}>
+								{c.name}<span aria-hidden="true">
+									{by?.id === c.id ? (down ? ' ↓' : ' ↑') : ''}
+								</span>
+							</button>{:else}{c.name}{/if}
+					</th>
+				{/each}
+			</tr>
+		</thead>
+		<tbody>
+			{#each list as r (key(r))}
+				<tr class={{ 't-selected': chosen?.(r) }}>
+					{#each cols as c (c.id)}
+						{const href = $derived(c.href?.(r))}
+						<td class={{ right: c.right, minor: c.minor }}>
+							{#if c.cell}{@render c.cell(r)}{:else if href}<a {href}>
+									{c.text?.(r)}
+								</a>{:else}{c.text?.(r)}{/if}
+						</td>
+					{/each}
+				</tr>
+			{:else}
+				<tr><td class="none" colspan={cols.length}>{nothing}</td></tr>
+			{/each}
+		</tbody>
+	</table>
+</div>
+
+<style>
+	.scroll {
+		overflow: auto;
+	}
+	.scroll:focus-visible {
+		outline: 2px solid var(--focus-ring);
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		background: none;
+		font-size: 13px;
+	}
+	th,
+	td {
+		padding: 8px 12px 8px 0;
+		border: 0;
+		border-bottom: 1px solid var(--border);
+		background: none;
+		text-align: left;
+		vertical-align: top;
+	}
+	th {
+		position: sticky;
+		z-index: 1;
+		top: 0;
+		padding-block: 6px;
+		background: var(--surface);
+		color: var(--ink-muted);
+		font-size: 12px;
+		font-weight: 400;
+		white-space: nowrap;
+	}
+	th button {
+		min-height: var(--touch);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+	}
+	th button:hover,
+	th[aria-sort] {
+		color: var(--ink);
+	}
+	.right {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	th:last-child,
+	td:last-child {
+		padding-right: 4px;
+	}
+	.none {
+		padding: 24px 0;
+		color: var(--ink-secondary);
+		text-align: center;
+	}
+	@media (max-width: 760px) {
+		.minor {
+			display: none;
+		}
+	}
+</style>

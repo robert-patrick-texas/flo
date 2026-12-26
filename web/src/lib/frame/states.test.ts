@@ -1,0 +1,78 @@
+import { expect, test } from 'vitest';
+import { ApiProblem, type Schema } from '../api/client.ts';
+import { captionOf, gapWords, missing, nothing, troubleOf, unsure } from './states.ts';
+
+const info = (status: string, more = {}) =>
+	({
+		from: '2026-12-26T10:00:00Z',
+		to: '2026-12-26T12:00:00Z',
+		coverage: { status, share: 0.9, lost: 0, silent: [], notes: [], ...more }
+	}) as unknown as Schema['Info'];
+const silent = [
+	{
+		router: { kind: 'router', id: '314', name: 's14-wan-r01' },
+		site: { kind: 'site', id: '114', name: 'S14' },
+		from: '2026-12-26T10:10:00Z',
+		to: '2026-12-26T10:20:00Z'
+	}
+];
+
+test('partial names the router and the time', () => {
+	expect(missing(info('incomplete', { silent, lost: 0.02, notes: ['A note.'] }))).toEqual([
+		's14-wan-r01 at S14 was silent from 10:10 to 10:20.',
+		'2.0% of the records were lost on the way.',
+		'A note.'
+	]);
+	expect(missing(info('complete', { notes: ['Detail has expired.'] }))).toEqual([]);
+	expect(missing(info('none'))[0]).toBe('No router reported in this period.');
+	expect(gapWords(info('incomplete', { silent }))).toBe('No data from s14-wan-r01');
+});
+
+test('a change is sure only when both periods are complete', () => {
+	expect(unsure(info('complete'), info('complete'))).toBeUndefined();
+	expect(unsure(info('complete'), info('incomplete'))).toBe('the period before is 90.0% covered.');
+	expect(unsure(info('complete'), undefined)).toBe(
+		'the coverage of the period before is not known.'
+	);
+	expect(unsure(info('none'), info('incomplete'))).toBe(
+		'this period has no data, and the period before is 90.0% covered.'
+	);
+});
+
+test('a refusal says who may, and a failure what to do', () => {
+	const refused = new ApiProblem({
+		code: 'refused',
+		status: 403,
+		title: 'No.',
+		next: 'Ask.',
+		role: 'operator'
+	});
+	expect(troubleOf(refused).title).toBe('Only operators and admins can see this.');
+	const away = new ApiProblem({
+		code: 'database_away',
+		status: 503,
+		title: 'Away.',
+		next: 'Wait.'
+	});
+	expect(troubleOf(away)).toEqual({ refused: false, title: 'Away.', next: 'Wait.' });
+	expect(troubleOf(new Error('x')).next).toBe('Try again.');
+});
+
+test('an empty page says what to take away', () => {
+	expect(nothing([{ field: 'port', values: ['445'] }])).toBe(
+		'No traffic matches. Remove Port 445, or choose a longer period.'
+	);
+	expect(nothing([])).toContain('Choose a longer one');
+});
+
+test('a picture says which traffic it shows, when, and how complete', () => {
+	const question = {
+		view: 'counted',
+		kind: 'total',
+		time: {},
+		selection: [{ field: 'port', values: ['445'] }]
+	};
+	expect(captionOf(question as never, info('incomplete'))).toBe(
+		'Port 445  ·  Dec 26, 2026, 10:00 to 12:00 UTC  ·  90.0% covered'
+	);
+});
