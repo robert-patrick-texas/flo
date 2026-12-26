@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/robert-patrick-texas/flo/internal/control"
+)
+
+func init() { register(groupServer, newSpool) }
+
+// newSpool asks the collector itself, over its socket. So it works while flo-api and both databases are down.
+func newSpool(a *App) *cobra.Command {
+	var socket string
+	c := &cobra.Command{
+		Use:   "spool",
+		Short: "Flows that wait on disk for the flow database",
+		Long:  "The spool keeps each flow on disk until the flow database has it. Run these commands as root on the server of flo.",
+	}
+	c.PersistentFlags().StringVar(&socket, "socket", control.Socket, "socket of the collector")
+	_ = c.PersistentFlags().MarkHidden("socket") // for tests
+	collector := func() control.Collector { return control.Dial(socket) }
+	c.AddCommand(spoolStatus(a, collector), spoolDrain(a, collector), spoolReplay(a, collector))
+	return c
+}
+
+func spoolStatus(a *App, collector func() control.Collector) *cobra.Command {
+	return &cobra.Command{
+		Use:     "status",
+		Short:   "Show what waits, and how far each database is",
+		Example: "  flo spool status\n  flo spool status -o json",
+		Args:    cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			s, err := collector().Status(c.Context())
+			if err != nil {
+				return err
+			}
+			return a.Print(s.Spool, spoolTable(s.Spool, s.Faults, time.Now()))
+		},
+	}
+}
+
+func spoolTable(s control.SpoolStatus, faults []string, now time.Time) Table {
+	t := Table{Columns: []Column{{Name: "database"}, {Name: "stored_batch"}, {Name: "newest_batch"}, {Name: "waiting_flows"},
+		{Name: "waiting_bytes", Title: "SIZE", Show: spoolSize}, {Name: "error"}}}
+	for _, d := range s.Databases {
+		t.Rows = append(t.Rows, []any{d.Name, d.Stored, s.Batch, s.Records, s.Bytes, d.Error})
+	}
+	if s.Records == 0 {
+		t.Notes = append(t.Notes, "No flow waits.")
+	} else {
+		t.Notes = append(t.Notes, fmt.Sprintf("The oldest flow has waited for %s. The spool has place for %s.", now.Sub(s.Oldest).Round(time.Second), spoolSize(s.Limit)))
+	}
+	if s.Hold != nil {
+		t.Notes = append(t.Notes, fmt.Sprintf("A job of flo-worker holds the delivery. It ends at %s at the latest.", s.Hold.Ends.UTC().Format(time.RFC3339)))
+	}
+	t.Notes = append(t.Notes, faults...)
+	return t
+}
+
+func spoolDrain(a *App, collector func() control.Collector) *cobra.Command {
+	var limit time.Duration
+	c := &cobra.Command{
+		Use:   "drain",
+		Short: "Stop receiving, and store all that waits",
+		Long: "The collector stops receiving flows and stores everything that waits. Use it before you move the server or the disk of the spool.\n" +
+			"flo receives no flows after it. To begin again: systemctl restart flod",
+		Example: "  flo spool drain --limit 10m",
+		Args:    cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			if limit < time.Second {
+				return usage("--limit is 1s or more, and not %s", limit)
+			}
+			if err := collector().Drain(c.Context(), limit); err != nil {
+				return err
+			}
+			_, err := fmt.Fprintln(a.Out, "The spool is empty. The collector receives nothing now. To begin again: systemctl restart flod")
+			return err
+		},
+	}
+	c.Flags().DurationVar(&limit, "limit", 5*time.Minute, "longest time to wait")
+	return c
+}
+
+func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
+	var last time.Duration
+	c := &cobra.Command{
+		Use:   "replay",
+		Short: "Send stored batches to the flow database again",
+		Long: "The spool keeps stored batches for a day at most. Send them again after the flow database lost its newest data, such as with a disk.\n" +
+			"A batch that a table has is not stored twice. A replay fills what is missing at the end of a table, and not a hole in the middle.",
+		Example: "  flo spool replay --last 2h",
+		Args:    cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			if last < time.Second {
+				return usage("give --last with a time, such as --last 2h")
+			}
+			from := time.Now().Add(-last)
+			if err := collector().Replay(c.Context(), from); err != nil {
+				return err
+			}
+			_, err := fmt.Fprintf(a.Out, "All batches since %s go to the flow database again. flo spool status shows how far they are.\n", from.UTC().Format(time.RFC3339))
+			return err
+		},
+	}
+	c.Flags().DurationVar(&last, "last", 0, "how far back: 30m, 2h")
+	return c
+}
+
+// spoolSize writes a size as the options do: 1 GB is 1024 MB.
+func spoolSize(v any) string {
+	size, unit := float64(v.(uint64)), "bytes"
+	for _, larger := range []string{"KB", "MB", "GB", "TB"} {
+		if size < 1024 {
+			break
+		}
+		size, unit = size/1024, larger
+	}
+	if unit == "bytes" {
+		return fmt.Sprintf("%.0f bytes", size)
+	}
+	return fmt.Sprintf("%.1f %s", size, unit)
+}
