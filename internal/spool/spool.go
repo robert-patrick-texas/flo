@@ -1,0 +1,299 @@
+// Package spool keeps flows and measures on disk until the flow database has them. docs/design/data-model.md, "Written
+// once", and docs/design/resilience.md have the rules.
+//
+// What it promises:
+//   - When Put returns nil, the flows survive the end of flod, also by a kill. A loss of power can take those of the
+//     last second: the file is flushed to disk once a second, and always before its flows go to a database.
+//   - Each batch reaches each database whole and once, in order, however often either side stops in between.
+//   - A full spool refuses new flows and says so. It never drops flows that it has taken.
+//
+// A batch is one file (file.go). A sealed one never changes, so that sending it again sends the same rows. Each database
+// has a feed of its own (feed.go) with a cursor: the number of the last batch that it has. Stored batches stay for a
+// while, for a replay and for a database that lost its newest data (control.go).
+package spool
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"encoding/json"
+
+	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+const (
+	// maxPut is the most flows that one Put takes: a frame has a size of 32 bits.
+	maxPut = 100_000
+	// Stored batches stay this long, and take this part of the space at most.
+	keepFor   = 24 * time.Hour
+	keepShare = 4
+	// healthShare is the part of the space that only measures may use: they say how many flows a full spool refused.
+	healthShare = 20
+	// askFor is how long flod waits at its start for the highest batch number of each database.
+	askFor = 5 * time.Second
+)
+
+// Limits come from the options spool.*. They can change while flod runs.
+type Limits struct {
+	Bytes   int64         // of all files
+	Records int           // of one batch
+	Wait    time.Duration // a batch goes after this time, also when it is not full
+}
+
+// LimitsFrom reads the options.
+func LimitsFrom(c *config.Config) Limits {
+	return Limits{Bytes: c.Size("spool.max_size"), Records: c.Int("spool.batch_records"), Wait: c.Duration("spool.batch_time")}
+}
+
+// Options say where the spool is and whom it feeds.
+type Options struct {
+	Directory string
+	Collector uint16 // node.collector
+	Databases []Database
+	Limits    func() Limits // those in force now
+	Clock     model.Clock
+	Log       *slog.Logger
+}
+
+// Spool is a model.FlowSink and a model.HealthSink. Many goroutines may use it at once.
+type Spool struct {
+	o     Options
+	lock  *os.File
+	feeds []*feed
+
+	mu       sync.Mutex
+	changed  chan struct{} // closed, and made new, when a waiting goroutine should look again
+	filling  *filling      // nil: the next Put begins a batch
+	next     uint64        // number of the next batch
+	sealed   []entry       // by number: those that wait, and stored ones that stay for a while
+	unsynced []*os.File    // sealed and not flushed yet
+	hold     *hold
+	full     bool // the last Put was refused
+	closed   bool
+	faults   []fault
+	measure  measure
+}
+
+type filling struct {
+	entry
+	file   *os.File
+	frames int
+	since  time.Time // by the real clock, for Limits.Wait
+}
+
+// Open takes over the folder. It seals what the last flod left, and settles the number of the next batch. It needs no
+// database, but waits for one for a few seconds.
+func Open(ctx context.Context, o Options) (*Spool, error) {
+	if err := os.MkdirAll(o.Directory, 0o750); err != nil {
+		return nil, fmt.Errorf("the spool folder cannot be made: %w", err)
+	}
+	lock, err := os.OpenFile(filepath.Join(o.Directory, "lock"), os.O_CREATE|os.O_RDWR, 0o640)
+	if err != nil {
+		return nil, fmt.Errorf("the spool cannot be used: %w", err)
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return nil, errors.Join(fmt.Errorf("another flod uses the spool %s: stop it first", o.Directory), lock.Close())
+	}
+	s := &Spool{o: o, lock: lock, changed: make(chan struct{}), next: 1}
+	if err := s.read(); err != nil {
+		return nil, errors.Join(fmt.Errorf("the spool %s cannot be read: %w", o.Directory, err), lock.Close())
+	}
+	s.number(ctx)
+	return s, nil
+}
+
+// read finds the batches and the cursors on disk.
+func (s *Spool) read() error {
+	files, err := os.ReadDir(s.o.Directory)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		switch name := f.Name(); {
+		case strings.HasPrefix(name, "."): // a cursor that was half written
+			err = errors.Join(err, os.Remove(filepath.Join(s.o.Directory, name)))
+		case strings.HasSuffix(name, ".open"):
+			e, ok, oerr := recoverOpen(s.o.Directory, name)
+			if err = errors.Join(err, oerr); ok {
+				s.sealed = append(s.sealed, e)
+			}
+		default:
+			e, ok := parseName(name)
+			info, ierr := f.Info()
+			if ok && ierr == nil {
+				e.bytes = info.Size()
+				s.sealed = append(s.sealed, e)
+			}
+		}
+	}
+	slices.SortFunc(s.sealed, func(a, b entry) int { return cmp.Compare(a.number, b.number) })
+	if n := len(s.sealed); n > 0 {
+		s.next = s.sealed[n-1].number + 1
+	}
+	for _, db := range s.o.Databases {
+		f := &feed{db: db, loads: map[uint64]*load{}}
+		if f.stored, err = readCursor(s.o.Directory, db.Name()); err != nil {
+			return err
+		}
+		s.next = max(s.next, f.stored+1)
+		s.feeds = append(s.feeds, f)
+	}
+	return err
+}
+
+// number makes sure that no batch gets a number that a database has seen. The database would take the batch for one
+// that it has, and its flows would be lost without an error. A database that does not answer may know higher numbers
+// than an old or new spool: then the time in ms is higher than any number given before.
+func (s *Spool) number(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, askFor)
+	defer cancel()
+	for _, f := range s.feeds {
+		highest, err := f.db.Highest(ctx, s.o.Collector, s.next)
+		if err != nil {
+			s.o.Log.Warn("the flow database does not say which batches it has, so the numbers go on from the time", "database", f.db.Name(), "error", err)
+			highest = uint64(time.Now().UnixMilli())
+		}
+		s.next = max(s.next, highest+1)
+	}
+}
+
+// Put writes flows to the spool. See model.FlowSink.
+func (s *Spool) Put(_ context.Context, flows []model.Flow) error {
+	switch {
+	case len(flows) == 0:
+		return nil
+	case len(flows) > maxPut:
+		return fmt.Errorf("the spool takes %d flows at once, and not %d", maxPut, len(flows))
+	}
+	return s.add(kindFlows, len(flows), encodeFlows(flows))
+}
+
+// PutHealth writes the measures of a minute to the spool. See model.HealthSink.
+func (s *Spool) PutHealth(_ context.Context, h model.Health) error {
+	payload, err := json.Marshal(h)
+	if err != nil {
+		return err
+	}
+	return s.add(kindHealth, 0, payload)
+}
+
+func (s *Spool) add(kind, records int, payload []byte) error {
+	b := frame(kind, records, payload)
+	limits := s.o.Limits()
+	if kind == kindFlows {
+		limits.Bytes -= limits.Bytes / healthShare
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return errors.New("the spool is closed: flod is stopping")
+	}
+	if s.filling != nil && s.filling.records > 0 && s.filling.records+records > limits.Records {
+		if err := s.seal(); err != nil {
+			return err
+		}
+	}
+	err := s.write(b, limits.Bytes)
+	if full := errors.Is(err, model.ErrSpoolFull); full || kind == kindFlows {
+		s.full = full
+	}
+	if err != nil {
+		return err
+	}
+	s.filling.records += records
+	if s.filling.records >= limits.Records {
+		return s.seal()
+	}
+	return nil
+}
+
+// write adds a frame to the batch that is filled, whole or not at all.
+func (s *Spool) write(b []byte, limit int64) error {
+	if !s.room(int64(len(b)+headSize), limit) {
+		return model.ErrSpoolFull
+	}
+	if s.filling == nil {
+		if err := s.begin(); err != nil {
+			return diskFull(err)
+		}
+	}
+	f := s.filling
+	if _, err := f.file.WriteAt(b, f.bytes); err != nil {
+		return errors.Join(diskFull(err), f.file.Truncate(f.bytes))
+	}
+	f.bytes += int64(len(b))
+	f.frames++
+	return nil
+}
+
+func diskFull(err error) error {
+	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
+		return fmt.Errorf("%w. The disk has no space left", model.ErrSpoolFull)
+	}
+	return err
+}
+
+func (s *Spool) begin() error {
+	now := s.o.Clock.Now()
+	e := entry{number: s.next, first: now, bytes: headSize}
+	path := filepath.Join(s.o.Directory, openName(e.number))
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o640)
+	if err != nil {
+		return err
+	}
+	h := head{Format: format, Needs: needs, Collector: s.o.Collector, Number: e.number, First: now.UnixMilli()}
+	copy(h.Magic[:], magic)
+	if _, err := file.Write(h.bytes()); err != nil {
+		return errors.Join(err, file.Close(), os.Remove(path))
+	}
+	s.next++
+	s.filling = &filling{entry: e, file: file, since: time.Now()}
+	return nil
+}
+
+// seal ends the batch that is filled. From now on nothing in it changes, and the feeds may have it.
+func (s *Spool) seal() error {
+	f := s.filling
+	if err := os.Rename(filepath.Join(s.o.Directory, openName(f.number)), filepath.Join(s.o.Directory, f.name())); err != nil {
+		return err
+	}
+	s.sealed = append(s.sealed, f.entry)
+	s.unsynced = append(s.unsynced, f.file)
+	s.filling = nil
+	s.tell()
+	return nil
+}
+
+// tell wakes every goroutine that waits in until.
+func (s *Spool) tell() {
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+// until waits until ok is true. It calls ok with the lock.
+func (s *Spool) until(ctx context.Context, ok func() bool) error {
+	for {
+		s.mu.Lock()
+		done, changed := ok(), s.changed
+		s.mu.Unlock()
+		if done {
+			return nil
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}

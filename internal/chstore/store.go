@@ -1,0 +1,174 @@
+// Package chstore writes to the flow database, ClickHouse: the flow records and their summaries, each batch once, the
+// measures of the routers, and the counters of interfaces. It also removes what is too old. The rules stand in
+// contract/clickhouse/0001_flow.sql.
+//
+// How each batch is stored once: an insert holds the rows of one table and one partition, so it makes one part, and
+// ClickHouse stores all of it or nothing. After any error the store asks each table and partition whether it has a row
+// of this batch or a later one, and sends only what is missing. That is right only because the batches come in order,
+// and because Begin waits for the inserts whose answer was lost.
+package chstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/ClickHouse/ch-go/proto"
+
+	"github.com/robert-patrick-texas/flo/contract"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/migrate"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// Options say where the database is, and what the store needs to know.
+type Options struct {
+	chdb.Options
+	Name     string               // of the feed: it stands in flo spool status
+	Settings model.SettingsSource // which range numbers are lists of providers
+	Keep     func() Keep          // the options in force now
+	Clock    model.Clock
+	// WithoutTables leaves the tables as they are. Only flod makes and changes them: flo-worker sets this.
+	WithoutTables bool
+}
+
+// Keep says how many days each kind of data stays, and how full the disk may be.
+type Keep struct {
+	Flows, Minutes, Hours, RangeHours, Health int
+	DiskPercent                               int
+}
+
+// KeepFrom reads the options retention.*.
+func KeepFrom(c *config.Config) Keep {
+	return Keep{Flows: c.Int("retention.flow_days"), Minutes: c.Int("retention.minute_days"), Hours: c.Int("retention.hour_days"),
+		RangeHours: c.Int("retention.range_hour_days"), Health: c.Int("retention.health_days"), DiskPercent: c.Int("retention.disk_percent")}
+}
+
+// Store is a spool.Database and a model.CounterSink.
+type Store struct {
+	o Options
+
+	mu    sync.Mutex
+	pool  *chpool.Pool // nil: the next call connects
+	early time.Time    // when Tidy last removed a day before its time
+}
+
+// New makes a store. It connects at the first call: flod collects also while the database is away.
+func New(o Options) *Store {
+	o.Conns = int32(len(tables)) + 4 // one for each table of a batch, and some for questions
+	return &Store{o: o}
+}
+
+func (s *Store) Name() string { return s.o.Name }
+
+// Close ends the connections.
+func (s *Store) Close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pool != nil {
+		s.pool.Close()
+		s.pool = nil
+	}
+}
+
+// db gives the connections. The first time, it brings the tables to the form of this version.
+func (s *Store) db(ctx context.Context) (*chpool.Pool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pool != nil {
+		return s.pool, nil
+	}
+	pool, err := chdb.Open(ctx, s.o.Options)
+	if err != nil {
+		return nil, err
+	}
+	if !s.o.WithoutTables {
+		if _, err := migrate.ClickHouse(ctx, pool, contract.ClickHouse); err != nil {
+			pool.Close()
+			return nil, err
+		}
+	}
+	s.pool = pool
+	return pool, nil
+}
+
+func number(name string, n uint64) proto.Parameter {
+	return proto.Parameter{Key: name, Value: "'" + strconv.FormatUint(n, 10) + "'"}
+}
+
+// Highest gives the highest batch number of a collector in any table, if it is from or higher, else 0.
+func (s *Store) Highest(ctx context.Context, collector uint16, from uint64) (uint64, error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var highest uint64
+	for _, t := range tables {
+		n, err := chdb.Number(ctx, db, "SELECT toUInt64(max(batch)) AS n FROM "+t.name+" WHERE collector = {collector:UInt16} AND batch >= {from:UInt64}",
+			number("collector", uint64(collector)), number("from", from))
+		if err != nil {
+			return 0, fmt.Errorf("the highest batch number of %s: %w", t.name, err)
+		}
+		highest = max(highest, n)
+	}
+	if highest == math.MaxUint64 {
+		return 0, errors.New("the flow database holds the batch number 18446744073709551615: no number is higher")
+	}
+	return highest, nil
+}
+
+// Has says whether the table of flow records has this batch or a later one.
+func (s *Store) Has(ctx context.Context, collector uint16, batch uint64) (bool, error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return false, err
+	}
+	return has(ctx, db, "flow", "1", collector, batch)
+}
+
+func has(ctx context.Context, db *chpool.Pool, table, where string, collector uint16, batch uint64) (bool, error) {
+	n, err := chdb.Number(ctx, db, "SELECT count() AS n FROM (SELECT 1 FROM "+table+" WHERE "+where+" AND collector = {collector:UInt16} AND batch >= {batch:UInt64} LIMIT 1)",
+		number("collector", uint64(collector)), number("batch", batch))
+	return n > 0, err
+}
+
+// queryName begins the ID of each insert of a collector, so that Begin finds those that still run.
+func (s *Store) queryName(collector uint16) string {
+	return fmt.Sprintf("flod-%s-%d-", s.o.Database, collector)
+}
+
+// Begin connects again, and waits until no insert of this collector runs any more. The old connections are gone, and
+// the server may not have seen it yet: an insert that had all its rows still ends well, after a question that did not
+// see them.
+func (s *Store) Begin(ctx context.Context, collector uint16) error {
+	s.Close()
+	db, err := s.db(ctx)
+	if err != nil {
+		return err
+	}
+	const mine = " WHERE startsWith(query_id, {name:String}) AND user = currentUser()"
+	name := proto.Parameter{Key: "name", Value: "'" + s.queryName(collector) + "'"}
+	for {
+		if err := chdb.Exec(ctx, db, "KILL QUERY"+mine+" ASYNC FORMAT Null", name); err != nil {
+			return fmt.Errorf("the inserts that still run cannot be stopped: %w", err)
+		}
+		n, err := chdb.Number(ctx, db, "SELECT count() AS n FROM system.processes"+mine, name)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return nil
+		}
+		select {
+		case <-time.After(100 * time.Millisecond):
+		case <-ctx.Done():
+			return fmt.Errorf("%d inserts still run in the flow database: %w", n, ctx.Err())
+		}
+	}
+}
