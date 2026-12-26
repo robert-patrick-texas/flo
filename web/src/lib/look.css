@@ -89,6 +89,7 @@ h1 {
 	letter-spacing: -0.02em;
 	margin: 0;
 	text-wrap: balance;
+	overflow-wrap: anywhere;
 }
 h1 .of {
 	color: var(--ink-muted);
@@ -100,7 +101,6 @@ h1 mark {
 	color: var(--on);
 	padding: 0 0.26em 0.02em;
 	border-radius: var(--corner);
-	white-space: nowrap;
 	-webkit-box-decoration-break: clone;
 	box-decoration-break: clone;
 }
