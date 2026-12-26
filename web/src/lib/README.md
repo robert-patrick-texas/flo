@@ -66,7 +66,7 @@ A panel with a list or a form has no `table`, and then no button for it.
 
 - **null is no data, and it is never 0.** `undefined` is a direction that nobody asked for. `whole(row)` adds in and out, and gives
   null when one of them is not known. Never write `row.in ?? 0` for a figure on the page.
-- **What a ranking cut off** is `restOf(answer)`, and `restWords(answer)` in words.
+- **What has no row in a ranking** is `restOf(answer)`, and `restWords(answer)` in words.
 - **Different hosts are never added up:** one host can stand on both sides. With the measure `hosts`, ask about one direction. A
   time chart then has the total and no bands, and `whole(row, measure)` gives null for two directions.
 - **A change is sure only when both periods are complete.** Give `Changed` both: `info={a.info} before={a.before}`.
