@@ -59,10 +59,17 @@ func prefixSet(prefixes []netip.Prefix) *bart.Lite {
 	return set
 }
 
+// Limits of groups in groups. A group is worked out for each record, and once more for each way that leads to it.
+const (
+	maxGroupDepth = 10
+	maxGroupTests = 1000
+)
+
 // group is a model.Group made ready, for the rules of tags. A disabled one still holds what it holds.
 type group struct {
 	rest               bool
 	includes, excludes members
+	depth, tests       int // with the groups inside it
 }
 
 type members struct {
@@ -126,8 +133,19 @@ func (m *groupMaker) group(id uint32) (*group, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.made[id] = &group{x.Rest, in, out}
-	return m.made[id], nil
+	g := &group{rest: x.Rest, includes: in, excludes: out, tests: 1}
+	for _, inside := range slices.Concat(in.groups, out.groups) {
+		g.depth = max(g.depth, inside.depth)
+		g.tests += inside.tests
+	}
+	if g.depth++; g.depth > maxGroupDepth {
+		return nil, fmt.Errorf("the group %s has groups in more than %d levels: name the inner groups directly", x.Name, maxGroupDepth)
+	}
+	if g.tests > maxGroupTests {
+		return nil, fmt.Errorf("the group %s leads to more than %d groups: name fewer groups in it", x.Name, maxGroupTests)
+	}
+	m.made[id] = g
+	return g, nil
 }
 
 func (m *groupMaker) members(x *model.Members) (members, error) {

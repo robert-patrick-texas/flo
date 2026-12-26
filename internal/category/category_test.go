@@ -1,6 +1,7 @@
 package category
 
 import (
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -152,6 +153,37 @@ func TestTags(t *testing.T) {
 	r.DstPort = 22
 	if got := c.Tags(&r, &user, &server); got != nil {
 		t.Errorf("tags %v for a flow that no rule matches", got)
+	}
+}
+
+// Groups in groups are worked out for every record, so their depth and their number have a limit.
+func TestGroupsInGroupsHaveALimit(t *testing.T) {
+	chain := func(levels, wide int) (out []model.Group) {
+		for i := range levels * wide {
+			var below []uint32
+			for j := range wide {
+				if i >= wide {
+					below = append(below, uint32(100+(i/wide-1)*wide+j))
+				}
+			}
+			g := model.Group{ID: uint32(100 + i), Name: fmt.Sprint("level ", i/wide)}
+			if g.Includes.Groups = below; i/wide%2 == 0 {
+				g.Includes.Groups, g.Excludes.Groups = nil, below
+			}
+			out = append(out, g)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		levels, wide int
+		want         string
+	}{
+		{10, 1, ""}, {11, 1, "10 levels"}, {8, 2, ""}, {10, 2, "1000 groups"}, {2, 50, ""}, {3, 50, "1000 groups"},
+	} {
+		_, err := New(&model.Settings{Groups: chain(c.levels, c.wide)})
+		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%d levels of %d groups: %v, want %q", c.levels, c.wide, err, c.want)
+		}
 	}
 }
 
