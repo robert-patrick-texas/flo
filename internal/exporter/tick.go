@@ -124,7 +124,7 @@ func (r *Router) collect(t *round) {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	reporting, known, sampling := false, false, uint32(0)
+	sampling := uint32(0)
 	for _, d := range r.domains {
 		if d.expire() {
 			_, changed := d.highest()
@@ -133,32 +133,13 @@ func (r *Router) collect(t *round) {
 		sampling = max(sampling, d.Sampling)
 	}
 	for _, w := range t.window {
-		x, there := r.parts[w]
-		if !there {
+		if _, there := r.parts[w]; !there {
 			continue
 		}
 		if r.ports.unmetered(w, now) {
 			r.unmetered[w] = true
 		}
-		mine := routerRows{part: x}
-		for _, id := range ids {
-			d := r.domains[id]
-			if w < d.First/minute {
-				continue
-			}
-			row := d.row(w, t.minute, t.begin)
-			row.Router, row.Site, row.Unmetered = r.id, x.Site, r.unmetered[w]
-			if row.Sampling == 0 {
-				row.Sampling = sampling // some routers say it in one domain for all of them
-			}
-			known = known || w == t.minute
-			reporting = reporting || (w == t.minute && row.Reporting)
-			t.add(&mine, row, &d.sent)
-		}
-		if len(mine.rows) == 0 { // accepted, and it never sent
-			t.add(&mine, model.RouterMinute{Time: w * 60, Router: r.id, Site: x.Site}, &r.sent)
-		}
-		t.rows[w] = append(t.rows[w], mine)
+		r.rows(t, ids, w, sampling)
 		for s := range r.from[w] {
 			t.from[w][s] = true
 		}
@@ -177,11 +158,35 @@ func (r *Router) collect(t *round) {
 			d.News, d.Told = false, t.minute
 		}
 	}
-	r.silence(t.minute, reporting, known)
 	r.forget(t.minute)
 	t.health.Events = append(t.health.Events, r.events...)
 	t.health.Interfaces = append(t.health.Interfaces, r.news...)
 	r.events, r.news = nil, nil
+}
+
+// rows adds the rows of one minute. The newest one says whether the router went silent.
+func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
+	x := r.parts[w]
+	mine, reporting := routerRows{part: x}, false
+	for _, id := range ids {
+		d := r.domains[id]
+		if w < d.First/minute {
+			continue
+		}
+		row := d.row(w, t.minute, t.begin)
+		row.Router, row.Site, row.Unmetered = r.id, x.Site, r.unmetered[w]
+		if row.Sampling == 0 {
+			row.Sampling = sampling // some routers say it in one domain for all of them
+		}
+		reporting = reporting || row.Reporting
+		t.add(&mine, row, &d.sent)
+	}
+	if len(mine.rows) == 0 { // accepted, and it never sent
+		t.add(&mine, model.RouterMinute{Time: w * 60, Router: r.id, Site: x.Site}, &r.sent)
+	} else if w == t.minute {
+		r.silence(w, reporting)
+	}
+	t.rows[w] = append(t.rows[w], mine)
 }
 
 // add keeps a row, and sends it when it differs from what was sent before.
@@ -198,8 +203,8 @@ func (t *round) add(to *routerRows, row model.RouterMinute, sent *map[int64]mode
 }
 
 // silence reports a router that went silent, or came back.
-func (r *Router) silence(m int64, reporting, known bool) {
-	if !known || reporting != r.silent {
+func (r *Router) silence(m int64, reporting bool) {
+	if reporting != r.silent {
 		return
 	}
 	last := &domain{}

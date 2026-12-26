@@ -48,7 +48,7 @@ func (enricher) Enrich(r *model.Record, f *model.Flow) {
 	if !known {
 		role = model.RoleNotSet
 	}
-	*f = model.Flow{Record: *r, InRole: role, Mark: model.Kept, SrcFacts: model.Facts{Site: uint32(r.Src.As4()[2])}}
+	*f = model.Flow{Record: *r, InRole: role, Mark: model.Kept, SrcFacts: model.Facts{Site: uint32(r.Src.As16()[14])}}
 	if r.Leaving {
 		f.Mark = model.Extra
 	}

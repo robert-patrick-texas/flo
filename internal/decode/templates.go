@@ -54,9 +54,16 @@ func (t *Template) prepare() bool {
 			t.least += int(f.Length)
 		}
 	}
-	t.flow = !t.Options && t.has(srcV4, srcV6) && t.has(dstV4, dstV6)
+	t.flow = !t.Options && t.address(srcV4, srcV6) && t.address(dstV4, dstV6)
 	t.leaving = t.has(outBytes) && !t.has(inBytes)
 	return t.Options || t.least >= minRecord
+}
+
+// address says whether there is an address in one of two fields. A field with another length holds none: every flow has two.
+func (t *Template) address(v4, v6 uint16) bool {
+	return slices.ContainsFunc(t.Fields, func(f nf.Field) bool {
+		return f.Pen == 0 && (f.Type == v4 && f.Length == 4 || f.Type == v6 && f.Length == 16)
+	})
 }
 
 func (t *Template) has(numbers ...uint16) bool {

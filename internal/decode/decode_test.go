@@ -254,3 +254,13 @@ func TestEmptyAddresses(t *testing.T) {
 		}
 	}
 }
+
+// An address has 4 or 16 bytes. A record without two of them is no flow, and none may go on without an address.
+func TestAnAddressOfTheWrongLength(t *testing.T) {
+	for _, length := range []uint16{0, 3, 5, 48} {
+		p := decodeAll(t, new(Decoder), wire.V9(wire.Head{Time: unix}, wire.Set(0, wire.Template(256, wire.Field{ID: 8, Length: length}, wire.Field{ID: 12, Length: 4}, wire.Field{ID: 1, Length: 4})), wire.Set(256, make([]byte, length+8))))
+		if len(p.Flows) != 0 {
+			t.Errorf("%d bytes: %+v", length, p.Flows)
+		}
+	}
+}
