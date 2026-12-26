@@ -1,0 +1,249 @@
+/* Chart colors of flo, for each shared theme. scripts/colors.js makes this file. */
+:root,
+[data-theme='light'],
+[data-theme='america'],
+[data-theme='federal'],
+[data-theme='military'] {
+	--app-0: #73808b;
+	--app-0-on: #0b0e13;
+	--app-1: #1f6fe5;
+	--app-1-on: #ffffff;
+	--app-2: #dd5408;
+	--app-2-on: #0b0e13;
+	--app-3: #109a4b;
+	--app-3-on: #0b0e13;
+	--app-4: #b98600;
+	--app-4-on: #0b0e13;
+	--app-5: #8a3ffc;
+	--app-5-on: #ffffff;
+	--app-6: #007c9b;
+	--app-6-on: #ffffff;
+	--app-7: #d92d20;
+	--app-7-on: #ffffff;
+	--app-8: #6d9600;
+	--app-8-on: #0b0e13;
+	--app-9: #46525e;
+	--app-9-on: #ffffff;
+	--heat-1: #e4eef9;
+	--heat-1-on: #0b0e13;
+	--heat-2: #c4dcf1;
+	--heat-2-on: #0b0e13;
+	--heat-3: #96c6e6;
+	--heat-3-on: #0b0e13;
+	--heat-4: #67bdb4;
+	--heat-4-on: #0b0e13;
+	--heat-5: #86c870;
+	--heat-5-on: #0b0e13;
+	--heat-6: #e2cf45;
+	--heat-6-on: #0b0e13;
+	--heat-7: #f4a337;
+	--heat-7-on: #0b0e13;
+	--heat-8: #e2602a;
+	--heat-8-on: #0b0e13;
+	--heat-9: #b5161d;
+	--heat-9-on: #ffffff;
+}
+[data-theme='dark'],
+[data-theme='energy'],
+[data-theme='texas'] {
+	--app-0: #7e8f9c;
+	--app-0-on: #0b0e13;
+	--app-1: #4a90f0;
+	--app-1-on: #0b0e13;
+	--app-2: #ea7528;
+	--app-2-on: #0b0e13;
+	--app-3: #27b562;
+	--app-3-on: #0b0e13;
+	--app-4: #d9a81c;
+	--app-4-on: #0b0e13;
+	--app-5: #a27df2;
+	--app-5-on: #0b0e13;
+	--app-6: #1cabc8;
+	--app-6-on: #0b0e13;
+	--app-7: #ee5350;
+	--app-7-on: #0b0e13;
+	--app-8: #92b52a;
+	--app-8-on: #0b0e13;
+	--app-9: #b6c2cc;
+	--app-9-on: #0b0e13;
+	--heat-1: #152c3f;
+	--heat-1-on: #ffffff;
+	--heat-2: #1a4763;
+	--heat-2-on: #ffffff;
+	--heat-3: #1f6a8a;
+	--heat-3-on: #ffffff;
+	--heat-4: #238a7f;
+	--heat-4-on: #0b0e13;
+	--heat-5: #4d9c47;
+	--heat-5-on: #0b0e13;
+	--heat-6: #b8a221;
+	--heat-6-on: #0b0e13;
+	--heat-7: #de8b26;
+	--heat-7-on: #0b0e13;
+	--heat-8: #e35c2d;
+	--heat-8-on: #0b0e13;
+	--heat-9: #ea3a3d;
+	--heat-9-on: #0b0e13;
+}
+[data-theme='lightcb'] {
+	--app-0: #68757a;
+	--app-0-on: #ffffff;
+	--app-1: #1c72d4;
+	--app-1-on: #ffffff;
+	--app-2: #c84c0c;
+	--app-2-on: #ffffff;
+	--app-3: #00806a;
+	--app-3-on: #ffffff;
+	--app-4: #be8400;
+	--app-4-on: #0b0e13;
+	--app-5: #6a4ce2;
+	--app-5-on: #ffffff;
+	--app-6: #b0307a;
+	--app-6-on: #ffffff;
+	--app-7: #d02a2b;
+	--app-7-on: #ffffff;
+	--app-8: #007f15;
+	--app-8-on: #ffffff;
+	--app-9: #3d474d;
+	--app-9-on: #ffffff;
+	--heat-1: #e2ecf9;
+	--heat-1-on: #0b0e13;
+	--heat-2: #c3d7f1;
+	--heat-2-on: #0b0e13;
+	--heat-3: #9dbde6;
+	--heat-3-on: #0b0e13;
+	--heat-4: #7fa3d3;
+	--heat-4-on: #0b0e13;
+	--heat-5: #8f9fae;
+	--heat-5-on: #0b0e13;
+	--heat-6: #b3a672;
+	--heat-6-on: #0b0e13;
+	--heat-7: #d2af35;
+	--heat-7-on: #0b0e13;
+	--heat-8: #eab908;
+	--heat-8-on: #0b0e13;
+	--heat-9: #ffc400;
+	--heat-9-on: #0b0e13;
+}
+[data-theme='darkcb'] {
+	--app-0: #7d9098;
+	--app-0-on: #0b0e13;
+	--app-1: #338ced;
+	--app-1-on: #0b0e13;
+	--app-2: #e76624;
+	--app-2-on: #0b0e13;
+	--app-3: #00a888;
+	--app-3-on: #0b0e13;
+	--app-4: #d28e05;
+	--app-4-on: #0b0e13;
+	--app-5: #9887ef;
+	--app-5-on: #0b0e13;
+	--app-6: #c2417f;
+	--app-6-on: #ffffff;
+	--app-7: #eb6263;
+	--app-7-on: #0b0e13;
+	--app-8: #0aac23;
+	--app-8-on: #0b0e13;
+	--app-9: #b9c5cb;
+	--app-9-on: #0b0e13;
+	--heat-1: #16283f;
+	--heat-1-on: #ffffff;
+	--heat-2: #1d3c66;
+	--heat-2-on: #ffffff;
+	--heat-3: #2a548d;
+	--heat-3-on: #ffffff;
+	--heat-4: #416390;
+	--heat-4-on: #ffffff;
+	--heat-5: #738493;
+	--heat-5-on: #0b0e13;
+	--heat-6: #92936e;
+	--heat-6-on: #0b0e13;
+	--heat-7: #b8a849;
+	--heat-7-on: #0b0e13;
+	--heat-8: #dcbf2d;
+	--heat-8-on: #0b0e13;
+	--heat-9: #ffda1f;
+	--heat-9-on: #0b0e13;
+}
+:root,
+[data-theme='light'] {
+	--flow-in: #2f5d92;
+	--flow-out: #7492b6;
+}
+[data-theme='america'] {
+	--flow-in: #1d4c95;
+	--flow-out: #6e8fc0;
+}
+[data-theme='federal'] {
+	--flow-in: #2a4fb3;
+	--flow-out: #7590cc;
+}
+[data-theme='military'] {
+	--flow-in: #4d5b26;
+	--flow-out: #87935c;
+}
+[data-theme='lightcb'] {
+	--flow-in: #0f4f94;
+	--flow-out: #6b94c4;
+}
+[data-theme='dark'] {
+	--flow-in: #93b7e6;
+	--flow-out: #5479a5;
+}
+[data-theme='energy'] {
+	--flow-in: #74c9f7;
+	--flow-out: #3a7ea6;
+}
+[data-theme='texas'] {
+	--flow-in: #a3bdee;
+	--flow-out: #5b78ad;
+}
+[data-theme='darkcb'] {
+	--flow-in: #a8c6f2;
+	--flow-out: #5580ba;
+}
+/* Match system leaves data-theme off, so a dark device needs a rule of its own. */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		--app-0: #7e8f9c;
+		--app-0-on: #0b0e13;
+		--app-1: #4a90f0;
+		--app-1-on: #0b0e13;
+		--app-2: #ea7528;
+		--app-2-on: #0b0e13;
+		--app-3: #27b562;
+		--app-3-on: #0b0e13;
+		--app-4: #d9a81c;
+		--app-4-on: #0b0e13;
+		--app-5: #a27df2;
+		--app-5-on: #0b0e13;
+		--app-6: #1cabc8;
+		--app-6-on: #0b0e13;
+		--app-7: #ee5350;
+		--app-7-on: #0b0e13;
+		--app-8: #92b52a;
+		--app-8-on: #0b0e13;
+		--app-9: #b6c2cc;
+		--app-9-on: #0b0e13;
+		--heat-1: #152c3f;
+		--heat-1-on: #ffffff;
+		--heat-2: #1a4763;
+		--heat-2-on: #ffffff;
+		--heat-3: #1f6a8a;
+		--heat-3-on: #ffffff;
+		--heat-4: #238a7f;
+		--heat-4-on: #0b0e13;
+		--heat-5: #4d9c47;
+		--heat-5-on: #0b0e13;
+		--heat-6: #b8a221;
+		--heat-6-on: #0b0e13;
+		--heat-7: #de8b26;
+		--heat-7-on: #0b0e13;
+		--heat-8: #e35c2d;
+		--heat-8-on: #0b0e13;
+		--heat-9: #ea3a3d;
+		--heat-9-on: #0b0e13;
+		--flow-in: #93b7e6;
+		--flow-out: #5479a5;
+	}
+}
