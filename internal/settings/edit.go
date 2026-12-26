@@ -147,6 +147,22 @@ func enabled(v any) tristate {
 	return off
 }
 
+// assignments gives the SET list of an update, and the word for the audit. It adds to args what the list needs.
+func (t *Set[In, Out]) assignments(tx *Tx, args pgx.NamedArgs, old *Out, in *In) (string, []string) {
+	action, set := audit.Changed, []string{}
+	for _, name := range slices.Sorted(maps.Keys(args)) {
+		set = append(set, name+" = @"+name)
+	}
+	set = append(set, "revision = x.revision + 1", "updated_at = now()", "updated_by = @who")
+	switch was, is := enabled(old), enabled(in); {
+	case was == on && is == off:
+		action, set = audit.Disabled, append(set, "disabled_at = now()", "disabled_by = @who")
+	case was == off && is == on:
+		action, set = audit.Enabled, append(set, "disabled_at = NULL", "disabled_by = NULL")
+	}
+	return action, set
+}
+
 // UpdateIn changes one within a larger change.
 func (t *Set[In, Out]) UpdateIn(ctx context.Context, tx *Tx, id, revision int64, in In) (*Out, error) {
 	if err := Check(tx.Who.Viewer, "update"+t.op); err != nil {
@@ -175,17 +191,7 @@ func (t *Set[In, Out]) UpdateIn(ctx context.Context, tx *Tx, id, revision int64,
 	if err != nil {
 		return nil, err
 	}
-	action, set := audit.Changed, []string{}
-	for _, name := range slices.Sorted(maps.Keys(args)) {
-		set = append(set, name+" = @"+name)
-	}
-	set = append(set, "revision = x.revision + 1", "updated_at = now()", "updated_by = @who")
-	switch was, is := enabled(old), enabled(&in); {
-	case was == on && is == off:
-		action, set = audit.Disabled, append(set, "disabled_at = now()", "disabled_by = @who")
-	case was == off && is == on:
-		action, set = audit.Enabled, append(set, "disabled_at = NULL", "disabled_by = NULL")
-	}
+	action, set := t.assignments(tx, args, old, &in)
 	args["who"], args["id"] = tx.Who.ID(), id
 	if _, err := tx.Exec(ctx, "UPDATE "+t.table+" x SET "+strings.Join(set, ", ")+" WHERE "+t.id()+" = @id", args); err != nil {
 		return nil, explain(err, t.name(), t.taken)

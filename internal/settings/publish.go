@@ -21,6 +21,9 @@ import (
 // versionsWhole is how many published versions keep their content.
 const versionsWhole = 50
 
+// maxFile is what model.ReadSettings takes.
+const maxFile = 256 << 20
+
 // build makes the settings from the tables, as they are in this transaction.
 func (tx *Tx) build(ctx context.Context) (*model.Settings, []model.RangeConflict, error) {
 	n := &model.Settings{Format: model.SettingsFormat}
@@ -87,6 +90,9 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	raw, err := json.Marshal(n)
 	if err != nil {
 		return err
+	}
+	if len(raw) > maxFile {
+		return notPossible("The settings are larger than the collector can read.", "Leave out ranges that lie inside a larger one with the same facts.")
 	}
 	if err := tx.keep(ctx, n.Version, raw); err != nil {
 		return err

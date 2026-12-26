@@ -156,7 +156,8 @@ func entryColumns(in *apitypes.RangeEntryInput) map[string]any {
 	}
 	return map[string]any{"prefix": prefixes([]string{first})[0], "site": nilIfEmpty(in.Site), "scope": nilIfEmpty(in.Scope), "class": nilIfEmpty(in.Class),
 		"organization": nilIfEmpty(in.Organization), "function": nilIfEmpty(in.Function), "tags": tags, "overrule": nilIfEmpty(string(in.Overrule)),
-		"expires": nilIfEmpty(in.Expires), "reason": nilIfEmpty(in.Reason)}
+		"expires": nilIfEmpty(in.Expires), "reason": nilIfEmpty(in.Reason),
+		"origin": nil} // a person changed it: see Entry.Origin
 }
 
 // EditEntry changes one field of the CSV entry of a prefix, and makes the entry when there is none. It is how an edit of

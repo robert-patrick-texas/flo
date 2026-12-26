@@ -218,11 +218,16 @@ func (s *Store) alertRules() *Set[apitypes.AlertRuleInput, apitypes.AlertRule] {
 
 // restrictedRule says that a rule is about watched or threat ranges: read-only accounts never see it (D-26).
 func restrictedRule(in *apitypes.AlertRuleInput) bool {
+	return in.Kind == "contact" || restrictedFocus(in.Content.Focus)
+}
+
+// restrictedFocus says that a view selects by the classes watched or threat.
+func restrictedFocus(f apitypes.Focus) bool {
 	hidden := func(text string) bool {
 		text = strings.ToLower(text)
 		return strings.Contains(text, "watched") || strings.Contains(text, "threat")
 	}
-	return in.Kind == "contact" || hidden(in.Content.Focus.Search) || slices.ContainsFunc(in.Content.Focus.Selection, func(t apitypes.Term) bool {
+	return hidden(f.Search) || slices.ContainsFunc(f.Selection, func(t apitypes.Term) bool {
 		return strings.HasSuffix(t.Field, "class") && slices.ContainsFunc(t.Values, hidden)
 	})
 }
