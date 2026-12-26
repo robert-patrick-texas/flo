@@ -1,0 +1,249 @@
+package query
+
+import (
+	"slices"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// question is one Query after everything in it is checked and looked up. The builders of SQL read it.
+type question struct {
+	ix     *index
+	reader bool // the viewer may not know which ranges are watched or a threat (D-26)
+	view   apitypes.QueryView
+	every  bool // records of every mark: the view "all" of a list of records
+
+	terms []term
+	sizes []term // bytes, packets, seconds: they test a whole conversation, or one record
+	by    []column
+	dir   model.Direction // 0: both
+	hosts bool            // the measure is the number of different hosts at the far end
+
+	zone  *time.Location
+	parts int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it
+
+	chosen  *chosen // view interface: which interfaces
+	joined  bool    // routers in a row: each direction of a conversation from one router
+	centers bool    // the data center on the way: contract/query.md
+
+	need   map[string]bool // the facts of a flow that the question reads
+	family family
+	hidden pairs          // for a reader: from each watched or threat range to the range around it that shows in its place
+	fresh  []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
+	until  int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
+	notes  []string
+}
+
+// column is one field of group_by.
+type column struct{ name, end, field string }
+
+// facts that a summary by site, by range and so on holds. The time is in all of them.
+var (
+	pairFacts    = []string{"site", "app", "initiator"}
+	rangeFacts   = []string{"site", "app", "initiator", "range", "provider", "scope", "class"}
+	outsideFacts = []string{"site", "app", "provider", "as", "outside-scope"}
+	lineFacts    = []string{"router", "interface", "app", "dscp"}
+)
+
+// factOf says which stored fact a field comes from.
+func factOf(field string) string {
+	switch field {
+	case "region", "site_kind":
+		return "site"
+	case "label", "organization":
+		return "range"
+	case "role", "circuit", "carrier":
+		return "interface"
+	case "hour", "weekday":
+		return ""
+	}
+	return field
+}
+
+func columnsOf(names []string) []column {
+	var out []column
+	for _, name := range names {
+		end, f, _ := model.FindField(name)
+		if f.Ends && end == "" {
+			end = "near"
+			if f.Name == "group" {
+				end = "far"
+			}
+		}
+		out = append(out, column{name, end, f.Name})
+	}
+	return out
+}
+
+func (q *question) has(field string) bool {
+	return slices.ContainsFunc(q.by, func(c column) bool { return c.field == field })
+}
+
+// prepare works out which facts the question needs and which family of tables answers it.
+func (q *question) prepare() error {
+	q.need = map[string]bool{}
+	if q.reader {
+		q.hidden = q.ix.visible()
+	}
+	for _, t := range q.terms {
+		q.needs(t.field, t.ids)
+	}
+	for _, c := range q.by {
+		var ids []uint32
+		if c.field == "group" {
+			for _, g := range q.ix.ordered(q.reader) {
+				ids = append(ids, g.ID)
+			}
+		}
+		q.needs(c.field, ids)
+	}
+	if q.centers = q.has("data_center"); q.centers {
+		q.need["router"] = true
+	}
+	if q.view == apitypes.QueryViewInterface {
+		if err := q.choose(); err != nil {
+			return err
+		}
+	}
+	q.family = q.pick()
+	if q.need["provider"] && !slices.Equal(q.family, outside) {
+		q.need["range"] = true // the number of a list is a range number
+	}
+	return nil
+}
+
+func (q *question) needs(field string, ids []uint32) {
+	if field == "group" {
+		if slices.Contains(ids, 0) {
+			for _, g := range q.ix.ordered(q.reader) {
+				ids = append(ids, g.ID)
+			}
+		}
+		q.ix.facts(ids, q.need, 0)
+		return
+	}
+	if field == "hour" || field == "weekday" {
+		q.parts = 3600_000
+		if _, offset := time.Now().In(q.zone).Zone(); offset%3600 != 0 {
+			q.parts = 900_000
+		}
+	}
+	if f := factOf(field); f != "" {
+		q.need[f] = true
+	}
+}
+
+func (q *question) within(facts []string) bool {
+	for f, needed := range q.need {
+		if needed && !slices.Contains(facts, f) {
+			return false
+		}
+	}
+	return true
+}
+
+// pick chooses the family of tables: the first one of the view that holds every fact (contract/query.md, "Which table").
+func (q *question) pick() family {
+	switch {
+	case q.hosts || q.every || q.joined || q.centers || len(q.sizes) > 0:
+		return records
+	case q.view == apitypes.QueryViewInterface:
+		if q.within(lineFacts) {
+			return lines
+		}
+		return records
+	case q.view == apitypes.QueryViewOutside:
+		if q.outside() {
+			return outside
+		}
+		return records
+	case q.within(pairFacts):
+		return sitePairs
+	case q.heldOutside() && q.outside():
+		return outside
+	}
+	if q.within(rangeFacts) {
+		return rangePairs
+	}
+	if q.ofHosts() {
+		return hosts5m
+	}
+	return records
+}
+
+// heldOutside says that a term holds the question to traffic with an end of scope internet.
+func (q *question) heldOutside() bool {
+	return slices.ContainsFunc(q.terms, func(t term) bool {
+		if t.not || t.end == "near" || t.end == "src" || t.end == "dst" {
+			return false
+		}
+		switch t.field {
+		case "scope":
+			return len(t.ids) == 1 && t.ids[0] == uint32(model.ScopeInternet)
+		case "as", "provider":
+			return !slices.Contains(t.ids, 0)
+		}
+		return false
+	})
+}
+
+// outside says that the summary outside holds every fact. It knows the scope of the outside end only, so the one
+// question about a scope that it can answer is "the far end is outside".
+func (q *question) outside() bool {
+	need := q.need
+	defer func() { q.need = need }()
+	q.need = map[string]bool{}
+	for f, needed := range need {
+		q.need[f] = needed
+	}
+	if q.need["scope"] && !q.has("scope") && q.scopesAreOutside() {
+		q.need["scope"], q.need["outside-scope"] = false, true
+	}
+	return q.within(outsideFacts)
+}
+
+func (q *question) scopesAreOutside() bool {
+	for _, t := range q.terms {
+		if t.field == "group" {
+			return false
+		}
+		if t.field == "scope" && (t.not || t.end == "near" || t.end == "src" || t.end == "dst" || len(t.ids) != 1 || t.ids[0] != uint32(model.ScopeInternet)) {
+			return false
+		}
+	}
+	return !q.has("group")
+}
+
+// ofHosts says that host_5m can answer: a ranking of enterprise hosts at the near end, or one enterprise host. With two
+// hosts, one row cannot say whether the other end is selected too. Beside a place, a host without an end can be the far
+// one, and host_5m keeps the row of the near one.
+func (q *question) ofHosts() bool {
+	for _, c := range q.by {
+		if c.field == "host" && c.end != "near" || c.field == "initiator" {
+			return false
+		}
+	}
+	named := 0
+	for _, t := range q.terms {
+		if t.field != "host" {
+			continue
+		}
+		anchor := t.end == "near" || t.end == "" && q.anchors()[0].rank == t.rank
+		if named++; named > 1 || t.not || len(t.addrs) != 1 || !anchor || !q.ix.enterprise(t.addrs[0]) {
+			return false
+		}
+	}
+	for f, needed := range q.need {
+		if needed && f != "site" && f != "host" {
+			return false
+		}
+	}
+	return q.need["host"]
+}
+
+// hostTerm says that the question is held to one host.
+func (q *question) hostTerm() bool {
+	return slices.ContainsFunc(q.terms, func(t term) bool { return t.field == "host" })
+}

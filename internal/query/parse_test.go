@@ -1,0 +1,242 @@
+package query
+
+import (
+	"context"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
+)
+
+// offline has no database: the search box needs none.
+func offline(change ...func(*model.Settings)) *Querier {
+	s := settings()
+	for _, c := range change {
+		c(s)
+	}
+	return querier(nil, s, func(o *Options) {
+		o.Directory = fake.Directory{Hosts: map[netip.Addr]string{ip("198.18.1.10"): "s01-ws-010.example.com", ip("198.18.1.11"): "s01-ws-011.example.com"}}
+	})
+}
+
+// typed has every line of the table in contract/query.md, "The search box".
+var typed = map[string]string{
+	"192.0.2.77":                    "host is 192.0.2.77",
+	"::ffff:192.0.2.77":             "host is 192.0.2.77",
+	"192.0.2.0/24":                  "address is 192.0.2.0/24",
+	"192.0.2.77/24":                 "address is 192.0.2.0/24",
+	"2001:db8:42::/48":              "address is 2001:db8:42::/48",
+	"s01-ws-010":                    "host is 198.18.1.10",
+	"S01-WS":                        "host is 198.18.1.10,198.18.1.11",
+	"s01-wan-r01":                   "router is 301",
+	"contractors":                   "label is 101",
+	"web-browsing":                  "app is 101",
+	"S01":                           "site is 101",
+	"s01":                           "site is 101",
+	"site:S01":                      "site is 101",
+	"site:S01,S02":                  "site is 101,102",
+	"far.site:DC1":                  "far.site is 201",
+	"region:west":                   "region is 101",
+	"router:s01-wan-r01":            "router is 301",
+	"interface:s01-wan-r01:Te0/0/0": "interface is 3011",
+	`circuit:"S01 main"`:            "circuit is 801",
+	"label:contractors":             "label is 101",
+	"org:ops-field":                 "organization is 102",
+	"group:internet-business":       "group is 101",
+	"app:backup":                    "app is 102",
+	"tag:teams-unmarked":            "tag is 101",
+	"provider:microsoft-365":        "provider is 1301",
+	"port 445":                      "port is 445",
+	"port:445":                      "port is 445",
+	"tcp/443":                       "service is tcp/443",
+	"udp":                           "protocol is 17",
+	"udp-lite/443":                  "service is udp-lite/443",
+	"dscp:46":                       "dscp is 46",
+	"as:64500":                      "as is 64500",
+	"threat":                        "class is threat",
+	"internet":                      "class is internet",
+	"started:here":                  "initiator is near",
+	"started:there":                 "initiator is far",
+	">1GB":                          "bytes over 1000000000",
+	"> 1GB":                         "bytes over 1000000000",
+	"<10KB":                         "bytes under 10000",
+	">1.5h":                         "seconds over 5400",
+	"<5s":                           "seconds under 5",
+	"-app:backup":                   "app not 102",
+	"-S01":                          "site not 101",
+	"192.0.2.111 <-> 198.51.100.14": "near.host is 192.0.2.111; far.host is 198.51.100.14",
+	"S01 \u2194 port 443 udp":       "near.site is 101; far.port is 443; protocol is 17",
+	"S01 port 445 >1GB":             "site is 101; port is 445; bytes over 1000000000",
+	"range:198.18.1.0/24":           "range is 1001",
+	"near.class:extranet":           "near.class is extranet",
+	`label:"contractors"`:           "label is 101",
+	"":                              "",
+}
+
+func TestParse(t *testing.T) {
+	q := offline()
+	for text, want := range typed {
+		p, err := q.Parse(t.Context(), operator, text)
+		if err != nil {
+			t.Errorf("%q: %v", text, err)
+			continue
+		}
+		var got []string
+		for _, x := range p.Terms {
+			op := string(x.Op)
+			if op == "" {
+				op = "is"
+			}
+			got = append(got, x.Field+" "+op+" "+strings.Join(x.Values, ","))
+		}
+		if strings.Join(got, "; ") != want || len(p.Mistakes) > 0 || len(p.Chips) != len(p.Terms) {
+			t.Errorf("%q: %q, want %q, mistakes %+v", text, strings.Join(got, "; "), want, p.Mistakes)
+		}
+	}
+}
+
+// TestMistakes: a word that means nothing is a mistake with its place, and the rest still works.
+func TestMistakes(t *testing.T) {
+	q := offline(func(s *model.Settings) { s.Labels[0].Disabled = true })
+	for text, want := range map[string]struct {
+		start, end int64
+		message    string
+		terms      int
+	}{
+		"S02 S1 port 445":         {4, 6, "There is no site S1. Did you mean S01?", 2},
+		"site:S0l":                {0, 8, "There is no site S0l. Did you mean S01?", 0},
+		"label:contractors":       {0, 17, "There is no label contractors.", 0}, // a disabled thing is not found by its name
+		"\u00e9t\u00e9 color:red": {4, 13, `flo cannot search by "color".`, 0},
+		">5":                      {0, 2, "Write a size or a time with its unit", 0},
+		"->1GB":                   {0, 5, "A size cannot be turned around", 0},
+		"port:99999":              {0, 10, `"99999" is not a value of port.`, 0},
+		"site:":                   {0, 5, "Write what to look for after site:", 0},
+		"started:now":             {0, 11, "Write started:here or started:there.", 0},
+		"-":                       {0, 1, "This is not a word that flo knows.", 0},
+		"S01 <->":                 {4, 7, "Write one address, site or range at each side of <->", 1},
+		"<-> S01":                 {0, 3, "Write one address, site or range at each side of <->", 1},
+		"S01 <-> udp":             {8, 11, "Write one address, site or range at each side of <->", 2},
+		"S01 <-> S02 <-> S05":     {16, 19, "Write one address, site or range at each side of <->", 3},
+		"dscp:99":                 {0, 7, `"99" is not a value of DSCP. Write a number from 0 to 63.`, 0},
+		"weekday:0":               {0, 9, "Write a number from 1 to 7.", 0},
+	} {
+		p, err := q.Parse(t.Context(), operator, text)
+		if err != nil || len(p.Mistakes) == 0 {
+			t.Errorf("%q: %+v, %v", text, p, err)
+			continue
+		}
+		i := slices.IndexFunc(p.Mistakes, func(m apitypes.SearchMistake) bool { return strings.Contains(m.Message, want.message) })
+		if i < 0 || p.Mistakes[i].Start != want.start || p.Mistakes[i].End != want.end || len(p.Terms) != want.terms {
+			t.Errorf("%q: %+v and %d terms", text, p.Mistakes, len(p.Terms))
+		}
+	}
+	if _, err := q.Parse(t.Context(), operator, strings.Repeat("a", maxText+1)); problem(err).Code != "invalid" {
+		t.Errorf("a long text gives %v", err)
+	}
+	if _, err := q.Parse(t.Context(), operator, strings.Repeat("S01 ", maxTerms+1)); problem(err).Code != "invalid" {
+		t.Errorf("many words give %v", err)
+	}
+	if p, _ := q.Parse(t.Context(), operator, strings.Repeat("x9 ", 60)); len(p.Mistakes) != maxMistakes {
+		t.Errorf("%d mistakes", len(p.Mistakes))
+	}
+}
+
+func TestSuggest(t *testing.T) {
+	q := offline()
+	for text, want := range map[string]string{"S0": "site:S01", "S01 app:back": "app:backup", `circuit:"S01 m`: `circuit:"S01 main"`, "far.site:dc": "far.site:DC1", "org:op": "org:ops", "main": `circuit:"S01 main"`, "s01-ws-010": "198.18.1.10"} {
+		s, err := q.Suggest(t.Context(), operator, text)
+		if err != nil || len(s.Items) == 0 || s.Items[0].Text != want {
+			t.Errorf("%q: %+v, want %q, %v", text, s, want, err)
+			continue
+		}
+		if p, err := q.Parse(t.Context(), operator, s.Items[0].Text); err != nil || len(p.Mistakes) > 0 {
+			t.Errorf("the suggestion %q means nothing: %+v %v", want, p, err)
+		}
+	}
+	if s, err := q.Suggest(t.Context(), operator, ""); err != nil || len(s.Items) != 0 {
+		t.Errorf("an empty box suggests %+v", s)
+	}
+}
+
+// TestEverySuggestionIsUnderstood: what the search box suggests leads to the thing that it showed.
+func TestEverySuggestionIsUnderstood(t *testing.T) {
+	q := offline(func(s *model.Settings) {
+		s.Circuits[0].Name, s.Circuits[1].Name = "MPLS,primary", `S02 "main", or not`
+		s.Routers[0].Name, s.Interfaces[0].Name = `"r1"`, "Te0/0/0, WAN"
+		s.Organizations[1].Name = "OPS" // the code of another one
+	})
+	p := &parser{q: q, ix: q.current(), v: operator}
+	for _, field := range []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface", "carrier"} {
+		list, _ := p.things(field)
+		for _, x := range list {
+			text := spelled(field) + ":" + quoted(x.typed)
+			got, err := q.Parse(t.Context(), operator, text)
+			if err != nil || len(got.Terms) != 1 || strings.Join(got.Terms[0].Values, " ") != x.id {
+				t.Errorf("%s: %+v %v, want %s", text, got, err, x.id)
+			}
+		}
+	}
+	s, err := q.Suggest(t.Context(), operator, "circuit:mpls")
+	if err != nil || len(s.Items) != 1 || s.Items[0].Text != `circuit:"MPLS,primary"` {
+		t.Errorf("%+v %v", s, err)
+	}
+}
+
+// asked counts the lookups of host names.
+type asked struct {
+	fake.Directory
+	n *int
+}
+
+func (a asked) FindHosts(context.Context, string) ([]netip.Addr, error) { *a.n++; return nil, nil }
+
+// TestLookupsHaveALimit: one text asks the directory once for each word, and no more after it is refused or nobody waits.
+func TestLookupsHaveALimit(t *testing.T) {
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	many := ""
+	for i := range 100 {
+		many += "z" + itoa(i) + " "
+	}
+	for _, c := range []struct {
+		ctx  context.Context
+		text string
+		most int
+	}{{t.Context(), strings.Repeat("a ", 250), 1}, {t.Context(), many, maxMistakes}, {gone, many, 0}} {
+		n := 0
+		q := querier(nil, settings(), func(o *Options) { o.Directory = asked{n: &n} })
+		if _, err := q.Parse(c.ctx, operator, c.text); n > c.most || (c.most == 0) != (err != nil) {
+			t.Errorf("%d lookups, %d at most, %v", n, c.most, err)
+		}
+	}
+}
+
+// FuzzParse: no text stops the program, and what comes out is a question that passes the rules or is refused.
+func FuzzParse(f *testing.F) {
+	for _, s := range []string{"S01 port 445 >1GB", `circuit:"a, b" -x`, "<->", `"`, "port", "a:b:c", ">", "\x00\xff", "near.:x", ".site:S01"} {
+		f.Add(s)
+	}
+	q := offline()
+	f.Fuzz(func(t *testing.T, text string) {
+		p, err := q.Parse(t.Context(), operator, text)
+		if err != nil {
+			if problem(err).Code == "" {
+				t.Fatalf("%q: %v", text, err)
+			}
+			return
+		}
+		if err := operator.Check(model.Question{View: "counted", Terms: p.Terms, Whole: true}); err != nil {
+			t.Fatalf("%q became %+v: %v", text, p.Terms, err)
+		}
+		if _, err := q.resolve(t.Context(), q.current(), operator, p.Terms); err != nil && problem(err).Code == "" {
+			t.Fatalf("%q: %v", text, err)
+		}
+		if _, err := q.Suggest(t.Context(), operator, text); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
