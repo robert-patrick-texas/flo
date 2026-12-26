@@ -1,0 +1,252 @@
+<script lang="ts">
+	/** Search and pickers, direction and time, the slider, and the note that is always there. */
+	import { chart, useAnswer } from '../ask/ask.ts';
+	import { seriesOf } from '../charts/series.ts';
+	import TimeSlider from '../charts/TimeSlider.svelte';
+	import { covered } from '../format.ts';
+	import { focus } from '../state/focus.svelte.ts';
+	import type { Direction } from '../state/terms.ts';
+	import { canLater, type Windows } from '../state/window.ts';
+	import { length, period, points } from '../time.ts';
+	import Icon from './Icon.svelte';
+	import PeriodPicker from './PeriodPicker.svelte';
+	import Picker from './Picker.svelte';
+	import { PICKERS } from './pickers.ts';
+	import Pop from './Pop.svelte';
+	import SearchBox from './SearchBox.svelte';
+	import ShareButton from './ShareButton.svelte';
+
+	const DIRECTIONS: readonly [Direction, string][] = [
+		['both', 'In and out'],
+		['in', 'Inbound'],
+		['out', 'Outbound'],
+		['total', 'Total']
+	];
+	const STARTED: readonly [string, string][] = [
+		['', 'Started by anyone'],
+		['near', 'Started here'],
+		['far', 'Started at the other end'],
+		['unknown', 'Not known who started']
+	];
+	let open = $state(false);
+
+	/** The slider always shows both directions of the whole period, whatever part and direction the page shows. */
+	const whole = useAnswer(() =>
+		chart({ kind: 'series', time: focus.view.whole, direction: 'both' })
+	);
+	const part = useAnswer(() => chart({ kind: 'series', direction: 'both' }));
+	const info = $derived(part.data?.info);
+	const series = $derived(whole.data ? seriesOf(whole.data) : null);
+	const windows = $derived<Windows | null>(
+		whole.data
+			? {
+					whole: { from: Date.parse(whole.data.info.from), to: Date.parse(whole.data.info.to) },
+					newest: Date.parse(whole.data.info.newest)
+				}
+			: null
+	);
+	const now = $derived(focus.view.part ?? windows?.whole ?? null);
+	const started = $derived(focus.picked('initiator')[0] ?? '');
+	const move = (by: 'earlier' | 'later' | 'in' | 'out') => (): void => {
+		if (now && windows) focus.moved(by, now, windows);
+	};
+	const share = $derived(
+		info?.coverage.status === 'none' ? 'No data' : covered(info?.coverage.share)
+	);
+	const mark = $derived(
+		info?.coverage.status === 'complete' ? 'ok' : info?.coverage.status === 'none' ? 'none' : 'some'
+	);
+</script>
+
+<section class={['bar', { open }]} aria-label="Selection">
+	<div class="row">
+		<SearchBox />
+		<button class="control fold" aria-expanded={open} onclick={() => (open = !open)}>
+			<Icon name="filter" size={16} />Narrow
+		</button>
+		<div class="picks">
+			{#each PICKERS as p (p.name)}<Picker of={p} />{/each}
+		</div>
+	</div>
+	<div class="row two">
+		<div class="seg" role="group" aria-label="Direction">
+			{#each DIRECTIONS as [id, name] (id)}
+				<button aria-pressed={focus.view.direction === id} onclick={() => focus.setDirection(id)}>
+					{name}
+				</button>
+			{/each}
+		</div>
+		<div class="started">
+			<Pop kind="menu" text={STARTED.find(([id]) => id === started)?.[1] ?? 'Started by anyone'}>
+				{#snippet children(close)}
+					{#each STARTED as [id, name] (id)}
+						<button
+							class="item"
+							aria-pressed={id === started}
+							onclick={() => (focus.choose('initiator', id === '' ? [] : [id]), close())}
+						>
+							{name}
+						</button>
+					{/each}
+				{/snippet}
+			</Pop>
+		</div>
+		<div class="when"><PeriodPicker {now} /></div>
+		<div class="seg move" role="group" aria-label="Move in time">
+			<button disabled={!now} onclick={move('earlier')}>
+				<Icon name="left" size={15} /><span class="sr-only">Earlier</span>
+			</button>
+			<button disabled={!now} onclick={move('out')}>
+				<span aria-hidden="true">−</span><span class="sr-only">Zoom out</span>
+			</button>
+			<button disabled={!now} onclick={move('in')}>
+				<span aria-hidden="true">+</span><span class="sr-only">Zoom in</span>
+			</button>
+			<button disabled={!now || !windows || !canLater(now, windows)} onclick={move('later')}>
+				<Icon name="right" size={15} /><span class="sr-only">Later</span>
+			</button>
+		</div>
+		<span class="time">{now ? period(now.from, now.to) : ''}</span>
+		<p class="note">
+			{#if info}
+				<span>{points(info.step ?? 60)}</span>
+				<span>{length(info.age_seconds)} old</span>
+				<a href={focus.href('/quality')}><i class={mark}></i>{share}</a>
+			{:else if part.error}<span>The age and the coverage are not known</span>{/if}
+		</p>
+		<div class="share">
+			<ShareButton exact={info ? { from: info.from, to: info.to } : null} />
+		</div>
+	</div>
+	{#if series && windows && now}
+		<TimeSlider
+			{series}
+			end={windows.whole.to}
+			part={now}
+			onmove={(p) =>
+				focus.zoom(p.from <= windows.whole.from && p.to >= windows.whole.to ? null : p)}
+		/>
+	{:else}<div class="wait"></div>{/if}
+</section>
+
+<style>
+	.bar {
+		padding: 14px var(--edge) 8px;
+		border-bottom: 1px solid var(--border);
+		background: var(--page);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.row:first-child {
+		align-items: start;
+	}
+	.two {
+		margin: 8px 0 12px;
+	}
+	.picks {
+		display: flex;
+		padding-top: 2px;
+	}
+	.move button {
+		min-width: max(30px, var(--touch));
+		padding: 0;
+	}
+	.time {
+		margin-left: 4px;
+		font-size: 13px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.note {
+		display: flex;
+		gap: 14px;
+		margin: 0 4px 0 auto;
+		color: var(--ink-muted);
+		font-size: 12.5px;
+		white-space: nowrap;
+	}
+	.note a {
+		color: var(--ink-secondary);
+		text-decoration: none;
+	}
+	.note a:hover {
+		text-decoration: underline;
+	}
+	.note i {
+		display: inline-block;
+		width: 12px;
+		height: 4px;
+		margin-right: 6px;
+		vertical-align: 2.5px;
+		background: var(--ink-good);
+	}
+	.note .some {
+		background: linear-gradient(90deg, var(--ink-good) 0 60%, var(--status-warning) 60%);
+	}
+	.note .none {
+		background: var(--edge-error);
+	}
+	.wait {
+		height: 56px;
+	}
+	.fold {
+		display: none;
+	}
+	@media (max-width: 1400px) {
+		.two {
+			flex-wrap: wrap;
+		}
+		.note {
+			order: 3;
+			width: 100%;
+			margin: 0;
+		}
+		.share {
+			margin-left: auto;
+		}
+	}
+	@media (max-width: 1240px) {
+		.bar:not(.open) .picks {
+			display: none;
+		}
+		.fold {
+			display: inline-flex;
+			height: max(36px, var(--touch));
+			font-size: 14px;
+		}
+		.open .row:first-child,
+		.picks {
+			flex-wrap: wrap;
+		}
+	}
+	@media (max-width: 760px) {
+		.bar {
+			padding-top: 10px;
+		}
+		.bar:not(.open) :is(.two > .seg, .started) {
+			display: none;
+		}
+		.two {
+			gap: 6px 8px;
+		}
+		.when {
+			flex: 1;
+		}
+		.share {
+			order: 1;
+		}
+		.time {
+			order: 2;
+			width: 100%;
+			margin: 0;
+		}
+		.note {
+			flex-wrap: wrap;
+			gap: 0 14px;
+		}
+	}
+</style>

@@ -1,8 +1,8 @@
 /** The places of the words on the time chart: names in their bands, the peak, and what is missing. No two of them touch. */
 import { words } from '../format.ts';
-import { clock, DAY, day } from '../time.ts';
+import { clock, DAY, day, period, when } from '../time.ts';
 import { PLAIN, type Band, type Series } from './series.ts';
-import { meet, place, yOf, type Box, type Side } from './stack.ts';
+import { meet, place, valuesOf, yOf, type Box, type Side } from './stack.ts';
 
 interface Frame {
 	x: (i: number) => number;
@@ -115,4 +115,22 @@ export function gapSpot(
 		if (box.x0 >= head && box.x1 <= f.x1 && !(keep && meet(keep, box))) return { x, y, anchor };
 	}
 	return null;
+}
+
+/** What a screen reader says at a point, or about the period that is being chosen. */
+export function saying(
+	series: Series,
+	all: readonly Side[],
+	at: number | null,
+	from: number | null
+): string {
+	if (at === null) return 'Average of the period';
+	const time = (i: number): number => series.start + i * series.step;
+	if (from !== null && from !== at)
+		return `${period(time(Math.min(from, at)), time(Math.max(from, at)), false)} chosen. Enter shows it.`;
+	const values = all.map((s) => {
+		const v = valuesOf(series.total, s.dir)[at];
+		return words(v, series.measure) + (s.dir === 'sum' ? '' : ` ${s.dir}`);
+	});
+	return `${when(time(at))}: ${values.join(', ')}`;
 }

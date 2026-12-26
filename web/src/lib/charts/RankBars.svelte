@@ -36,7 +36,7 @@
 {#snippet inside(r: Ranked)}
 	<span class="name">
 		{#if r.slot !== undefined}<i class="dot" style:background={color(r)}
-			></i>{/if}{r.name}{#if r.detail}{' '}<small>{r.detail}</small>{/if}
+			></i>{/if}{r.name}{#if r.detail}&nbsp;<small>{r.detail}</small>{/if}
 	</span>
 	<span class="bars" style:--c={color(r)}>
 		<i style:width={wide(r.in)}></i>{#if !single && r.out !== null}<i
@@ -47,7 +47,7 @@
 	{#if r.trend}<span class="trend"><SmallLine values={r.trend} /></span>{/if}
 	<span class="figure">
 		{#if r.in === null && r.out === null}<small class="none">no data</small>{:else}{const a =
-				$derived(amount(both(r), measure))}{a.n}{#if a.u !== ''}<small>{' '}{a.u}</small>{/if}{/if}
+				$derived(amount(both(r), measure))}{a.n}{#if a.u !== ''}<small>&nbsp;{a.u}</small>{/if}{/if}
 	</span>
 {/snippet}
 

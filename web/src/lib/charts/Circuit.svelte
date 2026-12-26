@@ -32,7 +32,7 @@
 	{#if s === null}<span class="none">no data</span>{:else}{const l = $derived(load(s))}<span
 			class={l}
 		>
-			{#if SIGN[l]}<span aria-hidden="true">{SIGN[l]} </span>{/if}{percent(s)}
+			{#if SIGN[l]}<span aria-hidden="true">{SIGN[l]}&nbsp;</span>{/if}{percent(s)}
 		</span>{/if}
 {/snippet}
 

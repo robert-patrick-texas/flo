@@ -61,13 +61,13 @@
 			>
 				<span class="name">
 					{#if r.slot !== undefined}<i style:background={color}
-						></i>{/if}{r.name}{#if r.detail}{' '}<small>{r.detail}</small>{/if}
+						></i>{/if}{r.name}{#if r.detail}&nbsp;<small>{r.detail}</small>{/if}
 				</span>
 				{#if d === null}
 					<span class="figure"><small>not known</small></span>
 				{:else}
 					{const [n, u] = $derived(signed(d, measure).split(' '))}
-					<span class="figure">{n}<small>{' '}{u}</small></span>
+					<span class="figure">{n}<small>&nbsp;{u}</small></span>
 					<span class="track">
 						<em
 							class={{ less: d < 0 }}

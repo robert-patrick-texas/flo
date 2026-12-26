@@ -1,0 +1,173 @@
+<script lang="ts">
+	/**
+	 * Every shared part on one page, fed by the API: for the browser tests, and for whoever builds a page and wants to see how
+	 * a part is used. No page leads here.
+	 */
+	import { chart, useAnswer } from '#lib/ask/ask.ts';
+	import Changed from '#lib/charts/Changed.svelte';
+	import FlowChart from '#lib/charts/FlowChart.svelte';
+	import RankBars from '#lib/charts/RankBars.svelte';
+	import Readout from '#lib/charts/Readout.svelte';
+	import { ranked, seriesOf, slotOf } from '#lib/charts/series.ts';
+	import Started from '#lib/charts/Started.svelte';
+	import { percent, words } from '#lib/format.ts';
+	import Panel from '#lib/frame/Panel.svelte';
+	import Partial from '#lib/frame/Partial.svelte';
+	import { gapWords, unsure } from '#lib/frame/states.ts';
+	import { linkOf } from '#lib/links.ts';
+	import { focus } from '#lib/state/focus.svelte.ts';
+	import { ofRanking, ofSeries } from '#lib/table/numbers.ts';
+	import More from './More.svelte';
+
+	let at = $state<number | null>(null);
+	let wide = $state(1440);
+	let sites = $state(18);
+	const phone = $derived(wide < 760);
+	const split = $derived(focus.option('split') === '1');
+	const mode = $derived(focus.view.direction);
+
+	const appsAsked = $derived(chart({ kind: 'series', group_by: ['app'], limit: 20 }, 'app'));
+	const apps = useAnswer(() => appsAsked);
+	const changedAsked = $derived(
+		chart(
+			{
+				kind: 'ranking',
+				group_by: ['app'],
+				limit: 20,
+				order: 'change',
+				compare: { with: 'day-before' }
+			},
+			'app'
+		)
+	);
+	const changed = useAnswer(() => changedAsked);
+	const sitesAsked = $derived(
+		chart({ kind: 'ranking', group_by: ['near.site'], limit: sites, trend: true }, 'near.site')
+	);
+	const busiest = useAnswer(() => sitesAsked);
+	const starters = useAnswer(() =>
+		chart({ kind: 'ranking', group_by: ['initiator'] }, 'initiator')
+	);
+
+	const pick = (field: string) => (id: string, name: string, add: boolean) =>
+		focus.toggle(field, id, name, add);
+	const lead = $derived.by(() => {
+		const rows = apps.data
+			? [...apps.data.rows].sort((a, b) => (b.in ?? 0) + (b.out ?? 0) - (a.in ?? 0) - (a.out ?? 0))
+			: [];
+		const chosen = focus.picked('app');
+		const row = rows.find((r) => chosen.includes(r.key[0]?.id ?? '')) ?? rows[0];
+		const total = apps.data?.total;
+		const all = (total?.in ?? 0) + (total?.out ?? 0);
+		const key = row?.key[0];
+		if (!row || !key || all <= 0) return null;
+		return { name: key.name, slot: slotOf(key), share: ((row.in ?? 0) + (row.out ?? 0)) / all };
+	});
+</script>
+
+<svelte:window bind:innerWidth={wide} />
+<svelte:head><title>Parts · flo</title></svelte:head>
+<main>
+	<div class="hero">
+		<div>
+			<h1>
+				<span class="of">All parts:</span>
+				{#if lead}{percent(lead.share)} of traffic is
+					<mark style:--c="var(--app-{lead.slot})" style:--on="var(--app-{lead.slot}-on)">
+						{lead.name}
+					</mark>{/if}
+			</h1>
+			<p class="lead">
+				{words(apps.data?.total.in)} in and {words(apps.data?.total.out)} out on average.
+			</p>
+		</div>
+		{#if starters.data}
+			<Started
+				rows={ranked(starters.data).map((r) => ({ id: r.id, in: r.in, out: r.out }))}
+				picked={focus.picked('initiator')}
+				onpick={(id) => focus.toggle('initiator', id)}
+			/>
+		{/if}
+	</div>
+	<Partial info={apps.data?.info} />
+	<div class="grid">
+		<Panel
+			title="Traffic by application"
+			note="Drag across to zoom in"
+			span={9}
+			height={460}
+			ask={apps}
+			question={appsAsked}
+			empty={(a) => a.rows.length === 0}
+			table={(a) => ofSeries(seriesOf(a))}
+			full="/parts"
+		>
+			{#snippet tools()}
+				<span class="seg small" role="group" aria-label="How to draw it">
+					<button aria-pressed={!split} onclick={() => focus.setOption('split', null)}>
+						Mirrored
+					</button>
+					<button aria-pressed={split} onclick={() => focus.setOption('split', '1')}>
+						Two charts
+					</button>
+				</span>
+			{/snippet}
+			{#snippet children(a)}
+				{const series = $derived(seriesOf(a))}
+				<Readout {series} {at} {mode} picked={focus.picked('app')} onpick={pick('app')} />
+				<FlowChart
+					{series}
+					{mode}
+					{split}
+					bind:at
+					label="Traffic by application"
+					height={phone ? 300 : 392}
+					gap={gapWords(a.info)}
+					picked={focus.picked('app')}
+					onpick={pick('app')}
+					onrange={(from, to) => focus.zoom({ from, to })}
+				/>
+			{/snippet}
+		</Panel>
+		<Panel
+			title="What changed"
+			span={3}
+			height={400}
+			ask={changed}
+			question={changedAsked}
+			empty={(a) => a.rows.length === 0}
+			table={(a) => ofRanking(a, 'Application')}
+		>
+			{#snippet children(a)}
+				<Changed
+					rows={ranked(a)}
+					unsure={unsure(a.info, a.before)}
+					picked={focus.picked('app')}
+					onpick={pick('app')}
+				/>
+			{/snippet}
+		</Panel>
+		<Panel
+			title="Busiest sites"
+			span={5}
+			height={500}
+			ask={busiest}
+			question={sitesAsked}
+			empty={(a) => a.rows.length === 0}
+			steps={[5, 10, 18, 30, 50]}
+			bind:step={sites}
+			table={(a) => ofRanking(a, 'Site')}
+		>
+			{#snippet children(a)}
+				<RankBars
+					rows={ranked(a)}
+					rest="{a.rest.count} more, {words((a.rest.row.in ?? 0) + (a.rest.row.out ?? 0))}"
+					picked={focus.picked('near.site')}
+					onpick={pick('near.site')}
+					href={(id) => linkOf('site', id)}
+				/>
+			{/snippet}
+		</Panel>
+		<More sites={busiest.data} {phone} />
+	</div>
+</main>

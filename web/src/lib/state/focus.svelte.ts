@@ -26,6 +26,23 @@ import {
 	type View
 } from './terms.ts';
 
+/** The names that terms.ts gives to the parts of a view. */
+const OWN = new Set(['is', 'not', 'over', 'under', 'own', 'dir', 't', 'z']);
+
+interface Stored {
+	/** Terms that came from its search text. */
+	extra?: Choice[];
+	total?: boolean;
+	options?: Record<string, string>;
+}
+
+function tail(view: View, options: Record<string, string>): string {
+	const query = write(view, own.keep);
+	for (const [name, value] of Object.entries(options)) query.set(name, value);
+	const text = query.toString();
+	return text === '' ? '' : '?' + text;
+}
+
 class Focus {
 	/** What the address says now. */
 	readonly view: View = $derived(read(page.url.searchParams, own.find));
@@ -52,16 +69,36 @@ class Focus {
 			.flatMap((t) => t.values);
 	}
 
-	/** Each change is a step that Back undoes. `quiet` takes the place of the last one, as while dragging. */
-	set(change: Partial<View>, quiet = false): void {
-		const query = write({ ...this.view, ...change }, own.keep).toString();
-		if (query === write(this.view, own.keep).toString()) return;
-		void goto(page.url.pathname + (query ? '?' + query : ''), {
+	/** What a page keeps in its address beside the selection, such as "split" for two charts. */
+	option(name: string): string | null {
+		return page.url.searchParams.get(name);
+	}
+
+	/** null takes it away. A choice of how to draw is no step to undo. */
+	setOption(name: string, value: string | null): void {
+		const others = Object.entries(this.options()).filter(([k]) => k !== name);
+		const options = value === null ? others : [...others, [name, value]];
+		this.#go(this.view, Object.fromEntries(options) as Record<string, string>, true);
+	}
+
+	options(): Record<string, string> {
+		return Object.fromEntries([...page.url.searchParams.entries()].filter(([k]) => !OWN.has(k)));
+	}
+
+	#go(view: View, options: Record<string, string>, quiet: boolean): void {
+		const to = page.url.pathname + tail(view, options);
+		if (to === page.url.pathname + page.url.search) return;
+		void goto(to, {
 			replace: quiet,
 			reset: false,
 			state: { steps: this.steps + (quiet ? 0 : 1) },
 			persistState: true
 		});
+	}
+
+	/** Each change is a step that Back undoes. `quiet` takes the place of the last one, as while dragging. */
+	set(change: Partial<View>, quiet = false): void {
+		this.#go({ ...this.view, ...change }, this.options(), quiet);
 	}
 
 	/** A click on one value: only this one, or none when it was the only one. `add` keeps the others too. */
@@ -107,12 +144,7 @@ class Focus {
 
 	clear(): void {
 		const { direction, whole } = this.view;
-		const query = write({ choices: [], direction, whole, part: null }, own.keep).toString();
-		void goto(page.url.pathname + (query ? '?' + query : ''), {
-			reset: false,
-			state: { steps: this.steps + 1 },
-			persistState: true
-		});
+		this.#go({ choices: [], direction, whole, part: null }, this.options(), false);
 	}
 
 	setDirection(direction: Direction): void {
@@ -140,21 +172,24 @@ class Focus {
 	}
 
 	/** The address of another page with this selection. */
-	href(path: string): string {
-		const query = write(this.view, own.keep).toString();
-		return path + (query ? '?' + query : '');
+	href(path: string, options: Record<string, string> = {}): string {
+		return path + tail(this.view, options);
 	}
 
 	/** The address that shows a stored view, such as that of a share or an investigation. */
-	hrefOf(path: string, stored: Schema['Focus'], extra: Choice[] = [], total = false): string {
-		const view: View = {
-			choices: [...(stored.selection ?? []).map((term) => ({ term })), ...extra],
-			direction: total ? 'total' : (stored.direction ?? 'both'),
-			whole: stored.time,
-			part: null
-		};
-		const query = write(view, own.keep).toString();
-		return path + (query ? '?' + query : '');
+	hrefOf(path: string, stored: Schema['Focus'], more: Stored = {}): string {
+		return (
+			path +
+			tail(
+				{
+					choices: [...(stored.selection ?? []).map((term) => ({ term })), ...(more.extra ?? [])],
+					direction: more.total ? 'total' : (stored.direction ?? 'both'),
+					whole: stored.time,
+					part: null
+				},
+				more.options ?? {}
+			)
+		);
 	}
 }
 

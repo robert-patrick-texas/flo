@@ -1,0 +1,86 @@
+<script lang="ts">
+	/** The menu of a panel: its picture, its numbers, its full size, and where the numbers come from. */
+	import type { Schema } from '../api/client.ts';
+	import { exportAll } from '../ask/exports.ts';
+	import { csv, fileName, save } from '../csv.ts';
+	import { copyPicture } from '../picture.ts';
+	import { notices } from '../state/notices.svelte.ts';
+	import { session } from '../state/session.svelte.ts';
+	import { toCells, type Numbers } from '../table/numbers.ts';
+	import { ACTIONS } from './actions.ts';
+	import Explain from './Explain.svelte';
+	import Icon from './Icon.svelte';
+	import Pop from './Pop.svelte';
+
+	interface Props {
+		title: string;
+		question?: Schema['Query'] | undefined;
+		full?: string | undefined;
+		node: HTMLElement | undefined;
+		info?: Schema['Info'] | undefined;
+		numbers: () => Numbers | null;
+	}
+	let { title, question, full, node, info, numbers }: Props = $props();
+	let explain = $state(false);
+	const actions = $derived(ACTIONS.filter((a) => session.may(a.role)));
+
+	async function attempt(what: () => Promise<void> | void): Promise<void> {
+		try {
+			await what();
+		} catch (e) {
+			notices.say(e instanceof Error ? e.message : 'This did not work. Try again.', { bad: true });
+		}
+	}
+	const picture = (): Promise<void> =>
+		attempt(async () => {
+			if (!node) return;
+			const how = await copyPicture(node, fileName(title));
+			notices.say(
+				how === 'copied' ? 'The picture is on the clipboard.' : 'The picture is in your downloads.'
+			);
+		});
+	function table(): void {
+		const n = numbers();
+		if (n)
+			save(
+				new Blob([csv(toCells(n))], { type: 'text/csv;charset=utf-8' }),
+				`${fileName(title)}.csv`
+			);
+	}
+</script>
+
+<Pop kind="menu" look="icon-button" label="More: {title}" caret={false}>
+	{#snippet icon()}<Icon name="more" size={16} />{/snippet}
+	{#snippet children(close)}
+		<button class="item" onclick={() => (close(), void picture())}>Copy as picture</button>
+		<button class="item" onclick={() => (table(), close())}>Save these numbers as CSV</button>
+		{#if question}
+			<button class="item" onclick={() => (void exportAll({ query: question }), close())}>
+				Save all rows as CSV
+			</button>
+		{/if}
+		{#if full}<a class="item" href={full} onclick={close}>Open at full size</a>{/if}
+		{#if question}
+			{#each actions as a (a.name)}
+				<button
+					class="item"
+					onclick={() => (
+						close(),
+						void attempt(() => a.run({ title, question, ...(info ? { info } : {}) }))
+					)}
+				>
+					{a.name}
+				</button>
+			{/each}
+		{/if}
+		{#if question && info}
+			<hr />
+			<button class="item" onclick={() => (close(), (explain = true))}>
+				Explain these numbers
+			</button>
+		{/if}
+	{/snippet}
+</Pop>
+{#if explain && question && info}
+	<Explain {title} {question} {info} onclose={() => (explain = false)} />
+{/if}

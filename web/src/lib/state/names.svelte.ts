@@ -69,6 +69,7 @@ const FIXED: Record<string, string> = {
 };
 
 const known = new SvelteMap<string, string>();
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on a page depends on what was asked
 const asked = new Set<string>();
 
 export function learn(field: string, id: string, name: string): void {

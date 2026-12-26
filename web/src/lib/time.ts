@@ -25,7 +25,7 @@ function format(key: string, options: Intl.DateTimeFormatOptions): Intl.DateTime
 
 /** Minutes and all, as if the clock on the wall were UTC. */
 function wall(at: number): number {
-	const p: Record<string, number> = {};
+	const p = new Map<string, number>();
 	for (const { type, value } of format('wall', {
 		year: 'numeric',
 		month: 'numeric',
@@ -34,8 +34,9 @@ function wall(at: number): number {
 		minute: 'numeric',
 		second: 'numeric'
 	}).formatToParts(at))
-		p[type] = Number(value);
-	return Date.UTC(p['year']!, p['month']! - 1, p['day'], p['hour'], p['minute'], p['second']);
+		p.set(type, Number(value));
+	const n = (type: string): number => p.get(type) ?? 0;
+	return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
 }
 
 /** The time at which the wall shows this. An hour that the clock skips gives the time just after it. */

@@ -3,13 +3,12 @@
 	 * Traffic over time: inbound above the line, outbound below it, on one scale. Or two charts on one time axis, or
 	 * one direction, or both added up. The pointer or the arrow keys show one moment, and the readout beside it says it.
 	 */
-	import { words } from '../format.ts';
-	import { period, ticks, when } from '../time.ts';
+	import { ticks } from '../time.ts';
 	import FlowSide from './FlowSide.svelte';
-	import { peakSpot } from './labels.ts';
+	import { peakSpot, saying } from './labels.ts';
 	import { motion } from './motion.svelte.ts';
 	import type { Series } from './series.ts';
-	import { sides, valuesOf, type Mode } from './stack.ts';
+	import { sides, type Mode } from './stack.ts';
 
 	interface Props {
 		series: Series;
@@ -121,17 +120,7 @@
 		} else return;
 		e.preventDefault();
 	}
-	const say = $derived.by(() => {
-		if (at === null) return 'Average of the period';
-		const time = when(series.start + at * series.step);
-		const values = all.map((s) => {
-			const v = valuesOf(series.total, s.dir)[at ?? 0];
-			return words(v, series.measure) + (s.dir === 'sum' ? '' : ` ${s.dir}`);
-		});
-		if (from !== null && from !== at)
-			return `${period(series.start + Math.min(from, at) * series.step, series.start + Math.max(from, at) * series.step, false)} chosen. Enter shows it.`;
-		return `${time}: ${values.join(', ')}`;
-	});
+	const say = $derived(saying(series, all, at, from));
 </script>
 
 <div

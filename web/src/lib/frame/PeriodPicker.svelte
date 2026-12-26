@@ -1,0 +1,94 @@
+<script lang="ts">
+	/** The whole period: a usual one that follows the clock, or two exact times in the zone of flo. */
+	import { focus } from '../state/focus.svelte.ts';
+	import { exact, type Part, type TimeRange } from '../state/terms.ts';
+	import { fromInput, toInput, zoneName } from '../time.ts';
+	import { PERIODS, periodName } from './periods.ts';
+	import Pop from './Pop.svelte';
+
+	/** The times on show: the form begins with them. */
+	let { now }: { now: Part | null } = $props();
+	let from = $state('');
+	let to = $state('');
+	let bad = $state('');
+	let open = $state(false);
+	$effect(() => {
+		if (!open || !now) return;
+		from = toInput(now.from);
+		to = toInput(now.to);
+		bad = '';
+	});
+	const same = (a: TimeRange, b: TimeRange): boolean => a.last === b.last && a.preset === b.preset;
+	const text = $derived(periodName(focus.view.whole));
+
+	function show(close: () => void): void {
+		const [a, b] = [fromInput(from), fromInput(to)];
+		if (a === null || b === null) bad = 'Give both times.';
+		else if (b <= a) bad = 'The end is before the start.';
+		else {
+			focus.setWhole(exact({ from: a, to: b }));
+			close();
+		}
+	}
+</script>
+
+<Pop {text} bind:open>
+	{#snippet children(close)}
+		{#each PERIODS as p (p.name)}
+			<button
+				class="item"
+				aria-pressed={same(p.time, focus.view.whole)}
+				onclick={() => (focus.setWhole(p.time), close())}
+			>
+				{p.name}
+			</button>
+		{/each}
+		<hr />
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				show(close);
+			}}
+		>
+			<label>From<input type="datetime-local" bind:value={from} /></label>
+			<label>To<input type="datetime-local" bind:value={to} /></label>
+			{#if bad}<p class="bad" role="alert">{bad}</p>{/if}
+			<p>Times in {zoneName().replace('_', ' ')}</p>
+			<button class="control">Show this period</button>
+		</form>
+	{/snippet}
+</Pop>
+
+<style>
+	form {
+		display: grid;
+		gap: 8px;
+		padding: 4px 10px 8px;
+	}
+	label {
+		display: grid;
+		gap: 2px;
+		font-size: 12px;
+		color: var(--ink-secondary);
+	}
+	input {
+		height: max(32px, var(--touch));
+		padding: 0 8px;
+		border: 1px solid var(--edge-control);
+		border-radius: 5px;
+		background: var(--surface);
+		color: var(--ink);
+		font-size: 13.5px;
+	}
+	p {
+		margin: 0;
+		font-size: 12px;
+		color: var(--ink-muted);
+	}
+	.bad {
+		color: var(--ink-error);
+	}
+	.control {
+		justify-content: center;
+	}
+</style>

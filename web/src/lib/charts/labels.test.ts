@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { gapSpot, namesOf, peakSpot } from './labels.ts';
+import { gapSpot, namesOf, peakSpot, saying } from './labels.ts';
 import type { Band, Series } from './series.ts';
 import { meet, sides } from './stack.ts';
 
@@ -57,4 +57,11 @@ test('the words of a gap stand beside it, and not on the peak', () => {
 	expect(meet(keep, { x0: left.x - 50, x1: left.x, y0: 24, y1: 40 })).toBe(true);
 	expect(gapSpot(gap as never, 'no data', frame, keep)!.anchor).toBe('start');
 	expect(gapSpot({ ...all[0]!, gaps: [] }, 'no data', frame, null)).toBeNull();
+});
+
+test('a point is said in words, and a gap is no number', () => {
+	const s = { ...series(10), total: { ...series(10).total, in: [null, ...flat(1)] } };
+	expect(saying(s, all, null, null)).toBe('Average of the period');
+	expect(saying(s, all, 0, null)).toBe('Thu, Jan 1, 00:00: no data in, 1 bps out');
+	expect(saying(s, all, 30, 10)).toBe('Jan 1, 00:10 to 00:30 chosen. Enter shows it.');
 });
