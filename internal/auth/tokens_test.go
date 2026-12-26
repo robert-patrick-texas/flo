@@ -99,7 +99,7 @@ func TestPasswords(t *testing.T) {
 	if ok, _, _ := p.fits(stored, "cafe au lait, twice a day"); ok {
 		t.Error("another password fits")
 	}
-	if p.hash("x") == p.hash("x") {
+	if one, two := p.hash("x"), p.hash("x"); one == two {
 		t.Error("two hashes of one password are the same")
 	}
 	dearer := newPasswords(cost{memory: 128, passes: 1, threads: 1})
