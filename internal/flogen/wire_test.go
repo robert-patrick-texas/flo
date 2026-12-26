@@ -53,13 +53,7 @@ func TestAnotherDecoder(t *testing.T) {
 		got[p.Router.Name] = a
 		return nil
 	}}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	want, err := r.Play(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := played(t, r)
 	for _, x := range want.Sent {
 		if got[x.Router] != x.Amount || x.Amount.Flows == 0 {
 			t.Errorf("%s: GoFlow2 read %+v, and the truth says %+v", x.Router, got[x.Router], x.Amount)
@@ -105,13 +99,7 @@ func TestSendAndCapture(t *testing.T) {
 		received++
 		return nil
 	}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	want, err := r.Play(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := played(t, r)
 	sent, copied, records := uint64(0), uint64(0), uint64(0)
 	for _, x := range want.Sent {
 		sent, copied, records = sent+x.Packets, copied+x.Copied, records+x.Amount.Flows

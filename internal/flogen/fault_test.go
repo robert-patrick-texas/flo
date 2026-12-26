@@ -95,12 +95,7 @@ func TestTheClockOfTheTraffic(t *testing.T) {
 		packets = append(packets, p)
 		return nil
 	}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Play(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	played(t, r)
 	end := packets[len(packets)-1]
 	if gap := end.Seconds - packets[len(packets)-2].Seconds; gap < 240 || end.Records != 0 || be.Uint16(end.Data[headerSize(end.Router.format):]) > 2 {
 		t.Errorf("the last packet comes after %d s with %d records", gap, end.Records)
@@ -120,12 +115,7 @@ func TestTimeouts(t *testing.T) {
 		at[(f.Exported-f.End)/1000]++
 		return nil
 	}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Play(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	played(t, r)
 	// Three groups in two families at two routers: three records of 60 seconds for each, and one of 20.
 	if at[0] != 36 || at[15] != 12 || len(at) != 2 {
 		t.Errorf("records by the seconds that they waited: %v", at)
@@ -152,12 +142,7 @@ func TestRestart(t *testing.T) {
 		}
 		return nil
 	}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Play(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	played(t, r)
 	if before == 0 || after == 0 {
 		t.Errorf("%d packets before the restart and %d after it", before, after)
 	}

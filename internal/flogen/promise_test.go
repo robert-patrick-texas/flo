@@ -13,13 +13,7 @@ import (
 func shares(t *testing.T, s *Scenario) map[string]float64 {
 	t.Helper()
 	r := &Run{Scenario: s}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	x, err := r.Play(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := played(t, r)
 	out := map[string]float64{}
 	for _, e := range x.Expect {
 		if e.Router != "" {
@@ -88,13 +82,7 @@ func TestTheRateHolds(t *testing.T) {
 		sent[(p.Seconds-s.From.Unix())/60] += float64(p.Records) / 60
 		return nil
 	}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	x, err := r.Play(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := played(t, r)
 	for m := range int64(20) {
 		want, least := 1000.0, 0.95
 		if m >= 4 {

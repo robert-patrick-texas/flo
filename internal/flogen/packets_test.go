@@ -292,12 +292,7 @@ func TestTheTimeInACapture(t *testing.T) {
 		}
 		return c.Write(p)
 	}
-	if err := r.Prepare(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Play(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	played(t, r)
 	if err := c.Close(); err != nil {
 		t.Fatal(err)
 	}

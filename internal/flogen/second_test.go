@@ -280,6 +280,19 @@ func (c *second) truth(like *model.Truth) *model.Truth {
 	return &c.got
 }
 
+// played runs a scenario as it stands, and gives the truth.
+func played(t *testing.T, r *Run) *model.Truth {
+	t.Helper()
+	if err := r.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	want, err := r.Play(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return want
+}
+
 // play runs a scenario and works its totals out twice.
 func play(t *testing.T, s *Scenario) (*Run, *model.Truth, *second, *reader) {
 	t.Helper()
