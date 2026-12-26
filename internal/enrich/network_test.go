@@ -113,7 +113,15 @@ func network(t testing.TB) *model.Settings {
 		}
 		rows = append(rows, row)
 	}
-	merged, _, err := ranges.MergeRanges(rows, s)
+	s.Ranges = publish(t, rows, s)
+	s.Categories = []model.Category{{ID: 101, Name: "Web browsing", Rules: []model.Rule{{Number: 501, Protocols: []uint8{6}, Ports: []model.PortRange{{From: 443, To: 443}}}}}}
+	return s
+}
+
+// publish makes ranges of what the sources say, as the worker does.
+func publish(t testing.TB, rows []model.SourceRange, names *model.Settings) []model.Range {
+	t.Helper()
+	merged, _, err := ranges.MergeRanges(rows, names)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,9 +129,7 @@ func network(t testing.TB) *model.Settings {
 		merged[i].Number = uint32(1000 + i)
 	}
 	ranges.Finish(merged, nil)
-	s.Ranges = merged
-	s.Categories = []model.Category{{ID: 101, Name: "Web browsing", Rules: []model.Rule{{Number: 501, Protocols: []uint8{6}, Ports: []model.PortRange{{From: 443, To: 443}}}}}}
-	return s
+	return merged
 }
 
 func enricher(t testing.TB, s *model.Settings) *Enricher {

@@ -79,7 +79,8 @@ func (e *Enricher) Enrich(r *model.Record, f *model.Flow) {
 	in, role := now.counting.Input(r)
 	if in != nil && in.Class != 0 {
 		// The interface says who is behind it, such as a partner. It takes the place of the usual class only: a partner, a
-		// watched and a threat range stay what they are.
+		// watched and a threat range stay what they are. A range does not say whether a source gave it the class internal or nobody
+		// did, so this replaces one that was given on purpose too.
 		src.Class = src.Class&^(model.ClassInternal|model.ClassInternet) | in.Class
 	}
 	f.Record = *r

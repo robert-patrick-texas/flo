@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"net/netip"
+	"slices"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -83,7 +84,9 @@ func (f *flow) records(n int, six bool) (out []model.Record) {
 
 // The table of contract/flows.md, row by row, and with it the traffic table of counting.md.
 func TestFlows(t *testing.T) {
-	e := enricher(t, network(t))
+	s := network(t)
+	s.Tags = []model.Tag{{ID: 102, Rules: []model.Rule{{Number: 502, Protocols: []uint8{6}}}}, {ID: 103, Rules: []model.Rule{{Number: 503, Protocols: []uint8{17}}}}}
+	e := enricher(t, s)
 	for n, f := range flows {
 		for _, six := range []bool{false, true} {
 			row := ""
@@ -96,7 +99,7 @@ func TestFlows(t *testing.T) {
 				if got.Mark == counted {
 					row += siteCode(got.SrcFacts.Site) + " > " + siteCode(got.DstFacts.Site)
 				}
-				if got.Record != r || got.Settings != 57 || got.Category != 101 || got.Rule != 501 {
+				if got.Record != r || got.Settings != 57 || got.Category != 101 || got.Rule != 501 || !slices.Equal(got.Tags, []uint32{102}) || got.Initiator != model.BySource {
 					t.Errorf("%s: %+v", f.name, got)
 				}
 			}
@@ -203,5 +206,51 @@ func TestMistakesInRolesAndRanges(t *testing.T) {
 	role("edge2", 3, outer)(s)
 	if outsideTotal(enricher(t, s)) == outsideTotal(enricher(t, network(t))) {
 		t.Error("the link between the Internet edge routers does not matter")
+	}
+}
+
+// What the sources say of an address decides whether its inbound traffic is in the totals: at the firewall, only an outside
+// source counts. A value that lost, or that says nothing of the enterprise, must not take a partner out.
+func TestSourcesAndTheFirewall(t *testing.T) {
+	type said struct {
+		source, prefix, site, overrule, organization string
+		scope                                        model.Scope
+		class                                        model.Class
+	}
+	for _, c := range []struct {
+		name, from string
+		said       []said
+		want       model.Mark
+	}{
+		{"an outdated site inside a partner's network", "203.0.113.70", []said{{source: "CSV", prefix: "203.0.113.0/24", class: model.ClassExtranet, overrule: "all"}, {source: "Infoblox", prefix: "203.0.113.64/26", site: "S01"}}, counted},
+		{"an outdated site inside a partner's VPN", "198.18.241.9", []said{{source: "CSV", prefix: "198.18.240.0/20", scope: model.ScopeInternet, overrule: "fields"}, {source: "Infoblox", prefix: "198.18.241.0/24", site: "S01"}}, counted},
+		{"only the name of the partner", "203.0.113.70", []said{{source: "CSV", prefix: "203.0.113.0/24", organization: "partner-a"}}, counted},
+		{"a site that flo does not have", "192.0.2.77", []said{{source: "Infoblox", prefix: "192.0.2.0/24", site: "S77"}}, kept},
+	} {
+		var rows []model.SourceRange
+		for i, x := range c.said {
+			r := model.SourceRange{Source: x.source, Rank: i, Prefix: netip.MustParsePrefix(x.prefix), Overrule: x.overrule}
+			if x.site != "" {
+				r.Site = &x.site
+			}
+			if x.organization != "" {
+				r.Organization = &x.organization
+			}
+			if x.scope != 0 {
+				r.Scope = &x.scope
+			}
+			if x.class != 0 {
+				r.Class = &x.class
+			}
+			rows = append(rows, r)
+		}
+		s := network(t)
+		s.Organizations = []model.Organization{{ID: 111, Code: "partner-a"}}
+		s.Ranges = publish(t, rows, s)
+		r, f := toInternet(), model.Flow{}
+		r.Router, r.InIf, r.OutIf, r.Src = routerID("inside"), 2, 1, netip.MustParseAddr(c.from)
+		if enricher(t, s).Enrich(&r, &f); f.Mark != c.want {
+			t.Errorf("%s: %s from %+v, want %s", c.name, f.Mark, f.SrcFacts, c.want)
+		}
 	}
 }
