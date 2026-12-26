@@ -7,7 +7,7 @@
 	import FlowSide from './FlowSide.svelte';
 	import { chosen, peakSpot, saying } from './labels.ts';
 	import { motion } from './motion.svelte.ts';
-	import { adds } from './pick.ts';
+	import { adds, grabs, keyUnder } from './pick.ts';
 	import type { Series } from './series.ts';
 	import { modeOf, sides, type Mode } from './stack.ts';
 
@@ -92,13 +92,12 @@
 		onrange?.(part.from, part.to);
 	}
 	function up(e: PointerEvent): void {
+		if (e.button !== 0 || from === null) return;
 		const b = near(e);
-		if (from !== null && Math.abs(b - from) >= DRAG) choose(from, b);
+		if (Math.abs(b - from) >= DRAG) choose(from, b);
 		else {
-			const hit = document
-				.elementsFromPoint(e.clientX, e.clientY)
-				.find((el) => el instanceof SVGPathElement && el.dataset['key'] !== undefined);
-			const band = series.bands.find((s) => s.key === (hit as SVGPathElement)?.dataset['key']);
+			const under = keyUnder(e);
+			const band = series.bands.find((s) => s.key === under);
 			if (band && band.key !== 'other' && band.key !== 'total')
 				onpick?.(band.key, band.name, adds(e));
 		}
@@ -149,7 +148,7 @@
 		onblur={() => ((pressed = false), (from = null), (at = null))}
 		onpointermove={(e) => (at = near(e))}
 		onpointerleave={() => ((at = null), (from = null))}
-		onpointerdown={(e) => ((from = near(e)), (pressed = true))}
+		onpointerdown={(e) => ((pressed = true), grabs(e) && (from = near(e)))}
 		onpointerup={up}
 		onkeydown={key}
 	>

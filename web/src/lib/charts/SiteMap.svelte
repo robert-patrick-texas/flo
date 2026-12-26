@@ -106,7 +106,8 @@
 		style:--k={k}
 		onpointerdown={(e) => {
 			moved = false;
-			if (zoom > 1) drag = { x: e.clientX, y: e.clientY, cx: x0 + w / 2, cy: y0 + h / 2 };
+			if (zoom > 1 && e.button === 0)
+				drag = { x: e.clientX, y: e.clientY, cx: x0 + w / 2, cy: y0 + h / 2 };
 		}}
 		onpointermove={move}
 		onpointerup={() => (drag = null)}
