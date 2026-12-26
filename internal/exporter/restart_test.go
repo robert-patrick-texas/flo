@@ -283,3 +283,30 @@ func TestTheStateNeverCountsWhatIsNotStored(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// When the clock of the server goes back, the minutes that went out stay as they are.
+func TestTheClockOfTheServerGoesBack(t *testing.T) {
+	r := newRig(t)
+	for m := range 5 {
+		r.at(float64(m*60 + 10))
+		r.everybody()
+	}
+	r.at(302.5)
+	r.group.opened = r.group.opened.Add(-time.Hour) // flod has run for a while
+	before := len(r.sink.Health())
+	r.clock.Set(time.UnixMilli(start - 30*60_000))
+	r.normal(r01, s01)
+	r.group.Settle()
+	r.group.Tick()
+	r.at(362.5)
+	for _, h := range r.sink.Health()[before:] {
+		for _, x := range h.Routers {
+			if x.Time < start/1000 {
+				t.Fatalf("a row for a time before the start: %+v", x)
+			}
+		}
+	}
+	if got := r.row(r01, 1); got.Records != 10 || !got.Reporting {
+		t.Errorf("%+v", got)
+	}
+}

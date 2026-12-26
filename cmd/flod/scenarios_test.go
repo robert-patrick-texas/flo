@@ -90,13 +90,13 @@ func play(t *testing.T, program, file string) {
 		t.Fatal(err)
 	}
 	c := check{T: t, truth: &truth, routers: map[string]model.Router{}}
-	want := uint64(0)
+	want := model.Amount{}
 	for _, r := range settings.Routers {
 		c.routers[r.Name] = r
 	}
 	for _, s := range truth.Sent {
 		if _, ok := c.routers[s.Router]; ok {
-			want += s.Amount.Flows
+			want.Add(s.Amount)
 		}
 	}
 	size, since := int64(0), time.Now()
@@ -108,8 +108,8 @@ func play(t *testing.T, program, file string) {
 	})
 	stop()
 	c.told = readJournal(t, p.journal)
-	if c.flows != want {
-		t.Errorf("%d flows are stored, and %d were sent", c.flows, want)
+	if got := (model.Amount{Bytes: c.bytes, Packets: c.told.packets, Flows: c.flows}); got != want {
+		t.Errorf("%+v is stored, and %+v was sent", got, want)
 	}
 	c.sent()
 	c.expected()

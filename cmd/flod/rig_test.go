@@ -40,6 +40,7 @@ type journal struct {
 type journalLine struct {
 	Flows     int                    `json:"flows,omitempty"`
 	Bytes     uint64                 `json:"bytes,omitempty"`
+	Packets   uint64                 `json:"packets,omitempty"`
 	Routers   []model.RouterMinute   `json:"routers,omitempty"`
 	Senders   []model.Sender         `json:"senders,omitempty"`
 	Coverage  []model.CoverageMinute `json:"coverage,omitempty"`
@@ -64,7 +65,7 @@ func (j *journal) write(l journalLine) error {
 func (j *journal) Put(_ context.Context, flows []model.Flow) error {
 	l := journalLine{Flows: len(flows)}
 	for i := range flows {
-		l.Bytes += flows[i].Bytes
+		l.Bytes, l.Packets = l.Bytes+flows[i].Bytes, l.Packets+flows[i].Packets
 	}
 	return j.write(l)
 }
@@ -78,6 +79,7 @@ func (j *journal) Faults() []string { return nil }
 type told struct {
 	flows   uint64
 	bytes   uint64
+	packets uint64
 	rows    map[[3]int64]model.RouterMinute
 	drops   uint64
 	senders []model.Sender
@@ -106,6 +108,7 @@ func readJournal(t *testing.T, path string) told {
 			t.Fatal(err)
 		}
 		out.flows, out.bytes, out.drops, out.senders = out.flows+uint64(l.Flows), out.bytes+l.Bytes, out.drops+l.Collector.KernelDrops, append(out.senders, l.Senders...)
+		out.packets += l.Packets
 		out.events = append(out.events, l.Events...)
 		for _, c := range l.Coverage {
 			out.shares[coverage{c.Site, c.Direction, c.Time}] = float64(c.Share)

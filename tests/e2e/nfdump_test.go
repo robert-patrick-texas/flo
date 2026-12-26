@@ -65,7 +65,7 @@ func TestPT11Nfdump(t *testing.T) {
 		}
 	}
 	if nfdump != flo.amount || flo.Flows == 0 {
-		t.Errorf("flod counts %+v, and nfdump %+v", flo.amount, nfdump)
+		t.Fatalf("flod counts %+v, and nfdump %+v", flo.amount, nfdump)
 	}
 	t.Logf("both count %+v. Left out of the file: %d not UDP, %d in pieces, %d cut", nfdump, flo.Skipped, flo.Fragments, flo.Cut)
 }

@@ -35,11 +35,16 @@ type Config struct {
 	Limits
 }
 
+// heldFor is how long after its start flod still reads what the kernel held before. An older packet that comes later means
+// that the clock of the server went back: the minutes that went out already stay as they are.
+const heldFor = time.Minute
+
 // Group is all routers, and the senders that wait to be one.
 type Group struct {
 	Config
 	traffic *model.TrafficClock // nil on a real server
 	started int64               // minute
+	opened  time.Time           // by the real clock
 	budget  *budget
 	senders *senders
 	workers sync.WaitGroup
@@ -66,6 +71,7 @@ type Group struct {
 func New(c Config) *Group {
 	g := &Group{Config: c, budget: newBudget(maxQueued), senders: newSenders(c.Senders), routers: map[uint32]*Router{}, coverage: map[coverageKey]model.CoverageMinute{}}
 	g.traffic, _ = c.Clock.(*model.TrafficClock)
+	g.opened = time.Now()
 	g.wait.Store(c.TemplateWait.Milliseconds())
 	g.plan.Store(newPlan(new(model.Settings)))
 	g.started = c.Clock.Now().UnixMilli() / minute
@@ -128,7 +134,7 @@ func (g *Group) Receive(d capture.Datagram) {
 		g.senders.see(from, d.Data, at, p.ignored[from])
 		return
 	}
-	if m := at / minute; m < g.begin.Load() {
+	if m := at / minute; m < g.begin.Load() && time.Since(g.opened) < heldFor {
 		g.beginAt(m)
 	}
 	q := g.budget.take(d.Data, at)
