@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func TestSpoolStatus(t *testing.T) {
 		Oldest: time.Now().Add(-10 * time.Minute), Batch: 120, Databases: []control.Feed{{Name: "main", Stored: 100, Error: "it does not answer"}}}}}
 	socket := serveCollector(t, flod)
 	out, errOut, code := runMock(t, "", "spool", "status", "--socket", socket)
-	for _, want := range []string{"main", "100", "120", "30000000", "2.5 GB", "it does not answer", "The oldest flow has waited for 10m", "place for 100.0 GB", "Flows wait in the spool."} {
+	for _, want := range []string{"main", "100", "120", "it does not answer", "30000000 flows wait (2.5 GB), the oldest for 10m", "place for 100.0 GB", "Flows wait in the spool."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q is not in\n%s%s", want, out, errOut)
 		}
@@ -41,8 +42,16 @@ func TestSpoolStatus(t *testing.T) {
 	if code != ExitOK {
 		t.Errorf("it ended with %d", code)
 	}
-	if out, _, _ = runMock(t, "", "spool", "status", "--socket", socket, "-o", "csv"); !strings.HasPrefix(out, "database,stored_batch,newest_batch,waiting_flows,waiting_bytes,error\nmain,100,120,30000000,2684354560,") {
+	if out, _, _ = runMock(t, "", "spool", "status", "--socket", socket, "-o", "csv"); !strings.HasPrefix(out, "database,stored_batch,newest_batch,error\nmain,100,120,it does not answer") {
 		t.Errorf("as CSV: %s", out)
+	}
+	out, _, _ = runMock(t, "", "spool", "status", "--socket", socket, "-o", "json")
+	var got struct {
+		Records uint64
+		Faults  []string
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil || got.Records != 30_000_000 || !slices.Equal(got.Faults, []string{"Flows wait in the spool."}) {
+		t.Errorf("as JSON (%v): %s", err, out)
 	}
 }
 

@@ -43,21 +43,26 @@ func spoolStatus(a *App, collector func() control.Collector) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.Print(s.Spool, spoolTable(s.Spool, s.Faults, time.Now()))
+			return a.Print(spoolState{s.Spool, s.Faults}, spoolTable(s.Spool, s.Faults, time.Now()))
 		},
 	}
 }
 
+// spoolState is what a script reads. Without the faults a full spool would look healthy.
+type spoolState struct {
+	control.SpoolStatus
+	Faults []string `json:"faults"`
+}
+
 func spoolTable(s control.SpoolStatus, faults []string, now time.Time) Table {
-	t := Table{Columns: []Column{{Name: "database"}, {Name: "stored_batch"}, {Name: "newest_batch"}, {Name: "waiting_flows"},
-		{Name: "waiting_bytes", Title: "SIZE", Show: spoolSize}, {Name: "error"}}}
+	t := Table{Columns: []Column{{Name: "database"}, {Name: "stored_batch"}, {Name: "newest_batch"}, {Name: "error"}}}
 	for _, d := range s.Databases {
-		t.Rows = append(t.Rows, []any{d.Name, d.Stored, s.Batch, s.Records, s.Bytes, d.Error})
+		t.Rows = append(t.Rows, []any{d.Name, d.Stored, s.Batch, d.Error})
 	}
 	if s.Records == 0 {
 		t.Notes = append(t.Notes, "No flow waits.")
-	} else {
-		t.Notes = append(t.Notes, fmt.Sprintf("The oldest flow has waited for %s. The spool has place for %s.", now.Sub(s.Oldest).Round(time.Second), spoolSize(s.Limit)))
+	} else { // for all databases together: a batch stays until the last one has it
+		t.Notes = append(t.Notes, fmt.Sprintf("%d flows wait (%s), the oldest for %s. The spool has place for %s.", s.Records, spoolSize(s.Bytes), now.Sub(s.Oldest).Round(time.Second), spoolSize(s.Limit)))
 	}
 	if s.Hold != nil {
 		t.Notes = append(t.Notes, fmt.Sprintf("A job of flo-worker holds the delivery. It ends at %s at the latest.", s.Hold.Ends.UTC().Format(time.RFC3339)))
@@ -96,7 +101,8 @@ func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
 		Use:   "replay",
 		Short: "Send stored batches to the flow database again",
 		Long: "The spool keeps stored batches for a day at most. Send them again after the flow database lost its newest data, such as with a disk.\n" +
-			"A batch that a table has is not stored twice. A replay fills what is missing at the end of a table, and not a hole in the middle.",
+			"A batch that a table has is not stored twice. A replay fills what is missing at the end of a table, and not a hole in the middle.\n" +
+			"Flows that the flow database had before do not count as waiting. The column STORED BATCH shows how far the replay is.",
 		Example: "  flo spool replay --last 2h",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -116,8 +122,8 @@ func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
 }
 
 // spoolSize writes a size as the options do: 1 GB is 1024 MB.
-func spoolSize(v any) string {
-	size, unit := float64(v.(uint64)), "bytes"
+func spoolSize(bytes uint64) string {
+	size, unit := float64(bytes), "bytes"
 	for _, larger := range []string{"KB", "MB", "GB", "TB"} {
 		if size < 1024 {
 			break
