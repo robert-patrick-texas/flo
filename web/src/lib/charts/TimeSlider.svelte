@@ -32,9 +32,11 @@
 	});
 	$effect(() => () => clearTimeout(timer));
 
+	const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 	const start = $derived(series.start);
 	const least = $derived(Math.min(end - start, Math.max(LEAST, series.step)));
-	const x = $derived((t: number) => ((t - start) / Math.max(1, end - start)) * width);
+	/** A bookmark can hold a part that a period such as "today" has left behind: it stands at the edge. */
+	const x = $derived((t: number) => clamp((t - start) / Math.max(1, end - start), 0, 1) * width);
 	const mid = $derived((i: number) => x(start + (i + 0.5) * series.step));
 	const both = $derived(sides([series.total], series.n, 'both', false, 2, H - 2, 4));
 	const times = $derived(ticks(start, end, Math.max(2, Math.floor(width / 110))));
@@ -54,7 +56,6 @@
 			}))
 		)
 	);
-	const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 	const round = (t: number): number => start + Math.round((t - start) / series.step) * series.step;
 
 	function moved(what: 'from' | 'to' | 'all', p: Part, by: number): Part {

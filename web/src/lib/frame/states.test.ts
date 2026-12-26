@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ApiProblem, type Schema } from '../api/client.ts';
-import { gapWords, missing, nothing, troubleOf, unsure } from './states.ts';
+import { captionOf, gapWords, missing, nothing, troubleOf, unsure } from './states.ts';
 
 const info = (status: string, more = {}) =>
 	({
@@ -60,4 +60,16 @@ test('an empty page says what to take away', () => {
 		'No traffic matches. Remove Port 445, or choose a longer period.'
 	);
 	expect(nothing([])).toContain('Choose a longer one');
+});
+
+test('a picture says which traffic it shows, when, and how complete', () => {
+	const question = {
+		view: 'counted',
+		kind: 'total',
+		time: {},
+		selection: [{ field: 'port', values: ['445'] }]
+	};
+	expect(captionOf(question as never, info('incomplete'))).toBe(
+		'Port 445  ·  Dec 26, 10:00 to 12:00 UTC  ·  90.0% covered'
+	);
 });

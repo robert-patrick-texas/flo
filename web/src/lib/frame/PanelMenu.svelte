@@ -11,6 +11,7 @@
 	import Explain from './Explain.svelte';
 	import Icon from './Icon.svelte';
 	import Pop from './Pop.svelte';
+	import { captionOf } from './states.ts';
 
 	interface Props {
 		title: string;
@@ -34,7 +35,11 @@
 	const picture = (): Promise<void> =>
 		attempt(async () => {
 			if (!node) return;
-			const how = await copyPicture(node, fileName(title));
+			const how = await copyPicture(
+				node,
+				fileName(title),
+				question && info ? captionOf(question, info) : ''
+			);
 			notices.say(
 				how === 'copied' ? 'The picture is on the clipboard.' : 'The picture is in your downloads.'
 			);

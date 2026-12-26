@@ -220,3 +220,37 @@ test('a short link keeps the view, and no address is in it', async ({ page }) =>
 	expect(selection(page)).toBe('?is=site:114&dir=total&split=1');
 	await expect(page.getByText('Internet business changed since this link was made.')).toBeVisible();
 });
+
+test('new data brings a new point, and only then the page asks again', async ({ page }) => {
+	let asked = 0;
+	let newest = '2026-12-26T15:00:20Z';
+	page.on('request', (r) => void (asked += Number(r.url().endsWith('/api/v1/query'))));
+	await page.route('**/api/v1/live', (route) =>
+		route.fulfill({
+			contentType: 'text/event-stream',
+			body: `retry: 300\nevent: newest\ndata: {"newest":"${newest}"}\n\n`
+		})
+	);
+	await open(page, '/parts?t=1h');
+	await expect(chart(page)).toBeVisible();
+	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+	const first = asked;
+	// The same minute again and again: nothing to ask.
+	await page.waitForResponse('**/api/v1/live');
+	await page.waitForResponse('**/api/v1/live');
+	expect(asked).toBe(first);
+	newest = '2026-12-26T15:01:20Z';
+	await expect.poll(() => asked).toBeGreaterThan(first);
+	await expect(chart(page)).toBeVisible();
+});
+
+test('a part of a period that has moved on still shows, and can be brought back', async ({
+	page
+}) => {
+	await open(page, '/parts?t=1h&z=20261225T1000/20261225T1100');
+	await expect(page.getByText('Dec 25, 05:00 to 06:00 EST')).toBeVisible();
+	const start = await page.getByRole('slider', { name: 'Start' }).boundingBox();
+	expect(start?.x).toBeGreaterThan(0);
+	await page.getByRole('button', { name: 'Clear all' }).click();
+	await expect(page).toHaveURL(/\?t=1h$/);
+});

@@ -1,7 +1,7 @@
 /** The words of the states of a page: what is wrong, and what to do next. */
 import { ApiProblem, type Schema } from '../api/client.ts';
 import { covered } from '../format.ts';
-import { clock, day, DAY } from '../time.ts';
+import { clock, day, DAY, period } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
 import { WHO } from '../state/session.svelte.ts';
@@ -86,3 +86,20 @@ export function unsure(
 	});
 	return parts.length > 0 ? parts.join(', and ') + '.' : undefined;
 }
+
+/** The selection of a chart in words: "Site S14 Montana; Application Backup". */
+export const selected = (terms: readonly Term[] | undefined): string =>
+	(terms ?? [])
+		.map((t) => {
+			const { kind, value } = chipText(t);
+			return `${kind} ${value}`;
+		})
+		.join('; ') || 'Everything';
+
+/** What a picture must say to be read later: which traffic, when, and how complete. */
+export const captionOf = (question: Schema['Query'], info: Schema['Info']): string =>
+	[
+		selected(question.selection),
+		period(Date.parse(info.from), Date.parse(info.to)),
+		info.coverage.status === 'none' ? 'No data' : covered(info.coverage.share)
+	].join('  ·  ');

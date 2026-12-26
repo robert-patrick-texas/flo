@@ -35,6 +35,8 @@ const STYLES = [
 	)
 ];
 const PAD = 16;
+/** The room for the caption. */
+const FOOT = 14;
 /** Twice the size, so that the words stay sharp on a slide. */
 const SCALE = 2;
 const MOST_NODES = 20_000;
@@ -83,10 +85,12 @@ async function fontRule(): Promise<string> {
 	return '';
 }
 
-export async function pictureOf(node: HTMLElement): Promise<Blob> {
+/** `caption` stands below it: a picture in a ticket has no page around it that says the period. */
+export async function pictureOf(node: HTMLElement, caption = ''): Promise<Blob> {
 	const { width, height } = node.getBoundingClientRect();
 	const w = Math.ceil(width) + 2 * PAD;
 	const h = Math.ceil(height) + 2 * PAD;
+	const foot = caption === '' ? 0 : FOOT;
 	const body = new XMLSerializer().serializeToString(copyOf(node));
 	const style = `<style>${await fontRule()}</style>`;
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${style}<foreignObject x="${PAD}" y="${PAD}" width="${w - PAD}" height="${h - PAD}">${body}</foreignObject></svg>`;
@@ -95,13 +99,17 @@ export async function pictureOf(node: HTMLElement): Promise<Blob> {
 	await image.decode();
 	const canvas = document.createElement('canvas');
 	canvas.width = w * SCALE;
-	canvas.height = h * SCALE;
+	canvas.height = (h + foot) * SCALE;
 	const paint = canvas.getContext('2d');
 	if (!paint) throw new Error('This browser cannot draw a picture.');
 	paint.scale(SCALE, SCALE);
 	paint.fillStyle = getComputedStyle(node).backgroundColor;
-	paint.fillRect(0, 0, w, h);
+	paint.fillRect(0, 0, w, h + foot);
 	paint.drawImage(image, 0, 0);
+	const look = getComputedStyle(document.body);
+	paint.font = `12px ${look.fontFamily}`;
+	paint.fillStyle = look.getPropertyValue('--ink-secondary');
+	paint.fillText(caption, PAD, h + 2, w - 2 * PAD);
 	return new Promise((done, failed) =>
 		canvas.toBlob(
 			(b) => (b ? done(b) : failed(new Error('This browser cannot draw a picture.'))),
@@ -111,8 +119,12 @@ export async function pictureOf(node: HTMLElement): Promise<Blob> {
 }
 
 /** To the clipboard, or as a file where the browser gives pages no clipboard. Says which. */
-export async function copyPicture(node: HTMLElement, name: string): Promise<'copied' | 'saved'> {
-	const picture = pictureOf(node);
+export async function copyPicture(
+	node: HTMLElement,
+	name: string,
+	caption: string
+): Promise<'copied' | 'saved'> {
+	const picture = pictureOf(node, caption);
 	try {
 		await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
 		return 'copied';

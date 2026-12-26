@@ -136,6 +136,8 @@ for (const title of ['Traffic by application', 'Networks by application'])
 		const png = readFileSync(await (await file).path());
 		const size = await panel(page, title).boundingBox();
 		expect(png.readUInt32BE(16)).toBeCloseTo(2 * (Math.ceil(size?.width ?? 0) + 32), -1);
+		// The panel, its edge, and the line that says what it shows.
+		expect(png.readUInt32BE(20)).toBeCloseTo(2 * (Math.ceil(size?.height ?? 0) + 46), -1);
 		// More than one color: something is drawn on it.
 		const colors = await page.evaluate(
 			async (data) => {

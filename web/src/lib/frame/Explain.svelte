@@ -2,10 +2,9 @@
 	/** Where the numbers of a chart come from: which flows, which period, what was read, and what is missing. */
 	import type { Schema } from '../api/client.ts';
 	import { covered } from '../format.ts';
-	import { chipText } from '../state/names.svelte.ts';
 	import { length, period } from '../time.ts';
 	import Dialog from '../forms/Dialog.svelte';
-	import { missing } from './states.ts';
+	import { missing, selected } from './states.ts';
 
 	interface Props {
 		title: string;
@@ -29,15 +28,7 @@
 	const lines = $derived(missing(info));
 	const facts = $derived<[string, string][]>([
 		['Flows', VIEWS[question.view]],
-		[
-			'Selection',
-			(question.selection ?? [])
-				.map((t) => {
-					const c = chipText(t);
-					return `${c.kind} ${c.value}`;
-				})
-				.join('; ') || 'Everything'
-		],
+		['Selection', selected(question.selection)],
 		['Period', period(Date.parse(info.from), Date.parse(info.to))],
 		['Read from', READ[info.resolution]],
 		[
