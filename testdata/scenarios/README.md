@@ -20,6 +20,8 @@ as CSV files for `flo import`, and at the end `truth.json`.
 
 - **As fast as it can, or live.** Without `--now`, a scenario is sent at `--rate` records a second, whatever its own time
   is. Then `flod` needs `collector.clock = "traffic"`. With `--now` it begins with this minute and takes as long as it says.
+- **The last packet** of a run for the clock `traffic` holds only a template, and comes 4 minutes after the last flow, so that
+  `flod` closes the last minutes.
 - **`--loopback`** gives the routers addresses in `127.0.0.0/8`, so that one host can send as each of them.
 
 ## The files

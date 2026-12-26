@@ -214,8 +214,7 @@ func (x *exporter) end(sec int64) error {
 	return nil
 }
 
-// finish sends what is late, and the last packet: 4 minutes later, with a template only, so that a collector whose
-// clock follows the traffic closes the last minutes.
+// finish sends what is late, and closes the books.
 func (r *Run) finish() (*model.Truth, error) {
 	t := r.book.Truth(r.Scenario.Hosts)
 	for _, x := range r.Network.Routers {
@@ -225,15 +224,10 @@ func (r *Run) finish() (*model.Truth, error) {
 			}
 		}
 	}
-	registered := r.Network.Routers[0]
-	for _, x := range r.Network.Routers {
-		if has(r.Scenario.Faults, "unregistered", x.Name) == nil && has(r.Scenario.Faults, "clock", x.Name) == nil {
-			registered = x
-			break
+	if r.Scenario.Clock == "traffic" {
+		if err := r.lastWord(); err != nil {
+			return nil, err
 		}
-	}
-	if err := registered.exp.templates(r.last+int64((4*time.Minute).Seconds()), false); err != nil {
-		return nil, err
 	}
 	for _, x := range r.Network.Routers {
 		for _, s := range x.exp.streams {
@@ -242,4 +236,17 @@ func (r *Run) finish() (*model.Truth, error) {
 	}
 	t.Expect = r.expect()
 	return t, nil
+}
+
+// lastWord sends one more packet, 4 minutes later and with a template only, so that a collector whose clock follows the
+// traffic closes the last minutes. It comes from a router that flo knows and whose clock is right.
+func (r *Run) lastWord() error {
+	from := r.Network.Routers[0]
+	for _, x := range r.Network.Routers {
+		if has(r.Scenario.Faults, "unregistered", x.Name) == nil && has(r.Scenario.Faults, "clock", x.Name) == nil {
+			from = x
+			break
+		}
+	}
+	return from.exp.templates(r.last+int64((4*time.Minute).Seconds()), false)
 }

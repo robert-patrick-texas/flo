@@ -42,7 +42,7 @@ func (s *setup) open(path string) (*flogen.Run, error) {
 		return nil, err
 	}
 	if s.now {
-		sc.From = time.Now().UTC().Truncate(time.Minute)
+		sc.From, sc.Clock = time.Now().UTC().Truncate(time.Minute), "system"
 	}
 	if s.minutes > 0 && s.minutes < sc.Minutes {
 		if len(sc.Flows)+len(sc.Faults) > 0 {

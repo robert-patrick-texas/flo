@@ -22,6 +22,10 @@ type Sender struct {
 	free  time.Time // when the next packet may go
 }
 
+// maxCatchUp is the pause that the sender makes good at full speed: a late timer, or the time to make the traffic of the
+// next second. At 250,000 records a second it is 3,000 packets in a row.
+const maxCatchUp = 200 * time.Millisecond
+
 // Send sends one packet, when its time has come.
 func (s *Sender) Send(ctx context.Context, p Packet) error {
 	c, err := s.conn(p.Router)
@@ -54,8 +58,8 @@ func (s *Sender) wait(ctx context.Context, p Packet) error {
 	if s.Rate == 0 {
 		return ctx.Err()
 	}
-	if s.free.Before(now) {
-		s.free = now
+	if late := now.Add(-maxCatchUp); s.free.Before(late) {
+		s.free = late
 	}
 	if ahead := s.free.Sub(now); ahead > 2*time.Millisecond {
 		if err := sleep(ctx, ahead); err != nil {
