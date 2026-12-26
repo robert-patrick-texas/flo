@@ -287,26 +287,24 @@ func TestTheStateNeverCountsWhatIsNotStored(t *testing.T) {
 // When the clock of the server goes back, the minutes that went out stay as they are.
 func TestTheClockOfTheServerGoesBack(t *testing.T) {
 	r := newRig(t)
-	for m := range 5 {
+	const minutes = 30 // more than flo can still correct
+	for m := range minutes {
 		r.at(float64(m*60 + 10))
 		r.everybody()
 	}
-	r.at(302.5)
+	r.at(minutes*60 + 2.5)
 	r.group.opened = r.group.opened.Add(-time.Hour) // flod has run for a while
-	before := len(r.sink.Health())
-	r.clock.Set(time.UnixMilli(start - 30*60_000))
+	r.clock.Set(time.UnixMilli(start - 60_000))
 	r.normal(r01, s01)
 	r.group.Settle()
-	r.group.Tick()
-	r.at(362.5)
-	for _, h := range r.sink.Health()[before:] {
-		for _, x := range h.Routers {
-			if x.Time < start/1000 {
-				t.Fatalf("a row for a time before the start: %+v", x)
-			}
+	r.at(minutes*60 + 62.5)
+	for m := range int64(minutes) {
+		if got := r.row(r01, m); got.Records != 10 || !got.Reporting {
+			t.Fatalf("minute %d: %+v", m, got)
 		}
+		r.wantShare(s01, model.In, m, 1, 1, 1)
 	}
-	if got := r.row(r01, 1); got.Records != 10 || !got.Reporting {
-		t.Errorf("%+v", got)
+	if _, ok := r.share(s01, model.In, -1); ok {
+		t.Error("a row for a minute before the start")
 	}
 }
