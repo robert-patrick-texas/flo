@@ -299,6 +299,12 @@ h1 mark {
 		padding-inline: 9px;
 	}
 }
+/* With the high contrast of the system, bars and cells keep their colors: they are the data. */
+@media (forced-colors: active) {
+	.t-panel :is(i, em, svg, .cell, .track) {
+		forced-color-adjust: none;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

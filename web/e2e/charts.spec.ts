@@ -13,7 +13,7 @@ const menu = async (page: Page, title: string, item: string): Promise<void> => {
 
 test('the time chart by keyboard: one moment, a part, and the way back', async ({ page }) => {
 	await open(page, '/parts?t=6h');
-	const chart = page.getByRole('slider', { name: 'Traffic by application' });
+	const chart = page.getByRole('slider', { name: 'Traffic by application.' });
 	const values = page.getByRole('group', { name: 'Values' });
 	await expect(values).toContainText('Average');
 	await chart.focus();
@@ -161,7 +161,7 @@ for (const title of ['Traffic by application', 'Networks by application'])
 
 test('the numbers explain themselves', async ({ page }) => {
 	await open(page, '/parts?is=site:114', { scene: 'state=partial' });
-	await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+	await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 	await menu(page, 'Traffic by application', 'Explain these numbers');
 	const dialog = page.getByRole('dialog', { name: 'Traffic by application: these numbers' });
 	await expect(dialog).toContainText('Each flow once');
@@ -191,6 +191,6 @@ test('a router in the selection turns the charts to what the router saw', async 
 		await route.continue();
 	});
 	await open(page, '/parts?is=router:301');
-	await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+	await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 	expect([...views]).toEqual(['interface']);
 });

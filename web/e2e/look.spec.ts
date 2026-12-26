@@ -22,7 +22,7 @@ for (const { theme, width } of cases)
 	test(`every part in ${theme} at ${width}`, async ({ page }) => {
 		await open(page, '/parts', { theme, width });
 		await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-		await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+		await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 		await expect(page.getByRole('region', { name: 'A list' }).getByRole('table')).toBeVisible();
 		await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Loading' })).toHaveCount(
 			0
@@ -32,15 +32,29 @@ for (const { theme, width } of cases)
 	});
 
 for (const [width, name] of [
+	[320, 'desk at four times its size'],
 	[1100, 'small desk'],
 	[1280, 'desk'],
 	[1920, 'large desk']
 ] as const)
 	test(`nothing is wider than a ${name}`, async ({ page }) => {
 		await open(page, '/parts', { width });
-		await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+		await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 		await noSidewaysScroll(page);
 	});
+
+test('a menu stays inside a phone', async ({ page }) => {
+	await open(page, '/parts', { width: 390 });
+	await page.getByRole('button', { name: 'Narrow' }).click();
+	for (const name of ['Organization', 'Router', 'Started by anyone', 'Share']) {
+		await page.getByRole('button', { name, exact: true }).click();
+		const box = await page.locator('.pop > .t-popup').boundingBox();
+		expect(box?.x).toBeGreaterThanOrEqual(0);
+		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+		await noSidewaysScroll(page);
+		await page.keyboard.press('Escape');
+	}
+});
 
 test('Match system on a dark device has the dark colors and the font', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'dark' });
@@ -58,7 +72,7 @@ test('a finger finds everything: rows and controls are 40 high', async ({ browse
 	const context = await browser.newContext({ hasTouch: true, isMobile: true });
 	const page = await context.newPage();
 	await open(page, '/parts', { width: 390 });
-	await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+	await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 	const low = await page.evaluate(() =>
 		[...document.querySelectorAll('main button, section button, header button')]
 			.filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 39.5)

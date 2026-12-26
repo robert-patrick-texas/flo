@@ -59,7 +59,7 @@ test('a first password must be changed before anything else', async ({ page }) =
 
 test('a session that ends leads to signing in', async ({ page, context }) => {
 	await open(page, '/parts');
-	await expect(page.getByRole('slider', { name: 'Traffic by application' })).toBeVisible();
+	await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 	await context.addCookies([
 		{ name: 'flo_mock', value: encodeURIComponent('state=signed-out'), url: page.url() }
 	]);

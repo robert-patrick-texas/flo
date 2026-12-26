@@ -170,6 +170,18 @@
 				/>
 			{/snippet}
 		</Panel>
+		<Panel title="For a wall" ask={apps} table={(a) => ofSeries(seriesOf(a))}>
+			{#snippet children(a)}
+				<FlowChart
+					series={seriesOf(a)}
+					label="Traffic by application, for a wall"
+					height={phone ? 300 : 460}
+					size={phone ? 1 : 1.7}
+					most={30}
+					live
+				/>
+			{/snippet}
+		</Panel>
 		<More sites={busiest.data} {phone} />
 	</div>
 </main>

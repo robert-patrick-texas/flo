@@ -13,7 +13,7 @@ test('loading keeps the size, and says after two seconds what takes so long', as
 		timeout: 4000
 	});
 	await accessible(page);
-	await expect(page.getByRole('slider', { name: panel })).toBeVisible({ timeout: 8000 });
+	await expect(page.getByRole('slider', { name: `${panel}.` })).toBeVisible({ timeout: 8000 });
 	const after = await chart.boundingBox();
 	expect(Math.abs((after?.height ?? 0) - (before?.height ?? 0))).toBeLessThan(60);
 });
@@ -56,7 +56,7 @@ test('failed stays in its panel, and Try again asks once more', async ({ page, c
 	await accessible(page);
 	await context.clearCookies();
 	await chart.getByRole('button', { name: 'Try again' }).click();
-	await expect(page.getByRole('slider', { name: panel })).toBeVisible();
+	await expect(page.getByRole('slider', { name: `${panel}.` })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'What changed' }).getByRole('alert')).toBeVisible();
 });
 
@@ -76,7 +76,7 @@ test('flo that does not answer at all says so, and starts when it is back', asyn
 	await expect(page.getByRole('alert')).toContainText('The flow database does not answer.');
 	await context.clearCookies();
 	await page.getByRole('button', { name: 'Try again' }).click();
-	await expect(page.getByRole('slider', { name: panel })).toBeVisible();
+	await expect(page.getByRole('slider', { name: `${panel}.` })).toBeVisible();
 });
 
 test('a page that is not there leads back', async ({ page }) => {

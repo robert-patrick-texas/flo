@@ -2,7 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { accessible, open } from './open.ts';
 
-const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application' });
+const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
+const part = (page: Page) => page.getByRole('region', { name: 'Traffic by application' });
 const chip = (page: Page, name: RegExp) => page.getByRole('button', { name });
 const selection = (page: Page): string => decodeURIComponent(new URL(page.url()).search);
 
@@ -68,15 +69,15 @@ test('a click narrows, the clicked chart keeps its bands, and one step back undo
 	await expect(backup).toHaveAttribute('aria-pressed', 'true');
 	await expect(backup).toBeFocused();
 	await expect(chip(page, /Application Backup ?, remove/)).toBeVisible();
-	await expect(page.locator('path.band:not(.off)')).toHaveCount(2);
-	expect(await page.locator('path.band').count()).toBeGreaterThan(10);
+	await expect(part(page).locator('path.band:not(.off)')).toHaveCount(2);
+	expect(await part(page).locator('path.band').count()).toBeGreaterThan(10);
 	expect((await chart(page).boundingBox())?.y).toBe(top);
 	expect(selection(page)).toMatch(/^\?is=app:\d+$/);
 	const voice = page.getByRole('group', { name: 'Values' }).getByRole('button', { name: /^Voice/ });
 	await voice.click({ modifiers: ['Shift'] });
-	await expect(page.locator('path.band:not(.off)')).toHaveCount(4);
+	await expect(part(page).locator('path.band:not(.off)')).toHaveCount(4);
 	await page.getByRole('button', { name: 'Back one step' }).click();
-	await expect(page.locator('path.band:not(.off)')).toHaveCount(2);
+	await expect(part(page).locator('path.band:not(.off)')).toHaveCount(2);
 	await page.goBack();
 	await expect(chip(page, /Application/)).toHaveCount(0);
 	expect(selection(page)).toBe('');
@@ -84,7 +85,7 @@ test('a click narrows, the clicked chart keeps its bands, and one step back undo
 
 test('a click on a band narrows to it', async ({ page }) => {
 	await open(page, '/parts');
-	const name = page.locator('text.name', { hasText: 'Voice and video' }).first();
+	const name = part(page).locator('text.name', { hasText: 'Voice and video' }).first();
 	await expect(name).toBeVisible();
 	const box = await name.boundingBox();
 	await page.mouse.click((box?.x ?? 0) + 20, (box?.y ?? 0) + (box?.height ?? 0) / 2);
