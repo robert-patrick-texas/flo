@@ -173,11 +173,12 @@ func boolInt(b bool) int {
 
 // unlisted gives the facts of address space that no range holds.
 func unlisted(p netip.Prefix) model.Range {
+	e := internet
 	switch {
 	case within(noSiteSpace, p):
-		return model.Range{Number: model.RangeNone, Site: model.SiteNone, Scope: model.ScopeNone, Class: model.ClassInternal}
+		e = nowhere
 	case within(privateSpace, p):
-		return model.Range{Number: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
+		e = unassigned
 	}
-	return model.Range{Number: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}
+	return model.Range{Number: e.Range, Site: e.Site, Scope: e.Scope, Class: e.Class}
 }

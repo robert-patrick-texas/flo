@@ -134,8 +134,7 @@ func truth() (sum uint64) {
 	return sum
 }
 
-// The shortcuts of counting.md, and the mistakes in roles and ranges that it warns of. Each one gives another total,
-// so the test above does look at what makes the total right.
+// The shortcuts of counting.md. Each one gives another total, so the test above does look at what makes the total right.
 func TestShortcutsAreWrong(t *testing.T) {
 	want := truth()
 	if got := total(enricher(t, network(t)), countedOnly); got != want {
@@ -156,7 +155,11 @@ func TestShortcutsAreWrong(t *testing.T) {
 	}); got <= want {
 		t.Errorf("matching by address and port gives %d, and the truth is %d", got, want)
 	}
+}
 
+// The mistakes in roles and ranges that counting.md warns of change the total too.
+func TestMistakesInRolesAndRanges(t *testing.T) {
+	want := truth()
 	role := func(router string, index uint32, role model.Role) func(*model.Settings) {
 		return func(s *model.Settings) {
 			for i := range s.Interfaces {

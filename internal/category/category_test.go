@@ -40,15 +40,16 @@ func prefix(texts ...string) (out []netip.Prefix) {
 	return out
 }
 
+var groups = []model.Group{
+	{ID: 100, Name: "Enterprise", Includes: model.Members{Enterprise: true}},
+	{ID: 101, Name: "Business", Includes: model.Members{Classes: model.ClassExtranet, Providers: []uint32{teams}}},
+	{ID: 102, Name: "Internet other", Rest: true, Excludes: model.Members{Groups: []uint32{100, 101}}},
+	{ID: 103, Name: "Site without a label", Includes: model.Members{Sites: []uint32{101}}, Excludes: model.Members{Labels: []uint32{7}}},
+	{ID: 104, Name: "A range", Disabled: true, Includes: model.Members{Prefixes: prefix("203.0.113.0/28")}},
+}
+
 // Each kind of test, once where it holds and once where it does not.
 func TestRule(t *testing.T) {
-	groups := []model.Group{
-		{ID: 100, Name: "Enterprise", Includes: model.Members{Enterprise: true}},
-		{ID: 101, Name: "Business", Includes: model.Members{Classes: model.ClassExtranet, Providers: []uint32{teams}}},
-		{ID: 102, Name: "Internet other", Rest: true, Excludes: model.Members{Groups: []uint32{100, 101}}},
-		{ID: 103, Name: "Site without a label", Includes: model.Members{Sites: []uint32{101}}, Excludes: model.Members{Labels: []uint32{7}}},
-		{ID: 104, Name: "A range", Disabled: true, Includes: model.Members{Prefixes: prefix("203.0.113.0/28")}},
-	}
 	https := record(6, 50000, 443)
 	media := record(17, 50000, 3478)
 	for _, c := range []struct {

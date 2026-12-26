@@ -51,6 +51,13 @@ func TestExplainAMaskedRange(t *testing.T) {
 	if got := explain(Unmasked(all), "192.0.2.73"); strings.Contains(got, "laboratory") || !strings.Contains(got, "DC1") {
 		t.Errorf("without the masked rows:\n%s", got)
 	}
+	if got := explain(Unwatched(all), "192.0.2.73"); strings.Contains(got, "class") {
+		t.Errorf("for a read-only account:\n%s", got)
+	}
+	both := Unwatched(rows{ofCSV("203.0.113.0/24", "class=threat;extranet"), ofCSV("203.0.113.0/25", "class=")})
+	if *both[0].Class != model.ClassExtranet || both[1].Class == nil {
+		t.Errorf("the other classes changed: %v", both)
+	}
 }
 
 // What ExplainRange says and what MergeRanges does come from the same rows, so the winners must agree.

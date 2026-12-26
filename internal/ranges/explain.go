@@ -16,7 +16,7 @@ const maxFacts = 100
 
 // ExplainRange says which source gave each fact of an address, as model.ExplainRange describes. What decided comes
 // first, then what lost. Values are the codes that the sources sent. What an overruling row masks is for admins
-// only: for anyone else, give it Unmasked(rows).
+// only: for anyone else, give it Unmasked(rows), and for a read-only account Unwatched of that.
 func ExplainRange(rows []model.SourceRange, address netip.Addr) []apitypes.Fact {
 	address = address.Unmap()
 	rows = slices.DeleteFunc(slices.Clone(rows), func(r model.SourceRange) bool { return !r.Prefix.Contains(address) })
@@ -50,6 +50,21 @@ func Unmasked(rows []model.SourceRange) []model.SourceRange {
 			return by.Overrule == "all" && by.Rank < r.Rank && holds(by.Prefix.Masked(), r.Prefix.Masked())
 		})
 	})
+}
+
+// Unwatched takes the classes watched and threat out of the rows. A read-only account may not see those.
+func Unwatched(rows []model.SourceRange) []model.SourceRange {
+	rows = slices.Clone(rows)
+	for i := range rows {
+		c := rows[i].Class
+		if c == nil || !c.Restricted() {
+			continue
+		}
+		if rows[i].Class = nil; c.ForReader() != 0 { // never the empty class: that is the word none
+			rows[i].Class = new(c.ForReader())
+		}
+	}
+	return rows
 }
 
 func tell(field string, f fact, won bool, why string) apitypes.Fact {

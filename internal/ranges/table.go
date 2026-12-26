@@ -3,9 +3,8 @@ package ranges
 import (
 	"cmp"
 	"fmt"
-	"slices"
-
 	"net/netip"
+	"slices"
 
 	"github.com/gaissmai/bart"
 
@@ -19,7 +18,11 @@ type End struct {
 	Provider uint32 // the published list that holds an outside address. 0: none
 }
 
-var internet = End{Facts: model.Facts{Range: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}}
+var (
+	internet   = End{Facts: model.Facts{Range: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}}
+	unassigned = End{Facts: model.Facts{Range: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}}
+	nowhere    = End{Facts: model.Facts{Range: model.RangeNone, Site: model.SiteNone, Scope: model.ScopeNone, Class: model.ClassInternal}}
+)
 
 // Table finds the facts of an address, from one version of the settings. It never changes, so every worker may use it at once.
 type Table struct {
@@ -48,13 +51,13 @@ func NewTable(s *model.Settings, as *AS) (*Table, error) {
 	for _, p := range privateSpace {
 		_, own := t.ranges.Get(p)
 		if around, held := t.ranges.LookupPrefix(p); !own && (!held || around.Scope.Outside()) {
-			t.ranges.Insert(p, endOf(unlisted(p)))
+			t.ranges.Insert(p, unassigned)
 		}
 	}
 	// No range that is larger, such as 0.0.0.0/0, gives a multicast address a site.
 	for _, p := range noSiteSpace {
 		if e, ok := t.ranges.Get(p); !ok || e.Scope != model.ScopeNone {
-			t.ranges.Insert(p, endOf(unlisted(p)))
+			t.ranges.Insert(p, nowhere)
 		}
 	}
 	// Two lists can hold the same prefix: the one with the lowest order is put in last.
@@ -67,13 +70,12 @@ func NewTable(s *model.Settings, as *AS) (*Table, error) {
 	return t, nil
 }
 
-func endOf(r model.Range) End {
-	return End{Facts: model.Facts{Range: r.Number, Site: r.Site, Scope: r.Scope, Class: r.Class}}
-}
-
 // Find gives the facts of an address: those of the smallest range that holds it, else of the provider whose list
 // holds it, else of the kind of address space. The AS number is that of the AS data, for an outside address only.
 func (t *Table) Find(a netip.Addr) End {
+	if !a.IsValid() {
+		return nowhere // the router sent none
+	}
 	e, held := t.ranges.Lookup(a)
 	if !held {
 		e = internet

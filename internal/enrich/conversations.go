@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"cmp"
 	"encoding/binary"
 	"hash/maphash"
 	"sync"
@@ -14,6 +15,7 @@ import (
 const (
 	remembered = 1 << 22                       // conversations, each seen by one router: 128 MB
 	forget     = int64(10 * time.Minute / 1e6) // in ms: after such a silence, the same ports are a new conversation
+	oneTick    = 1000                          // in ms: NetFlow v9 names the time of a packet, and so of its records, to the second
 	perBucket  = 8
 	locks      = 256
 )
@@ -51,8 +53,8 @@ func newConversations(size int) *conversations {
 }
 
 // initiator says which end of a record started the conversation (docs/design/components.md, "How flo decides who started
-// it"): the direction that began first, as this router saw it. When it has seen only one, or both in the same
-// millisecond, the ports say it. It is an estimate.
+// it"): the direction that began first, as this router saw it. When it has seen only one, or both within a second, the
+// ports say it. Where they do not, a shorter lead decides. It is an estimate.
 func (c *conversations) initiator(r *model.Record, dst model.Scope) model.Initiator {
 	if dst == model.ScopeNone {
 		return model.BySource // nobody answers from a multicast address
@@ -61,18 +63,21 @@ func (c *conversations) initiator(r *model.Record, dst model.Scope) model.Initia
 		return model.ByUnknown
 	}
 	mine, other := c.see(r)
-	switch {
-	case r.Protocol == tcp && r.TCPFlags&(flagSYN|flagACK) == flagSYN:
+	if r.Protocol == tcp && r.TCPFlags&(flagSYN|flagACK) == flagSYN {
 		return model.BySource // it asked, and never went on
-	case mine != 0 && other != 0 && mine != other:
-		if mine < other {
-			return model.BySource
-		}
-		return model.ByDestination
-	case r.Protocol == icmp || r.Protocol == icmpV6:
-		return byMessage(r)
 	}
-	return byPorts(r.SrcPort, r.DstPort)
+	first := model.ByUnknown
+	switch {
+	case mine == 0 || other == 0: // one direction only
+	case mine < other:
+		first = model.BySource
+	case mine > other:
+		first = model.ByDestination
+	}
+	if first != model.ByUnknown && max(mine-other, other-mine) >= oneTick {
+		return first
+	}
+	return cmp.Or(byPorts(r), first, model.ByUnknown)
 }
 
 // see notes the start of a record and gives the starts of both directions, the own one first. 0: not known.
@@ -136,10 +141,14 @@ func (c *conversations) key(r *model.Record) (key uint64, way int) {
 }
 
 // byPorts takes the end with a service port as the server: a port below 1024, else one below the ports that hosts take
-// for themselves.
-func byPorts(src, dst uint16) model.Initiator {
+// for themselves. 0: they do not say.
+func byPorts(r *model.Record) model.Initiator {
+	if !category.HasPorts(r.Protocol) {
+		return byMessage(r)
+	}
+	src, dst := r.SrcPort, r.DstPort
 	if src == 0 || dst == 0 {
-		return model.ByUnknown // a later part of a packet that was cut has no ports
+		return 0 // a later part of a packet that was cut has no ports
 	}
 	for _, limit := range []uint16{1024, 32768} {
 		switch {
@@ -149,11 +158,11 @@ func byPorts(src, dst uint16) model.Initiator {
 			return model.ByDestination
 		}
 	}
-	return model.ByUnknown
+	return 0
 }
 
 // byMessage reads the type of an ICMP message: an echo request asks, and an echo reply answers. The IPv4 reply is type 0, which
-// a router that sends no type has too.
+// a router that sends no type has too. 0: it does not say.
 func byMessage(r *model.Record) model.Initiator {
 	switch kind := r.DstPort >> 8; {
 	case r.Protocol == icmp && kind == 8, r.Protocol == icmpV6 && kind == 128:
@@ -161,5 +170,5 @@ func byMessage(r *model.Record) model.Initiator {
 	case r.Protocol == icmpV6 && kind == 129:
 		return model.ByDestination
 	}
-	return model.ByUnknown
+	return 0
 }

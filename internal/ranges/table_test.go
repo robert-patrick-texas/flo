@@ -13,10 +13,11 @@ func rangeOf(number uint32, prefix string, site uint32, scope model.Scope, class
 	return model.Range{Number: number, Prefix: netip.MustParsePrefix(prefix), Site: site, Scope: scope, Class: class}
 }
 
-func TestFind(t *testing.T) {
+// tableSettings has a range for each case of TestFind.
+func tableSettings() *model.Settings {
 	ended := rangeOf(1006, "198.18.1.0/26", 102, model.ScopePrivate, model.ClassInternal)
 	ended.Ended = new(time.Unix(0, 0))
-	s := &model.Settings{
+	return &model.Settings{
 		Ranges: []model.Range{
 			rangeOf(1000, "198.18.0.0/16", model.SiteUnknown, model.ScopePrivate, model.ClassInternal),
 			rangeOf(1001, "198.18.1.0/24", 101, model.ScopePrivate, model.ClassInternal),
@@ -25,6 +26,7 @@ func TestFind(t *testing.T) {
 			rangeOf(1004, "192.0.0.0/2", 101, model.ScopePrivate, model.ClassInternal),
 			rangeOf(1005, "239.1.0.0/16", model.SiteNone, model.ScopeNone, model.ClassInternal), ended,
 			rangeOf(1008, "198.16.0.0/14", model.SiteUnknown, model.ScopePrivate, model.ClassInternal),
+			rangeOf(1010, "169.254.0.0/16", 101, model.ScopePrivate, model.ClassInternal),
 			rangeOf(1009, "::/0", model.SiteOutside, model.ScopeInternet, model.ClassInternet),
 		},
 		Providers: []model.Provider{
@@ -32,6 +34,27 @@ func TestFind(t *testing.T) {
 			{Number: 1302, Order: 2, Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8:100::/40"), netip.MustParsePrefix("2001:db8:142::/48")}},
 		},
 	}
+}
+
+func outside(number, as, provider uint32) End {
+	return End{Facts: model.Facts{Range: number, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet, AS: as}, Provider: provider}
+}
+
+func private(number, site uint32) End {
+	return End{Facts: model.Facts{Range: number, Site: site, Scope: model.ScopePrivate, Class: model.ClassInternal}}
+}
+
+func find(t *testing.T, table *Table, want map[string]End) {
+	t.Helper()
+	for address, want := range want {
+		if got := table.Find(netip.MustParseAddr(address)); got != want {
+			t.Errorf("%s: %+v, want %+v", address, got, want)
+		}
+	}
+}
+
+func TestFind(t *testing.T) {
+	s := tableSettings()
 	as, err := readAS(strings.NewReader("name,as,prefix\n# a note\n\"Example, Inc.\",64500,2001:db8::/32\nExample,64501,203.0.113.0/24\n"), 10)
 	if err != nil {
 		t.Fatal(err)
@@ -40,16 +63,9 @@ func TestFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	outside := func(number, as, provider uint32) End {
-		return End{Facts: model.Facts{Range: number, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet, AS: as}, Provider: provider}
-	}
-	private := func(number, site uint32) End {
-		return End{Facts: model.Facts{Range: number, Site: site, Scope: model.ScopePrivate, Class: model.ClassInternal}}
-	}
-	nowhere := End{Facts: model.Facts{Range: model.RangeNone, Site: model.SiteNone, Scope: model.ScopeNone, Class: model.ClassInternal}}
 	named, partner, raw := nowhere, outside(1002, 64501, 1301), private(1003, 101)
 	named.Range, partner.Class, raw.Scope = 1005, model.ClassExtranet, model.ScopeRegisteredRaw
-	for address, want := range map[string]End{
+	find(t, table, map[string]End{
 		"198.18.1.200":     private(1001, 101),
 		"198.18.1.7":       private(1001, 101), // the smaller range has ended
 		"198.18.9.9":       private(1000, model.SiteUnknown),
@@ -66,29 +82,35 @@ func TestFind(t *testing.T) {
 		"100.64.0.1":       private(model.RangeUnassigned, model.SiteUnknown),
 		"203.0.112.1":      private(1004, 101),
 		"fe80::1":          nowhere,
+		"169.254.1.1":      nowhere, // whatever the settings say of it
 		"ff02::1":          nowhere,
-	} {
-		if got := table.Find(netip.MustParseAddr(address)); got != want {
-			t.Errorf("%s: %+v, want %+v", address, got, want)
-		}
+	})
+	s.Ranges = append(s.Ranges, model.Range{Number: 1007, Prefix: netip.MustParsePrefix("192.0.2.0/24")})
+	if _, err := NewTable(s, nil); err == nil {
+		t.Error("a range without a site was taken")
 	}
-	s.Ranges = nil
-	if table, err = NewTable(s, nil); err != nil {
+}
+
+func TestFindWithoutRanges(t *testing.T) {
+	table, err := NewTable(&model.Settings{Providers: tableSettings().Providers}, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	for address, want := range map[string]End{
+	find(t, table, map[string]End{
 		"2001:db8:101::1":  outside(1301, 0, 1301), // two lists hold the prefix, and this one has the lower order
 		"2001:db8:142::1":  outside(1302, 0, 1302), // the smaller prefix
 		"2001:db8:9999::1": outside(model.RangeInternet, 0, 0),
 		"198.18.0.1":       private(model.RangeUnassigned, model.SiteUnknown),
-	} {
-		if got := table.Find(netip.MustParseAddr(address)); got != want {
-			t.Errorf("no ranges, %s: %+v, want %+v", address, got, want)
-		}
+	})
+}
+
+func TestFindNoAddress(t *testing.T) {
+	table, err := NewTable(new(model.Settings), nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	s.Ranges = append(s.Ranges, model.Range{Number: 1007, Prefix: netip.MustParsePrefix("192.0.2.0/24")})
-	if _, err := NewTable(s, nil); err == nil {
-		t.Error("a range without a site was taken")
+	if got := table.Find(netip.Addr{}); got != nowhere {
+		t.Errorf("no address: %+v", got)
 	}
 }
 
