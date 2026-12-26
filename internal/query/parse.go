@@ -224,14 +224,12 @@ func (p *parser) restricted(t model.Term) bool {
 	})
 }
 
-var classes = []string{"threat", "watched", "extranet", "internal", "internet"}
-
 func (p *parser) meaning(ctx context.Context, w string) (model.Term, string, error) {
 	lower := strings.ToLower(w)
 	switch {
 	case w[0] == '>' || w[0] == '<':
 		return size(w)
-	case slices.Contains(classes, lower):
+	case slices.ContainsFunc(model.Classes(), func(c model.Class) bool { return c.String() == lower }):
 		return p.values("class", []string{lower})
 	}
 	if a, err := netip.ParseAddr(w); err == nil && a.Zone() == "" {

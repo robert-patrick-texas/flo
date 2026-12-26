@@ -59,7 +59,7 @@ func (b *builder) endKey(field, side string) string {
 func (b *builder) class(side string) string {
 	column := b.col("class", side)
 	out := "multiIf("
-	for _, c := range []model.Class{model.ClassThreat, model.ClassWatched, model.ClassExtranet, model.ClassInternal, model.ClassInternet} {
+	for _, c := range model.Classes() {
 		if b.q.reader && c.Restricted() {
 			continue
 		}

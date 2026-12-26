@@ -98,19 +98,13 @@ var summaries = []summary{
 			}
 			return 1
 		}
-		site := func(own uint32) uint32 {
-			if f.Mark == model.Outside {
-				return dc1
-			}
-			return own
-		}
 		switch {
 		case f.Mark == model.Kept || f.Mark == model.Extra:
 			return nil
 		case d.Scope.Outside() || (f.Mark == model.Outside && !s.Scope.Outside()):
-			return []string{row(uint8(f.Mark), site(s.Site), 2, list(d.Range), d.AS, f.Category)}
+			return []string{row(uint8(f.Mark), s.Site, 2, list(d.Range), d.AS, f.Category)}
 		case s.Scope.Outside():
-			return []string{row(uint8(f.Mark), site(d.Site), 1, list(s.Range), s.AS, f.Category)}
+			return []string{row(uint8(f.Mark), d.Site, 1, list(s.Range), s.AS, f.Category)}
 		}
 		return nil
 	}},

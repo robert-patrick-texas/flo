@@ -45,11 +45,14 @@ func readMark(s string) (*mark, error) {
 		m.hash, errs[3] = strconv.ParseUint(parts[3], 10, 64)
 		m.skip, errs[4] = strconv.Atoi(parts[4])
 	}
-	if len(parts) != 5 || cmp.Or(errs[0], errs[1], errs[2], errs[3], errs[4]) != nil || m.from >= m.to || m.skip < 0 || m.skip > maxSkip {
+	if len(parts) != 5 || cmp.Or(errs[0], errs[1], errs[2], errs[3], errs[4]) != nil || m.from < -latest || m.from >= m.to || m.to > latest || m.skip < 0 || m.skip > maxSkip {
 		return nil, apitypes.Invalid("The next page is not clear.", "Begin again with the first page.")
 	}
 	return m, nil
 }
+
+// latest is about the year 10,000, in ms: a cursor that somebody made up cannot run over.
+const latest = int64(1) << 48
 
 // maxSkip is how far a list can go by counting rows.
 const maxSkip = 100_000

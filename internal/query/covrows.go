@@ -41,7 +41,8 @@ func (r *covRows) senders(d model.Direction) []uint32 {
 	return r.sites[d].far
 }
 
-// outsideRouters are those with an interface outside the firewall, at the near sites.
+// outsideRouters are those with an interface outside the firewall, at the near sites. A site without one whose
+// addresses pass the firewall without NAT, such as the end of a tunnel, is seen at those of the others.
 func (qu *question) outsideRouters(near []uint32) []uint32 {
 	found := map[uint32]bool{}
 	for i := range qu.ix.s.Interfaces {
@@ -50,6 +51,11 @@ func (qu *question) outsideRouters(near []uint32) []uint32 {
 		if x.Role == model.RoleOutside && r != nil && !r.Retired && (near == nil || slices.Contains(near, r.Site)) {
 			found[x.Router] = true
 		}
+	}
+	if len(found) == 0 && slices.ContainsFunc(qu.ix.s.Ranges, func(r model.Range) bool {
+		return r.Scope == model.ScopeRegisteredRaw && slices.Contains(near, r.Site)
+	}) {
+		return qu.outsideRouters(nil)
 	}
 	return sorted(found)
 }

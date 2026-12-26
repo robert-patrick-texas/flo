@@ -2826,6 +2826,8 @@ export interface components {
              * @example 2026-12-26T14:00:00Z
              */
             start?: string;
+            /** @description When each point begins. It is there only when the clocks changed in the period and a point is longer than an hour: then the points are not all of one length, and each one still begins at midnight or at its hour of the clock */
+            starts?: string[];
             total: components["schemas"]["Row"];
         };
         ApplicationPage: {

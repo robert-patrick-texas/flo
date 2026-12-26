@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -163,21 +164,14 @@ func asKey(n uint32, names map[uint32]string) apitypes.Key {
 // numbered names a key that is a number.
 func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {
 	switch field {
-	case "site_kind", "initiator", "scope":
-		k.Id, k.Name = "", "Not known"
-		if n >= 1 && int(n) <= len(words[field]) {
-			k.Id, k.Name = words[field][n-1], words[field][n-1]
-		}
+	case "site_kind", "initiator", "scope", "role":
+		k.Id = wordOf(field, uint8(n)) // the database has it in 8 bits
+		k.Name = cmp.Or(k.Id, "Not known")
 	case "class":
 		k.Id = model.Class(n).String()
 		k.Name = k.Id
 		if n == 0 {
 			k.Name = "Not known"
-		}
-	case "role":
-		k.Id, k.Name = "", "Not known"
-		if t, err := model.Role(n).MarshalText(); n > 0 && n < 256 && err == nil {
-			k.Id, k.Name = string(t), string(t)
 		}
 	case "protocol":
 		k.Name = protocolName(uint8(n))

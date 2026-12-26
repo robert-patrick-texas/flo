@@ -120,11 +120,11 @@ func (ix *index) port(router, index uint32, at int64) apitypes.Ref {
 func (qu *question) record(s *stored, hosts map[netip.Addr]string, as map[uint32]string) apitypes.FlowRecord {
 	ix := qu.ix
 	at := func(ms int64) time.Time { return time.UnixMilli(ms).UTC() }
-	sent := (s.Exported + s.ClockShift) / 1000
+	sent := s.Exported + s.ClockShift
 	r := apitypes.FlowRecord{Start: at(s.Start), End: at(s.End), Exported: at(s.Exported), Received: at(s.Received), Stored: at(s.at * 1000), ClockShiftMs: s.ClockShift,
 		Router: ix.ref("router", s.Router), Domain: int64(s.Domain), Src: qu.end(s.Src, s.SrcPort, s.SrcFacts, hosts, as), Dst: qu.end(s.Dst, s.DstPort, s.DstFacts, hosts, as),
 		Protocol: int64(s.Protocol), ProtocolName: protocolName(s.Protocol), TcpFlags: flags(s.TCPFlags), Dscp: int64(s.DSCP), Vrf: int64(s.VRF), Bytes: int64(s.Bytes), Packets: int64(s.Packets),
-		InInterface: ix.port(s.Router, s.InIf, sent), OutInterface: ix.port(s.Router, s.OutIf, sent), InRole: s.InRole.String(), Mark: apitypes.FlowRecordMark(s.Mark.String()), WhyMark: whyMark(s.Mark, s.InRole),
+		InInterface: ix.port(s.Router, s.InIf, sent), OutInterface: ix.port(s.Router, s.OutIf, sent), InRole: s.InRole.String(), Mark: apitypes.FlowRecordMark(s.Mark.String()), WhyMark: whyMark(&s.Flow),
 		Category: ix.ref("category", uint32(s.Category)), WhyCategory: ix.whyCategory(s.Rule), Initiator: apitypes.FlowRecordInitiator(s.Initiator.String()), RouterApp: s.App, SettingsVersion: int64(s.Settings), Tags: []apitypes.Ref{}}
 	if !s.NextHop.IsUnspecified() {
 		r.NextHop = s.NextHop.String()
@@ -150,7 +150,8 @@ func flags(f uint16) string {
 	return out
 }
 
-func whyMark(m model.Mark, r model.Role) string {
+func whyMark(f *model.Flow) string {
+	m, r := f.Mark, f.InRole
 	switch {
 	case m == model.Extra:
 		return "The router metered it as it left. The record of its arrival decides what counts."
@@ -162,7 +163,7 @@ func whyMark(m model.Mark, r model.Role) string {
 		return "It arrived on an interface that faces a cloud network."
 	case m == model.Counted:
 		return "It arrived on an interface that faces hosts."
-	case r == model.RoleHosts || r == model.RoleCloud:
+	case r == model.RoleHosts || r == model.RoleCloud || r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
 		return "Its next hop is another router of this site, and that one counts it."
 	case r == model.RoleFirewall:
 		return "It arrived from the firewall, but its source is inside the enterprise."

@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"encoding"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -141,18 +142,50 @@ func (q *Querier) hostsNamed(ctx context.Context, name string) ([]netip.Addr, er
 	return found[:min(len(found), maxHostNames)], nil
 }
 
-var words = map[string][]string{"site_kind": {"field", "data-center", "gateway"}, "initiator": {"near", "far", "unknown"},
-	"scope": {"private", "registered-internal", "registered-no-nat", "firewall-nat", "internet", "none"}}
+// starters are the words of initiator, seen from the near end: 1 to 3.
+var starters = []string{"near", "far", "unknown"}
+
+// wordOf gives the word of a number, or "".
+func wordOf(field string, n uint8) string {
+	var t encoding.TextMarshaler
+	switch field {
+	case "site_kind":
+		t = model.SiteKind(n)
+	case "scope":
+		t = model.Scope(n)
+	case "role":
+		t = model.Role(n)
+	default:
+		if n < 1 || int(n) > len(starters) {
+			return ""
+		}
+		return starters[n-1]
+	}
+	w, _ := t.MarshalText() // nothing for a number without a word
+	return string(w)
+}
 
 // valueOf turns the text of a value into a number.
 func valueOf(field, w string) (uint32, error) {
 	switch field {
-	case "site_kind", "initiator", "scope":
-		i := slices.Index(words[field], w)
+	case "initiator":
+		i := slices.Index(starters, w)
 		if i < 0 {
-			return 0, badValue(field, w, "Use one of "+strings.Join(words[field], ", ")+".")
+			return 0, badValue(field, w, "Use one of near, far, unknown.")
 		}
 		return uint32(i + 1), nil
+	case "site_kind":
+		var k model.SiteKind
+		if err := k.UnmarshalText([]byte(w)); err != nil {
+			return 0, badValue(field, w, "Use one of field, data-center, gateway.")
+		}
+		return uint32(k), nil
+	case "scope":
+		var s model.Scope
+		if err := s.UnmarshalText([]byte(w)); err != nil {
+			return 0, badValue(field, w, "Use a scope of the address list, such as private or internet.")
+		}
+		return uint32(s), nil
 	case "role":
 		var r model.Role
 		if err := r.UnmarshalText([]byte(w)); err != nil {

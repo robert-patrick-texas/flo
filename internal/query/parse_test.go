@@ -147,7 +147,8 @@ func TestMistakes(t *testing.T) {
 
 func TestSuggest(t *testing.T) {
 	q := offline()
-	for text, want := range map[string]string{"S0": "site:S01", "S01 app:back": "app:backup", `circuit:"S01 m`: `circuit:"S01 main"`, "far.site:dc": "far.site:DC1", "org:op": "org:ops", "main": `circuit:"S01 main"`, "s01-ws-010": "198.18.1.10"} {
+	for text, want := range map[string]string{"S0": "site:S01", "S01 app:back": "app:backup", `circuit:"S01 m`: `circuit:"S01 main"`, "far.site:dc": "far.site:DC1", "org:op": "org:ops", "main": `circuit:"S01 main"`, "s01-ws-010": "198.18.1.10",
+		"-S0": "-site:S01", "port:443 -far.site:dc": "-far.site:DC1", `-circuit:"S01 m`: `-circuit:"S01 main"`, "-s01-ws-010": "-198.18.1.10"} {
 		s, err := q.Suggest(t.Context(), operator, text)
 		if err != nil || len(s.Items) == 0 || s.Items[0].Text != want {
 			t.Errorf("%q: %+v, want %q, %v", text, s, want, err)
@@ -157,8 +158,10 @@ func TestSuggest(t *testing.T) {
 			t.Errorf("the suggestion %q means nothing: %+v %v", want, p, err)
 		}
 	}
-	if s, err := q.Suggest(t.Context(), operator, ""); err != nil || len(s.Items) != 0 {
-		t.Errorf("an empty box suggests %+v", s)
+	for _, text := range []string{"", "-", "far.app:", "near.app:b", "port.org:", "xyz.site:S"} {
+		if s, err := q.Suggest(t.Context(), operator, text); err != nil || len(s.Items) != 0 {
+			t.Errorf("%q suggests %+v", text, s)
+		}
 	}
 }
 

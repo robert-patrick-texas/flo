@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -52,13 +53,9 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 		return nil, err
 	}
 	to = j.settled(from, to)
-	times := [][2]time.Time{{from, to}}
-	if in.Compare.With != "" {
-		bf, bt, err := q.other(in.Compare, from, to)
-		if err != nil {
-			return nil, err
-		}
-		times = append(times, [2]time.Time{bf, j.settled(bf, bt)})
+	times, err := j.times(from, to)
+	if err != nil {
+		return nil, err
 	}
 	err = q.gated(ctx, v, cmp.Or(timeout, q.o.Limits().Timeout), func(ctx context.Context) error {
 		if err := j.plan(ctx, times); err != nil {
@@ -71,14 +68,6 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 	}
 	j.a.Info.TookMs = time.Since(begin).Milliseconds()
 	return j.a, nil
-}
-
-// settled ends a period with the newest full minute. The two minutes after it still fill up: a total of them is too low.
-func (j *job) settled(from, to time.Time) time.Time {
-	if full := model.Settled(j.q.o.Clock.Now()); to.After(full) && from.Before(full) {
-		return full
-	}
-	return to
 }
 
 // question checks and looks up what all kinds of questions have in common.
@@ -159,6 +148,9 @@ func (j *job) check() error {
 	default:
 		return apitypes.Invalid("The measure is not known.", "Use bytes, bits_per_second, packets, packets_per_second, flows or hosts.")
 	}
+	if j.perSec > 0 && (in.Kind == apitypes.QueryKindSeries || in.Trend) && len(j.qu.clocks()) > 0 {
+		return apitypes.NotPossible("The points of an hour of the day or of a weekday have no rate.", "Ask for bytes, packets or flows.")
+	}
 	j.qu.dir = directionOf(string(in.Direction))
 	return j.qu.prepare()
 }
@@ -173,40 +165,26 @@ func directionOf(word string) model.Direction {
 	return 0
 }
 
-// other gives the period to compare with. A day has the same hours in the time zone of flo, also where clocks change.
-func (q *Querier) other(c apitypes.Compare, from, to time.Time) (time.Time, time.Time, error) {
-	back := func(days int) (time.Time, time.Time, error) {
-		z := q.o.Zone()
-		a := from.In(z).AddDate(0, 0, -days)
-		return a, a.Add(to.Sub(from)), nil
-	}
-	switch c.With {
-	case apitypes.CompareWithPrevious:
-		return from.Add(from.Sub(to)), from, nil
-	case apitypes.CompareWithDayBefore:
-		return back(1)
-	case apitypes.CompareWithWeekBefore:
-		return back(7)
-	case apitypes.CompareWithPeriod:
-		return model.Resolve(c.Period, model.Settled(q.o.Clock.Now()), q.o.Zone())
-	}
-	return from, to, apitypes.Invalid("The other period is not clear.", "Use previous, day-before, week-before or period.")
-}
-
 // plan chooses the tables, the cells and reads the coverage of each period.
-func (j *job) plan(ctx context.Context, times [][2]time.Time) error {
+func (j *job) plan(ctx context.Context, times []stretch) error {
 	k, err := j.q.horizon(ctx)
 	if err != nil {
 		return err
 	}
 	j.kept = k
-	oldest := times[0][0]
-	if len(times) > 1 && times[1][0].Before(oldest) {
-		oldest = times[1][0]
-	}
-	j.qu.renumber(max(oldest.UnixMilli(), k.begin))
+	all := times[0]
 	for _, t := range times {
-		j.periods = append(j.periods, j.qu.plan(k, t[0], t[1]))
+		all = stretch{slices.MinFunc([]time.Time{all.from, t.from}, time.Time.Compare), slices.MaxFunc([]time.Time{all.to, t.to}, time.Time.Compare)}
+	}
+	if j.qu.eitherEnd() {
+		if j.qu.strangers, err = j.q.strangers(ctx, j.qu.view, all); err != nil {
+			return err
+		}
+		j.qu.pick()
+	}
+	j.qu.renumber(max(all.from.UnixMilli(), k.begin))
+	if err := j.planEach(times); err != nil {
+		return err
 	}
 	j.planAlone()
 	p := j.periods[0]
@@ -246,36 +224,11 @@ func (j *job) planAlone() {
 	for _, t := range alone.terms {
 		alone.needs(t.field, t.ids)
 	}
-	alone.family = alone.pick()
+	alone.pick()
 	j.alonePeriods = nil
 	for _, p := range j.periods {
 		j.alonePeriods = append(j.alonePeriods, alone.plan(j.kept, time.UnixMilli(p.from), time.UnixMilli(p.to)))
 	}
-}
-
-var niceSteps = []int64{60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400, 7 * 86400, 30 * 86400}
-
-// cut chooses the length of a point: what was asked for, where the tables have it and it gives most points or fewer.
-// coarsest is the longest step of those tables.
-// Points of a day or a part of one begin at midnight in the time zone of flo.
-func cut(p *period, coarsest, step int64, most int, zone *time.Location) cells {
-	fits := func(s int64) bool {
-		return s >= coarsest && s%max(coarsest, 1000) == 0 && (p.to-p.from)/s < int64(most)
-	}
-	if step > 0 && !fits(step) {
-		step = 0
-	}
-	for i := 0; step == 0 && i < len(niceSteps); i++ {
-		if s := niceSteps[i] * 1000; fits(s) || i == len(niceSteps)-1 {
-			step = s
-		}
-	}
-	shift := int64(0)
-	if step > hour {
-		_, offset := time.UnixMilli(p.from).In(zone).Zone()
-		shift = int64(offset) * 1000
-	}
-	return cells{origin: (p.from+shift)/step*step - shift, step: step}
 }
 
 // worth gives what a unit of an amount is worth in each period: 1, or 8 bits over the seconds that have data.
@@ -309,11 +262,25 @@ func (j *job) value(n uint64, seconds int64, d model.Direction) *float64 {
 	return &v
 }
 
+// seconds is how long a period has data. A row of an hour of the day or of a weekday has its own time.
+func (j *job) seconds(p *period, keys []apitypes.Key) [3]int64 {
+	if p.cov.clocks == nil || len(keys) == 0 {
+		return p.cov.seconds
+	}
+	var clocks []string
+	for i, c := range j.qu.by {
+		if isClock(c.field) {
+			clocks = append(clocks, keys[i].Id)
+		}
+	}
+	return p.cov.clocks[strings.Join(clocks, " ")]
+}
+
 func (j *job) row(a amount, keys []apitypes.Key) model.Row {
-	s := j.periods[0].cov.seconds
+	s := j.seconds(j.periods[0], keys)
 	r := model.Row{Key: keys, In: j.value(a.in, s[model.In], model.In), Out: j.value(a.out, s[model.Out], model.Out)}
 	if len(j.periods) > 1 {
-		s := j.periods[1].cov.seconds
+		s := j.seconds(j.periods[1], keys)
 		r.BeforeIn, r.BeforeOut = j.value(a.wasIn, s[model.In], model.In), j.value(a.wasOut, s[model.Out], model.Out)
 	}
 	return r

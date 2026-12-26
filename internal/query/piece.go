@@ -8,9 +8,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// cells cut time into steps of equal length. The zero value is no cut.
-type cells struct{ origin, step int64 } // ms
-
 // shape says what a query gives for each row that it reads.
 type shape struct {
 	keys  []column
@@ -29,8 +26,10 @@ func (q *question) selects(a *args, p *period, s shape) []string {
 			out = append(out, b.summary(x.spans, s))
 			continue
 		}
-		for _, sp := range x.spans {
-			out = append(out, b.records(sp, s))
+		for _, whole := range x.spans {
+			for _, sp := range s.cells.split(whole) {
+				out = append(out, b.records(sp, s))
+			}
 		}
 	}
 	return out
@@ -45,7 +44,7 @@ func (b *builder) columns(s shape, bytes, packets, flows string) string {
 	}
 	list = append(list, "c_d AS d", itoa(s.which)+" AS w", bytes+" AS b", packets+" AS p", flows+" AS f")
 	if s.cells.step > 0 {
-		list = append(list, "toUInt32(intDiv(c_t - "+b.a.number(s.cells.origin/1000)+", "+b.a.number(s.cells.step/1000)+")) AS c")
+		list = append(list, s.cells.number(b.a, "c_t")+" AS c")
 	}
 	if b.q.hosts {
 		list = append(list, "if(c_o, dst_addr, src_addr) AS h")
@@ -126,10 +125,11 @@ func (b *builder) records(x span, s shape) string {
 	if b.q.family[0] == hosts5m[0] && !b.q.hostTerm() {
 		where = append(where, "if(c_o, src_scope, dst_scope) BETWEEN 1 AND 3") // as host_5m, which has enterprise hosts only
 	}
-	step := s.cells.step
-	origin := s.cells.origin
+	step, origin := s.cells.step, int64(0)
 	if b.q.parts > 0 && (step == 0 || step > b.q.parts) {
-		step, origin = b.q.parts, 0
+		step = b.q.parts
+	} else if step > 0 {
+		origin = s.cells.at(x.from).origin
 	}
 	with := []string{from + " AS c_lo", to + " AS c_hi"}
 	if step > 0 {

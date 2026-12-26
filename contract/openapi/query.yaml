@@ -332,6 +332,13 @@ components:
           description: First point of a series
           example: '2026-12-26T14:00:00Z'
         points: {type: integer, format: int64, description: Number of points, example: 60}
+        starts:
+          type: array
+          items: {type: string, format: date-time}
+          maxItems: 600
+          description: >-
+            When each point begins. It is there only when the clocks changed in the period and a point is longer than an hour:
+            then the points are not all of one length, and each one still begins at midnight or at its hour of the clock
         covered:
           type: array
           items: {type: number, format: double, nullable: true}

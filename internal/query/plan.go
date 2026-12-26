@@ -137,6 +137,7 @@ type piece struct {
 type period struct {
 	from, to int64
 	pieces   []piece
+	uneven   bool // not of the length of the period that it is compared with
 	notes    []string
 	cov      *coverage
 }
@@ -155,6 +156,12 @@ type planner struct {
 func (q *question) plan(k *kept, from, to time.Time) *period {
 	p := &period{from: from.UnixMilli(), to: to.UnixMilli()}
 	pl := &planner{family: q.family, kept: k, p: p, zone: q.zone}
+	if p.from == p.to {
+		p.notes = append(p.notes, "This period begins after the newest full minute, so no amount of it is known yet.")
+	}
+	if q.parts != 0 && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
+		q.parts = hour / 4
+	}
 	if q.view == apitypes.QueryViewInterface && len(q.family) > 1 {
 		pl.cuts = q.cuts(p.from, p.to)
 	}
@@ -192,8 +199,13 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 	return p
 }
 
+// day writes a moment, with its year when the period ends in another one.
 func (pl *planner) day(ms int64) string {
-	return time.UnixMilli(ms).In(pl.zone).Format("January 2, 15:04")
+	at := time.UnixMilli(ms).In(pl.zone)
+	if at.Year() != time.UnixMilli(pl.p.to).In(pl.zone).Year() {
+		return at.Format("January 2, 2006, 15:04")
+	}
+	return at.Format("January 2, 15:04")
 }
 
 func (pl *planner) has(level int, at int64) bool {
