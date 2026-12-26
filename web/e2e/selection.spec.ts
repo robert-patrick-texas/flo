@@ -1,6 +1,6 @@
 /** The one selection: search, pickers, period, a click in a chart, one step back, and the address of the page. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, open } from './open.ts';
+import { accessible, live, open } from './open.ts';
 
 const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
 const part = (page: Page) => page.getByRole('region', { name: 'Traffic by application' });
@@ -224,23 +224,18 @@ test('a short link keeps the view, and no address is in it', async ({ page }) =>
 
 test('new data brings a new point, and only then the page asks again', async ({ page }) => {
 	let asked = 0;
-	let newest = '2026-12-26T15:00:20Z';
 	page.on('request', (r) => void (asked += Number(r.url().endsWith('/api/v1/query'))));
-	await page.route('**/api/v1/live', (route) =>
-		route.fulfill({
-			contentType: 'text/event-stream',
-			body: `retry: 300\nevent: newest\ndata: {"newest":"${newest}"}\n\n`
-		})
-	);
+	const send = await live(page);
 	await open(page, '/parts?t=1h');
 	await expect(chart(page)).toBeVisible();
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 	const first = asked;
-	// The same minute again and again: nothing to ask.
-	await page.waitForResponse('**/api/v1/live');
-	await page.waitForResponse('**/api/v1/live');
+	// The same minute again: only the status is asked.
+	const status = page.waitForResponse('**/api/v1/status');
+	await send('newest', { newest: '2026-12-26T15:00:20Z' });
+	await status;
 	expect(asked).toBe(first);
-	newest = '2026-12-26T15:01:20Z';
+	await send('newest', { newest: '2026-12-26T15:01:20Z' });
 	await expect.poll(() => asked).toBeGreaterThan(first);
 	await expect(chart(page)).toBeVisible();
 });

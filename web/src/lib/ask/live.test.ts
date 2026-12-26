@@ -8,6 +8,42 @@ const { listen } = await import('./live.ts');
 
 afterEach(() => vi.unstubAllGlobals());
 
+test('after a break in the line everything is asked again, and at the first opening nothing', () => {
+	class Line {
+		static CLOSED = 2;
+		static last: Line;
+		readyState = 1;
+		onopen = (): void => undefined;
+		onerror = (): void => undefined;
+		addEventListener = vi.fn();
+		close = vi.fn();
+		constructor() {
+			Line.last = this;
+		}
+	}
+	vi.stubGlobal('EventSource', Line);
+	vi.stubGlobal('document', {
+		hidden: false,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn()
+	});
+	const client = new QueryClient();
+	const asked = vi.spyOn(client, 'invalidateQueries');
+	const stop = listen(client);
+	Line.last.onopen();
+	expect(asked).not.toHaveBeenCalled();
+
+	// A restart of flo-api: the browser opens the line again by itself.
+	Line.last.readyState = 0;
+	Line.last.onerror();
+	expect(asked).not.toHaveBeenCalled();
+	Line.last.onopen();
+	expect(asked.mock.calls).toEqual([[{}]]);
+	Line.last.onopen();
+	expect(asked).toHaveBeenCalledTimes(1);
+	stop();
+});
+
 test('when listening is refused, the status is asked anew, also while an older question is on its way', async () => {
 	let refuse = (): void => undefined;
 	class Refused {

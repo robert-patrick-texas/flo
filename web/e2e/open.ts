@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import type { components } from '../src/lib/api/schema.d.ts';
 
 export const HOME = 'http://127.0.0.1:8480';
 const hashes = (
@@ -63,6 +64,39 @@ export async function open(
 			throw new Error(`the console says: ${m.text()}`);
 	});
 	await page.goto(path);
+}
+
+type Schema = components['schemas'];
+/** Changes each answer about flows on its way to the page. */
+export const answers = (page: Page, change: (a: Schema['Answer'], q: Schema['Query']) => void) =>
+	page.route('**/api/v1/query', async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as Schema['Answer'];
+		change(json, route.request().postDataJSON() as Schema['Query']);
+		await route.fulfill({ response, json });
+	});
+
+/** A line to GET /live that stays open. An answer of page.route would end, and the page asks all again after each break. */
+export async function live(page: Page): Promise<(event: string, data?: object) => Promise<void>> {
+	await page.addInitScript(() => {
+		class Line extends EventTarget {
+			static CLOSED = 2;
+			close = (): void => undefined;
+			constructor() {
+				super();
+				Object.assign(window, { line: this });
+			}
+		}
+		Object.assign(window, { EventSource: Line });
+	});
+	return (event, data = {}) =>
+		page.evaluate(
+			([name, text]) => {
+				const { line } = window as unknown as { line: EventTarget };
+				line.dispatchEvent(new MessageEvent(name, { data: text }));
+			},
+			[event, JSON.stringify(data)] as const
+		);
 }
 
 /** WCAG 2.2, A and AA. */
