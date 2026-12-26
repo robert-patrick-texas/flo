@@ -106,20 +106,34 @@ var mergeCases = []struct {
 	{"overrule does not hide it", rows{ofCSV("192.0.2.0/24", "site=S01", "class=internal", "overrule=all"), ofInfoblox("192.0.2.64/32", "class=threat")}, "192.0.2.64/32", "S01 registered-internal threat;internal"},
 	{"none for the range itself clears it", rows{ofCSV("203.0.113.64/32", "class="), ofInfoblox("203.0.113.64/32", "class=threat")}, "203.0.113.64/32", "outside internet internet"},
 	{"none of a lower source does not", rows{ofCSV("203.0.113.0/24", "class=threat"), ofInfoblox("203.0.113.64/32", "class=")}, "203.0.113.64/32", "outside internet threat;internet"},
+	{"none of the same source inside does", rows{ofCSV("203.0.113.0/24", "class=threat"), ofCSV("203.0.113.64/32", "class=")}, "203.0.113.64/32", "outside internet internet"},
+	{"none of a masked row does", rows{ofCSV("192.0.2.0/24", "site=DC1", "overrule=all"), ofInfoblox("192.0.2.64/26", "class="), say("hirdir", 2, "192.0.2.64/26", "class=threat")}, "192.0.2.64/26", "DC1 registered-internal internal"},
 	{"none and a watched row of equal rank", rows{ofCSV("203.0.113.0/24", "class="), ofCSV("203.0.113.0/24", "class=watched")}, "203.0.113.0/24", "outside internet watched;internet"},
 
 	// The scope where nobody says one. It decides what the role firewall counts.
 	{"private space", rows{ofCSV("198.18.1.0/24", "class=extranet")}, "198.18.1.0/24", "unknown private extranet"},
 	{"a partner's private range behind a VPN", rows{ofCSV("198.18.1.0/24", "scope=internet", "site=S01"), ofCSV("198.18.1.64/26", "function=voice")}, "198.18.1.64/26", "outside internet internet voice"},
 	{"only a mark for a label", rows{ofCSV("203.0.113.0/28")}, "203.0.113.0/28", "outside internet internet"},
-	{"a mark inside an enterprise range", rows{ofCSV("192.0.2.0/24", "org=ops"), ofCSV("192.0.2.8/29")}, "192.0.2.8/29", "unknown registered-internal internal ops"},
-	{"a partner on site", rows{ofCSV("192.0.2.0/24", "org=ops"), ofCSV("192.0.2.8/29", "class=extranet")}, "192.0.2.8/29", "unknown registered-internal extranet ops"},
+	{"a mark inside an enterprise range", rows{ofCSV("192.0.2.0/24", "class=internal", "org=ops"), ofCSV("192.0.2.8/29")}, "192.0.2.8/29", "unknown registered-internal internal ops"},
+	{"a partner on site", rows{ofCSV("192.0.2.0/24", "class=internal", "org=ops"), ofCSV("192.0.2.8/29", "class=extranet")}, "192.0.2.8/29", "unknown registered-internal extranet ops"},
+	{"an organization alone can be a partner's", rows{ofCSV("203.0.113.0/24", "org=partner-a")}, "203.0.113.0/24", "outside internet internet partner-a"},
+	{"a note on a network outside", rows{ofCSV("203.0.113.0/24", "tag.note=cdn", "function=public-dns")}, "203.0.113.0/24", "outside internet internet public-dns note=cdn"},
 	{"a partner outside", rows{ofCSV("203.0.113.64/27", "class=extranet", "org=partner-a")}, "203.0.113.64/27", "outside internet extranet partner-a"},
 	{"a threat with a reason", rows{ofCSV("203.0.113.200/32", "class=threat", "tag.reason=ticket")}, "203.0.113.200/32", "outside internet threat;internet reason=ticket"},
 	{"a site inside a partner's range", rows{ofCSV("203.0.113.0/24", "class=extranet"), ofCSV("203.0.113.8/29", "site=S01", "class=internal")}, "203.0.113.8/29", "S01 registered-internal internal"},
 	{"a site inside a range for all of the Internet", rows{ofCSV("0.0.0.0/0", "scope=internet"), ofCSV("198.18.1.0/24", "site=S01")}, "198.18.1.0/24", "S01 private internal"},
+	{"a site that flo does not have is still a site", rows{ofInfoblox("192.0.2.0/24", "site=S77")}, "192.0.2.0/24", "unknown registered-internal internal"},
+	{"the same inside a range for all of the Internet", rows{ofCSV("0.0.0.0/0", "scope=internet"), ofInfoblox("192.0.2.0/24", "site=S77")}, "192.0.2.0/24", "unknown registered-internal internal"},
+	{"a mark on private space inside a range for all of the Internet", rows{ofCSV("0.0.0.0/0", "scope=internet"), ofCSV("198.18.1.0/24")}, "198.18.1.0/24", "unknown private internal"},
+	{"a site cleared on purpose", rows{ofCSV("203.0.113.0/24", "site="), ofInfoblox("203.0.113.0/24", "site=S01")}, "203.0.113.0/24", "outside internet internet"},
+	{"a site cleared inside an enterprise range", rows{ofCSV("192.0.2.0/24", "site=S01"), ofCSV("192.0.2.64/26", "site=")}, "192.0.2.64/26", "unknown registered-internal internal"},
+	{"all: a masked site does not make a partner one of the enterprise", rows{ofCSV("203.0.113.0/24", "class=extranet", "overrule=all"), ofInfoblox("203.0.113.64/26", "site=S01")}, "203.0.113.64/26", "outside internet extranet"},
+	{"all: nor for the same range", rows{ofCSV("203.0.113.0/24", "class=extranet", "overrule=all"), ofInfoblox("203.0.113.0/24", "site=S01")}, "203.0.113.0/24", "outside internet extranet"},
+	{"fields: a site does not undo the scope", rows{ofCSV("198.18.240.0/20", "scope=internet", "overrule=fields"), ofInfoblox("198.18.241.0/24", "site=S01")}, "198.18.241.0/24", "outside internet internet"},
+	{"fields: nor with a scope of its own", rows{ofCSV("198.18.240.0/20", "scope=internet", "overrule=fields"), ofInfoblox("198.18.241.0/24", "site=S01", "scope=private")}, "198.18.241.0/24", "outside internet internet"},
 	{"multicast", rows{ofCSV("ff05::/16", "site=S01", "scope=private")}, "ff05::/16", "none none internal"},
 	{"the word none for a scope", rows{ofCSV("192.0.2.0/24", "site=S01", "scope=registered-no-nat"), ofCSV("192.0.2.64/26", "scope=none")}, "192.0.2.64/26", "S01 registered-internal internal"},
+	{"the same without a site", rows{ofCSV("192.0.2.0/24", "scope=registered-no-nat"), ofCSV("192.0.2.64/26", "scope=none")}, "192.0.2.64/26", "unknown registered-internal internal"},
 }
 
 func TestMergeRanges(t *testing.T) {
@@ -147,18 +161,23 @@ func TestConflicts(t *testing.T) {
 		ofCSV("198.18.0.0/24", "function=restricted", "overrule=all"), ofInfoblox("198.18.0.8/29", "function=laboratory", "tag.owner=it"),
 		ofCSV("203.0.113.1/32", "class="), ofInfoblox("203.0.113.1/32", "class=threat"),
 		ofCSV("203.0.113.2/32", "site=S77"),
+		ofCSV("198.18.1.0/24", "site=DC1", "overrule=all"), ofInfoblox("198.18.1.8/29", "site=SECRET-LAB", "org=secret-team"),
+		ofCSV("198.18.2.0/24", "function=voice"), ofInfoblox("198.18.2.0/24", "function=watched"),
 	}, names)
 	if err != nil {
 		t.Fatal(err)
 	}
 	prefix := netip.MustParsePrefix
 	want := []model.RangeConflict{
-		{Prefix: prefix("203.0.113.2/32"), Field: "site", Winner: "flo", Loser: "CSV", LoserValue: "S77"},
 		{Prefix: prefix("192.0.2.0/24"), Field: "organization", Winner: "CSV", WinnerValue: "ops", Loser: "Infoblox", LoserValue: "it"},
 		{Prefix: prefix("192.0.2.64/26"), Field: "site", Winner: "CSV", WinnerValue: "S01", Loser: "Infoblox", LoserValue: "S02"},
 		{Prefix: prefix("198.18.0.8/29"), Field: "function", Winner: "CSV", WinnerValue: "restricted", Loser: "Infoblox", LoserValue: "laboratory", Masked: true},
 		{Prefix: prefix("198.18.0.8/29"), Field: "tag:owner", Winner: "CSV", Loser: "Infoblox", LoserValue: "it", Masked: true},
+		{Prefix: prefix("198.18.1.8/29"), Field: "site", Winner: "CSV", WinnerValue: "DC1", Loser: "Infoblox", LoserValue: "SECRET-LAB", Masked: true},
+		{Prefix: prefix("198.18.1.8/29"), Field: "organization", Winner: "CSV", Loser: "Infoblox", LoserValue: "secret-team", Masked: true},
+		{Prefix: prefix("198.18.2.0/24"), Field: "function", Winner: "CSV", WinnerValue: "voice", Loser: "Infoblox", LoserValue: "watched"},
 		{Prefix: prefix("203.0.113.1/32"), Field: "class", Winner: "CSV", Loser: "Infoblox", LoserValue: "threat", Masked: true},
+		{Prefix: prefix("203.0.113.2/32"), Field: "site", Winner: "flo", Loser: "CSV", LoserValue: "S77"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%v\nwant\n%v", got, want)

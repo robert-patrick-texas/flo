@@ -17,6 +17,9 @@ import (
 // maxAS is the most rows of AS data that flo takes (contract/csv.md). A full table of the Internet has over a million.
 const maxAS = 3_000_000
 
+// maxASRow is the most bytes of one row, so a file that is not AS data cannot fill the memory.
+const maxASRow = 64 << 10
+
 // AS is the AS data: which AS number announces an address.
 type AS struct{ table *bart.Table[uint32] }
 
@@ -34,8 +37,24 @@ func ReadAS(path string) (*AS, error) {
 	return as, nil
 }
 
+// rowLimit ends a row that is too long before all of it is in memory.
+type rowLimit struct {
+	in   io.Reader
+	left int
+}
+
+func (l *rowLimit) Read(p []byte) (int, error) {
+	if l.left <= 0 {
+		return 0, fmt.Errorf("a row is longer than %d KB", maxASRow>>10)
+	}
+	n, err := l.in.Read(p[:min(len(p), l.left)])
+	l.left -= n
+	return n, err
+}
+
 func readAS(in io.Reader, limit int) (*AS, error) {
-	r := csv.NewReader(in)
+	row := &rowLimit{in, maxASRow}
+	r := csv.NewReader(row)
 	r.Comment, r.ReuseRecord = '#', true
 	head, err := r.Read()
 	if err != nil {
@@ -48,7 +67,8 @@ func readAS(in io.Reader, limit int) (*AS, error) {
 	}
 	as := &AS{table: new(bart.Table[uint32])}
 	for n := 0; ; n++ {
-		row, err := r.Read()
+		row.left = maxASRow
+		f, err := r.Read()
 		if errors.Is(err, io.EOF) {
 			return as, nil
 		}
@@ -59,13 +79,13 @@ func readAS(in io.Reader, limit int) (*AS, error) {
 			return nil, fmt.Errorf("it has more than %d rows", limit)
 		}
 		line, _ := r.FieldPos(0)
-		p, err := netip.ParsePrefix(row[prefix])
-		if err != nil {
-			return nil, fmt.Errorf("line %d: %q is not a range such as 192.0.2.0/24", line, row[prefix])
+		p, err := netip.ParsePrefix(f[prefix])
+		if err != nil || p.Addr().Is4In6() { // flo looks an IPv4 address up as IPv4
+			return nil, fmt.Errorf("line %d: %.50q is not a range such as 192.0.2.0/24", line, f[prefix])
 		}
-		v, err := strconv.ParseUint(row[number], 10, 32)
+		v, err := strconv.ParseUint(f[number], 10, 32)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %q is not an AS number", line, row[number])
+			return nil, fmt.Errorf("line %d: %.50q is not an AS number", line, f[number])
 		}
 		as.table.Insert(p, uint32(v))
 	}

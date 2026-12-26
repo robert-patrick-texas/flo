@@ -13,25 +13,27 @@ import (
 //
 // A label, a group or a rule that names a prefix needs a range of its own there: give a row with only the prefix.
 // It says nothing, so it changes no fact. A source that lists the networks of the enterprise says so with a
-// site, a scope or the class internal: public address space with nothing said is outside.
+// site, a scope or the class internal. Public address space without one of these is outside, whatever organization,
+// function or tags it has: a partner has them too.
 //
 // A site or an organization that flo does not have is left out, and the next source decides. It is in the
-// conflicts, with "flo" as the winner: one wrong row in an outside system must not stop every other change.
+// conflicts, with "flo" as the winner: one wrong row in an outside system must not stop every other change. The range is
+// still one of the enterprise, with a site that is not known.
 //
 // Number, Since, Parent and Label are still to be set: see Finish.
 func MergeRanges(rows []model.SourceRange, names *model.Settings) ([]model.Range, []model.RangeConflict, error) {
 	k := knownNames(names)
-	rows, conflicts := k.leaveOutUnknown(rows)
 	var out []model.Range
-	err := walk(rows, func(n *node, lost []loss) {
+	var conflicts []model.RangeConflict
+	err := k.walk(rows, func(n *node, lost []loss) {
 		out = append(out, k.complete(n))
 		for _, l := range lost {
-			if l.why == smallerRange || l.loser.value == l.winner.value {
+			if l.why >= smallerRange || l.loser.value == l.winner.value {
 				continue
 			}
 			conflicts = append(conflicts, model.RangeConflict{Prefix: n.prefix, Field: l.field,
 				Winner: l.winner.row.Source, WinnerValue: l.winner.value, Loser: l.loser.row.Source, LoserValue: l.loser.value,
-				Masked: l.why == masked || isWatch(l.loser.value)})
+				Masked: l.why == masked || l.why == cleared})
 		}
 	})
 	if err != nil {
@@ -40,16 +42,11 @@ func MergeRanges(rows []model.SourceRange, names *model.Settings) ([]model.Range
 	return out, conflicts, nil
 }
 
-// isWatch says that a value names a watched or threat range, which a read-only account may not see.
-func isWatch(value string) bool {
-	return slices.Contains([]string{"threat", "watched", "threat;watched"}, value)
-}
-
 // known turns the codes of sites and organizations into numbers. Upper and lower case are the same.
 type known struct{ sites, organizations map[string]uint32 }
 
-func knownNames(s *model.Settings) known {
-	k := known{map[string]uint32{}, map[string]uint32{}}
+func knownNames(s *model.Settings) *known {
+	k := &known{map[string]uint32{}, map[string]uint32{}}
 	for _, x := range s.Sites {
 		k.sites[strings.ToLower(x.Code)] = x.ID
 	}
@@ -59,25 +56,22 @@ func knownNames(s *model.Settings) known {
 	return k
 }
 
-func (k known) leaveOutUnknown(rows []model.SourceRange) ([]model.SourceRange, []model.RangeConflict) {
-	rows = slices.Clone(rows)
-	var conflicts []model.RangeConflict
-	check := func(r *model.SourceRange, field string, code **string, ids map[string]uint32) {
-		if *code == nil || **code == "" || ids[strings.ToLower(**code)] != 0 {
-			return
-		}
-		conflicts = append(conflicts, model.RangeConflict{Prefix: r.Prefix, Field: field, Winner: "flo", Loser: r.Source, LoserValue: **code})
-		*code = nil
+// has says that flo has the site or the organization that a row names. nil has every one.
+func (k *known) has(s said) bool {
+	if k == nil || s.value == "" {
+		return true
 	}
-	for i := range rows {
-		check(&rows[i], fieldSite, &rows[i].Site, k.sites)
-		check(&rows[i], fieldOrganization, &rows[i].Organization, k.organizations)
+	switch s.field {
+	case fieldSite:
+		return k.sites[strings.ToLower(s.value)] != 0
+	case fieldOrganization:
+		return k.organizations[strings.ToLower(s.value)] != 0
 	}
-	return rows, conflicts
+	return true
 }
 
 // complete makes the range of a node, with a default for each fact that no source gives.
-func (k known) complete(n *node) model.Range {
+func (k *known) complete(n *node) model.Range {
 	value := func(field string) string { return n.facts[field].value }
 	r := model.Range{Prefix: n.prefix, Scope: n.scope(), Function: value(fieldFunction), Organization: k.organizations[strings.ToLower(value(fieldOrganization))]}
 	switch site := k.sites[strings.ToLower(value(fieldSite))]; {

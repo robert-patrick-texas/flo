@@ -80,10 +80,9 @@ func (t *Table) Find(a netip.Addr) End {
 	if !held {
 		e = internet
 	}
-	if e.Range == model.RangeInternet || e.Range == model.RangeUnassigned || e.Scope.Outside() {
+	if e.Scope.Outside() { // a list never says that private space is on the Internet
 		if list, ok := t.providers.Lookup(a); ok {
 			if e.Range < model.FirstNumber {
-				e = internet
 				e.Range = list
 			}
 			e.Provider = list

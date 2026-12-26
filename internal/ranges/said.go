@@ -55,18 +55,3 @@ func fields(r *model.SourceRange) []said {
 
 // clearsTags says that the row has the word none in place of its tags.
 func clearsTags(r *model.SourceRange) bool { return r.Tags != nil && len(r.Tags) == 0 }
-
-// enterprise says that a row describes a range of the enterprise. A row that only marks a prefix for a label, a
-// group or a rule says nothing, and one for a partner or a watched address speaks of somebody else.
-func enterprise(r *model.SourceRange) bool {
-	if r.Scope != nil && *r.Scope != 0 && *r.Scope != model.ScopeNone {
-		return !r.Scope.Outside()
-	}
-	if r.Site != nil && *r.Site != "" {
-		return true
-	}
-	if r.Class != nil && *r.Class != 0 {
-		return *r.Class&model.ClassInternal != 0
-	}
-	return slices.ContainsFunc(fields(r), func(s said) bool { return s.value != "" })
-}

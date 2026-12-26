@@ -92,7 +92,8 @@ func TestFind(t *testing.T) {
 }
 
 func TestFindWithoutRanges(t *testing.T) {
-	table, err := NewTable(&model.Settings{Providers: tableSettings().Providers}, nil)
+	lists := append(tableSettings().Providers, model.Provider{Number: 1303, Order: 3, Prefixes: []netip.Prefix{netip.MustParsePrefix("198.18.0.0/15")}})
+	table, err := NewTable(&model.Settings{Providers: lists}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func TestFindWithoutRanges(t *testing.T) {
 		"2001:db8:101::1":  outside(1301, 0, 1301), // two lists hold the prefix, and this one has the lower order
 		"2001:db8:142::1":  outside(1302, 0, 1302), // the smaller prefix
 		"2001:db8:9999::1": outside(model.RangeInternet, 0, 0),
-		"198.18.0.1":       private(model.RangeUnassigned, model.SiteUnknown),
+		"198.18.0.1":       private(model.RangeUnassigned, model.SiteUnknown), // though a list has it by mistake
 	})
 }
 
@@ -120,10 +121,15 @@ func TestReadAS(t *testing.T) {
 		"prefix,name\n":                      "columns prefix and as",
 		"prefix,as\n192.0.2.0,64500\n":       "line 2",
 		"prefix,as\n#\n192.0.2.0/24,AS64500": "line 3",
-		"prefix,as\n192.0.2.0/24,1\n192.0.2.0/25,1\n192.0.2.0/26,1\n": "more than 2 rows",
+		"prefix,as\n192.0.2.0/24,1\n192.0.2.0/25,1\n192.0.2.0/26,1\n":  "more than 2 rows",
+		"prefix,as\n::ffff:203.0.113.0/120,64500\n":                    "line 2",
+		"prefix,as\n\"" + strings.Repeat("9\n", 1<<20) + "\",64500\n":  "longer than 64 KB",
+		strings.Repeat("prefix,", 1<<20) + "as\n":                      "longer than 64 KB",
+		"prefix,as\n" + strings.Repeat("9", 1<<15) + ",64500\n":        "line 2",
+		"prefix,as\n192.0.2.0/24," + strings.Repeat("9", 1<<15) + "\n": "line 2",
 	} {
-		if _, err := readAS(strings.NewReader(text), 2); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%q: %v, want %q", text, err, want)
+		if _, err := readAS(strings.NewReader(text), 2); err == nil || !strings.Contains(err.Error(), want) || len(err.Error()) > 200 {
+			t.Errorf("%.40q: %.200v, want %q", text, err, want)
 		}
 	}
 }
@@ -143,12 +149,14 @@ func TestFinish(t *testing.T) {
 		r.Ended = new(time.Unix(0, 0))
 		return r
 	}
+	merged = append([]model.Range{end(899, "198.18.1.0/24")}, merged...) // before the one in force, for the same prefix
 	merged = append(merged, end(900, "198.18.1.0/24"), end(901, "198.18.1.128/25"), end(902, "203.0.113.128/25"))
 	Finish(merged, map[netip.Prefix]uint32{netip.MustParsePrefix("198.18.1.0/24"): 7, netip.MustParsePrefix("203.0.113.0/28"): 8})
 	for i, want := range []struct {
 		parent, label uint32
 		facts         string
 	}{
+		{1001, 7, "S01 private internal ops"},
 		{model.RangeUnassigned, 0, "unknown private internal ops"},
 		{1000, 7, "S01 private internal ops"},
 		{1001, 7, "S01 private internal ops"},

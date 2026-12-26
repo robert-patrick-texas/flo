@@ -28,11 +28,18 @@ type loss struct {
 type reason uint8
 
 const (
-	higherSource reason = iota + 1 // for the same range
-	overruled                      // by a larger range
-	masked                         // the same, by a row that overrules every field
-	smallerRange                   // no conflict: that is how ranges nest
+	higherSource   reason = iota + 1 // for the same range
+	cleared                          // the same, for the class watched or threat
+	overruled                        // by a larger range
+	masked                           // the same, by a row that overrules every field
+	notInFlo                         // a site or an organization that flo does not have
+	smallerRange                     // no conflict: that is how ranges nest. So are the next two
+	privateAddress                   // the scope of a range around private address space
+	noSite                           // the site of an address that is outside, or that no site can hold
 )
+
+// flo stands for a row where flo itself decides.
+var flo = &model.SourceRange{Source: "flo"}
 
 // node is one prefix with every fact settled, its own and those that it takes from the ranges around it.
 type node struct {
@@ -41,14 +48,14 @@ type node struct {
 	watch      []fact                        // threat and watched, each with its row
 	over       map[string]*model.SourceRange // the row that overrules a field in every range inside
 	overAll    *model.SourceRange            // the same for all fields. nil: none
-	enterprise bool
+	enterprise bool                          // a source says that it is a range of the enterprise
 }
 
 // outermost is what holds the ranges that no other one holds.
 var outermost = new(node)
 
 // walk settles every prefix, the larger ones first, and gives each one with what lost there.
-func walk(rows []model.SourceRange, yield func(*node, []loss)) error {
+func (k *known) walk(rows []model.SourceRange, yield func(*node, []loss)) error {
 	sorted := make([]*model.SourceRange, len(rows))
 	for i := range rows {
 		if sorted[i] = &rows[i]; !rows[i].Prefix.IsValid() {
@@ -68,7 +75,7 @@ func walk(rows []model.SourceRange, yield func(*node, []loss)) error {
 		for len(around) > 1 && !holds(around[len(around)-1].prefix, p) {
 			around = around[:len(around)-1]
 		}
-		settled, lost := settle(around[len(around)-1], p, sorted[:n])
+		settled, lost := k.settle(around[len(around)-1], p, sorted[:n])
 		yield(settled, lost)
 		around = append(around, settled)
 		sorted = sorted[n:]
@@ -82,16 +89,16 @@ func comparePrefix(a, b netip.Prefix) int {
 }
 
 // settle makes one node from the range around it and the rows for its own prefix, the highest source first.
-func settle(parent *node, p netip.Prefix, rows []*model.SourceRange) (*node, []loss) {
+func (k *known) settle(parent *node, p netip.Prefix, rows []*model.SourceRange) (*node, []loss) {
 	n := &node{prefix: p, facts: maps.Clone(parent.facts), over: parent.over, overAll: parent.overAll, enterprise: parent.enterprise}
 	if n.facts == nil {
 		n.facts = map[string]fact{}
 	}
-	lost := n.overrule(rows)
+	lost := append(n.enterPrivate(parent), n.overrule(rows)...)
 	own := map[string]bool{}
 	var tagsClosed *model.SourceRange // the row that says that there are no other tags
+	var site *model.SourceRange       // the row that names a site here, also one that flo does not have
 	for _, r := range rows {
-		n.enterprise = n.enterprise || enterprise(r)
 		for _, s := range fields(r) {
 			isTag := strings.HasPrefix(s.field, fieldTag)
 			before := n.facts[s.field]
@@ -106,11 +113,19 @@ func settle(parent *node, p netip.Prefix, rows []*model.SourceRange) (*node, []l
 			case own[s.field] || isTag && tagsClosed != nil:
 				l.winner.row = cmp.Or(before.row, tagsClosed)
 				l.why = higherSource
+			case !k.has(s):
+				l.winner, l.why = fact{row: flo}, notInFlo
+				if s.field == fieldSite {
+					site = cmp.Or(site, r)
+				}
 			default:
 				if before.row != nil {
 					lost = append(lost, loss{s.field, before, fact{s.value, r}, smallerRange})
 				}
 				n.facts[s.field], own[s.field] = fact{s.value, r}, true
+				if s.field == fieldSite && s.value != "" {
+					site = cmp.Or(site, r)
+				}
 				continue
 			}
 			lost = append(lost, l)
@@ -120,12 +135,42 @@ func settle(parent *node, p netip.Prefix, rows []*model.SourceRange) (*node, []l
 			tagsClosed = r
 		}
 	}
-	// A row that names a site and no scope speaks of the enterprise, also inside a range that is outside, such as one for
-	// all of the Internet.
-	if own[fieldSite] && !own[fieldScope] && n.facts[fieldSite].value != "" && n.facts[fieldScope].value == model.ScopeInternet.String() {
-		delete(n.facts, fieldScope)
-	}
+	lost = append(lost, n.enterSite(site, own)...)
+	n.enterprise = n.enterprise || n.saysEnterprise(site, own)
 	return n, append(lost, n.settleWatch(parent.watch, rows)...)
+}
+
+func (n *node) outside() bool { return n.facts[fieldScope].value == model.ScopeInternet.String() }
+
+// enterPrivate drops the scope internet where private address space begins, as NewTable does: a range for all of the Internet
+// around it does not speak of private addresses. A row for private space itself may say internet.
+func (n *node) enterPrivate(parent *node) []loss {
+	if !n.outside() || !within(privateSpace, n.prefix) || within(privateSpace, parent.prefix) {
+		return nil
+	}
+	l := loss{fieldScope, n.facts[fieldScope], fact{row: flo}, privateAddress}
+	delete(n.facts, fieldScope)
+	return []loss{l}
+}
+
+// enterSite drops the scope internet of a range around this one when a row names a site here and no scope: it speaks of the
+// enterprise. A row that overrules the scope stays in force, such as one for a partner behind a VPN.
+func (n *node) enterSite(site *model.SourceRange, own map[string]bool) []loss {
+	if site == nil || own[fieldScope] || !n.outside() || beats(n.over[fieldScope], site) {
+		return nil
+	}
+	l := loss{fieldScope, n.facts[fieldScope], fact{row: site}, smallerRange}
+	delete(n.facts, fieldScope)
+	return []loss{l}
+}
+
+// saysEnterprise says that what won for this prefix makes it a range of the enterprise: a scope, a site or the class internal.
+// An organization, a function or a tag does not: a partner outside has those too.
+func (n *node) saysEnterprise(site *model.SourceRange, own map[string]bool) bool {
+	if own[fieldScope] && n.facts[fieldScope].value != "" {
+		return !n.outside()
+	}
+	return site != nil || own[fieldClass] && *n.facts[fieldClass].row.Class&model.ClassInternal != 0
 }
 
 // overrule notes which of the rows overrule smaller ranges. One that overrules every field begins with blank facts:
@@ -189,7 +234,7 @@ func (n *node) settleWatch(around []fact, rows []*model.SourceRange) (lost []los
 		switch {
 		case bits == 0:
 		case clearing != nil && clearing.Rank < r.Rank:
-			lost = append(lost, loss{fieldClass, fact{bits.String(), r}, fact{"", clearing}, higherSource})
+			lost = append(lost, loss{fieldClass, fact{bits.String(), r}, fact{"", clearing}, cleared})
 		default:
 			n.watch = append(n.watch, fact{bits.String(), r})
 		}
