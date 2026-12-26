@@ -186,6 +186,7 @@ func (g *Group) loadRouter(r *Router, address netip.Addr) {
 		}
 	}
 	if g.Directory == "" || g.used || (!same && g.before.Routers != nil) {
+		r.decoder.Templates.Dirty = true // the file of the box before must not wait for the next start
 		return
 	}
 	var t savedTemplates

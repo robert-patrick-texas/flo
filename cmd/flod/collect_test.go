@@ -79,6 +79,23 @@ func TestCollecting(t *testing.T) {
 	checkCapture(t, filepath.Join(p.dir, "capture", "r02.pcap"))
 }
 
+// A drain stores what the kernel holds too: with a socket of its own flod would lose it.
+func TestADrainRightAfterThePackets(t *testing.T) {
+	p := newPlace(t, "127.0.0.1:0", 1, 64)
+	flod, _ := p.start(t)
+	s := newSource(t, 0, address(t, flod))
+	s.template(t)
+	for range 5000 {
+		s.flows(t)
+	}
+	if err := flod.Drain(t.Context(), deadline); err != nil {
+		t.Fatal(err)
+	}
+	if got := readJournal(t, p.journal).flows; got != s.records {
+		t.Errorf("%d flows are stored after the drain, want %d", got, s.records)
+	}
+}
+
 func checkCapture(t *testing.T, file string) {
 	t.Helper()
 	r, err := readFile(file)

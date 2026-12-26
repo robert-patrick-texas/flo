@@ -187,6 +187,24 @@ func TestAcceptedAndThenRestarted(t *testing.T) {
 	}
 }
 
+// A router is accepted again and says nothing yet. The next flod must not find the templates of the box before.
+func TestAcceptedAgainAndSilent(t *testing.T) {
+	r := newRig(t)
+	r.normal(r01, s01)
+	r.at(5)
+	r.group.Use(settings(2, retire(r01)))
+	r.at(1200)
+	r.at(1500)
+	r.group.Use(settings(3, func(*model.Settings) {}))
+	r.restart()
+	r.at(1505)
+	r.v9(r01, wire.Set(256, r.flows(10, s01, 1, swap)))
+	r.at(1562.5)
+	if got := r.row(r01, 25); got.Records != 0 || got.NoTemplate == 0 {
+		t.Errorf("read with old templates: %+v", got)
+	}
+}
+
 // Once it is known that nothing counted the traffic of a minute, that stays so.
 func TestAnUnmeteredMinuteStaysUnmetered(t *testing.T) {
 	leaving := func(f *wire.Flow) { f.Direction = 1 }
