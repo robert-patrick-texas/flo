@@ -1,0 +1,303 @@
+/* The look of flo: type, spacing and the page. Colors come from the shared themes and from charts.css. */
+@font-face {
+	font-family: Overpass;
+	src: url('@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+	/* Overpass sits high in its line. These figures put capitals in the middle of the line. */
+	ascent-override: 95%;
+	descent-override: 27%;
+	line-gap-override: 0%;
+}
+/* One served font for every theme. The third selector is as strong as the rule of the themes for Match system on a
+   dark device. */
+:root,
+[data-theme],
+:root:not([data-theme]) {
+	--font-body: Overpass, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-display: var(--font-body);
+	--heading-stretch: normal;
+	--edge: max(24px, calc((100vw - 1640px) / 2));
+	--corner: min(var(--radius-small), 7px);
+	--tint: color-mix(in srgb, var(--ink) 7%, transparent);
+	/* The least height of what a finger touches. */
+	--touch: 0px;
+}
+@media (pointer: coarse) {
+	:root {
+		--touch: 40px;
+	}
+}
+* {
+	box-sizing: border-box;
+}
+html,
+body {
+	margin: 0;
+}
+body {
+	font-size: 14px;
+	line-height: 20px;
+	overflow-wrap: break-word;
+	-webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select,
+textarea {
+	font: inherit;
+}
+.t-backdrop {
+	display: none;
+}
+.sr-only,
+#svelte-announcer {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.skip:not(:focus) {
+	position: absolute;
+	clip-path: inset(50%);
+}
+.num {
+	font-variant-numeric: tabular-nums;
+}
+
+/* The page */
+main {
+	padding: 24px var(--edge) 56px;
+}
+.grid {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: 16px;
+}
+.stack {
+	grid-column: span var(--span, 4);
+	display: grid;
+	gap: 16px;
+	align-content: start;
+	min-width: 0;
+}
+h1 {
+	font-size: 36px;
+	line-height: 44px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	margin: 0;
+	text-wrap: balance;
+}
+h1 .of {
+	color: var(--ink-muted);
+	font-weight: 400;
+}
+/* The word in the headline wears the color of its band in the chart. */
+h1 mark {
+	background: var(--c);
+	color: var(--on);
+	padding: 0 0.26em 0.02em;
+	border-radius: var(--corner);
+	white-space: nowrap;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+.lead {
+	margin: 6px 0 0;
+	color: var(--ink-secondary);
+	font-size: 14.5px;
+	line-height: 21px;
+	max-width: 72ch;
+}
+.hero {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 16px 48px;
+	align-items: end;
+	margin-bottom: 20px;
+}
+.views {
+	display: flex;
+	gap: 4px;
+	margin: 0 0 16px;
+	border-bottom: 1px solid var(--border);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.views a {
+	padding: 7px 12px 9px;
+	color: var(--ink-secondary);
+	text-decoration: none;
+	border-bottom: 2px solid transparent;
+	margin-bottom: -1px;
+	white-space: nowrap;
+}
+.views a:first-child {
+	margin-left: -12px;
+}
+.views a:hover {
+	color: var(--ink);
+}
+.views a[aria-current] {
+	color: var(--ink);
+	font-weight: 600;
+	border-color: var(--ink);
+}
+
+/* In is solid. Out is striped, and the stripes lean right. Missing data is gray, and leans left. */
+.stripe {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--c) 0 2px,
+		color-mix(in srgb, var(--c) 26%, var(--surface)) 2px 4.5px
+	) !important;
+}
+.hatched {
+	background: repeating-linear-gradient(45deg, var(--ink-muted) 0 1.5px, transparent 1.5px 6px);
+}
+
+/* Controls */
+.control {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: max(32px, var(--touch));
+	padding: 0 10px;
+	border: 1px solid var(--border);
+	border-radius: var(--corner);
+	background: var(--surface);
+	color: var(--ink);
+	font-size: 13.5px;
+	white-space: nowrap;
+}
+.control.bare {
+	border-color: transparent;
+	background: none;
+}
+.control:hover {
+	background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.control:disabled,
+.seg button:disabled {
+	color: var(--ink-muted);
+	opacity: 0.55;
+}
+.icon-button {
+	display: grid;
+	place-items: center;
+	min-width: max(28px, var(--touch));
+	height: max(28px, var(--touch));
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: none;
+	color: var(--ink-muted);
+	font-size: 16px;
+	line-height: 1;
+}
+.icon-button:hover {
+	color: var(--ink);
+	background: var(--tint);
+}
+.icon-button[aria-pressed='true'] {
+	color: var(--on-brand);
+	background: var(--action);
+}
+.icon-button:disabled {
+	opacity: 0.4;
+}
+.quiet {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-height: max(26px, var(--touch));
+	padding: 0 6px;
+	border: 0;
+	border-radius: 5px;
+	background: none;
+	color: var(--ink-link);
+	font-size: 13px;
+	white-space: nowrap;
+}
+.quiet:hover {
+	background: var(--tint);
+}
+/* A choice of a few. The chosen one is a raised tile. */
+.seg {
+	display: flex;
+	padding: 2px;
+	border-radius: var(--corner);
+	background: var(--tint);
+}
+.seg button {
+	display: grid;
+	place-items: center;
+	height: max(28px, var(--touch));
+	padding: 0 11px;
+	border: 1px solid transparent;
+	border-radius: min(var(--radius-small), 5px);
+	background: none;
+	color: var(--ink-secondary);
+	font-size: 13.5px;
+	white-space: nowrap;
+}
+.seg.small button {
+	height: max(24px, var(--touch));
+	padding: 0 9px;
+	font-size: 12.5px;
+	line-height: 1;
+}
+.seg button:hover:not(:disabled) {
+	color: var(--ink);
+}
+.seg button[aria-pressed='true'] {
+	background: var(--surface);
+	color: var(--ink);
+	border-color: var(--edge-control);
+	font-weight: 600;
+}
+
+@media (max-width: 1080px) {
+	.stack {
+		grid-column: span 12;
+	}
+}
+@media (max-width: 760px) {
+	:root,
+	[data-theme],
+	:root:not([data-theme]) {
+		--edge: 14px;
+	}
+	main {
+		padding-top: 18px;
+	}
+	h1 {
+		font-size: 28px;
+		line-height: 36px;
+		min-height: 72px;
+	}
+	.hero {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.grid,
+	.stack {
+		gap: 12px;
+	}
+	.views a:first-child {
+		margin-left: -6px;
+	}
+	.views a {
+		padding-inline: 9px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation-duration: 0.01ms !important;
+	}
+}

@@ -1,0 +1,60 @@
+import { expect, test } from 'vitest';
+import { gapSpot, namesOf, peakSpot } from './labels.ts';
+import type { Band, Series } from './series.ts';
+import { meet, sides } from './stack.ts';
+
+const n = 200;
+const flat = (v: number) => new Array<number>(n).fill(v);
+const band = (key: string, name: string, v: number): Band => ({
+	key,
+	name,
+	short: name.slice(0, 4),
+	slot: 1,
+	in: flat(v),
+	out: flat(1),
+	mean: { in: v, out: 1 }
+});
+const bands = [band('a', 'Backup', 50e6), band('b', 'Tiny', 0.2e6)];
+const frame = { x: (i: number) => 40 + i * 4, x0: 40, x1: 40 + 199 * 4, size: 1, n, most: 22 };
+const all = sides(bands, n, 'both', false, 24, 350, 8);
+const series = (at: number): Series => ({
+	start: 0,
+	step: 60_000,
+	n,
+	measure: 'bits_per_second',
+	bands,
+	total: band('total', 'Total', 50.2e6),
+	covered: flat(1),
+	peak: { at: at * 60_000, dir: 'in', value: 50.2e6 }
+});
+
+test('a name is as large as its band allows, and a thin band has none', () => {
+	const names = namesOf(bands, all[0]!, frame, null);
+	expect(names.map((p) => [p.word, p.px])).toEqual([['Backup', 22]]);
+});
+
+test('the words of the peak stay on the chart', () => {
+	expect(peakSpot(series(10), all, frame)).toMatchObject({
+		left: false,
+		text: '50.2 Mbps at 00:10'
+	});
+	expect(peakSpot(series(195), all, frame)!.left).toBe(true);
+	expect(peakSpot({ ...series(10), peak: null }, all, frame)).toBeNull();
+	expect(peakSpot(series(900), all, frame)).toBeNull();
+});
+
+test('a name gives way to the peak', () => {
+	const free = namesOf(bands, all[0]!, frame, null)[0]!;
+	const keep = { x0: free.x - 60, x1: free.x + 60, y0: free.y - 200, y1: free.y + 200 };
+	expect(namesOf(bands, all[0]!, frame, keep)).toEqual([]);
+});
+
+test('the words of a gap stand beside it, and not on the peak', () => {
+	const gap = { ...all[0]!, gaps: [[100, 110]] as const };
+	const left = gapSpot(gap as never, 'no data', frame, null)!;
+	expect(left.anchor).toBe('end');
+	const keep = { x0: left.x - 40, x1: left.x, y0: 0, y1: 60 };
+	expect(meet(keep, { x0: left.x - 50, x1: left.x, y0: 24, y1: 40 })).toBe(true);
+	expect(gapSpot(gap as never, 'no data', frame, keep)!.anchor).toBe('start');
+	expect(gapSpot({ ...all[0]!, gaps: [] }, 'no data', frame, null)).toBeNull();
+});
