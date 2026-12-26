@@ -290,3 +290,17 @@ func TestSettingsThatTheCollectorRefuses(t *testing.T) {
 		inner = apitypes.GroupMembers{Groups: []int64{g.Id}}
 	}
 }
+
+// A browser goes away after the file was written: the collector may have it, so the change is saved too.
+func TestABrowserGoesAwayBeforeTheCommit(t *testing.T) {
+	b := newBench(t)
+	ctx, gone := context.WithCancel(b.ctx)
+	p, err := b.Change(ctx, b.admin, false, func(ctx context.Context, tx *Tx) error {
+		tx.published = func(context.Context) error { gone(); return nil }
+		_, _, err := b.Regions.CreateIn(ctx, tx, apitypes.RegionInput{Name: "West", Enabled: true})
+		return err
+	})
+	if err != nil || b.published().Version != p.Version || b.count("SELECT max(version) FROM settings_version") != int(p.Version) {
+		t.Errorf("the file has version %d, and the change says %v", b.published().Version, err)
+	}
+}
