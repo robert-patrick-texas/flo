@@ -284,3 +284,43 @@ func TestTidy(t *testing.T) {
 		t.Errorf("a full disk took a summary: %q stays", got)
 	}
 }
+
+// rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them.
+var rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes"}
+
+func TestTheRightsOfFlod(t *testing.T) {
+	db, o := database(t)
+	user := o.Database // each test has a name of its own, and flo_test_ begins it
+	do := func(sql string) {
+		t.Helper()
+		if err := execute(t, db, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do("CREATE USER " + user)
+	defer do("DROP USER " + user)
+	do("GRANT CREATE DATABASE, CREATE TABLE, SELECT, INSERT, ALTER ON " + o.Database + ".* TO " + user)
+	for _, r := range rights {
+		do("GRANT " + r + " TO " + user)
+	}
+	o.User = user
+	keep := keepAll()
+	keep.Flows, keep.DiskPercent = 1, 0
+	o.Keep = func() Keep { return keep }
+	s := newStore(t, o)
+	b := batch(1, 1_000, ten.AddDate(0, 0, -5))
+	b.Health = []model.Health{health(0)}
+	if err := s.Prepare(b)(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Begin(t.Context(), 1); err != nil {
+		t.Error(err)
+	}
+	if n, err := s.Highest(t.Context(), 1, 1); n != 1 || err != nil {
+		t.Errorf("the highest batch is %d (%v)", n, err)
+	}
+	disk, err := s.Tidy(t.Context())
+	if err != nil || disk.All == 0 || count(t, db, "SELECT count() AS n FROM flow") != 0 {
+		t.Errorf("after a clean-up the disk is %+v (%v)", disk, err)
+	}
+}
