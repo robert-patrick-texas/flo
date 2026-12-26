@@ -26,9 +26,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/secret"
 )
 
-// FileName is the published file in the folder of the option settings.directory.
-const FileName = "settings.json"
-
 // Options is what a Store needs.
 type Options struct {
 	Directory string               // settings.directory
@@ -85,7 +82,7 @@ func New(db *pgxpool.Pool, o Options) *Store {
 // Current gives the settings in force. Nobody changes what it returns.
 func (s *Store) Current() *model.Settings { return s.current.Load() }
 
-func (s *Store) file() string { return filepath.Join(s.o.Directory, FileName) }
+func (s *Store) file() string { return filepath.Join(s.o.Directory, model.SettingsFile) }
 
 // use puts settings in force in this process, and never older ones than there are.
 func (s *Store) use(n *model.Settings) {

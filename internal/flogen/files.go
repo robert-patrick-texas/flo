@@ -53,7 +53,7 @@ func (n *Network) WriteFiles(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := model.WriteSettings(filepath.Join(dir, "settings.json"), n.Settings); err != nil {
+	if err := model.WriteSettings(filepath.Join(dir, model.SettingsFile), n.Settings); err != nil {
 		return err
 	}
 	for kind, rows := range n.tables() {

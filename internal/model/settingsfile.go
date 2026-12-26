@@ -12,6 +12,9 @@ import (
 // MaxSettingsFile is more than 500 routers and 100,000 ranges need.
 const MaxSettingsFile = 256 << 20
 
+// SettingsFile is the name of the published file in the folder of the option settings.directory, and of the copy that flod keeps.
+const SettingsFile = "settings.json"
+
 // oldestSettingsFormat is the format of the release before, or this one when they are the same. After an update flod
 // starts on the file that the old release published. A new field must then have a good meaning when it is missing.
 const oldestSettingsFormat = 1

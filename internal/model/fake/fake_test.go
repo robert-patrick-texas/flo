@@ -1,7 +1,9 @@
 package fake
 
-import "github.com/robert-patrick-texas/flo/internal/model"
-import "github.com/robert-patrick-texas/flo/internal/control"
+import (
+	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
 
 // Each stand-in fits its interface.
 var (

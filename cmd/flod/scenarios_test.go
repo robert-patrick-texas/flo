@@ -85,7 +85,7 @@ func play(t *testing.T, program, file string) {
 	if err := json.Unmarshal(data, &truth); err != nil {
 		t.Fatal(err)
 	}
-	settings, err := model.ReadSettings(filepath.Join(out, settingsFile))
+	settings, err := model.ReadSettings(filepath.Join(out, model.SettingsFile))
 	if err != nil {
 		t.Fatal(err)
 	}

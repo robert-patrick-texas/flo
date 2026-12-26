@@ -87,7 +87,7 @@ func (p *played) read(t *testing.T) {
 	if p.truth, err = truth.Read(filepath.Join(p.published(), "truth.json")); err != nil {
 		t.Fatal(err)
 	}
-	if p.settings, err = model.ReadSettings(filepath.Join(p.published(), "settings.json")); err != nil {
+	if p.settings, err = model.ReadSettings(filepath.Join(p.published(), model.SettingsFile)); err != nil {
 		t.Fatal(err)
 	}
 	clock := new(model.TestClock)

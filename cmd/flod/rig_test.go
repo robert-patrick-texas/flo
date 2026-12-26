@@ -171,7 +171,7 @@ func (p place) publish(t *testing.T, version uint32, routers int) {
 		s.Routers = append(s.Routers, model.Router{ID: id, Name: fmt.Sprintf("s01-wan-r%02d", i+1), Address: routerAddress(i), Site: 101})
 		s.Interfaces = append(s.Interfaces, model.Interface{ID: 501 + uint32(i), Router: id, Role: model.RoleHosts, Indexes: []model.IndexPeriod{{Index: 1}}})
 	}
-	if err := model.WriteSettings(filepath.Join(p.dir, "published", settingsFile), s); err != nil {
+	if err := model.WriteSettings(filepath.Join(p.dir, "published", model.SettingsFile), s); err != nil {
 		t.Fatal(err)
 	}
 }

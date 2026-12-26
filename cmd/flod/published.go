@@ -11,10 +11,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-const (
-	settingsFile = "settings.json"
-	asFile       = "as-data.csv" // the copy of the AS data beside the copy of the settings
-)
+const asFile = "as-data.csv" // the copy of the AS data beside the copy of the settings
 
 // published follows the settings that flo-api and flo-worker publish. It keeps a copy of the last good ones, so that
 // flod starts with them when the published file is gone or damaged.
@@ -31,9 +28,9 @@ type published struct {
 // openPublished reads the newest settings that there are. Without any, flod starts all the same: every sender then waits
 // for an admin.
 func openPublished(from, directory string, log *slog.Logger) *published {
-	p := &published{file: filepath.Join(from, settingsFile), directory: directory, log: log}
+	p := &published{file: filepath.Join(from, model.SettingsFile), directory: directory, log: log}
 	best := &model.Settings{Format: model.SettingsFormat}
-	for _, path := range []string{filepath.Join(directory, settingsFile), p.file} {
+	for _, path := range []string{filepath.Join(directory, model.SettingsFile), p.file} {
 		s, err := model.ReadSettings(path)
 		switch {
 		case err == nil && s.Version >= best.Version:
@@ -115,7 +112,7 @@ func (p *published) keep(s *model.Settings) error {
 		}
 		own.ASFile = asFile
 	}
-	return model.WriteSettings(filepath.Join(p.directory, settingsFile), &own)
+	return model.WriteSettings(filepath.Join(p.directory, model.SettingsFile), &own)
 }
 
 func (p *published) faults() []string {

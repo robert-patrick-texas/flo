@@ -74,7 +74,7 @@ func TestCollecting(t *testing.T) {
 		t.Errorf("%+v, %v", s, err)
 	}
 	stop()
-	if s, err := model.ReadSettings(filepath.Join(p.dir, "collector", settingsFile)); err != nil || s.Version != 2 {
+	if s, err := model.ReadSettings(filepath.Join(p.dir, "collector", model.SettingsFile)); err != nil || s.Version != 2 {
 		t.Errorf("the copy of the settings: %v, %v", s, err)
 	}
 	checkCapture(t, filepath.Join(p.dir, "capture", "r02.pcap"))
@@ -123,7 +123,7 @@ func checkCapture(t *testing.T, file string) {
 // Without the published file flod starts with its own copy, and without both it takes no router.
 func TestStartingWithoutSettings(t *testing.T) {
 	p := newPlace(t, "127.0.0.1:0", 1, 16)
-	file := filepath.Join(p.dir, "published", settingsFile)
+	file := filepath.Join(p.dir, "published", model.SettingsFile)
 	good, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestStartingWithoutSettings(t *testing.T) {
 // What was wrong with the settings is tried again, and is no fault any more once it is good.
 func TestSettingsThatFailAtFirst(t *testing.T) {
 	p := newPlace(t, "127.0.0.1:0", 1, 1)
-	file := filepath.Join(p.dir, "published", settingsFile)
+	file := filepath.Join(p.dir, "published", model.SettingsFile)
 	good, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)

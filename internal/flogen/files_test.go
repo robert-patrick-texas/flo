@@ -53,7 +53,7 @@ func TestTheFiles(t *testing.T) {
 	if err := r.Network.WriteFiles(dir); err != nil {
 		t.Fatal(err)
 	}
-	s, err := model.ReadSettings(filepath.Join(dir, "settings.json"))
+	s, err := model.ReadSettings(filepath.Join(dir, model.SettingsFile))
 	if err != nil {
 		t.Fatal(err)
 	}
