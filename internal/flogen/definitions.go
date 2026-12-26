@@ -139,7 +139,7 @@ func (n *Network) addOutside(extras bool) {
 	if len(n.Fields) > 0 { // these people sit in the first site
 		unknown.at = n.Fields[0]
 	}
-	group := Zone{Facts: model.Facts{Range: model.RangeNone, Site: model.SiteNone, Scope: model.ScopeNone}, name: "multicast", hosts: 5}
+	group := Zone{Facts: model.Facts{Range: model.RangeNone, Site: model.SiteNone, Scope: model.ScopeNone, Class: model.ClassInternal}, name: "multicast", hosts: 5}
 	for f, p := range []netip.Prefix{netip.PrefixFrom(v4(172, 31, 255, 0), 24), netip.PrefixFrom(v6(0xfd00, 0xdb8), 64)} {
 		z := unknown
 		z.prefix = p

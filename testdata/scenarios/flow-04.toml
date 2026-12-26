@@ -9,9 +9,9 @@ gateways = 1
 site_list = [1, 2, 5, 10, 99]
 
 [[flow]]
-from = "internet 5"
-to = "S01 users 3"
+from = "S01 users 3"
+to = "internet 5"
 start = 5
 length = 8
-bytes = 6000
-packets = 10
+reply_bytes = 6000
+reply_packets = 10

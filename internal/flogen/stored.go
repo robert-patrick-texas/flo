@@ -27,7 +27,7 @@ func (l *Leg) stored(h *Hop, a model.Amount, start, end, exported int64) *model.
 	if h.Next == netip.IPv4Unspecified() || h.Next == netip.IPv6Unspecified() {
 		f.NextHop = netip.Addr{}
 	}
-	if !h.Outer {
+	if !h.Outer || l.App == "Voice and video" { // a tunnel keeps the marking of a call, and nothing else of the flow
 		f.Category, f.Rule = l.category.ID, l.category.rule
 	}
 	return f

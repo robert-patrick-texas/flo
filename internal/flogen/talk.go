@@ -48,7 +48,11 @@ func (n *Network) legs(t *Talk, last int64) []*Leg {
 	if t.There.Public != nil && (t.Client.at != nil || t.There.Direct) { // what the first router sees is the public address
 		up.Dst = t.There.Public
 	}
-	legs := []*Leg{up}
+	var legs []*Leg
+	if t.Up.Packets > 0 {
+		legs = append(legs, up)
+		up.Hops = n.path(up.Src, up.Dst, t.There)
+	}
 	if t.Split {
 		half := *up
 		half.volume = volume{up.Bytes / 2, up.Packets / 2}
@@ -58,7 +62,6 @@ func (n *Network) legs(t *Talk, last int64) []*Leg {
 		half.Hops = n.path(half.Src, half.Dst, via)
 		legs = append(legs, &half)
 	}
-	up.Hops = n.path(up.Src, up.Dst, t.There)
 	if t.Down.Packets == 0 {
 		return legs
 	}

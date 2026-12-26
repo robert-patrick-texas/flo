@@ -76,7 +76,7 @@ start = 5                   # seconds
 length = 8
 bytes = 6000
 packets = 10
-reply_bytes = 90000         # without them, the server says nothing
+reply_bytes = 90000         # without them, the server says nothing. Without bytes, there is only the answer
 reply_packets = 90
 via = ["second"]            # second, over-lan, backup, inet2, across, line, published
 ```

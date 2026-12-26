@@ -16,7 +16,7 @@ type Spec struct {
 	Start  float64 `toml:"start"` // seconds from the start of the scenario
 	Length float64 `toml:"length"`
 
-	Bytes        uint64 `toml:"bytes"`
+	Bytes        uint64 `toml:"bytes"` // of the client. None: the file has the answer only
 	Packets      uint64 `toml:"packets"`
 	ReplyBytes   uint64 `toml:"reply_bytes"`
 	ReplyPackets uint64 `toml:"reply_packets"`
@@ -48,7 +48,11 @@ func (n *Network) talks(s *Spec, from int64) ([]*Talk, error) {
 	default:
 		return nil, fmt.Errorf("family must be 4 or 6, and not %d", s.Family)
 	}
-	if s.Packets == 0 || s.Bytes < 20*s.Packets || s.Bytes > 9000*s.Packets || float64(s.Packets) < s.Length {
+	possible := func(v volume) bool {
+		return v.Packets == 0 && v.Bytes == 0 || v.Bytes >= 20*v.Packets && v.Bytes <= 9000*v.Packets && v.Packets > 0 && float64(v.Packets) >= s.Length
+	}
+	up, down := volume{s.Bytes, s.Packets}, volume{s.ReplyBytes, s.ReplyPackets}
+	if !possible(up) || !possible(down) || up.Packets+down.Packets == 0 {
 		return nil, fmt.Errorf("a flow from %q needs a packet for each second, and 20 to 9000 bytes for each packet", s.From)
 	}
 	var out []*Talk
