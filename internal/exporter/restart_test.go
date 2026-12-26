@@ -267,6 +267,39 @@ func TestTheClockOfTheTraffic(t *testing.T) {
 	}
 }
 
+// The clock of the traffic stands still until the first packet. A restart in the middle of a minute goes on with that minute
+// all the same: a router that sent before it, and not after it, was there.
+func TestARestartWithTheClockOfTheTraffic(t *testing.T) {
+	r := newRig(t)
+	open := func() *Group {
+		g := New(Config{Directory: r.dir, Clock: new(model.TrafficClock), Log: slog.New(slog.DiscardHandler), Enricher: enricher{}, Flows: r.sink, Health: r.sink, Limits: Limits{TemplateWait: time.Minute, Senders: 10}})
+		g.Use(network())
+		return g
+	}
+	send := func(g *Group, second int64, router, site uint32) {
+		r.clock.Set(time.UnixMilli(start + second*1000))
+		g.Receive(capture.Datagram{At: time.Now(), From: netip.AddrPortFrom(addresses[router], 1), Data: wire.V9(r.head(router), template, wire.Set(256, r.flows(10, site, 1)))})
+		r.seq[router]++
+	}
+	g := open()
+	send(g, 10, r01, s01)
+	send(g, 20, r02, s02)
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
+	g = open()
+	for m := range int64(5) {
+		send(g, m*60+40, r02, s02)
+	}
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r.wantShare(s01, model.Out, 0, 1, 1, 1)
+	if got := r.row(r02, 0); got.Records != 20 || got.LostPackets != 0 {
+		t.Errorf("%+v", got)
+	}
+}
+
 // A flod that is killed right after it saved its state: what the state counts as read is stored.
 func TestTheStateNeverCountsWhatIsNotStored(t *testing.T) {
 	r := newRig(t)

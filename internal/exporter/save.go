@@ -163,7 +163,11 @@ func (g *Group) loadCounters() {
 		g.before = savedGroup{}
 		g.Log.Warn("the counters of the last run cannot be read, so the loss of this restart is not known", "error", err)
 	}
-	if g.before.Minute > g.started { // the clock of the server went back, or a test begins again
+	if g.traffic != nil && g.before.Minute > 0 { // no packet has moved this clock yet: go on where the flod before stopped
+		g.traffic.See(g.before.Minute * minute)
+		g.started = g.before.Minute
+	}
+	if g.before.Minute > g.started { // the clock of the server went back
 		g.before = savedGroup{}
 	}
 	if g.before.Minute == g.started {

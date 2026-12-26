@@ -115,7 +115,7 @@ choices = ["system", "traffic"]
 default = "system"
 since = "0.1.0"
 reload = "restart"
-description = "traffic takes the newest export time as now, so that a test sends a made-up day in minutes. It needs exactly one address in collector.listen. Never on a real server: flo doctor reports it as a fault."
+description = "traffic takes the newest export time as now, so that a test sends a made-up day in minutes. It needs exactly one address in collector.listen, and a test that begins again at an older time needs an empty collector.directory. Never on a real server: flo doctor reports it as a fault."
 
 [[options]]
 key = "spool.directory"

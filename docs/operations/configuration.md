@@ -37,7 +37,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `directory` | `"/var/lib/flo/collector"` | a path | Where the collector keeps templates and the last good settings, so that it starts without the databases. *Needs a restart.* |
 | `waiting_senders` | `1000` | 10 to 100000 | How many senders that are not registered flo remembers, with their templates. More are dropped and counted, so false senders cannot fill the memory. |
 | `template_wait` | `"90s"` | 0s to 10m | How long a packet waits for its template before its records are given up and counted. |
-| `clock` | `"system"` | system, traffic | traffic takes the newest export time as now, so that a test sends a made-up day in minutes. It needs exactly one address in collector.listen. Never on a real server: flo doctor reports it as a fault. *Needs a restart.* |
+| `clock` | `"system"` | system, traffic | traffic takes the newest export time as now, so that a test sends a made-up day in minutes. It needs exactly one address in collector.listen, and a test that begins again at an older time needs an empty collector.directory. Never on a real server: flo doctor reports it as a fault. *Needs a restart.* |
 
 ## [spool]
 
