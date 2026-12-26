@@ -3,6 +3,8 @@ package query
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"runtime"
 	"time"
@@ -60,8 +62,10 @@ func problemOf(ctx context.Context, err error) error {
 		return notPossible("The answer needs more memory than one question may use.", smaller)
 	case errors.As(err, &e) && e.IsCode(proto.ErrTooManyRows):
 		return notPossible("The answer would read too many flows.", smaller)
-	case errors.As(err, &e):
-		return err // a fault in the SQL of this package
+	}
+	var away net.Error
+	if errors.As(err, &e) || !(errors.As(err, &away) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, ch.ErrClosed)) {
+		return err // a fault in the SQL of this package, or of the file that an export writes
 	}
 	return apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "Flows are safe in the spool. Try again in a minute."}
 }

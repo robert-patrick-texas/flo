@@ -143,7 +143,7 @@ func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Quer
 	if in.Kind == apitypes.QueryKindCross || in.Kind == apitypes.QueryKindSeries {
 		in.Limit = min(cmp.Or(asked.Limit, 10), 500)
 	}
-	a, err := q.query(ctx, v, in, most, exportTime)
+	a, err := q.query(ctx, v, in, max(most, 500), exportTime)
 	if err != nil {
 		return 0, err
 	}

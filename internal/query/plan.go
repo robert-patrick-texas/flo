@@ -200,7 +200,8 @@ func (pl *planner) cover(a, b int64, level int) {
 			pl.cover(a, b, level+1)
 			return
 		}
-		lo = hi
+		lo = hi // the period is inside one step: read all of it
+		pl.p.from = min(pl.p.from, lo)
 	}
 	if a < lo {
 		if pl.has(level+1, a) {
