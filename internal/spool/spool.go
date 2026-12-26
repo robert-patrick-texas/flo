@@ -74,6 +74,8 @@ type Spool struct {
 	feeds []*feed
 	flush func(*os.File) error // of a batch, before it goes to a database
 
+	flushing sync.Mutex // for Flush, before mu: one call must not close the file of another
+
 	mu       sync.Mutex
 	changed  chan struct{} // closed, and made new, when a waiting goroutine should look again
 	filling  *filling      // nil: the next Put begins a batch
@@ -167,6 +169,7 @@ func (s *Spool) read() error {
 			return err
 		}
 		f.had = f.stored
+		f.losses = readLosses(s.o.Directory, db.Name())
 		s.next = max(s.next, f.stored+1)
 		s.feeds = append(s.feeds, f)
 	}

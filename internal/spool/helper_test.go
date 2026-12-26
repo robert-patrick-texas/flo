@@ -20,14 +20,15 @@ var ten = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
 // memory is a flow database that remembers which batches it got. It behaves like package chstore: with ask it stores
 // only what it does not have, and without ask it stores all, also twice.
 type memory struct {
-	mu     sync.Mutex
-	flows  map[uint64]int // by batch
-	health int
-	order  []uint64
-	away   bool
-	fail   func(batch uint64) (before, after error) // after: it is stored, and the answer is lost
-	slow   chan struct{}                            // not nil: each insert waits for a value
-	disk   Disk
+	mu       sync.Mutex
+	flows    map[uint64]int // by batch
+	health   int
+	measures []model.Health
+	order    []uint64
+	away     bool
+	fail     func(batch uint64) (before, after error) // after: it is stored, and the answer is lost
+	slow     chan struct{}                            // not nil: each insert waits for a value
+	disk     Disk
 }
 
 var errAway = errors.New("the flow database does not answer")
@@ -102,6 +103,7 @@ func (m *memory) Prepare(b *Batch) func(context.Context, bool) error {
 			m.order = append(m.order, b.Number)
 		}
 		m.health += len(b.Health)
+		m.measures = append(m.measures, b.Health...)
 		return after
 	}
 }

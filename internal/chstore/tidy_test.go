@@ -1,10 +1,13 @@
 package chstore
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -74,7 +77,7 @@ func TestTheRightsOfFlod(t *testing.T) {
 	}
 	do("CREATE USER " + user)
 	defer do("DROP USER " + user)
-	do("GRANT CREATE DATABASE, CREATE TABLE, SELECT, INSERT, ALTER ON " + o.Database + ".* TO " + user)
+	do("GRANT CREATE DATABASE, CREATE TABLE, SELECT, INSERT, ALTER, TRUNCATE ON " + o.Database + ".* TO " + user)
 	for _, r := range Rights {
 		do("GRANT " + r + " TO " + user)
 	}
@@ -88,15 +91,100 @@ func TestTheRightsOfFlod(t *testing.T) {
 	if err := s.Prepare(b)(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
+	lately(t, s)
 	if err := s.Begin(t.Context(), 1); err != nil {
 		t.Error(err)
 	}
-	if n, err := s.Highest(t.Context(), 1, 1); n != 1 || err != nil {
+	if n, err := s.Highest(t.Context(), 1, 1); n != 3 || err != nil {
 		t.Errorf("the highest batch is %d (%v)", n, err)
 	}
 	disk, err := s.Tidy(t.Context())
-	if err != nil || disk.All == 0 || count(t, db, "SELECT count() AS n FROM flow") != 0 {
-		t.Errorf("after a clean-up the disk is %+v (%v)", disk, err)
+	if got := partitionsOf(t, db, "flow"); err != nil || disk.All == 0 || got != "20261225" {
+		t.Errorf("after a clean-up the disk is %+v (%v), and %s stays", disk, err, got)
+	}
+	full := true
+	if err := s.makeRoom(t.Context(), db, func() error { return fullOnce(&full) }); err != nil {
+		t.Error(err)
+	}
+}
+
+// lately stores a few flows of the two days before, as a flod that runs does. Without them no age counts.
+func lately(t *testing.T, s *Store) {
+	t.Helper()
+	for i := range 2 {
+		if err := s.Prepare(batch(uint64(i+2), 10, ten.AddDate(0, 0, i-2)))(t.Context(), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// fullOnce is a step that a full disk refuses the first time.
+func fullOnce(full *bool) error {
+	if *full {
+		*full = false
+		return fmt.Errorf("a step: %w", &ch.Exception{Code: proto.ErrNotEnoughSpace, Message: "Cannot reserve 1.00 MiB, not enough space"})
+	}
+	return nil
+}
+
+// The clock of the server is ahead. By it every flow is too old, and so is all history: nothing goes, and flo says why. Once
+// the clock is right again, what is too old goes.
+func TestAClockThatIsAheadRemovesNothing(t *testing.T) {
+	db, o := database(t)
+	clock := o.Clock.(*model.TestClock)
+	s := newStore(t, o)
+	for i, day := range []int{20, 2, 1, 0} {
+		if err := s.Prepare(batch(uint64(i+1), 1_000, ten.AddDate(0, 0, -day)))(t.Context(), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, months := range []int{2, 36} {
+		clock.Set(ten.AddDate(0, months, 0))
+		if err := s.Prepare(batch(uint64(100+months), 1_000, clock.Now()))(t.Context(), false); err != nil { // flows go on
+			t.Fatal(err)
+		}
+		disk, err := s.Tidy(t.Context())
+		if err != nil || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "the clock of this server may be wrong") {
+			t.Errorf("%d months ahead: flo says %q (%v)", months, disk.Notes, err)
+		}
+		if got := partitionsOf(t, db, "flow"); !strings.HasPrefix(got, "20261206 20261224 20261225 20261226 ") {
+			t.Errorf("%d months ahead: %s stays", months, got)
+		}
+		if got := partitionsOf(t, db, "site_pair_1h"); !strings.HasPrefix(got, "202612 ") {
+			t.Errorf("%d months ahead: %s stays of the hours", months, got)
+		}
+	}
+	clock.Set(ten)
+	disk, err := s.Tidy(t.Context())
+	if got := partitionsOf(t, db, "flow"); err != nil || len(disk.Notes) > 0 || !strings.HasPrefix(got, "20261224 20261225 20261226 ") {
+		t.Errorf("with the clock right again %s stays, and flo says %q (%v)", got, disk.Notes, err)
+	}
+}
+
+// ClickHouse cannot even remove data while its disk is full. So flo keeps some space, gives it up then, and takes it again.
+func TestTheReserveGoesFirst(t *testing.T) {
+	db, o := database(t)
+	s := newStore(t, o)
+	rows := func() uint64 { return count(t, db, "SELECT count() AS n FROM reserve") }
+	tidy := func() {
+		t.Helper()
+		if _, err := s.Tidy(t.Context()); err != nil || rows() != reserveMB {
+			t.Fatalf("the reserve has %d MB (%v)", rows(), err)
+		}
+	}
+	tidy()
+	full, left := true, uint64(0)
+	err := s.makeRoom(t.Context(), db, func() error {
+		left = rows()
+		return fullOnce(&full)
+	})
+	if err != nil || left != 0 {
+		t.Errorf("the second try had %d MB of the reserve still there (%v)", left, err)
+	}
+	tidy()
+	err = s.makeRoom(t.Context(), db, func() error { again := true; return fullOnce(&again) })
+	if err == nil || !strings.Contains(err.Error(), "remove other files from it") {
+		t.Errorf("a disk that stays full says %v", err)
 	}
 }
 
@@ -174,7 +262,7 @@ func TestTidyGoesOn(t *testing.T) {
 	user := o.Database
 	for _, sql := range []string{
 		"CREATE USER " + user + " SETTINGS max_partition_size_to_drop = 1",
-		"GRANT CREATE DATABASE, CREATE TABLE, SELECT, INSERT, ALTER ON " + o.Database + ".* TO " + user,
+		"GRANT CREATE DATABASE, CREATE TABLE, SELECT, INSERT, ALTER, TRUNCATE ON " + o.Database + ".* TO " + user,
 		"GRANT " + strings.Join(Rights, ", ") + " TO " + user,
 		"REVOKE ALTER DELETE ON " + o.Database + ".flow FROM " + user,
 	} {
@@ -195,6 +283,7 @@ func TestTidyGoesOn(t *testing.T) {
 	if err := s.Prepare(batch(1, 1_000, ten.AddDate(0, 0, -5)))(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
+	lately(t, s)
 	disk, err := s.Tidy(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "of flow cannot be removed") || strings.Contains(err.Error(), "host_5m") {
 		t.Errorf("the clean-up says %v", err)
@@ -202,7 +291,7 @@ func TestTidyGoesOn(t *testing.T) {
 	if disk.All == 0 {
 		t.Error("after an error nobody looked at the disk")
 	}
-	if got := partitionsOf(t, db, "flow") + "/" + partitionsOf(t, db, "interface_1m") + partitionsOf(t, db, "host_5m"); got != "20261221/" {
+	if got := partitionsOf(t, db, "flow") + "/" + partitionsOf(t, db, "interface_1m") + partitionsOf(t, db, "host_5m"); got != "20261221 20261224 20261225/2026122520261225" {
 		t.Errorf("these partitions are left: %s", got)
 	}
 }

@@ -57,7 +57,8 @@ type Store struct {
 	mu   sync.Mutex
 	pool *chpool.Pool // nil: the next call connects
 
-	least uint64 // the flow records take this percentage of what is used, or no day goes early
+	least    uint64 // the flow records take this percentage of what is used, or no day goes early
+	reserved bool   // the table reserve has its rows. For Tidy alone
 }
 
 // New makes a store. It connects at the first call: flod collects also while the database is away.
