@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -178,6 +179,51 @@ func TestAFullSpool(t *testing.T) {
 		}
 		if used, _ := s.used(); used > limits.Bytes {
 			t.Errorf("the spool uses %d bytes of %d", used, limits.Bytes)
+		}
+		stop()
+	})
+}
+
+// tight is a disk with little space: each write needs a stored batch to go first, as long as there is one.
+type tight struct {
+	file
+	s      *Spool
+	before int64
+}
+
+func (d *tight) WriteAt(b []byte, at int64) (int, error) {
+	if used, _ := d.s.used(); used >= d.before {
+		_, _ = d.file.WriteAt(b[:len(b)/2], at) // half of it fits
+		return len(b) / 2, syscall.ENOSPC
+	}
+	return d.file.WriteAt(b, at)
+}
+
+func TestAFullDisk(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db := newMemory()
+		o := options(t.TempDir(), small, db)
+		s := open(t, o)
+		stop := run(t, s)
+		put(t, s, 1, 100)
+		time.Sleep(time.Second)
+		db.set(func() { db.away = true })
+		put(t, s, 2, 10)
+		used, _ := s.used()
+		s.filling.file = &tight{s.filling.file, s, used}
+		put(t, s, 3, 10) // the stored batch goes
+		if len(s.sealed) != 0 {
+			t.Errorf("%d stored batches are still there", len(s.sealed))
+		}
+		s.filling.file.(*tight).before = 0
+		if err := s.Put(t.Context(), madeup.Flows(4, 10, ten)); !errors.Is(err, model.ErrSpoolFull) {
+			t.Errorf("a full disk gives %v", err)
+		}
+		s.filling.file = s.filling.file.(*tight).file
+		put(t, s, 5, 10)
+		db.set(func() { db.away = false })
+		if err := s.Drain(t.Context()); err != nil || db.stored() != 130 || len(s.Faults()) > 0 {
+			t.Errorf("the database has %d flows, want 130 (%v), and the faults are %q", db.stored(), err, s.Faults())
 		}
 		stop()
 	})

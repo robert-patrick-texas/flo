@@ -108,11 +108,8 @@ func (s *Spool) sealInTime() {
 	for _, f := range s.feeds {
 		idle = idle || len(s.sealed) == 0 || f.stored >= s.sealed[len(s.sealed)-1].number
 	}
-	if !idle {
-		return
-	}
-	if err := s.seal(); err != nil {
-		s.blame("the spool cannot finish a batch", err)
+	if idle {
+		s.seal()
 	}
 }
 
@@ -121,7 +118,7 @@ func (s *Spool) sync() {
 	s.mu.Lock()
 	sealed := s.unsynced
 	s.unsynced = nil
-	var open *os.File
+	var open file
 	if s.filling != nil {
 		open = s.filling.file
 	}
@@ -146,13 +143,12 @@ func (s *Spool) sync() {
 // close seals what is left, for the next start.
 func (s *Spool) close() error {
 	s.mu.Lock()
-	var err error
 	if s.filling != nil && s.filling.frames > 0 {
-		err = s.seal()
+		s.seal()
 	}
 	s.closed = true
 	s.tell()
 	s.mu.Unlock()
 	s.sync()
-	return errors.Join(err, s.lock.Close())
+	return s.lock.Close()
 }

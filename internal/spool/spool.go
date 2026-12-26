@@ -15,8 +15,10 @@ package spool
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -25,8 +27,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"encoding/json"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -77,7 +77,7 @@ type Spool struct {
 	filling  *filling      // nil: the next Put begins a batch
 	next     uint64        // number of the next batch
 	sealed   []entry       // by number: those that wait, and stored ones that stay for a while
-	unsynced []*os.File    // sealed and not flushed yet
+	unsynced []file        // sealed and not flushed yet
 	hold     *hold
 	full     bool // the last Put was refused
 	closed   bool
@@ -85,9 +85,17 @@ type Spool struct {
 	measure  measure
 }
 
+// file is what the spool needs of an *os.File.
+type file interface {
+	io.WriterAt
+	Truncate(size int64) error
+	Sync() error
+	Close() error
+}
+
 type filling struct {
 	entry
-	file   *os.File
+	file   file
 	frames int
 	since  time.Time // by the real clock, for Limits.Wait
 }
@@ -137,6 +145,9 @@ func (s *Spool) read() error {
 			}
 		}
 	}
+	if err != nil {
+		return err
+	}
 	slices.SortFunc(s.sealed, func(a, b entry) int { return cmp.Compare(a.number, b.number) })
 	if n := len(s.sealed); n > 0 {
 		s.next = s.sealed[n-1].number + 1
@@ -149,7 +160,7 @@ func (s *Spool) read() error {
 		s.next = max(s.next, f.stored+1)
 		s.feeds = append(s.feeds, f)
 	}
-	return err
+	return nil
 }
 
 // number makes sure that no batch gets a number that a database has seen. The database would take the batch for one
@@ -203,9 +214,7 @@ func (s *Spool) add(kind, records int, payload []byte) error {
 		return errors.New("the spool is closed: flod is stopping")
 	}
 	if s.filling != nil && s.filling.records > 0 && s.filling.records+records > limits.Records {
-		if err := s.seal(); err != nil {
-			return err
-		}
+		s.seal()
 	}
 	err := s.write(b, limits.Bytes)
 	if full := errors.Is(err, model.ErrSpoolFull); full || kind == kindFlows {
@@ -216,35 +225,42 @@ func (s *Spool) add(kind, records int, payload []byte) error {
 	}
 	s.filling.records += records
 	if s.filling.records >= limits.Records {
-		return s.seal()
+		s.seal()
 	}
 	return nil
 }
 
-// write adds a frame to the batch that is filled, whole or not at all.
+// write adds a frame to the batch that is filled, whole or not at all. When the disk is full before the spool is,
+// stored batches make place.
 func (s *Spool) write(b []byte, limit int64) error {
 	if !s.room(int64(len(b)+headSize), limit) {
 		return model.ErrSpoolFull
 	}
+	for {
+		err := s.append(b)
+		if !errors.Is(err, syscall.ENOSPC) && !errors.Is(err, syscall.EDQUOT) {
+			return err
+		}
+		if _, stored := s.used(); stored == 0 {
+			return fmt.Errorf("%w. The disk has no space left", model.ErrSpoolFull)
+		}
+		s.dropFirst()
+	}
+}
+
+func (s *Spool) append(b []byte) error {
 	if s.filling == nil {
 		if err := s.begin(); err != nil {
-			return diskFull(err)
+			return err
 		}
 	}
 	f := s.filling
 	if _, err := f.file.WriteAt(b, f.bytes); err != nil {
-		return errors.Join(diskFull(err), f.file.Truncate(f.bytes))
+		return errors.Join(err, f.file.Truncate(f.bytes))
 	}
 	f.bytes += int64(len(b))
 	f.frames++
 	return nil
-}
-
-func diskFull(err error) error {
-	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
-		return fmt.Errorf("%w. The disk has no space left", model.ErrSpoolFull)
-	}
-	return err
 }
 
 func (s *Spool) begin() error {
@@ -265,17 +281,18 @@ func (s *Spool) begin() error {
 	return nil
 }
 
-// seal ends the batch that is filled. From now on nothing in it changes, and the feeds may have it.
-func (s *Spool) seal() error {
+// seal ends the batch that is filled. From now on nothing in it changes, and the feeds may have it. When the disk
+// refuses, the batch goes on to fill, and the next call tries again: no flow is lost.
+func (s *Spool) seal() {
 	f := s.filling
 	if err := os.Rename(filepath.Join(s.o.Directory, openName(f.number)), filepath.Join(s.o.Directory, f.name())); err != nil {
-		return err
+		s.blame("the spool cannot finish a batch", err)
+		return
 	}
 	s.sealed = append(s.sealed, f.entry)
 	s.unsynced = append(s.unsynced, f.file)
 	s.filling = nil
 	s.tell()
-	return nil
 }
 
 // tell wakes every goroutine that waits in until.

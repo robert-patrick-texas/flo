@@ -92,13 +92,10 @@ func (s *Spool) Release(ctx context.Context, id string) error {
 func (s *Spool) Drain(ctx context.Context) error {
 	err := s.until(ctx, func() bool {
 		if s.filling != nil && s.filling.frames > 0 {
-			if err := s.seal(); err != nil {
-				s.blame("the spool cannot finish a batch", err)
-				return false
-			}
+			s.seal()
 		}
 		n := len(s.sealed)
-		return n == 0 || s.everywhere() >= s.sealed[n-1].number
+		return (s.filling == nil || s.filling.frames == 0) && (n == 0 || s.everywhere() >= s.sealed[n-1].number)
 	})
 	if err != nil {
 		return fmt.Errorf("%d flows still wait in the spool. They are safe there, and flod stores them after its next start", s.Status().Records)
