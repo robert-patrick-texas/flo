@@ -52,6 +52,12 @@ func flow(r *rand.Rand, received int64) model.Flow {
 	if r.IntN(2) == 0 {
 		f.Dst, f.DstFacts = outside(r, v6)
 	}
+	switch r.IntN(50) {
+	case 0:
+		f.Src, f.SrcFacts = outside(r, v6)
+	case 1:
+		f.SrcFacts.Scope = model.ScopeFirewallNAT
+	}
 	if r.IntN(2) == 0 {
 		f.Src, f.Dst, f.SrcFacts, f.DstFacts = f.Dst, f.Src, f.DstFacts, f.SrcFacts
 	}

@@ -139,14 +139,23 @@ func TestAFullSpool(t *testing.T) {
 		s := open(t, options(t.TempDir(), limits, db))
 		stop := run(t, s)
 		total := 0
-		var err error
-		for i := uint64(0); err == nil; i++ {
-			if err = s.Put(t.Context(), madeup.Flows(i, 50, ten)); err == nil {
-				total += 50
+		fill := func() (flows int) {
+			for _, n := range []int{50, 1} { // to the last flow that fits
+				var err error
+				for i := uint64(0); err == nil; i++ {
+					if err = s.Put(t.Context(), madeup.Flows(i, n, ten)); err == nil {
+						flows += n
+					}
+				}
+				if !errors.Is(err, model.ErrSpoolFull) {
+					t.Fatalf("after %d flows: %v", flows, err)
+				}
 			}
+			total += flows
+			return flows
 		}
-		if !errors.Is(err, model.ErrSpoolFull) || total < 900 || total > 1300 {
-			t.Fatalf("after %d flows: %v", total, err)
+		if n := fill(); n < 1_000 || n > 1_250 {
+			t.Errorf("%d bytes hold %d flows, want about 1,150", limits.Bytes, n)
 		}
 		if err := s.PutHealth(t.Context(), model.Health{}); err != nil {
 			t.Errorf("a full spool refuses the measures that say so: %v", err)
@@ -156,11 +165,16 @@ func TestAFullSpool(t *testing.T) {
 		}
 		db.set(func() { db.away = false })
 		time.Sleep(10 * time.Second)
-		put(t, s, 99, 50) // stored batches make place
+		synctest.Wait()
+		db.set(func() { db.away = true })
+		if n := fill(); n < 1_000 { // stored batches make place
+			t.Errorf("the second outage has place for %d flows only", n)
+		}
+		db.set(func() { db.away = false })
 		time.Sleep(10 * time.Second)
 		synctest.Wait()
-		if got := db.stored(); got != total+50 {
-			t.Errorf("the database has %d flows, want %d", got, total+50)
+		if got := db.stored(); got != total {
+			t.Errorf("the database has %d flows, want %d", got, total)
 		}
 		if used, _ := s.used(); used > limits.Bytes {
 			t.Errorf("the spool uses %d bytes of %d", used, limits.Bytes)

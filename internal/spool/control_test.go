@@ -104,6 +104,27 @@ func TestAHoldWaitsForAWholeBatch(t *testing.T) {
 	})
 }
 
+// Many batches wait. A hold does not have to wait for all of them.
+func TestAHoldGoesFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db := newMemory()
+		db.slow = make(chan struct{})
+		s := open(t, options(t.TempDir(), small, db))
+		stop := run(t, s)
+		for i := range uint64(5) {
+			put(t, s, i, 100)
+		}
+		db.slow <- struct{}{} // now the delivery is sure, and the second batch is on its way
+		synctest.Wait()
+		go func() { db.slow <- struct{}{}; db.slow <- struct{}{} }()
+		if _, err := s.Hold(t.Context(), time.Minute); err != nil || db.stored() != 200 {
+			t.Errorf("the hold came after %d flows, want 200 (%v)", db.stored(), err)
+		}
+		<-db.slow
+		stop()
+	})
+}
+
 func TestDrain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		db := newMemory()
