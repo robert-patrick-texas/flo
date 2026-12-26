@@ -87,8 +87,7 @@ func spoolDrain(a *App, collector func() control.Collector) *cobra.Command {
 			if err := collector().Drain(c.Context(), limit); err != nil {
 				return err
 			}
-			_, err := fmt.Fprintln(a.Out, "The spool is empty. The collector receives nothing now. To begin again: systemctl restart flod")
-			return err
+			return a.Say("The spool is empty. The collector receives nothing now. To begin again: systemctl restart flod")
 		},
 	}
 	c.Flags().DurationVar(&limit, "limit", 5*time.Minute, "longest time to wait")
@@ -113,8 +112,7 @@ func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
 			if err := collector().Replay(c.Context(), from); err != nil {
 				return err
 			}
-			_, err := fmt.Fprintf(a.Out, "All batches since %s go to the flow database again. flo spool status shows how far they are.\n", from.UTC().Format(time.RFC3339))
-			return err
+			return a.Say(fmt.Sprintf("All batches since %s go to the flow database again. flo spool status shows how far they are.", from.UTC().Format(time.RFC3339)))
 		},
 	}
 	c.Flags().DurationVar(&last, "last", 0, "how far back: 30m, 2h")
