@@ -173,6 +173,14 @@ func (c check) expected() {
 		}
 		kinds[e.Kind][c.routers[e.Router].ID] = true
 	}
+	// The packet after a missing one says that it is missing. So a loss in the last second of a fault can stand in the minute
+	// after it, and it is one packet there.
+	for _, e := range c.truth.Expect {
+		k := coverage{c.sites[e.Site], model.Out, e.To.Unix()}
+		if _, known := wrong[k]; e.Kind == "router" && !known && c.shares[k] > 0.98 {
+			wrong[k] = 1
+		}
+	}
 	for k, share := range c.shares {
 		if _, known := wrong[k]; !known && k.direction == model.Out && share != 1 && k.time >= c.truth.From.Unix() && k.time < c.truth.To.Unix() {
 			c.Errorf("the coverage of site %d at %d is %v, and nothing is wrong there", k.site, k.time, share)

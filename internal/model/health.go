@@ -17,7 +17,7 @@ type RouterMinute struct {
 
 	Packets, Records uint64 // that could be read, stored or not
 	LostPackets      uint64 // from the sequence numbers of NetFlow v9
-	LostRecords      uint64 // from those of IPFIX; for v9, LostPackets times the usual records in a packet
+	LostRecords      uint64 // from those of IPFIX; for v9, LostPackets times the usual records in a packet with flows
 	Copies           uint64 // packets that came twice, removed
 	Late             uint64 // packets that came out of order, taken
 	NoTemplate       uint64 // records dropped because their template never came

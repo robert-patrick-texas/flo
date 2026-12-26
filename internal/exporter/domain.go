@@ -14,6 +14,7 @@ const (
 	silent = 3 // minutes without a packet
 	minute = 60_000
 	day    = 24 * 60 // minutes
+	meanOf = 64      // packets that the mean of their records is of
 )
 
 // counts are the measures of one minute.
@@ -44,9 +45,11 @@ type domain struct {
 	First    int64              `json:"first"` // ms
 	Last     int64              `json:"last"`
 	Streams  []*stream          `json:"streams"`
-	Mean     float64            `json:"mean"`  // records in a packet. 0: not known yet
-	Size     float64            `json:"size"`  // bytes of a record
-	Pause    float64            `json:"pause"` // ms between two packets
+	Mean     float64            `json:"mean"`    // records in a packet with flows. 0: not known yet
+	Counted  float64            `json:"counted"` // packets in Mean, meanOf at most
+	Part     float64            `json:"part"`    // of a lost record: what the last rounding of LostRecords left
+	Size     float64            `json:"size"`    // bytes of a record
+	Pause    float64            `json:"pause"`   // ms between two packets
 	Minutes  map[int64]*counts  `json:"minutes"`
 	Samplers map[string]sampler `json:"samplers"`
 	Sampling uint32             `json:"sampling"`
@@ -99,8 +102,10 @@ func (d *domain) usual(bytes int) uint64 {
 // first minute after it would look as if nearly nothing had come. What is older than oldest goes to that minute.
 func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
 	records := float64(n)
-	if v9 {
-		records *= d.Mean
+	if v9 { // one packet at a time is lost, of 1.4 records or so: without the part, each would be rounded down
+		records = records*d.Mean + d.Part
+		d.Part = records - math.Floor(records)
+		records = math.Floor(records)
 	}
 	add := func(m int64, share float64, left *[2]uint64) {
 		c := d.at(max(m, oldest) * minute)
@@ -149,15 +154,18 @@ func (d *domain) unlose(n uint32, m int64, v9 bool) {
 }
 
 // count adds a packet to the usual number of records. The first one also says what the packets before it had that were
-// lost while flo could read none.
+// lost while flo could read none. A packet with only templates or options is left out: nobody knows what a lost packet
+// held, so flo takes it as one with flows. The coverage may then be a little too low, and is never too high.
 func (d *domain) count(records int) {
+	if records == 0 {
+		return
+	}
 	if d.Mean > 0 {
-		d.Mean += (float64(records) - d.Mean) / 64
+		d.Counted = min(d.Counted+1, meanOf) // the first packets weigh the same, so that one of them does not rule the mean
+		d.Mean += (float64(records) - d.Mean) / d.Counted
 		return
 	}
-	if d.Mean = float64(records); records == 0 {
-		return
-	}
+	d.Mean, d.Counted = float64(records), 1
 	for _, c := range d.Minutes {
 		c.LostRecords += uint64(math.Round(float64(c.Unpriced) * d.Mean))
 		c.Unpriced = 0
