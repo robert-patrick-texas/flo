@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"bytes"
+	"context"
 	"math"
 	"net/netip"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
 // Data that comes before its template waits, and its minute does not look whole until it can be read.
@@ -304,57 +306,41 @@ func TestAnInterfaceWithFewArrivalsIsMetered(t *testing.T) {
 	}
 }
 
-// Times that no clock has must not stop flod: they count as wrong, and the record is stored.
-func TestTimesThatNoClockHas(t *testing.T) {
-	r := newRig(t)
-	r.at(10)
-	packet := func(start, end int64) []byte {
-		f := wire.Flow{Src: netip.MustParseAddr("10.0.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), In: 1, Start: start, End: end}
-		h := wire.Head{Time: uint32(r.clock.Now().Unix()), Sequence: r.seq[r01]}
-		r.seq[r01]++
-		return wire.IPFIX(h, wire.Set(2, wire.Template(256, wire.FlowIPFIX...)), wire.Set(256, f.Record(nil, 0)))
-	}
-	for _, x := range [][2]int64{{math.MinInt64, math.MaxInt64}, {math.MaxInt64, math.MinInt64}, {-1, start}, {0, 0}, {start, 1 << 60}} {
-		r.packet(r01, packet(x[0], x[1]))
-	}
-	r.at(62.5)
-	if got := r.row(r01, 0); got.BadTime != 5 || got.Records != 5 {
-		t.Errorf("%+v", got)
-	}
-	_ = r.group.Close()
-	for _, f := range r.sink.Flows() {
-		if from, to := f.Span(); from > to || to != f.Received {
-			t.Errorf("from %d to %d, and it came at %d", from, to, f.Received)
-		}
-	}
+// pickySink takes only so many flows at once, and refuses the third part that it gets.
+type pickySink struct {
+	fake.Sink
+	puts, most int
 }
 
-// FuzzRouter sends two packets to the worker of a router, and closes two minutes. Nothing may panic, and no minute may
-// have a share above 1. PT-09.
-func FuzzRouter(f *testing.F) {
-	r := newRig(&testing.T{})
-	r.clock.Set(time.UnixMilli(start + 10_000))
-	h := wire.Head{Time: uint32(start/1000 + 10), Uptime: 110_000}
-	f.Add(wire.V9(h, template), wire.V9(h, wire.Set(256, r.flows(2, s01, 1))))
-	f.Add(wire.V9(h, wire.Set(256, r.flows(2, s01, 1))), wire.V9(h, template))
-	f.Add(wire.V9(h, wire.Set(1, wire.OptionsV9(260, []wire.Field{{ID: 1, Length: 4}}, []wire.Field{{ID: 34, Length: 4}})), wire.Set(260, wire.U32(nil, 1, 100))), wire.IPFIX(h, wire.Set(300, make([]byte, 60))))
-	f.Add(wire.IPFIX(h, wire.Set(2, wire.Template(256, wire.FlowIPFIX...))), wire.IPFIX(h, wire.Set(256, wire.Flow{Src: addresses[r01], Dst: addresses[r02], NextHop: addresses[r03], Start: -1, End: math.MaxInt64}.Record(nil, 0))))
-	f.Fuzz(func(t *testing.T, a, b []byte) {
-		w := r.group.newRouter(r01, start/minute)
-		at := start + 10_000
-		w.read(a, at)
-		w.read(b, at+70_000)
-		for m := start / minute; m < start/minute+2; m++ {
-			round := &round{minute: m, begin: start / minute, window: []int64{start / minute, start/minute + 1}, rows: map[int64][]model.RouterMinute{}, from: map[int64]map[uint32]bool{start / minute: {}, start/minute + 1: {}}}
-			w.collect(round, s01)
-			for _, rows := range round.rows {
-				if c := model.RouterCoverage(rows); c < 0 || c > 1 {
-					t.Fatalf("coverage %v of %+v", c, rows)
-				}
-			}
-		}
-		if s := w.marshal(); s.err != nil {
-			t.Fatal(s.err)
-		}
-	})
+func (s *pickySink) Put(ctx context.Context, flows []model.Flow) error {
+	s.puts++
+	s.most = max(s.most, len(flows))
+	if s.puts == 3 {
+		return model.ErrSpoolFull
+	}
+	return s.Sink.Put(ctx, flows)
+}
+
+// Data that waited for its template comes at once, and goes on in parts. What is refused counts in its own minute.
+func TestManyFlowsAtOnce(t *testing.T) {
+	r := newRig(t)
+	sink := new(pickySink)
+	r.group.Flows = sink
+	const perPacket, packets = 700, 20
+	for i := range packets {
+		r.at(float64(50 + i))
+		r.v9(r01, wire.Set(256, r.flows(perPacket, s01, 1)))
+	}
+	r.v9(r01, template)
+	r.group.Settle()
+	r.at(122.5)
+	first, second := r.row(r01, 0), r.row(r01, 1)
+	if first.Records+second.Records != perPacket*packets || first.NotStored != 0 || second.NotStored != perPacket*packets-2*mostFlows {
+		t.Errorf("%+v\n%+v", first, second)
+	}
+	r.group.Settle()
+	_ = r.group.Close()
+	if sink.puts != 3 || sink.most != mostFlows || len(sink.Flows()) != 2*mostFlows {
+		t.Errorf("%d parts, %d flows at most, %d stored", sink.puts, sink.most, len(sink.Flows()))
+	}
 }

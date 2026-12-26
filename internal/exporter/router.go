@@ -13,7 +13,8 @@ import (
 
 const (
 	queueLength = 4096 // packets that wait for the worker of one router
-	batchFlows  = 2000
+	batchFlows  = 2000 // a batch goes when it has so many. The last packet can bring more
+	mostFlows   = 5000 // in one Put. Data that waited for its template comes all at once
 	batchTime   = 200 * time.Millisecond
 	maxDomains  = 64
 	maxEvents   = 200  // of one router, between two minutes
@@ -49,7 +50,7 @@ type Router struct {
 // tally says to which minute the flows of a batch belong.
 type tally struct {
 	counts *counts
-	flows  uint64
+	flows  int
 }
 
 func (g *Group) newRouter(id uint32, since int64) *Router {
@@ -76,13 +77,13 @@ func (r *Router) work() {
 			}
 			before := len(r.batch)
 			r.read(q.data, q.at)
-			r.group.budget.give(q)
 			if before == 0 && len(r.batch) > 0 {
 				timer.Reset(batchTime)
 			}
 			if len(r.batch) >= batchFlows {
 				r.store()
 			}
+			r.group.budget.give(q)
 		case <-timer.C:
 			r.store()
 		}
@@ -94,17 +95,29 @@ func (r *Router) store() {
 	if len(r.batch) == 0 {
 		return
 	}
-	// The end of flod must not lose what it has read already, so this never stops half way.
-	if err := r.group.Flows.Put(context.Background(), r.batch); err != nil {
-		r.mu.Lock()
-		for _, t := range r.tally {
-			t.counts.NotStored += t.flows
+	for from := 0; from < len(r.batch); from += mostFlows {
+		to := min(from+mostFlows, len(r.batch))
+		// The end of flod must not lose what it has read already, so this never stops half way.
+		if err := r.group.Flows.Put(context.Background(), r.batch[from:to]); err != nil {
+			r.refused(from, to)
+			r.group.fault(faultStore, "flows are given up: "+err.Error())
 		}
-		r.mu.Unlock()
-		r.group.fault(faultStore, "flows are given up: "+err.Error())
 	}
 	clear(r.batch)
 	r.batch, r.tally = r.batch[:0], r.tally[:0]
+}
+
+// refused counts a part of the batch as not stored, each flow in its own minute.
+func (r *Router) refused(from, to int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	at := 0
+	for _, t := range r.tally {
+		if n := min(to, at+t.flows) - max(from, at); n > 0 {
+			t.counts.NotStored += uint64(n)
+		}
+		at += t.flows
+	}
 }
 
 // read takes one packet that came at a time in ms.
@@ -219,7 +232,7 @@ func (r *Router) take(d *domain, c *counts, at int64) {
 		r.group.Enricher.Enrich(rec, f)
 		r.look(d, c, f, at)
 	}
-	r.tally = append(r.tally, tally{c, uint64(len(flows))})
+	r.tally = append(r.tally, tally{c, len(flows)})
 }
 
 // look counts what a stored flow says about the router and its settings.
