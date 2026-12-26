@@ -123,15 +123,14 @@ real traffic can add more.
 
 **Scope and class are in it too,** because both are written on arrival. An interface can give a
 class that its range does not have, and a range can change its own. Taken from the range as it is
-today, the same question would then have two answers. In 34 million
-made-up records they added 0.6% to the rows at full load, and 0.1% at the load of a pilot.
+today, the same question would then have two answers. Measured with made-up flows, they add 0.6%
+to the rows at full load, and 0.1% at the load of a pilot.
 
 **Why the other site is in `host_5m`.** A flow between two enterprise hosts has two rows. The
 other site says which of the two is the near end, so that a ranking counts the flow once
-([rule](../../contract/query.md#which-table)). It costs much, measured with
-made-up flows: 39 million rows and 315 MB against 18 million and 110 MB at the load of a pilot, and
-38 million rows and 304 MB against 1.5 million and 12 MB at full load. Made-up flows choose their
-sites more freely than people do. [SPECULATION] So real traffic adds fewer rows. Measure it in the
+([rule](../../contract/query.md#which-table)). It costs much, measured with made-up flows: 39 million
+rows and 315 MB against 18 million and 110 MB at the load of a pilot, and 38 million rows and 304 MB
+against 1.5 million and 12 MB at full load. Made-up flows choose their sites more freely than people do. [SPECULATION] So real traffic adds fewer rows. Measure it in the
 pilot. If it is large there too, keep this table for a shorter time than `retention.minute_days`.
 
 **Hosts contacted are counted from the records.** A sketch in `host_5m` was 80 to 98% of its

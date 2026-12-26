@@ -12,7 +12,7 @@ import (
 // ipfix makes a packet with n records of S01, and ipfixTemplate one with their template.
 func (r *rig) ipfix(n int, seq uint32) []byte {
 	now := r.clock.Now().UnixMilli()
-	f := wire.Flow{Src: netip.MustParseAddr("10.0.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Start: now - 5000, End: now, In: 1}
+	f := wire.Flow{Src: netip.MustParseAddr("198.18.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Start: now - 5000, End: now, In: 1}
 	var body []byte
 	for i := range n {
 		f.SrcPort = uint16(i)

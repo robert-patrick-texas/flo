@@ -15,7 +15,7 @@ func TestTimesThatNoClockHas(t *testing.T) {
 	r := newRig(t)
 	r.at(10)
 	packet := func(start, end int64) []byte {
-		f := wire.Flow{Src: netip.MustParseAddr("10.0.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), In: 1, Start: start, End: end}
+		f := wire.Flow{Src: netip.MustParseAddr("198.18.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), In: 1, Start: start, End: end}
 		h := wire.Head{Time: uint32(r.clock.Now().Unix()), Sequence: r.seq[r01]}
 		r.seq[r01]++
 		return wire.IPFIX(h, wire.Set(2, wire.Template(256, wire.FlowIPFIX...)), wire.Set(256, f.Record(nil, 0)))
