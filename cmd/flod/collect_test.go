@@ -69,8 +69,12 @@ func TestCollecting(t *testing.T) {
 	if s, err := model.ReadSettings(filepath.Join(p.dir, "collector", settingsFile)); err != nil || s.Version != 2 {
 		t.Errorf("the copy of the settings: %v, %v", s, err)
 	}
+	checkCapture(t, filepath.Join(p.dir, "capture", "r02.pcap"))
+}
 
-	r, err := readFile(filepath.Join(p.dir, "capture", "r02.pcap"))
+func checkCapture(t *testing.T, file string) {
+	t.Helper()
+	r, err := readFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +82,7 @@ func TestCollecting(t *testing.T) {
 		t.Errorf("the capture: %+v", r)
 	}
 	text := new(strings.Builder)
-	if err := readCapture([]string{filepath.Join(p.dir, "capture", "r02.pcap")}, text); err != nil || !strings.HasPrefix(text.String(), "flows=1000 packets=2000 bytes=1000000 ") ||
+	if err := readCapture([]string{file}, text); err != nil || !strings.HasPrefix(text.String(), "flows=1000 packets=2000 bytes=1000000 ") ||
 		!strings.Contains(text.String(), "IPV4_SRC_ADDR") {
 		t.Errorf("%v\n%s", err, text)
 	}

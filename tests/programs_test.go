@@ -2,6 +2,7 @@
 package tests
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,6 +40,11 @@ func stopCleanly(t *testing.T, program string) {
 		t.Fatal(err)
 	}
 	defer ready.Close()
+	// Ports and folders of its own: the usual ones are for a server.
+	options := fmt.Sprintf("[collector]\nlisten = [\"127.0.0.1:0\"]\ndirectory = %q\n[settings]\ndirectory = %q\n[spool]\ndirectory = %q\n", filepath.Join(dir, "collector"), dir, filepath.Join(dir, "spool"))
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(options), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.CommandContext(t.Context(), program, "-config", dir)
 	cmd.Env = append(os.Environ(), "NOTIFY_SOCKET="+socket)
 	cmd.Stderr = os.Stderr
