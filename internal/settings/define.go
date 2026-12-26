@@ -120,6 +120,9 @@ func (s *Store) groups() *Set[apitypes.GroupInput, apitypes.Group] {
 		// A new group comes last. So it never takes traffic from Enterprise or Internet in a chart with one group for each conversation.
 		asked: map[string]string{"list_order": "SELECT coalesce(max(list_order), 0) + 1 FROM traffic_group"},
 		removes: func(_ context.Context, _ *Tx, _ int64, old *apitypes.Group) error {
+			if old.Rest {
+				return errRest
+			}
 			if old.Builtin {
 				return apitypes.NotPossible("The group "+old.Name+" comes with flo and cannot be deleted.", "Disable it instead.")
 			}

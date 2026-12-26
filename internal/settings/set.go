@@ -198,7 +198,7 @@ func (t *Set[In, Out]) conditions(v model.Viewer, f Filter) (string, pgx.NamedAr
 func plainSearch(text string) error {
 	var m mistakes
 	if !plain(text) {
-		m.add("find", "holds a control character")
+		m.add("find", badCharacter)
 	}
 	return m.problem()
 }

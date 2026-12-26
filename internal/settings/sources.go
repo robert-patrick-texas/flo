@@ -60,6 +60,9 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				m.add("kind", "cannot change: add another source")
 			}
 			m.link("address", in.Address, true)
+			if old != nil && old.HasSecret && in.Secret == "" && in.Address != old.Address {
+				m.add("secret", "is missing: the stored one was for the old address, and flo sends it to no other")
+			}
 			return m.problem()
 		},
 		columns: func(in *apitypes.SourceInput) map[string]any {

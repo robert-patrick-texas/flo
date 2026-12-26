@@ -78,8 +78,8 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 // searchKey is the key of the job that searches for the range x.
 const searchKey = "concat_ws(' ', x.id, x.prefix)"
 
-// private holds the addresses that are never on the Internet.
-var private = prefixes([]string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"})
+// private holds the addresses that are nobody's on the Internet: the same as ranges.Private, for a range that may be larger.
+var private = prefixes([]string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "198.18.0.0/15", "fc00::/7"})
 
 // enterprise says why a range belongs to the enterprise, or "".
 func enterprise(now *model.Settings, p netip.Prefix) string {
@@ -103,6 +103,8 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 			m.text("name", &in.Name, 1)
 			m.address("public_address", &in.PublicAddress)
 			m.address("server_address", &in.ServerAddress)
+			m.moment("from", in.From)
+			m.moment("to", in.To)
 			if in.From.IsZero() {
 				if in.From = time.Now().UTC().Truncate(time.Microsecond); old != nil {
 					in.From = old.From

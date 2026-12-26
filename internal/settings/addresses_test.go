@@ -284,3 +284,26 @@ func TestDirectory(t *testing.T) {
 		t.Errorf("the rows are %+v", rows)
 	}
 }
+
+// A conflict about an address tag has the name that internal/ranges gives it.
+func TestTheOtherTagIsTaken(t *testing.T) {
+	b := newBench(t)
+	b.source("infoblox", "Infoblox")
+	b.entry(apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Tags: map[string]string{"owner": "facilities", "floor": "2"}})
+	b.outside("Infoblox", "198.18.1.0/24", "")
+	_, err := b.Change(b.ctx, audit.System, false, func(ctx context.Context, tx *Tx) error {
+		tx.Publish()
+		_, err := tx.Exec(ctx, `UPDATE range_entry SET tags = '{"owner": "it"}' WHERE site = ''`)
+		return err
+	})
+	must(t, err)
+	page, err := b.Conflicts.List(b.ctx, b.admin, Filter{Find: "owner"})
+	must(t, err)
+	if len(page.Items) != 1 {
+		t.Fatalf("the conflicts are %+v", page.Items)
+	}
+	must(t, b.Settle(b.ctx, b.admin, page.Items[0].Id, "loser"))
+	if r := rangeOf(b.published(), "198.18.1.0/24"); r.Tags["owner"] != "it" || r.Tags["floor"] != "2" || b.count("SELECT count(*) FROM conflict WHERE field LIKE 'tag%'") != 0 {
+		t.Errorf("the range is %+v", r)
+	}
+}

@@ -74,7 +74,9 @@ func TestGroups(t *testing.T) {
 		b.wants(err, "not_possible")
 	}
 	b.wants(b.Groups.Delete(b.ctx, b.admin, id("enterprise"), 1), "in_use")
-	b.wants(b.Groups.Delete(b.ctx, b.admin, id("internet"), 1), "not_possible")
+	if err := b.Groups.Delete(b.ctx, b.admin, id("internet"), 1); err == nil || strings.Contains(err.Error(), "Disable") {
+		t.Errorf("a calculated group cannot be disabled, and the answer is %v", err)
+	}
 	in.Includes = apitypes.GroupMembers{Classes: []string{"watched"}, Sites: []int64{999}}
 	_, _, err = b.Groups.Create(b.ctx, b.operator, in, false)
 	b.wants(err, "invalid")

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/contract"
@@ -61,7 +62,7 @@ func (m *mistakes) within(in any) error {
 				m.add(name, "has %d characters: %d at most", n, *b.MaxLength)
 			}
 			if !plain(f.String()) {
-				m.add(name, "holds a control character")
+				m.add(name, badCharacter)
 			}
 		case reflect.Int64:
 			if n := f.Int(); b.Minimum != nil && b.Maximum != nil && (n < *b.Minimum || n > *b.Maximum) {
@@ -72,7 +73,10 @@ func (m *mistakes) within(in any) error {
 	return m.problem()
 }
 
-// plain says that a text is one that people type and PostgreSQL stores.
+// plain says that a text is one that people type and read, and PostgreSQL stores. The characters of the class Cf are not
+// seen, or turn the direction of the text: with them, two names can look the same.
 func plain(s string) bool {
-	return utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' && r != '\n' && r != '\t' || r == 0x7f })
+	return utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' || unicode.Is(unicode.Cf, r) })
 }
+
+const badCharacter = "holds a control character, or one that nobody sees"
