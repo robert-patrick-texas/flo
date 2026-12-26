@@ -95,7 +95,7 @@ This is an inference. A router that is not exporting looks the same as a success
 
 ### Rules for watched and threat ranges
 
-- **Restrict the list.** The label itself can reveal an investigation. Only admins see or edit watched and threat ranges, and every view is logged. A separate role for this can come later (P-10).
+- **Restrict the list.** The label itself can reveal an investigation. Admins and operators see watched and threat ranges, and only admins change them (D-26). Read-only accounts do not see them. Every view is logged.
 - **Search backward.** Adding a range searches stored flows for earlier contact.
 - **Give entries an owner, a reason and an expiry date.** Old threat addresses get reassigned to innocent users.
 - **Consider longer retention.** Flows touching threat or watched ranges are a small share, so they can outlive the 10 to 30 day limit. Settle this with the organization’s legal and records staff first.

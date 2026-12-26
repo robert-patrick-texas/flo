@@ -29,8 +29,9 @@ What was decided about flo, and when. The open questions come last.
 | D-21 | **The plan's sizes are 500 routers, 250 sites and 25 people at once.** They are figures to build and test for, not measured needs. Early versions run with fewer. | 2026-12-26 |
 | D-22 | **Organizations come from a CSV import, and admins can also enter them in the web interface.** ([data model](design/data-model.md#organizations)) | 2026-12-26 |
 | D-23 | **The first release is a pilot:** collector, command line and web interface on one server, used in a real network early. What it teaches shapes the next versions. ([pilot](PILOT.md)) | 2026-12-26 |
-| D-25 | **The pilot goes wide.** It has as much of the core functionality as possible, and not the least that works. Reviews by several reviewers run at every stage, and their fixes are part of the result. | 2026-12-26 |
 | D-24 | **flo follows vakr's approach in most things,** beyond the features of D-16. | 2026-12-26 |
+| D-25 | **The pilot goes wide.** It has as much of the core functionality as possible, and not the least that works. Reviews by several reviewers run at every stage, and their fixes are part of the result. | 2026-12-26 |
+| D-26 | **Admins and operators see watched and threat ranges,** and the alerts about them. Read-only accounts do not. Only admins change the ranges. | 2026-12-26 |
 
 ## Proposed
 
@@ -47,7 +48,7 @@ The pilot is planned on these. They need the maintainer's yes before they count 
 | P-07 | **Filters by group, label and organization read a summary by address range.** The other summaries hold no addresses. ([data model](design/data-model.md#summaries)) |
 | P-08 | **Generated test networks use `198.18.0.0/15` and `2001:db8::/32`.** The three IPv4 documentation ranges hold 768 addresses, too few for 100 sites. `198.18.0.0/15` is [reserved for tests](https://www.rfc-editor.org/rfc/rfc2544.html). |
 | P-09 | **Host names come from reverse DNS, for enterprise addresses only.** A lookup of an outside address could tell its owner that someone is looking. |
-| P-10 | **The pilot has the three roles of D-11 and no other limits.** There is no named role, no account limited to one site, and no team. Only admins see watched and threat ranges. |
+| P-10 | **The pilot has the three roles, with the rights of D-11, D-22 and D-26, and no other limits.** There is no named role, no account limited to one site, and no team. |
 
 O-02, how flo is deployed, is answered by D-16 to D-19.
 

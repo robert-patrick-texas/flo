@@ -43,12 +43,12 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Dashboards** | Built-in ones and templates. Make, copy, change, arrange, share, go back to an earlier version, import and export. Wall displays that turn pages by themselves | Everyone sees; operators and admins make |
 | **Insight: Internet and cloud** | Providers and AS numbers, each cloud's share by site, circuits to the Internet, and the outside view beside the inside one | Everyone |
 | **Insight: Relationships** | Site matrix, group to group, a graph that opens one host at a time | Everyone |
-| **Insight: Security** | Contacts with threat and watched ranges and whether the block worked; hosts that contact many others; new destinations; rare ports; hour by weekday | Everyone; threat and watched ranges only admins |
+| **Insight: Security** | Contacts with threat and watched ranges and whether the block worked; hosts that contact many others; new destinations; rare ports; hour by weekday | Everyone; threat and watched ranges only admins and operators |
 | **Insight: Capacity** | Each circuit against its rate: 95th percentile, business hours, time spent full, growth, and when it will be full, with the assumptions | Everyone |
 | **Insight: Path** | The routers that carried a conversation or a site pair, each way, with the traffic seen at each | Everyone |
 | **Host, server, application, router, interface, site** | One page for each kind, opened from any name: what it is, who it talks to, what depends on it, what changed | Everyone |
 | **Investigations** | Pinned charts with notes and a ticket number, that reopen just as they were | Everyone sees; operators and admins make |
-| **Alerts**, from the bell | What is wrong now, what was, and the rules | Everyone sees; operators and admins change rules. **Alerts about threat and watched ranges: only admins,** in the web, the command line and the API |
+| **Alerts**, from the bell | What is wrong now, what was, and the rules | Everyone sees; operators and admins change rules. **Alerts about threat and watched ranges: only admins and operators,** in the web, the command line and the API |
 | **Definitions: Labels** | Look up an address; ranges of each label | Everyone looks; operators and admins change |
 | **Definitions: Groups** | What each group includes and leaves out, with its share now | The same |
 | **Definitions: Applications** | Categories in order, their rules, provider lists | The same |
