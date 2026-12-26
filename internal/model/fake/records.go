@@ -13,20 +13,26 @@ import (
 
 // Flows gives up to 300 made-up records, in pages.
 func (q Querier) Flows(ctx context.Context, v model.Viewer, in model.FlowQuery) (*model.FlowPage, error) {
-	if err := q.check(ctx, v, model.Question{View: apitypes.QueryView(in.View), Terms: in.Selection, Whole: true}, in.Search); err != nil {
-		return nil, err
-	}
-	info, err := q.info(in.Time, q.Clock.Now())
+	info, err := q.listing(ctx, v, apitypes.QueryView(in.View), in.Selection, in.Search, in.Time)
 	if err != nil {
 		return nil, err
 	}
-	info.Resolution = apitypes.InfoResolutionRecords
 	from, to, next := page(in.Cursor, int(in.Limit), 100, 300)
 	p := &model.FlowPage{Info: info, Next: next}
 	for i := from; i < to; i++ {
 		p.Items = append(p.Items, q.flow(i, info.To.Add(-time.Duration(i+1)*time.Second)))
 	}
 	return p, nil
+}
+
+// listing holds the question of a list against the rules, and gives the info of its answer.
+func (q Querier) listing(ctx context.Context, v model.Viewer, view apitypes.QueryView, terms []model.Term, search string, t model.TimeRange) (model.Info, error) {
+	if err := q.check(ctx, v, model.Question{View: view, Terms: terms, Whole: true}, search); err != nil {
+		return model.Info{}, err
+	}
+	info, err := q.info(t, q.Clock.Now())
+	info.Resolution = apitypes.InfoResolutionRecords
+	return info, err
 }
 
 // page reads a cursor that is only a number.
@@ -65,14 +71,10 @@ func (q Querier) flow(i int, end time.Time) apitypes.FlowRecord {
 
 // Conversations gives up to 120 made-up conversations. Every ninth shows one direction only.
 func (q Querier) Conversations(ctx context.Context, v model.Viewer, in model.ConversationQuery) (*model.ConversationPage, error) {
-	if err := q.check(ctx, v, model.Question{View: apitypes.QueryView(in.View), Terms: in.Selection, Whole: true}, in.Search); err != nil {
-		return nil, err
-	}
-	info, err := q.info(in.Time, q.Clock.Now())
+	info, err := q.listing(ctx, v, apitypes.QueryView(in.View), in.Selection, in.Search, in.Time)
 	if err != nil {
 		return nil, err
 	}
-	info.Resolution = apitypes.InfoResolutionRecords
 	from, to, next := page(in.Cursor, int(in.Limit), 50, 120)
 	p := &model.ConversationPage{Info: info, Next: next, OneWay: 13}
 	for i := from; i < to; i++ {

@@ -1,13 +1,13 @@
 package mockapi
 
 import (
+	"context"
 	"net/http"
 	"net/netip"
 	"strconv"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
 // own gives the routes whose answer depends on the question. They come from the stand-in of the query
@@ -18,47 +18,11 @@ func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 	viewer := model.Viewer{Key: "account:100", Account: 100, Name: "Example " + string(s.role), Role: s.role}
 	switch operation {
 	case "query":
-		return func(r *http.Request) (any, error) {
-			in, err := read[model.Query](r)
-			if err != nil {
-				return nil, err
-			}
-			a, err := q.Query(r.Context(), viewer, in)
-			if err == nil && s.state == "empty" {
-				empty(a)
-			}
-			return a, err
-		}
+		return asked(s, viewer, q.Query, empty)
 	case "listFlows":
-		return func(r *http.Request) (any, error) {
-			in, err := read[model.FlowQuery](r)
-			if err != nil {
-				return nil, err
-			}
-			p, err := q.Flows(r.Context(), viewer, in)
-			if err == nil && s.state == "empty" {
-				p.Items, p.Next = nil, ""
-			}
-			return p, err
-		}
+		return asked(s, viewer, q.Flows, func(p *model.FlowPage) { p.Items, p.Next = nil, "" })
 	case "listConversations":
-		return func(r *http.Request) (any, error) {
-			in, err := read[model.ConversationQuery](r)
-			if err != nil {
-				return nil, err
-			}
-			p, err := q.Conversations(r.Context(), viewer, in)
-			if err == nil && s.state == "empty" {
-				p.Items, p.Next, p.OneWay = nil, "", 0
-			}
-			return p, err
-		}
-	}
-	return m.small(operation, q, viewer, s)
-}
-
-func (m *mock) small(operation string, q fake.Querier, viewer model.Viewer, s scene) func(*http.Request) (any, error) {
-	switch operation {
+		return asked(s, viewer, q.Conversations, func(p *model.ConversationPage) { p.Items, p.Next, p.OneWay = nil, "", 0 })
 	case "getMe", "signIn", "signInDisplay":
 		return func(*http.Request) (any, error) {
 			return s.me(), nil
@@ -89,6 +53,21 @@ func (m *mock) small(operation string, q fake.Querier, viewer model.Viewer, s sc
 		}
 	}
 	return nil
+}
+
+// asked reads a question and answers it. empty takes the rows out, for a scene without any.
+func asked[In, Out any](s scene, v model.Viewer, ask func(context.Context, model.Viewer, In) (*Out, error), empty func(*Out)) func(*http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		in, err := read[In](r)
+		if err != nil {
+			return nil, err
+		}
+		out, err := ask(r.Context(), v, in)
+		if err == nil && s.state == "empty" {
+			empty(out)
+		}
+		return out, err
+	}
 }
 
 func read[T any](r *http.Request) (T, error) {
