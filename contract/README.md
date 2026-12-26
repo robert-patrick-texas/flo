@@ -24,7 +24,8 @@ What the parts of flo agree on, so that each part can be built by itself.
 - **A body has 1 MB at most,** unless `x-limits` says another size.
 - **`x-limits`** says what else is limited beside the sizes in the schemas. A name such as `query.timeout` is an option. The API checks requests against the
   document itself, so a `maxLength` here is a limit there.
-- **Every error is a `Problem`:** a fixed `code` for programs, what happened, and what to do next.
+- **Every error is a `Problem`:** a fixed `code` for programs, what happened, and what to do next. `apitypes.NotFound`, `Invalid`,
+  `NotPossible` and the others in `internal/apitypes/problem.go` make the usual ones.
 - **A list** has `items`, `total`, and `next` when there is another page.
 - **A change names the `revision` that it began with.** 409 means that someone was faster.
 - **`dry_run=true`** saves nothing and answers 202 with the `Effect`.
@@ -50,10 +51,11 @@ An area belongs to the part of flo that serves it. That part may add to its file
 - In ClickHouse, write `IF NOT EXISTS`: a file that stopped half way runs again from its start.
 - A release only adds columns and tables to ClickHouse. The release before must still read them.
 - In PostgreSQL, text that is sorted or compared has `COLLATE "C"`.
+- A row that PostgreSQL gives as JSON is read with `internal/pgjson`: it turns each time into UTC.
 
 ## Stand-ins for tests
 
-- `internal/model/fake` has one for each interface, and a made-up network of 105 sites.
+- `internal/model/fake` has one for each interface that a test needs, and a made-up network of 105 sites.
 - `internal/mockapi` answers every route. `make mock` serves it on 127.0.0.1:8480 for the web pages. The cookie
   `flo_mock` or the header `X-Flo-Mock` sets the scene: `role=operator`, `state=empty`, `partial`, `failed`,
   `refused`, `slow` or `signed-out`, and `only=query` for one route.

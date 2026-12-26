@@ -12,7 +12,6 @@ var (
 	_ model.HealthSink     = (*Sink)(nil)
 	_ model.CounterSink    = (*Sink)(nil)
 	_ model.SettingsSource = Settings{}
-	_ model.ExplainRange   = ExplainRange
 	_ model.Directory      = Directory{}
 	_ model.Importer       = Importer{}
 	_ model.Querier        = Querier{}

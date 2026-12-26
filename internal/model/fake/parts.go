@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -68,17 +67,6 @@ func (s *Sink) Counters() []model.InterfaceCounters {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]model.InterfaceCounters(nil), s.counters...)
-}
-
-// ExplainRange says that the first row won with its site.
-func ExplainRange(rows []model.SourceRange, _ *model.Settings, _ netip.Addr) []apitypes.Fact {
-	var facts []apitypes.Fact
-	for i, r := range rows {
-		if r.Site != nil {
-			facts = append(facts, apitypes.Fact{Field: "site", Value: *r.Site, Prefix: r.Prefix.String(), Source: r.Source, Won: i == 0, Why: "The first row"})
-		}
-	}
-	return facts
 }
 
 // Directory answers from its maps.

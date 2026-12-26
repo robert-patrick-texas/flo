@@ -8,8 +8,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// MergeRanges ranks what the sources say, as model.MergeRanges describes. It has no clock: the caller leaves out the rows
-// that have expired.
+// MergeRanges ranks what the sources say (docs/design/addresses.md). It gives one Range for each prefix, with codes already
+// turned into numbers by names, and the values that lost. It has no clock: the caller leaves out the rows that have expired.
 //
 // A label, a group or a rule that names a prefix needs a range of its own there: give a row with only the prefix.
 // It says nothing, so it changes no fact. A source that lists the networks of the enterprise says so with a

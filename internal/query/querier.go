@@ -41,7 +41,6 @@ type Options struct {
 	Pool      *chpool.Pool
 	Settings  model.SettingsSource
 	Directory model.Directory
-	Explain   model.ExplainRange
 	Clock     model.Clock
 	Limits    func() Limits
 	Zone      func() *time.Location

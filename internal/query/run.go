@@ -35,17 +35,13 @@ func (j *job) run(ctx context.Context) error {
 			return err
 		}
 	}
-	total, err := j.total(ctx, all)
+	total, whole, err := j.total(ctx, all)
 	if err != nil {
 		return err
 	}
 	cut := amount{}
 	for _, g := range rows {
 		cut.add(g.amount)
-	}
-	whole := total
-	if j.qu.has("tag") {
-		whole = all.amount // a flow with two tags is in two rows
 	}
 	rest := whole.less(cut)
 	j.a.Total = j.row(total, []apitypes.Key{})
@@ -97,12 +93,17 @@ func (j *job) ranking(ctx context.Context) ([]group, totals, error) {
 	return out, all, nil
 }
 
-// total is what the rows and the rest add up to. Where rows can overlap, or leave out flows, it is asked by itself.
-func (j *job) total(ctx context.Context, all totals) (amount, error) {
+// total gives the total, and the whole: what the rows and the rest add up to. Where rows can overlap, or leave out flows, the
+// total is asked by itself.
+func (j *job) total(ctx context.Context, all totals) (total, whole amount, err error) {
 	if len(j.qu.by) > 0 && !j.apart() {
-		return all.amount, nil
+		return all.amount, all.amount, nil
 	}
-	return j.q.one(ctx, j.alone, j.alonePeriods, j.column)
+	total, err = j.q.one(ctx, j.alone, j.alonePeriods, j.column)
+	if j.qu.has("tag") {
+		return total, all.amount, err // a flow with two tags is in two rows
+	}
+	return total, total, err
 }
 
 // lines adds the points of a series, or the small line of each row.
@@ -140,13 +141,11 @@ func (j *job) lines(ctx context.Context, rows []group) error {
 	j.a.Total.PointsIn, j.a.Total.PointsOut = j.both(all[""])
 	j.peak()
 	if len(rows) > 0 && !j.qu.hosts && !j.qu.has("tag") {
-		j.a.Rest.Row.PointsIn, j.a.Rest.Row.PointsOut = j.left(j.a.Total.PointsIn, in1), j.left(j.a.Total.PointsOut, out1)
+		j.a.Rest.Row.PointsIn = j.left(j.a.Total.PointsIn, func(r model.Row) []*float64 { return r.PointsIn })
+		j.a.Rest.Row.PointsOut = j.left(j.a.Total.PointsOut, func(r model.Row) []*float64 { return r.PointsOut })
 	}
 	return nil
 }
-
-func in1(r model.Row) []*float64  { return r.PointsIn }
-func out1(r model.Row) []*float64 { return r.PointsOut }
 
 // left takes the points of the rows from those of the total.
 func (j *job) left(total []*float64, of func(model.Row) []*float64) []*float64 {
@@ -276,15 +275,11 @@ func (j *job) cross(ctx context.Context) error {
 		return apitypes.NotPossible("The matrix would have too many cells.", "Lower the limit, or leave out a column.")
 	}
 	slices.SortStableFunc(rows, func(a, b group) int { return cmp.Compare(b.in+b.out, a.in+a.out) })
-	total, err := j.total(ctx, all)
+	total, whole, err := j.total(ctx, all)
 	if err != nil {
 		return err
 	}
 	j.a.Total = j.row(total, []apitypes.Key{})
-	whole := total
-	if j.qu.has("tag") {
-		whole = all.amount
-	}
 	j.a.Rest = apitypes.Rest{Row: j.row(whole.less(all.amount), []apitypes.Key{})}
 	for i, keys := range j.q.keysOf(ctx, j.qu.ix, j.qu.by, rows) {
 		j.a.Rows = append(j.a.Rows, j.row(rows[i].amount, keys))

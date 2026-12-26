@@ -78,11 +78,6 @@ type SourceRange struct {
 	Expires      time.Time
 }
 
-// MergeRanges ranks what the sources say (docs/design/addresses.md). It gives one Range for each prefix,
-// with codes already turned into numbers by names, and the values that lost. It does not set Number and
-// Since: publishing does, and ranges.Finish then sets Parent and Label. Package ranges.
-type MergeRanges func(rows []SourceRange, names *Settings) ([]Range, []RangeConflict, error)
-
 // RangeConflict is a value that a higher source replaced by another one for the same prefix.
 type RangeConflict struct {
 	Prefix              netip.Prefix
@@ -91,12 +86,6 @@ type RangeConflict struct {
 	Loser, LoserValue   string
 	Masked              bool // only an admin may see LoserValue
 }
-
-// ExplainRange says for one address which source gave each fact, and which ones lost, by the rules of
-// MergeRanges. rows are those whose prefix holds the address, and names the settings: a site that flo does not have
-// never wins. The caller first passes the rows through ranges.Unmasked for everyone but an admin, and through
-// ranges.Unwatched for a read-only account. Package ranges: Explain.
-type ExplainRange func(rows []SourceRange, names *Settings, address netip.Addr) []apitypes.Fact
 
 // Directory looks up what the settings database knows and the settings file does not hold. The query layer
 // uses it for names. Package settings. A name that is not known is missing from the map, and is no error.

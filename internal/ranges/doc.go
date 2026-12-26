@@ -6,13 +6,6 @@ package ranges
 import (
 	"net/netip"
 	"slices"
-
-	"github.com/robert-patrick-texas/flo/internal/model"
-)
-
-var (
-	_ model.MergeRanges  = MergeRanges
-	_ model.ExplainRange = Explain
 )
 
 // Address space that is nobody's on the Internet. An enterprise uses it without telling anyone.

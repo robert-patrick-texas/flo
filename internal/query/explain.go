@@ -72,7 +72,7 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, role model.AccountR
 	hosts, _ := q.names(ctx, []netip.Addr{a}, nil)
 	out.Name = hosts[a]
 	rows, err := q.o.Directory.Covering(ctx, a)
-	if err != nil || q.o.Explain == nil {
+	if err != nil {
 		return err
 	}
 	if role != model.Admin {
@@ -81,8 +81,7 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, role model.AccountR
 	if !role.Allows(model.Operator) {
 		rows = ranges.Unwatched(rows)
 	}
-	facts := q.o.Explain(rows, q.current().s, a)
-	out.Facts = append(out.Facts, facts[:min(len(facts), 100)]...)
+	out.Facts = append(out.Facts, ranges.Explain(rows, q.current().s, a)...)
 	return nil
 }
 

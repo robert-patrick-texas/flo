@@ -14,8 +14,8 @@ import (
 // maxFacts is what the API lets an answer hold (AddressExplained.facts).
 const maxFacts = 100
 
-// Explain says which source gave each fact of an address, by the rules of MergeRanges. What decided comes first, then
-// what lost. Values are the codes that the sources sent. What an overruling row masks is for admins only: for
+// Explain says which source gave each fact of an address, by the rules of MergeRanges. names are the settings: a site that
+// flo does not have never wins. What decided comes first, then what lost. Values are the codes that the sources sent. What an overruling row masks is for admins only: for
 // anyone else, give it Unmasked(rows), and for a read-only account Unwatched of that.
 func Explain(rows []model.SourceRange, names *model.Settings, address netip.Addr) []apitypes.Fact {
 	return knownNames(names).explain(rows, address)
