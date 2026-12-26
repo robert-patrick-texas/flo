@@ -62,6 +62,13 @@ func TestTheFormsOfAFile(t *testing.T) {
 	}
 }
 
+// The sum of an IPv4 head with its own checksum is 0.
+func TestTheHeadOfIPv4(t *testing.T) {
+	if head := ip(v4)[:20]; checksum(head) != 0 || head[10]|head[11] == 0 {
+		t.Errorf("% x", head)
+	}
+}
+
 func TestWhatAFileLeavesOut(t *testing.T) {
 	piece, tcp := ip(v4), ip(v4)
 	piece[6], tcp[9] = 0x20, 6

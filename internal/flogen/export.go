@@ -3,6 +3,7 @@ package flogen
 import (
 	"math/rand/v2"
 
+	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -157,7 +158,7 @@ func (x *exporter) flush(sec int64, s *stream, f int) error {
 		return nil
 	}
 	n, amount, counted := s.count[f], s.amount[f], s.counted[f]
-	data := append(make([]byte, headerSize(x.r.format), payload), set(uint16(setFlow4+f), s.body[f])...)
+	data := append(make([]byte, headerSize(x.r.format), payload), wire.Set(uint16(setFlow4+f), s.body[f])...)
 	s.body[f], s.count[f], s.amount[f], s.counted[f] = s.body[f][:0], 0, model.Amount{}, model.Amount{}
 	p := x.packet(sec, s, data, n, n)
 	s.flowPackets++

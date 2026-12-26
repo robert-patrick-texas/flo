@@ -3,17 +3,13 @@ package flogen
 import (
 	"encoding/binary"
 	"net/netip"
+
+	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 )
 
 // Packets of NetFlow v9 (RFC 3954) and IPFIX (RFC 7011), made by hand.
 
 var be = binary.BigEndian
-
-// field is one field of a template. A length of 65535 is variable, in IPFIX only.
-type field struct {
-	id, length uint16
-	vendor     uint32
-}
 
 const (
 	setFlow4      = 256
@@ -22,29 +18,29 @@ const (
 	setSampling   = 259
 
 	exampleVendor = 32473 // the number for examples: RFC 5612
-	variable      = 65535
+	variable      = 65535 // the length of a field that says its own, in IPFIX only
 )
 
 // flowFields gives the fields of a flow template. changed is the form after someone changed the router. vendor adds one
 // field that nobody knows and one of variable length.
-func flowFields(format uint16, family int, changed, vendor bool) []field {
+func flowFields(format uint16, family int, changed, vendor bool) []wire.Field {
 	src, dst, next, size := uint16(8), uint16(12), uint16(15), uint16(4)
 	if family == 1 {
 		src, dst, next, size = 27, 28, 62, 16
 	}
-	f := []field{{id: src, length: size}, {id: dst, length: size}, {id: 7, length: 2}, {id: 11, length: 2}, {id: 4, length: 1}, {id: 5, length: 1}, {id: 6, length: 1}}
+	f := []wire.Field{{ID: src, Length: size}, {ID: dst, Length: size}, {ID: 7, Length: 2}, {ID: 11, Length: 2}, {ID: 4, Length: 1}, {ID: 5, Length: 1}, {ID: 6, Length: 1}}
 	if changed {
-		f = append(f, field{id: 60, length: 1})
+		f = append(f, wire.Field{ID: 60, Length: 1})
 	}
-	f = append(f, field{id: 10, length: 4}, field{id: 14, length: 4}, field{id: next, length: size}, field{id: 1, length: 8}, field{id: 2, length: 8})
+	f = append(f, wire.Field{ID: 10, Length: 4}, wire.Field{ID: 14, Length: 4}, wire.Field{ID: next, Length: size}, wire.Field{ID: 1, Length: 8}, wire.Field{ID: 2, Length: 8})
 	if format == 9 {
-		f = append(f, field{id: 22, length: 4}, field{id: 21, length: 4})
+		f = append(f, wire.Field{ID: 22, Length: 4}, wire.Field{ID: 21, Length: 4})
 	} else {
-		f = append(f, field{id: 152, length: 8}, field{id: 153, length: 8})
+		f = append(f, wire.Field{ID: 152, Length: 8}, wire.Field{ID: 153, Length: 8})
 	}
-	f = append(f, field{id: 61, length: 1}, field{id: 234, length: 4}, field{id: 16, length: 4}, field{id: 17, length: 4})
+	f = append(f, wire.Field{ID: 61, Length: 1}, wire.Field{ID: 234, Length: 4}, wire.Field{ID: 16, Length: 4}, wire.Field{ID: 17, Length: 4})
 	if vendor {
-		f = append(f, field{id: 1001, length: 4, vendor: exampleVendor}, field{id: 1002, length: variable, vendor: exampleVendor})
+		f = append(f, wire.Field{ID: 1001, Length: 4, Vendor: exampleVendor}, wire.Field{ID: 1002, Length: variable, Vendor: exampleVendor})
 	}
 	return f
 }
@@ -86,54 +82,25 @@ func (r *record) put(b []byte, format uint16, boot int64, changed, vendor bool) 
 	return b
 }
 
-func putFields(b []byte, fields []field) []byte {
-	for _, f := range fields {
-		id := f.id
-		if f.vendor != 0 {
-			id |= 0x8000
-		}
-		b = be.AppendUint16(be.AppendUint16(b, id), f.length)
-		if f.vendor != 0 {
-			b = be.AppendUint32(b, f.vendor)
-		}
-	}
-	return b
-}
-
-// set puts a header before a body, and fills it up to 4 bytes.
-func set(id uint16, body []byte) []byte {
-	for len(body)%4 != 0 {
-		body = append(body, 0)
-	}
-	return append(be.AppendUint16(be.AppendUint16(nil, id), uint16(4+len(body))), body...)
-}
-
 func templateSet(format uint16, changed, vendor bool) []byte {
 	var body []byte
 	for family, id := range []uint16{setFlow4, setFlow6} {
-		f := flowFields(format, family, changed, vendor && format == 10)
-		body = putFields(be.AppendUint16(be.AppendUint16(body, id), uint16(len(f))), f)
+		body = append(body, wire.Template(id, flowFields(format, family, changed, vendor && format == 10)...)...)
 	}
 	if format == 9 {
-		return set(0, body)
+		return wire.Set(0, body)
 	}
-	return set(2, body)
+	return wire.Set(2, body)
 }
 
 // optionTemplates describe the two tables that a router sends beside its flows: interface names, and sampling.
 func optionTemplates(format uint16) []byte {
 	if format == 9 {
-		body := be.AppendUint16(be.AppendUint16(be.AppendUint16(nil, setInterfaces), 4), 8)
-		body = putFields(body, []field{{id: 2, length: 4}, {id: 82, length: 32}, {id: 83, length: 64}}) // scope: interface
-		body = be.AppendUint16(be.AppendUint16(be.AppendUint16(body, setSampling), 4), 12)
-		body = putFields(body, []field{{id: 1, length: 4}, {id: 48, length: 1}, {id: 49, length: 1}, {id: 50, length: 4}}) // scope: system
-		return set(1, body)
+		names := wire.OptionsV9(setInterfaces, []wire.Field{{ID: 2, Length: 4}}, []wire.Field{{ID: 82, Length: 32}, {ID: 83, Length: 64}})                                               // scope: interface
+		return wire.Set(1, append(names, wire.OptionsV9(setSampling, []wire.Field{{ID: 1, Length: 4}}, []wire.Field{{ID: 48, Length: 1}, {ID: 49, Length: 1}, {ID: 50, Length: 4}})...)) // scope: system
 	}
-	body := be.AppendUint16(be.AppendUint16(be.AppendUint16(nil, setInterfaces), 3), 1)
-	body = putFields(body, []field{{id: 10, length: 4}, {id: 82, length: variable}, {id: 83, length: variable}})
-	body = be.AppendUint16(be.AppendUint16(be.AppendUint16(body, setSampling), 4), 1)
-	body = putFields(body, []field{{id: 149, length: 4}, {id: 304, length: 2}, {id: 305, length: 4}, {id: 306, length: 4}})
-	return set(3, body)
+	names := wire.OptionsIPFIX(setInterfaces, []wire.Field{{ID: 10, Length: 4}}, []wire.Field{{ID: 82, Length: variable}, {ID: 83, Length: variable}})
+	return wire.Set(3, append(names, wire.OptionsIPFIX(setSampling, []wire.Field{{ID: 149, Length: 4}}, []wire.Field{{ID: 304, Length: 2}, {ID: 305, Length: 4}, {ID: 306, Length: 4}})...))
 }
 
 // optionData gives both tables. records counts their rows.
@@ -154,7 +121,7 @@ func optionData(r *Router, format uint16, domain, renumber, sampling uint32) (b 
 	} else {
 		rate = be.AppendUint32(be.AppendUint32(be.AppendUint16(rate, 1), 1), sampling-1) // one packet, then a gap
 	}
-	return append(set(setInterfaces, names), set(setSampling, rate)...), len(r.list) + 1
+	return append(wire.Set(setInterfaces, names), wire.Set(setSampling, rate)...), len(r.list) + 1
 }
 
 func fixed(s string, n int) []byte {

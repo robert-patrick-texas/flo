@@ -1,4 +1,4 @@
-// Package wire makes packets of NetFlow v9 and IPFIX by hand, for tests. It shares no code with the reader, so that a
+// Package wire makes packets of NetFlow v9 (RFC 3954) and IPFIX (RFC 7011) by hand, for tests and for flogen. It shares no code with the reader, so that a
 // mistake in one does not hide the same mistake in the other.
 package wire
 

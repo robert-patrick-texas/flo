@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -15,7 +16,7 @@ type reader struct {
 	t         *testing.T
 	s         *model.Settings
 	routers   map[netip.Addr]*model.Router
-	templates map[string][]field
+	templates map[string][]wire.Field
 	waiting   []Packet // their template has not come
 	last      map[string][]byte
 	next      map[string]uint32 // sequence
@@ -42,7 +43,7 @@ func (r *reader) most(router, what string, value int64) {
 }
 
 func newReader(t *testing.T, s *model.Settings, flows func(*model.Router, int64, map[uint16][]byte)) *reader {
-	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]field{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}}
+	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}}
 	for i := range s.Routers {
 		r.routers[s.Routers[i].Address] = &s.Routers[i]
 	}
@@ -162,13 +163,13 @@ func (r *reader) learn(router, key string, b []byte) (n int) {
 	for len(b) >= 4 && be.Uint16(b) != 0 {
 		id, count := be.Uint16(b), int(be.Uint16(b[2:]))
 		b = b[4:]
-		var fields []field
+		var fields []wire.Field
 		for range count {
-			f := field{id: be.Uint16(b), length: be.Uint16(b[2:])}
+			f := wire.Field{ID: be.Uint16(b), Length: be.Uint16(b[2:])}
 			b = b[4:]
-			if f.id&0x8000 != 0 {
-				f.vendor = be.Uint32(b)
-				f.id = 0 // nobody knows it
+			if f.ID&0x8000 != 0 {
+				f.Vendor = be.Uint32(b)
+				f.ID = 0 // nobody knows it
 				b = b[4:]
 				r.saw(router, "vendor", 1)
 			}
@@ -206,20 +207,20 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 	}
 	least := 0
 	for _, f := range fields {
-		least += int(f.length)
-		if f.length == variable {
+		least += int(f.Length)
+		if f.Length == variable {
 			least += 1 - variable
 		}
 	}
 	for len(b) >= least {
 		rec := map[uint16][]byte{}
 		for _, f := range fields {
-			l := int(f.length)
-			if f.length == variable {
+			l := int(f.Length)
+			if f.Length == variable {
 				l = int(b[0])
 				b = b[1:]
 			}
-			rec[f.id], b = b[:l], b[l:]
+			rec[f.ID], b = b[:l], b[l:]
 		}
 		if rec[22] == nil {
 			rec[152] = be.AppendUint64(nil, num(rec[152])+uint64(shift))
