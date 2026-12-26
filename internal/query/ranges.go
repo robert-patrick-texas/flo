@@ -15,7 +15,7 @@ func (q *question) renumber(from int64) {
 	}
 	for i := range q.ix.s.Ranges {
 		r := &q.ix.s.Ranges[i]
-		if r.Since.UnixMilli() <= from+hour || r.Ended != nil || !q.matters(r) {
+		if r.Since.UnixMilli() <= from || r.Ended != nil || !q.matters(r) {
 			continue
 		}
 		q.fresh = append(q.fresh, r)

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/config"
 )
 
 // TestGate lets 3 run at once and 2 of one account. The others wait in line, and those of another account pass them.
@@ -57,6 +59,17 @@ func TestGate(t *testing.T) {
 			t.Errorf("%d run, %v, %d wait", g.all, g.running, len(g.line))
 		}
 	})
+}
+
+// TestLimitsOf reads the defaults of the options.
+func TestLimitsOf(t *testing.T) {
+	c, err := config.Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := LimitsOf(c); l.Timeout != 20*time.Second || l.Memory != 4<<30 || l.ReadRecords != 5e9 || l.AtOnce != 16 || l.PerAccount != 6 || l.ExportRows != 1e7 || l.ExportSize != 2<<30 {
+		t.Errorf("%+v", l)
+	}
 }
 
 // TestTheLineHasAnEnd refuses the question after 50 of one account, and gives up waiting with the context.

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -39,6 +40,12 @@ func TestANewRange(t *testing.T) {
 	a := ask(t, querier(p, s), in)
 	if both(a.Total) != [2]uint64{want.In.Bytes, want.Out.Bytes} || want.Out.Bytes == 0 {
 		t.Errorf("%v from %s, want %+v", both(a.Total), a.Info.Resolution, want)
+	}
+	// A period that begins less than an hour before the range does.
+	short := model.TimeRange{From: at(10, 30), To: at(15, 0)}
+	soon := label.truth(list, short.From.UnixMilli(), short.To.UnixMilli())
+	if a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "total", Selection: in.Selection, Time: short}); both(a.Total) != [2]uint64{soon.In.Bytes, soon.Out.Bytes} {
+		t.Errorf("%v from %s, want %+v", both(a.Total), a.Info.Resolution, soon)
 	}
 	rows := ask(t, querier(p, s), model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.label"}, Time: when})
 	for _, r := range rows.Rows {
@@ -85,6 +92,75 @@ func TestAnEndedRange(t *testing.T) {
 	for _, term := range []model.Term{is("range", "1001"), is("address", "198.18.1.0/24")} {
 		if a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "total", Selection: []model.Term{term}, Time: when}); both(a.Total) != [2]uint64{want.In.Bytes, want.Out.Bytes} {
 			t.Errorf("%+v: %v, want %+v", term, both(a.Total), want)
+		}
+	}
+}
+
+// TestNothingIsKept asks for a time whose records have expired, and for a kind of traffic that never was.
+func TestNothingIsKept(t *testing.T) {
+	p, s := database(t), settings()
+	list := talks(s, 200, 2*time.Hour, 23)
+	early := talks(s, 50, 2*time.Hour, 24)
+	for i := range early {
+		early[i].from, early[i].to = early[i].from-3*day, early[i].to-3*day
+	}
+	var inner []model.Flow
+	for _, f := range counted(append(list, early...)) {
+		if f.Mark != model.Outside {
+			inner = append(inner, f)
+		}
+	}
+	store(t, p, inner)
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	if err := chdb.Exec(t.Context(), p, "ALTER TABLE flow DROP PARTITION 20261223"); err != nil {
+		t.Fatal(err)
+	}
+	old := model.TimeRange{From: at(9, 0).AddDate(0, 0, -3), To: at(15, 0).AddDate(0, 0, -3)}
+	for _, kind := range []apitypes.QueryKind{"total", "series", "ranking", "cross"} {
+		a := ask(t, querier(p, s), model.Query{View: "counted", Kind: kind, GroupBy: []string{"protocol"}, Selection: []model.Term{is("protocol", "6", "17")}, Trend: true, Time: old, Compare: apitypes.Compare{With: "previous"}})
+		if a.Total.In != nil || a.Total.Out != nil || a.Info.Coverage.Status != "none" || !strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "is kept only since") {
+			t.Errorf("%s: %+v", kind, a)
+		}
+	}
+	if a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "total", Time: old}); number(a.Total.In) == 0 {
+		t.Errorf("the summary forgot the traffic: %+v", a)
+	}
+	a := ask(t, querier(p, s), model.Query{View: "outside", Kind: "total", Time: lastHours(6)})
+	if a.Total.In == nil || *a.Total.In != 0 || a.Info.Coverage.Status != "complete" || !a.Info.From.Equal(lastHours(6).From) {
+		t.Errorf("nothing was seen outside: %+v", a)
+	}
+	page, err := querier(p, s).Flows(t.Context(), operator, model.FlowQuery{View: "all", Time: old})
+	if err != nil || len(page.Items) != 0 {
+		t.Errorf("%+v %v", page, err)
+	}
+}
+
+// TestHostsOfTwoSites ranks the hosts of a selection from host_5m, where a flow between two hosts has two rows.
+func TestHostsOfTwoSites(t *testing.T) {
+	p, s := database(t), settings()
+	list := talks(s, 700, 5*time.Hour, 25)
+	store(t, p, counted(list))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	when := lastHours(6)
+	for _, c := range []choice{{terms: []model.Term{is("site", "101", "102")}, anchor: atSite(s01, s02)}, {terms: []model.Term{is("site", "201")}, anchor: atSite(dc1)}, {terms: []model.Term{is("near.region", "101"), is("far.site", "102")}, near: atSite(s01, s02), far: atSite(s02)}} {
+		want := map[string]uint64{}
+		for _, x := range list {
+			if out, shown := c.direction(x); shown {
+				near := x.dst
+				if out {
+					near = x.src
+				}
+				want[near.addr.String()] += x.within(when.From.UnixMilli(), when.To.UnixMilli()).Bytes
+			}
+		}
+		a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.host"}, Selection: c.terms, Limit: 100, Time: when})
+		for _, r := range a.Rows {
+			if got := both(r); got[0]+got[1] != want[r.Key[0].Id] {
+				t.Errorf("%+v: %s has %v, want %d", c.terms, r.Key[0].Id, got, want[r.Key[0].Id])
+			}
+		}
+		if len(a.Rows) != len(want) || a.Info.Resolution != "5-minutes" || both(a.Rest.Row) != [2]uint64{} {
+			t.Errorf("%+v: %d hosts of %d from %s, rest %v", c.terms, len(a.Rows), len(want), a.Info.Resolution, both(a.Rest.Row))
 		}
 	}
 }

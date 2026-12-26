@@ -43,7 +43,7 @@ const longest = hour
 // kept says since when each table has everything, in ms. 0: since flo began. newest is the newest data.
 type kept struct {
 	since  map[string]int64
-	begin  int64 // the oldest row of all
+	begin  int64 // the oldest row of all: the first flow, as far as the finer tables still know it
 	newest int64
 }
 
@@ -86,22 +86,29 @@ func (q *Querier) horizon(ctx context.Context) (*kept, error) {
 			k.begin = at
 		}
 	}
-	for _, t := range all {
-		k.since[t.name] = since(t, first[t.name], k.begin, k.newest)
+	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m, records} {
+		for i, t := range f {
+			if t != flow || len(f) == 1 {
+				k.since[t.name] = since(t, first[t.name], first[f[0].name], k)
+			}
+			if i > 0 && first[t.name]/hour == k.begin/hour {
+				k.begin = max(k.begin, first[t.name])
+			}
+		}
 	}
 	q.kept, q.read = k, time.Now()
 	return k, nil
 }
 
-// since is the start of the oldest partition, or 0 when nothing older was ever there. An empty table beside others with
-// rows has nothing, unless nothing has expired at all: then there was no such traffic.
-func since(t *table, first, begin, newest int64) int64 {
+// since is the start of the oldest partition, or 0 when nothing older was ever there. hours is the oldest row of the same
+// summary by the hour, which is kept longer. Where that one is empty too, there never was such traffic.
+func since(t *table, first, hours int64, k *kept) int64 {
 	switch {
-	case first == 0 && newest-begin < day:
+	case first == 0 && hours == 0 && t != flow, k.begin == 0:
 		return 0
 	case first == 0:
-		return newest
-	case first/hour <= begin/hour+1:
+		return k.newest + minute
+	case first/hour <= k.begin/hour+1:
 		return 0
 	case t.month:
 		at := time.UnixMilli(first).UTC()
@@ -158,6 +165,10 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 		a = until
 	}
 	pl.cover(a, b, level)
+	if len(p.pieces) == 0 {
+		p.from = min(p.from, p.to)
+		p.pieces = []piece{{flow, []span{{0, 0}}}} // nothing is kept: a SELECT that finds nothing
+	}
 	if pl.mixed {
 		p.notes = append(p.notes, "In an hour or minute of this period an interface index began to mean another interface, and the records have expired. That step mixes the two.")
 	}

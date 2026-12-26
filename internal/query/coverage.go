@@ -189,7 +189,7 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	cov.fill(means)
 	sides := int64(len(qu.directions()))
 	all := sides * ((p.to+999)/1000 - p.from/1000)
-	if rows > 0 {
+	if rows > 0 && all > 0 {
 		// A minute without any row counts as a minute without data: the collector did not run.
 		v := shares / rows * float64(had) / float64(all)
 		s.missing = (all - had) / sides
