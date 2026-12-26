@@ -37,16 +37,21 @@
 	let panel = $state<HTMLDivElement>();
 	let shift = $state(0);
 
+	/** Measured first, out of the way: a panel that starts too far right would make the page wider. */
+	let placed = $state(false);
+
 	async function toggle(): Promise<void> {
 		open = !open;
+		placed = false;
 		if (!open) return;
-		shift = 0;
 		await tick();
 		if (!panel) return;
 		// It stays inside the window, also on a phone.
-		const box = panel.getBoundingClientRect();
-		const over = box.right - (document.documentElement.clientWidth - EDGE);
-		if (over > 0) shift = -Math.min(over, box.left - EDGE);
+		const left = root.getBoundingClientRect().left;
+		const room = document.documentElement.clientWidth - EDGE - panel.offsetWidth;
+		shift = Math.max(EDGE, Math.min(left, room)) - left;
+		placed = true;
+		await tick();
 		panel
 			.querySelector<HTMLElement>('[autofocus], input, a[href], button:not(:disabled), select')
 			?.focus({ preventScroll: true });
@@ -99,12 +104,12 @@
 	</button>
 	{#if open}
 		<div
-			class="t-popup panel"
+			class={['t-popup panel', { measured: !placed }]}
 			{id}
 			bind:this={panel}
 			role={kind === 'dialog' ? 'dialog' : undefined}
 			aria-label={kind === 'dialog' ? (text ?? label) : undefined}
-			style:left="{shift}px"
+			style:left="{placed ? shift : 0}px"
 		>
 			{@render children(close)}
 		</div>
@@ -130,6 +135,11 @@
 		background: var(--surface);
 		color: var(--ink);
 		box-shadow: var(--shadow);
+	}
+	.panel.measured {
+		position: fixed;
+		top: 0;
+		visibility: hidden;
 	}
 	/* The rows of a menu, for every menu of flo. */
 	.panel :global(.item) {
