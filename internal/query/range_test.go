@@ -151,6 +151,15 @@ func TestNothingIsKept(t *testing.T) {
 	if a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "total", Time: old}); number(a.Total.In) == 0 {
 		t.Errorf("the summary forgot the traffic: %+v", a)
 	}
+	// The same when flod removed the day early, and late records filled a little of it again.
+	store(t, p, inner[len(inner)-10:])
+	if err := chdb.Exec(t.Context(), p, "INSERT INTO removed_day VALUES ('2026-12-23', now(), 90)"); err != nil {
+		t.Fatal(err)
+	}
+	late := ask(t, querier(p, s), model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("protocol", "6", "17")}, Time: old})
+	if late.Total.In != nil || late.Info.Coverage.Status != "none" {
+		t.Errorf("a day that was removed early shows the few records that came late: %+v", late)
+	}
 	a := ask(t, querier(p, s), model.Query{View: "outside", Kind: "total", Time: lastHours(6)})
 	if a.Total.In == nil || *a.Total.In != 0 || a.Info.Coverage.Status != "complete" || !a.Info.From.Equal(lastHours(6).From) {
 		t.Errorf("nothing was seen outside: %+v", a)

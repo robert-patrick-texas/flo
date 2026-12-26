@@ -52,8 +52,15 @@ func TestGroupsAgree(t *testing.T) {
 	p, s := database(t), settings()
 	s.Ranges[2].Class = model.ClassExtranet
 	s.Groups = append(s.Groups, model.Group{ID: 110, Name: "Mixed", Slug: "mixed", Order: 5, Includes: model.Members{Labels: []uint32{contractors}, Sites: []uint32{s05}, Classes: model.ClassExtranet, Prefixes: []netip.Prefix{prefix("198.18.200.0/22")}}, Excludes: model.Members{Sites: []uint32{dc1}}},
+		model.Group{ID: 112, Name: "Listed", Slug: "listed", Order: 7, Includes: model.Members{Providers: []uint32{microsoft}}},
 		model.Group{ID: 111, Name: "Nested", Slug: "nested", Order: 6, Rest: true, Excludes: model.Members{Groups: []uint32{110}, Providers: []uint32{microsoft}}})
+	// A partner inside the address space of a published list: its flows carry the number of the range, and are in the list too.
+	const partner = 1099
+	s.Ranges = append(s.Ranges, model.Range{Number: partner, Prefix: prefix("203.0.113.0/29"), Parent: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassExtranet})
 	ix := newIndex(s)
+	if f, list := ix.factsOf(ip("203.0.113.1")); f.Range != partner || list == nil || list.Number != microsoft || !ix.memberOf(ix.groups[112], f, 0) {
+		t.Errorf("a range in a list: %+v, %+v", f, list)
+	}
 	var flows []model.Flow
 	for _, net := range []string{"198.18.1.", "198.18.2.", "198.18.5.", "198.18.77.", "198.18.200.", "198.51.100.", "203.0.113.", "239.1.1."} {
 		for i := range 40 {

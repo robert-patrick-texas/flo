@@ -61,7 +61,7 @@ func prefixSet(prefixes []netip.Prefix) *bart.Lite {
 
 // Limits of groups in groups. A group is worked out for each record, and once more for each way that leads to it.
 const (
-	maxGroupDepth = 10
+	maxGroupDepth = model.MaxGroupDepth
 	maxGroupTests = 1000
 )
 

@@ -122,6 +122,11 @@ func (ix *index) rangeOf(what string) pairs {
 		for i := range ix.s.Providers {
 			p.add(ix.s.Providers[i].Number, ix.s.Providers[i].Number)
 		}
+		for i := range ix.s.Ranges {
+			if r := &ix.s.Ranges[i]; ix.listOf(r) != 0 {
+				p.add(r.Number, ix.listOf(r))
+			}
+		}
 	case "label":
 		for i := range ix.s.Ranges {
 			p.add(ix.s.Ranges[i].Number, ix.s.Ranges[i].Label)

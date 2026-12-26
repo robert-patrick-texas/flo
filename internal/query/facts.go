@@ -72,6 +72,16 @@ func (ix *index) lookup(a netip.Addr) *model.Range {
 // listed says that a published list holds a part of a prefix.
 func (ix *index) listed(p netip.Prefix) bool { return ix.trees().providers.OverlapsPrefix(p.Masked()) }
 
+// listOf gives the published list that holds all of a range outside the enterprise. 0: none. Its flows carry the number of the
+// range, and are in the list too. A list that holds only a part of a range cannot be seen from that number.
+func (ix *index) listOf(r *model.Range) uint32 {
+	if !r.Scope.Outside() {
+		return 0
+	}
+	n, _ := ix.trees().providers.LookupPrefix(r.Prefix.Masked())
+	return n
+}
+
 // factsOf says what an address is by the settings in force, and which published list holds it. nil: none.
 func (ix *index) factsOf(a netip.Addr) (model.Facts, *model.Provider) {
 	f := model.Facts{Range: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}
@@ -148,6 +158,7 @@ func (ix *index) memberOf(g *model.Group, f model.Facts, depth int) bool {
 	any := func(m *model.Members) bool {
 		return m.Enterprise && !f.Scope.Outside() || slices.Contains(m.Sites, f.Site) || m.Classes&f.Class != 0 ||
 			slices.Contains(m.Providers, f.Range) ||
+			r != nil && len(m.Providers) > 0 && slices.Contains(m.Providers, ix.listOf(r)) ||
 			r != nil && r.Label != 0 && slices.Contains(m.Labels, r.Label) ||
 			r != nil && slices.ContainsFunc(m.Prefixes, func(x netip.Prefix) bool { return holds(x.Masked(), r.Prefix) }) ||
 			slices.ContainsFunc(m.Groups, func(id uint32) bool { return ix.memberOf(ix.groups[id], f, depth+1) })

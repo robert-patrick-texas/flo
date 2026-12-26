@@ -66,13 +66,21 @@ func (q *Querier) horizon(ctx context.Context) (*kept, error) {
 	for _, t := range all {
 		parts = append(parts, "SELECT '"+t.name+"' AS name, toUnixTimestamp(min(time)) AS oldest, toUnixTimestamp(max(time)) AS newest FROM "+t.name)
 	}
+	// Days of records that went early because the disk was too full: the oldest ones first. Late records can fill a part of such
+	// a day again.
+	parts = append(parts, "SELECT 'removed', toUInt32(0), if(count() = 0, 0, toUnixTimestamp(toDateTime(max(day) + 1, 'UTC'))) FROM removed_day")
 	var name proto.ColStr
 	var oldest, newest proto.ColUInt32
 	first := map[string]int64{}
+	removed := int64(0)
 	k := &kept{since: map[string]int64{}}
 	err := q.ask(ctx, "SELECT name, oldest, newest FROM ("+strings.Join(parts, " UNION ALL ")+")", &args{}, proto.Results{{Name: "name", Data: &name}, {Name: "oldest", Data: &oldest}, {Name: "newest", Data: &newest}},
 		func(rows int) error {
 			for i := range rows {
+				if name.Row(i) == "removed" {
+					removed = int64(newest.Row(i)) * 1000
+					continue
+				}
 				first[name.Row(i)] = int64(oldest.Row(i)) * 1000
 				k.newest = max(k.newest, int64(newest.Row(i))*1000)
 			}
@@ -96,6 +104,7 @@ func (q *Querier) horizon(ctx context.Context) (*kept, error) {
 			}
 		}
 	}
+	k.since[flow.name] = max(k.since[flow.name], removed)
 	q.kept, q.read = k, time.Now()
 	return k, nil
 }

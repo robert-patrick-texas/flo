@@ -6,8 +6,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// maxGroupDepth is how deep groups may stand in groups. Publishing refuses a circle; this stops one that slipped through.
-const maxGroupDepth = 10
+// maxGroupDepth stops a circle that slipped through: publishing refuses it.
+const maxGroupDepth = model.MaxGroupDepth
 
 // ordered gives the groups in the order in which a flow is put in one. Disabled ones are passed over, and for a reader
 // also those that would show what is watched.
@@ -69,7 +69,7 @@ func (b *builder) anyOf(m *model.Members, side string, depth int) string {
 	numbers = append(numbers, m.Providers...)
 	for i := range ix.s.Ranges {
 		r := &ix.s.Ranges[i]
-		named := r.Label != 0 && slices.Contains(m.Labels, r.Label)
+		named := r.Label != 0 && slices.Contains(m.Labels, r.Label) || len(m.Providers) > 0 && slices.Contains(m.Providers, ix.listOf(r))
 		for _, p := range m.Prefixes {
 			named = named || holds(p.Masked(), r.Prefix)
 		}

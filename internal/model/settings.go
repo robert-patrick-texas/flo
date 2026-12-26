@@ -131,6 +131,9 @@ type Provider struct {
 	Prefixes []netip.Prefix `json:"prefixes"`
 }
 
+// MaxGroupDepth is how deep groups may stand in groups. Publishing refuses more, and a circle.
+const MaxGroupDepth = 10
+
 // Group is a filter on the far end of a conversation. It applies when a query runs.
 type Group struct {
 	ID       uint32  `json:"id"`
