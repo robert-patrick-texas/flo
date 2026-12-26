@@ -32,6 +32,7 @@ type report struct {
 	Flows     uint64          `json:"flows"`
 	Packets   uint64          `json:"packets"`
 	Bytes     uint64          `json:"bytes"`
+	Waited    model.Amount    `json:"waited"` // of these: flows that came before their template. A program that does not wait lacks them
 	Routers   []*routerReport `json:"routers"`
 }
 
@@ -133,17 +134,14 @@ func readFile(file string) (*report, error) {
 		return nil, err
 	}
 	r.Skipped, r.Fragments, r.Cut = in.Skipped, in.Fragments, in.Cut
-	clock, roles := new(model.TestClock), new(rolesOnly)
-	if err := roles.Use(s); err != nil {
-		return nil, err
-	}
+	clock := new(model.TestClock)
 	var g *exporter.Group
 	last := int64(0)
 	if _, err = each(file, func(d capture.Datagram) error {
 		at := d.At.UnixMilli()
 		if g == nil {
 			clock.Set(d.At)
-			g = exporter.New(exporter.Config{Clock: clock, Log: slog.New(slog.DiscardHandler), Enricher: roles, Flows: r, Health: r,
+			g = exporter.New(exporter.Config{Clock: clock, Log: slog.New(slog.DiscardHandler), Enricher: noSettings{}, Flows: r, Health: r,
 				Limits: exporter.Limits{TemplateWait: 10 * time.Minute, Senders: 1}})
 			g.Use(s)
 		}
@@ -164,7 +162,23 @@ func readFile(file string) (*report, error) {
 	if err := g.Close(); err != nil { // the last flows are with r now
 		return nil, err
 	}
+	r.Waited = g.Waited()
 	return r.finish(), nil
+}
+
+// noSettings knows nothing: a capture has no settings, so no interface has a role and no address a site.
+type noSettings struct{}
+
+func (noSettings) Use(*model.Settings) error { return nil }
+
+func (noSettings) Enrich(r *model.Record, f *model.Flow) {
+	*f = model.Flow{Record: *r, InRole: model.RoleNotSet, Mark: model.Kept}
+	if r.InIf == 0 {
+		f.InRole = model.RoleUnused
+	}
+	if r.Leaving {
+		f.Mark = model.Extra
+	}
 }
 
 // readSink adds up what the routers in a capture sent.
@@ -285,6 +299,9 @@ func sendCapture(file, to string) (sent int, err error) {
 func (r *report) print(out io.Writer) error {
 	b := new(strings.Builder)
 	fmt.Fprintf(b, "flows=%d packets=%d bytes=%d datagrams=%d skipped=%d fragments=%d cut=%d\n", r.Flows, r.Packets, r.Bytes, r.Datagrams, r.Skipped, r.Fragments, r.Cut)
+	if r.Waited.Flows > 0 {
+		fmt.Fprintf(b, "of these, came before their template: flows=%d packets=%d bytes=%d. Another program may leave them out\n", r.Waited.Flows, r.Waited.Packets, r.Waited.Bytes)
+	}
 	for _, t := range r.Routers {
 		fmt.Fprintf(b, "\n%s  flows=%d packets=%d bytes=%d\n", t.Address, t.Flows, t.Packets, t.Bytes)
 		for _, d := range t.Measured {
@@ -298,17 +315,32 @@ func (r *report) print(out io.Writer) error {
 	return err
 }
 
+func clockWords(ms int64) string {
+	if ms < 0 {
+		return fmt.Sprintf("%d ms ahead", -ms)
+	}
+	return fmt.Sprintf("%d ms behind", ms)
+}
+
+// seen writes a number that the capture shows. 0 says that it shows none, and that is not the same as zero.
+func seen(form string, n int64) string {
+	if n == 0 {
+		return "not seen"
+	}
+	return fmt.Sprintf(form, n)
+}
+
 func (d *domainReport) print(b *strings.Builder) {
 	m := &d.Measures
-	fmt.Fprintf(b, "  domain %d: %d records in %d packets, busiest 10 seconds %d records, clock %d ms behind\n", d.Domain, m.Records, m.Packets, m.Peak10s, m.ClockMs)
+	fmt.Fprintf(b, "  domain %d: %d records in %d packets, busiest 10 seconds %d records, clock %s\n", d.Domain, m.Records, m.Packets, m.Peak10s, clockWords(m.ClockMs))
 	fmt.Fprintf(b, "    lost packets %d, lost records %d, late %d, copies %d, without template %d, broken %d, bad time %d, leaving %d\n",
 		m.LostPackets, m.LostRecords, m.Late, m.Copies, m.NoTemplate, m.Broken, m.BadTime, m.Extra)
 	s := d.State
 	if s == nil {
 		return
 	}
-	fmt.Fprintf(b, "    %s, sampling 1 in %d (0: not said), active timeout %d s, inactive %d s, templates every %d s, option data %v\n",
-		s.Format, s.Sampling, s.ActiveMs/1000, s.IdleMs/1000, s.TemplateS, s.Options)
+	fmt.Fprintf(b, "    %s, sampling %s, active timeout %s, inactive %s, templates every %s, option data %v\n",
+		s.Format, seen("1 in %d", int64(s.Sampling)), seen("%d s", s.ActiveMs/1000), seen("%d s", s.IdleMs/1000), seen("%d s", s.TemplateS), s.Options)
 	for _, t := range s.Templates {
 		names := make([]string, len(t.Fields))
 		for i, f := range t.Fields {

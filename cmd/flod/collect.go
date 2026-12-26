@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/robert-patrick-texas/flo"
@@ -38,6 +40,7 @@ type collector struct {
 	started   time.Time
 	directory string
 	stopRead  context.CancelFunc
+	draining  atomic.Bool
 	reading   chan struct{} // closed when nobody reads the sockets any more
 	last      atomic.Pointer[model.CollectorMinute]
 }
@@ -102,10 +105,14 @@ func (f *collector) run(ctx context.Context, socket string) error {
 	}()
 	f.env.Ready()
 	f.env.Log.Info("flod collects", "listen", f.sockets.Addresses(), "settings", f.settings.Current().Version)
-	err := f.sockets.Read(reading, func(d capture.Datagram) {
+	receive := func(d capture.Datagram) {
 		f.recorder.See(d)
 		f.routers.Receive(d)
-	})
+	}
+	err := f.sockets.Read(reading, receive)
+	if err == nil && f.draining.Load() {
+		err = f.sockets.Empty(time.Now(), receive)
+	}
 	close(f.reading)
 	if err == nil { // after a drain flod waits for its end
 		select {
@@ -173,7 +180,7 @@ func (f *collector) measure(m *model.CollectorMinute) {
 
 // serve answers the commands on this server. Without its socket flod collects all the same.
 func (f *collector) serve(ctx context.Context, socket string) (stop func()) {
-	ln, err := listenUnix(socket)
+	ln, err := listenUnix(socket, f.env.Log)
 	if err != nil {
 		f.env.Log.Error("the commands on this server cannot reach flod", "error", err)
 		return func() {}
@@ -194,20 +201,33 @@ func (f *collector) serve(ctx context.Context, socket string) (stop func()) {
 }
 
 // listenUnix opens the socket for root and for the group of its folder. What a flod left that was killed goes first.
-func listenUnix(path string) (net.Listener, error) {
+func listenUnix(path string, log *slog.Logger) (net.Listener, error) {
 	if conn, err := net.Dial("unix", path); err == nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("another flod answers on %s", path)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+	folder := filepath.Dir(path)
+	if err := os.MkdirAll(folder, 0o750); err != nil {
 		return nil, err
 	}
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return nil, err
+	if old, err := os.Lstat(path); err == nil {
+		if old.Mode()&os.ModeSocket == 0 {
+			return nil, fmt.Errorf("%s is there and is no socket: name another path with -control", path)
+		}
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
 	}
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
+	}
+	if info, err := os.Stat(folder); err == nil {
+		if s, ok := info.Sys().(*syscall.Stat_t); ok {
+			if err := os.Chown(path, -1, int(s.Gid)); err != nil {
+				log.Warn("the group of the folder cannot use the socket for commands: flod must be in that group", "socket", path, "error", err)
+			}
+		}
 	}
 	return ln, os.Chmod(path, 0o660)
 }

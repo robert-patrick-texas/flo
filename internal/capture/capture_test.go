@@ -176,3 +176,17 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+// A router with a link-local address sends with a zone, and its name in the settings has none.
+func TestACaptureOfALinkLocalAddress(t *testing.T) {
+	r := NewRecorder(t.TempDir())
+	if err := r.Start(Request{File: "a.pcap", From: netip.MustParseAddr("fe80::1%eth0"), Bytes: 1 << 20}); err != nil {
+		t.Fatal(err)
+	}
+	for _, zone := range []string{"%eth0", "%eth1", ""} {
+		r.See(Datagram{At: time.Now(), From: netip.MustParseAddrPort("[fe80::1" + zone + "]:5000"), To: netip.MustParseAddrPort("[::]:2055"), Data: []byte("x")})
+	}
+	if err := r.Stop(); err != nil || r.Status().Packets != 3 {
+		t.Errorf("%+v, %v", r.Status(), err)
+	}
+}

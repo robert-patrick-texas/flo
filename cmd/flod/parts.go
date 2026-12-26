@@ -44,9 +44,8 @@ type makeParts func(context.Context, environment, model.Clock, model.SettingsSou
 
 // newParts joins the packages enrich, spool and chstore to flod.
 //
-// They are not here yet: until they are joined, flod receives, reads and measures, and stores no flow. Its status says
-// so. The Joiner puts enrich.New, chstore.New and spool.Open here, and takes standin.go away.
-func newParts(_ context.Context, _ environment, _ model.Clock, s model.SettingsSource) (parts, error) {
-	e := new(rolesOnly)
-	return parts{enricher: e, storage: noStorage{}}, e.Use(s.Current())
+// They are not here yet: until they are, flod receives, reads and measures, and stores no flow. Its status says so. Whoever
+// joins them puts enrich.New, chstore.New and spool.Open here, and moves noStorage to the tests.
+func newParts(context.Context, environment, model.Clock, model.SettingsSource) (parts, error) {
+	return parts{enricher: noSettings{}, storage: noStorage{}}, nil
 }

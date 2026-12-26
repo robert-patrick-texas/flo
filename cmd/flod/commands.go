@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"slices"
 	"time"
@@ -48,7 +49,7 @@ func (f *collector) faults() []string {
 	if asked, got := f.sockets.Buffer(); got < 2*asked {
 		out = append(out, fmt.Sprintf("the kernel granted a receive buffer of %d MB and not %d MB: run sysctl -w net.core.rmem_max=%d, and restart flo-listen.socket and flod", got/2>>20, asked>>20, asked))
 	}
-	if want := f.env.Config().List("collector.listen"); len(want) != len(f.sockets.Addresses()) {
+	if want := f.env.Config().List("collector.listen"); !samePorts(want, f.sockets.Addresses()) {
 		out = append(out, fmt.Sprintf("flod listens on %v, and collector.listen names %v: change flo-listen.socket too", f.sockets.Addresses(), want))
 	}
 	if _, traffic := f.clock.(*model.TrafficClock); traffic {
@@ -58,6 +59,21 @@ func (f *collector) faults() []string {
 		out = append(out, captureFault(r))
 	}
 	return slices.Clip(out)
+}
+
+// samePorts compares where flod should listen with where it does. It looks at the ports only: one address has several forms.
+// Port 0 is any port.
+func samePorts(want, have []string) bool {
+	ports := func(list []string) (out []string) {
+		for _, a := range list {
+			_, port, _ := net.SplitHostPort(a)
+			out = append(out, port)
+		}
+		slices.Sort(out)
+		return out
+	}
+	w := ports(want)
+	return len(want) == len(have) && (slices.Contains(w, "0") || slices.Equal(w, ports(have)))
 }
 
 func captureFault(r *capture.Status) string {
@@ -81,10 +97,11 @@ func (f *collector) Replay(ctx context.Context, from time.Time) error {
 	return f.storage.Replay(ctx, from)
 }
 
-// Drain stops listening, and waits until everything that came is in the database.
+// Drain stops listening, and waits until everything that came before is in the database: what the kernel still holds too.
 func (f *collector) Drain(ctx context.Context, limit time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	f.draining.Store(true)
 	f.stopRead()
 	select {
 	case <-f.reading:
@@ -117,7 +134,6 @@ func (f *collector) Capture(_ context.Context, r control.CaptureRequest) error {
 			if q.From, err = netip.ParseAddr(r.Router); err != nil {
 				return fmt.Errorf("there is no router %q: give its name, or the address that it sends from", r.Router)
 			}
-			q.From = q.From.Unmap()
 		}
 	}
 	return f.recorder.Start(q)

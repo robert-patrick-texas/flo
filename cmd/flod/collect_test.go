@@ -1,13 +1,20 @@
 package main
 
 import (
+	"bytes"
+	"errors"
+	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/capture"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -108,12 +115,135 @@ func TestStartingWithoutSettings(t *testing.T) {
 	}
 	waitFor(t, "the settings", func() bool { s, err := flod.Status(t.Context()); return err == nil && s.Settings == 1 })
 	stop()
+	// The newest settings are those that flod starts with. It keeps a copy of them too.
+	p.publish(t, 2, 1)
+	_, stop = p.start(t)
+	stop()
 	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	flod, _ = p.start(t)
-	if s, err := flod.Status(t.Context()); err != nil || s.Settings != 1 {
+	if s, err := flod.Status(t.Context()); err != nil || s.Settings != 2 {
 		t.Errorf("from its copy: %+v, %v", s, err)
+	}
+}
+
+// What was wrong with the settings is tried again, and is no fault any more once it is good.
+func TestSettingsThatFailAtFirst(t *testing.T) {
+	p := newPlace(t, "127.0.0.1:0", 1, 1)
+	file := filepath.Join(p.dir, "published", settingsFile)
+	good, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := openPublished(filepath.Dir(file), t.TempDir(), slog.New(slog.DiscardHandler))
+	accept := func(*model.Settings) error { return nil }
+	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s.look(accept); len(s.faults()) != 1 {
+		t.Errorf("a damaged file: %q", s.faults())
+	}
+	if err := os.WriteFile(file, good, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s.look(accept); len(s.faults()) != 0 {
+		t.Errorf("the file is good again: %q", s.faults())
+	}
+	p.publish(t, 2, 1)
+	if s.look(func(*model.Settings) error { return errors.New("the AS data cannot be read") }); len(s.faults()) != 1 || s.Current().Version != 1 {
+		t.Errorf("version %d, %q", s.Current().Version, s.faults())
+	}
+	if s.look(accept); len(s.faults()) != 0 || s.Current().Version != 2 {
+		t.Errorf("version %d, %q", s.Current().Version, s.faults())
+	}
+}
+
+func TestSamePorts(t *testing.T) {
+	for _, c := range []struct {
+		want, have []string
+		same       bool
+	}{
+		{[]string{"0.0.0.0:2055"}, []string{"[::]:2055"}, true},
+		{[]string{"127.0.0.1:2055"}, []string{"127.0.0.1:2056"}, false},
+		{[]string{":2055", ":4739"}, []string{"[::]:4739", "[::]:2055"}, true},
+		{[]string{":2055"}, []string{"[::]:4739", "[::]:2055"}, false},
+		{[]string{"127.0.0.1:0"}, []string{"127.0.0.1:40000"}, true},
+	} {
+		if samePorts(c.want, c.have) != c.same {
+			t.Errorf("%v and %v", c.want, c.have)
+		}
+	}
+}
+
+func TestTheSocketForCommands(t *testing.T) {
+	dir, log := t.TempDir(), slog.New(slog.DiscardHandler)
+	notes := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(notes, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ln, err := listenUnix(notes, log); err == nil {
+		_ = ln.Close()
+		t.Error("a file is taken for a socket")
+	}
+	if text, err := os.ReadFile(notes); err != nil || string(text) != "keep me" {
+		t.Errorf("%q, %v", text, err)
+	}
+	groups, err := os.Getgroups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range groups { // the folder has another group than this process, when there is one
+		if g != os.Getgid() {
+			if err := os.Chown(dir, -1, g); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	path := filepath.Join(dir, "control.sock")
+	ln, err := listenUnix(path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	folder, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	socket, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := folder.Sys().(*syscall.Stat_t).Gid, socket.Sys().(*syscall.Stat_t).Gid; a != b || socket.Mode().Perm() != 0o660 {
+		t.Errorf("the folder has group %d, and the socket group %d with mode %v", a, b, socket.Mode())
+	}
+}
+
+// What a capture does not show is not zero. A flow that came before its template is named, because other programs skip it.
+func TestWhatReadSays(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "a.pcap")
+	at := time.Unix(1_798_000_020, 0)
+	flow := wire.Flow{Src: netip.MustParseAddr("192.0.2.10"), Dst: netip.MustParseAddr("203.0.113.9"), NextHop: netip.MustParseAddr("198.51.100.1"), Protocol: 17, In: 1, Out: 2,
+		Bytes: 1000, Packets: 2, Start: at.UnixMilli() - 5000, End: at.UnixMilli() - 1000}
+	data := new(bytes.Buffer)
+	if err := capture.WriteHead(data); err != nil {
+		t.Fatal(err)
+	}
+	for i, set := range [][]byte{wire.Set(256, flow.Record(nil, at.UnixMilli()-95_000)), wire.Set(0, wire.Template(256, wire.FlowV9...))} {
+		b := wire.V9(wire.Head{Uptime: 100_000, Time: uint32(at.Unix()) + 5, Sequence: uint32(i)}, set)
+		data.Write(capture.Append(nil, capture.Datagram{At: at, From: netip.MustParseAddrPort("192.0.2.1:5000"), To: netip.MustParseAddrPort("192.0.2.2:2055"), Data: b}))
+	}
+	if err := os.WriteFile(file, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text := new(strings.Builder)
+	if err := readCapture([]string{file}, text); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"flows=1 packets=2 bytes=1000 ", "came before their template: flows=1 packets=2 bytes=1000.", "clock 5000 ms ahead", "sampling not seen, active timeout not seen, inactive not seen, templates every not seen"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("it does not say %q:\n%s", want, text)
+		}
 	}
 }
 

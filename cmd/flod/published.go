@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -23,8 +22,7 @@ type published struct {
 	file, directory string
 	log             *slog.Logger
 	current         atomic.Pointer[model.Settings]
-	seen            time.Time // of the file that was read last
-	size            int64
+	seen            os.FileInfo // of the file that was read last
 
 	mu    sync.Mutex
 	fault string
@@ -39,7 +37,9 @@ func openPublished(from, directory string, log *slog.Logger) *published {
 		s, err := model.ReadSettings(path)
 		switch {
 		case err == nil && s.Version >= best.Version:
-			best = s
+			if best = s; path == p.file {
+				p.save(s) // else an older copy, or none, would be in force once this file is damaged
+			}
 		case err != nil && !missing(path):
 			log.Error("settings cannot be used", "error", err)
 		}
@@ -59,15 +59,17 @@ func missing(path string) bool {
 // Current gives the settings in force.
 func (p *published) Current() *model.Settings { return p.current.Load() }
 
-// look takes newer settings, when there are some and use accepts them.
+// look takes newer settings, when there are some and use accepts them. What fails is tried again each time: the cause can
+// be gone, such as AS data that was not there yet.
 func (p *published) look(use func(*model.Settings) error) {
 	info, err := os.Stat(p.file)
-	if err != nil || (info.ModTime().Equal(p.seen) && info.Size() == p.size) {
+	if err != nil || (p.seen != nil && os.SameFile(p.seen, info) && info.ModTime().Equal(p.seen.ModTime()) && info.Size() == p.seen.Size()) {
 		return
 	}
-	p.seen, p.size = info.ModTime(), info.Size()
 	s, err := model.ReadSettings(p.file)
 	if err == nil && s.Version <= p.Current().Version {
+		p.seen = info
+		p.report("")
 		return
 	}
 	if err == nil {
@@ -77,20 +79,27 @@ func (p *published) look(use func(*model.Settings) error) {
 		p.report(fmt.Sprintf("the newest settings cannot be used, and version %d stays: %v", p.Current().Version, err))
 		return
 	}
+	p.seen = info
 	p.current.Store(s)
 	p.report("")
 	p.log.Info("new settings are in force", "version", s.Version)
+	p.save(s)
+}
+
+// save keeps a copy, and reports when it cannot.
+func (p *published) save(s *model.Settings) {
 	if err := p.keep(s); err != nil {
-		p.log.Error("the copy of the settings cannot be saved", "error", err)
+		p.log.Error("the copy of the settings cannot be saved, so flod cannot start without the published file", "error", err)
 	}
 }
 
 func (p *published) report(text string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.fault = text; text != "" {
+	if text != "" && text != p.fault { // once, and not at each try
 		p.log.Error(text)
 	}
+	p.fault = text
 }
 
 // keep saves a copy with its AS data. The data goes first, so that the copy never names a file that is not there.

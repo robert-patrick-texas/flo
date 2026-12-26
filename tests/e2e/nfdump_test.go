@@ -40,6 +40,7 @@ func TestPT11Nfdump(t *testing.T) {
 
 	var flo struct {
 		amount
+		Waited                  amount
 		Skipped, Fragments, Cut int
 	}
 	if err := json.Unmarshal(run(t, nil, flod, "read", "-json", filepath.Join(dir, "capture.pcap")), &flo); err != nil {
@@ -64,10 +65,12 @@ func TestPT11Nfdump(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if nfdump != flo.amount || flo.Flows == 0 {
-		t.Fatalf("flod counts %+v, and nfdump %+v", flo.amount, nfdump)
+	// A capture of a running router begins with flows whose template comes later. flod keeps them, and nfcapd does not.
+	both := amount{flo.Flows - flo.Waited.Flows, flo.Packets - flo.Waited.Packets, flo.Bytes - flo.Waited.Bytes}
+	if nfdump != both || both.Flows == 0 || (sent.Flows > 0 && flo.Waited.Flows == 0) {
+		t.Fatalf("flod counts %+v, of which %+v came before their template, and nfdump %+v", flo.amount, flo.Waited, nfdump)
 	}
-	t.Logf("both count %+v. Left out of the file: %d not UDP, %d in pieces, %d cut", nfdump, flo.Skipped, flo.Fragments, flo.Cut)
+	t.Logf("both count %+v. flod has %+v more, which came before their template. Left out of the file: %d not UDP, %d in pieces, %d cut", nfdump, flo.Waited, flo.Skipped, flo.Fragments, flo.Cut)
 }
 
 func run(t *testing.T, env []string, name string, args ...string) []byte {
@@ -104,10 +107,11 @@ func copyFile(t *testing.T, from, to string) {
 	}
 }
 
-// makeCapture writes 200,000 records of 6 routers, half of them in IPFIX, and says what is in them.
+// makeCapture writes 200,000 records of 6 routers, half of them in IPFIX, and says what is in them. The templates come
+// after the first packets, as in a capture of a router that runs.
 func makeCapture(t *testing.T, path string) (sum amount) {
 	t.Helper()
-	const routers, packets, records = 6, 10_000, 20
+	const routers, packets, records, before = 6, 10_000, 20, 60 // packets before the templates
 	random := rand.New(rand.NewPCG(1, 2))
 	at := time.Unix(1_798_000_000, 0)
 	var b []byte
@@ -124,7 +128,7 @@ func makeCapture(t *testing.T, path string) (sum amount) {
 		ipfix := r%2 == 1
 		head := wire.Head{Uptime: 1_000_000, Time: uint32(at.Unix()), Sequence: sequence[r], Domain: uint32(r)}
 		var body []byte
-		if i >= routers {
+		if i < before || i >= before+routers {
 			for range records {
 				flow := wire.Flow{Src: netip.AddrFrom4([4]byte{198, 18, byte(random.Uint32()), byte(random.Uint32())}), Dst: netip.AddrFrom4([4]byte{203, 0, 113, byte(random.Uint32())}),
 					NextHop: netip.MustParseAddr("192.0.2.1"), SrcPort: uint16(random.Uint32()), DstPort: 443, Protocol: 6, Flags: 0x1b, In: 1, Out: 2,

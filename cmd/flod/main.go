@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/service"
@@ -22,6 +23,10 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		fmt.Fprintf(os.Stderr, "flod: there is no command %q. flod read FILE says what is in a capture file, and flod alone collects\n", os.Args[1])
+		os.Exit(2)
 	}
 	socket := flag.String("control", control.Socket, "socket for the commands on this server")
 	service.Main("flod", func(ctx context.Context, env *service.Env) error {

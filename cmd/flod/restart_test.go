@@ -173,21 +173,22 @@ func TestRates(t *testing.T) {
 // numbers show how many records.
 func TestRestartUnderLoad(t *testing.T) {
 	for _, c := range []struct {
-		name   string
-		how    os.Signal
-		buffer int
-		gap    time.Duration
+		name    string
+		how     os.Signal
+		routers int
+		buffer  int // MB
+		gap     time.Duration
 	}{
-		{"clean", syscall.SIGTERM, 64, 100 * time.Millisecond},
-		{"clean, with a small buffer", syscall.SIGTERM, 1, time.Second},
-		{"killed", os.Kill, 64, 100 * time.Millisecond},
+		{"clean", syscall.SIGTERM, 10, 64, 100 * time.Millisecond},
+		{"clean, and one router sends everything", syscall.SIGTERM, 1, 64, 4 * time.Second},
+		{"clean, with a small buffer", syscall.SIGTERM, 10, 1, time.Second},
+		{"killed", os.Kill, 10, 64, 100 * time.Millisecond},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			const routers = 10
-			h := newHeld(t, routers, c.buffer)
+			h := newHeld(t, c.routers, c.buffer)
 			h.run(t)
-			stop := load(t, h.conn.LocalAddr().String(), routers, 50_000)
+			stop := load(t, h.conn.LocalAddr().String(), c.routers, 50_000)
 			waitFor(t, "the first flows", func() bool {
 				_, err := os.Stat(h.journal)
 				return err == nil && readJournal(t, h.journal).flows > 20_000
@@ -213,11 +214,11 @@ func TestRestartUnderLoad(t *testing.T) {
 				if sum.LostRecords < lost || sum.LostRecords > lost+3*50_000 {
 					t.Errorf("flo says %d lost after a kill, and it was %d", sum.LostRecords, lost)
 				}
-			case c.gap > 500*time.Millisecond && lost == 0:
+			case c.buffer == 1 && lost == 0:
 				t.Error("the small buffer held everything: this case tests nothing")
-			case c.gap < 500*time.Millisecond && lost != 0:
+			case c.buffer > 1 && lost != 0:
 				t.Errorf("a clean restart lost %d records", lost)
-			case sum.LostRecords < lost*99/100 || sum.LostRecords > lost*101/100+routers:
+			case sum.LostRecords < lost*99/100 || sum.LostRecords > lost*101/100+uint64(c.routers):
 				t.Errorf("flo says %d lost, and it was %d", sum.LostRecords, lost)
 			}
 		})

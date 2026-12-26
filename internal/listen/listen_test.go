@@ -182,3 +182,57 @@ func child() {
 	})
 	os.Exit(0)
 }
+
+// A drain reads what the kernel holds from before it, and ends although packets keep coming.
+func TestEmpty(t *testing.T) {
+	s, err := Open([]string{"127.0.0.1:0", "127.0.0.1:0"}, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	if err := s.Read(ctx, func(capture.Datagram) {}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range s.Addresses() {
+		c := dial(t, a)
+		for range 50 {
+			send(t, c, "x")
+		}
+	}
+	n := 0
+	if err := s.Empty(time.Now(), func(capture.Datagram) { n++ }); err != nil || n != 100 {
+		t.Errorf("%d packets, %v", n, err)
+	}
+	c := dial(t, s.Addresses()[0])
+	send(t, c, "x")
+	n = 0
+	if err := s.Empty(time.Now().Add(-time.Hour), func(capture.Datagram) { n++; send(t, c, "x") }); err != nil || n != 1 {
+		t.Errorf("%d packets, %v", n, err)
+	}
+}
+
+// A socket of another kind in flo-listen.socket is named in plain words.
+func TestASystemdSocketThatIsNotUDP(t *testing.T) {
+	if os.Getenv("FLO_TEST_CHILD") != "" {
+		child()
+		return
+	}
+	held, err := net.ListenPacket("unixgram", t.TempDir()+"/x.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	file, err := held.(*net.UnixConn).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", `LISTEN_PID=$$ exec "$0" -test.run '^TestASystemdSocketThatIsNotUDP$'`, os.Args[0])
+	cmd.Env = append(os.Environ(), "LISTEN_FDS=1", "FLO_TEST_CHILD=1")
+	cmd.ExtraFiles = []*os.File{file}
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "flo-listen.socket\n") {
+		t.Errorf("%v: %s", err, out)
+	}
+}

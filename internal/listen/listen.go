@@ -63,9 +63,12 @@ func fromSystemd() ([]*net.UDPConn, error) {
 		f := os.NewFile(uintptr(firstSocket+i), "flows")
 		c, err := net.FilePacketConn(f)
 		_ = f.Close() // FilePacketConn has a copy
+		if err != nil {
+			return nil, fmt.Errorf("systemd gave a socket that flod cannot use: look at flo-listen.socket: %w", err)
+		}
 		udp, ok := c.(*net.UDPConn)
-		if err != nil || !ok {
-			return nil, fmt.Errorf("systemd gave a socket that is not UDP: look at flo-listen.socket: %w", err)
+		if !ok {
+			return nil, errors.New("systemd gave a socket that is not UDP: look at flo-listen.socket")
 		}
 		conns = append(conns, udp)
 	}
@@ -133,12 +136,13 @@ func (s *Sockets) Read(ctx context.Context, f func(capture.Datagram)) error {
 	errs := make([]error, len(s.conns))
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stop := context.AfterFunc(ctx, func() {
+	told := make(chan struct{})
+	context.AfterFunc(ctx, func() {
+		defer close(told)
 		for _, c := range s.conns {
 			_ = c.SetReadDeadline(time.Unix(1, 0)) // now
 		}
 	})
-	defer stop()
 	for i, c := range s.conns {
 		wait.Go(func() {
 			errs[i] = read(ctx, c, f)
@@ -146,7 +150,28 @@ func (s *Sockets) Read(ctx context.Context, f func(capture.Datagram)) error {
 		})
 	}
 	wait.Wait()
+	cancel()
+	<-told // nobody sets a deadline after this
 	return errors.Join(errs...)
+}
+
+// Empty gives f what the kernel still holds from before a time. Call it after Read has ended.
+func (s *Sockets) Empty(before time.Time, f func(capture.Datagram)) error {
+	for _, c := range s.conns {
+		ctx, stop := context.WithCancel(context.Background())
+		_ = c.SetReadDeadline(time.Now().Add(100 * time.Millisecond)) // each packet that waits is there at once
+		err := read(ctx, c, func(d capture.Datagram) {
+			if f(d); d.At.After(before) {
+				stop() // routers never stop, so the socket may never be empty
+			}
+			_ = c.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+		})
+		stop()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func read(ctx context.Context, c *net.UDPConn, f func(capture.Datagram)) error {
