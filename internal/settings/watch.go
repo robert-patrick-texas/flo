@@ -1,0 +1,145 @@
+package settings
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// SearchBackward is the kind of the job that looks for earlier contact when a watched or threat range is added. Its input
+// is {"watch_range": ID}, and its key the ID.
+const SearchBackward = "backward-search"
+
+func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
+	return &Set[apitypes.WatchRangeInput, apitypes.WatchRange]{s: s, kind: "watch", word: "watched or threat range", op: "WatchRange", table: "watch_range",
+		publishes: true, history: true, watched: true, sourced: true,
+		fields: storedFields + `, x.prefix, x.class, x.owner, x.reason, x.expires, x.source,
+			coalesce((SELECT n.number FROM range_number n WHERE n.prefix = x.prefix AND n.ended_at IS NULL), 0) AS number,
+			(SELECT jsonb_build_object('state', CASE j.state WHEN 'cancelled' THEN 'failed' ELSE j.state END, 'progress', j.progress) FROM job j
+				WHERE j.kind = '` + SearchBackward + `' AND j.unique_key = x.id::text ORDER BY j.id DESC LIMIT 1) AS search`,
+		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)",
+		filters: map[string]string{"class": "x.class = @class"},
+		uses:    used("alert_rule", "alert_rule", "name", "o.content->'ranges' @> to_jsonb({id})"),
+		taken:   map[string]string{"watch_range_prefix_key": "prefix"},
+		check: func(_ context.Context, tx *Tx, old *apitypes.WatchRange, in *apitypes.WatchRangeInput) error {
+			var m mistakes
+			m.text("owner", &in.Owner, 1, 200)
+			m.text("reason", &in.Reason, 1, 500)
+			if in.Class != "watched" && in.Class != "threat" {
+				m.add("class", "is watched or threat")
+			}
+			if in.Expires != nil {
+				m.date("expires", *in.Expires)
+			}
+			p, err := ParseRange(in.Prefix)
+			switch {
+			case err != nil:
+				m.add("prefix", "%s", err)
+			case len(p) > 1:
+				m.add("prefix", "becomes %d prefixes: add each one by itself", len(p))
+			default:
+				in.Prefix = p[0].String()
+			}
+			if err := m.problem(); err != nil {
+				return err
+			}
+			if within := enterprise(tx.s.Current(), p[0]); within != "" && !in.Confirm && (old == nil || old.Prefix != in.Prefix || old.Class != apitypes.WatchRangeClass(in.Class)) {
+				tx.NeedsApproval(within)
+				if !tx.dry {
+					return apitypes.Problem{Code: "needs_confirm", Status: 422, Title: within, Next: "This is almost always a mistake. To add it all the same, send confirm: true."}
+				}
+			}
+			in.Confirm = false // it is asked for each time, and never stored
+			return nil
+		},
+		columns: func(in *apitypes.WatchRangeInput) map[string]any {
+			return map[string]any{"prefix": prefixes([]string{in.Prefix})[0], "class": string(in.Class), "owner": in.Owner, "reason": in.Reason, "expires": in.Expires}
+		},
+		after: func(ctx context.Context, tx *Tx, id int64, old *apitypes.WatchRange, in *apitypes.WatchRangeInput) error {
+			if !in.Enabled || old != nil && old.Prefix == in.Prefix {
+				return nil
+			}
+			_, err := tx.Enqueue(ctx, SearchBackward, map[string]int64{"watch_range": id}, fmt.Sprint(id))
+			return err
+		}}
+}
+
+// enterprise says why a range belongs to the enterprise, or "".
+func enterprise(now *model.Settings, p netip.Prefix) string {
+	if p.Addr().IsPrivate() {
+		return p.String() + " is private address space."
+	}
+	for _, r := range now.Ranges {
+		if r.Ended == nil && !r.Scope.Outside() && r.Class&model.ClassInternal != 0 && r.Prefix.Overlaps(p) {
+			return p.String() + " overlaps the enterprise range " + r.Prefix.String() + "."
+		}
+	}
+	return ""
+}
+
+func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.PublishedServer] {
+	return &Set[apitypes.PublishedServerInput, apitypes.PublishedServer]{s: s, kind: "published-server", word: "published server", op: "PublishedServer", table: "published_server", sourced: true,
+		fields: storedFields + ", x.name, x.protocol, x.public_address, x.public_port, x.server_address, x.server_port, x.site_id, x.source, lower(x.valid) AS from, upper(x.valid) AS to, " + refSite + " AS site",
+		from:   joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
+		check: func(ctx context.Context, tx *Tx, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
+			var m mistakes
+			m.text("name", &in.Name, 1, 120)
+			m.address("public_address", &in.PublicAddress)
+			m.address("server_address", &in.ServerAddress)
+			for field, n := range map[string]int64{"public_port": in.PublicPort, "server_port": in.ServerPort} {
+				if n < 0 || n > 65535 {
+					m.add(field, "is a port from 1 to 65535, or 0 for all")
+				}
+			}
+			if in.Protocol < 0 || in.Protocol > 255 {
+				m.add("protocol", "is a number from 0 to 255, such as 6 for TCP")
+			}
+			if in.From.IsZero() {
+				if in.From = time.Now().UTC().Truncate(time.Microsecond); old != nil {
+					in.From = old.From
+				}
+			}
+			if !in.To.IsZero() && !in.To.After(in.From) {
+				m.add("to", "comes before from")
+			}
+			if err := m.exists(ctx, tx, "site_id", "site", "site", in.SiteId); err != nil {
+				return err
+			}
+			if err := m.problem(); err != nil {
+				return err
+			}
+			return tx.oneServer(ctx, old, in)
+		},
+		columns: func(in *apitypes.PublishedServerInput) map[string]any {
+			return map[string]any{"name": in.Name, "protocol": in.Protocol, "public_address": in.PublicAddress, "public_port": in.PublicPort,
+				"server_address": in.ServerAddress, "server_port": in.ServerPort, "site_id": in.SiteId, "valid": period(in.From, in.To)}
+		}}
+}
+
+func period(from, to time.Time) pgtype.Range[pgtype.Timestamptz] {
+	r := pgtype.Range[pgtype.Timestamptz]{Lower: pgtype.Timestamptz{Time: from, Valid: true}, LowerType: pgtype.Inclusive, UpperType: pgtype.Unbounded, Valid: true}
+	if !to.IsZero() {
+		r.Upper, r.UpperType = pgtype.Timestamptz{Time: to, Valid: true}, pgtype.Exclusive
+	}
+	return r
+}
+
+// oneServer refuses a second server behind one public port at one time: then nobody could say which one a flow reached.
+func (tx *Tx) oneServer(ctx context.Context, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
+	var self int64
+	if old != nil {
+		self = old.Id
+	}
+	names, err := list[string](ctx, tx, `SELECT to_jsonb(name) FROM published_server WHERE deleted_at IS NULL AND id <> $1 AND protocol = $2 AND public_address = $3
+		AND (public_port = $4 OR public_port = 0 OR $4 = 0) AND valid && $5 LIMIT 1`, self, in.Protocol, in.PublicAddress, in.PublicPort, period(in.From, in.To))
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	return conflict("taken", "The server "+names[0]+" has this public address and port at the same time.", "End it first: give it a time in to.")
+}

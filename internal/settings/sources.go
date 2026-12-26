@@ -1,0 +1,129 @@
+package settings
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/secret"
+)
+
+const sourceUse = "source"
+
+// OpenSource opens the column source.secrets: the password or token of the other system.
+func OpenSource(o *secret.Opener, sealed []byte) (string, error) {
+	plain, err := o.Open(sourceUse, sealed)
+	return string(plain), err
+}
+
+var sourceKinds = []apitypes.SourceInputKind{apitypes.SourceInputKindInfoblox, apitypes.SourceInputKindHirdir, apitypes.SourceInputKindVakr,
+	apitypes.SourceInputKindProvider, apitypes.SourceInputKindAsData, apitypes.SourceInputKindPaloAlto}
+
+// A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source.
+func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
+	return &Set[apitypes.SourceInput, apitypes.Source]{s: s, kind: "source", op: "Source", table: "source", publishes: true,
+		fields: storedFields + `, x.kind, x.name, x.address, x.user_name AS user, x.options, x.secrets IS NOT NULL AS has_secret, x.secret_expires_at, x.every_minutes,
+			x.last_good_at, x.last_run_at, x.last_error,
+			(SELECT count(*) FROM range_entry e WHERE e.source_id = x.id) + (SELECT count(*) FROM provider p WHERE p.source_id = x.id AND p.deleted_at IS NULL)
+				+ (SELECT count(*) FROM router o WHERE o.source = x.kind AND x.kind <> 'csv' AND o.deleted_at IS NULL) AS objects`,
+		order: "x.name", find: "concat_ws(' ', x.name, x.kind, x.address)",
+		filters: map[string]string{"kind": "x.kind = @kind"},
+		taken:   map[string]string{"source_name_key": "name"},
+		secret:  func(in *apitypes.SourceInput) bool { return in.Secret != "" },
+		seals: func(in *apitypes.SourceInput) (string, []byte, error) {
+			if in.Secret == "" {
+				return "", nil, nil
+			}
+			return sourceUse, []byte(in.Secret), nil
+		},
+		check: func(_ context.Context, _ *Tx, old *apitypes.Source, in *apitypes.SourceInput) error {
+			if old != nil && old.Kind == "csv" {
+				return notPossible("This source is what people and CSV files say. It is always there.", "Import a file, or change a range.")
+			}
+			var m mistakes
+			m.text("name", &in.Name, 1, 120)
+			m.text("user", &in.User, 0, 120)
+			if !slices.Contains(sourceKinds, in.Kind) {
+				m.add("kind", "is not one that flo reads")
+			}
+			if old != nil && string(in.Kind) != old.Kind {
+				m.add("kind", "cannot change: add another source")
+			}
+			if in.EveryMinutes < 5 || in.EveryMinutes > 43200 {
+				m.add("every_minutes", "is from 5 minutes to 30 days")
+			}
+			m.link("address", in.Address, true)
+			return m.problem()
+		},
+		columns: func(in *apitypes.SourceInput) map[string]any {
+			options := in.Options
+			if options == nil {
+				options = map[string]any{}
+			}
+			return map[string]any{"kind": string(in.Kind), "name": in.Name, "address": in.Address, "user_name": nilIfEmpty(in.User), "options": options, "every_minutes": in.EveryMinutes}
+		},
+		removes: func(ctx context.Context, tx *Tx, id int64, old *apitypes.Source) error {
+			if old.Kind == "csv" {
+				return notPossible("This source is what people and CSV files say. It is always there.", "Remove single ranges instead.")
+			}
+			if old.Enabled && old.Objects > 0 {
+				return conflict("in_use", "The source "+old.Name+" still supplies data, and all of it would go.", "Disable the source first, look at the pages, then delete it.")
+			}
+			if _, err := tx.Exec(ctx, "UPDATE provider SET deleted_at = now(), updated_at = now(), updated_by = $2 WHERE source_id = $1 AND deleted_at IS NULL", id, tx.Who.ID()); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, "DELETE FROM range_entry WHERE source_id = $1", id)
+			return err
+		},
+	}
+}
+
+// link checks an address of the web. Where file is true, a path on this server will do too.
+func (m *mistakes) link(field, text string, file bool) {
+	if text == "" || file && strings.HasPrefix(text, "/") {
+		return
+	}
+	u, err := url.Parse(strings.NewReplacer("{name}", "x", "{code}", "x", "{interface}", "x").Replace(text))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		m.add(field, "is not an address such as https://tool.example.com")
+		return
+	}
+	if _, has := u.User.Password(); has {
+		m.add(field, "holds a password: everyone who sees the address would read it. Put it in the secret")
+	}
+}
+
+// PutProvider writes a published address list as it came. Changes that people made to it stay beside it.
+func (tx *Tx) PutProvider(ctx context.Context, source int64, name string, list []string) (id int64, err error) {
+	var m mistakes
+	list = m.ranges("prefixes", list, 100_000)
+	if err := m.problem(); err != nil {
+		return 0, err
+	}
+	tx.publish = true
+	err = tx.QueryRow(ctx, `INSERT INTO provider (name, slug, source_id, prefixes, fetched_at, created_by, updated_by) VALUES ($1, $2, $3, $4, now(), $5, $5)
+		ON CONFLICT (slug) WHERE deleted_at IS NULL DO UPDATE SET prefixes = EXCLUDED.prefixes, source_id = EXCLUDED.source_id, fetched_at = now(),
+			revision = provider.revision + CASE WHEN provider.prefixes = EXCLUDED.prefixes THEN 0 ELSE 1 END, updated_at = now() RETURNING id`,
+		name, model.Slug(name), source, prefixes(list), tx.Who.ID()).Scan(&id)
+	return id, err
+}
+
+func (s *Store) providers() *Set[apitypes.ProviderInput, apitypes.Provider] {
+	return &Set[apitypes.ProviderInput, apitypes.Provider]{s: s, kind: "provider", word: "provider list", op: "Provider", table: "provider", publishes: true,
+		fields: `x.id, x.revision, x.name, x.slug, to_jsonb(x.added) AS added, to_jsonb(x.left_out) AS left_out, cardinality(x.prefixes) AS prefixes, x.fetched_at,
+			coalesce((SELECT n.number FROM range_number n WHERE n.provider_id = x.id AND n.ended_at IS NULL), 0) AS number, ` + ref("source", "o.id", "o.name", "o.kind") + " AS source",
+		from: "LEFT JOIN source o ON o.id = x.source_id", order: "x.name", find: "x.name",
+		uses: union(inGroups("providers"), inRules("providers")),
+		check: func(_ context.Context, _ *Tx, _ *apitypes.Provider, in *apitypes.ProviderInput) error {
+			var m mistakes
+			in.Added = m.ranges("added", in.Added, 1000)
+			in.LeftOut = m.ranges("left_out", in.LeftOut, 1000)
+			return m.problem()
+		},
+		columns: func(in *apitypes.ProviderInput) map[string]any {
+			return map[string]any{"added": prefixes(in.Added), "left_out": prefixes(in.LeftOut)}
+		}}
+}

@@ -1,0 +1,238 @@
+package settings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// Observed is what a look at the interfaces of a router changed.
+type Observed struct {
+	Added, Changed int
+	// RebuildFrom is when the earliest index that is new to flo began, where that is in the past. The marks of flows since
+	// then used the interface that had the index before. Zero: nothing to rebuild.
+	RebuildFrom time.Time
+}
+
+// Observe takes in what a router, vakr, SNMP or a CSV says of the interfaces of a router. An interface is known by its name,
+// and keeps its identity, its role and its class when its index changes. One that is not in the list stays: missing is
+// not gone. source is vakr, snmp, router or csv.
+func (tx *Tx) Observe(ctx context.Context, router int64, source string, seen []model.ImportedInterface) (*Observed, error) {
+	var name string
+	var since time.Time
+	err := tx.QueryRow(ctx, "SELECT name, created_at FROM router WHERE id = $1 AND deleted_at IS NULL AND state <> 'ignored'", router).Scan(&name, &since)
+	if err != nil {
+		return nil, explain(err, "router", nil)
+	}
+	o := &observer{Tx: tx, router: router, registered: since, source: source, now: time.Now()}
+	for _, i := range seen {
+		if err := o.one(ctx, i); err != nil {
+			return nil, fmt.Errorf("interface %s of %s: %w", i.Name, name, err)
+		}
+	}
+	if o.found.Added+o.found.Changed == 0 {
+		return &o.found, nil
+	}
+	tx.publish = true
+	tx.count(audit.Changed, "router", name)
+	return &o.found, audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: audit.Changed, Kind: "router", ObjectID: strconv.FormatInt(router, 10), Name: name,
+		After: map[string]any{"interfaces_from": source, "interfaces_added": o.found.Added, "interfaces_changed": o.found.Changed}})
+}
+
+type observer struct {
+	*Tx
+	router     int64
+	registered time.Time
+	source     string
+	now        time.Time
+	found      Observed
+}
+
+type known struct {
+	id          int64
+	name        string
+	description string
+	speed       *int64
+	addresses   []netip.Addr
+	source      string
+}
+
+const knownFields = "SELECT x.id, x.name, x.description, x.speed, x.addresses, x.source FROM interface x"
+
+func (o *observer) find(ctx context.Context, sql string, args ...any) (*known, error) {
+	k := new(known)
+	err := o.QueryRow(ctx, knownFields+sql, args...).Scan(&k.id, &k.name, &k.description, &k.speed, &k.addresses, &k.source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return k, err
+}
+
+func placeholder(index uint32) string { return fmt.Sprintf("if%d", index) }
+
+func (o *observer) one(ctx context.Context, i model.ImportedInterface) error {
+	have, err := o.find(ctx, " WHERE x.router_id = $1 AND x.name = $2 AND x.deleted_at IS NULL", o.router, i.Name)
+	if err != nil {
+		return err
+	}
+	if have == nil && i.Index != 0 {
+		// Flows named the index before anyone named the interface: the row, and the role that it was given, get the name.
+		if have, err = o.find(ctx, " WHERE x.router_id = $1 AND x.name = $2 AND x.deleted_at IS NULL", o.router, placeholder(i.Index)); err != nil {
+			return err
+		}
+	}
+	added := have == nil
+	if added {
+		have = &known{name: i.Name, source: o.source}
+		err := o.QueryRow(ctx, "INSERT INTO interface (router_id, name, source, created_by, updated_by) VALUES ($1, $2, $3, $4, $4) RETURNING id", o.router, i.Name, o.source, o.Who.ID()).Scan(&have.id)
+		if err != nil {
+			return err
+		}
+		o.found.Added++
+	}
+	changed, err := o.facts(ctx, have, i)
+	if err != nil {
+		return err
+	}
+	moved, err := o.index(ctx, have.id, i, added)
+	if err != nil {
+		return err
+	}
+	if (changed || moved) && !added {
+		o.found.Changed++
+	}
+	if i.Role == 0 && i.Class == 0 {
+		return nil
+	}
+	in := apitypes.InterfaceInput{}
+	if i.Role != 0 {
+		in.Role = apitypes.InterfaceRole(i.Role.String())
+	}
+	if i.Class != 0 {
+		in.Class = i.Class.String()
+	}
+	_, err = o.s.Interfaces.UpdateIn(ctx, o.Tx, have.id, Newest, in)
+	return err
+}
+
+// facts writes what differs of the name, the description, the speed and the addresses. What was not said stays.
+func (o *observer) facts(ctx context.Context, have *known, i model.ImportedInterface) (bool, error) {
+	want := *have
+	if want.addresses == nil {
+		want.addresses = []netip.Addr{} // the column is never NULL
+	}
+	want.name, want.source = i.Name, o.source
+	if i.Description != "" {
+		want.description = i.Description
+	}
+	if i.Speed != 0 {
+		speed := int64(min(i.Speed, 1<<62))
+		want.speed = &speed
+	}
+	if i.Addresses != nil {
+		want.addresses = make([]netip.Addr, 0, len(i.Addresses))
+		for _, a := range i.Addresses {
+			want.addresses = append(want.addresses, a.Unmap().WithZone(""))
+		}
+		slices.SortFunc(want.addresses, netip.Addr.Compare)
+	}
+	same := want.name == have.name && want.source == have.source && want.description == have.description && slices.Equal(want.addresses, have.addresses) &&
+		(want.speed == have.speed || want.speed != nil && have.speed != nil && *want.speed == *have.speed)
+	if same {
+		return false, nil
+	}
+	_, err := o.Exec(ctx, `UPDATE interface SET name = $2, description = $3, speed = $4, addresses = $5, source = $6, seen_at = now(),
+		revision = revision + 1, updated_at = now(), updated_by = $7 WHERE id = $1`, have.id, want.name, want.description, want.speed, want.addresses, want.source, o.Who.ID())
+	return true, err
+}
+
+// index says from when on the index means this interface, and ends what it meant before.
+func (o *observer) index(ctx context.Context, id int64, i model.ImportedInterface, added bool) (bool, error) {
+	if i.Index == 0 {
+		return false, nil
+	}
+	var now bool
+	var used int
+	err := o.QueryRow(ctx, `SELECT coalesce(bool_or(interface_id = $2 AND upper_inf(valid)), false), count(*) FILTER (WHERE index = $3)
+		FROM interface_index WHERE router_id = $1 AND (index = $3 OR interface_id = $2)`, o.router, id, int64(i.Index)).Scan(&now, &used)
+	if err != nil {
+		return false, err
+	}
+	if now {
+		var same bool
+		if err := o.QueryRow(ctx, "SELECT EXISTS (SELECT FROM interface_index WHERE interface_id = $1 AND index = $2 AND upper_inf(valid))", id, int64(i.Index)).Scan(&same); err != nil || same {
+			return false, err
+		}
+	}
+	from := o.now
+	switch {
+	case !i.Since.IsZero() && i.Since.Before(o.now):
+		from = i.Since
+	case i.Since.IsZero() && added && used == 0:
+		from = o.registered // nobody ever had this index, so it was this interface since flo knows the router
+	}
+	if err := o.endAt(ctx, from, "router_id = $2 AND (index = $3 OR interface_id = $4)", o.router, int64(i.Index), id); err != nil {
+		return false, err
+	}
+	if _, err := o.Exec(ctx, "INSERT INTO interface_index (interface_id, router_id, index, valid) VALUES ($1, $2, $3, tstzrange($4, NULL))", id, o.router, int64(i.Index), from); err != nil {
+		return false, err
+	}
+	if from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
+		o.found.RebuildFrom = from
+	}
+	return true, nil
+}
+
+// endAt cuts the periods that match at a moment: what began later never was.
+func (tx *Tx) endAt(ctx context.Context, at time.Time, where string, args ...any) error {
+	args = append([]any{at}, args...)
+	if _, err := tx.Exec(ctx, "DELETE FROM interface_index WHERE lower(valid) >= $1 AND "+where, args...); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "UPDATE interface_index SET valid = tstzrange(lower(valid), $1) WHERE (upper_inf(valid) OR upper(valid) > $1) AND "+where, args...)
+	return err
+}
+
+// endIndexes ends the periods of things that are deleted.
+func (tx *Tx) endIndexes(ctx context.Context, where string, id int64) error {
+	_, err := tx.Exec(ctx, "UPDATE interface_index SET valid = tstzrange(lower(valid), greatest(now(), lower(valid) + interval '1 ms')) WHERE upper_inf(valid) AND "+where, id)
+	return err
+}
+
+// NameIndexes gives a row to each index that flows name and nothing else does, so that a person can give it a role. It is
+// called if3 for the index 3, and gets its real name when something names it.
+func (tx *Tx) NameIndexes(ctx context.Context, router int64, indexes []uint32) (*Observed, error) {
+	var missing []model.ImportedInterface
+	for _, n := range indexes {
+		if n == 0 {
+			continue // the router itself
+		}
+		var there bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM interface_index WHERE router_id = $1 AND index = $2 AND upper_inf(valid))", router, int64(n)).Scan(&there); err != nil {
+			return nil, err
+		}
+		if !there {
+			missing = append(missing, model.ImportedInterface{Name: placeholder(n), Index: n})
+		}
+	}
+	if len(missing) == 0 {
+		return &Observed{}, nil
+	}
+	return tx.Observe(ctx, router, "router", missing)
+}
+
+// Discovered notes that a look at a router ended, and how. problem is what failed and what to do, or "".
+func (tx *Tx) Discovered(ctx context.Context, router int64, problem string) error {
+	_, err := tx.Exec(ctx, "UPDATE router SET discovered_at = CASE WHEN $2 = '' THEN now() ELSE discovered_at END, discover_error = nullif($2, '') WHERE id = $1", router, problem)
+	return err
+}

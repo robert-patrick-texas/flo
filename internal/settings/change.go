@@ -1,0 +1,151 @@
+package settings
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// changeLock is the one lock of every change of the settings. internal/migrate has another number.
+const changeLock = 7_035_112
+
+// Tx is one change, or many that belong together. Everything in it is kept, or nothing.
+type Tx struct {
+	pgx.Tx
+	Who audit.Actor
+	// Source is the word of the system that this change comes from, such as hirdir. "" is a person, in flo.
+	Source string
+
+	s        *Store
+	dry      bool
+	publish  bool // the published file may differ
+	force    bool // publish again, also when nothing differs
+	restores *uint32
+	later    []func(context.Context) error // the history of what a restore changed
+	said     []string
+	warnings []string
+	approval string
+	usedBy   []apitypes.Ref
+}
+
+// Say adds to the summary of the version, such as "Import of ranges.csv: 12 added, 3 changed".
+func (tx *Tx) Say(format string, args ...any) {
+	tx.said = append(tx.said, fmt.Sprintf(format, args...))
+}
+
+// Warn adds to what a person should look at before saving.
+func (tx *Tx) Warn(format string, args ...any) {
+	if len(tx.warnings) < maxWarnings {
+		tx.warnings = append(tx.warnings, fmt.Sprintf(format, args...))
+	}
+}
+
+const maxWarnings = 50
+
+// NeedsApproval says why a second yes is needed.
+func (tx *Tx) NeedsApproval(why string) { tx.approval = why }
+
+func (tx *Tx) source() string {
+	if tx.Source == "" {
+		return "flo"
+	}
+	return tx.Source
+}
+
+// Publish asks for a new version, for a change that the importer wrote itself.
+func (tx *Tx) Publish() { tx.publish = true }
+
+// Preview is what a change does. Effect has no figures of traffic: the API asks the query layer for them, with Ranges.
+type Preview struct {
+	apitypes.Effect
+	Before, After *model.Settings
+	Ranges        []uint32 // the numbers in Before whose stored flows the change touches
+	Version       uint32   // 0: nothing was published
+}
+
+// Change does the work in one transaction, and publishes the settings when they differ. With dry, nothing is kept.
+func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func(context.Context, *Tx) error) (*Preview, error) {
+	db, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the settings database does not answer: %w", err)
+	}
+	defer func() { _ = db.Rollback(context.WithoutCancel(ctx)) }() // after a commit it does nothing
+	// Whoever waits for longer than this is told so.
+	if _, err := db.Exec(ctx, "SET LOCAL lock_timeout = '15s'"); err != nil {
+		return nil, err
+	}
+	if _, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", changeLock); err != nil {
+		return nil, explain(err, "", nil)
+	}
+	tx := &Tx{Tx: db, Who: who, s: s, dry: dry}
+	before, err := s.newest(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if err := work(ctx, tx); err != nil {
+		return nil, err
+	}
+	p := &Preview{Before: before, After: before}
+	if tx.publish {
+		if err := tx.make(ctx, p, dry); err != nil {
+			return nil, err
+		}
+	}
+	p.describe(tx, dry)
+	if dry {
+		return p, nil
+	}
+	if err := db.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("the change was not saved: %w", explain(err, "thing", nil))
+	}
+	if p.Version > 0 {
+		s.use(p.After)
+	}
+	return p, nil
+}
+
+func (p *Preview) describe(tx *Tx, dry bool) {
+	p.Warnings, p.UsedBy, p.NeedsApproval = []string{}, []apitypes.Ref{}, tx.approval
+	p.Warnings = append(p.Warnings, tx.warnings...)
+	p.UsedBy = append(p.UsedBy, tx.usedBy[:min(len(tx.usedBy), maxUsers)]...)
+	said := tx.said
+	if dry && p.After != p.Before {
+		said = append(said, p.compare()...)
+	}
+	if len(p.Warnings) > maxWarnings {
+		p.Warnings = p.Warnings[:maxWarnings]
+	}
+	p.Summary = strings.Join(said, " ")
+	if p.Summary == "" {
+		p.Summary = "Nothing changes."
+	}
+}
+
+// Enqueue adds work for flo-worker, and gives the ID of the job. It is seen when the change is saved. A job with the
+// same key that waits or runs is enough: then its ID comes back.
+func (tx *Tx) Enqueue(ctx context.Context, kind string, input any, key string) (int64, error) {
+	raw, err := json.Marshal(input)
+	if err != nil {
+		return 0, err
+	}
+	var unique *string
+	if key != "" {
+		unique = &key
+		var id int64
+		err := tx.QueryRow(ctx, "SELECT id FROM job WHERE kind = $1 AND unique_key = $2 AND state IN ('waiting', 'running')", kind, key).Scan(&id)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return id, err
+		}
+	}
+	var id int64
+	err = tx.QueryRow(ctx, "INSERT INTO job (kind, input, unique_key, created_by) VALUES ($1, $2, $3, $4) RETURNING id", kind, raw, unique, tx.Who.ID()).Scan(&id)
+	return id, err
+}
