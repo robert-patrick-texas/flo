@@ -22,6 +22,12 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 |---|---|---|---|
 | `zone` | `"America/New_York"` | a time zone | The time zone of every page, for everybody, such as Europe/Berlin. A day begins at its midnight. Storage, the API and exported files use UTC. *Needs a restart.* |
 
+## [settings]
+
+| Option | Default | Allowed | Meaning |
+|---|---|---|---|
+| `directory` | `"/var/lib/flo/published"` | a path | Where flo-api and flo-worker publish the settings for the collector, as settings.json. The collector looks for a newer one every 2 seconds. *Needs a restart.* |
+
 ## [collector]
 
 | Option | Default | Allowed | Meaning |

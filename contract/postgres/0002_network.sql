@@ -112,7 +112,8 @@ CREATE TABLE router (
 CREATE UNIQUE INDEX router_address_key ON router (address) WHERE deleted_at IS NULL AND state <> 'retired';
 CREATE UNIQUE INDEX router_name_key ON router (name) WHERE deleted_at IS NULL;
 
--- An interface keeps its row while its index changes.
+-- An interface keeps its row while its index changes. An index that flows name and nothing else does gets a
+-- row too, with the name if3 for index 3, so that a person can give it a role.
 CREATE TABLE interface (
     id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     router_id integer NOT NULL REFERENCES router,

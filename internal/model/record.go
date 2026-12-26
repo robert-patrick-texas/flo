@@ -28,8 +28,9 @@ type Record struct {
 	App          string // the application that the router named, or ""
 }
 
-// Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse
-// table flow have the same names in the same order (contract/clickhouse).
+// Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse table
+// flow have the same names (contract/clickhouse). src_as and dst_as are Facts.AS, not what the router sent:
+// many routers send a private number, or none.
 type Flow struct {
 	Record
 	SrcFacts, DstFacts Facts
@@ -49,7 +50,7 @@ type Facts struct {
 	Site  uint32
 	Scope Scope
 	Class Class
-	AS    uint32 // 0: not known, or an enterprise address. AS 0 is reserved for this
+	AS    uint32 // from the AS data, else from the router. 0: not known, or an enterprise address
 }
 
 // maxSpan is the longest time that the amounts of one record are spread over.

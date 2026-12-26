@@ -255,8 +255,12 @@ people never overwrite each other unseen.
 **A range gets its number when the settings are published.** The number is never used again.
 The ranking of sources lives in one package, which the imports and the collector share.
 
-The collector never reads PostgreSQL while flows arrive. `flo-api` publishes a checked
-settings file with a version. `flod` loads it, and keeps the last good one on disk.
+The collector never reads PostgreSQL while flows arrive. `flo-api` and `flo-worker` publish a
+checked settings file with a version. `flod` looks for a newer one every 2 seconds, loads it, and
+keeps the last good one on disk.
+
+**An interface that nothing names still gets a row,** called `if3` for index 3, when flows name
+it. Else nobody could give it a role, and its traffic would stay out of the totals unseen.
 
 ## Organizations
 

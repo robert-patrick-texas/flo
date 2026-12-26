@@ -95,6 +95,10 @@ The query layer chooses, and `info.resolution` says what it read. The first one 
 | `host_5m` | host as a near end, with site. Only without an application |
 | `flow` | everything |
 
+A period that does not begin or end at a step of its table takes its ends from a finer table that is still kept. When
+there is none, flo reads whole steps, and `info.from` and `info.to` say which period it read. So a total is never of
+another period than the one it names.
+
 Minutes for a period up to 6 hours, 5 minutes up to 3 days, hours beyond that, or the next one that is still kept. A
 range that is newer than a part of the period is answered from the records for that part, or from the range around it, and
 `info.coverage.notes` says so.
@@ -104,6 +108,8 @@ range that is newer than a part of the period is answered from the records for t
 - `rows` and `rest` add up to `total`, but for `tag`, and for `hosts`: different hosts cannot be added.
 - A rate is over `info.seconds`, the time that had data. A gap never lowers it.
 - A point without data is null. `covered` gives the coverage of each point.
+- `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
+  `rest.count` plus 1 is the number of active hosts.
 - `change` compares in and out together with the other period. `change_percent` leaves out rows that were below `minimum`.
 
 ## The search box
@@ -124,5 +130,8 @@ Words are joined by "and". Upper and lower case are the same.
 | `>1GB`, `<10KB`, `>1h`, `<5s` | Size or duration of one record. 1 GB is 1,000,000,000 bytes |
 | `-app:backup`, `-S01` | Not |
 | `192.0.2.111 <-> 198.51.100.14` | Only traffic between the two |
+
+A thing that is disabled is not found by its name. A query that still names it by its ID, such as a panel of a
+dashboard, is refused with 422 and the code `disabled`: the page says so, and never shows a zero.
 
 A word that means nothing is a mistake with its place in the text. It is never left out without a word.

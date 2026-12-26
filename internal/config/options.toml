@@ -52,6 +52,15 @@ reload = "restart"
 description = "The time zone of every page, for everybody, such as Europe/Berlin. A day begins at its midnight. Storage, the API and exported files use UTC."
 
 [[options]]
+key = "settings.directory"
+type = "text"
+form = "path"
+default = "/var/lib/flo/published"
+since = "0.1.0"
+reload = "restart"
+description = "Where flo-api and flo-worker publish the settings for the collector, as settings.json. The collector looks for a newer one every 2 seconds."
+
+[[options]]
 key = "collector.listen"
 type = "list"
 form = "address"

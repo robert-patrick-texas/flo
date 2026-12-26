@@ -1,0 +1,43 @@
+# CSV files
+
+flo reads and writes these files. `flo import <kind> <file> --plan` shows what a file would change. The first line names
+the columns, in any order. Columns in bold must be there. An empty field means "not said", and never "clear this".
+
+- UTF-8, with a comma between fields. Lines that begin with `#` are left out.
+- A mistake names its line, and nothing of the file is taken.
+- Things name each other by code or name: a site by its code, a router by its name.
+- A file adds and changes. It removes what it does not name only with `--replace`.
+- Text that begins with `=`, `+`, `-` or `@` gets an apostrophe in a file that flo writes. An import takes it off again.
+
+| File | Columns |
+|---|---|
+| `sites` | **`code`**, `name`, `region`, `kind`, `latitude`, `longitude` |
+| `routers` | **`name`**, **`address`**, **`site`**, `location`, `position`, `interfaces_from` |
+| `interfaces` | **`router`**, **`name`**, `index`, `description`, `speed`, `role`, `class`, `addresses` |
+| `circuits` | **`name`**, **`router`**, **`interface`**, **`rate_in`**, **`rate_out`**, `carrier`, `backup`, `internet` |
+| `ranges` | **`prefix`**, `site`, `scope`, `class`, `organization`, `function`, `tags`, `overrule`, `expires`, `reason` |
+| `organizations` | **`code`**, **`name`**, `parent` |
+| `labels` | **`label`**, **`range`** |
+| `published-servers` | **`application`**, **`protocol`**, **`public_address`**, **`public_port`**, **`server_address`**, **`server_port`**, `site` |
+| `as-data` | **`prefix`**, **`as`**, `name` |
+
+| Column | Value |
+|---|---|
+| `kind` | `field` (the default), `data-center` or `gateway` |
+| `address` of a router | The one that it sends flows from |
+| `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
+| `interfaces_from` | `vakr`, `snmp`, `router` or `csv` |
+| `role` | `hosts`, `cloud`, `firewall`, `wan`, `router`, `outside`, `unused`: [what each one means](../docs/design/data-model.md#interface-roles) |
+| `speed`, `rate_in`, `rate_out` | Bits a second: a number, or `100M`, `1G`, `10G`. In is toward the site |
+| `backup`, `internet` | `yes` or `no` |
+| `addresses` | The interface's own, with `;` between them |
+| `prefix`, `range` | `192.0.2.0/24`, or `192.0.2.10-192.0.2.20`, which becomes prefixes |
+| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat` |
+| `class` | `extranet`, `watched`, `threat` or `internal`, with `;` between them |
+| `tags` | `key=value`, with `;` between them |
+| `overrule` | `fields` or `all`: [what it does](../docs/design/addresses.md#overruling-smaller-ranges) |
+| `expires` | `2027-06-30` |
+| `protocol` | `tcp`, `udp` or a number |
+
+In `ranges`, the word `none` clears a value on purpose. The AS data is also the file that the collector reads beside
+the published settings (`as_file`), so it can be large.

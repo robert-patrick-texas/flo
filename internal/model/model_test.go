@@ -224,3 +224,36 @@ func TestFindField(t *testing.T) {
 		}
 	}
 }
+
+// contract/csv.md names the same columns as csv.go, and marks the same ones as needed.
+func TestCSVColumnsAreThoseOfThePage(t *testing.T) {
+	page, err := os.ReadFile("../../contract/csv.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := regexp.MustCompile("(?m)^\\| `([a-z-]+)` \\| (.*) \\|$")
+	found := 0
+	for _, m := range row.FindAllStringSubmatch(string(page), -1) {
+		want, ok := CSVColumns[m[1]]
+		if !ok {
+			continue // the second table: what the values are
+		}
+		found++
+		text := ""
+		for i, c := range want {
+			if i > 0 {
+				text += ", "
+			}
+			if c = "`" + c + "`"; i < CSVNeeded[m[1]] {
+				c = "**" + c + "**"
+			}
+			text += c
+		}
+		if m[2] != text {
+			t.Errorf("%s: the page says %s, and csv.go says %s", m[1], m[2], text)
+		}
+	}
+	if found != len(CSVColumns) || len(CSVNeeded) != len(CSVColumns) {
+		t.Errorf("the page has %d kinds, csv.go has %d and %d", found, len(CSVColumns), len(CSVNeeded))
+	}
+}

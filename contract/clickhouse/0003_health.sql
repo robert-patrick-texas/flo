@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS collector_1m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
     collector UInt16,
+    name LowCardinality(String),
+    version LowCardinality(String),
+    settings UInt32,
     packets UInt64,
     records UInt64,
     peak_10s UInt32,

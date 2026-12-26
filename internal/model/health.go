@@ -60,6 +60,8 @@ type CoverageMinute struct {
 // CollectorMinute is what flod measured about itself in one minute.
 type CollectorMinute struct {
 	Time             int64
+	Name, Version    string // of the server and of flod
+	Settings         uint32 // version of the settings in use
 	Packets, Records uint64
 	Peak10s          uint32 // records in the busiest 10 seconds
 	KernelDrops      uint64 // packets that found the socket's buffer full
