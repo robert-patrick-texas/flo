@@ -36,7 +36,7 @@ func flow(r *rand.Rand, received int64) model.Flow {
 		Record: model.Record{
 			Router: uint32(100 + r.IntN(500)), Domain: uint32(r.IntN(3)), Start: end - length(r), End: end, Exported: received - r.Int64N(50), Received: received,
 			SrcPort: uint16(49_152 + r.IntN(16_000)), DstPort: 443, Protocol: 6, TCPFlags: uint16(r.IntN(256)), DSCP: uint8(r.IntN(3) * 10), VRF: uint32(r.IntN(2)),
-			Bytes: packets * uint64(60+r.IntN(1_400)), Packets: packets, InIf: uint32(r.IntN(5)), OutIf: uint32(r.IntN(5)), SrcAS: 64_500,
+			Bytes: packets * uint64(60+r.IntN(1_400)), Packets: packets, InIf: uint32(r.IntN(5)), OutIf: uint32(r.IntN(5)), SrcAS: 64_500, DstAS: 64_501,
 		},
 		InRole: model.RoleHosts, Mark: model.Mark(1 + r.IntN(4)), Category: uint16(100 + r.IntN(15)), Rule: 101, Initiator: model.Initiator(1 + r.IntN(3)), Settings: 57,
 	}

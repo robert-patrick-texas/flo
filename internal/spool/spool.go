@@ -166,6 +166,9 @@ func (s *Spool) number(ctx context.Context) {
 		}
 		s.next = max(s.next, highest+1)
 	}
+	for _, f := range s.feeds {
+		f.sent = s.next - 1 // the last flod may have sent any of them
+	}
 }
 
 // Put writes flows to the spool. See model.FlowSink.

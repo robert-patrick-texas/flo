@@ -117,10 +117,13 @@ func (s *Spool) Replay(_ context.Context, from time.Time) error {
 	if oldest := s.sealed[0].first; from.Before(oldest) {
 		return fmt.Errorf("the spool keeps stored batches for %s at most, and its oldest one is from %s: give that time or a later one", keepFor, oldest.UTC().Format(time.RFC3339))
 	}
-	i := sort.Search(len(s.sealed), func(i int) bool { return s.sealed[i].first.After(from) }) - 1
+	i := sort.Search(len(s.sealed), func(i int) bool { return !s.sealed[i].first.Before(from) })
+	if i == len(s.sealed) || s.sealed[i].first.After(from) {
+		i-- // it was filled at that time
+	}
 	for _, f := range s.feeds {
 		if back := s.sealed[i].number - 1; back < f.stored {
-			f.stored, f.sure = back, false
+			f.stored = back
 			f.turn++
 		}
 	}

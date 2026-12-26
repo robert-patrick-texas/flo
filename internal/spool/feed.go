@@ -53,6 +53,7 @@ type feed struct {
 
 	// With the lock of the spool:
 	stored uint64 // the cursor: the database has every batch up to this one
+	sent   uint64 // the highest batch that the database may have, whole or in part: up to it, each table is asked first
 	sure   bool   // no try has failed since the last batch that was stored
 	busy   bool   // a batch is on its way, or the database is being asked
 	turn   int    // goes up when a replay moves the cursor
@@ -145,7 +146,7 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 	d.entry, waits = s.after(f.stored)
 	following, more := s.after(d.number)
 	d.turn = f.turn
-	ask := !f.sure // together with the cursor: a replay changes both
+	ask := d.number <= f.sent
 	s.mu.Unlock()
 	if !waits {
 		return d, nil // a clean-up took it: every database has it
@@ -165,6 +166,9 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 		delete(f.loads, d.number) // read it again at the next try
 		return d, d.load.err
 	}
+	s.mu.Lock()
+	f.sent = max(f.sent, d.number)
+	s.mu.Unlock()
 	start := time.Now()
 	err = d.send(ctx, ask)
 	d.took = time.Since(start)
@@ -237,10 +241,11 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 	s.mu.Lock()
 	f.busy = false
 	f.fault = ""
+	f.sure = err == nil
 	if err != nil {
-		f.sure, f.fault = false, err.Error()
+		f.fault = err.Error()
 	} else if f.turn == d.turn { // else a replay moved the cursor while the batch was on its way
-		f.sure, f.stored = true, max(f.stored, d.number)
+		f.stored = max(f.stored, d.number)
 	}
 	if err == nil && d.load != nil {
 		s.measure.add(d.load, d.took, s.o.Clock.Now())
