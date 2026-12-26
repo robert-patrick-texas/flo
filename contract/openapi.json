@@ -1518,7 +1518,7 @@
       "type": "integer"
      },
      "version": {
-      "example": "0.1.0",
+      "example": "1.2.3",
       "type": "string"
      },
      "warnings": {
@@ -9727,7 +9727,7 @@
       "type": "string"
      },
      "version": {
-      "example": "0.1.0",
+      "example": "1.2.3",
       "type": "string"
      }
     },
@@ -10094,7 +10094,7 @@
    "name": "Apache-2.0"
   },
   "title": "flo",
-  "version": "0.1.0"
+  "version": "1"
  },
  "openapi": "3.0.3",
  "paths": {

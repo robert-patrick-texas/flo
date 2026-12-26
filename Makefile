@@ -1,0 +1,118 @@
+# make help lists what there is. Each lane runs `make check` before it hands over, and `make web-check` when it
+# changed the web pages. CI runs the same.
+SHELL := /bin/bash
+.SHELLFLAGS := -euo pipefail -c
+
+# For the tests with a database. A lane gives its own: make test-db LANE=store PORT=19110
+LANE ?= foundation
+PORT ?= 19100
+# Which tests: make test RUN=TestSpan PKG=./internal/model
+PKG ?= ./...
+RUN ?=
+# Arguments of playwright test: make web-e2e E2E=start
+E2E ?=
+
+export CGO_ENABLED ?= 0
+TOOL := go tool -modfile=tools/build.mod
+GOTEST = go test $(if $(RUN),-run '$(RUN)')
+WEB := npm --prefix web run --silent
+WITH_CLICKHOUSE := tools/with-clickhouse.sh
+
+.PHONY: help
+help: ## This list
+	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  %-14s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+.PHONY: check fmt-check vet staticcheck vuln size shellcheck openapi-check
+check: fmt-check vet staticcheck size shellcheck openapi-check vuln test ## All checks of the Go code. vuln needs the Internet
+
+fmt-check:
+	@files=$$(gofmt -l $$(git ls-files -co --exclude-standard '*.go')); [ -z "$$files" ] || { echo "run gofmt -w on: $$files" >&2; exit 1; }
+
+vet:
+	go vet ./...
+	go vet -tags e2e,load ./tests/...
+
+staticcheck:
+	$(TOOL) staticcheck ./...
+
+vuln:
+	$(TOOL) govulncheck ./...
+
+size:
+	go run ./tools/checksize
+
+shellcheck:
+	@git ls-files -co --exclude-standard -z '*.sh' | xargs -0r shellcheck
+
+# The joined document and the types must be what the parts of the contract give.
+openapi-check:
+	go run ./tools/openapi -out bin/openapi.json
+	@cmp bin/openapi.json contract/openapi.json || { echo "run make openapi" >&2; exit 1; }
+	$(TOOL) oapi-codegen -config tools/openapi/types.yaml -o bin/types.gen.txt bin/openapi-for-go.json
+	@cmp bin/types.gen.txt internal/apitypes/types.gen.go || { echo "run make openapi" >&2; exit 1; }
+
+.PHONY: test test-db e2e load
+test: ## Go tests with the race detector, without a database. PKG= and RUN= choose some
+	CGO_ENABLED=1 $(GOTEST) -race $(PKG)
+
+test-db: ## The same with PostgreSQL and a ClickHouse of its own. LANE= and PORT= are those of your lane
+	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) -race $(PKG)
+
+e2e: build ## The whole of flo with generated flows: PT-01, PT-02, PT-04, PT-05, PT-11, PT-12
+	$(WITH_CLICKHOUSE) $(LANE)-e2e $(PORT) 32g 16 $(GOTEST) -tags e2e -timeout 60m -count 1 -v ./tests/e2e/
+
+load: build ## Load: PT-03, PT-06, PT-07. Hours, alone on the host
+	$(WITH_CLICKHOUSE) $(LANE)-load $(PORT) 64g 32 $(GOTEST) -tags load -timeout 6h -count 1 -v ./tests/load/
+
+.PHONY: build openapi config-docs
+build: ## The programs, in bin/
+	go build -trimpath -o bin/ ./cmd/... ./tools/mockapi
+
+openapi: web/node_modules/.package-lock.json ## Join the parts of the API contract, and make the Go and web types
+	go run ./tools/openapi
+	$(TOOL) oapi-codegen -config tools/openapi/types.yaml -o internal/apitypes/types.gen.go bin/openapi-for-go.json
+	$(WEB) types
+
+config-docs: ## Make the page of options from internal/config/options.toml
+	go run ./tools/configdocs
+
+web/node_modules/.package-lock.json: web/package.json web/package-lock.json
+	npm --prefix web ci --ignore-scripts
+	@touch $@
+
+.PHONY: web-check web-build web-e2e mock
+web-check: web/node_modules/.package-lock.json ## All checks of the web pages but the browser tests
+	$(WEB) lint
+	$(WEB) check
+	$(WEB) format:check
+	$(WEB) test
+	$(WEB) types:check
+	$(WEB) build
+	$(WEB) licenses
+
+web-build: web/node_modules/.package-lock.json ## The web pages, in web/build
+	$(WEB) build
+
+web-e2e: web-build build ## Browser tests in a container without a network
+	web/e2e/run.sh $(E2E)
+
+mock: ## The mock API on 127.0.0.1:8480. Then: npm --prefix web run dev
+	go run ./tools/mockapi
+
+.PHONY: deb package-test
+deb: ## The package, in dist/
+	packaging/build-deb.sh dist
+
+package-test: ## Install, update, back up and remove in clean containers: PT-08, PT-14
+	packaging/tests/run.sh
+
+.PHONY: outdated upgrade
+outdated: ## What has a newer release
+	@go list -m -u -f '{{if and .Update (not .Indirect)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all
+	@go list -modfile=tools/build.mod -m -u -f '{{if .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' honnef.co/go/tools golang.org/x/vuln github.com/oapi-codegen/oapi-codegen/v2
+	@npm --prefix web outdated || true
+
+upgrade: ## Take the newest release of every Go module. For the web pages, edit web/package.json by the list of outdated
+	go get -u ./...
+	go mod tidy
+	GOFLAGS=-mod=mod go get -modfile=tools/build.mod -tool honnef.co/go/tools/cmd/staticcheck@latest golang.org/x/vuln/cmd/govulncheck@latest github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest

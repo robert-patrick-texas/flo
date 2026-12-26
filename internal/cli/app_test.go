@@ -1,0 +1,95 @@
+package cli
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/client"
+)
+
+func TestVersionAndHelp(t *testing.T) {
+	out, _, code := runMock(t, "", "--version")
+	if code != ExitOK || !strings.HasPrefix(out, "flo ") {
+		t.Errorf("--version gave %q and %d", out, code)
+	}
+	if out, _, code = runMock(t, "", "--help"); code != ExitOK || !strings.Contains(out, "--output") {
+		t.Errorf("--help gave %q and %d", out, code)
+	}
+}
+
+func TestExitCodes(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want int
+	}{
+		{errors.New("something"), ExitFailed},
+		{usage("no such site"), ExitUsage},
+		{apitypes.Problem{Status: 403}, ExitRefused},
+		{fmt.Errorf("asking: %w", apitypes.Problem{Status: 401}), ExitRefused},
+		{apitypes.Problem{Status: 503}, ExitFailed},
+		{fmt.Errorf("%w at /run", client.ErrAway), ExitAway},
+	} {
+		if got := exitCode(c.err); got != c.want {
+			t.Errorf("%v ends with %d, want %d", c.err, got, c.want)
+		}
+	}
+	if _, errOut, code := runMock(t, "", "nothing"); code != ExitUsage || errOut == "" {
+		t.Errorf("an unknown command ended with %d and said %q", code, errOut)
+	}
+	if _, errOut, code := runMock(t, "", "--nothing"); code != ExitUsage || !strings.Contains(errOut, "flo --help") {
+		t.Errorf("an unknown flag ended with %d and said %q", code, errOut)
+	}
+}
+
+func TestEachCommandHasAGroupAndAnExample(t *testing.T) {
+	for _, c := range New(&App{}).Commands() {
+		if c.Name() == "help" || c.Name() == "completion" {
+			continue
+		}
+		if c.GroupID == "" || c.Short == "" || (c.Example == "" && !c.HasSubCommands()) {
+			t.Errorf("flo %s needs a group, a short text and an example", c.Name())
+		}
+	}
+}
+
+var table = Table{
+	Columns: []Column{{Name: "site"}, {Name: "bits_per_second", Title: "RATE", Show: func(v any) string { return fmt.Sprintf("%.1f Gbps", v.(float64)/1e9) }}},
+	Rows:    [][]any{{"S01", 1.5e9}, {"=cmd()", 12e9}, {"bad\x1b[2J", nil}},
+	Notes:   []string{"Coverage 98%"},
+}
+
+func TestPrint(t *testing.T) {
+	for format, want := range map[string]string{
+		"table": "SITE          RATE\nS01       1.5 Gbps\n=cmd()   12.0 Gbps\nbad\ufffd[2J  -\n\nCoverage 98%\n",
+		"jsonl": "{\"site\":\"S01\",\"bits_per_second\":1500000000}\n{\"site\":\"=cmd()\",\"bits_per_second\":12000000000}\n{\"site\":\"bad\\u001b[2J\",\"bits_per_second\":null}\n",
+		"csv":   "site,bits_per_second\nS01,1500000000\n'=cmd(),12000000000\nbad\x1b[2J,\n",
+		"json":  "{\n  \"a\": 1\n}\n",
+	} {
+		var out bytes.Buffer
+		a := &App{Out: &out, format: format}
+		if err := a.Print(map[string]int{"a": 1}, table); err != nil {
+			t.Fatal(err)
+		}
+		if out.String() != want {
+			t.Errorf("%s:\n%q\nwant\n%q", format, out.String(), want)
+		}
+	}
+	if err := (&App{Out: new(bytes.Buffer), format: "xml"}).Print(nil, table); exitCode(err) != ExitUsage {
+		t.Errorf("xml gave %v", err)
+	}
+}
+
+func TestACommandAsksTheAPI(t *testing.T) {
+	want := "program,server,time_zone\n" + flo.Version() + ",1.2.3,America/New_York\n"
+	if out, errOut, code := runMock(t, "", "version", "-o", "csv"); code != ExitOK || out != want {
+		t.Errorf("got %q, %q and %d", out, errOut, code)
+	}
+	if _, errOut, code := runMock(t, "state=failed", "version"); code != ExitFailed || !strings.Contains(errOut, "Try again in a minute.") {
+		t.Errorf("a failure gave %q and %d", errOut, code)
+	}
+}

@@ -69,7 +69,7 @@ components:
       type: object
       description: ''
       properties:
-        version: {type: string, example: 0.1.0}
+        version: {type: string, example: 1.2.3}
         commit: {type: string, example: 1a2b3c4}
         time_zone: {type: string, description: The zone of every page, example: America/New_York}
         demo: {type: boolean, description: flo shows the demo network, example: false}

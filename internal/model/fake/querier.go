@@ -254,16 +254,28 @@ func (q Querier) valuesOf(field string) []apitypes.Key {
 		for _, x := range s.Providers {
 			add(x.Number, x.Name, "")
 		}
+	default:
+		out = q.valuesOfRouters(field)
+	}
+	return out
+}
+
+func (q Querier) valuesOfRouters(field string) []apitypes.Key {
+	var out []apitypes.Key
+	add := func(id uint32, name, detail string) {
+		out = append(out, apitypes.Key{Id: strconv.Itoa(int(id)), Name: name, Detail: detail})
+	}
+	switch field {
 	case "router":
-		for _, x := range s.Routers {
+		for _, x := range q.S.Routers {
 			add(x.ID, x.Name, "")
 		}
 	case "interface":
-		for _, x := range s.Interfaces {
+		for _, x := range q.S.Interfaces {
 			add(x.ID, x.Name, x.Description)
 		}
 	case "circuit":
-		for _, x := range s.Circuits {
+		for _, x := range q.S.Circuits {
 			add(x.ID, x.Name, x.Carrier)
 		}
 	case "host":

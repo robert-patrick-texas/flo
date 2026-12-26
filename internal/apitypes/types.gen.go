@@ -3261,7 +3261,7 @@ type Collector struct {
 	// Example: 120
 	UnknownHour int64 `json:"unknown_hour"`
 
-	// Version Example: 0.1.0
+	// Version Example: 1.2.3
 	Version string `json:"version"`
 
 	// Warnings Example: []
@@ -8213,7 +8213,7 @@ type Version struct {
 	// Example: America/New_York
 	TimeZone string `json:"time_zone"`
 
-	// Version Example: 0.1.0
+	// Version Example: 1.2.3
 	Version string `json:"version"`
 }
 

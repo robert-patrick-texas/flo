@@ -1,0 +1,23 @@
+{
+	"about": "Licenses that npm packages of flo may have. shipped: in what the browser loads. tools: also allowed for what only builds and tests. build_only: names that npm counts as shipped, because Vite needs them, and that never reach the browser.",
+	"shipped": [
+		"0BSD",
+		"Apache-2.0",
+		"BSD-2-Clause",
+		"BSD-3-Clause",
+		"ISC",
+		"MIT",
+		"MIT-0",
+		"OFL-1.1"
+	],
+	"tools": [
+		"BlueOak-1.0.0",
+		"CC0-1.0",
+		"CC-BY-3.0",
+		"CC-BY-4.0",
+		"MPL-2.0",
+		"Python-2.0",
+		"Unlicense"
+	],
+	"build_only": ["lightningcss"]
+}

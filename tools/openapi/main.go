@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"maps"
 	"os"
@@ -13,8 +14,6 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v4"
-
-	"github.com/robert-patrick-texas/flo"
 )
 
 type object = map[string]any
@@ -26,7 +25,9 @@ var (
 )
 
 func main() {
-	if err := run("contract/openapi", "contract/openapi.json", "bin/openapi-for-go.json"); err != nil {
+	out := flag.String("out", "contract/openapi.json", "where the joined document goes")
+	flag.Parse()
+	if err := run("contract/openapi", *out, "bin/openapi-for-go.json"); err != nil {
 		fmt.Fprintln(os.Stderr, "openapi:", err)
 		os.Exit(1)
 	}
@@ -47,7 +48,7 @@ func run(dir, out, forGo string) error {
 	doc := object{
 		"openapi": "3.0.3",
 		"info": object{
-			"title": "flo", "version": flo.Version(), "license": object{"name": "Apache-2.0"},
+			"title": "flo", "version": "1", "license": object{"name": "Apache-2.0"},
 			"description": "The API of flo. The web pages, the command line and the text interface use it too. Times are in UTC. x-role is the least role that a route needs, and x-display says that a wall screen may use it.",
 		},
 		"servers":    []any{object{"url": "/api/v1"}},
@@ -60,6 +61,9 @@ func run(dir, out, forGo string) error {
 		return err
 	}
 	if err := checkRefs(data, components); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(forGo), 0o755); err != nil {
 		return err
 	}
 	if err := os.WriteFile(out, append(data, '\n'), 0o644); err != nil {
