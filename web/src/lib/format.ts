@@ -58,10 +58,15 @@ export function percent(share: number): string {
 	return (p >= 9.95 || p === 0 ? Math.round(p).toLocaleString('en-US') : p.toFixed(1)) + '%';
 }
 
-/** Rounded down, so that "100%" is only written where nothing is missing. */
-export function covered(share: Value): string {
-	if (share == null) return 'Coverage not known';
-	return `${(Math.floor(share * 1000 + 1e-9) / 10).toFixed(share >= 1 ? 0 : 1)}% covered`;
+/**
+ * How complete an answer is. "100%" is only written where nothing is missing: a share is rounded down, and what is missing at
+ * another site leaves it at 1 (contract/query.md).
+ */
+export function covered(c: Schema['Coverage'] | undefined): string {
+	if (c?.status === 'none') return 'No data';
+	if (c?.share == null) return 'Coverage not known';
+	if (c.share >= 1) return c.status === 'complete' ? '100% covered' : 'Not complete';
+	return `${Math.min(99.9, Math.floor(c.share * 1000 + 1e-9) / 10).toFixed(1)}% covered`;
 }
 
 export const count = (n: number): string => Math.round(n).toLocaleString('en-US');

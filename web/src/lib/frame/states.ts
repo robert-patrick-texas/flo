@@ -1,6 +1,6 @@
 /** The words of the states of a page: what is wrong, and what to do next. */
 import { ApiProblem, type Schema } from '../api/client.ts';
-import { covered } from '../format.ts';
+import { covered, percent } from '../format.ts';
 import { clock, day, DAY, period } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
@@ -51,10 +51,7 @@ export function missing(info: Schema['Info'] | undefined): string[] {
 	const long = Date.parse(info.to) - Date.parse(info.from) > DAY;
 	const out = c.silent.map((s) => silence(s, long));
 	if (c.status === 'none') out.unshift('No router reported in this period.');
-	if (c.lost > 0)
-		out.push(
-			`${c.lost < 0.001 ? 'Under 0.1%' : (c.lost * 100).toFixed(1) + '%'} of the records were lost on the way.`
-		);
+	if (c.lost > 0) out.push(`Lost on the way: ${percent(c.lost)} of the records.`);
 	return [...out, ...c.notes];
 }
 
@@ -81,7 +78,7 @@ export function unsure(
 		return [
 			c?.share == null
 				? `the coverage of ${name as string} is not known`
-				: `${name as string} is ${covered(c.share)}`
+				: `${name as string} is ${covered(c).toLowerCase()}`
 		];
 	});
 	return parts.length > 0 ? parts.join(', and ') + '.' : undefined;
@@ -101,5 +98,5 @@ export const captionOf = (question: Schema['Query'], info: Schema['Info']): stri
 	[
 		selected(question.selection),
 		period(Date.parse(info.from), Date.parse(info.to), { years: true }),
-		info.coverage.status === 'none' ? 'No data' : covered(info.coverage.share)
+		covered(info.coverage)
 	].join('  ·  ');

@@ -39,7 +39,7 @@
 			'Coverage',
 			info.coverage.status === 'complete'
 				? 'Complete: nothing is known to be missing.'
-				: `${covered(info.coverage.share)}. ${lines.join(' ')}`
+				: `${covered(info.coverage)}. ${lines.join(' ')}`
 		],
 		['Newest data', `${length(info.age_seconds)} old`]
 	]);

@@ -65,9 +65,7 @@
 		return () => clearInterval(timer);
 	});
 	const age = $derived((info?.age_seconds ?? 0) + Math.max(0, clock - part.dataUpdatedAt) / 1000);
-	const share = $derived(
-		info?.coverage.status === 'none' ? 'No data' : covered(info?.coverage.share)
-	);
+	const share = $derived(covered(info?.coverage));
 	const mark = $derived(
 		info?.coverage.status === 'complete' ? 'ok' : info?.coverage.status === 'none' ? 'none' : 'some'
 	);

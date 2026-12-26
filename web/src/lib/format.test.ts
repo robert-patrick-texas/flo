@@ -44,11 +44,19 @@ test('a sum with a part that is not known is not known', () => {
 	expect(sum([])).toBe(0);
 });
 
-test('coverage is rounded down: 99.96% is not 100%', () => {
-	expect(covered(0.9996)).toBe('99.9% covered');
-	expect(covered(1)).toBe('100% covered');
-	expect(covered(0.999)).toBe('99.9% covered');
-	expect(covered(null)).toBe('Coverage not known');
+test('only an answer in which nothing is missing is 100% covered', () => {
+	const of = (share: number | null, status = 'incomplete') =>
+		covered({ status, share, lost: 0, silent: [], notes: [] } as never);
+	expect(of(1, 'complete')).toBe('100% covered');
+	expect(of(0.9996)).toBe('99.9% covered');
+	expect(of(0.999)).toBe('99.9% covered');
+	// What the API sends for one record lost in many millions.
+	expect(of(0.9999999999999999)).toBe('99.9% covered');
+	// A gap at another site leaves the share at 1.
+	expect(of(1)).toBe('Not complete');
+	expect(of(null)).toBe('Coverage not known');
+	expect(of(0, 'none')).toBe('No data');
+	expect(covered(undefined)).toBe('Coverage not known');
 });
 
 test('small words', () => {

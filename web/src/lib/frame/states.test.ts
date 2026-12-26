@@ -20,8 +20,11 @@ const silent = [
 test('partial names the router and the time', () => {
 	expect(missing(info('incomplete', { silent, lost: 0.02, notes: ['A note.'] }))).toEqual([
 		's14-wan-r01 at S14 was silent from 10:10 to 10:20.',
-		'2.0% of the records were lost on the way.',
+		'Lost on the way: 2.0% of the records.',
 		'A note.'
+	]);
+	expect(missing(info('incomplete', { lost: 0.304 }))).toEqual([
+		'Lost on the way: 30% of the records.'
 	]);
 	expect(missing(info('complete', { notes: ['Detail has expired.'] }))).toEqual([]);
 	expect(missing(info('none'))[0]).toBe('No router reported in this period.');
@@ -31,6 +34,9 @@ test('partial names the router and the time', () => {
 test('a change is sure only when both periods are complete', () => {
 	expect(unsure(info('complete'), info('complete'))).toBeUndefined();
 	expect(unsure(info('complete'), info('incomplete'))).toBe('the period before is 90.0% covered.');
+	expect(unsure(info('incomplete', { share: 1 }), info('complete'))).toBe(
+		'this period is not complete.'
+	);
 	expect(unsure(info('complete'), undefined)).toBe(
 		'the coverage of the period before is not known.'
 	);
@@ -75,4 +81,6 @@ test('a picture says which traffic it shows, when, and how complete', () => {
 	expect(captionOf(question as never, info('incomplete'))).toBe(
 		'Port 445  ·  Dec 26, 2026, 10:00 to 12:00 UTC  ·  90.0% covered'
 	);
+	// What another site sent is missing: the share stays at 1.
+	expect(captionOf(question as never, info('incomplete', { share: 1 }))).toMatch(/ Not complete$/);
 });
