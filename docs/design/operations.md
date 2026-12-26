@@ -1,0 +1,83 @@
+# Installing, updating and operating
+
+**flo follows vakr 0.22.0 for installing, updating, configuring and operating.** Someone who runs vakr should already know how to run flo. This page lists what carries over, then the places where flo must differ.
+
+**In the pilot:** everything in this table but the two-node commands and the field kit.
+
+## What carries over
+
+| Area | flo does the same as vakr | Phase |
+| --- | --- | --- |
+| Package | One signed `.deb` for Ubuntu 26.04 under `/opt/flo`, systemd services under a `flo` user, settings in `/etc/flo`. Removing the package keeps settings and data | 1 |
+| Self-update | `flo self-update` from signed GitHub releases, with a health check and automatic rollback | 1 |
+| Offline and proxy | Install from files carried by hand; support for a proxy and for a company certificate | 1 |
+| Settings | `flo config edit`, `validate`, `show-effective`, `upgrade` and `new-options`. A file with a mistake is never saved, and no service restarts on one | 1 |
+| First run and checks | `flo setup` makes the first admin; `flo doctor` checks the host and the path to GitHub | 1 |
+| Monitoring flo itself | `flo check health` for CheckMK or Nagios, and Prometheus metrics | 1 |
+| Accounts | Local accounts, passwords of 15 or more characters, sessions that end after 30 idle minutes or 12 hours, an audit record of every change | 1 |
+| API | JSON with an OpenAPI document. The web pages, `flo` and the TUI all use it. nginx or another proxy provides TLS | 1 |
+| Wall displays | Read-only display tokens that expire after 30 days, so a wall screen needs no signed-in person | 2 |
+| Two nodes | `flo node promote` and `demote`, and a status that shows delay | 3 |
+| Field kit | One read-only command that collects an encrypted bundle for fault finding, with names replaced on request | 3 |
+| Time | One time zone on every page; UTC in storage, the API and exported files | 1 |
+
+vakr does not send alerts itself. flo does, because a traffic threshold cannot be judged by a health check.
+
+## How self-update works
+
+`flo self-update` runs as root and follows vakr’s order:
+
+1. Take a lock, so two updates cannot run at once.
+2. Find the newest release allowed by the channel and by `hold_version`.
+3. Check the current settings. Stop here if a service would refuse them.
+4. Download the package, its checksums and their signature, and verify both.
+5. Back up settings and the PostgreSQL database, and keep the current package.
+6. Keep the package of the running version, for the way back.
+7. Install, check the settings again with the new program, then upgrade settings and databases.
+8. Check health and that each service runs again. If not, put the old version back.
+
+The daily timer is off until someone turns it on. `--check` only reports, `--rollback` goes back, and a version that failed is not tried again by the timer. The maintainer signs each release; an agent never does.
+
+## Where flo must differ
+
+- **An update can lose flows.** Routers do not resend NetFlow. On one VM, whatever arrives while the collector restarts is gone. systemd should hold the listening socket open, so the kernel stores packets until the new collector reads them.
+- **That socket needs a large buffer.** At 100,000 records a second, five seconds is about 30 MB of packets [ESTIMATE, 60 bytes a record]. The kernel charges more than the packet size, so allow 128 MB and measure it in Phase 0. The kernel limit `net.core.rmem_max` must be raised to match.
+- **Two databases come from other packages.** ClickHouse and PostgreSQL have their own releases. `flo self-update` never upgrades them. flo states which versions it was tested with, `flo doctor` reports any other. Unattended apt updates install fixes only; a new release line is a planned step.
+- **Flow data is not backed up before an update.** It is too large, as in vakr. So each release may only add columns or tables to it, never change or remove what the previous release reads.
+- **A rollback also restores the PostgreSQL copy.** Labels, groups and dashboards changed after the update would be lost. flo should list them before it rolls back by hand, and in the record after an automatic rollback.
+- **With two VMs, update the backup first.** Check it, switch to it, then update the other. The two versions run side by side for a while, so each release must work with the one before it.
+- **The daily timer must not run on both VMs together.** With two VMs, the timer updates only the backup, and a person does the switch.
+
+## Database updates through apt
+
+|  | PostgreSQL | ClickHouse |
+| --- | --- | --- |
+| Routine updates | Minor versions, such as 19.0 to 19.1, from PostgreSQL’s own apt repository | Patches in one long-term line, such as 26.8.76 to 26.8.77 |
+| Pinned | The major version, by installing `postgresql-19` and not `postgresql` | The first two numbers, by an apt preferences file that allows only `26.8.*` |
+| Why | [Minor versions hold only fixes](https://www.postgresql.org/support/versioning/) | 26.8 to 26.9 is a new release that [may change behavior](https://clickhouse.com/docs/resources/support-center/knowledge-base/setup-installation/production), although it looks minor |
+| Restart | The package restarts the database | The package does not. Ubuntu’s `needrestart` [restarts it after the update](https://ubuntu.com/server/docs/how-to/software/automatic-updates/) |
+| Planned move | Every few years; each major version has five years of support | Once a year; each long-term line has one year of support |
+
+**Decided December 26, 2026: updates install by themselves, through Ubuntu’s unattended upgrades.** The pins above limit what they can install.
+
+- **PostgreSQL 19 comes from PostgreSQL’s own repository** (decided December 26, 2026), not Ubuntu’s version 18. The repository [supports Ubuntu 26.04](https://wiki.postgresql.org/wiki/Apt). Install `postgresql-19` by name: the plain `postgresql` package moves to version 20 when that is released, planned for [September 2027](https://www.postgresql.org/developer/roadmap/).
+- **Both repositories must be added.** [Ubuntu ignores other repositories](https://ubuntu.com/server/docs/how-to/software/automatic-updates/) until they are listed for unattended upgrades. `flo setup` adds the two repositories with their signing keys, the list and the ClickHouse pin, then installs the databases. A site without Internet access needs a local mirror of both.
+- **All ClickHouse patches install, not only security fixes.** No separate security channel was found. Version 26.8 currently gets a patch [almost every day](https://github.com/ClickHouse/ClickHouse/blob/master/utils/list-versions/version_date.tsv), so expect a short restart most nights.
+- **Run at a fixed quiet time.** Use 03:00, after router discovery, in place of Ubuntu’s random time. Pages show no data while a database restarts. The collector keeps writing to its spool, so no flows are lost.
+- **With two VMs, the backup goes first.** It updates at 03:00 and the primary at 04:00. The primary skips the night and raises a warning if the backup is not healthy.
+- **Keep automatic reboots off on one VM.** A reboot stops the collector and loses flows until it is back. Kernel fixes take effect only after a reboot, so `flo check health` warns when one is waiting. With two VMs, the backup may reboot itself.
+- **A pin can go stale without any error.** When ClickHouse stops supporting 26.8, about August 2027, patches simply stop. `flo check health` warns 60 days before.
+- **`flo doctor` checks the whole chain:** the pin, the repository in the unattended list, the last run, and that the running version is the installed one.
+- **flo’s own update never moves the pin.** A new flo release can say that it supports the next line. A person then starts the move.
+
+Test on an Ubuntu 26.04 VM in Phase 0: a ClickHouse patch installs, restarts the service and loses no flows.
+
+## Release tooling to copy
+
+vakr’s `tools` and `packaging` folders hold checks for versions, documentation, dependency updates and test coverage, a signed release script, a list of included components, and tests that install, update and roll back in a clean Ubuntu container. Copy the structure and the tests. The build steps are for Python and need Go versions. Three tools can be used as they are, with their own settings file: the field kit, the release tool and the check for dependency updates.
+
+**What is signed:** the list of checksums, not the package. So `apt install` of the file alone checks no signature. The install guide says to check the list first.
+
+## The alternative
+
+Publish flo in a signed apt repository and let `apt upgrade` do the work. That is less to build, and a site’s existing patching would cover it. It has no health check and no automatic rollback, and it would work differently from vakr. Keep self-update, and make sure a plain `apt install` of the same file also works, as vakr does.

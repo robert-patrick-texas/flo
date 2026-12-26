@@ -1,0 +1,116 @@
+# Screens
+
+What the web interface shows, page by page. The private prototype is the model for layout
+and behavior; this page says what the product keeps, changes and adds. No code is copied
+from the prototype.
+
+## What the prototype settled
+
+- **One selection drives everything.** It stays in place from page to page.
+- **A search box and pickers on top,** then the direction and time controls, then a time
+  slider that shows the whole period.
+- **A headline that is an answer,** such as "Site 01: 28% of traffic is backup".
+- **Inbound above the line, outbound below,** on one scale. Two charts is the other choice.
+- **Click to narrow, one step back to undo.** The clicked chart does not move.
+- **Every chart has its numbers behind it:** a table, an export, and a picture to copy.
+- **Rankings keep their full list** and dim what is not selected.
+- **Colors stay with their meaning** on every page.
+
+## The frame
+
+| Part | Holds |
+|---|---|
+| Header, one row | Name, pages, a bell with the number of open alerts, theme menu, account menu |
+| Selection | Search; pickers for traffic group, site, data center, router, interface, label, organization; chips for what is chosen; Back one step; Clear all |
+| Direction and time | In and out, inbound, outbound, total; who started it; period; time slider; Share |
+| Note | Resolution, age of the newest data, and coverage. Always there |
+
+On a small screen the pickers fold into one button. The prototype shows them all, which
+fills a phone's first screen.
+
+## Pages of the pilot
+
+The header groups them: **Explore, Dashboards, Insight, Investigations, Definitions, Data
+quality, Admin.** Insight and Definitions open a menu.
+
+| Page | Shows | Who |
+|---|---|---|
+| **Sign in** | Name and password | Everyone |
+| **Welcome** | After the first sign-in: what is set up, what is missing, and the next step. A switch to the demo network | Admins |
+| **Explore** | The headline; who started what; traffic over time; what changed; map; busiest sites and hosts; who talks to what (Sankey); where the other end is; networks by application | Everyone |
+| Explore, other views | Conversations with both directions and the routers that saw each one; and each chart above at full size | Everyone |
+| Explore, compare | Any two periods side by side, ranked by amount and by percent | Everyone |
+| **Dashboards** | Built-in ones and templates. Make, copy, change, arrange, share, go back to an earlier version, import and export. Wall displays that turn pages by themselves | Everyone sees; operators and admins make |
+| **Insight: Internet and cloud** | Providers and AS numbers, each cloud's share by site, circuits to the Internet, and the outside view beside the inside one | Everyone |
+| **Insight: Relationships** | Site matrix, group to group, a graph that opens one host at a time | Everyone |
+| **Insight: Security** | Contacts with threat and watched ranges and whether the block worked; hosts that contact many others; new destinations; rare ports; hour by weekday | Everyone; threat and watched ranges only admins |
+| **Insight: Capacity** | Each circuit against its rate: 95th percentile, business hours, time spent full, growth, and when it will be full, with the assumptions | Everyone |
+| **Insight: Path** | The routers that carried a conversation or a site pair, each way, with the traffic seen at each | Everyone |
+| **Host, server, application, router, interface, site** | One page for each kind, opened from any name: what it is, who it talks to, what depends on it, what changed | Everyone |
+| **Investigations** | Pinned charts with notes and a ticket number, that reopen just as they were | Everyone sees; operators and admins make |
+| **Alerts**, from the bell | What is wrong now, what was, and the rules | Everyone sees; operators and admins change rules. **Alerts about threat and watched ranges: only admins,** in the web, the command line and the API |
+| **Definitions: Labels** | Look up an address; ranges of each label | Everyone looks; operators and admins change |
+| **Definitions: Groups** | What each group includes and leaves out, with its share now | The same |
+| **Definitions: Applications** | Categories in order, their rules, provider lists | The same |
+| **Definitions: Tags** | Rules that mark flows on arrival, with an optional period | The same |
+| **Definitions: Organizations** (new) | The list with parent, ranges and traffic; add, change, assign ranges; import and export CSV; share with no organization | Everyone sees; **only admins change** |
+| **Data quality** (new) | Can I trust these numbers? See below | Everyone |
+| **Admin: Collector health** | Flows a second, processor, memory, disk, spool, and each router | Admins |
+| **Admin: Routers** | Waiting senders, accept, discover, interfaces and their roles | Admins |
+| **Admin: Places, Address data, Sources, SNMP credentials, Users, Tokens, Settings, Disabled objects, Dashboards, Audit** | Lists, imports with a preview, conflicts between sources, and forms | Admins |
+
+### Data quality
+
+| Block | Shows |
+|---|---|
+| Headline | Such as "98.7% of site minutes are covered. 3 routers need attention" |
+| Coverage | One row for each site, one cell for each hour: complete, part, none |
+| Routers | Silent, losing records, wrong clock, sampled, missing a needed field |
+| Interfaces with no role | Each one with its traffic, largest first, and a link to set the role |
+| Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization |
+| In against out | Bytes that entered the network against bytes that left it |
+| Imports | Last good run of each source |
+
+## Every page handles five states
+
+Loading, empty, partial, failed and refused. Each has its own words. Partial is the
+important one: the chart shows the gap, and the note says which router was silent. A chart
+never draws a gap as zero.
+
+## Look
+
+- **The nine shared themes,** as in vakr (P-04). Match system is the default.
+- **The font is served by flo,** not by an outside site. The page loads nothing from
+  outside.
+- **Chart colors come from the prototype.** Yellow, lime, cyan and gray are too faint on
+  white, under 3 to 1, and get a darker shade in the light themes.
+- **Heatmaps run from blue to red,** with ranks 1 to 5 on the highest cells. The two
+  colorblind themes use blue to yellow.
+- **Color never stands alone:** a pattern, a word or a sign goes with it.
+
+## It must be a pleasure to use
+
+- **Fast:** a click answers at once from what the page already holds. The rest fills in
+  without a jump.
+- **Calm:** motion is short, shows what changed, and stops when the system asks for less.
+- **Dense and clear:** figures line up, units are always there, and the largest thing on the
+  page is the answer.
+- **Live:** the newest minute slides in. Nothing blinks.
+- **Linked:** each name on every page opens that thing.
+- **Words that help:** an empty page says what to do next.
+
+## Better than the prototype
+
+- After a click, the keyboard focus stays where it was.
+- Zooming a time chart, moving the map and following a Sankey link work from the keyboard.
+- Zooming in loads finer data: 1 minute where it is kept.
+- "What changed" compares with the period before, the same hours yesterday or last week, or
+  any other period.
+- A shared link holds a short code. The server keeps the selection, so no address sits in a
+  browser's history.
+- A shared link never changes the groups of the person who opens it.
+- Pages have their own addresses, so Back works as in any site.
+
+## Later
+
+The state of two servers, sign-in through a company account, and scheduled reports by mail.

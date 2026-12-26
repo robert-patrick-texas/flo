@@ -1,0 +1,71 @@
+# Phase 0: measure
+
+**Goal:** learn the real flow rate, and prove that every router model exports all its
+flows. The peak rate is still an estimate, and it decides the hardware.
+
+Phase 0 runs on the installed [pilot](PILOT.md). The pilot also stores and shows the flows,
+but do not trust its totals until this page is done.
+
+## The steps
+
+| Step | Who | What | Done when |
+|---|---|---|---|
+| 1 | Builder | `flod` receives, decodes, measures and reports. `flo routers health` prints it. `flogen` sends test flows | Records sent equal records decoded at 50,000, 100,000 and 250,000 a second |
+| 2 | Builder | `flod` and nfdump read the same generated capture | Flows, packets and bytes agree |
+| 3 | Maintainer | Gives the list of 10 to 20 pilot routers: each model and each position, with the address each one sends from | The list is in the private notes |
+| 4 | Maintainer | Opens UDP 2055 and 4739 from those routers to the server | `flo doctor` sees packets |
+| 5 | Router team | Sets two routers, one Cisco and one Juniper, to the [settings below](#router-settings) | Both show in `flo routers list --waiting` |
+| 6 | Maintainer | Accepts both. Takes a five-minute capture of each, and keeps it out of the repository | `flod` and nfdump agree on both captures |
+| 7 | Builder and maintainer | Look at what these two send: fields, interface table, timeouts, clock | O-08 has a first answer. Faults are fixed |
+| 8 | Router team | Adds the other routers, a few each day | Each one passes step 7 |
+| 9 | Everyone | Leaves it running for one business week or longer | The peak is known |
+
+Ask before step 5. A change on a router belongs to the people who run it.
+
+## What to measure
+
+For each router (sending address and observation domain):
+
+- records and packets per second: recent, average, and the highest 10 seconds
+- gaps in the sequence numbers, and records that arrived before their template.
+  NetFlow v9 numbers packets, and IPFIX numbers records: work out each in its own way
+- the time between templates, each change of a template, and the router's clock against
+  the collector's
+- active and inactive timeouts, as seen in the flows
+- which fields each template has, above all: input and output interface, start and end
+  time, bytes, packets, next hop, DSCP, TCP flags, application ID, direction, VRF
+- the numbers of fields that flo does not know
+- whether it sends option data: interface names, application names, sampling rate
+
+For the collector: packets the kernel dropped on the socket, receive buffer size asked for
+and granted, CPU and memory.
+
+## Router settings
+
+Start from the table in [requirements](design/requirements.md#collection). Test it on each
+model before wide use. Two checks are on the router, because the collector cannot see them:
+
+- **The flow table must never fill.** Entries needed are about the new flows per second,
+  times the average life of a flow plus the inactive timeout. At 10,000 new flows a
+  second, a 10-second life and a 15-second timeout, that is 250,000 entries. Some default
+  tables are far smaller.
+- **Read the counters for flows that found no room,** before and during the week.
+
+## Rules
+
+- **Report a sampling rate other than 1** as an error. Totals from sampled flows are wrong.
+- **Report egress metering** as an error. Metering both directions doubles traffic within one router.
+- **Keep each router on one worker.** Its templates and data must not be separated.
+- **Bound everything:** templates remembered for unknown senders, queues, and packets waiting for a template.
+- **Treat every packet as hostile.** Fuzz tests cover the path from packet to record.
+- **Never print a real address in a test, an example or a commit.** A report of a real run stays outside the repository.
+
+## Phase 0 is done when
+
+- The peak rate is known, from 10 to 20 pilot routers that cover every model and position, over at least one business week.
+- Every model exports under load without flow-table failures.
+- Totals agree with nfdump on the same capture.
+- O-08 in [DECISIONS.md](DECISIONS.md) has an answer.
+
+Then the maintainer compares the measured rate with [the sizing](design/architecture.md#sizing),
+and decides which routers come next.

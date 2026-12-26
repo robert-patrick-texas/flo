@@ -9,11 +9,54 @@ What was decided about flo, and when. The open questions come last.
 | D-01 | **flo is written in Go,** for fast performance. | 2026-12-20 |
 | D-02 | **The license is the Apache License 2.0.** | 2026-12-20 |
 | D-03 | **flo works with hirdir, vakr, sunstone and karvi.** It covers the functions that those tools don't. | 2026-12-20 |
+| D-04 | **Each flow counts once, where it enters the monitored network.** The role of the input interface decides it, one record at a time. Every record is kept. ([counting](design/counting.md)) | 2026-12-25 |
+| D-05 | **No sampling, and no firewall NAT logs.** Traffic seen outside the NAT is a separate view and never adds to inside totals. | 2026-12-25 |
+| D-06 | **Five parts:** `flod` (collector), `flo` (CLI and TUI), `flo-api`, the web interface and `flo-worker`. ([components](design/components.md)) | 2026-12-25 |
+| D-07 | **ClickHouse holds flows and PostgreSQL holds settings.** Akvorado is not used; GoFlow2, ch-go, bart and gosnmp are. | 2026-12-25 |
+| D-08 | **Sources are ranked, and CSV is always first.** The smallest range wins, unless a CSV row is marked `overrule`. ([addresses](design/addresses.md)) | 2026-12-25 |
+| D-09 | **Detail is kept 10, 15 or 30 days.** Summaries are kept longer. Export to a long-term archive comes later. | 2026-12-25 |
+| D-10 | **Traffic groups apply when a query runs. Application categories and tags are written on arrival.** Only an admin, on the command line, can change them on stored flows. | 2026-12-25 |
+| D-11 | **Three roles.** Operators and admins create, change, disable and enable shared objects. Only admins delete, and only admins see the Admin page. | 2026-12-26 |
+| D-12 | **Only registered routers' flows are kept.** Others wait in a list for an admin to accept or ignore. | 2026-12-26 |
+| D-13 | **flo is a standalone app.** hirdir supplies places and routers when present, and vakr supplies interfaces for the routers it polls. flo runs without either. ([integrations](design/integrations.md)) | 2026-12-26 |
+| D-14 | **One time zone for every page,** `America/New_York` by default. Storage, the API and exported files use UTC. | 2026-12-26 |
+| D-15 | **One VM first (pattern A), then a primary and a backup (pattern B).** Pattern A includes what B needs. The voting VM and pattern C stay on the roadmap. ([resilience](design/resilience.md)) | 2026-12-26 |
+| D-16 | **flo follows vakr for its common features:** one signed `.deb`, `self-update` with rollback, `config`, `setup`, `doctor`, `check health`, local accounts and display tokens. ([operations](design/operations.md)) | 2026-12-26 |
+| D-17 | **Database fixes install through unattended upgrades.** PostgreSQL is pinned to its major version, and ClickHouse to one long-term release. | 2026-12-26 |
+| D-18 | **PostgreSQL 19, from PostgreSQL's own apt repository.** | 2026-12-26 |
+| D-19 | **Development targets a physical host or VM.** An Incus container, also one inside a VM, is covered by an administrator guide with provisioning scripts. Testing the guide is optional, for some major releases. | 2026-12-26 |
+| D-20 | **Anycast is optional and off by default.** | 2026-12-26 |
+| D-21 | **The plan's sizes are 500 routers, 250 sites and 25 people at once.** They are figures to build and test for, not measured needs. Early versions run with fewer. | 2026-12-26 |
+| D-22 | **Organizations come from a CSV import, and admins can also enter them in the web interface.** ([data model](design/data-model.md#organizations)) | 2026-12-26 |
+| D-23 | **The first release is a pilot:** collector, command line and web interface on one server, used in a real network early. What it teaches shapes the next versions. ([pilot](PILOT.md)) | 2026-12-26 |
+| D-25 | **The pilot goes wide.** It has as much of the core functionality as possible, and not the least that works. Reviews by several reviewers run at every stage, and their fixes are part of the result. | 2026-12-26 |
+| D-24 | **flo follows vakr's approach in most things,** beyond the features of D-16. | 2026-12-26 |
+
+## Proposed
+
+The pilot is planned on these. They need the maintainer's yes before they count as decided.
+
+| ID | Proposal |
+|---|---|
+| P-01 (was O-01) | **NetFlow v9 and IPFIX only.** No NetFlow v5 and no sFlow. |
+| P-02 (was O-03) | **flo reads the bundles of [netops-contract](https://github.com/robert-patrick-texas/netops-contract) and sends no flow records in them.** There are far too many. Totals for a site or circuit could be added later. |
+| P-03 (was O-04) | **SvelteKit for the web interface,** with ECharts, as in vakr. It follows from D-24. The cost: TypeScript stays at 6 until Svelte's tools take 7. |
+| P-04 (was O-05) | **The nine shared themes,** version 1.2.0. They include Light-cb and Dark-cb. The prototype gives the layout and the chart colors; four chart colors that are too faint on white change. |
+| P-05 (was O-06) | **flo's own daily update timer is off by default,** as in vakr. |
+| P-06 | **The source of interface names is chosen for each router:** vakr where it polls the router, else flo's own SNMP, the table that the router sends with its flows, or a CSV. flo's own SNMP is off for a router until an admin gives it a credential. |
+| P-07 | **Filters by group, label and organization read a summary by address range.** The other summaries hold no addresses. ([data model](design/data-model.md#summaries)) |
+| P-08 | **Generated test networks use `198.18.0.0/15` and `2001:db8::/32`.** The three IPv4 documentation ranges hold 768 addresses, too few for 100 sites. `198.18.0.0/15` is [reserved for tests](https://www.rfc-editor.org/rfc/rfc2544.html). |
+| P-09 | **Host names come from reverse DNS, for enterprise addresses only.** A lookup of an outside address could tell its owner that someone is looking. |
+| P-10 | **The pilot has the three roles of D-11 and no other limits.** There is no named role, no account limited to one site, and no team. Only admins see watched and threat ranges. |
+
+O-02, how flo is deployed, is answered by D-16 to D-19.
 
 ## Open
 
-| ID | Question |
-|---|---|
-| O-01 | **Which flow formats flo takes,** such as NetFlow v5 and v9, IPFIX or sFlow. |
-| O-02 | **How flo is deployed.** cin is a single executable that can run alone. flo's shape is not decided. |
-| O-03 | **How flo shares records with the other tools.** hirdir, vakr and sunstone exchange records in the format of [netops-contract](https://github.com/robert-patrick-texas/netops-contract). It has no flow records yet. |
+| ID | Question | Needed by |
+|---|---|---|
+| O-07 | **May an admin open another person's personal dashboard?** Proposed: yes, and each opening is logged. The pilot does this. | Phase 2 |
+| O-08 | **Does flo's own SNMP stay?** The pilot has it (P-06). It can go if every router sends its interface table with the flows, or if vakr polls them all. Phase 0 tests the first. | End of Phase 0 |
+| O-09 | **BGP or VRRP between two VMs?** VRRP is simpler, but only where both share one network. | Phase 3 |
+| O-10 | **Do data center servers reach the Internet without crossing the hub router?** If they do, no interface role counts that traffic today. ([counting](design/counting.md#data-center-servers-that-skip-the-hub)) | Before the pilot counts data center traffic |
+| O-11 | **Do address ranges overlap, or do routers use VRFs?** If so, an address alone does not name a host. flo stores the VRF from the start, but matches ranges without it. | Before partner traffic is counted |

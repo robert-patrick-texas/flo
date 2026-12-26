@@ -1,0 +1,117 @@
+# Counting each flow once
+
+Count a record only if it arrived on an interface where traffic enters the monitored network. Every packet enters once, however many routers it then crosses, so load balancing and asymmetric routing do not change the total.
+
+In a typical hub-and-spoke enterprise, an Internet flow crosses at least four routers: the field site edge, the data center edge hub, the router just inside the Internet firewall, and the Internet edge router outside it. Large sites add a fifth, the site core.
+
+| Traffic | Site core | Site edge | Data center edge hub | Inside router | Internet edge (outside the NAT) |
+| --- | --- | --- | --- | --- | --- |
+| Within a large site | **Counted** | | | | |
+| Large site to Internet | **Counted** | Kept | Kept | Kept | Separate |
+| Small site to Internet | | **Counted** | Kept | Kept | Separate |
+| Internet to a site | Kept | Kept | Kept | **Counted** | Separate |
+
+- **Counted:** adds to inside totals.
+- **Kept:** stored for interface and path views.
+- **Separate:** the outside view of the same traffic, never added to inside totals.
+
+
+Every record is stored. The `counted` flag is set at ingest, so summary tables only add rows. Changing an interface role later means rebuilding the summaries for the affected period from stored records.
+
+## Interface roles by router position
+
+| Position | Counts traffic arriving from | Does not count traffic arriving from |
+| --- | --- | --- |
+| Large site core | Users and local servers | Site edge, other core router |
+| Site edge with a core behind it | Any LAN attached directly to it | Site core, WAN |
+| Site edge without a core | Users and local servers | WAN, peer router |
+| Data center edge hub | Data center servers | WAN, inside router, cloud edge router |
+| Cloud edge router | Cloud networks | WAN, data center edge hub |
+| Inside router at the firewall | Internet firewall | Data center and WAN |
+| Internet edge router | Feeds the outside totals only | Never adds to inside totals |
+
+The second row is the easiest to get wrong. If the edge interface facing a site core keeps an entry role, all outbound traffic from that site counts twice.
+
+The hub interface facing a cloud edge router is the same trap. Cloud edge routers export flows, so they count traffic from cloud. If the hub also treats that link as an entry, cloud traffic counts twice.
+
+## Address scopes
+
+Registration does not tell flo how to treat an address. Two facts do: is the range routed inside the enterprise, and does the Internet firewall translate it? An enterprise range with no explicit setting is treated as translated, because NAT is the default at the firewalls.
+
+| Scope | Seen inside | Seen outside | How flo treats it |
+| --- | --- | --- | --- |
+| Private: RFC 1918 and other ranges not routed on the Internet | Yes | Only as a firewall NAT address | Enterprise host; never matched to an outside record |
+| Registered, internal only | Yes | Only as a firewall NAT address | Same as private; never labeled with a public ASN |
+| Registered, passed without NAT | Yes | Yes, unchanged | Enterprise host; the two sides match directly by address and port |
+| Registered, assigned at the firewall for NAT | No | Yes | Labeled as outbound user pool or published server; outside totals only |
+
+These scopes need three rules:
+
+- **Check enterprise prefixes before public ASN data.** Otherwise a registered range used only inside shows up as an Internet destination.
+- **Alert when an internal-only range appears untranslated at the Internet edge.** It means a NAT gap, a route leak or a spoofed source.
+- **Import published server mappings.** Inbound server NAT is firewall configuration, not a log. A Palo Alto configuration extract or a CSV lets flo join both sides for those servers. Outbound user traffic still cannot be joined.
+
+A separate class marks ranges as threat, watched or extranet. Prefixes, sites, classes and tags come from ranked sources, with CSV highest. The design is in [addresses](addresses.md).
+
+Working without NAT logs costs less than it seems:
+
+- **Outside traffic with no inside match.** For untranslated addresses, this is traffic the firewall blocked or answered itself.
+- **Internet use by internal host.** The inside router supplies this in full, with the real remote address. What is lost is which outside circuit carried a given translated flow. flo should not guess at it, because many users reach the same service at once.
+
+## Data center servers that skip the hub
+
+The table counts data center servers at the hub router. A server that reaches the inside
+router by another way, such as a data center core switch, is counted nowhere (O-10).
+
+**Proposed:** give the inside router's interface toward the data center the role `hosts`
+where no hub traffic arrives on it. Where both kinds arrive on one interface, a role alone
+cannot decide, and flo would also need to look at the source range. Settle this with the
+real layout, before the pilot counts that traffic.
+
+## Time, tunnels and proxies
+
+- **Spread bytes over the life of the flow.** A record exported after 60 seconds holds 60
+  seconds of bytes. Charted by export time in 10-second steps, a steady 100 Mbps transfer
+  shows as spikes of 600 Mbps. The [data model](data-model.md#bytes-are-spread-over-time)
+  has the rule.
+- **Count a tunnel once.** On a router that ends encrypted tunnels, the same traffic can
+  appear inside the tunnel and again as ESP or GRE outside it. The outer interface gets the
+  role `wan`, so the outer traffic is kept and not counted.
+- **A web proxy hides the real destination.** The flow shows the proxy as the other end.
+  Label the proxy's address, so that a page can say so.
+- **Multicast counts once, on arrival,** however many interfaces it leaves by.
+
+## What flo cannot see
+
+Traffic that never crosses a monitored router: local traffic at a site without a core
+router, traffic within one subnet, switched data center traffic, and remote users who go
+straight to a cloud service. The pages say so where it matters.
+
+## Where matching flows still helps
+
+With no sampling, perfect matching inside the NAT gives the same totals as entry counting. Entry counting is simpler because it decides from one record and never revisits it. Matching earns its place in two jobs inside the NAT: tracing the path, and filling a gap when a counting router is silent.
+
+In a test of 2 million synthetic flows, entry counting counted every flow exactly once. Three shortcuts did not:
+
+| Shortcut | Error in total bytes |
+| --- | --- |
+| Add up every router | +225% |
+| Match on address and port across both sides of the NAT | +38% |
+| Leave the edge interface facing a site core marked as entry | +7% |
+
+The sizes depend on the assumed mix: one site in five with a core, half of their traffic local, and 70% of Internet flows translated. Repeat the test on a real capture.
+
+Keep sampling off. In a separate test at 1:100 sampling, matching overstated volume by 93%, because two routers sample different packets.
+
+Entry counting has one cost: when a counting router goes silent, its traffic disappears from totals. Detect this from the coverage record, then add the same traffic from the next router on the path and mark it as substituted. Site-local traffic seen only by a core cannot be recovered this way.
+
+## Cases that break the simple rule
+
+| Case | Handling |
+| --- | --- |
+| Two routers at a site pass traffic to each other over the user LAN | Skip records whose next hop is the peer router |
+| Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise |
+| Proxy or load balancer rewrites addresses | Keep both legs, label them and exclude one from totals |
+| Copies of an export packet | Drop when router, domain, sequence number, export time and a hash of the packet are all the same. The sequence number alone is not enough: in IPFIX it counts data records, so a template and the next data packet can share one, and it starts again after a restart |
+
+**Built-in check:** bytes entering the monitored network should roughly equal bytes leaving it. A persistent gap means a wrong role, a missing exporter or real packet loss.

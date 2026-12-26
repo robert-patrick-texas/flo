@@ -2,7 +2,7 @@
 
 A NetFlow monitoring and analytics tool.
 
-**Status:** just started. There is no code yet.
+**Status:** designed, with no code yet. The first release will be a [pilot](docs/PILOT.md): one server with a collector, a command line and a web interface.
 
 ## Aims
 
@@ -11,8 +11,10 @@ A NetFlow monitoring and analytics tool.
   (commands across a fleet). It covers what those
   tools don't.
 - **Fast.** flo is written in Go.
+- **Counts once.** Several routers report the same flow. flo keeps every record and counts
+  the flow once, where it enters the network.
 
-Decisions and open questions: [docs/DECISIONS.md](docs/DECISIONS.md).
+[Decisions and open questions](docs/DECISIONS.md) · [Build plan](docs/BUILD-PLAN.md) · [Design](docs/design/README.md)
 
 ## License
 
