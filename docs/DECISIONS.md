@@ -41,7 +41,7 @@ The pilot is planned on these. They need the maintainer's yes before they count 
 |---|---|
 | P-01 (was O-01) | **NetFlow v9 and IPFIX only.** No NetFlow v5 and no sFlow. |
 | P-02 (was O-03) | **flo reads the bundles of [netops-contract](https://github.com/robert-patrick-texas/netops-contract) and sends no flow records in them.** There are far too many. Totals for a site or circuit could be added later. |
-| P-03 (was O-04) | **SvelteKit for the web interface,** with ECharts, as in vakr. It follows from D-24. The cost: TypeScript stays at 6 until Svelte's tools take 7. |
+| P-03 (was O-04) | **SvelteKit for the web interface,** as in vakr. It follows from D-24. The cost: TypeScript stays at 6 until Svelte's tools take 7. **Narrower since the trials:** flo draws its charts itself, as SVG or HTML, and only the graph of relationships loads ECharts. The time chart looked the same both ways, and ECharts adds 160 to 185 KB to a page of 140 KB. The cost: flo owns about 750 lines of chart code. |
 | P-04 (was O-05) | **The nine shared themes,** version 1.2.0. They include Light-cb and Dark-cb. The prototype gives the layout and the chart colors; four chart colors that are too faint on white change. |
 | P-05 (was O-06) | **flo's own daily update timer is off by default,** as in vakr. |
 | P-06 | **The source of interface names is chosen for each router:** vakr where it polls the router, else flo's own SNMP, the table that the router sends with its flows, or a CSV. flo's own SNMP is off for a router until an admin gives it a credential. |
@@ -49,6 +49,12 @@ The pilot is planned on these. They need the maintainer's yes before they count 
 | P-08 | **Generated test networks use `198.18.0.0/15` and `2001:db8::/32`.** The three IPv4 documentation ranges hold 768 addresses, too few for 100 sites. `198.18.0.0/15` is [reserved for tests](https://www.rfc-editor.org/rfc/rfc2544.html). |
 | P-09 | **Host names come from reverse DNS, for enterprise addresses only.** A lookup of an outside address could tell its owner that someone is looking. |
 | P-10 | **The pilot has the three roles, with the rights of D-11, D-22 and D-26, and no other limits.** There is no named role, no account limited to one site, and no team. |
+
+| P-11 | **The collector writes the summaries itself, and asks before it sends a batch again.** ClickHouse's deduplication lost batches when the server was killed. No materialized views, no deduplication window. ([data model](design/data-model.md#written-once)) |
+| P-12 | **GoFlow2 reads headers, templates and option data. flo's own reader takes the flow records.** It is five times as fast and sees records that are cut short. This narrows D-07. ([components](design/components.md#1-flow-collector)) |
+| P-13 | **Summaries by the hour stand beside those by the minute.** Minutes are kept 30 days and hours 400, range pairs by the hour 90. |
+| P-14 | **`contract/openapi` is the one source of the API's types.** The Go types and the web's types are made from it, and it names the role of each route. |
+| P-15 | **A saved change is in force at once,** as a new version of the settings that an admin can take back. Before saving, a person can see its effect (`dry_run`). There is no list of drafts to publish. Imports that would remove much, or replace an edit, wait for an admin. |
 
 O-02, how flo is deployed, is answered by D-16 to D-19.
 

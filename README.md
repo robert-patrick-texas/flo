@@ -2,7 +2,7 @@
 
 A NetFlow monitoring and analytics tool.
 
-**Status:** designed, with no code yet. The first release will be a [pilot](docs/PILOT.md): one server with a collector, a command line and a web interface.
+**Status:** being built. The first release will be a [pilot](docs/PILOT.md): one server with a collector, a command line and a web interface.
 
 ## Aims
 

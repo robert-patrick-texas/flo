@@ -200,10 +200,12 @@ paths:
     post:
       operationId: runSource
       summary: Read a source now
+      description: What it would change becomes an import. A routine one publishes by itself.
       tags: [addresses]
       x-role: admin
       parameters:
         - {$ref: '#/components/parameters/Id'}
+        - {name: hold, in: query, description: 'Only plan: a person applies it', schema: {type: boolean}}
       responses:
         '202': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobRef'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -281,9 +283,11 @@ paths:
     post:
       operationId: createImport
       summary: Check a file
-      description: Answers at once. The state goes from checking to refused or planned, usually within seconds.
+      description: >-
+        An operator may import labels. Every other kind needs an admin: 403. Answers at once. The
+        state goes from checking to refused or planned, usually within seconds.
       tags: [addresses]
-      x-role: admin
+      x-role: operator
       x-limits: {body: 32 MB, rows: 200000}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ImportInput'}}}}
       responses:
@@ -314,8 +318,9 @@ paths:
     get:
       operationId: getImport
       summary: Read an import and its plan
+      description: An operator sees only imports of labels.
       tags: [addresses]
-      x-role: admin
+      x-role: operator
       parameters:
         - {$ref: '#/components/parameters/Id'}
       responses:
@@ -330,8 +335,9 @@ paths:
     post:
       operationId: applyImport
       summary: Apply a planned import
+      description: An operator may apply labels only.
       tags: [addresses]
-      x-role: admin
+      x-role: operator
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody:

@@ -11,6 +11,22 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         default: {$ref: '#/components/responses/ErrorOther'}
+
+  /demo:
+    put:
+      operationId: setDemo
+      summary: Show the demo network, or the real one
+      description: Refused with 422 until flo demo has filled it. Real flows are stored all the time.
+      tags: [welcome]
+      x-role: admin
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DemoSwitch'}}}}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
     Welcome:
@@ -32,3 +48,13 @@ components:
         page: {type: string, description: Where to do it, example: /admin/addresses}
         count: {type: integer, format: int64, example: 0}
       required: [key, title, state, detail, page]
+
+    DemoSwitch:
+      type: object
+      description: ''
+      properties:
+        enabled:
+          type: boolean
+          description: Every page and command then shows the made-up network, and says so
+          example: true
+      required: [enabled]

@@ -5,8 +5,8 @@ Instructions for anyone, person or agent, changing this project.
 ## What this is
 
 flo is a NetFlow monitoring and analytics tool, written in Go. It works beside hirdir,
-vakr, sunstone and karvi, and covers what those tools don't. There is a design and no
-code yet. The work now is the pilot: [`docs/PILOT.md`](docs/PILOT.md).
+vakr, sunstone and karvi, and covers what those tools don't. The work now is the pilot:
+[`docs/PILOT.md`](docs/PILOT.md).
 
 ## Where things are
 
@@ -17,6 +17,13 @@ code yet. The work now is the pilot: [`docs/PILOT.md`](docs/PILOT.md).
 | [`docs/PILOT.md`](docs/PILOT.md) | The scope of the work now, its tests, and what it leaves out |
 | [`docs/PHASE-0.md`](docs/PHASE-0.md) | The first use of the installed pilot: measure real routers |
 | [`docs/design/`](docs/design/README.md) | The design, one file for each subject. Read only the file that the task needs |
+| [`contract/`](contract/README.md) | What the parts agree on: routes, tables, the meaning of a query. Read it before you add one |
+| [`docs/development/testing.md`](docs/development/testing.md) | The commands, and where each test of the pilot lives |
+| `internal/model` | The types and interfaces between the parts, and their stand-ins for tests |
+| `internal/` | One package for each job. Look here before you write a helper |
+| `cmd/` | `flod`, `flo-api`, `flo-worker`, `flo`, and `flogen` for test traffic |
+| `web/` | The web pages, in SvelteKit |
+| `tools/`, `Makefile` | Checks and generators. `make help` lists them |
 | `githooks/` | The commit hooks that refuse private words |
 | `go.mod` | The Go module and the Go version |
 | `LICENSE` | The Apache License 2.0 |
@@ -42,6 +49,17 @@ code yet. The work now is the pilot: [`docs/PILOT.md`](docs/PILOT.md).
   sleep, and never the Internet.
 - **Write plainly.** Lead with the point. Short sentences, active voice. A label is a
   phrase, not a sentence.
+
+## Code
+
+- `make check` and `make web-check` pass before a handover.
+- A Go file has 400 lines at most, a function 60, a web file 300.
+- Standard library first. The simplest code that does the job. One place for each thing.
+- Generated files are never edited: `contract/openapi.json`, `internal/apitypes/types.gen.go`,
+  `web/src/lib/api/schema.d.ts` (`make openapi`), `docs/operations/configuration.md`
+  (`make config-docs`).
+- Text from outside goes to a screen or a CSV through `internal/safetext`, and into SQL only as a
+  parameter.
 
 ## What must always hold
 

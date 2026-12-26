@@ -80,10 +80,16 @@ never draws a gap as zero.
 ## Look
 
 - **The nine shared themes,** as in vakr (P-04). Match system is the default.
+- **One font for all of them,** Overpass (OFL-1.1). Federal loses its serif headings, and
+  Military its narrow ones.
+- **A color belongs to an application.** Bars that are not one are a neutral blue: solid is in,
+  striped is out. Missing data is a gray hatch with words.
 - **The font is served by flo,** not by an outside site. The page loads nothing from
   outside.
 - **Chart colors come from the prototype.** Yellow, lime, cyan and gray are too faint on
-  white, under 3 to 1, and get a darker shade in the light themes.
+  white, under 3 to 1, and get a darker shade in the light themes. Orange was too faint in
+  Military and is darker too. At most eight applications have a color; each keeps its own,
+  stored with it. The rest join "Other", which is never added to "Unclassified".
 - **Heatmaps run from blue to red,** with ranks 1 to 5 on the highest cells. The two
   colorblind themes use blue to yellow.
 - **Color never stands alone:** a pattern, a word or a sign goes with it.

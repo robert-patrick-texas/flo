@@ -32,6 +32,8 @@ Every record is stored. The `counted` flag is set at ingest, so summary tables o
 
 The second row is the easiest to get wrong. If the edge interface facing a site core keeps an entry role, all outbound traffic from that site counts twice.
 
+An Internet edge router is a trap too: each of its interfaces has the role `outside`, also the one that faces the firewall. With the role `firewall` there, translated outbound traffic would add to inside totals.
+
 The hub interface facing a cloud edge router is the same trap. Cloud edge routers export flows, so they count traffic from cloud. If the hub also treats that link as an entry, cloud traffic counts twice.
 
 ## Address scopes
@@ -109,7 +111,7 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 
 | Case | Handling |
 | --- | --- |
-| Two routers at a site pass traffic to each other over the user LAN | Skip records whose next hop is the peer router |
+| Two routers at a site pass traffic to each other over the user LAN | Keep, and do not count, records whose next hop is an interface address of another router of the site. That router counts them. It needs the addresses of the interfaces: from vakr, SNMP or a CSV |
 | Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise |
 | Proxy or load balancer rewrites addresses | Keep both legs, label them and exclude one from totals |
 | Copies of an export packet | Drop when router, domain, sequence number, export time and a hash of the packet are all the same. The sequence number alone is not enough: in IPFIX it counts data records, so a template and the next data packet can share one, and it starts again after a restart |

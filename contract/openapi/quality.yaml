@@ -45,6 +45,28 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /quality/loss:
+    get:
+      operationId: getLoss
+      summary: Records lost, by router over time
+      tags: [quality]
+      x-role: read-only
+      parameters:
+        - name: last
+          in: query
+          description: 24h, unless said otherwise
+          schema: {type: string, maxLength: 8}
+          example: 24h
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/LossGrid'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /quality/routers:
     get:
       operationId: listRouterFaults
@@ -205,6 +227,32 @@ components:
           example: [1, 1, 1, null]
         no_router: {type: boolean, description: No router counts what leaves this site, example: false}
       required: [site, out, in]
+
+    LossGrid:
+      type: object
+      description: Share of records lost, by router over time. Only routers that lost any.
+      properties:
+        start: {type: string, format: date-time, example: '2026-12-25T15:00:00Z'}
+        step: {type: integer, format: int64, example: 3600}
+        routers:
+          type: array
+          items: {$ref: '#/components/schemas/LossRow'}
+          maxItems: 1000
+          description: Most lost first
+      required: [start, step, routers]
+
+    LossRow:
+      type: object
+      description: ''
+      properties:
+        router: {$ref: '#/components/schemas/Ref'}
+        lost:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 800
+          description: '0 to 1. null: the router was silent, or flod did not run'
+          example: [0, 0.02, null]
+      required: [router, lost]
 
     RouterFault:
       type: object

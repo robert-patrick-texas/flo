@@ -32,11 +32,25 @@ Three rules keep the parts independent:
 | Stage | What it does | What it must handle |
 | --- | --- | --- |
 | Listen | Receives UDP on 2055 and 4739 from approved routers only | Bursts, kernel drops, one busy router overloading one worker |
-| Decode | Reads NetFlow v9 and IPFIX with GoFlow2 | Templates kept per router and observation domain, and saved to disk for restarts |
+| Decode | GoFlow2 reads the headers, the templates and the option data of NetFlow v9 and IPFIX. flo's own reader takes the flow records from the raw sets that GoFlow2 hands back | Templates kept per router and observation domain, and saved to disk for restarts |
 | Normalize | Turns Cisco and Junos records into one format | Different fields, timestamps and interface numbering |
 | Process | Drops duplicate exports; adds site, address scope and class, interface role, application and ASN; sets the `counted` flag | Lookups from memory, tagged with the settings version used |
 | Spool | Writes to local disk before the database | Database outages and restarts |
 | Store | Sends large batches to ClickHouse | Safe retries without double inserts |
+
+**Why flo reads the flow records itself.** On one core it is five times as fast as GoFlow2 for
+all, makes one allocation where GoFlow2 makes 45, and sees a record that is cut short, which
+GoFlow2 passes on without an error. Guards around GoFlow2, each found by a test:
+
+- The template store refuses a template with a field of no length, more than 128 fields, or a
+  flow record under 8 bytes, and more than 1,024 templates for one router. One packet of 9,000
+  bytes made GoFlow2 take 243 MB without this.
+- flo compares the field count in a template with the bytes that are left before GoFlow2 sees
+  it, and drops unknown senders before decoding.
+- The store never answers GoFlow2 with an error, because GoFlow2 then drops the rest of the
+  packet. It counts the refusal.
+- A withdrawn data template leaves the store. A withdrawn options template, or a set number
+  from 4 to 255, stops GoFlow2 in the middle of a packet: flo counts such packets as broken.
 
 **Keep each router on one worker.** Linux spreads UDP packets by hashing their headers, which is [uneven when there are few senders](https://github.com/akvorado/akvorado/blob/main/console/data/docs/81-internals.md). Spreading packets at random would separate templates from their data. Assign routers to workers by address and rebalance the busiest ones.
 
@@ -90,19 +104,27 @@ flo tui
 | Health | Router coverage, data freshness and collection loss |
 | Access | Local accounts and roles, service tokens and audit log. Single sign-on comes later |
 
-One query shape covers almost every chart:
+One query shape covers almost every chart. [`contract/query.md`](../../contract/query.md) explains
+its words and lists the fields:
 
 ```
 {
   "view": "counted",
+  "kind": "ranking",
   "measure": "bytes",
-  "group_by": ["src.site", "app", "dst.asn"],
-  "filter": "dst.scope = internet and src.region = West",
+  "group_by": ["near.site", "app", "far.as"],
+  "selection": [
+    { "field": "far.scope", "values": ["internet"] },
+    { "field": "near.region", "values": ["101"] }
+  ],
   "time": { "last": "1h" },
-  "compare": "previous_day",
+  "compare": { "with": "day-before" },
   "limit": 20
 }
 ```
+
+The selection is a list of terms and not a text, so it is the same thing as the chips on a page,
+and nothing typed reaches the database. `search` takes text in the words of the search box.
 
 `view` is required to be one of three values: `counted` for enterprise totals, `interface` for what a chosen set of routers or interfaces saw, or `outside` for the Internet edge. This stops a chart from adding router observations together by accident.
 
@@ -389,4 +411,4 @@ Nothing from Akvorado itself is worth adopting. Its useful internals are separat
 | Interface classification rules | Its own code, AGPL | Write flo’s own; the idea is common and the code is not needed |
 | Web console and Kafka pipeline | Its own code, AGPL | Skip |
 
-For the interface, use [SvelteKit](https://github.com/sveltejs/kit) (MIT) and [ECharts](https://github.com/apache/echarts) (Apache 2.0), as vakr does (P-03). vakr's custom pages show how to arrange panels without a grid library. Use [Bubble Tea](https://github.com/charmbracelet/bubbletea) (MIT) for the TUI.
+For the interface, use [SvelteKit](https://github.com/sveltejs/kit) (MIT), as vakr does. flo draws its charts itself, as SVG or HTML. Only the graph of relationships, and a scatter plot if one comes, load [ECharts](https://github.com/apache/echarts) (Apache 2.0) (P-03). vakr's custom pages show how to arrange panels without a grid library. Use [Bubble Tea](https://github.com/charmbracelet/bubbletea) (MIT) for the TUI.

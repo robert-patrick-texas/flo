@@ -40,7 +40,8 @@ the guides say so.
 
 ## Tests before it is installed
 
-All of these use generated traffic. Name the machine beside each result.
+All of these use generated traffic. Name the machine beside each result. Where each test
+lives, and what runs it: [testing](development/testing.md).
 
 | ID | Test | Passes when |
 |---|---|---|
@@ -54,7 +55,7 @@ All of these use generated traffic. Name the machine beside each result.
 | PT-08 | Install, set up, update, back up, restore and remove in a clean Ubuntu 26.04 | Each step works from the guide alone. Removing keeps settings and data. A restore brings back settings and roles, and a spool that is read again counts nothing twice |
 | PT-09 | Security: sign-in, roles, bad packets, bad files, limits | No role can do more than its table allows. No packet or file stops a service. No secret is in a log or an answer |
 | PT-10 | The web interface in the nine themes, by keyboard, at 390, 1440 and 1920 pixels wide | Every page works, and says so when data is loading, empty, partial, failed or refused |
-| PT-11 | The same capture file read by `flod` and by [nfdump](https://github.com/phaag/nfdump) | Both report the same flows, packets and bytes |
+| PT-11 | One capture file, read by `flod`, and its payloads sent to the collector of [nfdump](https://github.com/phaag/nfdump) (Ubuntu's nfdump cannot read the file itself) | Both report the same flows, packets and bytes |
 | PT-12 | The [questions flo must answer](design/requirements.md#the-questions-flo-must-answer), one by one, on the demo network | Each one has an answer in the web, and the command line gives the same numbers |
 | PT-13 | Alerts: each kind of rule, with a planted cause | One alert for each cause, none without one, and it closes when the cause ends |
 | PT-14 | Self-update from one test release to the next, and a forced failure | The new version runs with all data, and the failure rolls back by itself |

@@ -192,6 +192,7 @@ CREATE TABLE source (
     kind text COLLATE "C" NOT NULL CHECK (kind IN ('csv', 'infoblox', 'hirdir', 'vakr', 'provider', 'as-data', 'palo-alto')),
     name text COLLATE "C" NOT NULL,
     address text NOT NULL DEFAULT '',
+    user_name text,
     options jsonb NOT NULL DEFAULT '{}',
     secrets bytea,
     secret_expires_at timestamptz,
@@ -226,10 +227,32 @@ CREATE TABLE range_entry (
     owner text,
     reason text,
     origin text COLLATE "C",
+    revision integer NOT NULL DEFAULT 1,
+    created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by bigint REFERENCES account,
     UNIQUE (source_id, prefix)
 );
+
+-- Watched and threat ranges (D-26). They rank with CSV, and no overrule hides them. A CSV of ranges can also
+-- name these classes: its rows stay in range_entry. Every view and every change goes to the audit.
+CREATE TABLE watch_range (
+    id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
+    prefix cidr NOT NULL,
+    class text COLLATE "C" NOT NULL CHECK (class IN ('watched', 'threat')),
+    owner text NOT NULL,
+    reason text NOT NULL,
+    expires date,
+    revision integer NOT NULL DEFAULT 1,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    created_by bigint REFERENCES account,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    updated_by bigint REFERENCES account,
+    disabled_at timestamptz,
+    disabled_by bigint REFERENCES account,
+    deleted_at timestamptz
+);
+CREATE UNIQUE INDEX watch_range_prefix_key ON watch_range (prefix, class) WHERE deleted_at IS NULL;
 
 -- The number of each prefix that was ever published, and of each provider list. Never used again: a prefix that comes back gets a new row.
 CREATE TABLE range_number (

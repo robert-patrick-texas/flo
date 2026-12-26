@@ -520,6 +520,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show the demo network, or the real one
+         * @description Refused with 422 until flo demo has filled it. Real flows are stored all the time.
+         */
+        put: operations["setDemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/disabled": {
         parameters: {
             query?: never;
@@ -752,7 +772,7 @@ export interface paths {
         put?: never;
         /**
          * Check a file
-         * @description Answers at once. The state goes from checking to refused or planned, usually within seconds.
+         * @description An operator may import labels. Every other kind needs an admin: 403. Answers at once. The state goes from checking to refused or planned, usually within seconds.
          */
         post: operations["createImport"];
         delete?: never;
@@ -768,7 +788,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an import and its plan */
+        /**
+         * Read an import and its plan
+         * @description An operator sees only imports of labels.
+         */
         get: operations["getImport"];
         put?: never;
         post?: never;
@@ -787,7 +810,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply a planned import */
+        /**
+         * Apply a planned import
+         * @description An operator may apply labels only.
+         */
         post: operations["applyImport"];
         delete?: never;
         options?: never;
@@ -1394,6 +1420,23 @@ export interface paths {
         };
         /** One row for each site, one cell for each step */
         get: operations["getCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Records lost, by router over time */
+        get: operations["getLoss"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2170,7 +2213,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read a source now */
+        /**
+         * Read a source now
+         * @description What it would change becomes an import. A routine one publishes by itself.
+         */
         post: operations["runSource"];
         delete?: never;
         options?: never;
@@ -3467,6 +3513,13 @@ export interface components {
              */
             total: number;
         };
+        DemoSwitch: {
+            /**
+             * @description Every page and command then shows the made-up network, and says so
+             * @example true
+             */
+            enabled: boolean;
+        };
         Disabled: {
             /**
              * Format: date-time
@@ -4739,6 +4792,33 @@ export interface components {
              */
             total: number;
         };
+        /** @description Share of records lost, by router over time. Only routers that lost any. */
+        LossGrid: {
+            /** @description Most lost first */
+            routers: components["schemas"]["LossRow"][];
+            /**
+             * Format: date-time
+             * @example 2026-12-25T15:00:00Z
+             */
+            start: string;
+            /**
+             * Format: int64
+             * @example 3600
+             */
+            step: number;
+        };
+        LossRow: {
+            /**
+             * @description 0 to 1. null: the router was silent, or flod did not run
+             * @example [
+             *       0,
+             *       0.02,
+             *       null
+             *     ]
+             */
+            lost: (number | null)[];
+            router: components["schemas"]["Ref"];
+        };
         Me: {
             /**
              * @description Send it as X-CSRF-Token with every change
@@ -4777,7 +4857,7 @@ export interface components {
             sign_in: string;
         };
         /**
-         * @description hosts: how many different far hosts. They cannot be added up.
+         * @description hosts: how many different hosts at the other end. Two such numbers cannot be added.
          * @enum {string}
          */
         Measure: "bytes" | "bits_per_second" | "packets" | "packets_per_second" | "flows" | "hosts";
@@ -9114,6 +9194,33 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    setDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoSwitch"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listDisabled: {
         parameters: {
             query?: {
@@ -11399,6 +11506,39 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    getLoss: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 24h, unless said otherwise
+                 * @example 24h
+                 */
+                last?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LossGrid"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listRouterFaults: {
         parameters: {
             query?: {
@@ -13432,7 +13572,10 @@ export interface operations {
     };
     runSource: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only plan: a person applies it */
+                hold?: boolean;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];

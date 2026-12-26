@@ -11,7 +11,7 @@ but do not trust its totals until this page is done.
 | Step | Who | What | Done when |
 |---|---|---|---|
 | 1 | Builder | `flod` receives, decodes, measures and reports. `flo routers health` prints it. `flogen` sends test flows | Records sent equal records decoded at 50,000, 100,000 and 250,000 a second |
-| 2 | Builder | `flod` and nfdump read the same generated capture | Flows, packets and bytes agree |
+| 2 | Builder | `flod` reads a generated capture, and its payloads are sent to nfdump's collector, `nfcapd` | Flows, packets and bytes agree |
 | 3 | Maintainer | Gives the list of 10 to 20 pilot routers: each model and each position, with the address each one sends from | The list is in the private notes |
 | 4 | Maintainer | Opens UDP 2055 and 4739 from those routers to the server | `flo doctor` sees packets |
 | 5 | Router team | Sets two routers, one Cisco and one Juniper, to the [settings below](#router-settings) | Both show in `flo routers list --waiting` |

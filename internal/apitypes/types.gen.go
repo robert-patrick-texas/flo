@@ -3723,6 +3723,14 @@ type DashboardList struct {
 	Total int64 `json:"total"`
 }
 
+// DemoSwitch defines model for DemoSwitch.
+type DemoSwitch struct {
+	// Enabled Every page and command then shows the made-up network, and says so
+	//
+	// Example: true
+	Enabled bool `json:"enabled"`
+}
+
 // Disabled defines model for Disabled.
 type Disabled struct {
 	// At Example: 2026-11-01T00:00:00Z
@@ -5240,6 +5248,29 @@ type LocationList struct {
 	Total int64 `json:"total"`
 }
 
+// LossGrid Share of records lost, by router over time. Only routers that lost any.
+type LossGrid struct {
+	// Routers Most lost first
+	Routers []LossRow `json:"routers"`
+
+	// Start Example: 2026-12-25T15:00:00Z
+	Start time.Time `json:"start"`
+
+	// Step Example: 3600
+	Step int64 `json:"step"`
+}
+
+// LossRow defines model for LossRow.
+type LossRow struct {
+	// Lost 0 to 1. null: the router was silent, or flod did not run
+	//
+	// Example: [0,0.02,null]
+	Lost []*float64 `json:"lost"`
+
+	// Router A thing with its name, so that a page can link to it.
+	Router Ref `json:"router"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	// CsrfToken Send it as X-CSRF-Token with every change
@@ -5276,7 +5307,7 @@ type Me struct {
 	SignIn string `json:"sign_in"`
 }
 
-// Measure hosts: how many different far hosts. They cannot be added up.
+// Measure hosts: how many different hosts at the other end. Two such numbers cannot be added.
 type Measure string
 
 // NewContact defines model for NewContact.
@@ -9103,6 +9134,14 @@ type GetCoverageParams struct {
 	To   time.Time `form:"to,omitempty" json:"to,omitempty,omitzero"`
 }
 
+// GetLossParams defines parameters for GetLoss.
+type GetLossParams struct {
+	// Last 24h, unless said otherwise
+	Last string    `form:"last,omitempty" json:"last,omitempty,omitzero"`
+	From time.Time `form:"from,omitempty" json:"from,omitempty,omitzero"`
+	To   time.Time `form:"to,omitempty" json:"to,omitempty,omitzero"`
+}
+
 // ListRouterFaultsParams defines parameters for ListRouterFaults.
 type ListRouterFaultsParams struct {
 	// Last 24h, unless said otherwise
@@ -9413,6 +9452,12 @@ type UpdateSourceParams struct {
 	Revision Revision `form:"revision" json:"revision"`
 }
 
+// RunSourceParams defines parameters for RunSource.
+type RunSourceParams struct {
+	// Hold Only plan: a person applies it
+	Hold bool `form:"hold,omitempty" json:"hold,omitempty,omitzero"`
+}
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
@@ -9542,6 +9587,9 @@ type CreateDashboardJSONRequestBody = DashboardInput
 
 // UpdateDashboardJSONRequestBody defines body for UpdateDashboard for application/json ContentType.
 type UpdateDashboardJSONRequestBody = DashboardInput
+
+// SetDemoJSONRequestBody defines body for SetDemo for application/json ContentType.
+type SetDemoJSONRequestBody = DemoSwitch
 
 // ChangeDisabledJSONRequestBody defines body for ChangeDisabled for application/json ContentType.
 type ChangeDisabledJSONRequestBody = DisabledAction

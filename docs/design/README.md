@@ -2,6 +2,8 @@
 
 [DECISIONS.md](../DECISIONS.md) wins where it and a file here disagree. [PILOT.md](../PILOT.md) sets the scope of the work now: phase numbers in the files here come from the first plan and set none. Values marked [ESTIMATE] are not measured yet.
 
+The exact forms of routes, tables and queries are in [`contract/`](../../contract/README.md).
+
 | File | Read it for |
 |---|---|
 | [requirements.md](requirements.md) | The questions flo must answer, requirements with IDs, acceptance targets |

@@ -8,10 +8,10 @@ flo has five components: a flow collector, a CLI with a TUI, a web API, a web in
 | --- | --- | --- |
 | Collector | Go with [GoFlow2](https://github.com/netsampler/goflow2) decoding (BSD license) | Decodes, enriches and sets `counted` in one process |
 | Buffer | Append-only spool on each collector’s disk | Size it for the longest database outage you will tolerate |
-| Flow store | ClickHouse, one table of records plus narrow summaries ([data model](data-model.md)) | Retried batches are safe only if you set a [deduplication window](https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries), which is off by default on non-replicated tables |
+| Flow store | ClickHouse, one table of records plus narrow summaries ([data model](data-model.md)) | A batch is sent again safely because the collector asks first. ClickHouse's own [deduplication](https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries) lost batches in a trial ([data model](data-model.md#written-once)) |
 | Metadata | PostgreSQL | Sites, prefixes, interface roles, users, saved views, audit |
 | API | Go, one query layer for web, CLI and TUI | Operators never write SQL |
-| Web | TypeScript, SvelteKit, ECharts (P-03) | The map is drawn by flo from site coordinates. No map service |
+| Web | TypeScript, SvelteKit, charts drawn by flo (P-03) | The map is drawn by flo from site coordinates. No map service |
 | Service control | systemd | No Kubernetes |
 
 Python fits test data and offline analysis. Rust has no clear job here until profiling finds one.

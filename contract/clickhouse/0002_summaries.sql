@@ -134,7 +134,7 @@ PARTITION BY toYYYYMM(time)
 ORDER BY (toStartOfHour(time), src_range, dst_range, src_site, dst_site, category, initiator, time, collector)
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
--- Traffic with an end outside the enterprise, one row for each record: with a destination outside, the
+-- Traffic with an end outside (scope internet), one row for each record: with a destination outside, the
 -- direction is out and the site is the source's; else, with a source outside, it is in and the site is
 -- the destination's. So the two never count one record twice.
 -- mark 1 holds the counted records. mark 3 holds the records seen outside the firewall, with the site of

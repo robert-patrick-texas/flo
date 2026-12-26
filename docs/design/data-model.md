@@ -1,8 +1,10 @@
 # Data model
 
-What flo stores, and when each fact is added. The first build step turns this page into
-the SQL files and Go types that every other part uses. Column names and sort orders marked
-[TRIAL] are settled there, by measurement.
+What flo stores, and when each fact is added. The tables are in
+[`contract/clickhouse`](../../contract/clickhouse) and [`contract/postgres`](../../contract/postgres),
+and the Go types in `internal/model`. They follow this page; where one differs, that is a
+fault. A trial on December 26, 2026 settled the sort order, the summaries and the way to
+write each batch once, with one billion made-up records in ClickHouse 26.8.
 
 ## Rules
 
@@ -14,7 +16,11 @@ the SQL files and Go types that every other part uses. Column names and sort ord
 - **Everything a person can create has a fixed ID.** The prototype uses names as keys. The
   product must not.
 - **Times are stored in UTC.**
-- **Unknown is a value of its own.** It is never 0 and never blank.
+- **Unknown is a value of its own.** It is never 0 and never blank. Numbers of sites, ranges
+  and categories start at 100. The fixed ones below that have a meaning: a site can be
+  *outside* (1), *not known* (2) or *none* (3, for multicast and link-local). "Outside" and
+  "not known" are different facts. A 0 in a flow record means that a program forgot the field.
+  Only an AS number, a VRF and an interface index may be 0.
 
 ## What is added when
 
@@ -32,10 +38,15 @@ the SQL files and Go types that every other part uses. Column names and sort ord
 Each address of a flow gets one number on arrival. It names the smallest known range that
 holds the address:
 
-1. an enterprise, partner, watched or threat range from any source, labels included
+1. an enterprise, partner, watched or threat range from any source, labels included. Every
+   prefix that a label, a group, a rule or a watch list names is such a range
 2. else the provider whose published list holds it, such as Microsoft 365: one number for
    each list, not for each range in it
-3. else "other Internet"
+3. else *unassigned* (2) for private address space that no range covers, *none* (3) for
+   multicast, broadcast and link-local, and *other Internet* (1) for the rest
+
+The published settings hold the merged table: one row for each prefix, with every fact
+complete. So the smallest range says everything, and nobody looks at the larger ones.
 
 A table in memory leads from the number to the region, organization, labels and groups of
 that range. So these can change at any time without touching a stored flow.
@@ -51,37 +62,63 @@ One table, `flow`, one partition for each day, kept 10, 15 or 30 days.
 | Group | Columns |
 |---|---|
 | Origin | router, observation domain, collector, batch |
-| Time | start, end, exported, received, stored; and the clock shift, if one was used |
+| Time | start, end, exported, received, stored; the clock shift, if one was used; and `time`, where the record counts: the start, corrected by the shift |
 | Ends, for source and for destination | address, port, range number, site, scope, class, AS number |
 | Network | IP version, protocol, TCP flags, DSCP, VRF, next hop |
 | Amount | bytes, packets |
 | Interfaces | input, output, role of the input interface |
-| Meaning | category, the rule that chose it, who started it, tags |
-| Counting | counted, kept or outside |
+| Meaning | category, the rule that chose it, the application that the router named, who started it, tags |
+| Counting | the mark: counted, kept or outside |
 | Versions | version of the settings used |
 
-Sort order [TRIAL]: by 5 minutes, then router, or by 5 minutes, then site. Searches for one
-address need an index of their own.
+**Sort order:** 5 minutes, mark, source site, destination site, source address, destination
+address. It took 27 bytes a record in the trial, against 35 when sorted by router, and most
+questions were faster. Each of the two addresses has a bloom filter index: a rare address
+over 10 days takes about 0.1 seconds, and 1.3 to 1.7 without the index.
+
+**A class is a set.** A partner can also be watched, so the class is one bit for each. A chart
+with one class for each address uses the first in the order threat, watched, extranet,
+internal, internet.
 
 **A router's clock can be wrong.** When it differs from the collector's by more than 60
 seconds, flo stores the difference as the clock shift, uses it in every summary and page, and
-reports the router. The start and end stay as the router sent them. Tests give the
+reports the router. The start and end stay as the router sent them. A record whose corrected
+end is still over a day before its arrival, or in the future, has a time of no use: the shift
+then puts its end at its arrival, and the router is reported. Tests give the
 collector a clock of their own, so that a made-up day can be sent in minutes.
 
 ## Summaries
 
 Narrow summaries, written with the same batch as the records:
 
-| Summary | Step | One row for each | Holds | Kept |
-|---|---|---|---|---|
-| `interface_1m` | 1 minute | router, interface, direction, category, DSCP | Every record, counted or not | 400 days |
-| `site_pair_1m` | 1 minute | source site, destination site, category, who started it | Counted records | 400 days |
-| `range_pair_5m` | 5 minutes | source range number, destination range number, category | Counted records | 90 days |
-| `outside_5m` [TRIAL] | 5 minutes | site, provider list or AS number, category | Counted records with an end outside the enterprise | 400 days |
-| `host_5m` [TRIAL] | 5 minutes | host, direction | Counted records, with a sketch of the hosts contacted | 30 days, if it is small enough to keep |
+| Summary | Steps | One row for each | Holds |
+|---|---|---|---|
+| `interface` | 1 minute, 1 hour | router, interface, direction, category, DSCP | Every record, counted or not |
+| `site_pair` | 1 minute, 1 hour | source site, destination site, category, who started it | Counted records |
+| `range_pair` | 5 minutes, 1 hour | source range, destination range, the two sites, category, who started it | Counted records |
+| `outside` | 5 minutes, 1 hour | mark, site, direction, provider list, AS number, category | Records with an end outside: the counted ones, and beside them those seen outside the firewall |
+| `host_5m` | 5 minutes | site, enterprise host, direction | Counted records |
 
-Each holds bytes, packets and flows. After 30 days, the 1-minute rows may be joined to
-hourly ones. Each period is a setting.
+Each holds bytes, packets and flows, the collector, and the highest batch number in the row.
+Each has its own table for each step, such as `site_pair_1h`, written from the same batch.
+
+| Kept, unless an option says otherwise | Days |
+|---|---|
+| Flow records | 10 |
+| Steps of 1 and 5 minutes | 30 |
+| Steps of an hour | 400, and 90 for `range_pair` |
+
+**Why hours have tables of their own.** With 25 questions at once over 10 days, 95 of 100 took
+under 14.2 seconds from the minutes, and under 4.4 from the hours.
+
+**Why the sites are in a range pair.** A range leads to one site, so they add almost no rows. One
+table then answers any mix of site, label, organization, group and application.
+
+**Hosts contacted are counted from the records.** A sketch in `host_5m` was 80 to 98% of its
+size. Outside addresses are not in it: there can be millions.
+
+**A record is in `outside` once.** With its destination outside, it is outbound of its source's
+site. Else, with its source outside, it is inbound of its destination's site.
 
 **Why a site pair.** A flow from Site 01 to Site 02 belongs to both. One row for the pair
 lets either site show it, and a total over both still counts it once.
@@ -95,25 +132,45 @@ A record covers a period, often 60 seconds. Its bytes and packets go to the minu
 between its start and its end, in proportion. Without this, a steady transfer looks like a
 row of spikes.
 
-- **The parts add up to the record exactly.** The last minute takes the remainder.
-- **A flow counts once,** in the minute where it starts.
-- A record longer than one hour is spread over its last hour and reported. It means a wrong
-  timeout or a wrong clock.
+- **The parts add up to the record exactly.** Each part is the difference of two running
+  totals: the share up to the end of the step, rounded down, minus the share up to its
+  start. So minutes, 5 minutes and hours also agree with each other. A rule such as "the last
+  minute takes the remainder" does not do that.
+- **A flow counts once,** in the first step that it covers.
+- A record longer than one hour is spread over its last hour, counts its flow in the first
+  minute of that hour, and is reported. It means a wrong timeout or a wrong clock.
 
 ### Written once
 
 Each batch has a number. A batch that is sent again changes nothing, in the records and in
-every summary. The first trial must prove this for a crash at each step.
+every summary.
+
+**The collector asks before it sends again.** One insert holds one table and one partition, so
+it is stored whole or not at all. Batches go in order. After any error, and at each start, the
+collector asks each table and partition whether it has a row of this batch or a later one,
+and sends only what is missing. In the trial every total was right after 394 kills of the
+database, and after sending everything twice.
+
+**ClickHouse's own deduplication is not used.** It notes a batch before it stores it. A server
+that is killed between the two then calls the batch a double, and it is lost: 3 inserts in
+324 kills. Materialized views rest on the same mechanism.
+
+**The spool holds flows with their facts added,** not packets. A batch that is sent again after
+a change of the settings must have the same rows as before.
 
 ## Direction
 
 - **Inbound and outbound are seen from the selected site.** Outbound: the source is in the
   selection. Inbound: the destination is.
 - **With no site selected,** the field sites are the selection, and data centers are the
-  other end.
+  other end. Traffic without a field site still shows, so that the total stays true: the near
+  end is then the data center or gateway, else the enterprise address whose site is not known.
+  Where both ends rank the same, the flow is outbound of its sender.
 - **Both ends selected:** the flow shows once, as outbound of its sender.
 - **For an interface,** inbound is traffic that arrives on it, and outbound is traffic that
   leaves by it. The page names which of the two meanings it uses.
+- **Other selections** (a label, a host, an organization), and what a router stands for:
+  [`contract/query.md`](../../contract/query.md).
 
 ## Interface roles
 
@@ -128,7 +185,13 @@ One list for the collector, the pages and the CSV:
 | `router` | Another router of the enterprise: a core, a hub, a peer | Kept |
 | `outside` | The Internet, seen from outside the firewall | Outside totals only |
 | `unused` | Nothing | Kept, and reported |
-| not set | Not known yet | Kept, and listed on the Data quality page with its volume |
+| `not-set` | Not known yet | Kept, and listed on the Data quality page with its volume |
+
+**Every interface of an Internet edge router has the role `outside`,** also the one that faces
+the firewall. With the role `firewall` there, all outbound Internet traffic would count twice.
+
+A router with an interface whose role is `hosts`, `cloud` or `firewall` is a *counting
+router*. When it is silent, totals are incomplete.
 
 ## Interface counters
 
@@ -139,9 +202,19 @@ allows for it (R-10).
 
 ## Coverage
 
-For every site and minute, flo stores whether the routers that count its traffic were
-reporting, and the share of records lost on the way. Each answer to a query carries this,
-so a page can show a gap as a gap.
+For every site, minute and direction, flo stores whether the routers that count its traffic
+were reporting, and the share of records lost on the way. Each answer to a query carries
+this, so a page can show a gap as a gap.
+
+- **Outbound traffic of a site** is counted by the site's own counting routers.
+- **Inbound traffic** is counted where it entered: nearly all of it at data centers and
+  gateways. So its coverage is that of their counting routers. The part that comes from other
+  field sites follows those sites, and their own rows say so.
+- **A router reports** when any packet came from it in the last 3 minutes. A quiet router still
+  sends templates, so quiet is not silent.
+- **A minute without a row has no coverage:** the collector did not run.
+- A site without a counting router has no outbound row. Its page says that nothing measures
+  what leaves it.
 
 ## Settings (PostgreSQL)
 
@@ -150,8 +223,8 @@ so a page can show a gap as a gap.
 | Region | name, code, hirdir key |
 | Site | code, name, region, kind (field site, data center, Internet gateway), latitude, longitude, hirdir key |
 | Location | site, name. Information only |
-| Router | name, sending address, site, location, position, hirdir key, vakr ID, state (waiting, accepted, ignored) |
-| Interface | router, name, index, description, speed, role, **valid from, valid to** |
+| Router | name, sending address, site, location, position, hirdir key, vakr ID, where its interface names come from, state (accepted, ignored, retired). A waiting sender is not here: the flow database lists it |
+| Interface | router, name, description, speed, role, default class. Its index has rows of its own, **each with valid from and valid to**: the interface stays the same when the router renumbers |
 | Circuit | name, carrier, rate in, rate out, main or backup, interface |
 | Address range | prefix, source, site, scope, class, organization, function, `overrule`, expires |
 | Organization | code, name, parent |
@@ -170,11 +243,14 @@ so a page can show a gap as a gap.
 | Published server | name, public address and port, server address and port, site, valid from, valid to |
 | Source and conflict | kind, address, last good run; range, field, both values |
 | SNMP credential | name, version, user, level; the secrets encrypted, never shown again |
-| Settings version | number, author, time, change |
+| Watched or threat range | prefix, class, owner, reason, expires |
+| Settings version | number, author, time, change, the published file |
 | Audit record | who, when, what, before, after |
 | Job | kind, state, started, ended, result |
 
-A deleted or disabled object keeps its row, so history still has its name.
+A deleted or disabled object keeps its row, so history still has its name. Each object has a
+revision that grows with each change. A change names the revision that it began with, so two
+people never overwrite each other unseen.
 
 **A range gets its number when the settings are published.** The number is never used again.
 The ranking of sources lives in one package, which the imports and the collector share.

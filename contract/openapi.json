@@ -2345,6 +2345,20 @@
     ],
     "type": "object"
    },
+   "DemoSwitch": {
+    "description": "",
+    "properties": {
+     "enabled": {
+      "description": "Every page and command then shows the made-up network, and says so",
+      "example": true,
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "type": "object"
+   },
    "Disabled": {
     "description": "",
     "properties": {
@@ -4805,6 +4819,63 @@
     ],
     "type": "object"
    },
+   "LossGrid": {
+    "description": "Share of records lost, by router over time. Only routers that lost any.",
+    "properties": {
+     "routers": {
+      "description": "Most lost first",
+      "items": {
+       "$ref": "#/components/schemas/LossRow"
+      },
+      "maxItems": 1000,
+      "type": "array"
+     },
+     "start": {
+      "example": "2026-12-25T15:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "step": {
+      "example": 3600,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "start",
+     "step",
+     "routers"
+    ],
+    "type": "object"
+   },
+   "LossRow": {
+    "description": "",
+    "properties": {
+     "lost": {
+      "description": "0 to 1. null: the router was silent, or flod did not run",
+      "example": [
+       0,
+       0.02,
+       null
+      ],
+      "items": {
+       "format": "double",
+       "nullable": true,
+       "type": "number"
+      },
+      "maxItems": 800,
+      "type": "array"
+     },
+     "router": {
+      "$ref": "#/components/schemas/Ref"
+     }
+    },
+    "required": [
+     "router",
+     "lost"
+    ],
+    "type": "object"
+   },
    "Me": {
     "description": "",
     "properties": {
@@ -4863,7 +4934,7 @@
     "type": "object"
    },
    "Measure": {
-    "description": "hosts: how many different far hosts. They cannot be added up.",
+    "description": "hosts: how many different hosts at the other end. Two such numbers cannot be added.",
     "enum": [
      "bytes",
      "bits_per_second",
@@ -12423,6 +12494,47 @@
     "x-role": "operator"
    }
   },
+  "/demo": {
+   "put": {
+    "description": "Refused with 422 until flo demo has filled it. Real flows are stored all the time.",
+    "operationId": "setDemo",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DemoSwitch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Show the demo network, or the real one",
+    "tags": [
+     "welcome"
+    ],
+    "x-role": "admin"
+   }
+  },
   "/disabled": {
    "get": {
     "operationId": "listDisabled",
@@ -13296,7 +13408,7 @@
     "x-role": "admin"
    },
    "post": {
-    "description": "Answers at once. The state goes from checking to refused or planned, usually within seconds.",
+    "description": "An operator may import labels. Every other kind needs an admin: 403. Answers at once. The state goes from checking to refused or planned, usually within seconds.",
     "operationId": "createImport",
     "requestBody": {
      "content": {
@@ -13346,11 +13458,12 @@
      "body": "32 MB",
      "rows": 200000
     },
-    "x-role": "admin"
+    "x-role": "operator"
    }
   },
   "/imports/{id}": {
    "get": {
+    "description": "An operator sees only imports of labels.",
     "operationId": "getImport",
     "parameters": [
      {
@@ -13388,11 +13501,12 @@
     "tags": [
      "addresses"
     ],
-    "x-role": "admin"
+    "x-role": "operator"
    }
   },
   "/imports/{id}/apply": {
    "post": {
+    "description": "An operator may apply labels only.",
     "operationId": "applyImport",
     "parameters": [
      {
@@ -13446,7 +13560,7 @@
     "tags": [
      "addresses"
     ],
-    "x-role": "admin"
+    "x-role": "operator"
    }
   },
   "/imports/{id}/rollback": {
@@ -16031,6 +16145,71 @@
      }
     },
     "summary": "One row for each site, one cell for each step",
+    "tags": [
+     "quality"
+    ],
+    "x-role": "read-only"
+   }
+  },
+  "/quality/loss": {
+   "get": {
+    "operationId": "getLoss",
+    "parameters": [
+     {
+      "description": "24h, unless said otherwise",
+      "example": "24h",
+      "in": "query",
+      "name": "last",
+      "schema": {
+       "maxLength": 8,
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LossGrid"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Records lost, by router over time",
     "tags": [
      "quality"
     ],
@@ -19279,10 +19458,19 @@
   },
   "/sources/{id}/run": {
    "post": {
+    "description": "What it would change becomes an import. A routine one publishes by itself.",
     "operationId": "runSource",
     "parameters": [
      {
       "$ref": "#/components/parameters/Id"
+     },
+     {
+      "description": "Only plan: a person applies it",
+      "in": "query",
+      "name": "hold",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {

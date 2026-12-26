@@ -41,7 +41,10 @@ The daily timer is off until someone turns it on. `--check` only reports, `--rol
 ## Where flo must differ
 
 - **An update can lose flows.** Routers do not resend NetFlow. On one VM, whatever arrives while the collector restarts is gone. systemd should hold the listening socket open, so the kernel stores packets until the new collector reads them.
-- **That socket needs a large buffer.** At 100,000 records a second, five seconds is about 30 MB of packets [ESTIMATE, 60 bytes a record]. The kernel charges more than the packet size, so allow 128 MB and measure it in Phase 0. The kernel limit `net.core.rmem_max` must be raised to match.
+- **That socket needs a large buffer.** With 128 MB, a gap of 22 seconds lost nothing at 100,000 records a second, and one of 8.9 seconds at 250,000. A plain restart took 0.04 seconds. This was measured over loopback; a network card can charge more for each packet. The kernel limit `net.core.rmem_max` must be raised to match.
+- **Templates on disk matter more than the buffer.** Without them, a restart at 100,000 records a second lost 5.7 million records with templates every 60 seconds, and none with them.
+- **The socket unit must survive a service that fails.** Set `TriggerLimitIntervalSec=0` on the socket and `StartLimitIntervalSec=0` on the service: by default, five failed starts close the socket. A package update restarts `flod.service` only. Restarting the socket while `flod` runs fails, and leaves it closed. To stop the collector, stop the socket too: else the next packet starts it again.
+- **`Timestamping=us` on the socket** gives each packet the time when it arrived. Without it, packets that waited look like a wrong clock.
 - **Two databases come from other packages.** ClickHouse and PostgreSQL have their own releases. `flo self-update` never upgrades them. flo states which versions it was tested with, `flo doctor` reports any other. Unattended apt updates install fixes only; a new release line is a planned step.
 - **Flow data is not backed up before an update.** It is too large, as in vakr. So each release may only add columns or tables to it, never change or remove what the previous release reads.
 - **A rollback also restores the PostgreSQL copy.** Labels, groups and dashboards changed after the update would be lost. flo should list them before it rolls back by hand, and in the record after an automatic rollback.
@@ -60,13 +63,23 @@ The daily timer is off until someone turns it on. `--check` only reports, `--rol
 
 **Decided December 26, 2026: updates install by themselves, through Ubuntu’s unattended upgrades.** The pins above limit what they can install.
 
+**Tested December 26, 2026** in a clean Ubuntu 26.04 container: one night moved both databases to a newer patch, and both ran again within 5 seconds with their data. Four traps came up:
+
+1. **An edit of ClickHouse's own `config.xml` stops its updates, and nothing fails.** flo writes only files of its own in `config.d` and `users.d`. `flo doctor` finds an edit with `dpkg --verify clickhouse-server`.
+2. **`CLICKHOUSE_USER` must not be set when apt runs.** The package would give its files to that user, and the server would not start. `flo setup` and `flo self-update` run apt with a clean environment.
+3. **A second line for PostgreSQL's repository, with another key path, stops all of apt.** `flo setup` uses a line that is there.
+4. **`apt-get purge postgresql-19` deletes the data without a question.** flo never purges a database, and the guide says so.
+
 - **PostgreSQL 19 comes from PostgreSQL’s own repository** (decided December 26, 2026), not Ubuntu’s version 18. The repository [supports Ubuntu 26.04](https://wiki.postgresql.org/wiki/Apt). Install `postgresql-19` by name: the plain `postgresql` package moves to version 20 when that is released, planned for [September 2027](https://www.postgresql.org/developer/roadmap/).
+- **ClickHouse comes from the suite `lts`,** not `stable`. The pin stays, because the next long-term line comes to the same suite.
+- **The package depends on `needrestart` and `unattended-upgrades`.** Without the first, a new ClickHouse was installed and the old one ran on.
+- **The two databases are installed by name,** and are not dependencies of the package. Both signing keys are in the package, so `flo setup` downloads nothing by itself.
 - **Both repositories must be added.** [Ubuntu ignores other repositories](https://ubuntu.com/server/docs/how-to/software/automatic-updates/) until they are listed for unattended upgrades. `flo setup` adds the two repositories with their signing keys, the list and the ClickHouse pin, then installs the databases. A site without Internet access needs a local mirror of both.
 - **All ClickHouse patches install, not only security fixes.** No separate security channel was found. Version 26.8 currently gets a patch [almost every day](https://github.com/ClickHouse/ClickHouse/blob/master/utils/list-versions/version_date.tsv), so expect a short restart most nights.
 - **Run at a fixed quiet time.** Use 03:00, after router discovery, in place of Ubuntu’s random time. Pages show no data while a database restarts. The collector keeps writing to its spool, so no flows are lost.
 - **With two VMs, the backup goes first.** It updates at 03:00 and the primary at 04:00. The primary skips the night and raises a warning if the backup is not healthy.
 - **Keep automatic reboots off on one VM.** A reboot stops the collector and loses flows until it is back. Kernel fixes take effect only after a reboot, so `flo check health` warns when one is waiting. With two VMs, the backup may reboot itself.
-- **A pin can go stale without any error.** When ClickHouse stops supporting 26.8, about August 2027, patches simply stop. `flo check health` warns 60 days before.
+- **A pin can go stale without any error.** When ClickHouse stops supporting 26.8, about August 2027, patches simply stop. `flo check health` warns 60 days before, and also when no patch came for 30 days: they come almost daily.
 - **`flo doctor` checks the whole chain:** the pin, the repository in the unattended list, the last run, and that the running version is the installed one.
 - **flo’s own update never moves the pin.** A new flo release can say that it supports the next line. A person then starts the move.
 

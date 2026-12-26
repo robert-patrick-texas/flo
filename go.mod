@@ -67,3 +67,5 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 )
+
+ignore ./web/node_modules

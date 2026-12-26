@@ -9,7 +9,7 @@ components:
 
     Measure:
       type: string
-      description: 'hosts: how many different far hosts. They cannot be added up.'
+      description: 'hosts: how many different hosts at the other end. Two such numbers cannot be added.'
       enum: [bytes, bits_per_second, packets, packets_per_second, flows, hosts]
 
     Problem:

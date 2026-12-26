@@ -1,0 +1,47 @@
+# Testing
+
+`make help` lists every command. `make check` runs before each handover, and `make web-check` too when the web pages
+changed.
+
+| Command | Runs | Needs |
+|---|---|---|
+| `make check` | Format, vet, staticcheck, sizes, shell scripts, the contract, known faults, tests with the race detector | Go, shellcheck, the Internet for the list of known faults |
+| `make test-db` | The same tests with both databases. `PKG=./internal/spool` and `RUN=TestName` choose | PostgreSQL 19 on this host, Docker |
+| `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
+| `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
+| `make e2e` | The whole of flo with generated flows | PostgreSQL, Docker |
+| `make load` | Load. Hours, alone on the host | the same |
+| `make package-test` | Install, update and remove in clean containers | Docker |
+
+A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fails instead.
+
+## Where the tests of the pilot live
+
+[PILOT.md](../PILOT.md) names them. A place that holds no test yet has one that is skipped and says who builds it.
+
+| ID | Place | Command |
+|---|---|---|
+| PT-01 Totals | `tests/e2e/totals_test.go` | `make e2e` |
+| PT-02 Hard cases | `tests/e2e/cases_test.go`, one case for each file in `testdata/scenarios` | `make e2e` |
+| PT-03 Load | `tests/load/rate_test.go` | `make load` |
+| PT-04 Restart under load | `tests/e2e/restart_test.go` | `make e2e` |
+| PT-05 Database away | `tests/e2e/outage_test.go`, and the kill tests of `internal/chstore` | `make e2e`, `make test-db` |
+| PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
+| PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
+| PT-08 Install to remove | `packaging/tests/` | `make package-test` |
+| PT-09 Security | `internal/api` (each route with each role, from the contract), fuzz tests of `internal/decode` and `internal/imports` | `make check` |
+| PT-10 Web pages | `web/e2e/`: nine themes, keyboard, three widths, five states | `make web-e2e` |
+| PT-11 Against nfdump | `tests/e2e/nfdump_test.go` | `make e2e` |
+| PT-12 The questions | `tests/e2e/questions_test.go` | `make e2e` |
+| PT-13 Alerts | `internal/alerts`, one planted cause for each kind of rule | `make test-db` |
+| PT-14 Self-update | `packaging/tests/`, and `internal/update` against a local server | `make package-test`, `make check` |
+
+## Rules
+
+- A test waits for a thing with a time limit, and never sleeps for a fixed time. For code that waits, use
+  `testing/synctest`.
+- Listen on port 0. A container has the network of the host with 127.0.0.1, or none. Never a Docker bridge: starting
+  one disturbs the browser tests of other projects on a shared host.
+- Test addresses: `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`, and `198.18.0.0/15` for made-up
+  networks.
+- For an important test, break the code once and see it fail.
