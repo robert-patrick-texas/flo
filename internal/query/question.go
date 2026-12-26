@@ -190,8 +190,12 @@ func (q *question) heldOutside() bool {
 }
 
 // outside says that the summary outside holds every fact. It knows the scope of the outside end only, so the one
-// question about a scope that it can answer is "the far end is outside".
+// question about a scope that it can answer is "the far end is outside". It has a flow of a known range inside a published
+// list under no list.
 func (q *question) outside() bool {
+	if q.need["provider"] && q.ix.listed() {
+		return false
+	}
 	need := q.need
 	defer func() { q.need = need }()
 	q.need = map[string]bool{}

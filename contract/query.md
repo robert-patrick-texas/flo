@@ -123,6 +123,10 @@ The query layer chooses, and `info.resolution` says what it read. The first one 
 | `interface` | `interface` | router, interface, role, circuit, carrier, app, dscp |
 | `flow` | all | everything |
 
+**`outside` knows the numbers of published lists only.** A known range that lies whole inside a list keeps its own number, and stands
+there under no list. While there is such a range, a question about lists is answered from `range_pair`, or in the view
+`outside` from the records, which reach back less far.
+
 **`host_5m` has two rows for a flow between two enterprise hosts.** The query layer keeps the one of the near end: with nothing
 selected, the row whose `site` has a higher rank than its `far_site`, and for the same rank the one with direction out. With
 sites selected, the row whose `site` is one of them, and when `far_site` is one too, only direction out. `total` comes from

@@ -43,8 +43,9 @@ export function listen(client: QueryClient): () => void {
 		// The browser tries again after a break by itself, but not after an answer such as 429 or 503.
 		source.onerror = () => {
 			if (source?.readyState !== EventSource.CLOSED) return;
-			// It does not say why. When the session has ended, the answer to this one does, and leads to signing in.
-			again('status');
+			// It does not say why. When the session has ended, the answer to this one does, and leads to signing in. A question
+			// that is on its way was asked before that, so its answer would not say it.
+			void client.cancelQueries({ queryKey: ['status'] }).then(() => again('status'));
 			clearTimeout(timer);
 			timer = setTimeout(open, AGAIN);
 		};
