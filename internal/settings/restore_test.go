@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -108,4 +109,30 @@ func text(t *testing.T, v any) string {
 	raw, err := json.Marshal(v)
 	must(t, err)
 	return string(raw)
+}
+
+// A router that was deleted by mistake comes back with its interfaces, their roles and their indexes: else its traffic
+// would count no more, and nobody would see why.
+func TestADeletedRouterComesBack(t *testing.T) {
+	b := newBench(t)
+	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
+	b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 1}, model.ImportedInterface{Name: "Te0/0/1", Index: 2})
+	b.setRole("Te0/0/0", "hosts")
+	good := b.published().Version
+	must(t, b.Routers.Delete(b.ctx, b.admin, r.Id, r.Revision))
+	_, err := b.Restore(b.ctx, b.admin, good, false)
+	must(t, err)
+	s, now := b.published(), time.Now().Add(time.Second)
+	if len(s.Routers) != 1 || s.Routers[0].Retired || s.Routers[0].Name != "s01-wan-r01" || meant(s, r.Id, 1, now) != "Te0/0/0" || meant(s, r.Id, 2, now) != "Te0/0/1" || b.roleOf("Te0/0/0") != model.RoleHosts {
+		t.Errorf("after the way back: %+v, %+v", s.Routers, s.Interfaces)
+	}
+	// And a second time, from a version that is itself a way back.
+	r, err = b.Routers.Get(b.ctx, b.admin, r.Id)
+	must(t, err)
+	must(t, b.Routers.Delete(b.ctx, b.admin, r.Id, r.Revision))
+	_, err = b.Restore(b.ctx, b.admin, s.Version, false)
+	b.wants(err, "")
+	if s = b.published(); meant(s, r.Id, 1, now.Add(time.Second)) != "Te0/0/0" {
+		t.Errorf("the second time: %+v", s.Interfaces)
+	}
 }
