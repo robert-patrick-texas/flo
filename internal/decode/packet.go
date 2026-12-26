@@ -66,10 +66,15 @@ func Reads(version uint16) bool { return version == V9 || version == IPFIX }
 
 // FormatName is the word for a format in lists and in stored rows.
 func FormatName(version uint16) string {
-	if version == V9 {
+	switch version {
+	case V9:
 		return "netflow-v9"
+	case IPFIX:
+		return "ipfix"
+	case 5:
+		return "netflow-v5"
 	}
-	return "ipfix"
+	return "other"
 }
 
 // Refusal is a template that flo does not take.

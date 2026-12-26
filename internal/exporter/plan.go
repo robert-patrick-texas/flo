@@ -66,12 +66,13 @@ func (p *plan) knows(router, index uint32, at int64) bool {
 }
 
 // counting says whether a router counts traffic in a minute: it has an interface where traffic enters. One whose index
-// nobody knows yet is there too: its records come without a role, and the coverage must say so.
-func (p *plan) counting(router uint32, m int64) bool {
+// nobody knows yet is there too: its records come without a role, and the coverage must say so. line says that one of them
+// leads to the Internet.
+func (p *plan) counting(router uint32, m int64) (counts, line bool) {
 	for _, f := range p.entries[router] {
 		if len(f.Indexes) == 0 || covers(f.Indexes, time.UnixMilli(m*minute)) || covers(f.Indexes, time.UnixMilli((m+1)*minute-1)) {
-			return true
+			counts, line = true, line || f.Role == model.RoleFirewall
 		}
 	}
-	return false
+	return counts, line
 }

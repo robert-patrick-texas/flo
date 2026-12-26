@@ -46,7 +46,7 @@ func (s share) row(k coverageKey) model.CoverageMinute {
 // what differs from before.
 func (g *Group) cover(t *round) {
 	for _, m := range t.window {
-		out, in := map[uint32]share{}, share{}
+		out, in, lines := map[uint32]share{}, share{}, map[uint32]share{}
 		for _, r := range t.rows[m] {
 			if r.Out {
 				s := out[r.Site]
@@ -56,12 +56,18 @@ func (g *Group) cover(t *round) {
 			if r.In {
 				in.add(r.rows)
 			}
+			if r.Line {
+				s := lines[r.Site]
+				s.add(r.rows)
+				lines[r.Site] = s
+			}
 		}
 		for _, s := range t.plan.sites {
 			if s.ID < model.FirstNumber {
 				continue
 			}
-			g.covered(t, coverageKey{m, s.ID, model.In}, in)
+			own := lines[s.ID]
+			g.covered(t, coverageKey{m, s.ID, model.In}, share{in.expected + own.expected, in.reporting + own.reporting, in.sum + own.sum})
 			if o := out[s.ID]; o.expected > 0 || t.from[m][s.ID] {
 				g.covered(t, coverageKey{m, s.ID, model.Out}, o)
 			}

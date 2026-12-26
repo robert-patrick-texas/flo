@@ -49,7 +49,7 @@ func (s *senders) setLimit(n int) {
 }
 
 // see counts one packet. hidden is for a sender that an admin does not want in the list. version is that of a format which
-// flo does not read, and full says that the list has no place for this sender.
+// flo does not read: such a sender is in the list too. full says that the list has no place for this one.
 func (s *senders) see(from netip.Addr, b []byte, at int64, hidden bool) (version uint16, full bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -59,12 +59,12 @@ func (s *senders) see(from netip.Addr, b []byte, at int64, hidden bool) (version
 		return 0, false
 	}
 	if err != nil {
-		return max(h.Version, 1), false
+		version = max(h.Version, 1)
 	}
 	w := s.list[from]
 	if w == nil {
 		if len(s.list) >= s.limit {
-			return 0, true
+			return version, version == 0
 		}
 		w = &waitingSender{domains: map[uint32]*senderDomain{}}
 		w.decoder.Templates.Limit, w.decoder.TemplatesOnly = senderTemplates, true
@@ -74,14 +74,17 @@ func (s *senders) see(from netip.Addr, b []byte, at int64, hidden bool) (version
 	d := w.domains[h.Domain]
 	if d == nil {
 		if len(w.domains) >= senderDomains {
-			return 0, false
+			return version, false
 		}
 		d = &senderDomain{packets: map[int64]uint64{}}
 		w.domains[h.Domain] = d
 	}
+	if err != nil && decode.Reads(d.version) { // one bad packet of a good sender
+		return version, false
+	}
 	d.version = h.Version
-	if d.packets[at/minute]++; d.packets[at/minute] > senderReads {
-		return 0, false
+	if d.packets[at/minute]++; err != nil || d.packets[at/minute] > senderReads {
+		return version, false
 	}
 	_ = w.decoder.Decode(b, at, &w.packet) // the header is good, so there is no other error
 	return 0, false

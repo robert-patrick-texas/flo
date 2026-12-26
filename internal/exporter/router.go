@@ -41,6 +41,7 @@ type Router struct {
 	news       []model.RouterInterface
 	events     []model.RouterEvent
 	silent     bool
+	stopped    int64                        // the minute in which the flod before this one stopped, until it went out
 	sent       map[int64]model.RouterMinute // while it has no domain
 
 	batch []model.Flow
@@ -236,7 +237,12 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
 		r.forgetBoot(d)
 	case v.lost > 0:
-		d.lose(s.Last, at, v.lost, v9, max(at/minute-kept+1, d.First/minute))
+		d.lose(s.Last, at, v.lost, v9, func(m int64) int64 {
+			if m <= r.stopped { // it goes out late, with the minutes before it
+				return max(m, r.stopped-kept+1, d.First/minute)
+			}
+			return max(m, at/minute-kept+1, d.First/minute)
+		})
 	}
 	s.Last = max(s.Last, at)
 	return v.order
