@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -89,8 +90,8 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 		m.add("scope", "%q is not one of %s", in.Scope, strings.Join(scopes[1:], ", "))
 	}
 	in.Class = m.class(in.Class)
-	m.text("function", &in.Function, 0, 64)
-	m.text("reason", &in.Reason, 0, 500)
+	m.text("function", &in.Function, 0)
+	m.text("reason", &in.Reason, 0)
 	m.date("expires", in.Expires)
 	if in.Overrule == "no" {
 		in.Overrule = ""
@@ -99,14 +100,27 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 		m.add("tags", "has %d keys: %d at most", len(in.Tags), maxTags)
 	}
 	for _, k := range slices.Sorted(maps.Keys(in.Tags)) {
-		if v := in.Tags[k]; strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 {
-			m.add("tags", "%q=%q: a key has 1 to 64 characters, and a value 200 at most", k, v)
+		if v := in.Tags[k]; strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 || !plain(k+v) {
+			m.add("tags", "%q=%q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)
 		}
 	}
 	if err := m.codes(ctx, tx, in); err != nil {
 		return err
 	}
-	return m.problem()
+	if err := m.problem(); err != nil || old != nil || !strings.Contains(in.Prefix, " ") {
+		return err
+	}
+	return tx.freePieces(ctx, strings.Fields(in.Prefix))
+}
+
+// freePieces refuses a range of addresses when one of its prefixes has an entry already, and says which one.
+func (tx *Tx) freePieces(ctx context.Context, pieces []string) error {
+	held, err := list[string](ctx, tx, "SELECT to_jsonb(prefix) FROM range_entry WHERE prefix = ANY($1::cidr[]) AND source_id = "+csvSource+" ORDER BY prefix", prefixes(pieces))
+	if err != nil || len(held) == 0 {
+		return err
+	}
+	return apitypes.Problem{Code: "taken", Status: http.StatusConflict, Title: "A part of this range has an entry already: " + refsOf(held) + ".", Next: "Change that entry, or give the other prefixes one by one.",
+		Fields: []apitypes.FieldProblem{{Field: "prefix", Message: "is taken in part"}}}
 }
 
 const maxTags = 50
@@ -164,7 +178,8 @@ func entryColumns(in *apitypes.RangeEntryInput) map[string]any {
 // one value counts as a CSV entry. edit gets the entry as it is.
 func (tx *Tx) EditEntry(ctx context.Context, prefix string, edit func(*apitypes.RangeEntryInput)) error {
 	var id int64
-	err := tx.QueryRow(ctx, "SELECT id FROM range_entry WHERE prefix = $1::cidr AND source_id = "+csvSource, prefix).Scan(&id)
+	var valid bool
+	err := tx.QueryRow(ctx, "SELECT id, "+notExpired+" FROM range_entry WHERE prefix = $1::cidr AND source_id = "+csvSource, prefix).Scan(&id, &valid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		in := apitypes.RangeEntryInput{Prefix: prefix}
 		edit(&in)
@@ -177,6 +192,9 @@ func (tx *Tx) EditEntry(ctx context.Context, prefix string, edit func(*apitypes.
 	old, err := tx.s.Entries.one(ctx, tx, tx.Who.Viewer, id)
 	if err != nil {
 		return err
+	}
+	if !valid { // it says nothing any more. With its old date the edit would say nothing either
+		old = &apitypes.RangeEntry{Prefix: old.Prefix}
 	}
 	in := apitypes.RangeEntryInput{Prefix: old.Prefix, Site: old.Site, Scope: old.Scope, Class: old.Class, Organization: old.Organization, Function: old.Function,
 		Tags: old.Tags, Overrule: apitypes.RangeEntryInputOverrule(old.Overrule), Expires: old.Expires, Reason: old.Reason}
@@ -203,7 +221,7 @@ func (s *Store) Assign(ctx context.Context, who audit.Actor, in apitypes.Assign,
 		if err := m.problem(); err != nil {
 			return err
 		}
-		tx.Say("%d ranges go to %s.", len(list), name)
+		tx.Say("%s to %s.", many(len(list), "range goes", "ranges go"), name)
 		for _, p := range list {
 			if err := tx.EditEntry(ctx, p, func(e *apitypes.RangeEntryInput) { e.Organization = code }); err != nil {
 				return err
@@ -215,9 +233,8 @@ func (s *Store) Assign(ctx context.Context, who audit.Actor, in apitypes.Assign,
 
 func (s *Store) conflicts() *Set[apitypes.ConflictChoice, apitypes.Conflict] {
 	return &Set[apitypes.ConflictChoice, apitypes.Conflict]{s: s, kind: "conflict", op: "Conflict", table: "conflict", hard: true,
-		fields: `x.id, x.kind, x.object, x.field, x.winner_source AS winner, x.winner_value, x.loser_source AS loser, x.first_at, x.accepted_at IS NOT NULL AS accepted,
-			CASE WHEN x.masked AND @viewer_role::text <> 'admin' THEN '' ELSE x.loser_value END AS loser_value`,
-		order: "concat_ws(' ', x.kind, x.object, x.field)", find: "concat_ws(' ', x.object, x.field, x.winner_value)",
+		fields: `x.id, x.kind, x.object, x.field, x.winner_source AS winner, x.winner_value, x.loser_source AS loser, x.loser_value, x.first_at, x.accepted_at IS NOT NULL AS accepted`, // only admins see them, so also what an overruling row masks
+		order:  "concat_ws(' ', x.kind, x.object, x.field)", find: "concat_ws(' ', x.object, x.field, x.winner_value)",
 		filters: map[string]string{"accepted": "(x.accepted_at IS NOT NULL) = @accepted"}}
 }
 

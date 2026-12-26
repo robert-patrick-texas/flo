@@ -25,9 +25,6 @@ func (s *Store) categories() *Set[apitypes.CategoryInput, apitypes.Category] {
 		check: func(ctx context.Context, tx *Tx, _ *apitypes.Category, in *apitypes.CategoryInput) error {
 			var m mistakes
 			m.named(&in.Name, &in.Note)
-			if in.Slot < 0 || in.Slot > 8 {
-				m.add("slot", "is from 1 to 8, or 0 for none")
-			}
 			for i := range in.Rules {
 				if len(in.Rules[i].Groups) > 0 {
 					m.add(fmt.Sprintf("rules.%d.groups", i), "only a tag can test a traffic group")
@@ -223,13 +220,33 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 	if err := see(); err != nil { // the rights of the thing itself hold
 		return nil, err
 	}
-	return list[apitypes.Saved](ctx, s.db, `SELECT jsonb_build_object('revision', v.revision, 'at', v.at, 'by', coalesce(a.name, 'flo'), 'content', v.content)
+	saved, err := list[apitypes.Saved](ctx, s.db, `SELECT jsonb_build_object('revision', v.revision, 'at', v.at, 'by', coalesce(a.name, 'flo'), 'content', v.content)
 		FROM object_version v LEFT JOIN account a ON a.id = v.account_id WHERE v.kind = $1 AND v.object_id = $2 ORDER BY v.revision DESC`, kind, id)
+	if err != nil || kind != "dashboard" {
+		return saved, err
+	}
+	for i := range saved { // what the dashboard hides from this viewer, its history hides too
+		raw, err := json.Marshal(saved[i].Content)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.Dashboards.read(who.Viewer, raw)
+		if err != nil {
+			return nil, err
+		}
+		if saved[i].Content, err = s.Dashboards.content(d); err != nil {
+			return nil, err
+		}
+	}
+	return saved, nil
 }
 
 // Audit gives who did what, newest first.
 func (s *Store) Audit(ctx context.Context, who audit.Actor, f audit.Filter) (*apitypes.AuditEntryList, error) {
 	if err := Check(who.Viewer, "listAudit"); err != nil {
+		return nil, err
+	}
+	if err := plainSearch(f.Find + f.Kind + f.Action + f.By); err != nil {
 		return nil, err
 	}
 	return audit.List(ctx, s.db, f)

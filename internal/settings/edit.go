@@ -3,7 +3,6 @@ package settings
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -60,6 +59,9 @@ func (t *Set[In, Out]) Delete(ctx context.Context, who audit.Actor, id, revision
 // CreateIn adds one within a larger change.
 func (t *Set[In, Out]) CreateIn(ctx context.Context, tx *Tx, in In) (int64, *Out, error) {
 	if err := Check(tx.Who.Viewer, "create"+t.op); err != nil {
+		return 0, nil, err
+	}
+	if err := new(mistakes).within(&in); err != nil {
 		return 0, nil, err
 	}
 	return t.add(ctx, tx, in, nil)
@@ -171,6 +173,9 @@ func (t *Set[In, Out]) UpdateIn(ctx context.Context, tx *Tx, id, revision int64,
 	if err := Check(tx.Who.Viewer, "update"+t.op); err != nil {
 		return nil, err
 	}
+	if err := new(mistakes).within(&in); err != nil {
+		return nil, err
+	}
 	old, err := t.one(ctx, tx, tx.Who.Viewer, id)
 	if err != nil {
 		return nil, err
@@ -225,7 +230,7 @@ func revisionOf(v any) int64 {
 
 // same says that a change would change nothing. Then it makes no revision, no version and no line in the audit.
 func (t *Set[In, Out]) same(old *Out, in *In) (bool, error) {
-	if t.secret != nil && t.secret(in) {
+	if t.secret != nil && t.secret(in) || t.brings != nil && t.brings(in) {
 		return false, nil
 	}
 	before, err := t.content(old)
@@ -336,7 +341,12 @@ func keepVersion(ctx context.Context, tx *Tx, kind string, id, revision int64, c
 
 // count keeps the sentence for a version. An import says its own: then single changes are left out.
 func (tx *Tx) count(action, word, name string) {
+	tx.sayFirst("The %s %s was %s.", word, name, action)
+}
+
+// sayFirst says something, unless the change has its own words already.
+func (tx *Tx) sayFirst(format string, args ...any) {
 	if len(tx.said) == 0 {
-		tx.said = append(tx.said, fmt.Sprintf("The %s %s was %s.", word, name, action))
+		tx.Say(format, args...)
 	}
 }

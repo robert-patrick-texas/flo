@@ -43,10 +43,11 @@ func (s *Store) kinds() []switchKind {
 		{"location", "Nothing.", s.Locations},
 		{"router", "Nothing. Its new flows wait like those of an unknown sender.", s.Routers},
 		{"circuit", "Nothing. Its use is not measured.", s.Circuits},
+		{"snmp_credential", "Nothing. flo does not ask its routers.", s.Credentials},
 		{"watch", "Nothing. It opens no alert.", s.Watched},
 		{"alert_rule", "Nothing. It opens no alert.", s.AlertRules},
 		{"source", "What it said last stays in use.", s.Sources},
-		{"account", "Nothing. The person cannot sign in.", s.Accounts},
+		{"account", "Its tokens still work. The person cannot sign in.", s.Accounts},
 	}
 }
 
@@ -69,13 +70,20 @@ func (t *Set[In, Out]) disabledOnes(ctx context.Context, who audit.Actor, before
 		if err := json.Unmarshal(raw, &common); err != nil {
 			return nil, err
 		}
-		thing, err := t.read(raw)
+		utc(reflect.ValueOf(&common))
+		thing, err := t.read(who.Viewer, raw)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, apitypes.Disabled{Kind: t.kind, Id: common.Id, Name: nameOf(thing), At: common.DisabledAt, By: common.DisabledBy})
 	}
-	return out, rows.Err()
+	if rows.Close(); rows.Err() != nil {
+		return nil, rows.Err()
+	}
+	if t.watched && len(out) > 0 { // the report names the ranges
+		return out, audit.Write(ctx, t.s.db, audit.Entry{Who: who, Action: audit.Viewed, Kind: t.kind, Name: "disabled ones"})
+	}
+	return out, nil
 }
 
 // Disabled lists the disabled things, oldest first. kind "" means all. Nobody but an admin sees it.
@@ -157,26 +165,45 @@ func (s *Store) ChangeDisabled(ctx context.Context, who audit.Actor, in apitypes
 	}
 	out := &apitypes.DisabledResult{Done: []apitypes.Disabled{}, Kept: []apitypes.Disabled{}}
 	_, err = s.Change(ctx, who, dry, func(ctx context.Context, tx *Tx) error {
-		tx.Say("%d disabled things: %s.", len(things), in.Action)
-		for _, d := range things {
-			var err error
-			if in.Action == "enable" {
-				err = sets[d.Kind].enableIn(ctx, tx, d.Id)
-			} else {
-				err = sets[d.Kind].DeleteIn(ctx, tx, d.Id, Newest)
+		// What holds a thing back may go itself in this run: a region goes after its site. So try the rest again, as long as
+		// that helps.
+		left := things
+		for pass, before := 0, -1; pass < maxPasses && len(left) > 0 && len(out.Done) > before; pass++ {
+			before, out.Kept = len(out.Done), []apitypes.Disabled{}
+			for _, d := range left {
+				err := tx.try(ctx, func() error {
+					if in.Action == "enable" {
+						return sets[d.Kind].enableIn(ctx, tx, d.Id)
+					}
+					return sets[d.Kind].DeleteIn(ctx, tx, d.Id, Newest)
+				})
+				if why, refused := errors.AsType[apitypes.Problem](err); refused {
+					if len(why.UsedBy) > 0 {
+						d.UsedBy = why.UsedBy
+					}
+					out.Kept = append(out.Kept, d)
+				} else if err != nil {
+					return err
+				} else {
+					out.Done = append(out.Done, d)
+				}
 			}
-			if _, refused := errors.AsType[apitypes.Problem](err); refused {
-				out.Kept = append(out.Kept, d)
-			} else if err != nil {
-				return err
-			} else {
-				out.Done = append(out.Done, d)
-			}
+			left = out.Kept
+		}
+		tx.said = nil
+		if n := len(out.Done); n > 0 {
+			tx.Say("%s %sd.", many(n, "disabled thing was", "disabled things were"), in.Action)
 		}
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
+
+// maxPasses bounds how often ChangeDisabled tries again what something else held back.
+const maxPasses = 10
 
 // CountUse notes that someone tried to use a disabled thing. A day without one is a sign that it can go.
 func (s *Store) CountUse(ctx context.Context, kind string, id int64) error {

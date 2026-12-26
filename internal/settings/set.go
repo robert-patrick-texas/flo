@@ -53,9 +53,10 @@ type Set[In, Out any] struct {
 	keeps   func(old *Out, in *In, args map[string]any) error                   // columns that hold on to a part of what is there
 	after   func(ctx context.Context, tx *Tx, id int64, old *Out, in *In) error // the rows in other tables
 	secret  func(*In) bool                                                      // the input brings a new secret
+	brings  func(*In) bool                                                      // the input changes something that its JSON does not show
 	seals   func(*In) (use string, plain []byte, err error)                     // that secret, for the column secrets
 	removes func(context.Context, *Tx, int64, *Out) error                       // refuses, or ends what belongs to it
-	fix     func(*Out)                                                          // what is easier in Go than in SQL
+	fix     func(model.Viewer, *Out)                                            // what is easier in Go than in SQL, and what this viewer may not see
 }
 
 // Filter chooses things of a list. The zero value means the enabled ones.
@@ -140,7 +141,7 @@ func (t *Set[In, Out]) List(ctx context.Context, who audit.Actor, f Filter) (*Pa
 	args["limit"] = limit + 1
 	rows, err := t.s.db.Query(ctx, t.body(where, " ORDER BY ("+t.order+") COLLATE \"C\", "+t.id()+" LIMIT @limit"), args)
 	if err != nil {
-		return nil, err
+		return nil, explain(err, t.name(), nil)
 	}
 	var key, last string
 	var id int64
@@ -150,7 +151,7 @@ func (t *Set[In, Out]) List(ctx context.Context, who audit.Actor, f Filter) (*Pa
 			p.Next = "more"
 			return nil
 		}
-		out, err := t.read(raw)
+		out, err := t.read(who.Viewer, raw)
 		if err != nil {
 			return err
 		}
@@ -177,6 +178,9 @@ func (t *Set[In, Out]) conditions(v model.Viewer, f Filter) (string, pgx.NamedAr
 			where += " AND x.disabled_at IS NOT NULL"
 		}
 	}
+	if err := plainSearch(f.Find); err != nil {
+		return "", nil, err
+	}
 	if f.Find != "" {
 		args["find"] = f.Find
 		where += ` AND position(lower(@find::text COLLATE "pg_c_utf8") IN lower((` + t.find + `) COLLATE "pg_c_utf8")) > 0`
@@ -192,14 +196,22 @@ func (t *Set[In, Out]) conditions(v model.Viewer, f Filter) (string, pgx.NamedAr
 	return where, args, nil
 }
 
-func (t *Set[In, Out]) read(raw []byte) (*Out, error) {
+func plainSearch(text string) error {
+	var m mistakes
+	if !plain(text) {
+		m.add("find", "holds a control character")
+	}
+	return m.problem()
+}
+
+func (t *Set[In, Out]) read(v model.Viewer, raw []byte) (*Out, error) {
 	out := new(Out)
 	if err := json.Unmarshal(raw, out); err != nil {
 		return nil, fmt.Errorf("a stored %s does not fit the contract: %w", t.name(), err)
 	}
 	utc(reflect.ValueOf(out))
 	if t.fix != nil {
-		t.fix(out)
+		t.fix(v, out)
 	}
 	return out, nil
 }
@@ -223,7 +235,7 @@ func (t *Set[In, Out]) one(ctx context.Context, db querier, v model.Viewer, id i
 	if err := db.QueryRow(ctx, t.body(t.where()+" AND "+t.id()+" = @id", ""), args).Scan(&raw, nil, nil); err != nil {
 		return nil, explain(err, t.name(), nil)
 	}
-	return t.read(raw)
+	return t.read(v, raw)
 }
 
 // content gives the fields of In as they are stored, so without any secret. It goes to the audit and the history.

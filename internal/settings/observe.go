@@ -22,7 +22,14 @@ type Observed struct {
 	// RebuildFrom is when the earliest index that is new to flo began, where that is in the past. The marks of flows since
 	// then used the interface that had the index before. Zero: nothing to rebuild.
 	RebuildFrom time.Time
+	// Refused is how many indexes got no row, because the router has maxStandIns of them already.
+	Refused int
 }
+
+const (
+	maxInterfaces = 5000 // of one router
+	maxStandIns   = 500  // of them that only flows name. An index comes from a packet that anybody can send
+)
 
 // Observe takes in what a router, vakr, SNMP or a CSV says of the interfaces of a router. An interface is known by its name,
 // and keeps its identity, its role and its class when its index changes. One that is not in the list stays: missing is
@@ -34,11 +41,21 @@ func (tx *Tx) Observe(ctx context.Context, router int64, source string, seen []m
 	if err != nil {
 		return nil, explain(err, "router", nil)
 	}
+	if err := tx.fewInterfaces(ctx, router, name, seen); err != nil {
+		return nil, err
+	}
 	o := &observer{Tx: tx, router: router, registered: since, source: source, now: time.Now()}
 	for _, i := range seen {
 		if err := o.one(ctx, i); err != nil {
 			return nil, fmt.Errorf("interface %s of %s: %w", i.Name, name, err)
 		}
+	}
+	names := make([]string, len(seen))
+	for i := range seen {
+		names[i] = seen[i].Name
+	}
+	if _, err := tx.Exec(ctx, "UPDATE interface SET seen_at = now() WHERE router_id = $1 AND name = ANY($2) AND deleted_at IS NULL", router, names); err != nil {
+		return nil, err
 	}
 	if o.found.Added+o.found.Changed == 0 {
 		return &o.found, nil
@@ -47,6 +64,26 @@ func (tx *Tx) Observe(ctx context.Context, router int64, source string, seen []m
 	tx.count(audit.Changed, "router", name)
 	return &o.found, audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: audit.Changed, Kind: "router", ObjectID: strconv.FormatInt(router, 10), Name: name,
 		After: map[string]any{"interfaces_from": source, "interfaces_added": o.found.Added, "interfaces_changed": o.found.Changed}})
+}
+
+// fewInterfaces refuses more interfaces than flo keeps for one router. Each one costs a few queries under the lock of all
+// changes.
+func (tx *Tx) fewInterfaces(ctx context.Context, router int64, name string, seen []model.ImportedInterface) error {
+	fresh := map[string]bool{}
+	for _, i := range seen {
+		fresh[i.Name] = true
+	}
+	have, err := list[string](ctx, tx, "SELECT to_jsonb(name) FROM interface WHERE router_id = $1 AND deleted_at IS NULL", router)
+	if err != nil {
+		return err
+	}
+	for _, n := range have {
+		delete(fresh, n)
+	}
+	if n := len(have) + len(fresh); n > maxInterfaces {
+		return notPossible(fmt.Sprintf("The router %s would have %d interfaces, and flo keeps %d.", name, n, maxInterfaces), "Leave out those that send no flows.")
+	}
+	return nil
 }
 
 type observer struct {
@@ -151,7 +188,7 @@ func (o *observer) facts(ctx context.Context, have *known, i model.ImportedInter
 	if same {
 		return false, nil
 	}
-	_, err := o.Exec(ctx, `UPDATE interface SET name = $2, description = $3, speed = $4, addresses = $5, source = $6, seen_at = now(),
+	_, err := o.Exec(ctx, `UPDATE interface SET name = $2, description = $3, speed = $4, addresses = $5, source = $6,
 		revision = revision + 1, updated_at = now(), updated_by = $7 WHERE id = $1`, have.id, want.name, want.description, want.speed, want.addresses, want.source, o.Who.ID())
 	return true, err
 }
@@ -199,7 +236,8 @@ func (o *observer) index(ctx context.Context, id int64, i model.ImportedInterfac
 		AND NOT EXISTS (SELECT FROM circuit c WHERE c.interface_id = x.id AND c.deleted_at IS NULL)`, o.router, placeholder(i.Index), id); err != nil {
 		return false, err
 	}
-	if from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
+	// Flows since then had another role only when the index was that of another interface, or when this one comes with a role.
+	if marks := used > 0 || i.Role != 0 || i.Class != 0; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
 		o.found.RebuildFrom = from
 	}
 	return true, nil
@@ -222,9 +260,15 @@ func (tx *Tx) endIndexes(ctx context.Context, where string, id int64) error {
 }
 
 // NameIndexes gives a row to each index that flows name and nothing else does, so that a person can give it a role. It is
-// called if3 for the index 3, and gets its real name when something names it.
+// called if3 for the index 3, and gets its real name when something names it. A router gets maxStandIns of them at most, and
+// Refused says how many had to wait: a person then looks at what sends them.
 func (tx *Tx) NameIndexes(ctx context.Context, router int64, indexes []uint32) (*Observed, error) {
 	var missing []model.ImportedInterface
+	var free int
+	if err := tx.QueryRow(ctx, "SELECT greatest(0, $2 - count(*)) FROM interface WHERE router_id = $1 AND deleted_at IS NULL AND name ~ '^if[0-9]+$'", router, maxStandIns).Scan(&free); err != nil {
+		return nil, err
+	}
+	refused := 0
 	for _, n := range indexes {
 		if n == 0 {
 			continue // the router itself
@@ -233,14 +277,24 @@ func (tx *Tx) NameIndexes(ctx context.Context, router int64, indexes []uint32) (
 		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM interface_index WHERE router_id = $1 AND index = $2 AND upper_inf(valid))", router, int64(n)).Scan(&there); err != nil {
 			return nil, err
 		}
-		if !there {
+		if there {
+			continue
+		}
+		if len(missing) == free {
+			refused++
+		} else {
 			missing = append(missing, model.ImportedInterface{Name: placeholder(n), Index: n})
 		}
 	}
 	if len(missing) == 0 {
-		return &Observed{}, nil
+		return &Observed{Refused: refused}, nil
 	}
-	return tx.Observe(ctx, router, "router", missing)
+	o, err := tx.Observe(ctx, router, "router", missing)
+	if err != nil {
+		return nil, err
+	}
+	o.Refused = refused
+	return o, nil
 }
 
 // Discovered notes that a look at a router ended, and how. problem is what failed and what to do, or "".

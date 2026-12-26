@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 const (
@@ -33,14 +35,18 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 		fields: storedFields + ", x.name, x.key, x.key IS NOT NULL AS builtin, x.shared OR x.key IS NOT NULL AS shared, x.content, x.opened_at, " + mineAndViewer + " AS mine, " + ownerOfX + " AS owner",
 		order:  "x.name", find: "x.name",
 		visible: "(x.shared OR x.key IS NOT NULL OR " + mineAndViewer + " OR @viewer_role::text = 'admin') AND (x.disabled_at IS NULL OR " + canEdit + ")",
+		fix:     hideWatched,
 		filters: map[string]string{"of": "(CASE @of::text WHEN 'me' THEN " + mineAndViewer + " WHEN 'shared' THEN x.shared OR x.key IS NOT NULL ELSE true END)"},
 		uses:    "SELECT " + ref("token", "o.id", "o.name", "o.kind") + " FROM token o WHERE o.deleted_at IS NULL AND o.expires_at > now() AND o.dashboard_id = {id}",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Dashboard, in *apitypes.DashboardInput) error {
 			if old != nil && old.Builtin {
 				return notPossible("The dashboard "+old.Name+" comes with flo.", "Make a copy, and change that.")
 			}
+			if old != nil && old.Shared && !in.Shared && !old.Mine && tx.Who.Role != model.Admin {
+				return notPossible("Only "+old.Owner+" or an admin can stop sharing this dashboard: you would not see it any more.", "Ask one of them, or make a copy of your own.")
+			}
 			var m mistakes
-			m.text("name", &in.Name, 1, 120)
+			m.text("name", &in.Name, 1)
 			ids := map[string]bool{}
 			for i, p := range in.Content.Panels {
 				if p.Id == "" || ids[p.Id] {
@@ -63,6 +69,23 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 			return nil
 		},
 		owned: true}
+}
+
+// hideWatched takes the selections about watched and threat ranges out of a dashboard for a read-only account: the
+// selection itself says what is watched (D-26). It is the same rule as that of a link: see OpenShare.
+func hideWatched(v model.Viewer, d *apitypes.Dashboard) {
+	if v.Role.Allows(model.Operator) {
+		return
+	}
+	if f := &d.Content.Focus; restricted(f.Search, f.Selection) {
+		f.Search, f.Selection = "", nil
+	}
+	for i := range d.Content.Panels {
+		p := &d.Content.Panels[i]
+		if restricted(p.Query.Search, p.Query.Selection) || hidden(fmt.Sprint(p.Ask)) {
+			*p = apitypes.Panel{Id: p.Id, Width: p.Width, Height: p.Height, Wall: p.Wall, Visual: "text", Title: "Hidden", Text: "Only operators see watched and threat ranges."}
+		}
+	}
 }
 
 // mayOwn refuses what belongs to a person to a token and to root, and more than most of it.
@@ -124,19 +147,24 @@ func (s *Store) RenewDashboards(ctx context.Context) error {
 }
 
 func (s *Store) investigations() *Set[apitypes.InvestigationInput, apitypes.Investigation] {
-	return &Set[apitypes.InvestigationInput, apitypes.Investigation]{s: s, kind: "investigation", op: "Investigation", table: "investigation", history: true, owned: true,
+	return &Set[apitypes.InvestigationInput, apitypes.Investigation]{s: s, brings: func(in *apitypes.InvestigationInput) bool { return in.KeepPins != nil }, kind: "investigation", op: "Investigation", table: "investigation", history: true, owned: true,
 		fields: storedFields + ", x.title, x.ticket, x.content->'open' AS open, x.content->'note' AS note, coalesce(x.content->'pins', '[]') AS pins, 0 AS expired_pins, 0 AS hidden_pins, " + ownerOfX + " AS owner",
 		order:  "to_char(extract(epoch FROM x.created_at)::bigint, 'FM000000000000')", find: "concat_ws(' ', x.title, x.ticket, x.content->>'note')",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Investigation, in *apitypes.InvestigationInput) error {
 			var m mistakes
-			m.text("title", &in.Title, 1, 200)
-			m.text("ticket", &in.Ticket, 0, 100)
-			m.text("note", &in.Note, 0, 10_000)
+			m.text("title", &in.Title, 1)
+			m.text("ticket", &in.Ticket, 0)
+			m.text("note", &in.Note, 0)
 			if err := m.problem(); err != nil {
 				return err
 			}
 			if old == nil {
 				return tx.mayOwn(ctx, "investigation", maxBoards)
+			}
+			if in.KeepPins != nil && slices.EqualFunc(in.KeepPins, old.Pins, func(k apitypes.PinChange, p apitypes.Pin) bool {
+				return k == apitypes.PinChange{Id: p.Id, Title: p.Title, Note: p.Note}
+			}) {
+				in.KeepPins = nil // all of them stay as they are
 			}
 			return nil
 		},
@@ -191,7 +219,7 @@ func (s *Store) AddPin(ctx context.Context, who audit.Actor, id, revision int64,
 			n, _ := strconv.Atoi(strings.TrimPrefix(p.Id, "n"))
 			highest = max(highest, n)
 		}
-		pin.Id, pin.At, pin.By = "n"+strconv.Itoa(highest+1), time.Now().UTC(), who.Name
+		pin.Id, pin.At, pin.By = "n"+strconv.Itoa(highest+1), time.Now().UTC(), who.Shown()
 		if _, err := tx.Exec(ctx, "UPDATE investigation SET content = $2, revision = revision + 1, updated_at = now(), updated_by = $3 WHERE id = $1", id, investigation{old.Open, old.Note, append(old.Pins, pin)}, who.ID()); err != nil {
 			return err
 		}
@@ -218,23 +246,24 @@ func (s *Store) alertRules() *Set[apitypes.AlertRuleInput, apitypes.AlertRule] {
 
 // restrictedRule says that a rule is about watched or threat ranges: read-only accounts never see it (D-26).
 func restrictedRule(in *apitypes.AlertRuleInput) bool {
-	return in.Kind == "contact" || restrictedFocus(in.Content.Focus)
+	return in.Kind == "contact" || restricted(in.Content.Focus.Search, in.Content.Focus.Selection)
 }
 
-// restrictedFocus says that a view selects by the classes watched or threat.
-func restrictedFocus(f apitypes.Focus) bool {
-	hidden := func(text string) bool {
-		text = strings.ToLower(text)
-		return strings.Contains(text, "watched") || strings.Contains(text, "threat")
-	}
-	return hidden(f.Search) || slices.ContainsFunc(f.Selection, func(t apitypes.Term) bool {
+// restricted says that a view selects by the classes watched or threat.
+func restricted(search string, selection []apitypes.Term) bool {
+	return hidden(search) || slices.ContainsFunc(selection, func(t apitypes.Term) bool {
 		return strings.HasSuffix(t.Field, "class") && slices.ContainsFunc(t.Values, hidden)
 	})
 }
 
+func hidden(text string) bool {
+	text = strings.ToLower(text)
+	return strings.Contains(text, "watched") || strings.Contains(text, "threat")
+}
+
 func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *apitypes.AlertRuleInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1, 120)
+	m.text("name", &in.Name, 1)
 	c := &in.Content
 	if old != nil && string(old.Kind) != string(in.Kind) {
 		m.add("kind", "cannot change: make another rule")
@@ -263,6 +292,9 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 	case "contact":
 	default:
 		m.add("kind", "is not one that flo knows")
+	}
+	if in.Kind != "contact" && len(c.Ranges) > 0 { // everyone sees the other kinds (D-26)
+		m.add("content.ranges", "belongs to a rule of the kind contact")
 	}
 	for _, x := range []struct {
 		field, table string

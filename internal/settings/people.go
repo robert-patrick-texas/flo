@@ -24,27 +24,7 @@ func (s *Store) people() {
 		order:  "x.sign_in", find: "concat_ws(' ', x.sign_in, x.name)",
 		filters: map[string]string{"role": "x.role = @role"},
 		taken:   map[string]string{"account_sign_in_key": "sign_in"},
-		check: func(ctx context.Context, tx *Tx, old *apitypes.Account, in *apitypes.AccountInput) error {
-			var m mistakes
-			in.SignIn = strings.ToLower(strings.TrimSpace(in.SignIn))
-			if !signIn.MatchString(in.SignIn) {
-				m.add("sign_in", "has 1 to 64 small letters, digits, dots and dashes, and begins with a letter or a digit")
-			}
-			m.text("name", &in.Name, 1, 120)
-			if !slices.Contains([]apitypes.AccountRole{model.ReadOnly, model.Operator, model.Admin}, in.Role) {
-				m.add("role", "is read-only, operator or admin")
-			}
-			if err := m.problem(); err != nil || old == nil {
-				return err
-			}
-			if old.Role == model.Admin && old.Enabled && (in.Role != model.Admin || !in.Enabled) {
-				return tx.keepAdmin(ctx, old.Id)
-			}
-			if old.Id == tx.Who.Account && old.Enabled && !in.Enabled {
-				return errSelf
-			}
-			return nil
-		},
+		check:   checkAccount,
 		columns: func(in *apitypes.AccountInput) map[string]any {
 			return map[string]any{"sign_in": in.SignIn, "name": in.Name, "role": string(in.Role)}
 		},
@@ -65,6 +45,9 @@ func (s *Store) people() {
 					return err
 				}
 			}
+			if err := tx.warnTokens(ctx, old); err != nil {
+				return err
+			}
 			for _, table := range []string{"dashboard", "investigation"} { // they pass to whoever removes the person, or to another admin
 				if _, err := tx.Exec(ctx, "UPDATE "+table+` SET owner_id = coalesce($2, (SELECT min(a.id) FROM account a WHERE a.id <> $1 AND a.role = 'admin' AND a.disabled_at IS NULL AND a.deleted_at IS NULL), owner_id)
 					WHERE owner_id = $1 AND deleted_at IS NULL`, id, tx.Who.ID()); err != nil {
@@ -77,6 +60,43 @@ func (s *Store) people() {
 }
 
 var errSelf = notPossible("Nobody can disable or delete their own account, or take the role admin from it.", "Ask another admin.")
+
+func checkAccount(ctx context.Context, tx *Tx, old *apitypes.Account, in *apitypes.AccountInput) error {
+	var m mistakes
+	in.SignIn = strings.ToLower(strings.TrimSpace(in.SignIn))
+	if !signIn.MatchString(in.SignIn) {
+		m.add("sign_in", "has 1 to 64 small letters, digits, dots and dashes, and begins with a letter or a digit")
+	}
+	m.text("name", &in.Name, 1)
+	if !slices.Contains([]apitypes.AccountRole{model.ReadOnly, model.Operator, model.Admin}, in.Role) {
+		m.add("role", "is read-only, operator or admin")
+	}
+	if err := m.problem(); err != nil || old == nil {
+		return err
+	}
+	if old.Enabled && !in.Enabled {
+		if err := tx.warnTokens(ctx, old); err != nil {
+			return err
+		}
+	}
+	if old.Role == model.Admin && old.Enabled && (in.Role != model.Admin || !in.Enabled) {
+		return tx.keepAdmin(ctx, old.Id)
+	}
+	if old.Id == tx.Who.Account && old.Enabled && !in.Enabled {
+		return errSelf
+	}
+	return nil
+}
+
+// warnTokens names the tokens that a person made. A token belongs to no account, so it works on without the person, and
+// whoever has its secret keeps its role.
+func (tx *Tx) warnTokens(ctx context.Context, person *apitypes.Account) error {
+	names, err := list[string](ctx, tx, "SELECT to_jsonb(name) FROM token WHERE created_by = $1 AND deleted_at IS NULL AND expires_at > now()", person.Id)
+	if err == nil && len(names) > 0 {
+		tx.Warn("Tokens that %s made still work: %s. End those that nobody else needs.", person.Name, refsOf(names))
+	}
+	return err
+}
 
 // keepAdmin refuses what would leave nobody who can change anything. All changes wait for one lock, so two admins cannot
 // remove each other at the same moment.

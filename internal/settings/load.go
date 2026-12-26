@@ -63,7 +63,9 @@ func members(in apitypes.GroupMembers, numbers map[int64]uint32) (out model.Memb
 	if len(in.Prefixes) == 0 {
 		out.Prefixes = nil
 	}
-	out.Providers = numbered(in.Providers, numbers)
+	if out.Providers, err = numbered(in.Providers, numbers); err != nil {
+		return out, err
+	}
 	return out, out.Classes.UnmarshalText([]byte(strings.Join(in.Classes, ";")))
 }
 
@@ -75,19 +77,26 @@ func small[T uint8 | uint32](ids []int64) []T {
 	return out
 }
 
-func numbered(ids []int64, numbers map[int64]uint32) []uint32 {
+// numbered gives the numbers of provider lists. One that is gone is an error: a rule without it would match more than was
+// meant, and a group would hold less.
+func numbered(ids []int64, numbers map[int64]uint32) ([]uint32, error) {
 	var out []uint32
 	for _, id := range ids {
-		if n := numbers[id]; n != 0 {
-			out = append(out, n)
+		n := numbers[id]
+		if n == 0 {
+			return nil, notPossible(fmt.Sprintf("A group or a rule names the provider list %d, and it is gone.", id), "Take it out there first.")
 		}
+		out = append(out, n)
 	}
-	return out
+	return out, nil
 }
 
 func rule(number uint32, t apitypes.RuleTests, numbers map[int64]uint32) (r model.Rule, err error) {
 	r = model.Rule{Number: number, DSCP: small[uint8](t.Dscp), Protocols: small[uint8](t.Protocols), Labels: small[uint32](t.Labels), Sites: small[uint32](t.Sites),
-		Groups: small[uint32](t.Groups), Providers: numbered(t.Providers, numbers), RouterApps: t.RouterApps}
+		Groups: small[uint32](t.Groups), RouterApps: t.RouterApps}
+	if r.Providers, err = numbered(t.Providers, numbers); err != nil {
+		return r, err
+	}
 	if len(t.Prefixes) > 0 {
 		r.Prefixes = prefixes(t.Prefixes)
 	}

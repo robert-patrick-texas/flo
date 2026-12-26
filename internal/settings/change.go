@@ -24,16 +24,17 @@ type Tx struct {
 	// Source is the word of the system that this change comes from, such as hirdir. "" is a person, in flo.
 	Source string
 
-	s        *Store
-	dry      bool
-	publish  bool // the published file may differ
-	force    bool // publish again, also when nothing differs
-	restores *uint32
-	later    []func(context.Context) error // the history of what a restore changed
-	said     []string
-	warnings []string
-	approval string
-	usedBy   []apitypes.Ref
+	s         *Store
+	dry       bool
+	publish   bool // the published file may differ
+	force     bool // publish again, also when nothing differs
+	restores  *uint32
+	later     []func(context.Context) error // the history of what a restore changed
+	published func(context.Context) error   // work that begins after the new version is out
+	said      []string
+	warnings  []string
+	approval  string
+	usedBy    []apitypes.Ref
 }
 
 // Say adds to the summary of the version, such as "Import of ranges.csv: 12 added, 3 changed".
@@ -99,6 +100,11 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 			return nil, err
 		}
 	}
+	if tx.published != nil {
+		if err := tx.published(ctx); err != nil {
+			return nil, err
+		}
+	}
 	p.describe(tx, dry)
 	if dry {
 		return p, nil
@@ -127,6 +133,23 @@ func (p *Preview) describe(tx *Tx, dry bool) {
 	if p.Summary == "" {
 		p.Summary = "Nothing changes."
 	}
+}
+
+// try does a part of the change that may fail by itself: then only that part is undone, and the rest goes on. PostgreSQL
+// takes nothing more in a transaction after an error, unless it goes back to a savepoint.
+func (tx *Tx) try(ctx context.Context, do func() error) error {
+	outer, was := tx.Tx, *tx
+	part, err := outer.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	tx.Tx = part
+	if err := do(); err != nil {
+		*tx = was
+		return errors.Join(err, part.Rollback(ctx))
+	}
+	tx.Tx = outer
+	return part.Commit(ctx)
 }
 
 // Enqueue adds work for flo-worker, and gives the ID of the job. It is seen when the change is saved. A job with the

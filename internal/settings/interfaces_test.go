@@ -52,7 +52,7 @@ func TestTheIndexOfAnInterfaceChanges(t *testing.T) {
 	must(t, err)
 	old := time.Now().Add(-20 * 24 * time.Hour)
 	o := b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 1, Description: "To the WAN"}, model.ImportedInterface{Name: "Te0/0/1", Index: 2, Description: "Users"})
-	if o.Added != 2 || o.RebuildFrom.IsZero() || meant(b.published(), r.Id, 1, old) != "Te0/0/0" {
+	if o.Added != 2 || !o.RebuildFrom.IsZero() || meant(b.published(), r.Id, 1, old) != "Te0/0/0" {
 		t.Errorf("the first look: %+v, and index 1 meant %q since flo knows the router", o, meant(b.published(), r.Id, 1, old))
 	}
 	b.setRole("Te0/0/0", "wan")

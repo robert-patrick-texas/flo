@@ -28,7 +28,7 @@ func (s *Store) interfaces() *Set[apitypes.InterfaceInput, apitypes.Interface] {
 		columns: func(in *apitypes.InterfaceInput) map[string]any {
 			return map[string]any{"role": string(in.Role), "class": in.Class, "description": in.Description, "addresses": addresses(in.Addresses)}
 		},
-		fix: func(out *apitypes.Interface) {
+		fix: func(_ model.Viewer, out *apitypes.Interface) {
 			if out.Role == "not-set" {
 				role, why := suggestRole(out.Name, out.Description)
 				out.SuggestedRole, out.SuggestedWhy = apitypes.InterfaceRole(role), why
@@ -70,7 +70,7 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 	}
 	if in.Description == "" {
 		in.Description = old.Description
-	} else if m.text("description", &in.Description, 0, 500); in.Description != old.Description && tx.Source == "" {
+	} else if m.text("description", &in.Description, 0); in.Description != old.Description && tx.Source == "" {
 		var from string
 		if err := tx.QueryRow(ctx, "SELECT interfaces_from FROM router WHERE id = $1", refID(old.Router)).Scan(&from); err != nil {
 			return err
@@ -118,7 +118,7 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		return nil, err
 	}
 	return s.Change(ctx, who, dry, func(ctx context.Context, tx *Tx) error {
-		tx.Say("%d interfaces get the role %s.", len(in.Interfaces), in.Role)
+		tx.Say("%s the role %s.", many(len(in.Interfaces), "interface gets", "interfaces get"), in.Role)
 		for _, id := range in.Interfaces {
 			if _, err := s.Interfaces.UpdateIn(ctx, tx, id, Newest, apitypes.InterfaceInput{Role: in.Role}); err != nil {
 				return err
@@ -127,9 +127,19 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		if in.RebuildFrom.IsZero() {
 			return nil
 		}
-		_, err := tx.Enqueue(ctx, "rebuild", RoleRebuild{Interfaces: in.Interfaces,
-			Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, To: time.Now().UTC(), Reason: "New role: " + string(in.Role)}}, "")
-		return err
+		// Until the collector has the new roles, it stores flows with the old ones. So the rebuild ends after that moment, and
+		// begins only then.
+		tx.published = func(ctx context.Context) error {
+			to := time.Now().UTC().Add(ahead)
+			id, err := tx.Enqueue(ctx, "rebuild", RoleRebuild{Interfaces: in.Interfaces,
+				Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, To: to, Reason: "New role: " + string(in.Role)}}, "")
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, "UPDATE job SET run_at = $2 WHERE id = $1", id, to)
+			return err
+		}
+		return nil
 	})
 }
 

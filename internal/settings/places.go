@@ -1,11 +1,17 @@
 package settings
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 )
 
 // storedFields has the fields that every kind has.
@@ -36,8 +42,8 @@ func (s *Store) places() {
 		taken: map[string]string{"region_name_key": "name"},
 		check: func(_ context.Context, _ *Tx, _ *apitypes.Region, in *apitypes.RegionInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1, 120)
-			m.text("code", &in.Code, 0, 32)
+			m.text("name", &in.Name, 1)
+			m.text("code", &in.Code, 0)
 			return m.problem()
 		},
 		columns: func(in *apitypes.RegionInput) map[string]any {
@@ -48,9 +54,14 @@ func (s *Store) places() {
 		fields: storedFields + ", x.name, x.site_id", order: "x.name", find: "x.name",
 		filters: map[string]string{"site": "x.site_id = @site"},
 		uses:    used("router", "router", "name", "o.location_id = {id}"),
-		check: func(ctx context.Context, tx *Tx, _ *apitypes.Location, in *apitypes.LocationInput) error {
+		check: func(ctx context.Context, tx *Tx, old *apitypes.Location, in *apitypes.LocationInput) error {
+			if old != nil && old.SiteId != in.SiteId { // a router stands in a location of its own site
+				if by, err := s.Locations.users(ctx, tx, old.Id); err != nil || len(by) > 0 {
+					return cmp.Or(err, inUse("location", old.Name, by))
+				}
+			}
 			var m mistakes
-			m.text("name", &in.Name, 1, 120)
+			m.text("name", &in.Name, 1)
 			if err := m.exists(ctx, tx, "site_id", "site", "site", &in.SiteId); err != nil {
 				return err
 			}
@@ -87,8 +98,8 @@ func (m *mistakes) exists(ctx context.Context, tx *Tx, field, table, word string
 var code = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // code checks what a CSV names a thing by. The word none clears a value in a CSV, so nothing can have it as its code.
-func (m *mistakes) code(field string, s *string, most int) {
-	m.text(field, s, 1, most)
+func (m *mistakes) code(field string, s *string) {
+	m.text(field, s, 1)
 	if *s != "" && !code.MatchString(*s) {
 		m.add(field, "holds more than letters, digits, dot, dash and _")
 	}
@@ -123,8 +134,8 @@ func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 				}
 			}
 			var m mistakes
-			m.code("code", &in.Code, 32)
-			m.text("name", &in.Name, 1, 120)
+			m.code("code", &in.Code)
+			m.text("name", &in.Name, 1)
 			if (in.Latitude == nil) != (in.Longitude == nil) {
 				m.add("latitude", "and longitude go together: give both, or none")
 			}
@@ -159,8 +170,8 @@ func (s *Store) organizations() *Set[apitypes.OrganizationInput, apitypes.Organi
 		taken: map[string]string{"organization_code_key": "code"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Organization, in *apitypes.OrganizationInput) error {
 			var m mistakes
-			m.code("code", &in.Code, 64)
-			m.text("name", &in.Name, 1, 120)
+			m.code("code", &in.Code)
+			m.text("name", &in.Name, 1)
 			if err := m.exists(ctx, tx, "parent_id", "organization", "organization", in.ParentId); err != nil {
 				return err
 			}
@@ -193,6 +204,13 @@ func (s *Store) organizations() *Set[apitypes.OrganizationInput, apitypes.Organi
 // SetKey notes the key that another tool knows a thing by: names and addresses change, and the key does not. table is
 // region, site, router or circuit, and tool is hirdir or vakr.
 func (tx *Tx) SetKey(ctx context.Context, table, tool string, id int64, key string) error {
-	_, err := tx.Exec(ctx, "UPDATE "+table+" SET "+tool+"_id = $2 WHERE id = $1 AND "+tool+"_id IS DISTINCT FROM $2", id, key)
-	return err
+	var name string
+	err := tx.QueryRow(ctx, "UPDATE "+table+" SET "+tool+"_id = $2 WHERE id = $1 AND "+tool+"_id IS DISTINCT FROM $2 RETURNING name", id, key).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: audit.Changed, Kind: table, ObjectID: strconv.FormatInt(id, 10), Name: name, After: map[string]any{tool + "_id": key}})
 }

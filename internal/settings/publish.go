@@ -82,7 +82,7 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	p.describe(tx, false)
 	n.PublishedAt = time.Now().UTC().Truncate(time.Millisecond)
 	err = tx.QueryRow(ctx, "INSERT INTO settings_version (at, account_id, actor, summary, restores) VALUES ($1, $2, $3, $4, $5) RETURNING version",
-		n.PublishedAt, tx.Who.ID(), tx.Who.Name, p.Summary, tx.restores).Scan(&n.Version)
+		n.PublishedAt, tx.Who.ID(), tx.Who.Shown(), p.Summary, tx.restores).Scan(&n.Version)
 	if err != nil {
 		return err
 	}
@@ -134,6 +134,14 @@ func (s *Store) Finish(ctx context.Context) (string, error) {
 			return fmt.Errorf("the published settings cannot be read: %w", err)
 		}
 		newest := s.Current().Version // Change has just read it
+		var there model.Settings
+		if json.Unmarshal(file, &there) == nil && there.Version > newest {
+			// The collector may use it already, and takes only a newer one. So the settings go out again with a higher number.
+			did, tx.publish, tx.force = fmt.Sprintf("The settings file has version %d, and the database knows only %d. They were published again, with a higher number.", there.Version, newest), true, true
+			tx.Say("Published again: the file was newer than the database.")
+			_, err := tx.Exec(ctx, "SELECT setval(pg_get_serial_sequence('settings_version', 'version'), greatest($1, (SELECT last_value FROM settings_version_version_seq)))", int64(there.Version))
+			return err
+		}
 		if newest == 0 {
 			did, tx.publish = "The first settings were published.", true
 			tx.Say("The first settings.")
@@ -145,14 +153,6 @@ func (s *Store) Finish(ctx context.Context) (string, error) {
 		}
 		if bytes.Equal(raw, file) {
 			return nil
-		}
-		var there model.Settings
-		if json.Unmarshal(file, &there) == nil && there.Version > newest {
-			// The collector may use it already, and takes only a newer one. So the settings go out again with a higher number.
-			did, tx.publish, tx.force = fmt.Sprintf("Version %d of the settings was written and never saved. They were published again.", there.Version), true, true
-			tx.Say("Published again after a stop.")
-			_, err := tx.Exec(ctx, "SELECT setval(pg_get_serial_sequence('settings_version', 'version'), greatest($1, (SELECT last_value FROM settings_version_version_seq)))", int64(there.Version))
-			return err
 		}
 		did = fmt.Sprintf("The settings file was missing or old. Version %d was written again.", newest)
 		return model.WriteFile(s.file(), raw, 0o640)

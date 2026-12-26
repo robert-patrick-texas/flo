@@ -2,8 +2,8 @@ package settings
 
 import (
 	"context"
-	"fmt"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -12,8 +12,9 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// SearchBackward is the kind of the job that looks for earlier contact when a watched or threat range is added. Its input
-// is {"watch_range": ID}, and its key the ID.
+// SearchBackward is the kind of the job that looks for earlier contact when a watched or threat range comes into force.
+// Its input is {"watch_range": ID, "prefix": "203.0.113.9/32"}, and its key has both: a job for the prefix that the range
+// had before says nothing of the new one.
 const SearchBackward = "backward-search"
 
 func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
@@ -22,15 +23,15 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 		fields: storedFields + `, x.prefix, x.class, x.owner, x.reason, x.expires, x.source,
 			coalesce((SELECT n.number FROM range_number n WHERE n.prefix = x.prefix AND n.ended_at IS NULL), 0) AS number,
 			(SELECT jsonb_build_object('state', CASE j.state WHEN 'cancelled' THEN 'failed' ELSE j.state END, 'progress', j.progress) FROM job j
-				WHERE j.kind = '` + SearchBackward + `' AND j.unique_key = x.id::text ORDER BY j.id DESC LIMIT 1) AS search`,
+				WHERE j.kind = '` + SearchBackward + `' AND j.unique_key = ` + searchKey + ` ORDER BY j.id DESC LIMIT 1) AS search`,
 		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)",
 		filters: map[string]string{"class": "x.class = @class"},
 		uses:    used("alert_rule", "alert_rule", "name", "o.content->'ranges' @> to_jsonb({id})"),
 		taken:   map[string]string{"watch_range_prefix_key": "prefix"},
 		check: func(_ context.Context, tx *Tx, old *apitypes.WatchRange, in *apitypes.WatchRangeInput) error {
 			var m mistakes
-			m.text("owner", &in.Owner, 1, 200)
-			m.text("reason", &in.Reason, 1, 500)
+			m.text("owner", &in.Owner, 1)
+			m.text("reason", &in.Reason, 1)
 			if in.Class != "watched" && in.Class != "threat" {
 				m.add("class", "is watched or threat")
 			}
@@ -62,18 +63,28 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			return map[string]any{"prefix": prefixes([]string{in.Prefix})[0], "class": string(in.Class), "owner": in.Owner, "reason": in.Reason, "expires": in.Expires}
 		},
 		after: func(ctx context.Context, tx *Tx, id int64, old *apitypes.WatchRange, in *apitypes.WatchRangeInput) error {
-			if !in.Enabled || old != nil && old.Prefix == in.Prefix {
+			if !in.Enabled || old != nil && old.Enabled && old.Prefix == in.Prefix {
 				return nil
 			}
-			_, err := tx.Enqueue(ctx, SearchBackward, map[string]int64{"watch_range": id}, fmt.Sprint(id))
+			var key string
+			if err := tx.QueryRow(ctx, "SELECT "+searchKey+" FROM watch_range x WHERE id = $1", id).Scan(&key); err != nil {
+				return err
+			}
+			_, err := tx.Enqueue(ctx, SearchBackward, map[string]any{"watch_range": id, "prefix": in.Prefix}, key)
 			return err
 		}}
 }
 
+// searchKey is the key of the job that searches for the range x.
+const searchKey = "concat_ws(' ', x.id, x.prefix)"
+
+// private holds the addresses that are never on the Internet.
+var private = prefixes([]string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"})
+
 // enterprise says why a range belongs to the enterprise, or "".
 func enterprise(now *model.Settings, p netip.Prefix) string {
-	if p.Addr().IsPrivate() {
-		return p.String() + " is private address space."
+	if slices.ContainsFunc(private, p.Overlaps) {
+		return p.String() + " holds private addresses."
 	}
 	for _, r := range now.Ranges {
 		if r.Ended == nil && !r.Scope.Outside() && r.Class&model.ClassInternal != 0 && r.Prefix.Overlaps(p) {
@@ -89,17 +100,9 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 		from:   joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1, 120)
+			m.text("name", &in.Name, 1)
 			m.address("public_address", &in.PublicAddress)
 			m.address("server_address", &in.ServerAddress)
-			for field, n := range map[string]int64{"public_port": in.PublicPort, "server_port": in.ServerPort} {
-				if n < 0 || n > 65535 {
-					m.add(field, "is a port from 1 to 65535, or 0 for all")
-				}
-			}
-			if in.Protocol < 0 || in.Protocol > 255 {
-				m.add("protocol", "is a number from 0 to 255, such as 6 for TCP")
-			}
 			if in.From.IsZero() {
 				if in.From = time.Now().UTC().Truncate(time.Microsecond); old != nil {
 					in.From = old.From

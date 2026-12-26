@@ -3,6 +3,7 @@ package settings
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
 	"time"
@@ -129,6 +130,9 @@ func (tx *Tx) mergeAll(ctx context.Context, n *model.Settings, since time.Time) 
 		bare(g.Excludes.Prefixes)
 	}
 	eachRule(n, func(r *model.Rule) { bare(r.Prefixes) })
+	if tx.s.o.Merge == nil || tx.s.o.Finish == nil {
+		return nil, errors.New("settings.New was called without Options.Merge and Options.Finish: package ranges has both")
+	}
 	merged, conflicts, err := tx.s.o.Merge(rows, n)
 	if err != nil {
 		return nil, err
@@ -179,7 +183,7 @@ func (tx *Tx) labelRanges(ctx context.Context) (map[netip.Prefix]labelled, error
 
 // ahead is how much later than now a new range begins. The collector looks for new settings every 2 seconds, and must not
 // store a flow with the old number after the time in Range.Since: a question about the new range would miss it.
-const ahead = "10 seconds"
+const ahead = 10 * time.Second
 
 // number gives each range its number, and adds those that have ended and whose number stored flows still carry.
 func (tx *Tx) number(ctx context.Context, merged []model.Range, since time.Time) ([]model.Range, error) {
@@ -190,8 +194,8 @@ func (tx *Tx) number(ctx context.Context, merged []model.Range, since time.Time)
 	if _, err := tx.Exec(ctx, "UPDATE range_number SET ended_at = clock_timestamp() WHERE ended_at IS NULL AND prefix IS NOT NULL AND NOT EXISTS (SELECT FROM unnest($1::cidr[]) p WHERE p = prefix)", all); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO range_number (prefix, since) SELECT p, clock_timestamp() + interval '`+ahead+`' FROM unnest($1::cidr[]) p
-		WHERE NOT EXISTS (SELECT FROM range_number n WHERE n.prefix = p AND n.ended_at IS NULL) ORDER BY p`, all); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO range_number (prefix, since) SELECT p, clock_timestamp() + make_interval(secs => $2) FROM unnest($1::cidr[]) p
+		WHERE NOT EXISTS (SELECT FROM range_number n WHERE n.prefix = p AND n.ended_at IS NULL) ORDER BY p`, all, ahead.Seconds()); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, "SELECT number, prefix, since, ended_at FROM range_number WHERE prefix IS NOT NULL AND (ended_at IS NULL OR ended_at > $1)", since)

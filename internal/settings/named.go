@@ -143,6 +143,9 @@ func (s *Store) SetToolLinks(ctx context.Context, who audit.Actor, in apitypes.T
 		return nil, err
 	}
 	var m mistakes
+	if err := m.within(&in); err != nil {
+		return nil, err
+	}
 	m.link("hirdir_router", in.HirdirRouter, false)
 	m.link("hirdir_site", in.HirdirSite, false)
 	m.link("sunstone_site", in.SunstoneSite, false)
@@ -208,6 +211,10 @@ func (s *Store) SetChannels(ctx context.Context, who audit.Actor, in apitypes.Al
 	if err := Check(who.Viewer, "setAlertChannels"); err != nil {
 		return nil, err
 	}
+	var m mistakes
+	if err := m.within(&in); err != nil {
+		return nil, err
+	}
 	_, err := s.Change(ctx, who, false, func(ctx context.Context, tx *Tx) error {
 		old, err := channels(ctx, tx)
 		if err != nil {
@@ -258,9 +265,6 @@ func (s *Store) checkChannels(next *Channels, in apitypes.AlertChannels) (err er
 			m.add("syslog_address", "is not an address such as udp://syslog.example.com:514")
 		}
 	}
-	if in.PerHour < 1 || in.PerHour > 10_000 {
-		m.add("per_hour", "is from 1 to 10000")
-	}
 	return m.problem()
 }
 
@@ -269,8 +273,16 @@ func (tx *Tx) SetASFile(ctx context.Context, name string) error {
 	if name != "" && !fileName.MatchString(name) {
 		return notPossible("The name of the AS data is not a plain file name.", "Write it beside "+FileName+".")
 	}
+	var old string
+	if _, err := named(ctx, tx, asFileName, &old); err != nil || old == name {
+		return err
+	}
 	tx.publish = true
-	return tx.put(ctx, asFileName, name)
+	tx.sayFirst("The names of the AS numbers come from another file.")
+	if err := tx.put(ctx, asFileName, name); err != nil {
+		return err
+	}
+	return audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: audit.Changed, Kind: asFileName, Name: "AS data", Before: map[string]any{"file": old}, After: map[string]any{"file": name}})
 }
 
 // Demo says whether the pages show the demo network.

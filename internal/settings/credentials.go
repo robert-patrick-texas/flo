@@ -38,14 +38,23 @@ func (s *Store) seal(use string, plain []byte) ([]byte, error) {
 const defaultCredential = "snmp-default" // in the table setting
 
 // isDefault is a condition: the credential x is the one for routers without one of their own.
-const isDefault = `coalesce((SELECT (d.value->>'id')::bigint = x.id FROM setting d WHERE d.name = 'snmp-default'), false)`
+var isDefault = defaultIs("x.id")
+
+func defaultIs(id string) string {
+	return "coalesce((SELECT (d.value->>'id')::bigint = " + id + " FROM setting d WHERE d.name = '" + defaultCredential + "'), false)"
+}
+
+// routersOf is a condition: the router o is asked with the credential.
+func routersOf(id string) string {
+	return "o.state = 'accepted' AND (o.snmp_credential_id = " + id + " OR (o.snmp_credential_id IS NULL AND o.interfaces_from = 'snmp' AND " + defaultIs(id) + "))"
+}
 
 func (s *Store) credentials() *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential] {
 	return &Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential]{s: s, kind: "snmp_credential", word: "credential", op: "SnmpCredential", table: "snmp_credential",
 		fields: storedFields + ", x.name, x.version, x.user_name, x.level, x.auth_protocol, x.priv_protocol, " + isDefault + ` AS default,
-			(SELECT count(*) FROM router o WHERE o.deleted_at IS NULL AND o.state = 'accepted' AND (o.snmp_credential_id = x.id OR (o.snmp_credential_id IS NULL AND o.interfaces_from = 'snmp' AND ` + isDefault + `))) AS routers`,
+			(SELECT count(*) FROM router o WHERE o.deleted_at IS NULL AND ` + routersOf("x.id") + `) AS routers`,
 		order: "x.name", find: "concat_ws(' ', x.name, x.user_name)",
-		uses:   used("router", "router", "name", "o.state = 'accepted' AND o.snmp_credential_id = {id}"),
+		uses:   used("router", "router", "name", routersOf("{id}")),
 		taken:  map[string]string{"snmp_credential_name_key": "name"},
 		secret: func(in *apitypes.SnmpCredentialInput) bool { return in.Community+in.AuthSecret+in.PrivSecret != "" },
 		check:  checkCredential,
@@ -66,20 +75,29 @@ func (s *Store) credentials() *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCr
 			}
 			return nil
 		},
+		removes: func(ctx context.Context, tx *Tx, _ int64, old *apitypes.SnmpCredential) error {
+			if !old.Default {
+				return nil
+			}
+			return tx.put(ctx, defaultCredential, map[string]int64{})
+		},
 	}
 }
 
 // checkCredential wants all the secrets of the level together: flo-api cannot open the stored ones, so it cannot change one of two.
-func checkCredential(_ context.Context, _ *Tx, old *apitypes.SnmpCredential, in *apitypes.SnmpCredentialInput) error {
+func checkCredential(_ context.Context, tx *Tx, old *apitypes.SnmpCredential, in *apitypes.SnmpCredentialInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1, 120)
+	m.text("name", &in.Name, 1)
+	if old != nil && old.Enabled && !in.Enabled && old.Routers > 0 {
+		tx.Warn("%s this credential, and flo asks none of them while it is disabled.", many(int(old.Routers), "router uses", "routers use"))
+	}
 	needAuth, needPriv := false, false
 	switch in.Version {
 	case "v2c":
 		in.UserName, in.Level, in.AuthProtocol, in.PrivProtocol, in.AuthSecret, in.PrivSecret = "", "", "", "", "", ""
 	case "v3":
 		in.Community = ""
-		m.text("user_name", &in.UserName, 1, 64)
+		m.text("user_name", &in.UserName, 1)
 		needAuth, needPriv = in.Level != "noAuthNoPriv", in.Level == "authPriv"
 		if in.Level == "" {
 			m.add("level", "is missing")

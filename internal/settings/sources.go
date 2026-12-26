@@ -2,11 +2,16 @@ package settings
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/secret"
 )
@@ -31,8 +36,10 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				+ (SELECT count(*) FROM router o WHERE o.source = x.kind AND x.kind <> 'csv' AND o.deleted_at IS NULL) AS objects`,
 		order: "x.name", find: "concat_ws(' ', x.name, x.kind, x.address)",
 		filters: map[string]string{"kind": "x.kind = @kind"},
-		taken:   map[string]string{"source_name_key": "name"},
-		secret:  func(in *apitypes.SourceInput) bool { return in.Secret != "" },
+		// Its provider lists go with it, so what uses one of them uses the source.
+		uses:   "SELECT DISTINCT v.r FROM provider p CROSS JOIN LATERAL (" + strings.ReplaceAll(usesOfProvider, "{id}", "p.id") + ") v (r) WHERE p.source_id = {id} AND p.deleted_at IS NULL",
+		taken:  map[string]string{"source_name_key": "name"},
+		secret: func(in *apitypes.SourceInput) bool { return in.Secret != "" },
 		seals: func(in *apitypes.SourceInput) (string, []byte, error) {
 			if in.Secret == "" {
 				return "", nil, nil
@@ -44,16 +51,13 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				return notPossible("This source is what people and CSV files say. It is always there.", "Import a file, or change a range.")
 			}
 			var m mistakes
-			m.text("name", &in.Name, 1, 120)
-			m.text("user", &in.User, 0, 120)
+			m.text("name", &in.Name, 1)
+			m.text("user", &in.User, 0)
 			if !slices.Contains(sourceKinds, in.Kind) {
 				m.add("kind", "is not one that flo reads")
 			}
 			if old != nil && string(in.Kind) != old.Kind {
 				m.add("kind", "cannot change: add another source")
-			}
-			if in.EveryMinutes < 5 || in.EveryMinutes > 43200 {
-				m.add("every_minutes", "is from 5 minutes to 30 days")
 			}
 			m.link("address", in.Address, true)
 			return m.problem()
@@ -96,6 +100,9 @@ func (m *mistakes) link(field, text string, file bool) {
 	}
 }
 
+// usesOfProvider gives the groups, categories and tags that name a provider list.
+var usesOfProvider = union(inGroups("providers"), inRules("providers"))
+
 // PutProvider writes a published address list as it came. Changes that people made to it stay beside it.
 func (tx *Tx) PutProvider(ctx context.Context, source int64, name string, list []string) (id int64, err error) {
 	var m mistakes
@@ -103,12 +110,27 @@ func (tx *Tx) PutProvider(ctx context.Context, source int64, name string, list [
 	if err := m.problem(); err != nil {
 		return 0, err
 	}
-	tx.publish = true
+	var before int
+	var same bool
+	err = tx.QueryRow(ctx, "SELECT cardinality(prefixes), prefixes = $2 AND source_id IS NOT DISTINCT FROM $3 FROM provider WHERE slug = $1 AND deleted_at IS NULL", model.Slug(name), prefixes(list), source).Scan(&before, &same)
+	added := errors.Is(err, pgx.ErrNoRows)
+	if err != nil && !added {
+		return 0, err
+	}
 	err = tx.QueryRow(ctx, `INSERT INTO provider (name, slug, source_id, prefixes, fetched_at, created_by, updated_by) VALUES ($1, $2, $3, $4, now(), $5, $5)
 		ON CONFLICT (slug) WHERE deleted_at IS NULL DO UPDATE SET prefixes = EXCLUDED.prefixes, source_id = EXCLUDED.source_id, fetched_at = now(),
 			revision = provider.revision + CASE WHEN provider.prefixes = EXCLUDED.prefixes THEN 0 ELSE 1 END, updated_at = now() RETURNING id`,
 		name, model.Slug(name), source, prefixes(list), tx.Who.ID()).Scan(&id)
-	return id, err
+	if err != nil || same {
+		return id, err
+	}
+	tx.publish = true
+	action, was := audit.Changed, map[string]any{"prefixes": before}
+	if added {
+		action, was = audit.Created, nil
+	}
+	tx.count(action, "provider list", name)
+	return id, audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: action, Kind: "provider", ObjectID: strconv.FormatInt(id, 10), Name: name, Before: was, After: map[string]any{"prefixes": len(list), "source": source}})
 }
 
 func (s *Store) providers() *Set[apitypes.ProviderInput, apitypes.Provider] {
@@ -116,7 +138,7 @@ func (s *Store) providers() *Set[apitypes.ProviderInput, apitypes.Provider] {
 		fields: `x.id, x.revision, x.name, x.slug, to_jsonb(x.added) AS added, to_jsonb(x.left_out) AS left_out, cardinality(x.prefixes) AS prefixes, x.fetched_at,
 			coalesce((SELECT n.number FROM range_number n WHERE n.provider_id = x.id AND n.ended_at IS NULL), 0) AS number, ` + ref("source", "o.id", "o.name", "o.kind") + " AS source",
 		from: "LEFT JOIN source o ON o.id = x.source_id", order: "x.name", find: "x.name",
-		uses: union(inGroups("providers"), inRules("providers")),
+		uses: usesOfProvider,
 		check: func(_ context.Context, _ *Tx, _ *apitypes.Provider, in *apitypes.ProviderInput) error {
 			var m mistakes
 			in.Added = m.ranges("added", in.Added, 1000)

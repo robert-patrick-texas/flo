@@ -62,8 +62,8 @@ func (s *Store) routers() *Set[apitypes.RouterInput, apitypes.Router] {
 
 func checkRouter(ctx context.Context, tx *Tx, old *apitypes.Router, in *apitypes.RouterInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1, 120)
-	m.text("note", &in.Note, 0, 2000)
+	m.text("name", &in.Name, 1)
+	m.text("note", &in.Note, 0)
 	m.address("address", &in.Address)
 	if in.SnmpAddress != "" {
 		m.address("snmp_address", &in.SnmpAddress)
@@ -114,6 +114,10 @@ func (tx *Tx) showSender(ctx context.Context, address string) error {
 // AcceptSender registers an address that sends. Its flows count from now on.
 func (s *Store) AcceptSender(ctx context.Context, who audit.Actor, in apitypes.AcceptSender) (*apitypes.Router, *Preview, error) {
 	if err := Check(who.Viewer, "acceptSender"); err != nil {
+		return nil, nil, err
+	}
+	var m mistakes
+	if err := m.within(&in); err != nil {
 		return nil, nil, err
 	}
 	var out *apitypes.Router
@@ -168,8 +172,8 @@ func (s *Store) circuits() *Set[apitypes.CircuitInput, apitypes.Circuit] {
 		taken:   map[string]string{"circuit_name_key": "name"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Circuit, in *apitypes.CircuitInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1, 120)
-			m.text("carrier", &in.Carrier, 0, 120)
+			m.text("name", &in.Name, 1)
+			m.text("carrier", &in.Carrier, 0)
 			if in.RateIn < 1 {
 				m.add("rate_in", "is missing: the rate that the carrier sells, in bit/s")
 			}

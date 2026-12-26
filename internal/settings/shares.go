@@ -40,11 +40,14 @@ func (s *Store) CreateShare(ctx context.Context, who audit.Actor, token int64, i
 		return nil, apitypes.Problem{Code: "invalid", Status: 400, Title: "The page is not one of flo.", Next: "Give its path, such as /explore."}
 	}
 	var n int
-	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM share WHERE actor = $1 AND account_id IS NOT DISTINCT FROM $2", who.Name, who.ID()).Scan(&n); err != nil {
+	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM share WHERE actor = $1 AND account_id IS NOT DISTINCT FROM $2", who.Shown(), who.ID()).Scan(&n); err != nil {
 		return nil, err
 	}
 	if n >= maxShares {
 		return nil, notPossible(fmt.Sprintf("You have made %d links, and no more are allowed.", n), "Copy the address of the page instead. A link that nobody opens for a year goes by itself.")
+	}
+	if err := plainSearch(in.Focus.Search); err != nil {
+		return nil, err
 	}
 	versions, err := s.versionsIn(ctx, in.Focus)
 	if err != nil {
@@ -60,9 +63,9 @@ func (s *Store) CreateShare(ctx context.Context, who audit.Actor, token int64, i
 	}
 	for {
 		code := strings.ToLower(rand.Text()[:shareCode])
-		tag, err := s.db.Exec(ctx, "INSERT INTO share (code, account_id, token_id, actor, content) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING", code, who.ID(), by, who.Name, raw)
+		tag, err := s.db.Exec(ctx, "INSERT INTO share (code, account_id, token_id, actor, content) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING", code, who.ID(), by, who.Shown(), raw)
 		if err != nil {
-			return nil, err
+			return nil, explain(err, "link", nil)
 		}
 		if tag.RowsAffected() == 1 {
 			return s.OpenShare(ctx, who, code)
@@ -89,7 +92,7 @@ func (s *Store) OpenShare(ctx context.Context, who audit.Actor, code string) (*a
 		return nil, err
 	}
 	out.At, out.Page, out.Focus, out.Options, out.Exact = out.At.UTC(), was.Page, was.Focus, was.Options, was.Exact
-	out.Hidden = !who.Role.Allows(model.Operator) && restrictedFocus(was.Focus)
+	out.Hidden = !who.Role.Allows(model.Operator) && restricted(was.Focus.Search, was.Focus.Selection)
 	if out.Hidden {
 		out.Focus = apitypes.Focus{Time: was.Focus.Time} // the selection itself says what is watched
 	}

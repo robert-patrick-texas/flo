@@ -67,13 +67,24 @@ func inUse(word, name string, by []apitypes.Ref) error {
 	}
 	var names []string
 	for _, r := range by[:min(len(by), 3)] {
-		names = append(names, r.Kind+" "+r.Name)
+		names = append(names, spaced.Replace(r.Kind)+" "+r.Name)
 	}
 	if len(by) > 3 {
 		more = " and more"
 	}
 	return apitypes.Problem{Code: "in_use", Status: http.StatusConflict, UsedBy: by,
 		Title: fmt.Sprintf("The %s %s is still used by %s%s.", word, name, strings.Join(names, ", "), more), Next: "Take it out there first."}
+}
+
+// spaced turns the word of a kind, such as alert_rule, into words for people.
+var spaced = strings.NewReplacer("_", " ", "-", " ")
+
+// many counts things in words: 1 range, 2 ranges.
+func many(n int, one, more string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, more)
 }
 
 // maxUsers is how many users of a thing an answer names.
@@ -106,17 +117,11 @@ func (m *mistakes) problem() error {
 	return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request has a mistake.", Next: "Correct the fields that are named.", Fields: *m}
 }
 
-// text checks a name or a note.
-func (m *mistakes) text(field string, s *string, least, most int) {
+// text brings a name or a note into its normal form. How long it may be is in the contract: see within.
+func (m *mistakes) text(field string, s *string, least int) {
 	*s = strings.TrimSpace(*s)
-	n := len([]rune(*s))
-	if n < least {
+	if len(*s) < least {
 		m.add(field, "is missing")
-	} else if n > most {
-		m.add(field, "has %d characters: %d at most", n, most)
-	}
-	if strings.ContainsFunc(*s, func(r rune) bool { return r < ' ' && r != '\n' && r != '\t' || r == 0x7f }) {
-		m.add(field, "holds a control character")
 	}
 }
 
@@ -141,6 +146,8 @@ func explain(err error, word string, taken map[string]string) error {
 			Next: "A value is outside what flo accepts: " + strings.ReplaceAll(strings.TrimSuffix(pg.ConstraintName, "_check"), "_", " ") + "."}
 	case "23503": // foreign_key_violation
 		return notPossible("The change names a thing that does not exist.", "Choose one from the list.")
+	case "22021", "22P05": // character_not_in_repertoire, untranslatable_character
+		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request holds a character that cannot be stored.", Next: "Take out the control characters."}
 	case "55P03": // lock_not_available
 		return apitypes.Problem{Code: "busy", Status: http.StatusServiceUnavailable, Title: "Another change of the settings is still running.", Next: "Try again in a minute."}
 	}
