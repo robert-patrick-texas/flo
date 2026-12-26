@@ -15,6 +15,15 @@ export interface Moved {
 	part: Part | null;
 }
 
+export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+
+/** A part that is long enough to draw, inside these limits and as near to the chosen one as it can be. */
+export function roomy(part: Part, all: Part): Part {
+	const size = Math.min(all.to - all.from, Math.max(LEAST, part.to - part.from));
+	const from = clamp((part.from + part.to - size) / 2, all.from, all.to - size);
+	return { from, to: from + size };
+}
+
 const round = (at: number): number => Math.round(at / MINUTE) * MINUTE;
 
 /** A window inside the whole period is a part of it. Any other one becomes the whole period. */
@@ -36,9 +45,11 @@ export function shift(now: Part, by: -1 | 1, w: Windows): Moved {
 	return fit({ from: to - size, to }, w);
 }
 
-/** The middle half. */
+export const canIn = (now: Part): boolean => now.to - now.from > LEAST;
+
+/** The middle half. What is already short stays as it is. */
 export function zoomIn(now: Part, w: Windows): Moved {
-	const size = Math.max(LEAST, (now.to - now.from) / 2);
+	const size = Math.min(now.to - now.from, Math.max(LEAST, (now.to - now.from) / 2));
 	const middle = (now.from + now.to) / 2;
 	return fit({ from: middle - size / 2, to: middle + size / 2 }, w);
 }

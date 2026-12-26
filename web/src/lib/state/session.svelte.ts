@@ -1,7 +1,8 @@
 /** Who is signed in, and what flo says about itself. The root layout starts it before any page is shown. */
 import { answer, api, ApiProblem, setCsrfToken, type Schema } from '../api/client.ts';
 import { setZone } from '../time.ts';
-import { forget } from './own.ts';
+import { forgetNames } from './names.svelte.ts';
+import { belongTo, forget } from './own.ts';
 
 type Role = Schema['AccountRole'];
 const RANK: Record<Role, number> = { 'read-only': 0, operator: 1, admin: 2 };
@@ -38,6 +39,7 @@ class Session {
 	}
 
 	enter(me: Schema['Me']): void {
+		if (belongTo(me.sign_in)) forgetNames();
 		setCsrfToken(me.csrf_token);
 		this.me = me;
 	}
@@ -49,8 +51,14 @@ class Session {
 	}
 
 	async signOut(): Promise<void> {
-		await answer(api.DELETE('/session'));
+		try {
+			await answer(api.DELETE('/session'));
+		} catch (e) {
+			// The session has already ended, and that is what the person wants.
+			if (!(e instanceof ApiProblem) || e.problem.status !== 401) throw e;
+		}
 		forget();
+		forgetNames();
 		this.leave();
 	}
 }

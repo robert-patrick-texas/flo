@@ -43,3 +43,12 @@ test('names do not lie on each other or outside the frame', () => {
 	expect(labelsOf(on, 8, 1, ['S3'], [22, 4, 960, 596]).map((l) => l.id)).toEqual(['S3']);
 	expect(labelsOf(on, 8, 1, [], [0, 0, 1, 1])).toEqual([]);
 });
+
+test('a site without data can be told from one without traffic', () => {
+	const { on } = spotsOf(
+		[west, site('S5', -90, 40, 0), { ...site('S6', -91, 41), value: null }],
+		1
+	);
+	const r = (id: string) => on.find((s) => s.id === id)!.r;
+	expect(r('S6')).toBeGreaterThan(r('S5'));
+});

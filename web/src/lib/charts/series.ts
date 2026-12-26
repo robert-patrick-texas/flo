@@ -1,5 +1,5 @@
 /** From an answer of the API to what the charts draw. A point without data stays null all the way. */
-import { sum, whole, type Measure, type Value } from '../format.ts';
+import { figure, sum, whole, type Measure, type Value } from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
 
@@ -12,8 +12,12 @@ export const ORDER = [1, 3, 5, 4, 6, 2, 7, 8, 0, 9] as const;
 /** Unclassified has a color of its own, and a category without a color joins "Other". They are never added up. */
 const UNCLASSIFIED = 0;
 const OTHER = 9;
-/** Traffic as a whole is no application: it is drawn in the two neutrals. */
+/** Traffic as a whole is no application: it is drawn in the two neutrals, one for each direction. */
 export const PLAIN = -1;
+/** Sites, routers and the like are no applications either: their bands take the two neutrals in turn. */
+const NEUTRAL = [-2, -3] as const;
+/** More bands than this cannot be told apart. The smaller ones join "Other". */
+const MOST_BANDS = 9;
 
 export interface Band {
 	/** The ID, or "other". */
@@ -32,6 +36,8 @@ export interface Series {
 	step: number;
 	n: number;
 	measure: Measure;
+	/** The directions that were asked for. */
+	dirs: readonly ('in' | 'out')[];
 	bands: Band[];
 	total: Band;
 	/** For each point, 0 to 1. null: not known. */
@@ -50,8 +56,14 @@ export function short(name: string): string {
 	return word.length <= 9 ? word : word.slice(0, 7) + '.';
 }
 
-export const fill = (slot: number, dir: 'in' | 'out' | 'sum' = 'in'): string =>
-	slot === PLAIN ? (dir === 'out' ? 'var(--flow-out)' : 'var(--flow-in)') : `var(--app-${slot})`;
+export function fill(slot: number, dir: 'in' | 'out' | 'sum' = 'in'): string {
+	if (slot >= 0) return `var(--app-${slot})`;
+	return slot === NEUTRAL[1] || (slot === PLAIN && dir === 'out')
+		? 'var(--flow-out)'
+		: 'var(--flow-in)';
+}
+/** The color of words that stand on a band. */
+export const ink = (slot: number): string => fill(slot).replace(')', '-on)');
 
 const blank = (n: number): Values => new Array<null>(n).fill(null);
 
@@ -76,12 +88,14 @@ export function seriesOf(answer: Answer): Series {
 	const n = answer.points ?? answer.total.points_in?.length ?? 0;
 	const step = (answer.info.step ?? 60) * 1000;
 	const isApp = answer.columns[0] === 'app';
+	// Bands that stand on each other are a sum, and different hosts have none.
+	const hosts = answer.measure === 'hosts';
 	const own: Band[] = [];
-	const rest: Row[] = answer.rest.count > 0 ? [answer.rest.row] : [];
-	for (const [i, row] of answer.rows.entries()) {
+	const rest: Row[] = answer.rest.count > 0 && !hosts ? [answer.rest.row] : [];
+	for (const [i, row] of hosts ? [] : answer.rows.entries()) {
 		const key = row.key[0];
 		if (!key) continue;
-		const slot = isApp ? slotOf(key) : (ORDER[i] ?? OTHER);
+		const slot = isApp ? slotOf(key) : i < MOST_BANDS ? (NEUTRAL[i % 2] ?? OTHER) : OTHER;
 		if (slot === OTHER || key.rest) rest.push(row);
 		else own.push(band(key.id, key.name, slot, [row], n));
 	}
@@ -93,7 +107,8 @@ export function seriesOf(answer: Answer): Series {
 		step,
 		n,
 		measure: answer.measure,
-		bands: own.length > 0 ? own : [{ ...total, name: 'All traffic' }],
+		dirs: (['in', 'out'] as const).filter((d) => answer.total[d] !== undefined),
+		bands: own.length > 0 ? own : [{ ...total, name: hosts ? 'Different hosts' : 'All traffic' }],
 		total,
 		covered: answer.covered ?? blank(n),
 		peak:
@@ -131,6 +146,23 @@ export function ranked(answer: Answer, column = 0): Ranked[] {
 	});
 }
 
+/** The color of a row: that of its application, or the neutral one. */
+export const colorOf = (r: Ranked): string => fill(r.slot ?? PLAIN);
+
+/** What the limit of a ranking cut off, as one row without a page. null: nothing was. */
+export function restOf(answer: Answer): Ranked | null {
+	const { count, row } = answer.rest;
+	if (count === 0) return null;
+	const rest: Ranked = { id: '', name: `${count} more`, in: row.in, out: row.out };
+	if (answer.before) rest.before = { in: row.before_in, out: row.before_out };
+	return rest;
+}
+/** The same in words, for the foot of a ranking: "82 more, 8.27 Gbps". */
+export function restWords(answer: Answer): string | undefined {
+	const rest = restOf(answer);
+	return rest ? `${rest.name}, ${figure(rest, answer.measure)}` : undefined;
+}
+
 export interface Grid {
 	rows: Key[];
 	cols: Key[];
@@ -138,7 +170,13 @@ export interface Grid {
 	value: (number | null)[][];
 }
 
-/** The two columns of a cross as a table, the largest first. Applications keep the order of the stack. */
+/** Fields whose values have an order of their own. */
+const BY_NUMBER = new Set(['hour', 'weekday']);
+
+/**
+ * The two columns of a cross as a table, the largest first. Applications keep the order of the stack, and hours that of the
+ * day. For different hosts, ask about one direction: two have no sum.
+ */
 export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
 	const rows = new Map<string, Key>();
 	const cols = new Map<string, Key>();
@@ -148,25 +186,30 @@ export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
 		const r = row.key[rowAt];
 		const c = row.key[colAt];
 		if (!r || !c) continue;
-		const v = whole(row);
+		const v = whole(row, answer.measure);
 		rows.set(idOf(r), r);
 		cols.set(idOf(c), c);
 		const at = idOf(r) + '\n' + idOf(c);
-		cells.set(at, cells.has(at) ? sum([cells.get(at), v]) : v);
+		cells.set(
+			at,
+			cells.has(at) ? (answer.measure === 'hosts' ? null : sum([cells.get(at), v])) : v
+		);
 		weight.set('r' + idOf(r), (weight.get('r' + idOf(r)) ?? 0) + (v ?? 0));
 		weight.set('c' + idOf(c), (weight.get('c' + idOf(c)) ?? 0) + (v ?? 0));
 	}
 	const order = (side: 'r' | 'c', field: string | undefined) => (a: Key, b: Key) =>
 		Number(a.rest ?? false) - Number(b.rest ?? false) ||
 		(field === 'app' ? place(slotOf(a)) - place(slotOf(b)) : 0) ||
+		(BY_NUMBER.has(field ?? '') ? Number(a.id) - Number(b.id) : 0) ||
 		(weight.get(side + idOf(b)) ?? 0) - (weight.get(side + idOf(a)) ?? 0);
 	const R = [...rows.values()].sort(order('r', answer.columns[rowAt]));
 	const C = [...cols.values()].sort(order('c', answer.columns[colAt]));
-	return {
-		rows: R,
-		cols: C,
-		value: R.map((r) => C.map((c) => cells.get(idOf(r) + '\n' + idOf(c)) ?? 0))
+	const value = (r: Key, c: Key): number | null => {
+		const v = cells.get(idOf(r) + '\n' + idOf(c));
+		return v === undefined ? 0 : v;
 	};
+	return { rows: R, cols: C, value: R.map((r) => C.map((c) => value(r, c))) };
 }
-/** What a cut left over has no ID of its own. */
-export const idOf = (key: Key): string => (key.rest ? 'rest' : key.id);
+/** What a cut left over has no ID of its own, and nobody can narrow to it. */
+export const REST = 'rest';
+export const idOf = (key: Key): string => (key.rest ? REST : key.id);

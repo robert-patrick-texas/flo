@@ -10,11 +10,13 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { Schema } from '../api/client.ts';
 import { learn } from './names.svelte.ts';
+import { notices } from './notices.svelte.ts';
 import * as own from './own.ts';
 import * as move from './window.ts';
 import {
 	exact,
-	isAbout,
+	isChosen,
+	MOST_TERMS,
 	read,
 	sameTerm,
 	write,
@@ -52,11 +54,14 @@ class Focus {
 	readonly steps: number = $derived(page.state.steps ?? 0);
 	readonly empty: boolean = $derived(this.terms.length === 0);
 
-	/** The selection for a question. `but` leaves out the terms of the field that the chart itself is about. */
+	/**
+	 * The selection for a question. `but` leaves out what was chosen of the field that the chart itself is about. What was
+	 * excluded stays out of every chart.
+	 */
 	ask(but?: string): Schema['Focus'] {
 		const { direction } = this.view;
 		return {
-			selection: but ? this.terms.filter((t) => !isAbout(t, but)) : this.terms,
+			selection: but ? this.terms.filter((t) => !isChosen(t, but)) : this.terms,
 			direction: direction === 'total' ? 'both' : direction,
 			time: this.time
 		};
@@ -64,9 +69,7 @@ class Focus {
 
 	/** The chosen values of a field, for the chart that dims the others. */
 	picked(field: string): string[] {
-		return this.terms
-			.filter((t) => (t.op ?? 'is') === 'is' && isAbout(t, field))
-			.flatMap((t) => t.values);
+		return this.terms.filter((t) => isChosen(t, field)).flatMap((t) => t.values);
 	}
 
 	/** What a page keeps in its address beside the selection, such as "split" for two charts. */
@@ -96,9 +99,19 @@ class Focus {
 		});
 	}
 
-	/** Each change is a step that Back undoes. `quiet` takes the place of the last one, as while dragging. */
-	set(change: Partial<View>, quiet = false): void {
+	/**
+	 * Each change is a step that Back undoes. `quiet` takes the place of the last one, as while dragging. False: the selection
+	 * is full, and the person was told.
+	 */
+	set(change: Partial<View>, quiet = false): boolean {
+		if ((change.choices?.length ?? 0) > MOST_TERMS) {
+			notices.say(`A selection has ${MOST_TERMS} terms at most. Take one away first.`, {
+				bad: true
+			});
+			return false;
+		}
 		this.#go({ ...this.view, ...change }, this.options(), quiet);
+		return true;
 	}
 
 	/** A click on one value: only this one, or none when it was the only one. `add` keeps the others too. */
@@ -117,20 +130,16 @@ class Focus {
 
 	/** Exactly these values of a field. None: the field is not a part of the selection. */
 	choose(field: string, values: string[]): void {
-		const at = this.view.choices.findIndex(
-			(c) => (c.term.op ?? 'is') === 'is' && isAbout(c.term, field)
-		);
-		const rest = this.view.choices.filter(
-			(c) => !((c.term.op ?? 'is') === 'is' && isAbout(c.term, field))
-		);
+		const at = this.view.choices.findIndex((c) => isChosen(c.term, field));
+		const rest = this.view.choices.filter((c) => !isChosen(c.term, field));
 		const term: Choice[] = values.length > 0 ? [{ term: { field, op: 'is', values } }] : [];
 		this.set({ choices: rest.toSpliced(at < 0 ? rest.length : at, 0, ...term) });
 	}
 
-	/** Adds what the search box understood. */
-	add(choices: Choice[]): void {
+	/** Adds what the search box understood. False: there is no room. */
+	add(choices: Choice[]): boolean {
 		const fresh = choices.filter((c) => !this.terms.some((t) => sameTerm(t, c.term)));
-		this.set({ choices: [...this.view.choices, ...fresh] });
+		return this.set({ choices: [...this.view.choices, ...fresh] });
 	}
 
 	remove(term: Term): void {

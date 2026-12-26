@@ -2,15 +2,16 @@
 import type { Schema } from '../api/client.ts';
 import { whole, words, type Measure } from '../format.ts';
 import { linkOf } from '../links.ts';
-import { ranked, type Grid, type Ranked, type Series } from '../charts/series.ts';
-import { valuesOf } from '../charts/stack.ts';
+import { ranked, restOf, type Grid, type Ranked, type Series } from '../charts/series.ts';
 import type { Cell } from '../csv.ts';
-import { when } from '../time.ts';
+import { full, stamp } from '../time.ts';
 
 export interface Column {
 	name: string;
 	/** Numbers stand at the right. */
 	measure?: Measure;
+	/** The cells are moments, in milliseconds. */
+	time?: true;
 }
 export interface NumberRow {
 	cells: Cell[];
@@ -27,7 +28,9 @@ export const shown = (value: Cell, column: Column | undefined): string =>
 	value == null
 		? 'no data'
 		: typeof value === 'number'
-			? words(value, column?.measure ?? 'hosts')
+			? column?.time
+				? full(value)
+				: words(value, column?.measure ?? 'hosts')
 			: value;
 
 /** The head of a column in a file says the unit, because the cells hold plain numbers. */
@@ -41,16 +44,17 @@ export function toCells(n: Numbers): Cell[][] {
 		const unit = c.measure && UNIT[c.measure];
 		return unit ? `${c.name}, ${unit}` : c.name;
 	});
-	return [head, ...n.rows.map((r) => r.cells)];
+	const cell = (v: Cell, i: number): Cell =>
+		n.columns[i]?.time && typeof v === 'number' ? stamp(v) : v;
+	return [head, ...n.rows.map((r) => r.cells.map(cell))];
 }
 
 /** A ranking: name, detail, in, out and both, and the period before where it was asked for. */
 export function ofRanking(answer: Answer, name: string): Numbers {
-	const { measure, rest } = answer;
-	const rows: Ranked[] = ranked(answer);
+	const { measure } = answer;
+	const rest = restOf(answer);
+	const rows: Ranked[] = [...ranked(answer), ...(rest ? [rest] : [])];
 	const field = answer.columns[0] ?? '';
-	if (rest.count > 0)
-		rows.push({ id: '', name: `${rest.count} more`, in: rest.row.in, out: rest.row.out });
 	const columns: { name: string; value: (r: Ranked) => Cell; number: boolean; have: boolean }[] = [
 		{ name, value: (r) => r.name, number: false, have: true },
 		{
@@ -63,9 +67,9 @@ export function ofRanking(answer: Answer, name: string): Numbers {
 		{ name: 'Out', value: (r) => r.out, number: true, have: rows.some((r) => r.out !== undefined) },
 		{
 			name: 'Both',
-			value: whole,
+			value: (r) => whole(r),
 			number: true,
-			have: rows.some((r) => r.in !== undefined && r.out !== undefined)
+			have: measure !== 'hosts' && rows.some((r) => r.in !== undefined && r.out !== undefined)
 		},
 		{
 			name: 'In, before',
@@ -90,22 +94,16 @@ export function ofRanking(answer: Answer, name: string): Numbers {
 	};
 }
 
-/** Each point of a time chart: its time, and in and out of each band. */
+/** Each point of a time chart: its time, and each band in the directions that were asked for. */
 export function ofSeries(s: Series): Numbers {
 	const bands = s.bands.length > 1 ? [...s.bands, s.total] : s.bands;
 	return {
 		columns: [
-			{ name: 'Time' },
-			...bands.flatMap((b) => [
-				{ name: `${b.name}, in`, measure: s.measure },
-				{ name: `${b.name}, out`, measure: s.measure }
-			])
+			{ name: 'Time', time: true },
+			...bands.flatMap((b) => s.dirs.map((d) => ({ name: `${b.name}, ${d}`, measure: s.measure })))
 		],
 		rows: Array.from({ length: s.n }, (_, i) => ({
-			cells: [
-				when(s.start + i * s.step),
-				...bands.flatMap((b) => [valuesOf(b, 'in')[i] ?? null, valuesOf(b, 'out')[i] ?? null])
-			]
+			cells: [s.start + i * s.step, ...bands.flatMap((b) => s.dirs.map((d) => b[d][i] ?? null))]
 		}))
 	};
 }

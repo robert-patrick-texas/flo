@@ -1,6 +1,6 @@
 /** The geometry of the time chart: edges of the bands, one scale or two, gaps, and the places of the names. */
 import { step } from '../format.ts';
-import type { Band, Values } from './series.ts';
+import type { Band, Series, Values } from './series.ts';
 
 export type Mode = 'both' | 'in' | 'out' | 'total';
 export type Dir = 'in' | 'out' | 'sum';
@@ -32,6 +32,17 @@ export interface Side {
 	runs: Run[];
 	gaps: Run[];
 }
+
+/**
+ * What a chart can draw. An answer about one direction may still be on the page when both are chosen, and different hosts in and
+ * out are never added up.
+ */
+export const modeOf = (s: Pick<Series, 'dirs' | 'measure'>, mode: Mode): Mode =>
+	s.dirs.length === 1 && s.dirs[0]
+		? s.dirs[0]
+		: mode === 'total' && s.measure === 'hosts'
+			? 'both'
+			: mode;
 
 export function valuesOf(band: Pick<Band, 'in' | 'out'>, dir: Dir): Values {
 	if (dir !== 'sum') return band[dir];

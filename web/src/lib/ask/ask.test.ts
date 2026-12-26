@@ -3,7 +3,9 @@ import { expect, test, vi } from 'vitest';
 vi.mock('$app/state', () => ({ page: { url: new URL('http://flo.example.com/'), state: {} } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-const { due, moves, onlyAsked } = await import('./ask.ts');
+const { chart, due, moves, onlyAsked } = await import('./ask.ts');
+const { page } = await import('$app/state');
+const { focus } = await import('../state/focus.svelte.ts');
 
 test('only an answer that follows the clock is asked again when new data arrives', () => {
 	expect(moves(['status'])).toBe(true);
@@ -37,4 +39,30 @@ test('new data asks again only when it gives a new point', () => {
 	expect(due(key, by(3600), at('15:05:00'))).toBe(true);
 	expect(due(['status'], undefined, 0)).toBe(true);
 	expect(due(['sites'], undefined, at('16:00:00'))).toBe(false);
+});
+
+test('yesterday is asked again after midnight, once the day is full, and not before', () => {
+	const key = ['query', { time: { preset: 'yesterday' } }];
+	const data = { info: { to: '2026-12-26T00:00:00Z', step: 600 } };
+	const at = (text: string): number => Date.parse(text);
+	expect(due(key, data, at('2026-12-26T23:59:00Z'))).toBe(false);
+	expect(due(key, data, at('2026-12-27T00:01:00Z'))).toBe(false);
+	expect(due(key, data, at('2026-12-27T00:02:00Z'))).toBe(true);
+	expect(due(key, data, at('2026-12-28T15:00:00Z'))).toBe(true);
+});
+
+test('a chart leaves out only what was chosen from it, and keeps what was excluded', () => {
+	page.url = new URL('http://flo.example.com/?is=app:101&not=app:106&is=site:101');
+	expect(chart({ kind: 'series' }, 'app').selection).toEqual([
+		{ field: 'app', op: 'not', values: ['106'] },
+		{ field: 'site', op: 'is', values: ['101'] }
+	]);
+	expect(focus.picked('app')).toEqual(['101']);
+});
+
+test('a chart turns to what the routers saw when the selection names one', () => {
+	page.url = new URL('http://flo.example.com/?is=router:301');
+	expect(chart({ kind: 'series' }).view).toBe('interface');
+	page.url = new URL('http://flo.example.com/?is=site:101');
+	expect(chart({ kind: 'series' }).view).toBe('counted');
 });

@@ -1,51 +1,60 @@
 <script lang="ts">
-	/** Who started what: four figures to narrow by. */
-	import { amount, type Value } from '../format.ts';
+	/** Who started what: a few figures to narrow by. */
+	import { amount, type Measure, type Value } from '../format.ts';
+	import { STARTED } from '../state/names.svelte.ts';
+	import { isOff } from './pick.ts';
 
 	export interface Starter {
 		/** near, far or unknown: the value of the field initiator. */
 		id: string;
+		/** undefined: this direction was not asked for, and has no column. */
 		in: Value;
 		out: Value;
 	}
 	interface Props {
 		rows: readonly Starter[];
+		measure?: Measure;
 		/** "at the site", or "here" where the selection is no site. */
 		where?: string;
 		picked?: readonly string[];
 		onpick?: (id: string, dir: 'in' | 'out') => void;
 	}
-	let { rows, where = 'at the site', picked = [], onpick }: Props = $props();
+	let {
+		rows,
+		measure = 'bits_per_second',
+		where = 'at the site',
+		picked = [],
+		onpick
+	}: Props = $props();
 	const top = $derived(Math.max(1e-9, ...rows.flatMap((r) => [r.in ?? 0, r.out ?? 0])));
-	const NAMES = $derived<Record<string, string>>({
-		near: `Started ${where}`,
-		far: 'Started outside',
-		unknown: 'Not known who started'
-	});
+	const names = $derived<Record<string, string>>({ ...STARTED, near: `Started ${where}` });
 	const DIRS = [
 		['in', '↑ Inbound'],
 		['out', '↓ Outbound']
 	] as const;
+	const dirs = $derived(DIRS.filter(([d]) => rows.some((r) => r[d] !== undefined)));
 </script>
 
 <table>
 	<caption class="sr-only">Who started what</caption>
 	<thead>
 		<tr>
-			<td></td>{#each DIRS as [d, name] (d)}<th scope="col">{name}</th>{/each}
+			<td></td>{#each dirs as [d, name] (d)}<th scope="col">{name}</th>{/each}
 		</tr>
 	</thead>
 	<tbody>
 		{#each rows as r (r.id)}
-			<tr class={{ off: picked.length > 0 && !picked.includes(r.id) }}>
-				<th scope="row">{NAMES[r.id] ?? r.id}</th>
-				{#each DIRS as [d, name] (d)}
+			<tr class={{ off: isOff(picked, r.id) }}>
+				<th scope="row">{names[r.id] ?? r.id}</th>
+				{#each dirs as [d, name] (d)}
 					{const v = $derived(r[d])}
 					<td>
 						<button disabled={!onpick} onclick={() => onpick?.(r.id, d)}>
 							<em class="sr-only">
-								{NAMES[r.id]}, {name.slice(2).toLowerCase()}:
-							</em>{#if v == null}<small>no data</small>{:else}{const a = $derived(amount(v))}<span>
+								{names[r.id]}, {name.slice(2).toLowerCase()}:
+							</em>{#if v == null}<small>no data</small>{:else}{const a = $derived(
+									amount(v, measure)
+								)}<span>
 									{a.n} <small>{a.u}</small>
 								</span><i class={{ stripe: d === 'out' }} style:width="{(v / top) * 100}%"></i>{/if}
 						</button>

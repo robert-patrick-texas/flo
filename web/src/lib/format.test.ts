@@ -3,6 +3,8 @@ import {
 	amount,
 	axis,
 	covered,
+	figure,
+	inAndOut,
 	percent,
 	plural,
 	signed,
@@ -70,4 +72,14 @@ test('in and out are only added when both are known, or when only one was asked 
 	expect(whole({ in: 3, out: 4 })).toBe(7);
 	expect(whole({ in: 3, out: null })).toBeNull();
 	expect(whole({ in: 3, out: undefined })).toBe(3);
+});
+
+test('different hosts in and out stay two figures', () => {
+	expect(whole({ in: 24, out: 20 }, 'hosts')).toBeNull();
+	expect(whole({ in: 24, out: undefined }, 'hosts')).toBe(24);
+	expect(figure({ in: 24, out: 20 }, 'hosts')).toBe('24 in, 20 out');
+	expect(figure({ in: 3e6, out: null })).toBe('3.00 Mbps in only');
+	expect(figure({ in: null, out: null })).toBe('no data');
+	expect(inAndOut({ in: 3e6, out: null })).toBe('3.00 Mbps in, no data out');
+	expect(inAndOut({ in: 3e6, out: undefined })).toBe('3.00 Mbps in');
 });

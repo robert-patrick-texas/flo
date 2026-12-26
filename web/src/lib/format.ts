@@ -91,9 +91,38 @@ export function axis(max: number, measure: Measure): { unit: string; per: number
 export const sum = (values: readonly Value[]): number | null =>
 	values.reduce<number | null>((a, v) => (a === null || v == null ? null : a + v), 0);
 
-/** In and out together: null when one of them has no data. undefined is a direction that nobody asked for. */
-export const whole = (row: { in: Value; out: Value }): number | null =>
-	row.in === null || row.out === null ? null : both(row);
+/** A row then holds an average, and not a sum or a number of the whole period. */
+export const isRate = (measure: Measure): boolean => measure.endsWith('_per_second');
+
+interface Ways {
+	in: Value;
+	out: Value;
+}
+/** Different hosts are never added up: one host can stand on both sides. */
+const cannotAdd = (row: Ways, measure?: Measure): boolean =>
+	measure === 'hosts' && row.in != null && row.out != null;
+
+/**
+ * In and out together: null when one of them has no data, and for different hosts. undefined is a direction that nobody
+ * asked for.
+ */
+export const whole = (row: Ways, measure?: Measure): number | null =>
+	row.in === null || row.out === null || cannotAdd(row, measure) ? null : both(row);
+
+/** The figure of a row: "6.56 Gbps", "3.10 Gbps in only", or "24 in, 20 out" for different hosts. */
+export function figure(row: Ways, measure: Measure = 'bits_per_second'): string {
+	if (cannotAdd(row, measure)) return inAndOut(row, measure);
+	if (row.in == null && row.out == null) return words(null);
+	const only = row.in === null ? ' out only' : row.out === null ? ' in only' : '';
+	return words(both(row), measure) + only;
+}
+
+/** "3.10 Gbps in, 1.20 Gbps out". A direction that nobody asked for is not there. */
+export const inAndOut = (row: Ways, measure?: Measure): string =>
+	(['in', 'out'] as const)
+		.filter((d) => row[d] !== undefined)
+		.map((d) => `${words(row[d], measure)} ${d}`)
+		.join(', ');
 
 /** What is known of in and out. Only for the order and the length of a bar: a figure says which part it is. */
-export const both = (row: { in: Value; out: Value }): number => (row.in ?? 0) + (row.out ?? 0);
+export const both = (row: Ways): number => (row.in ?? 0) + (row.out ?? 0);

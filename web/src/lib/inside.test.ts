@@ -8,6 +8,8 @@ test('an address from outside never leads to another site', () => {
 		'',
 		'https://example.com/',
 		'//example.com/',
+		'//',
+		'//[',
 		'/\\example.com',
 		'/\t/example.com',
 		'/.//example.com',

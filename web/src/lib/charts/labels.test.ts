@@ -23,6 +23,7 @@ const series = (at: number): Series => ({
 	n,
 	measure: 'bits_per_second',
 	bands,
+	dirs: ['in', 'out'],
 	total: band('total', 'Total', 50.2e6),
 	covered: flat(1),
 	peak: { at: at * 60_000, dir: 'in', value: 50.2e6 }
@@ -74,6 +75,17 @@ test('the words of a gap go where they cover no band', () => {
 test('a point is said in words, and a gap is no number', () => {
 	const s = { ...series(10), total: { ...series(10).total, in: [null, ...flat(1)] } };
 	expect(saying(s, all, null, null)).toBe('Average of the period');
+	expect(saying({ ...s, measure: 'bytes' }, all, null, null)).toBe('The whole period');
 	expect(saying(s, all, 0, null)).toBe('Thu, Jan 1, 00:00: no data in, 1 bps out');
-	expect(saying(s, all, 30, 10)).toBe('Jan 1, 00:10 to 00:30 chosen. Enter shows it.');
+	expect(saying(s, all, 30, 10)).toBe('Jan 1, 1970, 00:10 to 00:31 chosen. Enter shows it.');
+	// Three points are too few to draw: it says what Enter will show.
+	expect(saying(s, all, 12, 10)).toBe('Jan 1, 1970, 00:06 to 00:16 chosen. Enter shows it.');
+});
+
+test('the dot of the peak stands on the point that holds it', () => {
+	const late = {
+		...series(10),
+		peak: { at: 10 * 60_000 + 50_000, dir: 'in' as const, value: 50.2e6 }
+	};
+	expect(peakSpot(late, all, frame)!.x).toBe(frame.x(10));
 });

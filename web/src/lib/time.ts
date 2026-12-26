@@ -39,11 +39,11 @@ function wall(at: number): number {
 	return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
 }
 
-/** The time at which the wall shows this. An hour that the clock skips gives the time just after it. */
+/** The time at which the wall shows this. In an hour that the clock skips, 02:30 gives 03:30: as long after the change. */
 export function fromWall(shown: number): number {
-	let at = shown - (wall(shown) - shown);
-	at = shown - (wall(at) - at);
-	return at;
+	const a = shown - (wall(shown) - shown);
+	const b = shown - (wall(a) - a);
+	return wall(b) === shown ? b : Math.max(a, b);
 }
 
 /** "10:10" */
@@ -52,15 +52,37 @@ export const clock = (at: number): string =>
 /** "Dec 16" */
 export const day = (at: number): string =>
 	format('day', { month: 'short', day: 'numeric' }).format(at);
-/** "Wed, Dec 16, 10:10" */
-export const when = (at: number): string =>
-	`${format('week', { weekday: 'short' }).format(at)}, ${day(at)}, ${clock(at)}`;
+const weekday = (at: number): string => format('week', { weekday: 'short' }).format(at);
+const year = (at: number): string => format('year', { year: 'numeric' }).format(at);
+/** The day has its year when that is not this one. */
+const dated = (at: number, withYear = year(at) !== year(Date.now())): string =>
+	withYear ? `${day(at)}, ${year(at)}` : day(at);
 
-/** "Dec 15, 00:00 to Dec 16, 14:40 EST" */
-export function period(from: number, to: number, withZone = true): string {
+/** "Wed, Dec 16, 10:10", beside a period that says the year. */
+export const when = (at: number): string => `${weekday(at)}, ${day(at)}, ${clock(at)}`;
+/** "Wed, Dec 16, 10:10 EST": it stands alone, and the hour that comes twice in autumn can be told apart. */
+export const full = (at: number): string =>
+	`${weekday(at)}, ${dated(at)}, ${clock(at)} ${shortZone(at)}`;
+/** "2026-12-16T10:10:00-05:00", for a file. */
+export function stamp(at: number): string {
+	const shown = wall(at);
+	const minutes = Math.round((shown - at) / MINUTE);
+	const [h, m] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60];
+	const two = (n: number): string => String(n).padStart(2, '0');
+	return `${new Date(shown).toISOString().slice(0, 19)}${minutes < 0 ? '-' : '+'}${two(h)}:${two(m)}`;
+}
+
+/** "Dec 15, 00:00 to Dec 16, 14:40 EST". It has years when one of them is not this year, or `years` asks for them. */
+export function period(
+	from: number,
+	to: number,
+	{ zone = true, years }: { zone?: boolean; years?: boolean } = {}
+): string {
+	const now = year(Date.now());
+	const long = years ?? (year(from) !== now || year(to) !== now);
 	const same = day(from) === day(to) && to - from <= DAY;
-	const end = same ? clock(to) : `${day(to)}, ${clock(to)}`;
-	return `${day(from)}, ${clock(from)} to ${end}${withZone ? ' ' + shortZone(to) : ''}`;
+	const end = same ? clock(to) : `${dated(to, long)}, ${clock(to)}`;
+	return `${dated(from, long)}, ${clock(from)} to ${end}${zone ? ' ' + shortZone(to) : ''}`;
 }
 
 function shortZone(at: number): string {
@@ -109,7 +131,8 @@ export function ticks(from: number, to: number, most: number): Tick[] {
 	for (let shown = first; out.length <= most + 1; shown += step) {
 		const at = fromWall(shown);
 		if (at > to) break;
-		if (at < from) continue;
+		// The hour that the clock skips has the ticks of the next one.
+		if (at < from || at <= (out.at(-1)?.at ?? -Infinity)) continue;
 		const midnight = shown % DAY === 0;
 		out.push({ at, text: midnight ? day(at) : clock(at), day: midnight });
 	}

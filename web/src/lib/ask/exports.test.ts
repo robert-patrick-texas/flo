@@ -68,3 +68,29 @@ test('four messages at most, and a good one goes by itself', async () => {
 	await vi.advanceTimersByTimeAsync(9000);
 	expect(notices.list.map((n) => n.text)).toEqual(['message 5']);
 });
+
+test('one lost look does not end the wait, and a refusal does', async () => {
+	const says = (status: number) =>
+		({
+			error: { status, title: 'No.', next: 'Wait.' },
+			response: new Response(null, { status })
+		}) as never;
+	vi.spyOn(api, 'POST').mockResolvedValue(job('waiting'));
+	const look = vi
+		.spyOn(api, 'GET')
+		.mockRejectedValueOnce(new TypeError('network'))
+		.mockResolvedValueOnce(says(429))
+		.mockResolvedValueOnce(says(503))
+		.mockResolvedValueOnce(job('done'));
+	let done = exportAll(ask);
+	await vi.advanceTimersByTimeAsync(20_000);
+	await done;
+	expect(notices.list).toMatchObject([{ bad: false, link: { text: 'Download' } }]);
+	notices.list = [];
+	look.mockReset().mockResolvedValue(says(404));
+	done = exportAll(ask);
+	await vi.advanceTimersByTimeAsync(20_000);
+	await done;
+	expect(look).toHaveBeenCalledTimes(1);
+	expect(notices.list).toMatchObject([{ bad: true, text: 'No. Wait.' }]);
+});

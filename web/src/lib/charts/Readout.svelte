@@ -1,9 +1,10 @@
 <script lang="ts">
 	/** The key that is also the table: the average at rest, and one moment under the pointer. */
-	import { amount } from '../format.ts';
+	import { amount, isRate } from '../format.ts';
 	import { when } from '../time.ts';
+	import { adds, isOff } from './pick.ts';
 	import { fill, type Band, type Series } from './series.ts';
-	import { valuesOf, type Dir, type Mode } from './stack.ts';
+	import { modeOf, valuesOf, type Dir, type Mode } from './stack.ts';
 
 	interface Props {
 		series: Series;
@@ -15,7 +16,10 @@
 	let { series, at = null, mode = 'both', picked = [], onpick }: Props = $props();
 
 	const HEADS: Record<Dir, string> = { in: '↑ In', out: '↓ Out', sum: 'In and out' };
-	const dirs = $derived<Dir[]>(mode === 'both' ? ['in', 'out'] : [mode === 'total' ? 'sum' : mode]);
+	const drawn = $derived(modeOf(series, mode));
+	const dirs = $derived<Dir[]>(
+		drawn === 'both' ? ['in', 'out'] : [drawn === 'total' ? 'sum' : drawn]
+	);
 	function value(b: Band, dir: Dir): number | null {
 		if (at !== null) return valuesOf(b, dir)[at] ?? null;
 		if (dir !== 'sum') return b.mean[dir];
@@ -41,15 +45,21 @@
 
 <div class="readout" role="group" aria-label="Values" style:--rows={dirs.length}>
 	<div class="col head">
-		<span class="t">{at === null ? 'Average' : when(series.start + at * series.step)}</span>
+		<span class="t">
+			{at !== null
+				? when(series.start + at * series.step)
+				: isRate(series.measure)
+					? 'Average'
+					: 'Whole period'}
+		</span>
 		{#each dirs as d (d)}<span>{HEADS[d]}</span>{/each}
 	</div>
 	{#each series.bands as b (b.key)}
 		{#if can(b)}
 			<button
-				class={['col', { off: picked.length > 0 && !picked.includes(b.key) }]}
+				class={['col', { off: isOff(picked, b.key) }]}
 				aria-pressed={picked.includes(b.key)}
-				onclick={(e) => onpick?.(b.key, b.name, e.shiftKey || e.ctrlKey || e.metaKey)}
+				onclick={(e) => onpick?.(b.key, b.name, adds(e))}
 			>
 				{@render cells(b)}
 			</button>

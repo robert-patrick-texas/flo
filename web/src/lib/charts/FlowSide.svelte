@@ -2,7 +2,8 @@
 	/** One direction of the time chart: its grid, gaps, bands and names. */
 	import { axis } from '../format.ts';
 	import { gapSpot, namesOf } from './labels.ts';
-	import { fill, type Band, type Series } from './series.ts';
+	import { isOff } from './pick.ts';
+	import { fill, ink, type Band, type Series } from './series.ts';
 	import { area, lines, stretches, yOf, type Box, type Side } from './stack.ts';
 
 	interface Props {
@@ -91,7 +92,7 @@
 		<g transform={slide ? `translate(${slide.toFixed(2)})` : undefined}>
 			{#each bands as b, k (b.key)}
 				<path
-					class={['band', { off: picked.length > 0 && !picked.includes(b.key) }]}
+					class={['band', { off: isOff(picked, b.key) }]}
 					style:fill={fill(b.slot, side.dir)}
 					data-key={b.key}
 					d={area(side.edges[k] ?? { lo: [], hi: [] }, side.runs, x, (v) => yOf(side, v))}
@@ -102,12 +103,12 @@
 	<line class="zero" x1={x0} x2={x1} y1={side.zero} y2={side.zero} />
 	{#each names as p (p.key)}
 		<text
-			class={['name', { off: picked.length > 0 && !picked.includes(p.key) }]}
+			class={['name', { off: isOff(picked, p.key) }]}
 			x={p.x}
 			y={p.y}
 			dy=".35em"
 			text-anchor="middle"
-			style:fill="var(--app-{p.slot}-on)"
+			style:fill={ink(p.slot)}
 			style:font-size="{p.px}px"
 		>
 			{p.word}

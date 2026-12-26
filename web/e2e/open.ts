@@ -37,6 +37,8 @@ export async function open(
 	path: string,
 	{ scene, theme, width }: Scene = {}
 ): Promise<void> {
+	// The day of the mock API. A page says the year of a time only when it is not this one.
+	await page.clock.setSystemTime('2026-12-26T15:00:40Z');
 	if (width) await page.setViewportSize({ width, height: 900 });
 	if (scene)
 		await page

@@ -4,7 +4,7 @@
 	import type { Series } from './series.ts';
 	import { sides, stretches, yOf, area } from './stack.ts';
 	import type { Part } from '../state/terms.ts';
-	import { LEAST } from '../state/window.ts';
+	import { clamp, LEAST } from '../state/window.ts';
 
 	interface Props {
 		series: Series;
@@ -32,7 +32,6 @@
 	});
 	$effect(() => () => clearTimeout(timer));
 
-	const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 	const start = $derived(series.start);
 	const least = $derived(Math.min(end - start, Math.max(LEAST, series.step)));
 	/** A bookmark can hold a part that a period such as "today" has left behind: it stands at the edge. */

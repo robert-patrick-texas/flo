@@ -1,16 +1,17 @@
 <script lang="ts">
 	/** A ranking. The length of the whole bar is the figure beside it: solid is inbound, striped is outbound. */
-	import { amount, both, words, type Measure, type Value } from '../format.ts';
+	import { amount, both, inAndOut, type Measure, type Value } from '../format.ts';
 	import Open from './Open.svelte';
-	import { fill, type Ranked } from './series.ts';
+	import { adds, isOff } from './pick.ts';
+	import { colorOf, type Ranked } from './series.ts';
 	import SmallLine from './SmallLine.svelte';
 
 	interface Props {
 		rows: readonly Ranked[];
 		measure?: Measure;
 		picked?: readonly string[];
-		/** What the ranking cut off: "82 more, 8.27 Gbps". */
-		rest?: string;
+		/** What the ranking cut off: restWords(answer). */
+		rest?: string | undefined;
 		/** Bars without a direction, such as a number of hosts. */
 		single?: boolean;
 		size?: number;
@@ -32,16 +33,17 @@
 	/** One direction is known and the other is not: the figure says which one it is. */
 	const only = (r: Ranked): string =>
 		r.in === null ? (r.out == null ? '' : 'out only') : r.out === null ? 'in only' : '';
-	const color = (r: Ranked): string => (r.slot === undefined ? 'var(--flow-in)' : fill(r.slot));
+	/** One host can stand on both sides, so the two figures stay apart. */
+	const apart = (r: Ranked): boolean => measure === 'hosts' && r.in != null && r.out != null;
 	const wide = $derived((v: Value) => `${((v ?? 0) / top) * 100}%`);
 </script>
 
 {#snippet inside(r: Ranked)}
 	<span class="name">
-		{#if r.slot !== undefined}<i class="dot" style:background={color(r)}
+		{#if r.slot !== undefined}<i class="dot" style:background={colorOf(r)}
 			></i>{/if}{r.name}{#if r.detail}&nbsp;<small>{r.detail}</small>{/if}
 	</span>
-	<span class="bars" style:--c={color(r)}>
+	<span class="bars" style:--c={colorOf(r)}>
 		<i style:width={wide(r.in)}></i>{#if !single && r.out != null}<i
 				class="stripe"
 				style:width={wide(r.out)}
@@ -49,8 +51,11 @@
 	</span>
 	{#if r.trend}<span class="trend"><SmallLine values={r.trend} /></span>{/if}
 	<span class="figure">
-		{#if r.in == null && r.out == null}<small class="none">no data</small>{:else}{const a =
-				$derived(amount(both(r), measure))}{a.n}{#if a.u !== ''}<small>
+		{#if r.in == null && r.out == null}<small class="none">
+				no data
+			</small>{:else if apart(r)}{inAndOut(r, measure)}{:else}{const a = $derived(
+				amount(both(r), measure)
+			)}{a.n}{#if a.u !== ''}<small>
 					&nbsp;{a.u}
 				</small>{/if}{#if only(r)}<small>&nbsp;{only(r)}</small>{/if}{/if}
 	</span>
@@ -61,10 +66,10 @@
 		<li>
 			{#if onpick}
 				<button
-					class={['row', { off: picked.length > 0 && !picked.includes(r.id) }]}
+					class={['row', { off: isOff(picked, r.id) }]}
 					aria-pressed={picked.includes(r.id)}
-					title={single ? undefined : `${words(r.in, measure)} in, ${words(r.out, measure)} out`}
-					onclick={(e) => onpick(r.id, r.name, e.shiftKey || e.ctrlKey || e.metaKey)}
+					title={single ? undefined : inAndOut(r, measure)}
+					onclick={(e) => onpick(r.id, r.name, adds(e))}
 				>
 					{@render inside(r)}
 				</button>

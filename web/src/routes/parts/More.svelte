@@ -13,7 +13,7 @@
 	import Check from '#lib/forms/Check.svelte';
 	import Dialog from '#lib/forms/Dialog.svelte';
 	import Field from '#lib/forms/Field.svelte';
-	import { whole } from '#lib/format.ts';
+	import { both, whole } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { linkOf } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -59,7 +59,7 @@
 		hubs.data?.rows.map((r) => ({
 			from: r.key[0]?.id ?? '',
 			to: r.key[1]?.id ?? '',
-			value: (r.in ?? 0) + (r.out ?? 0)
+			value: both(r)
 		})) ?? []
 	);
 	const kindsAsked = $derived(chart({ kind: 'ranking', group_by: ['far.site_kind'], limit: 4 }));
@@ -174,7 +174,7 @@
 				caption="Average rate by hour and weekday"
 				rows={heads(g.rows)}
 				cols={heads(g.cols)}
-				value={g.value.map((row, i) => row.map((v, k) => (i === 1 && k === 3 ? null : v)))}
+				value={g.value}
 			/>
 		{/snippet}
 	</Panel>
@@ -200,7 +200,7 @@
 		/>
 	{/snippet}
 </Panel>
-<Panel title="Circuits" span={12} ask={places} table={() => ({ columns: [], rows: [] })}>
+<Panel title="Circuits" span={12} ask={places}>
 	<Circuit
 		name="s14-wan-r01 Te0/0/0"
 		href="/interfaces/501"
@@ -226,7 +226,7 @@
 	/>
 </Panel>
 {#if sites && places.data}
-	<Panel title="A list" span={12} ask={places} table={() => ({ columns: [], rows: [] })}>
+	<Panel title="A list" span={12} ask={places}>
 		{#snippet tools()}<button class="control" onclick={() => (form = true)}>
 				Add a site
 			</button>{/snippet}

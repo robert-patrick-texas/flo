@@ -1,5 +1,7 @@
 /** The places of the words on the time chart: names in their bands, the peak, and what is missing. No two of them touch. */
-import { words } from '../format.ts';
+import { isRate, words } from '../format.ts';
+import type { Part } from '../state/terms.ts';
+import { roomy } from '../state/window.ts';
 import { clock, DAY, day, period, when } from '../time.ts';
 import { PLAIN, type Band, type Series } from './series.ts';
 import { meet, place, valuesOf, yOf, type Box, type Side } from './stack.ts';
@@ -68,8 +70,9 @@ export function peakSpot(series: Series, all: readonly Side[], f: Frame): Peak |
 	const p = series.peak;
 	const side = p && all.find((s) => s.dir === p.dir);
 	if (!p || !side) return null;
-	const i = Math.round((p.at - series.start) / series.step);
-	// The drawn height, so that the dot sits on the edge also where the API read finer steps than it sent.
+	// The point that holds this moment. The API may read finer steps than it sent.
+	const i = Math.floor((p.at - series.start) / series.step);
+	// The drawn height, so that the dot sits on the edge.
 	const drawn = side.edges.at(-1)?.hi[i];
 	if (
 		i < 0 ||
@@ -130,6 +133,15 @@ export function gapSpot(side: Side, text: string, f: Frame, keep: Box | null): G
 	return best;
 }
 
+/** The period from one point to another, with both: long enough to draw, and inside the chart. */
+export function chosen(series: Series, a: number, b: number): Part {
+	const time = (i: number): number => series.start + i * series.step;
+	return roomy(
+		{ from: time(Math.min(a, b)), to: time(Math.max(a, b) + 1) },
+		{ from: series.start, to: time(series.n) }
+	);
+}
+
 /** What a screen reader says at a point, or about the period that is being chosen. */
 export function saying(
 	series: Series,
@@ -137,13 +149,14 @@ export function saying(
 	at: number | null,
 	from: number | null
 ): string {
-	if (at === null) return 'Average of the period';
-	const time = (i: number): number => series.start + i * series.step;
-	if (from !== null && from !== at)
-		return `${period(time(Math.min(from, at)), time(Math.max(from, at)), false)} chosen. Enter shows it.`;
+	if (at === null) return isRate(series.measure) ? 'Average of the period' : 'The whole period';
+	if (from !== null && from !== at) {
+		const part = chosen(series, from, at);
+		return `${period(part.from, part.to, { zone: false })} chosen. Enter shows it.`;
+	}
 	const values = all.map((s) => {
 		const v = valuesOf(series.total, s.dir)[at];
 		return words(v, series.measure) + (s.dir === 'sum' ? '' : ` ${s.dir}`);
 	});
-	return `${when(time(at))}: ${values.join(', ')}`;
+	return `${when(series.start + at * series.step)}: ${values.join(', ')}`;
 }

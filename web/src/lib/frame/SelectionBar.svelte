@@ -5,8 +5,9 @@
 	import TimeSlider from '../charts/TimeSlider.svelte';
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import type { Direction } from '../state/terms.ts';
-	import { canLater, type Windows } from '../state/window.ts';
+	import { STARTED } from '../state/names.svelte.ts';
+	import { MOST_TERMS, sameTime, type Direction } from '../state/terms.ts';
+	import { canIn, canLater, type Windows } from '../state/window.ts';
 	import { length, period, points } from '../time.ts';
 	import Icon from './Icon.svelte';
 	import PeriodPicker from './PeriodPicker.svelte';
@@ -22,12 +23,7 @@
 		['out', 'Outbound'],
 		['total', 'Total']
 	];
-	const STARTED: readonly [string, string][] = [
-		['', 'Started by anyone'],
-		['near', 'Started here'],
-		['far', 'Started at the other end'],
-		['unknown', 'Not known who started']
-	];
+	const starters = [['', 'Started by anyone'], ...Object.entries(STARTED)] as [string, string][];
 	let open = $state(false);
 
 	/** The slider always shows both directions of the whole period, whatever part and direction the page shows. */
@@ -35,7 +31,16 @@
 		chart({ kind: 'series', time: focus.view.whole, direction: 'both' })
 	);
 	const part = useAnswer(() => chart({ kind: 'series', direction: 'both' }));
-	const info = $derived(part.data?.info);
+	/** While another period loads, the old answers are about times that nobody asks for any more. */
+	const info = $derived(
+		part.data && sameTime(part.data.asked.time, focus.time) ? part.data.info : undefined
+	);
+	/** The exact times on show, from the answer or from the choice itself. */
+	const times = $derived.by(() => {
+		const { from, to } = info ?? focus.time;
+		return from && to ? { from, to } : null;
+	});
+	const known = $derived(whole.data && sameTime(whole.data.asked.time, focus.view.whole));
 	const series = $derived(whole.data ? seriesOf(whole.data) : null);
 	const windows = $derived<Windows | null>(
 		whole.data
@@ -48,10 +53,10 @@
 				}
 			: null
 	);
-	const now = $derived(focus.view.part ?? windows?.whole ?? null);
+	const now = $derived(focus.view.part ?? (known ? windows?.whole : null) ?? null);
 	const started = $derived(focus.picked('initiator')[0] ?? '');
 	const move = (by: 'earlier' | 'later' | 'in' | 'out') => (): void => {
-		if (now && windows) focus.moved(by, now, windows);
+		if (now && windows && known) focus.moved(by, now, windows);
 	};
 	/** The age grows while the page is open. The clock of the browser only measures how long that is. */
 	let clock = $state(Date.now());
@@ -85,6 +90,13 @@
 			<button class="quiet" onclick={() => focus.forget()}>Go on without it</button>
 		</p>
 	{/if}
+	{#if focus.view.cut}
+		<p class="lost" role="alert">
+			<span aria-hidden="true">●</span> This address has more than {MOST_TERMS} terms. Only the first
+			{MOST_TERMS}
+			count.
+		</p>
+	{/if}
 	<div class="row two">
 		<div class="seg" role="group" aria-label="Direction">
 			{#each DIRECTIONS as [id, name] (id)}
@@ -94,9 +106,9 @@
 			{/each}
 		</div>
 		<div class="started">
-			<Pop kind="menu" text={STARTED.find(([id]) => id === started)?.[1] ?? 'Started by anyone'}>
+			<Pop kind="menu" text={starters.find(([id]) => id === started)?.[1] ?? 'Started by anyone'}>
 				{#snippet children(close)}
-					{#each STARTED as [id, name] (id)}
+					{#each starters as [id, name] (id)}
 						<button
 							class="item"
 							aria-pressed={id === started}
@@ -116,7 +128,7 @@
 			<button disabled={!now} onclick={move('out')}>
 				<span aria-hidden="true">−</span><span class="sr-only">Zoom out</span>
 			</button>
-			<button disabled={!now} onclick={move('in')}>
+			<button disabled={!now || !canIn(now)} onclick={move('in')}>
 				<span aria-hidden="true">+</span><span class="sr-only">Zoom in</span>
 			</button>
 			<button disabled={!now || !windows || !canLater(now, windows)} onclick={move('later')}>
@@ -124,7 +136,7 @@
 			</button>
 		</div>
 		<span class="time">{now ? period(now.from, now.to) : ''}</span>
-		<p class="note">
+		<p class={['note', { old: part.isPlaceholderData }]}>
 			{#if info}
 				<span>{points(info.step ?? 60)}</span>
 				<span>{length(age)} old</span>
@@ -132,16 +144,16 @@
 			{:else if part.error}<span>The age and the coverage are not known</span>{/if}
 		</p>
 		<div class="share">
-			<ShareButton exact={info ? { from: info.from, to: info.to } : null} />
+			<ShareButton exact={times} />
 		</div>
 	</div>
-	{#if series && windows && now}
+	{#if series && windows}
 		<TimeSlider
 			{series}
 			end={windows.whole.to}
-			part={now}
+			part={now ?? windows.whole}
 			onmove={(p) =>
-				focus.zoom(p.from <= windows.whole.from && p.to >= windows.whole.to ? null : p)}
+				known && focus.zoom(p.from <= windows.whole.from && p.to >= windows.whole.to ? null : p)}
 		/>
 	{:else}<div class="wait"></div>{/if}
 </section>
@@ -177,6 +189,7 @@
 		padding: 0;
 	}
 	.time {
+		min-height: 20px;
 		margin-left: 4px;
 		font-size: 13px;
 		font-weight: 600;
@@ -186,10 +199,14 @@
 	.note {
 		display: flex;
 		gap: 14px;
+		min-height: 20px;
 		margin: 0 4px 0 auto;
 		color: var(--ink-muted);
 		font-size: 12.5px;
 		white-space: nowrap;
+	}
+	.note.old {
+		opacity: 0.55;
 	}
 	.note a {
 		color: var(--ink-secondary);

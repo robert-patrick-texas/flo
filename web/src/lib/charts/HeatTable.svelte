@@ -2,6 +2,8 @@
 	/** A heatmap that is a real table. 1 to 5 mark the highest cells. A dot is nothing, and a hatch is no data. */
 	import { amount, words, type Measure } from '../format.ts';
 	import { heatOf } from './heat.ts';
+	import { isOff } from './pick.ts';
+	import { REST } from './series.ts';
 
 	interface Head {
 		id: string;
@@ -35,7 +37,9 @@
 		onpick
 	}: Props = $props();
 	const heat = $derived(heatOf(value, dense));
-	const dim = $derived((id: string) => picked.length > 0 && !picked.includes(id));
+	const dim = $derived((id: string) => isOff(picked, id));
+	/** What a cut left over is no value to narrow to. */
+	const can = $derived((r: Head, c: Head) => onpick && r.id !== REST && c.id !== REST);
 </script>
 
 {#snippet inside(v: number, place: number)}
@@ -77,13 +81,13 @@
 							{:else}
 								{const step = $derived(heat.step(v))}
 								<svelte:element
-									this={onpick ? 'button' : 'span'}
-									role={onpick ? undefined : 'none'}
+									this={can(r, c) ? 'button' : 'span'}
+									role={can(r, c) ? undefined : 'none'}
 									class="cell"
 									title="{r.name}, {c.name}: {words(v, measure)}"
 									style:background="var(--heat-{step})"
 									style:color="var(--heat-{step}-on)"
-									onclick={onpick ? () => onpick(r.id, c.id) : undefined}
+									onclick={can(r, c) ? () => onpick?.(r.id, c.id) : undefined}
 								>
 									{@render inside(v, heat.rank(i, k))}{#if dense}<span class="sr-only">
 											{words(v, measure)}

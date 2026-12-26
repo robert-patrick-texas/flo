@@ -4,7 +4,7 @@
 	 * arrows follow the streams of a name, and Enter narrows to it or to the stream.
 	 */
 	import { amount, words, type Measure } from '../format.ts';
-	import { fill } from './series.ts';
+	import { fill, REST } from './series.ts';
 	import { layout, type Flows, type Link, type Node } from './sankey.ts';
 
 	interface Props {
@@ -58,6 +58,11 @@
 			? `${nameOf(stream.from)} to ${nameOf(stream.to)}: ${words(stream.value, measure)}. Enter narrows to it.`
 			: ''
 	);
+	/** What a cut left over is no value to narrow to: a stream of it narrows to its other end. */
+	const real = (ids: string[]): string[] => ids.filter((id) => !id.endsWith(`:${REST}`));
+	function pick(...ids: string[]): void {
+		if (real(ids).length > 0) onpick?.(real(ids));
+	}
 	function key(e: KeyboardEvent, n: Node): void {
 		const own = drawn.links
 			.filter((l) => l.from === n.id || l.to === n.id)
@@ -68,7 +73,7 @@
 			stream =
 				own[at < 0 ? (by > 0 ? 0 : own.length - 1) : (at + by + own.length) % own.length] ?? null;
 		} else if (e.key === 'Enter' || e.key === ' ')
-			onpick?.(stream ? [stream.from, stream.to] : [n.id]);
+			pick(...(stream ? [stream.from, stream.to] : [n.id]));
 		else if (e.key === 'Escape' && stream) stream = null;
 		else return;
 		e.preventDefault();
@@ -95,7 +100,7 @@
 				class={['link', { dim: !lit(l), on: stream !== null && lit(l), can: onpick }]}
 				d={l.d}
 				style:fill={fill(l.slot)}
-				onclick={() => onpick?.([l.from, l.to])}
+				onclick={() => pick(l.from, l.to)}
 			>
 				<title>{nameOf(l.from)} to {nameOf(l.to)}: {words(l.value, measure)}</title>
 			</path>
@@ -104,15 +109,16 @@
 			{const a = $derived(amount(n.value, measure))}
 			{const middle = $derived(n.y + n.h / 2)}
 			<g
-				class={['node', { can: onpick }]}
+				class={['node', { can: onpick && n.key !== REST }]}
 				role="button"
 				tabindex="0"
 				aria-pressed={picked.includes(n.id)}
+				aria-disabled={n.key === REST ? true : undefined}
 				onpointerenter={() => (over = n.id)}
 				onpointerleave={() => (over = null)}
 				onfocus={() => (over = n.id)}
 				onblur={() => ((over = null), (stream = null))}
-				onclick={() => onpick?.([n.id])}
+				onclick={() => pick(n.id)}
 				onkeydown={(e) => key(e, n)}
 			>
 				<rect

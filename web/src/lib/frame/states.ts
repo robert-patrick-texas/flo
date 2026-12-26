@@ -76,10 +76,10 @@ export function unsure(
 		['the period before', before]
 	].flatMap(([name, info]) => {
 		const c = (info as Schema['Info'] | undefined)?.coverage;
-		if (!c || c.status === 'complete') return [];
-		if (c.status === 'none') return [`${name as string} has no data`];
+		if (c?.status === 'complete') return [];
+		if (c?.status === 'none') return [`${name as string} has no data`];
 		return [
-			c.share == null
+			c?.share == null
 				? `the coverage of ${name as string} is not known`
 				: `${name as string} is ${covered(c.share)}`
 		];
@@ -100,6 +100,6 @@ export const selected = (terms: readonly Term[] | undefined): string =>
 export const captionOf = (question: Schema['Query'], info: Schema['Info']): string =>
 	[
 		selected(question.selection),
-		period(Date.parse(info.from), Date.parse(info.to)),
+		period(Date.parse(info.from), Date.parse(info.to), { years: true }),
 		info.coverage.status === 'none' ? 'No data' : covered(info.coverage.share)
 	].join('  ·  ');

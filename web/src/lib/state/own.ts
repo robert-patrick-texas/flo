@@ -2,6 +2,7 @@
 import type { Choice } from './terms.ts';
 
 const PLACE = 'flo.own';
+const WHOSE = 'flo.own.of';
 const MOST = 200;
 type Kept = [string, Choice[]][];
 
@@ -31,4 +32,18 @@ export const find = (key: string, store: Storage = sessionStorage): Choice[] | n
 	all(store).find(([k]) => k === key)?.[1] ?? null;
 
 /** After signing out nothing of it stays. */
-export const forget = (store: Storage = sessionStorage): void => store.removeItem(PLACE);
+export function forget(store: Storage = sessionStorage): void {
+	store.removeItem(PLACE);
+	store.removeItem(WHOSE);
+}
+
+/**
+ * A session can end by itself. The same person then finds the selection again, and another one does not. Gives whether it is
+ * another one.
+ */
+export function belongTo(who: string, store: Storage = sessionStorage): boolean {
+	if (store.getItem(WHOSE) === who) return false;
+	forget(store);
+	store.setItem(WHOSE, who);
+	return true;
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Shares of a whole: one square is 1%. Tone and pattern tell the kinds apart, never the color of an application. */
 	import { words, type Measure } from '../format.ts';
+	import { isOff } from './pick.ts';
 	import { squares } from './squares.ts';
 
 	interface Part {
@@ -18,7 +19,7 @@
 	let { parts, measure = 'bits_per_second', picked = [], onpick }: Props = $props();
 	const count = $derived(squares(parts.map((p) => p.value)));
 	const cells = $derived((count ?? []).flatMap((n, k) => new Array<number>(n).fill(k)));
-	const dim = $derived((k: number) => picked.length > 0 && !picked.includes(parts[k]?.id ?? ''));
+	const dim = $derived((k: number) => isOff(picked, parts[k]?.id ?? ''));
 </script>
 
 <div class="waffle">

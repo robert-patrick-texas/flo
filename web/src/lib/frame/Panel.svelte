@@ -28,8 +28,8 @@
 		ask: Asked<T>;
 		children: Snippet<[T]>;
 		tools?: Snippet;
-		/** The numbers behind the chart. Every chart has them. */
-		table: (data: T) => Numbers;
+		/** The numbers behind the chart. Every chart has them. A list or a form has none, and no button for them. */
+		table?: (data: T) => Numbers;
 		/** What the chart asked: for "all rows", and for the entries of other parts of flo. */
 		question?: Schema['Query'];
 		/** Whether nothing matched. */
@@ -65,6 +65,9 @@
 	const go = (by: 1 | -1) => (): void => {
 		step = steps?.[at + by] ?? step;
 	};
+	const facts = $derived(
+		ask.data as { info?: Schema['Info']; asked?: Schema['Query'] } | undefined
+	);
 	const blank = $derived(ask.data !== undefined && (empty?.(ask.data) ?? false));
 </script>
 
@@ -89,33 +92,36 @@
 					</button>
 				{/each}
 			{/if}
-			<button
-				class="icon-button"
-				aria-pressed={asTable}
-				title="Table"
-				onclick={() => (asTable = !asTable)}
-			>
-				<Icon name="table" size={16} /><span class="sr-only">Table: {title}</span>
-			</button>
+			{#if table}
+				<button
+					class="icon-button"
+					aria-pressed={asTable}
+					title="Table"
+					onclick={() => (asTable = !asTable)}
+				>
+					<Icon name="table" size={16} /><span class="sr-only">Table: {title}</span>
+				</button>
+			{/if}
 			<PanelMenu
 				{title}
 				{question}
+				asked={question && (facts?.asked ?? question)}
 				{full}
 				node={body}
-				info={(ask.data as { info?: Schema['Info'] } | undefined)?.info}
-				numbers={() => (ask.data === undefined ? null : table(ask.data))}
+				info={facts?.info}
+				numbers={table && (() => (ask.data === undefined ? null : table(ask.data)))}
 			/>
 		</div>
 	</header>
 	{#if ask.error}
 		<Said trouble={troubleOf(ask.error)} {height} again={() => void ask.refetch()} />
-	{:else if ask.data === undefined}
+	{:else if ask.data === undefined || (blank && ask.isPlaceholderData)}
 		<Waiting {height} reading={recordsOf(question?.time)} />
 	{:else if blank}
-		<Said nothing={nothing(focus.terms)} {height} />
+		<Said nothing={nothing(facts?.asked?.selection ?? focus.terms)} {height} />
 	{:else}
 		<div class={['body', { old: ask.isPlaceholderData }]}>
-			{#if asTable}<NumbersTable
+			{#if asTable && table}<NumbersTable
 					numbers={table(ask.data)}
 					caption={title}
 				/>{:else}{@render children(ask.data)}{/if}

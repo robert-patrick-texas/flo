@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { load } from './circuit.ts';
+import { heatOf } from './heat.ts';
 import { between } from './motion.svelte.ts';
 import { squares } from './squares.ts';
 
@@ -19,4 +20,10 @@ test('a circuit is judged by the number on the page', () => {
 test('a point without data is gone at once, and never moves through zero', () => {
 	expect(between([10, 10, null], [20, null, 5])(0.5)).toEqual([15, null, 5]);
 	expect(between([1], [1, 2])(0.5)).toEqual([1, 2]);
+});
+
+test('a heatmap without one known cell has no highest', () => {
+	expect(heatOf([[null, null]], true).high).toBeNull();
+	expect(heatOf([[null, 0]], true).high).toBe(0);
+	expect(heatOf([[null, 5]], true).high).toBe(5);
 });

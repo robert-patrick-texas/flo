@@ -27,9 +27,9 @@ const FLOW = {
 	federal: '#2a4fb3 #7590cc',
 	military: '#4d5b26 #87935c',
 	lightcb: '#0f4f94 #6b94c4',
-	dark: '#93b7e6 #5479a5',
-	energy: '#74c9f7 #3a7ea6',
-	texas: '#a3bdee #5b78ad',
+	dark: '#93b7e6 #597eaa',
+	energy: '#74c9f7 #3e82aa',
+	texas: '#a3bdee #5f7cb1',
 	darkcb: '#a8c6f2 #5580ba'
 };
 /** The themes that share a set of colors. */
@@ -65,7 +65,7 @@ const colors = (set) =>
 	].join('\n');
 function flow(theme) {
 	const [a, b] = FLOW[theme].split(' ');
-	return `--flow-in: ${a};\n--flow-out: ${b};`;
+	return `${pair('flow-in', a)}\n${pair('flow-out', b)}`;
 }
 const indent = (text, by) => text.replace(/^/gm, by);
 
@@ -96,7 +96,7 @@ export function faint(themes) {
 			const shapes = [...apps(set).map(([, hex]) => hex), ...FLOW[theme].split(' ')];
 			for (const hex of shapes)
 				if (contrast(hex, surface) < 3) out.push(`${theme}: ${hex} on ${surface}`);
-			for (const hex of [...apps(set).map(([, h]) => h), ...heats(set)])
+			for (const hex of [...shapes, ...heats(set)])
 				if (contrast(hex, on(hex)) < 4.5) out.push(`${theme}: words on ${hex}`);
 		}
 	return out;

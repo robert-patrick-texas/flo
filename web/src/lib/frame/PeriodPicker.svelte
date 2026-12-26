@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** The whole period: a usual one that follows the clock, or two exact times in the zone of flo. */
 	import { focus } from '../state/focus.svelte.ts';
-	import { exact, type Part, type TimeRange } from '../state/terms.ts';
+	import { exact, sameTime, type Part } from '../state/terms.ts';
 	import { fromInput, toInput, zoneName } from '../time.ts';
 	import { PERIODS, periodName } from './periods.ts';
 	import Pop from './Pop.svelte';
@@ -12,13 +12,16 @@
 	let to = $state('');
 	let bad = $state('');
 	let open = $state(false);
+	/** Once for each opening: new data moves `now`, and must not take away what a person types. */
+	let filled = false;
 	$effect(() => {
-		if (!open || !now) return;
+		if (!open) filled = false;
+		if (!open || filled || !now) return;
+		filled = true;
 		from = toInput(now.from);
 		to = toInput(now.to);
 		bad = '';
 	});
-	const same = (a: TimeRange, b: TimeRange): boolean => a.last === b.last && a.preset === b.preset;
 	const text = $derived(periodName(focus.view.whole));
 
 	function show(close: () => void): void {
@@ -37,7 +40,7 @@
 		{#each PERIODS as p (p.name)}
 			<button
 				class="item"
-				aria-pressed={same(p.time, focus.view.whole)}
+				aria-pressed={sameTime(p.time, focus.view.whole)}
 				onclick={() => (focus.setWhole(p.time), close())}
 			>
 				{p.name}

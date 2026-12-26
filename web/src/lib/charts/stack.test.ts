@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Band, Values } from './series.ts';
-import { area, edges, lines, meet, place, runs, sides, yOf } from './stack.ts';
+import { area, edges, lines, meet, modeOf, place, runs, sides, yOf } from './stack.ts';
 
 const band = (key: string, up: Values, down: Values): Band => ({
 	key,
@@ -94,4 +94,12 @@ test('both halves of a mirrored chart have one unit, and two charts have their o
 	const large = [band('a', [1.6e9, 1.6e9], [6e8, 6e8])];
 	expect(sides(large, 2, 'both', false, 0, 100, 5).map((s) => s.most)).toEqual([1.6e9, 1.6e9]);
 	expect(sides(large, 2, 'both', true, 0, 100, 5).map((s) => s.most)).toEqual([1.6e9, 6e8]);
+});
+
+test('a chart draws only what its answer holds, and never adds up different hosts', () => {
+	const both = { dirs: ['in', 'out'], measure: 'bytes' } as const;
+	expect(modeOf(both, 'both')).toBe('both');
+	expect(modeOf(both, 'total')).toBe('total');
+	expect(modeOf({ ...both, dirs: ['in'] }, 'both')).toBe('in');
+	expect(modeOf({ ...both, measure: 'hosts' }, 'total')).toBe('both');
 });

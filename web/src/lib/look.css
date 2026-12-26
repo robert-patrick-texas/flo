@@ -65,9 +65,6 @@ textarea {
 	position: absolute;
 	clip-path: inset(50%);
 }
-.num {
-	font-variant-numeric: tabular-nums;
-}
 
 /* The page */
 main {
@@ -120,33 +117,6 @@ h1 mark {
 	gap: 16px 48px;
 	align-items: end;
 	margin-bottom: 20px;
-}
-.views {
-	display: flex;
-	gap: 4px;
-	margin: 0 0 16px;
-	border-bottom: 1px solid var(--border);
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-.views a {
-	padding: 7px 12px 9px;
-	color: var(--ink-secondary);
-	text-decoration: none;
-	border-bottom: 2px solid transparent;
-	margin-bottom: -1px;
-	white-space: nowrap;
-}
-.views a:first-child {
-	margin-left: -12px;
-}
-.views a:hover {
-	color: var(--ink);
-}
-.views a[aria-current] {
-	color: var(--ink);
-	font-weight: 600;
-	border-color: var(--ink);
 }
 
 /* In is solid. Out is striped, and the stripes lean right. Missing data is gray, and leans left. */
@@ -291,12 +261,6 @@ h1 mark {
 	.grid,
 	.stack {
 		gap: 12px;
-	}
-	.views a:first-child {
-		margin-left: -6px;
-	}
-	.views a {
-		padding-inline: 9px;
 	}
 }
 /* With the high contrast of the system, bars and cells keep their colors: they are the data. */

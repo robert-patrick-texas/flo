@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest';
-import { isAbout, read, readTime, USUAL, write, type Choice, type View } from './terms.ts';
+import {
+	isAbout,
+	read,
+	readTime,
+	sameTime,
+	USUAL,
+	write,
+	type Choice,
+	type View
+} from './terms.ts';
 
 const none = (): null => null;
 const usual: View = { choices: [], direction: 'both', whole: USUAL, part: null };
@@ -55,7 +64,8 @@ test('what does not fit is left out', () => {
 
 test('an address has 50 terms at most', () => {
 	const many = new URLSearchParams(Array.from({ length: 80 }, (_, i) => ['is', `app:${i}`]));
-	expect(read(many, none).choices).toHaveLength(50);
+	expect(read(many, none)).toMatchObject({ choices: { length: 50 }, cut: true });
+	expect(read(new URLSearchParams('is=app:1'), none).cut).toBeUndefined();
 });
 
 test('a term is about the end that a chart shows', () => {
@@ -66,4 +76,20 @@ test('a term is about the end that a chart shows', () => {
 	expect(isAbout(term('group'), 'group')).toBe(true);
 	expect(isAbout(term('group'), 'near.group')).toBe(false);
 	expect(isAbout(term('app'), 'site')).toBe(false);
+});
+
+test('the same term twice is one term, and so is the same value', () => {
+	const twice = read(new URLSearchParams('is=site:101&is=site:101,101&is=site:102'), none);
+	expect(twice.choices.map((c) => c.term.values)).toEqual([['101'], ['102']]);
+	const term = { field: 'site', values: ['101'] };
+	const choices = [{ term }, { term: { ...term, op: 'is' as const } }];
+	expect(write({ ...usual, choices }, keep).getAll('is')).toEqual(['site:101']);
+});
+
+test('the same period, however it is written', () => {
+	expect(sameTime({ last: '1h' }, { last: '1h' })).toBe(true);
+	expect(sameTime({ last: '1h' }, { last: '7d' })).toBe(false);
+	const exact = { from: '2026-12-26T14:00:00Z', to: '2026-12-26T15:00:00Z' };
+	expect(sameTime(exact, { ...exact, from: '2026-12-26T14:00:00.000Z' })).toBe(true);
+	expect(sameTime(exact, { last: '1h' })).toBe(false);
 });

@@ -1,19 +1,25 @@
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
 	clock,
 	day,
 	fromInput,
+	full,
 	length,
 	period,
 	points,
 	setZone,
+	stamp,
 	ticks,
 	toInput,
 	when
 } from './time.ts';
 
 const at = (text: string): number => Date.parse(text);
-beforeEach(() => setZone('America/New_York'));
+beforeEach(() => {
+	vi.useFakeTimers({ now: at('2026-12-26T15:00:00Z') });
+	setZone('America/New_York');
+});
+afterEach(() => void vi.useRealTimers());
 
 test('times are in the zone of flo', () => {
 	expect(clock(at('2026-12-16T19:40:00Z'))).toBe('14:40');
@@ -66,4 +72,44 @@ test('lengths', () => {
 	expect(length(14 * 86_400)).toBe('14 days');
 	expect(points(600)).toBe('10-minute points');
 	expect(points(3600)).toBe('1-hour points');
+});
+
+test('the hour that the clock skips has no tick of its own, and no tick stands twice', () => {
+	const from = at('2027-03-14T05:00:00Z');
+	const six = ticks(from, at('2027-03-14T11:00:00Z'), 12);
+	expect(six.map((x) => x.text)).toEqual(
+		'Mar 14,00:30,01:00,01:30,03:00,03:30,04:00,04:30,05:00,05:30,06:00,06:30,07:00'.split(',')
+	);
+	setZone('Europe/Berlin');
+	for (const hours of [1, 3, 6, 12, 24]) {
+		const start = at('2027-03-27T23:00:00Z');
+		const times = ticks(start, start + hours * 3_600_000, 12).map((x) => x.at);
+		expect(times).toEqual([...new Set(times)].sort((a, b) => a - b));
+	}
+});
+
+test('a time that the clock skips is as long after the change', () => {
+	expect(fromInput('2027-03-14T02:30')).toBe(at('2027-03-14T07:30:00Z'));
+	setZone('Europe/Berlin');
+	expect(fromInput('2027-03-28T02:30')).toBe(at('2027-03-28T01:30:00Z'));
+	expect(fromInput('2027-03-28T03:30')).toBe(at('2027-03-28T01:30:00Z'));
+});
+
+test('a period of another year says its years', () => {
+	setZone('UTC');
+	expect(period(at('2025-12-26T10:00:00Z'), at('2026-12-26T10:00:00Z'))).toBe(
+		'Dec 26, 2025, 10:00 to Dec 26, 2026, 10:00 UTC'
+	);
+	expect(period(at('2025-12-26T10:00:00Z'), at('2025-12-26T11:00:00Z'))).toBe(
+		'Dec 26, 2025, 10:00 to 11:00 UTC'
+	);
+});
+
+test('a full time tells the hour that comes twice apart', () => {
+	const twice = [at('2026-11-01T05:30:00Z'), at('2026-11-01T06:30:00Z')];
+	expect(twice.map(stamp)).toEqual(['2026-11-01T01:30:00-04:00', '2026-11-01T01:30:00-05:00']);
+	expect(twice.map(full)).toEqual(['Sun, Nov 1, 01:30 EDT', 'Sun, Nov 1, 01:30 EST']);
+	expect(full(at('2025-12-26T15:00:00Z'))).toBe('Fri, Dec 26, 2025, 10:00 EST');
+	setZone('Asia/Kolkata');
+	expect(stamp(at('2026-12-26T00:00:00Z'))).toBe('2026-12-26T05:30:00+05:30');
 });

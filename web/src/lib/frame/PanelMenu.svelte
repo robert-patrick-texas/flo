@@ -16,12 +16,14 @@
 	interface Props {
 		title: string;
 		question?: Schema['Query'] | undefined;
+		/** What the numbers on show are about: the question before, while the next answer is on its way. */
+		asked?: Schema['Query'] | undefined;
 		full?: string | undefined;
 		node: HTMLElement | undefined;
 		info?: Schema['Info'] | undefined;
-		numbers: () => Numbers | null;
+		numbers?: (() => Numbers | null) | undefined;
 	}
-	let { title, question, full, node, info, numbers }: Props = $props();
+	let { title, question, asked, full, node, info, numbers }: Props = $props();
 	let explain = $state(false);
 	const actions = $derived(ACTIONS.filter((a) => session.may(a.role)));
 
@@ -38,14 +40,14 @@
 			const how = await copyPicture(
 				node,
 				fileName(title),
-				question && info ? captionOf(question, info) : ''
+				asked && info ? captionOf(asked, info) : ''
 			);
 			notices.say(
 				how === 'copied' ? 'The picture is on the clipboard.' : 'The picture is in your downloads.'
 			);
 		});
 	function table(): void {
-		const n = numbers();
+		const n = numbers?.();
 		if (n)
 			save(
 				new Blob([csv(toCells(n))], { type: 'text/csv;charset=utf-8' }),
@@ -58,27 +60,29 @@
 	{#snippet icon()}<Icon name="more" size={16} />{/snippet}
 	{#snippet children(close)}
 		<button class="item" onclick={() => (close(), void picture())}>Copy as picture</button>
-		<button class="item" onclick={() => (table(), close())}>Save these numbers as CSV</button>
+		{#if numbers}
+			<button class="item" onclick={() => (table(), close())}>Save these numbers as CSV</button>
+		{/if}
 		{#if question}
 			<button class="item" onclick={() => (void exportAll({ query: question }), close())}>
 				Save all rows as CSV
 			</button>
 		{/if}
 		{#if full}<a class="item" href={full} onclick={close}>Open at full size</a>{/if}
-		{#if question}
+		{#if asked}
 			{#each actions as a (a.name)}
 				<button
 					class="item"
 					onclick={() => (
 						close(),
-						void attempt(() => a.run({ title, question, ...(info ? { info } : {}) }))
+						void attempt(() => a.run({ title, question: asked, ...(info ? { info } : {}) }))
 					)}
 				>
 					{a.name}
 				</button>
 			{/each}
 		{/if}
-		{#if question && info}
+		{#if asked && info}
 			<hr />
 			<button class="item" onclick={() => (close(), (explain = true))}>
 				Explain these numbers
@@ -86,6 +90,6 @@
 		{/if}
 	{/snippet}
 </Pop>
-{#if explain && question && info}
-	<Explain {title} {question} {info} onclose={() => (explain = false)} />
+{#if explain && asked && info}
+	<Explain {title} question={asked} {info} onclose={() => (explain = false)} />
 {/if}

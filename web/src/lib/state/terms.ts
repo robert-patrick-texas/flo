@@ -32,13 +32,16 @@ export interface View {
 	part: Part | null;
 	/** The key of the private terms, when this tab does not have them. */
 	lost?: string;
+	/** The address had more terms than the API takes. The rest is not in `choices`. */
+	cut?: true;
 }
 
 const OPS: readonly Op[] = ['is', 'not', 'over', 'under'];
 const DIRECTIONS: readonly Direction[] = ['both', 'in', 'out', 'total'];
 const PRIVATE = new Set(['address', 'host', 'conversation', 'router_app']);
 const PRESETS = ['today', 'yesterday', 'today-and-yesterday'] as const;
-const MOST_TERMS = 50;
+/** The API takes no more (contract/openapi/query.yaml). */
+export const MOST_TERMS = 50;
 export const USUAL: TimeRange = { preset: 'today-and-yesterday' };
 
 /** "near.site" is about the field "site". */
@@ -58,6 +61,14 @@ export const sameTerm = (a: Term, b: Term): boolean =>
 	a.field === b.field &&
 	(a.op ?? 'is') === (b.op ?? 'is') &&
 	a.values.join('\n') === b.values.join('\n');
+
+/** Whether a term is a choice of values of this field: the chart about it shows these, and dims the others. */
+export const isChosen = (term: Term, field: string): boolean =>
+	(term.op ?? 'is') === 'is' && isAbout(term, field);
+
+/** The first of each term. */
+const distinct = (choices: readonly Choice[]): Choice[] =>
+	choices.filter((c, i) => choices.findIndex((d) => sameTerm(c.term, d.term)) === i);
 
 const stamp = (at: number): string => new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, '');
 function unstamp(text: string): number | null {
@@ -79,6 +90,7 @@ function writeTime(t: TimeRange): string {
 	if (t.last) return t.last;
 	return t.from && t.to ? `${stamp(Date.parse(t.from))}/${stamp(Date.parse(t.to))}` : '';
 }
+export const sameTime = (a: TimeRange, b: TimeRange): boolean => writeTime(a) === writeTime(b);
 export function readTime(text: string | null): TimeRange {
 	const preset = PRESETS.find((p) => p === text);
 	if (preset) return { preset };
@@ -96,7 +108,9 @@ function readTerm(op: Op, text: string): Term | null {
 			.split(',')
 			.map(decodeURIComponent)
 			.filter((v) => v !== '');
-		return values.length > 0 ? { field: text.slice(0, at), op, values } : null;
+		return values.length > 0
+			? { field: text.slice(0, at), op, values: [...new Set(values)] }
+			: null;
 	} catch {
 		return null; // a % that is not part of a code
 	}
@@ -105,13 +119,14 @@ function readTerm(op: Op, text: string): Term | null {
 /** `keep` stores the private terms and gives their key. */
 export function write(view: View, keep: (choices: Choice[]) => string): URLSearchParams {
 	const out = new URLSearchParams();
-	for (const { term } of view.choices)
+	const choices = distinct(view.choices);
+	for (const { term } of choices)
 		if (!isPrivate(term))
 			out.append(
 				term.op ?? 'is',
 				`${term.field}:${term.values.map((v) => encodeURIComponent(v)).join(',')}`
 			);
-	const own = view.choices.filter((c) => isPrivate(c.term));
+	const own = choices.filter((c) => isPrivate(c.term));
 	if (own.length > 0) out.set('own', keep(own));
 	else if (view.lost) out.set('own', view.lost);
 	if (view.direction !== 'both') out.set('dir', view.direction);
@@ -130,15 +145,17 @@ export function read(
 	for (const [name, text] of from.entries()) {
 		const op = OPS.find((o) => o === name);
 		const term = op ? readTerm(op, text) : null;
-		if (term && choices.length < MOST_TERMS) choices.push({ term });
+		if (term) choices.push({ term });
 	}
 	const key = from.get('own');
 	const own = key ? find(key) : null;
+	const all = distinct([...choices, ...(own ?? [])]);
 	return {
-		choices: [...choices, ...(own ?? [])].slice(0, MOST_TERMS),
+		choices: all.slice(0, MOST_TERMS),
 		direction: DIRECTIONS.find((d) => d === from.get('dir')) ?? 'both',
 		whole: readTime(from.get('t')),
 		part: readPart(from.get('z')),
-		...(key && !own ? { lost: key } : {})
+		...(key && !own ? { lost: key } : {}),
+		...(all.length > MOST_TERMS ? { cut: true } : {})
 	};
 }

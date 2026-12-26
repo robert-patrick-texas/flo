@@ -27,6 +27,8 @@ export interface Label {
 	strong: boolean;
 }
 
+/** A site without data has a hatched circle, and room for the hatch. */
+const NO_DATA = 5;
 /** The area of a circle is its traffic. `k` is the size of things on the map: 1 on a desk, more on a phone. */
 export function spotsOf(sites: readonly MapSite[], k: number): { on: Spot[]; off: MapSite[] } {
 	const top = Math.max(1e-9, ...sites.filter((s) => s.kind === 'field').map((s) => s.value ?? 0));
@@ -38,7 +40,8 @@ export function spotsOf(sites: readonly MapSite[], k: number): { on: Spot[]; off
 			off.push(s);
 			continue;
 		}
-		const r = s.kind === 'field' ? 2.6 + 10.5 * Math.sqrt((s.value ?? 0) / top) : 9;
+		const field = s.value === null ? NO_DATA : 2.6 + 10.5 * Math.sqrt(s.value / top);
+		const r = s.kind === 'field' ? field : 9;
 		on.push({ ...s, ...at, r: r * (k > 1 ? 1.15 : k) });
 	}
 	// The largest first, so that a small one is drawn over it and can be clicked.

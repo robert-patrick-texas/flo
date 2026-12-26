@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { find, forget, keep } from './own.ts';
+import { belongTo, find, forget, keep } from './own.ts';
 
 function storage(): Storage {
 	const m = new Map<string, string>();
@@ -33,4 +33,14 @@ test('a broken store is empty', () => {
 	const s = storage();
 	s.setItem('flo.own', '{');
 	expect(find('x', s)).toBeNull();
+});
+
+test('the terms of one person are gone when another one comes, and stay for the same one', () => {
+	const s = storage();
+	expect(belongTo('100', s)).toBe(true);
+	const key = keep(host(1), s);
+	expect(belongTo('100', s)).toBe(false);
+	expect(find(key, s)).toEqual(host(1));
+	expect(belongTo('101', s)).toBe(true);
+	expect(find(key, s)).toBeNull();
 });

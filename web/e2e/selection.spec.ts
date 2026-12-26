@@ -255,3 +255,45 @@ test('a part of a period that has moved on still shows, and can be brought back'
 	await page.getByRole('button', { name: 'Clear all' }).click();
 	await expect(page).toHaveURL(/\?t=1h$/);
 });
+
+test('suggestions that change under the arrow keys never cost a word', async ({ page }) => {
+	const item = (text: string) => ({
+		text,
+		start: 0,
+		end: 0,
+		ref: { kind: 'site', id: '1', name: text }
+	});
+	let go = (): void => undefined;
+	const held = new Promise<void>((done) => (go = done));
+	await page.route('**/api/v1/search/suggest', async (route) => {
+		const { text } = route.request().postDataJSON() as { text: string };
+		const late = text.endsWith('S1');
+		if (late) await held;
+		await route.fulfill({
+			json: { items: late ? [item('S1x')] : ['S01', 'S02', 'S03'].map(item) }
+		});
+	});
+	await open(page, '/parts');
+	const box = page.getByRole('combobox', { name: 'Search' });
+	await box.pressSequentially('router:301 S');
+	await expect(page.getByRole('option')).toHaveCount(3);
+	await box.pressSequentially('1');
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+	await expect(page.getByRole('option', { selected: true })).toHaveText(/S03/);
+	go();
+	await expect(page.getByRole('option')).toHaveCount(1);
+	const parsed = page.waitForRequest('**/api/v1/search/parse');
+	await page.keyboard.press('Enter');
+	expect((await parsed).postDataJSON()).toEqual({ text: 'router:301 S1' });
+});
+
+test('a short choice has room for enough points, and Zoom in never makes it longer', async ({
+	page
+}) => {
+	await open(page, '/parts?t=1h');
+	await chart(page).focus();
+	for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/z=20261226T1448(\/|%2F)20261226T1458/);
+	await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeDisabled();
+});

@@ -8,9 +8,15 @@ import { createQuery, keepPreviousData, QueryCache, QueryClient } from '@tanstac
 import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
 import { viewFor } from '../api/view.ts';
 import { focus } from '../state/focus.svelte.ts';
+import { day } from '../time.ts';
 
 export type Question = Schema['Query'];
 export type Answer = Schema['Answer'];
+/**
+ * An answer with its question. While the next answer is on its way the old one stays on the page, so only this says which
+ * traffic and which period the numbers are about.
+ */
+export type Answered = Answer & { asked: Question };
 /** What a panel needs to know about a question. Every result of createQuery fits. */
 export interface Asked<T> {
 	readonly data: T | undefined;
@@ -64,7 +70,7 @@ type Part = Omit<Partial<Question>, 'selection' | 'search'> & Pick<Question, 'ki
 
 /**
  * A question about the current selection. `about` is the field that the chart itself shows and lets people choose: the
- * chart keeps all its values. The view follows the selection (view.ts).
+ * chart keeps all its values but those that were excluded. The view follows the selection (view.ts).
  */
 export function chart(part: Part, about?: string): Question {
 	const base = focus.ask(about);
@@ -83,9 +89,12 @@ export const useAnswer = (question: () => Question | null) =>
 		return {
 			queryKey: ['query', body],
 			enabled: body !== null,
-			queryFn: ({ signal }: { signal: AbortSignal }): Promise<Answer> =>
+			queryFn: ({ signal }: { signal: AbortSignal }): Promise<Answered> =>
 				body
-					? answer(api.POST('/query', { body, signal })).then((a) => onlyAsked(a, body.direction))
+					? answer(api.POST('/query', { body, signal })).then((a) => ({
+							...onlyAsked(a, body.direction),
+							asked: body
+						}))
 					: Promise.reject(new Error('no question'))
 		};
 	});
@@ -109,12 +118,13 @@ export const useStatus = () =>
 		(signal) => api.GET('/status', { signal })
 	);
 
-/** Whether an answer changes as time passes: some part of its key has a period that follows the clock. */
+const timeOf = (key: readonly unknown[]): Schema['TimeRange'] | undefined =>
+	key.map((k) => (k as { time?: Schema['TimeRange'] } | null | undefined)?.time).find(Boolean);
+
+/** Whether an answer ends with the newest data: some part of its key has a period that follows the clock. */
 export function moves(key: readonly unknown[]): boolean {
 	if (key[0] === 'status') return true;
-	const time = key
-		.map((k) => (k as { time?: Schema['TimeRange'] } | null | undefined)?.time)
-		.find(Boolean);
+	const time = timeOf(key);
 	return time !== undefined && !(time.from && time.to) && time.preset !== 'yesterday';
 }
 
@@ -128,8 +138,11 @@ const OFTEN = 300;
  * would ask the database without a pause.
  */
 export function due(key: readonly unknown[], data: unknown, newest: number): boolean {
-	if (!moves(key)) return false;
 	const info = (data as { info?: Schema['Info'] } | undefined)?.info;
+	// Yesterday ends at midnight, and it is another day only after the next one.
+	if (timeOf(key)?.preset === 'yesterday')
+		return info !== undefined && day(newest - SETTLED) !== day(Date.parse(info.to));
+	if (!moves(key)) return false;
 	if (!info) return true;
 	const step = Math.min(info.step ?? 60, OFTEN) * 1000;
 	return newest - SETTLED - Date.parse(info.to) >= step;

@@ -1,5 +1,8 @@
 <script lang="ts">
-	/** Makes a short link to what is on the page. The server keeps the selection, so no address stands in the link. */
+	/**
+	 * Makes a short link to what is on the page. The server keeps the selection, so no address stands in the link. A link that
+	 * follows the clock has the whole period: a part of it is a fixed time.
+	 */
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { answer, api } from '../api/client.ts';
@@ -8,38 +11,47 @@
 	import Icon from './Icon.svelte';
 	import Pop from './Pop.svelte';
 
+	/** The times on show. null: the answer for the chosen period is not here yet. */
 	let { exact }: { exact: { from: string; to: string } | null } = $props();
+	const MOST = 20;
 	let open = $state(false);
 	let fixed = $state(true);
 	let link = $state('');
 	let bad = $state('');
 	let copied = $state(false);
 	let field = $state<HTMLInputElement>();
+	/** The links by what they show. The same view needs no second one. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only make() reads it
+	const made = new Map<string, string>();
+	/** What the field is waiting for: a slower answer to an earlier choice is not shown. */
+	let wanted = '';
 
+	const ready = $derived(open && (!fixed || exact !== null));
 	$effect(() => {
 		const isFixed = fixed;
-		// One link for each opening: a page that moves on makes no more of them.
-		if (open) untrack(() => void make(isFixed));
-	});
-	async function make(isFixed: boolean): Promise<void> {
 		link = bad = '';
 		copied = false;
-		const now = focus.ask();
-		const time = isFixed && exact ? exact : focus.time;
+		// One link for each opening: a page that moves on makes no more of them.
+		if (ready) untrack(() => void make(isFixed));
+	});
+	async function make(isFixed: boolean): Promise<void> {
+		const body = {
+			page: page.url.pathname,
+			focus: { ...focus.ask(), time: isFixed && exact ? exact : focus.view.whole },
+			exact: isFixed,
+			options: { ...focus.options(), total: focus.view.direction === 'total' }
+		};
+		const key = (wanted = JSON.stringify(body));
+		link = made.get(key) ?? '';
+		if (link) return;
 		try {
-			const share = await answer(
-				api.POST('/shares', {
-					body: {
-						page: page.url.pathname,
-						focus: { ...now, time },
-						exact: isFixed,
-						options: { ...focus.options(), total: focus.view.direction === 'total' }
-					}
-				})
-			);
-			link = new URL(share.url, location.href).href;
+			const share = await answer(api.POST('/shares', { body }));
+			const url = new URL(share.url, location.href).href;
+			if (made.size >= MOST) made.clear();
+			made.set(key, url);
+			if (key === wanted) link = url;
 		} catch (e) {
-			bad = e instanceof Error ? e.message : 'The link was not made.';
+			if (key === wanted) bad = e instanceof Error ? e.message : 'The link was not made.';
 		}
 	}
 	async function copy(): Promise<void> {
@@ -61,7 +73,7 @@
 					readonly
 					aria-label="Link"
 					value={link}
-					placeholder="Making the link"
+					placeholder={ready ? 'Making the link' : 'Waiting for the times of this period'}
 					bind:this={field}
 				/>
 				<button class="control" disabled={link === ''} onclick={copy}>

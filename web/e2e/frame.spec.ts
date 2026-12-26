@@ -1,6 +1,6 @@
 /** Signing in, the header, and what each role sees. */
-import { expect, test } from '@playwright/test';
-import { accessible, open } from './open.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { accessible, HOME, open } from './open.ts';
 
 test('signing in leads to the page that was asked for', async ({ page, context }) => {
 	await open(page, '/parts?is=site:114', { scene: 'state=signed-out' });
@@ -110,4 +110,69 @@ test('signing out forgets who was here', async ({ page }) => {
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page).toHaveURL(/\/login$/);
 	await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+const signedOut = { name: 'flo_mock', value: encodeURIComponent('state=signed-out'), url: HOME };
+const chooseHost = async (page: Page): Promise<void> => {
+	await open(page, '/parts');
+	const box = page.getByRole('combobox', { name: 'Search' });
+	await box.fill('address:192.0.2.77');
+	await box.press('Enter');
+	await expect(page).toHaveURL(/own=/);
+	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+};
+
+test('signing out works after the session has ended', async ({ page, context }) => {
+	await chooseHost(page);
+	await context.addCookies([signedOut]);
+	await page.getByRole('button', { name: 'Account' }).click();
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page).toHaveURL(/\/login$/);
+	expect(await page.evaluate(() => sessionStorage.getItem('flo.own'))).toBeNull();
+});
+
+test('the next person does not get the addresses of the one before', async ({ page, context }) => {
+	await chooseHost(page);
+	await context.addCookies([signedOut]);
+	await page.getByRole('button', { name: 'Inbound', exact: true }).click();
+	await expect(page).toHaveURL(/\/login\?to=/);
+	await context.addCookies([
+		{ ...signedOut, value: encodeURIComponent('role=operator') } // another account
+	]);
+	await page.getByLabel('Name').fill('example-operator');
+	await page.getByLabel('Password').fill('a made-up password');
+	await page.keyboard.press('Enter');
+	await expect(page.getByText('A part of this selection is not here')).toBeVisible();
+	await expect(page.getByRole('button', { name: /192\.0\.2\.77/ })).toHaveCount(0);
+});
+
+test('an address to go to that is no address leads to the first page', async ({
+	page,
+	context
+}) => {
+	await open(page, '/login?to=//', { scene: 'state=signed-out' });
+	await page.getByLabel('Name').fill('example-admin');
+	await page.getByLabel('Password').fill('a made-up password');
+	await context.clearCookies();
+	await page.keyboard.press('Enter');
+	await expect(page).not.toHaveURL(/login/);
+});
+
+test('a page that only listens notices that the session has ended', async ({ page, context }) => {
+	await page.route('**/api/v1/live', async (route) => {
+		await context.addCookies([signedOut]);
+		await route.fulfill({ status: 401, json: {} });
+	});
+	await open(page, '/parts');
+	await expect(page).toHaveURL(/\/login\?to=/);
+});
+
+test('a panel without numbers has no button for them', async ({ page }) => {
+	await open(page, '/parts');
+	const list = page.getByRole('region', { name: 'A list', exact: true });
+	await expect(list.getByRole('table')).toBeVisible();
+	await expect(list.getByRole('button', { name: /^Table/ })).toHaveCount(0);
+	await list.getByRole('button', { name: 'Menu: A list' }).click();
+	await expect(page.getByRole('button', { name: 'Copy as picture' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /CSV/ })).toHaveCount(0);
 });

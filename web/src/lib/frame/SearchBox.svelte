@@ -15,7 +15,8 @@
 	let text = $state('');
 	/** The text that suggestions are asked for: that of a moment ago. */
 	let asked = $state('');
-	let at = $state(-1);
+	/** The words of the suggestion that the arrow keys are on. */
+	let marked = $state('');
 	let open = $state(false);
 	let mistakes = $state.raw<Schema['SearchMistake'][]>([]);
 	let failed = $state('');
@@ -36,6 +37,8 @@
 			answer(api.POST('/search/suggest', { body: { text: asked }, signal }))
 	}));
 	const items = $derived(open && text.trim() !== '' ? (found.data?.items ?? []) : []);
+	/** New suggestions can come while one is marked. -1: none is, or it is no longer there. */
+	const at = $derived(items.findIndex((s) => s.text === marked));
 
 	async function use(words: string): Promise<void> {
 		if (words.trim() === '' || busy) return;
@@ -46,29 +49,29 @@
 			mistakes = parsed.mistakes;
 			text = words;
 			if (mistakes.length > 0) return;
-			focus.add(
+			const added = focus.add(
 				parsed.terms.map((term, i) => ({
 					term,
 					label: parsed.chips[i]?.label ?? '',
 					restricted: parsed.chips[i]?.restricted ?? false
 				}))
 			);
-			text = '';
+			if (added) text = '';
 		} catch (e) {
 			failed = e instanceof Error ? e.message : 'The search failed.';
 		} finally {
 			busy = false;
 			open = false;
-			at = -1;
+			marked = '';
 		}
 	}
 	/** A suggestion is about the last word. The words before it stay. */
-	const withLast = (word = ''): string => text.replace(/(?:"[^"]*"?|[^\s"])*$/, '') + word;
+	const withLast = (word: string): string => text.replace(/(?:"[^"]*"?|[^\s"])*$/, '') + word;
 	function key(e: KeyboardEvent): void {
 		const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
 		if (by !== undefined && items.length > 0) {
-			at = Math.max(-1, Math.min(items.length - 1, at + by));
-		} else if (e.key === 'Enter') void use(at >= 0 ? withLast(items[at]?.text) : text);
+			marked = items[Math.min(items.length - 1, at + by)]?.text ?? '';
+		} else if (e.key === 'Enter') void use(at >= 0 ? withLast(marked) : text);
 		else if (e.key === 'Escape' && open) open = false;
 		else if (e.key === 'Backspace' && text === '' && focus.terms.length > 0) {
 			const last = focus.terms.at(-1);
@@ -126,7 +129,7 @@
 			autocapitalize="off"
 			spellcheck="false"
 			maxlength="500"
-			oninput={() => ((open = true), (at = -1), (mistakes = []), (failed = ''))}
+			oninput={() => ((open = true), (marked = ''), (mistakes = []), (failed = ''))}
 			onkeydown={key}
 			onblur={() => (open = false)}
 		/>
@@ -147,7 +150,7 @@
 		aria-label="Suggestions"
 		hidden={items.length === 0}
 	>
-		{#each items as s, i (s.text)}
+		{#each items as s, i (i)}
 			<!-- The input keeps the focus and takes the keys. -->
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
 			<li

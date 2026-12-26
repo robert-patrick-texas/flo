@@ -168,39 +168,57 @@
 :root,
 [data-theme='light'] {
 	--flow-in: #2f5d92;
+	--flow-in-on: #ffffff;
 	--flow-out: #7492b6;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='america'] {
 	--flow-in: #1d4c95;
+	--flow-in-on: #ffffff;
 	--flow-out: #6e8fc0;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='federal'] {
 	--flow-in: #2a4fb3;
+	--flow-in-on: #ffffff;
 	--flow-out: #7590cc;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='military'] {
 	--flow-in: #4d5b26;
+	--flow-in-on: #ffffff;
 	--flow-out: #87935c;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='lightcb'] {
 	--flow-in: #0f4f94;
+	--flow-in-on: #ffffff;
 	--flow-out: #6b94c4;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='dark'] {
 	--flow-in: #93b7e6;
-	--flow-out: #5479a5;
+	--flow-in-on: #0b0e13;
+	--flow-out: #597eaa;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='energy'] {
 	--flow-in: #74c9f7;
-	--flow-out: #3a7ea6;
+	--flow-in-on: #0b0e13;
+	--flow-out: #3e82aa;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='texas'] {
 	--flow-in: #a3bdee;
-	--flow-out: #5b78ad;
+	--flow-in-on: #0b0e13;
+	--flow-out: #5f7cb1;
+	--flow-out-on: #0b0e13;
 }
 [data-theme='darkcb'] {
 	--flow-in: #a8c6f2;
+	--flow-in-on: #0b0e13;
 	--flow-out: #5580ba;
+	--flow-out-on: #0b0e13;
 }
 /* Match system leaves data-theme off, so a dark device needs a rule of its own. */
 @media (prefers-color-scheme: dark) {
@@ -244,6 +262,8 @@
 		--heat-9: #ea3a3d;
 		--heat-9-on: #0b0e13;
 		--flow-in: #93b7e6;
-		--flow-out: #5479a5;
+		--flow-in-on: #0b0e13;
+		--flow-out: #597eaa;
+		--flow-out-on: #0b0e13;
 	}
 }

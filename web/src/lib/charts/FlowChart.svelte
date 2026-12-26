@@ -5,10 +5,11 @@
 	 */
 	import { ticks } from '../time.ts';
 	import FlowSide from './FlowSide.svelte';
-	import { peakSpot, saying } from './labels.ts';
+	import { chosen, peakSpot, saying } from './labels.ts';
 	import { motion } from './motion.svelte.ts';
+	import { adds } from './pick.ts';
 	import type { Series } from './series.ts';
-	import { sides, type Mode } from './stack.ts';
+	import { modeOf, sides, type Mode } from './stack.ts';
 
 	interface Props {
 		series: Series;
@@ -49,7 +50,7 @@
 	}: Props = $props();
 
 	const id = $props.id();
-	const LEAST_POINTS = 3;
+	const DRAG = 3; // points: a shorter move is a click
 	let width = $state(900);
 	/** Where a drag, or a choice with Shift, began. */
 	let from = $state<number | null>(null);
@@ -66,7 +67,8 @@
 		() => x1 - x0
 	);
 	const x = $derived((i: number) => x0 + (i / Math.max(1, n - 1)) * (x1 - x0));
-	const all = $derived(sides(moving.bands, n, mode, split, top, bottom, height < 320 ? 5 : 8));
+	const drawn = $derived(modeOf(series, mode));
+	const all = $derived(sides(moving.bands, n, drawn, split, top, bottom, height < 320 ? 5 : 8));
 	const end = $derived(series.start + Math.max(1, n - 1) * series.step);
 	const times = $derived(
 		ticks(series.start, end, Math.max(2, Math.floor((x1 - x0) / (96 * size))))
@@ -86,21 +88,19 @@
 		return Math.max(0, Math.min(n - 1, i));
 	};
 	function choose(a: number, b: number): void {
-		const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
-		if (hi - lo >= LEAST_POINTS)
-			onrange?.(series.start + lo * series.step, series.start + (hi + 1) * series.step);
+		const part = chosen(series, a, b);
+		onrange?.(part.from, part.to);
 	}
 	function up(e: PointerEvent): void {
 		const b = near(e);
-		const moved = from !== null && Math.abs(b - from) >= LEAST_POINTS;
-		if (moved && from !== null) choose(from, b);
+		if (from !== null && Math.abs(b - from) >= DRAG) choose(from, b);
 		else {
 			const hit = document
 				.elementsFromPoint(e.clientX, e.clientY)
 				.find((el) => el instanceof SVGPathElement && el.dataset['key'] !== undefined);
 			const band = series.bands.find((s) => s.key === (hit as SVGPathElement)?.dataset['key']);
 			if (band && band.key !== 'other' && band.key !== 'total')
-				onpick?.(band.key, band.name, e.shiftKey || e.ctrlKey || e.metaKey);
+				onpick?.(band.key, band.name, adds(e));
 		}
 		from = null;
 	}
@@ -116,7 +116,7 @@
 			else from = null;
 			at = Math.max(0, Math.min(n - 1, was + by));
 		} else if (e.key === 'Enter' && from !== null && at !== null) {
-			choose(from, at);
+			if (from !== at) choose(from, at);
 			from = null;
 		} else if (e.key === 'Escape' && (at !== null || from !== null)) {
 			at = from = null;

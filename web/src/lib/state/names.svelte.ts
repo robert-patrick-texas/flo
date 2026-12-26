@@ -1,6 +1,6 @@
 /** The names of the things in the selection. The address of a page holds only their IDs. */
 import { SvelteMap } from 'svelte/reactivity';
-import { api } from '../api/client.ts';
+import { answer, api } from '../api/client.ts';
 import { words } from '../format.ts';
 import { length } from '../time.ts';
 import { plain, type Term } from './terms.ts';
@@ -68,6 +68,13 @@ const FIXED: Record<string, string> = {
 	'site_kind:data-center': 'data center'
 };
 
+/** Who started the traffic, in the words of the menu and of the figures beside the headline. */
+export const STARTED: Record<'near' | 'far' | 'unknown', string> = {
+	near: 'Started here',
+	far: 'Started at the other end',
+	unknown: 'Not known who started'
+};
+
 const known = new SvelteMap<string, string>();
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on a page depends on what was asked
 const asked = new Set<string>();
@@ -84,27 +91,33 @@ type Get = (id: number) => Promise<string | undefined>;
 const params = (id: number) => ({ params: { path: { id } } });
 const GET: Record<string, Get> = {
 	site: async (id) => {
-		const s = (await api.GET('/sites/{id}', params(id))).data;
-		return s && (s.name && s.name !== s.code ? `${s.code} ${s.name}` : s.code);
+		const s = await answer(api.GET('/sites/{id}', params(id)));
+		return s.name && s.name !== s.code ? `${s.code} ${s.name}` : s.code;
 	},
-	region: async (id) => (await api.GET('/regions/{id}', params(id))).data?.name,
-	label: async (id) => (await api.GET('/labels/{id}', params(id))).data?.name,
-	organization: async (id) => (await api.GET('/organizations/{id}', params(id))).data?.name,
-	group: async (id) => (await api.GET('/groups/{id}', params(id))).data?.name,
-	app: async (id) => (await api.GET('/categories/{id}', params(id))).data?.name,
-	tag: async (id) => (await api.GET('/tags/{id}', params(id))).data?.name,
+	region: async (id) => (await answer(api.GET('/regions/{id}', params(id)))).name,
+	label: async (id) => (await answer(api.GET('/labels/{id}', params(id)))).name,
+	organization: async (id) => (await answer(api.GET('/organizations/{id}', params(id)))).name,
+	group: async (id) => (await answer(api.GET('/groups/{id}', params(id)))).name,
+	app: async (id) => (await answer(api.GET('/categories/{id}', params(id)))).name,
+	tag: async (id) => (await answer(api.GET('/tags/{id}', params(id)))).name,
 	// A flow holds the number of a provider's list, and not its ID.
 	provider: async (n) =>
-		(await api.GET('/providers')).data?.items.find((p) => p.number === n)?.name,
-	router: async (id) => (await api.GET('/routers/{id}', params(id))).data?.name,
+		(await answer(api.GET('/providers'))).items.find((p) => p.number === n)?.name,
+	router: async (id) => (await answer(api.GET('/routers/{id}', params(id)))).name,
 	interface: async (id) => {
-		const i = (await api.GET('/interfaces/{id}', params(id))).data;
-		return i && `${i.router.name} ${i.name}`;
+		const i = await answer(api.GET('/interfaces/{id}', params(id)));
+		return `${i.router.name} ${i.name}`;
 	},
-	circuit: async (id) => (await api.GET('/circuits/{id}', params(id))).data?.name
+	circuit: async (id) => (await answer(api.GET('/circuits/{id}', params(id)))).name
 };
 
-/** Asks for the names that a chip shows and nobody has said yet. Each one is asked once. */
+/** Another person is here, or nobody. */
+export function forgetNames(): void {
+	known.clear();
+	asked.clear();
+}
+
+/** Asks for the names that a chip shows and nobody has said yet. Each one is asked once, and again when that failed. */
 export function need(terms: readonly Term[]): void {
 	for (const term of terms) {
 		const field = plain(term.field);

@@ -8,12 +8,12 @@
 	import FlowChart from '#lib/charts/FlowChart.svelte';
 	import RankBars from '#lib/charts/RankBars.svelte';
 	import Readout from '#lib/charts/Readout.svelte';
-	import { ranked, seriesOf, slotOf } from '#lib/charts/series.ts';
+	import { fill, ink, ranked, restWords, seriesOf } from '#lib/charts/series.ts';
 	import Started from '#lib/charts/Started.svelte';
-	import { percent, words } from '#lib/format.ts';
+	import { inAndOut, percent, whole } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
-	import { gapWords, unsure } from '#lib/frame/states.ts';
+	import { gapWords } from '#lib/frame/states.ts';
 	import { linkOf } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { ofRanking, ofSeries } from '#lib/table/numbers.ts';
@@ -51,17 +51,16 @@
 
 	const pick = (field: string) => (id: string, name: string, add: boolean) =>
 		focus.toggle(field, id, name, add);
+	/** The largest application, or the chosen one. A share needs both numbers: without one of them nothing is said. */
 	const lead = $derived.by(() => {
-		const rows = apps.data
-			? [...apps.data.rows].sort((a, b) => (b.in ?? 0) + (b.out ?? 0) - (a.in ?? 0) - (a.out ?? 0))
-			: [];
+		if (!apps.data) return null;
+		const rows = ranked(apps.data)
+			.map((r) => ({ ...r, value: whole(r) ?? 0 }))
+			.sort((a, b) => b.value - a.value);
 		const chosen = focus.picked('app');
-		const row = rows.find((r) => chosen.includes(r.key[0]?.id ?? '')) ?? rows[0];
-		const total = apps.data?.total;
-		const all = (total?.in ?? 0) + (total?.out ?? 0);
-		const key = row?.key[0];
-		if (!row || !key || all <= 0) return null;
-		return { name: key.name, slot: slotOf(key), share: ((row.in ?? 0) + (row.out ?? 0)) / all };
+		const row = rows.find((r) => chosen.includes(r.id)) ?? rows[0];
+		const total = whole(apps.data.total) ?? 0;
+		return row && row.value > 0 && total > 0 ? { ...row, share: row.value / total } : null;
 	});
 </script>
 
@@ -73,13 +72,13 @@
 			<h1>
 				<span class="of">All parts:</span>
 				{#if lead}{percent(lead.share)} of traffic is
-					<mark style:--c="var(--app-{lead.slot})" style:--on="var(--app-{lead.slot}-on)">
+					<mark style:--c={fill(lead.slot ?? 9)} style:--on={ink(lead.slot ?? 9)}>
 						{lead.name}
 					</mark>{/if}
 			</h1>
 			{#if apps.data}
 				<p class="lead">
-					{words(apps.data.total.in)} in and {words(apps.data.total.out)} out on average.
+					{inAndOut(apps.data.total)} on average.
 				</p>
 			{/if}
 		</div>
@@ -143,7 +142,8 @@
 			{#snippet children(a)}
 				<Changed
 					rows={ranked(a)}
-					unsure={unsure(a.info, a.before)}
+					info={a.info}
+					before={a.before}
 					picked={focus.picked('app')}
 					onpick={pick('app')}
 				/>
@@ -163,7 +163,7 @@
 			{#snippet children(a)}
 				<RankBars
 					rows={ranked(a)}
-					rest="{a.rest.count} more, {words((a.rest.row.in ?? 0) + (a.rest.row.out ?? 0))}"
+					rest={restWords(a)}
 					picked={focus.picked('site')}
 					onpick={pick('site')}
 					href={(id) => linkOf('site', id)}

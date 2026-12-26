@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { api } from '../api/client.ts';
-import { chipText, learn, nameOf, need } from './names.svelte.ts';
+import { chipText, forgetNames, learn, nameOf, need } from './names.svelte.ts';
 
 test('a chip says its field, its end and its values in words', () => {
 	learn('site', '101', 'S01 Alabama');
@@ -45,4 +45,24 @@ test('the list of names has a limit', () => {
 	for (let i = 0; i < 2100; i++) learn('host', String(i), `h${i}`);
 	expect(nameOf('host', '2099')).toBe('h2099');
 	expect(nameOf('host', '0')).toBe('0');
+});
+
+test('a name that failed once is asked again', async () => {
+	const get = vi
+		.spyOn(api, 'GET')
+		.mockReset()
+		.mockResolvedValueOnce({ error: {}, response: new Response(null, { status: 503 }) } as never)
+		.mockResolvedValue({
+			data: { name: 's02-wan-r01' },
+			response: new Response(null, { status: 200 })
+		} as never);
+	const terms = [{ field: 'router', values: ['302'] }];
+	need(terms);
+	await new Promise((done) => setTimeout(done));
+	expect(nameOf('router', '302')).toBe('number 302');
+	need(terms);
+	await vi.waitFor(() => expect(nameOf('router', '302')).toBe('s02-wan-r01'));
+	expect(get).toHaveBeenCalledTimes(2);
+	forgetNames();
+	expect(nameOf('router', '302')).toBe('number 302');
 });
