@@ -170,6 +170,14 @@ func (r *Recorder) Stop() error {
 	return c.err
 }
 
+// Close ends the capture that runs, at the end of flod. How an earlier one ended is no error then: Status has said it.
+func (r *Recorder) Close() error {
+	if r.busy.Load() == nil {
+		return nil
+	}
+	return r.Stop()
+}
+
 // Status tells of the capture that runs, or the last one. nil: there was none.
 func (r *Recorder) Status() *Status {
 	r.mu.Lock()

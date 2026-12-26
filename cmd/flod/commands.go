@@ -98,9 +98,18 @@ func (f *collector) Replay(ctx context.Context, from time.Time) error {
 }
 
 // Drain stops listening, and waits until everything that came before is in the database: what the kernel still holds too.
-func (f *collector) Drain(ctx context.Context, limit time.Duration) error {
+func (f *collector) Drain(ctx context.Context, limit time.Duration) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	f.env.Log.Info("a drain begins: flod receives no flows until it starts again")
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("%w. flod receives no flows now: systemctl restart flod starts it again", err)
+			f.env.Log.Error("the drain is not complete", "error", err)
+			return
+		}
+		f.env.Log.Info("the drain is complete, and flod receives no flows: systemctl restart flod starts it again")
+	}()
 	f.draining.Store(true)
 	f.stopRead()
 	select {

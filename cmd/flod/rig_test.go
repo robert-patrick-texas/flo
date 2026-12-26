@@ -36,7 +36,8 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 // had stored. It has no spool to hold or to replay.
 type journal struct {
 	storage
-	file *os.File
+	file  *os.File
+	stuck error
 }
 
 type journalLine struct {
@@ -76,7 +77,8 @@ func (j *journal) PutHealth(_ context.Context, h model.Health) error {
 	return j.write(journalLine{Routers: h.Routers, Senders: h.Senders, Coverage: h.Coverage, Events: h.Events, Collector: h.Collector})
 }
 func (j *journal) Run(ctx context.Context) error  { <-ctx.Done(); return nil }
-func (j *journal) Drain(context.Context) error    { return nil }
+func (j *journal) Drain(context.Context) error    { return j.stuck }
+func (j *journal) Flush()                         {}
 func (j *journal) Measure(*model.CollectorMinute) {}
 func (j *journal) Status() control.SpoolStatus    { return control.SpoolStatus{} }
 func (j *journal) Faults() []string               { return nil }
@@ -142,6 +144,7 @@ func (t told) sumOf(which func(model.RouterMinute) bool) (s model.RouterMinute) 
 // place is a folder with the options and the settings of a flod.
 type place struct {
 	dir, socket, journal string
+	stuck                error // what a drain says
 }
 
 // newPlace makes it with routers at 127.0.1.1 and up, each with an interface for hosts at index 1.
@@ -183,6 +186,7 @@ func (p place) parts(_ context.Context, _ *service.Env, _ model.Clock, s model.S
 		return parts{}, err
 	}
 	e, err := enrich.New(s.Current(), slog.New(slog.DiscardHandler))
+	j.stuck = p.stuck
 	return parts{enricher: e, storage: j}, err
 }
 

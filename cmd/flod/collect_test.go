@@ -270,6 +270,24 @@ func TestWhatReadSays(t *testing.T) {
 			t.Errorf("it does not say %q:\n%s", want, text)
 		}
 	}
+	// The last packet is cut, as after a full disk. An option stands after the file.
+	again := capture.Append(nil, capture.Datagram{At: at, From: netip.MustParseAddrPort("192.0.2.1:5000"), To: netip.MustParseAddrPort("192.0.2.2:2055"), Data: []byte("more")})
+	if err := os.WriteFile(file, append(data.Bytes(), again[:len(again)-1]...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text.Reset()
+	err := readCapture([]string{file, "-json"}, text)
+	if err == nil || !strings.Contains(err.Error(), "ends in the middle of a packet") || !strings.Contains(text.String(), `"flows": 1,`) {
+		t.Errorf("of a cut file it says %v and\n%s", err, text)
+	}
+	if err := readCapture([]string{"-help"}, text); err != nil {
+		t.Errorf("the help ends with %v", err)
+	}
+	for _, args := range [][]string{{}, {file, file}, {file, "-json", file}} {
+		if err := readCapture(args, text); err == nil || !strings.Contains(err.Error(), "give one capture file") {
+			t.Errorf("%q: %v", args, err)
+		}
+	}
 }
 
 func TestTheClockOfTheTrafficNeedsOneSocket(t *testing.T) {
@@ -284,5 +302,32 @@ func TestTheClockOfTheTrafficNeedsOneSocket(t *testing.T) {
 	}
 	if err := startError(t, p); err == nil || !strings.Contains(err.Error(), "exactly one address") {
 		t.Errorf("%v", err)
+	}
+}
+
+// A drain that fails has stopped the collection all the same. Whoever ran it must know, and so must the log.
+func TestADrainThatFails(t *testing.T) {
+	p := newPlace(t, "127.0.0.1:0", 1, 1)
+	p.stuck = errors.New("4 flows still wait in the spool")
+	flod, _ := p.start(t)
+	err := flod.Drain(t.Context(), time.Second)
+	if err == nil || !strings.Contains(err.Error(), "4 flows still wait in the spool. flod receives no flows now: systemctl restart flod starts it again") {
+		t.Errorf("the drain says %v", err)
+	}
+}
+
+// The AS data is not there. The routers still need the copy of the settings.
+func TestACopyWithoutItsASData(t *testing.T) {
+	from, own := t.TempDir(), t.TempDir()
+	file := filepath.Join(from, model.SettingsFile)
+	if err := model.WriteSettings(file, &model.Settings{Version: 7, ASFile: "as-data.csv", Routers: []model.Router{{ID: 301, Name: "s01-wan-r01", Address: routerAddress(0)}}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = openPublished(from, own, slog.New(slog.DiscardHandler))
+	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s := openPublished(from, own, slog.New(slog.DiscardHandler)).Current(); s.Version != 7 || len(s.Routers) != 1 || s.ASFile != "" {
+		t.Errorf("from the copy: version %d with %d routers and the AS data %q", s.Version, len(s.Routers), s.ASFile)
 	}
 }

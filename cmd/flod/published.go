@@ -99,18 +99,20 @@ func (p *published) report(text string) {
 	p.fault = text
 }
 
-// keep saves a copy with its AS data. The data goes first, so that the copy never names a file that is not there.
+// keep saves a copy with its AS data. The data goes first, so that the copy never names a file that is not there. Without
+// the data the routers still need the copy.
 func (p *published) keep(s *model.Settings) error {
 	own := *s
 	if s.ASFile != "" {
-		data, err := os.ReadFile(s.ASFile)
-		if err != nil {
-			return err
-		}
-		if err := model.WriteFile(filepath.Join(p.directory, asFile), data, 0o640); err != nil {
-			return err
-		}
 		own.ASFile = asFile
+		data, err := os.ReadFile(s.ASFile)
+		if err == nil {
+			err = model.WriteFile(filepath.Join(p.directory, asFile), data, 0o640)
+		}
+		if err != nil {
+			own.ASFile = ""
+			p.log.Warn("the copy of the settings has no AS data", "error", err)
+		}
 	}
 	return model.WriteSettings(filepath.Join(p.directory, model.SettingsFile), &own)
 }

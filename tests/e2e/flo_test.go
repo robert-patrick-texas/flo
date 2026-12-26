@@ -41,7 +41,7 @@ type played struct {
 	flows    *chpool.Pool
 	query    *query.Querier
 
-	dir, file string
+	dir, file, database string
 }
 
 var viewer = model.Viewer{Key: "account:1", Account: 1, Name: "Example Admin", Role: model.Admin}
@@ -64,6 +64,7 @@ func play(t *testing.T, name string) *played {
 func newPlay(t *testing.T, name string) *played {
 	t.Helper()
 	p := &played{flows: testdb.ClickHouse(t), dir: t.TempDir(), file: filepath.Join(scenarios, name+".toml")}
+	p.database = databaseName(t, p.flows)
 	run(t, nil, filepath.Join(bin, "flogen"), "files", p.file, "--out", p.published(), "--loopback")
 	return p
 }
@@ -127,7 +128,7 @@ var listensOn = regexp.MustCompile(`flod collects" listen=\[(127\.0\.0\.1:\d+)\]
 func (p *played) start(t *testing.T, held *os.File) *program {
 	t.Helper()
 	options := fmt.Sprintf("[collector]\nlisten = [\"127.0.0.1:0\"]\nclock = \"traffic\"\ndirectory = %q\n[settings]\ndirectory = %q\n[spool]\ndirectory = %q\n[clickhouse]\naddress = %q\ndatabase = %q\nuser = \"default\"\npassword_file = \"\"\n",
-		filepath.Join(p.dir, "collector"), p.published(), filepath.Join(p.dir, "spool"), os.Getenv("FLO_TEST_CLICKHOUSE"), databaseName(t, p.flows))
+		filepath.Join(p.dir, "collector"), p.published(), filepath.Join(p.dir, "spool"), os.Getenv("FLO_TEST_CLICKHOUSE"), p.database)
 	if err := os.WriteFile(filepath.Join(p.dir, "config.toml"), []byte(options), 0o600); err != nil {
 		t.Fatal(err)
 	}

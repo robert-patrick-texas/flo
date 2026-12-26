@@ -23,6 +23,7 @@ import (
 type Querier struct {
 	S     *model.Settings
 	Clock model.Clock
+	Zone  *time.Location // in which a day begins
 	// Gap leaves a tenth of the period without data, as after a silent router.
 	Gap bool
 }
@@ -33,7 +34,7 @@ const (
 )
 
 func (q Querier) info(t model.TimeRange, now time.Time) (model.Info, error) {
-	from, to, err := model.Resolve(t, now, time.UTC)
+	from, to, err := model.Resolve(t, now, q.Zone)
 	if err != nil {
 		return model.Info{}, err
 	}

@@ -58,10 +58,14 @@ func New() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	zone, err := time.LoadLocation(fmt.Sprint(doc.Components.Schemas["Version"].Value.Properties["time_zone"].Value.Example)) // what /version says
+	if err != nil {
+		return nil, err
+	}
 	clock := new(model.TestClock)
 	clock.Set(Now)
 	m := &mock{doc: doc, net: fake.Network(), boards: boards}
-	m.q = fake.Querier{S: m.net, Clock: clock}
+	m.q = fake.Querier{S: m.net, Clock: clock, Zone: zone}
 	mux := http.NewServeMux()
 	for _, r := range routes {
 		mux.HandleFunc(r.Method+" /api/v1"+r.Path, func(w http.ResponseWriter, req *http.Request) { m.serve(w, req, r) })

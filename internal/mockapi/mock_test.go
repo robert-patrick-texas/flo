@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -226,5 +227,20 @@ func TestAWallScreenOpensItsOwnDashboardOnly(t *testing.T) {
 		if code, _ := get(t, h, "GET", path, scene, ""); code != 403 {
 			t.Errorf("%s: %d, want 403", path, code)
 		}
+	}
+}
+
+// A day begins at midnight in the zone that /version gives.
+func TestTodayBeginsInTheZoneOfTheMock(t *testing.T) {
+	h, _ := handler(t)
+	_, version := get(t, h, "GET", "/version", "", "")
+	zone, err := time.LoadLocation(version["time_zone"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, answer := get(t, h, "POST", "/query", "", `{"view":"counted","kind":"total","time":{"preset":"today"}}`)
+	from, err := time.Parse(time.RFC3339, answer["info"].(map[string]any)["from"].(string))
+	if y, m, d := Now.In(zone).Date(); err != nil || !from.Equal(time.Date(y, m, d, 0, 0, 0, 0, zone)) {
+		t.Errorf("today begins at %v (%v)", from.In(zone), err)
 	}
 }
