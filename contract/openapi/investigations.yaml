@@ -8,7 +8,6 @@ paths:
       x-role: read-only
       parameters:
         - {$ref: '#/components/parameters/Find'}
-        - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
@@ -22,6 +21,7 @@ paths:
     post:
       operationId: createInvestigation
       summary: Add an investigation
+      description: 'It belongs to a person: a service token gets 422.'
       tags: [investigations]
       x-role: operator
       parameters:
@@ -62,7 +62,7 @@ paths:
         default: {$ref: '#/components/responses/ErrorOther'}
     put:
       operationId: updateInvestigation
-      summary: Change an investigation, or disable or enable it
+      summary: Change an investigation
       tags: [investigations]
       x-role: operator
       parameters:
@@ -103,22 +103,99 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
         default: {$ref: '#/components/responses/ErrorOther'}
+
+  /investigations/{id}/pins:
+    post:
+      operationId: addPin
+      summary: Pin a chart
+      description: flo asks the question with your rights, and keeps the answer.
+      tags: [investigations]
+      x-role: operator
+      x-limits: {pins: 100, answer: 500 KB, seconds: query.timeout, running_per_account: query.at_once_per_account}
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PinInput'}}}}
+      responses:
+        '201':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/Investigation'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
-    Pin:
+    PinInput:
       type: object
-      description: 'A chart as it was: its question with fixed times, and its answer then.'
+      description: A question to keep with its answer. flo asks it itself, so nobody can store numbers that it never gave.
       properties:
-        id: {type: string, maxLength: 40, example: n1}
         title: {type: string, maxLength: 200, example: Traffic of S14 by application}
         page: {type: string, maxLength: 200, example: /explore}
         visual: {type: string, maxLength: 20, example: area}
-        query: {$ref: '#/components/schemas/Query'}
-        answer: {$ref: '#/components/schemas/Answer'}
+        source:
+          type: string
+          enum:
+            - query
+            - listConversations
+            - listCircuitUse
+            - getUsual
+            - getInterfacePage
+            - getGraph
+            - getPath
+            - listPathDifferences
+            - getBothSides
+            - getServersJoined
+            - getSiteExits
+            - listContacts
+            - listFanOut
+            - listNewDestinations
+            - listRarePorts
+            - getCoverage
+            - getLoss
+          description: The route that answers, by its operationId
+          example: query
+        ask:
+          type: object
+          additionalProperties: true
+          description: >-
+            What the route takes: the fields of its body, and those of its path and query by their
+            names. flo turns a moving time into fixed ones
+          example: {view: counted, kind: ranking, group_by: [app], time: {last: 1h}}
         note: {type: string, maxLength: 10000, example: 'Backup began at 10:00.'}
-        at: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
-        by: {type: string, maxLength: 120, example: Example Operator}
-      required: [id, title, page, visual, query, at, by]
+      required: [title, page, visual, source, ask]
+
+    Pin:
+      description: 'A chart as it was: its question with fixed times, and its answer then.'
+      allOf:
+        - {$ref: '#/components/schemas/PinInput'}
+        - type: object
+          properties:
+            id: {type: string, maxLength: 40, example: n1}
+            answer:
+              type: object
+              additionalProperties: true
+              description: >-
+                What the route answered then. At most 100 rows, and 300 points for each: the rest is in
+                rest. Missing in a list of investigations
+            cut: {type: boolean, description: The answer had more rows or points, example: false}
+            at: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
+            by: {type: string, maxLength: 120, example: Example Operator}
+          required: [id, cut, at, by]
+
+    PinChange:
+      type: object
+      description: ''
+      properties:
+        id: {type: string, maxLength: 40, example: n1}
+        title: {type: string, maxLength: 200, example: Traffic of S14 by application}
+        note: {type: string, maxLength: 10000, example: 'Backup began at 10:00.'}
+      required: [id, title]
 
     InvestigationInput:
       type: object
@@ -130,16 +207,24 @@ components:
         ticket: {type: string, maxLength: 100, example: INC-1234}
         note: {type: string, maxLength: 20000, example: What happened}
         open: {type: boolean, description: 'false: closed', example: true}
-        pins: {type: array, items: {$ref: '#/components/schemas/Pin'}, maxItems: 100}
-      required: [title, open, pins]
+        keep_pins:
+          type: array
+          items: {$ref: '#/components/schemas/PinChange'}
+          maxItems: 100
+          description: The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST
+      required: [title, open]
 
     Investigation:
-      description: InvestigationInput as stored.
+      description: ''
       allOf:
-        - {$ref: '#/components/schemas/InvestigationInput'}
         - {$ref: '#/components/schemas/Stored'}
         - type: object
           properties:
+            title: {type: string, example: S14 slow on Friday}
+            ticket: {type: string, example: INC-1234}
+            note: {type: string, example: What happened}
+            open: {type: boolean, example: true}
+            pins: {type: array, items: {$ref: '#/components/schemas/Pin'}, maxItems: 100}
             revision: {type: integer, format: int64, example: 3}
             owner: {type: string, example: Example Operator}
             hidden_pins: {type: integer, format: int64, description: Pins that your role may not see, example: 0}
@@ -148,7 +233,7 @@ components:
               format: int64
               description: Pins whose detail is gone. Their kept answer still shows
               example: 0
-          required: [revision, owner, hidden_pins, expired_pins]
+          required: [title, open, pins, revision, owner, hidden_pins, expired_pins]
 
     InvestigationList:
       type: object

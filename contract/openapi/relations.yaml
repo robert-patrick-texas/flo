@@ -7,6 +7,7 @@ paths:
       summary: A host and its neighbors
       tags: [relations]
       x-role: read-only
+      x-display: true
       x-limits:
         seconds: query.timeout
         memory: query.memory

@@ -12,7 +12,11 @@ import (
 // maxSettingsFile is more than 500 routers and 100,000 ranges need.
 const maxSettingsFile = 256 << 20
 
-// ReadSettings reads a published settings file.
+// oldestSettingsFormat is the format of the release before, or this one when they are the same. After an update flod
+// starts on the file that the old release published. A new field must then have a good meaning when it is missing.
+const oldestSettingsFormat = 1
+
+// ReadSettings reads a published settings file, of this release or of the one before.
 func ReadSettings(path string) (*Settings, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -30,8 +34,8 @@ func ReadSettings(path string) (*Settings, error) {
 	if err := json.Unmarshal(data, s); err != nil {
 		return nil, fmt.Errorf("%s is not a settings file: %w", path, err)
 	}
-	if s.Format != SettingsFormat {
-		return nil, fmt.Errorf("%s has format %d and this program reads format %d: publish the settings again", path, s.Format, SettingsFormat)
+	if s.Format < oldestSettingsFormat || s.Format > SettingsFormat {
+		return nil, fmt.Errorf("%s has format %d and this program reads format %d to %d: publish the settings again", path, s.Format, oldestSettingsFormat, SettingsFormat)
 	}
 	if s.ASFile != "" {
 		s.ASFile = filepath.Join(filepath.Dir(path), filepath.Base(s.ASFile))

@@ -58,7 +58,7 @@ type ImportedInterface struct {
 	Role              Role // 0: not said
 	Class             Class
 	Addresses         []netip.Addr
-	Since             time.Time // the router's restart, when it is known: the index is valid from then on
+	Since             time.Time // the router's restart, when it is known: the index is valid from then on, and flo-worker rebuilds the marks from there
 }
 
 type ImportedCircuit struct {

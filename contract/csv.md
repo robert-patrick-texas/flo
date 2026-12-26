@@ -26,18 +26,20 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `kind` | `field` (the default), `data-center` or `gateway`: a data center or place that leads to the Internet. A cloud network is a site of the kind `data-center` |
 | `address` of a router | The one that it sends flows from |
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
-| `interfaces_from` | `vakr`, `snmp`, `router` or `csv` |
-| `role` | `hosts`, `cloud`, `firewall`, `wan`, `router`, `outside`, `unused`: [what each one means](../docs/design/data-model.md#interface-roles) |
+| `interfaces_from` | `vakr`, `snmp`, `router` or `csv`. `snmp` takes the default credential |
+| `role` | `hosts`, `cloud`, `firewall`, `wan`, `router`, `tunnel`, `outside`, `unused`: [what each one means](../docs/design/data-model.md#interface-roles) |
 | `speed`, `rate_in`, `rate_out` | Bits a second: a number, or `100M`, `1G`, `10G`. In is toward the site |
 | `backup`, `internet` | `yes` or `no` |
-| `addresses` | The interface's own, with `;` between them |
+| `addresses` | The interface's own, with `;` between them: IPv4, IPv6, link-local (`fe80::1`), and those that it shares with another router (HSRP, VRRP). A site with two routers needs them, or [traffic between the two counts twice](flows.md). A router that names its interfaces itself does not send them |
 | `prefix`, `range` | `192.0.2.0/24`, or `192.0.2.10-192.0.2.20`, which becomes prefixes |
-| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat`. Or `internet`: outside the firewall, whatever the address looks like, such as a partner's private range behind a VPN |
-| `class` | `extranet`, `watched`, `threat` or `internal`, with `;` between them |
+| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat`. Or `internet`: outside the firewall, whatever the address looks like, such as a partner's private range behind a VPN. The public address of a site's own line, or of the far end of a tunnel, is `registered-no-nat` with its `site` |
+| `class` | `extranet`, `watched`, `threat` or `internal`, with `;` between them. A row with `watched` or `threat` also goes to the list of the page Security, with the name of the file as its owner. There an operator sees it |
 | `tags` | `key=value`, with `;` between them |
 | `overrule` | `fields` or `all`: [what it does](../docs/design/addresses.md#overruling-smaller-ranges) |
 | `expires` | `2027-06-30` |
 | `protocol` | `tcp`, `udp` or a number |
 
-In `ranges`, the word `none` clears a value on purpose. The AS data is also the file that the collector reads beside
-the published settings (`as_file`), so it can be large.
+In `ranges`, the word `none` clears a value on purpose.
+
+**AS data does not go through `flo import`:** a full table has over a million rows. Make a source of the kind `as-data` with a path
+or a URL, 3,000,000 rows at most. The collector reads the same file beside the published settings (`as_file`).

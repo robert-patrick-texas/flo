@@ -4,6 +4,14 @@
 -- The collector is part of every key: each one numbers its own batches.
 -- SummingMergeTree has no list of columns on purpose: with a list, a merge would keep any batch number
 -- and not the highest one.
+--
+-- A rebuild fills a table beside this one and swaps a partition. Four rules, or it loses or doubles flows:
+--   * it holds the delivery of flod (internal/control, Hold), and asks right before each swap whether its hold is still
+--     in force. A batch that arrives between the copy and the swap would be gone;
+--   * it keeps the highest batch number of each collector in each partition, or flod sends a stored batch again;
+--   * a partition by month holds more than the rebuilt period: it copies all other rows as they are, also those whose
+--     flow records are gone;
+--   * it reads the flow records from one hour before the period on: amounts are spread past midnight.
 
 -- Every record but those with the mark extra (4): one row for the interface that it arrived on (direction 1) and one for
 -- the interface that it left by (direction 2). Interface 0 is the router itself, or dropped traffic.
@@ -90,7 +98,8 @@ ORDER BY (toStartOfHour(time), src_site, dst_site, category, initiator, time, co
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
 -- Counted records, for filters by group, label and organization (P-07). The sites and the initiator are in
--- the key too, so one table answers any mix of site, region, label, organization, group and application.
+-- the key too, so one table answers any mix of site, region, label, organization, group and application. So are scope
+-- and class, as the flow got them on arrival: an interface can give a class too, and a range can change its own.
 CREATE TABLE IF NOT EXISTS range_pair_5m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
@@ -98,6 +107,10 @@ CREATE TABLE IF NOT EXISTS range_pair_5m
     dst_range UInt32,
     src_site UInt32,
     dst_site UInt32,
+    src_scope UInt8,
+    dst_scope UInt8,
+    src_class UInt8,
+    dst_class UInt8,
     category UInt16,
     initiator UInt8,
     collector UInt16,
@@ -109,7 +122,7 @@ CREATE TABLE IF NOT EXISTS range_pair_5m
 )
 ENGINE = SummingMergeTree
 PARTITION BY toYYYYMMDD(time)
-ORDER BY (toStartOfHour(time), src_range, dst_range, src_site, dst_site, category, initiator, time, collector)
+ORDER BY (toStartOfHour(time), src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class, category, initiator, time, collector)
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
 -- The same by hour.
@@ -120,6 +133,10 @@ CREATE TABLE IF NOT EXISTS range_pair_1h
     dst_range UInt32,
     src_site UInt32,
     dst_site UInt32,
+    src_scope UInt8,
+    dst_scope UInt8,
+    src_class UInt8,
+    dst_class UInt8,
     category UInt16,
     initiator UInt8,
     collector UInt16,
@@ -131,14 +148,15 @@ CREATE TABLE IF NOT EXISTS range_pair_1h
 )
 ENGINE = SummingMergeTree
 PARTITION BY toYYYYMM(time)
-ORDER BY (toStartOfHour(time), src_range, dst_range, src_site, dst_site, category, initiator, time, collector)
+ORDER BY (toStartOfHour(time), src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class, category, initiator, time, collector)
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
 -- Traffic with an end outside (scope internet), one row for each record: with a destination outside, the
 -- direction is out and the site is the source's; else, with a source outside, it is in and the site is
 -- the destination's. So the two never count one record twice.
--- mark 1 holds the counted records. mark 3 holds the records seen outside the firewall, with the site of
--- the router. The two are never added together.
+-- mark 1 holds the counted records. mark 3 holds every record seen outside the firewall, with the site of
+-- the router. One with neither end outside, such as management traffic or a gap in the NAT, is there too, as out: so
+-- the total is that of the records. The two marks are never added together.
 CREATE TABLE IF NOT EXISTS outside_5m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
@@ -182,12 +200,15 @@ PARTITION BY toYYYYMM(time)
 ORDER BY (toStartOfHour(time), mark, site, direction, provider, asn, category, time, collector)
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
--- Counted records, one row for each enterprise host and direction. Outside addresses are not here: there can
--- be millions of them, and the records answer for them. Contacted hosts are counted from the records too.
+-- Counted records, one row for each enterprise host and direction: a flow between two of them has two rows. far_site is
+-- the site of the other end. With it the query layer keeps only the row of the near end, by the rank or the selection in
+-- contract/query.md. Outside addresses are not here: there can be millions of them, and the records answer for them.
+-- Contacted hosts are counted from the records too.
 CREATE TABLE IF NOT EXISTS host_5m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
     site UInt32,
+    far_site UInt32,
     host IPv6,
     direction UInt8,
     collector UInt16,
@@ -199,5 +220,5 @@ CREATE TABLE IF NOT EXISTS host_5m
 )
 ENGINE = SummingMergeTree
 PARTITION BY toYYYYMMDD(time)
-ORDER BY (site, host, direction, time, collector)
+ORDER BY (site, host, direction, far_site, time, collector)
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;

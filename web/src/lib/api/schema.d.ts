@@ -490,7 +490,10 @@ export interface paths {
         /** List dashboards */
         get: operations["listDashboards"];
         put?: never;
-        /** Add a dashboard */
+        /**
+         * Add a dashboard
+         * @description It belongs to a person: a service token gets 422.
+         */
         post: operations["createDashboard"];
         delete?: never;
         options?: never;
@@ -505,7 +508,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a dashboard */
+        /**
+         * Read a dashboard
+         * @description A display token opens only its own.
+         */
         get: operations["getDashboard"];
         /** Change a dashboard, or disable or enable it */
         put: operations["updateDashboard"];
@@ -601,7 +607,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start an export */
+        /**
+         * Start an export
+         * @description 429: two are running, or the space for exports is used up. next says when room comes back.
+         */
         post: operations["createExport"];
         delete?: never;
         options?: never;
@@ -635,7 +644,7 @@ export interface paths {
         };
         /**
          * The file of an export
-         * @description Only for the person who started it.
+         * @description Only for the account or token that started it.
          */
         get: operations["getExportFile"];
         put?: never;
@@ -968,7 +977,10 @@ export interface paths {
         /** List investigations */
         get: operations["listInvestigations"];
         put?: never;
-        /** Add an investigation */
+        /**
+         * Add an investigation
+         * @description It belongs to a person: a service token gets 422.
+         */
         post: operations["createInvestigation"];
         delete?: never;
         options?: never;
@@ -985,7 +997,7 @@ export interface paths {
         };
         /** Read an investigation */
         get: operations["getInvestigation"];
-        /** Change an investigation, or disable or enable it */
+        /** Change an investigation */
         put: operations["updateInvestigation"];
         post?: never;
         /**
@@ -993,6 +1005,26 @@ export interface paths {
          * @description Refused with 409 while something uses it. The answer names what does.
          */
         delete: operations["deleteInvestigation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/investigations/{id}/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin a chart
+         * @description flo asks the question with your rights, and keeps the answer.
+         */
+        post: operations["addPin"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1300,6 +1332,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path/differences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where do the two directions take different routes? */
+        post: operations["listPathDifferences"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers": {
         parameters: {
             query?: never;
@@ -1364,7 +1413,7 @@ export interface paths {
         };
         /** Read a published server */
         get: operations["getPublishedServer"];
-        /** Change a published server, or disable or enable it */
+        /** Change a published server */
         put: operations["updatePublishedServer"];
         post?: never;
         /**
@@ -1543,7 +1592,7 @@ export interface paths {
         };
         /** Read an entry */
         get: operations["getRangeEntry"];
-        /** Change an entry, or disable or enable it */
+        /** Change an entry */
         put: operations["updateRangeEntry"];
         post?: never;
         /**
@@ -1827,7 +1876,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hosts that contact many others */
+        /** Hosts that contact many others, or send unusually much */
         post: operations["listFanOut"];
         delete?: never;
         options?: never;
@@ -1952,7 +2001,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in
-         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures each try waits twice as long, up to 30 seconds.
+         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures each try waits twice as long, up to 30 seconds: for the name from one address, and after 50 for the address over all names. A password check costs memory and time, so only 4 run at once: 429 for more.
          */
         post: operations["signIn"];
         /** Sign out */
@@ -2643,6 +2692,12 @@ export interface components {
              */
             per_hour: number;
             /**
+             * Format: int64
+             * @description For the next change
+             * @example 3
+             */
+            revision?: number;
+            /**
              * @description udp:// or tcp://, with a port
              * @example udp://syslog.example.com:514
              */
@@ -2651,9 +2706,14 @@ export interface components {
             syslog_enabled: boolean;
             /** @example false */
             webhook_enabled: boolean;
+            /**
+             * @description The host of the stored address
+             * @example chat.example.com
+             */
+            webhook_host?: string;
             /** @description Write only. Signs each message (HMAC-SHA256) */
             webhook_secret?: string;
-            /** @example https://chat.example.com/hook */
+            /** @description Write only: most hold a token. Without it, the stored one stays */
             webhook_url?: string;
         };
         /** @description A page of alerts. */
@@ -2725,6 +2785,8 @@ export interface components {
             total: number;
         };
         Answer: {
+            /** @description The same about the other period, with compare. A change is sure only when both are complete */
+            before?: components["schemas"]["Info"];
             /**
              * @description group_by again
              * @example [
@@ -2830,6 +2892,20 @@ export interface components {
              */
             total: number;
         };
+        /** @description The search through the stored records that begins when a range is added. */
+        BackwardSearch: {
+            /**
+             * Format: double
+             * @description 0 to 1
+             * @example 0.4
+             */
+            progress: number;
+            /**
+             * @example running
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "done" | "failed";
+        };
         Balance: {
             /**
              * Format: double
@@ -2839,14 +2915,14 @@ export interface components {
             entered: number;
             /**
              * Format: double
-             * @description Share of entered, 0 to 1
+             * @description Entered less left, as a share of entered. Below 0: more left than entered
              * @example 0.007
              */
             gap: number;
             info: components["schemas"]["Info"];
             /**
              * Format: double
-             * @description Bytes that left it, by an interface with an entry role
+             * @description Bytes that left it, by an interface with an entry role. Without those to a router of the same site, and those to a NAT address of the firewall, which come back
              * @example 806345678901
              */
             left: number;
@@ -2888,7 +2964,7 @@ export interface components {
              * Format: double
              * @example 0.12
              */
-            share_day: number;
+            share_day: number | null;
             /**
              * @description It comes with flo
              * @example true
@@ -3404,6 +3480,12 @@ export interface components {
              * @enum {string}
              */
             order?: "largest" | "longest" | "newest";
+            /**
+             * @description As in Query. counted, unless said otherwise
+             * @example counted
+             * @enum {string}
+             */
+            view?: "counted" | "interface" | "outside";
         };
         /** @description How complete an answer is. Every answer with a number has one. */
         Coverage: {
@@ -3414,7 +3496,7 @@ export interface components {
              */
             lost: number;
             /**
-             * @description Other reasons, each a sentence, such as a new range that is not rebuilt yet
+             * @description Other reasons, each a sentence, such as sites that no router measures, or a new range that is not rebuilt yet
              * @example [
              *       "Detail before December 16 has expired. This page reads the hourly summary."
              *     ]
@@ -3426,10 +3508,10 @@ export interface components {
              * @example 0.987
              */
             share: number | null;
-            /** @description Routers that were silent, worst first */
+            /** @description Routers whose traffic belongs in the answer and that were silent, worst first */
             silent: components["schemas"]["Silence"][];
             /**
-             * @description none: no counting router reported at all
+             * @description complete: nothing that belongs in the answer is known to be missing. incomplete: something is, however small. share, lost, silent and notes say what. none: no counting router reported at all
              * @example incomplete
              * @enum {string}
              */
@@ -3465,7 +3547,7 @@ export interface components {
              */
             no_router?: boolean;
             /**
-             * @description 0 to 1. null: flod did not run
+             * @description 0 to 1. null: flod did not run, or no router counts this site and none saw traffic from it
              * @example [
              *       1,
              *       1,
@@ -3625,10 +3707,10 @@ export interface components {
         Effect: {
             /**
              * Format: double
-             * @description Traffic of the past day that it touches
+             * @description Traffic of the past day that it touches. null: the flow database does not answer
              * @example 81234567890
              */
-            bytes_day: number;
+            bytes_day: number | null;
             /** @description Why a second yes is needed, or missing */
             needs_approval?: string;
             /**
@@ -3642,7 +3724,7 @@ export interface components {
              * @description The same as a share of all counted traffic, 0 to 1
              * @example 0.012
              */
-            share_day: number;
+            share_day: number | null;
             /**
              * @description One sentence
              * @example 12 ranges move to S01. 1.2% of the traffic of the past day is affected.
@@ -3720,6 +3802,14 @@ export interface components {
             why: string;
             /** @example true */
             won: boolean;
+        };
+        FanOutQuery: components["schemas"]["Focus"] & {
+            /**
+             * @description hosts, unless said otherwise: the most far hosts. bytes: what it sent against its usual value, for "which hosts send unusually much?"
+             * @example hosts
+             * @enum {string}
+             */
+            order?: "hosts" | "bytes";
         };
         FanOuts: {
             info: components["schemas"]["Info"];
@@ -3828,11 +3918,11 @@ export interface components {
              */
             order?: "newest" | "oldest" | "largest" | "longest";
             /**
-             * @description all: also the records that routers further along sent
+             * @description As in Query, so that the records behind a chart are those of the chart. all: every record, whatever its mark
              * @example counted
              * @enum {string}
              */
-            view: "counted" | "all";
+            view: "counted" | "interface" | "outside" | "all";
         };
         /** @description A record as stored, with names. Times and amounts are as the router sent them. */
         FlowRecord: {
@@ -4047,7 +4137,7 @@ export interface components {
              * @description Share of the traffic of the past day, 0 to 1
              * @example 0.31
              */
-            share_day: number;
+            share_day: number | null;
             /** @example internet-business */
             slug: string;
             used_by: components["schemas"]["Ref"][];
@@ -4079,9 +4169,9 @@ export interface components {
         };
         /** @description The lists add up. */
         GroupMembers: {
-            /** @description extranet, internal or internet */
+            /** @description extranet, internal or internet, as the flow got it on arrival */
             classes?: string[];
-            /** @description Every address inside the enterprise, multicast included */
+            /** @description Every address that is not outside. Multicast and the NAT addresses of the firewall too */
             enterprise?: boolean;
             /** @description A group that would hold itself is refused */
             groups?: number[];
@@ -4134,6 +4224,7 @@ export interface components {
             at: string;
             /**
              * Format: double
+             * @description What it sent in that hour
              * @example 91234
              */
             bytes: number;
@@ -4156,6 +4247,12 @@ export interface components {
              * @example 14
              */
             usual: number | null;
+            /**
+             * Format: double
+             * @description The median of that for this hour of the day
+             * @example 84000
+             */
+            usual_bytes: number | null;
         };
         HostPage: {
             about: components["schemas"]["AddressExplained"];
@@ -4275,11 +4372,11 @@ export interface components {
              */
             content: string;
             /**
-             * @description docs/guide has the columns of each CSV
+             * @description contract/csv.md has the columns of each CSV. AS data is not here, because a full table has over a million rows: make a source of the kind as-data
              * @example ranges
              * @enum {string}
              */
-            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "hirdir" | "palo-alto" | "as-data";
+            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "hirdir" | "palo-alto";
             /**
              * @description File name
              * @example ranges.csv
@@ -4414,10 +4511,16 @@ export interface components {
             resolution: "records" | "minute" | "5-minutes" | "hour";
             /**
              * Format: int64
-             * @description Length of the period without the time that had no data. Rates are over this
+             * @description Length of the period without the minutes that had no data for in: coverage 0. A rate of in is over this
              * @example 3600
              */
-            seconds: number;
+            seconds_in: number;
+            /**
+             * Format: int64
+             * @description The same for out
+             * @example 3600
+             */
+            seconds_out: number;
             /**
              * Format: int64
              * @example 57
@@ -4431,6 +4534,7 @@ export interface components {
             step?: number;
             /**
              * Format: date-time
+             * @description For a period that ends now: the end of the newest minute whose traffic has arrived
              * @example 2026-12-26T15:00:00Z
              */
             to: string;
@@ -4448,11 +4552,19 @@ export interface components {
         /** @description An interface keeps its ID when its index changes. */
         Interface: components["schemas"]["Stored"] & {
             /**
+             * @description Its own. Two routers of one site need them, or traffic between them counts twice
+             * @example [
+             *       "192.0.2.1",
+             *       "fe80::1"
+             *     ]
+             */
+            addresses?: string[];
+            /**
              * Format: double
              * @description What arrived in the past day
              * @example 91234567890
              */
-            bytes_day: number;
+            bytes_day: number | null;
             circuit?: components["schemas"]["Ref"];
             /**
              * @description Default class of what arrives, or ""
@@ -4464,7 +4576,7 @@ export interface components {
              * @description Share of it that was counted, 0 to 1
              * @example 0
              */
-            counted_day: number;
+            counted_day: number | null;
             /** @example To the WAN */
             description: string;
             /**
@@ -4537,6 +4649,14 @@ export interface components {
         };
         /** @description An empty field is not changed. */
         InterfaceInput: {
+            /**
+             * @description IPv4, IPv6 and link-local, and shared ones (HSRP, VRRP). For a router that names its interfaces itself: its table has no addresses
+             * @example [
+             *       "192.0.2.1",
+             *       "fe80::1"
+             *     ]
+             */
+            addresses?: string[];
             /**
              * @description extranet, for a line that leads to a partner. "" takes it away
              * @example
@@ -4623,9 +4743,8 @@ export interface components {
          * @description What is on the far side. docs/design/data-model.md says which ones count.
          * @enum {string}
          */
-        InterfaceRole: "not-set" | "hosts" | "cloud" | "firewall" | "wan" | "router" | "outside" | "unused";
-        /** @description InvestigationInput as stored. */
-        Investigation: components["schemas"]["InvestigationInput"] & components["schemas"]["Stored"] & {
+        InterfaceRole: "not-set" | "hosts" | "cloud" | "firewall" | "wan" | "router" | "outside" | "unused" | "tunnel";
+        Investigation: components["schemas"]["Stored"] & {
             /**
              * Format: int64
              * @description Pins whose detail is gone. Their kept answer still shows
@@ -4638,16 +4757,27 @@ export interface components {
              * @example 0
              */
             hidden_pins: number;
+            /** @example What happened */
+            note?: string;
+            /** @example true */
+            open: boolean;
             /** @example Example Operator */
             owner: string;
+            pins: components["schemas"]["Pin"][];
             /**
              * Format: int64
              * @example 3
              */
             revision: number;
+            /** @example INC-1234 */
+            ticket?: string;
+            /** @example S14 slow on Friday */
+            title: string;
         };
         /** @description All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts. */
         InvestigationInput: {
+            /** @description The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST */
+            keep_pins?: components["schemas"]["PinChange"][];
             /** @example What happened */
             note?: string;
             /**
@@ -4655,7 +4785,6 @@ export interface components {
              * @example true
              */
             open: boolean;
-            pins: components["schemas"]["Pin"][];
             /** @example INC-1234 */
             ticket?: string;
             /** @example S14 slow on Friday */
@@ -4766,7 +4895,7 @@ export interface components {
              * Format: double
              * @example 1234567890
              */
-            bytes_day: number;
+            bytes_day: number | null;
             /**
              * Format: int64
              * @example 3
@@ -4879,7 +5008,7 @@ export interface components {
             csrf_token: string;
             /**
              * Format: int64
-             * @description The one dashboard of a display token
+             * @description The one dashboard that a display token opens
              */
             dashboard_id?: number;
             /**
@@ -4894,6 +5023,7 @@ export interface components {
             expires_at: string;
             /**
              * Format: int64
+             * @description 0: a token, or root on the server
              * @example 100
              */
             id: number;
@@ -4956,7 +5086,7 @@ export interface components {
             secret: string;
             token: components["schemas"]["Token"];
         };
-        /** @description One line of /etc/flo as it is in force. Secrets show as set or not set. */
+        /** @description One line of /etc/flo as it is in force. No option holds a secret, only the name of its file. */
         Option: {
             /** @example 10 */
             default: string;
@@ -5001,7 +5131,7 @@ export interface components {
              * Format: double
              * @example 81234567890
              */
-            bytes_day: number;
+            bytes_day: number | null;
             parent?: components["schemas"]["Ref"];
             /**
              * Format: int64
@@ -5017,7 +5147,7 @@ export interface components {
              * Format: double
              * @example 0.21
              */
-            share_day: number;
+            share_day: number | null;
         };
         OrganizationInput: {
             /** @example ops-field */
@@ -5076,12 +5206,16 @@ export interface components {
         };
         PageView: {
             /**
-             * @description The route, without IDs
+             * @description The route, without IDs. A name that the web app does not have is not counted
              * @example /explore
              */
             page: string;
         };
         Panel: {
+            /** @description The body for another source than query */
+            ask?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: int64
              * @description In steps of 80 pixels
@@ -5103,6 +5237,12 @@ export interface components {
              */
             own_focus?: boolean;
             query?: components["schemas"]["Query"];
+            /**
+             * @description The route that answers, by its operationId. query, unless said otherwise
+             * @example query
+             * @enum {string}
+             */
+            source?: "query" | "listCircuitUse" | "getGraph";
             /** @description For text */
             text?: string;
             /** @example Traffic by application */
@@ -5167,6 +5307,26 @@ export interface components {
             from: components["schemas"]["Ref"][];
             to: components["schemas"]["Ref"][];
         };
+        /** @description Two sites whose traffic goes out by other routers than it comes back by. */
+        PathDifference: {
+            /**
+             * Format: double
+             * @description Both directions
+             * @example 912345678
+             */
+            bytes: number;
+            far: components["schemas"]["Ref"];
+            /** @description Routers from far to near */
+            in: components["schemas"]["Ref"][];
+            near: components["schemas"]["Ref"];
+            /** @description Routers from near to far */
+            out: components["schemas"]["Ref"][];
+        };
+        PathDifferences: {
+            info: components["schemas"]["Info"];
+            /** @description Most traffic first */
+            items: components["schemas"]["PathDifference"][];
+        };
         /** @description A conversation, or two sites. */
         PathQuery: components["schemas"]["Focus"] & {
             /** @example site/101 */
@@ -5207,8 +5367,11 @@ export interface components {
             value: number;
         };
         /** @description A chart as it was: its question with fixed times, and its answer then. */
-        Pin: {
-            answer?: components["schemas"]["Answer"];
+        Pin: components["schemas"]["PinInput"] & {
+            /** @description What the route answered then. At most 100 rows, and 300 points for each: the rest is in rest. Missing in a list of investigations */
+            answer?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: date-time
              * @example 2026-12-26T15:00:00Z
@@ -5216,13 +5379,50 @@ export interface components {
             at: string;
             /** @example Example Operator */
             by: string;
+            /**
+             * @description The answer had more rows or points
+             * @example false
+             */
+            cut: boolean;
+            /** @example n1 */
+            id: string;
+        };
+        PinChange: {
             /** @example n1 */
             id: string;
             /** @example Backup began at 10:00. */
             note?: string;
+            /** @example Traffic of S14 by application */
+            title: string;
+        };
+        /** @description A question to keep with its answer. flo asks it itself, so nobody can store numbers that it never gave. */
+        PinInput: {
+            /**
+             * @description What the route takes: the fields of its body, and those of its path and query by their names. flo turns a moving time into fixed ones
+             * @example {
+             *       "group_by": [
+             *         "app"
+             *       ],
+             *       "kind": "ranking",
+             *       "time": {
+             *         "last": "1h"
+             *       },
+             *       "view": "counted"
+             *     }
+             */
+            ask: {
+                [key: string]: unknown;
+            };
+            /** @example Backup began at 10:00. */
+            note?: string;
             /** @example /explore */
             page: string;
-            query: components["schemas"]["Query"];
+            /**
+             * @description The route that answers, by its operationId
+             * @example query
+             * @enum {string}
+             */
+            source: "query" | "listConversations" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
             /** @example Traffic of S14 by application */
             title: string;
             /** @example area */
@@ -5266,7 +5466,7 @@ export interface components {
              * Format: double
              * @example 1234567890
              */
-            bytes_day: number;
+            bytes_day: number | null;
             /**
              * Format: date-time
              * @example 2026-12-26T02:00:00Z
@@ -5438,11 +5638,11 @@ export interface components {
              */
             minimum?: number;
             /**
-             * @description What the ranking goes by. both is in and out together, and the default
+             * @description What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
              * @example both
              * @enum {string}
              */
-            order?: "both" | "in" | "out" | "change" | "change_percent" | "name";
+            order?: "both" | "in" | "out" | "change" | "grew" | "change_percent" | "name";
             /**
              * Format: int64
              * @description Seconds of one point. 0: flo chooses, for 600 points at most
@@ -5467,7 +5667,7 @@ export interface components {
              * Format: double
              * @example 81234567890
              */
-            bytes_day: number;
+            bytes_day: number | null;
             /** @example internal */
             class: string;
             /** @example voice */
@@ -5491,7 +5691,7 @@ export interface components {
             scope: string;
             /**
              * Format: date-time
-             * @description Older flows carry the number of the range around it
+             * @description Older flows carry another number, such as that of the range around it
              * @example 2026-12-01T00:00:00Z
              */
             since: string;
@@ -5529,7 +5729,7 @@ export interface components {
         /** @description What a person or a CSV says of one prefix. Entries of other sources are read-only. */
         RangeEntryInput: {
             /**
-             * @description extranet or internal, none, or ""
+             * @description extranet or internal, none, or "". watched and threat are refused here. POST /watch-ranges takes them
              * @example
              */
             class?: string;
@@ -5615,6 +5815,12 @@ export interface components {
              *     ]
              */
             published_servers: string[];
+            /**
+             * Format: int64
+             * @description For the next change
+             * @example 3
+             */
+            revision?: number;
             /**
              * @example [
              *       "csv",
@@ -5762,7 +5968,7 @@ export interface components {
             interfaces: number[];
             /**
              * Format: date-time
-             * @description Count stored flows again from here on. Without it, only new flows change
+             * @description Count stored flows again from here on, and their coverage. Without it, only new flows change
              */
             rebuild_from?: string;
             role: components["schemas"]["InterfaceRole"];
@@ -5887,10 +6093,11 @@ export interface components {
             /** @example The router restarted. Its interface numbers may have changed. */
             detail: string;
             /**
+             * @description domain-gone: a part of the router, such as a line card, was silent for a day
              * @example restarted
              * @enum {string}
              */
-            kind: "template-changed" | "restarted" | "silent" | "back" | "sampled" | "egress-metering" | "clock" | "unknown-interface";
+            kind: "template-changed" | "restarted" | "silent" | "back" | "sampled" | "egress-metering" | "clock" | "unknown-interface" | "domain-gone";
             router: components["schemas"]["Ref"];
         };
         /** @description A page of events. */
@@ -5909,10 +6116,11 @@ export interface components {
             /** @example Nothing came for 12 minutes. It usually sends every 15 seconds. */
             detail: string;
             /**
+             * @description arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice
              * @example silent
              * @enum {string}
              */
-            fault: "silent" | "losing" | "clock" | "sampled" | "egress-metering" | "missing-field" | "bad-times";
+            fault: "silent" | "losing" | "clock" | "sampled" | "egress-metering" | "arrival-not-metered" | "no-addresses" | "missing-field" | "bad-times";
             /** @example Look at the router and at the way to flo. */
             next: string;
             router: components["schemas"]["Ref"];
@@ -6037,11 +6245,14 @@ export interface components {
              * @example 101
              */
             site_id: number;
-            /** @example Where to ask. Without it: the sending address */
+            /**
+             * @description Where to ask. Without it: the sending address
+             * @example 192.0.2.1
+             */
             snmp_address?: string;
             /**
              * Format: int64
-             * @description Needed for snmp
+             * @description null: the default one. When there is none either, flo asks nothing and says so
              */
             snmp_credential_id?: number | null;
         };
@@ -6073,6 +6284,7 @@ export interface components {
         Row: {
             /**
              * Format: double
+             * @description In the other period. 0: nothing then, so the row is new. null: no data
              * @example 371000000
              */
             before_in?: number | null;
@@ -6181,7 +6393,7 @@ export interface components {
         };
         /** @description A rule matches when all its tests hold. Ports and addresses are tested on the same end, and either end will do. */
         RuleTests: {
-            /** @description threat and watched make the rule restricted */
+            /** @description extranet, internal or internet. threat and watched are refused with 422: a category or a tag would show to everyone what only operators may see (D-26). Alerts and the page Security have them */
             classes?: string[];
             /**
              * @example [
@@ -6536,7 +6748,7 @@ export interface components {
             at: string;
             /** @example Example Admin */
             by: string;
-            /** @description Groups and labels that changed since. The page offers the old ones */
+            /** @description Groups and labels that changed since the link was made. The page shows the current ones, says so, and leads to their history */
             changed: components["schemas"]["Ref"][];
             /** @example k7m2p9 */
             code: string;
@@ -6555,15 +6767,6 @@ export interface components {
             page: string;
             /** @example /s/k7m2p9 */
             url: string;
-            /**
-             * @description Kind and ID to the revision at the time of sharing
-             * @example {
-             *       "group/102": 3
-             *     }
-             */
-            versions: {
-                [key: string]: unknown;
-            };
         };
         /** @description A view behind a short code. */
         ShareInput: {
@@ -6902,7 +7105,7 @@ export interface components {
         };
         SourceInput: {
             /**
-             * @description Its URL, or the path of a file on this server
+             * @description Its URL, or the path of a file on this server. AS data may have 3,000,000 rows
              * @example https://infoblox.example.com
              */
             address?: string;
@@ -7069,7 +7272,7 @@ export interface components {
              * @description Flows marked in the past day
              * @example 1200
              */
-            flows_day: number;
+            flows_day: number | null;
             /**
              * Format: int64
              * @example 3
@@ -7158,7 +7361,7 @@ export interface components {
             /** @example site */
             field: string;
             /**
-             * @description is, unless said otherwise. over and under are for bytes, packets and seconds
+             * @description is, unless said otherwise. over and under are for bytes, packets and seconds, and those are only for conversations and records
              * @example is
              * @enum {string}
              */
@@ -7227,7 +7430,7 @@ export interface components {
         TokenInput: {
             /**
              * Format: int64
-             * @description For display: the one dashboard
+             * @description For display: the one dashboard that it opens. It is no lock: such a token can ask what a read-only account can
              */
             dashboard_id?: number;
             /**
@@ -7263,6 +7466,12 @@ export interface components {
             /** @example https://hirdir.example.com/devices?name={name} */
             hirdir_router?: string;
             hirdir_site?: string;
+            /**
+             * Format: int64
+             * @description For the next change
+             * @example 3
+             */
+            revision?: number;
             sunstone_site?: string;
             vakr_interface?: string;
             /** @example https://vakr.example.com/devices?name={name} */
@@ -7282,10 +7491,11 @@ export interface components {
              */
             hosts: number;
             /**
+             * @description wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there
              * @example no-range
              * @enum {string}
              */
-            kind: "no-range" | "wrong-site" | "nat-gap" | "spoofed";
+            kind: "no-range" | "wrong-site" | "nat-gap" | "spoofed" | "from-firewall";
             /**
              * @description A /24 or /64 that holds the addresses
              * @example 192.0.2.0/24
@@ -7476,7 +7686,7 @@ export interface components {
              * @description Records with it in the past 7 days
              * @example 4
              */
-            contacts_week: number;
+            contacts_week: number | null;
             /** Format: date-time */
             last_contact?: string;
             /**
@@ -7489,8 +7699,13 @@ export interface components {
              * @example 3
              */
             revision: number;
-            /** @description The job that searches backward */
-            search?: components["schemas"]["Ref"];
+            search?: components["schemas"]["BackwardSearch"];
+            /**
+             * @description csv: a file of ranges brought it, and owner is the name of the file
+             * @example flo
+             * @enum {string}
+             */
+            source: "flo" | "csv";
         };
         /** @description A range to watch or to block. */
         WatchRangeInput: {
@@ -7692,9 +7907,9 @@ export interface components {
                 /**
                  * @example {
                  *       "code": "too_many",
-                 *       "next": "Wait for the others to end.",
+                 *       "next": "Wait for some to end, then try again.",
                  *       "status": 429,
-                 *       "title": "Too many queries are running for your account."
+                 *       "title": "Too many questions of yours wait in line."
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -7998,7 +8213,13 @@ export interface operations {
     };
     setAlertChannels: {
         parameters: {
-            query?: never;
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8021,6 +8242,7 @@ export interface operations {
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
             default: components["responses"]["ErrorOther"];
         };
@@ -10203,8 +10425,6 @@ export interface operations {
             query?: {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
-                /** @description on, unless said otherwise */
-                state?: components["parameters"]["State"];
                 /** @description From next of the page before */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
@@ -10379,6 +10599,47 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    addPin: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Investigation"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
             default: components["responses"]["ErrorOther"];
         };
     };
@@ -11202,6 +11463,37 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    listPathDifferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Focus"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathDifferences"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listProviders: {
         parameters: {
             query?: never;
@@ -11280,8 +11572,6 @@ export interface operations {
             query?: {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
-                /** @description on, unless said otherwise */
-                state?: components["parameters"]["State"];
                 /** @description From next of the page before */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
@@ -11716,8 +12006,6 @@ export interface operations {
             query?: {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
-                /** @description on, unless said otherwise */
-                state?: components["parameters"]["State"];
                 /** @description From next of the page before */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
@@ -12617,7 +12905,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Focus"];
+                "application/json": components["schemas"]["FanOutQuery"];
             };
         };
         responses: {
@@ -13501,7 +13789,12 @@ export interface operations {
     };
     setRanking: {
         parameters: {
-            query?: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
             };
@@ -13527,6 +13820,7 @@ export interface operations {
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
             default: components["responses"]["ErrorOther"];
         };
@@ -13994,7 +14288,13 @@ export interface operations {
     };
     setToolLinks: {
         parameters: {
-            query?: never;
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14017,6 +14317,7 @@ export interface operations {
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
             default: components["responses"]["ErrorOther"];
         };

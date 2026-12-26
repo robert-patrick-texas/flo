@@ -13,49 +13,73 @@ type RouterMinute struct {
 	Router    uint32
 	Domain    uint32
 	Site      uint32
-	Reporting bool // a packet of any kind came in the last 3 minutes
+	Reporting bool // a packet of any kind came in the last 3 minutes. See HealthSink for the start of a silence
 
-	Packets, Records uint64
+	Packets, Records uint64 // that could be read, stored or not
 	LostPackets      uint64 // from the sequence numbers of NetFlow v9
 	LostRecords      uint64 // from those of IPFIX; for v9, LostPackets times the usual records in a packet
 	Copies           uint64 // packets that came twice, removed
 	Late             uint64 // packets that came out of order, taken
 	NoTemplate       uint64 // records dropped because their template never came
 	BadTime          uint64 // records with a time of no use; see Record.ShiftFor
-	Broken           uint64 // packets or sets that could not be read
+	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too
+	NotStored        uint64 // of Records: given up because the spool was full
+	NotSet           uint64 // of Records: arrived on an interface whose role nobody has set, so a total may miss them
+	Extra            uint64 // of Records: metered on leaving
+	Unmetered        bool   // traffic left that came in by an entry interface, and that interface sent no record of it for 10 minutes
 	Peak10s          uint32 // records in the busiest 10 seconds
 	ClockMs          int64  // how far the router's clock is behind the collector's
 	Sampling         uint32 // 1: every packet is metered. 0: the router did not say. 100: one in 100
 }
 
-// Coverage is the share of the router's traffic that flo has for the minute, from 0 to 1. A router that
-// samples one packet in 100 covers a hundredth: flo never multiplies what it was sent.
-func (m *RouterMinute) Coverage() float64 {
-	if !m.Reporting {
+// RouterCoverage is the share of one router's traffic that totals have for one minute, from 0 to 1. It takes the
+// minutes of all observation domains of the router: a router with 4 line cards is one router. It reports when any
+// domain does. A router that samples one packet in 100 covers a hundredth: flo never multiplies what it was sent.
+//
+// A domain that was silent for a day is forgotten, with the event domain-gone. It has no rows from then on.
+func RouterCoverage(domains []RouterMinute) float64 {
+	reporting, have, all, sampling := false, 0.0, 0.0, uint32(1)
+	for i := range domains {
+		m := &domains[i]
+		if m.Unmetered {
+			return 0
+		}
+		reporting = reporting || m.Reporting
+		sampling = max(sampling, m.Sampling)
+		have += float64(m.Records-min(m.Records, m.NotStored+m.NotSet)) / float64(max(1, m.Sampling))
+		all += float64(m.Records + m.LostRecords + m.NoTemplate + m.Broken)
+	}
+	switch {
+	case !reporting:
 		return 0
+	case all == 0:
+		return 1 / float64(sampling) // quiet, and not silent
 	}
-	share := 1.0
-	if gone := m.LostRecords + m.NoTemplate; gone > 0 {
-		share = float64(m.Records) / float64(m.Records+gone)
-	}
-	return share / float64(max(1, m.Sampling))
+	return have / all
 }
 
 // CoverageMinute says how complete the counted traffic of one site is in one minute and direction.
 //
 // Outbound traffic of a site is counted by the site's own counting routers (a router with an interface
 // whose role is an entry). Inbound traffic is counted where it entered: nearly all of it at the data
-// centers and Internet gateways. So Share is the mean of RouterMinute.Coverage over
+// centers and Internet gateways. So Share is the mean of RouterCoverage over
 //   - Out: the counting routers of the site itself;
-//   - In: the counting routers of every data center and gateway, without the site's own.
+//   - In: the counting routers of every data center and gateway, the site's own too: the inside router of a
+//     data center counts what comes to it from the Internet.
 //
-// A site with no counting router has no row for Out: its outbound traffic is not measured, and pages
-// say so. A minute without rows has no coverage: flod did not run.
+// What other field sites send is not in In: their own rows say it, and contract/query.md says when a question
+// reads those.
+//
+// A site with no counting router has a row for Out only in a minute in which any router saw a record from it:
+// Expected 0 and Share 0, for traffic that is there and that nothing counts. A minute without any rows has no
+// coverage: flod did not run.
+//
+// flod writes these rows, and flo-worker writes them again when it rebuilds after a change of a role.
 type CoverageMinute struct {
 	Time      int64
 	Site      uint32
 	Direction Direction
-	Expected  uint16 // counting routers
+	Expected  uint16 // counting routers, not domains
 	Reporting uint16
 	Share     float32 // 0 to 1
 }
@@ -145,7 +169,8 @@ const (
 	EventSampled  EventKind = "sampled"
 	EventEgress   EventKind = "egress-metering"
 	EventClock    EventKind = "clock"
-	EventNewIndex EventKind = "unknown-interface" // a flow names an interface that is not in the settings
+	EventNewIndex EventKind = "unknown-interface" // a flow names an interface that is not in the settings. Never for 0
+	EventDomain   EventKind = "domain-gone"       // an observation domain was silent for a day and is forgotten
 )
 
 // RouterInterface is one row of the interface table that a router sent as option data.

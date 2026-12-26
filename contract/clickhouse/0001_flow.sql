@@ -1,12 +1,16 @@
 -- Flow records and their summaries. docs/design/data-model.md has the rules.
 --
--- Who writes: flod only (package chstore), and flo-worker when it rebuilds a period.
+-- Who writes: flod only (package chstore), and flo-worker when it rebuilds a period: 0002_summaries.sql has the
+-- rules for that.
 -- Written once: no table has a deduplication window. A server that is killed at the wrong moment can
 -- lose a batch and then call it a double. So:
---   * the collector gives each batch a number that only grows, and sends the batches in order;
+--   * the collector gives each batch a number that only grows, and sends the batches in order. A new number is above
+--     the highest one in the spool and in every table here for this collector. A spool that begins new, on a new disk
+--     or a new server, asks the tables. When they do not answer, it begins at the time in ms, which is higher than any
+--     number given before. Else the next line would call new batches stored, and drop them;
 --   * one insert holds one table and one partition: it makes one part, stored whole or not at all;
 --   * after any error or start it asks each table and partition "is there a row of this collector with
---     batch >= N?" and sends only what is missing;
+--     batch >= N?" and sends only what is missing. In a summary, write toUInt64(max(batch)): the column has another type;
 --   * every insert runs with async_insert = 0. An insert without rows is left out.
 -- Nothing expires by itself. chstore drops old partitions, by the options retention.*, and the
 -- oldest day first when the disk is too full. A monthly partition goes when its last day is too old.
@@ -66,7 +70,9 @@ CREATE TABLE IF NOT EXISTS flow
     mark UInt8 CODEC(ZSTD(1)), -- model.Mark: 1 counted, 2 kept, 3 outside, 4 extra (in no summary)
     settings UInt32 CODEC(ZSTD(1)),
 
-    -- model.Record.Span in ms, for spreading a record over time in a query.
+    -- model.Record.Span in ms, for spreading a record over time in a query. Multiply in 128 bits, toUInt128(bytes) *
+    -- ms, and in Go with bits.Mul64: 64 bits overflow without an error. A total from these records takes only the part of
+    -- a record inside the period, so it reads from one hour before the period on.
     to_ms Int64 ALIAS greatest(toUnixTimestamp64Milli(start), toUnixTimestamp64Milli(end)) + clock_shift,
     from_ms Int64 ALIAS greatest(toUnixTimestamp64Milli(start) + clock_shift, greatest(toUnixTimestamp64Milli(start), toUnixTimestamp64Milli(end)) + clock_shift - 3600000),
 

@@ -110,11 +110,14 @@ CREATE TABLE use_of_disabled (
     PRIMARY KEY (kind, object_id, day)
 );
 
--- A set of panels. Personal until it is shared.
+-- A set of panels. Personal until it is shared. A built-in one has a key and no owner. flo-api adds and renews those at its
+-- start from contract/dashboards.json, so each has an ID that a display token can name.
 CREATE TABLE dashboard (
     id bigint GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     name text COLLATE "C" NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
-    owner_id bigint NOT NULL REFERENCES account,
+    key text COLLATE "C" UNIQUE,
+    owner_id bigint REFERENCES account,
+    CHECK ((key IS NULL) <> (owner_id IS NULL)),
     shared boolean NOT NULL DEFAULT false,
     content jsonb NOT NULL,
     opened_at timestamptz,
@@ -129,7 +132,7 @@ CREATE TABLE dashboard (
 );
 ALTER TABLE token ADD FOREIGN KEY (dashboard_id) REFERENCES dashboard;
 
--- Pinned charts with notes.
+-- Pinned charts with notes. content holds the pins with their answers.
 CREATE TABLE investigation (
     id bigint GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     title text COLLATE "C" NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
@@ -146,19 +149,25 @@ CREATE TABLE investigation (
     deleted_at timestamptz
 );
 
--- A view behind a short code. The code opens nothing by itself: the reader signs in.
+-- A view behind a short code. The code opens nothing by itself: the reader signs in. Kept a year after it was last opened.
+-- actor is who made it, as in audit: a token and root have no account.
 CREATE TABLE share (
     code text COLLATE "C" PRIMARY KEY,
-    account_id bigint NOT NULL REFERENCES account,
+    account_id bigint REFERENCES account,
+    token_id bigint REFERENCES token,
+    actor text COLLATE "C" NOT NULL,
     at timestamptz NOT NULL DEFAULT now(),
     opened_at timestamptz,
     content jsonb NOT NULL
 );
 
--- A file that the worker makes. It is removed after a day.
+-- A file that the worker makes in the folder query.export_directory. Row and file are kept a day. All files together have
+-- the limit query.export_total. actor is who asked, as in audit: only the same account, token or root gets the file.
 CREATE TABLE export (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    account_id bigint NOT NULL REFERENCES account,
+    account_id bigint REFERENCES account,
+    token_id bigint REFERENCES token,
+    actor text COLLATE "C" NOT NULL,
     job_id bigint NOT NULL REFERENCES job,
     request jsonb NOT NULL,
     file_name text NOT NULL,
@@ -186,7 +195,7 @@ CREATE TABLE alert_rule (
     deleted_at timestamptz
 );
 
--- One cause. cause_key names it, so that a rule opens one alert for one cause.
+-- One cause. cause_key names it, so that a rule opens one alert for one cause. Closed ones are kept as long as the audit.
 CREATE TABLE alert (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     rule_id integer NOT NULL REFERENCES alert_rule,
@@ -199,11 +208,21 @@ CREATE TABLE alert (
     title text NOT NULL,
     detail jsonb NOT NULL,
     seen_by bigint REFERENCES account,
-    seen_at timestamptz,
-    sent_at timestamptz
+    seen_at timestamptz
 );
 CREATE UNIQUE INDEX alert_open ON alert (rule_id, cause_key) WHERE closed_at IS NULL;
 CREATE INDEX alert_at ON alert (opened_at DESC);
+
+-- One message about an alert: that it opened or closed, by one way. After 5 tries it is given up, and error stays.
+CREATE TABLE alert_message (
+    alert_id bigint NOT NULL REFERENCES alert ON DELETE CASCADE,
+    channel text COLLATE "C" NOT NULL CHECK (channel IN ('webhook', 'syslog')),
+    about text COLLATE "C" NOT NULL CHECK (about IN ('opened', 'closed')),
+    tries integer NOT NULL DEFAULT 0,
+    sent_at timestamptz,
+    error text,
+    PRIMARY KEY (alert_id, channel, about)
+);
 
 -- Searches name single hosts, so they are logged. Kept as long as the audit.
 CREATE TABLE search_log (
@@ -214,7 +233,8 @@ CREATE TABLE search_log (
 );
 CREATE INDEX search_log_at ON search_log (at DESC);
 
--- Which pages people open, by day. No names. Nothing leaves the server.
+-- Which pages people open, by day. No names. Nothing leaves the server. Only names on the list of the web app's pages are
+-- counted, so nobody can fill the table, and no address gets into it. Kept as long as the audit.
 CREATE TABLE page_view (
     day date NOT NULL,
     page text COLLATE "C" NOT NULL,

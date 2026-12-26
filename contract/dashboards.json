@@ -1,0 +1,483 @@
+{
+ "built_in": [
+  {
+   "key": "network-today",
+   "name": "Network today",
+   "note": "What is normal, and what changed",
+   "content": {
+    "focus": {
+     "time": {
+      "last": "24h"
+     }
+    },
+    "panels": [
+     {
+      "id": "p1",
+      "title": "Traffic now",
+      "visual": "number",
+      "query": {
+       "view": "counted",
+       "kind": "total",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       },
+       "trend": true
+      },
+      "width": 4,
+      "height": 2,
+      "wall": "strip"
+     },
+     {
+      "id": "p2",
+      "title": "Active hosts",
+      "visual": "number",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "hosts",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.host"
+       ],
+       "limit": 1
+      },
+      "width": 4,
+      "height": 2,
+      "wall": "strip"
+     },
+     {
+      "id": "p3",
+      "title": "Traffic by application",
+      "visual": "area",
+      "query": {
+       "view": "counted",
+       "kind": "series",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "app"
+       ],
+       "limit": 8
+      },
+      "width": 12,
+      "height": 4
+     },
+     {
+      "id": "p4",
+      "title": "Largest changes",
+      "visual": "table",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.site",
+        "app"
+       ],
+       "order": "change",
+       "compare": {
+        "with": "day-before"
+       },
+       "minimum": 1000000000
+      },
+      "width": 6,
+      "height": 4
+     },
+     {
+      "id": "p5",
+      "title": "Fullest circuits",
+      "visual": "bars",
+      "width": 6,
+      "height": 4,
+      "source": "listCircuitUse",
+      "ask": {
+       "time": {
+        "last": "24h"
+       }
+      }
+     },
+     {
+      "id": "p6",
+      "title": "Sites on the map",
+      "visual": "map",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.site"
+       ],
+       "limit": 250
+      },
+      "width": 12,
+      "height": 6,
+      "wall": "own-page"
+     }
+    ]
+   }
+  },
+  {
+   "key": "internet",
+   "name": "Internet and cloud",
+   "note": "Which providers the network depends on",
+   "content": {
+    "focus": {
+     "time": {
+      "last": "24h"
+     }
+    },
+    "panels": [
+     {
+      "id": "p1",
+      "title": "Traffic by provider",
+      "visual": "area",
+      "query": {
+       "view": "counted",
+       "kind": "series",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "far.provider"
+       ],
+       "selection": [
+        {
+         "field": "far.scope",
+         "values": [
+          "internet"
+         ]
+        }
+       ],
+       "limit": 8
+      },
+      "width": 12,
+      "height": 4
+     },
+     {
+      "id": "p2",
+      "title": "Share of each provider",
+      "visual": "waffle",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "far.provider"
+       ],
+       "selection": [
+        {
+         "field": "far.scope",
+         "values": [
+          "internet"
+         ]
+        }
+       ],
+       "limit": 8
+      },
+      "width": 6,
+      "height": 4
+     },
+     {
+      "id": "p3",
+      "title": "Sites and networks",
+      "visual": "sankey",
+      "query": {
+       "view": "counted",
+       "kind": "cross",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.site",
+        "app",
+        "far.as"
+       ],
+       "selection": [
+        {
+         "field": "far.scope",
+         "values": [
+          "internet"
+         ]
+        }
+       ],
+       "limit": 10
+      },
+      "width": 12,
+      "height": 6
+     }
+    ]
+   }
+  }
+ ],
+ "templates": [
+  {
+   "key": "site",
+   "name": "One site",
+   "note": "What fills the circuits of a site. Select the site after you make it",
+   "content": {
+    "focus": {
+     "time": {
+      "last": "24h"
+     }
+    },
+    "panels": [
+     {
+      "id": "p1",
+      "title": "Traffic by application",
+      "visual": "area",
+      "query": {
+       "view": "counted",
+       "kind": "series",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "app"
+       ],
+       "limit": 8
+      },
+      "width": 12,
+      "height": 4
+     },
+     {
+      "id": "p2",
+      "title": "Busiest hosts",
+      "visual": "bars",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.host"
+       ]
+      },
+      "width": 6,
+      "height": 4
+     },
+     {
+      "id": "p3",
+      "title": "Where the other end is",
+      "visual": "bars",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "far.site"
+       ]
+      },
+      "width": 6,
+      "height": 4
+     },
+     {
+      "id": "p4",
+      "title": "What changed",
+      "visual": "table",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "app"
+       ],
+       "order": "change",
+       "compare": {
+        "with": "week-before"
+       }
+      },
+      "width": 6,
+      "height": 4
+     },
+     {
+      "id": "p5",
+      "title": "Who talks to what",
+      "visual": "sankey",
+      "query": {
+       "view": "counted",
+       "kind": "cross",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.host",
+        "app",
+        "far.site"
+       ],
+       "limit": 10
+      },
+      "width": 12,
+      "height": 6
+     }
+    ]
+   }
+  },
+  {
+   "key": "application",
+   "name": "One application",
+   "note": "Who uses it, and when",
+   "content": {
+    "focus": {
+     "time": {
+      "last": "24h"
+     }
+    },
+    "panels": [
+     {
+      "id": "p1",
+      "title": "Traffic",
+      "visual": "line",
+      "query": {
+       "view": "counted",
+       "kind": "series",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       }
+      },
+      "width": 12,
+      "height": 4
+     },
+     {
+      "id": "p2",
+      "title": "Sites that use it",
+      "visual": "bars",
+      "query": {
+       "view": "counted",
+       "kind": "ranking",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.site"
+       ],
+       "limit": 20
+      },
+      "width": 6,
+      "height": 4
+     },
+     {
+      "id": "p3",
+      "title": "By hour and weekday",
+      "visual": "heatmap",
+      "query": {
+       "view": "counted",
+       "kind": "cross",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "weekday",
+        "hour"
+       ],
+       "limit": 24
+      },
+      "width": 6,
+      "height": 4
+     }
+    ]
+   }
+  },
+  {
+   "key": "organizations",
+   "name": "Organizations",
+   "note": "Who uses the network, and to reach what",
+   "content": {
+    "focus": {
+     "time": {
+      "last": "24h"
+     }
+    },
+    "panels": [
+     {
+      "id": "p1",
+      "title": "Traffic by organization",
+      "visual": "area",
+      "query": {
+       "view": "counted",
+       "kind": "series",
+       "measure": "bits_per_second",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.organization"
+       ],
+       "limit": 8
+      },
+      "width": 12,
+      "height": 4
+     },
+     {
+      "id": "p2",
+      "title": "Organization to organization",
+      "visual": "matrix",
+      "query": {
+       "view": "counted",
+       "kind": "cross",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.organization",
+        "far.organization"
+       ],
+       "limit": 20
+      },
+      "width": 6,
+      "height": 6
+     },
+     {
+      "id": "p3",
+      "title": "What each one reaches",
+      "visual": "sankey",
+      "query": {
+       "view": "counted",
+       "kind": "cross",
+       "measure": "bytes",
+       "time": {
+        "last": "24h"
+       },
+       "group_by": [
+        "near.organization",
+        "far.group"
+       ],
+       "limit": 10
+      },
+      "width": 6,
+      "height": 6
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -7,6 +7,22 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+func TestTheStandInRefusesWhatTheRealOneRefuses(t *testing.T) {
+	clock := new(model.TestClock)
+	clock.Set(Start)
+	q := Querier{S: Network(), Clock: clock}
+	for name, in := range map[string]model.Query{
+		"a field that is none":        {View: apitypes.QueryViewCounted, GroupBy: []string{"nonsense"}},
+		"interfaces without a router": {View: apitypes.QueryViewInterface},
+		"a name that is none":         {View: apitypes.QueryViewCounted, Search: "S999"},
+	} {
+		in.Kind, in.Time = apitypes.QueryKindTotal, model.TimeRange{Last: "1h"}
+		if a, err := q.Query(t.Context(), model.Viewer{Role: model.ReadOnly}, in); err == nil {
+			t.Errorf("%s: got %v", name, a)
+		}
+	}
+}
+
 // The stand-in keeps the promise of the real one: rows and rest add up to the total, and a point without
 // data is nil.
 func TestRowsAndRestAddUp(t *testing.T) {

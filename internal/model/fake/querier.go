@@ -32,23 +32,42 @@ const (
 	inShare    = 0.7
 )
 
-func (q Querier) info(t model.TimeRange) (model.Info, error) {
-	from, to, err := model.Resolve(t, q.Clock.Now(), time.UTC)
+func (q Querier) info(t model.TimeRange, now time.Time) (model.Info, error) {
+	from, to, err := model.Resolve(t, now, time.UTC)
 	if err != nil {
 		return model.Info{}, err
 	}
-	one := 1.0
-	info := model.Info{From: from.UTC(), To: to.UTC(), Seconds: int64(to.Sub(from).Seconds()), Newest: q.Clock.Now().Add(-40 * time.Second).UTC(), AgeSeconds: 40,
-		Resolution: apitypes.InfoResolutionMinute, SettingsVersion: int64(q.S.Version), TookMs: 12,
-		Coverage: model.Coverage{Status: apitypes.CoverageStatusComplete, Share: &one}}
+	seconds := int64(to.Sub(from).Seconds())
 	if q.Gap {
-		share, start := 0.9, from.Add(to.Sub(from)*4/10).UTC()
-		end := from.Add(to.Sub(from) / 2).UTC()
-		info.Seconds = info.Seconds * 9 / 10
-		info.Coverage = model.Coverage{Status: apitypes.CoverageStatusIncomplete, Share: &share, Notes: []string{"The averages leave the gap out."},
-			Silent: []apitypes.Silence{{Router: ref("router", 314, "s14-wan-r01"), Site: ref("site", 114, "S14"), From: start, To: end}}}
+		seconds = seconds * 9 / 10
 	}
-	return info, nil
+	return model.Info{From: from.UTC(), To: to.UTC(), SecondsIn: seconds, SecondsOut: seconds, Newest: q.Clock.Now().Add(-40 * time.Second).UTC(), AgeSeconds: 40,
+		Resolution: apitypes.InfoResolutionMinute, SettingsVersion: int64(q.S.Version), TookMs: 12, Coverage: q.Coverage(from, to)}, nil
+}
+
+// Coverage is complete, or has the gap.
+func (q Querier) Coverage(from, to time.Time) model.Coverage {
+	share := 1.0
+	if !q.Gap {
+		return model.Coverage{Status: apitypes.CoverageStatusComplete, Share: &share}
+	}
+	share = 0.9
+	length := to.Sub(from)
+	return model.Coverage{Status: apitypes.CoverageStatusIncomplete, Share: &share, Notes: []string{"The averages leave the gap out."},
+		Silent: []apitypes.Silence{{Router: ref("router", 314, "s14-wan-r01"), Site: ref("site", 114, "S14"), From: from.Add(length * 4 / 10).UTC(), To: from.Add(length / 2).UTC()}}}
+}
+
+// check holds the terms and the text of a question against the rules, as the real one does.
+func (q Querier) check(ctx context.Context, v model.Viewer, in model.Question, search string) error {
+	parsed, err := q.Parse(ctx, v, search)
+	if err != nil {
+		return err
+	}
+	if len(parsed.Mistakes) > 0 {
+		return apitypes.Problem{Code: "unknown_name", Status: 422, Title: parsed.Mistakes[0].Message, Next: "Correct the text in the search box."}
+	}
+	in.Terms = append(slices.Clone(in.Terms), parsed.Terms...)
+	return v.Check(in)
 }
 
 func ref(kind string, id int64, name string) apitypes.Ref {
@@ -56,8 +75,12 @@ func ref(kind string, id int64, name string) apitypes.Ref {
 }
 
 // Query makes an answer.
-func (q Querier) Query(_ context.Context, _ model.Viewer, in model.Query) (*model.Answer, error) {
-	info, err := q.info(in.Time)
+func (q Querier) Query(ctx context.Context, v model.Viewer, in model.Query) (*model.Answer, error) {
+	question := model.Question{View: in.View, Terms: in.Selection, GroupBy: in.GroupBy, Whole: slices.Contains(in.GroupBy, "conversation")}
+	if err := q.check(ctx, v, question, in.Search); err != nil {
+		return nil, err
+	}
+	info, err := q.info(in.Time, model.Settled(q.Clock.Now()))
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +88,12 @@ func (q Querier) Query(_ context.Context, _ model.Viewer, in model.Query) (*mode
 	a := &model.Answer{Measure: cmp.Or(in.Measure, apitypes.MeasureBytes), Columns: in.GroupBy, Info: info}
 	scale := bitsAtPeak * q.narrow(in.Selection, in.Search)
 	if a.Measure == apitypes.MeasureBytes {
-		scale *= float64(info.Seconds) / 8
+		scale *= float64(info.SecondsIn) / 8
+	}
+	if in.Compare.With != "" {
+		a.Before = info
+		a.Before.From, a.Before.To = info.From.AddDate(0, 0, -1), info.To.AddDate(0, 0, -1)
+		a.Before.Coverage = Querier{}.Coverage(a.Before.From, a.Before.To)
 	}
 	if in.Measure == apitypes.MeasureHosts || in.Measure == apitypes.MeasureFlows {
 		scale /= 1e6

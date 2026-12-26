@@ -1,6 +1,9 @@
--- What flod and flo-worker measure. A row that is written twice replaces itself: read these tables with FINAL.
+-- What flod and flo-worker measure. A row that is written twice replaces itself: read these tables with FINAL. So flod
+-- can say later that a router was silent, and send a minute again after an error. What flod measures goes through the
+-- spool like the flows.
 
--- model.RouterMinute: one row for each accepted router and minute, also for a silent one.
+-- model.RouterMinute: one row for each accepted router, domain and minute, also for a silent one. not_stored, not_set and
+-- extra are parts of records. A rebuild of kind role writes not_set and unmetered again.
 CREATE TABLE IF NOT EXISTS router_1m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
@@ -18,6 +21,10 @@ CREATE TABLE IF NOT EXISTS router_1m
     no_template UInt64,
     bad_time UInt64,
     broken UInt64,
+    not_stored UInt64,
+    not_set UInt64,
+    extra UInt64,
+    unmetered Bool,
     peak_10s UInt32,
     clock_ms Int64,
     sampling UInt32
@@ -26,7 +33,9 @@ ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMM(time)
 ORDER BY (router, time, domain, collector);
 
--- model.CoverageMinute: how complete the counted traffic of a site is. No row: flod did not run.
+-- model.CoverageMinute: how complete the counted traffic of a site is. No row for any site: flod did not run. flod
+-- writes it, and flo-worker writes it again from router_1m when it rebuilds after a change of a role: else a site whose
+-- role was set late would have totals and no coverage.
 CREATE TABLE IF NOT EXISTS coverage_1m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),

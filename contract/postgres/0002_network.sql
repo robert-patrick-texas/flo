@@ -59,7 +59,7 @@ CREATE TABLE location (
     deleted_at timestamptz
 );
 
--- How to ask a router. The secrets are encrypted with the key file of flo-worker, and no route gives them back.
+-- How to ask a router. secrets is sealed: only flo-worker can open it, and no route gives it back.
 CREATE TABLE snmp_credential (
     id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     name text COLLATE "C" NOT NULL,
@@ -81,6 +81,8 @@ CREATE TABLE snmp_credential (
 CREATE UNIQUE INDEX snmp_credential_name_key ON snmp_credential (name) WHERE deleted_at IS NULL;
 
 -- A router that may send flows. A waiting sender has no row: ClickHouse has it (sender_1m), until an admin accepts or ignores it. An ignored one has a row without name and site.
+-- interfaces_from = snmp without a credential of its own takes the default one (setting). Without a default nothing is asked,
+-- and discover_error says "no credential yet" (P-06).
 CREATE TABLE router (
     id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     state text COLLATE "C" NOT NULL DEFAULT 'accepted' CHECK (state IN ('accepted', 'ignored', 'retired')),
@@ -99,7 +101,6 @@ CREATE TABLE router (
     discovered_at timestamptz,
     discover_error text,
     CHECK (state = 'ignored' OR (name IS NOT NULL AND site_id IS NOT NULL)),
-    CHECK (interfaces_from <> 'snmp' OR snmp_credential_id IS NOT NULL),
     revision integer NOT NULL DEFAULT 1,
     created_at timestamptz NOT NULL DEFAULT now(),
     created_by bigint REFERENCES account,
@@ -113,14 +114,15 @@ CREATE UNIQUE INDEX router_address_key ON router (address) WHERE deleted_at IS N
 CREATE UNIQUE INDEX router_name_key ON router (name) WHERE deleted_at IS NULL;
 
 -- An interface keeps its row while its index changes. An index that flows name and nothing else does gets a
--- row too, with the name if3 for index 3, so that a person can give it a role.
+-- row too, with the name if3 for index 3, so that a person can give it a role. addresses holds its own ones, link-local and
+-- shared ones (HSRP, VRRP) too: without them two routers of one site can count a packet twice.
 CREATE TABLE interface (
     id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     router_id integer NOT NULL REFERENCES router,
     name text COLLATE "C" NOT NULL,
     description text NOT NULL DEFAULT '',
     speed bigint,
-    role text COLLATE "C" NOT NULL DEFAULT 'not-set' CHECK (role IN ('not-set', 'hosts', 'cloud', 'firewall', 'wan', 'router', 'outside', 'unused')),
+    role text COLLATE "C" NOT NULL DEFAULT 'not-set' CHECK (role IN ('not-set', 'hosts', 'cloud', 'firewall', 'wan', 'router', 'outside', 'unused', 'tunnel')),
     suggested_role text COLLATE "C",
     class text COLLATE "C" NOT NULL DEFAULT '',
     addresses inet[] NOT NULL DEFAULT '{}',
@@ -187,7 +189,7 @@ CREATE TABLE organization (
 );
 CREATE UNIQUE INDEX organization_code_key ON organization (lower(code)) WHERE deleted_at IS NULL;
 
--- Where data comes from: a person or a CSV, and each connected system. secrets is encrypted like those of SNMP.
+-- Where data comes from: a person or a CSV, and each connected system. secrets is sealed like those of SNMP.
 CREATE TABLE source (
     id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     kind text COLLATE "C" NOT NULL CHECK (kind IN ('csv', 'infoblox', 'hirdir', 'vakr', 'provider', 'as-data', 'palo-alto')),
@@ -213,13 +215,14 @@ CREATE TABLE source (
 CREATE UNIQUE INDEX source_name_key ON source (name) WHERE deleted_at IS NULL;
 
 -- What one source says of one prefix. Blank is NULL: the next source decides. The word none is the text none. The merged table is made from these at each publish.
+-- The classes watched and threat are never here: an import writes those rows to watch_range.
 CREATE TABLE range_entry (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     source_id integer NOT NULL REFERENCES source,
     prefix cidr NOT NULL,
     site text COLLATE "C",
     scope text COLLATE "C" CHECK (scope IN ('none', 'private', 'registered-internal', 'registered-no-nat', 'firewall-nat', 'internet')),
-    class text COLLATE "C",
+    class text COLLATE "C" CHECK (class !~ '(watched|threat)'),
     organization text COLLATE "C",
     function text COLLATE "C",
     tags jsonb,
@@ -236,7 +239,8 @@ CREATE TABLE range_entry (
 );
 
 -- Watched and threat ranges (D-26). They rank with CSV, and no overrule hides them. A CSV of ranges can also
--- name these classes: its rows stay in range_entry. Every view and every change goes to the audit.
+-- name these classes: the import writes those rows here, with source csv and the name of the file as owner, so that this
+-- list is whole. Every view and every change goes to the audit.
 CREATE TABLE watch_range (
     id integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     prefix cidr NOT NULL,
@@ -244,6 +248,7 @@ CREATE TABLE watch_range (
     owner text NOT NULL,
     reason text NOT NULL,
     expires date,
+    source text COLLATE "C" NOT NULL DEFAULT 'flo' CHECK (source IN ('flo', 'csv')),
     revision integer NOT NULL DEFAULT 1,
     created_at timestamptz NOT NULL DEFAULT now(),
     created_by bigint REFERENCES account,
@@ -255,7 +260,9 @@ CREATE TABLE watch_range (
 );
 CREATE UNIQUE INDEX watch_range_prefix_key ON watch_range (prefix, class) WHERE deleted_at IS NULL;
 
--- The number of each prefix that was ever published, and of each provider list. Never used again: a prefix that comes back gets a new row.
+-- The number of each prefix that was ever published, and of each provider list. Never used again: a prefix that comes back
+-- gets a new row. A row with ended_at stays in the published settings, as Range.Ended, for as long as the longest summary is
+-- kept.
 CREATE TABLE range_number (
     number integer GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     prefix cidr,
@@ -290,7 +297,8 @@ CREATE TABLE provider (
 CREATE UNIQUE INDEX provider_slug_key ON provider (slug) WHERE deleted_at IS NULL;
 ALTER TABLE range_number ADD FOREIGN KEY (provider_id) REFERENCES provider;
 
--- Two sources that disagree. The ranking has picked one; a person may look.
+-- Two sources that disagree. The ranking has picked one; a person may look. Kept while
+-- the two still disagree.
 CREATE TABLE conflict (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     kind text COLLATE "C" NOT NULL,
@@ -308,6 +316,7 @@ CREATE TABLE conflict (
 );
 
 -- One file or one run of a source: what it would change, and what it changed. plan is ImportPlan of the API.
+-- Kept as long as the audit, but content and plan only for the last 20 of each source and kind: a content can be 32 MB.
 CREATE TABLE import (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     kind text COLLATE "C" NOT NULL,

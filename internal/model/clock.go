@@ -24,6 +24,10 @@ func (c *TestClock) Add(d time.Duration) { c.ms.Add(d.Milliseconds()) }
 // TrafficClock takes the newest export time that it has seen as now, so that a made-up day can be sent
 // in minutes. The option collector.clock = "traffic" turns it on. flo doctor calls that a fault: on a
 // real server one router with a wrong clock would move the time of all of them.
+//
+// So a scenario with this clock has only clocks that are right or behind. One with a clock that is ahead runs with
+// the system clock. The clock stops with the last packet: a run ends with one packet that holds only a template, sent
+// 4 minutes later, or the health of the last minutes is never written.
 type TrafficClock struct{ TestClock }
 
 // See moves the clock forward to an export time. It never moves back.

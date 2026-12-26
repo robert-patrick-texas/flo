@@ -37,7 +37,7 @@ const (
 	Counted Mark = 1 // adds to the totals of the enterprise
 	Kept    Mark = 2 // stored for the views of a router, an interface and a path
 	Outside Mark = 3 // seen outside the firewall: adds to the outside totals only
-	Extra   Mark = 4 // metered as it left the router, so its arrival has a record too: in no summary at all
+	Extra   Mark = 4 // metered as it left the router: in no summary at all. RouterMinute.Unmetered says when its arrival has no record
 )
 
 var markWords = []string{"", "counted", "kept", "outside", "extra"}
@@ -61,10 +61,11 @@ const (
 	RoleWAN      Role = 5 // the WAN: kept
 	RoleRouter   Role = 6 // another router of the enterprise: kept
 	RoleOutside  Role = 7 // the Internet, seen from outside the firewall: outside totals only
-	RoleUnused   Role = 8 // nothing: kept, and reported
+	RoleUnused   Role = 8 // nothing: kept, and reported. Also for input interface 0, the router itself, which is not reported
+	RoleTunnel   Role = 9 // a tunnel that this router ends: kept. The outer packet arrived on another interface
 )
 
-var roleWords = []string{"", "not-set", "hosts", "cloud", "firewall", "wan", "router", "outside", "unused"}
+var roleWords = []string{"", "not-set", "hosts", "cloud", "firewall", "wan", "router", "outside", "unused", "tunnel"}
 
 func (r Role) String() string               { return word(roleWords, uint8(r)) }
 func (r Role) MarshalText() ([]byte, error) { return toText("role", roleWords, uint8(r)) }
@@ -100,7 +101,12 @@ func (s *Scope) UnmarshalText(t []byte) error {
 	return err
 }
 
-// Enterprise says that the address is inside the enterprise, before the firewall.
+// Outside is the one rule for "outside the enterprise": the scope is internet. The role firewall counts by it, the
+// summary outside holds what it says, and the traffic group Enterprise is all the rest (Members.Enterprise).
+func (s Scope) Outside() bool { return s == ScopeInternet }
+
+// Enterprise says that the address can belong to a host of the enterprise: for host_5m and for reverse DNS. It is
+// not the opposite of Outside: the firewall's NAT addresses and multicast are neither.
 func (s Scope) Enterprise() bool { return s >= ScopePrivate && s <= ScopeRegisteredRaw }
 
 // Initiator says which end of a record started the conversation.

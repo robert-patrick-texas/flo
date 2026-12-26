@@ -11,17 +11,18 @@ type Truth struct {
 	From     time.Time `json:"from"`
 	To       time.Time `json:"to"`
 
+	// All amounts are those of the conversations. When packets are left out on purpose, flo shows less: SentBy.Missing.
 	Total         Amount            `json:"total"`         // counted: the total of the enterprise
 	Outside       Amount            `json:"outside"`       // outside totals: never part of Total
-	Sites         map[string]InOut  `json:"sites"`         // site code
+	Sites         map[string]InOut  `json:"sites"`         // site code, as when the site is selected
 	SitePairs     map[string]Amount `json:"site_pairs"`    // "S01>S02"; the far end may be "outside", "unknown" or "none"
 	Applications  map[string]Amount `json:"applications"`  // name of the category
 	Interfaces    map[string]InOut  `json:"interfaces"`    // "s01-wan-r01:Te0/0/0", from all records, counted or not
-	Organizations map[string]InOut  `json:"organizations"` // code; "" is no organization. A parent does not hold its children
+	Organizations map[string]InOut  `json:"organizations"` // code; "" is no organization. A parent holds its children, as when it is selected
 	Groups        map[string]InOut  `json:"groups"`        // slug of the group at the far end, over the near ends
-	Providers     map[string]InOut  `json:"providers"`
-	Hosts         map[string]InOut  `json:"hosts"`   // the busiest enterprise hosts, as many as the scenario asks for
-	Minutes       []MinuteAmount    `json:"minutes"` // of Total
+	Providers     map[string]InOut  `json:"providers"`     // name of the list at the far end, seen from the near ends, as for Groups
+	Hosts         map[string]InOut  `json:"hosts"`         // the busiest enterprise hosts, as many as the scenario asks for
+	Minutes       []MinuteAmount    `json:"minutes"`       // of Total
 
 	Sent   []SentBy `json:"sent"`   // for PT-11, and for the loss that must be reported
 	Expect []Expect `json:"expect"` // what the pages must say beside the numbers
@@ -42,7 +43,8 @@ func (a *Amount) Add(b Amount) {
 }
 
 // InOut is one thing with both directions, as data-model.md defines them. Out: the source is in it. In: the
-// destination is in it and the source is not. So a flow that stays inside one site is Out of that site, once.
+// destination is in it and the source is not. So a flow that stays inside one site is Out of that site, once. For
+// Groups and Providers it is the near end: what a provider sends is In, as on every page.
 type InOut struct {
 	In  Amount `json:"in"`
 	Out Amount `json:"out"`
@@ -62,7 +64,8 @@ type SentBy struct {
 	Packets uint64 `json:"packets"`
 	Dropped uint64 `json:"dropped"`
 	Copied  uint64 `json:"copied"`
-	Amount  Amount `json:"amount"` // of the records sent once
+	Amount  Amount `json:"amount"`  // of the records sent once
+	Missing Amount `json:"missing"` // of the counted records in the dropped packets: what the total lacks
 }
 
 // Expect is a fault that the scenario plants and that flo must report.
@@ -72,4 +75,5 @@ type Expect struct {
 	Site   string    `json:"site,omitempty"`
 	From   time.Time `json:"from"`
 	To     time.Time `json:"to"`
+	Share  *float64  `json:"share"` // the coverage of Site and direction out in this time. nil: it stays 1
 }

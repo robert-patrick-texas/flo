@@ -158,3 +158,73 @@ func TestSitesComeInPages(t *testing.T) {
 		t.Errorf("saw %d sites, want 105", seen)
 	}
 }
+
+func get(t *testing.T, h http.Handler, method, path, scene, body string) (int, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, "/api/v1"+path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Flo-Mock", scene)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	out := map[string]any{}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatalf("%s %s: %v in %s", method, path, err, w.Body)
+	}
+	return w.Code, out
+}
+
+// The states that a web page must show look different, on the routes that answer from the examples too.
+func TestTheSceneShowsInExamples(t *testing.T) {
+	h, _ := handler(t)
+	const focus = `{"time":{"last":"24h"}}`
+	for state, want := range map[string]string{"state=ok": "complete", "state=partial": "incomplete"} {
+		_, page := get(t, h, "POST", "/capacity/circuits", state, focus)
+		if got := page["info"].(map[string]any)["coverage"].(map[string]any)["status"]; got != want {
+			t.Errorf("%s: the coverage is %v, want %s", state, got, want)
+		}
+	}
+	_, host := get(t, h, "POST", "/hosts/198.18.0.10", "state=empty", focus)
+	if len(host["serves"].([]any)) != 0 || host["in"] != 0.0 {
+		t.Errorf("an empty host serves %v and got %v bytes", host["serves"], host["in"])
+	}
+	_, page := get(t, h, "GET", "/interfaces/501", "", "")
+	if kind := page["router"].(map[string]any)["kind"]; kind != "router" {
+		t.Errorf("the router of an interface is a %v", kind)
+	}
+}
+
+func TestTheMockHoldsQuestionsToTheRules(t *testing.T) {
+	h, _ := handler(t)
+	for body, want := range map[string]int{
+		`{"view":"counted","kind":"ranking","group_by":["nonsense"],"time":{"last":"1h"}}`:                                                           400,
+		`{"view":"interface","kind":"total","time":{"last":"1h"}}`:                                                                                   422,
+		`{"view":"counted","kind":"total","selection":[{"field":"near.class","values":["threat"]}],"time":{"last":"1h"}}`:                            403,
+		`{"view":"counted","kind":"cross","group_by":["near.group","far.group"],"compare":{"with":"day-before"},"time":{"last":"1h"}}`:               200,
+		`{"view":"counted","kind":"ranking","group_by":["app"],"search":"S01","selection":[{"field":"site","values":["101"]}],"time":{"last":"1h"}}`: 200,
+	} {
+		code, answer := get(t, h, "POST", "/query", "role=read-only", body)
+		if code != want {
+			t.Errorf("%s: %d %v, want %d", body, code, answer, want)
+		}
+		if strings.Contains(body, "compare") && answer["before"] == nil {
+			t.Error("a comparison does not say how complete the other period is")
+		}
+	}
+}
+
+func TestAWallScreenOpensItsOwnDashboardOnly(t *testing.T) {
+	h, _ := handler(t)
+	const scene = "display=100"
+	if _, me := get(t, h, "GET", "/session", scene, ""); me["display"] != true || me["dashboard_id"] != 100.0 || me["role"] != "read-only" {
+		t.Errorf("the screen is %v", me)
+	}
+	code, board := get(t, h, "GET", "/dashboards/100", scene, "")
+	if code != 200 || board["key"] != "network-today" || len(board["content"].(map[string]any)["panels"].([]any)) < 3 {
+		t.Errorf("its dashboard: %d %v", code, board)
+	}
+	for _, path := range []string{"/dashboards/101", "/dashboards", "/audit"} {
+		if code, _ := get(t, h, "GET", path, scene, ""); code != 403 {
+			t.Errorf("%s: %d, want 403", path, code)
+		}
+	}
+}

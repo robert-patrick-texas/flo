@@ -21,8 +21,53 @@ paths:
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
+
+  /path/differences:
+    post:
+      operationId: listPathDifferences
+      summary: Where do the two directions take different routes?
+      tags: [path]
+      x-role: read-only
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/PathDifferences'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
+    PathDifference:
+      type: object
+      description: Two sites whose traffic goes out by other routers than it comes back by.
+      properties:
+        near: {$ref: '#/components/schemas/Ref'}
+        far: {$ref: '#/components/schemas/Ref'}
+        out: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: Routers from near to far}
+        in: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: Routers from far to near}
+        bytes: {type: number, format: double, description: Both directions, example: 912345678}
+      required: [near, far, out, in, bytes]
+
+    PathDifferences:
+      type: object
+      description: ''
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PathDifference'}
+          maxItems: 200
+          description: Most traffic first
+        info: {$ref: '#/components/schemas/Info'}
+      required: [items, info]
+
     PathQuery:
       description: A conversation, or two sites.
       allOf:

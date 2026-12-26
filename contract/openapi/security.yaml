@@ -125,7 +125,7 @@ paths:
   /security/fan-out:
     post:
       operationId: listFanOut
-      summary: Hosts that contact many others
+      summary: Hosts that contact many others, or send unusually much
       tags: [security]
       x-role: read-only
       x-limits:
@@ -133,7 +133,7 @@ paths:
         memory: query.memory
         records_read: query.read_records
         running_per_account: query.at_once_per_account
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FanOutQuery'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/FanOuts'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -222,10 +222,23 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             number: {type: integer, format: int64, example: 1401}
-            contacts_week: {type: integer, format: int64, description: Records with it in the past 7 days, example: 4}
+            contacts_week: {type: integer, format: int64, nullable: true, description: Records with it in the past 7 days, example: 4}
             last_contact: {type: string, format: date-time}
-            search: {allOf: [{$ref: '#/components/schemas/Ref'}], description: The job that searches backward}
-          required: [revision, number, contacts_week]
+            source:
+              type: string
+              enum: [flo, csv]
+              description: 'csv: a file of ranges brought it, and owner is the name of the file'
+              example: flo
+            search: {$ref: '#/components/schemas/BackwardSearch'}
+          required: [revision, number, contacts_week, source]
+
+    BackwardSearch:
+      type: object
+      description: The search through the stored records that begins when a range is added.
+      properties:
+        state: {type: string, enum: [waiting, running, done, failed], example: running}
+        progress: {type: number, format: double, description: 0 to 1, example: 0.4}
+      required: [state, progress]
 
     WatchRangeList:
       type: object
@@ -264,6 +277,20 @@ components:
         info: {$ref: '#/components/schemas/Info'}
       required: [items, info]
 
+    FanOutQuery:
+      description: ''
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            order:
+              type: string
+              enum: [hosts, bytes]
+              description: >-
+                hosts, unless said otherwise: the most far hosts. bytes: what it sent against its usual
+                value, for "which hosts send unusually much?"
+              example: hosts
+
     HostFanOut:
       type: object
       description: ''
@@ -279,8 +306,14 @@ components:
         ports: {type: integer, format: int64, description: Different ports, example: 1}
         answered: {type: number, format: double, description: 'Share of them that answered, 0 to 1', example: 0.02}
         at: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
-        bytes: {type: number, format: double, example: 91234}
-      required: [host, hosts, usual, ports, answered, at, bytes]
+        bytes: {type: number, format: double, description: What it sent in that hour, example: 91234}
+        usual_bytes:
+          type: number
+          format: double
+          nullable: true
+          description: The median of that for this hour of the day
+          example: 84000
+      required: [host, hosts, usual, ports, answered, at, bytes, usual_bytes]
 
     FanOuts:
       type: object

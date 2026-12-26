@@ -1,6 +1,7 @@
 package mockapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"iter"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -75,12 +77,12 @@ func hasExample(ref *openapi3.SchemaRef) bool {
 }
 
 func clone(v any) any {
-	data, err := json.Marshal(v)
-	if err != nil {
+	data := new(bytes.Buffer)
+	if err := apitypes.Write(data, v); err != nil {
 		return v
 	}
 	var out any
-	_ = json.Unmarshal(data, &out) // it was JSON a line above
+	_ = json.Unmarshal(data.Bytes(), &out) // it was JSON a line above
 	return out
 }
 
@@ -185,10 +187,26 @@ func (m *mock) rows(operation string) []map[string]any {
 			}
 			add(row)
 		}
+	case "listDashboards", "listTemplates":
+		return m.dashboards(operation)
 	case "listLabels":
 		for _, x := range n.Labels {
 			add(map[string]any{"id": x.ID, "name": x.Name, "slug": x.Slug})
 		}
+	}
+	return out
+}
+
+func (m *mock) dashboards(operation string) []map[string]any {
+	var out []map[string]any
+	if operation == "listTemplates" {
+		for _, x := range m.boards.Templates {
+			out = append(out, clone(x).(map[string]any))
+		}
+		return out
+	}
+	for i, x := range m.boards.BuiltIn {
+		out = append(out, map[string]any{"id": 100 + i, "name": x.Name, "shared": true, "builtin": true, "key": x.Key, "owner": "flo", "mine": false, "content": clone(x.Content)})
 	}
 	return out
 }

@@ -12,8 +12,11 @@ import (
 )
 
 // Flows gives up to 300 made-up records, in pages.
-func (q Querier) Flows(_ context.Context, _ model.Viewer, in model.FlowQuery) (*model.FlowPage, error) {
-	info, err := q.info(in.Time)
+func (q Querier) Flows(ctx context.Context, v model.Viewer, in model.FlowQuery) (*model.FlowPage, error) {
+	if err := q.check(ctx, v, model.Question{View: apitypes.QueryView(in.View), Terms: in.Selection, Whole: true}, in.Search); err != nil {
+		return nil, err
+	}
+	info, err := q.info(in.Time, q.Clock.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -61,8 +64,11 @@ func (q Querier) flow(i int, end time.Time) apitypes.FlowRecord {
 }
 
 // Conversations gives up to 120 made-up conversations. Every ninth shows one direction only.
-func (q Querier) Conversations(_ context.Context, _ model.Viewer, in model.ConversationQuery) (*model.ConversationPage, error) {
-	info, err := q.info(in.Time)
+func (q Querier) Conversations(ctx context.Context, v model.Viewer, in model.ConversationQuery) (*model.ConversationPage, error) {
+	if err := q.check(ctx, v, model.Question{View: apitypes.QueryView(in.View), Terms: in.Selection, Whole: true}, in.Search); err != nil {
+		return nil, err
+	}
+	info, err := q.info(in.Time, q.Clock.Now())
 	if err != nil {
 		return nil, err
 	}

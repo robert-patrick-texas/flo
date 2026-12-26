@@ -589,6 +589,7 @@ paths:
     post:
       operationId: createRebuild
       summary: Correct stored flows
+      x-limits: {running: 1}
       description: 'With dry_run: how many records would change. Else it starts a job.'
       tags: [define]
       x-role: admin
@@ -644,7 +645,10 @@ components:
           type: array
           items: {type: string, maxLength: 20}
           maxItems: 5
-          description: threat and watched make the rule restricted
+          description: >-
+            extranet, internal or internet. threat and watched are refused with 422: a category or a tag
+            would show to everyone what only operators may see (D-26). Alerts and the page Security have
+            them
         groups: {type: array, items: {type: integer, format: int64}, maxItems: 20, description: Tags only}
         router_apps:
           type: array
@@ -679,7 +683,7 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             slug: {type: string, description: 'In a search: label:contractors', example: contractors}
-            bytes_day: {type: number, format: double, example: 1234567890}
+            bytes_day: {type: number, format: double, nullable: true, example: 1234567890}
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
           required: [revision, slug, bytes_day, used_by]
 
@@ -696,7 +700,9 @@ components:
       type: object
       description: The lists add up.
       properties:
-        enterprise: {type: boolean, description: 'Every address inside the enterprise, multicast included'}
+        enterprise:
+          type: boolean
+          description: Every address that is not outside. Multicast and the NAT addresses of the firewall too
         sites: {type: array, items: {type: integer, format: int64}, maxItems: 500}
         labels: {type: array, items: {type: integer, format: int64}, maxItems: 200}
         providers: {type: array, items: {type: integer, format: int64}, maxItems: 100}
@@ -704,7 +710,7 @@ components:
           type: array
           items: {type: string, maxLength: 20}
           maxItems: 5
-          description: extranet, internal or internet
+          description: extranet, internal or internet, as the flow got it on arrival
         prefixes: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000}
         groups:
           type: array
@@ -742,6 +748,7 @@ components:
             share_day:
               type: number
               format: double
+              nullable: true
               description: Share of the traffic of the past day, 0 to 1
               example: 0.31
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
@@ -792,7 +799,7 @@ components:
             place: {type: integer, format: int64, description: 'Its place in the order, from 1', example: 1}
             shipped: {type: boolean, description: It comes with flo, example: true}
             changed: {type: boolean, description: Its rules differ from the shipped ones, example: false}
-            share_day: {type: number, format: double, example: 0.12}
+            share_day: {type: number, format: double, nullable: true, example: 0.12}
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
           required: [revision, slug, place, shipped, changed, share_day, used_by]
 
@@ -841,7 +848,7 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             slug: {type: string, example: teams-unmarked}
-            flows_day: {type: integer, format: int64, description: Flows marked in the past day, example: 1200}
+            flows_day: {type: integer, format: int64, nullable: true, description: Flows marked in the past day, example: 1200}
             used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
           required: [revision, slug, flows_day, used_by]
 
@@ -882,8 +889,8 @@ components:
             revision: {type: integer, format: int64, example: 3}
             parent: {$ref: '#/components/schemas/Ref'}
             ranges: {type: integer, format: int64, example: 14}
-            bytes_day: {type: number, format: double, example: 81234567890}
-            share_day: {type: number, format: double, example: 0.21}
+            bytes_day: {type: number, format: double, nullable: true, example: 81234567890}
+            share_day: {type: number, format: double, nullable: true, example: 0.21}
           required: [revision, ranges, bytes_day, share_day]
 
     OrganizationList:
@@ -917,7 +924,7 @@ components:
         fetched_at: {type: string, format: date-time, example: '2026-12-26T02:00:00Z'}
         source: {$ref: '#/components/schemas/Ref'}
         revision: {type: integer, format: int64, example: 3}
-        bytes_day: {type: number, format: double, example: 1234567890}
+        bytes_day: {type: number, format: double, nullable: true, example: 1234567890}
       required: [id, number, name, slug, prefixes, added, left_out, revision, bytes_day]
 
     ProviderList:

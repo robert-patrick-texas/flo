@@ -2,10 +2,14 @@
 --
 -- Rules of these tables:
 --   * An ID is never used again. IDs of sites, routers, categories, tags and ranges also stand in flow
---     records. They start at 100: internal/model/numbers.go has the fixed ones below that.
+--     records. They start at 100: internal/model/numbers.go has the fixed ones below that. After an older copy of
+--     this database is put back, internal/numbers raises every sequence above what the flow records already use.
 --   * A thing that is deleted or disabled keeps its row, so old flows still have its name.
 --   * revision grows with each change. A change names the revision that it started from.
 --   * Text that is sorted or compared has COLLATE "C": no order depends on the server's settings.
+--   * A secret that flo must use again is sealed (internal/secret): flo-api seals it with the public key, and only
+--     flo-worker has the key that opens it.
+--   * flo-worker removes old rows once a day. "Kept" below says how long.
 
 -- A person who signs in. The first one is made by flo setup.
 CREATE TABLE account (
@@ -28,19 +32,20 @@ CREATE TABLE account (
 );
 CREATE UNIQUE INDEX account_sign_in_key ON account (sign_in) WHERE deleted_at IS NULL;
 
--- A signed-in browser. Only a hash of the cookie is stored.
+-- A signed-in browser. Only a hash of the cookie is stored. The CSRF token has no column: it is HMAC-SHA256 of the text
+-- "csrf" with the cookie as the key, as in vakr, so GET /session can give it again after each reload.
 CREATE TABLE session (
     token_hash bytea PRIMARY KEY,
     account_id bigint REFERENCES account,
     display_token_id bigint,
-    csrf_hash bytea NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     seen_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz NOT NULL,
     CHECK ((account_id IS NULL) <> (display_token_id IS NULL))
 );
 
--- A key for a program (service) or for a wall screen (display). Only its hash is stored. A display token is read-only and opens one dashboard.
+-- A key for a program (service) or for a wall screen (display). Only its hash is stored. A display token opens the
+-- wall page of one dashboard. It is no lock: through the routes with x-display it reads what a read-only account reads.
 CREATE TABLE token (
     id bigint GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,
     kind text COLLATE "C" NOT NULL CHECK (kind IN ('service', 'display')),
@@ -62,7 +67,8 @@ CREATE TABLE token (
 );
 ALTER TABLE session ADD FOREIGN KEY (display_token_id) REFERENCES token;
 
--- Failed sign-ins, for the growing wait. Rows older than a day are removed.
+-- Failed sign-ins, for the growing wait: for a name from an address, and for an address over all names. Kept a day, and
+-- 100,000 rows at most: the oldest go first.
 CREATE TABLE sign_in_failure (
     sign_in text COLLATE "C" NOT NULL,
     address inet NOT NULL,
@@ -89,7 +95,7 @@ CREATE TABLE audit (
 CREATE INDEX audit_at ON audit (at DESC);
 CREATE INDEX audit_object ON audit (kind, object_id, at DESC);
 
--- Every saved content of a label, group, category, tag, organization, dashboard or investigation. Restoring one saves its content again.
+-- Every saved content of a label, group, category, tag, organization, dashboard or investigation. Restoring one saves its content again. Kept: the last 50 of each thing.
 CREATE TABLE object_version (
     kind text COLLATE "C" NOT NULL,
     object_id bigint NOT NULL,
@@ -101,6 +107,8 @@ CREATE TABLE object_version (
 );
 
 -- Each published settings file. The collector loads the newest one. file is model.Settings, compressed with gzip; the last 50 keep theirs.
+-- Whoever publishes takes one lock (pg_advisory_xact_lock), adds the row, writes settings.json and then commits: so 57 never
+-- lands after 58. Each minute flo-worker compares the file with the newest row, and writes it again when it differs.
 CREATE TABLE settings_version (
     version integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     at timestamptz NOT NULL DEFAULT now(),
@@ -111,15 +119,18 @@ CREATE TABLE settings_version (
     file bytea
 );
 
--- Choices that an admin makes on a page and not in /etc/flo: the order of the sources, the default SNMP credential, links to the other tools, where alerts go.
+-- Choices that an admin makes on a page and not in /etc/flo: the order of the sources, the default SNMP credential, links to the other tools, where alerts go. A secret in value is sealed, as base64.
 CREATE TABLE setting (
     name text COLLATE "C" PRIMARY KEY,
     value jsonb NOT NULL,
+    revision integer NOT NULL DEFAULT 1,
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by bigint REFERENCES account
 );
 
 -- Work that nobody waits for. The worker takes a row with FOR UPDATE SKIP LOCKED and keeps beat_at new. A job whose beat is older than a minute starts again, so every job must be safe to repeat.
+-- After 3 attempts it is failed instead, and error says that the worker stopped each time: a job that uses up the memory
+-- must not stop everything else for ever. Kept 30 days after its end, and for a job that repeats, the last good one too.
 CREATE TABLE job (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     kind text COLLATE "C" NOT NULL,

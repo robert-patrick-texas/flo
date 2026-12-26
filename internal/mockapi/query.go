@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -16,7 +15,7 @@ import (
 func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 	q := m.q
 	q.Gap = s.state == "partial"
-	viewer := model.Viewer{Account: 100, Name: "Example Admin", Role: s.role}
+	viewer := model.Viewer{Key: "account:100", Account: 100, Name: "Example " + string(s.role), Role: s.role}
 	switch operation {
 	case "query":
 		return func(r *http.Request) (any, error) {
@@ -55,14 +54,14 @@ func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 			return p, err
 		}
 	}
-	return m.small(operation, q, viewer)
+	return m.small(operation, q, viewer, s)
 }
 
-func (m *mock) small(operation string, q fake.Querier, viewer model.Viewer) func(*http.Request) (any, error) {
+func (m *mock) small(operation string, q fake.Querier, viewer model.Viewer, s scene) func(*http.Request) (any, error) {
 	switch operation {
 	case "getMe", "signIn", "signInDisplay":
 		return func(*http.Request) (any, error) {
-			return apitypes.Me{Id: 100, SignIn: "example-" + string(viewer.Role), Name: "Example " + string(viewer.Role), Role: viewer.Role, CsrfToken: "made-up-token", ExpiresAt: Now.Add(12 * time.Hour)}, nil
+			return s.me(), nil
 		}
 	case "parseSearch", "suggest":
 		return func(r *http.Request) (any, error) {

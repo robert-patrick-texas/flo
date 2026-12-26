@@ -191,9 +191,9 @@
      "application/problem+json": {
       "example": {
        "code": "too_many",
-       "next": "Wait for the others to end.",
+       "next": "Wait for some to end, then try again.",
        "status": 429,
-       "title": "Too many queries are running for your account."
+       "title": "Too many questions of yours wait in line."
       },
       "schema": {
        "$ref": "#/components/schemas/Problem"
@@ -590,6 +590,12 @@
       "minimum": 1,
       "type": "integer"
      },
+     "revision": {
+      "description": "For the next change",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
      "syslog_address": {
       "description": "udp:// or tcp://, with a port",
       "example": "udp://syslog.example.com:514",
@@ -604,13 +610,18 @@
       "example": false,
       "type": "boolean"
      },
+     "webhook_host": {
+      "description": "The host of the stored address",
+      "example": "chat.example.com",
+      "type": "string"
+     },
      "webhook_secret": {
       "description": "Write only. Signs each message (HMAC-SHA256)",
       "maxLength": 200,
       "type": "string"
      },
      "webhook_url": {
-      "example": "https://chat.example.com/hook",
+      "description": "Write only: most hold a token. Without it, the stored one stays",
       "maxLength": 500,
       "type": "string"
      }
@@ -771,6 +782,14 @@
    "Answer": {
     "description": "",
     "properties": {
+     "before": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Info"
+       }
+      ],
+      "description": "The same about the other period, with compare. A change is sure only when both are complete"
+     },
      "columns": {
       "description": "group_by again",
       "example": [
@@ -993,6 +1012,32 @@
     ],
     "type": "object"
    },
+   "BackwardSearch": {
+    "description": "The search through the stored records that begins when a range is added.",
+    "properties": {
+     "progress": {
+      "description": "0 to 1",
+      "example": 0.4,
+      "format": "double",
+      "type": "number"
+     },
+     "state": {
+      "enum": [
+       "waiting",
+       "running",
+       "done",
+       "failed"
+      ],
+      "example": "running",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state",
+     "progress"
+    ],
+    "type": "object"
+   },
    "Balance": {
     "description": "",
     "properties": {
@@ -1003,7 +1048,7 @@
       "type": "number"
      },
      "gap": {
-      "description": "Share of entered, 0 to 1",
+      "description": "Entered less left, as a share of entered. Below 0: more left than entered",
       "example": 0.007,
       "format": "double",
       "type": "number"
@@ -1012,7 +1057,7 @@
       "$ref": "#/components/schemas/Info"
      },
      "left": {
-      "description": "Bytes that left it, by an interface with an entry role",
+      "description": "Bytes that left it, by an interface with an entry role. Without those to a router of the same site, and those to a NAT address of the firewall, which come back",
       "example": 806345678901,
       "format": "double",
       "type": "number"
@@ -1088,6 +1133,7 @@
        "share_day": {
         "example": 0.12,
         "format": "double",
+        "nullable": true,
         "type": "number"
        },
        "shipped": {
@@ -2078,6 +2124,16 @@
         ],
         "example": "largest",
         "type": "string"
+       },
+       "view": {
+        "description": "As in Query. counted, unless said otherwise",
+        "enum": [
+         "counted",
+         "interface",
+         "outside"
+        ],
+        "example": "counted",
+        "type": "string"
        }
       },
       "type": "object"
@@ -2095,7 +2151,7 @@
       "type": "number"
      },
      "notes": {
-      "description": "Other reasons, each a sentence, such as a new range that is not rebuilt yet",
+      "description": "Other reasons, each a sentence, such as sites that no router measures, or a new range that is not rebuilt yet",
       "example": [
        "Detail before December 16 has expired. This page reads the hourly summary."
       ],
@@ -2113,7 +2169,7 @@
       "type": "number"
      },
      "silent": {
-      "description": "Routers that were silent, worst first",
+      "description": "Routers whose traffic belongs in the answer and that were silent, worst first",
       "items": {
        "$ref": "#/components/schemas/Silence"
       },
@@ -2121,7 +2177,7 @@
       "type": "array"
      },
      "status": {
-      "description": "none: no counting router reported at all",
+      "description": "complete: nothing that belongs in the answer is known to be missing. incomplete: something is, however small. share, lost, silent and notes say what. none: no counting router reported at all",
       "enum": [
        "complete",
        "incomplete",
@@ -2193,7 +2249,7 @@
       "type": "boolean"
      },
      "out": {
-      "description": "0 to 1. null: flod did not run",
+      "description": "0 to 1. null: flod did not run, or no router counts this site and none saw traffic from it",
       "example": [
        1,
        1,
@@ -2540,9 +2596,10 @@
     "description": "What a change would do. Nothing is saved.",
     "properties": {
      "bytes_day": {
-      "description": "Traffic of the past day that it touches",
+      "description": "Traffic of the past day that it touches. null: the flow database does not answer",
       "example": 81234567890,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "needs_approval": {
@@ -2559,6 +2616,7 @@
       "description": "The same as a share of all counted traffic, 0 to 1",
       "example": 0.012,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "summary": {
@@ -2718,6 +2776,28 @@
      "why"
     ],
     "type": "object"
+   },
+   "FanOutQuery": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Focus"
+     },
+     {
+      "properties": {
+       "order": {
+        "description": "hosts, unless said otherwise: the most far hosts. bytes: what it sent against its usual value, for \"which hosts send unusually much?\"",
+        "enum": [
+         "hosts",
+         "bytes"
+        ],
+        "example": "hosts",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     }
+    ],
+    "description": ""
    },
    "FanOuts": {
     "description": "",
@@ -2923,9 +3003,11 @@
         "type": "string"
        },
        "view": {
-        "description": "all: also the records that routers further along sent",
+        "description": "As in Query, so that the records behind a chart are those of the chart. all: every record, whatever its mark",
         "enum": [
          "counted",
+         "interface",
+         "outside",
          "all"
         ],
         "example": "counted",
@@ -3335,6 +3417,7 @@
         "description": "Share of the traffic of the past day, 0 to 1",
         "example": 0.31,
         "format": "double",
+        "nullable": true,
         "type": "number"
        },
        "slug": {
@@ -3424,7 +3507,7 @@
     "description": "The lists add up.",
     "properties": {
      "classes": {
-      "description": "extranet, internal or internet",
+      "description": "extranet, internal or internet, as the flow got it on arrival",
       "items": {
        "maxLength": 20,
        "type": "string"
@@ -3433,7 +3516,7 @@
       "type": "array"
      },
      "enterprise": {
-      "description": "Every address inside the enterprise, multicast included",
+      "description": "Every address that is not outside. Multicast and the NAT addresses of the firewall too",
       "type": "boolean"
      },
      "groups": {
@@ -3556,6 +3639,7 @@
       "type": "string"
      },
      "bytes": {
+      "description": "What it sent in that hour",
       "example": 91234,
       "format": "double",
       "type": "number"
@@ -3581,6 +3665,13 @@
       "format": "double",
       "nullable": true,
       "type": "number"
+     },
+     "usual_bytes": {
+      "description": "The median of that for this hour of the day",
+      "example": 84000,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
      }
     },
     "required": [
@@ -3590,7 +3681,8 @@
      "ports",
      "answered",
      "at",
-     "bytes"
+     "bytes",
+     "usual_bytes"
     ],
     "type": "object"
    },
@@ -3818,7 +3910,7 @@
       "type": "string"
      },
      "kind": {
-      "description": "docs/guide has the columns of each CSV",
+      "description": "contract/csv.md has the columns of each CSV. AS data is not here, because a full table has over a million rows: make a source of the kind as-data",
       "enum": [
        "sites",
        "routers",
@@ -3829,8 +3921,7 @@
        "labels",
        "published-servers",
        "hirdir",
-       "palo-alto",
-       "as-data"
+       "palo-alto"
       ],
       "example": "ranges",
       "type": "string"
@@ -4054,8 +4145,14 @@
       "example": "minute",
       "type": "string"
      },
-     "seconds": {
-      "description": "Length of the period without the time that had no data. Rates are over this",
+     "seconds_in": {
+      "description": "Length of the period without the minutes that had no data for in: coverage 0. A rate of in is over this",
+      "example": 3600,
+      "format": "int64",
+      "type": "integer"
+     },
+     "seconds_out": {
+      "description": "The same for out",
       "example": 3600,
       "format": "int64",
       "type": "integer"
@@ -4072,6 +4169,7 @@
       "type": "integer"
      },
      "to": {
+      "description": "For a period that ends now: the end of the newest minute whose traffic has arrived",
       "example": "2026-12-26T15:00:00Z",
       "format": "date-time",
       "type": "string"
@@ -4085,7 +4183,8 @@
     "required": [
      "from",
      "to",
-     "seconds",
+     "seconds_in",
+     "seconds_out",
      "resolution",
      "newest",
      "age_seconds",
@@ -4119,10 +4218,23 @@
      },
      {
       "properties": {
+       "addresses": {
+        "description": "Its own. Two routers of one site need them, or traffic between them counts twice",
+        "example": [
+         "192.0.2.1",
+         "fe80::1"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+       },
        "bytes_day": {
         "description": "What arrived in the past day",
         "example": 91234567890,
         "format": "double",
+        "nullable": true,
         "type": "number"
        },
        "circuit": {
@@ -4137,6 +4249,7 @@
         "description": "Share of it that was counted, 0 to 1",
         "example": 0,
         "format": "double",
+        "nullable": true,
         "type": "number"
        },
        "description": {
@@ -4277,6 +4390,19 @@
    "InterfaceInput": {
     "description": "An empty field is not changed.",
     "properties": {
+     "addresses": {
+      "description": "IPv4, IPv6 and link-local, and shared ones (HSRP, VRRP). For a router that names its interfaces itself: its table has no addresses",
+      "example": [
+       "192.0.2.1",
+       "fe80::1"
+      ],
+      "items": {
+       "maxLength": 45,
+       "type": "string"
+      },
+      "maxItems": 100,
+      "type": "array"
+     },
      "class": {
       "description": "extranet, for a line that leads to a partner. \"\" takes it away",
       "example": "",
@@ -4447,15 +4573,13 @@
      "wan",
      "router",
      "outside",
-     "unused"
+     "unused",
+     "tunnel"
     ],
     "type": "string"
    },
    "Investigation": {
     "allOf": [
-     {
-      "$ref": "#/components/schemas/InvestigationInput"
-     },
      {
       "$ref": "#/components/schemas/Stored"
      },
@@ -4473,17 +4597,43 @@
         "format": "int64",
         "type": "integer"
        },
+       "note": {
+        "example": "What happened",
+        "type": "string"
+       },
+       "open": {
+        "example": true,
+        "type": "boolean"
+       },
        "owner": {
         "example": "Example Operator",
         "type": "string"
+       },
+       "pins": {
+        "items": {
+         "$ref": "#/components/schemas/Pin"
+        },
+        "maxItems": 100,
+        "type": "array"
        },
        "revision": {
         "example": 3,
         "format": "int64",
         "type": "integer"
+       },
+       "ticket": {
+        "example": "INC-1234",
+        "type": "string"
+       },
+       "title": {
+        "example": "S14 slow on Friday",
+        "type": "string"
        }
       },
       "required": [
+       "title",
+       "open",
+       "pins",
        "revision",
        "owner",
        "hidden_pins",
@@ -4492,11 +4642,19 @@
       "type": "object"
      }
     ],
-    "description": "InvestigationInput as stored."
+    "description": ""
    },
    "InvestigationInput": {
     "description": "All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts.",
     "properties": {
+     "keep_pins": {
+      "description": "The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST",
+      "items": {
+       "$ref": "#/components/schemas/PinChange"
+      },
+      "maxItems": 100,
+      "type": "array"
+     },
      "note": {
       "example": "What happened",
       "maxLength": 20000,
@@ -4506,13 +4664,6 @@
       "description": "false: closed",
       "example": true,
       "type": "boolean"
-     },
-     "pins": {
-      "items": {
-       "$ref": "#/components/schemas/Pin"
-      },
-      "maxItems": 100,
-      "type": "array"
      },
      "ticket": {
       "example": "INC-1234",
@@ -4527,8 +4678,7 @@
     },
     "required": [
      "title",
-     "open",
-     "pins"
+     "open"
     ],
     "type": "object"
    },
@@ -4716,6 +4866,7 @@
        "bytes_day": {
         "example": 1234567890,
         "format": "double",
+        "nullable": true,
         "type": "number"
        },
        "revision": {
@@ -4954,7 +5105,7 @@
       "type": "string"
      },
      "dashboard_id": {
-      "description": "The one dashboard of a display token",
+      "description": "The one dashboard that a display token opens",
       "format": "int64",
       "type": "integer"
      },
@@ -4969,6 +5120,7 @@
       "type": "string"
      },
      "id": {
+      "description": "0: a token, or root on the server",
       "example": 100,
       "format": "int64",
       "type": "integer"
@@ -5116,7 +5268,7 @@
     "type": "object"
    },
    "Option": {
-    "description": "One line of /etc/flo as it is in force. Secrets show as set or not set.",
+    "description": "One line of /etc/flo as it is in force. No option holds a secret, only the name of its file.",
     "properties": {
      "default": {
       "example": "10",
@@ -5211,6 +5363,7 @@
        "bytes_day": {
         "example": 81234567890,
         "format": "double",
+        "nullable": true,
         "type": "number"
        },
        "parent": {
@@ -5229,6 +5382,7 @@
        "share_day": {
         "example": 0.21,
         "format": "double",
+        "nullable": true,
         "type": "number"
        }
       },
@@ -5357,7 +5511,7 @@
     "description": "",
     "properties": {
      "page": {
-      "description": "The route, without IDs",
+      "description": "The route, without IDs. A name that the web app does not have is not counted",
       "example": "/explore",
       "maxLength": 100,
       "type": "string"
@@ -5371,6 +5525,11 @@
    "Panel": {
     "description": "",
     "properties": {
+     "ask": {
+      "additionalProperties": true,
+      "description": "The body for another source than query",
+      "type": "object"
+     },
      "height": {
       "description": "In steps of 80 pixels",
       "example": 4,
@@ -5397,6 +5556,16 @@
      },
      "query": {
       "$ref": "#/components/schemas/Query"
+     },
+     "source": {
+      "description": "The route that answers, by its operationId. query, unless said otherwise",
+      "enum": [
+       "query",
+       "listCircuitUse",
+       "getGraph"
+      ],
+      "example": "query",
+      "type": "string"
      },
      "text": {
       "description": "For text",
@@ -5585,6 +5754,68 @@
     ],
     "type": "object"
    },
+   "PathDifference": {
+    "description": "Two sites whose traffic goes out by other routers than it comes back by.",
+    "properties": {
+     "bytes": {
+      "description": "Both directions",
+      "example": 912345678,
+      "format": "double",
+      "type": "number"
+     },
+     "far": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "in": {
+      "description": "Routers from far to near",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      },
+      "maxItems": 20,
+      "type": "array"
+     },
+     "near": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "out": {
+      "description": "Routers from near to far",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      },
+      "maxItems": 20,
+      "type": "array"
+     }
+    },
+    "required": [
+     "near",
+     "far",
+     "out",
+     "in",
+     "bytes"
+    ],
+    "type": "object"
+   },
+   "PathDifferences": {
+    "description": "",
+    "properties": {
+     "info": {
+      "$ref": "#/components/schemas/Info"
+     },
+     "items": {
+      "description": "Most traffic first",
+      "items": {
+       "$ref": "#/components/schemas/PathDifference"
+      },
+      "maxItems": 200,
+      "type": "array"
+     }
+    },
+    "required": [
+     "items",
+     "info"
+    ],
+    "type": "object"
+   },
    "PathQuery": {
     "allOf": [
      {
@@ -5672,25 +5903,91 @@
     "type": "object"
    },
    "Pin": {
-    "description": "A chart as it was: its question with fixed times, and its answer then.",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/PinInput"
+     },
+     {
+      "properties": {
+       "answer": {
+        "additionalProperties": true,
+        "description": "What the route answered then. At most 100 rows, and 300 points for each: the rest is in rest. Missing in a list of investigations",
+        "type": "object"
+       },
+       "at": {
+        "example": "2026-12-26T15:00:00Z",
+        "format": "date-time",
+        "type": "string"
+       },
+       "by": {
+        "example": "Example Operator",
+        "maxLength": 120,
+        "type": "string"
+       },
+       "cut": {
+        "description": "The answer had more rows or points",
+        "example": false,
+        "type": "boolean"
+       },
+       "id": {
+        "example": "n1",
+        "maxLength": 40,
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "cut",
+       "at",
+       "by"
+      ],
+      "type": "object"
+     }
+    ],
+    "description": "A chart as it was: its question with fixed times, and its answer then."
+   },
+   "PinChange": {
+    "description": "",
     "properties": {
-     "answer": {
-      "$ref": "#/components/schemas/Answer"
-     },
-     "at": {
-      "example": "2026-12-26T15:00:00Z",
-      "format": "date-time",
-      "type": "string"
-     },
-     "by": {
-      "example": "Example Operator",
-      "maxLength": 120,
-      "type": "string"
-     },
      "id": {
       "example": "n1",
       "maxLength": 40,
       "type": "string"
+     },
+     "note": {
+      "example": "Backup began at 10:00.",
+      "maxLength": 10000,
+      "type": "string"
+     },
+     "title": {
+      "example": "Traffic of S14 by application",
+      "maxLength": 200,
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title"
+    ],
+    "type": "object"
+   },
+   "PinInput": {
+    "description": "A question to keep with its answer. flo asks it itself, so nobody can store numbers that it never gave.",
+    "properties": {
+     "ask": {
+      "additionalProperties": true,
+      "description": "What the route takes: the fields of its body, and those of its path and query by their names. flo turns a moving time into fixed ones",
+      "example": {
+       "group_by": [
+        "app"
+       ],
+       "kind": "ranking",
+       "time": {
+        "last": "1h"
+       },
+       "view": "counted"
+      },
+      "type": "object"
      },
      "note": {
       "example": "Backup began at 10:00.",
@@ -5702,8 +5999,29 @@
       "maxLength": 200,
       "type": "string"
      },
-     "query": {
-      "$ref": "#/components/schemas/Query"
+     "source": {
+      "description": "The route that answers, by its operationId",
+      "enum": [
+       "query",
+       "listConversations",
+       "listCircuitUse",
+       "getUsual",
+       "getInterfacePage",
+       "getGraph",
+       "getPath",
+       "listPathDifferences",
+       "getBothSides",
+       "getServersJoined",
+       "getSiteExits",
+       "listContacts",
+       "listFanOut",
+       "listNewDestinations",
+       "listRarePorts",
+       "getCoverage",
+       "getLoss"
+      ],
+      "example": "query",
+      "type": "string"
      },
      "title": {
       "example": "Traffic of S14 by application",
@@ -5717,13 +6035,11 @@
      }
     },
     "required": [
-     "id",
      "title",
      "page",
      "visual",
-     "query",
-     "at",
-     "by"
+     "source",
+     "ask"
     ],
     "type": "object"
    },
@@ -5799,6 +6115,7 @@
      "bytes_day": {
       "example": 1234567890,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "fetched_at": {
@@ -6141,12 +6458,13 @@
         "type": "number"
        },
        "order": {
-        "description": "What the ranking goes by. both is in and out together, and the default",
+        "description": "What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first",
         "enum": [
          "both",
          "in",
          "out",
          "change",
+         "grew",
          "change_percent",
          "name"
         ],
@@ -6192,6 +6510,7 @@
      "bytes_day": {
       "example": 81234567890,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "class": {
@@ -6228,7 +6547,7 @@
       "type": "string"
      },
      "since": {
-      "description": "Older flows carry the number of the range around it",
+      "description": "Older flows carry another number, such as that of the range around it",
       "example": "2026-12-01T00:00:00Z",
       "format": "date-time",
       "type": "string"
@@ -6307,7 +6626,7 @@
     "description": "What a person or a CSV says of one prefix. Entries of other sources are read-only.",
     "properties": {
      "class": {
-      "description": "extranet or internal, none, or \"\"",
+      "description": "extranet or internal, none, or \"\". watched and threat are refused here. POST /watch-ranges takes them",
       "example": "",
       "maxLength": 100,
       "type": "string"
@@ -6452,6 +6771,12 @@
       },
       "maxItems": 20,
       "type": "array"
+     },
+     "revision": {
+      "description": "For the next change",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
      },
      "routers": {
       "example": [
@@ -6729,7 +7054,7 @@
       "type": "array"
      },
      "rebuild_from": {
-      "description": "Count stored flows again from here on. Without it, only new flows change",
+      "description": "Count stored flows again from here on, and their coverage. Without it, only new flows change",
       "format": "date-time",
       "type": "string"
      },
@@ -6941,6 +7266,7 @@
       "type": "string"
      },
      "kind": {
+      "description": "domain-gone: a part of the router, such as a line card, was silent for a day",
       "enum": [
        "template-changed",
        "restarted",
@@ -6949,7 +7275,8 @@
        "sampled",
        "egress-metering",
        "clock",
-       "unknown-interface"
+       "unknown-interface",
+       "domain-gone"
       ],
       "example": "restarted",
       "type": "string"
@@ -7000,12 +7327,15 @@
       "type": "string"
      },
      "fault": {
+      "description": "arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice",
       "enum": [
        "silent",
        "losing",
        "clock",
        "sampled",
        "egress-metering",
+       "arrival-not-metered",
+       "no-addresses",
        "missing-field",
        "bad-times"
       ],
@@ -7215,12 +7545,13 @@
       "type": "integer"
      },
      "snmp_address": {
-      "example": "Where to ask. Without it: the sending address",
+      "description": "Where to ask. Without it: the sending address",
+      "example": "192.0.2.1",
       "maxLength": 45,
       "type": "string"
      },
      "snmp_credential_id": {
-      "description": "Needed for snmp",
+      "description": "null: the default one. When there is none either, flo asks nothing and says so",
       "format": "int64",
       "nullable": true,
       "type": "integer"
@@ -7321,6 +7652,7 @@
     "description": "One line. In a series, a point without data is null. It is never 0.",
     "properties": {
      "before_in": {
+      "description": "In the other period. 0: nothing then, so the row is new. null: no data",
       "example": 371000000,
       "format": "double",
       "nullable": true,
@@ -7505,7 +7837,7 @@
     "description": "A rule matches when all its tests hold. Ports and addresses are tested on the same end, and either end will do.",
     "properties": {
      "classes": {
-      "description": "threat and watched make the rule restricted",
+      "description": "extranet, internal or internet. threat and watched are refused with 422: a category or a tag would show to everyone what only operators may see (D-26). Alerts and the page Security have them",
       "items": {
        "maxLength": 20,
        "type": "string"
@@ -8215,7 +8547,7 @@
       "type": "string"
      },
      "changed": {
-      "description": "Groups and labels that changed since. The page offers the old ones",
+      "description": "Groups and labels that changed since the link was made. The page shows the current ones, says so, and leads to their history",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
@@ -8249,14 +8581,6 @@
      "url": {
       "example": "/s/k7m2p9",
       "type": "string"
-     },
-     "versions": {
-      "additionalProperties": true,
-      "description": "Kind and ID to the revision at the time of sharing",
-      "example": {
-       "group/102": 3
-      },
-      "type": "object"
      }
     },
     "required": [
@@ -8268,7 +8592,6 @@
      "by",
      "at",
      "changed",
-     "versions",
      "hidden"
     ],
     "type": "object"
@@ -8929,7 +9252,7 @@
     "description": "",
     "properties": {
      "address": {
-      "description": "Its URL, or the path of a file on this server",
+      "description": "Its URL, or the path of a file on this server. AS data may have 3,000,000 rows",
       "example": "https://infoblox.example.com",
       "maxLength": 500,
       "type": "string"
@@ -9201,6 +9524,7 @@
         "description": "Flows marked in the past day",
         "example": 1200,
         "format": "int64",
+        "nullable": true,
         "type": "integer"
        },
        "revision": {
@@ -9393,7 +9717,7 @@
       "type": "string"
      },
      "op": {
-      "description": "is, unless said otherwise. over and under are for bytes, packets and seconds",
+      "description": "is, unless said otherwise. over and under are for bytes, packets and seconds, and those are only for conversations and records",
       "enum": [
        "is",
        "not",
@@ -9513,7 +9837,7 @@
     "description": "",
     "properties": {
      "dashboard_id": {
-      "description": "For display: the one dashboard",
+      "description": "For display: the one dashboard that it opens. It is no lock: such a token can ask what a read-only account can",
       "format": "int64",
       "type": "integer"
      },
@@ -9589,6 +9913,12 @@
       "maxLength": 500,
       "type": "string"
      },
+     "revision": {
+      "description": "For the next change",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
      "sunstone_site": {
       "maxLength": 500,
       "type": "string"
@@ -9623,11 +9953,13 @@
       "type": "integer"
      },
      "kind": {
+      "description": "wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there",
       "enum": [
        "no-range",
        "wrong-site",
        "nat-gap",
-       "spoofed"
+       "spoofed",
+       "from-firewall"
       ],
       "example": "no-range",
       "type": "string"
@@ -10033,6 +10365,7 @@
         "description": "Records with it in the past 7 days",
         "example": 4,
         "format": "int64",
+        "nullable": true,
         "type": "integer"
        },
        "last_contact": {
@@ -10050,18 +10383,23 @@
         "type": "integer"
        },
        "search": {
-        "allOf": [
-         {
-          "$ref": "#/components/schemas/Ref"
-         }
+        "$ref": "#/components/schemas/BackwardSearch"
+       },
+       "source": {
+        "description": "csv: a file of ranges brought it, and owner is the name of the file",
+        "enum": [
+         "flo",
+         "csv"
         ],
-        "description": "The job that searches backward"
+        "example": "flo",
+        "type": "string"
        }
       },
       "required": [
        "revision",
        "number",
-       "contacts_week"
+       "contacts_week",
+       "source"
       ],
       "type": "object"
      }
@@ -10585,6 +10923,11 @@
    },
    "put": {
     "operationId": "setAlertChannels",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Revision"
+     }
+    ],
     "requestBody": {
      "content": {
       "application/json": {
@@ -10614,6 +10957,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Error403"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
      },
      "422": {
       "$ref": "#/components/responses/Error422"
@@ -12353,6 +12699,7 @@
     "x-role": "read-only"
    },
    "post": {
+    "description": "It belongs to a person: a service token gets 422.",
     "operationId": "createDashboard",
     "parameters": [
      {
@@ -12458,6 +12805,7 @@
     "x-role": "admin"
    },
    "get": {
+    "description": "A display token opens only its own.",
     "operationId": "getDashboard",
     "parameters": [
      {
@@ -12495,6 +12843,7 @@
     "tags": [
      "dashboards"
     ],
+    "x-display": true,
     "x-role": "read-only"
    },
    "put": {
@@ -12823,6 +13172,7 @@
   },
   "/exports": {
    "post": {
+    "description": "429: two are running, or the space for exports is used up. next says when room comes back.",
     "operationId": "createExport",
     "requestBody": {
      "content": {
@@ -12870,6 +13220,7 @@
     ],
     "x-limits": {
      "bytes": "query.export_size",
+     "bytes_of_all": "query.export_total",
      "rows": "query.export_rows",
      "running_per_account": 2
     },
@@ -12920,7 +13271,7 @@
   },
   "/exports/{id}/file": {
    "get": {
-    "description": "Only for the person who started it.",
+    "description": "Only for the account or token that started it.",
     "operationId": "getExportFile",
     "parameters": [
      {
@@ -14191,9 +14542,6 @@
       "$ref": "#/components/parameters/Find"
      },
      {
-      "$ref": "#/components/parameters/State"
-     },
-     {
       "$ref": "#/components/parameters/Cursor"
      },
      {
@@ -14231,6 +14579,7 @@
     "x-role": "read-only"
    },
    "post": {
+    "description": "It belongs to a person: a service token gets 422.",
     "operationId": "createInvestigation",
     "parameters": [
      {
@@ -14441,10 +14790,84 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "Change an investigation, or disable or enable it",
+    "summary": "Change an investigation",
     "tags": [
      "investigations"
     ],
+    "x-role": "operator"
+   }
+  },
+  "/investigations/{id}/pins": {
+   "post": {
+    "description": "flo asks the question with your rights, and keeps the answer.",
+    "operationId": "addPin",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     },
+     {
+      "$ref": "#/components/parameters/Revision"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PinInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Investigation"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error429"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Pin a chart",
+    "tags": [
+     "investigations"
+    ],
+    "x-limits": {
+     "answer": "500 KB",
+     "pins": 100,
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
+    },
     "x-role": "operator"
    }
   },
@@ -15673,6 +16096,65 @@
     "x-role": "read-only"
    }
   },
+  "/path/differences": {
+   "post": {
+    "operationId": "listPathDifferences",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Focus"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PathDifferences"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error429"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Where do the two directions take different routes?",
+    "tags": [
+     "path"
+    ],
+    "x-limits": {
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
+    },
+    "x-role": "read-only"
+   }
+  },
   "/providers": {
    "get": {
     "operationId": "listProviders",
@@ -15785,9 +16267,6 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/Find"
-     },
-     {
-      "$ref": "#/components/parameters/State"
      },
      {
       "$ref": "#/components/parameters/Cursor"
@@ -16037,7 +16516,7 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "Change a published server, or disable or enable it",
+    "summary": "Change a published server",
     "tags": [
      "addresses"
     ],
@@ -16534,9 +17013,6 @@
       "$ref": "#/components/parameters/Find"
      },
      {
-      "$ref": "#/components/parameters/State"
-     },
-     {
       "$ref": "#/components/parameters/Cursor"
      },
      {
@@ -16802,7 +17278,7 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "Change an entry, or disable or enable it",
+    "summary": "Change an entry",
     "tags": [
      "addresses"
     ],
@@ -16975,6 +17451,9 @@
     "tags": [
      "define"
     ],
+    "x-limits": {
+     "running": 1
+    },
     "x-role": "admin"
    }
   },
@@ -17293,6 +17772,7 @@
     "tags": [
      "relations"
     ],
+    "x-display": true,
     "x-limits": {
      "memory": "query.memory",
      "records_read": "query.read_records",
@@ -17971,7 +18451,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Focus"
+        "$ref": "#/components/schemas/FanOutQuery"
        }
       }
      },
@@ -18010,7 +18490,7 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "Hosts that contact many others",
+    "summary": "Hosts that contact many others, or send unusually much",
     "tags": [
      "security"
     ],
@@ -18405,7 +18885,7 @@
     "x-role": "read-only"
    },
    "post": {
-    "description": "Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures each try waits twice as long, up to 30 seconds.",
+    "description": "Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures each try waits twice as long, up to 30 seconds: for the name from one address, and after 50 for the address over all names. A password check costs memory and time, so only 4 run at once: 429 for more.",
     "operationId": "signIn",
     "requestBody": {
      "content": {
@@ -18445,6 +18925,9 @@
     "tags": [
      "session"
     ],
+    "x-limits": {
+     "password_checks_at_once": 4
+    },
     "x-role": "public"
    }
   },
@@ -18533,6 +19016,9 @@
     "tags": [
      "session"
     ],
+    "x-limits": {
+     "password_checks_at_once": 4
+    },
     "x-role": "read-only"
    }
   },
@@ -19383,6 +19869,9 @@
     "operationId": "setRanking",
     "parameters": [
      {
+      "$ref": "#/components/parameters/Revision"
+     },
+     {
       "$ref": "#/components/parameters/DryRun"
      }
     ],
@@ -19415,6 +19904,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Error403"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
      },
      "422": {
       "$ref": "#/components/responses/Error422"
@@ -20101,6 +20593,11 @@
    },
    "put": {
     "operationId": "setToolLinks",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Revision"
+     }
+    ],
     "requestBody": {
      "content": {
       "application/json": {
@@ -20130,6 +20627,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Error403"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
      },
      "422": {
       "$ref": "#/components/responses/Error422"

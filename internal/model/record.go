@@ -22,7 +22,7 @@ type Record struct {
 	NextHop          netip.Addr // invalid: the router sent none
 
 	Bytes, Packets uint64
-	InIf, OutIf    uint32 // interface index as sent. 0: the router itself, or dropped
+	InIf, OutIf    uint32 // interface index as sent. 0: the router itself, or dropped. InIf 0 is kept, with InRole unused
 	Leaving        bool   // the router metered it on leaving: it gets the mark Extra, and the router is reported
 
 	SrcAS, DstAS uint32 // as the router sent them. 0: none

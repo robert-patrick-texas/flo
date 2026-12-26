@@ -336,12 +336,15 @@ paths:
       summary: Change the links
       tags: [admin]
       x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Revision'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ToolLinks'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ToolLinks'}}}}
         '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
         '422': {$ref: '#/components/responses/Error422'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
@@ -425,7 +428,12 @@ components:
           maximum: 365
           description: It ends after this many days
           example: 30
-        dashboard_id: {type: integer, format: int64, description: 'For display: the one dashboard'}
+        dashboard_id:
+          type: integer
+          format: int64
+          description: >-
+            For display: the one dashboard that it opens. It is no lock: such a token can ask what a
+            read-only account can
       required: [kind, name, role, days]
 
     Token:
@@ -588,7 +596,7 @@ components:
 
     Option:
       type: object
-      description: One line of /etc/flo as it is in force. Secrets show as set or not set.
+      description: One line of /etc/flo as it is in force. No option holds a secret, only the name of its file.
       properties:
         key: {type: string, example: retention.flow_days}
         value: {type: string, example: '10'}
@@ -615,6 +623,7 @@ components:
         hirdir_router: {type: string, maxLength: 500, example: 'https://hirdir.example.com/devices?name={name}'}
         hirdir_site: {type: string, maxLength: 500}
         sunstone_site: {type: string, maxLength: 500}
+        revision: {type: integer, format: int64, description: For the next change, example: 3}
 
     PageUse:
       type: object

@@ -20,6 +20,7 @@ type Field struct {
 	Group   bool // it can stand in group_by
 	Select  bool // it can stand in a Term
 	Records bool // no summary has it: the query reads flow records, so it reaches back only as far as they do
+	Partly  bool // only the summary of the view interface has it: the other views read flow records
 }
 
 // Fields has every field, in the order of contract/query.md.
@@ -33,7 +34,7 @@ var Fields = []Field{
 	{Name: "scope", Kind: FieldText, Ends: true, Group: true, Select: true},
 	{Name: "class", Kind: FieldText, Ends: true, Group: true, Select: true},
 	{Name: "provider", Kind: FieldID, Ends: true, Group: true, Select: true},
-	{Name: "group", Kind: FieldID, Group: true, Select: true},
+	{Name: "group", Kind: FieldID, Ends: true, Group: true, Select: true}, // without an end: the far one
 	{Name: "as", Kind: FieldNumber, Ends: true, Group: true, Select: true},
 	{Name: "host", Kind: FieldText, Ends: true, Group: true, Select: true, Records: true},
 	{Name: "address", Kind: FieldText, Ends: true, Select: true, Records: true},
@@ -43,15 +44,15 @@ var Fields = []Field{
 	{Name: "initiator", Kind: FieldText, Group: true, Select: true},
 	{Name: "protocol", Kind: FieldNumber, Group: true, Select: true, Records: true},
 	{Name: "service", Kind: FieldText, Group: true, Select: true, Records: true},
-	{Name: "dscp", Kind: FieldNumber, Group: true, Select: true},
+	{Name: "dscp", Kind: FieldNumber, Group: true, Select: true, Partly: true},
 	{Name: "router_app", Kind: FieldText, Group: true, Select: true, Records: true},
 	{Name: "vrf", Kind: FieldNumber, Group: true, Select: true, Records: true},
-	{Name: "router", Kind: FieldID, Group: true, Select: true},
-	{Name: "interface", Kind: FieldID, Group: true, Select: true},
-	{Name: "role", Kind: FieldText, Group: true, Select: true},
-	{Name: "circuit", Kind: FieldID, Group: true, Select: true},
-	{Name: "carrier", Kind: FieldText, Group: true, Select: true},
-	{Name: "data_center", Kind: FieldID, Group: true, Select: true, Records: true},
+	{Name: "router", Kind: FieldID, Group: true, Select: true, Partly: true},
+	{Name: "interface", Kind: FieldID, Group: true, Select: true, Partly: true},
+	{Name: "role", Kind: FieldText, Group: true, Select: true, Partly: true},
+	{Name: "circuit", Kind: FieldID, Group: true, Select: true, Partly: true},
+	{Name: "carrier", Kind: FieldText, Group: true, Select: true, Partly: true},
+	{Name: "data_center", Kind: FieldID, Group: true, Records: true}, // only beside near.site
 	{Name: "conversation", Kind: FieldText, Group: true, Records: true},
 	{Name: "hour", Kind: FieldNumber, Group: true, Select: true},
 	{Name: "weekday", Kind: FieldNumber, Group: true, Select: true},

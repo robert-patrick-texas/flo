@@ -42,7 +42,6 @@ paths:
       x-role: admin
       parameters:
         - {$ref: '#/components/parameters/Find'}
-        - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
         - name: source
@@ -101,7 +100,7 @@ paths:
         default: {$ref: '#/components/responses/ErrorOther'}
     put:
       operationId: updateRangeEntry
-      summary: Change an entry, or disable or enable it
+      summary: Change an entry
       tags: [addresses]
       x-role: admin
       parameters:
@@ -241,6 +240,7 @@ paths:
       tags: [addresses]
       x-role: admin
       parameters:
+        - {$ref: '#/components/parameters/Revision'}
         - {$ref: '#/components/parameters/DryRun'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Ranking'}}}}
       responses:
@@ -248,6 +248,7 @@ paths:
         '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
         '422': {$ref: '#/components/responses/Error422'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
@@ -407,7 +408,6 @@ paths:
       x-role: read-only
       parameters:
         - {$ref: '#/components/parameters/Find'}
-        - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
@@ -461,7 +461,7 @@ paths:
         default: {$ref: '#/components/responses/ErrorOther'}
     put:
       operationId: updatePublishedServer
-      summary: Change a published server, or disable or enable it
+      summary: Change a published server
       tags: [addresses]
       x-role: admin
       parameters:
@@ -520,7 +520,7 @@ components:
         since:
           type: string
           format: date-time
-          description: Older flows carry the number of the range around it
+          description: Older flows carry another number, such as that of the range around it
           example: '2026-12-01T00:00:00Z'
         rebuilt:
           type: boolean
@@ -531,7 +531,7 @@ components:
           additionalProperties: {type: string}
           description: Field to source
           example: {site: Infoblox, organization: CSV}
-        bytes_day: {type: number, format: double, example: 81234567890}
+        bytes_day: {type: number, format: double, nullable: true, example: 81234567890}
       required: [number, prefix, site, scope, class, tags, since, rebuilt, sources, bytes_day]
 
     RangeList:
@@ -558,7 +558,11 @@ components:
           maxLength: 32
           description: private, registered-internal, registered-no-nat, firewall-nat, none, or ""
           example: private
-        class: {type: string, maxLength: 100, description: 'extranet or internal, none, or ""', example: ''}
+        class:
+          type: string
+          maxLength: 100
+          description: extranet or internal, none, or "". watched and threat are refused here. POST /watch-ranges takes them
+          example: ''
         organization: {type: string, maxLength: 64, description: 'A code, none, or ""', example: ops-field}
         function: {type: string, maxLength: 64, example: user}
         tags: {type: object, additionalProperties: {type: string}, example: {region: west}}
@@ -601,7 +605,7 @@ components:
         address:
           type: string
           maxLength: 500
-          description: Its URL, or the path of a file on this server
+          description: Its URL, or the path of a file on this server. AS data may have 3,000,000 rows
           example: https://infoblox.example.com
         options:
           type: object
@@ -659,6 +663,7 @@ components:
         addresses: {type: array, items: {type: string}, maxItems: 20, example: [csv, infoblox, hirdir]}
         routers: {type: array, items: {type: string}, maxItems: 20, example: [csv, hirdir, vakr]}
         published_servers: {type: array, items: {type: string}, maxItems: 20, example: [csv, palo-alto, infoblox]}
+        revision: {type: integer, format: int64, description: For the next change, example: 3}
       required: [addresses, routers, published_servers]
 
     Conflict:
@@ -714,8 +719,9 @@ components:
             - published-servers
             - hirdir
             - palo-alto
-            - as-data
-          description: docs/guide has the columns of each CSV
+          description: >-
+            contract/csv.md has the columns of each CSV. AS data is not here, because a full table has
+            over a million rows: make a source of the kind as-data
           example: ranges
         name: {type: string, maxLength: 200, description: File name, example: ranges.csv}
         content:

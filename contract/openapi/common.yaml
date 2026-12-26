@@ -98,11 +98,13 @@ components:
         bytes_day:
           type: number
           format: double
-          description: Traffic of the past day that it touches
+          nullable: true
+          description: 'Traffic of the past day that it touches. null: the flow database does not answer'
           example: 81234567890
         share_day:
           type: number
           format: double
+          nullable: true
           description: The same as a share of all counted traffic, 0 to 1
           example: 0.012
         records_changed:
@@ -128,7 +130,9 @@ components:
         op:
           type: string
           enum: [is, not, over, under]
-          description: is, unless said otherwise. over and under are for bytes, packets and seconds
+          description: >-
+            is, unless said otherwise. over and under are for bytes, packets and seconds, and those are
+            only for conversations and records
           example: is
         values:
           type: array
@@ -170,7 +174,10 @@ components:
         status:
           type: string
           enum: [complete, incomplete, none]
-          description: 'none: no counting router reported at all'
+          description: >-
+            complete: nothing that belongs in the answer is known to be missing. incomplete: something
+            is, however small. share, lost, silent and notes say what. none: no counting router
+            reported at all
           example: incomplete
         share:
           type: number
@@ -187,12 +194,14 @@ components:
           type: array
           items: {$ref: '#/components/schemas/Silence'}
           maxItems: 200
-          description: Routers that were silent, worst first
+          description: Routers whose traffic belongs in the answer and that were silent, worst first
         notes:
           type: array
           items: {type: string}
           maxItems: 20
-          description: Other reasons, each a sentence, such as a new range that is not rebuilt yet
+          description: >-
+            Other reasons, each a sentence, such as sites that no router measures, or a new range that
+            is not rebuilt yet
           example: [Detail before December 16 has expired. This page reads the hourly summary.]
       required: [status, share, lost, silent, notes]
 
@@ -215,12 +224,19 @@ components:
           format: date-time
           description: The period that was read, after moving times were worked out
           example: '2026-12-26T14:00:00Z'
-        to: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
-        seconds:
+        to:
+          type: string
+          format: date-time
+          description: 'For a period that ends now: the end of the newest minute whose traffic has arrived'
+          example: '2026-12-26T15:00:00Z'
+        seconds_in:
           type: integer
           format: int64
-          description: Length of the period without the time that had no data. Rates are over this
+          description: >-
+            Length of the period without the minutes that had no data for in: coverage 0. A rate of in
+            is over this
           example: 3600
+        seconds_out: {type: integer, format: int64, description: The same for out, example: 3600}
         step: {type: integer, format: int64, description: Seconds of one point in points, example: 60}
         resolution:
           type: string
@@ -237,7 +253,7 @@ components:
         coverage: {$ref: '#/components/schemas/Coverage'}
         demo: {type: boolean, description: The numbers belong to the demo network, example: false}
         took_ms: {type: integer, format: int64, example: 38}
-      required: [from, to, seconds, resolution, newest, age_seconds, settings_version, coverage, demo, took_ms]
+      required: [from, to, seconds_in, seconds_out, resolution, newest, age_seconds, settings_version, coverage, demo, took_ms]
   responses:
 
     ErrorOther:
@@ -327,8 +343,8 @@ components:
           schema: {$ref: '#/components/schemas/Problem'}
           example:
             code: too_many
-            title: Too many queries are running for your account.
-            next: Wait for the others to end.
+            title: Too many questions of yours wait in line.
+            next: Wait for some to end, then try again.
             status: 429
 
     Error503:

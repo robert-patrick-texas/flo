@@ -160,6 +160,30 @@ func (e AlertRuleInputSeverity) Valid() bool {
 	}
 }
 
+// Defines values for BackwardSearchState.
+const (
+	BackwardSearchStateDone    BackwardSearchState = "done"
+	BackwardSearchStateFailed  BackwardSearchState = "failed"
+	BackwardSearchStateRunning BackwardSearchState = "running"
+	BackwardSearchStateWaiting BackwardSearchState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the BackwardSearchState enum.
+func (e BackwardSearchState) Valid() bool {
+	switch e {
+	case BackwardSearchStateDone:
+		return true
+	case BackwardSearchStateFailed:
+		return true
+	case BackwardSearchStateRunning:
+		return true
+	case BackwardSearchStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CollectorRole.
 const (
 	CollectorRoleBackup  CollectorRole = "backup"
@@ -325,6 +349,27 @@ func (e ConversationQueryOrder) Valid() bool {
 	}
 }
 
+// Defines values for ConversationQueryView.
+const (
+	ConversationQueryViewCounted   ConversationQueryView = "counted"
+	ConversationQueryViewInterface ConversationQueryView = "interface"
+	ConversationQueryViewOutside   ConversationQueryView = "outside"
+)
+
+// Valid indicates whether the value is a known member of the ConversationQueryView enum.
+func (e ConversationQueryView) Valid() bool {
+	switch e {
+	case ConversationQueryViewCounted:
+		return true
+	case ConversationQueryViewInterface:
+		return true
+	case ConversationQueryViewOutside:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoverageStatus.
 const (
 	CoverageStatusComplete   CoverageStatus = "complete"
@@ -406,6 +451,45 @@ func (e ExportRequestFormat) Valid() bool {
 	}
 }
 
+// Defines values for FanOutQueryDirection.
+const (
+	FanOutQueryDirectionBoth FanOutQueryDirection = "both"
+	FanOutQueryDirectionIn   FanOutQueryDirection = "in"
+	FanOutQueryDirectionOut  FanOutQueryDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the FanOutQueryDirection enum.
+func (e FanOutQueryDirection) Valid() bool {
+	switch e {
+	case FanOutQueryDirectionBoth:
+		return true
+	case FanOutQueryDirectionIn:
+		return true
+	case FanOutQueryDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FanOutQueryOrder.
+const (
+	FanOutQueryOrderBytes FanOutQueryOrder = "bytes"
+	FanOutQueryOrderHosts FanOutQueryOrder = "hosts"
+)
+
+// Valid indicates whether the value is a known member of the FanOutQueryOrder enum.
+func (e FanOutQueryOrder) Valid() bool {
+	switch e {
+	case FanOutQueryOrderBytes:
+		return true
+	case FanOutQueryOrderHosts:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowQueryDirection.
 const (
 	FlowQueryDirectionBoth FlowQueryDirection = "both"
@@ -453,8 +537,10 @@ func (e FlowQueryOrder) Valid() bool {
 
 // Defines values for FlowQueryView.
 const (
-	FlowQueryViewAll     FlowQueryView = "all"
-	FlowQueryViewCounted FlowQueryView = "counted"
+	FlowQueryViewAll       FlowQueryView = "all"
+	FlowQueryViewCounted   FlowQueryView = "counted"
+	FlowQueryViewInterface FlowQueryView = "interface"
+	FlowQueryViewOutside   FlowQueryView = "outside"
 )
 
 // Valid indicates whether the value is a known member of the FlowQueryView enum.
@@ -463,6 +549,10 @@ func (e FlowQueryView) Valid() bool {
 	case FlowQueryViewAll:
 		return true
 	case FlowQueryViewCounted:
+		return true
+	case FlowQueryViewInterface:
+		return true
+	case FlowQueryViewOutside:
 		return true
 	default:
 		return false
@@ -675,7 +765,6 @@ func (e ImportHealthState) Valid() bool {
 
 // Defines values for ImportInputKind.
 const (
-	ImportInputKindAsData           ImportInputKind = "as-data"
 	ImportInputKindCircuits         ImportInputKind = "circuits"
 	ImportInputKindHirdir           ImportInputKind = "hirdir"
 	ImportInputKindInterfaces       ImportInputKind = "interfaces"
@@ -691,8 +780,6 @@ const (
 // Valid indicates whether the value is a known member of the ImportInputKind enum.
 func (e ImportInputKind) Valid() bool {
 	switch e {
-	case ImportInputKindAsData:
-		return true
 	case ImportInputKindCircuits:
 		return true
 	case ImportInputKindHirdir:
@@ -771,6 +858,7 @@ const (
 	InterfaceRoleNotSet   InterfaceRole = "not-set"
 	InterfaceRoleOutside  InterfaceRole = "outside"
 	InterfaceRoleRouter   InterfaceRole = "router"
+	InterfaceRoleTunnel   InterfaceRole = "tunnel"
 	InterfaceRoleUnused   InterfaceRole = "unused"
 	InterfaceRoleWan      InterfaceRole = "wan"
 )
@@ -789,6 +877,8 @@ func (e InterfaceRole) Valid() bool {
 	case InterfaceRoleOutside:
 		return true
 	case InterfaceRoleRouter:
+		return true
+	case InterfaceRoleTunnel:
 		return true
 	case InterfaceRoleUnused:
 		return true
@@ -850,6 +940,27 @@ func (e Measure) Valid() bool {
 	case MeasurePackets:
 		return true
 	case MeasurePacketsPerSecond:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelSource.
+const (
+	PanelSourceGetGraph       PanelSource = "getGraph"
+	PanelSourceListCircuitUse PanelSource = "listCircuitUse"
+	PanelSourceQuery          PanelSource = "query"
+)
+
+// Valid indicates whether the value is a known member of the PanelSource enum.
+func (e PanelSource) Valid() bool {
+	switch e {
+	case PanelSourceGetGraph:
+		return true
+	case PanelSourceListCircuitUse:
+		return true
+	case PanelSourceQuery:
 		return true
 	default:
 		return false
@@ -991,6 +1102,132 @@ func (e PeakDirection) Valid() bool {
 	}
 }
 
+// Defines values for PinSource.
+const (
+	PinSourceGetBothSides        PinSource = "getBothSides"
+	PinSourceGetCoverage         PinSource = "getCoverage"
+	PinSourceGetGraph            PinSource = "getGraph"
+	PinSourceGetInterfacePage    PinSource = "getInterfacePage"
+	PinSourceGetLoss             PinSource = "getLoss"
+	PinSourceGetPath             PinSource = "getPath"
+	PinSourceGetServersJoined    PinSource = "getServersJoined"
+	PinSourceGetSiteExits        PinSource = "getSiteExits"
+	PinSourceGetUsual            PinSource = "getUsual"
+	PinSourceListCircuitUse      PinSource = "listCircuitUse"
+	PinSourceListContacts        PinSource = "listContacts"
+	PinSourceListConversations   PinSource = "listConversations"
+	PinSourceListFanOut          PinSource = "listFanOut"
+	PinSourceListNewDestinations PinSource = "listNewDestinations"
+	PinSourceListPathDifferences PinSource = "listPathDifferences"
+	PinSourceListRarePorts       PinSource = "listRarePorts"
+	PinSourceQuery               PinSource = "query"
+)
+
+// Valid indicates whether the value is a known member of the PinSource enum.
+func (e PinSource) Valid() bool {
+	switch e {
+	case PinSourceGetBothSides:
+		return true
+	case PinSourceGetCoverage:
+		return true
+	case PinSourceGetGraph:
+		return true
+	case PinSourceGetInterfacePage:
+		return true
+	case PinSourceGetLoss:
+		return true
+	case PinSourceGetPath:
+		return true
+	case PinSourceGetServersJoined:
+		return true
+	case PinSourceGetSiteExits:
+		return true
+	case PinSourceGetUsual:
+		return true
+	case PinSourceListCircuitUse:
+		return true
+	case PinSourceListContacts:
+		return true
+	case PinSourceListConversations:
+		return true
+	case PinSourceListFanOut:
+		return true
+	case PinSourceListNewDestinations:
+		return true
+	case PinSourceListPathDifferences:
+		return true
+	case PinSourceListRarePorts:
+		return true
+	case PinSourceQuery:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PinInputSource.
+const (
+	PinInputSourceGetBothSides        PinInputSource = "getBothSides"
+	PinInputSourceGetCoverage         PinInputSource = "getCoverage"
+	PinInputSourceGetGraph            PinInputSource = "getGraph"
+	PinInputSourceGetInterfacePage    PinInputSource = "getInterfacePage"
+	PinInputSourceGetLoss             PinInputSource = "getLoss"
+	PinInputSourceGetPath             PinInputSource = "getPath"
+	PinInputSourceGetServersJoined    PinInputSource = "getServersJoined"
+	PinInputSourceGetSiteExits        PinInputSource = "getSiteExits"
+	PinInputSourceGetUsual            PinInputSource = "getUsual"
+	PinInputSourceListCircuitUse      PinInputSource = "listCircuitUse"
+	PinInputSourceListContacts        PinInputSource = "listContacts"
+	PinInputSourceListConversations   PinInputSource = "listConversations"
+	PinInputSourceListFanOut          PinInputSource = "listFanOut"
+	PinInputSourceListNewDestinations PinInputSource = "listNewDestinations"
+	PinInputSourceListPathDifferences PinInputSource = "listPathDifferences"
+	PinInputSourceListRarePorts       PinInputSource = "listRarePorts"
+	PinInputSourceQuery               PinInputSource = "query"
+)
+
+// Valid indicates whether the value is a known member of the PinInputSource enum.
+func (e PinInputSource) Valid() bool {
+	switch e {
+	case PinInputSourceGetBothSides:
+		return true
+	case PinInputSourceGetCoverage:
+		return true
+	case PinInputSourceGetGraph:
+		return true
+	case PinInputSourceGetInterfacePage:
+		return true
+	case PinInputSourceGetLoss:
+		return true
+	case PinInputSourceGetPath:
+		return true
+	case PinInputSourceGetServersJoined:
+		return true
+	case PinInputSourceGetSiteExits:
+		return true
+	case PinInputSourceGetUsual:
+		return true
+	case PinInputSourceListCircuitUse:
+		return true
+	case PinInputSourceListContacts:
+		return true
+	case PinInputSourceListConversations:
+		return true
+	case PinInputSourceListFanOut:
+		return true
+	case PinInputSourceListNewDestinations:
+		return true
+	case PinInputSourceListPathDifferences:
+		return true
+	case PinInputSourceListRarePorts:
+		return true
+	case PinInputSourceQuery:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QueryDirection.
 const (
 	QueryDirectionBoth QueryDirection = "both"
@@ -1041,6 +1278,7 @@ const (
 	QueryOrderBoth          QueryOrder = "both"
 	QueryOrderChange        QueryOrder = "change"
 	QueryOrderChangePercent QueryOrder = "change_percent"
+	QueryOrderGrew          QueryOrder = "grew"
 	QueryOrderIn            QueryOrder = "in"
 	QueryOrderName          QueryOrder = "name"
 	QueryOrderOut           QueryOrder = "out"
@@ -1054,6 +1292,8 @@ func (e QueryOrder) Valid() bool {
 	case QueryOrderChange:
 		return true
 	case QueryOrderChangePercent:
+		return true
+	case QueryOrderGrew:
 		return true
 	case QueryOrderIn:
 		return true
@@ -1205,6 +1445,7 @@ func (e RouterDomainFormat) Valid() bool {
 const (
 	RouterEventKindBack             RouterEventKind = "back"
 	RouterEventKindClock            RouterEventKind = "clock"
+	RouterEventKindDomainGone       RouterEventKind = "domain-gone"
 	RouterEventKindEgressMetering   RouterEventKind = "egress-metering"
 	RouterEventKindRestarted        RouterEventKind = "restarted"
 	RouterEventKindSampled          RouterEventKind = "sampled"
@@ -1219,6 +1460,8 @@ func (e RouterEventKind) Valid() bool {
 	case RouterEventKindBack:
 		return true
 	case RouterEventKindClock:
+		return true
+	case RouterEventKindDomainGone:
 		return true
 	case RouterEventKindEgressMetering:
 		return true
@@ -1239,18 +1482,22 @@ func (e RouterEventKind) Valid() bool {
 
 // Defines values for RouterFaultFault.
 const (
-	RouterFaultFaultBadTimes       RouterFaultFault = "bad-times"
-	RouterFaultFaultClock          RouterFaultFault = "clock"
-	RouterFaultFaultEgressMetering RouterFaultFault = "egress-metering"
-	RouterFaultFaultLosing         RouterFaultFault = "losing"
-	RouterFaultFaultMissingField   RouterFaultFault = "missing-field"
-	RouterFaultFaultSampled        RouterFaultFault = "sampled"
-	RouterFaultFaultSilent         RouterFaultFault = "silent"
+	RouterFaultFaultArrivalNotMetered RouterFaultFault = "arrival-not-metered"
+	RouterFaultFaultBadTimes          RouterFaultFault = "bad-times"
+	RouterFaultFaultClock             RouterFaultFault = "clock"
+	RouterFaultFaultEgressMetering    RouterFaultFault = "egress-metering"
+	RouterFaultFaultLosing            RouterFaultFault = "losing"
+	RouterFaultFaultMissingField      RouterFaultFault = "missing-field"
+	RouterFaultFaultNoAddresses       RouterFaultFault = "no-addresses"
+	RouterFaultFaultSampled           RouterFaultFault = "sampled"
+	RouterFaultFaultSilent            RouterFaultFault = "silent"
 )
 
 // Valid indicates whether the value is a known member of the RouterFaultFault enum.
 func (e RouterFaultFault) Valid() bool {
 	switch e {
+	case RouterFaultFaultArrivalNotMetered:
+		return true
 	case RouterFaultFaultBadTimes:
 		return true
 	case RouterFaultFaultClock:
@@ -1260,6 +1507,8 @@ func (e RouterFaultFault) Valid() bool {
 	case RouterFaultFaultLosing:
 		return true
 	case RouterFaultFaultMissingField:
+		return true
+	case RouterFaultFaultNoAddresses:
 		return true
 	case RouterFaultFaultSampled:
 		return true
@@ -1728,15 +1977,18 @@ func (e TokenInputKind) Valid() bool {
 
 // Defines values for UnknownTrafficKind.
 const (
-	UnknownTrafficKindNatGap    UnknownTrafficKind = "nat-gap"
-	UnknownTrafficKindNoRange   UnknownTrafficKind = "no-range"
-	UnknownTrafficKindSpoofed   UnknownTrafficKind = "spoofed"
-	UnknownTrafficKindWrongSite UnknownTrafficKind = "wrong-site"
+	UnknownTrafficKindFromFirewall UnknownTrafficKind = "from-firewall"
+	UnknownTrafficKindNatGap       UnknownTrafficKind = "nat-gap"
+	UnknownTrafficKindNoRange      UnknownTrafficKind = "no-range"
+	UnknownTrafficKindSpoofed      UnknownTrafficKind = "spoofed"
+	UnknownTrafficKindWrongSite    UnknownTrafficKind = "wrong-site"
 )
 
 // Valid indicates whether the value is a known member of the UnknownTrafficKind enum.
 func (e UnknownTrafficKind) Valid() bool {
 	switch e {
+	case UnknownTrafficKindFromFirewall:
+		return true
 	case UnknownTrafficKindNatGap:
 		return true
 	case UnknownTrafficKindNoRange:
@@ -1846,6 +2098,24 @@ func (e WatchRangeClass) Valid() bool {
 	case WatchRangeClassThreat:
 		return true
 	case WatchRangeClassWatched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchRangeSource.
+const (
+	WatchRangeSourceCsv WatchRangeSource = "csv"
+	WatchRangeSourceFlo WatchRangeSource = "flo"
+)
+
+// Valid indicates whether the value is a known member of the WatchRangeSource enum.
+func (e WatchRangeSource) Valid() bool {
+	switch e {
+	case WatchRangeSourceCsv:
+		return true
+	case WatchRangeSourceFlo:
 		return true
 	default:
 		return false
@@ -2122,27 +2392,6 @@ func (e ListInterfacesParamsOrder) Valid() bool {
 	}
 }
 
-// Defines values for ListInvestigationsParamsState.
-const (
-	ListInvestigationsParamsStateAll      ListInvestigationsParamsState = "all"
-	ListInvestigationsParamsStateDisabled ListInvestigationsParamsState = "disabled"
-	ListInvestigationsParamsStateOn       ListInvestigationsParamsState = "on"
-)
-
-// Valid indicates whether the value is a known member of the ListInvestigationsParamsState enum.
-func (e ListInvestigationsParamsState) Valid() bool {
-	switch e {
-	case ListInvestigationsParamsStateAll:
-		return true
-	case ListInvestigationsParamsStateDisabled:
-		return true
-	case ListInvestigationsParamsStateOn:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ListLabelsParamsState.
 const (
 	ListLabelsParamsStateAll      ListLabelsParamsState = "all"
@@ -2200,48 +2449,6 @@ func (e ListOrganizationsParamsState) Valid() bool {
 	case ListOrganizationsParamsStateDisabled:
 		return true
 	case ListOrganizationsParamsStateOn:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListPublishedServersParamsState.
-const (
-	ListPublishedServersParamsStateAll      ListPublishedServersParamsState = "all"
-	ListPublishedServersParamsStateDisabled ListPublishedServersParamsState = "disabled"
-	ListPublishedServersParamsStateOn       ListPublishedServersParamsState = "on"
-)
-
-// Valid indicates whether the value is a known member of the ListPublishedServersParamsState enum.
-func (e ListPublishedServersParamsState) Valid() bool {
-	switch e {
-	case ListPublishedServersParamsStateAll:
-		return true
-	case ListPublishedServersParamsStateDisabled:
-		return true
-	case ListPublishedServersParamsStateOn:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListRangeEntriesParamsState.
-const (
-	ListRangeEntriesParamsStateAll      ListRangeEntriesParamsState = "all"
-	ListRangeEntriesParamsStateDisabled ListRangeEntriesParamsState = "disabled"
-	ListRangeEntriesParamsStateOn       ListRangeEntriesParamsState = "on"
-)
-
-// Valid indicates whether the value is a known member of the ListRangeEntriesParamsState enum.
-func (e ListRangeEntriesParamsState) Valid() bool {
-	switch e {
-	case ListRangeEntriesParamsStateAll:
-		return true
-	case ListRangeEntriesParamsStateDisabled:
-		return true
-	case ListRangeEntriesParamsStateOn:
 		return true
 	default:
 		return false
@@ -2642,6 +2849,11 @@ type AlertChannels struct {
 	// Example: 60
 	PerHour int64 `json:"per_hour"`
 
+	// Revision For the next change
+	//
+	// Example: 3
+	Revision int64 `json:"revision,omitempty,omitzero"`
+
 	// SyslogAddress udp:// or tcp://, with a port
 	//
 	// Example: udp://syslog.example.com:514
@@ -2653,10 +2865,15 @@ type AlertChannels struct {
 	// WebhookEnabled Example: false
 	WebhookEnabled bool `json:"webhook_enabled"`
 
+	// WebhookHost The host of the stored address
+	//
+	// Example: chat.example.com
+	WebhookHost string `json:"webhook_host,omitempty,omitzero"`
+
 	// WebhookSecret Write only. Signs each message (HMAC-SHA256)
 	WebhookSecret string `json:"webhook_secret,omitempty,omitzero"`
 
-	// WebhookUrl Example: https://chat.example.com/hook
+	// WebhookUrl Write only: most hold a token. Without it, the stored one stays
 	WebhookUrl string `json:"webhook_url,omitempty,omitzero"`
 }
 
@@ -2791,6 +3008,9 @@ type AlertRuleList struct {
 
 // Answer defines model for Answer.
 type Answer struct {
+	// Before The same about the other period, with compare. A change is sure only when both are complete
+	Before Info `json:"before,omitempty,omitzero"`
+
 	// Columns group_by again
 	//
 	// Example: ["app"]
@@ -2900,6 +3120,20 @@ type AuditEntryList struct {
 	Total int64 `json:"total"`
 }
 
+// BackwardSearch The search through the stored records that begins when a range is added.
+type BackwardSearch struct {
+	// Progress 0 to 1
+	//
+	// Example: 0.4
+	Progress float64 `json:"progress"`
+
+	// State Example: running
+	State BackwardSearchState `json:"state"`
+}
+
+// BackwardSearchState Example: running
+type BackwardSearchState string
+
 // Balance defines model for Balance.
 type Balance struct {
 	// Entered Bytes that entered the network
@@ -2907,7 +3141,7 @@ type Balance struct {
 	// Example: 812345678901
 	Entered float64 `json:"entered"`
 
-	// Gap Share of entered, 0 to 1
+	// Gap Entered less left, as a share of entered. Below 0: more left than entered
 	//
 	// Example: 0.007
 	Gap float64 `json:"gap"`
@@ -2915,7 +3149,7 @@ type Balance struct {
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// Left Bytes that left it, by an interface with an entry role
+	// Left Bytes that left it, by an interface with an entry role. Without those to a router of the same site, and those to a NAT address of the firewall, which come back
 	//
 	// Example: 806345678901
 	Left float64 `json:"left"`
@@ -2980,7 +3214,7 @@ type Category struct {
 	Rules []RuleTests `json:"rules"`
 
 	// ShareDay Example: 0.12
-	ShareDay float64 `json:"share_day"`
+	ShareDay *float64 `json:"share_day"`
 
 	// Shipped It comes with flo
 	//
@@ -3577,6 +3811,11 @@ type ConversationQuery struct {
 
 	// Time A period. Give last, preset, or from and to. A moving one follows the clock.
 	Time TimeRange `json:"time"`
+
+	// View As in Query. counted, unless said otherwise
+	//
+	// Example: counted
+	View ConversationQueryView `json:"view,omitempty,omitzero"`
 }
 
 // ConversationQueryDirection both, unless said otherwise
@@ -3589,6 +3828,11 @@ type ConversationQueryDirection string
 // Example: largest
 type ConversationQueryOrder string
 
+// ConversationQueryView As in Query. counted, unless said otherwise
+//
+// Example: counted
+type ConversationQueryView string
+
 // Coverage How complete an answer is. Every answer with a number has one.
 type Coverage struct {
 	// Lost Share of records lost on the way from routers that did report, 0 to 1
@@ -3596,7 +3840,7 @@ type Coverage struct {
 	// Example: 0.001
 	Lost float64 `json:"lost"`
 
-	// Notes Other reasons, each a sentence, such as a new range that is not rebuilt yet
+	// Notes Other reasons, each a sentence, such as sites that no router measures, or a new range that is not rebuilt yet
 	//
 	// Example: ["Detail before December 16 has expired. This page reads the hourly summary."]
 	Notes []string `json:"notes"`
@@ -3606,16 +3850,16 @@ type Coverage struct {
 	// Example: 0.987
 	Share *float64 `json:"share"`
 
-	// Silent Routers that were silent, worst first
+	// Silent Routers whose traffic belongs in the answer and that were silent, worst first
 	Silent []Silence `json:"silent"`
 
-	// Status none: no counting router reported at all
+	// Status complete: nothing that belongs in the answer is known to be missing. incomplete: something is, however small. share, lost, silent and notes say what. none: no counting router reported at all
 	//
 	// Example: incomplete
 	Status CoverageStatus `json:"status"`
 }
 
-// CoverageStatus none: no counting router reported at all
+// CoverageStatus complete: nothing that belongs in the answer is known to be missing. incomplete: something is, however small. share, lost, silent and notes say what. none: no counting router reported at all
 //
 // Example: incomplete
 type CoverageStatus string
@@ -3643,7 +3887,7 @@ type CoverageRow struct {
 	// Example: false
 	NoRouter bool `json:"no_router,omitempty,omitzero"`
 
-	// Out 0 to 1. null: flod did not run
+	// Out 0 to 1. null: flod did not run, or no router counts this site and none saw traffic from it
 	//
 	// Example: [1,1,0.5,null]
 	Out []*float64 `json:"out"`
@@ -3848,10 +4092,10 @@ type DisplaySignIn struct {
 
 // Effect What a change would do. Nothing is saved.
 type Effect struct {
-	// BytesDay Traffic of the past day that it touches
+	// BytesDay Traffic of the past day that it touches. null: the flow database does not answer
 	//
 	// Example: 81234567890
-	BytesDay float64 `json:"bytes_day"`
+	BytesDay *float64 `json:"bytes_day"`
 
 	// NeedsApproval Why a second yes is needed, or missing
 	NeedsApproval string `json:"needs_approval,omitempty,omitzero"`
@@ -3864,7 +4108,7 @@ type Effect struct {
 	// ShareDay The same as a share of all counted traffic, 0 to 1
 	//
 	// Example: 0.012
-	ShareDay float64 `json:"share_day"`
+	ShareDay *float64 `json:"share_day"`
 
 	// Summary One sentence
 	//
@@ -3954,6 +4198,40 @@ type Fact struct {
 	// Won Example: true
 	Won bool `json:"won"`
 }
+
+// FanOutQuery defines model for FanOutQuery.
+type FanOutQuery struct {
+	// Direction both, unless said otherwise
+	//
+	// Example: both
+	Direction FanOutQueryDirection `json:"direction,omitempty,omitzero"`
+
+	// Order hosts, unless said otherwise: the most far hosts. bytes: what it sent against its usual value, for "which hosts send unusually much?"
+	//
+	// Example: hosts
+	Order FanOutQueryOrder `json:"order,omitempty,omitzero"`
+
+	// Search And this text, in the words of the search box. An unknown name is an error
+	//
+	// Example: site:S01 app:backup
+	Search string `json:"search,omitempty,omitzero"`
+
+	// Selection All of these
+	Selection []Term `json:"selection,omitempty,omitzero"`
+
+	// Time A period. Give last, preset, or from and to. A moving one follows the clock.
+	Time TimeRange `json:"time"`
+}
+
+// FanOutQueryDirection both, unless said otherwise
+//
+// Example: both
+type FanOutQueryDirection string
+
+// FanOutQueryOrder hosts, unless said otherwise: the most far hosts. bytes: what it sent against its usual value, for "which hosts send unusually much?"
+//
+// Example: hosts
+type FanOutQueryOrder string
 
 // FanOuts defines model for FanOuts.
 type FanOuts struct {
@@ -4081,7 +4359,7 @@ type FlowQuery struct {
 	// Time A period. Give last, preset, or from and to. A moving one follows the clock.
 	Time TimeRange `json:"time"`
 
-	// View all: also the records that routers further along sent
+	// View As in Query, so that the records behind a chart are those of the chart. all: every record, whatever its mark
 	//
 	// Example: counted
 	View FlowQueryView `json:"view"`
@@ -4097,7 +4375,7 @@ type FlowQueryDirection string
 // Example: newest
 type FlowQueryOrder string
 
-// FlowQueryView all: also the records that routers further along sent
+// FlowQueryView As in Query, so that the records behind a chart are those of the chart. all: every record, whatever its mark
 //
 // Example: counted
 type FlowQueryView string
@@ -4365,7 +4643,7 @@ type Group struct {
 	// ShareDay Share of the traffic of the past day, 0 to 1
 	//
 	// Example: 0.31
-	ShareDay float64 `json:"share_day"`
+	ShareDay *float64 `json:"share_day"`
 
 	// Slug Example: internet-business
 	Slug string `json:"slug"`
@@ -4415,10 +4693,10 @@ type GroupList struct {
 
 // GroupMembers The lists add up.
 type GroupMembers struct {
-	// Classes extranet, internal or internet
+	// Classes extranet, internal or internet, as the flow got it on arrival
 	Classes []string `json:"classes,omitempty,omitzero"`
 
-	// Enterprise Every address inside the enterprise, multicast included
+	// Enterprise Every address that is not outside. Multicast and the NAT addresses of the firewall too
 	Enterprise bool `json:"enterprise,omitempty,omitzero"`
 
 	// Groups A group that would hold itself is refused
@@ -4480,7 +4758,9 @@ type HostFanOut struct {
 	// At Example: 2026-12-26T13:00:00Z
 	At time.Time `json:"at"`
 
-	// Bytes Example: 91234
+	// Bytes What it sent in that hour
+	//
+	// Example: 91234
 	Bytes float64 `json:"bytes"`
 	Host  FlowEnd `json:"host"`
 
@@ -4498,6 +4778,11 @@ type HostFanOut struct {
 	//
 	// Example: 14
 	Usual *float64 `json:"usual"`
+
+	// UsualBytes The median of that for this hour of the day
+	//
+	// Example: 84000
+	UsualBytes *float64 `json:"usual_bytes"`
 }
 
 // HostPage defines model for HostPage.
@@ -4629,7 +4914,7 @@ type ImportInput struct {
 	// Example: prefix,site\n192.0.2.0/25,S01
 	Content string `json:"content"`
 
-	// Kind docs/guide has the columns of each CSV
+	// Kind contract/csv.md has the columns of each CSV. AS data is not here, because a full table has over a million rows: make a source of the kind as-data
 	//
 	// Example: ranges
 	Kind ImportInputKind `json:"kind"`
@@ -4645,7 +4930,7 @@ type ImportInput struct {
 	Replace bool `json:"replace,omitempty,omitzero"`
 }
 
-// ImportInputKind docs/guide has the columns of each CSV
+// ImportInputKind contract/csv.md has the columns of each CSV. AS data is not here, because a full table has over a million rows: make a source of the kind as-data
 //
 // Example: ranges
 type ImportInputKind string
@@ -4753,10 +5038,15 @@ type Info struct {
 	// Example: minute
 	Resolution InfoResolution `json:"resolution"`
 
-	// Seconds Length of the period without the time that had no data. Rates are over this
+	// SecondsIn Length of the period without the minutes that had no data for in: coverage 0. A rate of in is over this
 	//
 	// Example: 3600
-	Seconds int64 `json:"seconds"`
+	SecondsIn int64 `json:"seconds_in"`
+
+	// SecondsOut The same for out
+	//
+	// Example: 3600
+	SecondsOut int64 `json:"seconds_out"`
 
 	// SettingsVersion Example: 57
 	SettingsVersion int64 `json:"settings_version"`
@@ -4766,7 +5056,9 @@ type Info struct {
 	// Example: 60
 	Step int64 `json:"step,omitempty,omitzero"`
 
-	// To Example: 2026-12-26T15:00:00Z
+	// To For a period that ends now: the end of the newest minute whose traffic has arrived
+	//
+	// Example: 2026-12-26T15:00:00Z
 	To time.Time `json:"to"`
 
 	// TookMs Example: 38
@@ -4786,10 +5078,15 @@ type InsideOutside struct {
 
 // Interface An interface keeps its ID when its index changes.
 type Interface struct {
+	// Addresses Its own. Two routers of one site need them, or traffic between them counts twice
+	//
+	// Example: ["192.0.2.1","fe80::1"]
+	Addresses []string `json:"addresses,omitempty,omitzero"`
+
 	// BytesDay What arrived in the past day
 	//
 	// Example: 91234567890
-	BytesDay float64 `json:"bytes_day"`
+	BytesDay *float64 `json:"bytes_day"`
 
 	// Circuit A thing with its name, so that a page can link to it.
 	Circuit Ref `json:"circuit,omitempty,omitzero"`
@@ -4802,7 +5099,7 @@ type Interface struct {
 	// CountedDay Share of it that was counted, 0 to 1
 	//
 	// Example: 0
-	CountedDay float64 `json:"counted_day"`
+	CountedDay *float64 `json:"counted_day"`
 
 	// CreatedAt When
 	//
@@ -4910,6 +5207,11 @@ type InterfaceExplained struct {
 
 // InterfaceInput An empty field is not changed.
 type InterfaceInput struct {
+	// Addresses IPv4, IPv6 and link-local, and shared ones (HSRP, VRRP). For a router that names its interfaces itself: its table has no addresses
+	//
+	// Example: ["192.0.2.1","fe80::1"]
+	Addresses []string `json:"addresses,omitempty,omitzero"`
+
 	// Class extranet, for a line that leads to a partner. "" takes it away
 	//
 	// Example:
@@ -4988,7 +5290,7 @@ type InterfacePage struct {
 // InterfaceRole What is on the far side. docs/design/data-model.md says which ones count.
 type InterfaceRole string
 
-// Investigation InvestigationInput as stored.
+// Investigation defines model for Investigation.
 type Investigation struct {
 	// CreatedAt When
 	//
@@ -5019,9 +5321,7 @@ type Investigation struct {
 	// Note Example: What happened
 	Note string `json:"note,omitempty,omitzero"`
 
-	// Open false: closed
-	//
-	// Example: true
+	// Open Example: true
 	Open bool `json:"open"`
 
 	// Owner Example: Example Operator
@@ -5050,14 +5350,16 @@ type Investigation struct {
 
 // InvestigationInput All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts.
 type InvestigationInput struct {
+	// KeepPins The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST
+	KeepPins []PinChange `json:"keep_pins,omitempty,omitzero"`
+
 	// Note Example: What happened
 	Note string `json:"note,omitempty,omitzero"`
 
 	// Open false: closed
 	//
 	// Example: true
-	Open bool  `json:"open"`
-	Pins []Pin `json:"pins"`
+	Open bool `json:"open"`
 
 	// Ticket Example: INC-1234
 	Ticket string `json:"ticket,omitempty,omitzero"`
@@ -5164,7 +5466,7 @@ type Key struct {
 // Label LabelInput as stored.
 type Label struct {
 	// BytesDay Example: 1234567890
-	BytesDay float64 `json:"bytes_day"`
+	BytesDay *float64 `json:"bytes_day"`
 
 	// CreatedAt When
 	//
@@ -5348,7 +5650,7 @@ type Me struct {
 	// Example: made-up-token
 	CsrfToken string `json:"csrf_token"`
 
-	// DashboardId The one dashboard of a display token
+	// DashboardId The one dashboard that a display token opens
 	DashboardId int64 `json:"dashboard_id,omitempty,omitzero"`
 
 	// Display true for a wall screen
@@ -5359,7 +5661,9 @@ type Me struct {
 	// ExpiresAt Example: 2026-12-26T23:00:00Z
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// Id Example: 100
+	// Id 0: a token, or root on the server
+	//
+	// Example: 100
 	Id int64 `json:"id"`
 
 	// MustChange The password must be changed before anything else
@@ -5429,7 +5733,7 @@ type NewToken struct {
 	Token  Token  `json:"token"`
 }
 
-// Option One line of /etc/flo as it is in force. Secrets show as set or not set.
+// Option One line of /etc/flo as it is in force. No option holds a secret, only the name of its file.
 type Option struct {
 	// Default Example: 10
 	Default string `json:"default"`
@@ -5473,7 +5777,7 @@ type Order struct {
 // Organization OrganizationInput as stored.
 type Organization struct {
 	// BytesDay Example: 81234567890
-	BytesDay float64 `json:"bytes_day"`
+	BytesDay *float64 `json:"bytes_day"`
 
 	// Code Example: ops-field
 	Code string `json:"code"`
@@ -5517,7 +5821,7 @@ type Organization struct {
 	Revision int64 `json:"revision"`
 
 	// ShareDay Example: 0.21
-	ShareDay float64 `json:"share_day"`
+	ShareDay *float64 `json:"share_day"`
 
 	// UpdatedAt Last change
 	//
@@ -5589,7 +5893,7 @@ type PageUseList struct {
 
 // PageView defines model for PageView.
 type PageView struct {
-	// Page The route, without IDs
+	// Page The route, without IDs. A name that the web app does not have is not counted
 	//
 	// Example: /explore
 	Page string `json:"page"`
@@ -5597,6 +5901,9 @@ type PageView struct {
 
 // Panel defines model for Panel.
 type Panel struct {
+	// Ask The body for another source than query
+	Ask map[string]any `json:"ask,omitempty,omitzero"`
+
 	// Height In steps of 80 pixels
 	//
 	// Example: 4
@@ -5618,6 +5925,11 @@ type Panel struct {
 	// Query One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix.
 	Query Query `json:"query,omitempty,omitzero"`
 
+	// Source The route that answers, by its operationId. query, unless said otherwise
+	//
+	// Example: query
+	Source PanelSource `json:"source,omitempty,omitzero"`
+
 	// Text For text
 	Text string `json:"text,omitempty,omitzero"`
 
@@ -5637,6 +5949,11 @@ type Panel struct {
 	// Example: 8
 	Width int64 `json:"width"`
 }
+
+// PanelSource The route that answers, by its operationId. query, unless said otherwise
+//
+// Example: query
+type PanelSource string
 
 // PanelVisual Example: area
 type PanelVisual string
@@ -5695,6 +6012,35 @@ type PathChange struct {
 
 // PathChangeDirection Example: out
 type PathChangeDirection string
+
+// PathDifference Two sites whose traffic goes out by other routers than it comes back by.
+type PathDifference struct {
+	// Bytes Both directions
+	//
+	// Example: 912345678
+	Bytes float64 `json:"bytes"`
+
+	// Far A thing with its name, so that a page can link to it.
+	Far Ref `json:"far"`
+
+	// In Routers from far to near
+	In []Ref `json:"in"`
+
+	// Near A thing with its name, so that a page can link to it.
+	Near Ref `json:"near"`
+
+	// Out Routers from near to far
+	Out []Ref `json:"out"`
+}
+
+// PathDifferences defines model for PathDifferences.
+type PathDifferences struct {
+	// Info Stands on every answer that has numbers.
+	Info Info `json:"info"`
+
+	// Items Most traffic first
+	Items []PathDifference `json:"items"`
+}
 
 // PathQuery A conversation, or two sites.
 type PathQuery struct {
@@ -5757,13 +6103,24 @@ type PeakDirection string
 
 // Pin A chart as it was: its question with fixed times, and its answer then.
 type Pin struct {
-	Answer Answer `json:"answer,omitempty,omitzero"`
+	// Answer What the route answered then. At most 100 rows, and 300 points for each: the rest is in rest. Missing in a list of investigations
+	Answer map[string]any `json:"answer,omitempty,omitzero"`
+
+	// Ask What the route takes: the fields of its body, and those of its path and query by their names. flo turns a moving time into fixed ones
+	//
+	// Example: {"group_by":["app"],"kind":"ranking","time":{"last":"1h"},"view":"counted"}
+	Ask map[string]any `json:"ask"`
 
 	// At Example: 2026-12-26T15:00:00Z
 	At time.Time `json:"at"`
 
 	// By Example: Example Operator
 	By string `json:"by"`
+
+	// Cut The answer had more rows or points
+	//
+	// Example: false
+	Cut bool `json:"cut"`
 
 	// Id Example: n1
 	Id string `json:"id"`
@@ -5774,8 +6131,10 @@ type Pin struct {
 	// Page Example: /explore
 	Page string `json:"page"`
 
-	// Query One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix.
-	Query Query `json:"query"`
+	// Source The route that answers, by its operationId
+	//
+	// Example: query
+	Source PinSource `json:"source"`
 
 	// Title Example: Traffic of S14 by application
 	Title string `json:"title"`
@@ -5783,6 +6142,53 @@ type Pin struct {
 	// Visual Example: area
 	Visual string `json:"visual"`
 }
+
+// PinSource The route that answers, by its operationId
+//
+// Example: query
+type PinSource string
+
+// PinChange defines model for PinChange.
+type PinChange struct {
+	// Id Example: n1
+	Id string `json:"id"`
+
+	// Note Example: Backup began at 10:00.
+	Note string `json:"note,omitempty,omitzero"`
+
+	// Title Example: Traffic of S14 by application
+	Title string `json:"title"`
+}
+
+// PinInput A question to keep with its answer. flo asks it itself, so nobody can store numbers that it never gave.
+type PinInput struct {
+	// Ask What the route takes: the fields of its body, and those of its path and query by their names. flo turns a moving time into fixed ones
+	//
+	// Example: {"group_by":["app"],"kind":"ranking","time":{"last":"1h"},"view":"counted"}
+	Ask map[string]any `json:"ask"`
+
+	// Note Example: Backup began at 10:00.
+	Note string `json:"note,omitempty,omitzero"`
+
+	// Page Example: /explore
+	Page string `json:"page"`
+
+	// Source The route that answers, by its operationId
+	//
+	// Example: query
+	Source PinInputSource `json:"source"`
+
+	// Title Example: Traffic of S14 by application
+	Title string `json:"title"`
+
+	// Visual Example: area
+	Visual string `json:"visual"`
+}
+
+// PinInputSource The route that answers, by its operationId
+//
+// Example: query
+type PinInputSource string
 
 // Problem Every error. title says what happened, and next says what to do about it.
 type Problem struct {
@@ -5822,7 +6228,7 @@ type Provider struct {
 	Added []string `json:"added"`
 
 	// BytesDay Example: 1234567890
-	BytesDay float64 `json:"bytes_day"`
+	BytesDay *float64 `json:"bytes_day"`
 
 	// FetchedAt Example: 2026-12-26T02:00:00Z
 	FetchedAt time.Time `json:"fetched_at,omitempty,omitzero"`
@@ -6040,7 +6446,7 @@ type Query struct {
 	// Example: 0
 	Minimum float64 `json:"minimum,omitempty,omitzero"`
 
-	// Order What the ranking goes by. both is in and out together, and the default
+	// Order What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
 	//
 	// Example: both
 	Order QueryOrder `json:"order,omitempty,omitzero"`
@@ -6082,7 +6488,7 @@ type QueryDirection string
 // Example: ranking
 type QueryKind string
 
-// QueryOrder What the ranking goes by. both is in and out together, and the default
+// QueryOrder What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
 //
 // Example: both
 type QueryOrder string
@@ -6095,7 +6501,7 @@ type QueryView string
 // Range One row of the merged table, with the source of each value.
 type Range struct {
 	// BytesDay Example: 81234567890
-	BytesDay float64 `json:"bytes_day"`
+	BytesDay *float64 `json:"bytes_day"`
 
 	// Class Example: internal
 	Class string `json:"class"`
@@ -6125,7 +6531,7 @@ type Range struct {
 	// Scope Example: private
 	Scope string `json:"scope"`
 
-	// Since Older flows carry the number of the range around it
+	// Since Older flows carry another number, such as that of the range around it
 	//
 	// Example: 2026-12-01T00:00:00Z
 	Since time.Time `json:"since"`
@@ -6144,7 +6550,7 @@ type Range struct {
 
 // RangeEntry RangeEntryInput as stored.
 type RangeEntry struct {
-	// Class extranet or internal, none, or ""
+	// Class extranet or internal, none, or "". watched and threat are refused here. POST /watch-ranges takes them
 	//
 	// Example:
 	Class string `json:"class,omitempty,omitzero"`
@@ -6225,7 +6631,7 @@ type RangeEntryOverrule string
 
 // RangeEntryInput What a person or a CSV says of one prefix. Entries of other sources are read-only.
 type RangeEntryInput struct {
-	// Class extranet or internal, none, or ""
+	// Class extranet or internal, none, or "". watched and threat are refused here. POST /watch-ranges takes them
 	//
 	// Example:
 	Class   string `json:"class,omitempty,omitzero"`
@@ -6302,6 +6708,11 @@ type Ranking struct {
 
 	// PublishedServers Example: ["csv","palo-alto","infoblox"]
 	PublishedServers []string `json:"published_servers"`
+
+	// Revision For the next change
+	//
+	// Example: 3
+	Revision int64 `json:"revision,omitempty,omitzero"`
 
 	// Routers Example: ["csv","hirdir","vakr"]
 	Routers []string `json:"routers"`
@@ -6472,7 +6883,7 @@ type RoleChange struct {
 	// Interfaces Example: [201,202]
 	Interfaces []int64 `json:"interfaces"`
 
-	// RebuildFrom Count stored flows again from here on. Without it, only new flows change
+	// RebuildFrom Count stored flows again from here on, and their coverage. Without it, only new flows change
 	RebuildFrom time.Time `json:"rebuild_from,omitempty,omitzero"`
 
 	// Role What is on the far side. docs/design/data-model.md says which ones count.
@@ -6541,10 +6952,12 @@ type Router struct {
 	// SiteId Example: 101
 	SiteId int64 `json:"site_id"`
 
-	// SnmpAddress Example: Where to ask. Without it: the sending address
+	// SnmpAddress Where to ask. Without it: the sending address
+	//
+	// Example: 192.0.2.1
 	SnmpAddress string `json:"snmp_address,omitempty,omitzero"`
 
-	// SnmpCredentialId Needed for snmp
+	// SnmpCredentialId null: the default one. When there is none either, flo asks nothing and says so
 	SnmpCredentialId *int64 `json:"snmp_credential_id"`
 
 	// Source Example: flo
@@ -6642,14 +7055,18 @@ type RouterEvent struct {
 	// Detail Example: The router restarted. Its interface numbers may have changed.
 	Detail string `json:"detail"`
 
-	// Kind Example: restarted
+	// Kind domain-gone: a part of the router, such as a line card, was silent for a day
+	//
+	// Example: restarted
 	Kind RouterEventKind `json:"kind"`
 
 	// Router A thing with its name, so that a page can link to it.
 	Router Ref `json:"router"`
 }
 
-// RouterEventKind Example: restarted
+// RouterEventKind domain-gone: a part of the router, such as a line card, was silent for a day
+//
+// Example: restarted
 type RouterEventKind string
 
 // RouterEventList A page of events.
@@ -6670,7 +7087,9 @@ type RouterFault struct {
 	// Detail Example: Nothing came for 12 minutes. It usually sends every 15 seconds.
 	Detail string `json:"detail"`
 
-	// Fault Example: silent
+	// Fault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice
+	//
+	// Example: silent
 	Fault RouterFaultFault `json:"fault"`
 
 	// Next Example: Look at the router and at the way to flo.
@@ -6686,7 +7105,9 @@ type RouterFault struct {
 	Site Ref `json:"site"`
 }
 
-// RouterFaultFault Example: silent
+// RouterFaultFault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice
+//
+// Example: silent
 type RouterFaultFault string
 
 // RouterFaultList A page of routers that need attention.
@@ -6789,10 +7210,12 @@ type RouterInput struct {
 	// SiteId Example: 101
 	SiteId int64 `json:"site_id"`
 
-	// SnmpAddress Example: Where to ask. Without it: the sending address
+	// SnmpAddress Where to ask. Without it: the sending address
+	//
+	// Example: 192.0.2.1
 	SnmpAddress string `json:"snmp_address,omitempty,omitzero"`
 
-	// SnmpCredentialId Needed for snmp
+	// SnmpCredentialId null: the default one. When there is none either, flo asks nothing and says so
 	SnmpCredentialId *int64 `json:"snmp_credential_id"`
 }
 
@@ -6839,7 +7262,9 @@ type RouterReport struct {
 
 // Row One line. In a series, a point without data is null. It is never 0.
 type Row struct {
-	// BeforeIn Example: 371000000
+	// BeforeIn In the other period. 0: nothing then, so the row is new. null: no data
+	//
+	// Example: 371000000
 	BeforeIn *float64 `json:"before_in"`
 
 	// BeforeOut Example: 97000000
@@ -6926,7 +7351,7 @@ type RuleContent struct {
 
 // RuleTests A rule matches when all its tests hold. Ports and addresses are tested on the same end, and either end will do.
 type RuleTests struct {
-	// Classes threat and watched make the rule restricted
+	// Classes extranet, internal or internet. threat and watched are refused with 422: a category or a tag would show to everyone what only operators may see (D-26). Alerts and the page Security have them
 	Classes []string `json:"classes,omitempty,omitzero"`
 
 	// Dscp Example: [46,34,24]
@@ -7268,7 +7693,7 @@ type Share struct {
 	// By Example: Example Admin
 	By string `json:"by"`
 
-	// Changed Groups and labels that changed since. The page offers the old ones
+	// Changed Groups and labels that changed since the link was made. The page shows the current ones, says so, and leads to their history
 	Changed []Ref `json:"changed"`
 
 	// Code Example: k7m2p9
@@ -7291,11 +7716,6 @@ type Share struct {
 
 	// Url Example: /s/k7m2p9
 	Url string `json:"url"`
-
-	// Versions Kind and ID to the revision at the time of sharing
-	//
-	// Example: {"group/102":3}
-	Versions map[string]any `json:"versions"`
 }
 
 // ShareInput A view behind a short code.
@@ -7773,7 +8193,7 @@ type Source struct {
 
 // SourceInput defines model for SourceInput.
 type SourceInput struct {
-	// Address Its URL, or the path of a file on this server
+	// Address Its URL, or the path of a file on this server. AS data may have 3,000,000 rows
 	//
 	// Example: https://infoblox.example.com
 	Address string `json:"address,omitempty,omitzero"`
@@ -7939,7 +8359,7 @@ type Tag struct {
 	// FlowsDay Flows marked in the past day
 	//
 	// Example: 1200
-	FlowsDay int64 `json:"flows_day"`
+	FlowsDay *int64 `json:"flows_day"`
 
 	// From Marks nothing before
 	From time.Time `json:"from,omitempty,omitzero"`
@@ -8051,7 +8471,7 @@ type Term struct {
 	// Field Example: site
 	Field string `json:"field"`
 
-	// Op is, unless said otherwise. over and under are for bytes, packets and seconds
+	// Op is, unless said otherwise. over and under are for bytes, packets and seconds, and those are only for conversations and records
 	//
 	// Example: is
 	Op TermOp `json:"op,omitempty,omitzero"`
@@ -8062,7 +8482,7 @@ type Term struct {
 	Values []string `json:"values"`
 }
 
-// TermOp is, unless said otherwise. over and under are for bytes, packets and seconds
+// TermOp is, unless said otherwise. over and under are for bytes, packets and seconds, and those are only for conversations and records
 //
 // Example: is
 type TermOp string
@@ -8120,7 +8540,7 @@ type TokenKind string
 
 // TokenInput defines model for TokenInput.
 type TokenInput struct {
-	// DashboardId For display: the one dashboard
+	// DashboardId For display: the one dashboard that it opens. It is no lock: such a token can ask what a read-only account can
 	DashboardId int64 `json:"dashboard_id,omitempty,omitzero"`
 
 	// Days It ends after this many days
@@ -8161,8 +8581,13 @@ type TokenList struct {
 // ToolLinks Where the other tools are, for links. {name} and {code} stand for the router and the site.
 type ToolLinks struct {
 	// HirdirRouter Example: https://hirdir.example.com/devices?name={name}
-	HirdirRouter  string `json:"hirdir_router,omitempty,omitzero"`
-	HirdirSite    string `json:"hirdir_site,omitempty,omitzero"`
+	HirdirRouter string `json:"hirdir_router,omitempty,omitzero"`
+	HirdirSite   string `json:"hirdir_site,omitempty,omitzero"`
+
+	// Revision For the next change
+	//
+	// Example: 3
+	Revision      int64  `json:"revision,omitempty,omitzero"`
 	SunstoneSite  string `json:"sunstone_site,omitempty,omitzero"`
 	VakrInterface string `json:"vakr_interface,omitempty,omitzero"`
 
@@ -8181,7 +8606,9 @@ type UnknownTraffic struct {
 	// Hosts Example: 12
 	Hosts int64 `json:"hosts"`
 
-	// Kind Example: no-range
+	// Kind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there
+	//
+	// Example: no-range
 	Kind UnknownTrafficKind `json:"kind"`
 
 	// Prefix A /24 or /64 that holds the addresses
@@ -8193,7 +8620,9 @@ type UnknownTraffic struct {
 	SiteOfRouter Ref `json:"site_of_router"`
 }
 
-// UnknownTrafficKind Example: no-range
+// UnknownTrafficKind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there
+//
+// Example: no-range
 type UnknownTrafficKind string
 
 // UnknownTrafficList A page of traffic from unknown or wrong ranges.
@@ -8400,7 +8829,7 @@ type WatchRange struct {
 	// ContactsWeek Records with it in the past 7 days
 	//
 	// Example: 4
-	ContactsWeek int64 `json:"contacts_week"`
+	ContactsWeek *int64 `json:"contacts_week"`
 
 	// CreatedAt When
 	//
@@ -8444,8 +8873,13 @@ type WatchRange struct {
 	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Search The job that searches backward
-	Search Ref `json:"search,omitempty,omitzero"`
+	// Search The search through the stored records that begins when a range is added.
+	Search BackwardSearch `json:"search,omitempty,omitzero"`
+
+	// Source csv: a file of ranges brought it, and owner is the name of the file
+	//
+	// Example: flo
+	Source WatchRangeSource `json:"source"`
 
 	// UpdatedAt Last change
 	//
@@ -8460,6 +8894,11 @@ type WatchRange struct {
 
 // WatchRangeClass Example: threat
 type WatchRangeClass string
+
+// WatchRangeSource csv: a file of ranges brought it, and owner is the name of the file
+//
+// Example: flo
+type WatchRangeSource string
 
 // WatchRangeInput A range to watch or to block.
 type WatchRangeInput struct {
@@ -8627,6 +9066,12 @@ type UpdateAccountParams struct {
 
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// SetAlertChannelsParams defines parameters for SetAlertChannels.
+type SetAlertChannelsParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
 }
 
 // ListAlertRulesParams defines parameters for ListAlertRules.
@@ -8964,18 +9409,12 @@ type UpdateInterfaceParams struct {
 type ListInvestigationsParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
-	// State on, unless said otherwise
-	State ListInvestigationsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
-
 	// Cursor From next of the page before
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
 }
-
-// ListInvestigationsParamsState defines parameters for ListInvestigations.
-type ListInvestigationsParamsState string
 
 // CreateInvestigationParams defines parameters for CreateInvestigation.
 type CreateInvestigationParams struct {
@@ -8996,6 +9435,12 @@ type UpdateInvestigationParams struct {
 
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// AddPinParams defines parameters for AddPin.
+type AddPinParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
 }
 
 // ListJobsParams defines parameters for ListJobs.
@@ -9146,18 +9591,12 @@ type UpdateProviderParams struct {
 type ListPublishedServersParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
-	// State on, unless said otherwise
-	State ListPublishedServersParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
-
 	// Cursor From next of the page before
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
 }
-
-// ListPublishedServersParamsState defines parameters for ListPublishedServers.
-type ListPublishedServersParamsState string
 
 // CreatePublishedServerParams defines parameters for CreatePublishedServer.
 type CreatePublishedServerParams struct {
@@ -9232,9 +9671,6 @@ type ListUnknownTrafficParams struct {
 type ListRangeEntriesParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
-	// State on, unless said otherwise
-	State ListRangeEntriesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
-
 	// Cursor From next of the page before
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
@@ -9247,9 +9683,6 @@ type ListRangeEntriesParams struct {
 	// Overrule Only those that win over smaller ranges
 	Overrule bool `form:"overrule,omitempty" json:"overrule,omitempty,omitzero"`
 }
-
-// ListRangeEntriesParamsState defines parameters for ListRangeEntries.
-type ListRangeEntriesParamsState string
 
 // CreateRangeEntryParams defines parameters for CreateRangeEntry.
 type CreateRangeEntryParams struct {
@@ -9512,6 +9945,9 @@ type UpdateSnmpCredentialParams struct {
 
 // SetRankingParams defines parameters for SetRanking.
 type SetRankingParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 }
@@ -9570,6 +10006,12 @@ type UpdateTagParams struct {
 
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// SetToolLinksParams defines parameters for SetToolLinks.
+type SetToolLinksParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
 }
 
 // ListWatchRangesParams defines parameters for ListWatchRanges.
@@ -9715,6 +10157,9 @@ type CreateInvestigationJSONRequestBody = InvestigationInput
 // UpdateInvestigationJSONRequestBody defines body for UpdateInvestigation for application/json ContentType.
 type UpdateInvestigationJSONRequestBody = InvestigationInput
 
+// AddPinJSONRequestBody defines body for AddPin for application/json ContentType.
+type AddPinJSONRequestBody = PinInput
+
 // CreateLabelJSONRequestBody defines body for CreateLabel for application/json ContentType.
 type CreateLabelJSONRequestBody = LabelInput
 
@@ -9741,6 +10186,9 @@ type CountPageViewJSONRequestBody = PageView
 
 // GetPathJSONRequestBody defines body for GetPath for application/json ContentType.
 type GetPathJSONRequestBody = PathQuery
+
+// ListPathDifferencesJSONRequestBody defines body for ListPathDifferences for application/json ContentType.
+type ListPathDifferencesJSONRequestBody = Focus
 
 // UpdateProviderJSONRequestBody defines body for UpdateProvider for application/json ContentType.
 type UpdateProviderJSONRequestBody = ProviderInput
@@ -9794,7 +10242,7 @@ type SuggestJSONRequestBody = SearchText
 type ListContactsJSONRequestBody = Focus
 
 // ListFanOutJSONRequestBody defines body for ListFanOut for application/json ContentType.
-type ListFanOutJSONRequestBody = Focus
+type ListFanOutJSONRequestBody = FanOutQuery
 
 // ListNewDestinationsJSONRequestBody defines body for ListNewDestinations for application/json ContentType.
 type ListNewDestinationsJSONRequestBody = Focus

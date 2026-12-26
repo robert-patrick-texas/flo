@@ -3,11 +3,15 @@ package contract
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/getkin/kin-openapi/openapi3"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // The rights that DECISIONS.md settles, held against every route.
@@ -73,5 +77,63 @@ func TestLimitsNameOptions(t *testing.T) {
 	}
 	if found == 0 {
 		t.Error("no limit names an option")
+	}
+}
+
+// A pin and a panel name routes by their operationId, and each one exists and answers with info: a kept number then
+// says how complete it was.
+func TestPinsAndPanelsNameRoutes(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromData(OpenAPI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withInfo := map[string]bool{"getCoverage": true, "getLoss": true, // these two are the coverage itself
+		"getBothSides": true} // two answers, each with info
+	for _, item := range doc.Paths.Map() {
+		for _, op := range item.Operations() {
+			if ok := op.Responses.Value("200"); ok != nil && ok.Value.Content.Get("application/json") != nil {
+				if s := ok.Value.Content.Get("application/json").Schema.Value; s.Properties["info"] != nil {
+					withInfo[op.OperationID] = true
+				}
+			}
+		}
+	}
+	for _, name := range []string{"PinInput", "Panel"} {
+		sources := doc.Components.Schemas[name].Value.Properties["source"].Value.Enum
+		if len(sources) == 0 {
+			t.Errorf("%s has no sources", name)
+		}
+		for _, s := range sources {
+			if !withInfo[s.(string)] {
+				t.Errorf("%s: %v is no route that answers with info", name, s)
+			}
+		}
+	}
+}
+
+// Every question of a dashboard that flo ships is one that a read-only account may ask, and fits the contract.
+func TestShippedDashboards(t *testing.T) {
+	boards, err := Dashboards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]bool{}
+	for _, b := range append(slices.Clone(boards.BuiltIn), boards.Templates...) {
+		if b.Key == "" || b.Name == "" || keys[b.Key] || len(b.Content.Panels) == 0 {
+			t.Errorf("%q has no key of its own, no name or no panel", b.Key)
+		}
+		keys[b.Key] = true
+		for _, p := range b.Content.Panels {
+			if p.Source != "" {
+				continue
+			}
+			q := model.Question{View: p.Query.View, Terms: p.Query.Selection, GroupBy: p.Query.GroupBy}
+			if err := (model.Viewer{Role: model.ReadOnly}).Check(q); err != nil || !p.Query.Kind.Valid() || !p.Query.Measure.Valid() {
+				t.Errorf("%s %s: %v", b.Key, p.Id, err)
+			}
+		}
+	}
+	if !keys["network-today"] {
+		t.Error("the wall display Network today is missing")
 	}
 }

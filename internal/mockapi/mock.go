@@ -7,6 +7,7 @@
 //	role=read-only|operator|admin    who is signed in. admin, unless said otherwise
 //	state=ok|empty|partial|failed|refused|slow|signed-out
 //	only=OPERATION                   the state holds for this operationId alone, such as only=query
+//	display=ID                       a wall screen with the token of this dashboard, such as display=100
 package mockapi
 
 import (
@@ -15,7 +16,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,15 +37,10 @@ var Now = time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)
 const maxBody = 33 << 20
 
 type mock struct {
-	doc *openapi3.T
-	net *model.Settings
-	q   fake.Querier
-}
-
-type scene struct {
-	role  apitypes.AccountRole
-	state string
-	only  string
+	doc    *openapi3.T
+	net    *model.Settings
+	boards *contract.Boards
+	q      fake.Querier
 }
 
 // New makes the handler of /api/v1.
@@ -58,9 +53,13 @@ func New() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	boards, err := contract.Dashboards()
+	if err != nil {
+		return nil, err
+	}
 	clock := new(model.TestClock)
 	clock.Set(Now)
-	m := &mock{doc: doc, net: fake.Network()}
+	m := &mock{doc: doc, net: fake.Network(), boards: boards}
 	m.q = fake.Querier{S: m.net, Clock: clock}
 	mux := http.NewServeMux()
 	for _, r := range routes {
@@ -72,26 +71,6 @@ func New() (http.Handler, error) {
 	return mux, nil
 }
 
-func readScene(r *http.Request) scene {
-	s := scene{role: apitypes.AccountRoleAdmin, state: "ok"}
-	text := r.Header.Get("X-Flo-Mock")
-	if c, err := r.Cookie("flo_mock"); err == nil && text == "" {
-		text, _ = url.QueryUnescape(c.Value) // a value that is not text sets no scene
-	}
-	for part := range strings.SplitSeq(text, ",") {
-		name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
-		switch name {
-		case "role":
-			s.role = apitypes.AccountRole(value)
-		case "state":
-			s.state = value
-		case "only":
-			s.only = value
-		}
-	}
-	return s
-}
-
 func (m *mock) serve(w http.ResponseWriter, r *http.Request, route contract.Route) {
 	s := readScene(r)
 	if s.only != "" && s.only != route.Operation {
@@ -101,7 +80,7 @@ func (m *mock) serve(w http.ResponseWriter, r *http.Request, route contract.Rout
 	case s.state == "signed-out" && !route.Public:
 		refuse(w, apitypes.Problem{Code: "not_signed_in", Status: 401, Title: "You are not signed in.", Next: "Sign in, or give a token."})
 		return
-	case s.state == "refused" && !route.Public, !route.Allows(s.role):
+	case s.state == "refused" && !route.Public, !s.allows(r, route):
 		refuse(w, apitypes.Problem{Code: "refused", Status: 403, Title: "Your role cannot do this.", Next: "Ask an admin.", Role: route.Role})
 		return
 	case s.state == "failed":
@@ -202,6 +181,10 @@ func (m *mock) example(w http.ResponseWriter, r *http.Request, route contract.Ro
 			v = m.find(all.Get.OperationID, r.PathValue("id"), thing)
 		}
 	}
+	if s.state == "empty" && isObject && !isList {
+		hollow(thing)
+	}
+	m.dress(v, s)
 	send(w, code, v, nil)
 }
 

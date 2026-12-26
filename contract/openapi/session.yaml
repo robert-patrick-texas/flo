@@ -6,9 +6,12 @@ paths:
       summary: Sign in
       description: >-
         Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5
-        failures each try waits twice as long, up to 30 seconds.
+        failures each try waits twice as long, up to 30 seconds: for the name from one address, and
+        after 50 for the address over all names. A password check costs memory and time, so only 4 run at
+        once: 429 for more.
       tags: [session]
       x-role: public
+      x-limits: {password_checks_at_once: 4}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SignIn'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
@@ -62,6 +65,7 @@ paths:
       description: Ends your other sessions.
       tags: [session]
       x-role: read-only
+      x-limits: {password_checks_at_once: 4}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
@@ -87,12 +91,12 @@ components:
       type: object
       description: ''
       properties:
-        id: {type: integer, format: int64, example: 100}
+        id: {type: integer, format: int64, description: '0: a token, or root on the server', example: 100}
         sign_in: {type: string, example: example-admin}
         name: {type: string, example: Example Admin}
         role: {$ref: '#/components/schemas/AccountRole'}
         display: {type: boolean, description: true for a wall screen, example: false}
-        dashboard_id: {type: integer, format: int64, description: The one dashboard of a display token}
+        dashboard_id: {type: integer, format: int64, description: The one dashboard that a display token opens}
         must_change: {type: boolean, description: The password must be changed before anything else, example: false}
         csrf_token: {type: string, description: Send it as X-CSRF-Token with every change, example: made-up-token}
         expires_at: {type: string, format: date-time, example: '2026-12-26T23:00:00Z'}

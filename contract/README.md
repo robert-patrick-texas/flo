@@ -5,10 +5,11 @@ What the parts of flo agree on, so that each part can be built by itself.
 | Path | Holds | To change it |
 |---|---|---|
 | [`query.md`](query.md) | What a question about flows means: near and far, in and out, the fields, the search box | With the package `internal/query`, and `internal/model/fields.go` |
-| [`flows.md`](flows.md) | Fifteen usual flows, and what each part must make of them | |
+| [`flows.md`](flows.md) | Twenty usual flows, and what each part must make of them | |
 | [`csv.md`](csv.md) | The columns of each CSV file | With `internal/model/csv.go` |
 | `openapi/<area>.yaml` | Every route: role, limits, errors, examples. One file for each area | Edit the YAML, then `make openapi` |
 | `openapi.json` | The parts joined. Never edit it | `make openapi` |
+| `dashboards.json` | The built-in dashboards and the templates. flo-api, the mock API and the web pages use it | A test holds each question against the rules |
 | `clickhouse/`, `postgres/` | The tables of the two databases | Add a file with a number of your lane. Never change a file that a release has |
 | [`netops/`](netops/README.md) | The exchange format that hirdir writes | Copy it again |
 | `../internal/model` | The Go types between the parts, and their interfaces in `parts.go` | |
@@ -18,7 +19,8 @@ What the parts of flo agree on, so that each part can be built by itself.
 
 - **`x-role` is the least role that a route needs:** `public`, `read-only`, `operator` or `admin`. The API and the
   tests take it from here (`contract.Routes`). Nobody writes a role down twice.
-- **`x-display: true`** lets a wall screen use the route with its token.
+- **`x-display: true`** lets a wall screen use the route with its token. The token opens one dashboard, and through these routes
+  it reads what a read-only account reads: it is no lock.
 - **A body has 1 MB at most,** unless `x-limits` says another size.
 - **`x-limits`** says what else is limited beside the sizes in the schemas. A name such as `query.timeout` is an option. The API checks requests against the
   document itself, so a `maxLength` here is a limit there.
@@ -29,6 +31,13 @@ What the parts of flo agree on, so that each part can be built by itself.
 - **`enabled: false`** disables a thing. DELETE needs an admin, and is refused while something uses the thing.
 - **No data is null, and never 0.** In Go such a field is a pointer.
 - **Every answer with a number has `info`,** with the period, the resolution, the age and the coverage.
+- **Every read of the flow database goes through the gate of the query layer,** also where a route has no `x-limits`: one for a
+  page of Data quality, a list with figures of the past day, or a dry run. The gate holds `query.timeout`, `query.memory`,
+  `query.read_records`, `query.at_once` and `query.at_once_per_account`. So each of these routes may answer 429 or 503.
+- **A list of settings works while the flow database is away.** Its figures of the past day are null then. So does a dry run, with
+  a warning, and the change itself.
+- **A service token and root have no account** (`Me.id` is 0). They can export and share. A dashboard and an investigation belong
+  to a person: 422. Limits count by account, by token, and for root (`model.Viewer.Key`).
 - An example stands beside each field. The mock API answers with them, and a test holds each answer against its schema.
 
 An area belongs to the part of flo that serves it. That part may add to its file. A name that two areas need goes into
@@ -49,3 +58,30 @@ An area belongs to the part of flo that serves it. That part may add to its file
   `flo_mock` or the header `X-Flo-Mock` sets the scene: `role=operator`, `state=empty`, `partial`, `failed`,
   `refused`, `slow` or `signed-out`, and `only=query` for one route.
 - `internal/testdb` gives a test a PostgreSQL or a ClickHouse database of its own.
+
+## Numbers after a restore
+
+A number in a flow record is never given to another thing. An older copy of the settings database does not know the newest
+numbers, and would give them out again. So **`flo restore`, and the rollback of `flo self-update`, call `numbers.Raise`
+(`internal/numbers`) before any service starts.** It moves each sequence above what the flow database and the last published
+settings use. It raises the version of the settings too: `flod` takes only a newer one.
+
+An update saves `settings.json` and the collector's last good copy beside the copy of the settings database, and a rollback puts
+them back. `flod` reads settings of its own format and of the one before. The files of the spool carry a format number under the
+same rule, both ways: the release before must be able to read what the new one left there.
+
+## Who runs as whom
+
+Each service has a system user, so that a fault in the one that reads packets from the network opens nothing else.
+
+| Service | User | Flow database | Settings database | Only it can read |
+|---|---|---|---|---|
+| `flod` | `flo-collector` | writes | no access | the spool, captures |
+| `flo-api` | `flo-api` | `clickhouse.read_user`: reads | member of the role `flo` | |
+| `flo-worker` | `flo-worker` | writes, for rebuilds and counters | member of the role `flo` | `worker.secret_key_file` |
+
+- The role `flo` owns the tables of the settings database. Nobody signs in as `flo`.
+- All three are in the group `flo`, which can read `/etc/flo` and the published settings. `flo-api` and `flo-worker` write those,
+  and the unit of `flod` allows it only to read them.
+- `flod` serves `control.Socket`. root and `flo-worker` may open it, and `flo-api` may not: it could stop the collection.
+- A stored secret goes through `internal/secret`: `flo-api` seals it, and only `flo-worker` opens it.

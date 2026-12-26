@@ -1,4 +1,5 @@
-# Dashboards and their panels. A panel is one Query and a way to draw it.
+# Dashboards and their panels. A panel is one Query and a way to draw it, or one of two other questions.
+# The built-in ones and the templates are in contract/dashboards.json.
 paths:
   /dashboards:
     get:
@@ -27,6 +28,7 @@ paths:
     post:
       operationId: createDashboard
       summary: Add a dashboard
+      description: 'It belongs to a person: a service token gets 422.'
       tags: [dashboards]
       x-role: operator
       parameters:
@@ -50,8 +52,10 @@ paths:
     get:
       operationId: getDashboard
       summary: Read a dashboard
+      description: A display token opens only its own.
       tags: [dashboards]
       x-role: read-only
+      x-display: true
       parameters:
         - {$ref: '#/components/parameters/Id'}
       responses:
@@ -126,7 +130,16 @@ components:
           type: string
           enum: [line, area, bars, table, number, heatmap, waffle, sankey, matrix, graph, scatter, map, slider, text]
           example: area
+        source:
+          type: string
+          enum: [query, listCircuitUse, getGraph]
+          description: 'The route that answers, by its operationId. query, unless said otherwise'
+          example: query
         query: {$ref: '#/components/schemas/Query'}
+        ask:
+          type: object
+          additionalProperties: true
+          description: The body for another source than query
         own_focus:
           type: boolean
           description: It keeps its own selection and time, and does not follow the page

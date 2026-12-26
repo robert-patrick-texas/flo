@@ -233,7 +233,7 @@ components:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 800
-          description: '0 to 1. null: flod did not run'
+          description: '0 to 1. null: flod did not run, or no router counts this site and none saw traffic from it'
           example: [1, 1, 0.5, null]
         in:
           type: array
@@ -277,7 +277,20 @@ components:
         site: {$ref: '#/components/schemas/Ref'}
         fault:
           type: string
-          enum: [silent, losing, clock, sampled, egress-metering, missing-field, bad-times]
+          enum:
+            - silent
+            - losing
+            - clock
+            - sampled
+            - egress-metering
+            - arrival-not-metered
+            - no-addresses
+            - missing-field
+            - bad-times
+          description: >-
+            arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not
+            metered. no-addresses: the site has two routers or more, and an interface with the role
+            hosts or cloud has no address, so traffic between the routers can count twice
           example: silent
         since: {type: string, format: date-time, example: '2026-12-26T14:47:00Z'}
         detail: {type: string, example: Nothing came for 12 minutes. It usually sends every 15 seconds.}
@@ -301,7 +314,14 @@ components:
         bytes: {type: number, format: double, example: 91234567}
         hosts: {type: integer, format: int64, example: 12}
         site_of_router: {allOf: [{$ref: '#/components/schemas/Ref'}], description: Where it entered}
-        kind: {type: string, enum: [no-range, wrong-site, nat-gap, spoofed], example: no-range}
+        kind:
+          type: string
+          enum: [no-range, wrong-site, nat-gap, spoofed, from-firewall]
+          description: >-
+            wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a
+            second router that counted it again. from-firewall: enterprise addresses that came from the
+            firewall, such as a DMZ or a VPN. No router counts them there
+          example: no-range
         detail: {type: string, example: Private addresses that no range covers}
       required: [prefix, bytes, hosts, site_of_router, kind, detail]
 
@@ -351,9 +371,15 @@ components:
         left:
           type: number
           format: double
-          description: Bytes that left it, by an interface with an entry role
+          description: >-
+            Bytes that left it, by an interface with an entry role. Without those to a router of the same
+            site, and those to a NAT address of the firewall, which come back
           example: 806345678901
-        gap: {type: number, format: double, description: 'Share of entered, 0 to 1', example: 0.007}
+        gap:
+          type: number
+          format: double
+          description: 'Entered less left, as a share of entered. Below 0: more left than entered'
+          example: 0.007
         routers:
           type: array
           items: {$ref: '#/components/schemas/BalanceRow'}

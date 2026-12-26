@@ -100,18 +100,28 @@ func TestClass(t *testing.T) {
 }
 
 func TestCoverageOfARouter(t *testing.T) {
+	good := RouterMinute{Reporting: true, Records: 90}
 	for _, c := range []struct {
-		m    RouterMinute
-		want float64
+		name    string
+		domains []RouterMinute
+		want    float64
 	}{
-		{RouterMinute{Reporting: false, Records: 0}, 0},
-		{RouterMinute{Reporting: true, Records: 0}, 1}, // quiet, and not silent
-		{RouterMinute{Reporting: true, Records: 90, LostRecords: 6, NoTemplate: 4}, 0.9},
-		{RouterMinute{Reporting: true, Records: 90, Sampling: 1}, 1},
-		{RouterMinute{Reporting: true, Records: 90, Sampling: 100}, 0.01},
+		{"silent", []RouterMinute{{}}, 0},
+		{"no domain yet", nil, 0},
+		{"quiet, and not silent", []RouterMinute{{Reporting: true}}, 1},
+		{"records lost, and records without a template", []RouterMinute{{Reporting: true, Records: 90, LostRecords: 6, NoTemplate: 4}}, 0.9},
+		{"packets that could not be read", []RouterMinute{{Reporting: true, Records: 90, Broken: 10}}, 0.9},
+		{"a full spool", []RouterMinute{{Reporting: true, Records: 90, NotStored: 90}}, 0},
+		{"an interface without a role", []RouterMinute{{Reporting: true, Records: 90, NotSet: 45}}, 0.5},
+		{"also metered on leaving", []RouterMinute{{Reporting: true, Records: 90, Extra: 45}}, 1},
+		{"metered on leaving only", []RouterMinute{good, {Reporting: true, Records: 90, Extra: 45, Unmetered: true}}, 0},
+		{"not sampled", []RouterMinute{{Reporting: true, Records: 90, Sampling: 1}}, 1},
+		{"sampled", []RouterMinute{{Reporting: true, Records: 90, Sampling: 100}}, 0.01},
+		{"a line card without traffic weighs nothing", []RouterMinute{good, {}}, 1},
+		{"one of two line cards loses a half", []RouterMinute{{Reporting: true, Records: 60}, {Reporting: true, Records: 20, LostRecords: 20}}, 0.8},
 	} {
-		if got := c.m.Coverage(); math.Abs(got-c.want) > 1e-9 {
-			t.Errorf("%+v: %v, want %v", c.m, got, c.want)
+		if got := RouterCoverage(c.domains); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }
@@ -180,6 +190,9 @@ func TestSettingsFile(t *testing.T) {
 	if _, err := ReadSettings(path); err == nil || !strings.Contains(err.Error(), "format 99") {
 		t.Errorf("a file of another format gave %v", err)
 	}
+	if oldestSettingsFormat < SettingsFormat-1 || oldestSettingsFormat > SettingsFormat {
+		t.Errorf("a release reads its own format and the one before: %d is neither", oldestSettingsFormat)
+	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".settings*")); len(left) > 0 {
 		t.Errorf("these files stayed: %v", left)
 	}
@@ -193,20 +206,21 @@ func TestFieldsAreThoseOfThePage(t *testing.T) {
 	}
 	_, table, _ := strings.Cut(string(page), "| Field | Value | Ends | Records | Meaning |")
 	table, _, _ = strings.Cut(table, "\n\n")
-	marks := map[string][2]bool{}
+	marks := map[string][3]bool{}
 	for line := range strings.Lines(table) {
 		cells := strings.Split(line, "|")
 		if len(cells) < 6 {
 			continue
 		}
 		for _, name := range regexp.MustCompile("`([a-z_]+)`").FindAllStringSubmatch(cells[1], -1) {
-			marks[name[1]] = [2]bool{strings.TrimSpace(cells[3]) == "yes", strings.TrimSpace(cells[4]) == "yes"}
+			records := strings.TrimSpace(cells[4])
+			marks[name[1]] = [3]bool{strings.TrimSpace(cells[3]) == "yes", records == "yes", records == "partly"}
 		}
 	}
 	for _, f := range Fields {
 		got, ok := marks[f.Name]
-		if !ok || got != [2]bool{f.Ends, f.Records} {
-			t.Errorf("%s: the page says %v (there: %v), and fields.go says %v", f.Name, got, ok, [2]bool{f.Ends, f.Records})
+		if want := [3]bool{f.Ends, f.Records, f.Partly}; !ok || got != want {
+			t.Errorf("%s: the page says %v (there: %v), and fields.go says %v", f.Name, got, ok, want)
 		}
 		delete(marks, f.Name)
 	}
@@ -216,7 +230,7 @@ func TestFieldsAreThoseOfThePage(t *testing.T) {
 }
 
 func TestFindField(t *testing.T) {
-	for name, want := range map[string]string{"far.site": "far site", "app": " app", "near.app": "", "far.": "", "nothing": ""} {
+	for name, want := range map[string]string{"far.site": "far site", "app": " app", "near.group": "near group", "near.app": "", "far.": "", "nothing": ""} {
 		end, f, ok := FindField(name)
 		got := end + " " + f.Name
 		if !ok {
@@ -279,7 +293,7 @@ func TestTheAPIHasTheSameWords(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range []EventKind{EventTemplate, EventRestart, EventSilent, EventBack, EventSampled, EventEgress, EventClock, EventNewIndex} {
+	for _, k := range []EventKind{EventTemplate, EventRestart, EventSilent, EventBack, EventSampled, EventEgress, EventClock, EventNewIndex, EventDomain} {
 		if !apitypes.RouterEventKind(k).Valid() {
 			t.Errorf("the API has no event %q", k)
 		}

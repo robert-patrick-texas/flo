@@ -4,13 +4,20 @@ What each part must make of the usual cases. The tests of `internal/enrich`, `in
 these. [counting.md](../docs/design/counting.md) has the rules.
 
 **The network.** S01 and S02 are small field sites. Each has an edge router with one interface for `hosts` and one for the
-`wan`. S01 has a second router, r02, on the same user LAN. S10 is large: a core router (`hosts`, and `router` toward its edge),
-and an edge router (`router` toward the core, and `wan`). DC1 is a gateway with a hub (`hosts`, `wan`, and `router` toward the
-inside router and the cloud edge), an inside router (`router` toward the hub, `firewall`), an Internet edge router (`outside` on
-both sides) and a cloud edge router (`cloud`, and `router` toward the hub).
+`wan`. S01 has a second router, r02, on the same user LAN. S05 is small too, and has a line of its own to the Internet: `hosts`,
+`wan`, and `firewall` for the port to the Internet, where its router translates addresses. S10 is large: a core router
+(`hosts`, and `router` toward its edge), and an edge router (`router` toward the core, and `wan`). DC1 is a gateway with a hub
+(`hosts`, `wan`, and `router` toward the inside router and the cloud edge), an inside router (`router` toward the hub,
+`firewall`), two Internet edge routers (`outside` toward the firewall and toward the Internet, and `router` on the link between
+the two) and a cloud edge router (`cloud`, and `router` toward the hub). S99 has no router in flo.
 
 "Counts" is the one record with the mark *counted*. The others are *kept*, unless the last column says otherwise. "Row" is the
 row of `site_pair`.
+
+**The peer router rule.** A record that arrives on `hosts` or `cloud` is kept, and not counted, when its next hop is an address of
+an interface with the role `hosts` or `cloud` on another accepted router of the same site. Only then does that router count the
+packet. A next hop on an interface with another role changes nothing: S10's core sends to its edge, and the hub of DC1 to the
+inside router, and neither of those counts it. A retired router is no peer.
 
 | # | Traffic | Counts, and where it arrived | Row | Nothing selected | Other records |
 |---|---|---|---|---|---|
@@ -20,15 +27,32 @@ row of `site_pair`.
 | 4 | The Internet's answer to S01 | inside, `firewall`, source outside | outside > S01 | near S01, in | Internet edge: *outside*, in. hub, s01-r01: kept |
 | 5 | S01 to S02 | s01-r01, `hosts` | S01 > S02 | near S01, out | s02-r01: `wan` |
 | 6 | Between two subnets of S01 | s01-r01, `hosts` | S01 > S01 | near S01, out | none |
-| 7 | A PC in S01 sends to r02, which passes it over the LAN to r01 | s01-r01, `hosts` | S01 > DC1 | near S01, out | s01-r02: `hosts`, but its next hop is r01: kept |
-| 8 | A PC in S10 to DC1 | S10's core, `hosts` | S10 > DC1 | near S10, out | S10's edge: `router`. hub: `wan` |
+| 7 | A PC in S01 sends to r02, which passes it over the LAN to r01. In IPv4, and in IPv6, where the next hop is r01's link-local address | s01-r01, `hosts` | S01 > DC1 | near S01, out | s01-r02: `hosts`, but its next hop is the `hosts` interface of r01: kept |
+| 8 | A PC in S10 to DC1 | S10's core, `hosts`. Its next hop is the edge's interface with the role `router`: no peer | S10 > DC1 | near S10, out | S10's edge: `router`. hub: `wan` |
 | 9 | A cloud server to S01 | cloud edge, `cloud` | the cloud's site > S01 | near S01, in | hub: `router`. s01-r01: `wan` |
 | 10 | The Internet to a published server in DC1 | inside, `firewall`, source outside | outside > DC1 | near DC1, in | Internet edge: *outside*, in, to the public address |
 | 11 | S01 to the public address of that server, turned back at the firewall | s01-r01, `hosts` | S01 > DC1 | near S01, out | inside, `firewall`, source S01: kept |
-| 12 | S02 sends all of it through an encrypted tunnel to the hub | s02-r01, `hosts`, the inner packet | S02 > DC1 | near S02, out | hub: the outer packet on `wan`, and the inner one on the tunnel, also `wan` |
+| 12 | S02 sends all of it through an encrypted tunnel to the hub | s02-r01, `hosts`, the inner packet | S02 > DC1 | near S02, out | hub: the outer packet on `wan`, and the inner one on the interface of the tunnel, role `tunnel` |
 | 13 | A camera in S01 sends multicast | s01-r01, `hosts` | S01 > none | near S01, out | each router on the way: kept |
 | 14 | A partner behind a VPN to the firewall, to DC1 | inside, `firewall`, scope `internet` | outside > DC1 | near DC1, in | |
 | 15 | A PC with a private address that no range covers, to DC1 | s01-r01, `hosts` | not known > DC1 | near DC1, in | hub: kept. Listed under Unknown traffic |
+| 16 | A server in DC1 to the Internet | hub, `hosts`. Its next hop is the inside router's interface with the role `router`: no peer | DC1 > outside | near DC1, out | inside: `router`. Internet edge: *outside*, out |
+| 17 | The Internet to S05 by its own line | s05-r01, `firewall`, source outside | outside > S05 | near S05, in | none. The destination is S05's public address: a range `registered-no-nat` with the site S05 |
+| 18 | S02 sends through a backup tunnel over the Internet to the hub, behind the firewall of DC1 | s02-r01, `hosts`, the inner packet | S02 > DC1 | near S02, out | Internet edge: *outside*, the outer packet. inside: `firewall`, but its source is S02's public address, a range `registered-no-nat` with the site S02: kept. hub: the outer packet on `router`, the inner one on `tunnel` |
+| 19 | The Internet to a server in DC1, in by one Internet edge router and out by the other | inside, `firewall` | outside > DC1 | near DC1, in | the first Internet edge router: *outside*, once. The second one: `router`, kept |
+| 20 | A PC in S99 to DC1 | nobody | none | not in the total | hub: `wan`, kept. S99 has a row in `coverage_1m` for out with `expected` 0, so each total says that it lacks S99 |
+
+**The address of a far tunnel end is an enterprise range.** Without the range of number 18, S02's public address is outside, and
+the inside router counts the outer packet as well: 1,000 bytes would be 2,056. The same holds for the public address of a site
+with a line of its own.
+
+**What counts twice, and flo cannot tell** (each one is on the page Data quality as far as a record shows it):
+
+- Two routers on one LAN that both report a multicast packet. A router that does not pass it on may say so with output interface
+  0. Look at a real one before you build on that: a router that passes it to several interfaces may send 0 too.
+- The way back of number 7: r01 gets traffic from DC1 on `wan` and passes it over the LAN to a subnet behind r02. r02 gets it on
+  `hosts` from an address of DC1, and counts it again. It shows as `wrong-site`. The role alone decides (D-04): with a rule on the
+  source, each wrong range in the address data would take real traffic out of the totals.
 
 **One selection changes the view, never the total.** Number 5 with S02 selected: near S02, in. With S01 and S02 selected: near
 S01, out, once.
@@ -37,3 +61,15 @@ S01, out, once.
 60 seconds. The router sends two records, so it is two flows. A record from 10:00:30 to 10:01:30 with 3,000,001 bytes gives
 1,500,000 to the minute of 10:00 with the flow, and 1,500,001 to 10:01. In `range_pair_5m` and `site_pair_1h` it is one row with all
 3,000,001 bytes.
+
+## What flogen sends beside these
+
+- Every flow above in IPv4 and in IPv6, as named scenarios. The network has a pair of Internet edge routers, a site with a line of
+  its own, a tunnel over the WAN and one over the Internet, and a site without a router.
+- The truth of a site is that of number 5: S02 has the flow as in, S01 as out. A test asks once for each site. The rows of one
+  ranking by `near.site` are lower.
+- Where packets are left out on purpose, `SentBy.missing` says what the total lacks, and `Expect.share` what the coverage reads.
+- With `collector.clock = "traffic"`, every router's clock is right or behind. A scenario with a clock that is ahead uses the
+  system clock.
+- Each run ends with one packet that holds only a template, sent 4 minutes after the last flow, so that the health of the last
+  minutes is written.

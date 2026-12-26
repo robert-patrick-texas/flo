@@ -24,13 +24,17 @@ type Enricher interface {
 var ErrSpoolFull = errors.New("the spool is full: the flow database has been away for too long, or is too slow")
 
 // FlowSink takes flows for storage. Package spool. When Put returns nil, the flows survive a crash of
-// flod. When the spool is full it returns ErrSpoolFull, and the caller counts them as NotStored.
+// flod. When the spool is full it returns ErrSpoolFull, and the caller counts them as NotStored, for each router.
 type FlowSink interface {
 	Put(context.Context, []Flow) error
 }
 
-// HealthSink takes the measures of routers and of the collector itself. Package chstore. A measure that
-// is sent twice replaces itself.
+// HealthSink takes the measures of routers and of the collector itself. Package spool: they wait on disk like the
+// flows, or a database that was away would leave a gap in coverage where no flow is missing. A measure that is sent
+// twice replaces itself.
+//
+// So flod can correct one: a router is silent only after 3 minutes without a packet. flod then sends its RouterMinute
+// and the CoverageMinute of those 3 minutes again, with Reporting false.
 type HealthSink interface {
 	PutHealth(context.Context, Health) error
 }

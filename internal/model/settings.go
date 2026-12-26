@@ -62,10 +62,13 @@ type Interface struct {
 	Speed       uint64        `json:"speed"` // bit/s; 0: not known
 	Role        Role          `json:"role"`
 	Class       Class         `json:"class"`     // default class of addresses that arrive on it; 0: none
-	Addresses   []netip.Addr  `json:"addresses"` // its own; the peer router rule needs them
+	Addresses   []netip.Addr  `json:"addresses"` // its own, for the peer router rule: IPv4, IPv6, link-local, and shared ones (HSRP, VRRP)
 	Indexes     []IndexPeriod `json:"indexes"`   // oldest first; two periods of a router never share an index
 }
 
+// IndexPeriod says when an index meant this interface. A record belongs to the period that holds the time when the
+// router sent it: Record.Exported + ClockShift. A period that is published late began in the past, so flo-worker
+// then rebuilds the marks (kind role) from its From on.
 type IndexPeriod struct {
 	Index uint32     `json:"index"`
 	From  time.Time  `json:"from"`
@@ -100,11 +103,16 @@ type Label struct {
 // Range is one row of the merged table: one for each prefix that any source, label, group, rule or watch
 // list names. Its facts are complete: ranking, containing ranges and overrule are already applied. So
 // the smallest Range that holds an address says everything, and nobody looks at the larger ones.
+//
+// A range that is gone keeps its row, with Ended, for as long as the longest summary is kept: stored flows still
+// carry its number. Its facts are those of the range that holds the prefix now, so a question about an
+// organization or a label finds the old flows too.
 type Range struct {
 	Number       uint32            `json:"number"`
 	Prefix       netip.Prefix      `json:"prefix"`
 	Parent       uint32            `json:"parent"` // the smallest range around it, or RangeInternet or RangeUnassigned
-	Since        time.Time         `json:"since"`  // published first. Older flows carry the number of Parent
+	Since        time.Time         `json:"since"`  // published first. Older flows carry another number: contract/query.md, "Range numbers"
+	Ended        *time.Time        `json:"ended"`  // nil: in force. Else no new flow gets the number: flod skips the row
 	Site         uint32            `json:"site"`   // SiteOutside and SiteUnknown are values too
 	Scope        Scope             `json:"scope"`
 	Class        Class             `json:"class"`
@@ -137,11 +145,11 @@ type Group struct {
 
 // Members is what a group includes or leaves out. The lists add up. Every prefix named here is a Range too.
 type Members struct {
-	Enterprise bool           `json:"enterprise,omitempty"` // every address inside the enterprise
+	Enterprise bool           `json:"enterprise,omitempty"` // every address that is not outside (Scope.Outside): NAT addresses and multicast too
 	Sites      []uint32       `json:"sites,omitempty"`
 	Labels     []uint32       `json:"labels,omitempty"`
 	Providers  []uint32       `json:"providers,omitempty"` // Provider.Number
-	Classes    Class          `json:"classes,omitempty"`   // a range with any of them
+	Classes    Class          `json:"classes,omitempty"`   // any of them, as the flow carries it from its arrival
 	Prefixes   []netip.Prefix `json:"prefixes,omitempty"`
 	Groups     []uint32       `json:"groups,omitempty"` // never a circle: publishing refuses it
 }
@@ -178,8 +186,8 @@ type Rule struct {
 	Labels     []uint32       `json:"labels,omitempty"`
 	Providers  []uint32       `json:"providers,omitempty"`
 	Sites      []uint32       `json:"sites,omitempty"`
-	Classes    Class          `json:"classes,omitempty"`
-	Groups     []uint32       `json:"groups,omitempty"` // tags only
+	Classes    Class          `json:"classes,omitempty"` // never threat or watched: publishing refuses it (D-26)
+	Groups     []uint32       `json:"groups,omitempty"`  // tags only
 	RouterApps []string       `json:"router_apps,omitempty"`
 }
 

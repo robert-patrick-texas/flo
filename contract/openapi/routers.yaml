@@ -507,8 +507,16 @@ components:
           enum: [vakr, snmp, router, csv]
           description: 'Who names its interfaces (P-06). router: the table that it sends with its flows'
           example: router
-        snmp_address: {type: string, maxLength: 45, example: 'Where to ask. Without it: the sending address'}
-        snmp_credential_id: {type: integer, format: int64, nullable: true, description: Needed for snmp}
+        snmp_address:
+          type: string
+          maxLength: 45
+          description: 'Where to ask. Without it: the sending address'
+          example: 192.0.2.1
+        snmp_credential_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: 'null: the default one. When there is none either, flo asks nothing and says so'
         note: {type: string, maxLength: 2000}
         enabled:
           type: boolean
@@ -663,7 +671,8 @@ components:
         router: {$ref: '#/components/schemas/Ref'}
         kind:
           type: string
-          enum: [template-changed, restarted, silent, back, sampled, egress-metering, clock, unknown-interface]
+          enum: [template-changed, restarted, silent, back, sampled, egress-metering, clock, unknown-interface, domain-gone]
+          description: 'domain-gone: a part of the router, such as a line card, was silent for a day'
           example: restarted
         detail: {type: string, example: The router restarted. Its interface numbers may have changed.}
       required: [at, router, kind, detail]
@@ -745,7 +754,7 @@ components:
     InterfaceRole:
       type: string
       description: What is on the far side. docs/design/data-model.md says which ones count.
-      enum: [not-set, hosts, cloud, firewall, wan, router, outside, unused]
+      enum: [not-set, hosts, cloud, firewall, wan, router, outside, unused, tunnel]
 
     Interface:
       description: An interface keeps its ID when its index changes.
@@ -773,12 +782,19 @@ components:
             suggested_role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: From the description}
             suggested_why: {type: string, example: The description holds the word WAN}
             class: {type: string, description: 'Default class of what arrives, or ""', example: ''}
+            addresses:
+              type: array
+              items: {type: string}
+              maxItems: 100
+              description: Its own. Two routers of one site need them, or traffic between them counts twice
+              example: [192.0.2.1, 'fe80::1']
             circuit: {$ref: '#/components/schemas/Ref'}
             source: {type: string, description: 'vakr, snmp, router or csv', example: router}
-            bytes_day: {type: number, format: double, description: What arrived in the past day, example: 91234567890}
+            bytes_day: {type: number, format: double, nullable: true, description: What arrived in the past day, example: 91234567890}
             counted_day:
               type: number
               format: double
+              nullable: true
               description: Share of it that was counted, 0 to 1
               example: 0
             revision: {type: integer, format: int64, example: 3}
@@ -826,6 +842,14 @@ components:
           description: extranet, for a line that leads to a partner. "" takes it away
           example: ''
         description: {type: string, maxLength: 500, description: Only where the source of the router is csv}
+        addresses:
+          type: array
+          items: {type: string, maxLength: 45}
+          maxItems: 100
+          description: >-
+            IPv4, IPv6 and link-local, and shared ones (HSRP, VRRP). For a router that names its
+            interfaces itself: its table has no addresses
+          example: [192.0.2.1, 'fe80::1']
 
     RoleChange:
       type: object
@@ -836,7 +860,9 @@ components:
         rebuild_from:
           type: string
           format: date-time
-          description: Count stored flows again from here on. Without it, only new flows change
+          description: >-
+            Count stored flows again from here on, and their coverage. Without it, only new flows
+            change
       required: [interfaces, role]
 
     CircuitInput:

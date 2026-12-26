@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -40,12 +41,36 @@ const (
 // such a range shows as the range around it, the classes are left out, and a Term that names either is
 // refused with Problem code "refused" (D-26).
 type Viewer struct {
-	Account int64
+	Key     string // whom the limits count: "account:100", "token:103", or "root" on the server's socket
+	Account int64  // 0: a token or root. Then nothing can be owned: a dashboard and an investigation need a person
 	Name    string
 	Role    AccountRole
 }
 
-// Resolve turns a TimeRange into two moments. zone is the time zone of flo: it says when a day begins.
+// settle is the active timeout of 60 seconds, and as much again for the way through the router and the spool.
+const settle = 2 * time.Minute
+
+// Settled is the end of the newest minute whose traffic has arrived: routers report a long transfer once a minute, so
+// the last two minutes are never full. Every answer with an amount takes it as now, or "last 5m" would read too low
+// and each chart would end in a dip. The lists of records and conversations take the real time.
+func Settled(now time.Time) time.Time { return now.Add(-settle).Truncate(time.Minute) }
+
+// ViewFor gives the view for a selection. A page or a command that asks for counted traffic asks for the view
+// interface as soon as the selection names a router: the router that counted inbound traffic of a site stands in a
+// data center. web/src/lib/api/view.ts does the same.
+func ViewFor(view apitypes.QueryView, terms []Term) apitypes.QueryView {
+	if view == apitypes.QueryViewCounted && slices.ContainsFunc(terms, namesRouters) {
+		return apitypes.QueryViewInterface
+	}
+	return view
+}
+
+func namesRouters(t Term) bool {
+	return t.Op != apitypes.TermOpNot && slices.Contains([]string{"router", "interface", "circuit", "role"}, t.Field)
+}
+
+// Resolve turns a TimeRange into two moments. zone is the time zone of flo: it says when a day begins. For amounts, now
+// is Settled: then "today" begins two minutes late, and is never empty.
 func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Time, err error) {
 	invalid := func(text string) (time.Time, time.Time, error) {
 		return time.Time{}, time.Time{}, apitypes.Problem{Code: "invalid", Status: 400, Title: "The period is not clear.", Next: text}

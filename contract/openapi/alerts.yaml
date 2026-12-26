@@ -156,6 +156,8 @@ paths:
       summary: Change where alerts go
       tags: [alerts]
       x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Revision'}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/AlertChannels'}}}
@@ -166,6 +168,7 @@ paths:
         '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
         '422': {$ref: '#/components/responses/Error422'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
@@ -320,7 +323,11 @@ components:
       description: Where alerts go. Off until an admin turns it on.
       properties:
         webhook_enabled: {type: boolean, example: false}
-        webhook_url: {type: string, maxLength: 500, example: 'https://chat.example.com/hook'}
+        webhook_url:
+          type: string
+          maxLength: 500
+          description: 'Write only: most hold a token. Without it, the stored one stays'
+        webhook_host: {type: string, description: The host of the stored address, example: chat.example.com}
         webhook_secret: {type: string, maxLength: 200, description: Write only. Signs each message (HMAC-SHA256)}
         has_webhook_secret: {type: boolean, example: false}
         syslog_enabled: {type: boolean, example: false}
@@ -337,4 +344,5 @@ components:
           description: At most this many messages an hour
           example: 60
         last_error: {type: string}
+        revision: {type: integer, format: int64, description: For the next change, example: 3}
       required: [webhook_enabled, syslog_enabled, per_hour]

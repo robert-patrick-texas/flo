@@ -7,11 +7,16 @@ answers is `internal/query`.
 ## Which flows
 
 - **`view: counted`** reads the records that count (`mark` 1). Totals of the enterprise come from here only.
-- **`view: interface`** reads every record that the chosen routers or interfaces sent, counted or not.
-  It needs a term for `router`, `interface`, `circuit` or `role`.
+- **`view: interface`** reads every record that the chosen routers or interfaces sent, counted or not, but *extra*
+  ones. It needs a term for `router`, `interface`, `circuit` or `role`.
 - **`view: outside`** reads the records seen outside the firewall (`mark` 3). Addresses are translated there.
 
-An answer never mixes two views.
+An answer never mixes two views. The records and conversations behind a chart are asked with the view of the chart.
+
+**A page or a command that asks for `counted` asks for `interface` as soon as the selection names a router, an interface, a
+circuit or a role.** The router that counted the inbound traffic of a site stands in a data center, so the router of the site
+would show almost none. A panel with `counted` is asked in the same way. `model.ViewFor` and `web/src/lib/api/view.ts` hold
+this rule, and nobody writes it a third time. It looks at the terms that `POST /search/parse` gave, too.
 
 ## Near, far, in and out
 
@@ -23,15 +28,19 @@ source is near. **In** means that the destination is near.
 | Names a site, region or kind of site without an end | The end in that place |
 | Else names a host or address, else a label, else an organization, else a range | The end that matches |
 | Names `near.` or `far.` | As it says |
-| Nothing | The end with the higher rank: field site, then data center or gateway, then an enterprise address with no known site, then outside |
+| Nothing | The end with the higher rank: field site, then data center or gateway, then an enterprise address with no known site, then outside, then none (multicast) |
 
 - **Both ends match, or both have the same rank:** the flow shows once, as **out** of its sender.
 - So with nothing selected, every counted flow has a direction, and in and out add up to the true total.
+- **A row of a ranking can be lower than the page of the same thing.** Traffic from S01 to S02 stands in the row of S01 only.
+  Select S02, and it is there too, as in.
 - The other kinds of terms then only narrow: a label beside a site keeps the flows with that label at either end.
-- **`group` always describes the far end.**
+- **`group` alone describes the far end,** in a term and in `group_by`. `near.group` is there for "group to group".
 - **For `view: interface`,** in is what arrives on the chosen interfaces, and out is what leaves by them. A
-  router stands for its interfaces with the role `wan`; without one, for those with `outside`; then `firewall`;
-  then `router`. So traffic between two routers of one site is not counted twice. Several routers in a row are
+  router stands for its interfaces with the roles `wan` and `firewall`; without any, for those with `outside`; then
+  `router`. So traffic between two routers of one site is not counted twice, and a line to the Internet at the site is there.
+  A tunnel is there as its outer packets, which fill the line. Choose the interface of the tunnel (role `tunnel`) to see what is
+  inside. Several routers in a row are
   joined from the records: each direction of a conversation once, from the router that saw the most of it.
 
 ## The selection
@@ -43,7 +52,8 @@ term. `search` holds typed text, and means the same as the terms that `POST /sea
 
 *Ends* means that the field belongs to an end: `near.site`, `far.site`, `src.site`, `dst.site`. Without an end it
 means either one in a term, and the near one in `group_by`. *Records* means that no summary has the field: the answer
-comes from the flow records, and reaches back only as far as they are kept.
+comes from the flow records, and reaches back only as far as they are kept. *Partly* means that this is so in every view but
+`interface`.
 
 | Field | Value | Ends | Records | Meaning |
 |---|---|---|---|---|
@@ -53,12 +63,12 @@ comes from the flow records, and reaches back only as far as they are kept.
 | `label` | ID | yes | | Label of the range now. 0: none |
 | `organization` | ID | yes | | Organization of the range now. A term includes its children. 0: none |
 | `range` | Number | yes | | The smallest known range, or a provider's list |
-| `scope` | `private`, `internet` and so on | yes | | |
-| `class` | `extranet`, `threat` and so on | yes | | In a term: has it. In `group_by`: the first that matches |
+| `scope` | `private`, `internet` and so on | yes | | As it was when the flow arrived |
+| `class` | `extranet`, `threat` and so on | yes | | As it was when the flow arrived. In a term: has it. In `group_by`: the first that matches |
 | `provider` | Number | yes | | A published address list. 0: none |
-| `group` | ID | | | Traffic group of the far end. In `group_by` each flow is in one: the first by the order of the groups, or 0, not grouped |
+| `group` | ID | yes | | Traffic group. Alone: of the far end. In `group_by` each flow is in one: the first by the order of the groups, or 0, not grouped |
 | `as` | AS number | yes | | Of an outside address |
-| `host` | Address | yes | yes | One address. For busy enterprise hosts, `host_5m` answers |
+| `host` | Address | yes | yes | One address. `host_5m` answers for enterprise hosts at the near end |
 | `address` | Address, prefix or host name | yes | yes | Only in a term. A prefix that is a known range needs no records |
 | `port` | Number | yes | yes | |
 | `app` | ID | | | Application category. 1 is Unclassified |
@@ -66,54 +76,116 @@ comes from the flow records, and reaches back only as far as they are kept.
 | `initiator` | `near`, `far`, `unknown` | | | Who started the conversation |
 | `protocol` | Number | | yes | |
 | `service` | `tcp/443` | | yes | Protocol and port of the side that did not start it |
-| `dscp` | Number | | | |
+| `dscp` | Number | | partly | |
 | `router_app` | Text | | yes | Application that the router named |
 | `vrf` | Number | | yes | |
-| `router` | ID | | | In `counted`: the router that counted it, from the records |
-| `interface` | ID | | | An interface keeps its ID when its index changes |
-| `role` | `wan`, `hosts` and so on | | | Of the interface |
-| `circuit` | ID | | | Its interface |
-| `carrier` | Text | | | Of the circuit |
-| `data_center` | Site ID | | yes | The data center or gateway at the far end, or the one that the traffic crossed |
+| `router` | ID | | partly | In `counted`: the router that counted it |
+| `interface` | ID | | partly | An interface keeps its ID when its index changes |
+| `role` | `wan`, `hosts` and so on | | partly | Of the interface |
+| `circuit` | ID | | partly | Its interface |
+| `carrier` | Text | | partly | Of the circuit |
+| `data_center` | Site ID | | yes | Only in `group_by`, beside `near.site`: the data center on the way. See below |
 | `conversation` | Two addresses | | yes | Only in `group_by` |
 | `hour` | 0 to 23 | | | In the time zone of flo |
 | `weekday` | 1 to 7, Monday first | | | |
-| `bytes`, `packets`, `seconds` | Number | | yes | Only in a term, with `over` or `under`: of one record |
+| `bytes`, `packets`, `seconds` | Number | | yes | Only in a term, with `over` or `under`, and only for conversations and records. See below |
 
-`internal/model/fields.go` has the same list for programs. A test keeps the two equal.
+`internal/model/fields.go` has the same list for programs. A test keeps the two equal. `model.Viewer.Check` holds a question
+against the rules of this page.
+
+**The data center on the way.** A counted record of S01 does not say which hub it crossed. So `data_center` asks the hubs
+themselves, in `view: interface`: records that arrive on an interface with the role `wan` at a router of a data center or gateway
+are out of their source's site, and those that leave by one are in to their destination's. The site of that router is the data
+center. It needs no term for a router. Traffic that crosses two data centers stands in both rows, so `total` is the sum of the
+rows and not the total of the enterprise. The lines of the map and the middle of a Sankey ask in this way. **The picker "data
+center" is another thing:** it makes the term `far.site`.
+
+**A size or a duration belongs to a whole conversation** in the period: in `POST /conversations`, and in `/query` grouped by
+`conversation`. A router sends a record each minute, so a copy of 5 GB is ten records, and none of them is over 1 GB. In
+`POST /flows` it tests one record. Any other question with it is refused with 422.
 
 ## Which table
 
-The query layer chooses, and `info.resolution` says what it read. The first one that holds every field wins:
+The query layer chooses, and `info.resolution` says what it read. The first one of the view that holds every field wins:
 
-| Table | Holds |
-|---|---|
-| `site_pair` | site, region, kind of site, app, initiator |
-| `outside` | the same with provider and AS number, for traffic with an end outside |
-| `range_pair` | all of these but AS number, and range, label, organization, group, scope, class |
-| `interface` | router, interface, role, circuit, carrier, app, dscp |
-| `host_5m` | host as a near end, with site. Only without an application |
-| `flow` | everything |
+| Table | View | Holds |
+|---|---|---|
+| `site_pair` | `counted` | site, region, kind of site, app, initiator |
+| `outside` | `outside` (mark 3) | site, region and kind of site of the enterprise end, app, provider, AS number. Not who started it |
+| `outside` | `counted` (mark 1) | the same. Only where a term holds the question to traffic with an end of scope `internet` |
+| `range_pair` | `counted` | site, region, kind of site, app, initiator, range, label, organization, group, provider, scope, class |
+| `host_5m` | `counted` | host as a near end, with site. Only without an application |
+| `interface` | `interface` | router, interface, role, circuit, carrier, app, dscp |
+| `flow` | all | everything |
+
+**`host_5m` has two rows for a flow between two enterprise hosts.** The query layer keeps the one of the near end: with nothing
+selected, the row whose `site` has a higher rank than its `far_site`, and for the same rank the one with direction out. With
+sites selected, the row whose `site` is one of them, and when `far_site` is one too, only direction out. `total` comes from
+`site_pair`. What has no enterprise host at its near end is in `rest`.
 
 A period that does not begin or end at a step of its table takes its ends from a finer table that is still kept. When
 there is none, flo reads whole steps, and `info.from` and `info.to` say which period it read. So a total is never of
-another period than the one it names.
+another period than the one it names. From `flow`, a total takes the part of each record that is inside the period, by the
+rule of [the data model](../docs/design/data-model.md#bytes-are-spread-over-time), so it reads from one hour before the period
+on. Then it equals the total of `site_pair` to the byte.
 
-Minutes for a period up to 6 hours, 5 minutes up to 3 days, hours beyond that, or the next one that is still kept. A
-range that is newer than a part of the period is answered from the records for that part, or from the range around it, and
-`info.coverage.notes` says so.
+**A period that ends now ends two minutes ago** (`model.Settled`): routers report a long transfer once a minute, so the newest
+two minutes are never full. `info.to` says so. Lists of records and conversations go up to now.
+
+**An hour in which the index of an interface changed** is read from the minutes: `interface_1h` has the index, and one index then
+stood for two interfaces. When the minutes are gone, a note says that the hour mixes two interfaces.
+
+Minutes for a period up to 6 hours, 5 minutes up to 3 days, hours beyond that, or the next one that is still kept.
+
+### Range numbers
+
+A stored flow carries the number of the range that was the smallest one on arrival. So the numbers of a range are its own; those
+of all ranges inside it; and those of ended ranges (`ended` in the settings) whose prefix is inside it.
+
+A flow from before `since` carries the number of the range around it, or of the next one around that, until one whose
+`since` is before the flow. For that part of the period the answer comes from the records, by address. When they are gone it
+comes from the range around it, and a note says so.
 
 ## Numbers
 
 - `rows` and `rest` add up to `total`, but for `tag`, and for `hosts`: different hosts cannot be added.
-- A rate is over `info.seconds`, the time that had data. A gap never lowers it.
-- A point without data is null. `covered` gives the coverage of each point.
-- **Coverage** of `counted` comes from `coverage_1m`: for the sites that are near, in the directions that the question
-  asks for, each minute weighs the same. With no site selected: all sites that have a counting router. For `interface` and
-  `outside` it comes from `router_1m`, for the routers that the question reads. The status is `complete` from 0.9995 on.
+- A rate of in is over `info.seconds_in`, and one of out over `info.seconds_out`: the minutes whose coverage in that direction is
+  above 0. So a gap never lowers a rate. A rate of both is the sum of the two rates.
+- A point is null by the same rule. `covered` gives the coverage of each point.
 - `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
   `rest.count` plus 1 is the number of active hosts.
-- `change` compares in and out together with the other period. `change_percent` leaves out rows that were below `minimum`.
+- `change` is by the amount of in and out together against the other period, up or down. `grew` is by growth only. A row that
+  had nothing before is new: it comes first in `change_percent`, which leaves out rows that were below `minimum` in both
+  periods.
+- **`before` says of the other period what `info` says of the first.** A page never shows a change as sure when either one is
+  incomplete.
+- **Questions over a limit wait in line,** up to `query.timeout`. A page sends all of its questions at once, and never tries
+  again by itself. Only when 50 of one account wait does it get 429.
+
+## Coverage
+
+**For `counted`** it comes from `coverage_1m`. The question reads these rows, and each row and minute weighs the same in `share`:
+
+| Direction | Rows |
+|---|---|
+| Out | `out` of the near sites |
+| In, when a term names far sites | `out` of those sites: it is counted where it enters |
+| In, else | `in` of the near sites. When a data center or gateway is selected: also `out` of every field site, because those send to it |
+
+- **The near sites** come from any term: the site itself, those of the region, the site of the range of a host, or the sites of all
+  ranges of a label or an organization. With nothing selected they are all sites that have a row.
+- **A row with `expected` 0** is a site that sends and that no router counts, such as one that is not connected yet. Notes give the
+  number of such sites and name the first few.
+- **`complete` means that nothing is known to be missing:** each share is exactly 1, no router that the rows stand for was silent,
+  and, for traffic in without far sites, no field site has an `out` row below 1. Such a site changes only the status and the
+  notes ("What S77 sent here from 10:10 to 10:20 is missing"), and not `share`. So a small gap in a long period shows as
+  incomplete with a share near 1, and the page shows both.
+- **Loss counts.** One lost record in a million is incomplete too, and `lost` says how little it is.
+
+**For `interface` and `outside`** it comes from `router_1m`, by `model.RouterCoverage`, for the routers that the question reads.
+
+**Two routers with `hosts` at one site, and an interface without an address,** give a note: traffic between them can count
+twice.
 
 ## The search box
 
@@ -130,7 +202,7 @@ Words are joined by "and". Upper and lower case are the same.
 | `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `as:64500` | |
 | `threat`, `watched`, `extranet`, `internal`, `internet` | A class. The first two need an operator |
 | `started:here`, `started:there` | Who started it, seen from the near end |
-| `>1GB`, `<10KB`, `>1h`, `<5s` | Size or duration of one record. 1 GB is 1,000,000,000 bytes |
+| `>1GB`, `<10KB`, `>1h`, `<5s` | Size or duration of a conversation. 1 GB is 1,000,000,000 bytes |
 | `-app:backup`, `-S01` | Not |
 | `192.0.2.111 <-> 198.51.100.14` | Only traffic between the two |
 
