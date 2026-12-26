@@ -84,6 +84,9 @@ func (f *collector) run(ctx context.Context, socket string) error {
 	stored := make(chan struct{})
 	var notStored error
 
+	reading, stopRead := context.WithCancel(ctx)
+	defer stopRead()
+	f.stopRead = stopRead
 	stopServing := f.serve(ctx, socket)
 	defer stopServing()
 	working, stopWorking := context.WithCancel(ctx)
@@ -91,9 +94,6 @@ func (f *collector) run(ctx context.Context, socket string) error {
 	worked := make(chan struct{})
 	go func() { defer close(worked); f.work(working) }()
 
-	reading, stopRead := context.WithCancel(ctx)
-	defer stopRead()
-	f.stopRead = stopRead
 	go func() {
 		defer close(stored)
 		if notStored = f.storage.Run(storing); storing.Err() == nil {

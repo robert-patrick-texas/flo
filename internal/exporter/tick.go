@@ -191,8 +191,9 @@ func (r *Router) silence(m int64, reporting, known bool) {
 	}
 	r.silent = !reporting
 	if r.silent {
-		at := time.UnixMilli(last.Last).UTC().Format(time.DateTime)
-		r.event(last, max(last.Last, (m-silent+1)*minute), model.EventSilent, "No packet since "+at+" UTC. What the router counts is missing from the totals.")
+		begin := (m - silent + 1) * minute
+		at := time.UnixMilli(min(last.Last, begin)).UTC().Format(time.DateTime) // a newer packet may be here already
+		r.event(last, begin, model.EventSilent, "No packet since "+at+" UTC. What the router counts is missing from the totals.")
 		return
 	}
 	r.event(last, m*minute, model.EventBack, "The router sends again.")
@@ -239,8 +240,11 @@ func (r *Router) state(d *domain) model.RouterState {
 		}
 		mine = append(mine, t)
 		seen := model.TemplateSeen{ID: t.ID, Since: time.UnixMilli(t.Since).UTC()}
-		for _, f := range slices.Concat(t.Scopes, t.Fields) {
+		for i, f := range slices.Concat(t.Scopes, t.Fields) {
 			field := model.FieldSeen{Vendor: f.Pen, Number: f.Type, Name: decode.FieldName(f), Length: f.Length}
+			if i < len(t.Scopes) && t.Version == decode.V9 {
+				field.Name = decode.ScopeName(f.Type)
+			}
 			seen.Fields = append(seen.Fields, field)
 			same := func(x model.FieldSeen) bool { return x.Vendor == field.Vendor && x.Number == field.Number }
 			if field.Name == "" && len(s.Unknown) < maxUnknown && !slices.ContainsFunc(s.Unknown, same) {
