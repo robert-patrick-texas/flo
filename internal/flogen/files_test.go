@@ -89,6 +89,35 @@ func TestTheFiles(t *testing.T) {
 	}
 }
 
+// TestTheFilesOfOddNetworks: settings and CSV files agree about a router that flo does not know, and a server that several
+// gateways lead to is there once.
+func TestTheFilesOfOddNetworks(t *testing.T) {
+	r := &Run{Scenario: load(t, "case-unregistered")}
+	if err := r.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	s := r.Network.Settings
+	for _, c := range s.Circuits {
+		if !slices.ContainsFunc(s.Interfaces, func(f model.Interface) bool { return f.ID == c.Interface }) {
+			t.Errorf("the circuit %s is on the interface %d, which is not in the settings", c.Name, c.Interface)
+		}
+	}
+	if got := len(r.Network.tables()["circuits"]); got != len(s.Circuits) || got == 0 {
+		t.Errorf("%d circuits in the file, and %d in the settings", got, len(s.Circuits))
+	}
+	seen := map[string]bool{}
+	for _, row := range NewNetwork(Plan{Centers: 4, Gateways: 4}).tables()["published-servers"] {
+		if key := row[1] + row[2] + row[3]; seen[key] {
+			t.Errorf("%v is there twice", row)
+		} else {
+			seen[key] = true
+		}
+	}
+	if len(seen) != 4*publishedServers {
+		t.Errorf("%d published servers", len(seen))
+	}
+}
+
 // TestTheLargestNetwork looks for addresses that two things share, and for any outside the plan of zone.go.
 func TestTheLargestNetwork(t *testing.T) {
 	n := NewNetwork(Plan{Centers: maxCenters, Gateways: maxCenters, Sites: maxSites, Extras: true})

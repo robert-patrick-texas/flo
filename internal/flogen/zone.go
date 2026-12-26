@@ -33,7 +33,6 @@ type Zone struct {
 	function string
 	at       *Site // where its hosts stand. nil: outside
 	hosts    int   // how many it has
-	listed   bool  // it is a range of the settings
 }
 
 // End is one address of the made-up network.
@@ -109,7 +108,7 @@ func (n *Network) groupsOf(z *Zone) (g []string) {
 
 func (n *Network) zone(at *Site, z Zone, prefix netip.Prefix) *Zone {
 	n.next.zone++
-	z.prefix, z.at, z.listed = prefix, at, true
+	z.prefix, z.at = prefix, at
 	z.Range = n.next.zone
 	if z.Site == 0 {
 		z.Site = at.ID
@@ -167,7 +166,7 @@ func (n *Network) fieldZones(s *Site, has shape) {
 // part gives hosts in a part of a zone that is no range of its own: their smallest range is the zone.
 func (n *Network) part(z *Zone, prefix netip.Prefix, hosts int) *Zone {
 	p := *z
-	p.prefix, p.hosts, p.listed = prefix, hosts, false
+	p.prefix, p.hosts = prefix, hosts
 	return &p
 }
 

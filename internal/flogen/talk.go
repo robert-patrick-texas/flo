@@ -20,6 +20,44 @@ type Talk struct {
 
 type volume struct{ Bytes, Packets uint64 }
 
+// part is what passes from x to y of a conversation of the length all. A packet has 52 bytes at least.
+func (v volume) part(x, y, all int64) volume {
+	p := volume{truth.Part(v.Bytes, x, y, all), truth.Part(v.Packets, x, y, all)}
+	if p.Packets == 0 {
+		return volume{}
+	}
+	return volume{max(p.Bytes, 52*p.Packets), p.Packets}
+}
+
+// cut gives the part of a conversation between two times, with its share of the bytes. nil: nothing passes then.
+func (t *Talk) cut(from, to int64) *Talk {
+	start, end := max(from, t.Start), min(to, t.Start+t.Length)
+	if start == t.Start && end == t.Start+t.Length {
+		return t
+	}
+	if start >= end {
+		return nil
+	}
+	c := *t
+	c.Start, c.Length = start, end-start
+	c.Up, c.Down = t.Up.part(start-t.Start, end-t.Start, t.Length), t.Down.part(start-t.Start, end-t.Start, t.Length)
+	if c.Up.Packets+c.Down.Packets == 0 {
+		return nil
+	}
+	return &c
+}
+
+// ports gives source and destination of each direction. An ICMP record has 0, and the type and code of the message.
+func (t *Talk) ports() (up, down [2]uint16) {
+	switch t.Protocol {
+	case icmp4:
+		return [2]uint16{0, 8 << 8}, [2]uint16{0, 0}
+	case icmp6:
+		return [2]uint16{0, 128 << 8}, [2]uint16{0, 129 << 8}
+	}
+	return [2]uint16{t.ClientPort, t.Port}, [2]uint16{t.Port, t.ClientPort}
+}
+
 // Leg is one direction of a conversation on one path.
 type Leg struct {
 	Src, Dst         *End // as at the client or the server
@@ -34,6 +72,8 @@ type Leg struct {
 	answer   bool // it goes from the server to the client
 }
 
+const answerDelay = 15 // ms: an answer begins so much later, and ends less than that later
+
 const (
 	icmp4 = 1
 	icmp6 = 58
@@ -43,9 +83,10 @@ const (
 
 // legs gives the directions of a conversation. last is the end of the scenario in ms: no flow goes past it.
 func (n *Network) legs(t *Talk, last int64) []*Leg {
-	up := &Leg{Src: t.Client, Dst: t.Server, SrcPort: t.ClientPort, DstPort: t.Port, Protocol: t.Protocol, DSCP: t.DSCP, App: t.App,
+	there, back := t.ports()
+	up := &Leg{Src: t.Client, Dst: t.Server, SrcPort: there[0], DstPort: there[1], Protocol: t.Protocol, DSCP: t.DSCP, App: t.App,
 		Start: t.Start, End: min(t.Start+t.Length, last), volume: t.Up, Flags: t.upFlags, category: n.kindOf(t.App)}
-	if t.There.Public != nil && (t.Client.at != nil || t.There.Direct) { // what the first router sees is the public address
+	if t.There.Public != nil && t.Client.at != nil { // what the first router sees is the public address
 		up.Dst = t.There.Public
 	}
 	var legs []*Leg
@@ -65,15 +106,9 @@ func (n *Network) legs(t *Talk, last int64) []*Leg {
 	if t.Down.Packets == 0 {
 		return legs
 	}
-	down := &Leg{Src: t.Server, Dst: t.Client, SrcPort: t.Port, DstPort: t.ClientPort, Protocol: t.Protocol, DSCP: t.DSCP, App: t.App,
-		Start: min(t.Start+15, last), volume: t.Down, Flags: t.downFlags, category: up.category, answer: true}
+	down := &Leg{Src: t.Server, Dst: t.Client, SrcPort: back[0], DstPort: back[1], Protocol: t.Protocol, DSCP: t.DSCP, App: t.App,
+		Start: min(t.Start+answerDelay, last), volume: t.Down, Flags: t.downFlags, category: up.category, answer: true}
 	down.End = max(down.Start, min(t.Start+t.Length+10, last))
-	switch t.Protocol {
-	case icmp4:
-		up.SrcPort, up.DstPort, down.SrcPort, down.DstPort = 0, 8<<8, 0, 0
-	case icmp6:
-		up.SrcPort, up.DstPort, down.SrcPort, down.DstPort = 0, 128<<8, 0, 129<<8
-	}
 	down.Hops = n.path(down.Src, down.Dst, t.Back)
 	return append(legs, down)
 }

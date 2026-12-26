@@ -77,8 +77,8 @@ func shapeOf(n int) shape {
 	return shape{second: n%10 == 1, tunnel: n%10 == 2, line: n%10 == 5, core: n%10 == 0, bare: n%100 == 99}
 }
 
-// published is when the settings of every scenario came into force: long before any traffic.
-var published = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+// published is when the settings of every scenario came into force: long before any traffic, also of a long history.
+var published = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // NewNetwork builds the network of a plan. The same plan gives the same network.
 func NewNetwork(p Plan) *Network {
@@ -115,7 +115,7 @@ func (n *Network) addSite(code, name string, number int, kind model.SiteKind) *S
 func (n *Network) addRouter(s *Site, name, position string, ports ...port) *Router {
 	n.next.router++
 	k := int(n.next.router - 300)
-	r := &Router{ifs: map[string]*Interface{}, format: 9, clock: truth.Clock{Active: 60_000}, idle: 15_000,
+	r := &Router{ifs: map[string]*Interface{}, format: 9, clock: truth.Clock{Active: nominalActive}, idle: 15_000,
 		Router: model.Router{ID: n.next.router, Name: name, Site: s.ID, Position: position, Address: v4(198, 19, 96+k/256, k%256)}}
 	if position == "inside" || position == "internet-edge" || position == "cloud-edge" || k%3 == 0 {
 		r.format = 10
@@ -134,6 +134,8 @@ func (n *Network) addRouter(s *Site, name, position string, ports ...port) *Rout
 	n.routers[name] = r
 	return r
 }
+
+const nominalActive = 60_000 // ms: the active timeout of a router, when the scenario gives no other
 
 type port struct {
 	faces, name, about string

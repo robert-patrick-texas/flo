@@ -16,7 +16,6 @@ type Hop struct {
 	Src, Dst *End // as this router sees them: the firewall translates
 	Mark     model.Mark
 	Outer    bool // the outer packet of a tunnel
-	Missing  bool // the total should have it, and a fault takes it away
 }
 
 // Via chooses between the ways that a flow can take.
@@ -46,7 +45,7 @@ type walk struct {
 // unspecified is the next hop that a router sends when there is none.
 var unspecified = [2]netip.Addr{netip.IPv4Unspecified(), netip.IPv6Unspecified()}
 
-// enter begins a hop, and leave ends it. counted says that this is where the traffic enters the network.
+// enter begins a hop, and leave ends it. The mark Counted says that this is where the traffic enters the network.
 func (w *walk) enter(f *Interface, mark model.Mark) {
 	w.hops = append(w.hops, Hop{In: f, Src: w.src, Dst: w.dst, Mark: mark})
 }
@@ -72,7 +71,8 @@ func (n *Network) path(src, dst *End, via Via) []Hop {
 	}
 	from, to := src.at, dst.at
 	switch {
-	case from == nil && via.Direct:
+	case from == nil && via.Direct: // the router of the site translates, and meters before that
+		w.dst = n.end(to.zones["public"][w.f], 0)
 		w.enter(to.edge.ifs["line"], model.Counted)
 		w.leave(to.edge.ifs["hosts"], nil)
 		return w.hops

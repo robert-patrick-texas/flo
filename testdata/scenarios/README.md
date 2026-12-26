@@ -16,7 +16,7 @@ as CSV files for `flo import`, and at the end `truth.json`.
 | `flogen files` | Writes the settings and the truth, and sends nothing |
 | `flogen send` | Sends the packets over UDP, each router from its own address |
 | `flogen pcap` | Writes the packets to a capture file |
-| `flogen history` | Writes days of flows into an empty ClickHouse, for tests of the pages |
+| `flogen history` | Writes days of flows into an empty ClickHouse, for tests of the pages. `--database` names it: never the one that flo uses |
 
 - **As fast as it can, or live.** Without `--now`, a scenario is sent at `--rate` records a second, whatever its own time
   is. Then `flod` needs `collector.clock = "traffic"`. With `--now` it begins with this minute and takes as long as it says.
@@ -34,8 +34,13 @@ as CSV files for `flo import`, and at the end `truth.json`.
 | `flow-in-time` | Its last example: one transfer in two records and three minutes |
 | `case-*` | The hard cases of [the requirements](../../docs/design/requirements.md#test-flows-with-a-known-answer) |
 | `case-outage` | Steady traffic. The test itself stops the database, or changes to a backup collector |
-| `load-steady`, `load-burst` | 100,000 records a second, and 250,000 for 15 minutes |
+| `load-steady`, `load-burst` | 100,000 records a second, and 250,000 for 16 minutes |
 | `history` | The hour that `flogen history` repeats: 250 sites |
+
+**The rate of random traffic** holds from the second minute on. Conversations that began before the scenario are in it from
+its first second, with the part that is left of them. The first minute of the scenario, or of a burst, has about a tenth less.
+The last second has more: all that is still open ends there, with the part that has passed. So `load-burst` has 15 full
+minutes at 250,000, from minute 5 to 19. After a burst its long conversations go on, and the rate falls over some minutes.
 
 ## The truth
 
@@ -81,5 +86,9 @@ reply_packets = 90
 via = ["second"]            # second, over-lan, backup, inet2, across, line, published
 ```
 
+A way that the two ends do not have is refused, and so is a flow that no router sees. A flow with `count` has so many
+conversations, each one a second after the one before it.
+
 `[traffic]` makes conversations at random, `[[router]]` changes the timeouts, the format or the number of domains of one
-router, and `[[fault]]` plants a fault. `internal/flogen/scenario.go` and `fault.go` have every field.
+router, and `[[fault]]` plants a fault. A fault can have `from` and `to`, in seconds. Some kinds last for the whole scenario, and flogen
+says so when they have a time. `internal/flogen/scenario.go` and `fault.go` have every field.

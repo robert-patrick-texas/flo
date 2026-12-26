@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
@@ -49,7 +50,7 @@ type Traffic struct {
 	Bursts           []Burst `toml:"burst"`
 }
 
-// Burst is a time with another rate, in seconds from the start.
+// Burst is a time with a higher rate, in seconds from the start. Bursts follow one another.
 type Burst struct {
 	From             int64 `toml:"from"`
 	To               int64 `toml:"to"`
@@ -91,6 +92,8 @@ const (
 	maxCenters = 6
 	maxMinutes = 31 * 24 * 60
 	maxRate    = 1_000_000
+	maxHosts   = 10_000
+	maxDomains = 16
 )
 
 func (s *Scenario) check() error {
@@ -104,26 +107,37 @@ func (s *Scenario) check() error {
 	switch {
 	case s.From.IsZero() || !s.From.Equal(s.From.Truncate(time.Minute)):
 		return fmt.Errorf("from must be a whole minute, such as 2026-12-14T10:00:00Z")
+	case s.From.Before(published):
+		return fmt.Errorf("from must be %s or later: the settings begin then", published.Format(time.DateOnly))
 	case s.Minutes < 1 || s.Minutes > maxMinutes:
 		return fmt.Errorf("minutes must be 1 to %d", maxMinutes)
 	case s.Clock != "traffic" && s.Clock != "system":
 		return fmt.Errorf("clock must be traffic or system")
+	case s.Hosts < 0 || s.Hosts > maxHosts:
+		return fmt.Errorf("hosts must be 1 to %d", maxHosts)
 	case p.Centers < 1 || p.Centers > maxCenters || p.Gateways < 1 || p.Gateways > p.Centers:
 		return fmt.Errorf("the network needs 1 to %d centers, and 1 or more gateways among them", maxCenters)
 	case p.Sites < 0 || p.Sites > maxSites:
 		return fmt.Errorf("the network can have %d sites at most", maxSites)
 	case s.Traffic.RecordsPerSecond < 0 || s.Traffic.RecordsPerSecond > maxRate:
 		return fmt.Errorf("records_per_second can be %d at most", maxRate)
+	case !(s.Traffic.IPv6 >= 0 && s.Traffic.IPv6 <= 1):
+		return fmt.Errorf("ipv6 is a share from 0 to 1")
 	}
-	for _, n := range p.SiteList {
+	for i, n := range p.SiteList {
 		if n < 1 || n > maxSites {
 			return fmt.Errorf("site_list: %d is not a site number from 1 to %d", n, maxSites)
 		}
-	}
-	for _, b := range s.Traffic.Bursts {
-		if b.From < 0 || b.To <= b.From || b.RecordsPerSecond < 0 || b.RecordsPerSecond > maxRate {
-			return fmt.Errorf("a burst needs from, a later to, and %d records_per_second at most", maxRate)
+		if slices.Contains(p.SiteList[:i], n) {
+			return fmt.Errorf("site_list: %d is there twice", n)
 		}
+	}
+	free := int64(0)
+	for _, b := range s.Traffic.Bursts {
+		if b.From < free || b.To <= b.From || b.To > s.Minutes*60 || b.RecordsPerSecond <= s.Traffic.RecordsPerSecond || b.RecordsPerSecond > maxRate {
+			return fmt.Errorf("a burst needs from, a later to inside the scenario, and a rate above the usual one and up to %d. It begins after the one before it", maxRate)
+		}
+		free = b.To
 	}
 	s.From = s.From.UTC()
 	return nil

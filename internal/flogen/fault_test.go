@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -66,7 +67,7 @@ func TestSequence(t *testing.T) {
 	for _, name := range []string{"case-late", "case-copies", "case-restart", "case-domains"} {
 		_, x, _, rd := play(t, load(t, name))
 		for _, s := range x.Sent {
-			if name != "case-late" && rd.lost[s.Router] != 0 {
+			if rd.lost[s.Router] != 0 {
 				t.Errorf("%s: the sequence of %s has a gap of %d", name, s.Router, rd.lost[s.Router])
 			}
 			if name == "case-copies" && s.Router == "s01-wan-r01" && s.Copied == 0 || name == "case-domains" && s.Packets == 0 {
@@ -170,6 +171,12 @@ func TestMistakesInAScenario(t *testing.T) {
 		"needs every":        func(s *Scenario) { s.Faults[0].Every = 0 },
 		"inside the":         func(s *Scenario) { s.Faults[0].To = 6000 },
 		"clock = \"system\"": func(s *Scenario) { s.Faults[0] = Fault{Kind: "clock", Router: "s03-wan-r01", Value: -5000} },
+		"whole scenario":     func(s *Scenario) { s.Faults[0] = Fault{Kind: "sampled", Router: "s03-wan-r01", Value: 9, From: 240} },
+		"leave to out":       func(s *Scenario) { s.Faults[0] = Fault{Kind: "restart", Router: "s03-wan-r01", From: 60, To: 90} },
+		"twice at one time":  func(s *Scenario) { s.Faults = append(s.Faults, Fault{Kind: "drop", Router: "s03-wan-r01", Every: 2}) },
+		"seconds inside":     func(s *Scenario) { s.Faults[0] = Fault{Kind: "silent", Router: "s03-wan-r01", From: 4000} },
+		"domains 1 to 16":    func(s *Scenario) { s.Routers = []RouterSet{{Name: "s03-wan-r01", Domains: 40}} },
+		"1 to 3600 seconds":  func(s *Scenario) { s.Routers = []RouterSet{{Name: "s03-wan-r01", Active: -5}} },
 	} {
 		s := good()
 		spoil(s)
@@ -185,6 +192,11 @@ func TestMistakesInAScenario(t *testing.T) {
 		"site_list":    func(s *Scenario) { s.Network.SiteList = []int{0} },
 		"records_per":  func(s *Scenario) { s.Traffic.RecordsPerSecond = maxRate + 1 },
 		"burst":        func(s *Scenario) { s.Traffic.Bursts = []Burst{{From: 5, To: 5}} },
+		"one before":   func(s *Scenario) { s.Traffic.Bursts = []Burst{{0, 60, 900}, {30, 90, 900}} },
+		"there twice":  func(s *Scenario) { s.Network.SiteList = []int{1, 1} },
+		"hosts":        func(s *Scenario) { s.Hosts = -1 },
+		"or later":     func(s *Scenario) { s.From = published.Add(-time.Hour) },
+		"0 to 1":       func(s *Scenario) { s.Traffic.IPv6 = 25 },
 	} {
 		s := good()
 		spoil(s)
@@ -192,6 +204,9 @@ func TestMistakesInAScenario(t *testing.T) {
 			t.Errorf("%q: %v", want, err)
 		}
 	}
+}
+
+func TestMistakesInAFlow(t *testing.T) {
 	for want, f := range map[string]Spec{
 		"no end":        {From: "S01 users", To: "internet 1", Bytes: 100, Packets: 1},
 		"no site":       {From: "S77 users 1", To: "internet 1", Bytes: 100, Packets: 1},
@@ -201,8 +216,17 @@ func TestMistakesInAScenario(t *testing.T) {
 		"past the end":  {From: "S01 users 1", To: "internet 1", Start: 599, Length: 9, Bytes: 1000, Packets: 10},
 		"family must":   {From: "S01 users 1", To: "internet 1", Family: 5, Bytes: 100, Packets: 1},
 		"20 to 9000 by": {From: "S01 users 1", To: "internet 1", Bytes: 10, Packets: 1},
+		"below 0":       {From: "S01 users 1", To: "internet 1", Start: -60, Length: 5, Bytes: 1000, Packets: 10},
+		"the end of":    {From: "S01 users 1", To: "internet 1", Count: 3_000_000_000, Bytes: 100, Packets: 1}, // before it makes any
+		"inside the ne": {From: "internet 1", To: "partner 1", Bytes: 100, Packets: 1},
+		"line of its o": {From: "internet 1", To: "S01 users 1", Via: []string{"line"}, Bytes: 100, Packets: 1},
+		"second router": {From: "S03 users 1", To: "internet 1", Via: []string{"second"}, Bytes: 100, Packets: 1},
+		"with a tunnel": {From: "S01 users 1", To: "DC1 servers 1", Via: []string{"backup"}, Bytes: 100, Packets: 1},
+		"data center":   {From: "S01 users 1", To: "internet 1", Via: []string{"published"}, Bytes: 100, Packets: 1},
+		"2 packets":     {From: "S01 users 1", To: "DC1 servers 1", Split: true, Bytes: 100, Packets: 1},
+		"not answer":    {From: "S01 users 1", To: "multicast 1", Bytes: 100, Packets: 1, ReplyBytes: 100, ReplyPackets: 1},
 	} {
-		s := good()
+		s := load(t, "case-lost")
 		s.Flows = []Spec{f}
 		r := &Run{Scenario: s}
 		err := r.Prepare()

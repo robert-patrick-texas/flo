@@ -112,9 +112,12 @@ func TestSendAndCapture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sent, copied := uint64(0), uint64(0)
+	sent, copied, records := uint64(0), uint64(0), uint64(0)
 	for _, x := range want.Sent {
-		sent, copied = sent+x.Packets, copied+x.Copied
+		sent, copied, records = sent+x.Packets, copied+x.Copied, records+x.Amount.Flows
+	}
+	if r.Records != records {
+		t.Errorf("the run counts %d records, and the truth has %d without the copies", r.Records, records)
 	}
 	if uint64(received) != sent+copied || copied == 0 || len(senders) != len(r.Network.Routers) {
 		t.Errorf("%d packets from %d addresses, and the truth has %d and %d twice from %d routers", received, len(senders), sent, copied, len(r.Network.Routers))

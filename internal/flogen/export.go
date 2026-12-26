@@ -11,7 +11,8 @@ type Packet struct {
 	Router  *Router
 	Seconds int64 // when it leaves, Unix time by a right clock
 	Data    []byte
-	Records int // flow records in it
+	Records int  // flow records in it
+	Copy    bool // it comes one more time
 }
 
 // exporter is the part of a router that sends its flows.
@@ -28,7 +29,7 @@ type exporter struct {
 	vendor   bool
 	rng      *rand.Rand
 	give     func(Packet) error
-	minutes  map[int64]*[2]uint64 // records sent and dropped, for the coverage. nil: nothing is dropped
+	minutes  map[int64]*[2]uint64 // records sent and dropped, for the coverage. nil: the router has no fault "drop"
 }
 
 // stream is one observation domain with a sequence of its own.
@@ -39,7 +40,7 @@ type stream struct {
 	amount, counted  [2]model.Amount // of these records
 	flowPackets      int
 	sent             model.SentBy
-	held             []Packet // late, with the number of packets that must go first
+	held             *Packet // late, with the number of packets that must go first
 	heldFor          int
 }
 
@@ -50,8 +51,8 @@ func newExporter(r *Router, s *Scenario, give func(Packet) error) *exporter {
 	x.boot = (x.from - 3600 - 97*int64(r.ID%100)) * 1000
 	domains := 1
 	for _, set := range s.Routers {
-		if set.Name == r.Name && set.Domains > 1 {
-			domains = min(set.Domains, 16)
+		if set.Name == r.Name && set.Domains > 0 {
+			domains = set.Domains
 		}
 	}
 	for d := range domains {
@@ -69,7 +70,7 @@ func newExporter(r *Router, s *Scenario, give func(Packet) error) *exporter {
 			x.behind = f.Value
 		case "vendor-fields":
 			x.vendor = true
-		case "drop", "silent":
+		case "drop":
 			x.minutes = map[int64]*[2]uint64{}
 		}
 	}
@@ -118,7 +119,7 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 		r.out = h.Out.index + x.renumber
 	}
 	for _, f := range x.faults {
-		if counted && takes(f.Kind) {
+		if counted && takes(f.Kind) && f.at(sec-x.from) {
 			s.lack(a)
 			counted = false
 		}
@@ -162,8 +163,9 @@ func (x *exporter) flush(sec int64, s *stream, f int) error {
 	s.flowPackets++
 	p.Records = n
 	drop := x.fault("drop", sec)
-	lost := x.fault("silent", sec) != nil || (drop != nil && s.flowPackets%drop.Every == 0)
-	if x.minutes != nil {
+	silent := x.fault("silent", sec) != nil
+	lost := silent || (drop != nil && s.flowPackets%drop.Every == 0)
+	if x.minutes != nil && !silent {
 		m := x.minutes[sec/60]
 		if m == nil {
 			m = new([2]uint64)
@@ -177,38 +179,44 @@ func (x *exporter) flush(sec int64, s *stream, f int) error {
 		return nil
 	}
 	s.sent.Amount.Add(amount)
-	if late := x.fault("late", sec); late != nil && s.flowPackets%late.Every == 0 && len(s.held) == 0 {
-		s.held, s.heldFor = append(s.held, p), 2
+	if late := x.fault("late", sec); late != nil && s.flowPackets%late.Every == 0 && s.held == nil {
+		s.held, s.heldFor = &p, 2
 		return nil
 	}
 	if c := x.fault("copy", sec); c != nil && s.flowPackets%c.Every == 0 {
 		s.sent.Copied++
-		if err := x.give(p); err != nil {
+		again := p
+		again.Copy = true
+		if err := x.give(again); err != nil {
 			return err
 		}
 	}
-	if err := x.send(s, p); err != nil {
+	return x.send(sec, s, p)
+}
+
+// longestDelay is how many seconds a late packet waits for a second one to overtake it. The first always does.
+const longestDelay = 5
+
+func (x *exporter) send(sec int64, s *stream, p Packet) error {
+	s.sent.Packets++
+	if err := x.give(p); err != nil || s.held == nil {
 		return err
 	}
-	if s.heldFor--; s.heldFor == 0 {
-		return x.release(s)
+	if s.heldFor--; s.heldFor == 0 || sec-s.held.Seconds >= longestDelay {
+		return x.release(sec, s)
 	}
 	return nil
 }
 
-func (x *exporter) send(s *stream, p Packet) error {
+// release sends the late packet. Its header has the time when the router made it.
+func (x *exporter) release(sec int64, s *stream) error {
+	if s.held == nil {
+		return nil
+	}
+	p := *s.held
+	s.held, p.Seconds = nil, sec
 	s.sent.Packets++
 	return x.give(p)
-}
-
-func (x *exporter) release(s *stream) error {
-	for _, p := range s.held {
-		if err := x.send(s, p); err != nil {
-			return err
-		}
-	}
-	s.held, s.heldFor = nil, 0
-	return nil
 }
 
 // packet fills the header and moves the sequence on: NetFlow v9 counts packets, and IPFIX the data records in them.
@@ -235,12 +243,12 @@ func (x *exporter) templates(sec int64, tables bool) error {
 				s.sent.Dropped += 2
 				continue
 			}
-			if err := x.send(s, p); err != nil {
+			if err := x.send(sec, s, p); err != nil {
 				return err
 			}
 			p = q
 		}
-		if err := x.send(s, p); err != nil {
+		if err := x.send(sec, s, p); err != nil {
 			return err
 		}
 	}
@@ -258,16 +266,22 @@ func (x *exporter) restart(sec int64, renumber bool) {
 	}
 }
 
-// share is the part of the router's records that arrived between two times, as a mean over the minutes.
-func (x *exporter) share(from, to int64) float64 {
-	sum, n := 0.0, 0
-	for m := from / 60; m*60 < to; m++ {
-		n++
-		if c := x.minutes[m]; c == nil {
-			sum++
-		} else {
-			sum += float64(c[0]) / float64(max(1, c[0]+c[1]))
+// covers is the part of what the router counts in one second that reaches the total.
+func (x *exporter) covers(sec int64) float64 {
+	share := 1.0
+	for i := range x.faults {
+		f := &x.faults[i]
+		switch {
+		case !f.at(sec - x.from):
+		case f.Kind == "silent", takes(f.Kind):
+			return 0
+		case f.Kind == "sampled":
+			share /= float64(f.Value)
+		case f.Kind == "drop":
+			if c := x.minutes[sec/60]; c != nil {
+				share *= float64(c[0]) / float64(c[0]+c[1])
+			}
 		}
 	}
-	return sum / float64(max(1, n))
+	return share
 }

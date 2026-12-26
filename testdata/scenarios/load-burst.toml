@@ -1,4 +1,4 @@
-about = "100,000 records a second, and 250,000 for 15 minutes. Send it with --now"
+about = "100,000 records a second, and 250,000 for 16 minutes. Send it with --now"
 seed = 1
 from = 2026-12-14T10:00:00Z
 minutes = 30
@@ -14,6 +14,6 @@ records_per_second = 100000
 ipv6 = 0.25
 
 [[traffic.burst]]
-from = 300
+from = 240
 to = 1200
 records_per_second = 250000

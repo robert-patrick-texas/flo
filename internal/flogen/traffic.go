@@ -10,15 +10,22 @@ type maker struct {
 	n       *Network
 	t       Traffic
 	rng     *rand.Rand
-	last    int64 // end of the scenario in ms
-	from    int64 // its start in s
-	owed    float64
+	last    int64 // the last ms in which a conversation can end
+	layers  []*layer
 	weights int
 	people  []*Site // the field sites. Large ones stand there more often
 }
 
+// layer is steady traffic from one second to another. It flows from its start on: see underway.
+type layer struct {
+	from, to int64
+	rate     float64 // records a second
+	owed     float64
+	open     []*Talk // the conversations that began before from
+}
+
 func newMaker(n *Network, s *Scenario) *maker {
-	m := &maker{n: n, t: s.Traffic, rng: rand.New(rand.NewPCG(s.Seed, 0xf10)), last: lastEnd(s), from: s.From.Unix()}
+	m := &maker{n: n, t: s.Traffic, rng: rand.New(rand.NewPCG(s.Seed, 0xf10)), last: lastEnd(s) - answerDelay}
 	for i := range apps {
 		m.weights += apps[i].weight
 	}
@@ -28,40 +35,105 @@ func newMaker(n *Network, s *Scenario) *maker {
 			m.people = append(m.people, f, f, f)
 		}
 	}
+	from, usual := s.From.Unix(), float64(m.t.RecordsPerSecond)
+	if usual > 0 {
+		m.layers = append(m.layers, &layer{from: from, to: s.to().Unix(), rate: usual})
+	}
+	for _, b := range m.t.Bursts {
+		m.layers = append(m.layers, &layer{from: from + b.From, to: from + b.To, rate: float64(b.RecordsPerSecond) - usual})
+	}
+	if len(m.layers) > 0 {
+		each := m.recordsEach()
+		for _, l := range m.layers {
+			m.underway(l, l.rate*m.hour(l.from)/each)
+		}
+	}
 	return m
 }
 
 // lastEnd is when the last packet of a flow passes: before the end, although later routers see it later.
 func lastEnd(s *Scenario) int64 { return s.to().UnixMilli() - 1000 }
 
-// rate is how many records the conversations of this second bring.
-func (m *maker) rate(sec int64) float64 {
-	r := float64(m.t.RecordsPerSecond)
-	for _, b := range m.t.Bursts {
-		if at := sec - m.from; at >= b.From && at < b.To {
-			r = float64(b.RecordsPerSecond)
+// hour is the part of the usual rate at a time of the day: quiet at 3 at night and busy at 3 in the afternoon, UTC.
+func (m *maker) hour(sec int64) float64 {
+	if !m.t.Day {
+		return 1
+	}
+	return 1 - 0.8*math.Cos((float64(sec%86400)/3600-3)/24*2*math.Pi)
+}
+
+// recordsEach is how many records a conversation brings, as a mean over some of them.
+func (m *maker) recordsEach() float64 {
+	const some = 4000
+	n := 0
+	for range some {
+		n += records(m.n.legs(m.talk(), math.MaxInt64))
+	}
+	return float64(n) / some
+}
+
+func records(legs []*Leg) (n int) {
+	for _, l := range legs {
+		n += l.records()
+	}
+	return n
+}
+
+// underway makes the conversations that are open when a layer begins, at so many new ones a second. Without them the
+// records would come up to the rate over many minutes, because a long conversation brings most of its records late.
+func (m *maker) underway(l *layer, begins float64) {
+	const draws = 300 // so many seconds of conversations stand for all that began before: a longer one is open more often
+	from := l.from * 1000
+	for range int(begins * draws) {
+		t := m.talk()
+		for n := float64(t.Length) / 1000 / draws; n > m.rng.Float64(); n-- {
+			c := *t
+			c.Start = from - m.rng.Int64N(t.Length)
+			// Its router would end the next record here. Cut there, the records keep coming evenly, and not all at one time.
+			next := from + (nominalActive-(from-c.Start)%nominalActive)%nominalActive
+			first := c.cut(from, next)
+			c.ClientPort = firstClientPort + (c.ClientPort-firstClientPort+1)%clientPorts
+			for _, part := range []*Talk{first, c.cut(next, c.Start+c.Length)} {
+				if part != nil {
+					l.open = append(l.open, part)
+				}
+			}
 		}
 	}
-	if m.t.Day { // quiet at 3 at night and busy at 3 in the afternoon, UTC
-		hour := float64(sec%86400) / 3600
-		r *= 1 - 0.8*math.Cos((hour-3)/24*2*math.Pi)
-	}
-	return r
 }
 
 // second gives the conversations that begin in one second.
 func (m *maker) second(sec int64, give func(*Leg)) {
-	if m.t.RecordsPerSecond == 0 && len(m.t.Bursts) == 0 {
-		return
-	}
-	for m.owed += m.rate(sec); m.owed > 0; {
-		t := m.talk()
-		t.Start = min(sec*1000+m.rng.Int64N(1000), m.last)
-		for _, l := range m.n.legs(t, m.last) {
-			m.owed -= float64(l.records())
-			give(l)
+	for _, l := range m.layers {
+		if sec < l.from || sec >= l.to {
+			continue
+		}
+		for _, t := range l.open {
+			m.begin(t, give)
+		}
+		l.open = nil
+		for l.owed += l.rate * m.hour(sec); l.owed > 0; {
+			t := m.talk()
+			t.Start = sec*1000 + m.rng.Int64N(1000)
+			l.owed -= float64(m.begin(t, give))
 		}
 	}
+}
+
+// begin gives the two directions of a conversation, up to the end of the scenario. It returns the records of the whole one.
+func (m *maker) begin(t *Talk, give func(*Leg)) int {
+	legs := m.n.legs(t, math.MaxInt64)
+	n := records(legs)
+	if t.Start+t.Length > m.last {
+		if t = t.cut(t.Start, m.last); t == nil {
+			return n
+		}
+		legs = m.n.legs(t, math.MaxInt64)
+	}
+	for _, l := range legs {
+		give(l)
+	}
+	return n
 }
 
 func (m *maker) app() *app {
@@ -104,10 +176,12 @@ func (m *maker) talk() *Talk {
 	case kind < 97: // the Internet to a site with a line of its own, or to a published server
 		t := m.make([]string{"web"}, m.some(m.outside(f)), nil)
 		t.Port = 443
-		if s := one(m, n.Fields); s.zones["public"] != nil {
-			t.Server = m.some(s.zones["servers"][f])
-			t.There.Direct, t.There.Public, t.Back.Direct = true, n.end(s.zones["public"][f], 0), true
-			return t
+		if len(n.Fields) > 0 {
+			if s := one(m, n.Fields); s.zones["public"] != nil {
+				t.Server = m.some(s.zones["servers"][f])
+				t.There.Direct, t.Back.Direct = true, true
+				return t
+			}
 		}
 		public, server := n.published(g, f, m.rng.IntN(publishedServers))
 		t.Server = server

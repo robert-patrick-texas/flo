@@ -3,6 +3,7 @@ package flogen
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -21,7 +22,7 @@ type Run struct {
 	// OnFlow takes what flo must store for each record, by the plan of the network: no fault is in it. Nil: not wanted.
 	OnFlow func(*model.Flow) error
 
-	Records uint64 // flow records sent so far, without the ones dropped on purpose
+	Records uint64 // flow records sent so far, each one once and without the ones dropped on purpose
 	book    *truth.Book
 	due     map[int64][]pending // by the second in which they are sent
 	last    int64               // the last second with something due
@@ -54,7 +55,9 @@ func (r *Run) Play(ctx context.Context) (*model.Truth, error) {
 	from, to := s.From.Unix(), s.to().Unix()
 	r.book, r.due, r.last = truth.NewBook(s.Name, s.Seed, s.From, s.to()), map[int64][]pending{}, to+tail
 	give := func(p Packet) error {
-		r.Records += uint64(p.Records)
+		if !p.Copy {
+			r.Records += uint64(p.Records)
+		}
 		if r.OnPacket == nil {
 			return nil
 		}
@@ -83,16 +86,13 @@ func (r *Run) Play(ctx context.Context) (*model.Truth, error) {
 
 // named takes the flows that the scenario file names.
 func (r *Run) named(from int64) error {
+	last := lastEnd(r.Scenario)
 	for i := range r.Scenario.Flows {
-		talks, err := r.Network.talks(&r.Scenario.Flows[i], from*1000)
+		talks, err := r.Network.talks(&r.Scenario.Flows[i], from*1000, last)
 		if err != nil {
 			return fmt.Errorf("flow %d: %w", i+1, err)
 		}
-		last := lastEnd(r.Scenario)
 		for _, t := range talks {
-			if t.Start+t.Length > last {
-				return fmt.Errorf("flow %d goes on past the end of the scenario", i+1)
-			}
 			for _, l := range r.Network.legs(t, last) {
 				r.leg(l)
 			}
@@ -221,7 +221,7 @@ func (r *Run) finish() (*model.Truth, error) {
 	t := r.book.Truth(r.Scenario.Hosts)
 	for _, x := range r.Network.Routers {
 		for _, s := range x.exp.streams {
-			if err := x.exp.release(s); err != nil {
+			if err := x.exp.release(r.last, s); err != nil {
 				return nil, err
 			}
 		}
@@ -241,11 +241,11 @@ func (r *Run) finish() (*model.Truth, error) {
 }
 
 // lastWord sends one more packet, 4 minutes later and with a template only, so that a collector whose clock follows the
-// traffic closes the last minutes. It comes from a router that flo knows and whose clock is right.
+// traffic closes the last minutes. It comes from a router without a fault, when there is one.
 func (r *Run) lastWord() error {
 	from := r.Network.Routers[0]
 	for _, x := range r.Network.Routers {
-		if has(r.Scenario.Faults, "unregistered", x.Name) == nil && has(r.Scenario.Faults, "clock", x.Name) == nil {
+		if !slices.ContainsFunc(r.Scenario.Faults, func(f Fault) bool { return f.Router == x.Name }) {
 			from = x
 			break
 		}

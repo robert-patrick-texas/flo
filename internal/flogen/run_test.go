@@ -92,11 +92,12 @@ var flows = map[string]struct {
 func TestTheTwentyFlows(t *testing.T) {
 	for name, f := range flows {
 		_, want, c, _ := play(t, load(t, name))
-		for k := range f.marks {
-			f.marks[k] *= 2 // the two families
+		marks := map[string]int{}
+		for k, n := range f.marks {
+			marks[k] = 2 * n // the two families
 		}
-		if !maps.Equal(c.marks, f.marks) {
-			t.Errorf("%s: the marks are %v, and contract/flows.md says %v", name, c.marks, f.marks)
+		if !maps.Equal(c.marks, marks) {
+			t.Errorf("%s: the marks are %v, and contract/flows.md says %v", name, c.marks, marks)
 		}
 		rows := map[string]model.Amount{}
 		if f.row != "" {

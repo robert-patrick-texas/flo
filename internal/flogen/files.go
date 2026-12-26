@@ -40,6 +40,9 @@ func (n *Network) publish(loopback bool, from time.Time, faults []Fault) {
 			n.Settings.Interfaces = append(n.Settings.Interfaces, f.Interface)
 		}
 	}
+	n.Settings.Circuits = slices.DeleteFunc(n.Settings.Circuits, func(c model.Circuit) bool { // of a router that flo does not know
+		return !slices.ContainsFunc(n.Settings.Interfaces, func(f model.Interface) bool { return f.ID == c.Interface })
+	})
 }
 
 // renumbered is what a restart adds to each interface index, when the scenario says so.
@@ -88,9 +91,8 @@ func (n *Network) tables() map[string][][]string {
 		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, amount(f.Speed), role, f.Class.String(), join(f.Addresses))
 	}
 	for _, c := range s.Circuits {
-		if f, ok := port[c.Interface]; ok {
-			add("circuits", c.Name, router[f.Router], f.Name, amount(c.RateIn), amount(c.RateOut), c.Carrier, yes(c.Backup), yes(c.Internet))
-		}
+		f := port[c.Interface]
+		add("circuits", c.Name, router[f.Router], f.Name, amount(c.RateIn), amount(c.RateOut), c.Carrier, yes(c.Backup), yes(c.Internet))
 	}
 	org, label := map[uint32]string{0: "none"}, map[uint32]string{}
 	for _, o := range s.Organizations {
@@ -117,7 +119,10 @@ func (n *Network) tables() map[string][][]string {
 	for _, z := range slices.Concat(n.outside, n.providers, n.threat[:], n.watched[:]) {
 		add("as-data", z.prefix.String(), strconv.Itoa(int(z.AS)), fmt.Sprintf("Example network %d", z.AS))
 	}
-	for _, g := range n.Centers[:n.gateways] {
+	for i, g := range n.Centers[:n.gateways] {
+		if i > 0 && g.zones["published"] == n.Centers[0].zones["published"] {
+			continue // this gateway shares the servers of the first one
+		}
 		for i := range 2 * publishedServers {
 			public, server := n.published(g, i%2, i/2)
 			add("published-servers", fmt.Sprintf("Published server %d", i/2+1), "tcp", public.Address.String(), "443", server.Address.String(), "443", server.Site)

@@ -2,6 +2,7 @@ package flogen
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -21,23 +22,14 @@ type Spec struct {
 	ReplyBytes   uint64 `toml:"reply_bytes"`
 	ReplyPackets uint64 `toml:"reply_packets"`
 
-	Via      []string `toml:"via"` // words of viaWords
+	Via      []string `toml:"via"` // words of ways
 	ReplyVia []string `toml:"reply_via"`
 	Split    bool     `toml:"split"`
 }
 
-var viaWords = map[string]func(*Via){
-	"second":    func(v *Via) { v.Second = true },
-	"over-lan":  func(v *Via) { v.OverIt = true },
-	"backup":    func(v *Via) { v.Backup = true },
-	"inet2":     func(v *Via) { v.Inet2 = true },
-	"across":    func(v *Via) { v.Across = true },
-	"line":      func(v *Via) { v.Direct = true },
-	"published": nil, // the server is asked for by its public address
-}
-
-// talks makes the conversations of a spec, in IPv4 and in IPv6 when it names no family.
-func (n *Network) talks(s *Spec, from int64) ([]*Talk, error) {
+// talks makes the conversations of a spec, in IPv4 and in IPv6 when it names no family. from and last are the times of the
+// scenario in ms.
+func (n *Network) talks(s *Spec, from, last int64) ([]*Talk, error) {
 	families := []int{0, 1}
 	switch s.Family {
 	case 0:
@@ -55,8 +47,17 @@ func (n *Network) talks(s *Spec, from int64) ([]*Talk, error) {
 	if !possible(up) || !possible(down) || up.Packets+down.Packets == 0 {
 		return nil, fmt.Errorf("a flow from %q needs a packet for each second, and 20 to 9000 bytes for each packet", s.From)
 	}
+	count := max(1, s.Count)
+	switch {
+	case !(s.Start >= 0 && s.Length >= 0) || s.Count < 0:
+		return nil, fmt.Errorf("start, length and count cannot be below 0")
+	case s.Start+s.Length+float64(count-1) > float64(last-from)/1000: // before any is made: so this limits count too
+		return nil, fmt.Errorf("it goes on past the end of the scenario")
+	case s.Split && s.Packets < 2:
+		return nil, fmt.Errorf("split needs 2 packets or more")
+	}
 	var out []*Talk
-	for i := range max(1, s.Count) {
+	for i := range count {
 		for _, f := range families {
 			t, err := n.talk(s, f, i)
 			if err != nil {
@@ -78,6 +79,9 @@ func (n *Network) talk(s *Spec, family, i int) (*Talk, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := n.possible(client, server, s); err != nil {
+		return nil, fmt.Errorf("from %q to %q: %w", s.From, s.To, err)
+	}
 	word := s.App
 	if word == "" {
 		word = "web"
@@ -89,29 +93,23 @@ func (n *Network) talk(s *Spec, family, i int) (*Talk, error) {
 	t := a.talk(client, server, a.ports[0], uint16(firstClientPort+i%clientPorts), n.extras)
 	t.Length, t.Up, t.Down = int64(s.Length*1000), volume{s.Bytes, s.Packets}, volume{s.ReplyBytes, s.ReplyPackets}
 	t.Split = s.Split
-	for _, v := range []struct {
-		words []string
-		via   *Via
-	}{{s.Via, &t.There}, {s.ReplyVia, &t.Back}} {
-		v.via.NAT = i
-		for _, w := range v.words {
-			set, ok := viaWords[w]
-			switch {
-			case !ok:
-				return nil, fmt.Errorf("there is no way %q", w)
-			case set != nil:
-				set(v.via)
-			default:
-				v.via.Public, v.via.Server = n.published(n.sites[server.Site].home, family, i)
-				t.Server = v.via.Server
-			}
+	t.There.NAT, t.Back.NAT = i, i
+	for _, w := range s.Via {
+		if err := t.There.take(w, client, server); err != nil {
+			return nil, err
 		}
 	}
-	if t.There.Direct && client.at == nil && server.at != nil && server.at.zones["public"] != nil {
-		t.There.Public = n.end(server.at.zones["public"][family], 0)
+	for _, w := range s.ReplyVia {
+		if err := t.Back.take(w, server, client); err != nil {
+			return nil, err
+		}
 	}
-	if client.at != nil && t.There.Public != nil {
-		t.Back.Public = nil // the server answers a client inside directly
+	if slices.Contains(s.Via, publishedWord) {
+		t.There.Public, t.There.Server = n.published(server.at.home, family, i)
+		t.Server = t.There.Server
+		if client.at == nil { // the firewall translates the answer too. A client inside gets it directly
+			t.Back.Public = t.There.Public
+		}
 	}
 	return t, nil
 }
@@ -133,13 +131,15 @@ func (n *Network) find(text string, family, plus int) (*End, error) {
 		if err != nil {
 			return nil, err
 		}
-		if z := s.zones[w[1]]; z != nil && z[family].hosts > 0 {
+		if z := s.zones[w[1]]; z != nil && z[family].hosts > 0 && !s.translated(w[1]) {
 			return n.end(z[family], i), nil
 		}
 		return nil, bad
 	}
 	one := map[string]*[2]*Zone{"partner": &n.partner, "threat": &n.threat, "watched": &n.watched, "unknown": &n.unknown, "multicast": &n.multicast}
 	switch z := one[w[0]]; {
+	case w[0] == "unknown" && len(n.Fields) == 0:
+		return nil, fmt.Errorf("%q needs a field site: these people sit in the first one", text)
 	case z != nil:
 		return n.end(z[family], i), nil
 	case w[0] == "internet":
