@@ -197,7 +197,7 @@ func (b *builder) orient() (near, tie, keep string) {
 		fitS, fitD = append(fitS, "("+s+") > 0"), append(fitD, "("+d+") > 0")
 	}
 	for _, t := range b.q.terms {
-		if t.not || (t.end != "near" && t.end != "far") {
+		if t.not || t.narrows || (t.end != "near" && t.end != "far") {
 			continue
 		}
 		one, other := "src", "dst"
@@ -252,7 +252,8 @@ func (q *question) anchors() []term {
 	return out
 }
 
-// conditions are those of all terms, but for near. and far., which orient has.
+// conditions are those of all terms, but for near. and far., which orient has. A group without an end stands here: the near end
+// is chosen without it, so a row of a ranking by group and the page of that group are the same traffic.
 func (b *builder) conditions() []string {
 	var out []string
 	for _, t := range b.q.terms {
@@ -265,7 +266,7 @@ func (b *builder) conditions() []string {
 			c = or("("+b.end(t, "src")+")", "("+b.end(t, "dst")+")")
 		case t.end == "src" || t.end == "dst":
 			c = b.end(t, t.end)
-		case !t.not:
+		case !t.not && !t.narrows:
 			continue
 		case t.end == "near":
 			c = "if(c_o, " + b.end(t, "src") + ", " + b.end(t, "dst") + ")"

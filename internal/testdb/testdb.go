@@ -26,6 +26,9 @@ import (
 // prefix begins the name of every test database. Nothing without it is ever dropped.
 const prefix = "flo_test_"
 
+// longest is how long making or removing a database may take. Each has a time of its own: a test may take minutes between.
+const longest = 60 * time.Second
+
 func name() string { return prefix + strings.ToLower(rand.Text()[:12]) }
 
 func need(t testing.TB) context.Context {
@@ -33,7 +36,7 @@ func need(t testing.TB) context.Context {
 	if os.Getenv("FLO_TEST_DB") == "" {
 		t.Skip("needs a database: run make test-db")
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), longest)
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -66,7 +69,18 @@ func EmptyPostgres(t testing.TB) *pgxpool.Pool {
 	}
 	t.Cleanup(func() {
 		pool.Close()
-		if _, err := admin.Exec(ctx, "DROP DATABASE "+prefix+strings.TrimPrefix(db, prefix)+" WITH (FORCE)"); err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), longest)
+		defer cancel()
+		// The server may be cleaning up in it (autovacuum), and a plain role cannot stop that. It ends by itself.
+		drop := func() error {
+			_, err := admin.Exec(ctx, "DROP DATABASE "+prefix+strings.TrimPrefix(db, prefix)+" WITH (FORCE)")
+			return err
+		}
+		err := drop()
+		for end := time.Now().Add(20 * time.Second); err != nil && time.Now().Before(end); err = drop() {
+			time.Sleep(50 * time.Millisecond)
+		}
+		if err != nil {
 			t.Errorf("the test database %s stays: %v", db, err)
 		}
 		_ = admin.Close(ctx) // the test is over
@@ -103,6 +117,8 @@ func EmptyClickHouse(t testing.TB) *chpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), longest)
+		defer cancel()
 		if err := chdb.Exec(ctx, pool, "DROP DATABASE "+prefix+strings.TrimPrefix(db, prefix)+" SYNC"); err != nil {
 			t.Errorf("the test database %s stays: %v", db, err)
 		}

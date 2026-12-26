@@ -17,6 +17,7 @@ import (
 type term struct {
 	field    string
 	end      string // "", near, far, src or dst
+	narrows  bool   // group without an end: it is about the far end, and never decides which end that is
 	not      bool
 	ids      []uint32       // for a field with numbers, and for words as their number
 	words    []string       // router_app
@@ -39,7 +40,7 @@ func (q *Querier) resolve(ctx context.Context, ix *index, v model.Viewer, in []m
 		end, f, _ := model.FindField(t.Field)
 		r := term{field: f.Name, end: end, not: t.Op == apitypes.TermOpNot, rank: nearRank[f.Name]}
 		if f.Name == "group" && end == "" {
-			r.end = "far"
+			r.end, r.narrows = "far", true
 		}
 		if err := q.values(ctx, ix, v, &r, t); err != nil {
 			return nil, err

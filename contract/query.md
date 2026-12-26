@@ -30,12 +30,15 @@ source is near. **In** means that the destination is near.
 | Names `near.` or `far.` | As it says |
 | Nothing | The end with the higher rank: field site, then data center or gateway, then an enterprise address with no known site, then outside, then none (multicast) |
 
-- **Both ends match, or both have the same rank:** the flow shows once, as **out** of its sender.
+- **Both ends match a term without an end, or both have the same rank:** the flow shows once, as **out** of its sender. Where
+  `near.` and `far.` fit both ways, the end with the higher rank is near, and the source when the ranks are equal.
 - So with nothing selected, every counted flow has a direction, and in and out add up to the true total.
 - **A row of a ranking can be lower than the page of the same thing.** Traffic from S01 to S02 stands in the row of S01 only.
   Select S02, and it is there too, as in.
 - The other kinds of terms then only narrow: a label beside a site keeps the flows with that label at either end.
-- **`group` alone describes the far end,** in a term and in `group_by`. `near.group` is there for "group to group".
+- **`group` alone describes the far end,** in a term and in `group_by`. It never chooses which end that is: traffic from S01 to
+  the Internet is not in the group of the enterprise. So a row of a ranking by group and the page of that group are the same
+  traffic. `near.group` is there for "group to group".
 - **For `view: interface`,** in is what arrives on the chosen interfaces, and out is what leaves by them. A
   router stands for its interfaces with the roles `wan` and `firewall`; without any, for those with `outside`; then
   `router`. So traffic between two routers of one site is not counted twice, and a line to the Internet at the site is there.
