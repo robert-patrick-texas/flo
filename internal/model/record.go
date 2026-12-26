@@ -1,0 +1,85 @@
+package model
+
+import "net/netip"
+
+// Record is one flow record in one form, whatever the router's format. The decoder fills it in and
+// nobody changes it later. Router is the number of the registered router that sent it.
+type Record struct {
+	Router uint32
+	Domain uint32 // observation domain, or source ID in NetFlow v9
+
+	Start, End int64 // as the router sent them, in ms
+	Exported   int64 // when the router sent the packet
+	Received   int64 // when it arrived here: the kernel's time, not the time it was read
+	ClockShift int64 // ms to add to Start and End. 0 when the router's clock is good; see ShiftFor
+
+	Src, Dst         netip.Addr // IPv4 stays IPv4 (Unmap): the store maps it to ::ffff:0:0/96
+	SrcPort, DstPort uint16     // for ICMP, DstPort holds type*256 + code
+	Protocol         uint8
+	TCPFlags         uint16
+	DSCP             uint8
+	VRF              uint32     // 0: the router sent none
+	NextHop          netip.Addr // invalid: the router sent none
+
+	Bytes, Packets uint64
+	InIf, OutIf    uint32 // interface index as sent. 0: the router itself, or dropped
+
+	SrcAS, DstAS uint32 // as the router sent them. 0: none
+	App          string // the application that the router named, or ""
+}
+
+// Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse
+// table flow have the same names in the same order (contract/clickhouse).
+type Flow struct {
+	Record
+	SrcFacts, DstFacts Facts
+
+	InRole    Role
+	Mark      Mark
+	Category  uint16
+	Rule      uint32 // the rule that chose the category; its row says which evidence it used
+	Initiator Initiator
+	Tags      []uint32 // sorted, without doubles
+	Settings  uint32   // version of the settings used
+}
+
+// Facts are what flo knows of one address on arrival.
+type Facts struct {
+	Range uint32
+	Site  uint32
+	Scope Scope
+	Class Class
+	AS    uint32 // 0: not known, or an enterprise address. AS 0 is reserved for this
+}
+
+// maxSpan is the longest time that the amounts of one record are spread over.
+const maxSpan = 3_600_000
+
+// Span gives the time that a record covers in every summary and page, in ms: its own times, moved by
+// the clock shift. A record longer than one hour covers its last hour. The column "time" of the table
+// flow is from, in seconds, and the ALIAS columns from_ms and to_ms repeat this rule in SQL. A test
+// compares the two.
+func (r *Record) Span() (from, to int64) {
+	to = max(r.End, r.Start) + r.ClockShift
+	return max(r.Start+r.ClockShift, to-maxSpan), to
+}
+
+// Limits for a router's clock and for the times in a record, in ms.
+const (
+	clockTolerance = 60_000     // a smaller difference is not corrected
+	oldest         = 86_400_000 // a record that ended longer before its arrival has a wrong time
+)
+
+// ShiftFor gives the clock shift of a record. clock is how far the router's clock is behind the
+// collector's, in ms, as the collector measured it. When the times are of no use even so, the shift
+// puts the end of the record at its arrival, and bad is true: the router's page then reports it.
+func (r *Record) ShiftFor(clock int64) (shift int64, bad bool) {
+	if clock > clockTolerance || clock < -clockTolerance {
+		shift = clock
+	}
+	end := max(r.End, r.Start) + shift
+	if end > r.Received+clockTolerance || end < r.Received-oldest {
+		return r.Received - max(r.End, r.Start), true
+	}
+	return shift, false
+}

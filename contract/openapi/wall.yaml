@@ -1,0 +1,81 @@
+# Wall displays. Its lane builds and may change this part. The charts of a wall come from its
+# dashboard, through POST /query.
+paths:
+  /wall/today:
+    get:
+      operationId: getWallToday
+      summary: The words of Network today
+      tags: [wall]
+      x-role: read-only
+      x-display: true
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/WallToday'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /wall/sites:
+    get:
+      operationId: getWallSites
+      summary: Every site in one picture
+      tags: [wall]
+      x-role: read-only
+      x-display: true
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/WallSites'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    WallToday:
+      type: object
+      description: ''
+      properties:
+        headline: {type: string, description: 30% of traffic is backup}
+        category: {$ref: '#/components/schemas/Ref'}
+        needs_a_look: {type: array, items: {$ref: '#/components/schemas/WallNote'}, maxItems: 3}
+        largest_change: {$ref: '#/components/schemas/WallNote'}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [headline, needs_a_look, info]
+
+    WallNote:
+      type: object
+      description: ''
+      properties:
+        about: {$ref: '#/components/schemas/Ref'}
+        severity: {type: string, enum: [good, warning, critical], description: warning}
+        text: {type: string, description: S14 main is 96% full}
+      required: [about, severity, text]
+
+    WallSites:
+      type: object
+      description: ''
+      properties:
+        headline: {type: string, description: S14 and S61 are full}
+        sites: {type: array, items: {$ref: '#/components/schemas/WallSite'}, maxItems: 1000, description: Worst first}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [headline, sites, info]
+
+    WallSite:
+      type: object
+      description: ''
+      properties:
+        site: {$ref: '#/components/schemas/Site'}
+        load:
+          type: number
+          format: double
+          nullable: true
+          description: 'Busiest circuit against its rate, 0 to 1. null: no circuit is known'
+          example: 0.62
+        direction: {type: string, enum: [in, out], description: in}
+        state: {type: string, enum: [good, warning, critical, no-data], description: good}
+        trend:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 60
+          description: The shape of its day
+          example: [0.2, 0.3, null]
+      required: [site, load, state, trend]

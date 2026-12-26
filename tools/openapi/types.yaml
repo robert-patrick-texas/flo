@@ -1,0 +1,11 @@
+# How oapi-codegen makes internal/apitypes/types.gen.go. Only types: the api lane writes the routes.
+package: apitypes
+output: internal/apitypes/types.gen.go
+generate:
+  models: true
+compatibility:
+  always-prefix-enum-values: true
+output-options:
+  skip-prune: true
+  prefer-skip-optional-pointer: true
+  prefer-skip-optional-pointer-with-omitzero: true

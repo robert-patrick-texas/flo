@@ -1,0 +1,80 @@
+# Insight: Path. Its lane builds and may change this part.
+paths:
+  /path:
+    post:
+      operationId: getPath
+      summary: Which routers carried this traffic?
+      tags: [path]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PathQuery'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/PathAnswer'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    PathQuery:
+      description: A conversation, or two sites.
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            near: {type: string, maxLength: 64, description: 'A host, or site/ID', example: site/114}
+            far: {type: string, maxLength: 64, description: site/101}
+            port: {type: integer, format: int64, minimum: 0, maximum: 65535}
+          required: [near, far]
+
+    PathAnswer:
+      type: object
+      description: ''
+      properties:
+        out: {$ref: '#/components/schemas/PathWay'}
+        in: {$ref: '#/components/schemas/PathWay'}
+        differ: {type: boolean, description: The two ways use different routers, example: true}
+        changes: {type: array, items: {$ref: '#/components/schemas/PathChange'}, maxItems: 50}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [out, in, differ, changes, info]
+
+    PathWay:
+      type: object
+      description: ''
+      properties:
+        hops: {type: array, items: {$ref: '#/components/schemas/Hop'}, maxItems: 20, description: In order}
+        inferred:
+          type: string
+          description: What the order rests on, in words
+          example: From next hops and interface addresses. Two routers sent no next hop.
+      required: [hops, inferred]
+
+    Hop:
+      type: object
+      description: ''
+      properties:
+        router: {$ref: '#/components/schemas/Ref'}
+        site: {$ref: '#/components/schemas/Ref'}
+        in_interface: {$ref: '#/components/schemas/Ref'}
+        out_interface: {$ref: '#/components/schemas/Ref'}
+        bytes: {type: number, format: double, description: '912345678'}
+        share:
+          type: number
+          format: double
+          description: Of the busiest hop, 0 to 1. Parallel ways share the traffic
+          example: 1
+        sure: {type: boolean, description: 'false: its place in the order is a guess', example: true}
+      required: [router, site, in_interface, out_interface, bytes, share, sure]
+
+    PathChange:
+      type: object
+      description: ''
+      properties:
+        at: {type: string, format: date-time, description: '2026-12-26T11:20:00Z'}
+        direction: {type: string, enum: [in, out], description: out}
+        from: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
+        to: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
+      required: [at, direction, from, to]

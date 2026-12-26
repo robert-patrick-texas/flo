@@ -1,0 +1,798 @@
+# The one way to ask about flows. contract/query.md says what near, far, in and out mean, lists the
+# fields, and has the words of the search box. The query lane builds it, and every chart, table and
+# command uses it.
+paths:
+  /query:
+    post:
+      operationId: query
+      summary: Ask about flows
+      tags: [query]
+      x-role: read-only
+      x-display: true
+      x-limits: {seconds: 20, memory: 4 GB, rows_read: from the options query.*, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Query'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Answer'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /flows:
+    post:
+      operationId: listFlows
+      summary: List stored records
+      tags: [query]
+      x-role: read-only
+      x-limits: {seconds: 20, memory: 4 GB, rows_read: from the options query.*, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FlowQuery'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/FlowPage'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /conversations:
+    post:
+      operationId: listConversations
+      summary: List conversations
+      tags: [query]
+      x-role: read-only
+      x-limits: {seconds: 20, memory: 4 GB, rows_read: from the options query.*, running_per_account: 6}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConversationQuery'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/ConversationPage'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /search/parse:
+    post:
+      operationId: parseSearch
+      summary: Turn typed text into terms
+      description: A POST, because the text can hold an address. Each one is logged.
+      tags: [query]
+      x-role: read-only
+      x-display: true
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SearchText'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Parsed'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /search/suggest:
+    post:
+      operationId: suggest
+      summary: Suggest names while someone types
+      description: Not logged.
+      tags: [query]
+      x-role: read-only
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SearchText'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Suggestions'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /explain/address/{address}:
+    get:
+      operationId: explainAddress
+      summary: What is this address?
+      tags: [query]
+      x-role: read-only
+      parameters:
+        - {name: address, in: path, required: true, schema: {type: string, maxLength: 64}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/AddressExplained'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /explain/interface/{id}:
+    get:
+      operationId: explainInterface
+      summary: How does this interface count?
+      tags: [query]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: at, in: query, description: 'Now, unless said otherwise', schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/InterfaceExplained'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /exports:
+    post:
+      operationId: createExport
+      summary: Start an export
+      tags: [query]
+      x-role: read-only
+      x-limits: {rows: 10000000, bytes: 2 GB, running_per_account: 2}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExportRequest'}}}
+      responses:
+        '202': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Export'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /exports/{id}:
+    get:
+      operationId: getExport
+      summary: How far is the export?
+      tags: [query]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Export'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /exports/{id}/file:
+    get:
+      operationId: getExportFile
+      summary: The file of an export
+      description: Only for the person who started it.
+      tags: [query]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/octet-stream: {schema: {type: string}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /shares:
+    post:
+      operationId: createShare
+      summary: Make a short link
+      tags: [query]
+      x-role: read-only
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ShareInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Share'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /shares/{code}:
+    get:
+      operationId: getShare
+      summary: Open a short link
+      tags: [query]
+      x-role: read-only
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Share'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /page-views:
+    post:
+      operationId: countPageView
+      summary: Count an opened page
+      description: Counted by day, without a name.
+      tags: [query]
+      x-role: read-only
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PageView'}}}}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    Query:
+      description: One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix.
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            view:
+              type: string
+              enum: [counted, interface, outside]
+              description: >-
+                counted: totals of the enterprise. interface: what the chosen routers or
+                interfaces saw. outside: seen outside the firewall. They are never added together
+              example: counted
+            kind:
+              type: string
+              enum: [total, series, ranking, cross]
+              description: >-
+                total: one row. series: values over time. ranking: the largest rows. cross: each
+                field of group_by is cut to its largest values, for a matrix, a heatmap and a
+                Sankey
+              example: ranking
+            measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: 'bytes, unless said otherwise'}
+            group_by:
+              type: array
+              items: {type: string, maxLength: 40}
+              maxItems: 4
+              description: Fields, in the order of the columns
+              example: [app]
+            order:
+              type: string
+              enum: [both, in, out, change, change_percent, name]
+              description: What the ranking goes by. both is in and out together, and the default
+              example: both
+            limit:
+              type: integer
+              format: int64
+              minimum: 1
+              maximum: 500
+              description: Rows, or values of each field for cross. 10, unless said otherwise
+              example: 10
+            step:
+              type: integer
+              format: int64
+              minimum: 0
+              maximum: 86400
+              description: 'Seconds of one point. 0: flo chooses, for 600 points at most'
+              example: 0
+            compare: {$ref: '#/components/schemas/Compare'}
+            minimum:
+              type: number
+              format: double
+              description: Leaves out rows below this many bytes in both periods
+              example: 0
+            trend: {type: boolean, description: 'Gives each row about 40 points, for a small line', example: false}
+          required: [view, kind]
+
+    Compare:
+      type: object
+      description: The other period. Rows then have before_in and before_out.
+      properties:
+        with:
+          type: string
+          enum: [previous, day-before, week-before, period]
+          description: 'previous: the same length just before'
+          example: day-before
+        period: {$ref: '#/components/schemas/TimeRange'}
+      required: [with]
+
+    Answer:
+      type: object
+      description: ''
+      properties:
+        measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: What the numbers are}
+        columns: {type: array, items: {type: string}, maxItems: 4, description: group_by again, example: [app]}
+        total: {$ref: '#/components/schemas/Row'}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/Row'}
+          maxItems: 1000000
+          description: Without the rest
+        rest: {$ref: '#/components/schemas/Rest'}
+        start:
+          type: string
+          format: date-time
+          description: First point of a series
+          example: '2026-12-26T14:00:00Z'
+        points: {type: integer, format: int64, description: Number of points, example: 60}
+        covered:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: 'For each point: coverage, 0 to 1. null: not known'
+        peak: {$ref: '#/components/schemas/Peak'}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [measure, columns, total, rows, rest, info]
+
+    Row:
+      type: object
+      description: One line. In a series, a point without data is null. It is never 0.
+      properties:
+        key:
+          type: array
+          items: {$ref: '#/components/schemas/Key'}
+          maxItems: 4
+          description: One for each column. Empty for the total
+        in: {type: number, format: double, nullable: true, description: 'null: no data', example: 412000000}
+        out: {type: number, format: double, nullable: true, description: '98000000'}
+        before_in: {type: number, format: double, nullable: true, description: '371000000'}
+        before_out: {type: number, format: double, nullable: true, description: '97000000'}
+        points_in:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[410000000, null, 414000000]'
+        points_out:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[97000000, null, 99000000]'
+        trend:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 60
+          description: in and out together
+          example: [500, 510, 498]
+      required: [key, in, out]
+
+    Key:
+      type: object
+      description: A value of one column.
+      properties:
+        id: {type: string, description: The value for a Term. "" for a value that is not known, example: '104'}
+        name: {type: string, description: Web browsing}
+        detail: {type: string, description: A short second line, example: S14}
+        slot: {type: integer, format: int64, description: 'Color of a category, 1 to 8. 0: none', example: 4}
+        rest: {type: boolean, description: 'In cross: all values that were cut from this column', example: false}
+      required: [id, name]
+
+    Rest:
+      type: object
+      description: What the limit cut off. rows and rest add up to total.
+      properties:
+        count: {type: integer, format: int64, description: How many rows, example: 82}
+        row: {$ref: '#/components/schemas/Row'}
+      required: [count, row]
+
+    Peak:
+      type: object
+      description: The highest point of the total.
+      properties:
+        at: {type: string, format: date-time, description: '2026-12-26T14:10:00Z'}
+        direction: {type: string, enum: [in, out], description: in}
+        value: {type: number, format: double, description: '19000000000'}
+      required: [at, direction, value]
+
+    FlowQuery:
+      description: Stored records, one by one.
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            view:
+              type: string
+              enum: [counted, all]
+              description: 'all: also the records that routers further along sent'
+              example: counted
+            order:
+              type: string
+              enum: [newest, oldest, largest, longest]
+              description: newest, unless said otherwise
+              example: newest
+            cursor: {type: string, maxLength: 200, description: From next of the page before}
+            limit:
+              type: integer
+              format: int64
+              minimum: 1
+              maximum: 1000
+              description: 100, unless said otherwise
+              example: 100
+          required: [view]
+
+    FlowRecord:
+      type: object
+      description: A record as stored, with names. Times and amounts are as the router sent them.
+      properties:
+        start: {type: string, format: date-time, description: '2026-12-26T14:03:12.120Z'}
+        end: {type: string, format: date-time, description: '2026-12-26T14:04:12.118Z'}
+        exported: {type: string, format: date-time, description: '2026-12-26T14:04:13Z'}
+        received: {type: string, format: date-time, description: '2026-12-26T14:04:13.020Z'}
+        stored: {type: string, format: date-time, description: '2026-12-26T14:04:16Z'}
+        clock_shift_ms: {type: integer, format: int64, description: '0'}
+        router: {$ref: '#/components/schemas/Ref'}
+        domain: {type: integer, format: int64, description: '0'}
+        src: {$ref: '#/components/schemas/FlowEnd'}
+        dst: {$ref: '#/components/schemas/FlowEnd'}
+        protocol: {type: integer, format: int64, description: '6'}
+        protocol_name: {type: string, description: TCP}
+        tcp_flags: {type: string, description: SAF}
+        dscp: {type: integer, format: int64, description: '0'}
+        vrf: {type: integer, format: int64, description: '0'}
+        next_hop: {type: string, description: 192.0.2.1}
+        bytes: {type: integer, format: int64, description: '48211'}
+        packets: {type: integer, format: int64, description: '61'}
+        in_interface: {$ref: '#/components/schemas/Ref'}
+        out_interface: {$ref: '#/components/schemas/Ref'}
+        in_role: {type: string, description: hosts}
+        mark: {type: string, enum: [counted, kept, outside], description: counted}
+        why_mark:
+          type: string
+          description: Why it counts or not, in words
+          example: It arrived on an interface that faces hosts.
+        category: {$ref: '#/components/schemas/Ref'}
+        why_category:
+          type: string
+          description: The rule and its kind of evidence
+          example: Port 443 in the category Web browsing
+        initiator: {type: string, enum: [source, destination, unknown], description: source}
+        tags: {type: array, items: {$ref: '#/components/schemas/Ref'}}
+        router_app: {type: string, description: The application that the router named, example: ''}
+        settings_version: {type: integer, format: int64, description: '57'}
+      required:
+        - start
+        - end
+        - exported
+        - received
+        - stored
+        - clock_shift_ms
+        - router
+        - domain
+        - src
+        - dst
+        - protocol
+        - protocol_name
+        - tcp_flags
+        - dscp
+        - vrf
+        - next_hop
+        - bytes
+        - packets
+        - in_interface
+        - out_interface
+        - in_role
+        - mark
+        - why_mark
+        - category
+        - why_category
+        - initiator
+        - tags
+        - router_app
+        - settings_version
+
+    FlowEnd:
+      type: object
+      description: ''
+      properties:
+        address: {type: string, maxLength: 45, description: 192.0.2.25}
+        port: {type: integer, format: int64, description: '51234'}
+        name: {type: string, description: 'From reverse DNS, or ""', example: s01-ws-025.example.com}
+        site: {$ref: '#/components/schemas/Ref'}
+        range: {$ref: '#/components/schemas/Ref'}
+        scope: {type: string, description: private}
+        class:
+          type: string
+          description: One class, the first that matches. A read-only account never sees threat or watched
+          example: internal
+        as_number: {type: integer, format: int64, description: '0: none', example: 0}
+        as_name: {type: string, description: '""'}
+      required: [address, port, name, site, range, scope, class, as_number, as_name]
+
+    FlowPage:
+      type: object
+      description: ''
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FlowRecord'}}
+        next: {type: string, description: Missing on the last page}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [items, info]
+
+    ConversationQuery:
+      description: Both directions joined, from one record for each direction.
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            order:
+              type: string
+              enum: [largest, longest, newest]
+              description: largest, unless said otherwise
+              example: largest
+            one_way: {type: boolean, description: Only conversations of which one direction was seen, example: false}
+            cursor: {type: string, maxLength: 200, description: From next of the page before}
+            limit:
+              type: integer
+              format: int64
+              minimum: 1
+              maximum: 500
+              description: 50, unless said otherwise
+              example: 50
+
+    Conversation:
+      type: object
+      description: ''
+      properties:
+        near: {$ref: '#/components/schemas/FlowEnd'}
+        far: {$ref: '#/components/schemas/FlowEnd'}
+        protocol: {type: integer, format: int64, description: '6'}
+        protocol_name: {type: string, description: TCP}
+        category: {$ref: '#/components/schemas/Ref'}
+        initiator: {type: string, enum: [near, far, unknown], description: near}
+        start: {type: string, format: date-time, description: '2026-12-26T14:03:12Z'}
+        end: {type: string, format: date-time, description: '2026-12-26T14:09:12Z'}
+        bytes_in:
+          type: integer
+          format: int64
+          nullable: true
+          description: 'null: that direction was not seen'
+          example: 912000
+        bytes_out: {type: integer, format: int64, nullable: true, description: '48000'}
+        packets_in: {type: integer, format: int64, nullable: true, description: '800'}
+        packets_out: {type: integer, format: int64, nullable: true, description: '410'}
+        seen_by:
+          type: array
+          items: {$ref: '#/components/schemas/SeenBy'}
+          maxItems: 50
+          description: The routers that recorded it, in the order of the path where it is known
+      required:
+        - near
+        - far
+        - protocol
+        - protocol_name
+        - category
+        - initiator
+        - start
+        - end
+        - bytes_in
+        - bytes_out
+        - packets_in
+        - packets_out
+        - seen_by
+
+    SeenBy:
+      type: object
+      description: ''
+      properties:
+        router: {$ref: '#/components/schemas/Ref'}
+        site: {$ref: '#/components/schemas/Ref'}
+        direction: {type: string, enum: [in, out], description: in}
+        mark: {type: string, enum: [counted, kept, outside], description: counted}
+        in_interface: {$ref: '#/components/schemas/Ref'}
+        out_interface: {$ref: '#/components/schemas/Ref'}
+        bytes: {type: integer, format: int64, description: '912000'}
+        packets: {type: integer, format: int64, description: '800'}
+        records: {type: integer, format: int64, description: '6'}
+      required: [router, site, direction, mark, in_interface, out_interface, bytes, packets, records]
+
+    ConversationPage:
+      type: object
+      description: ''
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Conversation'}}
+        one_way:
+          type: integer
+          format: int64
+          description: How many of all that match show one direction only
+          example: 3
+        add_router:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 10
+          description: Routers that would add the missing direction
+        next: {type: string, description: Missing on the last page}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [items, one_way, info]
+
+    SearchText:
+      type: object
+      description: ''
+      properties:
+        text: {type: string, maxLength: 500, description: What was typed, example: S14 port 445 >1GB}
+      required: [text]
+
+    Parsed:
+      type: object
+      description: What the text means.
+      properties:
+        terms: {type: array, items: {$ref: '#/components/schemas/Term'}, maxItems: 50}
+        chips:
+          type: array
+          items: {$ref: '#/components/schemas/Chip'}
+          maxItems: 50
+          description: The same terms with names, in the same order
+        mistakes:
+          type: array
+          items: {$ref: '#/components/schemas/SearchMistake'}
+          maxItems: 20
+          description: Words that flo does not understand. The rest still works
+      required: [terms, chips, mistakes]
+
+    Chip:
+      type: object
+      description: ''
+      properties:
+        field: {type: string, description: site}
+        label: {type: string, description: Site S14 Georgia}
+        restricted: {type: boolean, description: It names a watched or threat range, example: false}
+      required: [field, label]
+
+    SearchMistake:
+      type: object
+      description: ''
+      properties:
+        start: {type: integer, format: int64, description: 'Place in the text, from 0', example: 4}
+        end: {type: integer, format: int64, description: '8'}
+        message: {type: string, description: 'There is no site S1O. Did you mean S10?'}
+      required: [start, end, message]
+
+    Suggestions:
+      type: object
+      description: ''
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Suggestion'}, maxItems: 20}
+      required: [items]
+
+    Suggestion:
+      type: object
+      description: ''
+      properties:
+        ref: {$ref: '#/components/schemas/Ref'}
+        text: {type: string, description: What to put in the search box, example: 'site:S14'}
+      required: [ref, text]
+
+    AddressExplained:
+      type: object
+      description: What an address is, and which source says so.
+      properties:
+        address: {type: string, maxLength: 45, description: 192.0.2.73}
+        name: {type: string, description: s01-ph-073.example.com}
+        site: {$ref: '#/components/schemas/Ref'}
+        range: {$ref: '#/components/schemas/Ref'}
+        scope: {type: string, description: private}
+        class: {type: string, description: internal}
+        organization: {$ref: '#/components/schemas/Ref'}
+        label: {$ref: '#/components/schemas/Ref'}
+        provider: {$ref: '#/components/schemas/Ref'}
+        as_number: {type: integer, format: int64, description: '0'}
+        as_name: {type: string, description: '""'}
+        groups: {type: array, items: {$ref: '#/components/schemas/Ref'}, description: Traffic groups that hold it}
+        facts:
+          type: array
+          items: {$ref: '#/components/schemas/Fact'}
+          maxItems: 100
+          description: Each value with the source that won, and those that lost
+        ranges:
+          type: array
+          items: {type: string}
+          maxItems: 50
+          description: The range that decided, then the larger ones around it
+          example: [192.0.2.64/26, 192.0.2.0/24]
+        first_seen: {type: string, format: date-time, description: In the stored records}
+        last_seen: {type: string, format: date-time}
+      required: [address, name, site, range, scope, class, as_number, as_name, groups, facts, ranges]
+
+    Fact:
+      type: object
+      description: ''
+      properties:
+        field: {type: string, description: site}
+        value: {type: string, description: S01}
+        prefix: {type: string, description: 192.0.2.0/24}
+        source: {type: string, description: Infoblox}
+        won: {type: boolean, description: 'true'}
+        why: {type: string, description: The smallest range with a site}
+      required: [field, value, prefix, source, won, why]
+
+    InterfaceExplained:
+      type: object
+      description: How flo treats what arrives on an interface.
+      properties:
+        interface: {$ref: '#/components/schemas/Ref'}
+        router: {$ref: '#/components/schemas/Ref'}
+        at: {type: string, format: date-time, description: '2026-12-26T10:05:00Z'}
+        index: {type: integer, format: int64, description: The index at that time, example: 3}
+        role: {type: string, description: hosts}
+        counts:
+          type: string
+          description: In words
+          example: Every record that arrives here is counted, but those whose next hop is s01-wan-r02.
+        source: {type: string, description: Who says its name, example: vakr}
+        counted_share:
+          type: number
+          format: double
+          description: Share of its records in that hour that were counted
+          example: 0.99
+      required: [interface, router, at, index, role, counts, source, counted_share]
+
+    ExportRequest:
+      type: object
+      description: All rows that match, made in the background. One of the three.
+      properties:
+        format:
+          type: string
+          enum: [csv, json]
+          description: CSV cells that start with =, +, - or @ get an apostrophe
+          example: csv
+        query: {$ref: '#/components/schemas/Query'}
+        flows: {$ref: '#/components/schemas/FlowQuery'}
+        conversations: {$ref: '#/components/schemas/ConversationQuery'}
+      required: [format]
+
+    Export:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '7'}
+        state: {type: string, enum: [waiting, running, done, failed], description: done}
+        progress: {type: number, format: double, description: 0 to 1, example: 1}
+        file_name: {type: string, description: flo-flows-2026-12-26.csv}
+        rows: {type: integer, format: int64, description: '1200000'}
+        bytes: {type: integer, format: int64, description: '210000000'}
+        error: {type: string, description: Why it failed}
+        expires_at: {type: string, format: date-time, description: '2026-12-27T15:00:00Z'}
+      required: [id, state, progress, file_name, rows, bytes, expires_at]
+
+    ShareInput:
+      type: object
+      description: A view behind a short code.
+      properties:
+        page: {type: string, maxLength: 200, description: 'Path of the page, without a query', example: /explore}
+        focus: {$ref: '#/components/schemas/Focus'}
+        exact: {type: boolean, description: true keeps these exact times. false keeps "the last hour", example: true}
+        options:
+          type: object
+          additionalProperties: true
+          description: 'What else the page needs to look the same: chart choices, and the measure'
+      required: [page, focus, exact]
+
+    Share:
+      type: object
+      description: ''
+      properties:
+        code: {type: string, description: k7m2p9}
+        url: {type: string, description: /s/k7m2p9}
+        page: {type: string, description: /explore}
+        focus: {$ref: '#/components/schemas/Focus'}
+        exact: {type: boolean, description: 'true'}
+        options: {type: object, additionalProperties: true}
+        by: {type: string, description: Example Admin}
+        at: {type: string, format: date-time, description: '2026-12-26T15:00:00Z'}
+        changed:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 50
+          description: Groups and labels that changed since. The page offers the old ones
+        versions:
+          type: object
+          additionalProperties: true
+          description: Kind and ID to the revision at the time of sharing
+          example: {group/102: 3}
+        hidden: {type: boolean, description: Your role hides a part of this view, example: false}
+      required: [code, url, page, focus, exact, by, at, changed, versions, hidden]
+
+    PageView:
+      type: object
+      description: ''
+      properties:
+        page: {type: string, maxLength: 100, description: 'The route, without IDs', example: /explore}
+      required: [page]

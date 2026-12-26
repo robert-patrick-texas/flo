@@ -1,0 +1,410 @@
+# Regions, sites and the spots inside a site. What hirdir or vakr supplies is changed there: such a
+# site has a source, and a change here is refused with 409.
+paths:
+  /regions:
+    get:
+      operationId: listRegions
+      summary: List regions
+      tags: [places]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RegionList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createRegion
+      summary: Add a region
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RegionInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Region'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /regions/{id}:
+    get:
+      operationId: getRegion
+      summary: Read a region
+      tags: [places]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Region'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateRegion
+      summary: Change a region, or disable or enable it
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RegionInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Region'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteRegion
+      summary: Delete a region
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /sites:
+    get:
+      operationId: listSites
+      summary: List sites
+      tags: [places]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: region, in: query, description: Only this region, schema: {type: integer, format: int64}}
+        - {name: kind, in: query, schema: {type: string, enum: [field, data-center, gateway]}}
+        - name: busy
+          in: query
+          description: Adds the busiest circuit of each site
+          schema: {type: boolean}
+          example: false
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SiteList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createSite
+      summary: Add a site
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SiteInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /sites/{id}:
+    get:
+      operationId: getSite
+      summary: Read a site
+      tags: [places]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateSite
+      summary: Change a site, or disable or enable it
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SiteInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteSite
+      summary: Delete a site
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /locations:
+    get:
+      operationId: listLocations
+      summary: List locations
+      tags: [places]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: site, in: query, description: Only this site, schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/LocationList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createLocation
+      summary: Add a location
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/LocationInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Location'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /locations/{id}:
+    get:
+      operationId: getLocation
+      summary: Read a location
+      tags: [places]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Location'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateLocation
+      summary: Change a location, or disable or enable it
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/LocationInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Location'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteLocation
+      summary: Delete a location
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [places]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    RegionInput:
+      type: object
+      description: ''
+      properties:
+        name: {type: string, maxLength: 120, description: West}
+        code: {type: string, maxLength: 32, description: west}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, enabled]
+
+    Region:
+      description: RegionInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/RegionInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: Grows with each change, example: 3}
+          required: [revision]
+
+    RegionList:
+      type: object
+      description: A page of Region.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Region'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    SiteBusy:
+      type: object
+      description: ''
+      properties:
+        circuit: {$ref: '#/components/schemas/Ref'}
+        share:
+          type: number
+          format: double
+          description: 95th percentile of the past day against the rate, 0 to 1
+          example: 0.62
+        direction: {type: string, enum: [in, out], description: in}
+      required: [circuit, share, direction]
+
+    SiteInput:
+      type: object
+      description: ''
+      properties:
+        code: {type: string, maxLength: 32, description: 'What people type, and what a CSV names', example: S01}
+        name: {type: string, maxLength: 120, description: Example site 1}
+        region_id: {type: integer, format: int64, nullable: true, description: '101'}
+        kind:
+          type: string
+          enum: [field, data-center, gateway]
+          description: 'gateway: it leads to the Internet'
+          example: field
+        latitude: {type: number, format: double, nullable: true, description: '32.8'}
+        longitude: {type: number, format: double, nullable: true, description: '-96.8'}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [code, name, kind, enabled]
+
+    Site:
+      description: SiteInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/SiteInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            region: {$ref: '#/components/schemas/Ref'}
+            source: {type: string, description: 'flo, csv, hirdir or vakr', example: flo}
+            routers: {type: integer, format: int64, description: '2'}
+            ranges: {type: integer, format: int64, description: '8'}
+            busiest: {$ref: '#/components/schemas/SiteBusy'}
+          required: [revision, source, routers, ranges]
+
+    SiteList:
+      type: object
+      description: A page of Site.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Site'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    LocationInput:
+      type: object
+      description: ''
+      properties:
+        site_id: {type: integer, format: int64, description: '101'}
+        name: {type: string, maxLength: 120, description: Room 12}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [site_id, name, enabled]
+
+    Location:
+      description: LocationInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/LocationInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: Grows with each change, example: 3}
+          required: [revision]
+
+    LocationList:
+      type: object
+      description: A page of Location.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Location'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}

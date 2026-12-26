@@ -1,0 +1,4 @@
+contract/openapi.json linguist-generated=true
+internal/apitypes/types.gen.go linguist-generated=true
+web/src/lib/api/schema.d.ts linguist-generated=true
+contract/netops/** -text

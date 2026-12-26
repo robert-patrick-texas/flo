@@ -1,0 +1,118 @@
+# Insight: Internet and cloud. Its lane builds and may change this part. Providers, AS numbers and
+# the share of each cloud by site come from POST /query (far.provider, far.as, near.site).
+paths:
+  /internet/both-sides:
+    post:
+      operationId: getBothSides
+      summary: The outside view beside the inside one
+      tags: [internet]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/InsideOutside'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /internet/servers:
+    post:
+      operationId: getServersJoined
+      summary: Published servers, joined across the firewall
+      tags: [internet]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/ServersJoined'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /internet/exits:
+    post:
+      operationId: getSiteExits
+      summary: Which sites would gain from their own exit?
+      tags: [internet]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SiteExits'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    InsideOutside:
+      type: object
+      description: The same traffic seen on both sides of the firewall. The two never add up.
+      properties:
+        inside: {$ref: '#/components/schemas/Answer'}
+        outside: {$ref: '#/components/schemas/Answer'}
+      required: [inside, outside]
+
+    ServerJoined:
+      type: object
+      description: ''
+      properties:
+        server: {$ref: '#/components/schemas/PublishedServer'}
+        outside_bytes: {type: number, format: double, description: Seen at the public address, example: 9123456}
+        inside_bytes: {type: number, format: double, description: Seen at the server, example: 9023456}
+        clients: {type: integer, format: int64, description: Far addresses, example: 312}
+        state: {type: string, enum: [both, outside-only, inside-only, none], description: both}
+        detail: {type: string, description: In words, example: The firewall let 312 of 340 clients through.}
+      required: [server, outside_bytes, inside_bytes, clients, state, detail]
+
+    ServersJoined:
+      type: object
+      description: ''
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ServerJoined'}, maxItems: 1000}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [items, info]
+
+    SiteExit:
+      type: object
+      description: A site that might gain from an Internet exit of its own.
+      properties:
+        site: {$ref: '#/components/schemas/Ref'}
+        internet_share:
+          type: number
+          format: double
+          description: Of its traffic that goes to the Internet through a data center, 0 to 1
+          example: 0.71
+        internet_p95: {type: number, format: double, description: bit/s, example: 210000000}
+        circuit_share:
+          type: number
+          format: double
+          description: Of its circuit that this fills, 0 to 1
+          example: 0.44
+        through: {$ref: '#/components/schemas/Ref'}
+        providers: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 5, description: The largest}
+        why: {type: string, description: 71% of its traffic crosses DC1 only to leave again.}
+      required: [site, internet_share, internet_p95, circuit_share, through, providers, why]
+
+    SiteExits:
+      type: object
+      description: ''
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SiteExit'}, maxItems: 1000}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [items, info]

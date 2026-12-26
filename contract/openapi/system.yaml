@@ -1,0 +1,136 @@
+# The state of flo itself, live updates, and the few routes that need no sign-in.
+paths:
+  /version:
+    get:
+      operationId: getVersion
+      summary: The version and the time zone
+      tags: [system]
+      x-role: public
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Version'}}}}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /health:
+    get:
+      operationId: getHealth
+      summary: Is the API up?
+      description: For a load balancer. flo check health looks at far more.
+      tags: [system]
+      x-role: public
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Health'}}}}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /status:
+    get:
+      operationId: getStatus
+      summary: The state of flo in one answer
+      tags: [system]
+      x-role: read-only
+      x-display: true
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Figures for Prometheus
+      tags: [system]
+      x-role: read-only
+      responses:
+        '200': {description: Done, content: {text/plain: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /live:
+    get:
+      operationId: getLive
+      summary: Live updates
+      description: >-
+        Server-sent events, at most one of each kind in 5 seconds: newest {newest}, alerts {open},
+        settings {version}, job {id, state, progress}. An event says that something is new. The
+        page then asks again.
+      tags: [system]
+      x-role: read-only
+      x-display: true
+      x-limits: {streams_per_account: 10}
+      responses:
+        '200': {description: Done, content: {text/event-stream: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    Version:
+      type: object
+      description: ''
+      properties:
+        version: {type: string, description: 0.1.0}
+        commit: {type: string, description: 1a2b3c4}
+        time_zone: {type: string, description: The zone of every page, example: America/New_York}
+        demo: {type: boolean, description: flo shows the demo network, example: false}
+      required: [version, commit, time_zone, demo]
+
+    Health:
+      type: object
+      description: ''
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+          description: 'degraded: a database or the collector does not answer'
+          example: ok
+      required: [status]
+
+    Status:
+      type: object
+      description: What flo status prints, and the header of the web shows.
+      properties:
+        newest:
+          type: string
+          format: date-time
+          description: The newest data that can be searched
+          example: '2026-12-26T14:59:00Z'
+        age_seconds: {type: integer, format: int64, description: '42'}
+        records_per_second: {type: number, format: double, description: Mean of the last full minute, example: 8120}
+        routers_reporting: {type: integer, format: int64, description: '143'}
+        routers_expected: {type: integer, format: int64, description: '144'}
+        coverage_hour:
+          type: number
+          format: double
+          nullable: true
+          description: Coverage of the past hour, 0 to 1
+          example: 0.998
+        spool_records: {type: integer, format: int64, description: Records that wait for the database, example: 0}
+        spool_share: {type: number, format: double, description: 0 to 1, example: 0.01}
+        disk_days_left:
+          type: number
+          format: double
+          nullable: true
+          description: 'Days until the flow disk is full. null: it does not grow'
+          example: 41
+        alerts_open: {type: integer, format: int64, description: Only those that your role may see, example: 2}
+        senders_waiting: {type: integer, format: int64, description: '1'}
+        faults:
+          type: array
+          items: {type: string}
+          maxItems: 20
+          description: What is wrong now, worst first
+          example: [s14-wan-r01 has been silent for 12 minutes.]
+      required:
+        - newest
+        - age_seconds
+        - records_per_second
+        - routers_reporting
+        - routers_expected
+        - coverage_hour
+        - spool_records
+        - spool_share
+        - disk_days_left
+        - alerts_open
+        - senders_waiting
+        - faults

@@ -1,0 +1,385 @@
+# What every part uses: errors, the stored fields, the selection, and the answer to "how complete is
+# this?". A part may name anything in any other part: tools/openapi joins them.
+components:
+  schemas:
+    AccountRole:
+      type: string
+      description: What a person or a token may do. Each one may do all that the one before it may.
+      enum: [read-only, operator, admin]
+
+    Measure:
+      type: string
+      description: 'hosts: how many different far hosts. They cannot be added up.'
+      enum: [bytes, bits_per_second, packets, packets_per_second, flows, hosts]
+
+    Problem:
+      type: object
+      description: Every error. title says what happened, and next says what to do about it.
+      properties:
+        code:
+          type: string
+          maxLength: 64
+          description: Fixed word for programs, such as not_signed_in, wrong_revision, in_use, unknown_name
+          example: in_use
+        title:
+          type: string
+          description: What happened, in plain words
+          example: The label Contractors is still used.
+        next: {type: string, description: What to do now, example: Take it out of the group Partners first.}
+        status: {type: integer, format: int64, description: The HTTP status, example: 409}
+        fields:
+          type: array
+          items: {$ref: '#/components/schemas/FieldProblem'}
+          maxItems: 100
+          description: 'For a form or a file: what is wrong, and where'
+        used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100, description: For in_use}
+        role:
+          allOf: [{$ref: '#/components/schemas/AccountRole'}]
+          description: 'For a refusal: the role that is needed'
+      required: [code, title, next, status]
+
+    FieldProblem:
+      type: object
+      description: One mistake in what was sent.
+      properties:
+        field:
+          type: string
+          description: 'Name of the field, with dots inside lists: rules.0.ports'
+          example: prefix
+        line: {type: integer, format: int64, description: 'Line of the file, for an import', example: 14}
+        message:
+          type: string
+          description: What is wrong and what would be right
+          example: 192.0.2.5/25 does not start a range. Did you mean 192.0.2.0/25?
+      required: [field, message]
+
+    Ref:
+      type: object
+      description: A thing with its name, so that a page can link to it.
+      properties:
+        kind:
+          type: string
+          maxLength: 32
+          description: >-
+            site, router, interface, label, group, category, tag, organization, dashboard, host,
+            server, circuit, range, provider, alert_rule
+          example: site
+        id: {type: string, maxLength: 64, description: 'Its ID, or the address of a host', example: '101'}
+        name: {type: string, description: S01}
+        detail: {type: string, description: A short second line, example: Georgia}
+      required: [kind, id, name]
+
+    Stored:
+      type: object
+      description: Fields that flo sets.
+      properties:
+        id: {type: integer, format: int64, description: Never used again, example: 101}
+        created_at: {type: string, format: date-time, description: When, example: '2026-12-01T14:00:00Z'}
+        updated_at: {type: string, format: date-time, description: Last change, example: '2026-12-20T14:00:00Z'}
+        updated_by: {type: string, description: Shown name of the person, example: Example Admin}
+        disabled_at: {type: string, format: date-time, description: When it was disabled}
+        disabled_by: {type: string, description: Who did it}
+      required: [id, created_at, updated_at]
+
+    Effect:
+      type: object
+      description: What a change would do. Nothing is saved.
+      properties:
+        summary:
+          type: string
+          description: One sentence
+          example: 12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+        warnings:
+          type: array
+          items: {type: string}
+          maxItems: 50
+          description: What a person should look at
+          example: [The range 192.0.2.64/26 leaves Internet business.]
+        bytes_day:
+          type: number
+          format: double
+          description: Traffic of the past day that it touches
+          example: 81234567890
+        share_day:
+          type: number
+          format: double
+          description: The same as a share of all counted traffic, 0 to 1
+          example: 0.012
+        records_changed:
+          type: integer
+          format: int64
+          description: Stored records that a rebuild would count or label in another way
+          example: 0
+        needs_approval: {type: string, description: 'Why a second yes is needed, or missing'}
+        used_by:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 100
+          description: What uses the thing now
+      required: [summary, warnings, bytes_day, share_day, used_by]
+
+    Term:
+      type: object
+      description: >-
+        One part of the selection, and one chip on the page. Several values widen it, and several
+        terms narrow it. contract/query.md lists the fields.
+      properties:
+        field: {type: string, maxLength: 40, description: site}
+        op:
+          type: string
+          enum: [is, not, over, under]
+          description: is, unless said otherwise. over and under are for bytes, packets and seconds
+          example: is
+        values:
+          type: array
+          items: {type: string, maxLength: 200}
+          maxItems: 500
+          description: IDs, or addresses and words where the field has no ID
+          example: ['101']
+      required: [field, values]
+
+    TimeRange:
+      type: object
+      description: A period. Give last, preset, or from and to. A moving one follows the clock.
+      properties:
+        last: {type: string, maxLength: 8, description: 'A number and m, h or d', example: 1h}
+        preset: {type: string, enum: [today, yesterday, today-and-yesterday], description: In the time zone of flo}
+        from: {type: string, format: date-time, description: 'Start, included'}
+        to: {type: string, format: date-time, description: 'End, not included. Without it: now'}
+
+    Focus:
+      type: object
+      description: >-
+        What a page looks at. It stays the same from page to page. A dashboard, a share, an alert
+        and an investigation keep one.
+      properties:
+        selection: {type: array, items: {$ref: '#/components/schemas/Term'}, maxItems: 50, description: All of these}
+        search:
+          type: string
+          maxLength: 500
+          description: And this text, in the words of the search box. An unknown name is an error
+          example: site:S01 app:backup
+        direction: {type: string, enum: [both, in, out], description: 'both, unless said otherwise', example: both}
+        time: {$ref: '#/components/schemas/TimeRange'}
+      required: [time]
+
+    Coverage:
+      type: object
+      description: How complete an answer is. Every answer with a number has one.
+      properties:
+        status:
+          type: string
+          enum: [complete, incomplete, none]
+          description: 'none: no counting router reported at all'
+          example: incomplete
+        share:
+          type: number
+          format: double
+          nullable: true
+          description: '0 to 1 over the whole period. null: not known'
+          example: 0.987
+        lost:
+          type: number
+          format: double
+          description: Share of records lost on the way from routers that did report, 0 to 1
+          example: 0.001
+        silent:
+          type: array
+          items: {$ref: '#/components/schemas/Silence'}
+          maxItems: 200
+          description: Routers that were silent, worst first
+        notes:
+          type: array
+          items: {type: string}
+          maxItems: 20
+          description: Other reasons, each a sentence, such as a new range that is not rebuilt yet
+          example: [Detail before December 16 has expired. This page reads the hourly summary.]
+      required: [status, share, lost, silent, notes]
+
+    Silence:
+      type: object
+      description: A router that sent nothing for a time.
+      properties:
+        router: {$ref: '#/components/schemas/Ref'}
+        site: {$ref: '#/components/schemas/Ref'}
+        from: {type: string, format: date-time, description: '2026-12-26T10:10:00Z'}
+        to: {type: string, format: date-time, description: 'Missing: still silent'}
+      required: [router, site, from]
+
+    Info:
+      type: object
+      description: Stands on every answer that has numbers.
+      properties:
+        from:
+          type: string
+          format: date-time
+          description: The period that was read, after moving times were worked out
+          example: '2026-12-26T14:00:00Z'
+        to: {type: string, format: date-time, description: '2026-12-26T15:00:00Z'}
+        seconds:
+          type: integer
+          format: int64
+          description: Length of the period without the time that had no data. Rates are over this
+          example: 3600
+        step: {type: integer, format: int64, description: Seconds of one point in points, example: 60}
+        resolution:
+          type: string
+          enum: [records, minute, 5-minutes, hour]
+          description: What was read
+          example: minute
+        newest:
+          type: string
+          format: date-time
+          description: The newest data that can be searched
+          example: '2026-12-26T14:59:00Z'
+        age_seconds: {type: integer, format: int64, description: Its age, example: 42}
+        settings_version: {type: integer, format: int64, description: '57'}
+        coverage: {$ref: '#/components/schemas/Coverage'}
+        demo: {type: boolean, description: The numbers belong to the demo network, example: false}
+        took_ms: {type: integer, format: int64, description: '38'}
+      required: [from, to, seconds, resolution, newest, age_seconds, settings_version, coverage, demo, took_ms]
+  responses:
+
+    ErrorOther:
+      description: Something else went wrong
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: failed
+            title: flo could not do this.
+            next: Try again. If it stays, look at journalctl -u flo-api.
+            status: 500
+
+    Error400:
+      description: The request has a mistake
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: invalid
+            title: The request has a mistake.
+            next: Correct the fields that are named.
+            status: 400
+
+    Error401:
+      description: Nobody is signed in
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: not_signed_in
+            title: You are not signed in.
+            next: Sign in, or give a token.
+            status: 401
+
+    Error403:
+      description: The role is not enough
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {code: refused, title: Your role cannot do this., next: Ask an admin., status: 403}
+
+    Error404:
+      description: There is no such thing
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: not_found
+            title: There is no such thing.
+            next: Look in the list. It may have been deleted.
+            status: 404
+
+    Error409:
+      description: Someone else changed it, or something uses it
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: wrong_revision
+            title: Someone changed this while you worked on it.
+            next: Open it again and repeat your change.
+            status: 409
+
+    Error413:
+      description: The request is too large
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {code: too_large, title: The file is larger than 32 MB., next: Cut it into parts., status: 413}
+
+    Error422:
+      description: The change would break a rule
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: not_possible
+            title: This would leave no admin.
+            next: Give someone else the role first.
+            status: 422
+
+    Error429:
+      description: Too many at once
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: too_many
+            title: Too many queries are running for your account.
+            next: Wait for the others to end.
+            status: 429
+
+    Error503:
+      description: A part of flo does not answer
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            code: database_away
+            title: The flow database does not answer.
+            next: Flows are safe in the spool. Try again in a minute.
+            status: 503
+  securitySchemes:
+    cookie:
+      type: apiKey
+      in: cookie
+      name: flo_session
+      description: A signed-in browser. A request that changes something also sends X-CSRF-Token.
+    token: {type: http, scheme: bearer, description: A service token or a display token.}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
+
+    Find:
+      name: find
+      in: query
+      description: Text to look for in names and codes
+      schema: {type: string, maxLength: 200}
+
+    State:
+      name: state
+      in: query
+      description: on, unless said otherwise
+      schema: {type: string, enum: ['on', disabled, all]}
+
+    Cursor:
+      name: cursor
+      in: query
+      description: From next of the page before
+      schema: {type: string, maxLength: 200}
+
+    Limit:
+      name: limit
+      in: query
+      description: 200, unless said otherwise
+      schema: {type: integer, format: int64, minimum: 1, maximum: 1000}
+    DryRun: {name: dry_run, in: query, description: Change nothing. Answer with the effect, schema: {type: boolean}}
+
+    Revision:
+      name: revision
+      in: query
+      required: true
+      description: The revision that you changed. 409 when it is no longer the newest
+      schema: {type: integer, format: int64}
+      example: 3

@@ -1,0 +1,142 @@
+-- What flod and flo-worker measure. A row that is written twice replaces itself: read these tables with FINAL.
+
+-- model.RouterMinute: one row for each accepted router and minute, also for a silent one.
+CREATE TABLE IF NOT EXISTS router_1m
+(
+    time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
+    router UInt32,
+    domain UInt32,
+    collector UInt16,
+    site UInt32,
+    reporting Bool,
+    packets UInt64,
+    records UInt64,
+    lost_packets UInt64,
+    lost_records UInt64,
+    copies UInt64,
+    late UInt64,
+    no_template UInt64,
+    bad_time UInt64,
+    broken UInt64,
+    peak_10s UInt32,
+    clock_ms Int64
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(time)
+ORDER BY (router, time, domain, collector);
+
+-- model.CoverageMinute: how complete the counted traffic of a site is. No row: flod did not run.
+CREATE TABLE IF NOT EXISTS coverage_1m
+(
+    time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
+    site UInt32,
+    direction UInt8,
+    collector UInt16,
+    expected UInt16,
+    reporting UInt16,
+    share Float32
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(time)
+ORDER BY (site, direction, time, collector);
+
+-- model.CollectorMinute.
+CREATE TABLE IF NOT EXISTS collector_1m
+(
+    time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
+    collector UInt16,
+    packets UInt64,
+    records UInt64,
+    peak_10s UInt32,
+    kernel_drops UInt64,
+    unknown UInt64,
+    broken UInt64,
+    not_stored UInt64,
+    spool_bytes UInt64,
+    spool_limit UInt64,
+    spool_records UInt64,
+    oldest_ms UInt64,
+    write_ms UInt32,
+    searchable_ms UInt32,
+    cpu_percent Float32,
+    memory_used UInt64,
+    memory_all UInt64,
+    disk_used UInt64,
+    disk_all UInt64,
+    buffer_asked UInt64,
+    buffer_got UInt64
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(time)
+ORDER BY (collector, time);
+
+-- model.Sender: the waiting list. PostgreSQL knows which addresses an admin ignores.
+CREATE TABLE IF NOT EXISTS sender_1m
+(
+    time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
+    address IPv6,
+    domain UInt32,
+    collector UInt16,
+    format LowCardinality(String),
+    packets UInt64
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(time)
+ORDER BY (address, domain, time, collector);
+
+-- model.RouterState as JSON: the newest one for each router and domain.
+CREATE TABLE IF NOT EXISTS router_state
+(
+    router UInt32,
+    domain UInt32,
+    collector UInt16,
+    time DateTime('UTC'),
+    state String CODEC(ZSTD(1))
+)
+ENGINE = ReplacingMergeTree(time)
+ORDER BY (router, domain, collector);
+
+-- model.RouterEvent.
+CREATE TABLE IF NOT EXISTS router_event
+(
+    time DateTime('UTC'),
+    router UInt32,
+    domain UInt32,
+    kind LowCardinality(String),
+    collector UInt16,
+    detail String
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(time)
+ORDER BY (router, time, domain, kind, collector);
+
+-- model.RouterInterface: the interface table that a router sends with its flows.
+CREATE TABLE IF NOT EXISTS router_interface
+(
+    router UInt32,
+    interface UInt32,
+    time DateTime('UTC'),
+    name String,
+    description String
+)
+ENGINE = ReplacingMergeTree(time)
+ORDER BY (router, interface, name);
+
+-- model.InterfaceCounters, from vakr or SNMP. flo-worker writes it. NULL is not known.
+CREATE TABLE IF NOT EXISTS interface_counter
+(
+    time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),
+    router UInt32,
+    interface UInt32,
+    seconds UInt32,
+    in_bytes Nullable(UInt64),
+    out_bytes Nullable(UInt64),
+    in_errors Nullable(UInt64),
+    out_errors Nullable(UInt64),
+    in_drops Nullable(UInt64),
+    out_drops Nullable(UInt64),
+    source LowCardinality(String)
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(time)
+ORDER BY (router, interface, time);

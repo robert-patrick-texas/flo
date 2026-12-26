@@ -1,0 +1,938 @@
+# Routers, the senders that wait, interfaces and their roles, circuits, and SNMP credentials.
+paths:
+  /routers:
+    get:
+      operationId: listRouters
+      summary: List routers
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: site, in: query, description: Only this site, schema: {type: integer, format: int64}}
+        - name: trouble
+          in: query
+          description: Only silent, losing, sampled or wrong ones
+          schema: {type: boolean}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RouterList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createRouter
+      summary: Add a router
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RouterInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Router'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /routers/{id}:
+    get:
+      operationId: getRouter
+      summary: Read a router
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Router'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateRouter
+      summary: Change a router, or disable or enable it
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RouterInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Router'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteRouter
+      summary: Delete a router
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /routers/{id}/report:
+    get:
+      operationId: getRouterReport
+      summary: What this router sends
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RouterReport'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /router-events:
+    get:
+      operationId: listRouterEvents
+      summary: What happened to routers
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {name: router, in: query, description: Only this one, schema: {type: integer, format: int64}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/RouterEventList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /routers/discover:
+    post:
+      operationId: discoverRouters
+      summary: Ask routers for their interfaces now
+      tags: [routers]
+      x-role: admin
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Discover'}}}}
+      responses:
+        '202': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobRef'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /senders:
+    get:
+      operationId: listSenders
+      summary: Senders that wait
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {name: ignored, in: query, description: Show the ignored ones, schema: {type: boolean}, example: false}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SenderList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /senders/accept:
+    post:
+      operationId: acceptSender
+      summary: Register a sender
+      description: Its flows count from now on. Its templates are known already.
+      tags: [routers]
+      x-role: admin
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AcceptSender'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Router'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /senders/ignore:
+    post:
+      operationId: ignoreSender
+      summary: Hide a sender, or show it again
+      tags: [routers]
+      x-role: admin
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SenderAddress'}}}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /interfaces:
+    get:
+      operationId: listInterfaces
+      summary: List interfaces
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: router, in: query, description: Only this router, schema: {type: integer, format: int64}}
+        - {name: site, in: query, schema: {type: integer, format: int64}}
+        - {name: role, in: query, schema: {$ref: '#/components/schemas/InterfaceRole'}}
+        - name: order
+          in: query
+          description: name, unless said otherwise
+          schema: {type: string, enum: [name, traffic]}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/InterfaceList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /interfaces/{id}:
+    get:
+      operationId: getInterface
+      summary: Read an interface
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Interface'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateInterface
+      summary: Change an interface
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InterfaceInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Interface'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /interfaces/roles:
+    post:
+      operationId: setRoles
+      summary: Give several interfaces a role
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RoleChange'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /circuits:
+    get:
+      operationId: listCircuits
+      summary: List circuits
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: site, in: query, schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CircuitList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createCircuit
+      summary: Add a circuit
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CircuitInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Circuit'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /circuits/{id}:
+    get:
+      operationId: getCircuit
+      summary: Read a circuit
+      tags: [routers]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Circuit'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateCircuit
+      summary: Change a circuit, or disable or enable it
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CircuitInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Circuit'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteCircuit
+      summary: Delete a circuit
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /snmp-credentials:
+    get:
+      operationId: listSnmpCredentials
+      summary: List snmp-credentials
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/SnmpCredentialList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createSnmpCredential
+      summary: Add a credential
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SnmpCredentialInput'}}}
+      responses:
+        '201':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/SnmpCredential'}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /snmp-credentials/{id}:
+    get:
+      operationId: getSnmpCredential
+      summary: Read a credential
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/SnmpCredential'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateSnmpCredential
+      summary: Change a credential, or disable or enable it
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SnmpCredentialInput'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/SnmpCredential'}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteSnmpCredential
+      summary: Delete a credential
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    RouterInput:
+      type: object
+      description: A router that may send flows. Its sending address belongs to it alone.
+      properties:
+        name: {type: string, maxLength: 120, description: s01-wan-r01}
+        address: {type: string, maxLength: 45, description: The address that it sends from, example: 192.0.2.1}
+        site_id: {type: integer, format: int64, description: '101'}
+        location_id: {type: integer, format: int64, nullable: true}
+        position:
+          type: string
+          maxLength: 32
+          description: site-core, site-edge, hub, cloud-edge, inside, internet-edge, or ""
+          example: site-edge
+        interfaces_from:
+          type: string
+          enum: [vakr, snmp, router, csv]
+          description: 'Who names its interfaces (P-06). router: the table that it sends with its flows'
+          example: router
+        snmp_address: {type: string, maxLength: 45, description: 'Where to ask. Without it: the sending address'}
+        snmp_credential_id: {type: integer, format: int64, nullable: true, description: Needed for snmp}
+        note: {type: string, maxLength: 2000}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, address, site_id, interfaces_from, enabled]
+
+    Router:
+      description: RouterInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/RouterInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            site: {$ref: '#/components/schemas/Ref'}
+            source: {type: string, description: flo}
+            health: {$ref: '#/components/schemas/RouterHealth'}
+            interfaces: {type: integer, format: int64, description: '6'}
+            without_role: {type: integer, format: int64, description: Interfaces whose role nobody set, example: 1}
+            discovered_at: {type: string, format: date-time, description: '2026-12-26T02:10:00Z'}
+            discover_error: {type: string, description: 'Why the last discovery failed, and what to do'}
+          required: [revision, site, source, health, interfaces, without_role]
+
+    RouterList:
+      type: object
+      description: A page of Router.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Router'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    RouterHealth:
+      type: object
+      description: ''
+      properties:
+        state: {type: string, enum: [reporting, silent, never], description: reporting}
+        last:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last packet
+          example: '2026-12-26T14:59:40Z'
+        records_per_second: {type: number, format: double, description: Past 5 minutes, example: 82}
+        average: {type: number, format: double, description: Past day, example: 61}
+        low: {type: number, format: double, description: Lowest full minute of the past day, example: 12}
+        peak: {type: number, format: double, description: Highest 10 seconds of the past day, example: 410}
+        peak_at: {type: string, format: date-time, description: '2026-12-26T14:10:00Z'}
+        lost:
+          type: number
+          format: double
+          description: Share of records lost in the past hour, 0 to 1
+          example: 0
+        clock_ms: {type: integer, format: int64, description: How far its clock is behind, example: 120}
+        trend:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 60
+          description: Records a second over the past day
+          example: [60, 61, null, 58]
+        faults: {type: array, items: {type: string}, maxItems: 20, description: 'In words, worst first', example: []}
+      required: [state, last, records_per_second, average, low, peak, lost, clock_ms, trend, faults]
+
+    RouterReport:
+      type: object
+      description: 'What flod learned from the router: the questions of Phase 0.'
+      properties:
+        router: {$ref: '#/components/schemas/Ref'}
+        domains: {type: array, items: {$ref: '#/components/schemas/RouterDomain'}, maxItems: 64}
+      required: [router, domains]
+
+    RouterDomain:
+      type: object
+      description: ''
+      properties:
+        domain: {type: integer, format: int64, description: '0'}
+        format: {type: string, enum: [netflow-v9, ipfix], description: netflow-v9}
+        first: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
+        last: {type: string, format: date-time, description: '2026-12-26T14:59:40Z'}
+        packets_per_second: {type: number, format: double, description: '4.2'}
+        records_per_second: {type: number, format: double, description: '82'}
+        templates: {type: array, items: {$ref: '#/components/schemas/TemplateReport'}, maxItems: 100}
+        unknown:
+          type: array
+          items: {type: string}
+          maxItems: 200
+          description: Fields that flo does not know, as vendor/number
+          example: [9/12242]
+        missing:
+          type: array
+          items: {type: string}
+          maxItems: 50
+          description: Needed fields that no template has
+          example: []
+        sampling:
+          type: integer
+          format: int64
+          description: '1: off. 0: it did not say. Any other makes totals wrong'
+          example: 1
+        active_seconds:
+          type: number
+          format: double
+          nullable: true
+          description: Active timeout, as seen
+          example: 60
+        idle_seconds: {type: number, format: double, nullable: true, description: '15'}
+        template_seconds:
+          type: number
+          format: double
+          nullable: true
+          description: Time between two templates
+          example: 60
+        egress: {type: boolean, description: 'It also meters leaving traffic: a fault', example: false}
+        options:
+          type: array
+          items: {type: string}
+          maxItems: 10
+          description: Option data that it sends
+          example: [interfaces, sampling]
+      required:
+        - domain
+        - format
+        - first
+        - last
+        - packets_per_second
+        - records_per_second
+        - templates
+        - unknown
+        - missing
+        - sampling
+        - active_seconds
+        - idle_seconds
+        - template_seconds
+        - egress
+        - options
+
+    TemplateReport:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '256'}
+        since: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
+        fields: {type: array, items: {type: string}, maxItems: 200, description: '["IPV4_SRC_ADDR", "IPV4_DST_ADDR"]'}
+      required: [id, since, fields]
+
+    RouterEvent:
+      type: object
+      description: ''
+      properties:
+        at: {type: string, format: date-time, description: '2026-12-20T02:00:00Z'}
+        router: {$ref: '#/components/schemas/Ref'}
+        kind:
+          type: string
+          enum: [template-changed, restarted, silent, back, sampled, egress-metering, clock, unknown-interface]
+          description: restarted
+        detail: {type: string, description: The router restarted. Its interface numbers may have changed.}
+      required: [at, router, kind, detail]
+
+    RouterEventList:
+      type: object
+      description: A page of events.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RouterEvent'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Discover:
+      type: object
+      description: ''
+      properties:
+        routers:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 1000
+          description: Router IDs
+          example: [101, 102]
+      required: [routers]
+
+    JobRef:
+      type: object
+      description: ''
+      properties:
+        job_id: {type: integer, format: int64, description: 'GET /jobs/{id} says how it goes', example: 41}
+      required: [job_id]
+
+    Sender:
+      type: object
+      description: An address that sends and is not registered. flo counts its packets and drops them.
+      properties:
+        address: {type: string, maxLength: 45, description: 192.0.2.77}
+        domain: {type: integer, format: int64, description: '0'}
+        format: {type: string, enum: [netflow-v9, ipfix], description: ipfix}
+        first: {type: string, format: date-time, description: '2026-12-26T13:00:00Z'}
+        last: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
+        packets_per_second: {type: number, format: double, description: '3.1'}
+        ignored: {type: boolean, description: 'false'}
+        propose:
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+          description: A router of hirdir or vakr with this address
+        gone:
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+          description: 'A router that went silent when this one began: perhaps the same one'
+      required: [address, domain, format, first, last, packets_per_second, ignored]
+
+    SenderList:
+      type: object
+      description: A page of senders that wait.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Sender'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    AcceptSender:
+      type: object
+      description: ''
+      properties:
+        address: {type: string, maxLength: 45, description: 192.0.2.77}
+        name: {type: string, maxLength: 120, description: s02-wan-r01}
+        site_id: {type: integer, format: int64, description: '102'}
+        position: {type: string, maxLength: 32, description: site-edge}
+      required: [address, name, site_id]
+
+    SenderAddress:
+      type: object
+      description: ''
+      properties:
+        address: {type: string, maxLength: 45, description: 192.0.2.77}
+        ignored: {type: boolean, description: false takes it back into the list, example: true}
+      required: [address, ignored]
+
+    InterfaceRole:
+      type: string
+      description: What is on the far side. docs/design/data-model.md says which ones count.
+      enum: [not-set, hosts, cloud, firewall, wan, router, outside, unused]
+
+    Interface:
+      description: An interface keeps its ID when its index changes.
+      allOf:
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            router: {$ref: '#/components/schemas/Ref'}
+            site: {$ref: '#/components/schemas/Ref'}
+            name: {type: string, description: Te0/0/0}
+            description: {type: string, description: To the WAN}
+            index: {type: integer, format: int64, nullable: true, description: 'Now. null: gone', example: 3}
+            indexes:
+              type: array
+              items: {$ref: '#/components/schemas/IndexPeriod'}
+              maxItems: 100
+              description: All of them, newest first
+            speed:
+              type: integer
+              format: int64
+              nullable: true
+              description: bit/s of the port
+              example: 10000000000
+            role: {$ref: '#/components/schemas/InterfaceRole'}
+            suggested_role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: From the description}
+            suggested_why: {type: string, description: The description holds the word WAN}
+            class: {type: string, description: 'Default class of what arrives, or ""', example: ''}
+            circuit: {$ref: '#/components/schemas/Ref'}
+            source: {type: string, description: 'vakr, snmp, router or csv', example: router}
+            bytes_day: {type: number, format: double, description: What arrived in the past day, example: 91234567890}
+            counted_day:
+              type: number
+              format: double
+              description: Share of it that was counted, 0 to 1
+              example: 0
+            revision: {type: integer, format: int64, description: '3'}
+          required:
+            - router
+            - site
+            - name
+            - description
+            - index
+            - indexes
+            - speed
+            - role
+            - class
+            - source
+            - bytes_day
+            - counted_day
+            - revision
+
+    IndexPeriod:
+      type: object
+      description: ''
+      properties:
+        index: {type: integer, format: int64, description: '3'}
+        from: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
+        to: {type: string, format: date-time, description: 'Missing: still so'}
+      required: [index, from]
+
+    InterfaceList:
+      type: object
+      description: A page of interfaces.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Interface'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    InterfaceInput:
+      type: object
+      description: An empty field is not changed.
+      properties:
+        role: {$ref: '#/components/schemas/InterfaceRole'}
+        class:
+          type: string
+          maxLength: 100
+          description: extranet, for a line that leads to a partner. "" takes it away
+          example: ''
+        description: {type: string, maxLength: 500, description: Only where the source of the router is csv}
+
+    RoleChange:
+      type: object
+      description: ''
+      properties:
+        interfaces: {type: array, items: {type: integer, format: int64}, maxItems: 1000, description: '[201, 202]'}
+        role: {$ref: '#/components/schemas/InterfaceRole'}
+        rebuild_from:
+          type: string
+          format: date-time
+          description: Count stored flows again from here on. Without it, only new flows change
+      required: [interfaces, role]
+
+    CircuitInput:
+      type: object
+      description: ''
+      properties:
+        name: {type: string, maxLength: 120, description: S01 main}
+        carrier: {type: string, maxLength: 120, description: Example Carrier}
+        interface_id: {type: integer, format: int64, nullable: true, description: 'null: not known yet', example: 201}
+        rate_in: {type: integer, format: int64, description: bit/s, example: 1000000000}
+        rate_out: {type: integer, format: int64, description: bit/s, example: 1000000000}
+        backup: {type: boolean, description: 'false: the main one', example: false}
+        internet: {type: boolean, description: 'It leads to the Internet, not to the WAN', example: false}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, interface_id, rate_in, rate_out, backup, internet, enabled]
+
+    Circuit:
+      description: CircuitInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/CircuitInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            interface: {$ref: '#/components/schemas/Ref'}
+            router: {$ref: '#/components/schemas/Ref'}
+            site: {$ref: '#/components/schemas/Ref'}
+            source: {type: string, description: flo}
+          required: [revision, source]
+
+    CircuitList:
+      type: object
+      description: A page of Circuit.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Circuit'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    SnmpCredentialInput:
+      type: object
+      description: How to ask routers. No answer ever holds a secret.
+      properties:
+        name: {type: string, maxLength: 120, description: default}
+        version:
+          type: string
+          enum: [v2c, v3]
+          description: 'v2c sends its community as plain text: prefer v3'
+          example: v3
+        user_name: {type: string, maxLength: 64, description: flo}
+        level: {type: string, enum: [noAuthNoPriv, authNoPriv, authPriv], description: authPriv}
+        auth_protocol: {type: string, enum: [SHA, SHA-256, SHA-512], description: SHA-256}
+        priv_protocol: {type: string, enum: [AES, AES-256], description: AES}
+        auth_secret: {type: string, maxLength: 200, description: 'Write only. Without it, the stored one stays'}
+        priv_secret: {type: string, maxLength: 200, description: Write only}
+        community: {type: string, maxLength: 200, description: 'Write only, for v2c'}
+        default: {type: boolean, description: For routers without one of their own, example: true}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, version, default, enabled]
+
+    SnmpCredential:
+      description: SnmpCredentialInput without its secrets.
+      allOf:
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            name: {type: string, maxLength: 120, description: default}
+            version:
+              type: string
+              enum: [v2c, v3]
+              description: 'v2c sends its community as plain text: prefer v3'
+              example: v3
+            user_name: {type: string, maxLength: 64, description: flo}
+            level: {type: string, enum: [noAuthNoPriv, authNoPriv, authPriv], description: authPriv}
+            auth_protocol: {type: string, enum: [SHA, SHA-256, SHA-512], description: SHA-256}
+            priv_protocol: {type: string, enum: [AES, AES-256], description: AES}
+            default: {type: boolean, description: For routers without one of their own, example: true}
+            enabled:
+              type: boolean
+              description: false disables it; docs/design/addresses.md says what still works then
+              example: true
+            revision: {type: integer, format: int64, description: '3'}
+            routers: {type: integer, format: int64, description: How many use it, example: 12}
+          required: [name, version, default, enabled, revision, routers]
+
+    SnmpCredentialList:
+      type: object
+      description: A page of SnmpCredential.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SnmpCredential'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}

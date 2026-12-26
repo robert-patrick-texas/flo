@@ -1,0 +1,823 @@
+# Address ranges, the sources that they come from, imports, conflicts, and servers behind the
+# firewall. Watched and threat ranges are in the part security: here a read-only account does not
+# see them, and nobody sees a masked value but an admin.
+paths:
+  /ranges:
+    get:
+      operationId: listRanges
+      summary: The merged ranges
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: site, in: query, schema: {type: integer, format: int64}}
+        - {name: organization, in: query, description: '0: ranges with none', schema: {type: integer, format: int64}}
+        - {name: label, in: query, schema: {type: integer, format: int64}}
+        - {name: source, in: query, schema: {type: integer, format: int64}}
+        - name: within
+          in: query
+          description: Only inside this prefix
+          schema: {type: string, maxLength: 50}
+          example: 192.0.2.0/24
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RangeList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /range-entries:
+    get:
+      operationId: listRangeEntries
+      summary: List entries
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - name: source
+          in: query
+          description: Only this source. The first one holds CSV rows and edits
+          schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/RangeEntryList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createRangeEntry
+      summary: Add an entry
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RangeEntryInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RangeEntry'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /range-entries/{id}:
+    get:
+      operationId: getRangeEntry
+      summary: Read an entry
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RangeEntry'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateRangeEntry
+      summary: Change an entry, or disable or enable it
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RangeEntryInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RangeEntry'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteRangeEntry
+      summary: Delete an entry
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /sources:
+    get:
+      operationId: listSources
+      summary: List sources
+      tags: [addresses]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SourceList'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createSource
+      summary: Add a source
+      tags: [addresses]
+      x-role: admin
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SourceInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Source'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /sources/{id}:
+    put:
+      operationId: updateSource
+      summary: Change a source
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SourceInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Source'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteSource
+      summary: Remove a source
+      description: >-
+        Its ranges go too, so it is refused with 409 when that would remove more than the limit.
+        Disable it first.
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /sources/{id}/run:
+    post:
+      operationId: runSource
+      summary: Read a source now
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '202': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobRef'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /source-ranking:
+    get:
+      operationId: getRanking
+      summary: The order of the sources
+      tags: [addresses]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Ranking'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: setRanking
+      summary: Change the order of the sources
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Ranking'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /conflicts:
+    get:
+      operationId: listConflicts
+      summary: Where sources disagree
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {name: accepted, in: query, description: 'false', schema: {type: boolean}}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ConflictList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /conflicts/{id}/settle:
+    post:
+      operationId: settleConflict
+      summary: Settle a conflict
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConflictChoice'}}}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /imports:
+    post:
+      operationId: createImport
+      summary: Check a file
+      description: Answers at once. The state goes from checking to refused or planned, usually within seconds.
+      tags: [addresses]
+      x-role: admin
+      x-limits: {body: 32 MB, rows: 200000}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ImportInput'}}}}
+      responses:
+        '202': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Import'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    get:
+      operationId: listImports
+      summary: Past imports
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {name: kind, in: query, schema: {type: string, maxLength: 32}}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ImportList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /imports/{id}:
+    get:
+      operationId: getImport
+      summary: Read an import and its plan
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Import'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /imports/{id}/apply:
+    post:
+      operationId: applyImport
+      summary: Apply a planned import
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ImportChoice'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Import'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /imports/{id}/rollback:
+    post:
+      operationId: rollBackImport
+      summary: Take an import back
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Import'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /csv/{kind}:
+    get:
+      operationId: getCsv
+      summary: The current data as CSV
+      description: >-
+        The same columns that an import takes. organizations and labels are for everyone; the
+        others need an admin.
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {description: Done, content: {text/csv: {schema: {type: string}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /published-servers:
+    get:
+      operationId: listPublishedServers
+      summary: List published-servers
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServerList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createPublishedServer
+      summary: Add a published server
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServerInput'}}}
+      responses:
+        '201':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServer'}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /published-servers/{id}:
+    get:
+      operationId: getPublishedServer
+      summary: Read a published server
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServer'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updatePublishedServer
+      summary: Change a published server, or disable or enable it
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServerInput'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServer'}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deletePublishedServer
+      summary: Delete a published server
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    Range:
+      type: object
+      description: One row of the merged table, with the source of each value.
+      properties:
+        number: {type: integer, format: int64, description: The number in flow records, example: 1204}
+        prefix: {type: string, description: 192.0.2.0/25}
+        site: {$ref: '#/components/schemas/Ref'}
+        scope: {type: string, description: private}
+        class: {type: string, description: internal}
+        organization: {$ref: '#/components/schemas/Ref'}
+        label: {$ref: '#/components/schemas/Ref'}
+        function: {type: string, description: voice}
+        tags: {type: object, additionalProperties: {type: string}, description: '{"region": "west"}'}
+        since:
+          type: string
+          format: date-time
+          description: Older flows carry the number of the range around it
+          example: '2026-12-01T00:00:00Z'
+        rebuilt:
+          type: boolean
+          description: 'true: the summaries know it for all the time that they hold'
+          example: true
+        sources:
+          type: object
+          additionalProperties: {type: string}
+          description: Field to source
+          example: {site: Infoblox, organization: CSV}
+        bytes_day: {type: number, format: double, description: '81234567890'}
+      required: [number, prefix, site, scope, class, tags, since, rebuilt, sources, bytes_day]
+
+    RangeList:
+      type: object
+      description: A page of ranges.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Range'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    RangeEntryInput:
+      type: object
+      description: What a person or a CSV says of one prefix. Entries of other sources are read-only.
+      properties:
+        prefix:
+          type: string
+          maxLength: 100
+          description: A prefix, or a first and a last address with a dash
+          example: 192.0.2.0/25
+        site: {type: string, maxLength: 32, description: 'A site code, none, or "" for not said', example: S01}
+        scope:
+          type: string
+          maxLength: 32
+          description: private, registered-internal, registered-no-nat, firewall-nat, none, or ""
+          example: private
+        class: {type: string, maxLength: 100, description: 'extranet or internal, none, or ""', example: ''}
+        organization: {type: string, maxLength: 64, description: 'A code, none, or ""', example: ops-field}
+        function: {type: string, maxLength: 64, description: user}
+        tags: {type: object, additionalProperties: {type: string}, description: '{"region": "west"}'}
+        overrule:
+          type: string
+          enum: ['no', fields, all]
+          description: Win over smaller ranges of other sources
+          example: 'no'
+        expires: {type: string, format: date}
+        reason: {type: string, maxLength: 500}
+      required: [prefix]
+
+    RangeEntry:
+      description: RangeEntryInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/RangeEntryInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            source: {$ref: '#/components/schemas/Ref'}
+            origin: {type: string, description: 'Where the value began, such as Infoblox by way of hirdir'}
+          required: [revision, source]
+
+    RangeEntryList:
+      type: object
+      description: A page of entries.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RangeEntry'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    SourceInput:
+      type: object
+      description: ''
+      properties:
+        kind: {type: string, enum: [infoblox, hirdir, vakr, provider, as-data, palo-alto], description: infoblox}
+        name: {type: string, maxLength: 120, description: Infoblox}
+        address:
+          type: string
+          maxLength: 500
+          description: Its URL, or the path of a file on this server
+          example: https://infoblox.example.com
+        options:
+          type: object
+          additionalProperties: true
+          description: Per kind, such as the network view, or which fields hold the site
+          example: {view: default}
+        secret:
+          type: string
+          maxLength: 4000
+          description: 'Write only: a password or a token. Without it, the stored one stays'
+        user: {type: string, maxLength: 120, description: flo-read}
+        every_minutes: {type: integer, format: int64, minimum: 5, maximum: 43200, description: '60'}
+        enabled: {type: boolean, description: 'false'}
+      required: [kind, name, every_minutes, enabled]
+
+    Source:
+      description: ''
+      allOf:
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            kind: {type: string, description: infoblox}
+            name: {type: string, description: Infoblox}
+            address: {type: string, description: 'https://infoblox.example.com'}
+            options: {type: object, additionalProperties: true, description: '{"view": "default"}'}
+            user: {type: string, description: flo-read}
+            has_secret: {type: boolean, description: 'true'}
+            secret_expires_at: {type: string, format: date-time, description: flo warns before}
+            every_minutes: {type: integer, format: int64, description: '60'}
+            enabled: {type: boolean, description: 'false'}
+            last_good_at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+            last_run_at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+            last_error: {type: string, description: 'What failed, and what to do'}
+            objects:
+              type: integer
+              format: int64
+              description: Ranges, routers or lists that it supplies now
+              example: 1840
+            revision: {type: integer, format: int64, description: '3'}
+          required: [kind, name, address, options, has_secret, every_minutes, enabled, objects, revision]
+
+    SourceList:
+      type: object
+      description: A page of sources.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Source'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Ranking:
+      type: object
+      description: Highest first. CSV is always first.
+      properties:
+        addresses: {type: array, items: {type: string}, maxItems: 20, description: '["csv", "infoblox", "hirdir"]'}
+        routers: {type: array, items: {type: string}, maxItems: 20, description: '["csv", "hirdir", "vakr"]'}
+        published_servers:
+          type: array
+          items: {type: string}
+          maxItems: 20
+          description: '["csv", "palo-alto", "infoblox"]'
+      required: [addresses, routers, published_servers]
+
+    Conflict:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '12'}
+        kind: {type: string, description: range}
+        object: {type: string, description: 192.0.2.0/24}
+        field: {type: string, description: organization}
+        winner: {type: string, description: CSV}
+        winner_value: {type: string, description: facilities}
+        loser: {type: string, description: Infoblox}
+        loser_value: {type: string, description: '"" when it is masked and you are not an admin', example: it}
+        first_at: {type: string, format: date-time, description: '2026-12-20T00:00:00Z'}
+        accepted: {type: boolean, description: Someone looked and left it so, example: false}
+      required: [id, kind, object, field, winner, winner_value, loser, loser_value, first_at, accepted]
+
+    ConflictList:
+      type: object
+      description: A page of conflicts.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Conflict'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ConflictChoice:
+      type: object
+      description: ''
+      properties:
+        use:
+          type: string
+          enum: [winner, loser]
+          description: loser writes its value as a CSV entry
+          example: winner
+      required: [use]
+
+    ImportInput:
+      type: object
+      description: ''
+      properties:
+        kind:
+          type: string
+          enum:
+            - sites
+            - routers
+            - interfaces
+            - circuits
+            - ranges
+            - organizations
+            - labels
+            - published-servers
+            - hirdir
+            - palo-alto
+            - as-data
+          description: docs/guide has the columns of each CSV
+          example: ranges
+        name: {type: string, maxLength: 200, description: File name, example: ranges.csv}
+        content:
+          type: string
+          maxLength: 33554432
+          description: The text of the file
+          example: prefix,site\n192.0.2.0/25,S01
+        replace: {type: boolean, description: 'true: rows that are not in the file are removed', example: false}
+      required: [kind, name, content]
+
+    ImportPlan:
+      type: object
+      description: 'What an import would change. Nothing is half imported: one mistake stops all of it.'
+      properties:
+        added: {type: integer, format: int64, description: '12'}
+        changed: {type: integer, format: int64, description: '3'}
+        removed: {type: integer, format: int64, description: '0'}
+        same: {type: integer, format: int64, description: '1840'}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/ImportRow'}
+          maxItems: 1000
+          description: The first 1,000 changes
+        mistakes:
+          type: array
+          items: {$ref: '#/components/schemas/FieldProblem'}
+          maxItems: 1000
+          description: With the line of the file
+        effect: {$ref: '#/components/schemas/Effect'}
+        questions:
+          type: array
+          items: {$ref: '#/components/schemas/Conflict'}
+          maxItems: 1000
+          description: Edits made in flo that the file would replace
+      required: [added, changed, removed, same, rows, mistakes, effect, questions]
+
+    ImportRow:
+      type: object
+      description: ''
+      properties:
+        line: {type: integer, format: int64, description: '14'}
+        change: {type: string, enum: [added, changed, removed], description: added}
+        object: {type: string, description: 192.0.2.0/25}
+        before: {type: object, additionalProperties: {type: string}, description: '{"site": "S02"}'}
+        after: {type: object, additionalProperties: {type: string}, description: '{"site": "S01"}'}
+      required: [change, object]
+
+    Import:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '42'}
+        kind: {type: string, description: ranges}
+        name: {type: string, description: ranges.csv}
+        source: {$ref: '#/components/schemas/Ref'}
+        state: {type: string, enum: [checking, refused, planned, applied, rolled-back, dropped], description: planned}
+        needs_approval:
+          type: string
+          description: Why it did not publish by itself
+          example: It would remove 8% of the ranges.
+        plan: {$ref: '#/components/schemas/ImportPlan'}
+        at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+        by: {type: string, description: Example Admin}
+        applied_at: {type: string, format: date-time}
+        settings_version: {type: integer, format: int64, description: '57'}
+      required: [id, kind, name, source, state, at, by]
+
+    ImportList:
+      type: object
+      description: A page of imports.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Import'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ImportChoice:
+      type: object
+      description: ''
+      properties:
+        replace_edits: {type: boolean, description: Also replace the edits listed in questions, example: false}
+
+    PublishedServerInput:
+      type: object
+      description: ''
+      properties:
+        name: {type: string, maxLength: 120, description: Partner portal}
+        protocol: {type: integer, format: int64, minimum: 0, maximum: 255, description: '6'}
+        public_address: {type: string, maxLength: 45, description: 203.0.113.80}
+        public_port: {type: integer, format: int64, minimum: 0, maximum: 65535, description: '0: all', example: 443}
+        server_address: {type: string, maxLength: 45, description: 192.0.2.215}
+        server_port: {type: integer, format: int64, minimum: 0, maximum: 65535, description: '8443'}
+        site_id: {type: integer, format: int64, nullable: true, description: '103'}
+        from: {type: string, format: date-time, description: Older flows keep the older mapping}
+        to: {type: string, format: date-time}
+      required: [name, protocol, public_address, public_port, server_address, server_port]
+
+    PublishedServer:
+      description: PublishedServerInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/PublishedServerInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            site: {$ref: '#/components/schemas/Ref'}
+            source: {type: string, description: csv}
+          required: [revision, source]
+
+    PublishedServerList:
+      type: object
+      description: A page of PublishedServer.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PublishedServer'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}

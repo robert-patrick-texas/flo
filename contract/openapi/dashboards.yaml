@@ -1,0 +1,216 @@
+# Dashboards and their panels. A panel is one Query and a way to draw it.
+paths:
+  /dashboards:
+    get:
+      operationId: listDashboards
+      summary: List dashboards
+      tags: [dashboards]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - name: of
+          in: query
+          description: everyone is for admins
+          schema: {type: string, enum: [me, shared, everyone]}
+          example: shared
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/DashboardList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createDashboard
+      summary: Add a dashboard
+      tags: [dashboards]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DashboardInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Dashboard'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /dashboards/{id}:
+    get:
+      operationId: getDashboard
+      summary: Read a dashboard
+      tags: [dashboards]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Dashboard'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateDashboard
+      summary: Change a dashboard, or disable or enable it
+      tags: [dashboards]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DashboardInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Dashboard'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteDashboard
+      summary: Delete a dashboard
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [dashboards]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /dashboard-templates:
+    get:
+      operationId: listTemplates
+      summary: Templates to start from
+      tags: [dashboards]
+      x-role: read-only
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateList'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    Panel:
+      type: object
+      description: ''
+      properties:
+        id: {type: string, maxLength: 40, description: Fixed within the dashboard, example: p1}
+        title: {type: string, maxLength: 120, description: Traffic by application}
+        visual:
+          type: string
+          enum: [line, area, bars, table, number, heatmap, waffle, sankey, matrix, graph, scatter, map, slider, text]
+          description: area
+        query: {$ref: '#/components/schemas/Query'}
+        own_focus:
+          type: boolean
+          description: It keeps its own selection and time, and does not follow the page
+          example: false
+        text: {type: string, maxLength: 4000, description: For text}
+        width: {type: integer, format: int64, minimum: 1, maximum: 12, description: Of 12 columns, example: 8}
+        height:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 12
+          description: In steps of 80 pixels
+          example: 4
+        options:
+          type: object
+          additionalProperties: true
+          description: 'How the visual is drawn: two charts, colors for each row, number of squares'
+        wall: {type: string, enum: [auto, own-page, strip, hide], description: On a wall display, example: auto}
+      required: [id, title, visual, width, height]
+
+    DashboardContent:
+      type: object
+      description: ''
+      properties:
+        focus: {$ref: '#/components/schemas/Focus'}
+        panels:
+          type: array
+          items: {$ref: '#/components/schemas/Panel'}
+          maxItems: 40
+          description: In reading order. The page fills rows from it, so nobody stores a place
+      required: [focus, panels]
+
+    DashboardInput:
+      type: object
+      description: A set of panels. It is personal until it is shared. Operators change their own and shared ones.
+      properties:
+        name: {type: string, maxLength: 120, description: Site traffic}
+        shared: {type: boolean, description: 'true'}
+        content: {$ref: '#/components/schemas/DashboardContent'}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, shared, content, enabled]
+
+    Dashboard:
+      description: DashboardInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/DashboardInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            owner: {type: string, description: Example Operator}
+            mine: {type: boolean, description: 'true'}
+            builtin: {type: boolean, description: 'It comes with flo: copy it to change it', example: false}
+            key: {type: string, description: Fixed word of a built-in one, example: network-today}
+            opened_at: {type: string, format: date-time, description: '2026-12-26T13:00:00Z'}
+          required: [revision, owner, mine, builtin]
+
+    DashboardList:
+      type: object
+      description: A page of Dashboard.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Dashboard'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Template:
+      type: object
+      description: ''
+      properties:
+        key: {type: string, description: site}
+        name: {type: string, description: One site}
+        note: {type: string, description: What fills the circuits of a site}
+        content: {$ref: '#/components/schemas/DashboardContent'}
+      required: [key, name, note, content]
+
+    TemplateList:
+      type: object
+      description: A page of templates.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Template'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}

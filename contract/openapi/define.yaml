@@ -1,0 +1,976 @@
+# What people define: labels, traffic groups, application categories, tags and organizations.
+# docs/design/addresses.md has the rules. A change of a label or a group reaches past flows at once.
+# A change of a category or a tag reaches new flows only.
+paths:
+  /labels:
+    get:
+      operationId: listLabels
+      summary: List labels
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/LabelList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createLabel
+      summary: Add a label
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LabelInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Label'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /labels/{id}:
+    get:
+      operationId: getLabel
+      summary: Read a label
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Label'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateLabel
+      summary: Change a label, or disable or enable it
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LabelInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Label'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteLabel
+      summary: Delete a label
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /groups:
+    get:
+      operationId: listGroups
+      summary: List groups
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/GroupList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createGroup
+      summary: Add a traffic group
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GroupInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Group'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /groups/{id}:
+    get:
+      operationId: getGroup
+      summary: Read a traffic group
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Group'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateGroup
+      summary: Change a traffic group, or disable or enable it
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GroupInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Group'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteGroup
+      summary: Delete a traffic group
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /categories:
+    get:
+      operationId: listCategories
+      summary: List categories
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CategoryList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createCategory
+      summary: Add a category
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CategoryInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Category'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /categories/{id}:
+    get:
+      operationId: getCategory
+      summary: Read a category
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Category'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateCategory
+      summary: Change a category, or disable or enable it
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CategoryInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Category'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteCategory
+      summary: Delete a category
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /category-order:
+    put:
+      operationId: orderCategories
+      summary: Change the order of the categories
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /categories/{id}/reset:
+    post:
+      operationId: resetCategory
+      summary: Take the shipped rules again
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Category'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /tags:
+    get:
+      operationId: listTags
+      summary: List tags
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/TagList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createTag
+      summary: Add a tag
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TagInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Tag'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /tags/{id}:
+    get:
+      operationId: getTag
+      summary: Read a tag
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Tag'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateTag
+      summary: Change a tag, or disable or enable it
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TagInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Tag'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteTag
+      summary: Delete a tag
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /organizations:
+    get:
+      operationId: listOrganizations
+      summary: List organizations
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createOrganization
+      summary: Add an organization
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /organizations/{id}:
+    get:
+      operationId: getOrganization
+      summary: Read an organization
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateOrganization
+      summary: Change an organization, or disable or enable it
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteOrganization
+      summary: Delete an organization
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /organizations/assign:
+    post:
+      operationId: assignRanges
+      summary: Give ranges to an organization
+      description: Counts as a CSV entry.
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Assign'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /providers:
+    get:
+      operationId: listProviders
+      summary: List provider lists
+      tags: [define]
+      x-role: read-only
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ProviderList'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /providers/{id}:
+    put:
+      operationId: updateProvider
+      summary: Add or leave out ranges
+      description: The published copy stays as it came.
+      tags: [define]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProviderInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Provider'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /history/{kind}/{id}:
+    get:
+      operationId: listHistory
+      summary: Earlier versions
+      description: >-
+        kind: label, group, category, tag, organization, dashboard, investigation or watch. The
+        rights of the thing itself hold.
+      tags: [define]
+      x-role: read-only
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, maxLength: 64}}
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SavedList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /rebuilds:
+    post:
+      operationId: createRebuild
+      summary: Correct stored flows
+      description: 'With dry_run: how many records would change. Else it starts a job.'
+      tags: [define]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Rebuild'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobRef'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    RuleTests:
+      type: object
+      description: >-
+        A rule matches when all its tests hold. Ports and addresses are tested on the same end,
+        and either end will do.
+      properties:
+        dscp:
+          type: array
+          items: {type: integer, format: int64, minimum: 0, maximum: 63}
+          maxItems: 64
+          description: '[46, 34, 24]'
+        protocols:
+          type: array
+          items: {type: integer, format: int64, minimum: 0, maximum: 255}
+          maxItems: 20
+          description: '[17]'
+        ports:
+          type: array
+          items: {type: string, maxLength: 11}
+          maxItems: 50
+          description: Single ports and ranges
+          example: [3478-3481]
+        prefixes: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000, description: '["192.0.2.0/25"]'}
+        labels: {type: array, items: {type: integer, format: int64}, maxItems: 50, description: Label IDs}
+        providers:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 50
+          description: Provider IDs
+          example: [101]
+        sites: {type: array, items: {type: integer, format: int64}, maxItems: 500}
+        classes:
+          type: array
+          items: {type: string, maxLength: 20}
+          maxItems: 5
+          description: threat and watched make the rule restricted
+        groups: {type: array, items: {type: integer, format: int64}, maxItems: 20, description: Tags only}
+        router_apps:
+          type: array
+          items: {type: string, maxLength: 100}
+          maxItems: 50
+          description: Names that routers report
+
+    LabelInput:
+      type: object
+      description: ''
+      properties:
+        name: {type: string, maxLength: 80, description: Contractors}
+        note: {type: string, maxLength: 1000}
+        ranges:
+          type: array
+          items: {type: string, maxLength: 50}
+          maxItems: 5000
+          description: A range belongs to one label. The smallest one wins
+          example: [192.0.2.128/26, '2001:db8:42:7::/64']
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, ranges, enabled]
+
+    Label:
+      description: LabelInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/LabelInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            slug: {type: string, description: 'In a search: label:contractors', example: contractors}
+            bytes_day: {type: number, format: double, description: '1234567890'}
+            used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
+          required: [revision, slug, bytes_day, used_by]
+
+    LabelList:
+      type: object
+      description: A page of Label.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Label'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    GroupMembers:
+      type: object
+      description: The lists add up.
+      properties:
+        enterprise: {type: boolean, description: 'Every address inside the enterprise, multicast included'}
+        sites: {type: array, items: {type: integer, format: int64}, maxItems: 500}
+        labels: {type: array, items: {type: integer, format: int64}, maxItems: 200}
+        providers: {type: array, items: {type: integer, format: int64}, maxItems: 100}
+        classes:
+          type: array
+          items: {type: string, maxLength: 20}
+          maxItems: 5
+          description: extranet, internal or internet
+        prefixes: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000}
+        groups:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 50
+          description: A group that would hold itself is refused
+
+    GroupInput:
+      type: object
+      description: >-
+        A filter on the far end of a conversation. Internet and Internet other are worked out from
+        the others and cannot be changed.
+      properties:
+        name: {type: string, maxLength: 80, description: Internet business}
+        note: {type: string, maxLength: 1000}
+        includes: {$ref: '#/components/schemas/GroupMembers'}
+        excludes: {$ref: '#/components/schemas/GroupMembers'}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, includes, excludes, enabled]
+
+    Group:
+      description: GroupInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/GroupInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            slug: {type: string, description: internet-business}
+            builtin: {type: boolean, description: It cannot be deleted, example: true}
+            rest: {type: boolean, description: Everything that the groups in excludes do not hold, example: false}
+            share_day:
+              type: number
+              format: double
+              description: Share of the traffic of the past day, 0 to 1
+              example: 0.31
+            used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
+          required: [revision, slug, builtin, rest, share_day, used_by]
+
+    GroupList:
+      type: object
+      description: A page of groups.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Group'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    CategoryInput:
+      type: object
+      description: What the traffic is. The rules are tried in the order of the list, and the first match wins.
+      properties:
+        name: {type: string, maxLength: 80, description: Voice and video}
+        note: {type: string, maxLength: 1000}
+        slot:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 8
+          description: 'Its color. 0: none, so it joins Other in a chart. Two categories never share one'
+          example: 3
+        rules:
+          type: array
+          items: {$ref: '#/components/schemas/RuleTests'}
+          maxItems: 100
+          description: Any one is enough
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, slot, rules, enabled]
+
+    Category:
+      description: CategoryInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/CategoryInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            slug: {type: string, description: voice-and-video}
+            place: {type: integer, format: int64, description: 'Its place in the order, from 1', example: 1}
+            shipped: {type: boolean, description: It comes with flo, example: true}
+            changed: {type: boolean, description: Its rules differ from the shipped ones, example: false}
+            share_day: {type: number, format: double, description: '0.12'}
+            used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
+          required: [revision, slug, place, shipped, changed, share_day, used_by]
+
+    CategoryList:
+      type: object
+      description: A page of categories.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Category'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Order:
+      type: object
+      description: ''
+      properties:
+        ids:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 1000
+          description: All IDs, first one first
+          example: [101, 100, 102]
+      required: [ids]
+
+    TagInput:
+      type: object
+      description: A mark that rules write on a flow when it arrives.
+      properties:
+        name: {type: string, maxLength: 80, description: Teams unmarked}
+        note: {type: string, maxLength: 1000}
+        rules: {type: array, items: {$ref: '#/components/schemas/RuleTests'}, maxItems: 100}
+        from: {type: string, format: date-time, description: Marks nothing before}
+        to: {type: string, format: date-time, description: Marks nothing after}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [name, rules, enabled]
+
+    Tag:
+      description: TagInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/TagInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            slug: {type: string, description: teams-unmarked}
+            flows_day: {type: integer, format: int64, description: Flows marked in the past day, example: 1200}
+            used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
+          required: [revision, slug, flows_day, used_by]
+
+    TagList:
+      type: object
+      description: A page of Tag.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Tag'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    OrganizationInput:
+      type: object
+      description: ''
+      properties:
+        code: {type: string, maxLength: 64, description: ops-field}
+        name: {type: string, maxLength: 120, description: Field operations}
+        parent_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: A parent includes its children
+          example: 100
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [code, name, enabled]
+
+    Organization:
+      description: OrganizationInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/OrganizationInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            parent: {$ref: '#/components/schemas/Ref'}
+            ranges: {type: integer, format: int64, description: '14'}
+            bytes_day: {type: number, format: double, description: '81234567890'}
+            share_day: {type: number, format: double, description: '0.21'}
+          required: [revision, ranges, bytes_day, share_day]
+
+    OrganizationList:
+      type: object
+      description: A page of Organization.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Organization'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Assign:
+      type: object
+      description: ''
+      properties:
+        ranges: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000, description: '["192.0.2.0/25"]'}
+        organization_id: {type: integer, format: int64, nullable: true, description: 'null: none', example: 101}
+      required: [ranges, organization_id]
+
+    Provider:
+      type: object
+      description: A published address list. All its ranges share one number in flow records.
+      properties:
+        id: {type: integer, format: int64, description: '101'}
+        number: {type: integer, format: int64, description: '1300'}
+        name: {type: string, description: Microsoft 365}
+        slug: {type: string, description: microsoft-365}
+        prefixes: {type: integer, format: int64, description: '84'}
+        added: {type: array, items: {type: string}, maxItems: 1000, description: Added here}
+        left_out: {type: array, items: {type: string}, maxItems: 1000, description: Left out here}
+        fetched_at: {type: string, format: date-time, description: '2026-12-26T02:00:00Z'}
+        source: {$ref: '#/components/schemas/Ref'}
+        revision: {type: integer, format: int64, description: '3'}
+        bytes_day: {type: number, format: double, description: '1234567890'}
+      required: [id, number, name, slug, prefixes, added, left_out, revision, bytes_day]
+
+    ProviderList:
+      type: object
+      description: A page of provider lists.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Provider'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ProviderInput:
+      type: object
+      description: ''
+      properties:
+        added: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000}
+        left_out: {type: array, items: {type: string, maxLength: 50}, maxItems: 1000}
+      required: [added, left_out]
+
+    Saved:
+      type: object
+      description: One earlier version. PUT its content to restore it.
+      properties:
+        revision: {type: integer, format: int64, description: '2'}
+        at: {type: string, format: date-time, description: '2026-12-20T14:00:00Z'}
+        by: {type: string, description: Example Operator}
+        content:
+          type: object
+          additionalProperties: true
+          description: '{"name": "Contractors", "ranges": ["192.0.2.128/26"], "enabled": true}'
+      required: [revision, at, by, content]
+
+    SavedList:
+      type: object
+      description: A page of earlier versions.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Saved'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Rebuild:
+      type: object
+      description: 'Correct stored flows. Raw fields never change. Command line only: the web has no page for it.'
+      properties:
+        kind: {type: string, enum: [category, tag, tag-add, tag-remove, role, range], description: tag}
+        id:
+          type: integer
+          format: int64
+          description: 'Tag, interface or range. Without it: all categories'
+          example: 101
+        match: {type: string, maxLength: 500, description: 'For tag-add: a search', example: 'site:S01 port:445'}
+        from: {type: string, format: date-time, description: '2026-12-14T00:00:00Z'}
+        to: {type: string, format: date-time, description: '2026-12-15T00:00:00Z'}
+        reason: {type: string, maxLength: 500, description: 'Needed, unless dry_run', example: Case 1234}
+      required: [kind, from, to]

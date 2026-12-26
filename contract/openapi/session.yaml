@@ -1,0 +1,118 @@
+# Signing in. Passwords, waiting times and sessions work as in vakr.
+paths:
+  /session:
+    post:
+      operationId: signIn
+      summary: Sign in
+      description: >-
+        Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5
+        failures each try waits twice as long, up to 30 seconds.
+      tags: [session]
+      x-role: public
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SignIn'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '429': {$ref: '#/components/responses/Error429'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    get:
+      operationId: getMe
+      summary: Who am I?
+      tags: [session]
+      x-role: read-only
+      x-display: true
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: signOut
+      summary: Sign out
+      tags: [session]
+      x-role: read-only
+      x-display: true
+      responses:
+        '204': {description: Done}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /session/display:
+    post:
+      operationId: signInDisplay
+      summary: Open a wall screen with its token
+      tags: [session]
+      x-role: public
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DisplaySignIn'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '429': {$ref: '#/components/responses/Error429'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /session/password:
+    put:
+      operationId: changePassword
+      summary: Change your own password
+      description: Ends your other sessions.
+      tags: [session]
+      x-role: read-only
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    SignIn:
+      type: object
+      description: ''
+      properties:
+        sign_in: {type: string, maxLength: 64, description: example-admin}
+        password: {type: string, maxLength: 256, description: A password of 15 characters or more}
+      required: [sign_in, password]
+
+    Me:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '100'}
+        sign_in: {type: string, description: example-admin}
+        name: {type: string, description: Example Admin}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        display: {type: boolean, description: true for a wall screen, example: false}
+        dashboard_id: {type: integer, format: int64, description: The one dashboard of a display token}
+        must_change: {type: boolean, description: The password must be changed before anything else, example: false}
+        csrf_token: {type: string, description: Send it as X-CSRF-Token with every change, example: made-up-token}
+        expires_at: {type: string, format: date-time, description: '2026-12-26T23:00:00Z'}
+      required: [id, sign_in, name, role, display, must_change, csrf_token, expires_at]
+
+    PasswordChange:
+      type: object
+      description: ''
+      properties:
+        old: {type: string, maxLength: 256, description: the old password}
+        new:
+          type: string
+          maxLength: 256
+          description: At least 15 characters, and not on the list of common ones
+          example: a new and longer password
+      required: [old, new]
+
+    DisplaySignIn:
+      type: object
+      description: ''
+      properties:
+        token: {type: string, maxLength: 200, description: The display token, example: made-up-token}
+      required: [token]

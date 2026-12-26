@@ -1,0 +1,64 @@
+package model
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+)
+
+// maxSettingsFile is more than 500 routers and 100,000 ranges need.
+const maxSettingsFile = 256 << 20
+
+// ReadSettings reads a published settings file.
+func ReadSettings(path string) (*Settings, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("the settings file cannot be read: %w", err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxSettingsFile+1))
+	if err != nil {
+		return nil, fmt.Errorf("the settings file cannot be read: %w", err)
+	}
+	if len(data) > maxSettingsFile {
+		return nil, fmt.Errorf("%s is larger than %d MB: publish the settings again", path, maxSettingsFile>>20)
+	}
+	s := new(Settings)
+	if err := json.Unmarshal(data, s); err != nil {
+		return nil, fmt.Errorf("%s is not a settings file: %w", path, err)
+	}
+	if s.Format != SettingsFormat {
+		return nil, fmt.Errorf("%s has format %d and this program reads format %d: publish the settings again", path, s.Format, SettingsFormat)
+	}
+	return s, nil
+}
+
+// WriteSettings puts a settings file in place in one step, so that a reader never sees half of it.
+func WriteSettings(path string, s *Settings) error {
+	s.Format = SettingsFormat
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return WriteFile(path, data, 0o640)
+}
+
+// WriteFile writes a file beside its place, flushes it to disk, and then renames it.
+func WriteFile(path string, data []byte, mode os.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(data)
+	err = errors.Join(werr, f.Chmod(mode), f.Sync(), f.Close())
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(f.Name()))
+	}
+	return nil
+}

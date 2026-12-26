@@ -1,0 +1,346 @@
+# One page for each kind of thing. Its lane builds and may change this part. A page shows most of
+# its charts through POST /query; these routes give what the thing is, and what no single query can
+# answer.
+paths:
+  /hosts/{address}:
+    post:
+      operationId: getHost
+      summary: What is this host, and who does it talk to?
+      tags: [entities]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      parameters:
+        - {name: address, in: path, required: true, schema: {type: string, maxLength: 64}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/HostPage'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /servers/{address}:
+    post:
+      operationId: getServer
+      summary: Who uses this server, and what does it need?
+      tags: [entities]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      parameters:
+        - {name: address, in: path, required: true, schema: {type: string, maxLength: 64}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ServerPage'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /interfaces/{id}/page:
+    post:
+      operationId: getInterfacePage
+      summary: What filled this circuit?
+      tags: [entities]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/InterfacePage'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /routers/{id}/page:
+    post:
+      operationId: getRouterPage
+      summary: What does this router see?
+      tags: [entities]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RouterPage'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /sites/{id}/page:
+    post:
+      operationId: getSitePage
+      summary: Who and what uses the capacity of this site?
+      tags: [entities]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SitePage'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /categories/{id}/page:
+    post:
+      operationId: getApplicationPage
+      summary: Who depends on this application, and from where?
+      tags: [entities]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/ApplicationPage'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    HostPage:
+      type: object
+      description: ''
+      properties:
+        about: {$ref: '#/components/schemas/AddressExplained'}
+        first_seen: {type: string, format: date-time, description: '2026-12-16T08:00:00Z'}
+        last_seen: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
+        in: {type: number, format: double, nullable: true, description: Bytes of the period, example: 9123456789}
+        out: {type: number, format: double, nullable: true, description: '812345678'}
+        hosts: {type: integer, format: int64, description: Different far hosts, example: 41}
+        serves:
+          type: array
+          items: {$ref: '#/components/schemas/ServiceUse'}
+          maxItems: 50
+          description: Ports on which it answers
+        new:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 50
+          description: Networks that it contacts for the first time
+        info: {$ref: '#/components/schemas/Info'}
+      required: [about, in, out, hosts, serves, new, info]
+
+    ServiceUse:
+      type: object
+      description: ''
+      properties:
+        protocol: {type: integer, format: int64, description: '6'}
+        port: {type: integer, format: int64, description: '443'}
+        category: {$ref: '#/components/schemas/Ref'}
+        clients: {type: integer, format: int64, description: '212'}
+        bytes: {type: number, format: double, description: '8123456789'}
+      required: [protocol, port, category, clients, bytes]
+
+    ServerPage:
+      type: object
+      description: ''
+      properties:
+        about: {$ref: '#/components/schemas/AddressExplained'}
+        services: {type: array, items: {$ref: '#/components/schemas/ServiceUse'}, maxItems: 50}
+        sites:
+          type: array
+          items: {$ref: '#/components/schemas/ServerSite'}
+          maxItems: 500
+          description: Who uses it, by site
+        needs:
+          type: array
+          items: {$ref: '#/components/schemas/ServiceNeed'}
+          maxItems: 100
+          description: 'What it needs to work: other servers that it starts conversations with'
+        outage:
+          type: string
+          description: What an outage would touch, in words
+          example: 212 hosts at 14 sites used it in this period.
+        info: {$ref: '#/components/schemas/Info'}
+      required: [about, services, sites, needs, outage, info]
+
+    ServerSite:
+      type: object
+      description: ''
+      properties:
+        site: {$ref: '#/components/schemas/Ref'}
+        clients: {type: integer, format: int64, description: '31'}
+        bytes: {type: number, format: double, description: '912345678'}
+        last: {type: string, format: date-time, description: '2026-12-26T14:59:00Z'}
+      required: [site, clients, bytes, last]
+
+    ServiceNeed:
+      type: object
+      description: ''
+      properties:
+        server: {$ref: '#/components/schemas/FlowEnd'}
+        category: {$ref: '#/components/schemas/Ref'}
+        bytes: {type: number, format: double, description: '91234567'}
+        flows: {type: integer, format: int64, description: '1200'}
+      required: [server, category, bytes, flows]
+
+    InterfacePage:
+      type: object
+      description: R-19. Counters hold framing and flows do not (R-10).
+      properties:
+        interface: {$ref: '#/components/schemas/Interface'}
+        circuit: {$ref: '#/components/schemas/Circuit'}
+        in: {$ref: '#/components/schemas/FiveFigures'}
+        out: {$ref: '#/components/schemas/FiveFigures'}
+        start: {type: string, format: date-time, description: '2026-12-25T15:00:00Z'}
+        step: {type: integer, format: int64, description: '300'}
+        counter_in:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: bit/s, from the counters
+          example: [512000000]
+        counter_out:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[112000000]'
+        flow_in:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: bit/s, from the flows, framing added
+          example: [498000000]
+        flow_out:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[108000000]'
+        errors:
+          type: integer
+          format: int64
+          nullable: true
+          description: 'null: nobody reads the counters'
+          example: 0
+        drops: {type: integer, format: int64, nullable: true, description: '12'}
+        note:
+          type: string
+          description: What the gap means
+          example: Flows explain 97% of what the interface counted.
+        vakr_url: {type: string}
+        info: {$ref: '#/components/schemas/Info'}
+      required:
+        - interface
+        - in
+        - out
+        - start
+        - step
+        - counter_in
+        - counter_out
+        - flow_in
+        - flow_out
+        - errors
+        - drops
+        - note
+        - info
+
+    FiveFigures:
+      type: object
+      description: ''
+      properties:
+        circuit_rate: {type: integer, format: int64, nullable: true, description: bit/s, example: 1000000000}
+        port_speed: {type: integer, format: int64, nullable: true, description: '10000000000'}
+        measured:
+          type: number
+          format: double
+          nullable: true
+          description: Mean, from the counters
+          example: 512000000
+        explained:
+          type: number
+          format: double
+          nullable: true
+          description: Share of it that flows explain, 0 to 1
+          example: 0.97
+        p95: {type: number, format: double, nullable: true, description: '620000000'}
+      required: [circuit_rate, port_speed, measured, explained, p95]
+
+    RouterPage:
+      type: object
+      description: ''
+      properties:
+        router: {$ref: '#/components/schemas/Router'}
+        report: {$ref: '#/components/schemas/RouterReport'}
+        interfaces: {type: array, items: {$ref: '#/components/schemas/Interface'}, maxItems: 500}
+        events: {type: array, items: {$ref: '#/components/schemas/RouterEvent'}, maxItems: 100}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [router, report, interfaces, events, info]
+
+    SitePage:
+      type: object
+      description: ''
+      properties:
+        site: {$ref: '#/components/schemas/Site'}
+        facts:
+          type: array
+          items: {type: string}
+          maxItems: 10
+          description: The line under the headline
+          example: [2 routers, 8 ranges, 212 active hosts]
+        circuits: {type: array, items: {$ref: '#/components/schemas/CircuitUse'}, maxItems: 50}
+        hosts: {type: integer, format: int64, nullable: true, description: Active hosts in the period, example: 212}
+        depends_on:
+          type: array
+          items: {$ref: '#/components/schemas/ServiceNeed'}
+          maxItems: 20
+          description: Servers elsewhere that it uses most
+        gaps: {type: array, items: {$ref: '#/components/schemas/Silence'}, maxItems: 50}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [site, facts, circuits, hosts, depends_on, gaps, info]
+
+    ApplicationPage:
+      type: object
+      description: ''
+      properties:
+        category: {$ref: '#/components/schemas/Category'}
+        sites: {type: integer, format: int64, description: '98'}
+        hosts: {type: integer, format: int64, nullable: true, description: '4100'}
+        servers: {type: array, items: {$ref: '#/components/schemas/ServerUse'}, maxItems: 100}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [category, sites, hosts, servers, info]
+
+    ServerUse:
+      type: object
+      description: ''
+      properties:
+        server: {$ref: '#/components/schemas/FlowEnd'}
+        clients: {type: integer, format: int64, description: '212'}
+        sites: {type: integer, format: int64, description: '14'}
+        bytes: {type: number, format: double, description: '8123456789'}
+      required: [server, clients, sites, bytes]

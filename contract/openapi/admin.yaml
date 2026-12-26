@@ -1,0 +1,635 @@
+# Accounts, tokens, settings versions, jobs, disabled things and the audit.
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      summary: List accounts
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/AccountList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createAccount
+      summary: Add an account
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccountInput'}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      summary: Read an account
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateAccount
+      summary: Change an account, or disable or enable it
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccountInput'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteAccount
+      summary: Delete an account
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /accounts/{id}/password:
+    put:
+      operationId: setPassword
+      summary: Set the password of an account
+      description: Ends its sessions.
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewPassword'}}}}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /tokens:
+    get:
+      operationId: listTokens
+      summary: List tokens
+      tags: [admin]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/TokenList'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createToken
+      summary: Make a token
+      tags: [admin]
+      x-role: admin
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TokenInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/NewToken'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /tokens/{id}:
+    delete:
+      operationId: deleteToken
+      summary: End a token
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /settings-versions:
+    get:
+      operationId: listSettingsVersions
+      summary: Published settings
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/SettingsVersionList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /settings-versions/{id}/restore:
+    post:
+      operationId: restoreSettings
+      summary: Go back to a version
+      description: Makes a new version with the old address data, routers, interfaces and definitions.
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/DryRun'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /jobs:
+    get:
+      operationId: listJobs
+      summary: Jobs, newest first
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {name: kind, in: query, schema: {type: string, maxLength: 32}}
+        - {name: state, in: query, schema: {type: string, maxLength: 16}}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      summary: Read a job
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Job'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /jobs/{id}/cancel:
+    post:
+      operationId: cancelJob
+      summary: Stop a job
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /disabled:
+    get:
+      operationId: listDisabled
+      summary: Disabled things, oldest first
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {name: kind, in: query, schema: {type: string, maxLength: 20}}
+        - name: older_than_days
+          in: query
+          description: '30'
+          schema: {type: integer, format: int64, minimum: 0, maximum: 3650}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/DisabledList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: changeDisabled
+      summary: Enable or delete all on the filtered list
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DisabledAction'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/DisabledResult'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /audit:
+    get:
+      operationId: listAudit
+      summary: Who did what
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {name: kind, in: query, schema: {type: string, maxLength: 32}}
+        - {name: action, in: query, schema: {type: string, maxLength: 32}}
+        - {name: by, in: query, description: Account ID, schema: {type: integer, format: int64}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/AuditEntryList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /options:
+    get:
+      operationId: listOptions
+      summary: The options in force
+      description: 'To change one: flo config edit, on the server.'
+      tags: [admin]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/OptionList'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /tool-links:
+    get:
+      operationId: getToolLinks
+      summary: Links to the other tools
+      tags: [admin]
+      x-role: read-only
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ToolLinks'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: setToolLinks
+      summary: Change the links
+      tags: [admin]
+      x-role: admin
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ToolLinks'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ToolLinks'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /page-use:
+    get:
+      operationId: listPageUse
+      summary: Which pages people open
+      tags: [admin]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/PageUseList'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    AccountInput:
+      type: object
+      description: 'Nobody can disable, remove or demote themselves or the last admin: 422.'
+      properties:
+        sign_in:
+          type: string
+          maxLength: 64
+          description: Small letters, digits, dot, dash
+          example: example-operator
+        name: {type: string, maxLength: 120, description: Example Operator}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        enabled:
+          type: boolean
+          description: false disables it; docs/design/addresses.md says what still works then
+          example: true
+      required: [sign_in, name, role, enabled]
+
+    Account:
+      description: AccountInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/AccountInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            last_sign_in: {type: string, format: date-time, description: '2026-12-26T12:00:00Z'}
+            sessions: {type: integer, format: int64, description: '1'}
+          required: [revision, sessions]
+
+    AccountList:
+      type: object
+      description: A page of Account.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Account'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    NewPassword:
+      type: object
+      description: ''
+      properties:
+        password: {type: string, maxLength: 256, description: At least 15 characters}
+        must_change:
+          type: boolean
+          description: 'true: the person must choose another one at the next sign-in'
+          example: true
+      required: [password, must_change]
+
+    TokenInput:
+      type: object
+      description: ''
+      properties:
+        kind:
+          type: string
+          enum: [service, display]
+          description: 'display: a wall screen, read-only'
+          example: service
+        name: {type: string, maxLength: 120, description: Report script}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        days:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 365
+          description: It ends after this many days
+          example: 30
+        dashboard_id: {type: integer, format: int64, description: 'For display: the one dashboard'}
+      required: [kind, name, role, days]
+
+    Token:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '7'}
+        kind: {type: string, enum: [service, display], description: service}
+        name: {type: string, description: Report script}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        created_at: {type: string, format: date-time, description: '2026-12-01T00:00:00Z'}
+        created_by: {type: string, description: Example Admin}
+        expires_at: {type: string, format: date-time, description: '2026-12-31T00:00:00Z'}
+        last_used_at: {type: string, format: date-time}
+        dashboard: {$ref: '#/components/schemas/Ref'}
+      required: [id, kind, name, role, created_at, created_by, expires_at]
+
+    NewToken:
+      type: object
+      description: ''
+      properties:
+        token: {$ref: '#/components/schemas/Token'}
+        secret: {type: string, description: 'Shown once, now, and never again', example: made-up-token}
+      required: [token, secret]
+
+    TokenList:
+      type: object
+      description: A page of tokens.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Token'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    SettingsVersion:
+      type: object
+      description: ''
+      properties:
+        version: {type: integer, format: int64, description: '57'}
+        at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+        by: {type: string, description: Example Admin}
+        summary: {type: string, description: 'Import of ranges.csv: 12 added, 3 changed'}
+        restores: {type: integer, format: int64}
+        can_restore: {type: boolean, description: The last 50 can, example: true}
+        loaded: {type: boolean, description: The collector uses it, example: true}
+      required: [version, at, by, summary, can_restore, loaded]
+
+    SettingsVersionList:
+      type: object
+      description: A page of settings versions.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SettingsVersion'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Job:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '41'}
+        kind: {type: string, description: discover}
+        state: {type: string, enum: [waiting, running, done, failed, cancelled], description: done}
+        progress: {type: number, format: double, description: '1'}
+        summary:
+          type: string
+          description: 'In words: what it did or will do'
+          example: 6 interfaces found on s01-wan-r01
+        error: {type: string}
+        by: {type: string, description: Example Admin}
+        created_at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+        started_at: {type: string, format: date-time}
+        ended_at: {type: string, format: date-time}
+        last_good_at: {type: string, format: date-time, description: For a job that repeats}
+      required: [id, kind, state, progress, summary, created_at]
+
+    JobList:
+      type: object
+      description: A page of jobs.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Job'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Disabled:
+      type: object
+      description: ''
+      properties:
+        kind: {type: string, description: tag}
+        id: {type: integer, format: int64, description: '101'}
+        name: {type: string, description: Old name}
+        by: {type: string, description: Example Operator}
+        at: {type: string, format: date-time, description: '2026-11-01T00:00:00Z'}
+        still: {type: string, description: What it still does, example: It still marks new flows.}
+        uses_30_days: {type: integer, format: int64, description: How often someone tried to use it, example: 0}
+        used_by: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 100}
+      required: [kind, id, name, by, at, still, uses_30_days, used_by]
+
+    DisabledList:
+      type: object
+      description: A page of disabled things.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Disabled'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    DisabledAction:
+      type: object
+      description: ''
+      properties:
+        action: {type: string, enum: [enable, delete], description: delete}
+        kind: {type: string, maxLength: 20, description: tag}
+        older_than_days: {type: integer, format: int64, minimum: 0, maximum: 3650, description: '30'}
+        reason: {type: string, maxLength: 500, description: Yearly cleanup}
+      required: [action]
+
+    DisabledResult:
+      type: object
+      description: ''
+      properties:
+        done:
+          type: array
+          items: {$ref: '#/components/schemas/Disabled'}
+          description: Or, with dry_run, what would be done
+        kept: {type: array, items: {$ref: '#/components/schemas/Disabled'}, description: Something still uses these}
+      required: [done, kept]
+
+    AuditEntry:
+      type: object
+      description: ''
+      properties:
+        id: {type: integer, format: int64, description: '9001'}
+        at: {type: string, format: date-time, description: '2026-12-26T14:00:00Z'}
+        by: {type: string, description: Example Admin}
+        address: {type: string, description: 192.0.2.25}
+        action:
+          type: string
+          description: >-
+            created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in,
+            sign-in-failed, corrected
+          example: changed
+        kind: {type: string, description: label}
+        object_id: {type: string, description: '"101"'}
+        name: {type: string, description: Contractors}
+        before: {type: object, additionalProperties: true}
+        after: {type: object, additionalProperties: true}
+        reason: {type: string}
+      required: [id, at, by, action, kind]
+
+    AuditEntryList:
+      type: object
+      description: A page of entries.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    Option:
+      type: object
+      description: One line of /etc/flo as it is in force. Secrets show as set or not set.
+      properties:
+        key: {type: string, description: retention.flow_days}
+        value: {type: string, description: '10'}
+        default: {type: string, description: '10'}
+        from: {type: string, description: 'The file and the line, or default', example: '/etc/flo/config.toml:12'}
+        description: {type: string, description: How long flow records are kept}
+      required: [key, value, default, from, description]
+
+    OptionList:
+      type: object
+      description: A page of options.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ToolLinks:
+      type: object
+      description: Where the other tools are, for links. {name} and {code} stand for the router and the site.
+      properties:
+        vakr_router: {type: string, maxLength: 500, description: 'https://vakr.example.com/devices?name={name}'}
+        vakr_interface: {type: string, maxLength: 500}
+        hirdir_router: {type: string, maxLength: 500, description: 'https://hirdir.example.com/devices?name={name}'}
+        hirdir_site: {type: string, maxLength: 500}
+        sunstone_site: {type: string, maxLength: 500}
+
+    PageUse:
+      type: object
+      description: ''
+      properties:
+        page: {type: string, description: /explore}
+        views_30_days: {type: integer, format: int64, description: '412'}
+        last: {type: string, format: date, description: '2026-12-26'}
+      required: [page, views_30_days, last]
+
+    PageUseList:
+      type: object
+      description: A page of pages.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PageUse'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}

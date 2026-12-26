@@ -9,3 +9,11 @@
 /bin/
 /dist/
 *.test
+*.deb
+
+# Web interface: dependencies, SvelteKit's output, the build, and test output
+/web/node_modules/
+/web/.svelte-kit/
+/web/build/
+/web/test-results/
+/web/playwright-report/

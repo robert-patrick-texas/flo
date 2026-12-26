@@ -1,0 +1,34 @@
+# The first page after the first sign-in. Its lane builds and may change this part.
+paths:
+  /welcome:
+    get:
+      operationId: getWelcome
+      summary: What is set up, and what is next?
+      tags: [welcome]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Welcome'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    Welcome:
+      type: object
+      description: ''
+      properties:
+        steps: {type: array, items: {$ref: '#/components/schemas/WelcomeStep'}, maxItems: 20}
+        demo: {type: boolean, description: 'false'}
+      required: [steps, demo]
+
+    WelcomeStep:
+      type: object
+      description: ''
+      properties:
+        key: {type: string, description: ranges}
+        title: {type: string, description: Address ranges}
+        state: {type: string, enum: [done, next, later, problem], description: next}
+        detail: {type: string, description: 'No range yet. Import a CSV, or connect Infoblox.'}
+        page: {type: string, description: Where to do it, example: /admin/addresses}
+        count: {type: integer, format: int64, description: '0'}
+      required: [key, title, state, detail, page]

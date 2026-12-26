@@ -1,0 +1,122 @@
+// Package testdb gives a test a database of its own and removes it afterward. Tests that need one run with
+// `make test-db`; in `make test` they are skipped.
+//
+//	FLO_TEST_DB=1                    the databases are there: a test that cannot reach one fails
+//	FLO_TEST_POSTGRES                a connection string. Without it: the socket of this host
+//	FLO_TEST_CLICKHOUSE              host:port. tools/ch-test.sh starts a server for a lane
+package testdb
+
+import (
+	"context"
+	"crypto/rand"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo/contract"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/migrate"
+)
+
+// prefix begins the name of every test database. Nothing without it is ever dropped.
+const prefix = "flo_test_"
+
+func name() string { return prefix + strings.ToLower(rand.Text()[:12]) }
+
+func need(t testing.TB) context.Context {
+	t.Helper()
+	if os.Getenv("FLO_TEST_DB") == "" {
+		t.Skip("needs a database: run make test-db")
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 60*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+// EmptyPostgres makes a settings database without tables.
+func EmptyPostgres(t testing.TB) *pgxpool.Pool {
+	t.Helper()
+	ctx := need(t)
+	where := os.Getenv("FLO_TEST_POSTGRES")
+	if where == "" {
+		where = "host=/var/run/postgresql dbname=postgres"
+	}
+	admin, err := pgx.Connect(ctx, where)
+	if err != nil {
+		t.Fatalf("PostgreSQL does not answer: %v", err)
+	}
+	db := name()
+	// COLLATE differs from "C" on purpose: a test then sees an order that depends on the server.
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+db+" TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'en-US' LOCALE 'C.UTF-8'"); err != nil {
+		t.Fatal(err)
+	}
+	config, err := pgxpool.ParseConfig(where)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.ConnConfig.Database = db
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pool.Close()
+		if _, err := admin.Exec(ctx, "DROP DATABASE "+prefix+strings.TrimPrefix(db, prefix)+" WITH (FORCE)"); err != nil {
+			t.Errorf("the test database %s stays: %v", db, err)
+		}
+		_ = admin.Close(ctx) // the test is over
+	})
+	return pool
+}
+
+// Postgres makes a settings database with the tables of this version.
+func Postgres(t testing.TB) *pgxpool.Pool {
+	t.Helper()
+	pool := EmptyPostgres(t)
+	conn, err := pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := migrate.Postgres(t.Context(), conn.Conn(), contract.Postgres); err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}
+
+// EmptyClickHouse makes a flow database without tables.
+func EmptyClickHouse(t testing.TB) *chpool.Pool {
+	t.Helper()
+	ctx := need(t)
+	where := os.Getenv("FLO_TEST_CLICKHOUSE")
+	if where == "" {
+		t.Fatal("set FLO_TEST_CLICKHOUSE to host:port, or run make test-db, which starts a server")
+	}
+	db := name()
+	pool, err := chdb.Open(context.WithoutCancel(ctx), chdb.Options{Address: where, Database: db, User: "default"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := chdb.Exec(ctx, pool, "DROP DATABASE "+prefix+strings.TrimPrefix(db, prefix)+" SYNC"); err != nil {
+			t.Errorf("the test database %s stays: %v", db, err)
+		}
+		pool.Close()
+	})
+	return pool
+}
+
+// ClickHouse makes a flow database with the tables of this version.
+func ClickHouse(t testing.TB) *chpool.Pool {
+	t.Helper()
+	pool := EmptyClickHouse(t)
+	if _, err := migrate.ClickHouse(t.Context(), pool, contract.ClickHouse); err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}

@@ -1,0 +1,151 @@
+# Insight: Capacity. Its lane builds and may change this part. Use is measured against the rate of
+# the circuit, each way by itself, never the sum of both.
+paths:
+  /capacity/circuits:
+    post:
+      operationId: listCircuitUse
+      summary: Every circuit against its rate, fullest first
+      tags: [capacity]
+      x-role: read-only
+      x-display: true
+      x-limits: {seconds: 20, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CircuitUses'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /capacity/usual:
+    post:
+      operationId: getUsual
+      summary: Is this usual?
+      description: Alerts of the kind unusual use the same numbers.
+      tags: [capacity]
+      x-role: read-only
+      x-limits: {seconds: 20, running_per_account: 6}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UsualQuery'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Usual'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    CircuitUse:
+      type: object
+      description: ''
+      properties:
+        circuit: {$ref: '#/components/schemas/Circuit'}
+        site: {$ref: '#/components/schemas/Ref'}
+        in: {$ref: '#/components/schemas/UseOneWay'}
+        out: {$ref: '#/components/schemas/UseOneWay'}
+        grows:
+          type: number
+          format: double
+          nullable: true
+          description: Change of the 95th percentile in 30 days, as a share
+          example: 0.04
+        full_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            When the 95th percentile reaches the rate, if it goes on like this. null: it does not
+            grow, or too few days
+          example: '2027-08-01'
+        assumptions:
+          type: array
+          items: {type: string}
+          maxItems: 10
+          description: '["Straight line through the 95th percentile of 30 working days."]'
+        from_counters:
+          type: boolean
+          description: 'true: measured by the interface. false: from flows, so less than the line carries'
+          example: true
+        coverage: {$ref: '#/components/schemas/Coverage'}
+      required: [circuit, site, in, out, grows, full_on, assumptions, from_counters, coverage]
+
+    UseOneWay:
+      type: object
+      description: ''
+      properties:
+        rate: {type: integer, format: int64, description: bit/s, example: 1000000000}
+        p95:
+          type: number
+          format: double
+          nullable: true
+          description: 95th percentile of means over 15 minutes
+          example: 620000000
+        peak:
+          type: number
+          format: double
+          nullable: true
+          description: Highest mean of 5 minutes
+          example: 940000000
+        peak_at: {type: string, format: date-time, description: '2026-12-26T14:10:00Z'}
+        business_p95:
+          type: number
+          format: double
+          nullable: true
+          description: The same, working days from 8 to 18
+          example: 710000000
+        minutes_over_80: {type: integer, format: int64, description: '42'}
+        minutes_over_95: {type: integer, format: int64, description: '3'}
+      required: [rate, p95, peak, business_p95, minutes_over_80, minutes_over_95]
+
+    CircuitUses:
+      type: object
+      description: ''
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CircuitUse'}, maxItems: 2000}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [items, info]
+
+    UsualQuery:
+      description: ''
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: 'A rate, or flows'}
+          required: [measure]
+
+    Usual:
+      type: object
+      description: 'Now beside the usual value for each hour and weekday: the median of up to 4 weeks.'
+      properties:
+        start: {type: string, format: date-time, description: '2026-12-26T00:00:00Z'}
+        step: {type: integer, format: int64, description: '3600'}
+        value:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[1200, 1300]'
+        usual:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: 'null: fewer than 2 earlier weeks'
+          example: [1100, 1250]
+        low:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[900, 1000]'
+        high:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: '[1400, 1500]'
+        weeks: {type: integer, format: int64, description: How many earlier weeks there were, example: 4}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [start, step, value, usual, low, high, weeks, info]

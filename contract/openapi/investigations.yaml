@@ -1,0 +1,160 @@
+# Pinned charts with notes. Its lane builds and may change this part.
+paths:
+  /investigations:
+    get:
+      operationId: listInvestigations
+      summary: List investigations
+      tags: [investigations]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/State'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/InvestigationList'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createInvestigation
+      summary: Add an investigation
+      tags: [investigations]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InvestigationInput'}}}
+      responses:
+        '201':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/Investigation'}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /investigations/{id}:
+    get:
+      operationId: getInvestigation
+      summary: Read an investigation
+      tags: [investigations]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/Investigation'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateInvestigation
+      summary: Change an investigation, or disable or enable it
+      tags: [investigations]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InvestigationInput'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/Investigation'}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteInvestigation
+      summary: Delete an investigation
+      description: Refused with 409 while something uses it. The answer names what does.
+      tags: [investigations]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    Pin:
+      type: object
+      description: 'A chart as it was: its question with fixed times, and its answer then.'
+      properties:
+        id: {type: string, maxLength: 40, description: n1}
+        title: {type: string, maxLength: 200, description: Traffic of S14 by application}
+        page: {type: string, maxLength: 200, description: /explore}
+        visual: {type: string, maxLength: 20, description: area}
+        query: {$ref: '#/components/schemas/Query'}
+        answer: {$ref: '#/components/schemas/Answer'}
+        note: {type: string, maxLength: 10000, description: 'Backup began at 10:00.'}
+        at: {type: string, format: date-time, description: '2026-12-26T15:00:00Z'}
+        by: {type: string, maxLength: 120, description: Example Operator}
+      required: [id, title, page, visual, query, at, by]
+
+    InvestigationInput:
+      type: object
+      description: >-
+        All of them are seen by everyone who signs in. A pin about a watched or threat range is
+        hidden from read-only accounts.
+      properties:
+        title: {type: string, maxLength: 200, description: S14 slow on Friday}
+        ticket: {type: string, maxLength: 100, description: INC-1234}
+        note: {type: string, maxLength: 20000, description: What happened}
+        open: {type: boolean, description: 'false: closed', example: true}
+        pins: {type: array, items: {$ref: '#/components/schemas/Pin'}, maxItems: 100}
+      required: [title, open, pins]
+
+    Investigation:
+      description: InvestigationInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/InvestigationInput'}
+        - {$ref: '#/components/schemas/Stored'}
+        - type: object
+          properties:
+            revision: {type: integer, format: int64, description: '3'}
+            owner: {type: string, description: Example Operator}
+            hidden_pins: {type: integer, format: int64, description: Pins that your role may not see, example: 0}
+            expired_pins:
+              type: integer
+              format: int64
+              description: Pins whose detail is gone. Their kept answer still shows
+              example: 0
+          required: [revision, owner, hidden_pins, expired_pins]
+
+    InvestigationList:
+      type: object
+      description: A page of Investigation.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Investigation'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
