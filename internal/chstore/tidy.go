@@ -27,9 +27,9 @@ const (
 	leastShare = 10
 )
 
-// Tidy removes each partition whose last day is too old, by a clock that it can trust. When the disk is too full, the oldest day of flow records goes
-// too, one day at a time, and never the newest one. A partition that cannot be removed does not stop the others. See
-// spool.Database.
+// Tidy removes each partition whose last day is too old, by a clock that it can trust. When the disk is too full, the
+// oldest day of flow records goes too, one day at a time, and never the newest one. A partition that cannot be removed does
+// not stop the others. See spool.Database.
 func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 	db, err := s.db(ctx)
 	if err != nil {

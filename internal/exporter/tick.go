@@ -100,6 +100,9 @@ func (g *Group) minute(m, begin int64) {
 	if g.Collector != nil {
 		g.Collector(c)
 	}
+	if len(g.unsent) == maxUnsent { // or the clock went ahead: then the spool takes them
+		g.send()
+	}
 	if len(g.unsent) == maxUnsent {
 		g.unsent = g.unsent[1:]
 		g.fault(faultUnsent, "the spool has taken no measures for 2 hours, and the oldest are given up: the time before that shows as a time without a collector")

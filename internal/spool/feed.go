@@ -157,10 +157,11 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 	if !waits {
 		return d, nil // a clean-up took it: every database has it
 	}
-	d.load = s.prepare(f, d.entry, func() ([]loss, error) { return f.losses, nil })
-	keep := map[uint64]*load{d.number: d.load}
+	now := s.prepare(f, d.entry, func() ([]loss, error) { return f.losses, nil })
+	d.load = now
+	keep := map[uint64]*load{d.number: now}
 	if more {
-		keep[following.number] = s.prepare(f, following, func() ([]loss, error) { <-d.done; return d.losses, d.load.err })
+		keep[following.number] = s.prepare(f, following, func() ([]loss, error) { <-now.done; return now.losses, now.err })
 	}
 	f.loads = keep
 	select {

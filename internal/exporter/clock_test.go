@@ -61,7 +61,9 @@ func TestTheMeasuresGoOnAfterAClockThatWasAhead(t *testing.T) {
 	r := newRig(t)
 	r.run(0, 5, 0)
 	r.run(5, 7, day)
-	r.run(7, 12, 0)
+	if r.run(7, 12, 0); len(r.group.Faults()) != 1 { // of the clock, and not of the spool
+		t.Errorf("the faults are %q", r.group.Faults())
+	}
 	r.wantShare(s01, model.Out, 9, 1, 1, 1)
 	r.wantShare(s01, model.In, 9, 1, 1, 1)
 
