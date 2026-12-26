@@ -5,6 +5,7 @@ package config
 
 import (
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -125,6 +126,7 @@ var (
 	sizeForm     = regexp.MustCompile(`^(\d{1,9}) ?(B|KB|MB|GB|TB)$`)
 	durationForm = regexp.MustCompile(`^(\d{1,9})(s|m|h|d)$`)
 	clockForm    = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+	passwordIn   = regexp.MustCompile(`(?i)password\s*=|://[^/@]*:[^/@]*@`)
 	versionForm  = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9a-z.]+)?$`)
 )
 
@@ -169,10 +171,19 @@ func (o Option) checkText(s string) error {
 	case "prefix":
 		_, err = netip.ParsePrefix(s)
 		hint = "a prefix, such as 192.0.2.0/24"
+	case "connection":
+		if passwordIn.MatchString(s) {
+			return errors.New("must not hold a password: use the socket of this server, or a .pgpass file") // never the text
+		}
 	case "url":
 		var u *url.URL
 		if u, err = url.Parse(s); err == nil && (u.Host == "" || (u.Scheme != "http" && u.Scheme != "https")) {
 			err = fmt.Errorf("not http")
+		}
+		if err == nil && u.User != nil {
+			if _, has := u.User.Password(); has {
+				return errors.New("must not hold a password: put it in the file that network.proxy_password_file names")
+			}
 		}
 		hint = "an address that starts with http:// or https://"
 	case "zone":
@@ -192,6 +203,9 @@ func (o Option) checkText(s string) error {
 	case "version":
 		err = match(versionForm, s)
 		hint = "a version, such as 1.2.3"
+	}
+	if err != nil && o.Form == "url" {
+		return errors.New("must be " + hint) // without the text: it can hold a password in the wrong place
 	}
 	if err != nil {
 		return fmt.Errorf("%q must be %s", s, hint)

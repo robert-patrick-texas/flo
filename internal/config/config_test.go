@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -73,6 +74,44 @@ func TestAMistakeNamesTheFileAndTheLine(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q gave %v, want %q", c.text, err, c.want)
 		}
+	}
+}
+
+// A password in the wrong place stops the start, and the message does not repeat it.
+func TestNoOptionHoldsAPassword(t *testing.T) {
+	for _, text := range []string{
+		"[network]\nhttps_proxy = \"http://user:made-up@proxy.example.com:3128\"\n",
+		"[network]\nhttps_proxy = \"http://user:made-up %zz@proxy.example.com\"\n",
+		"[postgres]\nconnection = \"host=db.example.com password=made-up\"\n",
+		"[postgres]\nconnection = \"host=db.example.com PassWord = made-up\"\n",
+		"[postgres]\nconnection = \"postgres://flo:made-up@db.example.com/flo\"\n",
+	} {
+		_, err := Load(dir(t, map[string]string{"config.toml": text}))
+		if err == nil || strings.Contains(err.Error(), "made-up") {
+			t.Errorf("%q gave %v", text, err)
+		}
+	}
+	good := "[network]\nhttps_proxy = \"http://user@proxy.example.com:3128\"\n[postgres]\nconnection = \"postgres://flo@db.example.com/flo\"\n"
+	if _, err := Load(dir(t, map[string]string{"config.toml": good})); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestAReloadKeepsWhatNeedsARestart(t *testing.T) {
+	old, err := Load(dir(t, map[string]string{"config.toml": "[node]\ncollector = 1\n[retention]\nflow_days = 10\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := Load(dir(t, map[string]string{"config.toml": "[node]\ncollector = 2\n[retention]\nflow_days = 15\n[collector]\nlisten = [\"[::]:2055\"]\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := next.Keep(old)
+	if next.Int("node.collector") != 1 || next.Int("retention.flow_days") != 15 || len(next.List("collector.listen")) != 2 {
+		t.Errorf("got collector %d, %d days, %v", next.Int("node.collector"), next.Int("retention.flow_days"), next.List("collector.listen"))
+	}
+	if want := []string{"node.collector", "collector.listen"}; !slices.Equal(waiting, want) {
+		t.Errorf("%v wait for a restart, want %v", waiting, want)
 	}
 }
 

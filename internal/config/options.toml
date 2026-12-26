@@ -5,10 +5,10 @@
 #   type         text, int, bool, duration ("90s", "15m", "12h", "30d"), size ("128 MB", "100 GB"), or list
 #   default      must pass its own checks
 #   since        the release that brought it
-#   reload       live: systemctl reload is enough. restart: the service must start again
+#   reload       live: systemctl reload is enough. restart: the service keeps the old value until it starts again
 #   description  for the person who runs flo
-# Checks: choices, min and max (int, duration, size), and form: address (host:port), url, zone, path,
-# prefix or version. A list checks each of its values.
+# Checks: choices, min and max (int, duration, size), and form: address (host:port), url, connection, zone,
+# path, prefix, time or version. No option may hold a secret: name a file for it, and url and connection refuse one. A list checks each of its values.
 #
 # To add one: put it here, then run `make config-docs`. A rename or a new meaning needs a step in
 # `flo config upgrade`, and a higher number in config_version. This file may name releases.
@@ -206,7 +206,7 @@ type = "text"
 default = "flo"
 since = "0.1.0"
 reload = "restart"
-description = "User of the flow database."
+description = "User of the flow database for flod and flo-worker, who write to it."
 
 [[options]]
 key = "clickhouse.password_file"
@@ -215,15 +215,33 @@ form = "path"
 default = "/etc/flo/clickhouse.password"
 since = "0.1.0"
 reload = "restart"
-description = "A file that holds only the password. flo setup makes it. Empty: no password."
+description = "A file that holds only the password. flo setup makes it, for flod and flo-worker to read. Empty: no password."
+
+[[options]]
+key = "clickhouse.read_user"
+type = "text"
+default = "flo_read"
+since = "0.1.0"
+reload = "restart"
+description = "User of the flow database for flo-api. It can read and change nothing. flo setup makes it."
+
+[[options]]
+key = "clickhouse.read_password_file"
+type = "text"
+form = "path"
+default = "/etc/flo/clickhouse-read.password"
+since = "0.1.0"
+reload = "restart"
+description = "A file that holds only the password of clickhouse.read_user. flo setup makes it. Empty: no password."
 
 [[options]]
 key = "postgres.connection"
 type = "text"
-default = "host=/var/run/postgresql user=flo dbname=flo"
+form = "connection"
+default = "host=/var/run/postgresql dbname=flo options='-c role=flo'"
 since = "0.1.0"
 reload = "restart"
-description = "The settings database, as a connection string. Never put a password here: use the socket, or a .pgpass file."
+description = "The settings database, as a connection string. A password here is refused: use the socket, or a .pgpass file. Without a user, each service signs in as its own: flo-api and flo-worker are members of the role flo, which owns the tables, and flod has no access."
 
 [[options]]
 key = "retention.flow_days"
@@ -343,7 +361,7 @@ max = 50
 default = 6
 since = "0.1.0"
 reload = "live"
-description = "Of these, most for one person."
+description = "Of these, most for one person or token. The others wait in line, up to query.timeout. When 50 of one person wait, flo refuses more."
 
 [[options]]
 key = "query.cores"
@@ -374,6 +392,25 @@ default = "2 GB"
 since = "0.1.0"
 reload = "live"
 description = "An export stops at this size."
+
+[[options]]
+key = "query.export_total"
+type = "size"
+min = "10 MB"
+max = "10 TB"
+default = "20 GB"
+since = "0.1.0"
+reload = "live"
+description = "Most disk space for the files of all exports. When it is used up, flo refuses a new export and says when the next file goes. Each file goes after a day."
+
+[[options]]
+key = "query.export_directory"
+type = "text"
+form = "path"
+default = "/var/lib/flo/export"
+since = "0.1.0"
+reload = "restart"
+description = "Where flo-worker writes the files of exports, for flo-api to read. They hold real addresses."
 
 [[options]]
 key = "api.listen"
@@ -449,7 +486,7 @@ max = 100
 default = 5
 since = "0.1.0"
 reload = "live"
-description = "After this many failed sign-ins for one name from one address, each try waits: 1 second, then twice as long each time, up to auth.longest_wait."
+description = "After this many failed sign-ins for one name from one address, each try waits: 1 second, then twice as long each time, up to auth.longest_wait. After ten times as many from one address over all names, that address waits too."
 
 [[options]]
 key = "auth.longest_wait"
@@ -468,7 +505,16 @@ form = "path"
 default = "/etc/flo/worker.key"
 since = "0.1.0"
 reload = "restart"
-description = "The key that encrypts the secrets of SNMP and of other systems. flo setup makes it. Back it up: without it they must be typed again."
+description = "The private key that opens the stored secrets of SNMP, of other systems and of the webhook. Only flo-worker can read it. flo setup makes it. Back it up: without it they must be typed again."
+
+[[options]]
+key = "worker.public_key_file"
+type = "text"
+form = "path"
+default = "/etc/flo/worker.pub"
+since = "0.1.0"
+reload = "restart"
+description = "The public key of that pair. flo-api seals a new secret with it, and cannot open one."
 
 [[options]]
 key = "worker.stop_percent"
@@ -533,7 +579,16 @@ form = "url"
 default = ""
 since = "0.1.0"
 reload = "restart"
-description = "Proxy for what leaves the server: updates, provider lists, webhooks. Empty: none."
+description = "Proxy for what leaves the server: updates, provider lists, webhooks. It may hold a user, as in http://flo@proxy.example.com:3128, and never a password. Empty: none."
+
+[[options]]
+key = "network.proxy_password_file"
+type = "text"
+form = "path"
+default = ""
+since = "0.1.0"
+reload = "restart"
+description = "A file that holds only the password for the proxy. Empty: none."
 
 [[options]]
 key = "network.no_proxy"

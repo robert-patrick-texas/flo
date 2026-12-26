@@ -174,10 +174,15 @@ func (c *Collector) Calls() []string {
 }
 
 func (c *Collector) Status(context.Context) (*control.Status, error) { s := c.S; return &s, nil }
-func (c *Collector) Hold(context.Context, time.Duration) error       { return c.call("hold") }
-func (c *Collector) Release(context.Context) error                   { return c.call("release") }
-func (c *Collector) Drain(context.Context) error                     { return c.call("drain") }
-func (c *Collector) Replay(context.Context, time.Time) error         { return c.call("replay") }
+func (c *Collector) Hold(_ context.Context, limit time.Duration) (*control.Hold, error) {
+	return &control.Hold{ID: "h1", Ends: time.Now().Add(limit)}, c.call("hold")
+}
+func (c *Collector) Held(_ context.Context, id string) (*control.Hold, error) {
+	return &control.Hold{ID: id, Ends: time.Now().Add(time.Minute)}, c.call("held")
+}
+func (c *Collector) Release(context.Context, string) error      { return c.call("release") }
+func (c *Collector) Drain(context.Context, time.Duration) error { return c.call("drain") }
+func (c *Collector) Replay(context.Context, time.Time) error    { return c.call("replay") }
 func (c *Collector) Capture(context.Context, control.CaptureRequest) error {
 	return c.call("capture")
 }

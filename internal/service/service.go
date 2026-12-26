@@ -21,8 +21,7 @@ import (
 // Env is what a service gets.
 type Env struct {
 	Log *slog.Logger
-	// Reload gets a signal after new options are in force. Options that need a restart keep their old value
-	// in what the service made from them.
+	// Reload gets a signal after new options are in force. Options that need a restart keep their old value.
 	Reload chan struct{}
 
 	config atomic.Pointer[config.Config]
@@ -81,6 +80,9 @@ func start(ctx context.Context, dir string, run func(context.Context, *Env) erro
 			if err != nil {
 				env.Log.Error("the options have a mistake, so the old ones stay", "error", err)
 				continue
+			}
+			if waiting := next.Keep(env.Config()); len(waiting) > 0 {
+				env.Log.Warn("these options come into force with the next restart", "options", waiting)
 			}
 			use(next)
 			select {

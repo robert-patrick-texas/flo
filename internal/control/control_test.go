@@ -36,9 +36,30 @@ func TestEachCallArrives(t *testing.T) {
 	if err != nil || s.Version != "1.2.3" || s.Spool.Records != 5 {
 		t.Fatalf("got %+v, %v", s, err)
 	}
-	err = errors.Join(c.Hold(ctx, time.Minute), c.Release(ctx), c.Drain(ctx), c.Replay(ctx, time.Now()), c.Capture(ctx, control.CaptureRequest{File: "a.pcap"}))
-	if want := []string{"hold", "release", "drain", "replay", "capture"}; err != nil || !slices.Equal(flod.Calls(), want) {
+	h, err := c.Hold(ctx, time.Minute)
+	if err != nil || h.ID == "" || time.Until(h.Ends) > time.Minute {
+		t.Fatalf("the hold is %+v, %v", h, err)
+	}
+	still, err := c.Held(ctx, h.ID)
+	if err != nil || still.ID != h.ID {
+		t.Errorf("asked for %s, got %+v, %v", h.ID, still, err)
+	}
+	err = errors.Join(c.Release(ctx, h.ID), c.Drain(ctx, time.Second), c.Replay(ctx, time.Now()), c.Capture(ctx, control.CaptureRequest{File: "a.pcap"}))
+	if want := []string{"hold", "held", "release", "drain", "replay", "capture"}; err != nil || !slices.Equal(flod.Calls(), want) {
 		t.Errorf("flod got %v (%v), want %v", flod.Calls(), err, want)
+	}
+}
+
+func TestAHoldHasALimit(t *testing.T) {
+	flod := &fake.Collector{}
+	c := serve(t, flod)
+	for _, limit := range []time.Duration{0, -time.Minute, control.MaxHold + time.Second} {
+		if h, err := c.Hold(t.Context(), limit); err == nil {
+			t.Errorf("a hold of %s was given: %+v", limit, h)
+		}
+	}
+	if len(flod.Calls()) > 0 {
+		t.Errorf("flod was asked: %v", flod.Calls())
 	}
 }
 

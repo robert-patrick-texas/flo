@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 	_ "time/tzdata" // a small Ubuntu has no time zones, and flo must know its own
@@ -161,6 +162,21 @@ func nearest(key string) string {
 		}
 	}
 	return " flo config new-options lists them all."
+}
+
+// Keep puts the values of old back for each option that needs a restart, and names those that differ. A service calls it
+// when it reads the options again. Else a new number of the collector would come into force between two parts of a batch.
+func (c *Config) Keep(old *Config) (waiting []string) {
+	for _, o := range known.Options {
+		if o.Reload != "restart" {
+			continue
+		}
+		if !reflect.DeepEqual(c.values[o.Key], old.values[o.Key]) {
+			waiting = append(waiting, o.Key)
+		}
+		c.values[o.Key], c.from[o.Key] = old.values[o.Key], old.from[o.Key]
+	}
+	return waiting
 }
 
 // From says where a value came from: "default", or the file and the line.

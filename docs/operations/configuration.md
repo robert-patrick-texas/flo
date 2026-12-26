@@ -62,14 +62,16 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `address` | `"127.0.0.1:9000"` | address:port | The flow database, at its native port. *Needs a restart.* |
 | `database` | `"flo"` | text | Name of the database that holds the flows. *Needs a restart.* |
 | `demo_database` | `"flo_demo"` | text | Name of the database that flo demo fills. Real flows never go there. *Needs a restart.* |
-| `user` | `"flo"` | text | User of the flow database. *Needs a restart.* |
-| `password_file` | `"/etc/flo/clickhouse.password"` | a path | A file that holds only the password. flo setup makes it. Empty: no password. *Needs a restart.* |
+| `user` | `"flo"` | text | User of the flow database for flod and flo-worker, who write to it. *Needs a restart.* |
+| `password_file` | `"/etc/flo/clickhouse.password"` | a path | A file that holds only the password. flo setup makes it, for flod and flo-worker to read. Empty: no password. *Needs a restart.* |
+| `read_user` | `"flo_read"` | text | User of the flow database for flo-api. It can read and change nothing. flo setup makes it. *Needs a restart.* |
+| `read_password_file` | `"/etc/flo/clickhouse-read.password"` | a path | A file that holds only the password of clickhouse.read_user. flo setup makes it. Empty: no password. *Needs a restart.* |
 
 ## [postgres]
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
-| `connection` | `"host=/var/run/postgresql user=flo dbname=flo"` | text | The settings database, as a connection string. Never put a password here: use the socket, or a .pgpass file. *Needs a restart.* |
+| `connection` | `"host=/var/run/postgresql dbname=flo options='-c role=flo'"` |  | The settings database, as a connection string. A password here is refused: use the socket, or a .pgpass file. Without a user, each service signs in as its own: flo-api and flo-worker are members of the role flo, which owns the tables, and flod has no access. *Needs a restart.* |
 
 ## [retention]
 
@@ -91,10 +93,12 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `memory` | `"4 GB"` | 100 MB to 1 TB | Most memory of the database for one question. |
 | `read_records` | `5000000000` | 1000000 to 1000000000000 | Most flow records and summary rows that one question may read. More is refused before it starts, and the page says what to make smaller. |
 | `at_once` | `16` | 1 to 200 | Questions that run at the same time. The others wait in line. The collector goes first in any case. |
-| `at_once_per_account` | `6` | 1 to 50 | Of these, most for one person. |
+| `at_once_per_account` | `6` | 1 to 50 | Of these, most for one person or token. The others wait in line, up to query.timeout. When 50 of one person wait, flo refuses more. |
 | `cores` | `0` | 0 to 512 | Most processor cores for one question. 0: half of the server. |
 | `export_rows` | `10000000` | 1000 to 1000000000 | An export stops at this many rows, and the file says so. |
 | `export_size` | `"2 GB"` | 1 MB to 1 TB | An export stops at this size. |
+| `export_total` | `"20 GB"` | 10 MB to 10 TB | Most disk space for the files of all exports. When it is used up, flo refuses a new export and says when the next file goes. Each file goes after a day. |
+| `export_directory` | `"/var/lib/flo/export"` | a path | Where flo-worker writes the files of exports, for flo-api to read. They hold real addresses. *Needs a restart.* |
 
 ## [api]
 
@@ -112,14 +116,15 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `idle_timeout` | `"30m"` | 5m to 24h | A session ends after this time without a request. |
 | `lifetime` | `"12h"` | 10m to 7d | A session ends after this time in any case. |
 | `password_length` | `15` | 8 to 128 | Fewest characters of a new password. |
-| `wait_after` | `5` | 1 to 100 | After this many failed sign-ins for one name from one address, each try waits: 1 second, then twice as long each time, up to auth.longest_wait. |
+| `wait_after` | `5` | 1 to 100 | After this many failed sign-ins for one name from one address, each try waits: 1 second, then twice as long each time, up to auth.longest_wait. After ten times as many from one address over all names, that address waits too. |
 | `longest_wait` | `"30s"` | 1s to 5m | Longest wait between two failed sign-ins. |
 
 ## [worker]
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
-| `secret_key_file` | `"/etc/flo/worker.key"` | a path | The key that encrypts the secrets of SNMP and of other systems. flo setup makes it. Back it up: without it they must be typed again. *Needs a restart.* |
+| `secret_key_file` | `"/etc/flo/worker.key"` | a path | The private key that opens the stored secrets of SNMP, of other systems and of the webhook. Only flo-worker can read it. flo setup makes it. Back it up: without it they must be typed again. *Needs a restart.* |
+| `public_key_file` | `"/etc/flo/worker.pub"` | a path | The public key of that pair. flo-api seals a new secret with it, and cannot open one. *Needs a restart.* |
 | `stop_percent` | `5` | 1 to 100 | An import that would remove more than this share of what a source supplies waits for an admin. |
 | `reverse_dns` | `true` | bool | Look up the names of enterprise addresses. flo never asks about an outside address: its owner could see that. |
 | `dns_servers` | `[]` | address:port | Name servers for that, such as 192.0.2.53:53. Empty: those of this server. |
@@ -136,7 +141,8 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
-| `https_proxy` | `""` | http:// or https:// | Proxy for what leaves the server: updates, provider lists, webhooks. Empty: none. *Needs a restart.* |
+| `https_proxy` | `""` | http:// or https:// | Proxy for what leaves the server: updates, provider lists, webhooks. It may hold a user, as in http://flo@proxy.example.com:3128, and never a password. Empty: none. *Needs a restart.* |
+| `proxy_password_file` | `""` | a path | A file that holds only the password for the proxy. Empty: none. *Needs a restart.* |
 | `no_proxy` | `[]` | list | Names, addresses and prefixes that flo reaches without the proxy. *Needs a restart.* |
 | `ca_file` | `""` | a path | A company certificate to trust beside those of the system. *Needs a restart.* |
 

@@ -22,33 +22,54 @@ type Options struct {
 	User     string
 	Password string
 	Conns    int32 // connections at once. 0: 8
+	Read     bool  // the user may only read (clickhouse.read_user). Then nothing is made and no setting is changed
 }
 
 var databaseName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
-// Open connects, and makes the database if it is not there.
+// Open connects, and makes the database if it is not there. With Read it makes nothing: flod and flo setup do that.
 func Open(ctx context.Context, o Options) (*chpool.Pool, error) {
 	if !databaseName.MatchString(o.Database) {
 		return nil, fmt.Errorf("%q cannot be the name of a flow database: use small letters, digits and _", o.Database)
 	}
-	first, err := ch.Dial(ctx, options(o, "default"))
-	if err != nil {
-		return nil, fmt.Errorf("the flow database does not answer on %s: look at systemctl status clickhouse-server: %w", o.Address, err)
-	}
-	err = first.Do(ctx, ch.Query{Body: "CREATE DATABASE IF NOT EXISTS " + o.Database})
-	_ = first.Close() // it did its one job
-	if err != nil {
-		return nil, fmt.Errorf("the flow database %s cannot be made: %w", o.Database, err)
+	if !o.Read {
+		if err := create(ctx, o); err != nil {
+			return nil, err
+		}
 	}
 	if o.Conns == 0 {
 		o.Conns = 8
 	}
-	return chpool.New(ctx, chpool.Options{ClientOptions: options(o, o.Database), MaxConns: o.Conns})
+	pool, err := chpool.New(ctx, chpool.Options{ClientOptions: options(o, o.Database), MaxConns: o.Conns})
+	if err != nil {
+		return nil, away(o, err)
+	}
+	return pool, nil
+}
+
+func create(ctx context.Context, o Options) error {
+	first, err := ch.Dial(ctx, options(o, "default"))
+	if err != nil {
+		return away(o, err)
+	}
+	err = first.Do(ctx, ch.Query{Body: "CREATE DATABASE IF NOT EXISTS " + o.Database})
+	_ = first.Close() // it did its one job
+	if err != nil {
+		return fmt.Errorf("the flow database %s cannot be made: %w", o.Database, err)
+	}
+	return nil
+}
+
+func away(o Options, err error) error {
+	return fmt.Errorf("the flow database does not answer on %s: look at systemctl status clickhouse-server: %w", o.Address, err)
 }
 
 func options(o Options, database string) ch.Options {
-	return ch.Options{Address: o.Address, Database: database, User: o.User, Password: o.Password, DialTimeout: 5 * time.Second,
-		ClientName: "flo", Settings: []ch.Setting{ch.SettingInt("async_insert", 0)}}
+	out := ch.Options{Address: o.Address, Database: database, User: o.User, Password: o.Password, DialTimeout: 5 * time.Second, ClientName: "flo"}
+	if !o.Read {
+		out.Settings = []ch.Setting{ch.SettingInt("async_insert", 0)}
+	}
+	return out
 }
 
 // Exec runs one statement that gives no rows.
@@ -56,7 +77,8 @@ func Exec(ctx context.Context, p *chpool.Pool, sql string, params ...proto.Param
 	return p.Do(ctx, ch.Query{Body: sql, Parameters: params})
 }
 
-// Number runs a query whose answer is one UInt64 in a column with the name n.
+// Number runs a query whose answer is one UInt64 in a column with the name n. Write toUInt64(max(batch)) for the batch
+// of a summary: that column has a type of its own.
 func Number(ctx context.Context, p *chpool.Pool, sql string, params ...proto.Parameter) (uint64, error) {
 	var n proto.ColUInt64
 	var last uint64
