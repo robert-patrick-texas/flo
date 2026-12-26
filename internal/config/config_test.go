@@ -36,6 +36,9 @@ func TestDefaults(t *testing.T) {
 		if o.Description == "" || o.Since == "" || (o.Reload != "live" && o.Reload != "restart") {
 			t.Errorf("%s needs a description, since, and reload", o.Key)
 		}
+		if (o.Type == "size" || o.Type == "duration") && o.Max == nil {
+			t.Errorf("%s needs a max: amount cuts a value that is too large for a number", o.Key)
+		}
 	}
 }
 
@@ -67,6 +70,9 @@ func TestAMistakeNamesTheFileAndTheLine(t *testing.T) {
 		{"[node]\nrole = \"king\"\n", ":2: node.role must be one of: primary, backup"},
 		{"[collector]\nlisten = [\n \"[::]:2055\",\n \"port 4739\"]\n", ":2: collector.listen \"port 4739\" must be an address and a port"},
 		{"[spool]\nmax_size = \"lots\"\n", ":2: spool.max_size must be a size"},
+		{"[spool]\nmax_size = \"16777217 TB\"\n", ":2: spool.max_size must be at most 100 TB"}, // 2^64 bytes and 1 TB
+		{"[capture]\nmax_size = \"999999999 TB\"\n", ":2: capture.max_size must be at most 100 GB"},
+		{"[auth]\nlifetime = \"213504d\"\n", ":2: auth.lifetime must be at most 7d"},
 		{"[spool\n", ":1: is not TOML"},
 		{"[api]\nlisten = \"\"\n", ":2: api.listen must not be empty"},
 	} {
@@ -85,6 +91,10 @@ func TestNoOptionHoldsAPassword(t *testing.T) {
 		"[postgres]\nconnection = \"host=db.example.com password=made-up\"\n",
 		"[postgres]\nconnection = \"host=db.example.com PassWord = made-up\"\n",
 		"[postgres]\nconnection = \"postgres://flo:made-up@db.example.com/flo\"\n",
+		"[clickhouse]\npassword_file = \"made-up\"\n",
+		"[clickhouse]\nread_password_file = \"made-up\"\n",
+		"[clickhouse]\npassword_file = made-up\n",
+		"[network]\nproxy_password_file = \"made-up\"\n",
 	} {
 		_, err := Load(dir(t, map[string]string{"config.toml": text}))
 		if err == nil || strings.Contains(err.Error(), "made-up") {

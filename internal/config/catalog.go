@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"net/url"
 	"path/filepath"
@@ -149,7 +150,8 @@ func amount(kind string, v any) (int64, error) {
 		return 0, fmt.Errorf("must be a %s such as %s", kind, example)
 	}
 	n, _ := strconv.ParseInt(m[1], 10, 64) // nine digits
-	return n * units[m[2]], nil
+	unit := units[m[2]]
+	return min(n, math.MaxInt64/unit) * unit, nil // each size and duration has a max, which refuses what is cut here
 }
 
 func (o Option) checkText(s string) error {
@@ -204,7 +206,7 @@ func (o Option) checkText(s string) error {
 		err = match(versionForm, s)
 		hint = "a version, such as 1.2.3"
 	}
-	if err != nil && o.Form == "url" {
+	if err != nil && (o.Form == "url" || o.Form == "path") {
 		return errors.New("must be " + hint) // without the text: it can hold a password in the wrong place
 	}
 	if err != nil {
