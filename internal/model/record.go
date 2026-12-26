@@ -23,6 +23,7 @@ type Record struct {
 
 	Bytes, Packets uint64
 	InIf, OutIf    uint32 // interface index as sent. 0: the router itself, or dropped
+	Leaving        bool   // the router metered it on leaving: it gets the mark Extra, and the router is reported
 
 	SrcAS, DstAS uint32 // as the router sent them. 0: none
 	App          string // the application that the router named, or ""

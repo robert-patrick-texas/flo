@@ -37,9 +37,10 @@ const (
 	Counted Mark = 1 // adds to the totals of the enterprise
 	Kept    Mark = 2 // stored for the views of a router, an interface and a path
 	Outside Mark = 3 // seen outside the firewall: adds to the outside totals only
+	Extra   Mark = 4 // metered as it left the router, so its arrival has a record too: in no summary at all
 )
 
-var markWords = []string{"", "counted", "kept", "outside"}
+var markWords = []string{"", "counted", "kept", "outside", "extra"}
 
 func (m Mark) String() string               { return word(markWords, uint8(m)) }
 func (m Mark) MarshalText() ([]byte, error) { return toText("mark", markWords, uint8(m)) }

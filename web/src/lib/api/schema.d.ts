@@ -3860,7 +3860,7 @@ export interface components {
              * @example counted
              * @enum {string}
              */
-            mark: "counted" | "kept" | "outside";
+            mark: "counted" | "kept" | "outside" | "extra";
             /** @example 192.0.2.1 */
             next_hop: string;
             out_interface: components["schemas"]["Ref"];
@@ -6242,7 +6242,7 @@ export interface components {
              * @example counted
              * @enum {string}
              */
-            mark: "counted" | "kept" | "outside";
+            mark: "counted" | "kept" | "outside" | "extra";
             out_interface: components["schemas"]["Ref"];
             /**
              * Format: int64

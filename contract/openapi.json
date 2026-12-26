@@ -2999,7 +2999,8 @@
       "enum": [
        "counted",
        "kept",
-       "outside"
+       "outside",
+       "extra"
       ],
       "example": "counted",
       "type": "string"
@@ -7666,7 +7667,8 @@
       "enum": [
        "counted",
        "kept",
-       "outside"
+       "outside",
+       "extra"
       ],
       "example": "counted",
       "type": "string"

@@ -23,7 +23,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 
 | Column | Value |
 |---|---|
-| `kind` | `field` (the default), `data-center` or `gateway` |
+| `kind` | `field` (the default), `data-center` or `gateway`: a data center or place that leads to the Internet. A cloud network is a site of the kind `data-center` |
 | `address` of a router | The one that it sends flows from |
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
 | `interfaces_from` | `vakr`, `snmp`, `router` or `csv` |
@@ -32,7 +32,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `backup`, `internet` | `yes` or `no` |
 | `addresses` | The interface's own, with `;` between them |
 | `prefix`, `range` | `192.0.2.0/24`, or `192.0.2.10-192.0.2.20`, which becomes prefixes |
-| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat` |
+| `scope` | `private`, `registered-internal`, `registered-no-nat` or `firewall-nat`. Or `internet`: outside the firewall, whatever the address looks like, such as a partner's private range behind a VPN |
 | `class` | `extranet`, `watched`, `threat` or `internal`, with `;` between them |
 | `tags` | `key=value`, with `;` between them |
 | `overrule` | `fields` or `all`: [what it does](../docs/design/addresses.md#overruling-smaller-ranges) |

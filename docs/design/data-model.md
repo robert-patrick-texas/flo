@@ -68,7 +68,7 @@ One table, `flow`, one partition for each day, kept 10, 15 or 30 days.
 | Amount | bytes, packets |
 | Interfaces | input, output, role of the input interface |
 | Meaning | category, the rule that chose it, the application that the router named, who started it, tags |
-| Counting | the mark: counted, kept or outside |
+| Counting | the mark: counted, kept, outside or extra |
 | Versions | version of the settings used |
 
 **Sort order:** 5 minutes, mark, source site, destination site, source address, destination
@@ -93,7 +93,7 @@ Narrow summaries, written with the same batch as the records:
 
 | Summary | Steps | One row for each | Holds |
 |---|---|---|---|
-| `interface` | 1 minute, 1 hour | router, interface, direction, category, DSCP | Every record, counted or not |
+| `interface` | 1 minute, 1 hour | router, interface, direction, category, DSCP | Every record, counted or not, but *extra* ones ([counting](counting.md#cases-that-break-the-simple-rule)) |
 | `site_pair` | 1 minute, 1 hour | source site, destination site, category, who started it | Counted records |
 | `range_pair` | 5 minutes, 1 hour | source range, destination range, the two sites, category, who started it | Counted records |
 | `outside` | 5 minutes, 1 hour | mark, site, direction, provider list, AS number, category | Records with an end outside: the counted ones, and beside them those seen outside the firewall |

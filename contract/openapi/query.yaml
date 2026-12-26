@@ -435,7 +435,7 @@ components:
         in_interface: {$ref: '#/components/schemas/Ref'}
         out_interface: {$ref: '#/components/schemas/Ref'}
         in_role: {type: string, example: hosts}
-        mark: {type: string, enum: [counted, kept, outside], example: counted}
+        mark: {type: string, enum: [counted, kept, outside, extra], example: counted}
         why_mark:
           type: string
           description: Why it counts or not, in words
@@ -576,7 +576,7 @@ components:
         router: {$ref: '#/components/schemas/Ref'}
         site: {$ref: '#/components/schemas/Ref'}
         direction: {type: string, enum: [in, out], example: in}
-        mark: {type: string, enum: [counted, kept, outside], example: counted}
+        mark: {type: string, enum: [counted, kept, outside, extra], example: counted}
         in_interface: {$ref: '#/components/schemas/Ref'}
         out_interface: {$ref: '#/components/schemas/Ref'}
         bytes: {type: integer, format: int64, example: 912000}

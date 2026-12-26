@@ -107,6 +107,8 @@ func TestCoverageOfARouter(t *testing.T) {
 		{RouterMinute{Reporting: false, Records: 0}, 0},
 		{RouterMinute{Reporting: true, Records: 0}, 1}, // quiet, and not silent
 		{RouterMinute{Reporting: true, Records: 90, LostRecords: 6, NoTemplate: 4}, 0.9},
+		{RouterMinute{Reporting: true, Records: 90, Sampling: 1}, 1},
+		{RouterMinute{Reporting: true, Records: 90, Sampling: 100}, 0.01},
 	} {
 		if got := c.m.Coverage(); math.Abs(got-c.want) > 1e-9 {
 			t.Errorf("%+v: %v, want %v", c.m, got, c.want)

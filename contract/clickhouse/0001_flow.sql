@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS flow
     router_app LowCardinality(String) CODEC(ZSTD(1)), -- the application that the router named
     initiator UInt8 CODEC(ZSTD(1)),
     tags Array(UInt32) CODEC(ZSTD(1)),
-    mark UInt8 CODEC(ZSTD(1)),
+    mark UInt8 CODEC(ZSTD(1)), -- model.Mark: 1 counted, 2 kept, 3 outside, 4 extra (in no summary)
     settings UInt32 CODEC(ZSTD(1)),
 
     -- model.Record.Span in ms, for spreading a record over time in a query.

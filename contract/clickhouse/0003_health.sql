@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS router_1m
     bad_time UInt64,
     broken UInt64,
     peak_10s UInt32,
-    clock_ms Int64
+    clock_ms Int64,
+    sampling UInt32
 )
 ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMM(time)

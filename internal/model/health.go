@@ -25,17 +25,20 @@ type RouterMinute struct {
 	Broken           uint64 // packets or sets that could not be read
 	Peak10s          uint32 // records in the busiest 10 seconds
 	ClockMs          int64  // how far the router's clock is behind the collector's
+	Sampling         uint32 // 1: every packet is metered. 0: the router did not say. 100: one in 100
 }
 
-// Coverage is the share of the router's records that flo has for the minute, from 0 to 1.
+// Coverage is the share of the router's traffic that flo has for the minute, from 0 to 1. A router that
+// samples one packet in 100 covers a hundredth: flo never multiplies what it was sent.
 func (m *RouterMinute) Coverage() float64 {
 	if !m.Reporting {
 		return 0
 	}
-	if m.LostRecords == 0 && m.NoTemplate == 0 {
-		return 1
+	share := 1.0
+	if gone := m.LostRecords + m.NoTemplate; gone > 0 {
+		share = float64(m.Records) / float64(m.Records+gone)
 	}
-	return float64(m.Records) / float64(m.Records+m.LostRecords+m.NoTemplate)
+	return share / float64(max(1, m.Sampling))
 }
 
 // CoverageMinute says how complete the counted traffic of one site is in one minute and direction.

@@ -108,6 +108,9 @@ range that is newer than a part of the period is answered from the records for t
 - `rows` and `rest` add up to `total`, but for `tag`, and for `hosts`: different hosts cannot be added.
 - A rate is over `info.seconds`, the time that had data. A gap never lowers it.
 - A point without data is null. `covered` gives the coverage of each point.
+- **Coverage** of `counted` comes from `coverage_1m`: for the sites that are near, in the directions that the question
+  asks for, each minute weighs the same. With no site selected: all sites that have a counting router. For `interface` and
+  `outside` it comes from `router_1m`, for the routers that the question reads. The status is `complete` from 0.9995 on.
 - `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
   `rest.count` plus 1 is the number of active hosts.
 - `change` compares in and out together with the other period. `change_percent` leaves out rows that were below `minimum`.

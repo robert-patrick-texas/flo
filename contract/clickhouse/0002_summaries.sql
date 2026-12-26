@@ -5,7 +5,7 @@
 -- SummingMergeTree has no list of columns on purpose: with a list, a merge would keep any batch number
 -- and not the highest one.
 
--- Every record, counted or not: one row for the interface that it arrived on (direction 1) and one for
+-- Every record but those with the mark extra (4): one row for the interface that it arrived on (direction 1) and one for
 -- the interface that it left by (direction 2). Interface 0 is the router itself, or dropped traffic.
 -- Never add up interfaces for a total of the enterprise.
 CREATE TABLE IF NOT EXISTS interface_1m

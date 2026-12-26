@@ -47,6 +47,8 @@ Registration does not tell flo how to treat an address. Two facts do: is the ran
 | Registered, passed without NAT | Yes | Yes, unchanged | Enterprise host; the two sides match directly by address and port |
 | Registered, assigned at the firewall for NAT | No | Yes | Labeled as outbound user pool or published server; outside totals only |
 
+**A private range that enters at the firewall is outside.** A partner behind a VPN to the firewall sends from private addresses. Give that range the scope `internet`, or the inside router would take it for enterprise traffic that comes back, and nothing would count it.
+
 These scopes need three rules:
 
 - **Check enterprise prefixes before public ASN data.** Otherwise a registered range used only inside shows up as an Internet destination.
@@ -113,7 +115,9 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 | --- | --- |
 | Two routers at a site pass traffic to each other over the user LAN | Keep, and do not count, records whose next hop is an interface address of another router of the site. That router counts them. It needs the addresses of the interfaces: from vakr, SNMP or a CSV |
 | Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise |
-| Proxy or load balancer rewrites addresses | Keep both legs, label them and exclude one from totals |
+| Proxy or load balancer rewrites addresses | Both legs count: each one is traffic that crossed the network. Give the address a label, so that a page can say so. Leaving one leg out of totals is open (O-13) |
+| A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported |
+| A router samples | Its records are stored as sent and never multiplied. Its coverage is 1 divided by the rate, so each total that it touches is incomplete, and says so |
 | Copies of an export packet | Drop when router, domain, sequence number, export time and a hash of the packet are all the same. The sequence number alone is not enough: in IPFIX it counts data records, so a template and the next data packet can share one, and it starts again after a restart |
 
 **Built-in check:** bytes entering the monitored network should roughly equal bytes leaving it. A persistent gap means a wrong role, a missing exporter or real packet loss.

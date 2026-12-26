@@ -5,6 +5,7 @@ What the parts of flo agree on, so that each part can be built by itself.
 | Path | Holds | To change it |
 |---|---|---|
 | [`query.md`](query.md) | What a question about flows means: near and far, in and out, the fields, the search box | With the package `internal/query`, and `internal/model/fields.go` |
+| [`flows.md`](flows.md) | Fifteen usual flows, and what each part must make of them | |
 | [`csv.md`](csv.md) | The columns of each CSV file | With `internal/model/csv.go` |
 | `openapi/<area>.yaml` | Every route: role, limits, errors, examples. One file for each area | Edit the YAML, then `make openapi` |
 | `openapi.json` | The parts joined. Never edit it | `make openapi` |

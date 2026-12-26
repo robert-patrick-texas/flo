@@ -493,6 +493,7 @@ func (e FlowRecordInitiator) Valid() bool {
 // Defines values for FlowRecordMark.
 const (
 	FlowRecordMarkCounted FlowRecordMark = "counted"
+	FlowRecordMarkExtra   FlowRecordMark = "extra"
 	FlowRecordMarkKept    FlowRecordMark = "kept"
 	FlowRecordMarkOutside FlowRecordMark = "outside"
 )
@@ -501,6 +502,8 @@ const (
 func (e FlowRecordMark) Valid() bool {
 	switch e {
 	case FlowRecordMarkCounted:
+		return true
+	case FlowRecordMarkExtra:
 		return true
 	case FlowRecordMarkKept:
 		return true
@@ -1309,6 +1312,7 @@ func (e SeenByDirection) Valid() bool {
 // Defines values for SeenByMark.
 const (
 	SeenByMarkCounted SeenByMark = "counted"
+	SeenByMarkExtra   SeenByMark = "extra"
 	SeenByMarkKept    SeenByMark = "kept"
 	SeenByMarkOutside SeenByMark = "outside"
 )
@@ -1317,6 +1321,8 @@ const (
 func (e SeenByMark) Valid() bool {
 	switch e {
 	case SeenByMarkCounted:
+		return true
+	case SeenByMarkExtra:
 		return true
 	case SeenByMarkKept:
 		return true
