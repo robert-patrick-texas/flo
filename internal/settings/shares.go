@@ -22,11 +22,15 @@ import (
 type shared struct {
 	apitypes.ShareInput
 	Versions map[string]int64 `json:"versions"` // "group:101" to its revision
+	// Reader says that a read-only account made it. It names only what such an account knows. To hide it would say that a
+	// range in it is watched.
+	Reader bool `json:"reader,omitempty"`
 }
 
 const (
-	maxShares = 5000 // of one person, token or root
-	shareCode = 8    // characters of 32 kinds: nobody finds one by trying, and the reader signs in anyway
+	maxShares = 5000     // of one person, token or root
+	maxShare  = 16 << 10 // bytes of one view
+	shareCode = 8        // characters of 32 kinds: nobody finds one by trying, and the reader signs in anyway
 )
 
 var pagePath = regexp.MustCompile(`^/[A-Za-z0-9/_.-]{0,200}$`)
@@ -53,9 +57,12 @@ func (s *Store) CreateShare(ctx context.Context, who audit.Actor, token int64, i
 	if err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(shared{in, versions})
+	raw, err := json.Marshal(shared{in, versions, !who.Role.Allows(model.Operator)})
 	if err != nil {
 		return nil, err
+	}
+	if len(raw) > maxShare {
+		return nil, apitypes.Invalid(fmt.Sprintf("This view has %d bytes, and a link holds %d at most.", len(raw), maxShare), "Select less, or keep it as a dashboard.")
 	}
 	var by *int64
 	if token != 0 {
@@ -92,9 +99,10 @@ func (s *Store) OpenShare(ctx context.Context, who audit.Actor, code string) (*a
 		return nil, err
 	}
 	out.At, out.Page, out.Focus, out.Options, out.Exact = out.At.UTC(), was.Page, was.Focus, was.Options, was.Exact
-	out.Hidden = !who.Role.Allows(model.Operator) && restricted(was.Focus.Search, was.Focus.Selection)
-	if out.Hidden {
-		out.Focus = apitypes.Focus{Time: was.Focus.Time} // the selection itself says what is watched
+	out.Hidden = !who.Role.Allows(model.Operator) && !was.Reader && restricted(s.Current(), was.Focus.Search, was.Focus.Selection)
+	if out.Hidden { // the selection itself says what is watched, and so may the rest: /hosts/203.0.113.9
+		kind, _, _ := strings.Cut(was.Page[1:], "/")
+		out.Page, out.Focus, out.Options = "/"+kind, apitypes.Focus{Time: was.Focus.Time}, nil
 	}
 	for key, revision := range was.Versions {
 		kind, id, _ := strings.Cut(key, ":")
@@ -110,37 +118,29 @@ func (s *Store) OpenShare(ctx context.Context, who audit.Actor, code string) (*a
 
 var tableOf = map[string]string{"group": "traffic_group", "label": "label"}
 
-var inSearch = regexp.MustCompile(`(?i)\b(group|label):([^\s"]+)`)
-
 // versionsIn gives the revisions of the groups and labels that a view names, by ID or in its search text.
 func (s *Store) versionsIn(ctx context.Context, f apitypes.Focus) (map[string]int64, error) {
 	out := map[string]int64{}
-	note := func(kind, column string, value any) error {
-		rows, err := s.db.Query(ctx, "SELECT id::bigint, revision::bigint FROM "+tableOf[kind]+" WHERE "+column+" = $1 AND deleted_at IS NULL", value)
+	for kind, table := range tableOf {
+		ids, slugs := []int64{}, []string{}
+		for i, t := range slices.Concat(f.Selection, searched(f.Search)) {
+			if t.Field[strings.LastIndex(t.Field, ".")+1:] != kind {
+				continue
+			}
+			for _, v := range t.Values {
+				if i >= len(f.Selection) {
+					slugs = append(slugs, model.Slug(v))
+				} else if id, err := strconv.ParseInt(v, 10, 32); err == nil { // the query layer refuses a word that is no ID
+					ids = append(ids, id)
+				}
+			}
+		}
+		rows, err := s.db.Query(ctx, "SELECT id::bigint, revision::bigint FROM "+table+" WHERE (id = ANY($1::bigint[]) OR slug = ANY($2)) AND deleted_at IS NULL", ids, slugs)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var id, revision int64
-		_, err = pgx.ForEachRow(rows, []any{&id, &revision}, func() error { out[kind+":"+strconv.FormatInt(id, 10)] = revision; return nil })
-		return err
-	}
-	for _, t := range f.Selection {
-		kind := t.Field[strings.LastIndex(t.Field, ".")+1:]
-		if tableOf[kind] == "" {
-			continue
-		}
-		for _, v := range t.Values {
-			id, err := strconv.ParseInt(v, 10, 32)
-			if err != nil {
-				continue // a word that is no ID: the query layer refuses it
-			}
-			if err := note(kind, "id", id); err != nil {
-				return nil, err
-			}
-		}
-	}
-	for _, m := range inSearch.FindAllStringSubmatch(f.Search, 50) {
-		if err := note(strings.ToLower(m[1]), "slug", strings.ToLower(m[2])); err != nil {
+		if _, err = pgx.ForEachRow(rows, []any{&id, &revision}, func() error { out[kind+":"+strconv.FormatInt(id, 10)] = revision; return nil }); err != nil {
 			return nil, err
 		}
 	}
