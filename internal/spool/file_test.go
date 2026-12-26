@@ -189,3 +189,19 @@ func FuzzDecodeBatch(f *testing.F) {
 		_, _ = decodeFlows(payload, 3, map[string]string{}, nil)
 	})
 }
+
+func BenchmarkPut(b *testing.B) {
+	flows := madeup.Flows(1, 1_000, ten)
+	s, err := Open(b.Context(), options(b.TempDir(), Limits{Bytes: 100 << 30, Records: 250_000}))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer kill(s)
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := s.Put(b.Context(), flows); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportMetric(float64(b.N*len(flows))/b.Elapsed().Seconds(), "flows/s")
+}
