@@ -2,6 +2,7 @@ package flogen
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,6 +53,7 @@ func TestHistory(t *testing.T) {
 	for _, table := range []string{"outside_5m", "outside_1h"} {
 		check(table, table+" WHERE mark = 3", want.Outside)
 	}
+	outsideTotals(want, check)
 	for a, x := range want.Hosts {
 		if netip.MustParseAddr(a).Is4() {
 			check(a, "host_5m WHERE direction = 2 AND host = toIPv6('::ffff:"+a+"')", x.Out)
@@ -89,4 +91,16 @@ func twoDays(t *testing.T) *History {
 		t.Fatal(err)
 	}
 	return &History{Pool: pool, Run: r, Days: 2, Records: 20_000_000, To: time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC)}
+}
+
+func outsideTotals(want *model.Truth, check func(what, from string, a model.Amount)) {
+	out, aws := model.Amount{}, want.Providers["AWS"].In
+	aws.Add(want.Providers["AWS"].Out)
+	for pair, a := range want.SitePairs {
+		if strings.HasSuffix(pair, ">outside") {
+			out.Add(a)
+		}
+	}
+	check("counted, to the Internet", "outside_1h WHERE mark = 1 AND direction = 2", out)
+	check("AWS", "outside_5m WHERE mark = 1 AND provider = 9002", aws)
 }

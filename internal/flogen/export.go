@@ -85,12 +85,15 @@ func (x *exporter) fault(kind string, sec int64) *Fault {
 	return nil
 }
 
+// stream is the domain of an interface: each line card has its own.
+func (x *exporter) stream(h *Hop) *stream { return x.streams[int(h.In.index)%len(x.streams)] }
+
 // lack notes that the total will miss an amount.
 func (s *stream) lack(a model.Amount) { s.sent.Missing.Add(a) }
 
 // add sends what the router saw of one leg in one piece of time.
 func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int64) error {
-	s := x.streams[int(h.In.index)%len(x.streams)]
+	s := x.stream(h)
 	counted := h.Mark == model.Counted
 	if x.sampling > 1 {
 		all := a

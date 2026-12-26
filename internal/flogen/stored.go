@@ -10,7 +10,7 @@ import (
 func (l *Leg) stored(h *Hop, a model.Amount, start, end, exported int64) *model.Flow {
 	srcPort, dstPort := l.ports(h)
 	f := &model.Flow{
-		Record: model.Record{Router: h.In.Router, Domain: 256, Start: start, End: end, Exported: exported, Received: exported + 1000,
+		Record: model.Record{Router: h.In.Router, Start: start, End: end, Exported: exported, Received: exported + 1000,
 			Src: h.Src.Address, Dst: h.Dst.Address, SrcPort: srcPort, DstPort: dstPort, Protocol: l.Protocol, TCPFlags: l.Flags, DSCP: l.DSCP,
 			NextHop: h.Next, Bytes: a.Bytes, Packets: a.Packets, InIf: h.In.index, SrcAS: h.Src.AS, DstAS: h.Dst.AS},
 		SrcFacts: h.Src.Facts, DstFacts: h.Dst.Facts, InRole: h.In.Role, Mark: h.Mark, Category: model.Unclassified, Rule: model.RuleNone, Initiator: model.BySource, Settings: 1,

@@ -71,11 +71,11 @@ func TestTheFiles(t *testing.T) {
 	}
 	for _, row := range rows {
 		x := ranges[row["prefix"]]
-		site := row["site"]
+		site := code[x.Site]
 		if x.Site < model.FirstNumber {
-			site = code[x.Site]
+			site = "none"
 		}
-		if site != code[x.Site] || row["scope"] != x.Scope.String() || row["class"] != x.Class.String() || (row["organization"] == "none") != (x.Organization == 0) {
+		if row["site"] != site || row["scope"] != x.Scope.String() || row["class"] != x.Class.String() || (row["organization"] == "none") != (x.Organization == 0) {
 			t.Errorf("the row %v, and the range %+v", row, x)
 		}
 	}

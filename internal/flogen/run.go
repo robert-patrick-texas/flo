@@ -18,7 +18,7 @@ type Run struct {
 	Loopback bool
 	// OnPacket takes each packet in the order of time. Nil: no packets are made. It must not keep Data.
 	OnPacket func(Packet) error
-	// OnFlow takes what flo must store for each record, without what only a collector knows. Nil: not wanted.
+	// OnFlow takes what flo must store for each record, by the plan of the network: no fault is in it. Nil: not wanted.
 	OnFlow func(*model.Flow) error
 
 	Records uint64 // flow records sent so far, without the ones dropped on purpose
@@ -159,7 +159,9 @@ func (r *Run) record(sec int64, p pending) error {
 		a.Bytes += tunnelBytes * a.Packets
 	}
 	if r.OnFlow != nil {
-		if err := r.OnFlow(l.stored(h, a, p.from, p.to, sec*1000)); err != nil {
+		f := l.stored(h, a, p.from, p.to, sec*1000)
+		f.Domain = h.In.r.exp.stream(h).domain
+		if err := r.OnFlow(f); err != nil {
 			return err
 		}
 	}

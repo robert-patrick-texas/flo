@@ -111,6 +111,57 @@ func TestTheClockOfTheTraffic(t *testing.T) {
 	}
 }
 
+// TestTimeouts: the active timeout sends a record at once, and the inactive one 15 seconds after the last packet.
+func TestTimeouts(t *testing.T) {
+	r := &Run{Scenario: load(t, "case-multicast")}
+	at := map[int64]int{}
+	r.OnFlow = func(f *model.Flow) error {
+		at[(f.Exported-f.End)/1000]++
+		return nil
+	}
+	if err := r.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Play(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// Three groups in two families at two routers: three records of 60 seconds for each, and one of 20.
+	if at[0] != 36 || at[15] != 12 || len(at) != 2 {
+		t.Errorf("records by the seconds that they waited: %v", at)
+	}
+}
+
+// TestRestart: the uptime of a router with NetFlow v9 begins again.
+func TestRestart(t *testing.T) {
+	s := load(t, "case-restart")
+	r := &Run{Scenario: s}
+	since := s.From.Unix() + 300
+	before, after := 0, 0
+	r.OnPacket = func(p Packet) error {
+		if p.Router.Name != "s03-wan-r01" || p.Router.format != 9 {
+			return nil
+		}
+		switch uptime := int64(be.Uint32(p.Data[4:])) / 1000; {
+		case p.Seconds <= since && uptime > 3600:
+			before++
+		case p.Seconds > since && uptime == p.Seconds-since:
+			after++
+		default:
+			t.Errorf("%d s after the restart the uptime is %d s", p.Seconds-since, uptime)
+		}
+		return nil
+	}
+	if err := r.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Play(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if before == 0 || after == 0 {
+		t.Errorf("%d packets before the restart and %d after it", before, after)
+	}
+}
+
 func TestMistakesInAScenario(t *testing.T) {
 	good := func() *Scenario { s := load(t, "case-lost"); return s }
 	for want, spoil := range map[string]func(*Scenario){
