@@ -111,8 +111,11 @@ Each has its own table for each step, such as `site_pair_1h`, written from the s
 **Why hours have tables of their own.** With 25 questions at once over 10 days, 95 of 100 took
 under 14.2 seconds from the minutes, and under 4.4 from the hours.
 
-**Why the sites are in a range pair.** A range leads to one site, so they add almost no rows. One
-table then answers any mix of site, label, organization, group and application.
+**Why the sites are in a range pair.** One table then answers any mix of site, label, organization,
+group and application. A range leads to one site, so they add almost no rows. In 100 million
+made-up records of one day, the sites, who started it and the collector added no more than 400
+rows to 26 million, and 6.5% to the size. There, the client always started the conversation;
+real traffic can add more.
 
 **Hosts contacted are counted from the records.** A sketch in `host_5m` was 80 to 98% of its
 size. Outside addresses are not in it: there can be millions.

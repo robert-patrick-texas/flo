@@ -4742,7 +4742,7 @@ export interface components {
              */
             detail?: string;
             /**
-             * @description The value for a Term. "" for a value that is not known
+             * @description The value for a Term. A value that is not known has one too, such as 2 for a site and 0 for an organization
              * @example 104
              */
             id: string;

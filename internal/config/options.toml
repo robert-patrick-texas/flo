@@ -316,6 +316,16 @@ reload = "live"
 description = "Most memory of the database for one question."
 
 [[options]]
+key = "query.read_records"
+type = "int"
+min = 1000000
+max = 1000000000000
+default = 5000000000
+since = "0.1.0"
+reload = "live"
+description = "Most flow records and summary rows that one question may read. More is refused before it starts, and the page says what to make smaller."
+
+[[options]]
 key = "query.at_once"
 type = "int"
 min = 1

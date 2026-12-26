@@ -106,7 +106,11 @@ paths:
       description: Did the block work? An inference, never a proof.
       tags: [security]
       x-role: operator
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Contacts'}}}}
@@ -124,7 +128,11 @@ paths:
       summary: Hosts that contact many others
       tags: [security]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/FanOuts'}}}}
@@ -142,7 +150,11 @@ paths:
       summary: Networks that a host contacts for the first time
       tags: [security]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/NewContacts'}}}}
@@ -160,7 +172,11 @@ paths:
       summary: Ports that few hosts use
       tags: [security]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RarePorts'}}}}

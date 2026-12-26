@@ -4677,7 +4677,7 @@
       "type": "string"
      },
      "id": {
-      "description": "The value for a Term. \"\" for a value that is not known",
+      "description": "The value for a Term. A value that is not known has one too, such as 2 for a site and 0 for an organization",
       "example": "104",
       "type": "string"
      },
@@ -11173,8 +11173,10 @@
     ],
     "x-display": true,
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -11231,8 +11233,10 @@
      "capacity"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -11561,8 +11565,10 @@
      "entities"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -12197,10 +12203,10 @@
      "query"
     ],
     "x-limits": {
-     "memory": "4 GB",
-     "rows_read": "from the options query.*",
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -12863,8 +12869,8 @@
      "query"
     ],
     "x-limits": {
-     "bytes": "2 GB",
-     "rows": 10000000,
+     "bytes": "query.export_size",
+     "rows": "query.export_rows",
      "running_per_account": 2
     },
     "x-role": "read-only"
@@ -13006,10 +13012,10 @@
      "query"
     ],
     "x-limits": {
-     "memory": "4 GB",
-     "rows_read": "from the options query.*",
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -13422,8 +13428,10 @@
      "entities"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -13990,8 +13998,10 @@
      "entities"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -14047,8 +14057,10 @@
      "internet"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -14104,8 +14116,10 @@
      "internet"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -14161,8 +14175,10 @@
      "internet"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -15649,8 +15665,10 @@
      "path"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -16500,10 +16518,10 @@
     ],
     "x-display": true,
     "x-limits": {
-     "memory": "4 GB",
-     "rows_read": "from the options query.*",
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -17276,8 +17294,10 @@
      "relations"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -17740,8 +17760,10 @@
      "entities"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -17934,8 +17956,10 @@
      "security"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "operator"
    }
@@ -17991,8 +18015,10 @@
      "security"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -18048,8 +18074,10 @@
      "security"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -18105,8 +18133,10 @@
      "security"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -18312,8 +18342,10 @@
      "entities"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }
@@ -19044,8 +19076,10 @@
      "entities"
     ],
     "x-limits": {
-     "running_per_account": 6,
-     "seconds": 20
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
     },
     "x-role": "read-only"
    }

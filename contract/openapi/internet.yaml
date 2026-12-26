@@ -7,7 +7,11 @@ paths:
       summary: The outside view beside the inside one
       tags: [internet]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200':
@@ -27,7 +31,11 @@ paths:
       summary: Published servers, joined across the firewall
       tags: [internet]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200':
@@ -47,7 +55,11 @@ paths:
       summary: Which sites would gain from their own exit?
       tags: [internet]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SiteExits'}}}}

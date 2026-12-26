@@ -5142,7 +5142,7 @@ type Key struct {
 	// Example: S14
 	Detail string `json:"detail,omitempty,omitzero"`
 
-	// Id The value for a Term. "" for a value that is not known
+	// Id The value for a Term. A value that is not known has one too, such as 2 for a site and 0 for an organization
 	//
 	// Example: 104
 	Id string `json:"id"`

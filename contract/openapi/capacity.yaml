@@ -8,7 +8,11 @@ paths:
       tags: [capacity]
       x-role: read-only
       x-display: true
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CircuitUses'}}}}
@@ -27,7 +31,11 @@ paths:
       description: Alerts of the kind unusual use the same numbers.
       tags: [capacity]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UsualQuery'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Usual'}}}}

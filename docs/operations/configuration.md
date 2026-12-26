@@ -89,6 +89,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 |---|---|---|---|
 | `timeout` | `"20s"` | 1s to 10m | A question that takes longer is stopped, and the page says what to make smaller. |
 | `memory` | `"4 GB"` | 100 MB to 1 TB | Most memory of the database for one question. |
+| `read_records` | `5000000000` | 1000000 to 1000000000000 | Most flow records and summary rows that one question may read. More is refused before it starts, and the page says what to make smaller. |
 | `at_once` | `16` | 1 to 200 | Questions that run at the same time. The others wait in line. The collector goes first in any case. |
 | `at_once_per_account` | `6` | 1 to 50 | Of these, most for one person. |
 | `cores` | `0` | 0 to 512 | Most processor cores for one question. 0: half of the server. |

@@ -8,7 +8,11 @@ paths:
       summary: What is this host, and who does it talk to?
       tags: [entities]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       parameters:
         - {name: address, in: path, required: true, schema: {type: string, maxLength: 64}}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
@@ -29,7 +33,11 @@ paths:
       summary: Who uses this server, and what does it need?
       tags: [entities]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       parameters:
         - {name: address, in: path, required: true, schema: {type: string, maxLength: 64}}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
@@ -50,7 +58,11 @@ paths:
       summary: What filled this circuit?
       tags: [entities]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
@@ -73,7 +85,11 @@ paths:
       summary: What does this router see?
       tags: [entities]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
@@ -94,7 +110,11 @@ paths:
       summary: Who and what uses the capacity of this site?
       tags: [entities]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
@@ -115,7 +135,11 @@ paths:
       summary: Who depends on this application, and from where?
       tags: [entities]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}

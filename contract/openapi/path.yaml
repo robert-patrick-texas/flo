@@ -6,7 +6,11 @@ paths:
       summary: Which routers carried this traffic?
       tags: [path]
       x-role: read-only
-      x-limits: {seconds: 20, running_per_account: 6}
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PathQuery'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/PathAnswer'}}}}

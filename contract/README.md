@@ -20,7 +20,7 @@ What the parts of flo agree on, so that each part can be built by itself.
   tests take it from here (`contract.Routes`). Nobody writes a role down twice.
 - **`x-display: true`** lets a wall screen use the route with its token.
 - **A body has 1 MB at most,** unless `x-limits` says another size.
-- **`x-limits`** says what else is limited beside the sizes in the schemas. The API checks requests against the
+- **`x-limits`** says what else is limited beside the sizes in the schemas. A name such as `query.timeout` is an option. The API checks requests against the
   document itself, so a `maxLength` here is a limit there.
 - **Every error is a `Problem`:** a fixed `code` for programs, what happened, and what to do next.
 - **A list** has `items`, `total`, and `next` when there is another page.
