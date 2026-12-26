@@ -1,0 +1,196 @@
+package exporter
+
+import (
+	"math"
+	"slices"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// kept is how many closed minutes can still be corrected: a silence that is known after 3 minutes, a template that came
+// after its data, a late packet.
+const (
+	kept   = 10
+	silent = 3 // minutes without a packet
+	minute = 60_000
+	day    = 24 * 60 // minutes
+)
+
+// counts are the measures of one minute.
+type counts struct {
+	Seen        bool      `json:"seen,omitempty"` // a packet of any kind
+	Packets     uint64    `json:"packets,omitempty"`
+	Records     uint64    `json:"records,omitempty"`
+	LostPackets uint64    `json:"lost_packets,omitempty"`
+	LostRecords uint64    `json:"lost_records,omitempty"`
+	Copies      uint64    `json:"copies,omitempty"`
+	Late        uint64    `json:"late,omitempty"`
+	NoTemplate  uint64    `json:"no_template,omitempty"`
+	BadTime     uint64    `json:"bad_time,omitempty"`
+	Broken      uint64    `json:"broken,omitempty"`
+	NotStored   uint64    `json:"not_stored,omitempty"`
+	NotSet      uint64    `json:"not_set,omitempty"`
+	Extra       uint64    `json:"extra,omitempty"`
+	Tens        [6]uint32 `json:"tens"` // records in each 10 seconds
+	Clock       int64     `json:"clock,omitempty"`
+	Sampling    uint32    `json:"sampling,omitempty"`
+}
+
+// domain is one observation domain of a router, such as a line card.
+type domain struct {
+	ID       uint32            `json:"id"`
+	Version  uint16            `json:"version"`
+	First    int64             `json:"first"` // ms
+	Last     int64             `json:"last"`
+	Sequence sequence          `json:"sequence"`
+	Size     float64           `json:"size"` // bytes of a record
+	Minutes  map[int64]*counts `json:"minutes"`
+	Samplers map[uint64]uint32 `json:"samplers"`
+	Sampling uint32            `json:"sampling"`
+	Egress   bool              `json:"egress"`
+	ClockOff bool              `json:"clock_off"`
+	Clocks   []int64           `json:"clocks"` // of the last packets
+	Options  []string          `json:"options"`
+	Told     int64             `json:"-"` // minute in which its state was last given out
+	News     bool              `json:"-"`
+
+	times timeouts
+	sent  map[int64]model.RouterMinute
+	open  *waiting // IPFIX: the packet before, when it waits
+}
+
+func newDomain(id uint32, version uint16, at int64) *domain {
+	return &domain{ID: id, Version: version, First: at, Last: at, Size: 60, News: true}
+}
+
+// at gives the measures of the minute that a time in ms falls in.
+func (d *domain) at(ms int64) *counts {
+	if d.Minutes == nil {
+		d.Minutes = map[int64]*counts{}
+	}
+	m := ms / minute
+	c := d.Minutes[m]
+	if c == nil {
+		c = new(counts)
+		d.Minutes[m] = c
+	}
+	return c
+}
+
+// usual is the number of records that so many bytes hold, 1 at least.
+func (d *domain) usual(bytes int) uint64 {
+	if bytes == 0 {
+		return 0
+	}
+	return uint64(max(1, math.Round(float64(bytes)/d.Size)))
+}
+
+// lose counts what is missing. After a long silence it belongs to the minutes of the silence, by their length: else the
+// first minute after it would look as if nearly nothing had come. What is older than oldest goes to that minute.
+func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest int64) {
+	records := float64(n)
+	if v9 {
+		records *= d.Sequence.Mean
+	}
+	add := func(m int64, share float64, left *[2]uint64) {
+		c := d.at(max(m, oldest) * minute)
+		p, r := min(left[0], uint64(math.Round(float64(n)*share))), min(left[1], uint64(math.Round(records*share)))
+		if v9 {
+			c.LostPackets += p
+		}
+		c.LostRecords += r
+		left[0], left[1] = left[0]-p, left[1]-r
+	}
+	left := [2]uint64{uint64(n), uint64(math.Round(records))}
+	if to-from <= longSilence {
+		add(to/minute, 1, &left)
+		return
+	}
+	for t := from; t < to; {
+		end := min((t/minute+1)*minute, to)
+		add(t/minute, float64(end-t)/float64(to-from), &left)
+		t = end
+	}
+	add(from/minute+1, 1, &left) // what the rounding left: the first minute of the silence
+}
+
+// unlose takes back what a late packet brought.
+func (d *domain) unlose(v verdict, v9 bool) {
+	c := d.Minutes[v.hole.minute]
+	if c == nil {
+		return
+	}
+	if v9 {
+		c.LostPackets -= min(c.LostPackets, uint64(v.filled))
+	}
+	c.LostRecords -= min(c.LostRecords, uint64(math.Round(float64(v.filled)*v.hole.each)))
+}
+
+// measureClock keeps how far the router's clock is behind, from the last 5 packets. The middle one counts, so that one
+// late packet does not move the time of the records.
+func (d *domain) measureClock(ms int64) int64 {
+	if len(d.Clocks) == 5 {
+		d.Clocks = d.Clocks[1:]
+	}
+	d.Clocks = append(d.Clocks, ms)
+	return d.clock()
+}
+
+func (d *domain) clock() int64 {
+	if len(d.Clocks) == 0 {
+		return 0
+	}
+	s := slices.Clone(d.Clocks)
+	slices.Sort(s)
+	return s[(len(s)-1)/2]
+}
+
+// sampler takes in what a router says about sampling, and gives the new rate when it changed.
+func (d *domain) sampler(id uint64, rate uint32) (uint32, bool) {
+	if d.Samplers == nil {
+		d.Samplers = map[uint64]uint32{}
+	}
+	if _, had := d.Samplers[id]; !had && len(d.Samplers) >= 64 {
+		return 0, false
+	}
+	d.Samplers[id] = rate
+	highest := uint32(0)
+	for _, r := range d.Samplers {
+		highest = max(highest, r)
+	}
+	changed := highest != d.Sampling
+	d.Sampling = highest
+	return highest, changed
+}
+
+// reporting says whether the domain was there in a minute. closed is the newest full minute, and begin the first one that
+// flod measured. A minute without a packet is quiet until there are 3 in a row: then all of them were silent.
+func (d *domain) reporting(m, closed, begin int64) bool {
+	seen := func(m int64) bool { c := d.Minutes[m]; return c != nil && c.Seen }
+	if seen(m) {
+		return true
+	}
+	from, to := m, m
+	for from > begin && from > m-silent && !seen(from-1) {
+		from--
+	}
+	for to < closed && to < m+silent && !seen(to+1) {
+		to++
+	}
+	return to-from+1 < silent
+}
+
+// row gives the measures of one minute.
+func (d *domain) row(m, closed, begin int64) model.RouterMinute {
+	c := d.Minutes[m]
+	if c == nil {
+		c = &counts{Clock: d.clock(), Sampling: d.Sampling}
+	}
+	sampling := c.Sampling
+	if sampling == 0 {
+		sampling = d.Sampling // it said so later, and it held then too
+	}
+	return model.RouterMinute{Time: m * 60, Domain: d.ID, Reporting: d.reporting(m, closed, begin), Packets: c.Packets, Records: c.Records,
+		LostPackets: c.LostPackets, LostRecords: c.LostRecords, Copies: c.Copies, Late: c.Late, NoTemplate: c.NoTemplate, BadTime: c.BadTime,
+		Broken: c.Broken, NotStored: c.NotStored, NotSet: c.NotSet, Extra: c.Extra, Peak10s: slices.Max(c.Tens[:]), ClockMs: c.Clock, Sampling: sampling}
+}
