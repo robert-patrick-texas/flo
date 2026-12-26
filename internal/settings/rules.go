@@ -55,6 +55,8 @@ func (s *Store) tags() *Set[apitypes.TagInput, apitypes.Tag] {
 		check: func(ctx context.Context, tx *Tx, _ *apitypes.Tag, in *apitypes.TagInput) error {
 			var m mistakes
 			m.named(&in.Name, &in.Note)
+			m.moment("from", in.From)
+			m.moment("to", in.To)
 			if !in.From.IsZero() && !in.To.IsZero() && !in.To.After(in.From) {
 				m.add("to", "comes before from")
 			}
@@ -201,13 +203,18 @@ func (s *Store) ResetCategory(ctx context.Context, who audit.Actor, id int64) (*
 // History gives the earlier contents of a thing, newest first. PUT one to restore it. kind is group, category, tag,
 // organization, dashboard, investigation or watch.
 func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id int64) ([]apitypes.Saved, error) {
+	own := who.Role == model.Admin
 	see := map[string]func() error{
-		"label":         func() error { _, err := s.Labels.Get(ctx, who, id); return err },
-		"group":         func() error { _, err := s.Groups.Get(ctx, who, id); return err },
-		"category":      func() error { _, err := s.Categories.Get(ctx, who, id); return err },
-		"tag":           func() error { _, err := s.Tags.Get(ctx, who, id); return err },
-		"organization":  func() error { _, err := s.Organizations.Get(ctx, who, id); return err },
-		"dashboard":     func() error { _, err := s.Dashboards.Get(ctx, who, id); return err },
+		"label":        func() error { _, err := s.Labels.Get(ctx, who, id); return err },
+		"group":        func() error { _, err := s.Groups.Get(ctx, who, id); return err },
+		"category":     func() error { _, err := s.Categories.Get(ctx, who, id); return err },
+		"tag":          func() error { _, err := s.Tags.Get(ctx, who, id); return err },
+		"organization": func() error { _, err := s.Organizations.Get(ctx, who, id); return err },
+		"dashboard": func() error {
+			d, err := s.Dashboards.Get(ctx, who, id)
+			own = own || err == nil && d.Mine
+			return err
+		},
 		"investigation": func() error { _, err := s.Investigations.Get(ctx, who, id); return err },
 		"watch":         func() error { _, err := s.Watched.Get(ctx, who, id); return err },
 	}[kind]
@@ -225,8 +232,9 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 	if err != nil || kind != "dashboard" {
 		return saved, err
 	}
-	for i := range saved { // what the dashboard hides from this viewer, its history hides too
-		raw, err := json.Marshal(saved[i].Content)
+	seen := []apitypes.Saved{}
+	for _, v := range saved { // what the dashboard hides from this viewer, its history hides too
+		raw, err := json.Marshal(v.Content)
 		if err != nil {
 			return nil, err
 		}
@@ -234,11 +242,15 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 		if err != nil {
 			return nil, err
 		}
-		if saved[i].Content, err = s.Dashboards.content(d); err != nil {
+		if !d.Shared && !own { // it was personal then
+			continue
+		}
+		if v.Content, err = s.Dashboards.content(d); err != nil {
 			return nil, err
 		}
+		seen = append(seen, v)
 	}
-	return saved, nil
+	return seen, nil
 }
 
 // Audit gives who did what, newest first.

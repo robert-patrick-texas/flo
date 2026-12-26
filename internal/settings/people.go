@@ -74,7 +74,7 @@ func checkAccount(ctx context.Context, tx *Tx, old *apitypes.Account, in *apityp
 	if err := m.problem(); err != nil || old == nil {
 		return err
 	}
-	if old.Enabled && !in.Enabled {
+	if old.Enabled && !in.Enabled || old.Role == model.Admin && in.Role != model.Admin {
 		if err := tx.warnTokens(ctx, old); err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func checkAccount(ctx context.Context, tx *Tx, old *apitypes.Account, in *apityp
 }
 
 // warnTokens names the tokens that a person made. A token belongs to no account, so it works on without the person, and
-// whoever has its secret keeps its role.
+// whoever has its secret keeps its role, also when the person has a lower one now.
 func (tx *Tx) warnTokens(ctx context.Context, person *apitypes.Account) error {
 	names, err := list[string](ctx, tx, "SELECT to_jsonb(name) FROM token WHERE created_by = $1 AND deleted_at IS NULL AND expires_at > now()", person.Id)
 	if err == nil && len(names) > 0 {

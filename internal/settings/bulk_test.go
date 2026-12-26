@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,6 +127,15 @@ func TestShares(t *testing.T) {
 	if !got.Hidden || len(got.Focus.Selection) != 0 {
 		t.Errorf("a reader learns what is watched: %+v", got.Focus)
 	}
+	for search, want := range map[string]int{"group:internet-business": 1, `far.group:"Internet business"`: 1, "-group:enterprise,internet-business": 2, `"group:x"`: 0} {
+		s, err := b.CreateShare(b.ctx, b.readOnly, 0, apitypes.ShareInput{Page: "/explore", Focus: apitypes.Focus{Search: search}})
+		must(t, err)
+		if n := b.count("SELECT count(*) FROM share, jsonb_object_keys(content->'versions') WHERE code = $1", s.Code); n != want {
+			t.Errorf("%s names %d groups, want %d", search, n, want)
+		}
+	}
+	_, err = b.CreateShare(b.ctx, b.readOnly, 0, apitypes.ShareInput{Page: "/explore", Options: map[string]any{"a": strings.Repeat("x", maxShare)}})
+	b.wants(err, "invalid")
 	_, err = b.OpenShare(b.ctx, b.readOnly, "nothing")
 	b.wants(err, "not_found")
 	for _, page := range []string{"https://example.com", "//example.com", "/x?y", "javascript:1", ""} {

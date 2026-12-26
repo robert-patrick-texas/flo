@@ -81,6 +81,9 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 		n.Version = p.Before.Version
 		return nil
 	}
+	if err := tx.restrictRules(ctx, n); err != nil {
+		return err
+	}
 	p.describe(tx, false)
 	n.PublishedAt = time.Now().UTC().Truncate(time.Millisecond)
 	err = tx.QueryRow(ctx, "INSERT INTO settings_version (at, account_id, actor, summary, restores) VALUES ($1, $2, $3, $4, $5) RETURNING version",

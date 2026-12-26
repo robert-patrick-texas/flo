@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -100,6 +101,11 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 			return nil, err
 		}
 	}
+	if p.Version > 0 { // the collector may have the file already, so a browser that goes away stops nothing any more
+		var stop context.CancelFunc
+		ctx, stop = context.WithTimeout(context.WithoutCancel(ctx), longestEnd)
+		defer stop()
+	}
 	if tx.published != nil {
 		if err := tx.published(ctx); err != nil {
 			return nil, err
@@ -117,6 +123,9 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 	}
 	return p, nil
 }
+
+// longestEnd is how long the work after the file and the commit may take.
+const longestEnd = 30 * time.Second
 
 func (p *Preview) describe(tx *Tx, dry bool) {
 	p.Warnings, p.UsedBy, p.NeedsApproval = []string{}, []apitypes.Ref{}, tx.approval

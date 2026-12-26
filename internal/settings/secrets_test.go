@@ -70,8 +70,15 @@ func TestTheSecretOfASource(t *testing.T) {
 	if plain, err := OpenSource(b.opener, sealed); err != nil || plain != "made-up" || !s.HasSecret || s.EveryMinutes != 30 {
 		t.Errorf("%q, %v, %+v", plain, err, s)
 	}
-	in.Address = "https://flo:made-up@vakr.example.com"
+	// An admin cannot read the secret, and cannot have it sent to another server either.
+	in.Address = "http://elsewhere.example.net"
 	_, _, err = b.Sources.Update(b.ctx, b.admin, s.Id, 2, in, false)
+	b.wants(err, "invalid")
+	in.Secret = "another"
+	s, _, err = b.Sources.Update(b.ctx, b.admin, s.Id, 2, in, false)
+	must(t, err)
+	in.Secret, in.Address = "", "https://flo:made-up@vakr.example.com"
+	_, _, err = b.Sources.Update(b.ctx, b.admin, s.Id, s.Revision, in, false)
 	b.wants(err, "invalid")
 	_, _, err = b.Sources.Update(b.ctx, b.admin, 100, 1, in, false)
 	b.wants(err, "not_possible") // what people and CSV files say is always there
@@ -133,13 +140,14 @@ func TestRangesOfAddresses(t *testing.T) {
 			t.Errorf("%q is %v, %v, want %q", text, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "x", "192.0.2.1/24", "192.0.2.9-192.0.2.1", "::ffff:192.0.2.0/120", "fe80::1%eth0", "0.0.0.0/0", "192.0.2.0/33"} {
+	for _, bad := range []string{"", "x", "192.0.2.1/24", "192.0.2.9-192.0.2.1", "::ffff:192.0.2.0/120", "fe80::1%eth0", "0.0.0.0/0", "192.0.2.0/33",
+		"0.0.0.0-255.255.255.255", "::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "128.0.0.0/1", "0.0.0.1-255.255.255.254"} {
 		if got, err := ParseRange(bad); err == nil {
 			t.Errorf("%q is taken for %v", bad, got)
 		}
 	}
-	// The worst range of IPv4 has every address but the first and the last one.
-	if got, err := ParseRange("0.0.0.1-255.255.255.254"); err != nil || len(got) != 62 {
+	// The worst range of IPv4 has just less than half of all addresses.
+	if got, err := ParseRange("64.0.0.1-191.255.255.254"); err != nil || len(got) != 60 {
 		t.Errorf("%d prefixes, %v", len(got), err)
 	}
 	rest := without(netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("192.0.2.7/32"))

@@ -23,6 +23,7 @@ type switchable interface {
 	disabledOnes(context.Context, audit.Actor, time.Time) ([]apitypes.Disabled, error)
 	enableIn(context.Context, *Tx, int64) error
 	DeleteIn(context.Context, *Tx, int64, int64) error
+	users(context.Context, querier, int64) ([]apitypes.Ref, error)
 }
 
 type switchKind struct {
@@ -105,28 +106,16 @@ func (s *Store) Disabled(ctx context.Context, who audit.Actor, kind string, olde
 			if err := s.db.QueryRow(ctx, "SELECT coalesce(sum(uses), 0) FROM use_of_disabled WHERE kind = $1 AND object_id = $2 AND day > current_date - 30", d.Kind, d.Id).Scan(&d.Uses30Days); err != nil {
 				return nil, err
 			}
-			if d.UsedBy, err = s.usersOf(ctx, k.set, d.Id); err != nil {
+			by, err := k.set.users(ctx, s.db, d.Id)
+			if err != nil {
 				return nil, err
 			}
+			d.UsedBy = append([]apitypes.Ref{}, by[:min(len(by), maxUsers)]...)
 			out = append(out, d)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b apitypes.Disabled) int { return cmp.Compare(a.At.UnixNano(), b.At.UnixNano()) })
 	return out, nil
-}
-
-func (s *Store) usersOf(ctx context.Context, set switchable, id int64) ([]apitypes.Ref, error) {
-	u, ok := set.(interface {
-		users(context.Context, querier, int64) ([]apitypes.Ref, error)
-	})
-	if !ok {
-		return []apitypes.Ref{}, nil
-	}
-	by, err := u.users(ctx, s.db, id)
-	if by == nil {
-		by = []apitypes.Ref{}
-	}
-	return by[:min(len(by), maxUsers)], err
 }
 
 func (t *Set[In, Out]) enableIn(ctx context.Context, tx *Tx, id int64) error {

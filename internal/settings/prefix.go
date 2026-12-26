@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"math"
 	"net/netip"
 	"slices"
 	"strings"
@@ -10,13 +11,25 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
-// maxPieces is how many prefixes one range of addresses may become. The worst case of IPv4 is 62.
+// maxPieces is how many prefixes one range of addresses may become. The worst case of IPv4 is 60.
 const maxPieces = 256
 
 // ParseRange reads 192.0.2.0/24, one address, or a first and a last address with a dash, which becomes prefixes. The
 // error says what would be right.
 func ParseRange(text string) ([]netip.Prefix, error) {
 	text = strings.TrimSpace(text)
+	pieces, err := parseRange(text)
+	share := 0.0
+	for _, p := range pieces {
+		share += math.Ldexp(1, -p.Bits())
+	}
+	if share >= 0.5 { // it would make much of the Internet a part of the enterprise
+		return nil, fmt.Errorf("%s holds half of all addresses or more: give a smaller range", text)
+	}
+	return pieces, err
+}
+
+func parseRange(text string) ([]netip.Prefix, error) {
 	if from, to, dash := strings.Cut(text, "-"); dash {
 		a, err1 := netip.ParseAddr(strings.TrimSpace(from))
 		b, err2 := netip.ParseAddr(strings.TrimSpace(to))
@@ -39,9 +52,6 @@ func ParseRange(text string) ([]netip.Prefix, error) {
 	}
 	if p.Masked() != p {
 		return nil, fmt.Errorf("%s does not start a range. Did you mean %s?", text, p.Masked())
-	}
-	if p.Bits() == 0 {
-		return nil, fmt.Errorf("%s holds every address: give a smaller range", text)
 	}
 	return []netip.Prefix{p}, nil
 }
@@ -119,13 +129,24 @@ func prefixes(texts []string) []netip.Prefix {
 	return out
 }
 
+// firstYear is the earliest that an input may name. PostgreSQL has no year 0, and gives a time from before the time zones
+// of today in a form that Go does not read.
+const firstYear = 1970
+
 // date checks a day such as 2027-06-30. "" is none.
 func (m *mistakes) date(field, text string) {
 	if text == "" {
 		return
 	}
-	if _, err := time.Parse(time.DateOnly, text); err != nil {
-		m.add(field, "%q is not a day, such as 2027-06-30", text)
+	if day, err := time.Parse(time.DateOnly, text); err != nil || day.Year() < firstYear {
+		m.add(field, "%q is not a day from %d on, such as 2027-06-30", text, firstYear)
+	}
+}
+
+// moment checks a time. The zero time is none. The year 9999 is too late: in another time zone it is the year 10000.
+func (m *mistakes) moment(field string, t time.Time) {
+	if year := t.UTC().Year(); !t.IsZero() && (year < firstYear || year > 9998) {
+		m.add(field, "is a time from %d to 9998", firstYear)
 	}
 }
 

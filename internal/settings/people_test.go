@@ -94,6 +94,13 @@ func TestWhoSeesADashboard(t *testing.T) {
 	in.Name = "Ours"
 	_, _, err = b.Dashboards.Update(b.ctx, colleague, d.Id, 2, in, false)
 	must(t, err)
+	// The history gives others only what was shared.
+	for who, want := range map[*audit.Actor]int{&b.operator: 3, &b.admin: 3, &colleague: 2, &b.readOnly: 2} {
+		saved, err := b.History(b.ctx, *who, "dashboard", d.Id)
+		if must(t, err); len(saved) != want {
+			t.Errorf("%s reads %d revisions, want %d", who.Name, len(saved), want)
+		}
+	}
 	in.Enabled = false
 	_, _, err = b.Dashboards.Update(b.ctx, b.operator, d.Id, 3, in, false)
 	must(t, err)

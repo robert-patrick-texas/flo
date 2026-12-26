@@ -1,12 +1,16 @@
 package settings
 
 import (
+	"net/netip"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func threat(prefix string) apitypes.WatchRangeInput {
@@ -50,12 +54,19 @@ func TestTheSearchBackward(t *testing.T) {
 
 func TestPrivateAddressesInAThreat(t *testing.T) {
 	b := newBench(t)
-	for _, prefix := range []string{"0.0.0.0/1", "10.0.0.0/8", "fc00::/6", "192.0.0.0/2"} {
+	for _, prefix := range []string{"0.0.0.0/2", "10.0.0.0/8", "fc00::/6", "192.0.0.0/2", "100.64.1.0/24", "198.18.1.0/24"} {
 		_, _, err := b.Watched.Create(b.ctx, b.operator, threat(prefix), false)
 		b.wants(err, "needs_confirm")
 	}
 	_, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.0/24"), false)
 	b.wants(err, "")
+	// The list here is that of the package ranges.
+	for i := range 1 << 16 {
+		a := netip.AddrFrom4([4]byte{byte(i >> 8), byte(i)})
+		if got := slices.ContainsFunc(private, func(p netip.Prefix) bool { return p.Contains(a) }); got != ranges.Private(a) {
+			t.Fatalf("%s is private: %v, and for the collector %v", a, got, !got)
+		}
+	}
 }
 
 func TestAnExpiredThreatIsOutOfForce(t *testing.T) {
@@ -169,6 +180,10 @@ func TestControlCharacters(t *testing.T) {
 		_, _, err = b.Entries.Create(b.ctx, b.admin, apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Tags: map[string]string{"a": bad}}, false)
 		b.wants(err, "invalid")
 	}
+	for name, want := range map[string]string{"\u200b": "invalid", "zero\u200bwidth": "invalid", "\u202egnp.exe": "invalid", "a\u0085b": "invalid", "a\x7f": "invalid", "Zürich 東京 – x²": ""} {
+		_, _, err := b.Labels.Create(b.ctx, b.operator, apitypes.LabelInput{Name: name, Note: "two\nlines", Enabled: true}, true)
+		b.wants(err, want)
+	}
 	_, err := b.Audit(b.ctx, b.admin, audit.Filter{Find: "a\x00"})
 	b.wants(err, "invalid")
 	for _, search := range []string{"label:a\x00", ""} {
@@ -190,5 +205,36 @@ func TestTheTokensOfAPersonWhoLeaves(t *testing.T) {
 	must(t, err)
 	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "Backup script") {
 		t.Errorf("the dry run warns of %q", p.Warnings)
+	}
+	// Whoever loses the role admin keeps the tokens that have it.
+	root := audit.Actor{Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}}
+	_, err = b.db.Exec(b.ctx, "UPDATE token SET created_by = $1", b.admin.Account)
+	must(t, err)
+	_, err = b.db.Exec(b.ctx, "UPDATE account SET role = 'admin' WHERE id = $1", b.operator.Account)
+	must(t, err)
+	_, p, err = b.Accounts.Update(b.ctx, root, b.admin.Account, 1, apitypes.AccountInput{SignIn: "example-admin", Name: "Example admin", Role: model.ReadOnly, Enabled: true}, true)
+	must(t, err)
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "Backup script") {
+		t.Errorf("the dry run of a lower role warns of %q", p.Warnings)
+	}
+}
+
+// PostgreSQL has no year 0, and gives a very old time in a form that Go does not read.
+func TestDaysThatNobodyMeans(t *testing.T) {
+	b := newBench(t)
+	for day, want := range map[string]string{"0000-01-01": "invalid", "0001-01-01": "invalid", "9999-12-31": ""} {
+		_, _, err := b.Entries.Create(b.ctx, b.admin, apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Expires: day}, true)
+		b.wants(err, want)
+		in := threat("203.0.113.7/32")
+		in.Expires = &day
+		_, _, err = b.Watched.Create(b.ctx, b.operator, in, true)
+		b.wants(err, want)
+	}
+	for year, want := range map[int]string{0: "invalid", 2: "invalid", 1970: "", 2026: "", 9999: "invalid"} {
+		at := time.Date(year, 6, 1, 0, 0, 0, 0, time.UTC)
+		_, _, err := b.Tags.Create(b.ctx, b.operator, apitypes.TagInput{Name: "Old", From: at, Enabled: true, Rules: []apitypes.RuleTests{{Dscp: []int64{8}}}}, true)
+		b.wants(err, want)
+		_, _, err = b.Servers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "Portal", Protocol: 6, PublicAddress: "203.0.113.80", PublicPort: 443, ServerAddress: "192.0.2.215", From: at}, true)
+		b.wants(err, want)
 	}
 }

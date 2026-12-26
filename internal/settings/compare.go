@@ -9,20 +9,21 @@ import (
 	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // compare says in words what changes between the two versions of a dry run, and fills Ranges and Warnings.
 func (p *Preview) compare() []string {
-	was, is := active(p.Before), active(p.After)
+	was, is := versionOf(p.Before), versionOf(p.After)
 	counts := map[string]int{}
 	touched := map[uint32]bool{}
 	left := map[string][]string{} // name of a group to the ranges that leave it
 	codes := siteCodes(p.After)
-	for prefix, now := range is {
-		before, there := was[prefix]
+	for prefix, now := range is.active {
+		before, there := was.active[prefix]
 		if !there {
 			counts["added"]++
-			before = around(was, prefix)
+			before = was.around(prefix)
 		}
 		moves := false
 		if before.Site != now.Site {
@@ -39,14 +40,14 @@ func (p *Preview) compare() []string {
 		if moves {
 			touched[before.Number] = true
 			for _, g := range p.After.Groups {
-				if !g.Rest && !g.Disabled && holdsRange(p.Before, g.ID, before, 0) && !holdsRange(p.After, g.ID, now, 0) {
+				if !g.Rest && !g.Disabled && was.holds(g.ID, prefix, before, 0) && !is.holds(g.ID, prefix, now, 0) {
 					left[g.Name] = append(left[g.Name], prefix.String())
 				}
 			}
 		}
 	}
-	for prefix, r := range was {
-		if _, there := is[prefix]; !there {
+	for prefix, r := range was.active {
+		if _, there := is.active[prefix]; !there {
 			counts["removed"]++
 			touched[r.Number] = true
 		}
@@ -89,14 +90,21 @@ func sentences(counts map[string]int) []string {
 // maxSentences keeps the summary readable.
 const maxSentences = 10
 
-func active(s *model.Settings) map[netip.Prefix]model.Range {
-	m := make(map[netip.Prefix]model.Range, len(s.Ranges))
+// version is one of the two that compare looks at.
+type version struct {
+	groups []model.Group
+	active map[netip.Prefix]model.Range
+	space  *ranges.Table // what the collector says of an address that no range holds, and the published lists
+}
+
+func versionOf(s *model.Settings) version {
+	v := version{groups: s.Groups, active: make(map[netip.Prefix]model.Range, len(s.Ranges)), space: ranges.TableOf(&model.Settings{Providers: s.Providers})}
 	for _, r := range s.Ranges {
 		if r.Ended == nil {
-			m[r.Prefix] = r
+			v.active[r.Prefix] = r
 		}
 	}
-	return m
+	return v
 }
 
 func siteCodes(s *model.Settings) map[uint32]string {
@@ -107,29 +115,32 @@ func siteCodes(s *model.Settings) map[uint32]string {
 	return m
 }
 
-// around gives the smallest range that holds a prefix which had no range of its own.
-func around(all map[netip.Prefix]model.Range, p netip.Prefix) model.Range {
+// around gives what flo says of a prefix which had no range of its own: the smallest range that holds it, or the kind of
+// address space. As for the collector, a range for much of the Internet does not hold the private space inside it.
+func (v version) around(p netip.Prefix) model.Range {
+	e := v.space.Find(p.Addr())
 	for bits := p.Bits() - 1; bits > 0; bits-- {
-		if r, ok := all[netip.PrefixFrom(p.Addr(), bits).Masked()]; ok {
+		if r, ok := v.active[netip.PrefixFrom(p.Addr(), bits).Masked()]; ok {
+			if r.Scope.Outside() && !e.Scope.Outside() {
+				break
+			}
 			return r
 		}
 	}
-	if p.Addr().IsPrivate() {
-		return model.Range{Number: model.RangeUnassigned, Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
-	}
-	return model.Range{Number: model.RangeInternet, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet}
+	return model.Range{Number: e.Range, Site: e.Site, Scope: e.Scope, Class: e.Class}
 }
 
-// holdsRange says that a group holds a range. Providers are no ranges, so they do not matter here.
-func holdsRange(s *model.Settings, group uint32, r model.Range, depth int) bool {
-	i := slices.IndexFunc(s.Groups, func(g model.Group) bool { return g.ID == group })
-	if i < 0 || depth > 50 {
+// holds says that a group holds a prefix, with the facts of r. It is the rule of internal/query (memberOf).
+func (v version) holds(group uint32, p netip.Prefix, r model.Range, depth int) bool {
+	i := slices.IndexFunc(v.groups, func(g model.Group) bool { return g.ID == group })
+	if i < 0 || depth > model.MaxGroupDepth {
 		return false
 	}
 	in := func(m model.Members) bool {
 		return m.Enterprise && !r.Scope.Outside() || r.Class&m.Classes != 0 || slices.Contains(m.Sites, r.Site) || r.Label != 0 && slices.Contains(m.Labels, r.Label) ||
-			slices.ContainsFunc(m.Prefixes, func(p netip.Prefix) bool { return p.Bits() <= r.Prefix.Bits() && p.Contains(r.Prefix.Addr()) }) ||
-			slices.ContainsFunc(m.Groups, func(g uint32) bool { return holdsRange(s, g, r, depth+1) })
+			r.Scope.Outside() && slices.Contains(m.Providers, v.space.ListOf(p)) ||
+			slices.ContainsFunc(m.Prefixes, func(x netip.Prefix) bool { return ranges.Holds(x, p) }) ||
+			slices.ContainsFunc(m.Groups, func(g uint32) bool { return v.holds(g, p, r, depth+1) })
 	}
-	return in(s.Groups[i].Includes) && !in(s.Groups[i].Excludes)
+	return (v.groups[i].Rest || in(v.groups[i].Includes)) && !in(v.groups[i].Excludes)
 }

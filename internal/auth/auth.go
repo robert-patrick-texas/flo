@@ -282,7 +282,7 @@ func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.
 	if in.New == in.Old {
 		return apitypes.Invalid("The new password is the old one.", "Choose another one.")
 	}
-	return a.store(ctx, audit.Actor{Viewer: who.Viewer, Address: address}, who.Account, in.New, false, who.session)
+	return a.store(ctx, audit.Actor{Viewer: who.Viewer, Address: address}, who.Account, in.New, false, who.session, &stored)
 }
 
 // SetPassword is for an admin, and for flo user on the server. It ends all sessions of the account.
@@ -306,15 +306,20 @@ func (a *Auth) SetPassword(ctx context.Context, who audit.Actor, id int64, in ap
 		return err
 	}
 	defer done()
-	return a.store(ctx, who, id, in.Password, in.MustChange, nil)
+	return a.store(ctx, who, id, in.Password, in.MustChange, nil, nil)
 }
 
-// store writes a new password and ends the sessions but one.
-func (a *Auth) store(ctx context.Context, who audit.Actor, id int64, password string, mustChange bool, but []byte) error {
+// store writes a new password and ends the sessions but one. checked is the hash that the old password was checked with: when
+// another password came in the meantime, that one stays. nil: whatever is there goes.
+func (a *Auth) store(ctx context.Context, who audit.Actor, id int64, password string, mustChange bool, but []byte, checked *string) error {
 	hash := a.passwords.hash(password)
 	return pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		var name string
-		if err := tx.QueryRow(ctx, "UPDATE account SET password_hash = $2, password_changed_at = $3, must_change = $4 WHERE id = $1 RETURNING name", id, hash, a.now(), mustChange).Scan(&name); err != nil {
+		err := tx.QueryRow(ctx, "UPDATE account SET password_hash = $2, password_changed_at = $3, must_change = $4 WHERE id = $1 AND password_hash = coalesce($5, password_hash) RETURNING name", id, hash, a.now(), mustChange, checked).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apitypes.Problem{Code: "wrong_revision", Status: http.StatusConflict, Title: "Your account got another password while you changed it.", Next: "Sign in with that one. An admin may have set it."}
+		}
+		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "DELETE FROM session WHERE account_id = $1 AND token_hash IS DISTINCT FROM $2", id, but); err != nil {

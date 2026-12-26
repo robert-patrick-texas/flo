@@ -262,12 +262,15 @@ func (s *Store) Settle(ctx context.Context, who audit.Actor, id int64, use apity
 	return err
 }
 
+// tagField begins the name that a conflict has for an address tag, as internal/ranges writes it: "tag:owner".
+const tagField = "tag:"
+
 // setField writes one value of an entry by the name that a conflict has for it. "" was cleared on purpose.
 func setField(e *apitypes.RangeEntryInput, field, value string) {
 	if value == "" {
 		value = "none"
 	}
-	switch key, tag := strings.CutPrefix(field, "tag "); {
+	switch key, tag := strings.CutPrefix(field, tagField); {
 	case tag:
 		e.Tags = maps.Clone(e.Tags)
 		if e.Tags == nil {

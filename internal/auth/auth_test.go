@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/netip"
 	"strings"
@@ -338,5 +339,35 @@ func TestChangeAPassword(t *testing.T) {
 	}
 	if err := b.SetPassword(t.Context(), root, 9999, apitypes.NewPassword{Password: password}); word(err) != "not_found" {
 		t.Error(err)
+	}
+}
+
+// An admin sets a password while the holder of a session changes it, with the old one that was right a moment ago. That of the
+// admin stays.
+func TestTheAdminsPasswordStays(t *testing.T) {
+	b := newBench(t)
+	_, who := b.signedIn()
+	tx, err := b.db.Begin(t.Context())
+	must(t, err)
+	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+	fresh := b.passwords.hash("the words of the admin")
+	_, err = tx.Exec(t.Context(), "UPDATE account SET password_hash = $2 WHERE id = $1", b.id, fresh)
+	must(t, err)
+	changed := make(chan error, 1)
+	go func() {
+		changed <- b.ChangePassword(t.Context(), who, desk, apitypes.PasswordChange{Old: password, New: "the words of the thief"})
+	}()
+	for end := time.Now().Add(20 * time.Second); b.count("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0; {
+		if time.Now().After(end) {
+			t.Fatal("the change of the password never waited for that of the admin")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	must(t, tx.Commit(t.Context()))
+	if err := <-changed; word(err) != "wrong_revision" {
+		t.Errorf("the change says %v", err)
+	}
+	if b.count("SELECT count(*) FROM account WHERE id = $1 AND password_hash = $2", b.id, fresh) != 1 {
+		t.Error("the password of the admin is gone")
 	}
 }

@@ -3,7 +3,6 @@ package settings
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
@@ -35,7 +34,7 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 		fields: storedFields + ", x.name, x.key, x.key IS NOT NULL AS builtin, x.shared OR x.key IS NOT NULL AS shared, x.content, x.opened_at, " + mineAndViewer + " AS mine, " + ownerOfX + " AS owner",
 		order:  "x.name", find: "x.name",
 		visible: "(x.shared OR x.key IS NOT NULL OR " + mineAndViewer + " OR @viewer_role::text = 'admin') AND (x.disabled_at IS NULL OR " + canEdit + ")",
-		fix:     hideWatched,
+		fix:     s.hideWatched,
 		filters: map[string]string{"of": "(CASE @of::text WHEN 'me' THEN " + mineAndViewer + " WHEN 'shared' THEN x.shared OR x.key IS NOT NULL ELSE true END)"},
 		uses:    "SELECT " + ref("token", "o.id", "o.name", "o.kind") + " FROM token o WHERE o.deleted_at IS NULL AND o.expires_at > now() AND o.dashboard_id = {id}",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Dashboard, in *apitypes.DashboardInput) error {
@@ -69,23 +68,6 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 			return nil
 		},
 		owned: true}
-}
-
-// hideWatched takes the selections about watched and threat ranges out of a dashboard for a read-only account: the
-// selection itself says what is watched (D-26). It is the same rule as that of a link: see OpenShare.
-func hideWatched(v model.Viewer, d *apitypes.Dashboard) {
-	if v.Role.Allows(model.Operator) {
-		return
-	}
-	if f := &d.Content.Focus; restricted(f.Search, f.Selection) {
-		f.Search, f.Selection = "", nil
-	}
-	for i := range d.Content.Panels {
-		p := &d.Content.Panels[i]
-		if restricted(p.Query.Search, p.Query.Selection) || hidden(fmt.Sprint(p.Ask)) {
-			*p = apitypes.Panel{Id: p.Id, Width: p.Width, Height: p.Height, Wall: p.Wall, Visual: "text", Title: "Hidden", Text: "Only operators see watched and threat ranges."}
-		}
-	}
 }
 
 // mayOwn refuses what belongs to a person to a token and to root, and more than most of it.
@@ -240,25 +222,8 @@ func (s *Store) alertRules() *Set[apitypes.AlertRuleInput, apitypes.AlertRule] {
 		filters: map[string]string{"kind": "x.kind = @kind"},
 		check:   checkAlertRule,
 		columns: func(in *apitypes.AlertRuleInput) map[string]any {
-			return map[string]any{"name": in.Name, "kind": string(in.Kind), "severity": string(in.Severity), "content": in.Content, "restricted": restrictedRule(in)}
+			return map[string]any{"name": in.Name, "kind": string(in.Kind), "severity": string(in.Severity), "content": in.Content, "restricted": restrictedRule(s.Current(), string(in.Kind), in.Content.Focus)}
 		}}
-}
-
-// restrictedRule says that a rule is about watched or threat ranges: read-only accounts never see it (D-26).
-func restrictedRule(in *apitypes.AlertRuleInput) bool {
-	return in.Kind == "contact" || restricted(in.Content.Focus.Search, in.Content.Focus.Selection)
-}
-
-// restricted says that a view selects by the classes watched or threat.
-func restricted(search string, selection []apitypes.Term) bool {
-	return hidden(search) || slices.ContainsFunc(selection, func(t apitypes.Term) bool {
-		return strings.HasSuffix(t.Field, "class") && slices.ContainsFunc(t.Values, hidden)
-	})
-}
-
-func hidden(text string) bool {
-	text = strings.ToLower(text)
-	return strings.Contains(text, "watched") || strings.Contains(text, "threat")
 }
 
 func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *apitypes.AlertRuleInput) error {
