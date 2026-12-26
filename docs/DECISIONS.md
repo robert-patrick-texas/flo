@@ -31,7 +31,7 @@ What was decided about flo, and when. The open questions come last.
 | D-23 | **The first release is a pilot:** collector, command line and web interface on one server, used in a real network early. What it teaches shapes the next versions. ([pilot](PILOT.md)) | 2026-12-26 |
 | D-24 | **flo follows vakr's approach in most things,** beyond the features of D-16. | 2026-12-26 |
 | D-25 | **The pilot goes wide.** It has as much of the core functionality as possible, and not the least that works. Reviews by several reviewers run at every stage, and their fixes are part of the result. | 2026-12-26 |
-| D-26 | **Admins and operators see watched and threat ranges,** and the alerts about them. Read-only accounts do not. Only admins change the ranges. | 2026-12-26 |
+| D-26 | **Admins and operators see and change watched and threat ranges,** and see the alerts about them. Read-only accounts do neither. As with every shared object, only admins delete (D-11). | 2026-12-26 |
 
 ## Proposed
 
