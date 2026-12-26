@@ -157,3 +157,35 @@ func TestAServerThatIsKilledAndStopped(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// BenchmarkDelivery stores 5 million flows that wait in the spool: what a database can take after an outage. Run it with
+// -benchtime 1x.
+func BenchmarkDelivery(b *testing.B) {
+	db, o := database(b)
+	const batches, size = 20, 250_000
+	for i := range b.N {
+		b.StopTimer()
+		so := spoolOptions(b.TempDir(), newStore(b, o))
+		so.Limits = func() spool.Limits { return spool.Limits{Bytes: 100 << 30, Records: size, Wait: time.Second} }
+		s, err := spool.Open(b.Context(), so)
+		if err != nil {
+			b.Fatal(err)
+		}
+		for n := range batches * 5 {
+			if err := s.Put(b.Context(), madeup.Flows(uint64(i*1_000+n), size/5, midnight.Add(time.Duration(n)*time.Second))); err != nil {
+				b.Fatal(err)
+			}
+		}
+		b.StartTimer()
+		stop := runSpool(b, s)
+		if err := s.Drain(b.Context()); err != nil {
+			b.Fatal(err)
+		}
+		b.StopTimer()
+		stop()
+	}
+	b.ReportMetric(float64(b.N*batches*size)/b.Elapsed().Seconds(), "flows/s")
+	if n := count(b, db, "SELECT count() AS n FROM flow"); n != uint64(b.N*batches*size) {
+		b.Errorf("the database has %d flows, want %d", n, b.N*batches*size)
+	}
+}

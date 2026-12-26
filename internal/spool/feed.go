@@ -77,18 +77,21 @@ type load struct {
 
 // feed stores one batch after the other. A batch that fails is tried again until it is stored: nothing overtakes it.
 func (s *Spool) feed(ctx context.Context, f *feed) {
-	wait := firstWait
+	wait, said := firstWait, ""
 	for s.wait(ctx, f) {
 		d, err := s.deliver(ctx, f)
 		s.end(f, d, err)
 		if err == nil {
-			wait = firstWait
+			wait, said = firstWait, ""
 			continue
 		}
 		if ctx.Err() != nil {
 			return
 		}
-		s.o.Log.Warn("flows wait in the spool: the flow database did not take them", "database", f.db.Name(), "batch", d.number, "error", err)
+		if text := err.Error(); text != said { // once, and not every few seconds of an outage
+			said = text
+			s.o.Log.Warn("flows wait in the spool: the flow database did not take them", "database", f.db.Name(), "error", err)
+		}
 		select {
 		case <-time.After(wait):
 		case <-ctx.Done():

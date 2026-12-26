@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -127,6 +128,9 @@ type Batch struct {
 // spool, or the same number would later stand for other flows.
 func (e entry) read(dir string) (*Batch, error) {
 	f, err := os.Open(filepath.Join(dir, e.name()))
+	if errors.Is(err, fs.ErrNotExist) { // a person removed it: waiting would stop the delivery for good
+		return new(Batch), damaged{e, 0, errors.New("the file is gone")}
+	}
 	if err != nil {
 		return nil, err
 	}

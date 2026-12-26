@@ -27,7 +27,7 @@ func spoolOptions(dir string, dbs ...spool.Database) spool.Options {
 		Limits: func() spool.Limits { return spool.Limits{Bytes: 1 << 30, Records: 5_000, Wait: 100 * time.Millisecond} }}
 }
 
-func runSpool(t *testing.T, s *spool.Spool) (stop func()) {
+func runSpool(t testing.TB, s *spool.Spool) (stop func()) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error)
 	go func() { done <- s.Run(ctx) }()

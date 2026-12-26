@@ -259,11 +259,17 @@ func TestADamagedBatch(t *testing.T) {
 		if err := os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
+		put(t, s, 4, 100)
+		if err := os.Remove(filepath.Join(o.Directory, s.sealed[2].name())); err != nil {
+			t.Fatal(err)
+		}
+		put(t, s, 5, 100)
 		stop := run(t, s)
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
-		if faults := strings.Join(s.Faults(), " "); db.stored() != 160 || !strings.Contains(faults, "40 of its 100 flows are lost") {
-			t.Errorf("the database has %d flows, want 160, and the faults are %q", db.stored(), faults)
+		faults := strings.Join(s.Faults(), " ")
+		if db.stored() != 260 || !strings.Contains(faults, "40 of its 100 flows are lost") || !strings.Contains(faults, "the file is gone. 100 of its 100 flows are lost") {
+			t.Errorf("the database has %d flows, want 260, and the faults are %q", db.stored(), faults)
 		}
 		stop()
 	})
