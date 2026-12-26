@@ -3,10 +3,12 @@ package fake
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -99,6 +101,45 @@ func MergeRanges(rows []model.SourceRange, names *model.Settings) ([]model.Range
 		out = append(out, merged)
 	}
 	return out, nil, nil
+}
+
+// ExplainRange says that the first row won with its site.
+func ExplainRange(rows []model.SourceRange, _ netip.Addr) []apitypes.Fact {
+	var facts []apitypes.Fact
+	for i, r := range rows {
+		if r.Site != nil {
+			facts = append(facts, apitypes.Fact{Field: "site", Value: *r.Site, Prefix: r.Prefix.String(), Source: r.Source, Won: i == 0, Why: "The first row"})
+		}
+	}
+	return facts
+}
+
+// Directory answers from its maps.
+type Directory struct {
+	Hosts map[netip.Addr]string
+	AS    map[uint32]string
+	Rows  []model.SourceRange
+}
+
+func (d Directory) HostNames(context.Context, []netip.Addr) (map[netip.Addr]string, error) {
+	return d.Hosts, nil
+}
+
+func (d Directory) FindHosts(_ context.Context, begin string) ([]netip.Addr, error) {
+	var out []netip.Addr
+	for a, name := range d.Hosts {
+		if strings.HasPrefix(name, begin) {
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, netip.Addr.Compare)
+	return out, nil
+}
+
+func (d Directory) ASNames(context.Context, []uint32) (map[uint32]string, error) { return d.AS, nil }
+
+func (d Directory) Covering(_ context.Context, a netip.Addr) ([]model.SourceRange, error) {
+	return slices.DeleteFunc(slices.Clone(d.Rows), func(r model.SourceRange) bool { return !r.Prefix.Contains(a) }), nil
 }
 
 // Importer gives a fixed Import.

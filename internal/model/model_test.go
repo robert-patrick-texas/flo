@@ -164,12 +164,13 @@ func TestTrafficClockNeverGoesBack(t *testing.T) {
 func TestSettingsFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	to := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
-	in := &Settings{Version: 7, Ranges: []Range{{Number: 1000, Prefix: netip.MustParsePrefix("192.0.2.0/24"), Site: SiteUnknown, Scope: ScopePrivate, Class: ClassExtranet | ClassWatched}},
+	in := &Settings{Version: 7, ASFile: "as.csv", Ranges: []Range{{Number: 1000, Prefix: netip.MustParsePrefix("192.0.2.0/24"), Site: SiteUnknown, Scope: ScopePrivate, Class: ClassExtranet | ClassWatched}},
 		Interfaces: []Interface{{ID: 101, Role: RoleHosts, Indexes: []IndexPeriod{{Index: 3, To: &to}, {Index: 5}}}}}
 	if err := WriteSettings(path, in); err != nil {
 		t.Fatal(err)
 	}
 	out, err := ReadSettings(path)
+	in.ASFile = filepath.Join(filepath.Dir(path), "as.csv")
 	if err != nil || !reflect.DeepEqual(in, out) {
 		t.Fatalf("wrote %+v, read %+v (%v)", in, out, err)
 	}

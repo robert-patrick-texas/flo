@@ -33,6 +33,9 @@ func ReadSettings(path string) (*Settings, error) {
 	if s.Format != SettingsFormat {
 		return nil, fmt.Errorf("%s has format %d and this program reads format %d: publish the settings again", path, s.Format, SettingsFormat)
 	}
+	if s.ASFile != "" {
+		s.ASFile = filepath.Join(filepath.Dir(path), filepath.Base(s.ASFile))
+	}
 	return s, nil
 }
 

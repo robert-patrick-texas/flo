@@ -26,7 +26,7 @@ type Settings struct {
 	Groups        []Group        `json:"groups"`
 	Categories    []Category     `json:"categories"` // in the order in which their rules are tried
 	Tags          []Tag          `json:"tags"`
-	ASFile        string         `json:"as_file"` // file of prefix, AS number and name beside this one, or ""
+	ASFile        string         `json:"as_file"` // the AS data (contract/csv.md) in the folder of this file, or "". ReadSettings gives the whole path
 }
 
 const SettingsFormat = 1

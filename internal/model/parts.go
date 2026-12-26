@@ -87,6 +87,21 @@ type RangeConflict struct {
 	Masked              bool // only an admin may see LoserValue
 }
 
+// ExplainRange says for one address which source gave each fact, and which ones lost, by the rules of
+// MergeRanges. rows are those whose prefix holds the address. Package ranges.
+type ExplainRange func(rows []SourceRange, address netip.Addr) []apitypes.Fact
+
+// Directory looks up what the settings database knows and the settings file does not hold. The query layer
+// uses it for names. Package settings. A name that is not known is missing from the map, and is no error.
+type Directory interface {
+	HostNames(context.Context, []netip.Addr) (map[netip.Addr]string, error)
+	// FindHosts gives the addresses of the names that begin with a text, 100 at most.
+	FindHosts(ctx context.Context, begin string) ([]netip.Addr, error)
+	ASNames(context.Context, []uint32) (map[uint32]string, error)
+	// Covering gives what each source says of the ranges that hold an address.
+	Covering(context.Context, netip.Addr) ([]SourceRange, error)
+}
+
 // Querier answers every question about flows. Package query. It never takes typed text into SQL. An error
 // that a person can act on is an apitypes.Problem.
 type Querier interface {
