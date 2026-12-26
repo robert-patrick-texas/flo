@@ -27,6 +27,41 @@ type History struct {
 	Days    int
 	Records uint64    // about so many in all
 	To      time.Time // a whole hour, UTC: the end of the last one
+
+	Stored uint64 // records in the table flow, when Fill is done
+}
+
+// Check says whether the scenario and the time are good for a history. It asks no database.
+func (h *History) Check() error {
+	from := h.Run.Scenario.From
+	switch {
+	case h.Run.Scenario.Minutes != 60 || !from.Equal(from.Truncate(time.Hour)):
+		return errors.New("history repeats an hour: it needs a scenario of 60 minutes that begins at a whole hour")
+	case h.Days < 1 || h.Days > 400 || !h.To.Equal(h.To.Truncate(time.Hour)):
+		return errors.New("history needs 1 to 400 days, and a whole hour as its end")
+	case h.To.Add(-time.Duration(h.Days) * 24 * time.Hour).Before(published):
+		return fmt.Errorf("history cannot begin before %s: the settings begin then", published.Format(time.DateOnly))
+	}
+	return nil
+}
+
+// Empty makes sure that the database holds no flows, and nothing of a history that was stopped. It changes nothing, and works
+// before the tables are there.
+func (h *History) Empty(ctx context.Context) error {
+	n, err := chdb.Number(ctx, h.Pool, "SELECT toUInt64(ifNull(sum(total_rows), 0)) AS n FROM system.tables WHERE database = currentDatabase() AND name = 'flow'")
+	if err != nil {
+		return err
+	}
+	parts, err := chdb.Number(ctx, h.Pool, "SELECT count() AS n FROM system.tables WHERE database = currentDatabase() AND startsWith(name, 'flogen_hour')")
+	switch {
+	case err != nil:
+		return err
+	case parts > 0:
+		return errors.New("a history was stopped half way in this flow database: drop the database, and run history again")
+	case n > 0:
+		return fmt.Errorf("the flow database holds %d flows already: history goes only into an empty one. Name another with --database", n)
+	}
+	return nil
 }
 
 // repeats says how often the hour comes in each hour of the history.
@@ -43,19 +78,20 @@ func (h *History) repeats(hour uint64) []uint64 {
 
 // Fill writes the flows, the summaries and the health of the routers, and gives the truth of all days.
 func (h *History) Fill(ctx context.Context, progress func(string)) (*model.Truth, error) {
-	if h.Run.Scenario.Minutes != 60 || h.Days < 1 || h.Days > 400 || !h.To.Equal(h.To.Truncate(time.Hour)) {
-		return nil, errors.New("history needs a scenario of 60 minutes, 1 to 400 days, and a whole hour as its end")
-	}
-	if n, err := chdb.Number(ctx, h.Pool, "SELECT count() AS n FROM flow"); err != nil {
+	if err := h.Check(); err != nil {
 		return nil, err
-	} else if n > 0 {
-		return nil, fmt.Errorf("the flow database holds %d flows already: history goes only into an empty one", n)
+	}
+	if err := h.Empty(ctx); err != nil {
+		return nil, err
 	}
 	t, rows, err := h.load(ctx)
 	if err != nil {
 		return nil, err
 	}
 	times := h.repeats(rows)
+	for _, n := range times {
+		h.Stored += n * rows
+	}
 	progress(fmt.Sprintf("the hour has %d records", rows))
 	for _, sql := range h.hourSummaries() {
 		if err := chdb.Exec(ctx, h.Pool, sql); err != nil {

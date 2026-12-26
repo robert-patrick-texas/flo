@@ -26,13 +26,18 @@ type setup struct {
 	minutes  int64
 }
 
-func (s *setup) flags(c *cobra.Command) {
+// common is what each command has. flags adds what changes the packets.
+func (s *setup) common(c *cobra.Command) {
 	c.Args = cobra.ExactArgs(1)
 	c.Flags().StringVarP(&s.out, "out", "o", "", "folder for the settings and the truth (needed)")
+	_ = c.MarkFlagRequired("out") // the flag is there
+}
+
+func (s *setup) flags(c *cobra.Command) {
+	s.common(c)
 	c.Flags().BoolVar(&s.loopback, "loopback", false, "give the routers addresses in 127.0.0.0/8, so that this host can send as each of them")
 	c.Flags().BoolVar(&s.now, "now", false, "begin with this minute, and not with the time of the scenario")
 	c.Flags().Int64Var(&s.minutes, "minutes", 0, "play only so many minutes")
-	_ = c.MarkFlagRequired("out") // the flag is there
 }
 
 // open reads the scenario, and writes the settings before anything is sent: flod needs them first.
@@ -43,6 +48,9 @@ func (s *setup) open(path string) (*flogen.Run, error) {
 	}
 	if s.now {
 		sc.From, sc.Clock = time.Now().UTC().Truncate(time.Minute), "system"
+	}
+	if s.minutes < 0 || s.minutes > sc.Minutes {
+		return nil, fmt.Errorf("--minutes must be 1 to %d: the scenario has no more", sc.Minutes)
 	}
 	if s.minutes > 0 && s.minutes < sc.Minutes {
 		if len(sc.Flows)+len(sc.Faults) > 0 {
@@ -67,17 +75,26 @@ func (s *setup) play(ctx context.Context, r *flogen.Run, w io.Writer) error {
 	if err := truth.Write(filepath.Join(s.out, "truth.json"), t); err != nil {
 		return err
 	}
+	if r.OnPacket == nil { // the command files
+		_, err := fmt.Fprintf(w, "%s: the files are in %s, and nothing was sent\n%s", t.Scenario, s.out, mustShow(t))
+		return err
+	}
 	return say(w, t, r.Records, time.Since(began))
 }
 
-func say(w io.Writer, t *model.Truth, records uint64, took time.Duration) error {
+func mustShow(t *model.Truth) string {
 	must := truth.MustShow(t)
+	return fmt.Sprintf("flo must show %d bytes, %d packets and %d flows from %s to %s\n",
+		must.Bytes, must.Packets, must.Flows, t.From.Format(time.RFC3339), t.To.Format(time.RFC3339))
+}
+
+func say(w io.Writer, t *model.Truth, records uint64, took time.Duration) error {
 	var sent, dropped, copied uint64
 	for _, s := range t.Sent {
 		sent, dropped, copied = sent+s.Packets, dropped+s.Dropped, copied+s.Copied
 	}
-	_, err := fmt.Fprintf(w, "%s: %d records in %d packets, %d more packets twice and %d left out, in %.1f s\nflo must show %d bytes, %d packets and %d flows from %s to %s\n",
-		t.Scenario, records, sent, copied, dropped, took.Seconds(), must.Bytes, must.Packets, must.Flows, t.From.Format(time.RFC3339), t.To.Format(time.RFC3339))
+	_, err := fmt.Fprintf(w, "%s: %d records in %d packets, in %.1f s. %d of the packets came twice, and %d more were left out\n%s",
+		t.Scenario, records, sent, took.Seconds(), copied, dropped, mustShow(t))
 	return err
 }
 
@@ -107,6 +124,9 @@ needs collector.clock = "traffic". With --now it begins with this minute and tak
 			r, err := s.open(args[0])
 			if err != nil {
 				return err
+			}
+			if !s.now && r.Scenario.Clock == "system" {
+				return errors.New("this scenario needs --now: a clock that is ahead shows only against the time of the collector")
 			}
 			if s.now {
 				rate = max(rate, r.Scenario.Busiest()*5/4) // each second's packets go in the first 0.8 of it

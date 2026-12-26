@@ -16,7 +16,7 @@ type Sender struct {
 	Rate int               // records a second at most. 0: no limit
 	Live bool              // a packet waits for its time by the clock of this host
 
-	Refused uint64 // packets that found nobody at the port. They were sent again once
+	Refused uint64 // packets that found nobody at the port. They are lost
 
 	conns map[*Router]*net.UDPConn
 	free  time.Time // when the next packet may go
@@ -86,6 +86,12 @@ func (s *Sender) conn(r *Router) (*net.UDPConn, error) {
 		return c, nil
 	}
 	to := s.To[b2i(r.format == 10)]
+	switch at := to.Addr().Unmap(); {
+	case !at.Is4():
+		return nil, fmt.Errorf("flogen sends over IPv4 only, and %s is no IPv4 address", to)
+	case r.Address.IsLoopback() && !at.IsLoopback():
+		return nil, fmt.Errorf("with --loopback, packets reach only this host: %s is another one. Leave --loopback out, or send to 127.0.0.1", to)
+	}
 	c, err := net.DialUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(r.Address, 0)), net.UDPAddrFromAddrPort(to))
 	if err != nil {
 		return nil, fmt.Errorf("this host cannot send as %s, the address of %s: add it to an interface, or use --loopback: %w", r.Address, r.Name, err)

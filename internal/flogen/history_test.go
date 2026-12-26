@@ -15,6 +15,7 @@ import (
 func TestHistory(t *testing.T) {
 	h := twoDays(t)
 	pool, r := h.Pool, h.Run
+	stopped(t, h)
 	want, err := h.Fill(t.Context(), func(line string) { t.Log(line) })
 	if err != nil {
 		t.Fatal(err)
@@ -62,11 +63,40 @@ func TestHistory(t *testing.T) {
 	}
 	check("s01-wan-r01, in from the WAN", "interface_1h WHERE direction = 1 AND interface = 1 AND router = "+itoa(r.Network.routers["s01-wan-r01"].ID), want.Interfaces["s01-wan-r01:Te0/0/0"].In)
 	oneMinute(t, want, ask)
+	rows(t, h, ask)
 	if n := ask("SELECT uniqExact(site, time) AS n FROM coverage_1m WHERE direction = 2 AND share = 1"); n != uint64(2*1440*(len(r.Network.Settings.Sites)-1)) {
 		t.Errorf("%d minutes have a full coverage", n)
 	}
 	if _, err := h.Fill(t.Context(), func(string) {}); err == nil {
 		t.Error("history went into a database that is not empty")
+	}
+}
+
+func rows(t *testing.T, h *History, ask func(string) uint64) {
+	t.Helper()
+	if n := ask("SELECT count() AS n FROM flow"); n != h.Stored {
+		t.Errorf("%d records are stored, and history says %d", n, h.Stored)
+	}
+	if n := ask("SELECT countIf(time != toStartOfHour(time)) AS n FROM site_pair_1h"); n != 0 {
+		t.Errorf("%d rows of an hour do not begin with one", n)
+	}
+}
+
+// stopped: a run that was stopped left a table, and the next one says what to do. The empty tables of flo are no flows.
+func stopped(t *testing.T, h *History) {
+	t.Helper()
+	if err := h.Empty(t.Context()); err != nil {
+		t.Errorf("an empty database: %v", err)
+	}
+	for _, sql := range []string{"CREATE TABLE flogen_hour_host_5m (a UInt8) ENGINE = Memory", "DROP TABLE flogen_hour_host_5m"} {
+		if err := chdb.Exec(t.Context(), h.Pool, sql); err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(sql, "CREATE") {
+			if _, err := h.Fill(t.Context(), func(string) {}); err == nil || !strings.Contains(err.Error(), "drop the database") {
+				t.Errorf("after a run that was stopped: %v", err)
+			}
+		}
 	}
 }
 
