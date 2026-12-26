@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,15 @@ func (a Actor) ID() *int64 {
 		return nil
 	}
 	return &a.Account
+}
+
+// Shown is the name for people, in the audit and on the versions. A token has a name that a person chose, so it could be
+// that of another person, or root: the word token tells them apart.
+func (a Actor) Shown() string {
+	if strings.HasPrefix(a.Key, "token:") {
+		return "token " + a.Name
+	}
+	return a.Name
 }
 
 // The words of Entry.Action. The page Audit filters by them.
@@ -74,6 +84,7 @@ func cut(s string) *string {
 	if s == "" {
 		return nil
 	}
+	s = strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), "?") // PostgreSQL takes neither
 	if r := []rune(s); len(r) > maxText {
 		s = string(r[:maxText])
 	}
@@ -89,7 +100,7 @@ func Write(ctx context.Context, db DB, e Entry) error {
 	}
 	_, err := db.Exec(ctx, `INSERT INTO audit (account_id, actor, address, action, kind, object_id, name, before, after, reason)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		e.Who.ID(), e.Who.Name, address, e.Action, e.Kind, cut(e.ObjectID), cut(e.Name), object(e.Before), object(e.After), cut(e.Who.Reason))
+		e.Who.ID(), e.Who.Shown(), address, e.Action, e.Kind, cut(e.ObjectID), cut(e.Name), object(e.Before), object(e.After), cut(e.Who.Reason))
 	if err != nil {
 		return fmt.Errorf("the audit cannot be written, so nothing was changed: %w", err)
 	}

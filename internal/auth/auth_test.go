@@ -24,6 +24,9 @@ var (
 	root  = audit.Actor{Viewer: Root}
 )
 
+// benches is how many tests work at the same time: the server allows 100 connections to all projects.
+var benches = make(chan struct{}, 4)
+
 type bench struct {
 	*Auth
 	t     *testing.T
@@ -34,6 +37,9 @@ type bench struct {
 
 func newBench(t *testing.T) *bench {
 	t.Helper()
+	t.Parallel()
+	benches <- struct{}{}
+	t.Cleanup(func() { <-benches })
 	db := testdb.Postgres(t)
 	b := &bench{t: t, clock: new(model.TestClock), store: settings.New(db, settings.Options{Directory: t.TempDir()})}
 	b.clock.Set(time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC))
@@ -114,7 +120,8 @@ func TestSignIn(t *testing.T) {
 	must(t, err)
 	// Nobody learns which names there are. The audit tells an admin.
 	for name, x := range map[string]struct{ password, why string }{"example-operator": {"another made-up one", "wrong password"}, "nobody": {password, "unknown name"},
-		"example-off": {password, "disabled account"}, "example-none": {"!", "no password yet"}, "": {"", "unknown name"}, "example-operator ": {strings.Repeat("x", 5000), "wrong password"}} {
+		"example-off": {password, "disabled account"}, "example-none": {"!", "no password yet"}, "": {"", "unknown name"}, "example-operator ": {strings.Repeat("x", 5000), "wrong password"},
+		"example\x00operator": {password, "unknown name"}, "example-\xff": {password, "unknown name"}} {
 		_, _, err := b.try(name, x.password, desk)
 		if p, ok := errors.AsType[apitypes.Problem](err); !ok || p.Code != "wrong_sign_in" || p.Status != 401 || p.Text() != wrong().Error() {
 			t.Errorf("%q: %v", name, err)
@@ -296,6 +303,18 @@ func TestChangeAPassword(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	for range 7 { // whoever knows the old password guesses nothing
+		if err := change(password, "short"); word(err) != "invalid" {
+			t.Errorf("a weak new one, again: %v", err)
+		}
+	}
+	for range 5 {
+		_ = change("wrong", "five other words of mine")
+	}
+	if err := change(password, "five other words of mine"); word(err) != "too_many" {
+		t.Errorf("a stolen session guesses the password: %v", err)
+	}
+	b.clock.Add(time.Minute)
 	must(t, change(password, "five other words of mine"))
 	b.wantCookie(mine, "", "the session that changed it")
 	b.wantCookie(others, "not_signed_in", "another session of the person")

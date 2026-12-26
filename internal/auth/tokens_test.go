@@ -48,6 +48,22 @@ func TestServiceTokens(t *testing.T) {
 	}
 }
 
+// A person chooses the name of a token, and it could be that of root.
+func TestTheAuditKnowsATokenFromRoot(t *testing.T) {
+	b := newBench(t)
+	made, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "root", Role: model.Admin, Days: 30})
+	must(t, err)
+	who := b.wantToken(made.Secret, "", "the token root")
+	_, p, err := b.store.Accounts.Create(t.Context(), audit.Actor{Viewer: who.Viewer}, apitypes.AccountInput{SignIn: "example-new", Name: "Example", Role: model.ReadOnly, Enabled: true}, false)
+	must(t, err)
+	if b.count("SELECT count(*) FROM audit WHERE kind = 'account' AND name = 'Example' AND actor = 'token root'") != 1 {
+		t.Errorf("the audit says that root did it: %+v", p)
+	}
+	if _, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "a\x00", Role: model.Admin, Days: 30}); word(err) != "invalid" {
+		t.Error(err)
+	}
+}
+
 func TestWallScreens(t *testing.T) {
 	b := newBench(t)
 	must(t, b.store.RenewDashboards(t.Context()))

@@ -64,6 +64,9 @@ func checkToken(in *apitypes.TokenInput) (dashboard *int64, err error) {
 	if n := len([]rune(in.Name)); n < 1 || n > 120 {
 		bad("name", "has 1 to 120 characters")
 	}
+	if strings.ContainsRune(in.Name, 0) {
+		bad("name", "holds a control character")
+	}
 	if in.Days < 1 || in.Days > maxTokenDays {
 		bad("days", fmt.Sprintf("is from 1 to %d", maxTokenDays))
 	}

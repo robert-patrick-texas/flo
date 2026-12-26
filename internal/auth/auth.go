@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -111,6 +113,9 @@ func (a *Auth) SignIn(ctx context.Context, in apitypes.SignIn, address netip.Add
 		return "", nil, err
 	}
 	defer done()
+	if !utf8.ValidString(in.SignIn) || strings.ContainsRune(in.SignIn, 0) {
+		in.SignIn = "" // PostgreSQL takes no such text, and nobody has such a name
+	}
 	name, source := nameKey(in.SignIn), from(address)
 	if err := a.count(ctx, name, source); err != nil {
 		return "", nil, err
@@ -268,13 +273,16 @@ func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.
 	if ok, _, err := a.passwords.fits(stored, in.Old); err != nil || !ok {
 		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The old password is wrong.", Next: "Type it again.", Fields: []apitypes.FieldProblem{{Field: "old", Message: "is wrong"}}}
 	}
+	if err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error { return cleared(ctx, tx, name, source) }); err != nil { // it was no guess
+		return err
+	}
 	if err := refuseWeak("new", in.New, who.Me.SignIn, a.limits().PasswordLength); err != nil {
 		return err
 	}
 	if in.New == in.Old {
 		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The new password is the old one.", Next: "Choose another one."}
 	}
-	return a.store(ctx, audit.Actor{Viewer: who.Viewer, Address: address}, who.Account, in.New, false, who.session, func(tx pgx.Tx) error { return cleared(ctx, tx, name, source) })
+	return a.store(ctx, audit.Actor{Viewer: who.Viewer, Address: address}, who.Account, in.New, false, who.session)
 }
 
 // SetPassword is for an admin, and for flo user on the server. It ends all sessions of the account.
@@ -298,11 +306,11 @@ func (a *Auth) SetPassword(ctx context.Context, who audit.Actor, id int64, in ap
 		return err
 	}
 	defer done()
-	return a.store(ctx, who, id, in.Password, in.MustChange, nil, nil)
+	return a.store(ctx, who, id, in.Password, in.MustChange, nil)
 }
 
-// store writes a new password and ends the sessions but one. more runs in the same transaction.
-func (a *Auth) store(ctx context.Context, who audit.Actor, id int64, password string, mustChange bool, but []byte, more func(pgx.Tx) error) error {
+// store writes a new password and ends the sessions but one.
+func (a *Auth) store(ctx context.Context, who audit.Actor, id int64, password string, mustChange bool, but []byte) error {
 	hash := a.passwords.hash(password)
 	return pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		var name string
@@ -311,11 +319,6 @@ func (a *Auth) store(ctx context.Context, who audit.Actor, id int64, password st
 		}
 		if _, err := tx.Exec(ctx, "DELETE FROM session WHERE account_id = $1 AND token_hash IS DISTINCT FROM $2", id, but); err != nil {
 			return err
-		}
-		if more != nil {
-			if err := more(tx); err != nil {
-				return err
-			}
 		}
 		return audit.Write(ctx, tx, audit.Entry{Who: who, Action: audit.Changed, Kind: "account", ObjectID: objectID(id), Name: name, After: map[string]any{"password": "a new one"}})
 	})
