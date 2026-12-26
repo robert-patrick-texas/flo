@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -104,7 +105,7 @@ func (q *question) choose() error {
 		c.routers[id] = true
 	}
 	if len(c.routers) == 0 {
-		return notPossible("No interface fits this selection.", "Take away the router, the circuit or the role.")
+		return apitypes.NotPossible("No interface fits this selection.", "Take away the router, the circuit or the role.")
 	}
 	q.join()
 	return nil

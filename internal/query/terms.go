@@ -225,7 +225,7 @@ func (ix *index) exists(v model.Viewer, field string, n uint32, text string) err
 		g := ix.groups[n]
 		found, disabled = g != nil || n == 0, g != nil && g.Disabled
 		if g != nil && ix.restricted(g, 0) && !v.Role.Allows(model.Operator) {
-			return refused()
+			return apitypes.HiddenRanges()
 		}
 	case "app":
 		c := ix.categories[n]
@@ -249,16 +249,12 @@ func (ix *index) exists(v model.Viewer, field string, n uint32, text string) err
 	return nil
 }
 
-func refused() error {
-	return apitypes.Problem{Code: "refused", Status: http.StatusForbidden, Title: "Your role does not see these ranges.", Next: "Ask an operator.", Role: model.Operator}
-}
-
 func unknown(field, value string) error {
 	return apitypes.Problem{Code: "unknown_name", Status: http.StatusUnprocessableEntity, Title: fmt.Sprintf("There is no %s %q.", strings.ReplaceAll(field, "_", " "), value), Next: "It may have been deleted. Choose another one."}
 }
 
 func badValue(field, value, next string) error {
-	return invalid(fmt.Sprintf("%q is not a value of %s.", value, spoken(field)), next)
+	return apitypes.Invalid(fmt.Sprintf("%q is not a value of %s.", value, spoken(field)), next)
 }
 
 // spoken gives the name of a field for the middle of a sentence.

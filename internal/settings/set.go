@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"net/http"
 	"reflect"
 	"slices"
 	"strconv"
@@ -307,5 +306,5 @@ func readCursor(text string) (key string, id int64, err error) {
 			return parts[0], id, nil
 		}
 	}
-	return "", 0, apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The cursor is not one that flo gave.", Next: "Begin again at the first page."}
+	return "", 0, apitypes.BadCursor()
 }

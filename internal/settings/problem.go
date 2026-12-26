@@ -50,11 +50,6 @@ func refused(need apitypes.AccountRole) error {
 		Title: "Your role cannot do this.", Next: fmt.Sprintf("It needs the role %s. Ask an admin.", need)}
 }
 
-func notFound(word string) error {
-	return apitypes.Problem{Code: "not_found", Status: http.StatusNotFound,
-		Title: "There is no such " + word + ".", Next: "Look in the list. It may have been deleted."}
-}
-
 func wrongRevision(word string) error {
 	return apitypes.Problem{Code: "wrong_revision", Status: http.StatusConflict,
 		Title: "Someone changed this " + word + " while you worked on it.", Next: "Open it again and repeat your change."}
@@ -90,10 +85,6 @@ func many(n int, one, more string) string {
 // maxUsers is how many users of a thing an answer names.
 const maxUsers = 100
 
-func notPossible(title, next string) error {
-	return apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: title, Next: next}
-}
-
 func conflict(code, title, next string) error {
 	return apitypes.Problem{Code: code, Status: http.StatusConflict, Title: title, Next: next}
 }
@@ -110,12 +101,7 @@ func (m *mistakes) add(field, format string, args ...any) {
 	}
 }
 
-func (m *mistakes) problem() error {
-	if len(*m) == 0 {
-		return nil
-	}
-	return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request has a mistake.", Next: "Correct the fields that are named.", Fields: *m}
-}
+func (m *mistakes) problem() error { return apitypes.Mistakes(*m) }
 
 // text brings a name or a note into its normal form. How long it may be is in the contract: see within.
 func (m *mistakes) text(field string, s *string, least int) {
@@ -128,7 +114,7 @@ func (m *mistakes) text(field string, s *string, least int) {
 // explain turns what PostgreSQL refuses into words. taken leads from a unique index to the field that it protects.
 func explain(err error, word string, taken map[string]string) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return notFound(word)
+		return apitypes.NotFound(word)
 	}
 	pg, ok := errors.AsType[*pgconn.PgError](err)
 	if !ok {
@@ -145,9 +131,9 @@ func explain(err error, word string, taken map[string]string) error {
 		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request has a mistake.",
 			Next: "A value is outside what flo accepts: " + strings.ReplaceAll(strings.TrimSuffix(pg.ConstraintName, "_check"), "_", " ") + "."}
 	case "23503": // foreign_key_violation
-		return notPossible("The change names a thing that does not exist.", "Choose one from the list.")
+		return apitypes.NotPossible("The change names a thing that does not exist.", "Choose one from the list.")
 	case "22021", "22P05": // character_not_in_repertoire, untranslatable_character
-		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request holds a character that cannot be stored.", Next: "Take out the control characters."}
+		return apitypes.Invalid("The request holds a character that cannot be stored.", "Take out the control characters.")
 	case "55P03": // lock_not_available
 		return apitypes.Problem{Code: "busy", Status: http.StatusServiceUnavailable, Title: "Another change of the settings is still running.", Next: "Try again in a minute."}
 	}

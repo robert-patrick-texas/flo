@@ -43,7 +43,7 @@ func (q *Querier) Conversations(ctx context.Context, v model.Viewer, in model.Co
 	begin := time.Now()
 	limit := int(cmp.Or(in.Limit, 50))
 	if limit < 1 || limit > 500 {
-		return nil, invalid("The limit is not possible.", "Use 1 to 500.")
+		return nil, apitypes.Invalid("The limit is not possible.", "Use 1 to 500.")
 	}
 	qu, p, m, err := q.talking(ctx, v, in)
 	if err != nil {

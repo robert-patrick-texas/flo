@@ -61,9 +61,9 @@ func problemOf(ctx context.Context, err error) error {
 	case errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil, errors.As(err, &e) && e.IsCode(proto.ErrTimeoutExceeded):
 		return apitypes.Problem{Code: "too_slow", Status: http.StatusServiceUnavailable, Title: "The answer took too long, so flo stopped.", Next: smaller}
 	case errors.As(err, &e) && e.IsCode(proto.ErrMemoryLimitExceeded):
-		return notPossible("The answer needs more memory than one question may use.", smaller)
+		return apitypes.NotPossible("The answer needs more memory than one question may use.", smaller)
 	case errors.As(err, &e) && e.IsCode(proto.ErrTooManyRows):
-		return notPossible("The answer would read too many flows.", smaller)
+		return apitypes.NotPossible("The answer would read too many flows.", smaller)
 	case errors.As(err, &e) && e.IsCode(proto.ErrReadonly):
 		return fmt.Errorf("the user of clickhouse.read_user may not set the limits of a query: give it readonly = 2: %w", err)
 	}
@@ -72,12 +72,4 @@ func problemOf(ctx context.Context, err error) error {
 		return err // a fault in the SQL of this package, or of the file that an export writes
 	}
 	return apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "Flows are safe in the spool. Try again in a minute."}
-}
-
-func notPossible(title, next string) error {
-	return apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: title, Next: next}
-}
-
-func invalid(title, next string) error {
-	return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: title, Next: next}
 }

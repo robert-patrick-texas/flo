@@ -61,13 +61,13 @@ func TestGate(t *testing.T) {
 	})
 }
 
-// TestLimitsOf reads the defaults of the options.
-func TestLimitsOf(t *testing.T) {
+// TestLimitsFrom reads the defaults of the options.
+func TestLimitsFrom(t *testing.T) {
 	c, err := config.Load(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l := LimitsOf(c); l.Timeout != 20*time.Second || l.Memory != 4<<30 || l.ReadRecords != 5e9 || l.AtOnce != 16 || l.PerAccount != 6 || l.ExportRows != 1e7 || l.ExportSize != 2<<30 {
+	if l := LimitsFrom(c); l.Timeout != 20*time.Second || l.Memory != 4<<30 || l.ReadRecords != 5e9 || l.AtOnce != 16 || l.PerAccount != 6 || l.ExportRows != 1e7 || l.ExportSize != 2<<30 {
 		t.Errorf("%+v", l)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -28,12 +29,12 @@ const maxEntries = 200_000
 // stays as it is. The caller has checked the codes, and shown what changes.
 func (tx *Tx) PutEntries(ctx context.Context, source int64, rows []Entry, remove []netip.Prefix) (added, changed, removed int, err error) {
 	if len(rows) > maxEntries {
-		return 0, 0, 0, notPossible("The source has "+strconv.Itoa(len(rows))+" ranges, and flo takes "+strconv.Itoa(maxEntries)+".", "Leave out what lies inside a larger range with the same facts.")
+		return 0, 0, 0, apitypes.NotPossible("The source has "+strconv.Itoa(len(rows))+" ranges, and flo takes "+strconv.Itoa(maxEntries)+".", "Leave out what lies inside a larger range with the same facts.")
 	}
 	seen := make(map[netip.Prefix]bool, len(rows))
 	for _, r := range rows {
 		if seen[r.Prefix] {
-			return 0, 0, 0, notPossible("The source has "+r.Prefix.String()+" twice.", "Keep one of the two.")
+			return 0, 0, 0, apitypes.NotPossible("The source has "+r.Prefix.String()+" twice.", "Keep one of the two.")
 		}
 		seen[r.Prefix] = true
 	}

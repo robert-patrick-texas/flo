@@ -46,7 +46,7 @@ func readMark(s string) (*mark, error) {
 		m.skip, errs[4] = strconv.Atoi(parts[4])
 	}
 	if len(parts) != 5 || cmp.Or(errs[0], errs[1], errs[2], errs[3], errs[4]) != nil || m.from >= m.to || m.skip < 0 || m.skip > maxSkip {
-		return nil, invalid("The next page is not clear.", "Begin again with the first page.")
+		return nil, apitypes.Invalid("The next page is not clear.", "Begin again with the first page.")
 	}
 	return m, nil
 }
@@ -59,7 +59,7 @@ func (q *Querier) Flows(ctx context.Context, v model.Viewer, in model.FlowQuery)
 	begin := time.Now()
 	limit := int(cmp.Or(in.Limit, 100))
 	if limit < 1 || limit > 1000 {
-		return nil, invalid("The limit is not possible.", "Use 1 to 1000.")
+		return nil, apitypes.Invalid("The limit is not possible.", "Use 1 to 1000.")
 	}
 	l, err := q.listing(ctx, v, in)
 	if err != nil {

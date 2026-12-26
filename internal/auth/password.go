@@ -156,9 +156,9 @@ func refuseWeak(field, password, signIn string, least int) error {
 	if len(found) == 0 {
 		return nil
 	}
-	p := apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The new password is not strong enough.", Next: "Take several words that do not belong together."}
-	for _, f := range found {
-		p.Fields = append(p.Fields, apitypes.FieldProblem{Field: field, Message: "A password " + f + "."})
+	fields := make([]apitypes.FieldProblem, len(found))
+	for i, f := range found {
+		fields[i] = apitypes.FieldProblem{Field: field, Message: "A password " + f + "."}
 	}
-	return p
+	return apitypes.Invalid("The new password is not strong enough.", "Take several words that do not belong together.", fields...)
 }

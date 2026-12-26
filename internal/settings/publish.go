@@ -62,7 +62,7 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	}
 	// flod refuses settings whose groups or rules lead nowhere, and a flod that starts with them does not start.
 	if _, err := category.New(n); err != nil {
-		return notPossible("The collector cannot use these settings: "+err.Error()+".", "Correct the group or the rule that it names.")
+		return apitypes.NotPossible("The collector cannot use these settings: "+err.Error()+".", "Correct the group or the rule that it names.")
 	}
 	if !dry {
 		if err := tx.keepConflicts(ctx, conflicts); err != nil {
@@ -94,7 +94,7 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 		return err
 	}
 	if len(raw) > model.MaxSettingsFile {
-		return notPossible("The settings are larger than the collector can read.", "Leave out ranges that lie inside a larger one with the same facts.")
+		return apitypes.NotPossible("The settings are larger than the collector can read.", "Leave out ranges that lie inside a larger one with the same facts.")
 	}
 	if err := tx.keep(ctx, n.Version, raw); err != nil {
 		return err
@@ -187,7 +187,7 @@ func (s *Store) Versions(ctx context.Context, who audit.Actor, cursor string, li
 	if cursor != "" {
 		n, err := strconv.ParseInt(cursor, 10, 64)
 		if err != nil {
-			return nil, apitypes.Problem{Code: "invalid", Status: 400, Title: "The cursor is not one that flo gave.", Next: "Begin again at the first page."}
+			return nil, apitypes.BadCursor()
 		}
 		before = n
 	}

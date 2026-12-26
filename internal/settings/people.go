@@ -59,7 +59,7 @@ func (s *Store) people() {
 		}}
 }
 
-var errSelf = notPossible("Nobody can disable or delete their own account, or take the role admin from it.", "Ask another admin.")
+var errSelf = apitypes.NotPossible("Nobody can disable or delete their own account, or take the role admin from it.", "Ask another admin.")
 
 func checkAccount(ctx context.Context, tx *Tx, old *apitypes.Account, in *apitypes.AccountInput) error {
 	var m mistakes
@@ -109,7 +109,7 @@ func (tx *Tx) keepAdmin(ctx context.Context, id int64) error {
 		return err
 	}
 	if !others {
-		return notPossible("This would leave no admin who can sign in.", "Give someone else the role admin and a password first.")
+		return apitypes.NotPossible("This would leave no admin who can sign in.", "Give someone else the role admin and a password first.")
 	}
 	return nil
 }

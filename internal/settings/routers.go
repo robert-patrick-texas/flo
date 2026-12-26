@@ -96,7 +96,7 @@ func checkRouter(ctx context.Context, tx *Tx, old *apitypes.Router, in *apitypes
 			return err
 		}
 		if site != in.SiteId {
-			return notPossible("The location belongs to another site.", "Choose a location of the same site, or none.")
+			return apitypes.NotPossible("The location belongs to another site.", "Choose a location of the same site, or none.")
 		}
 	}
 	// A sender that was ignored is one no more once it has a name.

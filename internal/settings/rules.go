@@ -186,7 +186,7 @@ func (s *Store) ResetCategory(ctx context.Context, who audit.Actor, id int64) (*
 			return err
 		}
 		if !old.Shipped {
-			return notPossible("The application "+old.Name+" does not come with flo, so there are no shipped rules.", "Look at its history instead.")
+			return apitypes.NotPossible("The application "+old.Name+" does not come with flo, so there are no shipped rules.", "Look at its history instead.")
 		}
 		rules, err := list[[]apitypes.RuleTests](ctx, tx, "SELECT shipped FROM category WHERE id = $1", id)
 		if err != nil {
@@ -212,7 +212,7 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 		"watch":         func() error { _, err := s.Watched.Get(ctx, who, id); return err },
 	}[kind]
 	if see == nil {
-		return nil, notFound("history")
+		return nil, apitypes.NotFound("history")
 	}
 	if err := Check(who.Viewer, "listHistory"); err != nil {
 		return nil, err

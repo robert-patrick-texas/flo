@@ -163,7 +163,7 @@ func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error
 	if f.Cursor != "" {
 		id, err := strconv.ParseInt(f.Cursor, 10, 64)
 		if err != nil {
-			return nil, apitypes.Problem{Code: "invalid", Status: 400, Title: "The cursor is not one that flo gave.", Next: "Begin again at the first page."}
+			return nil, apitypes.BadCursor()
 		}
 		args["before"] = id
 	}

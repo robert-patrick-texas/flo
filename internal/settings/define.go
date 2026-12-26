@@ -84,7 +84,7 @@ func (s *Store) labels() *Set[apitypes.LabelInput, apitypes.Label] {
 		}}
 }
 
-var errRest = notPossible("flo works this group out from the others.", "Change Enterprise or Internet business instead.")
+var errRest = apitypes.NotPossible("flo works this group out from the others.", "Change Enterprise or Internet business instead.")
 
 func (s *Store) groups() *Set[apitypes.GroupInput, apitypes.Group] {
 	return &Set[apitypes.GroupInput, apitypes.Group]{s: s, kind: "group", op: "Group", table: "traffic_group", publishes: true, history: true,
@@ -121,7 +121,7 @@ func (s *Store) groups() *Set[apitypes.GroupInput, apitypes.Group] {
 		asked: map[string]string{"list_order": "SELECT coalesce(max(list_order), 0) + 1 FROM traffic_group"},
 		removes: func(_ context.Context, _ *Tx, _ int64, old *apitypes.Group) error {
 			if old.Builtin {
-				return notPossible("The group "+old.Name+" comes with flo and cannot be deleted.", "Disable it instead.")
+				return apitypes.NotPossible("The group "+old.Name+" comes with flo and cannot be deleted.", "Disable it instead.")
 			}
 			return nil
 		}}
@@ -136,7 +136,7 @@ func (tx *Tx) noCircle(ctx context.Context, group *apitypes.Group, members []int
 	if err != nil || !circle {
 		return err
 	}
-	return notPossible("The group "+group.Name+" would hold itself.", "Take out the group that leads back to it.")
+	return apitypes.NotPossible("The group "+group.Name+" would hold itself.", "Take out the group that leads back to it.")
 }
 
 func (m *mistakes) members(ctx context.Context, tx *Tx, field string, list *apitypes.GroupMembers) error {

@@ -81,7 +81,7 @@ func (tx *Tx) fewInterfaces(ctx context.Context, router int64, name string, seen
 		delete(fresh, n)
 	}
 	if n := len(have) + len(fresh); n > maxInterfaces {
-		return notPossible(fmt.Sprintf("The router %s would have %d interfaces, and flo keeps %d.", name, n, maxInterfaces), "Leave out those that send no flows.")
+		return apitypes.NotPossible(fmt.Sprintf("The router %s would have %d interfaces, and flo keeps %d.", name, n, maxInterfaces), "Leave out those that send no flows.")
 	}
 	return nil
 }

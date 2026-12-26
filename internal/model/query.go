@@ -72,9 +72,6 @@ func namesRouters(t Term) bool {
 // Resolve turns a TimeRange into two moments. zone is the time zone of flo: it says when a day begins. For amounts, now
 // is Settled: then "today" begins two minutes late, and is never empty.
 func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Time, err error) {
-	invalid := func(text string) (time.Time, time.Time, error) {
-		return time.Time{}, time.Time{}, apitypes.Problem{Code: "invalid", Status: 400, Title: "The period is not clear.", Next: text}
-	}
 	day := func(back int) time.Time {
 		n := now.In(zone)
 		return time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, zone)
@@ -83,7 +80,7 @@ func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Tim
 	case t.Last != "":
 		d, ok := parseLast(t.Last)
 		if !ok {
-			return invalid("Write a number and m, h or d, such as 90m, 24h or 7d.")
+			return time.Time{}, time.Time{}, apitypes.Invalid("The period is not clear.", "Write a number and m, h or d, such as 90m, 24h or 7d.")
 		}
 		return now.Add(-d), now, nil
 	case t.Preset == apitypes.TimeRangePresetToday:
@@ -93,14 +90,14 @@ func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Tim
 	case t.Preset == apitypes.TimeRangePresetTodayAndYesterday:
 		return day(1), now, nil
 	case t.From.IsZero():
-		return invalid("Give last, preset, or from and to.")
+		return time.Time{}, time.Time{}, apitypes.Invalid("The period is not clear.", "Give last, preset, or from and to.")
 	}
 	to = t.To
 	if to.IsZero() {
 		to = now
 	}
 	if !t.From.Before(to) {
-		return invalid("The start must be before the end.")
+		return time.Time{}, time.Time{}, apitypes.Invalid("The period is not clear.", "The start must be before the end.")
 	}
 	return t.From, to, nil
 }

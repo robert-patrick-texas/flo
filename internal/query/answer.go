@@ -119,7 +119,7 @@ func checkView(v apitypes.QueryView, next string) error {
 	case apitypes.QueryViewCounted, apitypes.QueryViewInterface, apitypes.QueryViewOutside:
 		return nil
 	}
-	return invalid("The question has no view.", next)
+	return apitypes.Invalid("The question has no view.", next)
 }
 
 // check looks at what belongs to a Query alone, and prepares the question.
@@ -130,15 +130,15 @@ func (j *job) check() error {
 	}
 	switch {
 	case (in.Kind == apitypes.QueryKindRanking || in.Kind == apitypes.QueryKindCross) && len(in.GroupBy) == 0:
-		return invalid("A ranking needs to know what its rows are.", "Give group_by, such as app.")
+		return apitypes.Invalid("A ranking needs to know what its rows are.", "Give group_by, such as app.")
 	case len(in.GroupBy) > 4:
-		return invalid("Too many columns.", "Group by 4 fields at most.")
+		return apitypes.Invalid("Too many columns.", "Group by 4 fields at most.")
 	case j.limit < 1 || j.limit > j.maxLimit:
-		return invalid("The limit is not possible.", "Use 1 to "+itoa(j.maxLimit)+".")
+		return apitypes.Invalid("The limit is not possible.", "Use 1 to "+itoa(j.maxLimit)+".")
 	case len(j.qu.sizes) > 0 && (in.Kind != apitypes.QueryKindRanking || len(in.GroupBy) != 1):
-		return notPossible("A size or a duration belongs to one conversation, so each row must be one.", "Ask for a ranking by conversation alone, or open Conversations.")
+		return apitypes.NotPossible("A size or a duration belongs to one conversation, so each row must be one.", "Ask for a ranking by conversation alone, or open Conversations.")
 	case in.Kind == apitypes.QueryKindTotal && j.qu.has("data_center"):
-		return notPossible("The data center on the way has no total: traffic that crosses two of them stands in both rows.", "Ask for a ranking. Its total is the sum of the rows.")
+		return apitypes.NotPossible("The data center on the way has no total: traffic that crosses two of them stands in both rows.", "Ask for a ranking. Its total is the sum of the rows.")
 	}
 	if in.Kind == apitypes.QueryKindTotal {
 		j.qu.by = nil
@@ -158,7 +158,7 @@ func (j *job) check() error {
 		j.qu.hosts = true
 	case apitypes.MeasureBytes:
 	default:
-		return invalid("The measure is not known.", "Use bytes, bits_per_second, packets, packets_per_second, flows or hosts.")
+		return apitypes.Invalid("The measure is not known.", "Use bytes, bits_per_second, packets, packets_per_second, flows or hosts.")
 	}
 	j.qu.dir = directionOf(string(in.Direction))
 	return j.qu.prepare()
@@ -191,7 +191,7 @@ func (q *Querier) other(c apitypes.Compare, from, to time.Time) (time.Time, time
 	case apitypes.CompareWithPeriod:
 		return model.Resolve(c.Period, model.Settled(q.o.Clock.Now()), q.o.Zone())
 	}
-	return from, to, invalid("The other period is not clear.", "Use previous, day-before, week-before or period.")
+	return from, to, apitypes.Invalid("The other period is not clear.", "Use previous, day-before, week-before or period.")
 }
 
 // plan chooses the tables, the cells and reads the coverage of each period.

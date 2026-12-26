@@ -89,7 +89,7 @@ func (m mistake) Error() string { return string(m) }
 func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*model.Parsed, error) {
 	p := &parser{q: q, ix: q.current(), v: v, hosts: map[string][]netip.Addr{}, out: &model.Parsed{Terms: []model.Term{}, Chips: []apitypes.Chip{}, Mistakes: []apitypes.SearchMistake{}}}
 	if utf8.RuneCountInString(text) > maxText {
-		return nil, invalid("The search text is too long.", "Use "+itoa(maxText)+" characters at most.")
+		return nil, apitypes.Invalid("The search text is too long.", "Use "+itoa(maxText)+" characters at most.")
 	}
 	words := split(text)
 	last, left := -1, -1 // the term of the word before, and of the one at the left of <->. -1: none
@@ -145,7 +145,7 @@ func (p *parser) add(ctx context.Context, w word) error {
 		return err
 	}
 	if len(p.out.Terms)+len(terms) > maxTerms {
-		return invalid("The search has too many parts.", "Use "+itoa(maxTerms)+" at most.")
+		return apitypes.Invalid("The search has too many parts.", "Use "+itoa(maxTerms)+" at most.")
 	}
 	p.out.Terms, p.out.Chips = append(p.out.Terms, terms...), append(p.out.Chips, chips...)
 	return nil
@@ -350,7 +350,7 @@ func (p *parser) value(field, v string) (id, label string, err error) {
 		return "", "", mistake("There is no protocol " + v + ".")
 	case "class":
 		if (lower == "threat" || lower == "watched") && !p.v.Role.Allows(model.Operator) {
-			return "", "", refused()
+			return "", "", apitypes.HiddenRanges()
 		}
 	case "router_app":
 		return v, v, nil

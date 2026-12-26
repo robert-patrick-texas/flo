@@ -100,7 +100,7 @@ func (m *mock) serve(w http.ResponseWriter, r *http.Request, route contract.Rout
 		err = m.check(r, route, op)
 	}
 	if err != nil {
-		refuse(w, apitypes.Problem{Code: "invalid", Status: 400, Title: "The request does not fit the contract.", Next: err.Error()})
+		refuse(w, apitypes.Invalid("The request does not fit the contract.", err.Error()))
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))

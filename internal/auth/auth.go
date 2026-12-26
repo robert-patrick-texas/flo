@@ -34,8 +34,8 @@ type Limits struct {
 	LongestWait    time.Duration
 }
 
-// LimitsOf reads them from the options.
-func LimitsOf(c *config.Config) Limits {
+// LimitsFrom reads the options.
+func LimitsFrom(c *config.Config) Limits {
 	return Limits{Idle: c.Duration("auth.idle_timeout"), Lifetime: c.Duration("auth.lifetime"), PasswordLength: c.Int("auth.password_length"),
 		WaitAfter: c.Int("auth.wait_after"), LongestWait: c.Duration("auth.longest_wait")}
 }
@@ -254,7 +254,7 @@ func (a *Auth) SignOut(ctx context.Context, who *Identity) error {
 // ChangePassword is for a person who knows the old one. It ends the other sessions of the person.
 func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.Addr, in apitypes.PasswordChange) error {
 	if who.Account == 0 {
-		return apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: "A token has no password.", Next: "Sign in with an account."}
+		return apitypes.NotPossible("A token has no password.", "Sign in with an account.")
 	}
 	done, err := a.passwords.turn(ctx)
 	if err != nil {
@@ -271,7 +271,7 @@ func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.
 		return err
 	}
 	if ok, _, err := a.passwords.fits(stored, in.Old); err != nil || !ok {
-		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The old password is wrong.", Next: "Type it again.", Fields: []apitypes.FieldProblem{{Field: "old", Message: "is wrong"}}}
+		return apitypes.Invalid("The old password is wrong.", "Type it again.", apitypes.FieldProblem{Field: "old", Message: "is wrong"})
 	}
 	if err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error { return cleared(ctx, tx, name, source) }); err != nil { // it was no guess
 		return err
@@ -280,7 +280,7 @@ func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.
 		return err
 	}
 	if in.New == in.Old {
-		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The new password is the old one.", Next: "Choose another one."}
+		return apitypes.Invalid("The new password is the old one.", "Choose another one.")
 	}
 	return a.store(ctx, audit.Actor{Viewer: who.Viewer, Address: address}, who.Account, in.New, false, who.session)
 }
@@ -293,7 +293,7 @@ func (a *Auth) SetPassword(ctx context.Context, who audit.Actor, id int64, in ap
 	var signIn string
 	err := a.db.QueryRow(ctx, "SELECT sign_in FROM account WHERE id = $1 AND deleted_at IS NULL", id).Scan(&signIn)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apitypes.Problem{Code: "not_found", Status: http.StatusNotFound, Title: "There is no such account.", Next: "Look in the list. It may have been deleted."}
+		return apitypes.NotFound("account")
 	}
 	if err != nil {
 		return err

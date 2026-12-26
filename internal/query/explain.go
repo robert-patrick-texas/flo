@@ -20,7 +20,7 @@ import (
 // while the flow database is away: then first_seen and last_seen are missing.
 func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Addr) (*model.AddressExplained, error) {
 	if !a.IsValid() || a.Zone() != "" {
-		return nil, invalid("This is not an address.", "Write one such as 192.0.2.77.")
+		return nil, apitypes.Invalid("This is not an address.", "Write one such as 192.0.2.77.")
 	}
 	a = a.Unmap()
 	ix := q.current()

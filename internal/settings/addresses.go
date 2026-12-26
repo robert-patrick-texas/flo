@@ -47,7 +47,7 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 				return nil
 			}
 			if old != nil {
-				return notPossible("This range becomes several prefixes.", "Give one prefix, and add the others.")
+				return apitypes.NotPossible("This range becomes several prefixes.", "Give one prefix, and add the others.")
 			}
 			more := *in
 			more.Prefix = rest
@@ -255,7 +255,7 @@ func (s *Store) Settle(ctx context.Context, who audit.Actor, id int64, use apity
 			return audit.Write(ctx, tx, audit.Entry{Who: who, Action: audit.Changed, Kind: "conflict", ObjectID: c.Object, Name: c.Object + " " + c.Field, After: map[string]any{"kept": c.WinnerValue}})
 		}
 		if c.Kind != "range" {
-			return notPossible("flo cannot change this value for you.", fmt.Sprintf("Change the %s %s on its own page.", c.Kind, c.Object))
+			return apitypes.NotPossible("flo cannot change this value for you.", fmt.Sprintf("Change the %s %s on its own page.", c.Kind, c.Object))
 		}
 		return tx.EditEntry(ctx, c.Object, func(e *apitypes.RangeEntryInput) { setField(e, c.Field, c.LoserValue) })
 	})

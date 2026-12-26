@@ -40,10 +40,10 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 		uses:    "SELECT " + ref("token", "o.id", "o.name", "o.kind") + " FROM token o WHERE o.deleted_at IS NULL AND o.expires_at > now() AND o.dashboard_id = {id}",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Dashboard, in *apitypes.DashboardInput) error {
 			if old != nil && old.Builtin {
-				return notPossible("The dashboard "+old.Name+" comes with flo.", "Make a copy, and change that.")
+				return apitypes.NotPossible("The dashboard "+old.Name+" comes with flo.", "Make a copy, and change that.")
 			}
 			if old != nil && old.Shared && !in.Shared && !old.Mine && tx.Who.Role != model.Admin {
-				return notPossible("Only "+old.Owner+" or an admin can stop sharing this dashboard: you would not see it any more.", "Ask one of them, or make a copy of your own.")
+				return apitypes.NotPossible("Only "+old.Owner+" or an admin can stop sharing this dashboard: you would not see it any more.", "Ask one of them, or make a copy of your own.")
 			}
 			var m mistakes
 			m.text("name", &in.Name, 1)
@@ -64,7 +64,7 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 		},
 		removes: func(_ context.Context, _ *Tx, _ int64, old *apitypes.Dashboard) error {
 			if old.Builtin {
-				return notPossible("The dashboard "+old.Name+" comes with flo.", "A dashboard of your own can be deleted.")
+				return apitypes.NotPossible("The dashboard "+old.Name+" comes with flo.", "A dashboard of your own can be deleted.")
 			}
 			return nil
 		},
@@ -91,14 +91,14 @@ func hideWatched(v model.Viewer, d *apitypes.Dashboard) {
 // mayOwn refuses what belongs to a person to a token and to root, and more than most of it.
 func (tx *Tx) mayOwn(ctx context.Context, table string, most int) error {
 	if tx.Who.Account == 0 {
-		return notPossible("This belongs to a person, and you are none: a token or root.", "Sign in with an account of your own.")
+		return apitypes.NotPossible("This belongs to a person, and you are none: a token or root.", "Sign in with an account of your own.")
 	}
 	var n int
 	if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+table+" WHERE owner_id = $1 AND deleted_at IS NULL", tx.Who.Account).Scan(&n); err != nil {
 		return err
 	}
 	if n >= most {
-		return notPossible("You have "+strconv.Itoa(n)+" of these, and no more are allowed.", "Ask an admin to delete old ones.")
+		return apitypes.NotPossible("You have "+strconv.Itoa(n)+" of these, and no more are allowed.", "Ask an admin to delete old ones.")
 	}
 	return nil
 }
@@ -178,7 +178,7 @@ func (s *Store) investigations() *Set[apitypes.InvestigationInput, apitypes.Inve
 				for _, k := range in.KeepPins {
 					i := slices.IndexFunc(old.Pins, func(p apitypes.Pin) bool { return p.Id == k.Id })
 					if i < 0 {
-						return notPossible("The pin "+k.Id+" is not there.", "Open the investigation again.")
+						return apitypes.NotPossible("The pin "+k.Id+" is not there.", "Open the investigation again.")
 					}
 					p := old.Pins[i]
 					p.Title, p.Note = k.Title, k.Note
@@ -212,7 +212,7 @@ func (s *Store) AddPin(ctx context.Context, who audit.Actor, id, revision int64,
 			return wrongRevision("investigation")
 		}
 		if len(old.Pins) >= maxPinsKept {
-			return notPossible("The investigation has "+strconv.Itoa(maxPinsKept)+" pins, and no more are allowed.", "Take one away, or begin another investigation.")
+			return apitypes.NotPossible("The investigation has "+strconv.Itoa(maxPinsKept)+" pins, and no more are allowed.", "Take one away, or begin another investigation.")
 		}
 		highest := 0
 		for _, p := range old.Pins {

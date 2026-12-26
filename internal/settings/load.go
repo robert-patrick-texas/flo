@@ -84,7 +84,7 @@ func numbered(ids []int64, numbers map[int64]uint32) ([]uint32, error) {
 	for _, id := range ids {
 		n := numbers[id]
 		if n == 0 {
-			return nil, notPossible(fmt.Sprintf("A group or a rule names the provider list %d, and it is gone.", id), "Take it out there first.")
+			return nil, apitypes.NotPossible(fmt.Sprintf("A group or a rule names the provider list %d, and it is gone.", id), "Take it out there first.")
 		}
 		out = append(out, n)
 	}

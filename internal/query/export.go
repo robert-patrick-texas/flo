@@ -115,7 +115,7 @@ func (q *Querier) Export(ctx context.Context, v model.Viewer, in apitypes.Export
 		s.csv = csv.NewWriter(s)
 	case apitypes.ExportRequestFormatJson:
 	default:
-		return 0, invalid("The format is not known.", "Use csv or json.")
+		return 0, apitypes.Invalid("The format is not known.", "Use csv or json.")
 	}
 	asked := 0
 	for _, there := range []bool{in.Query.View != "", in.Flows.View != "", !zeroTime(in.Conversations.Time)} {
@@ -124,7 +124,7 @@ func (q *Querier) Export(ctx context.Context, v model.Viewer, in apitypes.Export
 		}
 	}
 	if asked != 1 {
-		return 0, invalid("An export needs one question.", "Give one of query, flows and conversations.")
+		return 0, apitypes.Invalid("An export needs one question.", "Give one of query, flows and conversations.")
 	}
 	switch {
 	case in.Query.View != "":

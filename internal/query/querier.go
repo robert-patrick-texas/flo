@@ -29,8 +29,8 @@ type Limits struct {
 	ExportSize  int64
 }
 
-// LimitsOf reads the limits of a configuration.
-func LimitsOf(c *config.Config) Limits {
+// LimitsFrom reads the limits of a configuration.
+func LimitsFrom(c *config.Config) Limits {
 	return Limits{Timeout: c.Duration("query.timeout"), Memory: c.Size("query.memory"), ReadRecords: int64(c.Int("query.read_records")),
 		AtOnce: c.Int("query.at_once"), PerAccount: c.Int("query.at_once_per_account"), Cores: c.Int("query.cores"),
 		ExportRows: int64(c.Int("query.export_rows")), ExportSize: c.Size("query.export_size")}

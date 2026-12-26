@@ -78,7 +78,7 @@ func (m *mock) small(operation string, q fake.Querier, viewer model.Viewer, s sc
 		return func(r *http.Request) (any, error) {
 			a, err := netip.ParseAddr(r.PathValue("address"))
 			if err != nil {
-				return nil, apitypes.Problem{Code: "invalid", Status: 400, Title: "This is not an address.", Next: "Write one such as 192.0.2.77."}
+				return nil, apitypes.Invalid("This is not an address.", "Write one such as 192.0.2.77.")
 			}
 			return q.ExplainAddress(r.Context(), viewer, a)
 		}
@@ -94,7 +94,7 @@ func (m *mock) small(operation string, q fake.Querier, viewer model.Viewer, s sc
 func read[T any](r *http.Request) (T, error) {
 	var in T
 	if err := apitypes.Read(r.Body, &in, true); err != nil {
-		return in, apitypes.Problem{Code: "invalid", Status: 400, Title: "The request does not fit the contract.", Next: err.Error()}
+		return in, apitypes.Invalid("The request does not fit the contract.", err.Error())
 	}
 	return in, nil
 }

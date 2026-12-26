@@ -158,14 +158,14 @@ func readVersion(ctx context.Context, db querier, version uint32) (*model.Settin
 	return n, nil
 }
 
-var errPruned = notPossible("This version is too old to go back to.", "Only the last 50 versions keep their content. Choose a newer one.")
+var errPruned = apitypes.NotPossible("This version is too old to go back to.", "Only the last 50 versions keep their content. Choose a newer one.")
 
 // stored gives the unpacked column file or source of a version.
 func stored(ctx context.Context, db querier, column string, version uint32) ([]byte, error) {
 	var packed []byte
 	err := db.QueryRow(ctx, "SELECT "+column+" FROM settings_version WHERE version = $1", version).Scan(&packed)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("version")
+		return nil, apitypes.NotFound("version")
 	}
 	if err != nil {
 		return nil, err

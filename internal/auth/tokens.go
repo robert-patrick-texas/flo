@@ -56,9 +56,9 @@ func token(row pgx.CollectableRow) (t apitypes.Token, err error) {
 
 // checkToken gives the dashboard of a display token.
 func checkToken(in *apitypes.TokenInput) (dashboard *int64, err error) {
-	p := apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request has a mistake.", Next: "Correct the fields that are named."}
+	var wrong []apitypes.FieldProblem
 	bad := func(field, message string) {
-		p.Fields = append(p.Fields, apitypes.FieldProblem{Field: field, Message: message})
+		wrong = append(wrong, apitypes.FieldProblem{Field: field, Message: message})
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	if n := len([]rune(in.Name)); n < 1 || n > 120 {
@@ -80,10 +80,7 @@ func checkToken(in *apitypes.TokenInput) (dashboard *int64, err error) {
 	default:
 		bad("kind", "is service or display")
 	}
-	if len(p.Fields) > 0 {
-		return nil, p
-	}
-	return dashboard, nil
+	return dashboard, apitypes.Mistakes(wrong)
 }
 
 // NewToken makes one. Its secret is shown now and never again.
@@ -104,10 +101,10 @@ func (a *Auth) NewToken(ctx context.Context, who audit.Actor, in apitypes.TokenI
 			return err
 		}
 		if used >= maxTokens {
-			return apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: fmt.Sprintf("There are %d tokens already.", used), Next: "End those that nobody uses."}
+			return apitypes.NotPossible(fmt.Sprintf("There are %d tokens already.", used), "End those that nobody uses.")
 		}
 		if dashboard != nil && !shared {
-			return apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: "A wall screen shows a shared dashboard, and this is none.", Next: "Share the dashboard first."}
+			return apitypes.NotPossible("A wall screen shows a shared dashboard, and this is none.", "Share the dashboard first.")
 		}
 		var id int64
 		err := tx.QueryRow(ctx, "INSERT INTO token (kind, name, role, token_hash, dashboard_id, expires_at, created_at, created_by, updated_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id",

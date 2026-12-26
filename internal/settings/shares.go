@@ -37,14 +37,14 @@ func (s *Store) CreateShare(ctx context.Context, who audit.Actor, token int64, i
 		return nil, err
 	}
 	if !pagePath.MatchString(in.Page) || strings.Contains(in.Page, "//") {
-		return nil, apitypes.Problem{Code: "invalid", Status: 400, Title: "The page is not one of flo.", Next: "Give its path, such as /explore."}
+		return nil, apitypes.Invalid("The page is not one of flo.", "Give its path, such as /explore.")
 	}
 	var n int
 	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM share WHERE actor = $1 AND account_id IS NOT DISTINCT FROM $2", who.Shown(), who.ID()).Scan(&n); err != nil {
 		return nil, err
 	}
 	if n >= maxShares {
-		return nil, notPossible(fmt.Sprintf("You have made %d links, and no more are allowed.", n), "Copy the address of the page instead. A link that nobody opens for a year goes by itself.")
+		return nil, apitypes.NotPossible(fmt.Sprintf("You have made %d links, and no more are allowed.", n), "Copy the address of the page instead. A link that nobody opens for a year goes by itself.")
 	}
 	if err := plainSearch(in.Focus.Search); err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func (s *Store) OpenShare(ctx context.Context, who audit.Actor, code string) (*a
 	var raw []byte
 	err := s.db.QueryRow(ctx, "UPDATE share SET opened_at = now() WHERE code = $1 RETURNING actor, at, content", code).Scan(&out.By, &out.At, &raw)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("link")
+		return nil, apitypes.NotFound("link")
 	}
 	if err != nil {
 		return nil, err

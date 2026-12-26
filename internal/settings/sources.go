@@ -48,7 +48,7 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 		},
 		check: func(_ context.Context, _ *Tx, old *apitypes.Source, in *apitypes.SourceInput) error {
 			if old != nil && old.Kind == "csv" {
-				return notPossible("This source is what people and CSV files say. It is always there.", "Import a file, or change a range.")
+				return apitypes.NotPossible("This source is what people and CSV files say. It is always there.", "Import a file, or change a range.")
 			}
 			var m mistakes
 			m.text("name", &in.Name, 1)
@@ -71,7 +71,7 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 		},
 		removes: func(ctx context.Context, tx *Tx, id int64, old *apitypes.Source) error {
 			if old.Kind == "csv" {
-				return notPossible("This source is what people and CSV files say. It is always there.", "Remove single ranges instead.")
+				return apitypes.NotPossible("This source is what people and CSV files say. It is always there.", "Remove single ranges instead.")
 			}
 			if old.Enabled && old.Objects > 0 {
 				return conflict("in_use", "The source "+old.Name+" still supplies data, and all of it would go.", "Disable the source first, look at the pages, then delete it.")

@@ -75,7 +75,7 @@ func (j *job) ranking(ctx context.Context) ([]group, totals, error) {
 		return nil, all, err
 	}
 	if len(rows) > maxNamed {
-		return nil, all, notPossible("There are too many rows to sort by name.", "Sort by the amount, or select less.")
+		return nil, all, apitypes.NotPossible("There are too many rows to sort by name.", "Sort by the amount, or select less.")
 	}
 	keys := j.q.keysOf(ctx, j.qu.ix, j.qu.by, rows)
 	place := make([]int, len(rows))
@@ -273,7 +273,7 @@ func (j *job) cross(ctx context.Context) error {
 		return err
 	}
 	if len(rows) > maxCells {
-		return notPossible("The matrix would have too many cells.", "Lower the limit, or leave out a column.")
+		return apitypes.NotPossible("The matrix would have too many cells.", "Lower the limit, or leave out a column.")
 	}
 	slices.SortStableFunc(rows, func(a, b group) int { return cmp.Compare(b.in+b.out, a.in+a.out) })
 	total, err := j.total(ctx, all)

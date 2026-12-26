@@ -271,7 +271,7 @@ func (s *Store) checkChannels(next *Channels, in apitypes.AlertChannels) (err er
 // SetASFile names the AS data in the folder of the published settings, or "" for none. The worker writes that file first.
 func (tx *Tx) SetASFile(ctx context.Context, name string) error {
 	if name != "" && !fileName.MatchString(name) {
-		return notPossible("The name of the AS data is not a plain file name.", "Write it beside "+FileName+".")
+		return apitypes.NotPossible("The name of the AS data is not a plain file name.", "Write it beside "+FileName+".")
 	}
 	var old string
 	if _, err := named(ctx, tx, asFileName, &old); err != nil || old == name {

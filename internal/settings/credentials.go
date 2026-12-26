@@ -30,7 +30,7 @@ func OpenSNMP(o *secret.Opener, sealed []byte) (*SNMPSecret, error) {
 // seal hides a secret. use says what it is for.
 func (s *Store) seal(use string, plain []byte) ([]byte, error) {
 	if s.o.Sealer == nil {
-		return nil, notPossible("flo cannot keep a secret yet: its public key is missing.", "Run flo setup on the server. It makes worker.public_key_file.")
+		return nil, apitypes.NotPossible("flo cannot keep a secret yet: its public key is missing.", "Run flo setup on the server. It makes worker.public_key_file.")
 	}
 	return s.o.Sealer.Seal(use, plain)
 }
