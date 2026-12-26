@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -81,18 +82,25 @@ func TestCollecting(t *testing.T) {
 
 // A drain stores what the kernel holds too: with a socket of its own flod would lose it.
 func TestADrainRightAfterThePackets(t *testing.T) {
-	p := newPlace(t, "127.0.0.1:0", 1, 64)
+	const routers, packets = 4, 3000
+	p := newPlace(t, "127.0.0.1:0", routers, 64)
 	flod, _ := p.start(t)
-	s := newSource(t, 0, address(t, flod))
-	s.template(t)
-	for range 5000 {
-		s.flows(t)
+	var senders sync.WaitGroup // together they are faster than the reader
+	for i := range routers {
+		s := newSource(t, i, address(t, flod))
+		s.template(t)
+		senders.Go(func() {
+			for range packets {
+				s.flows(t)
+			}
+		})
 	}
+	senders.Wait()
 	if err := flod.Drain(t.Context(), deadline); err != nil {
 		t.Fatal(err)
 	}
-	if got := readJournal(t, p.journal).flows; got != s.records {
-		t.Errorf("%d flows are stored after the drain, want %d", got, s.records)
+	if got := readJournal(t, p.journal).flows; got != routers*packets*perPacket {
+		t.Errorf("%d flows are stored after the drain, want %d", got, routers*packets*perPacket)
 	}
 }
 

@@ -192,6 +192,9 @@ func TestAcceptedAgainAndSilent(t *testing.T) {
 	r := newRig(t)
 	r.normal(r01, s01)
 	r.at(5)
+	if err := r.group.Save(); err != nil {
+		t.Fatal(err)
+	}
 	r.group.Use(settings(2, retire(r01)))
 	r.at(1200)
 	r.at(1500)
@@ -218,6 +221,9 @@ func TestAnUnmeteredMinuteStaysUnmetered(t *testing.T) {
 			}
 		}
 		r.at(31*60 + 2.5)
+		if restarted {
+			r.restart()
+		}
 		r.normal(r01, s01) // somebody sets the router right
 		r.at(32*60 + 2.5)
 		for m := range int64(31) {
