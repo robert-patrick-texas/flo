@@ -1,0 +1,337 @@
+package query
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// builder writes the SQL that reads one table for one period. Its names in the SQL begin with c_:
+//
+//	c_o    the source is the near end
+//	c_tie  both ends could be the near one
+//	c_d    1 in, 2 out: model.Direction
+//	c_lo, c_hi  the part of the period that a row of a record is for, in ms
+//	c_t    the time of a row, in seconds
+type builder struct {
+	q *question
+	a *args
+	t *table
+	p *period
+}
+
+// of begins an array of numbers that a transform reads.
+func (b *builder) lead(column string, p pairs) string {
+	return "transform(" + column + ", " + b.a.ids(p.from) + ", " + b.a.ids(p.to) + ", toUInt32(0))"
+}
+
+// col gives a fact of the source (side src) or of the destination (side dst).
+func (b *builder) col(fact, side string) string {
+	switch b.t {
+	case flow:
+		return b.recordCol(fact, side)
+	case outside[0], outside[1]:
+		// One row says where the enterprise end is, and what the other end is.
+		mine := (side == "src")
+		pick := func(ours, theirs string) string {
+			if mine {
+				return "if(direction = 2, " + ours + ", " + theirs + ")"
+			}
+			return "if(direction = 2, " + theirs + ", " + ours + ")"
+		}
+		switch fact {
+		case "site":
+			return pick("site", "toUInt32(1)")
+		case "scope":
+			return pick("toUInt8(0)", "toUInt8(5)")
+		case "as":
+			return pick("toUInt32(0)", "asn")
+		}
+		return pick("toUInt32(0)", "provider") // range
+	case hosts5m[0]:
+		if fact == "host" {
+			return "host" // only the near end is asked for
+		}
+		if side == "src" {
+			return "if(direction = 2, site, far_site)"
+		}
+		return "if(direction = 2, far_site, site)"
+	}
+	return side + "_" + fact
+}
+
+func (b *builder) recordCol(fact, side string) string {
+	switch fact {
+	case "range":
+		return b.number(side)
+	case "host":
+		return side + "_addr"
+	case "site":
+		if b.q.view != apitypes.QueryViewOutside {
+			break
+		}
+		// Seen outside the firewall, the enterprise end is the site of the router: its address is translated.
+		router := b.lead("router", b.q.ix.routerSites())
+		if side == "src" {
+			return "if(" + leaves + ", " + router + ", toUInt32(1))"
+		}
+		return "if(" + leaves + ", toUInt32(1), " + router + ")"
+	}
+	return side + "_" + fact
+}
+
+// leaves says of a record that it goes out of the enterprise, by the rule of the summary outside.
+const leaves = "(dst_scope = 5 OR src_scope != 5)"
+
+// inMap is the condition that a number leads to one of the wanted ones. 0 is wanted where it leads to nothing.
+func (b *builder) inMap(column string, p pairs, wanted []uint32) string {
+	none := slices.Contains(wanted, 0)
+	var list []uint32
+	for i, to := range p.to {
+		if slices.Contains(wanted, to) != none {
+			list = append(list, p.from[i])
+		}
+	}
+	if none {
+		return column + " NOT IN " + b.a.ids(list)
+	}
+	return in(column, b.a.ids(list))
+}
+
+// end is the condition of a term for one side.
+func (b *builder) end(t term, side string) string {
+	ix := b.q.ix
+	switch t.field {
+	case "site":
+		return in(b.col("site", side), b.a.ids(t.ids))
+	case "region", "site_kind":
+		return b.inMap(b.col("site", side), ix.siteOf(t.field), t.ids)
+	case "label", "provider":
+		return b.inMap(b.col("range", side), ix.rangeOf(t.field), t.ids)
+	case "organization":
+		var all []uint32
+		for _, id := range t.ids {
+			all = append(all, ix.family(id)...)
+		}
+		if slices.Contains(t.ids, 0) {
+			all = []uint32{0}
+			for _, id := range t.ids {
+				if id != 0 {
+					all = append(all, ix.family(id)...)
+				}
+			}
+		}
+		return b.inMap(b.col("range", side), ix.rangeOf(t.field), all)
+	case "range":
+		var all []uint32
+		for _, id := range t.ids {
+			if r := ix.ranges[id]; r != nil {
+				all = append(all, ix.inside(r.Prefix)...)
+			} else {
+				all = append(all, id)
+			}
+		}
+		return in(b.col("range", side), b.a.ids(all))
+	case "scope", "as", "port":
+		return in(b.col(t.field, side), b.a.ids(t.ids))
+	case "class":
+		mask := uint32(0)
+		for _, c := range t.ids {
+			mask |= c
+		}
+		return "bitAnd(" + b.col("class", side) + ", " + b.a.number(int64(mask)) + ") != 0"
+	case "group":
+		return b.grouped(t.ids, side)
+	case "host":
+		is := in(b.col("host", side), b.a.addresses(t.addrs))
+		if b.t == hosts5m[0] { // a row knows one of the two hosts: the source of what goes out
+			return "(direction = " + map[string]string{"src": "2", "dst": "1"}[side] + " AND " + is + ")"
+		}
+		return is
+	}
+	var any []string // address
+	for _, p := range t.prefixes {
+		low, high := bounds(p)
+		any = append(any, "("+side+"_addr BETWEEN "+b.a.address(low)+" AND "+b.a.address(high)+")")
+	}
+	return or(any...)
+}
+
+// grouped is true for an address in one of the groups. 0 is in no group at all.
+func (b *builder) grouped(ids []uint32, side string) string {
+	var any []string
+	for _, id := range ids {
+		if id != 0 {
+			any = append(any, b.member(id, side, 0))
+			continue
+		}
+		var all []string
+		for _, g := range b.q.ix.ordered(false) {
+			all = append(all, b.member(g.ID, side, 0))
+		}
+		if len(all) == 0 {
+			return "1"
+		}
+		any = append(any, not(or(all...)))
+	}
+	return or(any...)
+}
+
+// orient says which end is near: contract/query.md, "Near, far, in and out". keep is the condition that an end fits.
+//
+// Where near. and far. fit both ways, and where nothing is selected, the site with the higher rank is near. Where the
+// selection names one end and both fit it, or the ranks are equal, the source is near.
+func (b *builder) orient() (near, tie, keep string) {
+	anchors := b.q.anchors()
+	var fitS, fitD, scoreS, scoreD []string
+	for _, t := range anchors {
+		scoreS, scoreD = append(scoreS, "("+b.end(t, "src")+")"), append(scoreD, "("+b.end(t, "dst")+")")
+	}
+	s, d := strings.Join(scoreS, " + "), strings.Join(scoreD, " + ")
+	if len(anchors) > 0 {
+		fitS, fitD = append(fitS, "("+s+") > 0"), append(fitD, "("+d+") > 0")
+	}
+	for _, t := range b.q.terms {
+		if t.not || (t.end != "near" && t.end != "far") {
+			continue
+		}
+		one, other := "src", "dst"
+		if t.end == "far" {
+			one, other = other, one
+		}
+		fitS, fitD = append(fitS, "("+b.end(t, one)+")"), append(fitD, "("+b.end(t, other)+")")
+	}
+	fs, fd := and(fitS...), and(fitD...)
+	if b.q.centers { // arriving from the WAN: out of its source. Leaving by it: in to its destination
+		if fs == "" {
+			return "c_side = 1", "0", ""
+		}
+		return "c_side = 1", "0", "if(c_side = 1, " + fs + ", " + fd + ")"
+	}
+	if len(anchors) == 0 {
+		s, d = b.standing("src"), b.standing("dst")
+	}
+	if fs == "" {
+		return s + " >= " + d, s + " = " + d, ""
+	}
+	return fs + " AND (NOT " + fd + " OR " + s + " >= " + d + ")", fs + " AND " + fd + " AND " + s + " = " + d, "(" + fs + " OR " + fd + ")"
+}
+
+// standing ranks an end when nothing is selected: a field site, then a data center, then an enterprise address with no
+// known site, then outside, then none.
+func (b *builder) standing(side string) string {
+	if b.q.view == apitypes.QueryViewOutside {
+		if b.t == flow {
+			return "toUInt8(" + leaves + " = " + map[string]string{"src": "1", "dst": "0"}[side] + ")"
+		}
+		return "toUInt8(direction = " + map[string]string{"src": "2", "dst": "1"}[side] + ")"
+	}
+	site := b.col("site", side)
+	return "multiIf(" + site + " = 3, 1, " + site + " = 1, 2, " + site + " = 2, 3, " + in(site, b.a.ids(b.q.ix.centers)) + ", 4, 5)"
+}
+
+// anchors are the terms that say which end is near: those without an end, of the first kind that the selection has.
+func (q *question) anchors() []term {
+	best := 0
+	for _, t := range q.terms {
+		if t.end == "" && !t.not && t.rank > 0 && (best == 0 || t.rank < best) {
+			best = t.rank
+		}
+	}
+	var out []term
+	for _, t := range q.terms {
+		if t.end == "" && !t.not && best > 0 && t.rank == best {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// conditions are those of all terms, but for near. and far., which orient has.
+func (b *builder) conditions() []string {
+	var out []string
+	for _, t := range b.q.terms {
+		_, f, _ := model.FindField(t.field)
+		var c string
+		switch {
+		case !f.Ends:
+			c = b.plain(t)
+		case t.end == "":
+			c = or("("+b.end(t, "src")+")", "("+b.end(t, "dst")+")")
+		case t.end == "src" || t.end == "dst":
+			c = b.end(t, t.end)
+		case !t.not:
+			continue
+		case t.end == "near":
+			c = "if(c_o, " + b.end(t, "src") + ", " + b.end(t, "dst") + ")"
+		default:
+			c = "if(c_o, " + b.end(t, "dst") + ", " + b.end(t, "src") + ")"
+		}
+		if t.not {
+			c = not(c)
+		}
+		out = append(out, "("+c+")")
+	}
+	return out
+}
+
+// plain is the condition of a term that belongs to no end.
+func (b *builder) plain(t term) string {
+	switch t.field {
+	case "tag":
+		return "hasAny(tags, " + b.a.ids(t.ids) + ")"
+	case "router_app":
+		var list []string
+		for _, w := range t.words {
+			list = append(list, quote(w))
+		}
+		return in("CAST(router_app, 'String')", b.a.array("String", list))
+	}
+	return in(b.fact(t.field), b.a.ids(t.ids))
+}
+
+// fact gives a field that belongs to no end, as a number.
+func (b *builder) fact(field string) string {
+	ix := b.q.ix
+	switch field {
+	case "app":
+		return "category"
+	case "initiator":
+		return "multiIf(initiator = 1, if(c_o, 1, 2), initiator = 2, if(c_o, 2, 1), 3)"
+	case "service":
+		server := "multiIf(initiator = 1, dst_port, initiator = 2, src_port, least(src_port, dst_port))"
+		return "bitOr(bitShiftLeft(toUInt32(protocol), 16), if(protocol IN (6, 17, 33, 132), toUInt32(" + server + "), toUInt32(0)))"
+	case "hour":
+		return "toHour(toDateTime(c_t), " + b.a.text(b.q.zone.String()) + ")"
+	case "weekday":
+		return "toDayOfWeek(toDateTime(c_t), 0, " + b.a.text(b.q.zone.String()) + ")"
+	case "data_center":
+		return b.lead("router", ix.routerSites())
+	case "interface":
+		return b.line()
+	case "role":
+		if b.q.view != apitypes.QueryViewInterface {
+			return "in_role"
+		}
+		return b.lead(b.line(), ix.interfaceOf(field))
+	case "circuit", "carrier":
+		return b.lead(b.line(), ix.interfaceOf(field))
+	}
+	return field // protocol, dscp, vrf, router
+}
+
+// line is the ID of the interface that a row is about: in the view interface the chosen one, else where it arrived.
+func (b *builder) line() string {
+	switch {
+	case b.t != flow:
+		return b.interfaceID("router", "interface", "toInt64(toUnixTimestamp(time))", b.t.step/1000)
+	case b.q.view == apitypes.QueryViewInterface:
+		return b.interfaceID("router", "c_if", sent, 0)
+	}
+	return b.interfaceID("router", "in_if", sent, 0)
+}
+
+// sent is when a router sent a record, in seconds by the collector's clock: it says what an interface index meant.
+const sent = "intDiv(toUnixTimestamp64Milli(exported) + clock_shift, 1000)"

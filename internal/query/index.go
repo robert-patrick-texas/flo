@@ -1,0 +1,237 @@
+package query
+
+import (
+	"net/netip"
+	"strconv"
+	"sync"
+
+	"github.com/gaissmai/bart"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// index has the lookups that a question needs of one version of the settings. Nobody changes it after newIndex.
+type index struct {
+	s *model.Settings
+
+	sites      map[uint32]*model.Site
+	regions    map[uint32]*model.Region
+	routers    map[uint32]*model.Router
+	interfaces map[uint32]*model.Interface
+	circuits   map[uint32]*model.Circuit
+	orgs       map[uint32]*model.Organization
+	labels     map[uint32]*model.Label
+	ranges     map[uint32]*model.Range
+	providers  map[uint32]*model.Provider
+	groups     map[uint32]*model.Group
+	categories map[uint32]*model.Category
+	tags       map[uint32]*model.Tag
+	rules      map[uint32]ruleOf
+
+	circuitOf map[uint32]*model.Circuit // by interface
+	centers   []uint32                  // data centers and gateways
+	carriers  []string                  // each one once; a carrier's number is its place, from 1
+	entries   []entry
+
+	tree     sync.Once // the tree of prefixes is made when the first question needs it
+	prefixes bart.Table[uint32]
+}
+
+// ruleOf is a rule with the category or the tag that it belongs to.
+type ruleOf struct {
+	rule *model.Rule
+	name string
+}
+
+// pairs lead from one number to another one, such as from a range to its label. What is not in it leads to 0.
+type pairs struct{ from, to []uint32 }
+
+func (p *pairs) add(from, to uint32) {
+	if to != 0 {
+		p.from, p.to = append(p.from, from), append(p.to, to)
+	}
+}
+
+func byID[T any](list []T, id func(*T) uint32) map[uint32]*T {
+	m := make(map[uint32]*T, len(list))
+	for i := range list {
+		m[id(&list[i])] = &list[i]
+	}
+	return m
+}
+
+func newIndex(s *model.Settings) *index {
+	ix := &index{s: s,
+		sites:      byID(s.Sites, func(x *model.Site) uint32 { return x.ID }),
+		regions:    byID(s.Regions, func(x *model.Region) uint32 { return x.ID }),
+		routers:    byID(s.Routers, func(x *model.Router) uint32 { return x.ID }),
+		interfaces: byID(s.Interfaces, func(x *model.Interface) uint32 { return x.ID }),
+		circuits:   byID(s.Circuits, func(x *model.Circuit) uint32 { return x.ID }),
+		orgs:       byID(s.Organizations, func(x *model.Organization) uint32 { return x.ID }),
+		labels:     byID(s.Labels, func(x *model.Label) uint32 { return x.ID }),
+		ranges:     byID(s.Ranges, func(x *model.Range) uint32 { return x.Number }),
+		providers:  byID(s.Providers, func(x *model.Provider) uint32 { return x.Number }),
+		groups:     byID(s.Groups, func(x *model.Group) uint32 { return x.ID }),
+		categories: byID(s.Categories, func(x *model.Category) uint32 { return uint32(x.ID) }),
+		tags:       byID(s.Tags, func(x *model.Tag) uint32 { return x.ID }),
+		rules:      map[uint32]ruleOf{},
+		circuitOf:  map[uint32]*model.Circuit{},
+	}
+	for i := range s.Sites {
+		if s.Sites[i].Kind != model.FieldSite {
+			ix.centers = append(ix.centers, s.Sites[i].ID)
+		}
+	}
+	seen := map[string]bool{}
+	for i := range s.Circuits {
+		c := &s.Circuits[i]
+		if ix.circuitOf[c.Interface] == nil {
+			ix.circuitOf[c.Interface] = c
+		}
+		if c.Carrier != "" && !seen[c.Carrier] {
+			seen[c.Carrier] = true
+			ix.carriers = append(ix.carriers, c.Carrier)
+		}
+	}
+	for i := range s.Categories {
+		for j := range s.Categories[i].Rules {
+			ix.rules[s.Categories[i].Rules[j].Number] = ruleOf{&s.Categories[i].Rules[j], s.Categories[i].Name}
+		}
+	}
+	ix.entries = entriesOf(s)
+	return ix
+}
+
+// lookup gives the smallest range in force that holds an address, or nil.
+func (ix *index) lookup(a netip.Addr) *model.Range {
+	ix.tree.Do(func() {
+		for i := range ix.s.Ranges {
+			if r := &ix.s.Ranges[i]; r.Ended == nil {
+				ix.prefixes.Insert(r.Prefix.Masked(), r.Number)
+			}
+		}
+	})
+	n, ok := ix.prefixes.Lookup(a.Unmap())
+	if !ok {
+		return nil
+	}
+	return ix.ranges[n]
+}
+
+// siteOf leads from a site to its region or its kind.
+func (ix *index) siteOf(what string) pairs {
+	var p pairs
+	for i := range ix.s.Sites {
+		s := &ix.s.Sites[i]
+		if what == "region" {
+			p.add(s.ID, s.Region)
+		} else {
+			p.add(s.ID, uint32(s.Kind))
+		}
+	}
+	return p
+}
+
+// rangeOf leads from a range number to its label, organization or provider.
+func (ix *index) rangeOf(what string) pairs {
+	var p pairs
+	switch what {
+	case "provider":
+		for i := range ix.s.Providers {
+			p.add(ix.s.Providers[i].Number, ix.s.Providers[i].Number)
+		}
+	case "label":
+		for i := range ix.s.Ranges {
+			p.add(ix.s.Ranges[i].Number, ix.s.Ranges[i].Label)
+		}
+	case "organization":
+		for i := range ix.s.Ranges {
+			p.add(ix.s.Ranges[i].Number, ix.s.Ranges[i].Organization)
+		}
+	}
+	return p
+}
+
+// interfaceOf leads from an interface to its role, circuit or carrier, and routerSites from a router to its site.
+func (ix *index) interfaceOf(what string) pairs {
+	var p pairs
+	for i := range ix.s.Interfaces {
+		x := &ix.s.Interfaces[i]
+		c := ix.circuitOf[x.ID]
+		switch {
+		case what == "role":
+			p.add(x.ID, uint32(x.Role))
+		case c != nil && what == "circuit":
+			p.add(x.ID, c.ID)
+		case c != nil && what == "carrier":
+			p.add(x.ID, ix.carrier(c.Carrier))
+		}
+	}
+	return p
+}
+
+func (ix *index) carrier(name string) uint32 {
+	for i, c := range ix.carriers {
+		if c == name {
+			return uint32(i + 1)
+		}
+	}
+	return 0
+}
+
+func (ix *index) routerSites() pairs {
+	var p pairs
+	for i := range ix.s.Routers {
+		p.add(ix.s.Routers[i].ID, ix.s.Routers[i].Site)
+	}
+	return p
+}
+
+// inside gives the numbers of all ranges in a prefix, itself and ended ones too.
+func (ix *index) inside(prefix netip.Prefix) []uint32 {
+	var out []uint32
+	for i := range ix.s.Ranges {
+		if r := &ix.s.Ranges[i]; holds(prefix, r.Prefix) {
+			out = append(out, r.Number)
+		}
+	}
+	return out
+}
+
+func holds(outer, inner netip.Prefix) bool {
+	return outer.Bits() <= inner.Bits() && outer.Contains(inner.Addr())
+}
+
+// family gives an organization and all below it.
+func (ix *index) family(id uint32) []uint32 {
+	out := []uint32{id}
+	for i := 0; i < len(out) && len(out) <= len(ix.s.Organizations); i++ {
+		for j := range ix.s.Organizations {
+			if o := &ix.s.Organizations[j]; o.Parent == out[i] && o.ID != id {
+				out = append(out, o.ID)
+			}
+		}
+	}
+	return out
+}
+
+// countingRouters gives the routers of some sites that count traffic. nil: of all sites.
+func (ix *index) countingRouters(sites map[uint32]bool) []uint32 {
+	entry := map[uint32]bool{}
+	for i := range ix.s.Interfaces {
+		if x := &ix.s.Interfaces[i]; x.Role.Entry() {
+			entry[x.Router] = true
+		}
+	}
+	var out []uint32
+	for i := range ix.s.Routers {
+		if r := &ix.s.Routers[i]; entry[r.ID] && !r.Retired && (sites == nil || sites[r.Site]) {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
+func itoa[T ~int | ~int64 | ~uint32 | ~uint16 | ~uint8 | ~uint64](n T) string {
+	return strconv.FormatInt(int64(n), 10)
+}

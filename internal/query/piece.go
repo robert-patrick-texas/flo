@@ -1,0 +1,192 @@
+package query
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// cells cut time into steps of equal length. The zero value is no cut.
+type cells struct{ origin, step int64 } // ms
+
+// shape says what a query gives for each row that it reads.
+type shape struct {
+	keys  []column
+	cells cells
+	which int      // 0: the period asked for. 1: the one to compare with
+	more  []string // extra columns, for conversations
+}
+
+// selects gives one SELECT for each stretch of a period: k0, k1 ... are the columns of group_by, d the direction, c the
+// cell, w the period, and b, p, f the bytes, packets and flows. h is the host at the far end.
+func (q *question) selects(a *args, p *period, s shape) []string {
+	var out []string
+	for _, x := range p.pieces {
+		b := &builder{q: q, a: a, t: x.t, p: p}
+		if x.t != flow {
+			out = append(out, b.summary(x.spans, s))
+			continue
+		}
+		for _, sp := range x.spans {
+			out = append(out, b.records(sp, s))
+		}
+	}
+	return out
+}
+
+// columns are the same for each table, so that the parts of a period fit together.
+func (b *builder) columns(s shape, bytes, packets, flows string) string {
+	var list []string
+	for i, c := range s.keys {
+		k, _ := b.key(c)
+		list = append(list, fmt.Sprintf("%s AS k%d", k, i))
+	}
+	list = append(list, "c_d AS d", itoa(s.which)+" AS w", bytes+" AS b", packets+" AS p", flows+" AS f")
+	if s.cells.step > 0 {
+		list = append(list, "toUInt32(intDiv(c_t - "+b.a.number(s.cells.origin/1000)+", "+b.a.number(s.cells.step/1000)+")) AS c")
+	}
+	if b.q.hosts {
+		list = append(list, "if(c_o, dst_addr, src_addr) AS h")
+	}
+	return strings.Join(append(list, s.more...), ", ")
+}
+
+// frame puts the parts of one SELECT together. with has the names that orient does not need.
+func (b *builder) frame(with []string, columns, where string) string {
+	near, tie, keep := b.orient()
+	with = append(with, "("+near+") AS c_o", "("+tie+") AS c_tie", "toUInt8("+b.direction()+") AS c_d")
+	conds := append([]string{where, keep}, b.conditions()...)
+	if b.q.dir != 0 {
+		conds = append(conds, "c_d = "+itoa(b.q.dir))
+	}
+	if b.t == hosts5m[0] {
+		conds = append(conds, "(direction = 2) = c_o") // a flow between two hosts has two rows: the one of the near end
+	}
+	return "WITH " + strings.Join(with, ", ") + " SELECT " + columns + " FROM " + b.from() + " WHERE " + and(conds...)
+}
+
+func (b *builder) direction() string {
+	if b.q.view != apitypes.QueryViewInterface || b.q.centers {
+		return "if(c_o, 2, 1)"
+	}
+	if b.t == flow {
+		return "c_side"
+	}
+	return "direction"
+}
+
+func (b *builder) from() string {
+	if b.t == flow && b.q.view == apitypes.QueryViewInterface {
+		return "flow ARRAY JOIN [in_if, out_if] AS c_if, [1, 2] AS c_side"
+	}
+	return b.t.name
+}
+
+// summary reads whole steps.
+func (b *builder) summary(spans []span, s shape) string {
+	low, high := spans[0].from, spans[0].to
+	var any []string
+	for _, x := range spans {
+		low, high = min(low, x.from), max(high, x.to)
+		any = append(any, "(time >= "+b.a.seconds(x.from/1000)+" AND time < "+b.a.seconds(x.to/1000)+")")
+	}
+	where := []string{"time >= " + b.a.seconds(low/1000) + " AND time < " + b.a.seconds(high/1000)}
+	if len(any) > 1 {
+		where = append(where, or(any...))
+	}
+	switch b.t {
+	case outside[0], outside[1]:
+		mark := model.Counted
+		if b.q.view == apitypes.QueryViewOutside {
+			mark = model.Outside
+		}
+		where = append(where, "mark = "+itoa(mark))
+	case lines[0], lines[1]:
+		where = append(where, b.chosen())
+	}
+	return b.frame([]string{"toInt64(toUnixTimestamp(time)) AS c_t"}, b.columns(s, "bytes", "packets", "flows"), and(where...))
+}
+
+// records reads the part of each record that is in a stretch of time. The amounts are the difference of two running
+// totals, as in the summaries, so both add up to the same bytes.
+func (b *builder) records(x span, s shape) string {
+	from, to := b.a.number(x.from), b.a.number(x.to)
+	where := []string{
+		"time >= " + b.a.seconds((x.from-longest)/1000) + " AND time < " + b.a.seconds((x.to+999)/1000),
+		"from_ms < " + to + " AND (to_ms > " + from + " OR from_ms >= " + from + ")",
+		b.marks(),
+	}
+	if b.q.view == apitypes.QueryViewInterface {
+		where = append(where, b.chosen())
+	}
+	if b.q.joined {
+		where = append(where, b.best())
+	}
+	if b.q.family[0] == hosts5m[0] {
+		where = append(where, "if(c_o, src_scope, dst_scope) BETWEEN 1 AND 3") // as host_5m, which has enterprise hosts only
+	}
+	step := s.cells.step
+	origin := s.cells.origin
+	if b.q.parts > 0 && (step == 0 || step > b.q.parts) {
+		step, origin = b.q.parts, 0
+	}
+	with := []string{from + " AS c_lo", to + " AS c_hi"}
+	if step > 0 {
+		o, n := b.a.number(origin), b.a.number(step)
+		first := "intDiv(greatest(from_ms, " + from + ") - " + o + ", " + n + ")"
+		last := "intDiv(least(greatest(to_ms, from_ms + 1), " + to + ") - 1 - " + o + ", " + n + ")"
+		with = []string{
+			"arrayJoin(range(toUInt32(" + first + "), toUInt32(" + last + ") + 1)) AS c_i",
+			"greatest(" + from + ", " + o + " + c_i * " + n + ") AS c_lo",
+			"least(" + to + ", " + o + " + (c_i + 1) * " + n + ") AS c_hi"}
+	}
+	with = append(with, "intDiv(c_lo, 1000) AS c_t")
+	flows := "toUInt64(from_ms >= c_lo AND from_ms < c_hi)"
+	return b.frame(with, b.columns(s, part("bytes"), part("packets"), flows), and(where...))
+}
+
+// part is the share of an amount that falls between c_lo and c_hi. Multiplied in 128 bits: 64 overflow without an error.
+func part(amount string) string {
+	upTo := func(at string) string {
+		return "multiIf(" + at + " <= from_ms, toUInt64(0), " + at + " >= to_ms, " + amount + ", toUInt64(intDiv(toUInt128(" + amount + ") * toUInt128(greatest(" + at + " - from_ms, 0)), toUInt128(greatest(to_ms - from_ms, 1)))))"
+	}
+	return "if(from_ms >= c_lo AND to_ms <= c_hi, " + amount + ", toUInt64(" + upTo("c_hi") + " - " + upTo("c_lo") + "))"
+}
+
+func (b *builder) marks() string {
+	switch {
+	case b.q.every:
+		return ""
+	case b.q.view == apitypes.QueryViewInterface:
+		return "mark != 4"
+	case b.q.view == apitypes.QueryViewOutside:
+		return "mark = 3"
+	}
+	return "mark = 1"
+}
+
+// chosen is the condition that a row is about one of the chosen interfaces.
+func (b *builder) chosen() string {
+	c := b.q.chosen
+	return and(in("router", b.a.ids(sorted(c.routers))), or(b.line()+" != 0", func() string {
+		if len(c.whole) == 0 {
+			return ""
+		}
+		return in("router", b.a.ids(c.whole))
+	}()))
+}
+
+// best keeps of each direction of a conversation the records of one router: the one that saw the most of it. For the
+// same amount, the one at the site with the higher rank, then the older one.
+func (b *builder) best() string {
+	inner := *b.q
+	inner.joined = false
+	ib := &builder{q: &inner, a: b.a, t: flow, p: b.p}
+	const key = "src_addr, dst_addr, src_port, dst_port, protocol"
+	site := b.lead("router", b.q.ix.routerSites())
+	return "(" + key + ", router) IN (SELECT " + key + ", argMax(router, (c_sum, c_field, -toInt64(router))) FROM (SELECT " + key + ", router, sum(bytes) AS c_sum, any(" + site + " NOT IN " + b.a.ids(b.q.ix.centers) + ") AS c_field FROM " + b.from() +
+		" WHERE time >= " + b.a.seconds((b.p.from-longest)/1000) + " AND time < " + b.a.seconds((b.p.to+999)/1000) + " AND to_ms >= " + b.a.number(b.p.from) + " AND mark != 4 AND " + ib.chosen() +
+		" GROUP BY " + key + ", router) GROUP BY " + key + ")"
+}
