@@ -13,7 +13,8 @@ republish() { rm -f /var/lib/flo/published/settings.json && publish; }
 section "a state worth keeping"
 add_site S90 >/dev/null
 secret=$(sha256sum </etc/flo/worker.key)
-check "flo backup saves it" bash -c 'flo backup | grep -o "/var/backups/flo/flo-.*gz" >/root/file'
+save_as_the_guide_says() { guide backup backup | grep -o "/var/backups/flo/flo-.*gz" >/root/file; }
+check "flo backup saves it" save_as_the_guide_says
 file=$(cat /root/file)
 check "only root reads it" is "$(stat -c '%a %U' "$file" /var/backups/flo | tr '\n' ' ')" '600 root 700 root '
 check "it holds what it should" bash -c "tar -tzf $file | sort | tr '\n' ' ' | grep 'config/clickhouse-read.password config/clickhouse.password config/config.toml config/worker.key config/worker.pub manifest.json published/settings.json settings.dump'"

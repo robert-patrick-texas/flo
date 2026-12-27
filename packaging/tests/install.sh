@@ -56,7 +56,7 @@ note "stored: $(flows_stored)"
 check "the kernel dropped none" is "$(ch -q 'SELECT sum(kernel_drops) FROM flo.collector_1m')" 0
 
 section "check"
-flo doctor | tee /root/doctor; code=${PIPESTATUS[0]}
+guide install check | tee /root/doctor; code=${PIPESTATUS[0]}
 note "flo doctor ended with $code"
 check "doctor finds no fault but the parts that are not built" bash -c "! grep -E '^ *fault' /root/doctor | grep -v 'flo-api'"
 guide install health; code=$?

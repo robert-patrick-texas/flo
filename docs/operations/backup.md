@@ -29,7 +29,6 @@ there: `--keep 30` keeps 30.
 
 ## Put one back
 
-<!-- test: restore -->
 ```sh
 ls /var/backups/flo
 sudo flo restore /var/backups/flo/flo-20260102T030405Z.tar.gz
