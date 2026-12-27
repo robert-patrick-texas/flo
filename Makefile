@@ -14,7 +14,8 @@ E2E ?=
 
 export CGO_ENABLED ?= 0
 TOOL := go tool -modfile=tools/build.mod
-GOTEST = go test $(if $(RUN),-run '$(RUN)')
+# value: make leaves the text as it is typed. Else it reads $$| in a pattern as a variable, no test runs, and all looks right.
+GOTEST = go test $(if $(value RUN),-run '$(value RUN)')
 WEB := npm --prefix web run --silent
 WITH_CLICKHOUSE := tools/with-clickhouse.sh
 
