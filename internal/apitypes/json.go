@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"time"
 )
 
 // Write writes one answer. It uses the second version of Go's JSON package, which writes an empty list
@@ -40,3 +41,11 @@ func (p Problem) Text() string {
 }
 
 func (p Problem) Error() string { return p.Text() }
+
+// PointAt gives the time of a point of a series. Starts is there when the clocks change in the period: its points are not all as far apart.
+func (a *Answer) PointAt(i int) time.Time {
+	if i < len(a.Starts) {
+		return a.Starts[i]
+	}
+	return a.Start.Add(time.Duration(int64(i)*a.Info.Step) * time.Second)
+}

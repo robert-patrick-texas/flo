@@ -36,23 +36,23 @@ func (s *Store) seal(use string, plain []byte) ([]byte, error) {
 	return s.o.Sealer.Seal(use, plain)
 }
 
-const defaultCredential = "snmp-default" // in the table setting
+const (
+	defaultCredential = "snmp-default" // in the table setting
+	defaultID         = "(SELECT (d.value->>'id')::bigint FROM setting d WHERE d.name = '" + defaultCredential + "')"
+)
 
-// isDefault is a condition: the credential x is the one for routers without one of their own.
-var isDefault = defaultIs("x.id")
-
-func defaultIs(id string) string {
-	return "coalesce((SELECT (d.value->>'id')::bigint = " + id + " FROM setting d WHERE d.name = '" + defaultCredential + "'), false)"
+// CredentialOf is SQL that gives the credential to ask a router with: its own, or the default one when SNMP is the source of its
+// interfaces. router is the row, such as r.
+func CredentialOf(router string) string {
+	return "coalesce(" + router + ".snmp_credential_id, CASE WHEN " + router + ".interfaces_from = 'snmp' THEN " + defaultID + " END)"
 }
 
 // routersOf is a condition: the router o is asked with the credential.
-func routersOf(id string) string {
-	return "o.state = 'accepted' AND (o.snmp_credential_id = " + id + " OR (o.snmp_credential_id IS NULL AND o.interfaces_from = 'snmp' AND " + defaultIs(id) + "))"
-}
+func routersOf(id string) string { return "o.state = 'accepted' AND " + CredentialOf("o") + " = " + id }
 
 func (s *Store) credentials() *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential] {
 	return &Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential]{s: s, kind: "snmp_credential", word: "credential", op: "SnmpCredential", table: "snmp_credential",
-		fields: storedFields + ", x.name, x.version, x.user_name, x.level, x.auth_protocol, x.priv_protocol, " + isDefault + ` AS default,
+		fields: storedFields + ", x.name, x.version, x.user_name, x.level, x.auth_protocol, x.priv_protocol, coalesce(" + defaultID + ` = x.id, false) AS default,
 			(SELECT count(*) FROM router o WHERE o.deleted_at IS NULL AND ` + routersOf("x.id") + `) AS routers`,
 		order: "x.name", find: "concat_ws(' ', x.name, x.user_name)",
 		uses:   used("router", "router", "name", routersOf("{id}")),

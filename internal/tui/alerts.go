@@ -69,7 +69,7 @@ func (m *Model) trafficOf(x apitypes.Alert) tea.Cmd {
 	for _, t := range x.Focus.Selection {
 		s = s.with(choice{t, termWords(t, x.About)})
 	}
-	cmd := m.show(new(overview), s)
+	cmd := m.show(newOverview(), s)
 	m.lent = true
 	if x.Focus.Search == "" {
 		return cmd

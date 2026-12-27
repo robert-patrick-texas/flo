@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -11,13 +10,10 @@ import (
 )
 
 // overview is the first screen: the state of flo, the traffic over time, and the largest of each kind.
-type overview struct{ lists lists }
+type overview struct{ lists }
 
-func (o *overview) ready() *lists {
-	if o.lists.all == nil {
-		o.lists.all = []ranked{newRanked("apps", "app", ""), newRanked("sites", "near.site", ""), newRanked("hosts", "near.host", "")}
-	}
-	return &o.lists
+func newOverview() *overview {
+	return &overview{lists{all: []ranked{newRanked("apps", "app", ""), newRanked("sites", "near.site", ""), newRanked("hosts", "near.host", "")}}}
 }
 
 func (o overview) clone() screen {
@@ -29,11 +25,10 @@ func (o *overview) asks(s selection) []question {
 	return append([]question{
 		s.chart("time", apitypes.Query{Kind: apitypes.QueryKindSeries}),
 		get("status", "/status", new(apitypes.Status), statusEvery),
-	}, o.ready().asks(s, 20)...)
+	}, o.lists.asks(s)...)
 }
 
-func (o *overview) press(m *Model, key string) (tea.Cmd, bool) { return o.ready().press(m, key) }
-func (*overview) keys() string                                 { return "↑↓ move  Tab next list  Enter narrow" }
+func (*overview) keys() string { return "↑↓ move  Tab next list  Enter narrow" }
 
 func (o *overview) draw(m *Model, w, h int) []string {
 	out := append(m.state(w, 2), "")
@@ -44,7 +39,7 @@ func (o *overview) draw(m *Model, w, h int) []string {
 		out = append(out, wrap(words, w)...)
 	}
 	out = append(out, "")
-	return append(out, o.ready().draw(m, w, h-len(out))...)
+	return append(out, o.lists.draw(m, w, h-len(out))...)
 }
 
 // whole joins the facts that fit in a line. The most important ones come first.

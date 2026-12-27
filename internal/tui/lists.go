@@ -136,10 +136,12 @@ func (l lists) clone() lists {
 	return l
 }
 
-func (l *lists) asks(s selection, limit int64) []question {
+func (*lists) keys() string { return "Tab next list  Enter narrow  o open host" }
+
+func (l *lists) asks(s selection) []question {
 	var out []question
 	for i := range l.all {
-		out = append(out, l.all[i].question(s, limit))
+		out = append(out, l.all[i].question(s, 20))
 	}
 	return out
 }

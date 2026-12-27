@@ -78,7 +78,7 @@ type Model struct {
 }
 
 func newModel(ctx context.Context, o Options) *Model {
-	return &Model{Options: o, ctx: ctx, now: time.Now, width: 80, height: 24, stop: func() {}, place: place{screen: new(overview), selection: usual()}}
+	return &Model{Options: o, ctx: ctx, now: time.Now, width: 80, height: 24, stop: func() {}, place: place{screen: newOverview(), selection: usual()}}
 }
 
 // Init asks the first questions, and opens the line for news.
@@ -157,11 +157,11 @@ func (m *Model) open(kind, id, name string) tea.Cmd {
 	s.choices = []choice{{apitypes.Term{Field: kind, Values: []string{id}}, name}}
 	switch kind {
 	case "host":
-		return m.show(&host{address: id}, s)
+		return m.show(newHost(id), s)
 	case "router":
 		return m.show(&router{id: id}, s)
 	case "interface":
-		return m.show(&iface{id: id}, s)
+		return m.show(newIface(id), s)
 	}
 	return nil
 }

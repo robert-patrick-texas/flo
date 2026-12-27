@@ -132,7 +132,7 @@ func (a *asker) minutes(got *model.Truth) {
 				a.err = fmt.Errorf("a series of minutes from %v has %d points and not %d", from, len(x.Total.PointsIn), all)
 			}
 			for i := range x.Total.PointsIn {
-				at := x.Start.Add(time.Duration(i) * time.Minute).Unix()
+				at := x.PointAt(i).Unix()
 				if list[at] == nil {
 					list[at] = new(model.Amount)
 				}

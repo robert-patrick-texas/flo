@@ -5,23 +5,18 @@ import (
 	"fmt"
 	"net/url"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // iface is the page of one interface: what filled this circuit?
 type iface struct {
-	id    string
-	lists lists
+	id string
+	lists
 }
 
-func (o *iface) ready() *lists {
-	if o.lists.all == nil {
-		o.lists.all = []ranked{newRanked("apps", "app", ""), newRanked("near", "near.host", ""), newRanked("far", "far.host", "At the other end")}
-	}
-	return &o.lists
+func newIface(id string) *iface {
+	return &iface{id, lists{all: []ranked{newRanked("apps", "app", ""), newRanked("near", "near.host", ""), newRanked("far", "far.host", "At the other end")}}}
 }
 
 func (o iface) clone() screen {
@@ -30,11 +25,8 @@ func (o iface) clone() screen {
 }
 
 func (o *iface) asks(s selection) []question {
-	return append([]question{post("page", "/interfaces/"+url.PathEscape(o.id)+"/page", s.focus(), new(apitypes.InterfacePage), s.every())}, o.ready().asks(s, 20)...)
+	return append([]question{post("page", "/interfaces/"+url.PathEscape(o.id)+"/page", s.focus(), new(apitypes.InterfacePage), s.every())}, o.lists.asks(s)...)
 }
-
-func (o *iface) press(m *Model, key string) (tea.Cmd, bool) { return o.ready().press(m, key) }
-func (*iface) keys() string                                 { return "Tab next list  Enter narrow  o open host" }
 
 func (o *iface) draw(m *Model, w, h int) []string {
 	a, words := got[apitypes.InterfacePage](m, "page")
@@ -55,7 +47,7 @@ func (o *iface) draw(m *Model, w, h int) []string {
 	out = append(out, cut(a.Note+" "+problems(a), w))
 	out = append(out, m.counters(a, w)...)
 	out = append(out, "")
-	return append(out, o.ready().draw(m, w, h-len(out))...)
+	return append(out, o.lists.draw(m, w, h-len(out))...)
 }
 
 func problems(a *apitypes.InterfacePage) string {

@@ -34,13 +34,11 @@ type target struct {
 	Secrets                             []byte
 }
 
-// The default credential is for routers that name SNMP as their source, as in package settings.
-const targetSQL = `SELECT r.id, r.name, coalesce(r.snmp_address, r.address), r.interfaces_from, r.created_at, greatest(r.updated_at, c.updated_at),
+var targetSQL = `SELECT r.id, r.name, coalesce(r.snmp_address, r.address), r.interfaces_from, r.created_at, greatest(r.updated_at, c.updated_at),
 	coalesce(r.discovered_at, 'epoch'), coalesce(a.at, 'epoch'), coalesce(a.failures, 0), coalesce(r.discover_error, ''), coalesce(a.addressed, false),
 	coalesce(c.id, 0), c.disabled_at IS NOT NULL, coalesce(c.version, ''), coalesce(c.user_name, ''), coalesce(c.level, ''), coalesce(c.auth_protocol, ''), coalesce(c.priv_protocol, ''), c.secrets
 	FROM router r LEFT JOIN router_asked a ON a.router_id = r.id
-	LEFT JOIN snmp_credential c ON c.deleted_at IS NULL AND c.id = coalesce(r.snmp_credential_id,
-		CASE WHEN r.interfaces_from = 'snmp' THEN (SELECT (d.value->>'id')::bigint FROM setting d WHERE d.name = 'snmp-default') END)
+	LEFT JOIN snmp_credential c ON c.deleted_at IS NULL AND c.id = ` + settings.CredentialOf("r") + `
 	WHERE r.deleted_at IS NULL AND r.state = 'accepted' AND `
 
 func (s *Service) targets(ctx context.Context, where string, args ...any) ([]target, error) {

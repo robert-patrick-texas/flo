@@ -217,10 +217,7 @@ func (s *sheet) lines(a *model.Answer, r model.Row, series, compare bool) error 
 	}
 	if series {
 		for i := range r.PointsIn {
-			at := a.Start.Add(time.Duration(int64(i)*a.Info.Step) * time.Second)
-			if i < len(a.Starts) {
-				at = a.Starts[i] // the clocks change in this period
-			}
+			at := a.PointAt(i)
 			cells := append(append([]string{at.Format(time.RFC3339)}, keys...), amountText(r.PointsIn[i]), amountText(r.PointsOut[i]))
 			if err := s.add(cells, map[string]any{"time": at, "key": r.Key, "in": r.PointsIn[i], "out": r.PointsOut[i]}); err != nil {
 				return err

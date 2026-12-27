@@ -110,7 +110,7 @@ func mean(points []point) float64 {
 func pointsOf(a *model.Answer, row *model.Row, dir apitypes.FocusDirection) []point {
 	var out []point
 	for i := range int(a.Points) {
-		p := point{at: startOf(a, i)}
+		p := point{at: a.PointAt(i)}
 		end := p.at.Add(time.Duration(a.Info.Step) * time.Second)
 		if len(a.Starts) > i+1 {
 			end = a.Starts[i+1]
@@ -147,13 +147,6 @@ func at(list []*float64, i int) *float64 {
 		return list[i]
 	}
 	return nil
-}
-
-func startOf(a *model.Answer, i int) time.Time {
-	if i < len(a.Starts) {
-		return a.Starts[i]
-	}
-	return a.Start.Add(time.Duration(int64(i)*a.Info.Step) * time.Second)
 }
 
 // ask puts a question for a rule.

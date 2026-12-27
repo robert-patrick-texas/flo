@@ -24,7 +24,7 @@ type tab struct {
 }
 
 var tabs = []tab{
-	{"1", "Overview", apitypes.AccountRoleReadOnly, func() screen { return new(overview) }},
+	{"1", "Overview", apitypes.AccountRoleReadOnly, func() screen { return newOverview() }},
 	{"2", "Rankings", apitypes.AccountRoleReadOnly, func() screen { return newRanking("app") }},
 	{"3", "Conversations", apitypes.AccountRoleReadOnly, func() screen { return new(conversations) }},
 	{"4", "Flows", apitypes.AccountRoleReadOnly, func() screen { return new(flows) }},

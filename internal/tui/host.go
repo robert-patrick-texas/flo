@@ -6,8 +6,6 @@ import (
 	"net/url"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 )
@@ -15,14 +13,11 @@ import (
 // host is the page of one address: what it is, how much it moves, whom it talks to, and what it serves.
 type host struct {
 	address string
-	lists   lists
+	lists
 }
 
-func (o *host) ready() *lists {
-	if o.lists.all == nil {
-		o.lists.all = []ranked{newRanked("talks", "far.host", "Talks to"), newRanked("apps", "app", ""), newRanked("ports", "service", "")}
-	}
-	return &o.lists
+func newHost(address string) *host {
+	return &host{address, lists{all: []ranked{newRanked("talks", "far.host", "Talks to"), newRanked("apps", "app", ""), newRanked("ports", "service", "")}}}
 }
 
 func (o host) clone() screen {
@@ -31,11 +26,8 @@ func (o host) clone() screen {
 }
 
 func (o *host) asks(s selection) []question {
-	return append([]question{post("page", "/hosts/"+url.PathEscape(o.address), s.focus(), new(apitypes.HostPage), s.every()), s.chart("time", apitypes.Query{Kind: apitypes.QueryKindSeries})}, o.ready().asks(s, 20)...)
+	return append([]question{post("page", "/hosts/"+url.PathEscape(o.address), s.focus(), new(apitypes.HostPage), s.every()), s.chart("time", apitypes.Query{Kind: apitypes.QueryKindSeries})}, o.lists.asks(s)...)
 }
-
-func (o *host) press(m *Model, key string) (tea.Cmd, bool) { return o.ready().press(m, key) }
-func (*host) keys() string                                 { return "Tab next list  Enter narrow  o open host" }
 
 func (o *host) draw(m *Model, w, h int) []string {
 	out := []string{strong(cut("Host "+m.selection.choices[0].label, w))}
@@ -50,7 +42,7 @@ func (o *host) draw(m *Model, w, h int) []string {
 		out = append(out, wrap(words, w)...)
 	}
 	out = append(out, "")
-	return append(out, o.ready().draw(m, w, h-len(out))...)
+	return append(out, o.lists.draw(m, w, h-len(out))...)
 }
 
 // what says what an address is.

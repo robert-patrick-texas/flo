@@ -3,6 +3,7 @@ package apitypes
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The contract promises lists, and that no data is null.
@@ -34,5 +35,17 @@ func TestReadRefusesAFieldThatIsNotThere(t *testing.T) {
 func TestAllows(t *testing.T) {
 	if !AccountRoleAdmin.Allows(AccountRoleOperator) || AccountRoleReadOnly.Allows(AccountRoleOperator) || AccountRole("king").Allows(AccountRoleReadOnly) || AccountRoleAdmin.Allows("") {
 		t.Error("the order of the roles is wrong")
+	}
+}
+
+func TestTheTimeOfAPoint(t *testing.T) {
+	start := time.Date(2026, 11, 1, 4, 0, 0, 0, time.UTC)
+	a := Answer{Start: start, Info: Info{Step: 3600}}
+	if got := a.PointAt(3); !got.Equal(start.Add(3 * time.Hour)) {
+		t.Errorf("point 3 is at %v", got)
+	}
+	a.Starts = []time.Time{start, start.Add(25 * time.Hour)}
+	if got := a.PointAt(1); !got.Equal(start.Add(25 * time.Hour)) {
+		t.Errorf("on the day of 25 hours point 1 is at %v", got)
 	}
 }
