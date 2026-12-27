@@ -1,144 +1,144 @@
-all, 0, "", new	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	f373dccee6f9bc97
-all, 0, "", fan-out by hosts	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	8c00f99eaaa490c4
-all, 0, "", fan-out by bytes	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	07951f455456bb3f
-all, 1, "out", new	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	614d10cda2eeee7f
-all, 1, "out", fan-out by hosts	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	1e0ab4dc8a9694e5
-all, 1, "out", fan-out by bytes	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	08425380eaf61445
-all, 2, "in", new	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	9fc6cb3c10cf047d
-all, 2, "in", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	1298c84fb3e23a47
-all, 2, "in", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	182ab6172fd3ca5c
-all, 3, "", new	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 3 notes	0c1f18bbe19326df
-all, 3, "", fan-out by hosts	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	3f15e5a09d6a09b1
-all, 3, "", fan-out by bytes	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	80252363163ee54e
-all, 4, "out", new	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	40fa6e450ed854fe
-all, 4, "out", fan-out by hosts	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	1b385bb68e8a66ab
-all, 4, "out", fan-out by bytes	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	f64addc7dbf50c67
-all, 5, "in", new	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	f9e225af0a36a32d
-all, 5, "in", fan-out by hosts	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	daef759ce2227e97
-all, 5, "in", fan-out by bytes	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	301aed23c479e0fe
-S01, 0, "out", new	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 1 notes	7f01c4fdef7caec8
-S01, 0, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	b7161738893a84ca
-S01, 0, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	e21e691719bd0cfc
-S01, 1, "in", new	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	dd795e1c518ea68e
-S01, 1, "in", fan-out by hosts	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	78cd1bc3bf1d6090
-S01, 1, "in", fan-out by bytes	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	78cd1bc3bf1d6090
-S01, 2, "", new	incomplete, share 0.883365731741183, lost 0, 3481 and 3601 seconds, 0 silent, 3 notes	7cb92ff688f29766
-S01, 2, "", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3481 and 3601 seconds, 0 silent, 2 notes	8baf1599a87a54cb
-S01, 2, "", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3481 and 3601 seconds, 0 silent, 2 notes	99e79629331215bd
-S01, 3, "out", new	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	b51cb73e1bb784db
-S01, 3, "out", fan-out by hosts	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	2178b894db400178
-S01, 3, "out", fan-out by bytes	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	8148ed6c7c2e5bc9
-S01, 4, "in", new	incomplete, share 0.997008547008547, lost 0, 140280 and 0 seconds, 0 silent, 5 notes	6bf303da3337086f
-S01, 4, "in", fan-out by hosts	incomplete, share 0.997008547008547, lost 0, 140280 and 0 seconds, 0 silent, 5 notes	0d8679e8cfd714a1
-S01, 4, "in", fan-out by bytes	incomplete, share 0.997008547008547, lost 0, 140280 and 0 seconds, 0 silent, 5 notes	0d8679e8cfd714a1
-S01, 5, "", new	incomplete, share 0.9999901516871019, lost 4.932133838383839e-06, 118800 and 118800 seconds, 0 silent, 4 notes	aebdec36bcc10ee5
-S01, 5, "", fan-out by hosts	incomplete, share 0.9999901516871019, lost 4.932133838383839e-06, 118800 and 118800 seconds, 0 silent, 3 notes	617dcd25eea00d0b
-S01, 5, "", fan-out by bytes	incomplete, share 0.9999901516871019, lost 4.932133838383839e-06, 118800 and 118800 seconds, 0 silent, 3 notes	daf24da394836f77
-near S02, 0, "in", new	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	8c0776756768b69c
-near S02, 0, "in", fan-out by hosts	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	78cd1bc3bf1d6090
-near S02, 0, "in", fan-out by bytes	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	78cd1bc3bf1d6090
-near S02, 1, "", new	incomplete, share 0.9791666666666666, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	60424c4f509e93d9
-near S02, 1, "", fan-out by hosts	incomplete, share 0.9791666666666666, lost 0, 14400 and 13800 seconds, 1 silent, 2 notes	f782339faf43bee0
-near S02, 1, "", fan-out by bytes	incomplete, share 0.9791666666666666, lost 0, 14400 and 13800 seconds, 1 silent, 2 notes	dd23dec13e216a9e
-near S02, 2, "out", new	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 2 notes	d059d6ec64aad974
-near S02, 2, "out", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	5d0f5a424a1882c1
-near S02, 2, "out", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	5d0f5a424a1882c1
-near S02, 3, "in", new	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	28376dc964e42c4c
-near S02, 3, "in", fan-out by hosts	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	50d85ae13301bd1c
-near S02, 3, "in", fan-out by bytes	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	50d85ae13301bd1c
-near S02, 4, "", new	incomplete, share 0.9948717948717949, lost 4.173938595241488e-06, 139980 and 139800 seconds, 1 silent, 6 notes	443478d70e069ded
-near S02, 4, "", fan-out by hosts	incomplete, share 0.9948717948717949, lost 4.173938595241488e-06, 139980 and 139800 seconds, 1 silent, 5 notes	cc3b5ed587af4591
-near S02, 4, "", fan-out by bytes	incomplete, share 0.9948717948717949, lost 4.173938595241488e-06, 139980 and 139800 seconds, 1 silent, 5 notes	5eb0d2c970e87a90
-near S02, 5, "out", new	complete, share 1, lost 1.4575559701492537e-05, 0 and 118800 seconds, 0 silent, 1 notes	0f46bf71fe100c63
-near S02, 5, "out", fan-out by hosts	complete, share 1, lost 1.4575559701492537e-05, 0 and 118800 seconds, 0 silent, 0 notes	331fb752b04b523b
-near S02, 5, "out", fan-out by bytes	complete, share 1, lost 1.4575559701492537e-05, 0 and 118800 seconds, 0 silent, 0 notes	960178d23c053a5a
-to the Internet, 0, "", new	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	f373dccee6f9bc97
-to the Internet, 0, "", fan-out by hosts	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	436bd1c5b9cb1986
-to the Internet, 0, "", fan-out by bytes	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	b66b81afb08dc208
-to the Internet, 1, "out", new	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	614d10cda2eeee7f
-to the Internet, 1, "out", fan-out by hosts	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	ca4a30adf2260d25
-to the Internet, 1, "out", fan-out by bytes	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	9e68f86af9faa840
-to the Internet, 2, "in", new	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	9fc6cb3c10cf047d
-to the Internet, 2, "in", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	1298c84fb3e23a47
-to the Internet, 2, "in", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	1298c84fb3e23a47
-to the Internet, 3, "", new	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 3 notes	0c1f18bbe19326df
-to the Internet, 3, "", fan-out by hosts	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	deeb644888d9009f
-to the Internet, 3, "", fan-out by bytes	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	5c0159acee5a0ec7
-to the Internet, 4, "out", new	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	40fa6e450ed854fe
-to the Internet, 4, "out", fan-out by hosts	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	bd89c5fc783cd838
-to the Internet, 4, "out", fan-out by bytes	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	e9957f38fb319e09
-to the Internet, 5, "in", new	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	f9e225af0a36a32d
-to the Internet, 5, "in", fan-out by hosts	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	daef759ce2227e97
-to the Internet, 5, "in", fan-out by bytes	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	daef759ce2227e97
-a host, 0, "out", new	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	8084d17b902f18e1
-a host, 0, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	7b3f203db6482248
-a host, 0, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	7b3f203db6482248
-a host, 1, "in", new	incomplete, share 0.9583333333333334, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	e31b0ba223ea80ab
-a host, 1, "in", fan-out by hosts	incomplete, share 0.9583333333333334, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	f1f8a25e2ef15344
-a host, 1, "in", fan-out by bytes	incomplete, share 0.9583333333333334, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	f1f8a25e2ef15344
-a host, 2, "", new	incomplete, share 0.883365731741183, lost 0, 3181 and 3601 seconds, 0 silent, 3 notes	5574078ddd11c050
-a host, 2, "", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3181 and 3601 seconds, 0 silent, 2 notes	b94ab55330088de0
-a host, 2, "", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3181 and 3601 seconds, 0 silent, 2 notes	1ab0e157b1d1b1d8
-a host, 3, "out", new	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	3901c1b1ddf50316
-a host, 3, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	82617c83a5a9c728
-a host, 3, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	82617c83a5a9c728
-a host, 4, "in", new	incomplete, share 0.9927350427350428, lost 0, 139980 and 0 seconds, 0 silent, 5 notes	c65e3af90abc0824
-a host, 4, "in", fan-out by hosts	incomplete, share 0.9927350427350428, lost 0, 139980 and 0 seconds, 0 silent, 5 notes	8e2c17740dcf0fe9
-a host, 4, "in", fan-out by bytes	incomplete, share 0.9927350427350428, lost 0, 139980 and 0 seconds, 0 silent, 5 notes	8e2c17740dcf0fe9
-a host, 5, "", new	incomplete, share 0.6249999999153343, lost 0, 118800 and 118800 seconds, 0 silent, 4 notes	96f9973c4c07dfa9
-a host, 5, "", fan-out by hosts	incomplete, share 0.6249999999153343, lost 0, 118800 and 118800 seconds, 0 silent, 3 notes	454c2a68b912ceb5
-a host, 5, "", fan-out by bytes	incomplete, share 0.6249999999153343, lost 0, 118800 and 118800 seconds, 0 silent, 3 notes	765c426de9de668a
-West, 0, "in", new	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	8c0776756768b69c
-West, 0, "in", fan-out by hosts	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	78cd1bc3bf1d6090
-West, 0, "in", fan-out by bytes	incomplete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	78cd1bc3bf1d6090
-West, 1, "", new	incomplete, share 0.9895833333333334, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	63c1d8243d7348c8
-West, 1, "", fan-out by hosts	incomplete, share 0.9895833333333334, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	2e9eaa46bc43ce91
-West, 1, "", fan-out by bytes	incomplete, share 0.9895833333333334, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	2835dbec6ada7c95
-West, 2, "out", new	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 2 notes	e8d71fb939fc6f42
-West, 2, "out", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	0f6ce2fe6d8b7e6f
-West, 2, "out", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	62457392f1a2b961
-West, 3, "in", new	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	28376dc964e42c4c
-West, 3, "in", fan-out by hosts	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	50d85ae13301bd1c
-West, 3, "in", fan-out by bytes	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	50d85ae13301bd1c
-West, 4, "", new	incomplete, share 0.9959360043462525, lost 6.265371043627032e-06, 140280 and 140400 seconds, 1 silent, 7 notes	ca8b045a1e925c03
-West, 4, "", fan-out by hosts	incomplete, share 0.9959360043462525, lost 6.265371043627032e-06, 140280 and 140400 seconds, 1 silent, 6 notes	3b8ebbe6dbe8e033
-West, 4, "", fan-out by bytes	incomplete, share 0.9959360043462525, lost 6.265371043627032e-06, 140280 and 140400 seconds, 1 silent, 6 notes	9c2a8fb6d00ac722
-West, 5, "out", new	incomplete, share 0.9999901516871019, lost 1.4685150375939849e-05, 0 and 118800 seconds, 0 silent, 2 notes	a25990bacdb18b04
-West, 5, "out", fan-out by hosts	incomplete, share 0.9999901516871019, lost 1.4685150375939849e-05, 0 and 118800 seconds, 0 silent, 1 notes	06e4c9260f25e6c0
-West, 5, "out", fan-out by bytes	incomplete, share 0.9999901516871019, lost 1.4685150375939849e-05, 0 and 118800 seconds, 0 silent, 1 notes	8d991c0ac3b41682
-sent by DC1, 0, "", new	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	f1359098c8ed01d8
-sent by DC1, 0, "", fan-out by hosts	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	d85669583a6e7577
-sent by DC1, 0, "", fan-out by bytes	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	c8b49fa5d0f081c1
-sent by DC1, 1, "out", new	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 1 notes	1b90263eb0a17137
-sent by DC1, 1, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	f0aac3a27488138d
-sent by DC1, 1, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	f0aac3a27488138d
-sent by DC1, 2, "in", new	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 1 notes	0f21ba40e8d71a41
-sent by DC1, 2, "in", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 1 notes	4d9212eec3624b32
-sent by DC1, 2, "in", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 1 notes	4d9212eec3624b32
-sent by DC1, 3, "", new	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	dd3c90eb4598c672
-sent by DC1, 3, "", fan-out by hosts	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 0 notes	04f3668832cef8a6
-sent by DC1, 3, "", fan-out by bytes	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 0 notes	04f3668832cef8a6
-sent by DC1, 4, "out", new	incomplete, share 0.997008547008547, lost 0, 0 and 140400 seconds, 0 silent, 2 notes	7f2eb066dae7ea74
-sent by DC1, 4, "out", fan-out by hosts	incomplete, share 0.997008547008547, lost 0, 0 and 140400 seconds, 0 silent, 1 notes	fb82fa93b01c8fdf
-sent by DC1, 4, "out", fan-out by bytes	incomplete, share 0.997008547008547, lost 0, 0 and 140400 seconds, 0 silent, 1 notes	fb82fa93b01c8fdf
-sent by DC1, 5, "in", new	complete, share 1, lost 0, 118800 and 0 seconds, 0 silent, 0 notes	cdc71b68e705a8e9
-sent by DC1, 5, "in", fan-out by hosts	complete, share 1, lost 0, 118800 and 0 seconds, 0 silent, 0 notes	6805187c6ad48f9c
-sent by DC1, 5, "in", fan-out by bytes	complete, share 1, lost 0, 118800 and 0 seconds, 0 silent, 0 notes	f1fcdc789420f435
-a router, 0, "out", new	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	793e2b3156002f5e
-a router, 0, "out", fan-out by hosts	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	9014326706ff03bd
-a router, 0, "out", fan-out by bytes	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	9014326706ff03bd
-a router, 1, "in", new	incomplete, share 0.9895833333333334, lost 0, 14400 and 0 seconds, 1 silent, 2 notes	4c67a0c9f1c660c4
-a router, 1, "in", fan-out by hosts	incomplete, share 0.9895833333333334, lost 0, 14400 and 0 seconds, 1 silent, 2 notes	2ffe2461ce89b8d1
-a router, 1, "in", fan-out by bytes	incomplete, share 0.9895833333333334, lost 0, 14400 and 0 seconds, 1 silent, 2 notes	2ffe2461ce89b8d1
-a router, 2, "", new	incomplete, share 0.7852139837699403, lost 0, 3601 and 3601 seconds, 0 silent, 3 notes	7942ba3611ae5f21
-a router, 2, "", fan-out by hosts	incomplete, share 0.7852139837699403, lost 0, 3601 and 3601 seconds, 0 silent, 2 notes	fb9e5a33981801bf
-a router, 2, "", fan-out by bytes	incomplete, share 0.7852139837699403, lost 0, 3601 and 3601 seconds, 0 silent, 2 notes	7b80cfca4327d5e1
-a router, 3, "out", new	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 3 notes	d7bee593fa7e1ee1
-a router, 3, "out", fan-out by hosts	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	570a228cd8519c9d
-a router, 3, "out", fan-out by bytes	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	570a228cd8519c9d
-a router, 4, "in", new	incomplete, share 0.9957621082727216, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 6 notes	d4c67cecdae1bbf2
-a router, 4, "in", fan-out by hosts	incomplete, share 0.9957621082727216, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 6 notes	6670d78b0cd416f2
-a router, 4, "in", fan-out by bytes	incomplete, share 0.9957621082727216, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 6 notes	6670d78b0cd416f2
-a router, 5, "", new	incomplete, share 0.8054598391570327, lost 5.900679758308157e-06, 118800 and 118800 seconds, 0 silent, 4 notes	48fd637578cd81c0
-a router, 5, "", fan-out by hosts	incomplete, share 0.8054598391570327, lost 5.900679758308157e-06, 118800 and 118800 seconds, 0 silent, 3 notes	e8770681af97fc9c
-a router, 5, "", fan-out by bytes	incomplete, share 0.8054598391570327, lost 5.900679758308157e-06, 118800 and 118800 seconds, 0 silent, 3 notes	1707e65d9a574455
+all, 0, "", new	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	b636e105889aae32
+all, 0, "", fan-out by hosts	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	986e2d3c95307c30
+all, 0, "", fan-out by bytes	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	23af95c65fccf5f7
+all, 1, "out", new	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	800e49894d66671f
+all, 1, "out", fan-out by hosts	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	229bdcfeded57caa
+all, 1, "out", fan-out by bytes	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	7d6cd38e226de525
+all, 2, "in", new	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	8c5842fa0e8e8151
+all, 2, "in", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	dc90dd83a11f13be
+all, 2, "in", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	97baaa9729c2c559
+all, 3, "", new	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 3 notes	c473bd832faa3d5b
+all, 3, "", fan-out by hosts	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	f450fdde3c90d463
+all, 3, "", fan-out by bytes	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	eff8278d16162bc4
+all, 4, "out", new	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	752168cb62678c5b
+all, 4, "out", fan-out by hosts	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	fde998ba47156900
+all, 4, "out", fan-out by bytes	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	b258e00dcb02d23a
+all, 5, "in", new	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	c93f854e2fba0bfe
+all, 5, "in", fan-out by hosts	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	40400dc58e9fe09b
+all, 5, "in", fan-out by bytes	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	ec64409725e74ada
+S01, 0, "out", new	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 1 notes	8466a9872728b029
+S01, 0, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	712ebe8227fad358
+S01, 0, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	254f0ff94661aab2
+S01, 1, "in", new	incomplete, share 0.6527777777777778, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	05b3f48e9737d86e
+S01, 1, "in", fan-out by hosts	incomplete, share 0.6527777777777778, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	59793b0a1686b9e1
+S01, 1, "in", fan-out by bytes	incomplete, share 0.6527777777777778, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	59793b0a1686b9e1
+S01, 2, "", new	incomplete, share 0.7361381097843193, lost 0, 3481 and 3601 seconds, 0 silent, 3 notes	f94f274151a75b05
+S01, 2, "", fan-out by hosts	incomplete, share 0.7361381097843193, lost 0, 3481 and 3601 seconds, 0 silent, 2 notes	7aaa0cfcbebcc38b
+S01, 2, "", fan-out by bytes	incomplete, share 0.7361381097843193, lost 0, 3481 and 3601 seconds, 0 silent, 2 notes	f6fc9ba65f1445d6
+S01, 3, "out", new	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	da752fa78d411a65
+S01, 3, "out", fan-out by hosts	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	9474bb1cc8662a5a
+S01, 3, "out", fan-out by bytes	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	80df5ef73bc8881e
+S01, 4, "in", new	incomplete, share 0.4517094016616416, lost 0, 140280 and 0 seconds, 0 silent, 5 notes	db9ae8c574870149
+S01, 4, "in", fan-out by hosts	incomplete, share 0.4517094016616416, lost 0, 140280 and 0 seconds, 0 silent, 5 notes	45062bcbd8e554cc
+S01, 4, "in", fan-out by bytes	incomplete, share 0.4517094016616416, lost 0, 140280 and 0 seconds, 0 silent, 5 notes	45062bcbd8e554cc
+S01, 5, "", new	incomplete, share 0.7083234849922133, lost 4.932133838383839e-06, 118800 and 118800 seconds, 0 silent, 4 notes	fe1d0adde677caea
+S01, 5, "", fan-out by hosts	incomplete, share 0.7083234849922133, lost 4.932133838383839e-06, 118800 and 118800 seconds, 0 silent, 3 notes	3f859118fdc7db55
+S01, 5, "", fan-out by bytes	incomplete, share 0.7083234849922133, lost 4.932133838383839e-06, 118800 and 118800 seconds, 0 silent, 3 notes	b7932274b7721f0e
+near S02, 0, "in", new	incomplete, share 0.6666666666666666, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	44b6e562c6660962
+near S02, 0, "in", fan-out by hosts	incomplete, share 0.6666666666666666, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	0b9e1eb759a47008
+near S02, 0, "in", fan-out by bytes	incomplete, share 0.6666666666666666, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	0b9e1eb759a47008
+near S02, 1, "", new	incomplete, share 0.8125, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	ae26e9a5ea93aad0
+near S02, 1, "", fan-out by hosts	incomplete, share 0.8125, lost 0, 14400 and 13800 seconds, 1 silent, 2 notes	d2d5a9394ac2bb47
+near S02, 1, "", fan-out by bytes	incomplete, share 0.8125, lost 0, 14400 and 13800 seconds, 1 silent, 2 notes	9562e9696c0607d4
+near S02, 2, "out", new	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 2 notes	5929dea8f2eb235e
+near S02, 2, "out", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	e6f8cea1e127aee4
+near S02, 2, "out", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	e6f8cea1e127aee4
+near S02, 3, "in", new	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	c6a2dfc8521078ca
+near S02, 3, "in", fan-out by hosts	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	e9ee58b5e125e851
+near S02, 3, "in", fan-out by bytes	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	e9ee58b5e125e851
+near S02, 4, "", new	incomplete, share 0.7229316951813138, lost 4.173938595241488e-06, 139980 and 139800 seconds, 1 silent, 6 notes	0746e6e389c7b36a
+near S02, 4, "", fan-out by hosts	incomplete, share 0.7229316951813138, lost 4.173938595241488e-06, 139980 and 139800 seconds, 1 silent, 5 notes	cecbcb13bf314e64
+near S02, 4, "", fan-out by bytes	incomplete, share 0.7229316951813138, lost 4.173938595241488e-06, 139980 and 139800 seconds, 1 silent, 5 notes	6cab00b17b39501c
+near S02, 5, "out", new	complete, share 1, lost 1.4575559701492537e-05, 0 and 118800 seconds, 0 silent, 1 notes	5a1a066fc82a2fec
+near S02, 5, "out", fan-out by hosts	complete, share 1, lost 1.4575559701492537e-05, 0 and 118800 seconds, 0 silent, 0 notes	0470004f498a4cf3
+near S02, 5, "out", fan-out by bytes	complete, share 1, lost 1.4575559701492537e-05, 0 and 118800 seconds, 0 silent, 0 notes	c0796267d0edfcd9
+to the Internet, 0, "", new	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	b636e105889aae32
+to the Internet, 0, "", fan-out by hosts	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	65968e469b8ed353
+to the Internet, 0, "", fan-out by bytes	incomplete, share 0.8796296296296295, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	8cba10c93819fe12
+to the Internet, 1, "out", new	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	800e49894d66671f
+to the Internet, 1, "out", fan-out by hosts	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	1327be3a17a9435f
+to the Internet, 1, "out", fan-out by bytes	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	30435cae16f39a14
+to the Internet, 2, "in", new	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	8c5842fa0e8e8151
+to the Internet, 2, "in", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	dc90dd83a11f13be
+to the Internet, 2, "in", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 2 notes	dc90dd83a11f13be
+to the Internet, 3, "", new	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 3 notes	c473bd832faa3d5b
+to the Internet, 3, "", fan-out by hosts	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	07321702a7b7e920
+to the Internet, 3, "", fan-out by bytes	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	7f3237f7f6287deb
+to the Internet, 4, "out", new	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	752168cb62678c5b
+to the Internet, 4, "out", fan-out by hosts	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	003c6250e5778f0c
+to the Internet, 4, "out", fan-out by bytes	incomplete, share 0.669825726525269, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 6 notes	f0119951f97a13d6
+to the Internet, 5, "in", new	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	c93f854e2fba0bfe
+to the Internet, 5, "in", fan-out by hosts	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	40400dc58e9fe09b
+to the Internet, 5, "in", fan-out by bytes	incomplete, share 0.9997895623021054, lost 5.900679758308157e-06, 118800 and 0 seconds, 0 silent, 3 notes	40400dc58e9fe09b
+a host, 0, "out", new	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	5a85e2911de0dd51
+a host, 0, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	47b8fe5a73299d31
+a host, 0, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	47b8fe5a73299d31
+a host, 1, "in", new	incomplete, share 0.6255787037037037, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	ad18b340b8059cf3
+a host, 1, "in", fan-out by hosts	incomplete, share 0.6255787037037037, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	0730adf31827152f
+a host, 1, "in", fan-out by bytes	incomplete, share 0.6255787037037037, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	0730adf31827152f
+a host, 2, "", new	incomplete, share 0.7361381097843193, lost 0, 3181 and 3601 seconds, 0 silent, 3 notes	d96e818fa28c2ea9
+a host, 2, "", fan-out by hosts	incomplete, share 0.7361381097843193, lost 0, 3181 and 3601 seconds, 0 silent, 2 notes	b8df206dc67b6bd9
+a host, 2, "", fan-out by bytes	incomplete, share 0.7361381097843193, lost 0, 3181 and 3601 seconds, 0 silent, 2 notes	f928f099ec30e4ef
+a host, 3, "out", new	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	3bf76b18718f4da8
+a host, 3, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	b52f69c82cf172f9
+a host, 3, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	b52f69c82cf172f9
+a host, 4, "in", new	incomplete, share 0.6603994346311857, lost 0, 139980 and 0 seconds, 0 silent, 5 notes	f75e7c58c45e9ce4
+a host, 4, "in", fan-out by hosts	incomplete, share 0.6603994346311857, lost 0, 139980 and 0 seconds, 0 silent, 5 notes	028bab2d55996f75
+a host, 4, "in", fan-out by bytes	incomplete, share 0.6603994346311857, lost 0, 139980 and 0 seconds, 0 silent, 5 notes	028bab2d55996f75
+a host, 5, "", new	incomplete, share 0.4583300504777016, lost 0, 118800 and 118800 seconds, 0 silent, 4 notes	5b41c111eb45ae43
+a host, 5, "", fan-out by hosts	incomplete, share 0.4583300504777016, lost 0, 118800 and 118800 seconds, 0 silent, 3 notes	d05e7316630bcd40
+a host, 5, "", fan-out by bytes	incomplete, share 0.4583300504777016, lost 0, 118800 and 118800 seconds, 0 silent, 3 notes	1668b40f8bebaccc
+West, 0, "in", new	incomplete, share 0.5, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	4ecd74cacd6a98b3
+West, 0, "in", fan-out by hosts	incomplete, share 0.5, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	6fb8f4f861aa41c5
+West, 0, "in", fan-out by bytes	incomplete, share 0.5, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	6fb8f4f861aa41c5
+West, 1, "", new	incomplete, share 0.7395833333333334, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	88593cf69750d84f
+West, 1, "", fan-out by hosts	incomplete, share 0.7395833333333334, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	e9aababa53f90c3a
+West, 1, "", fan-out by bytes	incomplete, share 0.7395833333333334, lost 0, 14400 and 14400 seconds, 1 silent, 2 notes	a47b0ce8943e5959
+West, 2, "out", new	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 2 notes	b2bb909d32aae73f
+West, 2, "out", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	aa5a2e5a2f702f3d
+West, 2, "out", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 0 and 3601 seconds, 0 silent, 1 notes	da6415f851837c85
+West, 3, "in", new	incomplete, share 0.5, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	666bd857352e6d8d
+West, 3, "in", fan-out by hosts	incomplete, share 0.5, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	3d68b8d300c88c79
+West, 3, "in", fan-out by bytes	incomplete, share 0.5, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	3d68b8d300c88c79
+West, 4, "", new	incomplete, share 0.5880300214044495, lost 6.265371043627032e-06, 140280 and 140400 seconds, 1 silent, 7 notes	2af529f46bc1ea8b
+West, 4, "", fan-out by hosts	incomplete, share 0.5880300214044495, lost 6.265371043627032e-06, 140280 and 140400 seconds, 1 silent, 6 notes	efb3d850abdd26fc
+West, 4, "", fan-out by bytes	incomplete, share 0.5880300214044495, lost 6.265371043627032e-06, 140280 and 140400 seconds, 1 silent, 6 notes	21495522f3a97c63
+West, 5, "out", new	incomplete, share 0.9999901516871019, lost 1.4685150375939849e-05, 0 and 118800 seconds, 0 silent, 2 notes	6d927ab340efe78a
+West, 5, "out", fan-out by hosts	incomplete, share 0.9999901516871019, lost 1.4685150375939849e-05, 0 and 118800 seconds, 0 silent, 1 notes	f71625a144576de6
+West, 5, "out", fan-out by bytes	incomplete, share 0.9999901516871019, lost 1.4685150375939849e-05, 0 and 118800 seconds, 0 silent, 1 notes	f225b711ef2258c5
+sent by DC1, 0, "", new	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	08592c8051a5252b
+sent by DC1, 0, "", fan-out by hosts	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	a182570d7aacec47
+sent by DC1, 0, "", fan-out by bytes	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	38a5a78c70ed634c
+sent by DC1, 1, "out", new	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 1 notes	d755f9ab2d71491f
+sent by DC1, 1, "out", fan-out by hosts	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	c280ffbb75b5eaaa
+sent by DC1, 1, "out", fan-out by bytes	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	c280ffbb75b5eaaa
+sent by DC1, 2, "in", new	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 1 notes	cca491842663fa73
+sent by DC1, 2, "in", fan-out by hosts	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 1 notes	b7db05375de2e1d3
+sent by DC1, 2, "in", fan-out by bytes	incomplete, share 0.883365731741183, lost 0, 3601 and 0 seconds, 0 silent, 1 notes	b7db05375de2e1d3
+sent by DC1, 3, "", new	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	8861734ba93e1b8a
+sent by DC1, 3, "", fan-out by hosts	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 0 notes	f17971bd006f4a49
+sent by DC1, 3, "", fan-out by bytes	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 0 notes	f17971bd006f4a49
+sent by DC1, 4, "out", new	incomplete, share 0.997008547008547, lost 0, 0 and 140400 seconds, 0 silent, 2 notes	1aa916019f6ea2b8
+sent by DC1, 4, "out", fan-out by hosts	incomplete, share 0.997008547008547, lost 0, 0 and 140400 seconds, 0 silent, 1 notes	e968e48ae78b359b
+sent by DC1, 4, "out", fan-out by bytes	incomplete, share 0.997008547008547, lost 0, 0 and 140400 seconds, 0 silent, 1 notes	e968e48ae78b359b
+sent by DC1, 5, "in", new	complete, share 1, lost 0, 118800 and 0 seconds, 0 silent, 0 notes	291ec3b0af834073
+sent by DC1, 5, "in", fan-out by hosts	complete, share 1, lost 0, 118800 and 0 seconds, 0 silent, 0 notes	781f3bde24dd5530
+sent by DC1, 5, "in", fan-out by bytes	complete, share 1, lost 0, 118800 and 0 seconds, 0 silent, 0 notes	d38c898fbcd01202
+a router, 0, "out", new	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	30efc67616e74a1d
+a router, 0, "out", fan-out by hosts	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	af58dba5f4493b27
+a router, 0, "out", fan-out by bytes	incomplete, share 0.7916666666666666, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	af58dba5f4493b27
+a router, 1, "in", new	incomplete, share 0.9895833333333334, lost 0, 14400 and 0 seconds, 1 silent, 2 notes	5b7839dae523eb1b
+a router, 1, "in", fan-out by hosts	incomplete, share 0.9895833333333334, lost 0, 14400 and 0 seconds, 1 silent, 2 notes	a9ffe9b07ebc3a8e
+a router, 1, "in", fan-out by bytes	incomplete, share 0.9895833333333334, lost 0, 14400 and 0 seconds, 1 silent, 2 notes	a9ffe9b07ebc3a8e
+a router, 2, "", new	incomplete, share 0.7852139837699403, lost 0, 3601 and 3601 seconds, 0 silent, 3 notes	3ec41467d37c1770
+a router, 2, "", fan-out by hosts	incomplete, share 0.7852139837699403, lost 0, 3601 and 3601 seconds, 0 silent, 2 notes	58650a359bd8c32c
+a router, 2, "", fan-out by bytes	incomplete, share 0.7852139837699403, lost 0, 3601 and 3601 seconds, 0 silent, 2 notes	58ca09095ccd2ed7
+a router, 3, "out", new	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 3 notes	f56b9add6fc384c4
+a router, 3, "out", fan-out by hosts	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	ea3b504a8a213964
+a router, 3, "out", fan-out by bytes	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	ea3b504a8a213964
+a router, 4, "in", new	incomplete, share 0.9957621082727216, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 6 notes	edd215975fd95383
+a router, 4, "in", fan-out by hosts	incomplete, share 0.9957621082727216, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 6 notes	00b028b26f1c2843
+a router, 4, "in", fan-out by bytes	incomplete, share 0.9957621082727216, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 6 notes	00b028b26f1c2843
+a router, 5, "", new	incomplete, share 0.8054598391570327, lost 5.900679758308157e-06, 118800 and 118800 seconds, 0 silent, 4 notes	ff23353ff66266cc
+a router, 5, "", fan-out by hosts	incomplete, share 0.8054598391570327, lost 5.900679758308157e-06, 118800 and 118800 seconds, 0 silent, 3 notes	645c599d3c549d56
+a router, 5, "", fan-out by bytes	incomplete, share 0.8054598391570327, lost 5.900679758308157e-06, 118800 and 118800 seconds, 0 silent, 3 notes	10d62d332678da3b

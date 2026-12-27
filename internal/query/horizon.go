@@ -17,7 +17,8 @@ type kept struct {
 	newest int64
 }
 
-// keptFor is how long the answer of the database is used again.
+// keptFor is how long nobody asks again after a fault. The answer itself holds for the questions of one look at the tables (nextLook): a month
+// that is removed a moment later counts for the next question.
 const keptFor = 2 * time.Second
 
 const newestTime = 5 * time.Second
@@ -33,7 +34,8 @@ func (q *Querier) horizon(whole context.Context) (*kept, error) {
 	case <-ctx.Done():
 		return nil, cmp.Or(whole.Err(), error(away))
 	}
-	if q.kept == nil && q.fault == nil || time.Since(q.read) >= keptFor {
+	came, _ := ctx.Value(momentKey{}).(*reading)
+	if fresh := time.Since(q.read) < keptFor; q.fault != nil && !fresh || q.fault == nil && (q.kept == nil || came != q.sight || came == nil && !fresh) {
 		k, err := q.extent(ctx)
 		switch {
 		case err != nil && whole.Err() != nil:
@@ -41,7 +43,7 @@ func (q *Querier) horizon(whole context.Context) (*kept, error) {
 		case err != nil && ctx.Err() != nil:
 			err = away
 		}
-		q.kept, q.fault, q.read = k, err, time.Now()
+		q.kept, q.fault, q.read, q.sight = k, err, time.Now(), came
 	}
 	return q.kept, q.fault
 }

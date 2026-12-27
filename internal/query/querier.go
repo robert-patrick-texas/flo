@@ -59,6 +59,7 @@ type Querier struct {
 	kept  *kept
 	fault error     // why nobody knows it
 	read  time.Time // when flo asked
+	sight *reading  // the look at the tables that kept belongs to
 }
 
 var _ model.Querier = (*Querier)(nil)

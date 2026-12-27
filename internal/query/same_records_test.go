@@ -212,7 +212,7 @@ func TestManyServersOfASite(t *testing.T) {
 	}
 	in := Serving{Focus: model.Focus{Time: model.TimeRange{From: at(9, 0), To: at(15, 0)}}, ClientSite: s01, By: []ServedBy{ByServer}, Limit: 3}
 	var pages []string
-	for memory := int64(4 << 30); ; memory /= 2 {
+	for memory := int64(256 << 20); ; memory = memory * 7 / 8 { // in small steps: it stops where two reads still have room
 		q := querier(p, s, func(o *Options) {
 			limits := o.Limits()
 			limits.Memory = memory

@@ -19,7 +19,7 @@ type Reach struct {
 
 // Reach reads it. It costs next to nothing, so it needs no place in the line.
 func (q *Querier) Reach(ctx context.Context) (*Reach, error) {
-	k, err := q.horizon(ctx)
+	k, err := q.horizon(q.arrived(ctx))
 	if err != nil {
 		return nil, problemOf(ctx, err)
 	}
