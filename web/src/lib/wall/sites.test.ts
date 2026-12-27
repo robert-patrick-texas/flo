@@ -79,6 +79,22 @@ describe('the cell of a site', () => {
 		});
 		expect(cellsOf([site(101, { routers: 0 })], undefined, [])[0]?.says).toBe('Not counted');
 	});
+	it('says that a site has no circuit only when flo knows the circuits of every site', () => {
+		const cell = (uses: Schema['CircuitUse'][] | undefined, whole = true) =>
+			cellsOf([site(101)], undefined, uses, whole)[0];
+		const other = use(102, way(1), way(1));
+		expect(cell([other])).toMatchObject({ share: null, state: 'fine', says: 'No circuit' });
+		// The selection of the wall left circuits out, one circuit ends nowhere yet, or no circuit is known.
+		const none = { state: 'unknown', says: 'no data' };
+		expect(cell([other], false)).toMatchObject(none);
+		expect(cell([other, use(0, way(1), way(1))])).toMatchObject(none);
+		expect(cell(undefined)).toMatchObject({ state: 'unknown', says: '' });
+		const silent = answer({}, [{ id: 101 }]);
+		expect(cellsOf([site(101)], silent, [other])[0]?.state).toBe('silent');
+		expect(cellsOf([site(101, { routers: 2 })], silent, [other])[0]?.state).toBe('gaps');
+		const two = cellsOf([site(101), site(102)], undefined, [other]);
+		expect(headlineOf(two)).toBe('All 2 sites are well');
+	});
 	it('stands in the order in which people count', () => {
 		const codes = ['S100', 'S10', 'DC1', 'S2'].map((code, i) => site(101 + i, { code }));
 		expect(cellsOf(codes, undefined, []).map((c) => c.code)).toEqual(['DC1', 'S2', 'S10', 'S100']);

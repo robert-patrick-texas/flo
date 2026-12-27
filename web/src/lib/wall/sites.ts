@@ -18,7 +18,7 @@ export interface Cell {
 	share: number | null;
 	state: State;
 	trend: Values;
-	/** "62%", "Silent", "no data". Nothing while the circuits are not known: the line below all cells says that. */
+	/** "62%", "Silent", "No circuit", "no data". Nothing while the circuits are not known: the line below all cells says that. */
 	says: string;
 }
 
@@ -68,26 +68,31 @@ function known(trend: Values, s: WallSite, silences: readonly Silence[], info: A
 const byCode = (a: WallSite, b: WallSite): number =>
 	a.code.localeCompare(b.code, 'en', { numeric: true });
 
-/** `uses` undefined: the circuits are not known. */
+/** `uses` undefined: the circuits are not known. `whole`: they are those of every site, so one without any has none. */
 export function cellsOf(
 	sites: readonly WallSite[],
 	traffic: Answer | undefined,
-	uses: readonly Use[] | undefined
+	uses: readonly Use[] | undefined,
+	whole = true
 ): Cell[] {
 	const rows = new Map(traffic?.rows.map((r) => [r.key[0]?.id ?? '', r]));
 	const silences = Map.groupBy(traffic?.info.coverage.silent ?? [], (x) => x.site.id);
 	const bySite = Map.groupBy(uses ?? [], (u) => u.site.id);
+	/** A circuit that ends nowhere yet can be that of any site. */
+	const placed = whole && uses !== undefined && !bySite.has('0') && !bySite.has('');
 	return sites.toSorted(byCode).map((s) => {
 		const id = String(s.id);
 		const past = silences.get(id) ?? [];
 		const now = past.filter((x) => !x.to);
+		const bare = placed && !bySite.has(id);
 		const { share, lacks } = busiest(bySite.get(id) ?? []);
 		const about = { id, code: s.code, name: s.name, share };
 		const trend = traffic ? known(rows.get(id)?.trend ?? [], s, past, traffic.info) : [];
 		if (all(s, now)) return { ...about, trend, state: 'silent', says: 'Silent' };
-		const full = share === null ? 'unknown' : load(share);
-		const state = full === 'fine' ? (lacks ?? (now.length > 0 ? 'gaps' : 'fine')) : full;
-		const none = s.routers === 0 ? 'Not counted' : uses ? 'no data' : '';
+		const full = bare ? 'fine' : share === null ? 'unknown' : load(share);
+		const gaps = now.length > 0 ? 'gaps' : 'fine';
+		const state = full === 'fine' ? ((bare ? null : lacks) ?? gaps) : full;
+		const none = s.routers === 0 ? 'Not counted' : bare ? 'No circuit' : uses ? 'no data' : '';
 		return { ...about, trend, state, says: share === null ? none : percent(share) };
 	});
 }
