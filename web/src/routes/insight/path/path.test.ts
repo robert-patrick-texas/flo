@@ -17,7 +17,13 @@ const way = (...routers: string[]): Path['out'] => ({
 	}))
 });
 const path = (out: Path['out'], back: Path['in'], differ: boolean | null): Path =>
-	({ out, in: back, differ, changes: [] }) as unknown as Path;
+	({
+		out,
+		in: back,
+		differ,
+		changes: [],
+		info: { coverage: { status: 'complete' } }
+	}) as unknown as Path;
 
 describe('a path', () => {
 	it.each<[string, Path, string]>([
@@ -33,6 +39,11 @@ describe('a path', () => {
 		['nothing', path(way(), way(), null), 'no router saw this traffic']
 	])('says %s', (_, p, want) => {
 		expect(headline(p)).toBe(want);
+	});
+
+	it('says nothing of a period without data', () => {
+		const blank = { ...path(way(), way(), null), info: { coverage: { status: 'none' } } };
+		expect(headline(blank as Path)).toBe('nothing is known of this period');
 	});
 
 	it('puts hops that stand beside each other in one place', () => {

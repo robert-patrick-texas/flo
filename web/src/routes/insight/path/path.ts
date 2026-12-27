@@ -20,6 +20,7 @@ export function places(w: Schema['PathWay']): Hop[][] {
 
 /** The answer in one line. "Not known" is never "the same". */
 export function headline(p: Path): string {
+	if (p.info.coverage.status === 'none') return 'nothing is known of this period';
 	if (p.out.hops.length + p.in.hops.length === 0) return 'no router saw this traffic';
 	if (p.in.hops.length === 0) return 'no router saw the way back';
 	if (p.out.hops.length === 0) return 'only the way back was seen';
