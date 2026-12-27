@@ -1,0 +1,80 @@
+<script lang="ts">
+	/** Changes one interface: its role, its own addresses, and the class of what arrives. */
+	import { untrack } from 'svelte';
+	import { api, type Schema } from '../api/client.ts';
+	import Field from '../forms/Field.svelte';
+	import { day } from '../time.ts';
+	import Editor from './Editor.svelte';
+	import { listOf, roleChoices } from './words.ts';
+
+	let { interface: old, onclose }: { interface: Schema['Interface']; onclose: () => void } =
+		$props();
+	const first = untrack(() => old);
+	let role = $state<string>(first.role);
+	let description = $state(first.description);
+	let extranet = $state(first.class === '' ? 'none' : first.class);
+	let addresses = $state((first.addresses ?? []).join('\n'));
+	/** Only what differs is sent. An empty field changes nothing (contract/openapi/routers.yaml). */
+	const body = $derived<Schema['InterfaceInput']>({
+		...(role === first.role ? {} : { role: role as Schema['InterfaceRole'] }),
+		...(description === first.description ? {} : { description: description.trim() }),
+		...(extranet === (first.class || 'none') ? {} : { class: extranet }),
+		...(addresses === (first.addresses ?? []).join('\n') ? {} : { addresses: listOf(addresses) })
+	});
+</script>
+
+<Editor
+	title="Change {old.router.name} {old.name}"
+	said="{old.router.name} {old.name} is saved."
+	{onclose}
+	stop={Object.keys(body).length === 0}
+	send={(dry_run) =>
+		api.PUT('/interfaces/{id}', {
+			params: { path: { id: first.id }, query: { revision: first.revision, dry_run } },
+			body
+		})}
+>
+	{#snippet children(wrong)}
+		<Field
+			label="On the far side is"
+			bind:value={role}
+			options={roleChoices}
+			error={wrong.of('role')}
+			help={first.suggested_why}
+		/>
+		{#if first.source === 'csv'}<Field
+				label="Description"
+				maxlength={500}
+				bind:value={description}
+				error={wrong.of('description')}
+			/>{/if}
+		<Field
+			label="Its own addresses"
+			rows={3}
+			bind:value={addresses}
+			error={wrong.of('addresses')}
+			help="One on each line, also link-local and shared ones (HSRP, VRRP). A site with two routers needs them, or traffic between the two counts twice."
+		/>
+		<Field
+			label="What arrives belongs to"
+			bind:value={extranet}
+			options={[
+				{ value: 'none', name: 'No class of its own' },
+				{ value: 'extranet', name: 'A partner (extranet)' }
+			]}
+			error={wrong.of('class')}
+		/>
+		{#if first.indexes.length > 1}<p>
+				Its index was
+				{first.indexes.map((i) => `${i.index} from ${day(Date.parse(i.from))}`).join(', ')}.
+			</p>{/if}
+	{/snippet}
+</Editor>
+
+<style>
+	p {
+		margin: 0;
+		color: var(--ink-secondary);
+		font-size: 13px;
+	}
+</style>
