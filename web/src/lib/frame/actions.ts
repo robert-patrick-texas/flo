@@ -20,5 +20,7 @@ export const ACTIONS: PanelAction[] = [];
 
 /** A chart that another route than /query answers. Its panel has no question for the entries above. */
 export type OtherChart = Pick<Schema['PinInput'], 'title' | 'visual' | 'source' | 'ask'>;
-/** What flo can do with such a chart. The part of flo that does it puts itself here, and PinButton.svelte calls it. */
+/** What to pin of such a panel: the route, and what it was asked, read at the click. */
+export type PanelPin = Pick<OtherChart, 'source'> & { ask: () => OtherChart['ask'] };
+/** What flo can do with such a chart. The part of flo that does it puts itself here, and the menu of the panel calls it. */
 export const OTHER: { pin?: (chart: OtherChart) => Promise<void> } = {};

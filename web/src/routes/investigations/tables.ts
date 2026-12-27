@@ -29,7 +29,9 @@ function cell(name: string, v: unknown): string | undefined {
 			? words(v, 'bytes')
 			: v.toLocaleString('en-US', { maximumFractionDigits: 3 });
 	if (!isFields(v)) return undefined;
-	const text = [v['name'], v['host'], v['address']].find((t) => typeof t === 'string' && t !== '');
+	const text = [v['name'], v['host'], v['address'], v['prefix']].find(
+		(t) => typeof t === 'string' && t !== ''
+	);
 	if (typeof text !== 'string') return undefined;
 	const port = v['port'];
 	return typeof port === 'number' && port > 0 ? `${text}, port ${port}` : text;
@@ -91,7 +93,7 @@ function bothSides(answer: Fields): Numbers | undefined {
 
 /** Lists of numbers that begin at one time: a row for each step. */
 function overTime(p: Pin, answer: Fields): Numbers | undefined {
-	const { start, step } = answer;
+	const { start, starts, step } = answer;
 	const lines = Object.entries(answer).filter(
 		(e): e is [string, (number | null)[]] =>
 			Array.isArray(e[1]) &&
@@ -101,10 +103,13 @@ function overTime(p: Pin, answer: Fields): Numbers | undefined {
 	if (typeof start !== 'string' || typeof step !== 'number' || lines.length === 0) return undefined;
 	const measure = (p.ask['measure'] as Measure | undefined) ?? 'bits_per_second';
 	const most = Math.max(...lines.map(([, values]) => values.length));
+	/** When the clocks change, the steps are not all as long, and the answer has the times. */
+	const time = (i: number): number =>
+		Array.isArray(starts) ? Date.parse(starts[i] as string) : Date.parse(start) + i * step * 1000;
 	return {
 		columns: [{ name: 'Time', time: true }, ...lines.map(([n]) => ({ name: headOf(n), measure }))],
 		rows: Array.from({ length: most }, (_, i) => ({
-			cells: [Date.parse(start) + i * step * 1000, ...lines.map(([, values]) => values[i] ?? null)]
+			cells: [time(i), ...lines.map(([, values]) => values[i] ?? null)]
 		}))
 	};
 }

@@ -58,3 +58,23 @@ export function ofPath(p: Path): Numbers {
 		)
 	};
 }
+
+export const ofChanges = (p: Path): Numbers => ({
+	columns: [{ name: 'When', time: true }, { name: 'Way' }, { name: 'Before' }, { name: 'After' }],
+	rows: p.changes.map((c) => ({
+		cells: [Date.parse(c.at), c.direction === 'in' ? 'In' : 'Out', names(c.from), names(c.to)]
+	}))
+});
+
+export const ofDifferences = (d: Schema['PathDifferences']): Numbers => ({
+	columns: [
+		{ name: 'Between' },
+		{ name: 'And' },
+		{ name: 'Out' },
+		{ name: 'In' },
+		{ name: 'Traffic', measure: 'bytes' }
+	],
+	rows: d.items.map((x) => ({
+		cells: [x.near.name, x.far.name, names(x.out), names(x.in), x.bytes]
+	}))
+});

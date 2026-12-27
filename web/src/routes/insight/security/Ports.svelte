@@ -4,23 +4,24 @@
 	import type { Asked } from '#lib/ask/ask.ts';
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
+	import type { PanelPin } from '#lib/frame/actions.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
+	import { portNumbers, serviceOf } from './numbers.ts';
 
-	let { ask }: { ask: Asked<Schema['RarePorts']> } = $props();
+	let { ask, pin }: { ask: Asked<Schema['RarePorts']>; pin: PanelPin } = $props();
 	type Row = Schema['RarePort'];
-	const service = (r: Row): string => `${r.protocol_name.toLowerCase()}/${r.port}`;
 	/** The conversations of one port, with the selection of now. */
 	const talks = (r: Row): string => {
 		const now = focus.ask('service');
 		return focus.hrefOf('/explore/conversations', {
 			...now,
-			selection: [...(now.selection ?? []), { field: 'service', values: [service(r)] }]
+			selection: [...(now.selection ?? []), { field: 'service', values: [serviceOf(r)] }]
 		});
 	};
 	const cols: Col<Row>[] = [
-		{ id: 'port', name: 'Port', text: service, href: talks, sort: (r) => r.port },
+		{ id: 'port', name: 'Port', text: serviceOf, href: talks, sort: (r) => r.port },
 		{ id: 'hosts', name: 'Hosts', text: (r) => count(r.hosts), sort: (r) => r.hosts, right: true },
 		{
 			id: 'client',
@@ -47,6 +48,8 @@
 	note="In use by 5 hosts or fewer"
 	span={7}
 	{ask}
+	{pin}
+	table={(a) => portNumbers(a.items)}
 	height={320}
 	empty={(a) => a.items.length === 0 && a.info.coverage.status === 'complete'}
 >
@@ -55,7 +58,7 @@
 			caption="Rare ports"
 			{cols}
 			rows={a.items}
-			key={(r) => service(r)}
+			key={serviceOf}
 			height={380}
 			nothing="No rare port is known in the part of the period that has data."
 		/>

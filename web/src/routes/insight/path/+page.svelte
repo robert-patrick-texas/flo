@@ -13,7 +13,7 @@
 	import { length, MINUTE, period, when } from '#lib/time.ts';
 	import EndPicker from './EndPicker.svelte';
 	import { endsOf, fit, wire } from './ends.ts';
-	import { headline, names, ofPath } from './path.ts';
+	import { headline, names, ofChanges, ofDifferences, ofPath } from './path.ts';
 	import Way from './Way.svelte';
 
 	type Difference = Schema['PathDifference'];
@@ -151,6 +151,7 @@
 				title="The way each direction took"
 				note="What each router saw. Never add them up"
 				ask={path}
+				pin={{ source: 'getPath', ask: () => ({ ...body }) }}
 				table={ofPath}
 				height={320}
 				empty={(p) => p.out.hops.length + p.in.hops.length === 0}
@@ -167,6 +168,7 @@
 				title="When a route changed"
 				note={now ? count(now.changes.length) : undefined}
 				ask={path}
+				table={ofChanges}
 			>
 				{#snippet children(p)}
 					<DataTable
@@ -186,6 +188,8 @@
 				title="Where the two directions differ"
 				note="Choose one to see its path"
 				ask={differences}
+				pin={{ source: 'listPathDifferences', ask: () => ({ ...wide }) }}
+				table={ofDifferences}
 				height={320}
 			>
 				{#snippet children(d)}

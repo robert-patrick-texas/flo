@@ -163,3 +163,11 @@ test('both sides of the firewall stand below each other, and never add up', () =
 		['Outside', 'Example cloud', 9]
 	]);
 });
+
+test('a pinned series has the times of the answer when the clocks change', () => {
+	const starts = ['2026-10-31T04:00:00Z', '2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z'];
+	const answer = { start: starts[0], starts, step: 86_400, flow_in: [1, 2, 3] };
+	expect(tableOf(pin('getInterfacePage', answer)).rows.map((r) => r.cells[0])).toEqual(
+		starts.map((t) => Date.parse(t))
+	);
+});

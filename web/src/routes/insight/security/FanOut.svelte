@@ -4,17 +4,21 @@
 	import type { Asked } from '#lib/ask/ask.ts';
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, percent, words } from '#lib/format.ts';
+	import type { PanelPin } from '#lib/frame/actions.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { when } from '#lib/time.ts';
 	import Scatter from './Scatter.svelte';
-	import { fanNumbers, times, type Fan } from './security.ts';
+	import { fanNumbers, sentNumbers } from './numbers.ts';
+	import { times, type Fan } from './security.ts';
 
 	interface Props {
 		hosts: Asked<Schema['FanOuts']>;
 		bytes: Asked<Schema['FanOuts']>;
+		/** What the two lists were asked. */
+		body: Schema['Focus'];
 	}
-	let { hosts, bytes }: Props = $props();
+	let { hosts, bytes, body }: Props = $props();
 	const known = (v: number | null, say: (v: number) => string): string =>
 		v === null ? 'not known' : say(v);
 	const name: Col<Fan> = {
@@ -83,6 +87,7 @@
 		},
 		hour
 	];
+	const pin = $derived<PanelPin>({ source: 'listFanOut', ask: () => ({ ...body }) });
 	const none = (a: Schema['FanOuts']): boolean => a.items.length === 0;
 </script>
 
@@ -93,6 +98,7 @@
 	note="Different hosts in the busiest hour"
 	span={7}
 	ask={hosts}
+	{pin}
 	height={380}
 	empty={none}
 	table={(a) => fanNumbers(a.items)}
@@ -104,8 +110,10 @@
 	note="A low share of answers is the sign of a scan"
 	span={5}
 	ask={hosts}
+	{pin}
 	height={380}
 	empty={none}
+	table={(a) => fanNumbers(a.items)}
 >
 	{#snippet children(a)}
 		<DataTable
@@ -123,8 +131,10 @@
 	note="Their most unusual hour, against the same hour of the 7 days before"
 	span={12}
 	ask={bytes}
+	pin={{ ...pin, ask: () => ({ ...body, order: 'bytes' }) }}
 	height={300}
 	empty={none}
+	table={(a) => sentNumbers(a.items)}
 >
 	{#snippet children(a)}
 		<DataTable

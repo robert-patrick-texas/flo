@@ -13,6 +13,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Numbers } from '../table/numbers.ts';
 	import NumbersTable from '../table/NumbersTable.svelte';
+	import type { PanelPin } from './actions.ts';
 	import Icon from './Icon.svelte';
 	import PanelMenu from './PanelMenu.svelte';
 	import { recordsOf } from './periods.ts';
@@ -28,10 +29,14 @@
 		ask: Asked<T>;
 		children: Snippet<[T]>;
 		tools?: Snippet;
-		/** The numbers behind the chart. Every chart has them. A list or a form has none, and no button for them. */
+		/** The numbers behind the chart or the list. A form has none, and no button for them. */
 		table?: (data: T) => Numbers;
 		/** What the chart asked: for "all rows", and for the entries of other parts of flo. */
 		question?: Schema['Query'];
+		/** Where another route than /query answers: what to pin. */
+		pin?: PanelPin | undefined;
+		/** Of the answer, where the data of the panel is something else. */
+		info?: Schema['Info'] | undefined;
 		/** Whether nothing matched. */
 		empty?: (data: T) => boolean;
 		/** Keeps the size while there is nothing to draw. */
@@ -52,6 +57,8 @@
 		tools,
 		table,
 		question,
+		pin,
+		info,
 		empty,
 		height,
 		steps,
@@ -79,7 +86,7 @@
 	bind:this={body}
 >
 	<header>
-		<h2>{title}</h2>
+		<h2 class={{ long: /\S{25}/.test(title) }}>{title}</h2>
 		{#if note}<span class="note">{note}</span>{/if}
 		<div class="tools" data-not-in-picture>
 			{@render tools?.()}
@@ -105,10 +112,11 @@
 			<PanelMenu
 				{title}
 				{question}
+				{pin}
 				asked={question && (facts?.asked ?? question)}
 				{full}
 				node={body}
-				info={facts?.info}
+				info={info ?? facts?.info}
 				numbers={table && (() => (ask.data === undefined ? null : table(ask.data)))}
 			/>
 		</div>
@@ -149,6 +157,11 @@
 		margin: 0;
 		font: 600 15px/20px var(--font-body);
 		letter-spacing: 0;
+	}
+	/* A name of a file has no place to break. Other titles keep their words whole. */
+	.long {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.note {
 		color: var(--ink-muted);

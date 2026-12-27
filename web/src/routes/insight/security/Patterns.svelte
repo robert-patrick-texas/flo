@@ -28,9 +28,9 @@
 
 <Notes infos={[hosts, bytes, fresh, ports].map((a) => a.data?.info)} />
 <div class="grid">
-	<FanOut {hosts} {bytes} />
-	<NewContacts ask={fresh} />
-	<Ports ask={ports} />
+	<FanOut {hosts} {bytes} {body} />
+	<NewContacts ask={fresh} pin={{ source: 'listNewDestinations', ask: () => ({ ...body }) }} />
+	<Ports ask={ports} pin={{ source: 'listRarePorts', ask: () => ({ ...body }) }} />
 	<div class="hours">
 		<CrossPanel
 			title="By hour and weekday"
