@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -83,7 +86,7 @@ func TestTheWorkerAtWork(t *testing.T) {
 	wants(t, db, "done", "SELECT state FROM job WHERE kind = 'clean'")
 
 	store := settings.New(db, settings.Options{Directory: folder}) // as flo-api has it
-	api := imports.New(imports.Options{DB: db, Store: store, Folder: folder, Stop: func() int { return 5 }})
+	api := imports.New(imports.Options{DB: db, Store: store, Folder: folder, Stop: func() int { return 5 }, Files: connect.Files})
 	bring := func(kind, content string) {
 		t.Helper()
 		i, err := api.Create(t.Context(), audit.System, apitypes.ImportInput{Kind: apitypes.ImportInputKind(kind), Name: kind + ".csv", Content: content})
@@ -103,12 +106,36 @@ func TestTheWorkerAtWork(t *testing.T) {
 	if len(s.Interfaces) != 1 || s.Interfaces[0].Role != model.RoleHosts {
 		t.Errorf("%+v", s.Interfaces)
 	}
+	theFirewall(t, api, db)
 	stop()
 	select {
 	case err := <-ended:
 		must(t, err)
 	case <-time.After(20 * time.Second):
 		t.Fatal("flo-worker does not stop")
+	}
+}
+
+// theFirewall takes the file that flo firewall extract writes on the computer of the firewall's people. Whoever approves the plan sees
+// what flo left out, and why.
+func theFirewall(t *testing.T, api *imports.Imports, db *pgxpool.Pool) {
+	t.Helper()
+	config, err := os.Open("../../internal/connect/testdata/firewall.xml")
+	must(t, err)
+	defer config.Close()
+	x, err := connect.ExtractPaloAlto(config, time.Now())
+	must(t, err)
+	content, err := json.Marshal(x)
+	must(t, err)
+	_, notes, err := x.Suggest(t.Context())
+	must(t, err)
+	i, err := api.Create(t.Context(), audit.System, apitypes.ImportInput{Kind: "palo-alto", Name: "firewall.json", Content: string(content)})
+	must(t, err)
+	wants(t, db, "planned", "SELECT state FROM import WHERE id = $1", i.Id)
+	i, err = api.Get(t.Context(), audit.System, i.Id)
+	must(t, err)
+	if len(notes) == 0 || i.Plan.Added == 0 || !slices.Contains(i.Plan.Effect.Warnings, notes[0]) {
+		t.Errorf("the plan adds %d, and warns of %q. The file has the notes %q", i.Plan.Added, i.Plan.Effect.Warnings, notes)
 	}
 }
 

@@ -46,7 +46,9 @@ refused "of ClickHouse only the native port is open" grep -E ':(1FBB|238C|238D|2
 check "and only on this server" is "$(ports | grep ':2328$')" 0100007F:2328
 
 section "flows"
-flows_begin 2 2000
+flows_files 2 2000
+check "a network goes in from its files" import_network
+flows_send
 await 20 bash -c 'systemctl is-active -q flows'
 sleep 1; check "they arrive" systemctl is-active flows
 note "a restart of flod while flows arrive"

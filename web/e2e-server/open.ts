@@ -68,7 +68,7 @@ export async function signIn(page: Page, to = '/', name = pilot.name): Promise<v
 	await page.getByLabel('Name', { exact: true }).fill(name);
 	await page.getByLabel('Password', { exact: true }).fill(pilot.password);
 	await page.getByRole('button', { name: 'Sign in' }).click();
-	await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+	await expect(page).not.toHaveURL(/\/login/);
 }
 
 const settled = (page: Page): Promise<void> =>

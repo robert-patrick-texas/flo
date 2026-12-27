@@ -16,7 +16,9 @@ check "doctor is content with it" bash -c "! grep -E '^ *fault' /root/doctor | g
 check "the timers run at 02:00 and 03:00 in the zone of flo" bash -c 'systemctl cat apt-daily-upgrade.timer | grep -q "03:00 America/New_York" && systemctl cat apt-daily.timer | grep -q "02:00 America/New_York"'
 
 section "a night, while flows arrive"
-flows_begin 2 2000
+flows_files 2 2000
+check "a network goes in from its files" import_network
+flows_send
 sleep 10
 flod=$(systemctl show -p MainPID --value flod)
 nightly

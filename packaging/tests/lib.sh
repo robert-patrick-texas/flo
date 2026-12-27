@@ -31,8 +31,8 @@ PASSWORD='correct horse battery staple 7'
 install_flo() { cp "${1:-/dist/flo.deb}" /root/flo_package_amd64.deb && guide install install; }
 setup_flo() { printf 'y\njsmith\nJo Smith\n%s\n' "$PASSWORD" | guide install setup; }
 
-# A made-up network that sends for some minutes from now on. flows_truth and flows_stored then give the same three numbers.
-flows_begin() { # flows_begin MINUTES RATE
+# A made-up network, in /root/flows. flows_send lets it send from now on. flows_truth and flows_stored then give the same three numbers.
+flows_files() { # flows_files MINUTES RATE
     cat >/root/flows.toml <<TOML
 about = "Flows for the tests of the package"
 seed = 7
@@ -49,6 +49,22 @@ records_per_second = $2
 ipv6 = 0.25
 TOML
     /opt/flo/bin/flogen files /root/flows.toml --now --loopback --out /root/flows >/dev/null
+}
+# Brings the network in as a person does: a file for each kind.
+import_network() {
+    local kind
+    for kind in sites organizations routers interfaces circuits ranges labels published-servers; do
+        flo import "$kind" "/root/flows/$kind.csv" --yes || return 1
+        # As if the routers were registered a day ago: a router has its interfaces since then, and not only from now on.
+        [ "$kind" != routers ] || pg "UPDATE router SET created_at = created_at - interval '1 day'"
+    done
+    await 90 settings_in_force
+}
+settings_in_force() { is "$(curl -sf --unix-socket /run/flo-collector/control.sock http://flod/status | python3 -Ic 'import json, sys; print(json.load(sys.stdin)["settings"])')" "$(pg 'SELECT max(version) FROM settings_version')"; }
+# For the tests of the settings themselves: the network is not in the settings database, and only flod knows it. flo-worker puts the
+# published file right within a minute, so these tests do that at once or go on with the copy that flod has.
+flows_begin() { # flows_begin MINUTES RATE
+    flows_files "$1" "$2"
     # These settings take the place of those that flo published: the routers of the made-up network are in them. The number
     # is higher, as if people had changed things since.
     sed -i '0,/"version": *[0-9]*/s//"version":50/' /root/flows/settings.json
@@ -56,6 +72,9 @@ TOML
     rm -f /var/lib/flo/collector/settings.json /var/lib/flo/collector/as-data.csv
     install -m 0640 -o flo-worker -g flo -t /var/lib/flo/published /root/flows/settings.json /root/flows/as-data.csv
     systemctl start flod
+    flows_send
+}
+flows_send() {
     systemd-run --quiet --unit flows -p Type=exec -p StandardOutput=file:/root/flows.log -p StandardError=file:/root/flows.log \
         /opt/flo/bin/flogen send /root/flows.toml --now --loopback --out /root/flows
 }

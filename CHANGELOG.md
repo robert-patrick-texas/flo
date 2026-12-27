@@ -1,0 +1,24 @@
+# Changelog
+
+What changed for the people who run and use flo. The newest version comes first.
+
+## Unreleased
+
+The first version: a collector, the command line and the web pages on one server.
+
+### New
+
+- **Collector.** `flod` takes NetFlow v9 and IPFIX from registered routers, over IPv4 and IPv6. It counts each flow once, by the role of the interface where it enters the network. Flows wait on disk while the database is away, and a restart loses none.
+- **Explore.** From the headline to one conversation, with the routers that saw it. Click anything in a chart to narrow it. Compare two periods, look up an address, and see how full a circuit is.
+- **Dashboards.** Built-in ones and templates. Make, copy, arrange, share, import and export your own, and go back to an earlier version. Every chart has "Add to dashboard".
+- **Alerts.** Rules for traffic, unusual traffic, circuits, routers, hosts with many contacts, and contact with watched or threat ranges. Messages go out by webhook and syslog. Both are off at first. Every chart has "Make an alert".
+- **Definitions.** Labels, traffic groups, applications, tags and organizations, each with its effect before you save it.
+- **Data quality and Admin.** What is missing in the totals and why, the health of the collector, routers and their interfaces, address data, users, tokens, jobs and the audit.
+- **Imports.** CSV files, the bundle of hirdir, interfaces and counters from vakr, networks from Infoblox, address lists of cloud providers, AS data, and what `flo firewall extract` takes from a Palo Alto configuration. Each one shows its plan first.
+- **SNMP.** flo can ask the routers for their interfaces each day and for their counters, over v2c and v3. It is off for a router until it has a credential.
+- **Command line and terminal.** `flo` answers the same questions as the pages, as a table, JSON, JSON Lines or CSV. `flo tui` shows the network in a terminal.
+- **Operation.** One package for Ubuntu 26.04, `flo setup`, `flo doctor`, `flo check health`, figures for Prometheus, `flo backup` and `flo restore`. `flo self-update` takes signed releases, and goes back by itself when the new one does not work.
+
+### Additional Notes
+
+- Infoblox, Palo Alto and SNMP are tested against made-up systems only, and no real router has sent flows yet.

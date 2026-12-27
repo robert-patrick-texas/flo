@@ -129,9 +129,10 @@ func (c *change) write(ctx context.Context, d *data, folder string) error {
 // finish puts into the plan what is known only at the end: the effect, the warnings, and why a person must say yes.
 func (c *change) finish(p *settings.Preview, d *data) {
 	c.plan.Effect = p.Effect
+	var all []string
 	warn := func(text string) {
-		if text != "" && len(c.plan.Effect.Warnings) < maxPlanWarnings {
-			c.plan.Effect.Warnings = append(c.plan.Effect.Warnings, text)
+		if text != "" {
+			all = append(all, text)
 		}
 	}
 	for _, text := range d.notes {
@@ -147,6 +148,7 @@ func (c *change) finish(p *settings.Preview, d *data) {
 	if p.After != nil {
 		warn(outsiders(d.entries, p.After))
 	}
+	c.plan.Effect.Warnings = fewer(append(c.plan.Effect.Warnings, all...))
 	why := c.approval
 	if len(c.first) > 0 {
 		why = append(why, fmt.Sprintf("flo pairs these with %s for the first time, and a person confirms that: %s.", c.from.name, names(c.first)))
@@ -158,6 +160,15 @@ func (c *change) finish(p *settings.Preview, d *data) {
 }
 
 const maxPlanWarnings = 100
+
+// fewer cuts a list of warnings to what a plan holds, and says so: whoever approves it must know that there is more.
+func fewer(list []string) []string {
+	if len(list) <= maxPlanWarnings {
+		return list
+	}
+	const kept = maxPlanWarnings - 1
+	return append(list[:kept:kept], fmt.Sprintf("%d more remarks have no room here.", len(list)-kept))
+}
 
 // keepConflicts makes the list of things on which this source and a higher one disagree. One that a person accepted stays so while
 // both say the same.
