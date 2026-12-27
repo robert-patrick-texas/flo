@@ -10,7 +10,8 @@ import {
 	rateOf,
 	rateText,
 	shareIn,
-	size
+	size,
+	touches
 } from './words.ts';
 
 beforeEach(() => setZone('America/New_York'));
@@ -26,6 +27,17 @@ test('a rate is what people write, and never a guess', () => {
 		expect(rateOf(bad), bad).toBeNull();
 	for (const rate of [64_000, 100e6, 1.544e6, 1e9, 10e9, 999])
 		expect(rateOf(rateText(rate))).toBe(rate);
+});
+
+test('traffic that is not known is not called none', () => {
+	expect(touches({ bytes_day: null, share_day: null })).toContain('not known');
+	expect(touches({ bytes_day: 0, share_day: 0 })).toBe('It touches no traffic of the past day.');
+	expect(touches({ bytes_day: 1.2e12, share_day: 0.034 })).toBe(
+		'It touches 1.20 TB of the past day, 3.4% of all counted traffic.'
+	);
+	expect(touches({ bytes_day: 1.2e12, share_day: null })).toBe(
+		'It touches 1.20 TB of the past day.'
+	);
 });
 
 test('name=value lines come back as they were, and a bad line has its number', () => {

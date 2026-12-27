@@ -1,9 +1,9 @@
 <script lang="ts">
 	/** What an import would change: the numbers, the mistakes with their lines, the edits it would replace, and each change. */
 	import type { Schema } from '../api/client.ts';
-	import Effect from '../define/Effect.svelte';
 	import { count, plural } from '../format.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
+	import EffectWords from './EffectWords.svelte';
 	import { changed } from './imports.ts';
 	import { numbered } from './lists.ts';
 	import Tiles from './Tiles.svelte';
@@ -68,7 +68,7 @@
 	</div>
 {:else}
 	<Tiles {tiles} />
-	<div class="effect"><Effect effect={{ ...plan.effect, needs_approval: '' }} /></div>
+	<div class="effect"><EffectWords effect={plan.effect} /></div>
 	{#if plan.questions.length > 0}
 		<h2>{plural(plan.questions.length, 'edit')} made in flo that the file would replace</h2>
 		<ul>

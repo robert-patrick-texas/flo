@@ -1,6 +1,6 @@
 /** The words of the pages Data quality and Admin for what the API gives as a fixed word, a time or an amount. */
 import type { Schema } from '../api/client.ts';
-import { count, percent, plural } from '../format.ts';
+import { count, percent, plural, words } from '../format.ts';
 import { fromInput, length } from '../time.ts';
 
 export type Tone = 'good' | 'attention' | 'error' | 'neutral';
@@ -156,6 +156,15 @@ export function rateText(rate: number): string {
 	const unit = (['t', 'g', 'm', 'k'] as const).find((u) => rate >= (PER[u] ?? 1));
 	if (!unit) return String(rate);
 	return `${rate / (PER[unit] ?? 1)}${unit.toUpperCase()}`;
+}
+
+/** How much traffic a change touches. What is not known is not 0. */
+export function touches(e: Pick<Schema['Effect'], 'bytes_day' | 'share_day'>): string {
+	if (e.bytes_day === null)
+		return 'How much traffic it touches is not known: the flow database does not answer.';
+	if (e.bytes_day === 0) return 'It touches no traffic of the past day.';
+	const share = e.share_day === null ? '' : `, ${percent(e.share_day)} of all counted traffic`;
+	return `It touches ${words(e.bytes_day, 'bytes')} of the past day${share}.`;
 }
 
 /** Records a second: "8,120 a second". */

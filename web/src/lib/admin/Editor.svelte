@@ -12,10 +12,10 @@
 	import { answer, type Schema } from '../api/client.ts';
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
-	import Effect from '../define/Effect.svelte';
 	import Dialog from '../forms/Dialog.svelte';
 	import { notices } from '../state/notices.svelte.ts';
 	import { Change } from './change.svelte.ts';
+	import EffectWords from './EffectWords.svelte';
 	import UsedBy from './UsedBy.svelte';
 
 	interface Props {
@@ -98,7 +98,7 @@
 	<form onsubmit={submit} oninput={touched} onchange={touched} onclickcapture={once}>
 		{@render children?.(wrong)}
 		<div class="would" role="status" tabindex="-1" bind:this={would}>
-			{#if effect}<Effect effect={{ ...effect, needs_approval: '' }} />{/if}
+			{#if effect}<EffectWords {effect} />{/if}
 		</div>
 		{#if effect?.needs_approval}<div class="yes">
 				<Check
