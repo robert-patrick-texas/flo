@@ -65,13 +65,13 @@ func TestSpoolDrainAndReplay(t *testing.T) {
 	if out, _, code := runMock(t, "", "spool", "drain", "--limit", "1m", "--socket", socket); code != ExitOK || !strings.Contains(out, "systemctl restart flod") {
 		t.Errorf("drain gave %q and %d", out, code)
 	}
-	if out, _, code := runMock(t, "", "spool", "replay", "--last", "2h", "--socket", socket); code != ExitOK || !strings.Contains(out, "All batches since 20") {
+	if out, _, code := runMock(t, "", "spool", "replay", "--last", "1d", "--socket", socket); code != ExitOK || !strings.Contains(out, "All batches since 20") {
 		t.Errorf("replay gave %q and %d", out, code)
 	}
 	if want := []string{"drain", "replay"}; !slices.Equal(flod.Calls(), want) {
 		t.Errorf("flod was asked %v, want %v", flod.Calls(), want)
 	}
-	for _, args := range [][]string{{"replay"}, {"drain", "--limit", "0s"}, {"drain", "--server", "https://flo.example.com"}} {
+	for _, args := range [][]string{{"replay"}, {"drain", "--limit", "0s"}, {"replay", "--last", "1x"}, {"drain", "--server", "https://flo.example.com"}} {
 		if _, errOut, code := runMock(t, "", append([]string{"spool"}, args...)...); code != ExitUsage {
 			t.Errorf("%v ended with %d: %s", args, code, errOut)
 		}

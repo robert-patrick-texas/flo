@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -111,6 +112,14 @@ func (a *App) API() (*client.Client, error) {
 
 func usage(format string, args ...any) error {
 	return ExitError{ExitUsage, fmt.Errorf(format, args...)}
+}
+
+// durationOf reads the value of an option that is a time, in the form of config.toml: 90s, 15m, 12h or 30d.
+func durationOf(d *time.Duration) func(string) error {
+	return func(s string) (err error) {
+		*d, err = config.ParseDuration(s)
+		return err
+	}
 }
 
 // New makes the whole command line.
