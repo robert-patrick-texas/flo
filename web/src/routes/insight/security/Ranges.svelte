@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** The list of watched and threat ranges, to add, change and disable. Only an admin deletes. Each look at it is in the audit. */
+	/** The list of watched and threat ranges, to add, change and disable. Only an admin deletes. Each look at it is in the audit, and an open page is one look. */
 	import Acts from '#lib/admin/Acts.svelte';
 	import Badge from '#lib/admin/Badge.svelte';
 	import Editor from '#lib/admin/Editor.svelte';

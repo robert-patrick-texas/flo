@@ -10,6 +10,7 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import { clock } from '#lib/time.ts';
 	import Contacts from './Contacts.svelte';
+	import Notes from './Notes.svelte';
 	import Patterns from './Patterns.svelte';
 	import Ranges from './Ranges.svelte';
 	import { headline, patterns } from './security.ts';
@@ -86,7 +87,17 @@
 		{/if}
 	</div>
 	<Partial info={now?.data?.info} />
-	{#if view === 'contacts'}<Contacts ask={contacts} />
+	{#if view === 'contacts'}
+		<Notes infos={[contacts.data?.info]} />
+		{#if contacts.data?.ranges === 0}
+			<p>
+				flo looks for no address yet. Add the first range under
+				<button class="quiet" onclick={() => focus.setOption('view', 'ranges')}>
+					Watched ranges
+				</button>.
+			</p>
+		{/if}
+		<Contacts ask={contacts} />
 	{:else if view === 'ranges'}<Ranges />
 	{:else}<Patterns {body} {hosts} />{/if}
 </main>

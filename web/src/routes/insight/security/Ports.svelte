@@ -2,11 +2,11 @@
 	/** Ports that somebody answers on, and that few hosts use. */
 	import type { Schema } from '#lib/api/client.ts';
 	import type { Asked } from '#lib/ask/ask.ts';
+	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import EndName from './EndName.svelte';
 
 	let { ask }: { ask: Asked<Schema['RarePorts']> } = $props();
 	type Row = Schema['RarePort'];
@@ -39,8 +39,8 @@
 	];
 </script>
 
-{#snippet client(r: Row)}<EndName end={r.client} />{/snippet}
-{#snippet server(r: Row)}<EndName end={{ ...r.server, port: 0 }} />{/snippet}
+{#snippet client(r: Row)}<EndCell end={r.client} />{/snippet}
+{#snippet server(r: Row)}<EndCell end={{ ...r.server, port: 0 }} />{/snippet}
 
 <Panel
 	title="Rare ports"

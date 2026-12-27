@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"net/netip"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/insight/security"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -19,30 +21,74 @@ func (s *Server) securityRoutes() handlers {
 	h, q := handlers{}, s.Questions
 	page := &security.Page{Questions: q, Settings: s.Settings, Now: s.Now}
 	weeks := &weeks{s: s, page: page}
-	crud(h, "WatchRange", "WatchRanges", s.Settings.Watched, kind[apitypes.WatchRange]{fill: func(c *call, items []*apitypes.WatchRange) error {
+	looks := &looks{s: s, last: map[look]time.Time{}}
+	fill := func(c *call, items []*apitypes.WatchRange) error {
 		weeks.fill(c.ctx(), items)
 		return s.searched(c.ctx(), items)
-	}})
-	h["listContacts"] = func(c *call) (any, error) {
-		in, err := read[apitypes.Focus](c)
-		if err != nil {
-			return nil, err
-		}
-		out, err := page.Contacts(c.ctx(), c.actor(), in)
-		if taken(err) {
-			s.searches.focus(c, in)
-		}
-		if err != nil {
-			s.countDisabled(c, in, err)
-			return nil, err
-		}
-		return out, nil
 	}
+	crud(h, "WatchRange", "WatchRanges", s.Settings.Watched, kind[apitypes.WatchRange]{fill: fill, list: func(c *call) (*listOf[apitypes.WatchRange], error) {
+		f := settings.Filter{Find: c.text("find"), State: c.text("state"), Cursor: c.text("cursor"), Limit: int(c.number("limit")), Logged: looks.logged(c)}
+		p, err := s.Settings.Watched.List(c.ctx(), c.actor(), f)
+		if err != nil {
+			return nil, err
+		}
+		looks.note(c)
+		return &listOf[apitypes.WatchRange]{p.Items, p.Next, p.Total}, fill(c, pointers(p.Items))
+	}})
 	same := func(in *apitypes.Focus) apitypes.Focus { return *in }
+	h["listContacts"] = func(c *call) (any, error) {
+		return asked(s, same, func(ctx context.Context, _ model.Viewer, in apitypes.Focus) (*apitypes.Contacts, error) {
+			return page.Contacts(ctx, c.actor(), in)
+		})(c)
+	}
 	h["listFanOut"] = asked(s, func(in *apitypes.FanOutQuery) apitypes.Focus { return focusOf(in.Selection, in.Search) }, q.FanOut)
 	h["listNewDestinations"] = asked(s, same, q.NewDestinations)
 	h["listRarePorts"] = asked(s, same, q.RarePorts)
 	return h
+}
+
+// looks remembers who saw the list of watched ranges. While a search runs, an open page reads the list again every few seconds: that is one
+// look, and one line in the audit, until the list can have changed.
+type looks struct {
+	s    *Server
+	mu   sync.Mutex
+	last map[look]time.Time
+}
+
+type look struct {
+	who, query string
+	address    netip.Addr
+	settings   uint32
+}
+
+const (
+	sameLook = 10 * time.Minute
+	maxLooks = 1000 // that are remembered
+)
+
+func (x *looks) of(c *call) look {
+	return look{c.who.Key, c.r.URL.RawQuery, c.actor().Address, x.s.Settings.Current().Version}
+}
+
+func (x *looks) logged(c *call) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	at, ok := x.last[x.of(c)]
+	return ok && x.s.Now().Sub(at) < sameLook
+}
+
+// note remembers a look that the audit has. One that was refused, or that failed, has no line there.
+func (x *looks) note(c *call) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	key, now := x.of(c), x.s.Now()
+	if at, ok := x.last[key]; ok && now.Sub(at) < sameLook {
+		return
+	}
+	if len(x.last) >= maxLooks {
+		clear(x.last) // a few lines come twice then
+	}
+	x.last[key] = now
 }
 
 // weeks holds what each watched range had to do with in the past days, for a while and for one version of the settings.

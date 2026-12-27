@@ -19,12 +19,13 @@ import (
 const (
 	mostFans  = 200  // hosts that the answer has
 	mostHeavy = 500  // hosts whose usual value is looked up, for the order by bytes
+	mostHours = 24   // hours of each of them: a host with a large job each night has its unusual hour beside it
 	usualDays = 7    // before the hour of a host
 	leastDays = 3    // of these that must be measured
 	soundHour = 0.95 // the coverage from which on an hour counts as measured
 )
 
-// fan is one host in its busiest hour.
+// fan is one host in one hour: its busiest one, or the most unusual one.
 type fan struct {
 	X              netip.Addr // the host
 	C              int64      // the hour, counted from the start of the period
@@ -36,12 +37,12 @@ type fan struct {
 	answered          *float64
 }
 
-// FanOut ranks hosts by how many others they contacted in their busiest hour, or by how much more they sent than usual.
+// FanOut ranks hosts by how many others they contacted in their busiest hour, or by how much more than usual they sent in one.
 func (q *Querier) FanOut(ctx context.Context, v model.Viewer, in apitypes.FanOutQuery) (*apitypes.FanOuts, error) {
 	out := &apitypes.FanOuts{Items: []apitypes.HostFanOut{}}
 	focus := apitypes.Focus{Selection: in.Selection, Search: in.Search, Time: in.Time}
 	var err error
-	out.Info, err = q.look(ctx, v, focus, sighting{back: (usualDays + 1) * 24 * time.Hour}, func(ctx context.Context, s *sight) error {
+	out.Info, err = q.look(ctx, v, focus, sighting{back: (usualDays + 1) * 24 * time.Hour, hours: true, dir: directionOf(string(in.Direction))}, func(ctx context.Context, s *sight) error {
 		heavy := in.Order == apitypes.FanOutQueryOrderBytes
 		fans, err := s.fans(ctx, heavy)
 		if err != nil || len(fans) == 0 {
@@ -52,8 +53,13 @@ func (q *Querier) FanOut(ctx context.Context, v model.Viewer, in apitypes.FanOut
 		}
 		if heavy {
 			slices.SortStableFunc(fans, func(a, b *fan) int { return cmp.Compare(b.more(), a.more()) })
+			seen := map[netip.Addr]bool{}
+			fans = slices.DeleteFunc(fans, func(f *fan) bool { defer func() { seen[f.X] = true }(); return seen[f.X] })
 		}
-		fans = fans[:min(len(fans), mostFans)]
+		if len(fans) > mostFans {
+			fans = fans[:mostFans]
+			s.note("There are more than " + itoa(mostFans) + " hosts. These are the first of them. Choose a shorter period, or select less.")
+		}
 		if err := s.answered(ctx, fans); err != nil {
 			return err
 		}
@@ -73,10 +79,10 @@ func (q *Querier) FanOut(ctx context.Context, v model.Viewer, in apitypes.FanOut
 	return out, nil
 }
 
-// more is what a host sent above its usual value. Without one, it comes after those that have one.
+// more is what a host sent above its usual value. Where that is not known it can be all of it: a new host is no host to hide.
 func (f *fan) more() float64 {
 	if f.usualBytes == nil {
-		return float64(f.Sent) - 1e18
+		return float64(f.Sent)
 	}
 	return float64(f.Sent) - *f.usualBytes
 }
@@ -99,15 +105,27 @@ func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr) string {
 	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + inner + ") WHERE mine GROUP BY x, c"
 }
 
-// fans finds the hosts, each in its busiest hour.
+// fans finds the hosts, each in its busiest hour. heavy: in its hours with the most bytes, of which its usual values say later which one
+// to show.
 func (s *sight) fans(ctx context.Context, heavy bool) ([]*fan, error) {
-	order, limit := "n", mostFans
+	order, limit, each := "n", mostFans+1, 1
 	if heavy {
-		order, limit = "sent", mostHeavy
+		order, limit, each = "sent", mostHeavy+1, mostHours
 	}
 	a := &args{}
-	sql := "SELECT * FROM (SELECT * FROM (" + s.hours(a, s.p.from, s.p.to, nil) + ") WHERE " + order + " > 0 ORDER BY " + order + " DESC, n DESC, sent DESC, c, x LIMIT 1 BY x) ORDER BY " + order + " DESC, n DESC, sent DESC, x LIMIT " + itoa(limit)
+	sql := "SELECT * EXCEPT (top, place) FROM (SELECT *, dense_rank() OVER (ORDER BY top DESC, x) AS place FROM (SELECT *, max(tuple(" + order + ", n, sent)) OVER (PARTITION BY x) AS top FROM (" + s.hours(a, s.p.from, s.p.to, nil) +
+		") WHERE " + order + " > 0 ORDER BY " + order + " DESC, n DESC, sent DESC, c, x LIMIT " + itoa(each) + " BY x)) WHERE place <= " + itoa(limit) + " ORDER BY place, " + order + " DESC, n DESC, sent DESC, c"
 	list, err := rowsBy[*fan](ctx, s.q, sql, a)
+	if heavy {
+		at := map[netip.Addr]bool{}
+		for i, f := range list {
+			if at[f.X] = true; len(at) > mostHeavy {
+				list = list[:i]
+				s.note("There are more than " + itoa(mostHeavy) + " hosts that sent something. flo compared those with the largest hours. Choose a shorter period, or select less.")
+				break
+			}
+		}
+	}
 	for _, f := range list {
 		f.at = time.UnixMilli(s.p.from/hour*hour + f.C*hour).UTC()
 	}
@@ -154,6 +172,8 @@ func (s *sight) usual(ctx context.Context, fans []*fan) error {
 		}
 	}
 	slices.Sort(cut)
+	slices.SortFunc(hosts, netip.Addr.Compare)
+	hosts = slices.Compact(hosts)
 	a := &args{}
 	rows, err := rowsBy[*fan](ctx, s.q, "SELECT * FROM ("+s.hours(a, from, to, hosts)+") WHERE c IN "+a.ids(cut), a)
 	if e, ok := errors.AsType[*ch.Exception](err); ok && e.IsCode(proto.ErrTooManyRows) {
@@ -214,7 +234,8 @@ func (s *sight) measured(ctx context.Context, from, to int64) (map[siteHour]floa
 	return out, err
 }
 
-// answered finds which part of the hosts that each one contacted sent something back.
+// answered finds which part of the hosts that each one contacted sent something back. The selection says which ones it contacted. An
+// answer counts as one wherever it was counted, whatever the selection leaves out.
 func (s *sight) answered(ctx context.Context, fans []*fan) error {
 	from := s.p.from / hour * hour
 	hosts := []netip.Addr{}
@@ -222,15 +243,16 @@ func (s *sight) answered(ctx context.Context, fans []*fan) error {
 		hosts = append(hosts, f.X)
 	}
 	a := &args{}
-	side := func(end, x, y, asks, reply string) string {
-		qu := *s.qu
+	back := *s.qu
+	back.terms, back.dir = s.qu.shared(), 0
+	side := func(qu question, end, x, y, asks, reply string) string {
 		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: end, addrs: hosts})
 		b := s.builder(a, &qu, s.p.from, s.p.to)
 		return b.records(span{s.p.from, s.p.to}, shape{cells: hourly(s.p.from), more: []string{x + " AS x", y + " AS y", asks + " AS asks", reply + " AS reply"}})
 	}
 	sql := "SELECT x, toInt64(c) AS c, toInt64(countIf(o)) AS n, toInt64(countIf(o AND i)) AS sent FROM (SELECT x, c, y, max(asks) AS o, max(reply) AS i FROM (" +
-		side("src", "src_addr", "dst_addr", "toUInt8("+began+")", "toUInt8(0)") + " UNION ALL " +
-		side("dst", "dst_addr", "src_addr", "toUInt8(0)", "toUInt8(initiator != 1 AND NOT "+refusal+")") + ") GROUP BY x, c, y) GROUP BY x, c"
+		side(*s.qu, "src", "src_addr", "dst_addr", "toUInt8("+began+")", "toUInt8(0)") + " UNION ALL " +
+		side(back, "dst", "dst_addr", "src_addr", "toUInt8(0)", "toUInt8(initiator != 1 AND NOT "+refusal+")") + ") GROUP BY x, c, y) GROUP BY x, c"
 	rows, err := rowsBy[*fan](ctx, s.q, sql, a)
 	if err != nil {
 		return err

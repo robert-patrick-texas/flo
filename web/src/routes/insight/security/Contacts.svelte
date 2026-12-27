@@ -3,25 +3,24 @@
 	import Badge from '#lib/admin/Badge.svelte';
 	import type { Schema } from '#lib/api/client.ts';
 	import type { Asked } from '#lib/ask/ask.ts';
+	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { at, when } from '#lib/time.ts';
-	import EndName from './EndName.svelte';
-	import { having, pairs, VERDICTS, type Contact } from './security.ts';
+	import { KINDS, of, pairs, type Contact } from './security.ts';
 
 	let { ask }: { ask: Asked<Schema['Contacts']> } = $props();
 	const all = $derived(ask.data?.items ?? []);
-	const chosen = $derived(VERDICTS.find((v) => v.id === focus.option('verdict')));
-	const rows = $derived(chosen ? having(all, chosen.id) : all);
-	const of = (c: Contact) => VERDICTS.find((v) => v.id === c.verdict);
+	const chosen = $derived(KINDS.find((k) => k.id === focus.option('verdict')));
+	const rows = $derived(chosen ? all.filter(chosen.has) : all);
 	const cols: Col<Contact>[] = [
 		{
 			id: 'verdict',
 			name: 'The firewall',
 			cell: verdict,
-			sort: (c) => VERDICTS.findIndex((v) => v.id === c.verdict)
+			sort: (c) => KINDS.findIndex((k) => k.has(c)) * KINDS.length + KINDS.indexOf(of(c))
 		},
 		{ id: 'host', name: 'Host', cell: host, sort: (c) => c.host.name || c.host.address },
 		{
@@ -40,12 +39,11 @@
 </script>
 
 {#snippet verdict(c: Contact)}
-	{const v = $derived(of(c))}
-	{#if v}<Badge tone={v.tone} text={v.name} />{/if}
+	<Badge tone={c.watch.class === 'threat' ? of(c).tone : 'neutral'} text={of(c).name} />
 	<small class="why">{c.why}</small>
 {/snippet}
-{#snippet host(c: Contact)}<EndName end={c.host} />{/snippet}
-{#snippet far(c: Contact)}<EndName end={c.far} />{/snippet}
+{#snippet host(c: Contact)}<EndCell end={c.host} />{/snippet}
+{#snippet far(c: Contact)}<EndCell end={c.far} />{/snippet}
 {#snippet range(c: Contact)}
 	<b class={c.watch.class}>{c.watch.class === 'threat' ? 'Threat' : 'Watched'}</b>
 	{c.watch.prefix}
@@ -60,9 +58,13 @@
 {/snippet}
 
 {#if all.length > 0}
-	<div class="tiles" role="group" aria-label="What the firewall did">
-		{#each VERDICTS as v (v.id)}
-			{const n = $derived(pairs(having(all, v.id)))}
+	<div
+		class="tiles"
+		role="group"
+		aria-label="What the firewall did with threats, and the watched ranges"
+	>
+		{#each KINDS as v (v.id)}
+			{const n = $derived(pairs(all.filter(v.has)))}
 			<button
 				class={['t-panel', n > 0 && v.tone]}
 				aria-pressed={chosen?.id === v.id}
@@ -77,7 +79,7 @@
 {/if}
 <div class="grid">
 	<Panel
-		title={chosen ? chosen.name : 'Contacts'}
+		title={chosen?.name ?? 'Contacts'}
 		note="From which routers saw them: a sign, and no proof"
 		{ask}
 		height={320}
@@ -99,7 +101,7 @@
 <style>
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(5, minmax(0, 1fr));
 		gap: 12px;
 		margin-bottom: 16px;
 	}

@@ -32,36 +32,40 @@ func (p *Page) Contacts(ctx context.Context, who audit.Actor, in apitypes.Focus)
 	if err != nil {
 		return nil, err
 	}
-	prefixes := make([]netip.Prefix, len(list))
+	var prefixes, threats []netip.Prefix
 	for i := range list {
-		prefixes[i] = list[i].prefix
+		prefixes = append(prefixes, list[i].prefix)
+		if list[i].Class == apitypes.WatchRangeClassThreat {
+			threats = append(threats, list[i].prefix)
+		}
 	}
-	seen, err := p.Questions.Touches(ctx, who.Viewer, in, prefixes)
+	entries := indexOf(prefixes)
+	seen, err := p.Questions.Touches(ctx, who.Viewer, in, prefixes, threats)
 	if err != nil {
 		return nil, err
 	}
-	j := newJudge(p.Settings.Current(), seen.By, p.Now())
+	j := newJudge(p.Settings.Current(), seen.Part, p.Now())
 	if j.whole, err = p.Questions.Whole(ctx, who.Viewer, j.needs(seen.List), seen.Info.From, seen.Info.To.Add(settle)); err != nil {
 		return nil, err
 	}
-	out := &apitypes.Contacts{Items: []apitypes.Contact{}, Info: seen.Info}
+	out := &apitypes.Contacts{Items: []apitypes.Contact{}, Ranges: int64(len(list)), Info: seen.Info}
 	for i := range seen.List {
 		t := &seen.List[i]
-		w := holds(list, netip.MustParseAddr(t.Far.Address))
+		w := holds(list, entries, netip.MustParseAddr(t.Far.Address))
 		if w == nil { // it was taken from the list a moment ago
 			continue
 		}
-		if t.Out.Flows > 0 {
+		if t.Out.Flows > 0 && in.Direction != apitypes.FocusDirectionIn { // the verdict needs both directions, whatever was asked
 			verdict, why := j.out(t)
 			out.Items = append(out.Items, contact(w, t, &t.Out, apitypes.ContactDirectionOut, verdict, why))
 		}
-		if t.In.Flows > 0 {
+		if t.In.Flows > 0 && in.Direction != apitypes.FocusDirectionOut {
 			verdict, why := j.in(t)
 			out.Items = append(out.Items, contact(w, t, &t.In, apitypes.ContactDirectionIn, verdict, why))
 		}
 	}
 	slices.SortStableFunc(out.Items, func(a, b apitypes.Contact) int {
-		return cmp.Or(cmp.Compare(rank[a.Verdict], rank[b.Verdict]), cmp.Compare(a.Watch.Class, b.Watch.Class), b.Last.Compare(a.Last)) // threat comes before watched
+		return cmp.Or(cmp.Compare(a.Watch.Class, b.Watch.Class), cmp.Compare(rank[a.Verdict], rank[b.Verdict]), b.Last.Compare(a.Last)) // threat comes before watched, which is allowed
 	})
 	if len(out.Items) > mostContacts {
 		out.Items = out.Items[:mostContacts]
@@ -82,7 +86,8 @@ type watched struct {
 	prefix netip.Prefix
 }
 
-// inForce reads the ranges that are watched now. One ends with its day in UTC, as for alerts and in the published settings.
+// inForce reads the ranges that are watched now. One ends with its day in UTC, as for alerts and in the published settings. However
+// many pages the list has, it is one look at it.
 func (p *Page) inForce(ctx context.Context, who audit.Actor) (out []watched, err error) {
 	today := p.Now().UTC().Format(time.DateOnly)
 	f := settings.Filter{State: "on", Limit: 1000}
@@ -97,6 +102,7 @@ func (p *Page) inForce(ctx context.Context, who audit.Actor) (out []watched, err
 				out = append(out, watched{w, prefix})
 			}
 		}
+		f.Logged = true
 		if f.Cursor = page.Next; f.Cursor == "" {
 			return out, nil
 		}
@@ -104,15 +110,43 @@ func (p *Page) inForce(ctx context.Context, who audit.Actor) (out []watched, err
 }
 
 // holds gives the entry that an address belongs to: a threat before one that is only watched, and then the smallest.
-func holds(list []watched, a netip.Addr) (best *watched) {
-	threat := func(w *watched) bool { return w.Class == apitypes.WatchRangeClassThreat }
-	for i := range list {
-		w := &list[i]
-		if w.prefix.Contains(a) && (best == nil || threat(w) && !threat(best) || threat(w) == threat(best) && w.prefix.Bits() > best.prefix.Bits()) {
+func holds(list []watched, entries *index, a netip.Addr) (best *watched) {
+	for _, i := range entries.of(a) { // the smallest first
+		if w := &list[i]; best == nil || w.Class == apitypes.WatchRangeClassThreat && best.Class != apitypes.WatchRangeClassThreat {
 			best = w
 		}
 	}
 	return best
+}
+
+// index finds the prefixes that hold an address with one look for each length that they have. A list can have thousands of them, and
+// the past days as many addresses.
+type index struct {
+	at      map[netip.Prefix]int
+	lengths []int // the longest first
+}
+
+func indexOf(prefixes []netip.Prefix) *index {
+	x := &index{at: make(map[netip.Prefix]int, len(prefixes))}
+	for i, p := range prefixes {
+		x.at[p.Masked()] = i
+		x.lengths = append(x.lengths, p.Bits())
+	}
+	slices.Sort(x.lengths)
+	x.lengths = slices.Compact(x.lengths)
+	slices.Reverse(x.lengths)
+	return x
+}
+
+func (x *index) of(a netip.Addr) (out []int) {
+	for _, n := range x.lengths {
+		if p, err := a.Prefix(n); err == nil { // an IPv4 address has no /48
+			if i, ok := x.at[p]; ok {
+				out = append(out, i)
+			}
+		}
+	}
+	return out
 }
 
 // Week is what one range had to do with in the past days.
@@ -127,15 +161,16 @@ func (p *Page) Weeks(ctx context.Context, v model.Viewer, prefixes []netip.Prefi
 	if err != nil || seen == nil {
 		return nil, err
 	}
-	out := map[netip.Prefix]Week{}
+	out := make(map[netip.Prefix]Week, len(prefixes))
 	for _, x := range prefixes {
-		w := Week{}
-		for a, last := range seen {
-			if x.Contains(a) {
-				w.Records, w.Last = w.Records+last.Records, model.Later(w.Last, last.At)
-			}
+		out[x] = Week{}
+	}
+	entries := indexOf(prefixes)
+	for a, last := range seen {
+		for _, i := range entries.of(a) {
+			w := out[prefixes[i]]
+			out[prefixes[i]] = Week{w.Records + last.Records, model.Later(w.Last, last.At)}
 		}
-		out[x] = w
 	}
 	return out, nil
 }

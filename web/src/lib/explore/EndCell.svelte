@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** One end of a flow: its name or address, its port, and its place. A click opens the address. */
+	/** One end of a flow: its name or address, its port if it has one, and its place. A click opens the address. */
 	import type { Schema } from '../api/client.ts';
 	import { toAddress } from './records.ts';
 
@@ -19,7 +19,7 @@
 		{short || end.address}
 	</button>
 	<small>
-		{short ? end.address : ''}<b>{colon ? ' port ' : ':'}{end.port}</b>
+		{short ? end.address : ''}{#if end.port}<b>{colon ? ' port ' : ':'}{end.port}</b>{/if}
 		{place}
 	</small>
 </span>

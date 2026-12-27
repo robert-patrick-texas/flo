@@ -2,12 +2,12 @@
 	/** Networks that a host began a conversation with for the first time. */
 	import type { Schema } from '#lib/api/client.ts';
 	import type { Asked } from '#lib/ask/ask.ts';
+	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { linkTo } from '#lib/links.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { when } from '#lib/time.ts';
-	import EndName from './EndName.svelte';
 
 	let { ask }: { ask: Asked<Schema['NewContacts']> } = $props();
 	type Row = Schema['NewContact'];
@@ -56,10 +56,10 @@
 	);
 </script>
 
-{#snippet host(r: Row)}<EndName end={r.host} />{#if r.new_host}<small>
+{#snippet host(r: Row)}<EndCell end={r.host} />{#if r.new_host}<small>
 			New host
 		</small>{/if}{/snippet}
-{#snippet far(r: Row)}<EndName end={r.far} />{/snippet}
+{#snippet far(r: Row)}<EndCell end={r.far} />{/snippet}
 {#snippet net(r: Row)}{r.network.name}<small>
 		{KINDS[r.network.kind] ?? ''}{r.network.detail ? `, ${r.network.detail}` : ''}
 	</small>{/snippet}

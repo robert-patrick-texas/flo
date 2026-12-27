@@ -1,0 +1,67 @@
+$ flo security contacts
+VERDICT  CLASS   RANGE             HOST        SITE  DIRECTION  ADDRESS       BYTES  FLOWS  LAST                 WHY
+blocked  threat  203.0.113.200/32  192.0.2.25  S01   out        192.0.2.25  48.2 kB     12  2026-12-26 09:00:00  Only the Internet edge saw it.
+
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo security contacts -o csv
+verdict,class,range,host,host_name,host_site,direction,far,bytes,flows,first,last,why,reason,owner
+blocked,threat,203.0.113.200/32,192.0.2.25,s01-ws-025.example.com,S01,out,192.0.2.25,48211,12,2026-12-26T09:00:00Z,2026-12-26T14:00:00Z,Only the Internet edge saw it.,Ticket 1234,Security desk
+(standard error)
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo security contacts
+(state=empty)
+No contact with a watched or threat range is known.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo security contacts
+(role=read-only)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+
+$ flo security contacts --view outside
+(standard error)
+flo: flo security has no --view: it reads the records that each question needs
+
+(exit 2)
+
+$ flo security fan-out --order bytes
+HOST        NAME                    SITE  HOUR                 HOSTS  USUAL  PORTS  ANSWERED     SENT    USUAL
+192.0.2.25  s01-ws-025.example.com  S01   2026-12-26 08:00:00    812     14      1      2.0%  91.2 kB  84.0 kB
+
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo security new-destinations
+HOST        NAME                    SITE  NEW TO IT      KIND   MOST WITH   APP             SENT  FIRST                NEW HOST
+192.0.2.25  s01-ws-025.example.com  S01   Microsoft 365  range  192.0.2.25  Web browsing  812 kB  2026-12-26 08:12:00  no
+
+Compared with the flows since 2026-12-15 19:00:00.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo security rare-ports
+PROTOCOL  PORT  HOSTS  MOST FROM   TO            BYTES  FIRST
+TCP       4444      2  192.0.2.25  192.0.2.25  91.2 kB  2026-12-26 08:12:00
+
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+

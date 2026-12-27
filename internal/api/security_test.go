@@ -77,6 +77,9 @@ func TestTheListOfWatchedRanges(t *testing.T) {
 		}
 		return items[0]
 	}
+	for range 12 { // an open page, while the search waits: one look
+		list()
+	}
 	if x := list(); x.ContactsWeek != nil || x.Search.State != "waiting" || x.Search.Summary != "" {
 		t.Errorf("before anything was measured: %+v", x)
 	}
@@ -99,7 +102,7 @@ func TestTheListOfWatchedRanges(t *testing.T) {
 	}
 	var views int
 	must(t, w.db.QueryRow(t.Context(), "SELECT count(*) FROM audit WHERE kind = 'watch' AND action = 'viewed'").Scan(&views))
-	if views < 3 {
+	if views != 2 { // the list, and Contacts
 		t.Errorf("%d views are in the audit", views)
 	}
 }

@@ -289,6 +289,50 @@ POST /alerts/81/seen
 $ flo alerts rules
 GET /alert-rules?limit=1000&state=all
 
+$ flo security contacts --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --last 24h
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked port:445"}
+POST /security/contacts {"direction":"both","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"port","values":["445"]}],"time":{"last":"24h"}}
+
+$ flo security contacts --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --direction in --period yesterday
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /security/contacts {"direction":"in","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"preset":"yesterday"}}
+
+$ flo security contacts --from 08:00 --to 09:00
+POST /security/contacts {"direction":"both","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
+$ flo security fan-out --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --last 24h
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked port:445"}
+POST /security/fan-out {"direction":"both","order":"hosts","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"port","values":["445"]}],"time":{"last":"24h"}}
+
+$ flo security fan-out --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --direction in --period yesterday --order bytes
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /security/fan-out {"direction":"in","order":"bytes","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"preset":"yesterday"}}
+
+$ flo security fan-out --from 08:00 --to 09:00
+POST /security/fan-out {"direction":"both","order":"hosts","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
+$ flo security new-destinations --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --last 24h
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked port:445"}
+POST /security/new-destinations {"direction":"both","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"port","values":["445"]}],"time":{"last":"24h"}}
+
+$ flo security new-destinations --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --direction in --period yesterday
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /security/new-destinations {"direction":"in","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"preset":"yesterday"}}
+
+$ flo security new-destinations --from 08:00 --to 09:00
+POST /security/new-destinations {"direction":"both","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
+$ flo security rare-ports --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --last 24h
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked port:445"}
+POST /security/rare-ports {"direction":"both","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"port","values":["445"]}],"time":{"last":"24h"}}
+
+$ flo security rare-ports --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --direction in --period yesterday
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /security/rare-ports {"direction":"in","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"preset":"yesterday"}}
+
+$ flo security rare-ports --from 08:00 --to 09:00
+POST /security/rare-ports {"direction":"both","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
 $ flo disabled list --kind tag --older-than 30d
 GET /disabled?kind=tag&older_than_days=30
 

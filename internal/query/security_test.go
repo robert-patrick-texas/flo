@@ -105,7 +105,7 @@ func TestFanOutKnowsWhatItLacks(t *testing.T) {
 // reader.
 func TestNewDestinations(t *testing.T) {
 	q, s := investigated(t)
-	flows := slicesOf(conversed(s, "198.18.1.10", "203.0.113.5", 443, at(8, 0), 100, 100), // Microsoft 365, long known
+	flows := slices.Concat(conversed(s, "198.18.1.10", "203.0.113.5", 443, at(8, 0), 100, 100), // Microsoft 365, long known
 		conversed(s, "198.18.1.10", "203.0.113.6", 443, at(12, 0), 5000, 100),  // another address of it
 		conversed(s, "198.18.1.10", "198.18.200.5", 443, at(12, 0), 700, 100),  // a server
 		conversed(s, "198.18.1.10", "198.51.100.77", 443, at(12, 0), 900, 100), // on no list
@@ -166,13 +166,6 @@ func TestRarePorts(t *testing.T) {
 	}
 }
 
-func slicesOf(parts ...[]talk) (out []talk) {
-	for _, p := range parts {
-		out = append(out, p...)
-	}
-	return out
-}
-
 func sameSet(a, b []string) bool {
 	seen := map[string]int{}
 	for _, x := range a {
@@ -218,7 +211,7 @@ func TestTouches(t *testing.T) {
 		crossing(conversed(s, "198.18.1.10", "203.0.113.130", 443, at(12, 0), 9999, 1), never)))
 	healthy(t, p, at(8, 0), at(15, 0), nil)
 	q := querier(p, s)
-	got, err := q.Touches(t.Context(), operator, focusOn(6), []netip.Prefix{prefix("203.0.113.64/27")})
+	got, err := q.Touches(t.Context(), operator, focusOn(6), []netip.Prefix{prefix("203.0.113.64/27")}, nil)
 	if err != nil || len(got.List) != 3 {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -236,22 +229,22 @@ func TestTouches(t *testing.T) {
 	if scan.Inside || scan.In.Bytes != 100 || scan.In.Flows != 2 || scan.Out.Flows != 0 || scan.Host.Address != "198.51.100.1" || !slices.Equal(scan.In.Routers, []uint32{edge}) {
 		t.Errorf("outside only: %+v", scan)
 	}
-	if x := got.By["203.0.113.70"]; !x.OutOutside || !x.InOutside || !x.InInside || x.Senders != 1 {
+	if x := whole.Passage; !x.OutOutside || !x.InInside || x.Senders != 1 {
 		t.Errorf("what crossed with .70: %+v", x)
 	}
-	if x := got.By["203.0.113.71"]; x.OutOutside || x.Senders != 1 {
+	if x := stopped.Passage; x.OutOutside || x.Senders != 1 {
 		t.Errorf("what crossed with .71: %+v", x)
 	}
-	ofS02, err := q.Touches(t.Context(), operator, focusOn(6, is("site", "102")), []netip.Prefix{prefix("203.0.113.64/27")})
+	ofS02, err := q.Touches(t.Context(), operator, focusOn(6, is("site", "102")), []netip.Prefix{prefix("203.0.113.64/27")}, nil)
 	if err != nil || len(ofS02.List) != 1 || ofS02.List[0].Host.Site.Name != "S02" {
 		t.Errorf("of S02: %+v %v", ofS02, err)
 	}
 	in := focusOn(6)
 	in.Direction = "in"
-	if came, err := q.Touches(t.Context(), operator, in, []netip.Prefix{prefix("203.0.113.64/27")}); err != nil || len(came.List) != 2 || came.List[0].Out.Flows != 0 {
+	if came, err := q.Touches(t.Context(), operator, in, []netip.Prefix{prefix("203.0.113.64/27")}, nil); err != nil || len(came.List) != 2 || !came.List[0].Answered {
 		t.Errorf("only what came: %+v %v", came, err)
 	}
-	if none, err := q.Touches(t.Context(), operator, focusOn(6), nil); err != nil || len(none.List) != 0 {
+	if none, err := q.Touches(t.Context(), operator, focusOn(6), nil, nil); err != nil || len(none.List) != 0 {
 		t.Errorf("with no range: %+v %v", none, err)
 	}
 	seen, err := q.LastSeen(t.Context(), operator, []netip.Prefix{prefix("203.0.113.64/27")}, at(8, 0))

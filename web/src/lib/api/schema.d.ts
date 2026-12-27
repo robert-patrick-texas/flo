@@ -1858,7 +1858,7 @@ export interface paths {
         put?: never;
         /**
          * Contacts with watched and threat ranges
-         * @description One row for each host, address in the range and direction. Did the block work? An inference from which routers saw it, never a proof. The records of all routers are read, so a contact that nothing counted is here too. What only routers outside the firewall saw has one row for each address in the range.
+         * @description One row for each host, address in the range and direction. Where both ends are in a range, each of them is the address of a row. Did the block work? An inference from which routers saw it, never a proof. The records of all routers are read, so a contact that nothing counted is here too. What only routers outside the firewall saw has one row for each address in the range.
          */
         post: operations["listContacts"];
         delete?: never;
@@ -3419,7 +3419,14 @@ export interface components {
         };
         Contacts: {
             info: components["schemas"]["Info"];
+            /** @description Threats first, then by what needs a person most */
             items: components["schemas"]["Contact"][];
+            /**
+             * Format: int64
+             * @description How many ranges flo looked for. 0: none is watched, so there can be no contact
+             * @example 12
+             */
+            ranges: number;
         };
         Conversation: {
             /**
@@ -4246,11 +4253,11 @@ export interface components {
              */
             sure: boolean;
         };
-        /** @description One host in its busiest hour of the period. Only conversations that it began count as contacts. */
+        /** @description One host in one hour of the period: its busiest one, or by bytes the one with the most above its usual value. The first hour begins on the hour, before the period. Only conversations that it began count as contacts. */
         HostFanOut: {
             /**
              * Format: double
-             * @description Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured
+             * @description Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured, as for each host outside
              * @example 0.02
              */
             answered: number | null;
@@ -4280,7 +4287,7 @@ export interface components {
             ports: number;
             /**
              * Format: double
-             * @description Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured
+             * @description Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured, as for each host outside
              * @example 14
              */
             usual: number | null;
@@ -7743,7 +7750,7 @@ export interface components {
         WatchRange: components["schemas"]["WatchRangeInput"] & components["schemas"]["Stored"] & {
             /**
              * Format: int64
-             * @description Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. null: not known
+             * @description Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. Where no router counts it, those of the router that saw the most. null: not known
              * @example 4
              */
             contacts_week: number | null;

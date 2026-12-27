@@ -16,13 +16,14 @@ const mostTouched = 1000
 
 // Touch is what the routers saw between a host and an address in one of some ranges. A router that counts traffic, or that only
 // stands inside, saw it inside the firewall. What only routers outside saw is one Touch for each address: the firewall translates
-// the other end, and a scan goes to many.
+// the other end, and a scan goes to many. Its figures are those of the selection. What it says for the verdict is not.
 type Touch struct {
 	Far, Host apitypes.FlowEnd
 	Inside    bool
 	Hosts     int64 // outside: the different public addresses at the other end
 	Out, In   Way   // from the host, and from the range
-	Answered  bool  // something other than a refusal came from the range
+	Answered  bool  // something other than a refusal came from the range to this host
+	Passage
 }
 
 // Way is one direction of a Touch.
@@ -30,52 +31,72 @@ type Way struct {
 	Flows       int64 // 0: nothing went this way
 	Bytes       float64
 	First, Last time.Time
-	Routers     []uint32 // out: those that sent it on to a firewall. In, from outside: those that got it there
+	Refused     bool     // it was only refusals
+	Routers     []uint32 // those that saw it at a firewall. Inside, only those that sent it on to one
 }
 
-// Passage is what crossed the firewall between everybody and one address, whatever the selection says.
+// Passage is what crossed the firewall between everybody and the address, whatever the selection says of the place and the direction.
+// Of the service and the protocol, which are the same on both sides, it has what the selection has.
 type Passage struct {
-	OutOutside, InOutside bool // routers outside the firewall saw it leave, or come
-	InInside              bool // it arrived inside, and was no refusal
-	Senders               int64
+	OutOutside     bool  // routers outside the firewall saw something other than a refusal leave
+	RefusedOutside bool  // they saw a refusal come
+	InInside       bool  // something other than a refusal arrived inside
+	Senders        int64 // hosts inside that sent something other than a refusal
 }
 
 // Touches are the contacts with some ranges.
 type Touches struct {
 	List []Touch
-	By   map[string]Passage // by the address in the range
+	// Part: the selection holds back traffic by more than its place, its service and its protocol. What crossed can be the rest.
+	Part bool
 	Info model.Info
 }
 
 // touch is a row of the database.
 type touch struct {
-	Far, Host        netip.Addr
-	Inside, Answered bool
-	Hosts            int64
-	Fo, Fi           int64 // flows out and in
-	Bo, Bi           float64
-	So, Eo, Si, Ei   int64 // ms
-	Exits, Entries   []uint32
-	one              // the address in the range
-	two              // the host
+	Far, Host             netip.Addr
+	Inside, Answered      bool
+	Hosts                 int64
+	Fo, Fi                int64 // flows out and in
+	Bo, Bi                float64
+	So, Eo, Si, Ei        int64 // ms
+	Outrefused, Inrefused bool
+	Exits, Entries        []uint32
+	Passage
+	one // the address in the range
+	two // the host
 }
 
-// Touches finds who had to do with the prefixes. The viewer may see watched ranges: the caller has checked that.
-func (q *Querier) Touches(ctx context.Context, v model.Viewer, in apitypes.Focus, prefixes []netip.Prefix) (*Touches, error) {
-	out := &Touches{By: map[string]Passage{}}
+func (r *touch) ways() (out, in Way) {
+	way := func(flows int64, bytes float64, from, to int64, refused bool, routers []uint32) Way {
+		slices.Sort(routers)
+		w := Way{Flows: flows, Bytes: bytes, Refused: refused && flows > 0, Routers: routers}
+		if flows > 0 {
+			w.First, w.Last = time.UnixMilli(from).UTC(), time.UnixMilli(to).UTC()
+		}
+		return w
+	}
+	return way(r.Fo, r.Bo, r.So, r.Eo, r.Outrefused, r.Exits), way(r.Fi, r.Bi, r.Si, r.Ei, r.Inrefused, r.Entries)
+}
+
+// Touches finds who had to do with the prefixes. Some of them are threats: those come first where there are too many. The viewer may see
+// watched ranges: the caller has checked that.
+func (q *Querier) Touches(ctx context.Context, v model.Viewer, in apitypes.Focus, prefixes, threats []netip.Prefix) (*Touches, error) {
+	out := &Touches{}
 	var err error
-	out.Info, err = q.look(ctx, v, in, sighting{toNow: true}, func(ctx context.Context, s *sight) error {
+	out.Info, err = q.look(ctx, v, in, sighting{toNow: true, outside: true}, func(ctx context.Context, s *sight) error {
 		if len(prefixes) == 0 {
 			return nil
 		}
+		out.Part = slices.ContainsFunc(s.qu.terms, func(t term) bool { return !samePlace[t.field] && !sameOutside[t.field] })
 		a := &args{}
-		rows, err := rowsBy[touch](ctx, q, s.touchSQL(a, prefixes, directionOf(string(in.Direction))), a)
+		rows, err := rowsBy[touch](ctx, q, s.touchSQL(a, prefixes, threats, directionOf(string(in.Direction))), a)
 		if err != nil || len(rows) == 0 {
 			return err
 		}
 		if len(rows) > mostTouched {
 			rows = rows[:mostTouched]
-			s.note("There are more than " + itoa(mostTouched) + " contacts. These are the ones that a router inside saw, then the newest. Choose a shorter period, or select less.")
+			s.note("There are more than " + itoa(mostTouched) + " contacts. These are the ones with threats, then those that got through, then the newest. Choose a shorter period, or select less.")
 		}
 		var ends []place
 		for _, r := range rows {
@@ -83,24 +104,22 @@ func (q *Querier) Touches(ctx context.Context, v model.Viewer, in apitypes.Focus
 		}
 		named := s.named(ctx, ends)
 		for i, r := range rows {
-			way := func(flows int64, bytes float64, from, to int64, routers []uint32) Way {
-				slices.Sort(routers)
-				w := Way{Flows: flows, Bytes: bytes, Routers: routers}
-				if flows > 0 {
-					w.First, w.Last = time.UnixMilli(from).UTC(), time.UnixMilli(to).UTC()
-				}
-				return w
-			}
-			out.List = append(out.List, Touch{Far: named[2*i], Host: named[2*i+1], Inside: r.Inside, Hosts: r.Hosts, Answered: r.Answered,
-				Out: way(r.Fo, r.Bo, r.So, r.Eo, r.Exits), In: way(r.Fi, r.Bi, r.Si, r.Ei, r.Entries)})
+			t := Touch{Far: named[2*i], Host: named[2*i+1], Inside: r.Inside, Hosts: r.Hosts, Answered: r.Answered, Passage: r.Passage}
+			t.Out, t.In = r.ways()
+			out.List = append(out.List, t)
 		}
-		return s.passages(ctx, rows, out.By)
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
+
+// samePlace are the fields that say who talks and which router saw it. The other side of the firewall is another place, so they never
+// hold back what a verdict needs.
+var samePlace = map[string]bool{"site": true, "region": true, "site_kind": true, "host": true, "address": true, "label": true, "organization": true, "range": true, "provider": true, "as": true, "scope": true, "class": true, "group": true,
+	"router": true, "interface": true, "role": true, "circuit": true, "carrier": true, "data_center": true}
 
 // inside is SQL that is true for a record from inside the firewall. A second router outside, in a row with the first, keeps its
 // records without the mark outside (contract/flows.md, number 19), so its place decides.
@@ -114,66 +133,61 @@ func (b *builder) inside() string {
 	return "(mark = " + itoa(model.Counted) + " OR mark = " + itoa(model.Kept) + " AND router NOT IN " + b.a.ids(sorted(edge)) + ")"
 }
 
-// touchSQL adds up each host, address and router. Then a direction has the amount of the records that count, which are there once.
-// Without one, as for a site that no router of flo counts, it has that of the router that saw the most.
-func (s *sight) touchSQL(a *args, prefixes []netip.Prefix, way model.Direction) string {
+// fromRanges is SQL that gives 1 for a record from one of the prefixes and 0 for one to them. A record with both ends in them is there
+// twice: a threat stays one when somebody watches the host too.
+func (b *builder) fromRanges(prefixes []netip.Prefix) (sql, where string) {
+	src, dst := b.inPrefixes("src_addr", prefixes), b.inPrefixes("dst_addr", prefixes)
+	return "arrayJoin(if((" + src + ") AND (" + dst + "), [1, 0], [toUInt8(" + src + ")]))", or(src, dst)
+}
+
+// touchSQL reads all that the routers saw of the ranges, and adds up each host, address and router. Refusals stand apart until the end: a
+// firewall sends them in the name of the other end, so they prove nothing. Then a direction has the amount of the records that
+// count, which are there once. Without one, as for a site that no router of flo counts, it has that of the router that saw the most.
+func (s *sight) touchSQL(a *args, prefixes, threats []netip.Prefix, way model.Direction) string {
 	b := s.builder(a, s.qu, s.p.from, s.p.to)
 	far := func(src, dst string) string { return "if(c_from, " + src + ", " + dst + ")" }
 	host := func(src, dst string) string { return far(dst, src) }
-	with := append(b.span(), b.inPrefixes("src_addr", prefixes)+" AS c_from")
+	from, where := b.fromRanges(prefixes)
 	columns := append([]string{far("src_addr", "dst_addr") + " AS f", host("src_addr", "dst_addr") + " AS h", "c_from AS w", b.inside() + " AS ins", "mark IN (1, 3) AS cou", "router AS ro",
 		"NOT c_from AND " + b.lead(b.lineAt("out_if"), s.qu.ix.interfaceOf("role")) + " = " + itoa(uint8(model.RoleFirewall)) + " AS wall", refusal + " AS no",
 		"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e", part("bytes") + " AS b"}, slices.Concat(b.facts("1", far), b.facts("2", host))...)
-	where := and(b.during(span{s.p.from, s.p.to}), "mark != "+itoa(model.Extra), or("c_from", b.inPrefixes("dst_addr", prefixes)))
-	switch way {
-	case model.Out:
-		where = and(where, "NOT c_from")
-	case model.In:
-		where = and(where, "c_from")
-	}
-	routers := slices.Concat([]string{"f", "h", "w", "ins", "cou", "ro", "max(wall) AS wal", "min(no) AS nos", "min(s) AS s1", "max(e) AS e1", "sum(b) AS b1", "count() AS n1"}, choose("1", "b"), choose("2", "b"))
+	records := b.marked(append(b.span(), from+" AS c_from"), columns, and(b.during(span{s.p.from, s.p.to}), "mark != "+itoa(model.Extra), where))
+	routers := slices.Concat([]string{"f", "h", "w", "ins", "cou", "ro", "no", "max(wall) AS wal", "minIf(s, sel) AS s1", "maxIf(e, sel) AS e1", "sumIf(b, sel) AS b1", "countIf(sel) AS n1"}, choose("1", "b"), choose("2", "b"))
 	amount := func(what, side string) string {
-		return "if(countIf(" + side + " AND cou) > 0, sumIf(" + what + ", " + side + " AND cou), maxIf(" + what + ", " + side + "))"
+		return "if(sumIf(n1, " + side + " AND cou) > 0, sumIf(" + what + ", " + side + " AND cou), maxIf(" + what + ", " + side + "))"
 	}
 	// What only routers outside saw is one row for each address in the range: the key of its host is ::.
-	pairs := slices.Concat([]string{"f", "ins", "if(ins, h, toIPv6('::')) AS hk", "argMax(h, b1) AS ho", "toInt64(uniqExact(h)) AS hosts", "toUInt8(countIf(w AND NOT nos) > 0) AS ans",
-		"toInt64(" + amount("n1", "NOT w") + ") AS f_out", "toInt64(" + amount("n1", "w") + ") AS f_in", "toFloat64(" + amount("b1", "NOT w") + ") AS bo", "toFloat64(" + amount("b1", "w") + ") AS bi",
-		"toInt64(minIf(s1, NOT w)) AS so", "toInt64(maxIf(e1, NOT w)) AS eo", "toInt64(minIf(s1, w)) AS si", "toInt64(maxIf(e1, w)) AS ei",
-		"groupUniqArrayIf(20)(ro, wal AND NOT w) AS exits", "groupUniqArrayIf(20)(ro, w AND NOT ins) AS entries"}, again("1", "b1"), again("2", "b1"))
-	outer := []string{"f AS far", "ho AS host", "toBool(ins) AS inside", "toBool(ans) AS answered", "hosts", "if(ins OR NOT sent, f_out, 0) AS fo", "if(ins OR NOT came, f_in, 0) AS fi", "bo", "bi", "so", "eo", "si", "ei", "exits", "entries",
-		"range_1 AS range1", "site_1 AS site1", "scope_1 AS scope1", "class_1 AS class1", "as_1 AS as1", "range_2 AS range2", "site_2 AS site2", "scope_2 AS scope2", "class_2 AS class2", "as_2 AS as2"}
-	return "SELECT " + strings.Join(outer, ", ") + " FROM (SELECT *, max(ins AND f_out > 0) OVER (PARTITION BY f) AS sent, max(ins AND f_in > 0) OVER (PARTITION BY f) AS came FROM (SELECT " + strings.Join(pairs, ", ") +
-		" FROM (SELECT " + strings.Join(routers, ", ") + " FROM (" + b.frame(with, strings.Join(columns, ", "), where) + ") GROUP BY f, h, w, ins, cou, ro) GROUP BY f, ins, hk))" +
-		" WHERE ins OR f_out > 0 AND NOT sent OR f_in > 0 AND NOT came ORDER BY inside DESC, greatest(eo, ei) DESC, far, host LIMIT " + itoa(mostTouched+1)
+	pairs := slices.Concat([]string{"f", "ins", "no", "if(ins, h, toIPv6('::')) AS hk", "argMax(h, b1) AS ho", "uniqExactIf(h, n1 > 0) AS hs", "countIf(NOT w) > 0 AS a_out", "countIf(w) > 0 AS a_in",
+		amount("n1", "NOT w") + " AS f_out", amount("n1", "w") + " AS f_in", amount("b1", "NOT w") + " AS b_out", amount("b1", "w") + " AS b_in",
+		"minIf(s1, NOT w AND n1 > 0) AS s_out", "maxIf(e1, NOT w) AS e_out", "minIf(s1, w AND n1 > 0) AS s_in", "maxIf(e1, w) AS e_in",
+		"groupUniqArrayIf(20)(ro, NOT w AND (wal OR NOT ins)) AS ex", "groupUniqArrayIf(20)(ro, w AND NOT ins) AS en"}, again("1", "b1"), again("2", "b1"))
+	of := func(condition, by string) string { return "max(" + condition + ") OVER (PARTITION BY f" + by + ")" }
+	seen := []string{"*", of("ins AND NOT no AND a_in", ", ins, hk") + " AS ans", of("NOT ins AND NOT no AND a_out", "") + " AS p_out", of("NOT ins AND no AND a_in", "") + " AS p_no",
+		of("ins AND NOT no AND a_in", "") + " AS p_ins", "countIf(ins AND NOT no AND a_out) OVER (PARTITION BY f) AS p_all",
+		of("ins AND NOT no AND f_in > 0", "") + " AS back", of("ins AND f_out > 0", ", no") + " AS sent", of("ins AND f_in > 0", ", no") + " AS came",
+		"ins OR NOT sent AND NOT (no AND back) AS u_out", "ins OR NOT came AND NOT (no AND back) AS u_in"}
+	outer := slices.Concat([]string{"f AS far", "argMax(ho, b_out + b_in) AS host", "toBool(ins) AS inside", "toBool(max(ans)) AS answered", "toInt64(max(hs)) AS hosts",
+		"toInt64(sumIf(f_out, u_out)) AS fo", "toInt64(sumIf(f_in, u_in)) AS fi", "toFloat64(sumIf(b_out, u_out)) AS bo", "toFloat64(sumIf(b_in, u_in)) AS bi",
+		"toInt64(minIf(s_out, u_out AND f_out > 0)) AS so", "toInt64(maxIf(e_out, u_out)) AS eo", "toInt64(minIf(s_in, u_in AND f_in > 0)) AS si", "toInt64(maxIf(e_in, u_in)) AS ei",
+		"toBool(countIf(u_out AND f_out > 0 AND NOT no) = 0) AS outrefused", "toBool(countIf(u_in AND f_in > 0 AND NOT no) = 0) AS inrefused",
+		"groupUniqArrayArray(20)(ex) AS exits", "groupUniqArrayArray(20)(en) AS entries",
+		"toBool(max(p_out)) AS outoutside", "toBool(max(p_no)) AS refusedoutside", "toBool(max(p_ins)) AS ininside", "toInt64(max(p_all)) AS senders"}, choose("1", "b_out + b_in"), choose("2", "b_out + b_in"))
+	shown := map[model.Direction]string{0: "fo + fi > 0", model.Out: "fo > 0", model.In: "fi > 0"}[way]
+	order := []string{"if(inside, answered OR outoutside, fo > 0 AND NOT outrefused) DESC", "inside DESC", "greatest(eo, ei) DESC", "far", "host"}
+	if len(threats) > 0 {
+		order = append([]string{b.inPrefixes("far", threats) + " DESC"}, order...)
+	}
+	return "SELECT " + strings.Join(outer, ", ") + " FROM (SELECT " + strings.Join(seen, ", ") + " FROM (SELECT " + strings.Join(pairs, ", ") + " FROM (SELECT " + strings.Join(routers, ", ") +
+		" FROM (" + records + ") GROUP BY f, h, w, ins, cou, ro, no) GROUP BY f, ins, no, hk)) GROUP BY f, ins, hk HAVING " + shown +
+		" ORDER BY " + strings.Join(order, ", ") + " LIMIT " + itoa(mostTouched+1)
 }
 
 // again takes the facts of choose one level up, back to the names of facts.
 func again(n, by string) (out []string) {
-	for _, f := range []string{"range", "site", "scope", "class", "as"} {
+	for _, f := range endFacts {
 		out = append(out, "argMax("+f+n+", "+by+") AS "+f+"_"+n)
 	}
 	return out
-}
-
-func (s *sight) passages(ctx context.Context, rows []touch, by map[string]Passage) error {
-	var list []netip.Addr
-	for _, r := range rows {
-		list = append(list, r.Far)
-	}
-	slices.SortFunc(list, netip.Addr.Compare)
-	a := &args{}
-	b := s.builder(a, s.qu, s.p.from, s.p.to)
-	fars := a.addresses(slices.Compact(list))
-	sql := "SELECT f AS far, toBool(countIf(NOT w AND NOT ins) > 0) AS outoutside, toBool(countIf(w AND NOT ins) > 0) AS inoutside, toBool(countIf(w AND ins AND NOT no) > 0) AS ininside, toInt64(uniqExactIf(h, NOT w AND ins)) AS senders FROM (SELECT src_addr IN " + fars +
-		" AS w, if(w, src_addr, dst_addr) AS f, if(w, dst_addr, src_addr) AS h, " + b.inside() + " AS ins, " + refusal + " AS no FROM flow WHERE " + and(b.during(span{s.p.from, s.p.to}), "mark != "+itoa(model.Extra), or("src_addr IN "+fars, "dst_addr IN "+fars)) + ") GROUP BY f"
-	found, err := rowsBy[struct {
-		Far netip.Addr
-		Passage
-	}](ctx, s.q, sql, a)
-	for _, r := range found {
-		by[r.Far.Unmap().String()] = r.Passage
-	}
-	return err
 }
 
 // Run is a time in which a router missed nothing.
@@ -214,7 +228,7 @@ type Last struct {
 const mostSeen = 100_000
 
 // LastSeen gives each address of the prefixes that a record since a time has. Where routers on both sides of the firewall saw it, it has the
-// records of the side with more. nil: there are too many addresses.
+// records of the side with more, and where nobody counts it, those of the router that saw the most. nil: there are too many addresses.
 func (q *Querier) LastSeen(ctx context.Context, v model.Viewer, prefixes []netip.Prefix, since time.Time) (map[netip.Addr]Last, error) {
 	out := map[netip.Addr]Last{}
 	if len(prefixes) == 0 {
@@ -223,11 +237,12 @@ func (q *Querier) LastSeen(ctx context.Context, v model.Viewer, prefixes []netip
 	err := q.gated(ctx, v, 0, func(ctx context.Context) error {
 		a := &args{}
 		b := &builder{q: &question{ix: q.current()}, a: a, t: flow}
+		from, where := b.fromRanges(prefixes)
 		rows, err := rowsBy[struct {
 			X    netip.Addr
 			N, T int64
-		}](ctx, q, "SELECT x, toInt64(greatest(countIf(mark = 1), countIf(mark = 3), countIf(mark = 2) > 0)) AS n, max(toInt64(toUnixTimestamp(time))) AS t FROM (SELECT time, mark, if(c_from, src_addr, dst_addr) AS x, "+
-			b.inPrefixes("src_addr", prefixes)+" AS c_from FROM flow WHERE time >= "+a.seconds(since.Unix())+" AND mark != "+itoa(model.Extra)+" AND "+or("c_from", b.inPrefixes("dst_addr", prefixes))+") GROUP BY x LIMIT "+itoa(mostSeen+1), a)
+		}](ctx, q, "SELECT x, toInt64(greatest(sumIf(n1, mark = 1), sumIf(n1, mark = 3), maxIf(n1, mark = 2))) AS n, toInt64(max(t1)) AS t FROM (SELECT x, mark, router, count() AS n1, max(toUnixTimestamp(time)) AS t1 FROM (SELECT "+from+
+			" AS c_from, time, mark, router, if(c_from, src_addr, dst_addr) AS x FROM flow WHERE time >= "+a.seconds(since.Unix())+" AND mark != "+itoa(model.Extra)+" AND "+where+") GROUP BY x, mark, router) GROUP BY x LIMIT "+itoa(mostSeen+1), a)
 		for _, r := range rows {
 			out[r.X.Unmap()] = Last{r.N, time.Unix(r.T, 0).UTC()}
 		}

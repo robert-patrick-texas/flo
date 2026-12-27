@@ -8,55 +8,93 @@ export type Contact = Schema['Contact'];
 export type Verdict = Contact['verdict'];
 export type Fan = Schema['HostFanOut'];
 
-/** In the order in which a person has to look at them. */
-export const VERDICTS: readonly { id: Verdict; name: string; next: string; tone: Tone }[] = [
-	{ id: 'through', name: 'Got through', next: 'Act on these first', tone: 'error' },
-	{ id: 'tried', name: 'Tried, and was stopped', next: 'Look at the host', tone: 'attention' },
-	{ id: 'not-known', name: 'Not known', next: 'A router was missing', tone: 'neutral' },
-	{ id: 'blocked', name: 'Stopped on its way in', next: 'The firewall did its work', tone: 'good' }
+interface Kind {
+	id: Verdict | 'watched';
+	name: string;
+	next: string;
+	tone: Tone;
+	has: (c: Contact) => boolean;
+}
+const threat = (c: Contact): boolean => c.watch.class === 'threat';
+const verdict = (id: Verdict, name: string, next: string, tone: Tone): Kind => ({
+	id,
+	name,
+	next,
+	tone,
+	has: (c) => threat(c) && c.verdict === id
+});
+
+/**
+ * In the order in which a person has to look at them. The verdicts are about threats, which should be stopped. A watched range is
+ * allowed, so its contacts are no fault, and stand apart.
+ */
+export const KINDS: readonly Kind[] = [
+	verdict('through', 'Got through', 'Act on these first', 'error'),
+	verdict('tried', 'Tried, and was stopped', 'Look at the host', 'attention'),
+	verdict('not-known', 'Not known', 'Each says why', 'neutral'),
+	verdict('blocked', 'Stopped on its way in', 'The firewall did its work', 'good'),
+	{
+		id: 'watched',
+		name: 'With a watched range',
+		next: 'Allowed, and of interest',
+		tone: 'neutral',
+		has: (c) => !threat(c)
+	}
 ];
+/** The words for the verdict of a contact, of a watched range too. */
+export const of = (c: Contact): Kind => KINDS.find((k) => k.id === c.verdict) as Kind;
 
 /** A host and an address with traffic both ways are two rows, and one contact. */
 const pairOf = (c: Contact): string => `${c.host.address} ${c.far.address}`;
 export const pairs = (rows: readonly Contact[]): number => new Set(rows.map(pairOf)).size;
-export const having = (rows: readonly Contact[], verdict: Verdict): Contact[] =>
-	rows.filter((c) => c.verdict === verdict);
 
 /** The most rows that the API gives. */
 const MOST = 1000;
 
+/** What to say of each kind, for one and for more. */
+const SAY: Record<Kind['id'], readonly [string, string]> = {
+	through: [
+		'contact with a threat got through the firewall',
+		'contacts with a threat got through the firewall'
+	],
+	tried: [
+		'contact with a threat from inside, stopped at the firewall',
+		'contacts with a threat from inside, stopped at the firewall'
+	],
+	'not-known': [
+		'contact with a threat, and flo cannot tell whether it got through',
+		'contacts with a threat, and flo cannot tell whether they got through'
+	],
+	blocked: [
+		'contact with a threat, stopped by the firewall',
+		'contacts with a threat, all stopped by the firewall'
+	],
+	watched: ['contact with a watched range', 'contacts with a watched range']
+};
+
 /** The answer first: the worst that happened, or that nothing did. "Nothing" only when nothing is missing. */
-export function headline({ items, info }: Schema['Contacts']): string {
-	const least = items.length >= MOST ? 'At least ' : '';
-	const said = (n: number, one: string, many: string): string =>
-		`${least}${count(n)} ${n === 1 ? one : many}`;
-	const through = pairs(having(items, 'through'));
-	if (through > 0)
-		return said(through, 'contact got through the firewall', 'contacts got through the firewall');
-	const tried = pairs(having(items, 'tried'));
-	if (tried > 0)
-		return said(
-			tried,
-			'contact from inside was stopped at the firewall',
-			'contacts from inside were stopped at the firewall'
-		);
-	const open = pairs(having(items, 'not-known'));
-	if (open > 0)
-		return said(
-			open,
-			'contact, and flo cannot tell whether it got through',
-			'contacts, and flo cannot tell whether they got through'
-		);
-	if (items.length > 0)
-		return said(
-			pairs(items),
-			'contact, stopped by the firewall',
-			'contacts, all stopped by the firewall'
-		);
+export function headline({ items, ranges, info }: Schema['Contacts']): string {
+	if (ranges === 0) return 'No range is watched yet';
+	const worst = KINDS.find((k) => items.some(k.has));
+	if (worst) {
+		const n = pairs(items.filter(worst.has));
+		return `${items.length >= MOST ? 'At least ' : ''}${count(n)} ${SAY[worst.id][n === 1 ? 0 : 1]}`;
+	}
 	if (info.coverage.status === 'complete') return 'No contact with a watched or threat range';
 	return info.coverage.status === 'none'
 		? 'Nothing is known of this period'
 		: 'No contact is known, and data is missing';
+}
+
+/**
+ * What answers say about themselves, once each: that a list is cut, or what it could not compare with. The notice about missing data
+ * shows it only for an answer that is not complete.
+ */
+export function notesOf(infos: readonly (Schema['Info'] | undefined)[]): string[] {
+	const [first, ...others] = infos;
+	const said = first && first.coverage.status !== 'complete' ? first.coverage.notes : [];
+	const all = [first, ...others].flatMap((i) => i?.coverage.notes ?? []);
+	return [...new Set(all)].filter((n) => !said.includes(n));
 }
 
 /** How many times the usual value something is: "12 times". */

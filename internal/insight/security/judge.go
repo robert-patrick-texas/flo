@@ -16,7 +16,7 @@ const settle = 2 * time.Minute
 // judge says whether the firewall stopped a contact. It is an inference from who saw it. "Nobody outside saw it" counts only when the
 // routers outside missed nothing at that time: one that is silent looks the same as a block.
 type judge struct {
-	by       map[string]query.Passage
+	part     bool // of query.Touches
 	now      time.Time
 	site     map[uint32]uint32   // of a router
 	names    map[uint32]string   // of the routers
@@ -26,21 +26,26 @@ type judge struct {
 	whole    map[uint32][]query.Run
 }
 
-func newJudge(s *model.Settings, by map[string]query.Passage, now time.Time) *judge {
-	j := &judge{by: by, now: now, site: map[uint32]uint32{}, names: map[uint32]string{}, codes: map[uint32]string{}, outside: map[uint32][]uint32{}, firewall: map[uint32][]uint32{}}
+// A retired router sends nothing again: to wait for it would leave every later contact without a verdict.
+func newJudge(s *model.Settings, part bool, now time.Time) *judge {
+	j := &judge{part: part, now: now, site: map[uint32]uint32{}, names: map[uint32]string{}, codes: map[uint32]string{}, outside: map[uint32][]uint32{}, firewall: map[uint32][]uint32{}}
 	for i := range s.Sites {
 		j.codes[s.Sites[i].ID] = s.Sites[i].Code
 	}
+	at := map[uint32]uint32{} // the site of a router that is in use
 	for i := range s.Routers {
 		r := &s.Routers[i]
 		j.names[r.ID] = r.Name
+		if !r.Retired {
+			at[r.ID] = r.Site
+		}
 		j.site[r.ID] = r.Site
 	}
 	for i := range s.Interfaces {
 		x := &s.Interfaces[i]
-		at := map[model.Role]map[uint32][]uint32{model.RoleOutside: j.outside, model.RoleFirewall: j.firewall}[x.Role]
-		if site, known := j.site[x.Router]; known && at != nil && !slices.Contains(at[site], x.Router) {
-			at[site] = append(at[site], x.Router)
+		side := map[model.Role]map[uint32][]uint32{model.RoleOutside: j.outside, model.RoleFirewall: j.firewall}[x.Role]
+		if site, known := at[x.Router]; known && side != nil && !slices.Contains(side[site], x.Router) {
+			side[site] = append(side[site], x.Router)
 		}
 	}
 	return j
@@ -49,8 +54,12 @@ func newJudge(s *model.Settings, by map[string]query.Passage, now time.Time) *ju
 // needs gives the routers whose silence would change a verdict.
 func (j *judge) needs(list []query.Touch) (out []uint32) {
 	for i := range list {
+		others := j.outside
+		if !list[i].Inside {
+			others = j.firewall
+		}
 		for _, r := range list[i].Out.Routers {
-			out = append(out, j.outside[j.site[r]]...)
+			out = append(out, others[j.site[r]]...)
 		}
 		for _, r := range list[i].In.Routers {
 			out = append(out, j.firewall[j.site[r]]...)
@@ -67,22 +76,34 @@ const (
 	notKnown = apitypes.ContactVerdictNotKnown
 )
 
-const noFirewall = "The range is inside the enterprise, so no firewall has to stop it."
+const (
+	noFirewall = "The range is inside the enterprise, so no firewall has to stop it."
+	both       = "Routers on both sides of the firewall saw it."
+	aPart      = "Some traffic with this address got through. The selection leaves out a part of it, so flo cannot tell whether this part did."
+)
 
 // out judges what a host sent to the range.
 func (j *judge) out(t *query.Touch) (apitypes.ContactVerdict, string) {
-	seen := j.by[t.Far.Address]
 	switch {
 	case t.Far.Scope != "internet":
 		return notKnown, noFirewall
+	case !t.Inside && t.Out.Refused:
+		if gap := j.missed(j.firewall, "inside", &t.Out); gap != "" {
+			return notKnown, "Only refusals left. " + gap
+		}
+		return blocked, "Only refusals left, and no router inside saw them. The firewall itself refused what came from the address."
+	case !t.Inside && t.Senders > 0:
+		return through, both
 	case !t.Inside:
 		return through, "Routers outside the firewall saw it leave. No router inside saw which host sent it."
+	case j.part && (t.Answered || t.OutOutside):
+		return notKnown, aPart
 	case t.Answered:
 		return through, "The address answered, so the firewall let it through."
-	case seen.OutOutside && seen.Senders <= 1:
-		return through, "Routers on both sides of the firewall saw it."
-	case seen.OutOutside:
-		return notKnown, strconv.FormatInt(seen.Senders, 10) + " hosts sent to this address, and some of it left. The firewall translates the hosts, so flo cannot tell whose it was."
+	case t.OutOutside && t.Senders <= 1:
+		return through, both
+	case t.OutOutside:
+		return notKnown, strconv.FormatInt(t.Senders, 10) + " hosts sent to this address, and some of it left. The firewall translates the hosts, so flo cannot tell whose it was."
 	case len(t.Out.Routers) == 0:
 		return notKnown, "No router at a firewall saw it, so flo does not know where it went."
 	}
@@ -94,20 +115,25 @@ func (j *judge) out(t *query.Touch) (apitypes.ContactVerdict, string) {
 
 // in judges what came from the range.
 func (j *judge) in(t *query.Touch) (apitypes.ContactVerdict, string) {
-	seen := j.by[t.Far.Address]
 	switch {
 	case t.Far.Scope != "internet":
 		return notKnown, noFirewall
-	case t.Inside && t.Answered:
+	case t.Inside && !t.In.Refused:
 		return through, "It came in through the firewall."
-	case t.Inside && seen.InOutside:
-		return through, "Routers on both sides of the firewall saw it."
+	case t.Inside && t.RefusedOutside && j.part:
+		return notKnown, aPart
+	case t.Inside && t.RefusedOutside && t.Senders > 1:
+		return notKnown, "Only refusals came, and routers outside saw some too. " + strconv.FormatInt(t.Senders, 10) + " hosts sent to this address, so flo cannot tell whose they were."
+	case t.Inside && t.RefusedOutside:
+		return through, both
 	case t.Inside: // only resets, and nobody outside saw them
 		if verdict, why := j.out(t); t.Out.Flows == 0 || verdict != tried {
 			return notKnown, "Only refusals came. " + why
 		}
 		return blocked, "Only refusals came, and no router outside saw them. The firewall itself refused, in the name of the address."
-	case seen.InInside:
+	case t.InInside && j.part:
+		return notKnown, aPart
+	case t.InInside:
 		return through, "It came in through the firewall, to a host that the selection leaves out."
 	}
 	if gap := j.missed(j.firewall, "inside", &t.In); gap != "" {

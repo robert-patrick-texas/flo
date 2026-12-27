@@ -47,7 +47,7 @@ type arrival struct {
 func (q *Querier) NewDestinations(ctx context.Context, v model.Viewer, in apitypes.Focus) (*apitypes.NewContacts, error) {
 	out := &apitypes.NewContacts{Items: []apitypes.NewContact{}}
 	var err error
-	out.Info, err = q.look(ctx, v, in, sighting{by: []string{"far.range"}, back: farthback}, func(ctx context.Context, s *sight) error {
+	out.Info, err = q.look(ctx, v, in, sighting{by: []string{"far.range"}, back: farthback, dir: directionOf(string(in.Direction))}, func(ctx context.Context, s *sight) error {
 		start := max(s.since, s.p.from-farthback.Milliseconds())
 		out.ComparedFrom = time.UnixMilli(s.p.from).UTC()
 		if start >= s.p.from {

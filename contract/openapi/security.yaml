@@ -104,7 +104,8 @@ paths:
       operationId: listContacts
       summary: Contacts with watched and threat ranges
       description: >-
-        One row for each host, address in the range and direction. Did the block work? An inference from which routers saw
+        One row for each host, address in the range and direction. Where both ends are in a range, each of them is the address of a
+        row. Did the block work? An inference from which routers saw
         it, never a proof. The records of all routers are read, so a contact that nothing counted is here too. What only
         routers outside the firewall saw has one row for each address in the range.
       tags: [security]
@@ -230,7 +231,8 @@ components:
               format: int64
               nullable: true
               description: >-
-                Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. null: not known
+                Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. Where no router
+                counts it, those of the router that saw the most. null: not known
               example: 4
             last_contact: {type: string, format: date-time, description: In the past 7 days. Missing without one}
             source:
@@ -289,9 +291,14 @@ components:
       type: object
       description: ''
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/Contact'}, maxItems: 1000}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Contact'}
+          maxItems: 1000
+          description: Threats first, then by what needs a person most
+        ranges: {type: integer, format: int64, description: 'How many ranges flo looked for. 0: none is watched, so there can be no contact', example: 12}
         info: {$ref: '#/components/schemas/Info'}
-      required: [items, info]
+      required: [items, ranges, info]
 
     FanOutQuery:
       description: ''
@@ -310,7 +317,8 @@ components:
     HostFanOut:
       type: object
       description: >-
-        One host in its busiest hour of the period. Only conversations that it began count as contacts.
+        One host in one hour of the period: its busiest one, or by bytes the one with the most above its usual value. The
+        first hour begins on the hour, before the period. Only conversations that it began count as contacts.
       properties:
         host: {$ref: '#/components/schemas/FlowEnd'}
         hosts: {type: integer, format: int64, description: Different far hosts in the busiest hour, example: 812}
@@ -319,14 +327,14 @@ components:
           format: double
           nullable: true
           description: >-
-            Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured
+            Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured, as for each host outside
           example: 14
         ports: {type: integer, format: int64, description: Different ports, example: 1}
         answered:
           type: number
           format: double
           nullable: true
-          description: 'Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured'
+          description: 'Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured, as for each host outside'
           example: 0.02
         at: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
         bytes: {type: number, format: double, description: What it sent in that hour, example: 91234}

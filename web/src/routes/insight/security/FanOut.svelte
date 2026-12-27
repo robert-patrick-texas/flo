@@ -2,11 +2,11 @@
 	/** Hosts that contact many others, and hosts that send unusually much. */
 	import type { Schema } from '#lib/api/client.ts';
 	import type { Asked } from '#lib/ask/ask.ts';
+	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, percent, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { when } from '#lib/time.ts';
-	import EndName from './EndName.svelte';
 	import Scatter from './Scatter.svelte';
 	import { fanNumbers, times, type Fan } from './security.ts';
 
@@ -25,7 +25,7 @@
 	};
 	const hour: Col<Fan> = {
 		id: 'at',
-		name: 'Busiest hour',
+		name: 'Hour',
 		text: (f) => when(Date.parse(f.at)),
 		sort: (f) => f.at,
 		minor: true
@@ -86,7 +86,7 @@
 	const none = (a: Schema['FanOuts']): boolean => a.items.length === 0;
 </script>
 
-{#snippet host(f: Fan)}<EndName end={f.host} />{/snippet}
+{#snippet host(f: Fan)}<EndCell end={f.host} />{/snippet}
 
 <Panel
 	title="Hosts that contact many others"
@@ -120,7 +120,7 @@
 </Panel>
 <Panel
 	title="Hosts that send unusually much"
-	note="Their busiest hour, against the same hour of the 7 days before"
+	note="Their most unusual hour, against the same hour of the 7 days before"
 	span={12}
 	ask={bytes}
 	height={300}

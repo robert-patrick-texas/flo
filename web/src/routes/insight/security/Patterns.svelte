@@ -6,6 +6,7 @@
 	import CrossPanel from '#lib/explore/CrossPanel.svelte';
 	import FanOut from './FanOut.svelte';
 	import NewContacts from './NewContacts.svelte';
+	import Notes from './Notes.svelte';
 	import Ports from './Ports.svelte';
 
 	let { body, hosts }: { body: Schema['Focus']; hosts: Asked<Schema['FanOuts']> } = $props();
@@ -25,6 +26,7 @@
 	);
 </script>
 
+<Notes infos={[hosts, bytes, fresh, ports].map((a) => a.data?.info)} />
 <div class="grid">
 	<FanOut {hosts} {bytes} />
 	<NewContacts ask={fresh} />

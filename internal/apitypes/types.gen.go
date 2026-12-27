@@ -3759,8 +3759,15 @@ type ContactVerdict string
 // Contacts defines model for Contacts.
 type Contacts struct {
 	// Info Stands on every answer that has numbers.
-	Info  Info      `json:"info"`
+	Info Info `json:"info"`
+
+	// Items Threats first, then by what needs a person most
 	Items []Contact `json:"items"`
+
+	// Ranges How many ranges flo looked for. 0: none is watched, so there can be no contact
+	//
+	// Example: 12
+	Ranges int64 `json:"ranges"`
 }
 
 // Conversation defines model for Conversation.
@@ -4805,9 +4812,9 @@ type Hop struct {
 	Sure bool `json:"sure"`
 }
 
-// HostFanOut One host in its busiest hour of the period. Only conversations that it began count as contacts.
+// HostFanOut One host in one hour of the period: its busiest one, or by bytes the one with the most above its usual value. The first hour begins on the hour, before the period. Only conversations that it began count as contacts.
 type HostFanOut struct {
-	// Answered Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured
+	// Answered Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured, as for each host outside
 	//
 	// Example: 0.02
 	Answered *float64 `json:"answered"`
@@ -4831,7 +4838,7 @@ type HostFanOut struct {
 	// Example: 1
 	Ports int64 `json:"ports"`
 
-	// Usual Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured
+	// Usual Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured, as for each host outside
 	//
 	// Example: 14
 	Usual *float64 `json:"usual"`
@@ -8902,7 +8909,7 @@ type WatchRange struct {
 	// Example: false
 	Confirm bool `json:"confirm,omitempty,omitzero"`
 
-	// ContactsWeek Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. null: not known
+	// ContactsWeek Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. Where no router counts it, those of the router that saw the most. null: not known
 	//
 	// Example: 4
 	ContactsWeek *int64 `json:"contacts_week"`
