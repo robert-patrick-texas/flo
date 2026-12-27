@@ -141,6 +141,12 @@ func (v vakrReader) read(ctx context.Context) (*data, error) {
 	if len(unknown) > 0 {
 		d.notes = append(d.notes, "vakr has no device with the name or the address of these routers: "+names(unknown)+".")
 	}
+	d.Interfaces, err = v.interfaces(ctx, devices, ready)
+	return d, err
+}
+
+// interfaces reads those of each device that is paired with a router.
+func (v vakrReader) interfaces(ctx context.Context, devices []vakrDevice, ready map[string]string) (out []model.ImportedInterface, err error) {
 	speeds, err := v.speeds(ctx)
 	if err != nil {
 		return nil, err
@@ -163,10 +169,10 @@ func (v vakrReader) read(ctx context.Context) (*data, error) {
 					return nil, err
 				}
 			}
-			d.Interfaces = append(d.Interfaces, in)
+			out = append(out, in)
 		}
 	}
-	return d, nil
+	return out, nil
 }
 
 // pairOf finds the device of a router. sure: both tools have hirdir's key, or the pair was confirmed before. A name or an address only

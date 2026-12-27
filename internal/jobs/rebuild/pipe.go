@@ -65,35 +65,9 @@ func (w *work) pipe(ctx context.Context, sql string, to *string, each func(*bloc
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var cols proto.Results
-	next, sent, ended := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	writes := false
-	write := func() {
-		in := make(proto.Input, len(cols))
-		for i, c := range cols {
-			in[i] = proto.InputColumn{Name: c.Name, Data: c.Data.(proto.ColInput)}
-		}
-		ended <- w.flows.Do(ctx, ch.Query{Body: in.Into(*to), Input: in, OnInput: func(ctx context.Context) error {
-			select {
-			case sent <- struct{}{}: // the block before is on its way
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-			select {
-			case _, more := <-next:
-				if more {
-					return nil
-				}
-				for _, c := range in {
-					c.Data.(proto.Column).Reset()
-				}
-				return io.EOF
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		}})
-	}
+	out := sender{next: make(chan struct{}), sent: make(chan struct{}), ended: make(chan error, 1)}
 	err := w.flows.Do(ctx, ch.Query{Body: sql, Result: cols.Auto(), Settings: append([]ch.Setting{ch.SettingInt("max_block_size", blockRows), ch.SettingInt("preferred_block_size_bytes", 0)}, quiet...),
-		OnResult: func(ctx context.Context, _ proto.Block) error {
+		OnResult: func(context.Context, proto.Block) error { // the writing outlives the context of the reading
 			b := &block{rows: cols.Rows(), cols: make(map[string]proto.Column, len(cols))}
 			if b.rows == 0 {
 				return nil
@@ -104,36 +78,79 @@ func (w *work) pipe(ctx context.Context, sql string, to *string, each func(*bloc
 			if each(b); to == nil {
 				return nil
 			}
-			if !writes {
-				writes = true
-				go write()
-			} else {
-				select {
-				case next <- struct{}{}:
-				case err := <-ended:
-					ended <- err
-					return fmt.Errorf("the records cannot be written: %w", err)
-				}
-			}
-			select {
-			case <-sent:
-				return nil
-			case err := <-ended:
-				ended <- err
-				return fmt.Errorf("the records cannot be written: %w", err)
-			}
+			return out.send(ctx, w, *to, cols)
 		}})
-	if !writes {
+	if !out.writes {
 		return err
 	}
 	if err != nil {
 		cancel()
-		<-ended
+		<-out.ended
 		return err
 	}
-	close(next)
-	if err := <-ended; err != nil {
+	close(out.next)
+	return writeError(<-out.ended)
+}
+
+func writeError(err error) error {
+	if err != nil {
 		return fmt.Errorf("the records cannot be written: %w", err)
 	}
 	return nil
+}
+
+// sender writes blocks into a table with one insert, which begins with the first block.
+type sender struct {
+	writes bool
+	next   chan struct{} // the columns hold a block. Closed: there is no more
+	sent   chan struct{} // the block is on its way, so the columns are free
+	ended  chan error
+}
+
+func (s *sender) send(ctx context.Context, w *work, to string, cols proto.Results) error {
+	if !s.writes {
+		s.writes = true
+		in := make(proto.Input, len(cols))
+		for i, c := range cols {
+			in[i] = proto.InputColumn{Name: c.Name, Data: c.Data.(proto.ColInput)}
+		}
+		go func() { s.ended <- w.flows.Do(ctx, ch.Query{Body: in.Into(to), Input: in, OnInput: s.more(in)}) }()
+	} else {
+		select {
+		case s.next <- struct{}{}:
+		case err := <-s.ended:
+			s.ended <- err
+			return writeError(err)
+		}
+	}
+	select {
+	case <-s.sent:
+		return nil
+	case err := <-s.ended:
+		s.ended <- err
+		return writeError(err)
+	}
+}
+
+// more is called when a block was sent, and waits for the next one.
+func (s *sender) more(in proto.Input) func(context.Context) error {
+	return func(ctx context.Context) error {
+		select {
+		case s.sent <- struct{}{}:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		select {
+		case _, more := <-s.next:
+			if more {
+				return nil
+			}
+			for _, c := range in {
+				c.Data.(proto.Column).Reset()
+			}
+			return io.EOF
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 }

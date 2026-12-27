@@ -255,27 +255,7 @@ func (r *bundleReader) circuits() {
 			r.d.Circuits = append(r.d.Circuits, model.ImportedCircuit{HirdirID: x.key(), Ended: true})
 			continue
 		}
-		type landing struct{ device, port string }
-		var ends []landing
-		internet := strings.EqualFold(x.Type, "internet")
-		for _, e := range []*bundleEnd{x.A, x.Z} {
-			if e == nil {
-				continue
-			}
-			internet = internet || strings.EqualFold(r.names[e.Network], "internet")
-			all := []landing{{e.Device, e.Interface}}
-			for _, o := range e.Others {
-				all = append(all, landing{o.Device, o.Interface})
-			}
-			for _, o := range all {
-				if o.device != "" && !devices[o.device] {
-					r.bad("circuits", i, "device_id", "%s lands on a device that is not in the file", x.label())
-				}
-				if r.routers[o.device] != "" {
-					ends = append(ends, o)
-				}
-			}
-		}
+		ends, internet := r.landings(i, &x, devices)
 		down, up := bits(cmp.Or(x.Down, x.Port)), bits(cmp.Or(x.Up, x.Port))
 		switch {
 		case len(ends) == 0:
@@ -299,6 +279,32 @@ func (r *bundleReader) circuits() {
 	if len(noRate) > 0 {
 		r.d.notes = append(r.d.notes, "These circuits have no rate in hirdir, and are left out: "+names(noRate)+".")
 	}
+}
+
+// landing is a router of flo that a circuit lands on.
+type landing struct{ device, port string }
+
+func (r *bundleReader) landings(i int, x *bundleCircuit, devices map[string]bool) (ends []landing, internet bool) {
+	internet = strings.EqualFold(x.Type, "internet")
+	for _, e := range []*bundleEnd{x.A, x.Z} {
+		if e == nil {
+			continue
+		}
+		internet = internet || strings.EqualFold(r.names[e.Network], "internet")
+		all := []landing{{e.Device, e.Interface}}
+		for _, o := range e.Others {
+			all = append(all, landing{o.Device, o.Interface})
+		}
+		for _, o := range all {
+			if o.device != "" && !devices[o.device] {
+				r.bad("circuits", i, "device_id", "%s lands on a device that is not in the file", x.label())
+			}
+			if r.routers[o.device] != "" {
+				ends = append(ends, o)
+			}
+		}
+	}
+	return ends, internet
 }
 
 func (x *bundleCircuit) label() string { return cmp.Or(x.Name, x.Enterprise, x.CarrierID, x.key()) }

@@ -141,6 +141,18 @@ func classBehind(in *model.Interface, class, own model.Class, scope model.Scope)
 	return class&^usual | model.ClassInternal
 }
 
+// table finds the facts of an address by the settings of now, with the AS data.
+func (w *work) table() (*ranges.Table, error) {
+	var as *ranges.AS
+	if w.settings.ASFile != "" {
+		var err error
+		if as, err = ranges.ReadAS(w.settings.ASFile); err != nil {
+			return nil, err
+		}
+	}
+	return ranges.NewTable(w.settings, as)
+}
+
 // oneRange gives the facts of now to every address of a range that is newer than some flows. A new scope can change what a firewall
 // interface counts, so the mark follows.
 func (r *Rebuilder) oneRange(w *work, number uint32) error {
@@ -148,14 +160,7 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 	if i < 0 || w.settings.Ranges[i].Ended != nil {
 		return apitypes.NotFound("range")
 	}
-	var as *ranges.AS
-	if w.settings.ASFile != "" {
-		var err error
-		if as, err = ranges.ReadAS(w.settings.ASFile); err != nil {
-			return fmt.Errorf("the AS data cannot be read: %w", err)
-		}
-	}
-	table, err := ranges.NewTable(w.settings, as)
+	table, err := w.table()
 	if err != nil {
 		return err
 	}
