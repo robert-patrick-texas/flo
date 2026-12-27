@@ -50,6 +50,31 @@ test('a hundred sites by a hundred: read a cell, choose a pair, and one step bac
 	await accessible(page);
 });
 
+test('the headline names a larger pair that is not between two sites', async ({ page }) => {
+	const three = sites(3);
+	await answers(page, (a, q) => {
+		three(a, q);
+		if (q.kind !== 'cross' || !q.group_by?.includes('src.site')) return;
+		const [first] = a.rows;
+		if (first)
+			a.rows.push({
+				...first,
+				key: [
+					{ id: '101', name: 'S001' },
+					{ id: '1', name: 'Outside' }
+				],
+				out: 9e9
+			});
+	});
+	await open(page, HERE);
+	const says = /Larger, but not between two sites: S001 and Outside, with /;
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(
+		'Between sites, S001 and S00'
+	);
+	await expect(page.locator('.lead')).toContainText(says);
+	await expect(panel(page, 'Busiest pairs')).toContainText(says);
+});
+
 test('a silent router leaves no zero in the row of its site', async ({ page }) => {
 	await answers(page, sites(30, '105'));
 	await open(page, HERE);

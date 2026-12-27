@@ -13,6 +13,7 @@ const {
 	isOther,
 	isOwn,
 	KINDS,
+	larger,
 	ofPairs,
 	pairsOf,
 	shareOf,
@@ -146,6 +147,19 @@ test('all that is in no region is not one of the two', () => {
 	);
 	expect(pairsOf(REGIONS, g).map((p) => p.name)).toEqual(['S101 – S102']);
 	expect(pairsOf(SITES, square(answer([[A, OUT, 90]]), 'volume'))).toEqual([]);
+});
+
+test('a larger pair that is left out is named', () => {
+	const say = (...ways: Way[]): string => {
+		const a = answer(ways, null, 200);
+		return larger(SITES, a, square(a, 'volume'));
+	};
+	expect(say([A, B, 10], [A, OUT, 60], [OUT, A, 30])).toBe(
+		'Larger, but not between two sites: S101 and Outside, with 45%.'
+	);
+	expect(say([A, B, 10], [A, OUT, 5], [A, A, 90], [A, REST, 90])).toBe('');
+	expect(say([A, B, 10], [A, OUT, 60], [OUT, A, null])).toContain('with 60 bytes out only.');
+	expect(say()).toBe('');
 });
 
 test('a pair is the largest only when none that the limit cut can be larger', () => {

@@ -22,6 +22,7 @@
 		isLit,
 		isOwn,
 		keyIn,
+		larger,
 		ofPairs,
 		ORDERS,
 		pairsOf,
@@ -94,11 +95,12 @@
 	const wide = $derived(most > HALF);
 	const answer = $derived(cross.data);
 	const top = $derived(answer ? pairsOf(kind, gridOf(answer)) : []);
+	const more = $derived(answer ? larger(kind, answer, gridOf(answer)) : '');
 	const cut = $derived(answer !== undefined && isCut(gridOf(answer)));
 	const sure = $derived(answer === undefined || isLargest(gridOf(answer), top));
 </script>
 
-<Headline {kind} ask={cross} pair={top[0]} {sure} />
+<Headline {kind} ask={cross} pair={top[0]} {sure} larger={more} />
 <Choices>
 	<Choice
 		label="Show"
@@ -178,6 +180,7 @@
 						pick(a)(from, to);
 					}}
 				/>
+				{#if more}<p>{more}</p>{/if}
 			{/snippet}
 		</ChartPanel>
 	</div>
