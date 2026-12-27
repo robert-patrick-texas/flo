@@ -85,7 +85,8 @@
 	/** The names at both ends have a fixed room, the left one less. The table has them whole. */
 	const NAMES = [9, 14] as const;
 	function brief(i: Item, at: 0 | 1): Item {
-		const name = i.name.replace(/^([a-z][\w-]*)\..*$/i, '$1');
+		const isHost = fields.at(at === 0 ? 0 : -1)?.endsWith('host');
+		const name = isHost ? i.name.replace(/^([a-z][\w-]*)\..*$/i, '$1') : i.name;
 		if (small || fields.length < 3) return i;
 		const most = NAMES[at];
 		return { ...i, name: name.length > most ? `${name.slice(0, most).trimEnd()}…` : name };

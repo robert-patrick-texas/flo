@@ -13,7 +13,7 @@
 	import { session } from '../state/session.svelte.ts';
 	import type { Term } from '../state/terms.ts';
 	import { asInput, store } from './boards.svelte.ts';
-	import { look, looksFor, type LookId, type Panel } from './looks.ts';
+	import { kept, look, looksFor, type LookId, type Panel } from './looks.ts';
 	import { freshId, MOST_PANELS, without } from './panels.ts';
 
 	interface Props {
@@ -54,7 +54,7 @@
 			visual: l.visual,
 			width: l.size[0],
 			height: l.size[1],
-			query: own ? question : without(question, page),
+			query: kept(l, own ? question : without(question, page)),
 			...(own ? { own_focus: true } : {})
 		};
 	}

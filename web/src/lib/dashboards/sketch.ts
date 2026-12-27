@@ -2,6 +2,31 @@
 import type { Panel } from './looks.ts';
 import { COLUMNS } from './panels.ts';
 
+export interface Place {
+	column: number;
+	row: number;
+	panel: Panel;
+}
+export function placesOf(panels: readonly Panel[]): Place[] {
+	/** The first free row of each column. */
+	const free = new Array<number>(COLUMNS).fill(0);
+	let [row, column] = [0, 0];
+	return panels.map((panel) => {
+		const { width, height } = panel;
+		while (column + width > COLUMNS || free.slice(column, column + width).some((f) => f > row)) {
+			column++;
+			if (column + width > COLUMNS) {
+				column = 0;
+				row++;
+			}
+		}
+		const place = { column, row, panel };
+		free.fill(row + height, column, column + width);
+		column += width;
+		return place;
+	});
+}
+
 export interface Box {
 	x: number;
 	y: number;
@@ -20,28 +45,14 @@ export function sketchOf(panels: readonly Panel[]): {
 	height: number;
 	boxes: Box[];
 } {
-	/** The first free row of each column. */
-	const free = new Array<number>(COLUMNS).fill(0);
-	const boxes: Box[] = [];
-	let [row, column] = [0, 0];
-	for (const panel of panels) {
-		const wide = Math.min(COLUMNS, panel.width);
-		while (column + wide > COLUMNS || free.slice(column, column + wide).some((f) => f > row)) {
-			if (column + wide >= COLUMNS) {
-				column = 0;
-				row++;
-			} else column++;
-		}
-		if (row >= MOST_ROWS) break;
-		boxes.push({
+	const boxes = placesOf(panels)
+		.filter((p) => p.row < MOST_ROWS)
+		.map(({ column, row, panel }) => ({
 			x: column * COLUMN + GAP / 2,
 			y: row * ROW + GAP / 2,
-			w: wide * COLUMN - GAP,
+			w: panel.width * COLUMN - GAP,
 			h: Math.min(panel.height, MOST_ROWS - row) * ROW - GAP,
 			panel
-		});
-		free.fill(row + panel.height, column, column + wide);
-		column += wide;
-	}
+		}));
 	return { width: COLUMNS * COLUMN, height: MOST_ROWS * ROW, boxes };
 }

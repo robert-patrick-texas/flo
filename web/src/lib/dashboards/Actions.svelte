@@ -18,7 +18,10 @@
 		onversions?: () => void;
 		ongone?: () => void;
 	}
-	let { of: d, onpage = false, onversions, ongone }: Props = $props();
+	let { of, onpage = false, onversions, ongone }: Props = $props();
+	/** What the last change gave back. The list still has the revision before it, and a second change would be refused. */
+	let newest = $state.raw<Dashboard>();
+	const d = $derived(newest && newest.id === of.id && newest.revision > of.revision ? newest : of);
 	let sure = $state(false);
 	let busy = false;
 	const may = $derived(session.may('operator') && !d.builtin);
@@ -28,7 +31,7 @@
 		if (busy) return;
 		busy = true;
 		try {
-			await store(d.id, d.revision, asInput(d, what));
+			newest = await store(d.id, d.revision, asInput(d, what));
 			notices.say(said);
 		} catch (e) {
 			if (!(e instanceof ApiProblem)) throw e;

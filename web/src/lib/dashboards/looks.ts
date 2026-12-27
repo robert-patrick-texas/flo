@@ -122,36 +122,38 @@ export const MEASURES: readonly (readonly [Measure, string])[] = [
 /** An hour of the day comes several times in a period, so a point in time has no rate for it. */
 const isClock = (field: string): boolean => field === 'hour' || field === 'weekday';
 
+const takes = (l: Look, field: string): boolean =>
+	l.only ? field === l.only : l.kind !== 'series' || !isClock(field);
 export const fieldsFor = (l: Look): readonly (readonly [string, string])[] =>
-	FIELDS.filter(([f]) => (l.only ? f === l.only : l.kind !== 'series' || !isClock(f)));
+	FIELDS.filter(([f]) => takes(l, f));
 export const measuresFor = (l: Look): readonly (readonly [Measure, string])[] =>
 	l.id === 'count' ? [] : MEASURES.filter(([m]) => l.hosts || m !== 'hosts');
 
 /** The looks that can draw this question as it is, for "Add to dashboard". */
 export function looksFor(q: Query): Look[] {
-	const fits = LOOKS.filter((l) => {
-		const p = { id: '', title: '', visual: l.visual, width: 1, height: 1, query: q };
-		return l.kind !== undefined && (lookOf(p)?.id === l.id || couldBe(l, q));
-	});
-	// A ranking with a period before it is about what changed.
-	return fits.sort((a, b) => Number(b.id === 'changed') - Number(a.id === 'changed'));
-}
-function couldBe(l: Look, q: Query): boolean {
 	const n = q.group_by?.length ?? 0;
-	if (l.kind !== q.kind || n < l.least || n > l.most) return false;
-	if (q.measure === 'hosts' && !l.hosts && l.id !== 'count') return false;
-	if (l.id === 'changed') return q.compare !== undefined;
-	return isAbout(l, q);
+	return (
+		LOOKS.filter((l) => l.kind === q.kind && n >= l.least && n <= l.most && isAbout(l, q))
+			// Over time, in and out of different hosts stand apart. Shares and streams would add them up.
+			.filter((l) => q.measure !== 'hosts' || l.hosts || l.kind === 'series' || l.id === 'count')
+			.filter((l) => l.id !== 'changed' || q.compare !== undefined)
+			.filter((l) => l.id !== 'count' || q.measure === 'hosts')
+			// A ranking with a period before it is about what changed.
+			.sort((a, b) => Number(b.id === 'changed') - Number(a.id === 'changed'))
+	);
 }
+
+/** The question of a chart for a panel with this look, and nothing else of it changes. */
+export const kept = (l: Look, q: Query): Query =>
+	l.id === 'changed' && !BY_CHANGE.has(q.order) ? { ...q, order: 'change' } : q;
 
 /** The question of a panel for another look. The fields stay as far as they fit, and so does its own selection. */
 export function questionFor(l: Look, was: Query | undefined): Query | undefined {
 	if (!l.kind) return undefined;
-	const allowed = fieldsFor(l).map(([f]) => f);
-	const kept = l.id === 'count' ? [] : (was?.group_by ?? []).filter((f) => allowed.includes(f));
-	const fields = [...kept, ...l.fields.filter((f) => !kept.includes(f))].slice(
+	const same = l.id === 'count' ? [] : (was?.group_by ?? []).filter((f) => takes(l, f));
+	const fields = [...same, ...l.fields.filter((f) => !same.includes(f))].slice(
 		0,
-		Math.min(l.most, Math.max(l.least, kept.length, was ? 0 : l.fields.length))
+		Math.min(l.most, Math.max(l.least, same.length, was ? 0 : l.fields.length))
 	);
 	const measure = measuresFor(l).some(([m]) => m === was?.measure)
 		? was?.measure

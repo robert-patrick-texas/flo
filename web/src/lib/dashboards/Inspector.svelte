@@ -9,12 +9,14 @@
 	import { periodName } from '../frame/periods.ts';
 	import type { Draft } from './draft.svelte.ts';
 	import {
+		fieldName,
 		fieldsFor,
 		look,
 		LOOKS,
 		lookOf,
 		measuresFor,
 		withLook,
+		type Look,
 		type LookId,
 		type Panel
 	} from './looks.ts';
@@ -57,6 +59,13 @@
 		// The look knows what goes with these fields, such as the small lines.
 		if (q && now) set(withLook({ ...p, query: { ...q, group_by: next } }, now));
 	}
+	/** A panel from a file can be grouped by a field that is not in the list. It stays one of the choices. */
+	const offered = (l: Look, has: string | undefined): { value: string; name: string }[] => {
+		const list = fieldsFor(l).map(([value, name]) => ({ value, name }));
+		return !has || list.some((o) => o.value === has)
+			? list
+			: [{ value: has, name: fieldName(has) }, ...list];
+	};
 	const groups = $derived.by(() => {
 		if (!now?.kind || now.most === 0) return [];
 		const have = q?.group_by ?? [];
@@ -67,7 +76,7 @@
 				...(i < now.least
 					? []
 					: [{ value: '', name: i === 0 ? 'Nothing: all together' : 'Nothing more' }]),
-				...fieldsFor(now).map(([value, name]) => ({ value, name }))
+				...offered(now, have[i])
 			]
 		}));
 	});
