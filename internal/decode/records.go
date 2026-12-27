@@ -62,7 +62,9 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) {
 			p.Flows = p.Flows[:len(p.Flows)-1] // such as a table of NAT events: no flow between two addresses
 			continue
 		}
-		w.finish(p, base)
+		if w.finish(p, base); t.lacking && !w.r.Leaving {
+			p.Lacking++
+		}
 	}
 	if len(b) >= minRecord {
 		p.Broken += len(b) // too long for padding: a record that is cut

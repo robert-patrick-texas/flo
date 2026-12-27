@@ -15,16 +15,16 @@ type RouterMinute struct {
 	Router    uint32
 	Domain    uint32
 	Site      uint32
-	Reporting bool // a packet of any kind came in the last 3 minutes. See HealthSink for the start of a silence
+	Reporting bool // a packet of any kind came in the last 3 minutes. See HealthSink for the start of a silence. A domain that never brought a flow of its own follows its router
 
 	Packets, Records uint64 // that could be read, stored or not
 	LostPackets      uint64 // from the sequence numbers of NetFlow v9
 	LostRecords      uint64 // from those of IPFIX; for v9, LostPackets times the usual records in a packet with flows
-	Copies           uint64 // packets that came twice, removed
+	Copies           uint64 // packets that came twice, removed. Also those with records that another exporter of the router had sent
 	Late             uint64 // packets that came out of order, taken
 	NoTemplate       uint64 // records dropped because their template never came
 	BadTime          uint64 // records with a time of no use; see Record.ShiftFor
-	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too
+	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too. Also those without the input interface or the bytes: they are stored, and cannot count
 	NotStored        uint64 // of Records: given up because the spool was full, or lost with a damaged file of it
 	NotSet           uint64 // of Records: arrived on an interface whose role nobody has set, so a total may miss them
 	Extra            uint64 // of Records: metered on leaving
@@ -35,29 +35,30 @@ type RouterMinute struct {
 }
 
 // RouterCoverage is the share of one router's traffic that totals have for one minute, from 0 to 1. It takes the
-// minutes of all observation domains of the router: a router with 4 line cards is one router. It reports when any
-// domain does. A router that samples one packet in 100 covers a hundredth: flo never multiplies what it was sent.
+// minutes of all observation domains of the router: a router with 4 line cards is one router. When one of the 4 is silent,
+// a quarter is missing: nobody knows what it had to say. A router that samples one packet in 100 covers a hundredth: flo
+// never multiplies what it was sent.
 //
 // A domain that was silent for a day is forgotten, with the event domain-gone. It has no rows from then on.
 func RouterCoverage(domains []RouterMinute) float64 {
-	reporting, have, all, sampling := false, 0.0, 0.0, uint32(1)
+	reporting, have, all, sampling := 0.0, 0.0, 0.0, uint32(1)
 	for i := range domains {
 		m := &domains[i]
 		if m.Unmetered {
 			return 0
 		}
-		reporting = reporting || m.Reporting
+		if m.Reporting {
+			reporting++
+		}
 		sampling = max(sampling, m.Sampling)
 		have += float64(m.Records-min(m.Records, m.NotStored+m.NotSet)) / float64(max(1, m.Sampling))
 		all += float64(m.Records + m.LostRecords + m.NoTemplate + m.Broken)
 	}
-	switch {
-	case !reporting:
-		return 0
-	case all == 0:
-		return 1 / float64(sampling) // quiet, and not silent
+	share := 1 / float64(sampling) // quiet, and not silent
+	if all > 0 {
+		share = have / all
 	}
-	return have / all
+	return share * reporting / float64(max(1, len(domains)))
 }
 
 // CoverageMinute says how complete the counted traffic of one site is in one minute and direction.

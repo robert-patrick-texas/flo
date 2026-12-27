@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -76,5 +77,23 @@ func TestARestartOfAQuietRouter(t *testing.T) {
 				t.Errorf("start after %v seconds, minute %d: %+v", again, m, got)
 			}
 		}
+	}
+}
+
+// A router that meters both ways, on a LAN where nobody works for a while: quiet, and not unmetered.
+func TestAQuietInterfaceIsMetered(t *testing.T) {
+	r := newRig(t)
+	for m := range 40 {
+		r.at(float64(m*60 + 10))
+		if r.v9(r01, template); m != 1 && m != 25 {
+			continue
+		}
+		r.v9(r01, wire.Set(256, r.flows(1, s01, 1)))
+		r.at(float64(m*60 + 12))
+		r.v9(r01, wire.Set(256, r.flows(1, s01, 1, func(f *wire.Flow) { f.Direction = 1 })))
+	}
+	r.at(40*60 + 2.5)
+	for m := range int64(40) {
+		r.wantShare(s01, model.Out, m, 1, 1, 1)
 	}
 }

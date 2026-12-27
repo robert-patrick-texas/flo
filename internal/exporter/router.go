@@ -3,6 +3,7 @@ package exporter
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -162,6 +163,9 @@ func (r *Router) read(q *queued) {
 		s = d.stream(q.port, &h, at)
 	}
 	order := r.sequence(d, s, c, at)
+	if order == restarted {
+		r.restart(d, s, b, at)
+	}
 	idle := at - d.Last
 	d.quiet(idle)
 	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
@@ -189,7 +193,7 @@ func (r *Router) read(q *queued) {
 	r.learn(d, at)
 	c.Sampling = max(c.Sampling, d.Sampling)
 	news := p.News
-	r.take(d, c, at)
+	r.take(d, s, c, at)
 	if news {
 		r.readWaiting(d)
 	}
@@ -235,8 +239,6 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 		d.unlose(v.filled, v.minute, v9)
 	case v.order == restarted:
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
-		clear(r.interfaces) // what it names from now on is news, also a number that it had once before
-		r.forgetBoot(d)
 	case v.lost > 0:
 		d.lose(s.Last, at, v.lost, v9, func(m int64) int64 {
 			if m <= r.stopped { // it goes out late, with the minutes before it
@@ -249,32 +251,37 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 	return v.order
 }
 
-// forgetBoot drops the time at which the router started, after it started again. Until the router says the new one, the
-// times of its flows are not known: the old one would put them hours into the past.
-func (r *Router) forgetBoot(d *domain) {
-	p := &r.packet
-	if p.Booted {
-		return // this packet said the new one
-	}
-	r.decoder.Names.Forget(d.ID)
-	if p.ByBoot {
-		for i := range p.Flows {
-			p.Flows[i].Start, p.Flows[i].End = 0, 0
+// restart reads the packet again, after the router started again. A template can mean something else since then: with the old
+// one, 1,000 bytes became petabytes. So its data waits until the router sends the template. The time at which the router started
+// holds no more either: it would put the flows hours into the past.
+func (r *Router) restart(d *domain, s *stream, b []byte, at int64) {
+	clear(r.interfaces) // what it names from now on is news, also a number that it had once before
+	r.waits = slices.DeleteFunc(r.waits, func(w *waiting) bool {
+		if w.domain == d {
+			r.waitBytes -= w.cost
 		}
-	}
+		return w.domain == d
+	})
+	r.decoder.Templates.Forget(d.ID)
+	r.decoder.Names.Forget(d.ID)
+	_ = r.decoder.Decode(b, at, &r.packet)
+	s.On = false // the packet can have another number of records now
+	s.see(&r.packet.Header, uint32(r.packet.Records), 0, 0)
 }
 
 // take gives the records of the packet just read what they lack, and puts them in the batch.
-func (r *Router) take(d *domain, c *counts, at int64) {
+func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	flows := r.packet.Flows
 	if len(flows) == 0 {
 		return
 	}
-	clock := d.clock()
-	c.Records += uint64(len(flows))
-	c.Tens[at%minute/10_000] += uint32(len(flows))
+	clock, before := d.clock(), len(r.batch)
 	for i := range flows {
 		rec := &flows[i]
+		if other, twice := r.copies.record(rec, d.ID, s.Port); twice {
+			r.twice(d, r.domains[other])
+			continue
+		}
 		rec.Router, rec.Received = r.id, at
 		d.times.see(rec)
 		shift, bad := rec.ShiftFor(clock, d.ClockOff)
@@ -287,7 +294,25 @@ func (r *Router) take(d *domain, c *counts, at int64) {
 		r.group.Enricher.Enrich(rec, f)
 		r.look(d, c, f, at)
 	}
-	r.tally = append(r.tally, tally{c, len(flows)})
+	n := len(r.batch) - before
+	if n < len(flows) {
+		c.Copies++
+	}
+	lacking := min(n, r.packet.Lacking)
+	c.Records += uint64(n - lacking)
+	c.Broken += uint64(lacking)
+	c.Tens[at%minute/10_000] += uint32(n)
+	r.tally = append(r.tally, tally{c, n})
+}
+
+// twice reports two exporters that send the same. When one of them ends, nothing is missing.
+func (r *Router) twice(domains ...*domain) {
+	for _, d := range domains {
+		if d != nil {
+			d.Twice = true
+		}
+	}
+	r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows from two exporters: flo counts each flow once. Remove one of the two from its settings")
 }
 
 // look counts what a stored flow says about the router and its settings.

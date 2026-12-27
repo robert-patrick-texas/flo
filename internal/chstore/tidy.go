@@ -25,6 +25,8 @@ const (
 	// leastShare is the percentage of the used space that the flow records take at least, or else no day goes early: then
 	// something else fills the disk, and all history would go for nothing.
 	leastShare = 10
+	// ahead is how far the clock of a server may go wrong and come right by itself.
+	ahead = 10 * time.Minute
 )
 
 // Tidy removes each partition whose last day is too old, by a clock that it can trust. When the disk is too full, the
@@ -44,12 +46,12 @@ func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 	if err != nil {
 		return disk, err
 	}
+	errs := []error{forgetFuture(ctx, db, now)}
 	all := slices.Clone(tables)
 	for _, name := range healthTables {
 		all = append(all, table{name, false, healthDays})
 	}
 	var days []uint32 // of flow records that stay
-	var errs []error
 	sure, spared := clockIsSure(now, parts["flow"], removed), false
 	for _, t := range all {
 		for _, p := range parts[t.name] {
@@ -81,6 +83,23 @@ func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 		}
 	}
 	return disk, errors.Join(errs...)
+}
+
+// forgetFuture removes what a clock that was ahead said of the routers: it would win over every later row. flod writes the state
+// of a router again within minutes, and the names of its interfaces when the router sends them.
+func forgetFuture(ctx context.Context, db *chpool.Pool, now time.Time) error {
+	var errs []error
+	for _, name := range []string{"router_state", "router_interface"} {
+		from := fmt.Sprintf(" FROM %s WHERE time > toDateTime(%d)", name, now.Add(ahead).Unix())
+		n, err := chdb.Number(ctx, db, "SELECT count() AS n"+from)
+		if err == nil && n > 0 {
+			err = db.Do(ctx, ch.Query{Body: "DELETE" + from})
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("the rows of %s with a time that is still to come cannot be removed: %w", name, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // dropEarly removes a day of flow records before its time, and gives the words for it. The day is written down first:

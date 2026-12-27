@@ -258,6 +258,9 @@ func (g *Group) trafficTime(b []byte, known bool) int64 {
 func (g *Group) beginAt(m int64) {
 	g.ticking.Lock()
 	defer g.ticking.Unlock()
+	if g.begin.Load() > g.started {
+		return // the clock went ahead since
+	}
 	if g.before.Begin > 0 && m <= g.before.Minute+1 {
 		m = min(m, g.before.Begin) // the flod before stopped then, so there is no gap
 	}
