@@ -4260,19 +4260,23 @@
     "type": "object"
    },
    "InsideOutside": {
-    "description": "The same traffic seen on both sides of the firewall. The two never add up.",
+    "description": "The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, and then the page says why",
     "properties": {
      "inside": {
       "$ref": "#/components/schemas/Answer"
+     },
+     "no_inside": {
+      "description": "Why inside is missing",
+      "type": "string"
+     },
+     "no_outside": {
+      "description": "Why outside is missing, such as: The firewall translates the addresses of a site",
+      "type": "string"
      },
      "outside": {
       "$ref": "#/components/schemas/Answer"
      }
     },
-    "required": [
-     "inside",
-     "outside"
-    ],
     "type": "object"
    },
    "Interface": {
@@ -6286,6 +6290,25 @@
     ],
     "type": "object"
    },
+   "ProviderShare": {
+    "description": "",
+    "properties": {
+     "provider": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "share": {
+      "description": "Of the Internet traffic of the site, 0 to 1",
+      "example": 0.48,
+      "format": "double",
+      "type": "number"
+     }
+    },
+    "required": [
+     "provider",
+     "share"
+    ],
+    "type": "object"
+   },
    "PublishedServer": {
     "allOf": [
      {
@@ -8295,40 +8318,52 @@
     "type": "object"
    },
    "ServerJoined": {
-    "description": "",
+    "description": "One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only",
     "properties": {
-     "clients": {
-      "description": "Far addresses",
-      "example": 312,
-      "format": "int64",
-      "type": "integer"
-     },
      "detail": {
       "description": "In words",
-      "example": "The firewall let 312 of 340 clients through.",
+      "example": "312 of 340 clients reached the server.",
       "type": "string"
      },
      "inside_bytes": {
       "description": "Seen at the server",
       "example": 9023456,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
+     "inside_clients": {
+      "description": "Far addresses at the server",
+      "example": 312,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
      "outside_bytes": {
-      "description": "Seen at the public address",
+      "description": "Seen at the public address. null: not known, because a router was silent",
       "example": 9123456,
       "format": "double",
+      "nullable": true,
       "type": "number"
+     },
+     "outside_clients": {
+      "description": "Far addresses at the public address",
+      "example": 340,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
      },
      "server": {
       "$ref": "#/components/schemas/PublishedServer"
      },
      "state": {
+      "description": "unknown: nothing was seen on a side whose routers did not report all the time",
       "enum": [
        "both",
        "outside-only",
        "inside-only",
-       "none"
+       "none",
+       "unknown"
       ],
       "example": "both",
       "type": "string"
@@ -8338,7 +8373,8 @@
      "server",
      "outside_bytes",
      "inside_bytes",
-     "clients",
+     "outside_clients",
+     "inside_clients",
      "state",
      "detail"
     ],
@@ -8453,7 +8489,7 @@
     "type": "object"
    },
    "ServersJoined": {
-    "description": "",
+    "description": "The busiest first",
     "properties": {
      "info": {
       "$ref": "#/components/schemas/Info"
@@ -8464,10 +8500,17 @@
       },
       "maxItems": 1000,
       "type": "array"
+     },
+     "total": {
+      "description": "All that match, not only those in items",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
      }
     },
     "required": [
      "items",
+     "total",
      "info"
     ],
     "type": "object"
@@ -8819,39 +8862,70 @@
     "type": "object"
    },
    "SiteExit": {
-    "description": "A site that might gain from an Internet exit of its own.",
+    "description": "A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit",
     "properties": {
      "circuit_share": {
-      "description": "Of its circuit that this fills, 0 to 1",
+      "description": "internet_p95 of rate, 0 to 1. null: not known",
       "example": 0.44,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "internet_bytes": {
+      "description": "In and out together",
+      "example": 812000000000,
       "format": "double",
       "type": "number"
      },
      "internet_p95": {
-      "description": "bit/s",
+      "description": "bit/s: the 95th percentile of its Internet traffic in the direction of way",
       "example": 210000000,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "internet_share": {
-      "description": "Of its traffic that goes to the Internet through a data center, 0 to 1",
+      "description": "Of all that enters and leaves the site, 0 to 1. Traffic inside the site is not in it. null: one direction was not measured",
       "example": 0.71,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "measured": {
+      "description": "The part of the period in which flo measured the site, 0 to 1. Below 1 the amounts are too low",
+      "example": 1,
       "format": "double",
       "type": "number"
      },
      "providers": {
       "description": "The largest",
       "items": {
-       "$ref": "#/components/schemas/Ref"
+       "$ref": "#/components/schemas/ProviderShare"
       },
       "maxItems": 5,
       "type": "array"
+     },
+     "rate": {
+      "description": "bit/s of its main circuits in that direction. null: not known",
+      "example": 477000000,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
      },
      "site": {
       "$ref": "#/components/schemas/Ref"
      },
      "through": {
       "$ref": "#/components/schemas/Ref"
+     },
+     "way": {
+      "description": "The direction that fills the circuit more. internet_p95 and circuit_share are about it",
+      "enum": [
+       "in",
+       "out"
+      ],
+      "example": "in",
+      "type": "string"
      },
      "why": {
       "example": "71% of its traffic crosses DC1 only to leave again.",
@@ -8860,17 +8934,20 @@
     },
     "required": [
      "site",
+     "internet_bytes",
      "internet_share",
      "internet_p95",
+     "way",
+     "rate",
      "circuit_share",
-     "through",
      "providers",
+     "measured",
      "why"
     ],
     "type": "object"
    },
    "SiteExits": {
-    "description": "",
+    "description": "Those whose circuit would gain the most come first",
     "properties": {
      "info": {
       "$ref": "#/components/schemas/Info"
@@ -8881,10 +8958,26 @@
       },
       "maxItems": 1000,
       "type": "array"
+     },
+     "mean_seconds": {
+      "description": "The 95th percentile is over means of so many seconds: 15 minutes, and longer for a long period",
+      "example": 900,
+      "format": "int64",
+      "type": "integer"
+     },
+     "own": {
+      "description": "Field sites with a line of their own to the Internet. They are not in items",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      },
+      "maxItems": 1000,
+      "type": "array"
      }
     },
     "required": [
      "items",
+     "own",
+     "mean_seconds",
      "info"
     ],
     "type": "object"

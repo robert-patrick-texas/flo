@@ -74,57 +74,118 @@ components:
   schemas:
     InsideOutside:
       type: object
-      description: The same traffic seen on both sides of the firewall. The two never add up.
+      description: >-
+        The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add
+        up. A side is missing where the selection means nothing there, and then the page says why
       properties:
         inside: {$ref: '#/components/schemas/Answer'}
         outside: {$ref: '#/components/schemas/Answer'}
-      required: [inside, outside]
+        no_inside: {type: string, description: Why inside is missing}
+        no_outside: {type: string, description: 'Why outside is missing, such as: The firewall translates the addresses of a site'}
 
     ServerJoined:
       type: object
-      description: ''
+      description: >-
+        One published server in the time in which it was published. Bytes are in and out together, of traffic with outside
+        addresses only
       properties:
         server: {$ref: '#/components/schemas/PublishedServer'}
-        outside_bytes: {type: number, format: double, description: Seen at the public address, example: 9123456}
-        inside_bytes: {type: number, format: double, description: Seen at the server, example: 9023456}
-        clients: {type: integer, format: int64, description: Far addresses, example: 312}
-        state: {type: string, enum: [both, outside-only, inside-only, none], example: both}
-        detail: {type: string, description: In words, example: The firewall let 312 of 340 clients through.}
-      required: [server, outside_bytes, inside_bytes, clients, state, detail]
+        outside_bytes:
+          type: number
+          format: double
+          nullable: true
+          description: 'Seen at the public address. null: not known, because a router was silent'
+          example: 9123456
+        inside_bytes: {type: number, format: double, nullable: true, description: Seen at the server, example: 9023456}
+        outside_clients: {type: integer, format: int64, nullable: true, description: Far addresses at the public address, example: 340}
+        inside_clients: {type: integer, format: int64, nullable: true, description: Far addresses at the server, example: 312}
+        state:
+          type: string
+          enum: [both, outside-only, inside-only, none, unknown]
+          description: 'unknown: nothing was seen on a side whose routers did not report all the time'
+          example: both
+        detail: {type: string, description: In words, example: 312 of 340 clients reached the server.}
+      required: [server, outside_bytes, inside_bytes, outside_clients, inside_clients, state, detail]
 
     ServersJoined:
       type: object
-      description: ''
+      description: The busiest first
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ServerJoined'}, maxItems: 1000}
+        total: {type: integer, format: int64, description: 'All that match, not only those in items', example: 1}
         info: {$ref: '#/components/schemas/Info'}
-      required: [items, info]
+      required: [items, total, info]
+
+    ProviderShare:
+      type: object
+      description: ''
+      properties:
+        provider: {$ref: '#/components/schemas/Ref'}
+        share: {type: number, format: double, description: 'Of the Internet traffic of the site, 0 to 1', example: 0.48}
+      required: [provider, share]
 
     SiteExit:
       type: object
-      description: A site that might gain from an Internet exit of its own.
+      description: >-
+        A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit
       properties:
         site: {$ref: '#/components/schemas/Ref'}
+        internet_bytes: {type: number, format: double, description: In and out together, example: 812000000000}
         internet_share:
           type: number
           format: double
-          description: Of its traffic that goes to the Internet through a data center, 0 to 1
+          nullable: true
+          description: >-
+            Of all that enters and leaves the site, 0 to 1. Traffic inside the site is not in it. null: one direction was
+            not measured
           example: 0.71
-        internet_p95: {type: number, format: double, description: bit/s, example: 210000000}
+        internet_p95:
+          type: number
+          format: double
+          nullable: true
+          description: 'bit/s: the 95th percentile of its Internet traffic in the direction of way'
+          example: 210000000
+        way:
+          type: string
+          enum: [in, out]
+          description: The direction that fills the circuit more. internet_p95 and circuit_share are about it
+          example: in
+        rate:
+          type: integer
+          format: int64
+          nullable: true
+          description: 'bit/s of its main circuits in that direction. null: not known'
+          example: 477000000
         circuit_share:
           type: number
           format: double
-          description: Of its circuit that this fills, 0 to 1
+          nullable: true
+          description: 'internet_p95 of rate, 0 to 1. null: not known'
           example: 0.44
         through: {$ref: '#/components/schemas/Ref'}
-        providers: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 5, description: The largest}
+        providers: {type: array, items: {$ref: '#/components/schemas/ProviderShare'}, maxItems: 5, description: The largest}
+        measured:
+          type: number
+          format: double
+          description: The part of the period in which flo measured the site, 0 to 1. Below 1 the amounts are too low
+          example: 1
         why: {type: string, example: 71% of its traffic crosses DC1 only to leave again.}
-      required: [site, internet_share, internet_p95, circuit_share, through, providers, why]
+      required: [site, internet_bytes, internet_share, internet_p95, way, rate, circuit_share, providers, measured, why]
 
     SiteExits:
       type: object
-      description: ''
+      description: Those whose circuit would gain the most come first
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/SiteExit'}, maxItems: 1000}
+        own:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 1000
+          description: Field sites with a line of their own to the Internet. They are not in items
+        mean_seconds:
+          type: integer
+          format: int64
+          description: 'The 95th percentile is over means of so many seconds: 15 minutes, and longer for a long period'
+          example: 900
         info: {$ref: '#/components/schemas/Info'}
-      required: [items, info]
+      required: [items, own, mean_seconds, info]

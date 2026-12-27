@@ -4572,10 +4572,14 @@ export interface components {
              */
             took_ms: number;
         };
-        /** @description The same traffic seen on both sides of the firewall. The two never add up. */
+        /** @description The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, and then the page says why */
         InsideOutside: {
-            inside: components["schemas"]["Answer"];
-            outside: components["schemas"]["Answer"];
+            inside?: components["schemas"]["Answer"];
+            /** @description Why inside is missing */
+            no_inside?: string;
+            /** @description Why outside is missing, such as: The firewall translates the addresses of a site */
+            no_outside?: string;
+            outside?: components["schemas"]["Answer"];
         };
         /** @description An interface keeps its ID when its index changes. */
         Interface: components["schemas"]["Stored"] & {
@@ -5537,6 +5541,15 @@ export interface components {
              * @example 1
              */
             total: number;
+        };
+        ProviderShare: {
+            provider: components["schemas"]["Ref"];
+            /**
+             * Format: double
+             * @description Of the Internet traffic of the site, 0 to 1
+             * @example 0.48
+             */
+            share: number;
         };
         /** @description PublishedServerInput as stored. */
         PublishedServer: components["schemas"]["PublishedServerInput"] & components["schemas"]["Stored"] & {
@@ -6608,16 +6621,11 @@ export interface components {
              */
             total: number;
         };
+        /** @description One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only */
         ServerJoined: {
             /**
-             * Format: int64
-             * @description Far addresses
-             * @example 312
-             */
-            clients: number;
-            /**
              * @description In words
-             * @example The firewall let 312 of 340 clients through.
+             * @example 312 of 340 clients reached the server.
              */
             detail: string;
             /**
@@ -6625,19 +6633,32 @@ export interface components {
              * @description Seen at the server
              * @example 9023456
              */
-            inside_bytes: number;
+            inside_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Far addresses at the server
+             * @example 312
+             */
+            inside_clients: number | null;
             /**
              * Format: double
-             * @description Seen at the public address
+             * @description Seen at the public address. null: not known, because a router was silent
              * @example 9123456
              */
-            outside_bytes: number;
+            outside_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Far addresses at the public address
+             * @example 340
+             */
+            outside_clients: number | null;
             server: components["schemas"]["PublishedServer"];
             /**
+             * @description unknown: nothing was seen on a side whose routers did not report all the time
              * @example both
              * @enum {string}
              */
-            state: "both" | "outside-only" | "inside-only" | "none";
+            state: "both" | "outside-only" | "inside-only" | "none" | "unknown";
         };
         ServerPage: {
             about: components["schemas"]["AddressExplained"];
@@ -6689,9 +6710,16 @@ export interface components {
              */
             sites: number;
         };
+        /** @description The busiest first */
         ServersJoined: {
             info: components["schemas"]["Info"];
             items: components["schemas"]["ServerJoined"][];
+            /**
+             * Format: int64
+             * @description All that match, not only those in items
+             * @example 1
+             */
+            total: number;
         };
         ServiceNeed: {
             /**
@@ -6872,36 +6900,69 @@ export interface components {
              */
             share: number;
         };
-        /** @description A site that might gain from an Internet exit of its own. */
+        /** @description A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit */
         SiteExit: {
             /**
              * Format: double
-             * @description Of its circuit that this fills, 0 to 1
+             * @description internet_p95 of rate, 0 to 1. null: not known
              * @example 0.44
              */
-            circuit_share: number;
+            circuit_share: number | null;
             /**
              * Format: double
-             * @description bit/s
+             * @description In and out together
+             * @example 812000000000
+             */
+            internet_bytes: number;
+            /**
+             * Format: double
+             * @description bit/s: the 95th percentile of its Internet traffic in the direction of way
              * @example 210000000
              */
-            internet_p95: number;
+            internet_p95: number | null;
             /**
              * Format: double
-             * @description Of its traffic that goes to the Internet through a data center, 0 to 1
+             * @description Of all that enters and leaves the site, 0 to 1. Traffic inside the site is not in it. null: one direction was not measured
              * @example 0.71
              */
-            internet_share: number;
+            internet_share: number | null;
+            /**
+             * Format: double
+             * @description The part of the period in which flo measured the site, 0 to 1. Below 1 the amounts are too low
+             * @example 1
+             */
+            measured: number;
             /** @description The largest */
-            providers: components["schemas"]["Ref"][];
+            providers: components["schemas"]["ProviderShare"][];
+            /**
+             * Format: int64
+             * @description bit/s of its main circuits in that direction. null: not known
+             * @example 477000000
+             */
+            rate: number | null;
             site: components["schemas"]["Ref"];
-            through: components["schemas"]["Ref"];
+            through?: components["schemas"]["Ref"];
+            /**
+             * @description The direction that fills the circuit more. internet_p95 and circuit_share are about it
+             * @example in
+             * @enum {string}
+             */
+            way: "in" | "out";
             /** @example 71% of its traffic crosses DC1 only to leave again. */
             why: string;
         };
+        /** @description Those whose circuit would gain the most come first */
         SiteExits: {
             info: components["schemas"]["Info"];
             items: components["schemas"]["SiteExit"][];
+            /**
+             * Format: int64
+             * @description The 95th percentile is over means of so many seconds: 15 minutes, and longer for a long period
+             * @example 900
+             */
+            mean_seconds: number;
+            /** @description Field sites with a line of their own to the Internet. They are not in items */
+            own: components["schemas"]["Ref"][];
         };
         SiteInput: {
             /**

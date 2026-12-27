@@ -1645,6 +1645,7 @@ const (
 	ServerJoinedStateInsideOnly  ServerJoinedState = "inside-only"
 	ServerJoinedStateNone        ServerJoinedState = "none"
 	ServerJoinedStateOutsideOnly ServerJoinedState = "outside-only"
+	ServerJoinedStateUnknown     ServerJoinedState = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the ServerJoinedState enum.
@@ -1657,6 +1658,8 @@ func (e ServerJoinedState) Valid() bool {
 	case ServerJoinedStateNone:
 		return true
 	case ServerJoinedStateOutsideOnly:
+		return true
+	case ServerJoinedStateUnknown:
 		return true
 	default:
 		return false
@@ -1696,6 +1699,24 @@ func (e SiteBusyDirection) Valid() bool {
 	case SiteBusyDirectionIn:
 		return true
 	case SiteBusyDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SiteExitWay.
+const (
+	SiteExitWayIn  SiteExitWay = "in"
+	SiteExitWayOut SiteExitWay = "out"
+)
+
+// Valid indicates whether the value is a known member of the SiteExitWay enum.
+func (e SiteExitWay) Valid() bool {
+	switch e {
+	case SiteExitWayIn:
+		return true
+	case SiteExitWayOut:
 		return true
 	default:
 		return false
@@ -5114,10 +5135,16 @@ type Info struct {
 // Example: minute
 type InfoResolution string
 
-// InsideOutside The same traffic seen on both sides of the firewall. The two never add up.
+// InsideOutside The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, and then the page says why
 type InsideOutside struct {
-	Inside  Answer `json:"inside"`
-	Outside Answer `json:"outside"`
+	Inside Answer `json:"inside,omitempty,omitzero"`
+
+	// NoInside Why inside is missing
+	NoInside string `json:"no_inside,omitempty,omitzero"`
+
+	// NoOutside Why outside is missing, such as: The firewall translates the addresses of a site
+	NoOutside string `json:"no_outside,omitempty,omitzero"`
+	Outside   Answer `json:"outside,omitempty,omitzero"`
 }
 
 // Interface An interface keeps its ID when its index changes.
@@ -6314,6 +6341,17 @@ type ProviderList struct {
 	//
 	// Example: 1
 	Total int64 `json:"total"`
+}
+
+// ProviderShare defines model for ProviderShare.
+type ProviderShare struct {
+	// Provider A thing with its name, so that a page can link to it.
+	Provider Ref `json:"provider"`
+
+	// Share Of the Internet traffic of the site, 0 to 1
+	//
+	// Example: 0.48
+	Share float64 `json:"share"`
 }
 
 // PublishedServer PublishedServerInput as stored.
@@ -7569,36 +7607,45 @@ type SenderList struct {
 	Total int64 `json:"total"`
 }
 
-// ServerJoined defines model for ServerJoined.
+// ServerJoined One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only
 type ServerJoined struct {
-	// Clients Far addresses
-	//
-	// Example: 312
-	Clients int64 `json:"clients"`
-
 	// Detail In words
 	//
-	// Example: The firewall let 312 of 340 clients through.
+	// Example: 312 of 340 clients reached the server.
 	Detail string `json:"detail"`
 
 	// InsideBytes Seen at the server
 	//
 	// Example: 9023456
-	InsideBytes float64 `json:"inside_bytes"`
+	InsideBytes *float64 `json:"inside_bytes"`
 
-	// OutsideBytes Seen at the public address
+	// InsideClients Far addresses at the server
+	//
+	// Example: 312
+	InsideClients *int64 `json:"inside_clients"`
+
+	// OutsideBytes Seen at the public address. null: not known, because a router was silent
 	//
 	// Example: 9123456
-	OutsideBytes float64 `json:"outside_bytes"`
+	OutsideBytes *float64 `json:"outside_bytes"`
+
+	// OutsideClients Far addresses at the public address
+	//
+	// Example: 340
+	OutsideClients *int64 `json:"outside_clients"`
 
 	// Server PublishedServerInput as stored.
 	Server PublishedServer `json:"server"`
 
-	// State Example: both
+	// State unknown: nothing was seen on a side whose routers did not report all the time
+	//
+	// Example: both
 	State ServerJoinedState `json:"state"`
 }
 
-// ServerJoinedState Example: both
+// ServerJoinedState unknown: nothing was seen on a side whose routers did not report all the time
+//
+// Example: both
 type ServerJoinedState string
 
 // ServerPage defines model for ServerPage.
@@ -7650,11 +7697,16 @@ type ServerUse struct {
 	Sites int64 `json:"sites"`
 }
 
-// ServersJoined defines model for ServersJoined.
+// ServersJoined The busiest first
 type ServersJoined struct {
 	// Info Stands on every answer that has numbers.
 	Info  Info           `json:"info"`
 	Items []ServerJoined `json:"items"`
+
+	// Total All that match, not only those in items
+	//
+	// Example: 1
+	Total int64 `json:"total"`
 }
 
 // ServiceNeed defines model for ServiceNeed.
@@ -7897,41 +7949,74 @@ type SiteBusy struct {
 // SiteBusyDirection Example: in
 type SiteBusyDirection string
 
-// SiteExit A site that might gain from an Internet exit of its own.
+// SiteExit A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit
 type SiteExit struct {
-	// CircuitShare Of its circuit that this fills, 0 to 1
+	// CircuitShare internet_p95 of rate, 0 to 1. null: not known
 	//
 	// Example: 0.44
-	CircuitShare float64 `json:"circuit_share"`
+	CircuitShare *float64 `json:"circuit_share"`
 
-	// InternetP95 bit/s
+	// InternetBytes In and out together
+	//
+	// Example: 812000000000
+	InternetBytes float64 `json:"internet_bytes"`
+
+	// InternetP95 bit/s: the 95th percentile of its Internet traffic in the direction of way
 	//
 	// Example: 210000000
-	InternetP95 float64 `json:"internet_p95"`
+	InternetP95 *float64 `json:"internet_p95"`
 
-	// InternetShare Of its traffic that goes to the Internet through a data center, 0 to 1
+	// InternetShare Of all that enters and leaves the site, 0 to 1. Traffic inside the site is not in it. null: one direction was not measured
 	//
 	// Example: 0.71
-	InternetShare float64 `json:"internet_share"`
+	InternetShare *float64 `json:"internet_share"`
+
+	// Measured The part of the period in which flo measured the site, 0 to 1. Below 1 the amounts are too low
+	//
+	// Example: 1
+	Measured float64 `json:"measured"`
 
 	// Providers The largest
-	Providers []Ref `json:"providers"`
+	Providers []ProviderShare `json:"providers"`
+
+	// Rate bit/s of its main circuits in that direction. null: not known
+	//
+	// Example: 477000000
+	Rate *int64 `json:"rate"`
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
 
 	// Through A thing with its name, so that a page can link to it.
-	Through Ref `json:"through"`
+	Through Ref `json:"through,omitempty,omitzero"`
+
+	// Way The direction that fills the circuit more. internet_p95 and circuit_share are about it
+	//
+	// Example: in
+	Way SiteExitWay `json:"way"`
 
 	// Why Example: 71% of its traffic crosses DC1 only to leave again.
 	Why string `json:"why"`
 }
 
-// SiteExits defines model for SiteExits.
+// SiteExitWay The direction that fills the circuit more. internet_p95 and circuit_share are about it
+//
+// Example: in
+type SiteExitWay string
+
+// SiteExits Those whose circuit would gain the most come first
 type SiteExits struct {
 	// Info Stands on every answer that has numbers.
 	Info  Info       `json:"info"`
 	Items []SiteExit `json:"items"`
+
+	// MeanSeconds The 95th percentile is over means of so many seconds: 15 minutes, and longer for a long period
+	//
+	// Example: 900
+	MeanSeconds int64 `json:"mean_seconds"`
+
+	// Own Field sites with a line of their own to the Internet. They are not in items
+	Own []Ref `json:"own"`
 }
 
 // SiteInput defines model for SiteInput.
