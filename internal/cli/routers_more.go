@@ -140,7 +140,7 @@ func routersEvents(a *App) *cobra.Command {
 	}
 	p.flags(c, "7d")
 	c.Flags().StringVar(&router, "router", "", "only this `router`")
-	_ = c.RegisterFlagCompletionFunc("router", suggestions(a, "router")) // it fails only for a name that is no flag
+	offer(c, "router", suggestions(a, "router"))
 	atMost(c, &limit, "limit", "events", 100, maxListed)
 	return c
 }

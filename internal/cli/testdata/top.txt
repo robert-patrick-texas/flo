@@ -45,7 +45,7 @@ All others (103)                   1.28 Gbps   550 Mbps  1.83 Gbps
 Total                              1.60 Gbps   684 Mbps  2.28 Gbps
 
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
-This is what the chosen routers or interfaces saw, counted or not. Never add it to a total of the enterprise.
+This is what the routers saw, counted or not. Never add it to a total of the enterprise.
 100% covered.
 
 (exit 0)
@@ -132,7 +132,7 @@ To see how: flo top --help
 
 $ flo top nothing
 (standard error)
-flo: flo has no ranking of "nothing". It has: apps, hosts, sites, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays
+flo: flo has no ranking of "nothing". It has: apps, hosts, sites, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays, data-centers
 
 (exit 2)
 
@@ -197,6 +197,19 @@ Total             5.99 TB  2.56 TB  8.55 TB
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
 Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.
+
+(exit 0)
+
+$ flo top sites,data-centers --limit 1
+SITE              SITE DETAIL  DATA CENTER  DATA CENTER DETAIL       IN      OUT     BOTH
+S01               Alabama      DC1          Data center 1        705 GB   302 GB  1.01 TB
+All others (104)                                                5.28 TB  2.26 TB  7.54 TB
+Total                                                           5.99 TB  2.56 TB  8.55 TB
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+This is what the routers saw, counted or not. Never add it to a total of the enterprise.
+100% covered.
+Traffic that crosses two data centers stands in both rows, so the total is that of the rows.
 
 (exit 0)
 

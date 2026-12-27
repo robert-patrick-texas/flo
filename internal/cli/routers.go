@@ -57,7 +57,7 @@ func routersList(a *App) *cobra.Command {
 	}
 	f := c.Flags()
 	f.StringVar(&site, "site", "", "only this `site`, by code")
-	_ = c.RegisterFlagCompletionFunc("site", suggestions(a, "site")) // it fails only for a name that is no flag
+	offer(c, "site", suggestions(a, "site"))
 	f.StringVar(&find, "find", "", "only names that hold this `text`")
 	f.BoolVar(&disabled, "disabled", false, "the disabled ones")
 	f.BoolVar(&waiting, "waiting", false, "addresses that send and are no router of flo")
@@ -127,7 +127,7 @@ func routersHealth(a *App) *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&site, "site", "", "only this `site`, by code")
-	_ = c.RegisterFlagCompletionFunc("site", suggestions(a, "site")) // it fails only for a name that is no flag
+	offer(c, "site", suggestions(a, "site"))
 	c.Flags().StringVar(&find, "find", "", "only names that hold this `text`")
 	c.Flags().BoolVar(&trouble, "trouble", false, "only routers with a fault")
 	return c

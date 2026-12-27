@@ -26,7 +26,7 @@ func newExplain(a *App) *cobra.Command {
 		Args:    cobra.MaximumNArgs(1),
 	}
 	c.Flags().StringVar(&port, "interface", "", "`ROUTER:NAME` of an interface, in place of an address")
-	_ = c.RegisterFlagCompletionFunc("interface", suggestions(a, "interface")) // it fails only for a name that is no flag
+	offer(c, "interface", suggestions(a, "interface"))
 	c.Flags().StringVar(&at, "at", "", "`time` to look at the interface, such as "+timeForm+" (default now)")
 	c.RunE = func(c *cobra.Command, args []string) error {
 		switch {

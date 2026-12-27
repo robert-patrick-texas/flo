@@ -78,6 +78,25 @@ func TestTheViewFollowsTheSelection(t *testing.T) {
 	}
 }
 
+// The mock holds each question against the rules of contract/query.md, as flo-api does.
+func TestEachRankingIsAQuestionThatFloAnswers(t *testing.T) {
+	for _, x := range things {
+		args := []string{"top", x.word, "--limit", "1", "-o", "csv"}
+		if x.field == centers {
+			args[1] = "sites," + x.word
+		}
+		if slices.Contains(ofRouters, x.field) {
+			args = append(args, "--search", "role:wan")
+		}
+		if out, errOut, code := runMock(t, "", args...); code != ExitOK || strings.Count(out, "\n") != 2 {
+			t.Errorf("%v gave %q, %q and %d", args, out, errOut, code)
+		}
+	}
+	if _, errOut, code := runMock(t, "", "top", "data-centers"); code != ExitUsage || !strings.Contains(errOut, "sites,data-centers") {
+		t.Errorf("data centers alone gave %q and %d", errOut, code)
+	}
+}
+
 func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
 	answer := `{"measure":"bytes","columns":["app"],"total":{"key":[],"in":null,"out":5},"rest":{"count":0,"row":{"key":[],"in":null,"out":null}},
 		"rows":[{"key":[{"id":"1","name":"One"}],"in":null,"out":5,"before_in":3,"before_out":0},{"key":[{"id":"2","name":"Two"}],"in":1,"out":1,"before_in":0,"before_out":0},{"key":[{"id":"3","name":"Three"}],"in":0,"out":0,"before_in":2,"before_out":2}],

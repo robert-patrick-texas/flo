@@ -22,8 +22,11 @@ var things = []struct{ word, field string }{
 	{"apps", "app"}, {"hosts", "near.host"}, {"sites", "near.site"}, {"regions", "near.region"}, {"organizations", "near.organization"}, {"labels", "near.label"},
 	{"ranges", "near.range"}, {"conversations", "conversation"}, {"services", "service"}, {"protocols", "protocol"}, {"destinations", "far.host"}, {"groups", "group"},
 	{"providers", "far.provider"}, {"networks", "far.as"}, {"tags", "tag"}, {"dscp", "dscp"}, {"routers", "router"}, {"interfaces", "interface"},
-	{"circuits", "circuit"}, {"carriers", "carrier"}, {"hours", "hour"}, {"weekdays", "weekday"},
+	{"circuits", "circuit"}, {"carriers", "carrier"}, {"hours", "hour"}, {"weekdays", "weekday"}, {"data-centers", centers},
 }
+
+// centers is the data center on the way. The hubs themselves say it, so it needs the view of their interfaces, and a site beside it.
+const centers = "data_center"
 
 // ofRouters are the fields that only the records of a chosen router fill. The router that counts the traffic into a site
 // stands in a data center, so a ranking of all circuits by counted traffic would leave most of it out.
@@ -50,8 +53,11 @@ func columnsOf(typed string) ([]string, error) {
 		}
 		out = append(out, field)
 	}
-	if len(out) > 4 {
+	switch {
+	case len(out) > 4:
 		return nil, usage("a ranking has 4 columns at most")
+	case slices.Contains(out, centers) && !slices.Contains(out, "near.site"):
+		return nil, usage("flo knows the data center on the way for each site: ask for sites,data-centers")
 	}
 	return out, nil
 }
@@ -142,6 +148,9 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 	in, err := r.read(c.Context(), a)
 	if err != nil {
 		return err
+	}
+	if slices.Contains(columns, centers) && r.view == "counted" {
+		in.view = "interface"
 	}
 	if slices.ContainsFunc(columns, func(f string) bool { return slices.Contains(ofRouters, f) }) && !in.namesRouter() {
 		return usage("name a router for this ranking, such as --router s01-wan-r01, or give --search role:wan. Without one, most of the traffic into the sites would be missing")
@@ -292,6 +301,9 @@ func rankTable(answer apitypes.Answer, q apitypes.Query, in asked, people bool) 
 
 func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	out := in.notes(answer.Info)
+	if slices.Contains(q.GroupBy, centers) {
+		out = append(out, "Traffic that crosses two data centers stands in both rows, so the total is that of the rows.")
+	}
 	if slices.Contains(q.GroupBy, "tag") {
 		out = append(out, "A flow can have several tags, so the rows can add up to more than the total.")
 	}

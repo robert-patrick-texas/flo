@@ -45,7 +45,7 @@ func (s *scope) flags(a *App, c *cobra.Command, views ...string) {
 	s.values = make([]string, len(selectors))
 	for i, x := range selectors {
 		f.StringVar(&s.values[i], x.flag, "", x.about)
-		_ = c.RegisterFlagCompletionFunc(x.flag, suggestions(a, x.word)) // it fails only for a name that is no flag
+		offer(c, x.flag, suggestions(a, x.word))
 	}
 	f.StringVar(&s.host, "host", "", "only this `address`, prefix or host name")
 	f.StringVar(&s.search, "search", "", "`text` as in the search box, such as \"far.site:DC1 port:445 -app:backup\"")
@@ -165,7 +165,7 @@ func (q asked) notes(i apitypes.Info) []string {
 	out := []string{fmt.Sprintf("%s. Read from %s. %s", between(i.From, i.To, q.zone), source(i.Resolution), newest)}
 	switch q.view {
 	case "interface":
-		out = append(out, "This is what the chosen routers or interfaces saw, counted or not. Never add it to a total of the enterprise.")
+		out = append(out, "This is what the routers saw, counted or not. Never add it to a total of the enterprise.")
 	case "outside":
 		out = append(out, "This was seen outside the firewall, with translated addresses. Never add it to a total of the enterprise.")
 	}

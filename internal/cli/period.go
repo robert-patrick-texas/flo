@@ -122,7 +122,14 @@ func oneOf(c *cobra.Command, to *string, name, about string, words ...string) {
 		}
 		return fmt.Errorf("must be %s", list)
 	})
-	_ = c.RegisterFlagCompletionFunc(name, cobra.FixedCompletions(words, cobra.ShellCompDirectiveNoFileComp)) // it fails only for a name that is no flag
+	offer(c, name, cobra.FixedCompletions(words, cobra.ShellCompDirectiveNoFileComp))
+}
+
+// offer sets what the TAB key offers for a flag. It fails only for a flag that is not there, and each test would show that.
+func offer(c *cobra.Command, flag string, words cobra.CompletionFunc) {
+	if err := c.RegisterFlagCompletionFunc(flag, words); err != nil {
+		panic(err)
+	}
 }
 
 // atMost is a flag with a number from 1 to a limit.
