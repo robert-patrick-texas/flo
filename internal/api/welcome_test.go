@@ -231,6 +231,7 @@ func TestADemoThatIsGone(t *testing.T) {
 	d.open = func(context.Context) (*demo.World, error) { return nil, errors.New("away") }
 	b.wants(b.reader, "GET", "/sites", nil, 500, "failed")
 	b.wants(b.admin, "GET", "/welcome", nil, 200, "")
+	d.forget() // the fault is kept for a moment
 	d.open = func(context.Context) (*demo.World, error) {
 		return nil, demo.Missing("Another version of flo filled it.")
 	}

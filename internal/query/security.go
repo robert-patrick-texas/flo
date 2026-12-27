@@ -52,15 +52,14 @@ func (q *Querier) look(ctx context.Context, v model.Viewer, in apitypes.Focus, o
 	if err := qu.prepare(); err != nil {
 		return info, err
 	}
-	p, _, err := q.stretch(in.Time, "")
+	p, err := q.settledPeriod(in.Time)
+	if o.toNow {
+		p, _, err = q.stretch(in.Time, "")
+	}
 	if err != nil {
 		return info, err
 	}
-	if !o.toNow {
-		p.to = min(p.to, model.Settled(q.o.Clock.Now()).UnixMilli())
-		p.from = min(p.from, p.to)
-	}
-	if o.hours {
+	if o.hours && p.from < p.to {
 		p.from = p.from / hour * hour
 	}
 	err = q.gated(ctx, v, 0, func(ctx context.Context) error {

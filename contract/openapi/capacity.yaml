@@ -1,4 +1,4 @@
-# Insight: Capacity. Its lane builds and may change this part. Use is measured against the rate of
+# Insight: Capacity. Use is measured against the rate of
 # the circuit, each way by itself, never the sum of both.
 paths:
   /capacity/circuits:
@@ -131,7 +131,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: 95th percentile of means over 15 minutes
+          description: 95th percentile of means over 15 minutes, from one quarter of an hour by the clock to the next. One counts when 10 minutes of it are known
           example: 620000000
         peak:
           type: number
@@ -153,8 +153,7 @@ components:
           nullable: true
           description: 'By means of 5 minutes. null: nothing is known, or the rate is not'
           example: 42
-        minutes_over_95: {type: integer, format: int64, nullable: true, example: 3}
-      required: [rate, p95, peak, business_p95, average, minutes_over_80, minutes_over_95]
+      required: [rate, p95, peak, business_p95, average, minutes_over_80]
 
     CircuitForecast:
       type: object

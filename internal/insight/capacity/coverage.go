@@ -8,10 +8,11 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
-// shortest is the period from which on a 95th percentile can be known.
-const shortest = time.Duration(enough * float64(quarter))
+// nothingYet is the coverage of a period that has not begun.
+var nothingYet = apitypes.Coverage{Status: apitypes.CoverageStatusNone, Silent: []apitypes.Silence{}, Notes: []string{query.NotYet}}
 
 // coverage says how complete the figures of one circuit are.
 func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Coverage {
@@ -39,6 +40,10 @@ func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Covera
 
 // cover puts together how complete the measured circuits of a report are.
 func (s *Service) cover(ctx context.Context, v model.Viewer, r *report) error {
+	if !r.info.From.Before(r.info.To) {
+		r.info.Coverage = nothingYet
+		return nil
+	}
 	var routers []uint32
 	share, lost, records := 0.0, 0.0, 0.0
 	counted := map[string]int{} // circuits by what is special about them
@@ -49,7 +54,13 @@ func (s *Service) cover(ctx context.Context, v model.Viewer, r *report) error {
 		if m.circuit.RateIn == 0 || m.circuit.RateOut == 0 {
 			counted["no rate"]++
 		}
-		if m.known() == 0 || m.counters {
+		if m.known() == 0 {
+			continue
+		}
+		if u := m.way; u[model.In].percentile95(always) == nil && u[model.Out].percentile95(always) == nil {
+			counted["no mean"]++
+		}
+		if m.counters {
 			continue
 		}
 		counted["flows"]++
@@ -70,10 +81,10 @@ func (s *Service) cover(ctx context.Context, v model.Viewer, r *report) error {
 		c.Lost = lost / (lost + records)
 	}
 	switch n := len(r.measured); {
+	case counted[string(apitypes.CoverageStatusNone)] == n: // of no circuit at all, too
+		c.Status = apitypes.CoverageStatusNone
 	case counted[string(apitypes.CoverageStatusComplete)] == n:
 		c.Status = apitypes.CoverageStatusComplete
-	case counted[string(apitypes.CoverageStatusNone)] == n:
-		c.Status = apitypes.CoverageStatusNone
 	}
 	if n := len(r.measured); n > 0 {
 		c.Share = new(share / float64(n))
@@ -98,8 +109,8 @@ func (r *report) remarks(counted map[string]int) []string {
 	note(string(apitypes.CoverageStatusNone), "was not measured. Look at its interface, and at Data quality.", "were not measured. Look at their interfaces, and at Data quality.")
 	note("no rate", "has no rate, so nobody can say how full it is.", "have no rate, so nobody can say how full they are.")
 	note("flows", "is measured by its flows, because its counters are not known. The line carries a little more.", "are measured by their flows, because their counters are not known. The lines carry a little more.")
-	if r.info.To.Sub(r.info.From) < shortest && counted[string(apitypes.CoverageStatusNone)] < len(r.measured) {
-		notes = append(notes, "The 95th percentile goes by means of 15 minutes, and needs 10 known minutes for one. This period is shorter.")
+	if n := counted["no mean"]; n > 0 && n+counted[string(apitypes.CoverageStatusNone)] == len(r.measured) {
+		notes = append(notes, "The 95th percentile goes by means of 15 minutes, from one quarter of an hour to the next, and needs 10 known minutes of one. This period has none.")
 	}
 	return notes
 }

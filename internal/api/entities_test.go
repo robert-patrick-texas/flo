@@ -53,7 +53,7 @@ func TestAServer(t *testing.T) {
 			t.Errorf("it needs %s", got)
 		}
 		// S02 loses records in the last half hour, so the number can be too low.
-		if s.Outage != "At least 3 hosts at 2 sites used it in this period." || *s.Clients != 3 || *s.UsedFrom != 2 || *s.Outside != 0 || *s.Bytes != 1_002_800 || s.Info.Coverage.Status != "incomplete" || *s.Unstarted != 0 {
+		if s.Outage != "At least 3 hosts at 2 sites used it in this period." || *s.Clients != 3 || *s.Outside != 0 || *s.Bytes != 1_002_800 || s.Info.Coverage.Status != "incomplete" || *s.Unstarted != 0 {
 			t.Errorf("%s %+v", s.Outage, s)
 		}
 	}
@@ -308,7 +308,7 @@ func TestStepsOverAClockChange(t *testing.T) {
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
 	questions := query.New(query.Options{Pool: w.flows, Settings: w.store, Clock: w.clock, Limits: func() query.Limits { return query.LimitsFrom(w.config) }, Zone: func() *time.Location { return zone }})
-	pages := entity.Pages{Questions: questions, Settings: w.store}
+	pages := entity.Pages{Questions: questions, Settings: w.store, Capacity: w.s.capacity()}
 	who, when, port := model.Viewer{Role: model.ReadOnly, Key: "reader"}, apitypes.TimeRange{Last: "300d"}, w.ports["S01 wan"]
 	i, err := pages.Interface(t.Context(), who, apitypes.Interface{Id: port}, nil, model.Focus{Time: when})
 	must(t, err)

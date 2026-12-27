@@ -19,6 +19,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/connect"
+	"github.com/robert-patrick-texas/flo/internal/doctor"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -65,7 +66,7 @@ func run(ctx context.Context, env *service.Env) error {
 	server, err := api.New(api.Options{DB: db, Flows: flows, Settings: store, Questions: questions, Config: env.Config, Log: env.Log,
 		Auth:    auth.New(db, func() auth.Limits { return auth.LimitsFrom(env.Config()) }),
 		Imports: imports.New(imports.Options{DB: db, Store: store, Folder: c.Text("settings.directory"), Stop: func() int { return env.Config().Int("worker.stop_percent") }, Files: connect.Files}),
-		Alerts:  api.Alerts{List: alerts.List, Seen: alerts.Seen, Dress: alerts.Dress, Test: alerts.RequestTest}})
+		Alerts:  api.Alerts{List: alerts.List, Seen: alerts.Seen, Dress: alerts.Dress, Test: alerts.RequestTest}, FullDisks: func() []string { return doctor.FullDisks(env.Config()) }})
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -114,6 +115,14 @@ func listed(answer any) (out []string) {
 		for i := range list.Items {
 			add(list.Items[i].Client, list.Items[i].Server)
 		}
+	case *apitypes.AlertList:
+		for _, a := range list.Items {
+			for _, x := range a.About {
+				if a.Restricted && x.Kind == "range" {
+					out = append(out, x.Name)
+				}
+			}
+		}
 	case *apitypes.ServerPage:
 		add(serversOf(list.Needs)...)
 	case *apitypes.SitePage:
@@ -121,6 +130,24 @@ func listed(answer any) (out []string) {
 	case *apitypes.ApplicationPage:
 		for i := range list.Servers {
 			add(list.Servers[i].Server)
+		}
+	}
+	return out
+}
+
+// keptRanges is listed for an answer that a pin keeps.
+func keptRanges(answer any) (out []string) {
+	switch x := answer.(type) {
+	case []any:
+		for _, v := range x {
+			out = append(out, keptRanges(v)...)
+		}
+	case map[string]any:
+		if r, ok := x["range"].(map[string]any); ok && (x["class"] == "threat" || x["class"] == "watched") {
+			out = append(out, fmt.Sprint(r["name"]))
+		}
+		for _, v := range x {
+			out = append(out, keptRanges(v)...)
 		}
 	}
 	return out

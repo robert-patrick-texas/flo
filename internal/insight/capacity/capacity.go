@@ -113,6 +113,39 @@ func (s *Service) measure(ctx context.Context, v model.Viewer, circuits []model.
 	return all, nil
 }
 
+// Percentiles gives the 95th percentile of both ways of an interface, as the list of circuits has it for the same period.
+type Percentiles struct {
+	In, Out  *float64
+	Mean     time.Duration // it is of means as long as this
+	Counters bool          // the interface measured it. Else it is from the flows
+}
+
+// Percentiles takes means over an hour for a period that no circuit is measured over, and where the minutes are gone.
+func (s *Service) Percentiles(ctx context.Context, v model.Viewer, line uint32, from, to time.Time) (p Percentiles, err error) {
+	long := to.Sub(from)
+	if long <= 0 {
+		return Percentiles{Mean: quarter}, nil
+	}
+	if long <= longest {
+		if p, err = s.percentiles(ctx, v, line, from, to, quarter, query.CapacityMinutes); err != nil || p.In != nil || p.Out != nil || long < time.Hour {
+			return p, err
+		}
+	}
+	return s.percentiles(ctx, v, line, from, to, time.Hour, time.Hour)
+}
+
+func (s *Service) percentiles(ctx context.Context, v model.Viewer, line uint32, from, to time.Time, mean, step time.Duration) (p Percentiles, err error) {
+	if from, to, err = s.Questions.CapacityPeriod(model.TimeRange{From: from, To: to}, step); err != nil {
+		return p, err
+	}
+	all, err := s.measure(ctx, v, []model.Circuit{{Interface: line}}, from, to, mean)
+	if err != nil {
+		return p, err
+	}
+	m := all[0]
+	return Percentiles{m.way[model.In].percentile95(always), m.way[model.Out].percentile95(always), mean, m.counters}, nil
+}
+
 // Circuits holds each circuit of a selection against its rate, the fullest first.
 func (s *Service) Circuits(ctx context.Context, v model.Viewer, in model.Focus) (*apitypes.CircuitUses, error) {
 	list, unused, err := s.Questions.CapacityCircuits(ctx, v, in.Selection, in.Search)
@@ -170,7 +203,7 @@ func (s *Service) Forecast(ctx context.Context, v model.Viewer, id int64, in mod
 		return nil, err
 	}
 	cells := (m.way[model.In].cells + maxPoints - 1) / maxPoints
-	out.Start, out.Step = r.info.From, int64(cells)*int64(quarter.Seconds())
+	out.Start, out.Step = r.info.From.Truncate(quarter), int64(cells)*int64(quarter.Seconds())
 	out.Info, out.Info.Step = r.info, out.Step
 	out.In, out.Out = m.way[model.In].points(cells), m.way[model.Out].points(cells)
 	return out, nil
@@ -229,7 +262,7 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 		return nil, err
 	}
 	r.days = w.days
-	hours := business(from, quarter, int((to.Sub(from)+quarter-1)/quarter), s.Questions.Zone())
+	hours := business(from.Truncate(quarter), quarter, int(to.Sub(from)/quarter)+2, s.Questions.Zone())
 	for i, m := range r.measured {
 		u := apitypes.CircuitUse{Circuit: stored[int64(m.circuit.ID)], Site: s.Questions.Ref("site", s.siteOf(&m.circuit)), FromCounters: m.counters, Coverage: m.coverage(from, s.Questions.Zone()),
 			In: m.way[model.In].answer(hours), Out: m.way[model.Out].answer(hours)}
@@ -256,7 +289,7 @@ func fullness(u *apitypes.CircuitUse) float64 {
 
 // answer turns what is known of a way into the figures of the contract.
 func (w *way) answer(hours []bool) apitypes.UseOneWay {
-	u := apitypes.UseOneWay{Rate: int64(w.rate), P95: w.percentile95(func(int) bool { return true }), BusinessP95: w.percentile95(func(i int) bool { return hours[i] })}
+	u := apitypes.UseOneWay{Rate: int64(w.rate), P95: w.percentile95(always), BusinessP95: w.percentile95(func(i int) bool { return hours[i] })}
 	if w.known > 0 {
 		u.Average = new(w.total * 8 / w.known)
 	}
@@ -265,7 +298,7 @@ func (w *way) answer(hours []bool) apitypes.UseOneWay {
 	}
 	u.Peak, u.PeakAt = &w.peak, time.Unix(w.peakAt, 0).UTC()
 	if w.rate > 0 {
-		u.MinutesOver80, u.MinutesOver95 = new(int64(w.over80/60+0.5)), new(int64(w.over95/60+0.5))
+		u.MinutesOver80 = new(int64(w.over80/60 + 0.5))
 	}
 	return u
 }

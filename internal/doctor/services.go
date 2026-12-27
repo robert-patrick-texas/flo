@@ -14,6 +14,7 @@ import (
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/setup"
@@ -157,11 +158,23 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 	return out
 }
 
-// disks looks at the space where flo and the databases write.
-func disks(_ context.Context, s *Server) (out []Finding) {
-	for _, path := range []string{s.Config.Text("spool.directory"), s.Config.Text("settings.directory"), "/var/lib/clickhouse", "/var/lib/postgresql", s.Config.Text("query.export_directory")} {
+func disks(_ context.Context, s *Server) []Finding { return space(s.Host.Root, s.Config) }
+
+// FullDisks says which disk has no space left for flo or a database.
+func FullDisks(c *config.Config) (out []string) {
+	for _, f := range space("/", c) {
+		if f.State == Fault {
+			out = append(out, f.Text+" Flows can wait, or get lost.")
+		}
+	}
+	return out
+}
+
+// space looks at the disks where flo and the databases write.
+func space(root string, c *config.Config) (out []Finding) {
+	for _, path := range []string{c.Text("spool.directory"), c.Text("settings.directory"), "/var/lib/clickhouse", "/var/lib/postgresql", c.Text("query.export_directory")} {
 		var d syscall.Statfs_t
-		if err := syscall.Statfs(filepath.Join(s.Host.Root, path), &d); err != nil || d.Blocks == 0 {
+		if err := syscall.Statfs(filepath.Join(root, path), &d); err != nil || d.Blocks == 0 {
 			continue // it is not there: another check says so
 		}
 		used := 100 - 100*d.Bavail/d.Blocks

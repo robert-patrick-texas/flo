@@ -165,7 +165,7 @@ func (a *Auth) SignIn(ctx context.Context, in apitypes.SignIn, address netip.Add
 	if err != nil {
 		return "", nil, err
 	}
-	who, err = a.Cookie(ctx, cookie)
+	who, err = a.Cookie(ctx, cookie, true)
 	return cookie, who, err
 }
 
@@ -206,8 +206,9 @@ func (a *Auth) begin(ctx context.Context, who audit.Actor, name, stored, fresh, 
 // seenEvery is how exact the time of the last use of a session or a token is.
 const seenEvery = time.Minute
 
-// Cookie gives who has a session. The role is that of the account now, not that of the sign-in.
-func (a *Auth) Cookie(ctx context.Context, cookie string) (*Identity, error) {
+// Cookie gives who has a session. The role is that of the account now, not that of the sign-in. used: the person asks for something, so
+// the idle time begins again.
+func (a *Auth) Cookie(ctx context.Context, cookie string, used bool) (*Identity, error) {
 	if cookie == "" {
 		return nil, notSignedIn()
 	}
@@ -225,7 +226,7 @@ func (a *Auth) Cookie(ctx context.Context, cookie string) (*Identity, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the settings database does not answer: %w", err)
 	}
-	if now.Sub(seen) > min(seenEvery, l.Idle/5) {
+	if used && now.Sub(seen) > min(seenEvery, l.Idle/5) {
 		// A database that takes no changes, such as a standby, locks nobody out: the session is good until its idle time ends.
 		_, _ = a.db.Exec(ctx, "UPDATE session SET seen_at = $2 WHERE token_hash = $1", hash, now)
 	}

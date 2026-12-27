@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
@@ -35,7 +36,7 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	if err != nil {
 		return nil, err
 	}
-	measured, err := p.Questions.MeasuredSites(ctx, v, info.From, info.To, info.From, int64(info.To.Sub(info.From).Seconds()))
+	measured, err := p.Questions.MeasuredSites(ctx, v, info.From, info.To, []time.Time{info.From}, int64(info.To.Sub(info.From).Seconds()))
 	if err != nil {
 		return nil, err
 	}

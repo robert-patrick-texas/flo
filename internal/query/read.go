@@ -41,8 +41,6 @@ func Rows[T any](ctx context.Context, q *Querier, v model.Viewer, sql string, a 
 // Newest is the newest data that can be searched. The zero time: there is none yet. It costs next to nothing, so it needs no
 // place in the line.
 func (q *Querier) Newest(ctx context.Context) (time.Time, error) {
-	ctx, stop := context.WithTimeout(ctx, newestTime)
-	defer stop()
 	k, err := q.horizon(ctx)
 	if err != nil {
 		return time.Time{}, problemOf(ctx, err)
@@ -52,8 +50,6 @@ func (q *Querier) Newest(ctx context.Context) (time.Time, error) {
 	}
 	return time.UnixMilli(k.newest).UTC(), nil
 }
-
-const newestTime = 5 * time.Second
 
 // Ref names a thing of the settings in force, such as a site by its number. kind is a field, such as router.
 func (q *Querier) Ref(kind string, id uint32) apitypes.Ref { return q.current().ref(kind, id) }

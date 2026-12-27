@@ -106,7 +106,7 @@ func TestCapacity(t *testing.T) {
 	for _, x := range []struct {
 		name string
 		run  func(*testing.T)
-	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"a short period", p.aShortPeriod}, {"the names of fields", p.theNamesOfFields}, {"limits", p.limits}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"a poor hour", p.aPoorHour}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}, {"other steps", p.otherSteps}, {"minutes that are gone", p.minutesThatAreGone}} {
+	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"a short period", p.aShortPeriod}, {"a period to come", p.aPeriodToCome}, {"the same percentile", p.samePercentile}, {"the names of fields", p.theNamesOfFields}, {"limits", p.limits}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"a poor hour", p.aPoorHour}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}, {"other steps", p.otherSteps}, {"minutes that are gone", p.minutesThatAreGone}} {
 		t.Run(x.name, x.run)
 	}
 }
@@ -194,7 +194,7 @@ func (p *played) countersFirst(t *testing.T) {
 	p.counters(t, main, end.Add(-26*time.Hour), end, 5*time.Minute, 0.9*float64(main.RateIn))
 	day := p.circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}, Search: "circuit:\"S01 main\""})
 	u := find(t, day.Items, "S01 main")
-	if !u.FromCounters || math.Abs(*u.In.P95/float64(main.RateIn)-0.9) > 1e-4 || *u.In.MinutesOver80 != 24*60-5 && *u.In.MinutesOver80 != 24*60 || *u.In.MinutesOver95 != 0 || *u.Out.MinutesOver80 != 0 {
+	if !u.FromCounters || math.Abs(*u.In.P95/float64(main.RateIn)-0.9) > 1e-4 || *u.In.MinutesOver80 != 24*60-5 && *u.In.MinutesOver80 != 24*60 || *u.Out.MinutesOver80 != 0 {
 		t.Errorf("a day of counters: %+v", u)
 	}
 	if u.Coverage.Status != apitypes.CoverageStatusComplete || len(day.Items) != 1 {

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -242,16 +243,35 @@ func Show(p *apitypes.Pin, reader bool) bool {
 	return true
 }
 
-// Names says that the page of a pin, or what the page had selected, names one of these ranges as it is written, or the one
-// address that it has.
+// Names says that the page of a pin, or what the page had selected, names one of these ranges, or the one address that it has.
 func Names(p *apitypes.Pin, ranges []netip.Prefix) bool {
 	page, err := url.QueryUnescape(p.Page)
 	raw, wrong := json.Marshal(p.Focus)
 	if err != nil || wrong != nil {
 		return len(ranges) > 0
 	}
-	text := strings.ToLower(page + " " + string(raw))
-	return slices.ContainsFunc(ranges, func(r netip.Prefix) bool {
-		return strings.Contains(text, r.String()) || r.IsSingleIP() && strings.Contains(text, r.Addr().String())
-	})
+	apart := func(r rune) bool {
+		return !strings.ContainsRune(".:/_", r) && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}
+	named := map[netip.Prefix]bool{}
+	for _, word := range strings.FieldsFunc(page+" "+string(raw), apart) {
+		parts := strings.Split(word, "/")
+		for i, part := range parts {
+			a, err := netip.ParseAddr(part)
+			if _, value, ok := strings.Cut(part, ":"); err != nil && ok { // of host:192.0.2.1
+				a, err = netip.ParseAddr(value)
+			}
+			if err != nil {
+				continue
+			}
+			a = a.Unmap()
+			named[netip.PrefixFrom(a, a.BitLen())] = true
+			if i+1 < len(parts) {
+				if r, err := netip.ParsePrefix(a.String() + "/" + parts[i+1]); err == nil {
+					named[r.Masked()] = true
+				}
+			}
+		}
+	}
+	return slices.ContainsFunc(ranges, func(r netip.Prefix) bool { return named[r.Masked()] })
 }

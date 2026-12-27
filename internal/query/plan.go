@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -50,14 +51,34 @@ type kept struct {
 // keptFor is how long the answer of the database is used again.
 const keptFor = 2 * time.Second
 
+const newestTime = 5 * time.Second
+
 // horizon asks each table for its oldest and newest row. The database knows both without reading a row, because time is
-// what its partitions are made of.
-func (q *Querier) horizon(ctx context.Context) (*kept, error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.kept != nil && time.Since(q.read) < keptFor {
-		return q.kept, nil
+// what its partitions are made of. So one that takes longer than newestTime does not answer, and those who wait for their turn learn the same.
+func (q *Querier) horizon(whole context.Context) (*kept, error) {
+	ctx, stop := context.WithTimeout(whole, newestTime)
+	defer stop()
+	select {
+	case q.turn <- struct{}{}:
+		defer func() { <-q.turn }()
+	case <-ctx.Done():
+		return nil, cmp.Or(whole.Err(), error(away))
 	}
+	if q.kept == nil && q.fault == nil || time.Since(q.read) >= keptFor {
+		k, err := q.extent(ctx)
+		switch {
+		case err != nil && whole.Err() != nil:
+			return nil, err // the person left, or has no more time: that says nothing of the database
+		case err != nil && ctx.Err() != nil:
+			err = away
+		}
+		q.kept, q.fault, q.read = k, err, time.Now()
+	}
+	return q.kept, q.fault
+}
+
+// extent asks for it.
+func (q *Querier) extent(ctx context.Context) (*kept, error) {
 	var parts []string
 	all := []*table{flow}
 	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m} {
@@ -107,7 +128,6 @@ func (q *Querier) horizon(ctx context.Context) (*kept, error) {
 	if removed > 0 {
 		k.since[flow.name] = max(k.since[flow.name], removed+longest)
 	}
-	q.kept, q.read = k, time.Now()
 	return k, nil
 }
 
@@ -148,6 +168,9 @@ type period struct {
 	cov      *coverage
 }
 
+// NotYet says of a period why nothing is known of it.
+const NotYet = "This period begins after the newest full minute, so no amount of it is known yet."
+
 type planner struct {
 	family family
 	kept   *kept
@@ -163,7 +186,7 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 	p := &period{from: from.UnixMilli(), to: to.UnixMilli()}
 	pl := &planner{family: q.family, kept: k, p: p, zone: q.zone}
 	if p.from == p.to {
-		p.notes = append(p.notes, "This period begins after the newest full minute, so no amount of it is known yet.")
+		p.notes = append(p.notes, NotYet)
 	}
 	if q.parts != 0 && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
 		q.parts = hour / 4

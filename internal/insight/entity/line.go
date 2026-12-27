@@ -18,8 +18,6 @@ const (
 	// framing is what a counter adds to each packet and a flow does not hold: the header of Ethernet and its check sum (R-10,
 	// RFC 3635).
 	framing = 14 + 4
-	// quarter is the step of the 95th percentile, as of a circuit: means over 15 minutes.
-	quarter = 15 * time.Minute
 	// finest is the step of the counters (model.InterfaceCounters).
 	finest = 5 * time.Minute
 )
@@ -44,42 +42,38 @@ func (p *Pages) Interface(ctx context.Context, v model.Viewer, x apitypes.Interf
 	}
 	i := bits.Info
 	part := finest
-	if step := time.Duration(i.Step) * time.Second; step >= quarter {
-		part = quarter
+	if step := time.Duration(i.Step) * time.Second; step >= 3*finest {
+		part = 3 * finest
 	}
 	counted, err := p.counters(ctx, v, now, i.From, i.To, part)
 	if err != nil {
 		return nil, err
 	}
-	g := gridOf(bits)
-	out := &apitypes.InterfacePage{Interface: x, Start: bits.Start, Step: i.Step, Starts: bits.Starts, Info: i, Errors: counted.errors, Drops: counted.drops, FromCounters: counted.known(),
-		FlowIn: framed(bits.Total.PointsIn, packets.Total.PointsIn), FlowOut: framed(bits.Total.PointsOut, packets.Total.PointsOut), CounterIn: []*float64{}, CounterOut: []*float64{}}
-	out.P95Step = int64(quarter / time.Second)
-	if !out.FromCounters {
-		out.P95Step = max(out.P95Step, i.Step)
+	p95, err := p.Capacity.Percentiles(ctx, v, now.ID, i.From, i.To)
+	if err != nil {
+		return nil, err
 	}
+	g := gridOf(bits)
+	out := &apitypes.InterfacePage{Interface: x, Start: bits.Start, Step: i.Step, Starts: bits.Starts, Info: i, Errors: counted.errors, Drops: counted.drops, FromCounters: p95.Counters, P95Step: int64(p95.Mean / time.Second),
+		FlowIn: framed(bits.Total.PointsIn, packets.Total.PointsIn), FlowOut: framed(bits.Total.PointsOut, packets.Total.PointsOut), CounterIn: []*float64{}, CounterOut: []*float64{}}
 	seen := g.seen(bits)
-	figures := func(rate *int64, counter []reading, flows []*float64) (apitypes.FiveFigures, []*float64) {
+	figures := func(rate *int64, counter []reading, flows []*float64, p95 *float64) (apitypes.FiveFigures, []*float64) {
 		points, seconds := g.means(counter)
 		all, covered := grid{i.From, i.To}.means(counter)
 		if share := min(1, covered[0]/i.To.Sub(i.From).Seconds()); all[0] != nil && (out.CounterShare == nil || share < *out.CounterShare) {
 			out.CounterShare = &share
 		}
 		explained := g.explained(only(points, func(n int) bool { return seconds[n] > g[n+1].Sub(g[n]).Seconds()-1 }), only(flows, seen))
-		five := apitypes.FiveFigures{CircuitRate: rate, PortSpeed: x.Speed, Measured: all[0], Explained: explained}
-		if len(counter) > 0 || !out.FromCounters { // else the page would call a figure of the flows measured
-			five.P95 = percentile95(p95Means(counter, g, flows))
-		}
-		return five, points
+		return apitypes.FiveFigures{CircuitRate: rate, PortSpeed: x.Speed, Measured: all[0], Explained: explained, P95: p95}, points
 	}
 	rates := [2]*int64{}
 	if circuit != nil {
 		out.Circuit, rates = *circuit, [2]*int64{model.OrNil(circuit.RateIn), model.OrNil(circuit.RateOut)}
 	}
 	var in, sent []*float64
-	out.In, in = figures(rates[0], counted.in, out.FlowIn)
-	out.Out, sent = figures(rates[1], counted.out, out.FlowOut)
-	if out.FromCounters {
+	out.In, in = figures(rates[0], counted.in, out.FlowIn, p95.In)
+	out.Out, sent = figures(rates[1], counted.out, out.FlowOut, p95.Out)
+	if counted.known() {
 		out.CounterIn, out.CounterOut = in, sent
 	}
 	out.Note = note(out)
@@ -182,51 +176,6 @@ func (g grid) explained(counted, flows []*float64) *float64 {
 	return new(part / all)
 }
 
-// p95Means are the means over 15 minutes that the 95th percentile is taken from: of the counters, or without any of the flows.
-// Where the chart of the flows has longer steps, those are the means.
-func p95Means(counter []reading, g grid, flows []*float64) []*float64 {
-	if len(g) == 0 {
-		return nil
-	}
-	first := g[0].Truncate(quarter)
-	if len(counter) > 0 {
-		means, _ := steps(first, g[len(g)-1]).means(counter)
-		return means
-	}
-	if g[1].Sub(g[0]) >= quarter {
-		return flows
-	}
-	var list []reading
-	for i, f := range flows {
-		if f != nil {
-			length := g[i+1].Sub(g[i]).Seconds()
-			list = append(list, reading{g[i], g[i+1], length, *f / 8 * length})
-		}
-	}
-	means, _ := steps(first, g[len(g)-1]).means(list)
-	return means
-}
-
-func steps(from, to time.Time) grid {
-	g := grid{from}
-	for at := from; at.Before(to); {
-		at = at.Add(quarter)
-		g = append(g, at)
-	}
-	return g
-}
-
-// percentile95 leaves out the steps that are not known. nil: none is.
-func percentile95(points []*float64) *float64 {
-	var have []float64
-	for _, p := range points {
-		if p != nil {
-			have = append(have, *p)
-		}
-	}
-	return model.Percentile95(have)
-}
-
 // Between these shares the flows and the counters agree: the rest is traffic that is no IP, and what the router sends itself. A step
 // of which flo saw less than enough is not compared.
 const (
@@ -236,12 +185,17 @@ const (
 
 // note says in words what the gap between the flows and the counters means.
 func note(p *apitypes.InterfacePage) string {
-	if !p.FromCounters {
+	if len(p.CounterIn) == 0 {
 		return "flo has no counters of this interface in this period, so nobody knows how much of its traffic the flows explain. flo reads the counters of each interface with a circuit, from vakr or by SNMP."
 	}
 	covered := ""
 	if s := p.CounterShare; s != nil && *s < 0.995 {
-		covered = " The counters cover " + format.Percent(*s) + " of this period, and the mean and the 95th percentile are of that part."
+		covered = " The counters cover " + format.Percent(*s) + " of this period, and the mean"
+		if p.FromCounters {
+			covered += " and the 95th percentile are of that part."
+		} else {
+			covered += " is of that part. The 95th percentile is from the flows, which cover more."
+		}
 	}
 	var said, low, high []string
 	for _, d := range []struct {

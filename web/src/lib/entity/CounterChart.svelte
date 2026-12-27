@@ -24,7 +24,7 @@
 	const label = $derived(way === 'in' ? '↑ In' : '↓ Out');
 	const flows = $derived({ name: 'by flows', values: page[`flow_${way}`], thin: true });
 	const lines = $derived(
-		page.from_counters
+		page[`counter_${way}`].length > 0
 			? [{ name: 'counted', values: page[`counter_${way}`], thin: false }, flows]
 			: [{ ...flows, thin: false }]
 	);

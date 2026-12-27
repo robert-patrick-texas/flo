@@ -209,7 +209,7 @@ func TestAPeriodThatCutsAQuarter(t *testing.T) {
 	f.Time = model.TimeRange{From: w.truth.From.Add(5 * time.Minute), To: w.truth.From.Add(25 * time.Minute)}
 	x, err := w.Exits(t.Context(), reader, f)
 	must(t, err)
-	if e := find(t, x, "S01"); e.InternetP95 != nil || e.CircuitShare != nil || e.Rate == nil || !strings.Contains(e.Why, "no 15 minutes") {
+	if e := find(t, x, "S01"); e.InternetP95 != nil || e.CircuitShare != nil || e.Rate != nil || e.Way != "" || !strings.Contains(e.Why, "no 15 minutes") {
 		t.Errorf("without a whole quarter: %+v", e)
 	}
 }

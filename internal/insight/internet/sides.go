@@ -53,7 +53,9 @@ func (p *Page) Sides(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 		if err != nil {
 			return nil, err
 		}
-		out.Inside, when = *a, model.TimeRange{From: a.Info.From, To: a.Info.To} // both sides are about one period
+		if out.Inside = *a; a.Info.From.Before(a.Info.To) {
+			when = model.TimeRange{From: a.Info.From, To: a.Info.To} // both sides are about one period
+		}
 	}
 	if out.NoOutside == "" {
 		a, err := ask(apitypes.QueryViewOutside, when, terms)

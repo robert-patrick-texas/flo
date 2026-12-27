@@ -44,7 +44,8 @@ type arrival struct {
 	two
 }
 
-// NewDestinations finds the networks that a host began a conversation with for the first time. What it only answered is no contact of its
+// NewDestinations finds the networks that a host began a conversation with for the first time. Those outside the enterprise come first:
+// a backup to another data center is larger than what a person looks for here. What it only answered is no contact of its
 // own. Where nobody knows who began, an older record still says that the network is not new.
 func (q *Querier) NewDestinations(ctx context.Context, v model.Viewer, in apitypes.Focus) (*apitypes.NewContacts, error) {
 	out := &apitypes.NewContacts{Items: []apitypes.NewContact{}}
@@ -61,7 +62,7 @@ func (q *Querier) NewDestinations(ctx context.Context, v model.Viewer, in apityp
 			return err
 		}
 		out.ComparedFrom = time.UnixMilli(start).UTC()
-		known, err := s.knownBefore(ctx, start)
+		known, err := s.knownBefore(ctx, start, len(rows) > 0)
 		if err != nil {
 			return err
 		}
@@ -118,11 +119,11 @@ func (s *sight) newSQL(a *args, start int64) string {
 	from := a.number(s.p.from)
 	return "SELECT x, far AS y, toUInt8(k) AS kind, toUInt32(n) AS net, base, toUInt8(v) AS v, toInt64(first) AS s, toBool(begun >= " + from + ") AS fresh, toFloat64(total) AS bytes, toUInt32(cat) AS cat, " + facts +
 		" FROM (SELECT *, min(first) OVER (PARTITION BY x) AS begun FROM (SELECT " + strings.Join(groups, ", ") + " FROM (" + b.frame(with, strings.Join(columns, ", "), where) + ") GROUP BY x, k, n, base)) WHERE asks AND first >= " + from +
-		" ORDER BY fresh, total DESC, first, x, k, n, base LIMIT " + itoa(mostNew+1)
+		" ORDER BY fresh, scope2 BETWEEN 1 AND 3, total DESC, first, x, k, n, base LIMIT " + itoa(mostNew+1)
 }
 
 // knownBefore says whether flo saw the time before. Where it missed a part, what looks new can be old.
-func (s *sight) knownBefore(ctx context.Context, start int64) (bool, error) {
+func (s *sight) knownBefore(ctx context.Context, start int64, found bool) (bool, error) {
 	before := &period{from: start, to: s.p.from}
 	cov, err := s.q.coverage(ctx, s.qu, before, cells{}, model.Settled(s.q.o.Clock.Now()).UnixMilli())
 	switch {
@@ -131,7 +132,7 @@ func (s *sight) knownBefore(ctx context.Context, start int64) (bool, error) {
 	case cov.out.Status == apitypes.CoverageStatusNone:
 		s.note("No router that sees this traffic reported before this period, so nobody knows what is new.")
 		return false, nil
-	case cov.out.Share != nil && *cov.out.Share < 1:
+	case found && cov.out.Share != nil && *cov.out.Share < 1:
 		s.note("flo saw " + format.Partly(*cov.out.Share) + " of the traffic before this period, so a network in this list need not be new.")
 	}
 	return true, nil

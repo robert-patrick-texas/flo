@@ -54,9 +54,6 @@ func (s *Server) addressRoutes() handlers {
 	}
 	h["runSource"] = s.runSource
 	h["listRanges"], h["getCsv"] = s.listRanges, s.getCSV
-	if s.Imports == nil {
-		return h
-	}
 	h["listImports"] = func(c *call) (any, error) {
 		return s.Imports.List(c.ctx(), c.actor(), c.text("kind"), c.text("cursor"), int(c.number("limit")))
 	}

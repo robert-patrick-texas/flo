@@ -87,7 +87,7 @@ func (b *bench) signedIn() (string, *Identity) {
 
 func (b *bench) wantCookie(cookie, code, when string) *Identity {
 	b.t.Helper()
-	who, err := b.Cookie(b.t.Context(), cookie)
+	who, err := b.Cookie(b.t.Context(), cookie, true)
 	if word(err) != code {
 		b.t.Errorf("%s: %v, want %q", when, err, code)
 	}
@@ -269,7 +269,7 @@ func TestChangeAPassword(t *testing.T) {
 		t.Error("the person need not choose another password")
 	}
 	must(t, change(password, "six words and none of them old"))
-	if who, err := b.Cookie(t.Context(), ""); err == nil {
+	if who, err := b.Cookie(t.Context(), "", true); err == nil {
 		t.Errorf("no cookie is %+v", who)
 	}
 	for _, role := range []apitypes.AccountRole{model.ReadOnly, model.Operator} {

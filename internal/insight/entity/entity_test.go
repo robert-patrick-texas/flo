@@ -81,26 +81,6 @@ func TestExplained(t *testing.T) {
 	}
 }
 
-// TestPercentile: means over 15 minutes, of the counters where there are some, else of the flows.
-func TestPercentile(t *testing.T) {
-	g := grid{at(0), at(5), at(10), at(15), at(20), at(25), at(30)}
-	flows := points(30, 60, 90, none, 10, 20)
-	same(t, "of the flows", p95Means(nil, g, flows), 60, 15)
-	same(t, "of the counters", p95Means([]reading{read(0, 5, 300), read(5, 10, 600)}, g, flows), 12, none)
-	hours := grid{noon, noon.Add(time.Hour), noon.Add(2 * time.Hour)}
-	same(t, "of longer steps", p95Means(nil, hours, points(7, 9)), 7, 9)
-	many := make([]float64, 100)
-	for i := range many {
-		many[i] = float64(100 - i)
-	}
-	if p := percentile95(points(many...)); *p != 95 {
-		t.Errorf("the 95th percentile of 1 to 100 is %v", *p)
-	}
-	if percentile95(points(none, none)) != nil {
-		t.Error("the 95th percentile of nothing is known")
-	}
-}
-
 // TestSeen: a step in which the router was silent for a part has a rate, and it says nothing of that part.
 func TestSeen(t *testing.T) {
 	g := grid{at(0), at(5), at(10), at(15), at(20), at(25)}
@@ -129,7 +109,7 @@ func TestTheClocksChange(t *testing.T) {
 
 func TestNote(t *testing.T) {
 	page := func(in, out *float64) *apitypes.InterfacePage {
-		return &apitypes.InterfacePage{FromCounters: true, In: apitypes.FiveFigures{Explained: in}, Out: apitypes.FiveFigures{Explained: out}}
+		return &apitypes.InterfacePage{FromCounters: true, CounterIn: []*float64{nil}, In: apitypes.FiveFigures{Explained: in}, Out: apitypes.FiveFigures{Explained: out}}
 	}
 	short := page(new(0.97), nil)
 	short.CounterShare = new(0.08)

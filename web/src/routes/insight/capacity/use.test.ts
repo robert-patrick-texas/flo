@@ -23,7 +23,6 @@ const way = (p95: number | null, more: Partial<Way> = {}): Way => ({
 	business_p95: p95,
 	average: p95,
 	minutes_over_80: p95 === null ? null : 0,
-	minutes_over_95: p95 === null ? null : 0,
 	...more
 });
 const use = (name: string, up: Way, down: Way, more: object = {}): Use =>
@@ -94,7 +93,7 @@ test('the figures say "not known" where nothing is', () => {
 test('minutes that nobody knows are never said to be none', () => {
 	const to = Date.parse('2026-12-26T15:00:00Z');
 	const long = (...all: Use[]) => facts(all, to)[2]?.value;
-	const lost = way(9.7e8, { peak: null, minutes_over_80: null, minutes_over_95: null });
+	const lost = way(9.7e8, { peak: null, minutes_over_80: null });
 	const calm = use('S02 main', way(1), way(1));
 	expect(long(use('S01 main', lost, lost))).toBe('not known');
 	expect(long(use('S01 main', lost, way(1)))).toBe('not known');

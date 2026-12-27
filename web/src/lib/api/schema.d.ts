@@ -5518,7 +5518,7 @@ export interface components {
             counter_out: (number | null)[];
             /**
              * Format: double
-             * @description Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody reads them
+             * @description Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile when from_counters is true. null: nobody reads them
              * @example 0.98
              */
             counter_share: number | null;
@@ -5547,7 +5547,7 @@ export interface components {
              */
             flow_out: (number | null)[];
             /**
-             * @description true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more
+             * @description true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more. That is so without counters, and where they cover less than 90% of the period and the flows more, as for a circuit
              * @example true
              */
             from_counters: boolean;
@@ -6129,7 +6129,7 @@ export interface components {
             /** @description When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Of more than 50, the last ones */
             changes: components["schemas"]["PathChange"][];
             /**
-             * @description The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
+             * @description The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
              * @example true
              */
             differ: boolean | null;
@@ -6158,7 +6158,7 @@ export interface components {
             from: components["schemas"]["Ref"][];
             to: components["schemas"]["Ref"][];
         };
-        /** @description Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path. */
+        /** @description Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path. */
         PathDifference: {
             /**
              * Format: double
@@ -7625,12 +7625,6 @@ export interface components {
             /** @description Who uses it, by site */
             sites: components["schemas"]["ServerSite"][];
             unstarted: components["schemas"]["Unstarted"];
-            /**
-             * Format: int64
-             * @description Number of sites of those hosts
-             * @example 14
-             */
-            used_from: number | null;
         };
         ServerSite: {
             /**
@@ -8079,11 +8073,11 @@ export interface components {
             /** @description The data center on the way, by the records of the last hour of the period. Missing: not known */
             through?: components["schemas"]["Ref"];
             /**
-             * @description The direction that fills the circuit more. internet_p95 and circuit_share are about it
+             * @description The direction that fills the circuit more. internet_p95, rate and circuit_share are about it. Missing: not known, because there is no 95th percentile
              * @example in
              * @enum {string}
              */
-            way: "in" | "out";
+            way?: "in" | "out";
             /** @example 71% of its traffic crosses DC1 only to leave again. */
             why: string;
         };
@@ -8302,7 +8296,7 @@ export interface components {
              */
             mean_seconds: number;
             /**
-             * @description Field sites that use a line of their own to the Internet. They are not in items. A line for a tunnel only does not count
+             * @description Field sites with a line of their own to the Internet. One is in items too when most of its traffic crosses a data center all the same. A line for a tunnel only does not count
              * @example [
              *       {
              *         "detail": "Florida",
@@ -8986,13 +8980,8 @@ export interface components {
              */
             minutes_over_80: number | null;
             /**
-             * Format: int64
-             * @example 3
-             */
-            minutes_over_95: number | null;
-            /**
              * Format: double
-             * @description 95th percentile of means over 15 minutes
+             * @description 95th percentile of means over 15 minutes, from one quarter of an hour by the clock to the next. One counts when 10 minutes of it are known
              * @example 620000000
              */
             p95: number | null;

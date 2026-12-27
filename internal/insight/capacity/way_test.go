@@ -47,14 +47,44 @@ func TestReadingsOfACounter(t *testing.T) {
 		t.Errorf("the hour has %v bytes, want %v", w.total, want)
 	}
 	u := w.answer(make([]bool, 4))
-	if known(u.Peak) != 900 || !u.PeakAt.Equal(noon.Add(17*time.Minute)) || *u.MinutesOver80 != 5 || *u.MinutesOver95 != 0 {
-		t.Errorf("peak %v at %v, over 80%% for %v and over 95%% for %v minutes", known(u.Peak), u.PeakAt, *u.MinutesOver80, *u.MinutesOver95)
+	if known(u.Peak) != 900 || !u.PeakAt.Equal(noon.Add(17*time.Minute)) || *u.MinutesOver80 != 5 {
+		t.Errorf("peak %v at %v, over 80%% for %v minutes", known(u.Peak), u.PeakAt, *u.MinutesOver80)
 	}
 	if want := (900.0*300 + 100*600) / 900; !close(known(u.P95), want) {
 		t.Errorf("the 95th percentile is %v, want that of the quarter from 12:15: %v", known(u.P95), want)
 	}
 	if u.BusinessP95 != nil {
 		t.Errorf("without a business hour it is %v", *u.BusinessP95)
+	}
+}
+
+// TestTheQuartersOfTheClock: 5 minutes from 12:15 on are busy. Whenever the period begins, the 95th percentile of so few means is that
+// of this quarter of an hour, and a piece of one is no mean.
+func TestTheQuartersOfTheClock(t *testing.T) {
+	busy := noon.Add(15 * time.Minute)
+	for begin := -10; begin <= 20; begin += 5 {
+		from := noon.Add(time.Duration(begin) * time.Minute)
+		w := newWay(0, from, from.Add(2*time.Hour), quarter)
+		for at := from; at.Before(from.Add(2 * time.Hour)); at = at.Add(5 * time.Minute) {
+			bits := 100.0
+			if at.Equal(busy) {
+				bits = 1000
+			}
+			w.add(step(at, 300, bits))
+		}
+		want := 400.0
+		if begin == 20 { // the busy part is not in the period
+			want = 100
+		}
+		if got := known(w.percentile95(always)); !close(got, want) {
+			t.Errorf("from %s: %v, want %v", from.Format(time.TimeOnly), got, want)
+		}
+	}
+	piece := newWay(0, noon.Add(10*time.Minute), noon.Add(20*time.Minute), quarter)
+	piece.add(step(noon.Add(10*time.Minute), 300, 900))
+	piece.add(step(noon.Add(15*time.Minute), 300, 100))
+	if p := piece.percentile95(always); p != nil {
+		t.Errorf("two pieces of 5 minutes give a 95th percentile: %v", *p)
 	}
 }
 
@@ -97,7 +127,7 @@ func TestWhatNobodyMeasured(t *testing.T) {
 		t.Errorf("without a reading it holds %d cells, and covers %v of the hour", len(w.bytes), w.read(late))
 	}
 	u := w.answer(make([]bool, 4))
-	if u.P95 != nil || u.Peak != nil || u.Average != nil || u.MinutesOver80 != nil || u.MinutesOver95 != nil || w.points(1)[0] != nil {
+	if u.P95 != nil || u.Peak != nil || u.Average != nil || u.MinutesOver80 != nil || w.points(1)[0] != nil {
 		t.Errorf("of nothing it says %+v", u)
 	}
 	w.add(step(noon.Add(15*time.Minute), 300, 500)) // 5 minutes of a quarter are too few for its mean

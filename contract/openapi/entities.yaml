@@ -1,4 +1,4 @@
-# One page for each kind of thing. Its lane builds and may change this part. A page shows most of
+# One page for each kind of thing. A page shows most of
 # its charts through POST /query; these routes give what the thing is, and what no single query can
 # answer.
 paths:
@@ -224,7 +224,6 @@ components:
         about: {$ref: '#/components/schemas/AddressExplained'}
         clients: {type: integer, format: int64, nullable: true, description: 'Different enterprise hosts that used it. null: no router reported', example: 212}
         outside: {type: integer, format: int64, nullable: true, description: Different clients outside, example: 0}
-        used_from: {type: integer, format: int64, nullable: true, description: Number of sites of those hosts, example: 14}
         bytes: {type: number, format: double, nullable: true, description: 'Traffic of all their conversations with it, both ways together', example: 912345678901}
         services:
           type: array
@@ -249,7 +248,7 @@ components:
           description: 'What an outage would touch, in words. "At least" when a part of the traffic is missing'
           example: 212 hosts at 14 sites used it in this period.
         info: {$ref: '#/components/schemas/Info'}
-      required: [about, clients, outside, used_from, bytes, services, more_services, sites, needs, more_needs, unstarted, outage, info]
+      required: [about, clients, outside, bytes, services, more_services, sites, needs, more_needs, unstarted, outage, info]
 
     ServerSite:
       type: object
@@ -297,8 +296,8 @@ components:
           format: double
           nullable: true
           description: >-
-            Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody
-            reads them
+            Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile when
+            from_counters is true. null: nobody reads them
           example: 0.98
         counter_in:
           type: array
@@ -324,7 +323,9 @@ components:
           example: [108000000]
         from_counters:
           type: boolean
-          description: 'true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more'
+          description: >-
+            true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more. That
+            is so without counters, and where they cover less than 90% of the period and the flows more, as for a circuit
           example: true
         p95_step: {type: integer, format: int64, description: The 95th percentile is of means over this many seconds, example: 900}
         errors:

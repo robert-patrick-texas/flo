@@ -184,7 +184,7 @@ func (s *Server) dressPins(c *call, list ...*apitypes.Investigation) {
 	}
 }
 
-// sawPins notes which watched and threat ranges the pins of an investigation select. What else a kept answer names is not noted.
+// sawPins notes which watched and threat ranges the pins of an investigation select, and which ones their answers name.
 func (s *Server) sawPins(c *call, x *apitypes.Investigation) {
 	for i := range x.Pins {
 		p := &x.Pins[i]
@@ -192,6 +192,7 @@ func (s *Server) sawPins(c *call, x *apitypes.Investigation) {
 		for _, f := range []apitypes.Focus{p.Focus, focusOf(in.Selection, in.Search)} {
 			s.searches.saw(c, s.Questions.Watched(c.ctx(), c.who.Viewer, f)...)
 		}
+		s.searches.saw(c, keptRanges(p.Answer)...)
 	}
 }
 
@@ -313,7 +314,7 @@ func (s *Server) askAs(c *call, who *auth.Identity, operation string, ask map[st
 	if err := s.check(to); err != nil {
 		return nil, err
 	}
-	h := handler(notBuilt)
+	var h handler // each route has one: see New
 	for _, area := range areas {
 		if found := area(s)[operation]; found != nil {
 			h = found

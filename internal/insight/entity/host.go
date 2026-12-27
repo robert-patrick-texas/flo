@@ -128,7 +128,7 @@ func (p *Pages) Server(ctx context.Context, v model.Viewer, a netip.Addr, f mode
 	if len(everybody.Rows) > 0 {
 		who = everybody.Rows[0]
 	}
-	out.Clients, out.Outside, out.UsedFrom = ifKnown(out.Info, who.Clients), ifKnown(out.Info, who.Outside), ifKnown(out.Info, who.Sites)
+	out.Clients, out.Outside = ifKnown(out.Info, who.Clients), ifKnown(out.Info, who.Outside)
 	if out.Clients != nil {
 		out.Bytes = &who.Bytes
 	}

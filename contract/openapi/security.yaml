@@ -1,4 +1,4 @@
-# Insight: Security. Its lane builds and may change this part. Everything about watched and threat
+# Insight: Security. Everything about watched and threat
 # ranges is for operators and admins only, and each view and change is logged (D-26).
 paths:
   /watch-ranges:

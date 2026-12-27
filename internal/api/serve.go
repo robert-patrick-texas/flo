@@ -134,7 +134,7 @@ func (s *Server) admit(c *call) error {
 	case c.op.Operation == "getMetrics" && cookie == "" && s.mayMeasure(c.from):
 		return nil
 	default:
-		if c.who, err = s.Auth.Cookie(c.ctx(), cookie); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
+		if c.who, err = s.Auth.Cookie(c.ctx(), cookie, !c.idle); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
 			err = auth.CheckCSRF(cookie, c.r.Header.Get("X-CSRF-Token"))
 		}
 	}

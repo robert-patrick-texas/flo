@@ -1,6 +1,5 @@
 # The one way to ask about flows. contract/query.md says what near, far, in and out mean, lists the
-# fields, and has the words of the search box. The query lane builds it, and every chart, table and
-# command uses it.
+# fields, and has the words of the search box. Every chart, table and command uses it.
 paths:
   /query:
     post:

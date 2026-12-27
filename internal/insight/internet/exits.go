@@ -32,6 +32,7 @@ type exits struct {
 	online   []model.Term    // what holds a question to the traffic of field sites with the Internet
 	mixed    bool            // nobody can tell the partners apart any more
 
+	info      model.Info         // of the first answer
 	internet  map[string]float64 // bytes with the Internet, in the directions that were asked for
 	all       map[string]float64 // bytes that cross the edge of the site: what stays inside it is not in it
 	series    *model.Answer
@@ -57,6 +58,9 @@ func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 	if err := x.readInternet(); err != nil { // the first: it says which period all of them are about
 		return nil, err
 	}
+	if !x.when.From.Before(x.when.To) { // nothing is known of it yet, and an empty period cannot be asked for
+		return &apitypes.SiteExits{Items: []apitypes.SiteExit{}, Own: []apitypes.Ref{}, Info: x.info, MeanSeconds: int64(quarter.Seconds())}, nil
+	}
 	if err := x.leavePartners(); err != nil {
 		return nil, err
 	}
@@ -64,7 +68,11 @@ func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 		return nil, err
 	}
 	from, to := x.series.Info.From, x.series.Info.To
-	if x.measured, err = p.Questions.MeasuredSites(ctx, v, from, to, cmp.Or(x.series.Start, from), x.series.Info.Step); err != nil {
+	starts := x.series.Starts
+	if len(starts) == 0 {
+		starts = []time.Time{cmp.Or(x.series.Start, from)}
+	}
+	if x.measured, err = p.Questions.MeasuredSites(ctx, v, from, to, starts, x.series.Info.Step); err != nil {
 		return nil, err
 	}
 	return x.answer(), nil
@@ -87,7 +95,7 @@ func (x *exits) readInternet() error {
 	if err != nil {
 		return err
 	}
-	x.when = model.TimeRange{From: a.Info.From, To: a.Info.To}
+	x.info, x.when = a.Info, model.TimeRange{From: a.Info.From, To: a.Info.To}
 	x.internet, x.providers = map[string]float64{}, map[string][]apitypes.ProviderShare{}
 	for _, r := range a.Rows {
 		x.internet[r.Key[0].Id] += known(r.In) + known(r.Out)
@@ -169,7 +177,7 @@ func (x *exits) readThrough() error {
 		}
 		return err
 	}
-	if x.lastHour, err = x.p.Questions.MeasuredSites(x.ctx, x.v, last.From, last.To, last.From, int64(lastPart.Seconds())); err != nil {
+	if x.lastHour, err = x.p.Questions.MeasuredSites(x.ctx, x.v, last.From, last.To, []time.Time{last.From}, int64(lastPart.Seconds())); err != nil {
 		return err
 	}
 	at, sums := sitesOfRouters(x.p.Settings.Current()), map[[2]string]float64{}
@@ -220,12 +228,14 @@ func (x *exits) answer() *apitypes.SiteExits {
 			continue
 		}
 		own, sure := x.way(s.ID, lines[s.ID])
-		if own {
+		if own || lines[s.ID] == mainLine {
 			out.Own = append(out.Own, x.p.Questions.Ref("site", s.ID))
+		}
+		if own {
 			continue
 		}
 		lost = lost || x.through[id] == ""
-		out.Items = append(out.Items, x.site(s.ID, rows[id], rates[s.ID], sure))
+		out.Items = append(out.Items, x.site(s.ID, rows[id], rates[s.ID], lines[s.ID], sure))
 	}
 	if x.mixed {
 		note("Traffic with partners is in these amounts. The summary that tells it apart is kept for a shorter time.")
@@ -245,10 +255,11 @@ func (x *exits) answer() *apitypes.SiteExits {
 	return out
 }
 
-// site works out one row. A direction that nobody measured has no figure, and then the share of the two together has none.
-func (x *exits) site(id uint32, row model.Row, rate [3]uint64, sure bool) apitypes.SiteExit {
+// site works out one row. A direction that nobody measured has no figure, and then the share of the two together has none. Without a 95th
+// percentile nobody knows which way fills the circuit more.
+func (x *exits) site(id uint32, row model.Row, rate [3]uint64, line ownLine, sure bool) apitypes.SiteExit {
 	key := strconv.Itoa(int(id))
-	e := apitypes.SiteExit{Site: x.p.Questions.Ref("site", id), InternetBytes: x.internet[key], Providers: x.providers[key], Measured: 1, Way: apitypes.SiteExitWayIn}
+	e := apitypes.SiteExit{Site: x.p.Questions.Ref("site", id), InternetBytes: x.internet[key], Providers: x.providers[key], Measured: 1}
 	if n, err := strconv.ParseUint(x.through[key], 10, 32); err == nil && n != 0 {
 		e.Through = x.p.Questions.Ref("site", uint32(n))
 	}
@@ -269,9 +280,6 @@ func (x *exits) site(id uint32, row model.Row, rate [3]uint64, sure bool) apityp
 		}
 		p95 := percentile(points, m.Cells)
 		if p95 == nil {
-			if best < 0 && e.Rate == nil && rate[d] > 0 {
-				e.Way, e.Rate = way, new(int64(rate[d]))
-			}
 			continue
 		}
 		fills := *p95 / 1e18 // without a rate, the larger direction
@@ -289,7 +297,7 @@ func (x *exits) site(id uint32, row model.Row, rate [3]uint64, sure bool) apityp
 	if whole && x.all[key] > 0 {
 		e.InternetShare = new(x.internet[key] / x.all[key])
 	}
-	e.Why = why(&e, sure, x.series.Info.Step/60)
+	e.Why = why(&e, line, sure, x.series.Info.Step/60)
 	return e
 }
 
@@ -304,13 +312,15 @@ func percentile(points []*float64, measured map[int64]bool) *float64 {
 	return model.Percentile95(list)
 }
 
-func why(e *apitypes.SiteExit, sure bool, minutes int64) string {
+func why(e *apitypes.SiteExit, line ownLine, sure bool, minutes int64) string {
 	var text string
 	switch {
 	case e.InternetShare == nil:
 		text = "One direction of its traffic was not measured, so its share is not known."
 	case !sure:
 		text = format.Percent(*e.InternetShare) + " of its traffic is with the Internet. The site has a line of its own, and flo cannot tell whether this traffic uses it."
+	case line == mainLine:
+		text = format.Percent(*e.InternetShare) + " of its traffic is with the Internet. The site has a line of its own, but most of this traffic crosses " + cmp.Or(e.Through.Name, "a data center") + "."
 	default:
 		text = format.Percent(*e.InternetShare) + " of its traffic crosses " + cmp.Or(e.Through.Name, "a data center") + " only to leave again."
 	}

@@ -28,8 +28,6 @@ func (c counters) known() bool { return len(c.in)+len(c.out) > 0 }
 const (
 	// maxReadings is more than the quarters of 3660 days, the longest that counters are kept (retention.health_days).
 	maxReadings = 400_000
-	// longestReading is more than the time between two readings can be (snmp.counters_every).
-	longestReading = time.Hour
 )
 
 // joined holds the readings of an interface. The clock of a router differs a little from that of flo (internal/snmp, slack), so a
@@ -73,7 +71,7 @@ func (p *Pages) counters(ctx context.Context, v model.Viewer, x *model.Interface
 		faults = append(faults, "sumIf("+name+", t >= "+a.Number(from.Unix())+") AS sum_"+name)
 		result = append(result, proto.ResultColumn{Name: "sum_" + name, Data: values[i]})
 	}
-	sql := "SELECT " + columns + strings.Join(faults, ", ") + " FROM (" + joined + "router = " + a.Number(int64(x.Router)) + " AND time > " + a.Moment(from.Add(-longestReading)) + " AND time < " + a.Moment(to) +
+	sql := "SELECT " + columns + strings.Join(faults, ", ") + " FROM (" + joined + "router = " + a.Number(int64(x.Router)) + " AND time > " + a.Moment(from.Add(-query.LongestReading)) + " AND time < " + a.Moment(to) +
 		" AND (" + strings.Join(parts, " OR ") + ")) WHERE t + length > " + a.Number(from.Unix()) + " GROUP BY intDiv(t, " + a.Number(int64(step/time.Second)) + ") AS part ORDER BY part LIMIT " + a.Number(maxReadings)
 	err := p.Questions.Read(ctx, v, sql, a, result, func(rows int) error {
 		for r := range rows {

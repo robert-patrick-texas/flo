@@ -137,7 +137,7 @@ func TestMeasuredSites(t *testing.T) {
 		}
 		return 1
 	})
-	got, err := querier(p, s).MeasuredSites(t.Context(), reader, from, to, at(12, 0), 900)
+	got, err := querier(p, s).MeasuredSites(t.Context(), reader, from, to, []time.Time{at(12, 0)}, 900)
 	if err != nil {
 		t.Fatal(err)
 	}

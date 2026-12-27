@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/insight/capacity"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -16,6 +17,7 @@ import (
 type Pages struct {
 	Questions *query.Querier
 	Settings  model.SettingsSource
+	Capacity  *capacity.Service // the 95th percentile of an interface is the one that its circuit has there
 }
 
 // Limits of contract/openapi/entities.yaml.

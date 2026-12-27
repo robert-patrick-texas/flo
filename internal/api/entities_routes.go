@@ -16,7 +16,7 @@ import (
 func init() { add((*Server).entitiesRoutes) }
 
 func (s *Server) entitiesRoutes() handlers {
-	pages, st := &entity.Pages{Questions: s.Questions, Settings: s.Settings}, s.Settings
+	pages, st := &entity.Pages{Questions: s.Questions, Settings: s.Settings, Capacity: s.capacity()}, s.Settings
 	return handlers{
 		"getHost":   atAddress(s, pages.Host),
 		"getServer": atAddress(s, pages.Server),

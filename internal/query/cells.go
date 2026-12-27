@@ -26,8 +26,13 @@ func (c cells) at(ms int64) era {
 // number gives the step of a moment as SQL. t is the SQL of the moment, in seconds.
 func (c cells) number(a *args, t string) string {
 	origin := a.number(c.eras[0].origin / 1000)
-	for _, e := range c.eras[1:] {
-		origin = "if(" + t + " >= " + a.number(e.from/1000) + ", " + a.number(e.origin/1000) + ", " + origin + ")"
+	if len(c.eras) > 1 { // 57 years have 114 changes: an if for each one is too long where this stands many times
+		var from, origins []string
+		for _, e := range c.eras {
+			from, origins = append(from, itoa(e.from/1000)), append(origins, itoa(e.origin/1000))
+		}
+		eras := a.array("Int64", from)
+		origin = "transform(roundDown(toInt64(" + t + "), " + eras + "), " + eras + ", " + a.array("Int64", origins) + ", toInt64(0))"
 	}
 	return "toUInt32(greatest(intDiv(" + t + " - " + origin + ", " + a.number(c.step/1000) + "), 0))"
 }
@@ -49,6 +54,23 @@ func (c cells) begin(i int) time.Time {
 		}
 	}
 	return time.UnixMilli(at).UTC()
+}
+
+// cellsFrom gives the cells again of which each start is known. After a change of the clocks, what is left of the time before belongs to
+// the cell in which they changed.
+func cellsFrom(starts []time.Time, step int64) cells {
+	c := cells{step: step}
+	for i, at := range starts {
+		from, origin := at.UnixMilli(), at.UnixMilli()-int64(i)*step
+		if i > 0 && origin == c.eras[len(c.eras)-1].origin {
+			continue
+		}
+		if i > 0 {
+			from = min(from, starts[i-1].UnixMilli()+step)
+		}
+		c.eras = append(c.eras, era{from, origin})
+	}
+	return c
 }
 
 // split cuts a stretch of time where the clocks change.
