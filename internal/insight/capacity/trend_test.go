@@ -81,6 +81,22 @@ func TestGrowth(t *testing.T) {
 	}
 }
 
+// TestNoiseGivesNoDate: the line goes up a little, by less than the days differ.
+func TestNoiseGivesNoDate(t *testing.T) {
+	var after []float64
+	var busy []*float64
+	for i := range 43 {
+		after, busy = append(after, float64(i)), append(busy, new(500+100*float64(i*7%11)+0.5*float64(i)))
+	}
+	l := fit(after, busy)
+	if l.slope <= 0 || l.clear {
+		t.Fatalf("this is not the case that the test needs: %+v", l)
+	}
+	if days, ok := l.reaches(l.on(42)+10*l.slope, 42); ok {
+		t.Errorf("it names a day in %v days", days)
+	}
+}
+
 // TestTheDaysOfTheLine are the working days, in the time zone of flo. A day with a gap of 5 hours is not known.
 func TestTheDaysOfTheLine(t *testing.T) {
 	zone, err := time.LoadLocation("America/Chicago")

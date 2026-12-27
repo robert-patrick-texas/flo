@@ -100,13 +100,13 @@ func (p *played) line(c *model.Circuit) (name string, x *model.Interface) {
 	return p.now.Routers[r].Name + ":" + x.Name, x
 }
 
-// TestCapacity plays days of traffic once: making them takes the most time. The last two tests change what is stored.
+// TestCapacity plays days of traffic once: making them takes the most time. The tests from the fourth on change what is stored.
 func TestCapacity(t *testing.T) {
 	p := play(t)
 	for _, x := range []struct {
 		name string
 		run  func(*testing.T)
-	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"usual", p.usual}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}} {
+	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}} {
 		t.Run(x.name, x.run)
 	}
 }
@@ -217,6 +217,37 @@ func siteAt(s *model.Settings, code string) int {
 	return slices.IndexFunc(s.Sites, func(x model.Site) bool { return x.Code == code })
 }
 
+// aPoorWeek: an hour of the past in which half of the routers were silent says nothing about what is usual.
+func (p *played) aPoorWeek(t *testing.T) {
+	at := end.AddDate(0, 0, -7).Add(-3 * time.Hour)
+	if err := chdb.Exec(t.Context(), p.pool, "INSERT INTO coverage_1m (time, site, direction, collector, expected, reporting, share) SELECT time, site, direction, collector, 2, 1, 0.5 FROM coverage_1m WHERE time >= toDateTime("+
+		strconv.FormatInt(at.Unix(), 10)+", 'UTC') AND time < toDateTime("+strconv.FormatInt(at.Add(time.Hour).Unix(), 10)+", 'UTC')"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := p.Usual(t.Context(), read, apitypes.UsualQuery{Measure: "bits_per_second", Time: model.TimeRange{From: end.Add(-4 * time.Hour), To: end}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Usual[0] == nil || u.Usual[1] != nil || u.Usual[2] == nil {
+		t.Errorf("the hours around the poor one: %v", u.Usual)
+	}
+}
+
+// anIdleLine: the router reported, and sent no flow of this interface. So it is empty, and that is known.
+func (p *played) anIdleLine(t *testing.T) {
+	line := circuit(p.now, "S03 main")
+	_, x := p.line(line)
+	for _, table := range []string{"interface_1m", "interface_1h"} {
+		if err := chdb.Exec(t.Context(), p.pool, "DELETE FROM "+table+" WHERE router = "+strconv.Itoa(int(x.Router))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u := find(t, p.circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}}).Items, line.Name)
+	if u.In.P95 == nil || *u.In.P95 != 0 || u.Out.Average == nil || *u.Out.Average != 0 || u.Coverage.Status != apitypes.CoverageStatusComplete {
+		t.Errorf("%+v", u)
+	}
+}
+
 // aSilentRouter: the time in which it said nothing is a gap, and no time without traffic.
 func (p *played) aSilentRouter(t *testing.T) {
 	main := circuit(p.now, "S02 main")
@@ -245,6 +276,16 @@ func (p *played) aSilentRouter(t *testing.T) {
 	}
 	if len(f.InDays.Busy) != len(f.Days) || f.Use.Circuit.Name != "S02 main" || len(f.Beside) == 0 || f.InDays.Last == nil {
 		t.Errorf("%d days, %d busy hours, %s with %d beside it", len(f.Days), len(f.InDays.Busy), f.Use.Circuit.Name, len(f.Beside))
+	}
+}
+
+// theOneThatKnowsMore: neither knows nine tenths of the day. The counters know 20 hours, and the flows of the silent router 12.
+func (p *played) theOneThatKnowsMore(t *testing.T) {
+	main := circuit(p.now, "S02 main")
+	p.counters(t, main, end.Add(-20*time.Hour), end, 0.5*float64(main.RateIn))
+	u := find(t, p.circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}}).Items, "S02 main")
+	if !u.FromCounters || math.Abs(*u.Coverage.Share-20.0/24) > 0.01 || u.Coverage.Status != apitypes.CoverageStatusIncomplete {
+		t.Errorf("from counters %v, %+v", u.FromCounters, u.Coverage)
 	}
 }
 
