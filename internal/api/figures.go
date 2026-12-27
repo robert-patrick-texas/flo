@@ -220,13 +220,14 @@ func (s *Server) groupShares(ctx context.Context, v model.Viewer, ids []int64) m
 	for _, g := range s.Settings.Current().Groups {
 		off[g.ID] = g.Disabled
 	}
-	var mu sync.Mutex
+	missing := slices.DeleteFunc(slices.Clone(ids), func(id int64) bool {
+		_, has := held[uint32(id)]
+		return has || off[uint32(id)]
+	})
+	var mu sync.Mutex // of held, from here on
 	var all sync.WaitGroup
 	turn := make(chan struct{}, 3) // half of what one account may ask at once
-	for _, id := range ids {
-		if _, has := held[uint32(id)]; has || off[uint32(id)] {
-			continue
-		}
+	for _, id := range missing {
 		all.Go(func() {
 			turn <- struct{}{}
 			defer func() { <-turn }()

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -47,5 +48,32 @@ func TestTooMuchForTheFigures(t *testing.T) {
 	w.s.figures.at = time.Time{}
 	if x := made[apitypes.Label](w.bench, w.reader, "GET", "/labels/"+text(w.label), nil); x.BytesDay != nil {
 		t.Errorf("a label shows %g bytes, and flo did not read all pairs", *x.BytesDay)
+	}
+}
+
+// TestManyAtOnce opens the lists with figures from several browsers at the same moment. With the race detector it finds what two
+// answers share. Nobody is refused: a page sends all of its questions at once.
+func TestManyAtOnce(t *testing.T) {
+	w := newWorld(t)
+	w.carry(usual...)
+	paths := []string{"/groups", "/labels", "/organizations", "/ranges", "/interfaces", "/tags", "/categories", "/routers", "/status", "/quality?last=2h", "/collectors"}
+	var all sync.WaitGroup
+	for i := range 4 * len(paths) {
+		who, path := []person{w.operator, w.admin}[i%2], paths[i%len(paths)]
+		if path == "/collectors" {
+			who = w.admin
+		}
+		all.Go(func() {
+			if r := w.send(who, "GET", path, nil); r.status != 200 {
+				t.Errorf("%s: %d %s", path, r.status, r.body)
+			}
+		})
+	}
+	all.Wait()
+	shares := made[listOf[apitypes.Group]](w.bench, w.reader, "GET", "/groups", nil)
+	for _, x := range shares.Items {
+		if x.Enabled && x.ShareDay == nil {
+			t.Errorf("the share of %s is not known", x.Name)
+		}
 	}
 }
