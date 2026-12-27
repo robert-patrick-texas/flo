@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** The graph of the opened hosts, and the list of all hosts in it. Everything that the picture can do, the list can do too. */
+	import type { Snippet } from 'svelte';
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import { canOpen, linkWords, nameIn, SHAPES } from '#lib/charts/graph/draw.ts';
@@ -16,7 +17,7 @@
 
 	type Graph = Schema['Graph'];
 	type Node = Schema['GraphNode'];
-	let { roots }: { roots: string[] } = $props();
+	let { roots, views }: { roots: string[]; views: Snippet } = $props();
 	const MOST_OPEN = 20;
 	const STEPS = [6, 12, 25, 50];
 	/** Those that were opened here. They are no part of the selection: the other charts stay with the host that was chosen. */
@@ -138,6 +139,7 @@
 	one of them is open.
 	<OneWay what="graph" />
 </p>
+{@render views()}
 <div class="grid">
 	<ChartPanel
 		title="Who talks to whom"

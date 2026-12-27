@@ -83,7 +83,6 @@
 		}
 		nav {
 			align-self: stretch;
-			flex-wrap: wrap;
 		}
 	}
 </style>

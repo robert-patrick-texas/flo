@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Who sends how much to whom, and the pairs that share the most. A click on either chooses both ends. */
+	import type { Snippet } from 'svelte';
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
 	import type { Seen } from '#lib/charts/known.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
@@ -34,7 +35,8 @@
 	import Matrix from './Matrix.svelte';
 	import PairCard from './PairCard.svelte';
 
-	let { kind }: { kind: Kind } = $props();
+	/** `views` stand under the headline. */
+	let { kind, views }: { kind: Kind; views: Snippet } = $props();
 	/** Beside a larger matrix there is no room for the pairs. */
 	const HALF = 60;
 	/** `start` is only the number of rows to begin with: another kind makes another panel. */
@@ -102,6 +104,7 @@
 </script>
 
 <Headline {kind} ask={cross} pair={top[0]} {sure} larger={more} />
+{@render views()}
 <Choices>
 	<Choice
 		label="Show"
