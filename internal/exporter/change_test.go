@@ -68,7 +68,7 @@ func TestALatePacketFromBeforeARestart(t *testing.T) {
 	if n := r.stored(); n != 20 {
 		t.Errorf("%d flows of 20 are stored", n)
 	}
-	if got := r.row(r01, 0); got.Records != 20 || got.Late != 1 || got.NoTemplate+got.Broken+got.LostRecords != 0 {
+	if got := r.row(r01, 0); got.Records != 20 || got.Late != 1 || got.NoTemplate+got.Broken+got.LostPackets != 0 || got.LostRecords > 20 { // of the 20 seconds without a packet
 		t.Errorf("%+v", got)
 	}
 }

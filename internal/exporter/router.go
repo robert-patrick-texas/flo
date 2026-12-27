@@ -226,7 +226,13 @@ func (r *Router) domain(h *decode.Header, at int64, broken bool) (d *domain, own
 
 // sequence gives the packet just read to the count of its stream, and books what is missing before it.
 func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
-	v9 := d.Version == decode.V9
+	v9, first := d.Version == decode.V9, !s.On
+	oldest := func(m int64) int64 {
+		if m <= r.stopped { // it goes out late, with the minutes before it
+			return max(m, r.stopped-kept+1, d.First/minute)
+		}
+		return max(m, at/minute-kept+1, d.First/minute)
+	}
 	v := s.see(&r.packet.Header, uint32(r.packet.Records), at-s.Last, at/minute)
 	if v.exact && s.open != nil {
 		s.open.correct(v, at)
@@ -240,13 +246,11 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 		d.unlose(v.filled, v.minute, v9)
 	case v.order == restarted:
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
+		d.away(s.Last, at, oldest)
+	case first: // of a new port, such as after a restart
+		d.away(d.Last, at, oldest)
 	case v.lost > 0:
-		d.lose(s.Last, at, v.lost, v9, func(m int64) int64 {
-			if m <= r.stopped { // it goes out late, with the minutes before it
-				return max(m, r.stopped-kept+1, d.First/minute)
-			}
-			return max(m, at/minute-kept+1, d.First/minute)
-		})
+		d.lose(s.Last, at, v.lost, v9, oldest)
 	}
 	s.Last = max(s.Last, at)
 	return v.order

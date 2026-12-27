@@ -113,32 +113,67 @@ func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest func(m int64) in
 		d.Part = records - math.Floor(records)
 		records = math.Floor(records)
 	}
-	add := func(m int64, share float64, left *[2]uint64) {
-		c := d.at(oldest(m) * minute)
-		p, r := min(left[0], uint64(math.Round(float64(n)*share))), min(left[1], uint64(math.Round(records*share)))
-		if v9 {
-			c.LostPackets += p
-			if d.Mean == 0 {
-				c.Unpriced += p
-			}
-		}
-		c.LostRecords += r
-		left[0], left[1] = left[0]-p, left[1]-r
-	}
-	left := [2]uint64{uint64(n), uint64(math.Round(records))}
+	left := missing{uint64(n), uint64(math.Round(records))}
 	if to-from <= longSilence {
-		add(to/minute, 1, &left)
+		d.book(oldest(to/minute), left, v9)
 		return
 	}
-	// The router was quiet for a moment before it went, and after it came back: that is no loss.
-	usual := int64(min(3*d.Pause, 10_000))
-	from, to = from+usual, to-usual
+	d.spread(from, to, left, v9, oldest)
+}
+
+// missing are packets, and the records in them.
+type missing struct{ packets, records uint64 }
+
+// book counts what is missing in a minute. The packets count in NetFlow v9 only.
+func (d *domain) book(m int64, x missing, v9 bool) {
+	c := d.at(m * minute)
+	if v9 {
+		c.LostPackets += x.packets
+		if d.Mean == 0 {
+			c.Unpriced += x.packets
+		}
+	}
+	c.LostRecords += x.records
+}
+
+// quietFor is how long the router can be quiet without a loss: it was so before it went, and after it came back.
+func (d *domain) quietFor() int64 { return int64(min(3*d.Pause, 10_000)) }
+
+// spread gives the minutes of a silence what is missing, by their length.
+func (d *domain) spread(from, to int64, all missing, v9 bool, oldest func(m int64) int64) {
+	from, to = from+d.quietFor(), to-d.quietFor()
+	left := all
 	for t := from; t < to; {
 		end := min((t/minute+1)*minute, to)
-		add(t/minute, float64(end-t)/float64(to-from), &left)
+		share := float64(end-t) / float64(to-from)
+		x := missing{min(left.packets, uint64(math.Round(float64(all.packets)*share))), min(left.records, uint64(math.Round(float64(all.records)*share)))}
+		d.book(oldest(t/minute), x, v9)
+		left.packets, left.records = left.packets-x.packets, left.records-x.records
 		t = end
 	}
-	add(from/minute+1, 1, &left) // what the rounding left: the first minute of the silence
+	d.book(oldest(from/minute+1), left, v9) // what the rounding left: the first minute of the silence
+}
+
+// away books a time in which the router sent nothing, and after which its numbers began again: they do not say what is missing. flo
+// takes it for what the router sends in such a time as a rule.
+func (d *domain) away(from, to int64, oldest func(m int64) int64) {
+	if quiet := to - from - 2*d.quietFor(); quiet > 0 && d.Mean > 0 {
+		d.spread(from, to, missing{records: uint64(math.Ceil(d.rate(from) * float64(quiet)))}, false, oldest)
+	}
+}
+
+// rate is how many records the router sent in a ms, in the minutes before a time.
+func (d *domain) rate(before int64) float64 {
+	from, n := max(d.First, (before/minute-2)*minute), uint64(0)
+	for m := from / minute; m <= before/minute; m++ {
+		if c := d.Minutes[m]; c != nil {
+			n += c.Records + c.Broken + c.NoTemplate
+		}
+	}
+	if n == 0 { // it is too long ago
+		return d.Mean / max(1, d.Pause)
+	}
+	return float64(n) / float64(max(before-from, minute/6))
 }
 
 // unlose takes back what a late packet brought. In NetFlow v9 it takes the same part of the records as of the packets: so
