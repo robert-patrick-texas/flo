@@ -50,9 +50,7 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 	}
 	in.Search = ""
 	if !from.Before(to) {
-		info, err := s.Questions.CapacityInfo(ctx, from, to)
-		info.Coverage = nothingYet
-		return &apitypes.Usual{Start: from, Step: 3600, Info: info, Value: []*float64{}, Sound: []bool{}, Usual: []*float64{}, Low: []*float64{}, High: []*float64{}}, err
+		return s.nothingUsual(ctx, from)
 	}
 	answers, faults := make([]*model.Answer, Weeks+1), make([]error, Weeks+1)
 	var all sync.WaitGroup
@@ -98,6 +96,13 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 	}
 	out.Info.Coverage.Notes = append(notes, out.Info.Coverage.Notes...)
 	return out, nil
+}
+
+// nothingUsual is the answer for a period that has not begun.
+func (s *Service) nothingUsual(ctx context.Context, from time.Time) (*apitypes.Usual, error) {
+	info, err := s.Questions.CapacityInfo(ctx, from, from)
+	info.Coverage = nothingYet
+	return &apitypes.Usual{Start: from, Step: 3600, Info: info, Value: []*float64{}, Sound: []bool{}, Usual: []*float64{}, Low: []*float64{}, High: []*float64{}}, err
 }
 
 // wholeHours is the period that Usual compares.

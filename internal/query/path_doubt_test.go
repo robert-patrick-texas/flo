@@ -247,3 +247,26 @@ func TestLimitsOfAPath(t *testing.T) {
 		t.Errorf("a change names %d routers", n)
 	}
 }
+
+// TestPathSinceLongAgo: 56 years have 112 changes of the clocks, and the question about them is not too long for the database.
+func TestPathSinceLongAgo(t *testing.T) {
+	p, s := database(t), linked()
+	x := between(s, "198.18.1.10", "198.18.200.5", at(12, 0), 6000)
+	store(t, p, nextHops(x.flows()))
+	healthy(t, p, at(11, 0), at(15, 0), nil)
+	q := querier(p, s, inZone(t, "America/New_York", now))
+	when := model.TimeRange{From: time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC), To: at(15, 0)}
+	if a := trace(t, q, apitypes.PathQuery{Near: "site/101", Far: "site/201", Time: when}); len(a.Out.Hops) != 2 {
+		t.Errorf("%q", hops(a.Out))
+	}
+	if _, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: when}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPathSinceLongAgoWithoutAnyFlow(t *testing.T) {
+	q := querier(database(t), linked(), inZone(t, "America/New_York", now))
+	if _, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: model.TimeRange{From: time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)}}); err != nil {
+		t.Error(err)
+	}
+}

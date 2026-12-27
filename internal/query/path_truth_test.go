@@ -30,13 +30,7 @@ func TestPathAgainstTheTruth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range flows {
-		if ends := []uint32{f.SrcFacts.Site, f.DstFacts.Site}; f.Bytes > 100_000_000 && slices.Contains(ends, siteOf(run, "S01")) && slices.Contains(ends, siteOf(run, "DC2")) {
-			f.Start, f.End, f.Exported, f.Received = f.Start+hour, f.End+hour, f.Exported+hour, f.Received+hour
-			flows = append(flows, f)
-		}
-	}
-	store(t, p, flows)
+	store(t, p, append(flows, again(run, flows)...))
 	s := run.Network.Settings
 	q := querier(p, s)
 	codes, when := map[string]string{"outside": "1"}, model.TimeRange{From: from, To: from.Add(6 * time.Minute)}
@@ -77,11 +71,28 @@ func TestPathAgainstTheTruth(t *testing.T) {
 	if !slices.Equal(differ, listed) || slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
 		t.Errorf("of %d ways, these pairs differ one by one:\n%q\nand in the list:\n%q", asked, differ, listed)
 	}
-	when = model.TimeRange{From: from.Add(time.Hour), To: from.Add(66 * time.Minute)}
+	alone(t, q, codes, model.TimeRange{From: from.Add(time.Hour), To: from.Add(66 * time.Minute)})
+}
+
+// alone asks about the time in which the odd transfer is all that there is.
+func alone(t *testing.T, q *Querier, codes map[string]string, when model.TimeRange) {
+	t.Helper()
 	x := trace(t, q, apitypes.PathQuery{Near: "site/" + codes["S01"], Far: "site/" + codes["DC2"], Time: when})
-	if d, err = q.PathDifferences(t.Context(), reader, model.Focus{Time: when}); err != nil || len(d.Items) != 1 || d.Items[0].Near.Name != "S01" || x.Differ == nil || !*x.Differ {
+	d, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: when})
+	if err != nil || len(d.Items) != 1 || d.Items[0].Near.Name != "S01" || x.Differ == nil || !*x.Differ {
 		t.Errorf("the transfer alone: %v, and the list has %+v, %v", x.Differ, d, err)
 	}
+}
+
+// again gives the records of the odd transfer, an hour later.
+func again(run *flogen.Run, flows []model.Flow) (out []model.Flow) {
+	for _, f := range flows {
+		if ends := []uint32{f.SrcFacts.Site, f.DstFacts.Site}; f.Bytes > 100_000_000 && slices.Contains(ends, siteOf(run, "S01")) && slices.Contains(ends, siteOf(run, "DC2")) {
+			f.Start, f.End, f.Exported, f.Received = f.Start+hour, f.End+hour, f.Exported+hour, f.Received+hour
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 func siteOf(run *flogen.Run, code string) uint32 {

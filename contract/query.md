@@ -32,7 +32,8 @@ source is near. **In** means that the destination is near.
 
 - **Both ends match a term without an end, or both have the same rank:** the flow shows once, as **out** of its sender. Where
   `near.` and `far.` fit both ways, the end with the higher rank is near, and the source when the ranks are equal.
-- So with nothing selected, every counted flow has a direction, and in and out add up to the true total.
+- So with nothing selected, every counted flow has a direction, and in and out add up to the true total. Only the number of
+  `hosts` looks from both ends: see Numbers.
 - **A row of a ranking can be lower than the page of the same thing.** Traffic from S01 to S02 stands in the row of S01 only.
   Select S02, and it is there too, as in. So by what came in, a data center stands low. The rankings say so where nothing is selected.
 - **Beside a term for a site or a region, `site` and `near.site` differ.** With the region West, `site:S02` and `far.site:S02` also
@@ -189,9 +190,11 @@ comes from the range around it, and a note says so.
   does in `share`. A point of `trend` is in and out together, so it is null when one of the two is not known.
 - **A field site with a line of its own to the Internet:** a point of in is null too when the router of that line was silent for all
   of it. `silent` and a note name that router. The rate of the whole period is too low then, and the answer is incomplete.
-- `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
-  `rest.count` plus 1 is the number of active hosts: those that are the near end of some traffic. A host that is only ever the
-  other end, such as one that a field site alone talks to, is not in it.
+- `hosts` counts the different hosts at the other end of each row. **While nothing in the selection says which end is near, a flow
+  stands at both of its ends in the enterprise:** as out of its source, and as in to its destination. So a server of a data
+  center that sends to every field site has a row with all of their hosts, and what came in is whole too. A host outside has a
+  row only when the selection asks for it, with `near.site:1`. With `group_by: ["near.host"]` and `limit: 1`, `rest.count` plus 1
+  is the number of active hosts of the enterprise.
 - `change` is by the amount of in and out together against the other period, up or down. `grew` is by growth only. A row that
   had nothing before is new. `change_percent` goes by how many times larger or smaller a row is now: a fall to a tenth stands
   beside a growth to ten times. What is new, and what is gone, comes first, the largest of it at the top. It leaves out rows that
