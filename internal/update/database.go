@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,7 +33,8 @@ func openDatabase(connection string, run Run) (database, error) {
 	return database{c.Host, strconv.Itoa(int(c.Port)), c.Database, run}, nil
 }
 
-// newer is the name of the database that a way back sets aside, until the older one is whole in its place.
+// older is the name of the database that a way back fills beside the one of now, and newer that of the one which then leaves its place.
+func (d database) older() string { return d.name + "_older" }
 func (d database) newer() string { return d.name + "_newer" }
 
 func (d database) command(program string, args ...string) []string {
@@ -75,74 +75,77 @@ func (d database) changes(ctx context.Context, since time.Time) ([]string, error
 	return lines, err
 }
 
-// restore puts the database of a dump in the place of the one that is there. That one is set aside first, and comes back
-// when anything fails. So there is always one whole database, also after a loss of power.
+// restore puts the database of a dump in the place of the one that is there. It fills another one beside it, and then both change their names
+// in one step: so there is always a whole database in place, also after a loss of power. One that PostgreSQL was removing at that moment stays
+// as a ruin that nobody can open. So nothing reads the two others, and a new way back removes them first.
 func (d database) restore(ctx context.Context, file string) error {
-	if err := d.setAside(ctx); err != nil {
-		return fmt.Errorf("the settings database cannot be set aside: %w", err)
-	}
-	dump, err := os.Open(file)
+	err := d.fill(ctx, file)
 	if err == nil {
-		// It takes the name, the owner and the order of text from the dump.
-		_, err = d.run(ctx, Command{Args: d.command("pg_restore", "--create", "--exit-on-error", "--dbname=postgres"), In: dump, Limit: databaseLimit})
-		_ = dump.Close() // it was only read
-	}
-	if err == nil {
-		err = d.keepNumbers(ctx)
-	}
-	if err == nil {
-		err = d.keepEnded(ctx)
+		_, err = d.sql(ctx, "postgres", d.drop(d.newer())+d.alone(d.name)+d.alone(d.older())+"BEGIN;\n"+rename(d.name, d.newer())+rename(d.older(), d.name)+"COMMIT;\n")
 	}
 	if err != nil {
-		_, back := d.sql(ctx, "postgres", d.drop(d.name)+d.rename(d.newer(), d.name))
-		return errors.Join(fmt.Errorf("the settings database cannot be put back, and the newer one stays: %w", err), back)
+		_, left := d.sql(ctx, "postgres", d.drop(d.older()))
+		return errors.Join(fmt.Errorf("the settings database cannot be put back, and the newer one stays: %w", err), left)
 	}
 	_, err = d.sql(ctx, "postgres", d.drop(d.newer()))
 	return err
+}
+
+// fill makes the older database, with the owner and the order of text of the one that is there, and brings it up to what must not go back.
+func (d database) fill(ctx context.Context, file string) error {
+	create, err := d.sql(ctx, "postgres", `SELECT format('CREATE DATABASE %I OWNER %I TEMPLATE template0 ENCODING %L LC_COLLATE %L LC_CTYPE %L LOCALE_PROVIDER ', `+text(d.older())+`, pg_get_userbyid(datdba), pg_encoding_to_char(encoding), datcollate, datctype)
+		|| CASE datlocprovider WHEN 'b' THEN format('builtin BUILTIN_LOCALE %L', datlocale) WHEN 'i' THEN format('icu ICU_LOCALE %L', datlocale) ELSE 'libc' END || ';' FROM pg_database WHERE datname = `+text(d.name)+";")
+	if err != nil {
+		return err
+	}
+	if _, err := d.sql(ctx, "postgres", d.drop(d.older())+strings.Join(create, "\n")); err != nil {
+		return err
+	}
+	dump, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer dump.Close()
+	if _, err := d.run(ctx, Command{Args: d.command("pg_restore", "--exit-on-error", "--single-transaction", "--dbname="+d.older()), In: dump, Limit: databaseLimit}); err != nil {
+		return err
+	}
+	if err := d.keepNumbers(ctx); err != nil {
+		return err
+	}
+	return d.keepEnded(ctx)
 }
 
 func (d database) drop(which string) string {
 	return "DROP DATABASE IF EXISTS " + name(which) + " WITH (FORCE);\n"
 }
 
-func (d database) rename(from, to string) string {
-	return "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = " + text(from) + " AND backend_type = 'client backend' AND pid <> pg_backend_pid();\n" +
-		"ALTER DATABASE " + name(from) + " RENAME TO " + name(to) + ";\n"
+// alone ends the connections to a database: one that is in use keeps its name.
+func (d database) alone(which string) string {
+	return "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = " + text(which) + " AND backend_type = 'client backend' AND pid <> pg_backend_pid();\n"
 }
 
-// setAside gives the database its other name. When a database has that name already, a way back stopped half way: that one
-// is whole, and the one in its place was never used.
-func (d database) setAside(ctx context.Context) error {
-	there, err := d.sql(ctx, "postgres", "SELECT datname FROM pg_database WHERE datname = "+text(d.newer())+";")
-	if err != nil {
-		return err
-	}
-	if slices.Contains(there, d.newer()) {
-		_, err = d.sql(ctx, "postgres", d.drop(d.name))
-		return err
-	}
-	_, err = d.sql(ctx, "postgres", d.rename(d.name, d.newer()))
-	return err
+func rename(from, to string) string {
+	return "ALTER DATABASE " + name(from) + " RENAME TO " + name(to) + ";\n"
 }
 
 // keepNumbers moves each sequence of the older database to where the newer one is. So a number that was given out since
 // the backup is never given to another thing, whether a flow has it or not.
 func (d database) keepNumbers(ctx context.Context) error {
-	statements, err := d.sql(ctx, d.newer(), `SELECT format('SELECT setval(s, greatest(%s, coalesce(pg_sequence_last_value(s), 0))) FROM (SELECT to_regclass(%L) AS s) q WHERE s IS NOT NULL;', last_value, format('%I.%I', schemaname, sequencename))
+	statements, err := d.sql(ctx, d.name, `SELECT format('SELECT setval(s, greatest(%s, coalesce(pg_sequence_last_value(s), 0))) FROM (SELECT to_regclass(%L) AS s) q WHERE s IS NOT NULL;', last_value, format('%I.%I', schemaname, sequencename))
 		FROM pg_sequences WHERE last_value IS NOT NULL;`)
 	if err != nil {
 		return err
 	}
-	_, err = d.sql(ctx, d.name, strings.Join(statements, "\n"))
+	_, err = d.sql(ctx, d.older(), strings.Join(statements, "\n"))
 	return err
 }
 
 // keepEnded ends in the older database what has ended in the newer one: sessions and tokens.
 func (d database) keepEnded(ctx context.Context) error {
-	statements, err := d.sql(ctx, d.newer(), auth.AfterOlder("flo self-update, back to the version before"))
+	statements, err := d.sql(ctx, d.name, auth.AfterOlder("flo self-update, back to the version before"))
 	if err != nil {
 		return err
 	}
-	_, err = d.sql(ctx, d.name, strings.Join(statements, "\n"))
+	_, err = d.sql(ctx, d.older(), strings.Join(statements, "\n"))
 	return err
 }

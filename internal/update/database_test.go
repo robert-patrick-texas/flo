@@ -26,7 +26,7 @@ func testDatabase(t *testing.T) (database, *pgxpool.Pool) {
 	c := pool.Config().ConnConfig
 	d := database{c.Host, strconv.Itoa(int(c.Port)), c.Database, asMe}
 	t.Cleanup(func() { // when a test ends half way
-		if _, err := d.sql(context.WithoutCancel(t.Context()), "postgres", d.drop(d.newer())); err != nil {
+		if _, err := d.sql(context.WithoutCancel(t.Context()), "postgres", d.drop(d.newer())+d.drop(d.older())); err != nil {
 			t.Error(err)
 		}
 	})
@@ -81,9 +81,9 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 		t.Errorf("after half a dump there are %d sites", n)
 	}
 
-	// The power went in the middle of a way back: the newer database is aside, and a half-made one in its place.
-	must(t, d.setAside(t.Context()))
-	_, err = d.sql(t.Context(), "postgres", "CREATE DATABASE "+name(d.name)+";")
+	// The power went twice in a way back: while it filled the older database, and while PostgreSQL removed the newer one. Nobody can open what
+	// is left of that.
+	_, err = d.sql(t.Context(), "postgres", "CREATE DATABASE "+name(d.older())+"; CREATE DATABASE "+name(d.newer())+"; ALTER DATABASE "+name(d.newer())+" ALLOW_CONNECTIONS false;")
 	must(t, err)
 
 	must(t, d.restore(t.Context(), dump))
@@ -99,8 +99,8 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 	if next := add("S03"); next <= last {
 		t.Errorf("the next site gets the number %d, and %d was given out already", next, last)
 	}
-	if n := one[int](t, pool, "SELECT count(*) FROM pg_database WHERE datname = "+text(d.newer())); n != 0 {
-		t.Error("the newer database was not removed")
+	if n := one[int](t, pool, "SELECT count(*) FROM pg_database WHERE datname IN ("+text(d.newer())+", "+text(d.older())+")"); n != 0 {
+		t.Error("a database that nobody needs any more is still there")
 	}
 }
 
