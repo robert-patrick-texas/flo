@@ -7773,7 +7773,9 @@ type SignIn struct {
 
 // Silence A router that sent nothing for a time.
 type Silence struct {
-	// From Example: 2026-12-26T10:10:00Z
+	// From It can be before the period
+	//
+	// Example: 2026-12-26T10:10:00Z
 	From time.Time `json:"from"`
 
 	// Router A thing with its name, so that a page can link to it.

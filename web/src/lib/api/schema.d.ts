@@ -6809,6 +6809,7 @@ export interface components {
         Silence: {
             /**
              * Format: date-time
+             * @description It can be before the period
              * @example 2026-12-26T10:10:00Z
              */
             from: string;

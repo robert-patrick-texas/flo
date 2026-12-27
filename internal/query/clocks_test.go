@@ -251,3 +251,13 @@ func TestAnExportOverAClockChange(t *testing.T) {
 		}
 	}
 }
+
+// TestARateByTheHourWithoutCoverage: no minute has data, so no row has a rate.
+func TestARateByTheHourWithoutCoverage(t *testing.T) {
+	p, s := database(t), settings()
+	store(t, p, counted([]talk{between(s, "198.18.1.10", "198.18.200.5", at(12, 0), 1000)}))
+	a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "ranking", Measure: "bits_per_second", GroupBy: []string{"hour"}, Time: lastHours(6)})
+	if len(a.Rows) != 1 || a.Rows[0].Out != nil {
+		t.Errorf("%+v", a.Rows)
+	}
+}
