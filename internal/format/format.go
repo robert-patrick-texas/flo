@@ -36,6 +36,34 @@ func Amount(v float64, m apitypes.Measure) string {
 	return strings.TrimSpace(threeFigures(v, k == 0) + " " + names[k])
 }
 
+// Figure writes a number of 0 or more that has no unit of its own.
+func Figure(v float64) string { return threeFigures(v, true) }
+
+// DaysLeft writes how long a disk still lasts. It is rounded down, so nobody waits a day too long.
+func DaysLeft(days float64) string {
+	if days < 1 {
+		return "<1 day"
+	}
+	return Plural(int64(days), "day")
+}
+
+// CannotJudge says how many alert rules flo cannot judge, or "". While there is one, no alert is no good news.
+func CannotJudge(rules []apitypes.AlertRule) string {
+	on, blind := 0, 0
+	for _, r := range rules {
+		if r.Enabled {
+			on++
+			if r.Problem != "" {
+				blind++
+			}
+		}
+	}
+	if blind == 0 {
+		return ""
+	}
+	return "flo cannot judge " + Count(float64(blind)) + " of " + Plural(on, "rule") + " now, so it does not know whether something is wrong. The reason: flo alerts rules"
+}
+
 func threeFigures(v float64, whole bool) string {
 	places := 2
 	switch {

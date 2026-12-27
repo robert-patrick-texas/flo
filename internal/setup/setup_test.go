@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
 )
@@ -284,5 +285,16 @@ func TestTheBufferIsNeverLowered(t *testing.T) {
 		if text := m.text("/etc/sysctl.d/60-flo.conf"); !strings.HasSuffix(text, "= "+want+"\n") {
 			t.Errorf("the kernel allows %s, and after the next start it allows\n%s", have, text)
 		}
+	}
+}
+
+// runuser starts a program of its own. A command that is stopped must take it along: else flo waits for the output of both.
+func TestAStopReachesTheProgramWithin(t *testing.T) {
+	ctx, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer stop()
+	begin := time.Now()
+	_, err := This(nil).Run(ctx, "sh", "-c", `trap 'kill $!; exit 1' TERM; sleep 20 & wait`)
+	if took := time.Since(begin); err == nil || took > 4*time.Second {
+		t.Errorf("it ended after %s with %v", took, err)
 	}
 }

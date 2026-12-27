@@ -90,7 +90,7 @@ func (m *mock) serve(w http.ResponseWriter, r *http.Request, route contract.Rout
 		refuse(w, apitypes.Problem{Code: "refused", Status: 403, Title: "Your role cannot do this.", Next: "Ask an admin.", Role: route.Role})
 		return
 	case s.state == "failed":
-		refuse(w, apitypes.Problem{Code: "database_away", Status: 503, Title: "The flow database does not answer.", Next: "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute."})
+		refuse(w, apitypes.Problem{Code: "database_away", Status: 503, Title: "The flow database does not answer.", Next: "New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong."})
 		return
 	case s.state == "slow":
 		select {

@@ -149,7 +149,7 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
 	}
 	if left := st.DiskDaysLeft; left != nil && *left < 7 {
-		out = append(out, Finding{"disk", Warning, fmt.Sprintf("The disk of the flow database is full in %.0f days.", *left), "Keep fewer days (retention.flow_days), or give it more space."})
+		out = append(out, Finding{"disk", Warning, "The disk of the flow database is full in " + format.DaysLeft(*left) + ".", "Keep fewer days (retention.flow_days), or give it more space."})
 	}
 	if len(out) == 0 {
 		return one(name, OK, fmt.Sprintf("%d of %d routers report.", st.RoutersReporting, st.RoutersExpected), "")
@@ -165,17 +165,23 @@ func disks(_ context.Context, s *Server) (out []Finding) {
 			continue // it is not there: another check says so
 		}
 		used := 100 - 100*d.Bavail/d.Blocks
-		state := Warning
-		switch {
-		case used >= 97:
-			state = Fault
-		case used < 90:
-			continue
+		if state := diskState(used); state != OK {
+			out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", path, used), "Make space on it, or give it more."})
 		}
-		out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", path, used), "Make space on it, or give it more."})
 	}
 	if len(out) == 0 {
 		return one("disk", OK, "There is space on each disk.", "")
 	}
 	return out
+}
+
+// diskState warns from the share on that the page Admin marks too.
+func diskState(percent uint64) State {
+	switch {
+	case percent >= 97:
+		return Fault
+	case percent >= 85:
+		return Warning
+	}
+	return OK
 }

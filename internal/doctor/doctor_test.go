@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/robert-patrick-texas/flo"
@@ -164,6 +165,7 @@ var causes = map[string]struct {
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
 	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
 	"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = new(6.0) }, Warning, "full in 6 days"},
+	"a disk that is nearly full":  {func(p *patient) { p.api.DiskDaysLeft = new(0.4) }, Warning, "full in <1 day"},
 	"the end of the line": {func(p *patient) {
 		p.Now = time.Date(2027, 7, 15, 0, 0, 0, 0, time.UTC)
 		p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now)
@@ -256,5 +258,33 @@ func TestAdviceForALostKey(t *testing.T) {
 	}
 	if f := secrets(t.Context(), p.Server); len(f) != 1 || !strings.Contains(f[0].Next, "remove the other file of the pair") {
 		t.Errorf("%+v", f)
+	}
+}
+
+// PostgreSQL that hangs is what people ask the doctor about, so it must not hang too.
+func TestASettingsDatabaseThatHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &setup.Host{Do: func(ctx context.Context, c *exec.Cmd) error {
+			if c.Args[0] == "pg_lsclusters" {
+				_, err := io.WriteString(c.Stdout, "19 main 5432 online")
+				return err
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}}
+		begin := time.Now()
+		got := settingsDatabase(t.Context(), &Server{Host: h})
+		if took := time.Since(begin); took > 15*time.Second || got[0].State != Fault || !strings.Contains(got[0].Text, "hangs") || strings.Contains(got[0].Next, "setup") {
+			t.Errorf("after %s it says %+v", took, got)
+		}
+	})
+}
+
+// The page Admin marks a disk from 85% on.
+func TestAFullDisk(t *testing.T) {
+	for percent, want := range map[uint64]State{84: OK, 85: Warning, 96: Warning, 97: Fault} {
+		if got := diskState(percent); got != want {
+			t.Errorf("%d%% is %s, want %s", percent, got, want)
+		}
 	}
 }

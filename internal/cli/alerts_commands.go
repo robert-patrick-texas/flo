@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -63,7 +62,9 @@ func alertsList(a *App) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				t.Notes = append(t.Notes, blind(rules.Items)...)
+				if blind := format.CannotJudge(rules.Items); blind != "" {
+					t.Notes = append(t.Notes, blind)
+				}
 			}
 			return a.Print(found, t)
 		},
@@ -77,23 +78,6 @@ func alertsList(a *App) *cobra.Command {
 
 func alertRules(ctx context.Context, a *App) (list[apitypes.AlertRule], error) {
 	return pages[apitypes.AlertRule](ctx, a, "/alert-rules", url.Values{"state": {"all"}}, everything)
-}
-
-// blind says how many rules flo cannot judge. While there is one, no alert is no good news.
-func blind(rules []apitypes.AlertRule) []string {
-	on, blind := 0, 0
-	for _, r := range rules {
-		if r.Enabled {
-			on++
-			if r.Problem != "" {
-				blind++
-			}
-		}
-	}
-	if blind == 0 {
-		return nil
-	}
-	return []string{fmt.Sprintf("flo cannot judge %d of %s now, so it does not know whether something is wrong. The reason: flo alerts rules", blind, format.Plural(on, "rule"))}
 }
 
 func alertsSeen(a *App) *cobra.Command {

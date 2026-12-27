@@ -30,6 +30,9 @@ func newDoctor(a *App) *cobra.Command {
 				return err
 			}
 			findings := doctor.Open(a.host(), a.ConfigDir).All(c.Context())
+			if err := c.Context().Err(); err != nil { // each check after Ctrl-C failed, and says nothing of the server
+				return err
+			}
 			if err := a.Print(findings, findingsTable(findings)); err != nil {
 				return err
 			}
