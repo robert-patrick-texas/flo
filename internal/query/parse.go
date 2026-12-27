@@ -80,6 +80,7 @@ type parser struct {
 	out *model.Parsed
 
 	hosts map[string][]netip.Addr // what the directory said of a word
+	names map[string]string       // the field of each thing, by its name in small letters. See phrase
 }
 
 // mistake is a word that means nothing. It is never left out without a word about it.
@@ -106,6 +107,9 @@ func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*mode
 			}
 			left, last = last, -1
 			continue
+		}
+		if named, n := p.phrase(words[i:]); n > 0 {
+			w, i = named, i+n-1
 		}
 		for i+1 < len(words) {
 			join, goes := goesOn(w.text, words[i+1].text)
