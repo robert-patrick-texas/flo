@@ -211,6 +211,9 @@ func TestAnOldRecordWithTheNameOfANewOne(t *testing.T) {
 	if got := b.text("SELECT string_agg(name || ' ' || state, ', ' ORDER BY name) FROM router"); got != "exa-rtr-01 accepted, exb-rtr-01 accepted" {
 		t.Error(got)
 	}
+	if b.count("SELECT count(*) FROM import WHERE state = 'planned'") != 0 {
+		t.Errorf("an admin is asked about an old record: %q", b.newest().NeedsApproval)
+	}
 	code := b.text("SELECT min(code) FROM site")
 	must(t, second(b.db.Exec(b.ctx, "UPDATE router SET state = 'retired'"))) // then nothing keeps a site
 	plan, _, err := b.run(b.ctx, audit.System, origin{source: id, kind: "hirdir", name: "x"}, choice{}, &data{Import: model.Import{Sites: []model.ImportedSite{{Code: code, HirdirID: "another-key", Ended: true}}}}, true, nil)

@@ -55,7 +55,7 @@ func TestTheTotalsTakeAHoldOfTheirOwn(t *testing.T) {
 	ids := without("s03-wan-r01", model.RoleNotSet)(wrong)
 	a := collected(t, run, wrong)
 	a.deliver(0)
-	f := &flod{world: a, version: right.Version, ends: []time.Duration{swapTime + 20*time.Second}}
+	f := &flod{world: a, version: right.Version, short: true}
 	a.rebuild(a.rebuilder(testdb.Postgres(t), right, f), settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}})
 	if f.holds != 2 || f.holding {
 		t.Errorf("%d holds", f.holds)

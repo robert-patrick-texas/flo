@@ -62,6 +62,20 @@ func (p *port) values() values {
 	return values{"index": number(p.Index), "description": p.Description, "speed": number(p.Speed), "role": role, "class": p.Class, "addresses": joined(p.Addresses)}
 }
 
+// saidOf gives what a source says of an interface. What it does not say is not in it.
+func saidOf(i *model.ImportedInterface) values {
+	out := values{}
+	for field, said := range map[string]string{"index": number(i.Index), "description": i.Description, "speed": number(i.Speed), "class": i.Class.String(), "addresses": joined(i.Addresses)} {
+		if said != "" {
+			out[field] = said
+		}
+	}
+	if i.Role != 0 && i.Role != model.RoleNotSet {
+		out["role"] = i.Role.String()
+	}
+	return out
+}
+
 // interfaces gives each router what a source says of its interfaces. One that is not in the list stays: missing is not gone.
 func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface) error {
 	if len(list) == 0 {
@@ -83,16 +97,7 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 			c.mistake(i.Line, "router", "%q is not the name of a router. Import the routers first", i.Router)
 			continue
 		}
-		after := values{}
-		for field, said := range map[string]string{"index": number(i.Index), "description": i.Description, "speed": number(i.Speed), "class": i.Class.String(), "addresses": joined(i.Addresses)} {
-			if said != "" {
-				after[field] = said
-			}
-		}
-		if i.Role != 0 && i.Role != model.RoleNotSet {
-			after["role"] = i.Role.String()
-		}
-		old, before := have[portKey(i.Router, i.Name)], values{}
+		old, before, after := have[portKey(i.Router, i.Name)], values{}, saidOf(&i)
 		if old != nil {
 			i.Name = old.Name // Gi0/0/1 and GigabitEthernet0/0/1 are one interface, and the router's own word stays
 			before, after = differ(old.values(), after)

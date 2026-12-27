@@ -132,14 +132,11 @@ func TestNamesOfHosts(t *testing.T) {
 	b.flow(ten.Add(-3*time.Hour), "198.18.0.5", "203.0.113.9", model.ScopePrivate, 1)
 	var mu sync.Mutex
 	var asked []string
-	fault := error(nil)
 	b.o.lookup = func(_ context.Context, a netip.Addr) ([]string, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		asked = append(asked, a.String())
 		switch {
-		case fault != nil:
-			return nil, fault
 		case a.String() == "198.18.0.1":
 			return []string{"WS-1.Example.com.", "b.example.com."}, nil
 		case a.String() == "198.18.0.2":
@@ -162,7 +159,7 @@ func TestNamesOfHosts(t *testing.T) {
 	if got := b.pg("SELECT string_agg(host(address) || ' ' || coalesce(name, '-'), ', ' ORDER BY address) FROM host_name"); got != "198.18.0.1 b.example.com, 198.18.0.2 -, 198.18.0.3 -" {
 		t.Error(got)
 	}
-	// Two hours later only those that nobody answered for, and after a day those without a name.
+	// Two hours later only those that nobody answered for.
 	_, err = run()
 	must(t, err)
 	if len(asked) != 0 {
@@ -177,11 +174,18 @@ func TestNamesOfHosts(t *testing.T) {
 	if strings.Join(asked, " ") != "198.18.0.4" {
 		t.Errorf("asked again for %v", asked)
 	}
-	b.clock.Add(25 * time.Hour)
-	b.hosts(b.clock.Now().Add(-time.Minute), "198.18", giveUp+askAtOnce)
-	fault = errors.New("no server")
-	if _, err := run(); err == nil || len(asked) != giveUp || !strings.Contains(err.Error(), "no answer for 400 hosts") {
-		t.Errorf("no server answers, and %d questions were asked: %v", len(asked), err)
+}
+
+// When no name server answers at all, flo asks no more than it must to know that.
+func TestSilentNameServers(t *testing.T) {
+	b := newBench(t)
+	_, _, err := b.store.Entries.Create(t.Context(), audit.System, apitypes.RangeEntryInput{Prefix: "198.18.0.0/16", Site: "S01", Scope: "private"}, false)
+	must(t, err)
+	b.hosts(ten.Add(-time.Minute), "198.18", giveUp+askAtOnce)
+	asked := atomic.Int32{}
+	b.o.lookup = func(context.Context, netip.Addr) ([]string, error) { asked.Add(1); return nil, errors.New("no server") }
+	if _, err := b.names(t.Context(), nil, func(float64) {}); err == nil || asked.Load() != giveUp || !strings.Contains(err.Error(), "no answer for 400 hosts") {
+		t.Errorf("no server answers, and %d questions were asked: %v", asked.Load(), err)
 	}
 }
 
@@ -350,6 +354,12 @@ func TestAnIndexThatComesBack(t *testing.T) {
 	say(40*time.Minute, 3)
 	must(t, second(b.store.SetRoles(t.Context(), audit.System, apitypes.RoleChange{Interfaces: []int64{mustID(b, "Te0/0/1")}, Role: "hosts"}, false)))
 	say(20*time.Minute, 43)
+	b.flow(now.Add(-3*time.Minute), "198.18.0.1", "203.0.113.9", model.ScopePrivate, 3) // a flow is faster than the router's table
+	must(t, b.store.Refresh(t.Context()))
+	must(t, b.Interfaces(t.Context()))
+	if got := b.pg("SELECT count(*) FROM interface WHERE name = 'ifIndex3' AND deleted_at IS NULL"); got != "1" {
+		t.Error("the index has no stand-in")
+	}
 	say(2*time.Minute, 3)
 	if got := b.pg("SELECT string_agg(i.name || ' ' || i.role, ', ') FROM interface i JOIN interface_index p ON p.interface_id = i.id WHERE p.index = 3 AND upper_inf(p.valid)"); got != "Te0/0/1 hosts" {
 		t.Errorf("the index 3 is that of %q", got)
