@@ -65,7 +65,8 @@ Cloudflare      88.9 Mbps    89.2 Mbps    11.4 Mbps     11.4 Mbps
 No provider      241 Mbps     254 Mbps    57.9 Mbps     59.2 Mbps
 Total           1.32 Gbps    1.34 Gbps     349 Mbps      351 Mbps
 
-The two sides are the same traffic: never add them up.
+The two sides are the same traffic: never add them up. Outside, flo also sees what the firewall stops and the tunnels between sites.
+Traffic of a site with its own Internet line shows only inside.
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by 5 minutes. The newest data is 42s old.
 100% covered.
 

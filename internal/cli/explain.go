@@ -2,7 +2,6 @@ package cli
 
 import (
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -22,7 +21,7 @@ func newExplain(a *App) *cobra.Command {
 		Use:   "explain [ADDRESS]",
 		Short: "Say why flo treats an address or an interface as it does",
 		Long: "For an address: its site, range, class and names, and the source of each value. For an interface: its role, and what it counts.\n" +
-			"JSON Lines and CSV hold the sources of an address, one in a row.",
+			"JSON Lines and CSV hold the sources of an address, one in a row. A host name in place of the address works too.",
 		Example: "  flo explain 192.0.2.73\n  flo explain --interface s01-wan-r01:Te0/0/0 --at 10:05",
 		Args:    cobra.MaximumNArgs(1),
 	}
@@ -44,8 +43,9 @@ func newExplain(a *App) *cobra.Command {
 }
 
 func (a *App) explainAddress(c *cobra.Command, text string) error {
-	if _, err := netip.ParseAddr(text); err != nil {
-		return usage("%q is not an address. Write one such as 192.0.2.73 or 2001:db8::1", text)
+	text, err := a.address(c.Context(), text)
+	if err != nil {
+		return err
 	}
 	zone, err := a.zone(c.Context())
 	if err != nil {

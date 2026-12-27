@@ -17,13 +17,17 @@ func newVersion(a *App) *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			v, err := a.serverVersion(c.Context())
-			if err != nil {
+			answer, server, zone := any(v), any(v.Version), any(v.TimeZone)
+			if err != nil { // the version of this program is most wanted when the server is broken
+				answer, server, zone = map[string]string{"program": flo.Version()}, nil, nil
+			}
+			if err := a.Print(answer, Table{
+				Columns: []Column{{Name: "program"}, {Name: "server"}, {Name: "time_zone"}},
+				Rows:    [][]any{{flo.Version(), server, zone}},
+			}); err != nil {
 				return err
 			}
-			return a.Print(v, Table{
-				Columns: []Column{{Name: "program"}, {Name: "server"}, {Name: "time_zone"}},
-				Rows:    [][]any{{flo.Version(), v.Version, v.TimeZone}},
-			})
+			return err
 		},
 	}
 }

@@ -167,7 +167,8 @@ func internetSides(a *App) *cobra.Command {
 		if x.NoInside != "" {
 			t.Notes, info = append(t.Notes, "There is no view inside. "+x.NoInside), x.Outside.Info
 		}
-		t.Notes = append(t.Notes, "The two sides are the same traffic: never add them up.")
+		t.Notes = append(t.Notes, "The two sides are the same traffic: never add them up. Outside, flo also sees what the firewall stops and the tunnels between sites.",
+			"Traffic of a site with its own Internet line shows only inside.")
 		t.Notes = append(t.Notes, q.notes(info)...)
 		if x.NoInside == "" && x.NoOutside == "" && x.Outside.Info.Coverage.Status != apitypes.CoverageStatusComplete {
 			t.Notes = append(append(t.Notes, "Outside the firewall:"), coverageNotes(x.Outside.Info.Coverage, q.zone)...)

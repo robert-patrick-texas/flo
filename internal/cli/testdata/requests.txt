@@ -60,6 +60,12 @@ POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["nea
 $ flo compare sites --period today
 POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"preset":"today"},"view":"counted"}
 
+$ flo compare sites --last 7d
+POST /query {"compare":{"with":"week-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"last":"7d"},"view":"counted"}
+
+$ flo compare sites --last 30d
+POST /query {"compare":{"with":"previous"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"last":"30d"},"view":"counted"}
+
 $ flo flows --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --limit 3
 POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}
 POST /flows {"direction":"both","limit":3,"order":"newest","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"bytes","values":[">1GB"]}],"time":{"last":"1h"},"view":"counted"}
