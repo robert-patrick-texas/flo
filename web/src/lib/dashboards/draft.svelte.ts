@@ -1,6 +1,6 @@
 /** A dashboard while a person changes it. Nothing is saved until they say so, and each step can be undone. */
 import type { Input } from './file.ts';
-import { LOOKS, look, questionFor, type LookId, type Panel } from './looks.ts';
+import { look, questionFor, type LookId, type Panel } from './looks.ts';
 import { COLUMNS, freshId, MOST_HEIGHT, MOST_PANELS, type Content } from './panels.ts';
 import { clamp } from '../state/window.ts';
 
@@ -19,21 +19,21 @@ export class Draft {
 	#last = '';
 	#saved = $state('');
 
-	/** `saved` is false for one that is not stored anywhere yet: leaving then loses it. */
-	constructor(from: Pick<Input, 'name' | 'shared' | 'content'>, saved = true) {
+	constructor(from: Pick<Input, 'name' | 'shared' | 'content'>) {
 		this.name = from.name;
 		this.shared = from.shared;
 		this.content = from.content;
-		if (saved) this.#saved = this.#text();
+		this.settle();
 	}
 
 	#text(): string {
 		return JSON.stringify([this.name.trim(), this.shared, this.content]);
 	}
+	/** Leaving now would lose something. */
 	get dirty(): boolean {
 		return this.#text() !== this.#saved;
 	}
-	/** It is stored now. */
+	/** What it is now can be had again: it is stored, or nobody has changed it yet. */
 	settle(): void {
 		this.#saved = this.#text();
 	}
@@ -140,6 +140,3 @@ export class Draft {
 		this.said = `${panel.title} is removed. Undo brings it back.`;
 	}
 }
-
-/** The kinds that a person can add. */
-export const KINDS = LOOKS;

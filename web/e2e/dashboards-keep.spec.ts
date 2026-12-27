@@ -58,6 +58,24 @@ test('leaving without saving asks first', async ({ page }) => {
 	await expect(page.locator('[data-panel]')).toHaveCount(3);
 });
 
+test('Back from a template asks only when something was changed', async ({ page }) => {
+	await remember(page);
+	await open(page, '/dashboards/new');
+	const template = page.getByRole('link', { name: 'One site' });
+	await template.click();
+	await expect(page.getByLabel('Name')).toHaveValue('One site');
+	await page.goBack();
+	await expect(template).toBeVisible();
+	await template.click();
+	await page.getByLabel('Name').fill('S14 at night');
+	await page.goBack();
+	await expect(page.getByRole('dialog')).toContainText(
+		'Your changes to S14 at night are lost then.'
+	);
+	await page.keyboard.press('Escape');
+	await expect(page.getByLabel('Name')).toHaveValue('S14 at night');
+});
+
 test('an earlier version is looked at first, and then put back', async ({ page }) => {
 	const store = await remember(page);
 	const { content } = board();

@@ -81,7 +81,7 @@ export function lookOf(p: Panel): Look | undefined {
 }
 
 /** What a chart can be grouped by, in the words of the editor. */
-export const FIELDS: readonly (readonly [string, string])[] = [
+const FIELDS: readonly (readonly [string, string])[] = [
 	['app', 'Application'],
 	['near.site', 'Site'],
 	['far.site', 'Site at the other end'],
@@ -107,7 +107,7 @@ export const FIELDS: readonly (readonly [string, string])[] = [
 export const fieldName = (field: string): string =>
 	FIELDS.find(([f]) => f === field)?.[1] ?? chipText({ field, values: [] }).kind;
 
-export const MEASURES: readonly (readonly [Measure, string])[] = [
+const MEASURES: readonly (readonly [Measure, string])[] = [
 	['bits_per_second', 'Rate'],
 	['bytes', 'Amount'],
 	['packets_per_second', 'Packets a second'],

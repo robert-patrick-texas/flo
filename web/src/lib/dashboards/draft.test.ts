@@ -3,15 +3,12 @@ import { Draft } from './draft.svelte.ts';
 import type { Panel } from './looks.ts';
 
 const panel = (id: string): Panel => ({ id, title: id, visual: 'text', width: 6, height: 2 });
-const draft = (saved = true): Draft =>
-	new Draft(
-		{
-			name: 'A',
-			shared: false,
-			content: { focus: { time: { last: '1h' } }, panels: ['p1', 'p2', 'p3'].map(panel) }
-		},
-		saved
-	);
+const draft = (): Draft =>
+	new Draft({
+		name: 'A',
+		shared: false,
+		content: { focus: { time: { last: '1h' } }, panels: ['p1', 'p2', 'p3'].map(panel) }
+	});
 const order = (d: Draft): string => d.panels.map((p) => p.id).join(' ');
 
 test('a panel moves to its new place, and never past an end', () => {
@@ -67,8 +64,6 @@ test('it knows whether something is not saved', () => {
 	d.move('p1', 1);
 	d.undo();
 	expect(d.dirty).toBe(false);
-	// A new one is nowhere yet.
-	expect(draft(false).dirty).toBe(true);
 });
 
 test('a copy stands behind its panel with an ID of its own, and 40 panels are enough', () => {

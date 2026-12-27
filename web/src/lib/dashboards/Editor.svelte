@@ -34,7 +34,7 @@
 	let { from, of }: Props = $props();
 	// The page makes another editor for another dashboard.
 	// svelte-ignore state_referenced_locally
-	const draft = new Draft(from, of !== undefined);
+	const draft = new Draft(from);
 	const arrange = new Arrange();
 	const wrong = new Wrong();
 	let board = $state<HTMLElement>();
@@ -60,8 +60,14 @@
 	const own = $derived(sameFocus(opens, focus.ask()));
 	const back = $derived(of ? `/dashboards/${of.id}` : '/dashboards');
 
+	/** The editor stays while only the selection changes. Another template under the same address is another editor. */
+	const place = ({
+		pathname,
+		searchParams
+	}: Pick<typeof page.url, 'pathname' | 'searchParams'>): string =>
+		[pathname, searchParams.get('from'), searchParams.get('copy')].join(' ');
 	beforeNavigate(({ to, cancel, willUnload }) => {
-		if (free || !draft.dirty || to?.url.pathname === page.url.pathname) return;
+		if (free || !draft.dirty || (to && place(to.url) === place(page.url))) return;
 		cancel();
 		if (!willUnload && to) leaving = to.url.pathname + to.url.search;
 	});
