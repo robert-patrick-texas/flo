@@ -164,20 +164,6 @@ test('two periods without data are hatched, and no line stands for either', asyn
 		);
 });
 
-test('Explore on a flo without any flow says what to do next', async ({ page }) => {
-	await answers(page, (a) => {
-		nothing(a);
-		a.info.newest = '0001-01-01T00:00:00Z';
-	});
-	await open(page, '/explore');
-	await expect(headline(page)).toHaveText('No router sends flows yet');
-	await expect(page.getByRole('link', { name: 'Open Welcome' })).toBeVisible();
-	await expect(page.locator('section.panel')).toHaveCount(0);
-	await open(page, '/explore', { scene: 'role=read-only' });
-	await expect(page.getByText('An admin adds the routers')).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Open Welcome' })).toHaveCount(0);
-});
-
 test('a column of Capacity without any answer is left out, and a phone shows another one', async ({
 	page
 }) => {

@@ -12,6 +12,8 @@ declare global {
 			open?: boolean;
 			/** true: the search box, the period and the slider stand above the page. */
 			selection?: boolean;
+			/** true: until the first flow comes, the page says what to do in place of its charts. */
+			flows?: boolean;
 		}
 	}
 }

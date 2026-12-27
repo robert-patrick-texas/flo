@@ -5,6 +5,7 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import Thing from '#lib/entity/Thing.svelte';
+	import ThingPage from '#lib/entity/ThingPage.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import { some } from '#lib/explore/fields.ts';
@@ -61,7 +62,7 @@
 {#snippet server(r: Use)}<EndCell end={r.server} page="/servers" />{/snippet}
 
 <svelte:head><title>{nameOf('app', String(id))} · flo</title></svelte:head>
-<main>
+<ThingPage error={app.error}>
 	<Thing
 		kind="Application"
 		facts={[
@@ -121,7 +122,7 @@
 		/>
 		<ConversationsPanel height={480} />
 	</div>
-</main>
+</ThingPage>
 
 <style>
 	p {

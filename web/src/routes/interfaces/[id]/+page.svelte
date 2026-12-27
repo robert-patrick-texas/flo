@@ -8,6 +8,7 @@
 	import Fives from '#lib/entity/Fives.svelte';
 	import { pageOf } from '#lib/entity/open.ts';
 	import Thing from '#lib/entity/Thing.svelte';
+	import ThingPage from '#lib/entity/ThingPage.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import Hero from '#lib/explore/Hero.svelte';
@@ -36,7 +37,7 @@
 </script>
 
 <svelte:head><title>{scopeOf(focus.terms)} · flo</title></svelte:head>
-<main>
+<ThingPage error={line.error}>
 	<Thing
 		kind="Interface"
 		facts={[
@@ -94,7 +95,7 @@
 		<RankPanel title="By service" field="service" name="Service" span={4} height={320} />
 		{#if site}<ConversationsPanel height={480} {...atSite(site)} />{/if}
 	</div>
-</main>
+</ThingPage>
 
 <style>
 	p {

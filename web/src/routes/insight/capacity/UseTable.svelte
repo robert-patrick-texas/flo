@@ -108,7 +108,7 @@
 					u[dir].p95
 				)}{:else}<span class="none">no data</span>{/if}
 		</b>
-		{#if peak !== null}<span class="sr-only">, highest <Load share={peak} /></span>{/if}
+		{#if peak !== null}<small>highest <Load share={peak} /></small>{/if}
 	</div>
 {/snippet}
 {#snippet up(u: Use)}{@render way(u, 'in')}{/snippet}

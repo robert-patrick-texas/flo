@@ -10,6 +10,7 @@
 	import { pageOf } from '#lib/entity/open.ts';
 	import { eventCols, tilesOf } from '#lib/entity/router.ts';
 	import Thing from '#lib/entity/Thing.svelte';
+	import ThingPage from '#lib/entity/ThingPage.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import Hero from '#lib/explore/Hero.svelte';
@@ -34,7 +35,7 @@
 </script>
 
 <svelte:head><title>{scopeOf(focus.terms)} · flo</title></svelte:head>
-<main>
+<ThingPage error={router.error}>
 	<Thing
 		kind="Router"
 		facts={[
@@ -79,7 +80,7 @@
 		</Panel>
 		{#if r}<ConversationsPanel height={480} {...atSite(r.site)} />{/if}
 	</div>
-</main>
+</ThingPage>
 
 <style>
 	.tiles {

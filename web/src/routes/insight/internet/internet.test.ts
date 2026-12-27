@@ -7,6 +7,7 @@ import {
 	internetLines,
 	largest,
 	notesOf,
+	ownLine,
 	partOfAll,
 	sharesOf,
 	sideRows,
@@ -168,4 +169,15 @@ it('the notes of a complete answer are there too, each once', () => {
 		}) as unknown as Schema['Info'];
 	expect(notesOf(info('complete'))).toEqual(['The way is not known.']);
 	expect(notesOf(info('incomplete'))).toEqual(['The way is not known.']);
+});
+
+it('says why a site is in the list that has a line of its own', () => {
+	const why = (text: string) =>
+		`23% of its traffic is with the Internet. ${text} It takes 1.6% of its circuit, inbound.`;
+	for (const says of [
+		'The site has a line of its own, but most of this traffic crosses DC2.',
+		'The site has a line of its own, and flo cannot tell whether this traffic uses it.'
+	])
+		expect(ownLine({ why: why(says) })).toBe(says);
+	expect(ownLine({ why: '71% of its traffic crosses DC1 only to leave again.' })).toBe('');
 });

@@ -18,6 +18,7 @@
 	import Headline from './Headline.svelte';
 	import {
 		inOrder,
+		isAbout,
 		isCut,
 		isLargest,
 		isLit,
@@ -97,13 +98,22 @@
 	const title = $derived(`From ${kind.one} to ${kind.one}`);
 	const wide = $derived(most > HALF);
 	const answer = $derived(cross.data);
-	const top = $derived(answer ? pairsOf(kind, gridOf(answer)) : []);
-	const more = $derived(answer ? larger(kind, answer, gridOf(answer)) : '');
+	const about = $derived(isAbout(kind, focus.terms));
+	const top = $derived(answer ? pairsOf(kind, gridOf(answer)).filter(about) : []);
+	const more = $derived(answer ? larger(kind, answer, gridOf(answer), about) : '');
 	const cut = $derived(answer !== undefined && isCut(gridOf(answer)));
 	const sure = $derived(answer === undefined || isLargest(gridOf(answer), top));
 </script>
 
-<Headline {kind} ask={cross} pair={top[0]} {sure} larger={more} />
+<Headline
+	{kind}
+	ask={cross}
+	pair={top[0]}
+	{sure}
+	larger={more}
+	one={!chosen && near.length + far.length > 0}
+	{cut}
+/>
 {@render views()}
 <Choices>
 	<Choice

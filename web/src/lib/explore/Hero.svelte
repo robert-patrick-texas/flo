@@ -6,6 +6,7 @@
 	import { inAndOut, isRate, percent, whole, words } from '../format.ts';
 	import { BETWEEN } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
+	import { nameOf } from '../state/names.svelte.ts';
 	import AddressLine from './AddressLine.svelte';
 	import { byApp, measure } from './choices.ts';
 	import { headlineOf } from './headline.ts';
@@ -28,7 +29,24 @@
 				? BETWEEN
 				: ''
 	);
-	const said = $derived(apps.data ? headlineOf(apps.data, focus.picked('app')) : null);
+	const picked = $derived(focus.picked('app'));
+	const first = $derived(apps.data ? headlineOf(apps.data, picked) : null);
+	/** What is chosen, by itself: asked only where the answer about all applications does not say it. */
+	const only = useAnswer(() =>
+		apps.data && !first ? chart({ kind: 'total', measure: measure() }) : null
+	);
+	const said = $derived(
+		first ??
+			(apps.data && only.data && !only.isPlaceholderData
+				? headlineOf(apps.data, picked, only.data.total)
+				: null)
+	);
+	const names = $derived(
+		picked.length > 2
+			? `${picked.length} applications`
+			: picked.map((id) => nameOf('app', id)).join(' and ')
+	);
+	const zero = $derived(said?.kind === 'nothing' || said?.kind === 'none');
 	const complete = $derived(apps.data?.info.coverage.status === 'complete');
 	const none = $derived(apps.data?.info.coverage.status === 'none');
 	const where = $derived(startsAt(starters.data?.asked.selection ?? focus.terms));
@@ -38,27 +56,30 @@
 	<div class={{ old: apps.isPlaceholderData }}>
 		<h1>
 			<span class="of">{scope}:</span>
-			{#if apps.error}no answer
+			{#if apps.error ?? only.error}no answer
 			{:else if said?.kind === 'lead'}
 				{const { name, slot, share, chosen } = $derived(said.lead)}
-				{#snippet word()}<mark style:--c={fill(slot)} style:--on={ink(slot)}>{name}</mark>{/snippet}
-				{#if chosen}{@render word()} is {percent(share)} of traffic{:else}{percent(share)} of traffic
-					is
-					{@render word()}{/if}
+				{#snippet word()}<mark style:--c={fill(slot)} style:--on={ink(slot)}>
+						{name || names}
+					</mark>{/snippet}
+				{#if chosen}{@render word()}
+					{`${picked.length > 1 ? 'are' : 'is'} ${percent(share)} of traffic`}
+				{:else}{percent(share)} of traffic is {@render word()}{/if}
 			{:else if said?.kind === 'nothing'}{complete ? 'no traffic' : 'no traffic seen'}
+			{:else if said?.kind === 'none'}no traffic{complete ? '' : ' seen'} of {names}
 			{:else if said?.kind === 'unknown'}{none
 					? 'nothing is known of this period'
 					: 'not all of it is known'}
 			{/if}
 		</h1>
 		<p class="lead">
-			{#if apps.data && !none && said?.kind !== 'nothing'}
+			{#if apps.data && !none && said && !zero}
 				{const own = $derived(said?.kind === 'lead' && said.lead.chosen ? said.lead : null)}
 				{inAndOut(own ?? apps.data.total, apps.data.measure)}{isRate(apps.data.measure)
 					? ' on average'
 					: ' in all'}{own ? `, of ${words(whole(apps.data.total), apps.data.measure)}` : ''}.
 				<span class={{ wide: owner === BETWEEN }}>{owner}</span>
-			{:else if said?.kind === 'nothing' && !complete}
+			{:else if zero && !complete}
 				A part of the period is not covered, so there can be more.
 			{/if}
 			{#if subject.kind === 'address'}

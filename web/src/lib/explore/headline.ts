@@ -17,11 +17,20 @@ export type Headline =
 	| { kind: 'lead'; lead: Lead }
 	/** A measured zero. Whether nothing was missing, the coverage says. */
 	| { kind: 'nothing' }
+	/** There is traffic, and none of it is of what was chosen. */
+	| { kind: 'none' }
 	/** One direction has no data, so nobody knows the whole. */
 	| { kind: 'unknown' };
 
-/** An application whose own amount is not known is left out: no share is made up for it. */
-export function headlineOf(answer: Answer, picked: readonly string[]): Headline {
+/**
+ * An application whose own amount is not known is left out: no share is made up for it. `own` is what the chosen ones have
+ * together: the answer about all has no row for one without traffic. null: that is still on its way.
+ */
+export function headlineOf(
+	answer: Answer,
+	picked: readonly string[],
+	own?: Answer['total']
+): Headline | null {
 	const total = whole(answer.total, answer.measure);
 	if (total === null) return { kind: 'unknown' };
 	if (total === 0) return { kind: 'nothing' };
@@ -32,6 +41,21 @@ export function headlineOf(answer: Answer, picked: readonly string[]): Headline 
 		})
 		.sort((a, b) => b.value - a.value);
 	const chosen = picked.length === 1 ? rows.find((r) => r.id === picked[0]) : undefined;
+	if (picked.length > 0 && !chosen) {
+		if (!own) return null;
+		const value = whole(own, answer.measure);
+		if (value === null) return { kind: 'unknown' };
+		if (value === 0) return { kind: 'none' };
+		const lead = {
+			name: '',
+			slot: 9,
+			share: value / total,
+			chosen: true,
+			in: own.in,
+			out: own.out
+		};
+		return { kind: 'lead', lead };
+	}
 	const row = chosen ?? rows[0];
 	if (!row) return { kind: 'unknown' };
 	const lead = {

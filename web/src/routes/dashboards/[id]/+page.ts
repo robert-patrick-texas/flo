@@ -1,1 +1,1 @@
-export const load = () => ({ selection: true });
+export const load = () => ({ selection: true, flows: true });

@@ -9,7 +9,7 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { points } from '#lib/time.ts';
-	import { forExits, notesOf, ofExits, providersIn } from './internet.ts';
+	import { forExits, notesOf, ofExits, ownLine, providersIn } from './internet.ts';
 
 	type Exit = Schema['SiteExit'];
 	const chosen = $derived(forExits(focus.terms));
@@ -55,6 +55,7 @@
 {#snippet site(e: Exit)}
 	<a href={pageOf(e.site)}>{e.site.name}</a>
 	{#if e.site.detail}<small class="second">{e.site.detail}</small>{/if}
+	{#if ownLine(e)}<small class="second">{ownLine(e)}</small>{/if}
 	{#if e.measured < 1}<small class="second short">
 			<span aria-hidden="true">◆</span>
 			{e.measured === 0

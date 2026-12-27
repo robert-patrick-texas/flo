@@ -10,5 +10,5 @@ export const about =
 		if (!/^[1-9]\d{0,15}$/.test(params.id)) error(404, 'There is no such page.');
 		const to = held(url, url.pathname, field, params.id, own.keep, own.find);
 		if (to) redirect(307, to);
-		return { selection: true };
+		return { selection: true, flows: true };
 	};

@@ -257,8 +257,11 @@ func TestEarlierContact(t *testing.T) {
 		must(t, err)
 		return string(text)
 	}
+	newYork, err := time.LoadLocation("America/New_York")
+	must(t, err)
+	b.o.Zone = func() *time.Location { return newYork }
 	got := search(id, "203.0.113.8/31")
-	if !strings.Contains(got, `"summary":"Records that show contact with 203.0.113.8/31: 3, of 2 hosts, from 2026-12-24 08:00 to 2026-12-26 09:00 UTC. The records go back to 2026-12-24."`) ||
+	if !strings.Contains(got, `"summary":"Records that show contact with 203.0.113.8/31: 3, of 2 hosts, from 2026-12-24 03:00 EST to 2026-12-26 04:00 EST. The records go back to 2026-12-24."`) ||
 		!strings.Contains(got, `{"host":"198.18.0.1","records":2,"first":"2026-12-24T08:00:00Z","last":"2026-12-26T08:00:00Z"}`) {
 		t.Error(got)
 	}

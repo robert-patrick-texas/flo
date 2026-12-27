@@ -23,6 +23,7 @@ type Options struct {
 	Store   *settings.Store
 	Imports *imports.Imports
 	Clock   model.Clock
+	Zone    func() *time.Location // of the times in a result. nil: UTC
 	ByName  func() bool     // worker.reverse_dns
 	Servers func() []string // worker.dns_servers. Empty: those of this server
 	lookup  func(context.Context, netip.Addr) ([]string, error)
@@ -46,6 +47,9 @@ type taken struct {
 // New makes the chores.
 func New(o Options) *Chores {
 	c := &Chores{o: o, told: map[string]taken{}, failed: map[netip.Addr]time.Time{}}
+	if c.o.Zone == nil {
+		c.o.Zone = func() *time.Location { return time.UTC }
+	}
 	if c.o.lookup == nil {
 		c.o.lookup = c.ask
 	}

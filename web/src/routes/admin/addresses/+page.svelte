@@ -8,13 +8,19 @@
 
 	let adding = $state(false);
 	const entries = $derived(focus.option('show') === 'entries');
+	/** The form stands beside the list that gets the new one. */
+	function add(): void {
+		adding = true;
+		focus.setOption('show', 'entries');
+	}
 </script>
 
 <Title
 	title="Address data"
 	lead="Several sources say what a range is. For each value the highest source wins, and the smallest range wins over a larger one."
 >
-	{#if entries}<button class="control" onclick={() => (adding = true)}>Add a range</button>{/if}
+	<button class="control" onclick={add}>Add a range</button>
+	<a class="control" href="/admin/imports?kind=ranges">Import a file</a>
 	<a class="control" href="/admin/conflicts">Where sources disagree</a>
 </Title>
 <Tabs
