@@ -1,6 +1,6 @@
 $ flo capacity --site S01
 CIRCUIT   SITE  BACKUP       RATE   IN  OUT  BUSINESS IN  BUSINESS OUT  PEAK IN  PEAK OUT  OVER 80% IN  OUT  IN 30 DAYS  FULL ON     COVERED
-S01 main  S01   no      1.00 Gbps  62%  62%          71%           71%    ● 94%     ● 94%          42m  42m       +4.0%  2027-08-01    99.9%
+S01 main  S01   no      1.00 Gbps  62%  62%          71%           71%    ● 94%     ● 94%          42m  42m       +4.0%  2027-08-01     100%
 
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.

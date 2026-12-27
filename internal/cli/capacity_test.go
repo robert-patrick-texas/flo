@@ -48,6 +48,17 @@ func TestNoiseIsNoGrowth(t *testing.T) {
 	}
 }
 
+// TestACompleteCircuitSays100: only where nothing is missing.
+func TestACompleteCircuitSays100(t *testing.T) {
+	answer := apitypes.CircuitUses{Items: []apitypes.CircuitUse{{Coverage: apitypes.Coverage{Share: new(1.0)}}, {Coverage: apitypes.Coverage{Share: new(0.9999)}}, {}}}
+	table := capacityTable(answer, asked{zone: time.UTC}, "full", 20, true)
+	for i, want := range []string{"100%", "99.9%", ""} {
+		if got := cell(t, &table, i, "covered"); got != want {
+			t.Errorf("circuit %d is covered by %q, want %q", i, got, want)
+		}
+	}
+}
+
 // TestAPoorHourHasNoChange: some routers were silent, so less traffic is no change.
 func TestAPoorHourHasNoChange(t *testing.T) {
 	ten, twenty := new(10.0), new(20.0)
