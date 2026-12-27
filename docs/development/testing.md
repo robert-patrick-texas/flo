@@ -14,6 +14,7 @@ changed.
 | `make load` | Load. Hours, alone on the host | the same |
 | `make package-test` | Install, update and remove in clean containers, and the pilot as a whole | Docker |
 | `make pilot-test` | The pilot as a whole: install it, import a network, take an hour of its flows, and look at its pages in a browser (`web/e2e-server`) | Docker |
+| `make demo-test` | The demo network on an installed flo: every page opens in three themes, each name opens its thing, and the demo goes away again (`web/e2e-demo`) | Docker |
 | `make release-test` | The release tool | uv |
 
 A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fails instead.

@@ -1,0 +1,4 @@
+/** M3: browser tests against a real flo that shows the demo network. packaging/tests/run.sh demo makes it and runs these. */
+import base from './playwright.server.config.ts';
+
+export default { ...base, testDir: 'e2e-demo', outputDir: 'test-results/demo', timeout: 600_000 };

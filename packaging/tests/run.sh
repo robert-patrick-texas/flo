@@ -9,7 +9,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
-all=(install trouble backup databases update pilot)
+all=(install trouble backup databases update pilot demo)
 tests=("$@")
 [ $# -gt 0 ] || tests=("${all[@]}")
 for t in "${tests[@]}"; do [ -f "$here/$t.sh" ] || { echo "run.sh: there is no test $t: ${all[*]}" >&2; exit 2; }; done
@@ -45,16 +45,17 @@ one() {
         sleep 1
     done
     docker exec "$name" bash "/test/$1.sh"
-    [ "$1" != pilot ] || browser "$name"
+    [ "$1" != pilot ] || browser "$name" playwright.server.config.ts
+    [ "$1" != demo ] || { browser "$name" playwright.demo.config.ts && docker exec "$name" bash /test/demo-off.sh; }
 }
 
-# The pages of that server, in a browser that shares its network: web/e2e-server.
+# The pages of that server, in a browser that shares its network: web/e2e-server, and web/e2e-demo for the demo network.
 browser() {
-    mkdir -p "$work/pilot"
-    docker cp "$1:/root/flows/truth.json" "$work/pilot/" && docker cp "$1:/root/flows/pilot.json" "$work/pilot/"
+    mkdir -p "$work/$1"
+    docker cp "$1:/root/flows/truth.json" "$work/$1/" && docker cp "$1:/root/flows/pilot.json" "$work/$1/"
     version=$(node -p "require('$root/web/package-lock.json').packages['node_modules/playwright-core'].version")
-    docker run --rm --init --network "container:$1" --shm-size 1g --user "$(id -u):$(id -g)" --env HOME=/tmp --env "FLO_PILOT=/work${work#"$root"}/pilot" \
-        --volume "$root:/work" --workdir /work/web "mcr.microsoft.com/playwright:v$version" ./node_modules/.bin/playwright test --config playwright.server.config.ts
+    docker run --rm --init --network "container:$1" --shm-size 1g --user "$(id -u):$(id -g)" --env HOME=/tmp --env "FLO_PILOT=/work${work#"$root"}/$1" \
+        --volume "$root:/work" --workdir /work/web "mcr.microsoft.com/playwright:v$version" ./node_modules/.bin/playwright test --config "$2"
 }
 
 for t in "${tests[@]}"; do names+=("flo-pt-$t-$run"); done

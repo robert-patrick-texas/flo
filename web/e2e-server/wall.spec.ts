@@ -44,8 +44,7 @@ test('a screen connects with its token, and draws every page of its dashboard', 
 	for (let i = 0; i < count; i++) {
 		await expect(names.nth(i)).toHaveAttribute('aria-current', 'page');
 		await quiet();
-		// The routes of Capacity are not built yet. Take this line out when they are.
-		expect(wrong.filter((w) => !/^501 POST \S+\/capacity\/circuits:/.test(w))).toEqual([]);
+		expect(wrong).toEqual([]);
 		if (i === 1) await expect(page.locator('.every ol li').first()).toBeVisible();
 		await page.screenshot({ path: `test-results/server-wall/${i}.png` });
 		await page.keyboard.press('ArrowRight');

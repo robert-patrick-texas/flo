@@ -5,6 +5,13 @@ import { TABS } from '../src/lib/explore/tabs.ts';
 export const everybody: readonly string[] = [
 	...TABS.map(([path]) => '/explore' + path),
 	'/dashboards',
+	'/insight/internet',
+	'/insight/relationships',
+	'/insight/relationships?view=hosts',
+	'/insight/security',
+	'/insight/capacity',
+	'/insight/path',
+	'/investigations',
 	'/alerts',
 	'/labels',
 	'/groups',

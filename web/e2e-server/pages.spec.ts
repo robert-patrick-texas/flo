@@ -38,11 +38,7 @@ test('every built-in dashboard draws each of its panels', async ({ page }) => {
 		await page.goto(`/dashboards/${d.id}?${HOUR}`);
 		await expect(page.getByRole('heading', { level: 1 }), d.name).toContainText(d.name);
 		await quiet();
-		// The routes of Capacity are not built yet. Take this line out when they are.
-		expect(
-			wrong.filter((w) => !/^501 POST \S+\/capacity\/circuits:/.test(w)),
-			d.name
-		).toEqual([]);
+		expect(wrong, d.name).toEqual([]);
 		await expect(page.getByRole('region').first(), d.name).toBeVisible();
 	}
 });
