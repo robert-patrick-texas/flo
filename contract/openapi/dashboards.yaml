@@ -128,11 +128,11 @@ components:
         title: {type: string, maxLength: 120, example: Traffic by application}
         visual:
           type: string
-          enum: [line, area, bars, table, number, heatmap, waffle, sankey, matrix, graph, scatter, map, slider, text]
+          enum: [line, area, bars, table, number, heatmap, waffle, sankey, matrix, map, text]
           example: area
         source:
           type: string
-          enum: [query, listCircuitUse, getGraph]
+          enum: [query, listCircuitUse]
           description: 'The route that answers, by its operationId. query, unless said otherwise'
           example: query
         query: {$ref: '#/components/schemas/Query'}

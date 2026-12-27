@@ -969,7 +969,6 @@ func (e Measure) Valid() bool {
 
 // Defines values for PanelSource.
 const (
-	PanelSourceGetGraph       PanelSource = "getGraph"
 	PanelSourceListCircuitUse PanelSource = "listCircuitUse"
 	PanelSourceQuery          PanelSource = "query"
 )
@@ -977,8 +976,6 @@ const (
 // Valid indicates whether the value is a known member of the PanelSource enum.
 func (e PanelSource) Valid() bool {
 	switch e {
-	case PanelSourceGetGraph:
-		return true
 	case PanelSourceListCircuitUse:
 		return true
 	case PanelSourceQuery:
@@ -992,15 +989,12 @@ func (e PanelSource) Valid() bool {
 const (
 	PanelVisualArea    PanelVisual = "area"
 	PanelVisualBars    PanelVisual = "bars"
-	PanelVisualGraph   PanelVisual = "graph"
 	PanelVisualHeatmap PanelVisual = "heatmap"
 	PanelVisualLine    PanelVisual = "line"
 	PanelVisualMap     PanelVisual = "map"
 	PanelVisualMatrix  PanelVisual = "matrix"
 	PanelVisualNumber  PanelVisual = "number"
 	PanelVisualSankey  PanelVisual = "sankey"
-	PanelVisualScatter PanelVisual = "scatter"
-	PanelVisualSlider  PanelVisual = "slider"
 	PanelVisualTable   PanelVisual = "table"
 	PanelVisualText    PanelVisual = "text"
 	PanelVisualWaffle  PanelVisual = "waffle"
@@ -1013,8 +1007,6 @@ func (e PanelVisual) Valid() bool {
 		return true
 	case PanelVisualBars:
 		return true
-	case PanelVisualGraph:
-		return true
 	case PanelVisualHeatmap:
 		return true
 	case PanelVisualLine:
@@ -1026,10 +1018,6 @@ func (e PanelVisual) Valid() bool {
 	case PanelVisualNumber:
 		return true
 	case PanelVisualSankey:
-		return true
-	case PanelVisualScatter:
-		return true
-	case PanelVisualSlider:
 		return true
 	case PanelVisualTable:
 		return true
@@ -1726,6 +1714,27 @@ func (e SiteBusyDirection) Valid() bool {
 	case SiteBusyDirectionIn:
 		return true
 	case SiteBusyDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SiteExitOwnLine.
+const (
+	SiteExitOwnLineNone     SiteExitOwnLine = "none"
+	SiteExitOwnLineNotKnown SiteExitOwnLine = "not-known"
+	SiteExitOwnLinePart     SiteExitOwnLine = "part"
+)
+
+// Valid indicates whether the value is a known member of the SiteExitOwnLine enum.
+func (e SiteExitOwnLine) Valid() bool {
+	switch e {
+	case SiteExitOwnLineNone:
+		return true
+	case SiteExitOwnLineNotKnown:
+		return true
+	case SiteExitOwnLinePart:
 		return true
 	default:
 		return false
@@ -5581,8 +5590,7 @@ type InterfacePage struct {
 	Starts []time.Time `json:"starts,omitempty,omitzero"`
 
 	// Step Example: 300
-	Step    int64  `json:"step"`
-	VakrUrl string `json:"vakr_url,omitempty,omitzero"`
+	Step int64 `json:"step"`
 }
 
 // InterfaceRole What is on the far side. docs/design/data-model.md says which ones count.
@@ -8323,7 +8331,12 @@ type SiteExit struct {
 	// Example: 1
 	Measured float64 `json:"measured"`
 
-	// Providers The largest
+	// OwnLine A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it
+	//
+	// Example: none
+	OwnLine SiteExitOwnLine `json:"own_line"`
+
+	// Providers The largest. The provider 0 stands for all networks that are in no published list
 	Providers []ProviderShare `json:"providers"`
 
 	// Rate bit/s of its main circuits in that direction. null: not known
@@ -8346,6 +8359,11 @@ type SiteExit struct {
 	Why string `json:"why"`
 }
 
+// SiteExitOwnLine A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it
+//
+// Example: none
+type SiteExitOwnLine string
+
 // SiteExitWay The direction that fills the circuit more. internet_p95, rate and circuit_share are about it. Missing: not known, because there is no 95th percentile
 //
 // Example: in
@@ -8356,7 +8374,7 @@ type SiteExits struct {
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// Items Example: [{"circuit_share":0.44,"internet_bytes":812000000000,"internet_p95":210000000,"internet_share":0.71,"measured":1,"providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.48},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":477000000,"site":{"detail":"Montana","id":"114","kind":"site","name":"S14"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."},{"circuit_share":0.31,"internet_bytes":120000000000,"internet_p95":31000000,"internet_share":0.64,"measured":1,"providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.52},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":100000000,"site":{"detail":"Idaho","id":"107","kind":"site","name":"S07"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."},{"circuit_share":0.24,"internet_bytes":910000000000,"internet_p95":240000000,"internet_share":0.58,"measured":1,"providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.31},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":1000000000,"site":{"detail":"Arizona","id":"122","kind":"site","name":"S22"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."},{"circuit_share":0.088,"internet_bytes":301000000000,"internet_p95":88000000,"internet_share":0.33,"measured":1,"providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.44},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":1000000000,"site":{"detail":"Arkansas","id":"103","kind":"site","name":"S03"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."},{"circuit_share":null,"internet_bytes":71000000000,"internet_p95":19000000,"internet_share":0.82,"measured":1,"providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.61},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":null,"site":{"detail":"Kentucky","id":"131","kind":"site","name":"S31"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known."}]
+	// Items Example: [{"circuit_share":0.44,"internet_bytes":812000000000,"internet_p95":210000000,"internet_share":0.71,"measured":1,"own_line":"none","providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.48},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":477000000,"site":{"detail":"Montana","id":"114","kind":"site","name":"S14"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."},{"circuit_share":0.31,"internet_bytes":120000000000,"internet_p95":31000000,"internet_share":0.64,"measured":1,"own_line":"none","providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.52},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":100000000,"site":{"detail":"Idaho","id":"107","kind":"site","name":"S07"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."},{"circuit_share":0.24,"internet_bytes":910000000000,"internet_p95":240000000,"internet_share":0.58,"measured":1,"own_line":"none","providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.31},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":1000000000,"site":{"detail":"Arizona","id":"122","kind":"site","name":"S22"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."},{"circuit_share":0.088,"internet_bytes":301000000000,"internet_p95":88000000,"internet_share":0.33,"measured":1,"own_line":"none","providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.44},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":1000000000,"site":{"detail":"Arkansas","id":"103","kind":"site","name":"S03"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."},{"circuit_share":null,"internet_bytes":71000000000,"internet_p95":19000000,"internet_share":0.82,"measured":1,"own_line":"none","providers":[{"provider":{"id":"1301","kind":"provider","name":"Microsoft 365"},"share":0.61},{"provider":{"id":"1302","kind":"provider","name":"AWS"},"share":0.17}],"rate":null,"site":{"detail":"Kentucky","id":"131","kind":"site","name":"S31"},"through":{"detail":"Data center 1","id":"201","kind":"site","name":"DC1"},"way":"in","why":"82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known."}]
 	Items []SiteExit `json:"items"`
 
 	// MeanSeconds The 95th percentile is over means of so many seconds: 15 minutes, and longer for a long period

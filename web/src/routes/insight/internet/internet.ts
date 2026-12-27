@@ -218,6 +218,10 @@ export const ofSides = (s: Sides): Numbers => ({
 	}))
 });
 
-/** Why a site is in the list that has a line of its own to the Internet. The API says it in a sentence of `why`. */
-export const ownLine = (e: Pick<Schema['SiteExit'], 'why'>): string =>
-	/The site has a line of its own.*?\.(?= |$)/.exec(e.why)?.[0] ?? '';
+/** Why a site is in the list that has a line of its own to the Internet. */
+export const ownLine = (e: Pick<Schema['SiteExit'], 'own_line' | 'through'>): string =>
+	({
+		none: '',
+		part: `The site has a line of its own, but most of this traffic crosses ${e.through?.name ?? 'a data center'}.`,
+		'not-known': 'The site has a line of its own, and flo cannot tell whether this traffic uses it.'
+	})[e.own_line];

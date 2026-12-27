@@ -220,7 +220,7 @@ const (
 func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
 	out := []string{format.Covered(c) + "."}
 	if c.Lost > 0 {
-		out = append(out, format.Percent(c.Lost)+" of the records were lost on the way to flo.")
+		out = append(out, "Lost on the way to flo: "+format.Percent(c.Lost)+" of the records.")
 	}
 	at := showTime(zone)
 	for _, s := range c.Silent[:min(len(c.Silent), maxSilent)] {

@@ -5476,9 +5476,6 @@
       "example": 300,
       "format": "int64",
       "type": "integer"
-     },
-     "vakr_url": {
-      "type": "string"
      }
     },
     "required": [
@@ -6509,8 +6506,7 @@
       "description": "The route that answers, by its operationId. query, unless said otherwise",
       "enum": [
        "query",
-       "listCircuitUse",
-       "getGraph"
+       "listCircuitUse"
       ],
       "example": "query",
       "type": "string"
@@ -6536,10 +6532,7 @@
        "waffle",
        "sankey",
        "matrix",
-       "graph",
-       "scatter",
        "map",
-       "slider",
        "text"
       ],
       "example": "area",
@@ -10133,8 +10126,18 @@
       "format": "double",
       "type": "number"
      },
+     "own_line": {
+      "description": "A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it",
+      "enum": [
+       "none",
+       "part",
+       "not-known"
+      ],
+      "example": "none",
+      "type": "string"
+     },
      "providers": {
-      "description": "The largest",
+      "description": "The largest. The provider 0 stands for all networks that are in no published list",
       "items": {
        "$ref": "#/components/schemas/ProviderShare"
       },
@@ -10180,6 +10183,7 @@
      "internet_p95",
      "rate",
      "circuit_share",
+     "own_line",
      "providers",
      "measured",
      "why"
@@ -10200,6 +10204,7 @@
         "internet_p95": 210000000,
         "internet_share": 0.71,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10240,6 +10245,7 @@
         "internet_p95": 31000000,
         "internet_share": 0.64,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10280,6 +10286,7 @@
         "internet_p95": 240000000,
         "internet_share": 0.58,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10320,6 +10327,7 @@
         "internet_p95": 88000000,
         "internet_share": 0.33,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10360,6 +10368,7 @@
         "internet_p95": 19000000,
         "internet_share": 0.82,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {

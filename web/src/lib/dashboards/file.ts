@@ -26,10 +26,7 @@ const VISUALS: Words<Panel['visual']> = {
 	waffle: true,
 	sankey: true,
 	matrix: true,
-	graph: true,
-	scatter: true,
 	map: true,
-	slider: true,
 	text: true
 };
 const KINDS: Words<Query['kind']> = { total: true, series: true, ranking: true, cross: true };
