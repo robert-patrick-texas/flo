@@ -1,0 +1,225 @@
+/** Wall screens: a dashboard fills the window, turns its pages, and heals by itself. */
+import { expect, test } from '@playwright/test';
+import { board, remember, text } from './boards.ts';
+import { accessible, live, noSidewaysScroll, open } from './open.ts';
+import { cut, network, note, pageNow, quiet, shown, start } from './wall.ts';
+
+const FULL = { S14: 0.99, S61: 0.96, S22: 0.81, S70: null };
+
+for (const [name, width, height, theme] of [
+	['1080p', 1920, 1080, 'dark'],
+	['4K', 3840, 2160, 'light'],
+	['upright', 1080, 1920, 'light-cb'],
+	['a small window', 1280, 720, 'federal'],
+	['a wide screen', 3440, 1440, 'military']
+] as const)
+	for (const id of [100, 101])
+		test(`every page of dashboard ${id} on ${name}`, async ({ page }) => {
+			await network(page, { full: FULL, notes: [note(), note({ severity: 'critical' })] });
+			await page.setViewportSize({ width, height });
+			await open(page, `/wall/${id}`, { theme });
+			const names = page.getByRole('list', { name: 'Pages of this screen' }).locator('li');
+			await expect(names.first()).toHaveAttribute('aria-current', 'page');
+			const count = await names.count();
+			expect(count).toBeGreaterThan(1);
+			for (let i = 0; i < count; i++) {
+				await expect(names.nth(i)).toHaveAttribute('aria-current', 'page');
+				await expect(shown(page)).toHaveCount(1);
+				await quiet(page);
+				await expect(shown(page).getByText('Loading')).toHaveCount(0);
+				expect(await cut(page)).toEqual([]);
+				await noSidewaysScroll(page);
+				expect(
+					await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+				).toBeLessThanOrEqual(1);
+				await accessible(page);
+				await page.keyboard.press('ArrowRight');
+			}
+			await expect(names.first()).toHaveAttribute('aria-current', 'page');
+		});
+
+test('1080p and 4K show the same, twice as large', async ({ page }) => {
+	await network(page);
+	const place = async (width: number, height: number) => {
+		await page.setViewportSize({ width, height });
+		await expect(page.getByRole('main')).toHaveCSS('zoom', String(height / 675));
+		const box = await page.getByRole('region', { name: 'Traffic by provider' }).boundingBox();
+		return [box?.x, box?.y, box?.width, box?.height].map((v) => ((v ?? 0) / width) * 1920);
+	};
+	await start(page, '/wall/101');
+	await expect(page.getByRole('region', { name: 'Traffic by provider' })).toBeVisible();
+	const small = await place(1920, 1080);
+	const large = await place(3840, 2160);
+	for (const [i, v] of small.entries()) expect(Math.abs(v - (large[i] ?? 0))).toBeLessThan(2);
+});
+
+test('the pages turn every 20 seconds, stay when they are told to, and answer to the keys', async ({
+	page
+}) => {
+	await network(page);
+	await page.clock.install({ time: '2026-12-26T15:00:40Z' });
+	await start(page, '/wall/100');
+	await expect(pageNow(page)).toHaveText('Network today');
+	await expect(shown(page).getByRole('heading', { level: 2 })).toContainText('of traffic is');
+	await page.clock.runFor(21_000);
+	await expect(pageNow(page)).toHaveText('Every site');
+	await page.clock.runFor(20_000);
+	await expect(pageNow(page)).toHaveText('Traffic by application');
+	await page.keyboard.press(' ');
+	await page.clock.runFor(100_000);
+	await expect(pageNow(page)).toHaveText('Traffic by application');
+	await page.keyboard.press('ArrowLeft');
+	await expect(pageNow(page)).toHaveText('Every site');
+	await page.mouse.move(300, 300);
+	await page.getByRole('button', { name: 'Turn pages again' }).click();
+	await page.clock.runFor(21_000);
+	await expect(pageNow(page)).toHaveText('Traffic by application');
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL(/\/dashboards\/100\?.*t=24h/);
+});
+
+test('one panel fills the window alone, with the period of the address', async ({ page }) => {
+	const asked: { time: unknown }[] = [];
+	page.on('request', (r) => {
+		if (r.url().endsWith('/query')) asked.push(r.postDataJSON() as { time: unknown });
+	});
+	await open(page, '/wall/100?t=6h&panel=p5&open=1');
+	await expect(
+		page.getByRole('region', { name: 'Traffic by application', exact: true })
+	).toBeVisible();
+	await expect(page.locator('.place')).toHaveCount(1);
+	await expect(page.getByRole('list', { name: 'Pages of this screen' })).toHaveCount(0);
+	await expect(page.getByText('Last 6 hours')).toBeVisible();
+	for (const q of asked) expect(q.time).toEqual({ last: '6h' });
+});
+
+test('a selection stays, and the two pages about the whole network go', async ({ page }) => {
+	await open(page, '/wall/100?is=site:102&t=6h&open=1');
+	await expect(page.getByRole('main').locator('header').first()).toContainText('Site S02');
+	await expect(pageNow(page)).toHaveText('Traffic by application');
+	await expect(page.getByText('Every site')).toHaveCount(0);
+});
+
+test('what failed is asked again without a hand, and until then the screen says so', async ({
+	page
+}) => {
+	await network(page);
+	await page.clock.install({ time: '2026-12-26T15:00:40Z' });
+	const send = await live(page);
+	await start(page, '/wall/101');
+	await quiet(page);
+	await page.keyboard.press(' ');
+	await page.route('**/api/v1/{query,status}', (route) =>
+		route.fulfill({
+			status: 503,
+			contentType: 'application/problem+json',
+			json: {
+				code: 'database_away',
+				status: 503,
+				title: 'The flow database does not answer.',
+				next: 'Try again in a minute.'
+			}
+		})
+	);
+	await send('newest', { newest: '2026-12-26T15:12:00Z' });
+	await expect(page.getByText('The flow database does not answer.').first()).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+	await expect(page.locator('footer')).toContainText(
+		'flo does not answer. These numbers are from 10:00'
+	);
+	await page.unroute('**/api/v1/{query,status}');
+	await page.clock.runFor(31_000);
+	await expect(page.getByText('The flow database does not answer.')).toHaveCount(0);
+	await expect(page.locator('footer')).toContainText('covered');
+	await expect(page.locator('footer')).not.toContainText('does not answer');
+});
+
+test('250 sites take several sheets, the worst first', async ({ page }) => {
+	await network(page, { sites: 250, full: { S14: 0.99 } });
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await expect(page.getByRole('heading', { level: 2, name: 'S14 is full' })).toBeVisible();
+	await expect(page.locator('.every ol li').first()).toContainText('S14');
+	await expect(page.getByText(/^Sites 1 of 3, worst first$/)).toBeVisible();
+	await accessible(page);
+});
+
+test('without the circuits the page of all sites does not say that all is well', async ({
+	page
+}) => {
+	await network(page);
+	await page.route('**/api/v1/capacity/circuits', (route) =>
+		route.fulfill({
+			status: 501,
+			contentType: 'application/problem+json',
+			json: {
+				code: 'not_built',
+				status: 501,
+				title: 'This part of flo is not built yet.',
+				next: ''
+			}
+		})
+	);
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await expect(
+		page.getByRole('heading', { level: 2, name: '105 sites, no circuit measured' })
+	).toBeVisible();
+	await expect(page.getByText('▲ The circuits are not known.')).toBeVisible();
+});
+
+test('hidden panels stay away, and a crowded diagram gets a page and more names', async ({
+	page
+}) => {
+	const query = {
+		view: 'counted' as const,
+		kind: 'cross' as const,
+		time: { last: '6h' },
+		group_by: ['near.site', 'app', 'far.site'],
+		limit: 11
+	};
+	const crowd = {
+		id: 'p4',
+		title: 'Who talks to what',
+		visual: 'sankey' as const,
+		width: 12,
+		height: 7,
+		query
+	};
+	await remember(
+		page,
+		board({
+			content: {
+				focus: { time: { last: '6h' } },
+				panels: [
+					text('p1', 'First'),
+					{ ...text('p2', 'Secret'), wall: 'hide' },
+					crowd,
+					text('p5', 'Last')
+				]
+			}
+		})
+	);
+	const limits: unknown[] = [];
+	page.on('request', (r) => {
+		const q = r.url().endsWith('/query')
+			? (r.postDataJSON() as { kind: string; limit: number })
+			: null;
+		if (q?.kind === 'cross') limits.push(q.limit);
+	});
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/200');
+	await expect(page.getByRole('list', { name: 'Pages of this screen' }).locator('li')).toHaveText([
+		'First',
+		'Who talks to what',
+		'Last'
+	]);
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.place')).toHaveCount(1);
+	await quiet(page);
+	expect(limits).toEqual([13]);
+	expect(await cut(page)).toEqual([]);
+	await page.setViewportSize({ width: 1080, height: 1920 });
+	await expect(page.locator('.place')).toHaveCount(3);
+});
