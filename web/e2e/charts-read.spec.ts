@@ -7,7 +7,7 @@ import { accessible, answers, open } from './open.ts';
 const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 const networks = (page: Page) => panel(page, 'Networks by application');
 
-/** The words on the screen that are wider than their box. */
+/** The words on the screen that run out of their box. */
 const cut = (all: Locator): Promise<string[]> =>
 	all.evaluateAll((list) =>
 		list
@@ -23,8 +23,8 @@ const cut = (all: Locator): Promise<string[]> =>
 						right.push(box.right);
 					}
 				}
-				const { width } = el.getBoundingClientRect();
-				return Math.max(...right) - Math.min(...left) > width + 0.2;
+				const box = el.getBoundingClientRect();
+				return Math.max(...right) > box.right + 0.2 || Math.min(...left) < box.left - 0.2;
 			})
 			.map((el) => el.textContent.trim())
 	);
@@ -98,7 +98,12 @@ for (const width of [1280, 1366, 1440])
 		const rest = (await square.boundingBox())?.x;
 		await page.getByRole('slider', { name: /^Traffic by/ }).hover();
 		await expect(values).toContainText(/Dec 2[56], \d\d:\d\d/);
-		expect(await cut(values.locator('.head .t'))).toEqual([]);
+		const end = await values.locator('.head .t').evaluate((el) => {
+			const words = document.createRange();
+			words.selectNodeContents(el);
+			return words.getBoundingClientRect().right;
+		});
+		expect(end).toBeLessThan(rest ?? 0);
 		// No column moves when the pointer comes.
 		expect((await square.boundingBox())?.x).toBe(rest);
 	});
