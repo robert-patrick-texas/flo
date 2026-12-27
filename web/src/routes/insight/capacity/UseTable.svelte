@@ -164,7 +164,7 @@
 	.way {
 		display: grid;
 		grid-template-columns: minmax(48px, 1fr) 56px;
-		gap: 10px;
+		gap: 0 10px;
 		align-items: center;
 		min-width: 130px;
 		line-height: 20px;
