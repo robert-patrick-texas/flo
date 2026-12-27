@@ -48,6 +48,9 @@ func Exec(ctx context.Context, c Command) (string, error) {
 		cmd.Stdout = c.Out
 	}
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // it ended well, and something that it started goes on and holds its output
+	}
 	if ctx.Err() != nil {
 		err = fmt.Errorf("it was stopped after %s: %w", c.Limit, ctx.Err())
 	}
@@ -69,26 +72,34 @@ func exitCode(err error) int {
 	return -1
 }
 
+// maxReason is how much of the output an error repeats: it goes to the screen and into the record.
+const maxReason = 4000
+
 // lastLines gives the end of a text, each line indented.
 func lastLines(text string, n int) string {
-	lines := strings.Split(strings.TrimSpace(text), "\n")
+	text = strings.TrimSpace(text)
+	text = strings.ToValidUTF8(text[max(0, len(text)-maxReason):], "")
+	lines := strings.Split(text, "\n")
 	if lines[0] == "" {
 		return ""
 	}
 	return "\n  " + strings.Join(lines[max(0, len(lines)-n):], "\n  ")
 }
 
-// tail keeps the last megabyte that is written to it.
-type tail struct{ bytes.Buffer }
+// tail keeps the last megabyte that is written to it. The buffer has a name: embedded, its ReadFrom would take the whole
+// output past Write.
+type tail struct{ kept bytes.Buffer }
+
+func (t *tail) String() string { return t.kept.String() }
 
 func (t *tail) Write(p []byte) (int, error) {
-	if over := t.Len() + len(p) - maxSaid; over > 0 {
-		t.Next(min(over, t.Len()))
+	if over := t.kept.Len() + len(p) - maxSaid; over > 0 {
+		t.kept.Next(min(over, t.kept.Len()))
 	}
 	n := len(p)
 	if n > maxSaid {
 		p = p[n-maxSaid:]
 	}
-	_, err := t.Buffer.Write(p)
+	_, err := t.kept.Write(p)
 	return n, err
 }

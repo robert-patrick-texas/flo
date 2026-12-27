@@ -27,6 +27,27 @@ func TestAProgramThatFails(t *testing.T) {
 	}
 }
 
+// The output of a program has a limit, and so has what an error repeats of it.
+func TestAProgramThatSaysTooMuch(t *testing.T) {
+	said, err := Exec(t.Context(), Command{Args: []string{"sh", "-c", "head -c 5000000 /dev/zero; echo the end"}, Limit: time.Minute})
+	if err != nil || len(said) > maxSaid || !strings.HasSuffix(said, "the end\n") {
+		t.Errorf("%d bytes are kept, %v", len(said), err)
+	}
+	_, err = Exec(t.Context(), Command{Args: []string{"sh", "-c", "head -c 5000000 /dev/zero >&2; echo the reason >&2; exit 3"}, Limit: time.Minute})
+	if exitCode(err) != 3 || len(err.Error()) > maxReason+100 || !strings.HasSuffix(err.Error(), "the reason") {
+		t.Errorf("the error has %d bytes", len(err.Error()))
+	}
+}
+
+// A script of a package can leave something behind that holds the output. The program ended well all the same.
+func TestAProgramThatLeavesAnotherBehind(t *testing.T) {
+	t.Parallel() // it takes 5 seconds
+	said, err := Exec(t.Context(), Command{Args: []string{"sh", "-c", "echo done; sleep 15 & exit 0"}, Limit: time.Minute})
+	if err != nil || said != "done\n" {
+		t.Errorf("%q, %v", said, err)
+	}
+}
+
 // The limit ends the program with all that it started.
 func TestAProgramThatHangs(t *testing.T) {
 	began := time.Now()
