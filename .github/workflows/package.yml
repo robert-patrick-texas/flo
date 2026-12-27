@@ -1,0 +1,45 @@
+# Makes the package, and installs, updates, backs up and removes it in clean Ubuntu 26.04 containers. The package of a run is
+# for tests only: nothing here signs it. The maintainer makes and signs each release.
+name: Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deb:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: make deb
+      - name: Lintian
+        run: |
+          sudo apt-get update && sudo apt-get install -y lintian
+          lintian --fail-on error dist/flo_*_amd64.deb
+      - name: Install, update, back up and remove in clean containers
+        run: FLO_SKIP_WEB=1 make package-test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ github.sha }}
+          path: dist/flo_*_amd64.deb
+          retention-days: 7
