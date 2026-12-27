@@ -183,8 +183,8 @@ func (x *exits) way(site uint32, line ownLine) (own, sure bool) {
 func (x *exits) answer() *apitypes.SiteExits {
 	now := x.p.Settings.Current()
 	out := &apitypes.SiteExits{Items: []apitypes.SiteExit{}, Own: []apitypes.Ref{}, Info: x.series.Info, MeanSeconds: x.series.Info.Step}
-	note := func(text string) {
-		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), text)
+	note := func(text string) { // before what the answer says of routers: a page shows the first few
+		out.Info.Coverage.Notes = append([]string{text}, out.Info.Coverage.Notes...)
 	}
 	if n := x.series.Rest.Count; n > 0 {
 		note(format.Plural(n, "site") + " with less Internet traffic stand in no row.")

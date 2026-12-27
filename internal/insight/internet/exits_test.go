@@ -141,18 +141,23 @@ func TestExits(t *testing.T) {
 	if a, b := find(t, one, "S01"), find(t, x, "S01"); len(one.Items) != 1 || *a.InternetShare != *b.InternetShare || *a.InternetP95 != *b.InternetP95 {
 		t.Errorf("with S01 selected: %+v, and not %+v", one.Items, b)
 	}
+	w.oneDirection(x)
+	w.chosenSites(x)
+}
+
+// oneDirection: what a site gets from another field site counts too, though it is out of the other one.
+func (w *world) oneDirection(both *apitypes.SiteExits) {
 	for _, d := range []model.Direction{model.In, model.Out} {
 		f := w.focus()
 		f.Direction = apitypes.FocusDirection(d.String())
-		got, err := w.Exits(t.Context(), reader, f)
-		must(t, err)
+		got, err := w.Exits(w.t.Context(), reader, f)
+		must(w.t, err)
 		for _, code := range []string{"S01", "S02", "S03", "S10"} {
-			if e, want := find(t, got, code), w.oneWay(code, d); string(e.Way) != d.String() || !near(e.InternetShare, want, 1e-9) || e.InternetBytes >= find(t, x, code).InternetBytes {
-				t.Errorf("%s of %s alone: %+v, and not %v", d, code, e, want)
+			if e, want := find(w.t, got, code), w.oneWay(code, d); string(e.Way) != d.String() || !near(e.InternetShare, want, 1e-9) || e.InternetBytes >= find(w.t, both, code).InternetBytes {
+				w.t.Errorf("%s of %s alone: %+v, and not %v", d, code, e, want)
 			}
 		}
 	}
-	w.chosenSites(x)
 }
 
 // chosenSites: the selection leaves sites out, and never a part of the traffic of one that stays.

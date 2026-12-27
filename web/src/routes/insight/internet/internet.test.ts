@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Schema } from '#lib/api/client.ts';
 import type { Answer } from '#lib/ask/ask.ts';
 import {
+	forExits,
 	forServers,
 	internetLines,
 	largest,
+	lineStep,
 	linesOf,
+	notesOf,
 	partOfAll,
 	sharesOf,
 	sideRows,
@@ -137,6 +140,23 @@ describe('the circuits to the Internet', () => {
 		};
 		expect(linesOf(partly as Answer, all)[3]?.in.p95).toBeNull();
 	});
+	it('take no mean that the period cuts', () => {
+		const points = { points_in: [9000, 100, 300, 9000], points_out: [0, 0, 0, 0] };
+		const a = answer(['circuit'], [row([key('1')], 1, 0, points)], row([], 1, 1), {
+			points: 4,
+			start: '2026-12-26T14:00:00Z',
+			info: {
+				step: 900,
+				from: '2026-12-26T14:14:00Z',
+				to: '2026-12-26T14:46:00Z',
+				coverage: { status: 'complete' }
+			}
+		});
+		expect(linesOf(a, [circuit(1, 'x')])[0]?.in).toMatchObject({ p95: 300, peak: 300 });
+	});
+	it('have shorter means in a short period', () => {
+		expect([null, 20 * 60_000, 30 * 60_000].map(lineStep)).toEqual([0, 60, 900]);
+	});
 });
 
 it('the two sides are never one figure', () => {
@@ -156,4 +176,27 @@ it('only a site or an address chooses a published server', () => {
 		left: true
 	});
 	expect(forServers([site])).toEqual({ terms: [site], left: false });
+});
+
+it('only what chooses a site goes to the exits, and never the far end', () => {
+	const kept = [
+		{ field: 'near.site', values: ['101'] },
+		{ field: 'region', values: ['3'] }
+	];
+	const left = ['far.site', 'far.provider', 'app', 'src.site'].map((field) => ({
+		field,
+		values: ['1']
+	}));
+	expect(forExits([...kept, ...left])).toEqual({ terms: kept, left: true });
+});
+
+it('the notes of a complete answer are there too, each once', () => {
+	const info = (status: string) =>
+		({
+			from: '2026-12-26T14:00:00Z',
+			to: '2026-12-26T15:00:00Z',
+			coverage: { status, lost: 0, silent: [], notes: ['The way is not known.'] }
+		}) as unknown as Schema['Info'];
+	expect(notesOf(info('complete'))).toEqual(['The way is not known.']);
+	expect(notesOf(info('incomplete'))).toEqual(['The way is not known.']);
 });

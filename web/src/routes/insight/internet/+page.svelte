@@ -4,12 +4,12 @@
 	import { byApp } from '#lib/explore/choices.ts';
 	import { together, watch } from '#lib/explore/pages.svelte.ts';
 	import { scopeOf } from '#lib/explore/subject.ts';
-	import { inAndOut, percent } from '#lib/format.ts';
+	import { inAndOut, percent, whole } from '#lib/format.ts';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { hasSize, partOf } from '#lib/state/terms.ts';
 	import Exits from './Exits.svelte';
-	import { largest, online, partOfAll, PROVIDER } from './internet.ts';
+	import { largest, online, partOfAll, PROVIDER, withPartners } from './internet.ts';
 	import Lines from './Lines.svelte';
 	import OverTime from './OverTime.svelte';
 	import Rank from './Rank.svelte';
@@ -25,9 +25,13 @@
 			? null
 			: online({ kind: 'ranking', group_by: [PROVIDER], limit: 10, trend: true }, PROVIDER)
 	);
-	watch(all, net);
+	const partners = useAnswer(() => (sized ? null : withPartners()));
+	watch(all, net, partners);
 	const headline = together(net, all);
 	const part = $derived(partOfAll(net.data, all.data));
+	const extranet = $derived(
+		partners.data && whole(partners.data.total) ? partOfAll(partners.data, net.data) : null
+	);
 	const first = $derived(net.data ? largest(net.data) : null);
 	const span = $derived(net.data ? partOf(net.data.info) : null);
 	const scope = $derived(scopeOf(focus.terms));
@@ -44,7 +48,8 @@
 		</h1>
 		<p class="lead">
 			{#if headline.data}{inAndOut(headline.data.total, headline.data.measure)} on average.
-				{#if first}{first.name} is {percent(first.share)} of it.{/if}{/if}
+				{#if first}{first.name} is {percent(first.share)} of it.{/if}
+				{#if extranet}Partners (extranet) are {extranet} of it.{/if}{/if}
 		</p>
 	</div>
 	<Partial info={net.data?.info} />

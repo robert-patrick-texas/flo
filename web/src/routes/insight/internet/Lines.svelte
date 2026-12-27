@@ -2,10 +2,11 @@
 	/** The circuits to the Internet against their rate. */
 	import { api } from '#lib/api/client.ts';
 	import { useAnswer, useGet } from '#lib/ask/ask.ts';
+	import { everyPage, PAGE } from '#lib/define/all.ts';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { together } from '#lib/explore/pages.svelte.ts';
 	import UseBars from '#lib/explore/UseBars.svelte';
-	import { words } from '#lib/format.ts';
+	import { count, words } from '#lib/format.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { points } from '#lib/time.ts';
@@ -16,7 +17,10 @@
 	const SHOWN = 4;
 	const list = useGet(
 		() => ['circuits', 'all'],
-		(signal) => api.GET('/circuits', { params: { query: { limit: 1000 } }, signal })
+		(signal) =>
+			everyPage((cursor) =>
+				api.GET('/circuits', { params: { query: { limit: PAGE, ...cursor } }, signal })
+			)
 	);
 	const circuits = $derived(internetLines(list.data?.items ?? [], focus.terms));
 	const question = $derived(ofLines(circuits, length));
@@ -45,7 +49,9 @@
 {:else}
 	<ChartPanel
 		title="Circuits to the Internet"
-		note="All of each line, whatever is chosen"
+		note={focus.terms.length > 0
+			? 'All traffic of each line. Only the site of the selection counts here'
+			: 'All traffic of each line'}
 		span={4}
 		height={380}
 		{ask}
@@ -97,6 +103,9 @@
 						? ', as far as their rate is known'
 						: ''}.{/if}
 			</p>
+			{#if list.data?.cut}<p class="foot">
+					flo looked at the first {count(list.data.items.length)} of {count(list.data.total)} circuits.
+				</p>{/if}
 			{#if a.rows.length === 0}<p class="foot">
 					{words(a.info.coverage.status === 'complete' ? 0 : null)} on all of them.
 				</p>{/if}

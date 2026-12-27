@@ -5,15 +5,15 @@
 	import Load from '#lib/charts/Load.svelte';
 	import { percent, plural, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { missing } from '#lib/frame/states.ts';
 	import { linkTo } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { points } from '#lib/time.ts';
-	import { providersIn } from './internet.ts';
+	import { forExits, notesOf, providersIn } from './internet.ts';
 
 	type Exit = Schema['SiteExit'];
-	const body = $derived(focus.ask());
+	const chosen = $derived(forExits(focus.terms));
+	const body = $derived({ ...focus.ask(), selection: chosen.terms });
 	const exits = useGet(
 		() => ['internet', 'exits', body],
 		(signal) => api.POST('/internet/exits', { body, signal })
@@ -26,7 +26,7 @@
 		{
 			id: 'p95',
 			name: '95th percentile',
-			text: (e) => (e.internet_p95 === null ? 'no data' : `${words(e.internet_p95)} ${e.way}`),
+			text: (e) => (e.internet_p95 === null ? 'not known' : `${words(e.internet_p95)} ${e.way}`),
 			sort: (e) => e.internet_p95,
 			right: true
 		},
@@ -79,7 +79,9 @@
 
 <Panel
 	title="Sites that would gain from their own Internet exit"
-	note="What crosses a data center only to leave again"
+	note={chosen.left
+		? 'Only the sites of the selection count here'
+		: 'What crosses a data center only to leave again'}
 	ask={exits}
 	height={300}
 	empty={(x) => x.items.length === 0 && own.length === 0 && x.info.coverage.status === 'complete'}
@@ -112,10 +114,9 @@
 		/>
 		<p>
 			{#if x.items.length > most}The first {most} of {plural(x.items.length, 'site')}.{/if}
-			The part is of all that enters or leaves the site. The 95th percentile is of {points(
-				x.mean_seconds
-			)}, in the direction that fills the circuit more. An exit of its own would take it off the
-			main circuit.
+			The part is of all that enters or leaves the site. Traffic with partners is not in it. The 95th
+			percentile is of {points(x.mean_seconds)}, in the direction that fills the circuit more. An
+			exit of its own would take it off the main circuit.
 		</p>
 		{#if own.length > 0}
 			<p>
@@ -126,7 +127,7 @@
 				to the Internet already.
 			</p>
 		{/if}
-		{#each missing(x.info).slice(0, 3) as line, i (i)}<p>{line}</p>{/each}
+		{#each notesOf(x.info).slice(0, 3) as line, i (i)}<p>{line}</p>{/each}
 	{/snippet}
 </Panel>
 

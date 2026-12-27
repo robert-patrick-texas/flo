@@ -62,9 +62,12 @@ test('each question is about the Internet, and a click goes to all of them', asy
 	await open(page, PAGE);
 	await ready(page);
 	const online = queries.filter((q) => q.selection?.some((t) => t.field === 'far.scope'));
-	expect(new Set(online.map((q) => q.group_by?.join()))).toEqual(
-		new Set(['far.provider', 'near.site,far.provider', 'far.as'])
+	expect(new Set(online.map((q) => q.group_by?.join() ?? q.kind))).toEqual(
+		new Set(['far.provider', 'near.site,far.provider', 'far.as', 'total'])
 	);
+	const partners = online.find((q) => q.kind === 'total');
+	expect(partners?.selection?.at(-1)).toMatchObject({ field: 'far.class', values: ['extranet'] });
+	await expect(page.locator('.lead')).toContainText('Partners (extranet) are');
 	const cell = panel(page, 'Each provider’s share by site').getByTitle(/^S02, AWS/);
 	await cell.focus();
 	await page.keyboard.press('Enter');
@@ -72,7 +75,10 @@ test('each question is about the Internet, and a click goes to all of them', asy
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('S02');
 	await expect
 		.poll(() => exits.at(-1)?.selection?.map((t) => `${t.field}:${t.values.join()}`))
-		.toEqual(['site:102', 'far.provider:1302']);
+		.toEqual(['site:102']);
+	await expect(panel(page, 'Sites that would gain from their own Internet exit')).toContainText(
+		'Only the sites of the selection count here'
+	);
 });
 
 test('a site has no outside view, and the page says why', async ({ page }) => {
@@ -83,7 +89,10 @@ test('a site has no outside view, and the page says why', async ({ page }) => {
 	await open(page, `${PAGE}?is=site:101`);
 	const sides = panel(page, 'Both sides of the firewall');
 	await expect(sides).toContainText('The firewall translates addresses.');
-	await expect(sides.getByRole('row', { name: /Microsoft 365/ })).toContainText('in the others');
+	await expect(sides.getByRole('row', { name: /Microsoft 365/ })).toContainText('Mbps');
+	await expect(sides.getByRole('columnheader', { name: 'In, inside' })).toBeVisible();
+	await expect(sides.getByRole('columnheader', { name: /outside/ })).toHaveCount(0);
+	await expect(sides).not.toContainText('in the others');
 	await sides.getByRole('button', { name: 'Show everything' }).click();
 	await expect(page).not.toHaveURL(/site/);
 });
@@ -116,6 +125,37 @@ test('published servers take only the site of the selection, and the panel says 
 	const servers = panel(page, 'Published servers across the firewall');
 	await expect(servers).toContainText('Only the site and the address of the selection count here');
 	expect(bodies.at(-1)?.selection).toMatchObject([{ field: 'site', values: ['201'] }]);
+});
+
+test('what the selection leaves out is no missing setting', async ({ page }) => {
+	await change<Schema['ServersJoined']>(page, 'internet/servers', (json) => {
+		Object.assign(json, { items: [], total: 0 });
+	});
+	await change<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+		for (const e of json.items) delete e.through;
+		json.info.coverage.notes = ['The data center on the way is not known.'];
+	});
+	await open(page, `${PAGE}?is=site:201`);
+	const servers = panel(page, 'Published servers across the firewall');
+	await expect(servers).toContainText('No published server has this site or address.');
+	await expect(servers).not.toContainText('An admin adds them');
+	await expect(panel(page, 'Sites that would gain from their own Internet exit')).toContainText(
+		'The data center on the way is not known.'
+	);
+});
+
+test('a circuit on the second page of the list is there', async ({ page }) => {
+	await page.route('**/api/v1/circuits?*', async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as Schema['CircuitList'];
+		if (route.request().url().includes('cursor=second')) {
+			json.items = json.items.slice(0, 1).map((c) => ({ ...c, internet: true }));
+			delete json.next;
+		} else Object.assign(json, { items: json.items.slice(1), next: 'second' });
+		await route.fulfill({ response, json });
+	});
+	await open(page, PAGE);
+	await expect(panel(page, 'Circuits to the Internet')).toContainText('S01 main');
 });
 
 test('one part that fails leaves the others', async ({ page }) => {

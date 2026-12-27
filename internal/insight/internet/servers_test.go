@@ -213,6 +213,11 @@ func TestSides(t *testing.T) {
 	if !got.Inside.Info.From.Equal(got.Outside.Info.From) || !got.Inside.Info.To.Equal(got.Outside.Info.To) {
 		t.Error("the two sides are about different times")
 	}
+	w.sidesOfSelections()
+}
+
+// sidesOfSelections: a side that cannot know the selection is missing. Its 0 would be false.
+func (w *world) sidesOfSelections() {
 	server := w.servers[0]
 	for _, x := range []struct {
 		what            string
@@ -238,21 +243,21 @@ func TestSides(t *testing.T) {
 		{"a group of partners", []model.Term{term("group", "101")}, true, false},
 		{"a group without partners", []model.Term{term("group", "102")}, true, true},
 	} {
-		got, err := w.Sides(t.Context(), reader, w.focus(x.terms...))
-		must(t, err)
+		got, err := w.Sides(w.t.Context(), reader, w.focus(x.terms...))
+		must(w.t, err)
 		if (got.NoInside == "") != x.inside || (got.NoOutside == "") != x.outside || got.Inside.Info.To.IsZero() == x.inside || got.Outside.Info.To.IsZero() == x.outside {
-			t.Errorf("%s: inside %q, outside %q", x.what, got.NoInside, got.NoOutside)
+			w.t.Errorf("%s: inside %q, outside %q", x.what, got.NoInside, got.NoOutside)
 		}
 	}
 	w.settings.Groups = append(w.settings.Groups, model.Group{ID: 777, Includes: model.Members{Groups: []uint32{101}}})
 	if !w.namesPartners(777, 0) {
-		t.Error("a group with the partners in it")
+		w.t.Error("a group with the partners in it")
 	}
-	if _, err := w.Sides(t.Context(), reader, w.focus(term("router", "301"))); err == nil {
-		t.Error("a router stands on one side only, and nobody said so")
+	if _, err := w.Sides(w.t.Context(), reader, w.focus(term("router", "301"))); err == nil {
+		w.t.Error("a router stands on one side only, and nobody said so")
 	}
-	if _, err := w.Sides(t.Context(), reader, apitypes.Focus{Time: model.TimeRange{From: w.truth.To, To: w.truth.From}}); err == nil {
-		t.Error("a period that ends before it begins")
+	if _, err := w.Sides(w.t.Context(), reader, apitypes.Focus{Time: model.TimeRange{From: w.truth.To, To: w.truth.From}}); err == nil {
+		w.t.Error("a period that ends before it begins")
 	}
 }
 

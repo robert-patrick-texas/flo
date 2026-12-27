@@ -114,7 +114,9 @@
 			rows={x.items}
 			key={(s) => String(s.server.id)}
 			height={440}
-			nothing="No server was published here in this period. An admin adds them, or imports them from a file or the firewall."
+			nothing={chosen.terms.length > 0
+				? 'No published server has this site or address.'
+				: 'No server was published in this period. An admin adds them, or imports them from a file or the firewall.'}
 		/>
 		{#if x.total > x.items.length}<p>
 				The {count(x.items.length)} busiest of {count(x.total)}.

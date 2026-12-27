@@ -1,9 +1,10 @@
 /** What the page Internet and cloud asks, and what it says of the answers. */
 import type { Schema } from '#lib/api/client.ts';
 import { chart, type Answer, type Question } from '#lib/ask/ask.ts';
-import { grid, REST } from '#lib/charts/series.ts';
-import { stepFor, useOf, type Use } from '#lib/explore/use.ts';
+import { grid, REST, type Values } from '#lib/charts/series.ts';
+import { MEAN, stepFor, useOf, type Use } from '#lib/explore/use.ts';
 import { both, percent, sum, whole, type Value } from '#lib/format.ts';
+import { missing } from '#lib/frame/states.ts';
 import { focus } from '#lib/state/focus.svelte.ts';
 import { plain } from '#lib/state/terms.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
@@ -14,10 +15,18 @@ type Term = Schema['Term'];
 export const ONLINE: Term = { field: 'far.scope', op: 'is', values: ['internet'] };
 export const PROVIDER = 'far.provider';
 
+/** Partners come through the firewall too, mostly by a VPN. They are no part of the Internet that people think of. */
+const PARTNERS: Term = { field: 'far.class', op: 'is', values: ['extranet'] };
+
 /** A question about the current selection, held to its traffic with the Internet. */
 export function online(part: Parameters<typeof chart>[0], about?: string): Question {
 	const q = chart(part, about);
 	return { ...q, selection: [...(q.selection ?? []), ONLINE] };
+}
+
+export function withPartners(): Question {
+	const q = online({ kind: 'total' });
+	return { ...q, selection: [...(q.selection ?? []), PARTNERS] };
 }
 
 /** "43%", or null when one of the two is not known. */
@@ -93,6 +102,11 @@ export function internetLines(all: readonly Circuit[], terms: readonly Term[]): 
 	);
 }
 
+/** Under two quarters of an hour, a mean of a quarter would leave nothing to compare. */
+const MINUTE = 60;
+export const lineStep = (length: number | null): number =>
+	length !== null && length < 2 * MEAN * 1000 ? MINUTE : stepFor(length);
+
 /** All of each line, whatever else is chosen: a part of it would make a full line look empty. */
 export const ofLines = (circuits: readonly Circuit[], length: number | null): Question => ({
 	view: 'interface',
@@ -100,15 +114,28 @@ export const ofLines = (circuits: readonly Circuit[], length: number | null): Qu
 	measure: 'bits_per_second',
 	group_by: ['circuit'],
 	limit: Math.min(500, Math.max(1, circuits.length)),
-	step: stepFor(length),
+	step: lineStep(length),
 	time: focus.time,
 	selection: [{ field: 'circuit', op: 'is', values: circuits.map((c) => String(c.id)) }]
 });
+
+/** The points that lie whole in the period. The first and the last can be the mean of one minute, and that is no mean of 15. */
+function uncut(answer: Answer, step: number): (points: Values) => (number | null)[] {
+	const [start, from, to] = [answer.start ?? '', answer.info.from, answer.info.to].map(
+		Date.parse
+	) as [number, number, number];
+	return (points) =>
+		points.filter((_, i) => {
+			const at = start + i * step * 1000;
+			return !(at < from) && !(at + step * 1000 > to);
+		});
+}
 
 /** The fullest first. A circuit without a row had no traffic, or nobody measured it: the coverage says which. */
 export function linesOf(answer: Answer, circuits: readonly Circuit[]): Line[] {
 	const step = answer.info.step ?? 60;
 	const quiet = answer.info.coverage.status === 'complete' ? 0 : null;
+	const whole = uncut(answer, step);
 	const blank = new Array<number | null>(answer.points ?? 0).fill(quiet);
 	const lines = circuits.map((circuit): Line => {
 		const row = answer.rows.find((r) => r.key[0]?.id === String(circuit.id));
@@ -119,8 +146,8 @@ export function linesOf(answer: Answer, circuits: readonly Circuit[]): Line[] {
 		return {
 			circuit,
 			rate,
-			in: useOf(row?.points_in ?? blank, step, rate?.in ?? null),
-			out: useOf(row?.points_out ?? blank, step, rate?.out ?? null)
+			in: useOf(whole(row?.points_in ?? blank), step, rate?.in ?? null),
+			out: useOf(whole(row?.points_out ?? blank), step, rate?.out ?? null)
 		};
 	});
 	const load = (l: Line): number =>
@@ -129,12 +156,25 @@ export function linesOf(answer: Answer, circuits: readonly Circuit[]): Line[] {
 }
 const p95 = (l: Line): { in: Value; out: Value } => ({ in: l.in.p95, out: l.out.p95 });
 
-/** The parts of the selection that choose a published server. The others would hide one side of it only. */
-const CHOOSES = new Set(['site', 'near.site', 'host', 'near.host', 'address', 'near.address']);
-export const forServers = (terms: readonly Term[]): { terms: Term[]; left: boolean } => {
-	const kept = terms.filter((t) => CHOOSES.has(t.field));
+/** The parts of the selection about these fields, at the near end. left: there were others. */
+function about(
+	fields: readonly string[],
+	terms: readonly Term[]
+): { terms: Term[]; left: boolean } {
+	const kept = terms.filter((t) => fields.includes(t.field.replace(/^near\./, '')));
 	return { terms: kept, left: kept.length < terms.length };
-};
+}
+/** What chooses a published server. Any other part would hide one side of it only. */
+export const forServers = (terms: readonly Term[]): ReturnType<typeof about> =>
+	about(['site', 'host', 'address'], terms);
+/** What chooses a site. With a provider or an application, the Internet would be a part of a part. */
+export const forExits = (terms: readonly Term[]): ReturnType<typeof about> =>
+	about(['site', 'region', 'site_kind'], terms);
+
+/** What to know about an answer, also about one that is complete. */
+export const notesOf = (info: Schema['Info']): string[] => [
+	...new Set([...info.coverage.notes, ...missing(info)])
+];
 
 type Sides = Schema['InsideOutside'];
 export interface SideRow {

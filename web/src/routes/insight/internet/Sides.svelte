@@ -32,11 +32,15 @@
 		sort: (r) => r[side]?.[dir],
 		right: true
 	});
+	/** A side that cannot answer has no columns: its traffic is in no other row either. */
+	const seen = $derived(
+		(['inside', 'outside'] as const).filter((s) => !sides.data || sides.data[s])
+	);
 	const cols = $derived([
 		{ id: 'name', name: 'Provider', text: (r: SideRow) => r.name, sort: (r: SideRow) => r.name },
 		...(['in', 'out'] as const)
 			.filter((d) => mode !== (d === 'in' ? 'out' : 'in'))
-			.flatMap((d) => [col('inside', d), col('outside', d)])
+			.flatMap((d) => seen.map((s) => col(s, d)))
 	]);
 </script>
 
@@ -94,16 +98,18 @@
 				{@render side('Outside', s.outside, s.no_outside)}
 			</div>
 			<div>
-				<DataTable
-					caption="Each provider on both sides of the firewall"
-					{cols}
-					rows={sideRows(s)}
-					key={(r) => r.id}
-					height={420}
-				/>
+				{#if s.inside || s.outside}
+					<DataTable
+						caption="Each provider on both sides of the firewall"
+						{cols}
+						rows={sideRows(s)}
+						key={(r) => r.id}
+						height={420}
+					/>
+				{/if}
 				<p>
-					Outside, flo also sees what the firewall stops and the tunnels between sites. A site with
-					a line of its own to the Internet is only inside.
+					Outside, flo also sees what the firewall stops and the tunnels between sites. Traffic of a
+					site with its own Internet line shows only in the inside view.
 				</p>
 			</div>
 		</div>
