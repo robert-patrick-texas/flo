@@ -221,3 +221,23 @@ func TestEveryFieldAnswers(t *testing.T) {
 		}
 	}
 }
+
+// TestOutsideIsAllItsProviders: the chart of networks takes the row Outside away, and puts the providers of a second question in its
+// place. Both must be the same bytes.
+func TestOutsideIsAllItsProviders(t *testing.T) {
+	q, _ := working(t, 17)
+	places := ask(t, q, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"far.site"}, Limit: 500, Time: lastHours(24)})
+	providers := ask(t, q, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"far.provider"}, Limit: 500, Selection: []model.Term{is("far.site", "1")}, Time: lastHours(24)})
+	var in, out, provIn, provOut float64
+	for _, r := range places.Rows {
+		if r.Key[0].Id == "1" {
+			in, out = *r.In, *r.Out
+		}
+	}
+	for _, r := range providers.Rows {
+		provIn, provOut = provIn+*r.In, provOut+*r.Out
+	}
+	if in+out == 0 || in != provIn || out != provOut || *providers.Total.In != in || *providers.Total.Out != out {
+		t.Errorf("outside has %v in and %v out, its providers %v and %v, and their total is %v and %v", in, out, provIn, provOut, *providers.Total.In, *providers.Total.Out)
+	}
+}
