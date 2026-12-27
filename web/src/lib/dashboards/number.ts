@@ -1,0 +1,84 @@
+/** One large number: what it is, what stands below it, and whether it is sure. */
+import type { Answer } from '../ask/ask.ts';
+import { seriesOf, type Values } from '../charts/series.ts';
+import { figure, inAndOut, percent, sum, whole, words } from '../format.ts';
+import { unsure } from '../frame/states.ts';
+import { clock } from '../time.ts';
+import type { LookId } from './looks.ts';
+
+export interface BigNumber {
+	/** "17.3 Gbps", or "no data". */
+	text: string;
+	known: boolean;
+	/** In and out, or the time that the number is about. */
+	below: string[];
+	/** The shape of the period. */
+	line?: Values;
+	/** "↑ 12% against the period before", and why that is not sure. */
+	change?: { text: string; unsure?: string };
+}
+
+export function numberOf(id: LookId, a: Answer): BigNumber {
+	return id === 'now' ? newest(a) : id === 'count' ? howMany(a) : overall(a);
+}
+
+/** The last point. When it has no data, nobody knows how much it is now: an older point is not now. */
+function newest(a: Answer): BigNumber {
+	const s = seriesOf(a);
+	const at = s.n - 1;
+	const last = { in: a.total.points_in?.[at], out: a.total.points_out?.[at] };
+	const line = Array.from({ length: s.n }, (_, i) => sum(s.dirs.map((d) => s.total[d][i])));
+	const known = at >= 0 && s.dirs.some((d) => last[d] != null);
+	return {
+		text: known ? figure(last, a.measure) : 'no data',
+		known,
+		below: known
+			? [
+					`${inAndOut(last, a.measure)}, at ${clock(s.time(at))}`,
+					`${figure(a.total, a.measure)} on average`
+				]
+			: ['The newest point has no data'],
+		line
+	};
+}
+
+function overall(a: Answer): BigNumber {
+	const now = whole(a.total, a.measure);
+	const was = a.before
+		? whole({ in: a.total.before_in, out: a.total.before_out }, a.measure)
+		: null;
+	const known = a.total.in != null || a.total.out != null;
+	const out: BigNumber = {
+		text: figure(a.total, a.measure),
+		known,
+		below: known ? [inAndOut(a.total, a.measure)] : []
+	};
+	if (!a.before) return out;
+	const doubt = unsure(a.info, a.before);
+	const text =
+		now === null || was === null
+			? 'The change is not known'
+			: was === 0
+				? now === 0
+					? 'Nothing before either'
+					: 'New: nothing before'
+				: now === was
+					? 'No change'
+					: `${now < was ? '↓' : '↑'} ${percent(Math.abs(now - was) / was)} from ${words(was, a.measure)}`;
+	return { ...out, change: { text, ...(doubt ? { unsure: doubt } : {}) } };
+}
+
+/** How many different values the field has: the rows, and those that the limit cut off. */
+function howMany(a: Answer): BigNumber {
+	const { status } = a.info.coverage;
+	const n = a.rows.length + a.rest.count;
+	if (status === 'none') return { text: 'no data', known: false, below: [] };
+	return {
+		text: n.toLocaleString('en-US'),
+		known: true,
+		// Hosts of a router that was silent are missing.
+		below: [
+			status === 'complete' ? 'in the whole period' : 'at least: a part of the data is missing'
+		]
+	};
+}

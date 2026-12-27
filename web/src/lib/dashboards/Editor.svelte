@@ -1,0 +1,243 @@
+<script lang="ts">
+	/** Makes a dashboard, or changes one. The panels show real data all the time. */
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { ApiProblem } from '../api/client.ts';
+	import Check from '../forms/Check.svelte';
+	import Field from '../forms/Field.svelte';
+	import { Wrong } from '../forms/wrong.svelte.ts';
+	import Icon from '../frame/Icon.svelte';
+	import { periodName } from '../frame/periods.ts';
+	import Pop from '../frame/Pop.svelte';
+	import { selected } from '../frame/states.ts';
+	import { focus } from '../state/focus.svelte.ts';
+	import { need } from '../state/names.svelte.ts';
+	import { notices } from '../state/notices.svelte.ts';
+	import { Arrange } from './arrange.svelte.ts';
+	import Board from './Board.svelte';
+	import { store, type Dashboard } from './boards.svelte.ts';
+	import Conflict from './Conflict.svelte';
+	import { Draft } from './draft.svelte.ts';
+	import type { Input } from './file.ts';
+	import Inspector from './Inspector.svelte';
+	import { LOOKS } from './looks.ts';
+	import { MOST_PANELS, sameFocus } from './panels.ts';
+	import PanelBar from './PanelBar.svelte';
+	import Sure from './Sure.svelte';
+
+	interface Props {
+		/** What it begins with. */
+		from: Pick<Input, 'name' | 'shared' | 'content'>;
+		/** The stored one that it changes. Without it, saving makes a new one. */
+		of?: Dashboard;
+	}
+	let { from, of }: Props = $props();
+	// The page makes another editor for another dashboard.
+	// svelte-ignore state_referenced_locally
+	const draft = new Draft(from, of !== undefined);
+	const arrange = new Arrange();
+	const wrong = new Wrong();
+	let board = $state<HTMLElement>();
+	let conflict = $state(false);
+	/** Where the person wants to go without saving. */
+	let leaving = $state<string | null>(null);
+	let free = false;
+
+	const chosen = $derived(draft.panels.find((p) => p.id === draft.chosen));
+	const opens = $derived(draft.content.focus);
+	$effect(() => need(opens.selection ?? []));
+	const own = $derived(sameFocus(opens, focus.ask()));
+	const back = $derived(of ? `/dashboards/${of.id}` : '/dashboards');
+
+	beforeNavigate(({ to, cancel, willUnload }) => {
+		if (free || !draft.dirty || to?.url.pathname === page.url.pathname) return;
+		cancel();
+		if (!willUnload && to) leaving = to.url.pathname + to.url.search;
+	});
+	async function go(to: string): Promise<void> {
+		free = true;
+		await goto(to);
+	}
+	const body = (name = draft.name): Input => ({
+		name: name.trim(),
+		shared: draft.shared,
+		content: draft.content,
+		enabled: of?.enabled ?? true
+	});
+	/** `revision` is the one that the change began with, or a newer one that the person chose to replace. */
+	async function save(id: number | null, revision = 0, name?: string): Promise<void> {
+		const saved = await store(id, revision, body(name));
+		draft.settle();
+		notices.say(`${saved.name} is saved.`);
+		await go(focus.href(`/dashboards/${saved.id}`, { open: '1' }));
+	}
+	async function submit(e: SubmitEvent): Promise<void> {
+		e.preventDefault();
+		await wrong.during(async () => {
+			try {
+				await save(of?.id ?? null, of?.revision);
+			} catch (error) {
+				if (!of || !(error instanceof ApiProblem) || error.problem.status !== 409) throw error;
+				conflict = true;
+			}
+		});
+	}
+</script>
+
+<form class="top" onsubmit={submit}>
+	<div class="name">
+		<Field label="Name" required maxlength={120} bind:value={draft.name} error={wrong.of('name')} />
+	</div>
+	<Check label="Shared: everyone can open it" bind:checked={draft.shared} />
+	<div class="end">
+		<button
+			type="button"
+			class="control"
+			aria-disabled={!draft.canUndo}
+			onclick={() => draft.undo()}
+		>
+			<Icon name="back" size={16} />Undo
+		</button>
+		<Pop kind="menu" text="Add a panel">
+			{#snippet children(close)}
+				{#if draft.full}<p class="full">A dashboard has {MOST_PANELS} panels at most.</p>{:else}
+					{#each LOOKS as l (l.id)}
+						<button type="button" class="item" onclick={() => (close(), draft.add(l.id))}>
+							{l.name}
+						</button>
+					{/each}
+				{/if}
+			{/snippet}
+		</Pop>
+		<a class="control" href={focus.href(back)}>Cancel</a>
+		<button class="main t-primary" disabled={wrong.busy}>{wrong.busy ? 'Saving' : 'Save'}</button>
+	</div>
+</form>
+{#if wrong.rest}<p class="bad" role="alert"><span aria-hidden="true">▲</span> {wrong.rest}</p>{/if}
+<p class="opens">
+	Opens with: <b>{selected(opens.selection)}</b>, {periodName(opens.time).toLowerCase()}.
+	{#if !own}
+		<button class="quiet" onclick={() => draft.opensWith(focus.ask())}>
+			Open with what is selected now
+		</button>
+	{/if}
+</p>
+<p class="sr-only" aria-live="polite">{draft.said}</p>
+
+<div class={['work', { open: chosen }]}>
+	<div class="canvas">
+		{#if draft.panels.length === 0}
+			<p class="empty">No panels yet. Choose one under "Add a panel".</p>
+		{/if}
+		<Board panels={draft.panels} {arrange} chosen={draft.chosen} bind:node={board}>
+			{#snippet edit(panel, at)}<PanelBar {panel} {at} {draft} {arrange} {board} />{/snippet}
+		</Board>
+	</div>
+	{#if chosen}
+		<div class="side">
+			{#key chosen.id}<Inspector {draft} panel={chosen} />{/key}
+		</div>
+	{/if}
+</div>
+
+{#if conflict && of}
+	<Conflict
+		id={of.id}
+		name={draft.name}
+		onclose={() => (conflict = false)}
+		replace={(revision) => save(of.id, revision)}
+		copy={(name) => save(null, 0, name)}
+		reload={() => (draft.settle(), go(focus.href(back)))}
+	/>
+{/if}
+{#if leaving !== null}
+	{const to = $derived(leaving)}
+	<Sure
+		title="Leave without saving?"
+		main="Leave"
+		danger
+		run={() => go(to)}
+		onclose={() => (leaving = null)}
+	>
+		<p>Your changes to {draft.name || 'this dashboard'} are lost then.</p>
+	</Sure>
+{/if}
+
+<style>
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 12px 20px;
+	}
+	.name {
+		flex: 0 1 380px;
+		min-width: 220px;
+	}
+	.top > :global(.check) {
+		min-height: max(36px, var(--touch));
+	}
+	.end {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-left: auto;
+	}
+	.end > :is(.control, .main),
+	.end :global(.pop > .control) {
+		height: max(36px, var(--touch));
+		text-decoration: none;
+	}
+	.main {
+		padding: 0 18px;
+		border: 0;
+		border-radius: min(var(--radius-small), 7px);
+		font-weight: 600;
+	}
+	.opens {
+		margin: 10px 0 16px;
+		color: var(--ink-secondary);
+		font-size: 13px;
+	}
+	.bad {
+		margin: 10px 0 0;
+		color: var(--ink-error);
+	}
+	.full {
+		margin: 6px 10px;
+	}
+	.empty {
+		margin: 0;
+		padding: 64px 16px;
+		border: 1px dashed var(--edge-control);
+		border-radius: 8px;
+		color: var(--ink-secondary);
+		text-align: center;
+	}
+	.work.open {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 320px;
+		gap: 20px;
+		align-items: start;
+	}
+	.side {
+		position: sticky;
+		top: 12px;
+		max-height: calc(100vh - 24px);
+		margin-top: 32px;
+		overflow: auto;
+	}
+	@media (max-width: 1080px) {
+		.work.open {
+			display: block;
+			padding-bottom: 56vh;
+		}
+		.side {
+			position: fixed;
+			z-index: 15;
+			inset: auto 0 0;
+			max-height: 54vh;
+			box-shadow: var(--shadow);
+		}
+	}
+</style>
