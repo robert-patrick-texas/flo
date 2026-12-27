@@ -237,7 +237,7 @@ func (m *maker) make(words []string, from *End, to []string) *Talk {
 func (m *maker) finish(a *app, from *End, to string) *Talk {
 	server := from
 	if to != "" {
-		server = m.server(a, from, to)
+		server = m.server(from, to)
 	}
 	t := a.talk(from, server, one(m, a.ports), uint16(firstClientPort+m.rng.IntN(clientPorts)), m.n.extras)
 	a.amounts(m.rng, t)
@@ -256,7 +256,7 @@ func (m *maker) finish(a *app, from *End, to string) *Talk {
 func (m *maker) outside(f int) *Zone { return m.n.outside[2*m.rng.IntN(len(m.n.outside)/2)+f] }
 
 // server finds the other end, by the words of apps.
-func (m *maker) server(a *app, from *End, to string) *End {
+func (m *maker) server(from *End, to string) *End {
 	f, n := b2i(from.Address.Is6()), m.n
 	switch to {
 	case "internet":
