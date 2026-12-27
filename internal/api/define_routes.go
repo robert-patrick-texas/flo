@@ -35,7 +35,7 @@ func (s *Server) defineRoutes() handlers {
 		return nil
 	}})
 	crud(h, "Tag", "Tags", st.Tags, kind[apitypes.Tag]{fill: func(c *call, items []*apitypes.Tag) error {
-		flows := s.taggedFlows(c.ctx(), c.who.Viewer)
+		flows := s.taggedFlows(c.ctx())
 		for _, x := range items {
 			if n, ok := flows[uint32(x.Id)]; ok {
 				x.FlowsDay = &n

@@ -6,7 +6,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -137,19 +136,19 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 
 // fillInterfaces adds what arrived in the past day, and which part of it was counted.
 func (s *Server) fillInterfaces(c *call, items []*apitypes.Interface) error {
-	from, to := model.Settled(s.Now()).Add(-day), model.Settled(s.Now())
+	counted, err := s.figures.counted.try(c.ctx(), s.Now(), s.countedShares)
+	if err != nil {
+		s.figures.failed(err)
+	}
 	for some := range slices.Chunk(items, 500) {
-		ids, routers := make([]string, len(some)), map[uint32]bool{}
+		ids := make([]string, len(some))
 		for i, x := range some {
 			ids[i] = strconv.FormatInt(x.Id, 10)
-			r, _ := strconv.ParseUint(x.Router.Id, 10, 32)
-			routers[uint32(r)] = true
+			if part, ok := counted[uint32(x.Id)]; ok {
+				x.CountedDay = &part
+			}
 		}
 		a, err := s.Questions.Query(c.ctx(), c.who.Viewer, model.Query{View: apitypes.QueryViewInterface, Kind: apitypes.QueryKindRanking, GroupBy: []string{"interface"}, Limit: 500, Time: yesterday, Selection: []model.Term{{Field: "interface", Values: ids}}})
-		var counted map[uint32]float64
-		if err == nil {
-			counted, err = s.countedShares(c, routers, from, to)
-		}
 		if err != nil { // also when an interface is so new that the settings in force do not have it
 			s.figures.failed(err)
 			continue
@@ -159,30 +158,23 @@ func (s *Server) fillInterfaces(c *call, items []*apitypes.Interface) error {
 			arrived[r.Key[0].Id] = r.In
 		}
 		for i, x := range some {
-			if x.BytesDay = arrived[ids[i]]; x.BytesDay == nil && a.Rest.Count == 0 && a.Info.Coverage.Status != "none" {
-				x.BytesDay = new(0.0)
-			}
-			if part, ok := counted[uint32(x.Id)]; ok {
-				x.CountedDay = &part
+			if x.BytesDay = arrived[ids[i]]; x.BytesDay == nil && a.Info.Coverage.Status != "none" {
+				x.BytesDay = new(0.0) // the routers reported, and nothing arrived
 			}
 		}
 	}
 	return nil
 }
 
-// countedShares gives for each interface which part of the bytes that arrived on it was counted.
-func (s *Server) countedShares(c *call, routers map[uint32]bool, from, to time.Time) (map[uint32]float64, error) {
-	a, list := &query.Args{}, []uint32{}
-	for r := range routers {
-		list = append(list, r)
-	}
-	slices.Sort(list)
+// countedShares gives for each interface which part of the bytes of the past day that arrived on it was counted.
+func (s *Server) countedShares(ctx context.Context) (map[uint32]float64, error) {
+	a, to := &query.Args{}, model.Settled(s.Now())
 	rows, err := rowsOf[struct {
 		Router, Index    uint32
 		Hour             int64
 		Counted, Arrived float64
-	}](c.ctx(), s, c.who.Viewer, `SELECT router AS Router, in_if AS Index, intDiv(toUnixTimestamp(time), 3600) * 3600 AS Hour, sumIf(bytes, mark = 1) AS Counted, sum(bytes) AS Arrived
-		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark != 4 AND router IN "+a.Numbers(list)+" GROUP BY Router, Index, Hour", a)
+	}](ctx, s, own, `SELECT router AS Router, in_if AS Index, intDiv(toUnixTimestamp(time), 3600) * 3600 AS Hour, sumIf(bytes, mark = 1) AS Counted, sum(bytes) AS Arrived
+		FROM flow WHERE time >= `+a.Moment(to.Add(-day))+" AND time < "+a.Moment(to)+" AND mark != 4 GROUP BY Router, Index, Hour", a)
 	if err != nil {
 		return nil, err
 	}

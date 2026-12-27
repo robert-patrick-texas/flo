@@ -146,6 +146,7 @@ func (w *world) put(batch *spool.Batch) {
 		}})
 	defer st.Close()
 	must(w.t, st.Prepare(batch)(w.t.Context(), false))
+	w.s.figures.counted.at, w.s.figures.tagged.at, w.s.figures.at = time.Time{}, time.Time{}, time.Time{} // as five minutes later
 	eventually(w.t, "the question layer sees the flows", func() bool {
 		at, err := w.s.Questions.Newest(w.t.Context())
 		return err == nil && !at.IsZero()

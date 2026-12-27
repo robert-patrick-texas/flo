@@ -26,6 +26,9 @@ type figures struct {
 	at      time.Time
 	pairs   *pairs
 	groups  map[uint32]*float64
+
+	tagged  kept[map[uint32]int64]   // see taggedFlows
+	counted kept[map[uint32]float64] // see countedShares
 }
 
 const (
@@ -272,15 +275,22 @@ func both(r model.Row) *float64 {
 }
 
 // taggedFlows counts the counted records of the past day by their tags. nil: not known.
-func (s *Server) taggedFlows(ctx context.Context, v model.Viewer) map[uint32]int64 {
+func (s *Server) taggedFlows(ctx context.Context) map[uint32]int64 {
+	out, err := s.figures.tagged.try(ctx, s.Now(), s.readTagged)
+	if err != nil {
+		s.figures.failed(err)
+	}
+	return out
+}
+
+func (s *Server) readTagged(ctx context.Context) (map[uint32]int64, error) {
 	a := &query.Args{}
 	rows, err := rowsOf[struct {
 		Tag uint32
 		N   int64
-	}](ctx, s, v, "SELECT arrayJoin(tags) AS Tag, count() AS N FROM flow WHERE time >= "+a.Moment(model.Settled(s.Now()).Add(-day))+" AND mark = 1 GROUP BY Tag", a)
+	}](ctx, s, own, "SELECT arrayJoin(tags) AS Tag, count() AS N FROM flow WHERE time >= "+a.Moment(model.Settled(s.Now()).Add(-day))+" AND mark = 1 GROUP BY Tag", a)
 	if err != nil {
-		s.figures.failed(err)
-		return nil
+		return nil, err
 	}
 	out := map[uint32]int64{}
 	for _, t := range s.Settings.Current().Tags {
@@ -289,7 +299,7 @@ func (s *Server) taggedFlows(ctx context.Context, v model.Viewer) map[uint32]int
 	for _, r := range rows {
 		out[r.Tag] = r.N
 	}
-	return out
+	return out, nil
 }
 
 func idsOf[T any](list []T, id func(*T) int64) []string {

@@ -89,6 +89,7 @@ func New(o Options) (*Server, error) {
 	}
 	s := &Server{Options: o, doc: doc, started: o.Now(), proxies: prefixes(o.Config().List("api.trusted_proxies"))}
 	s.searches, s.figures = newSearches(s), &figures{s: s}
+	s.figures.tagged.keep, s.figures.counted.keep = figuresKept, figuresKept
 	s.state.keep, s.healthy.keep = statusKept, statusKept
 	s.live, s.exports = newLive(s), &exports{s: s, wake: make(chan struct{}, 1)}
 	if s.pages, err = newPages(o.Pages); err != nil {
