@@ -2,8 +2,8 @@
 import { isRate, words } from '../format.ts';
 import type { Part } from '../state/terms.ts';
 import { roomy } from '../state/window.ts';
-import { clock, DAY, day, period, ticks, when, type Tick } from '../time.ts';
-import { placeOf, PLAIN, type Band, type Series } from './series.ts';
+import { clock, DAY, day, length, period, ticks, when, type Tick } from '../time.ts';
+import { isCut, placeOf, PLAIN, type Band, type Series } from './series.ts';
 import { meet, place, valuesOf, yOf, type Box, type Side } from './stack.ts';
 
 interface Frame {
@@ -147,6 +147,16 @@ export function gapSpot(side: Side, text: string, f: Frame, keep: Box | null): G
 	}
 	return best;
 }
+
+/** "Last point: 2 minutes of 5 minutes", for a chart of amounts. */
+export const cutWords = (s: Series): string =>
+	[...new Set([0, s.n - 1])]
+		.filter((i) => s.n > 0 && isCut(s, i))
+		.map((i) => {
+			const [has, all] = [s.inside(i), s.step].map((ms) => length(ms / 1000));
+			return `${i === 0 ? 'First' : 'Last'} point: ${has} of ${all}`;
+		})
+		.join('. ');
 
 /** The period from one point to another, with both: long enough to draw, and inside the chart. */
 export function chosen(series: Series, a: number, b: number): Part {

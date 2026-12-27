@@ -3,6 +3,7 @@
 	 * Two periods on one time axis: this one as an area, the other one as a line over it. Both begin at the left edge, so the
 	 * same hour of two days stands at the same place.
 	 */
+	import { cutWords } from '../charts/labels.ts';
 	import { fill, PLAIN, type Series } from '../charts/series.ts';
 	import { modeOf, stretches, valuesOf, type Mode } from '../charts/stack.ts';
 	import { axis, step, words } from '../format.ts';
@@ -86,6 +87,7 @@
 <p class="key">
 	<span><i style:background={fill(PLAIN)}></i>This period</span>
 	{#if before}<span><i class="line"></i>The other one</span>{/if}
+	{#if cutWords(now)}<span>{cutWords(now)}</span>{/if}
 	<span class="said">{saying}</span>
 </p>
 <TimeFrame series={now} label="Both periods" {saying} {height} bind:at {id}>

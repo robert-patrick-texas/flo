@@ -4,6 +4,7 @@
 	import { fill, ink, ranked } from '../charts/series.ts';
 	import Started from '../charts/Started.svelte';
 	import { inAndOut, isRate, percent, whole, words } from '../format.ts';
+	import { BETWEEN } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import AddressLine from './AddressLine.svelte';
 	import { byApp, measure } from './choices.ts';
@@ -19,8 +20,14 @@
 	const terms = $derived(apps.isPlaceholderData ? (apps.data?.asked.selection ?? []) : focus.terms);
 	const scope = $derived(scopeOf(terms));
 	const subject = $derived(subjectOf(terms));
-	/** Without a place, a flow between two sites stands once, as out of its sender (contract/query.md). */
-	const everywhere = $derived(scope === ALL && apps.data?.asked.view === 'counted');
+	/** Whose in and out these are, where the name before the headline does not say it. */
+	const owner = $derived(
+		apps.data?.asked.view === 'interface'
+			? 'This is what the routers saw. It is no total of the enterprise.'
+			: scope.startsWith(ALL)
+				? BETWEEN
+				: ''
+	);
 	const said = $derived(apps.data ? headlineOf(apps.data, focus.picked('app')) : null);
 	const complete = $derived(apps.data?.info.coverage.status === 'complete');
 	const where = $derived(startsAt(starters.data?.asked.selection ?? focus.terms));
@@ -47,7 +54,7 @@
 				{inAndOut(own ?? apps.data.total, apps.data.measure)}{isRate(apps.data.measure)
 					? ' on average'
 					: ' in all'}{own ? `, of ${words(whole(apps.data.total), apps.data.measure)}` : ''}.
-				{#if everywhere}Traffic between two sites is out of its sender.{/if}
+				{owner}
 			{:else if said?.kind === 'nothing' && !complete}
 				A part of the period is not covered, so there can be more.
 			{/if}

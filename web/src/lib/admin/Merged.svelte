@@ -77,10 +77,10 @@
 	ask={ranges}
 	{cols}
 	key={(r) => `${r.prefix} ${r.number}`}
-	nothing={quiet
-		? 'Every range had traffic in the kept records.'
-		: find || site
-			? 'No range matches.'
+	nothing={find || site
+		? 'No range matches.'
+		: quiet
+			? 'Every range had traffic in the kept records.'
 			: 'No range yet. Import a file, or add a source.'}
 >
 	{#snippet filters()}

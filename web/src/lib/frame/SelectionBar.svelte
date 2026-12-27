@@ -7,7 +7,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { STARTED } from '../state/names.svelte.ts';
 	import { hasSize, MOST_TERMS, partOf, sameTime, type Direction } from '../state/terms.ts';
-	import { canIn, canLater } from '../state/window.ts';
+	import { canIn, canLater, canOut } from '../state/window.ts';
 	import { period, points } from '../time.ts';
 	import Icon from './Icon.svelte';
 	import PeriodPicker from './PeriodPicker.svelte';
@@ -49,8 +49,8 @@
 	const series = $derived(whole.data ? seriesOf(whole.data) : null);
 	/** The period of the slider: while another one loads, still the one before. */
 	const slid = $derived(whole.data ? partOf(whole.data.info) : null);
-	/** The period that the address asks for. Two exact times are known before the answer is here. */
-	const all = $derived(known ? slid : partOf(focus.view.whole));
+	/** The period that the address asks for. Two exact times are known before the answer is here, and when it read nothing. */
+	const all = $derived(known && slid && slid.to > slid.from ? slid : partOf(focus.view.whole));
 	const windows = $derived.by(() => {
 		if (!all) return null;
 		// A period that follows the clock already ends with the newest full minute.
@@ -131,7 +131,7 @@
 			<button aria-disabled={!windows} onclick={move('earlier')}>
 				<Icon name="left" size={15} /><span class="sr-only">Earlier</span>
 			</button>
-			<button aria-disabled={!windows} onclick={move('out')}>
+			<button aria-disabled={!windows || !now || !canOut(now)} onclick={move('out')}>
 				<span aria-hidden="true">−</span><span class="sr-only">Zoom out</span>
 			</button>
 			<button aria-disabled={!windows || !now || !canIn(now)} onclick={move('in')}>

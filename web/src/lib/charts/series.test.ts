@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import type { Answer } from '../ask/ask.ts';
 import { setZone } from '../time.ts';
-import { grid, placeOf, ranked, restOf, restWords, seriesOf, short } from './series.ts';
+import { cutWords } from './labels.ts';
+import { grid, isCut, placeOf, ranked, restOf, restWords, seriesOf, short } from './series.ts';
 
 const info = {
 	from: '2026-12-26T14:00:00Z',
@@ -48,6 +49,22 @@ test('each application keeps its color and its place, and the rest joins Other',
 	]);
 	expect(s.bands[3]!.mean).toEqual({ in: 10, out: 5 });
 	expect(s.bands[3]!.in).toEqual([10, 10, 10]);
+});
+
+test('an amount of a step that the period cuts is marked, and a rate is not', () => {
+	const cut = {
+		start: '2026-12-26T14:00:00Z',
+		info: { ...info, from: '2026-12-26T14:02:00Z', to: '2026-12-26T14:12:00Z', step: 300 }
+	};
+	const bytes = seriesOf(answer({ ...cut, measure: 'bytes' }));
+	expect([0, 1, 2].map((i) => isCut(bytes, i))).toEqual([true, false, true]);
+	expect([0, 1, 2].map((i) => bytes.inside(i) / 60_000)).toEqual([3, 5, 2]);
+	expect(cutWords(bytes)).toBe(
+		'First point: 3 minutes of 5 minutes. Last point: 2 minutes of 5 minutes'
+	);
+	expect(cutWords(seriesOf(answer(cut)))).toBe('');
+	expect(cutWords(seriesOf(answer({ measure: 'bytes' })))).toBe('');
+	expect(cutWords(seriesOf(answer({ ...cut, measure: 'bytes', points: 0 })))).toBe('');
 });
 
 test('a gap in one part is a gap in the sum, and never a zero', () => {

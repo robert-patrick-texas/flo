@@ -54,7 +54,7 @@
 >
 	{#snippet children(data)}
 		{#if reach.since || reach.lines.length > 0}
-			<div class="less">
+			<div class={['less', { whole: whole && !reach.since }]}>
 				<p>
 					{#if reach.since}<b>{reach.since}.</b>{/if}
 					{reach.lines.slice(0, SHOWN).join(' ')}
@@ -86,6 +86,9 @@
 		color: var(--ink-attention);
 		font-size: 12.5px;
 		line-height: 18px;
+	}
+	.whole {
+		color: var(--ink-secondary);
 	}
 	p,
 	ul {

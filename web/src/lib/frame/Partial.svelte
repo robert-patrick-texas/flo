@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** Above the charts: which router was silent, and when. Nothing at all when nothing is known to be missing. */
+	/** Above the charts: which router was silent and when, and the notes of flo. Nothing at all when there is nothing to say. */
 	import type { Schema } from '../api/client.ts';
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
@@ -10,13 +10,14 @@
 	const all = $derived(missing(info));
 </script>
 
-{#if info && info.coverage.status !== 'complete'}
-	<div class="t-attention partial" role="status">
+{#if info && (all.length > 0 || info.coverage.status !== 'complete')}
+	{const whole = $derived(info.coverage.status === 'complete')}
+	<div class={['partial', { 't-attention': !whole, whole }]} role="status">
 		<p>
-			<b>
-				<span aria-hidden="true">●&nbsp;</span>
-				{covered(info.coverage)}.
-			</b>
+			{#if !whole}<b>
+					<span aria-hidden="true">●&nbsp;</span>
+					{covered(info.coverage)}.
+				</b>{/if}
 			{all.slice(0, SHOWN).join(' ')}
 		</p>
 		{#if all.length > SHOWN}
@@ -44,6 +45,11 @@
 		background: var(--fill-attention);
 		color: var(--ink-attention);
 		font-size: 13.5px;
+	}
+	.whole {
+		border-color: var(--border);
+		background: none;
+		color: var(--ink-secondary);
 	}
 	p {
 		flex: 1 1 320px;

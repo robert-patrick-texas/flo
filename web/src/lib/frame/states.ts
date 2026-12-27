@@ -31,6 +31,10 @@ export function nothing(terms: readonly Term[]): string {
 	return `No traffic matches. Remove ${kind} ${value}, or choose a longer period.`;
 }
 
+/** Where traffic between two sites stands while no place is chosen (contract/query.md, "Near, far, in and out"). */
+export const BETWEEN =
+	'Traffic between two sites stands at the field site, or at its sender where both are of one kind.';
+
 type Silence = Schema['Silence'];
 const time = (at: number, long: boolean): string => (long ? `${day(at)}, ${clock(at)}` : clock(at));
 
@@ -44,9 +48,9 @@ function silence(s: Silence, span: { from: number; to: number }): string {
 		: `${s.router.name}${where} has been silent since ${from}.`;
 }
 
-/** What is missing in an answer, a sentence each. Empty: nothing is known to be missing. */
+/** What is missing in an answer and what else flo says of it, a sentence each. A complete answer can have notes too. */
 export function missing(info: Schema['Info'] | undefined): string[] {
-	if (!info || info.coverage.status === 'complete') return [];
+	if (!info) return [];
 	const c = info.coverage;
 	const span = { from: Date.parse(info.from), to: Date.parse(info.to) };
 	const out = c.silent.map((s) => silence(s, span));

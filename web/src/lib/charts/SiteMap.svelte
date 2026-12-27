@@ -263,6 +263,12 @@
 	.strong {
 		fill: var(--ink);
 	}
+	.off button {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		text-align: left;
+		white-space: normal;
+	}
 	.off {
 		margin: 6px 0 0;
 		font-size: 12.5px;

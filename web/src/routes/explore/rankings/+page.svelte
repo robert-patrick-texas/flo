@@ -5,6 +5,9 @@
 	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
 	import OfRouters from '#lib/explore/OfRouters.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
+	import { BETWEEN } from '#lib/frame/states.ts';
+	import { chart } from '#lib/ask/ask.ts';
+	import { wayOf } from '#lib/explore/hosts.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
 	const ORDERS = [
@@ -22,10 +25,16 @@
 	);
 	/** "Most sent" is about what was sent alone, also where the page shows both or inbound. */
 	const one = $derived(order === 'in' || order === 'out' ? { order, direction: order } : {});
-	/** Without a selection each flow is out of one end: contract/query.md, "Near, far, in and out". */
+	const blind = $derived(
+		hosts !== undefined &&
+			wayOf(
+				chart({ kind: 'ranking', measure: 'hosts', group_by: [by.id], direction: hosts }, by.id)
+			) === 'none'
+	);
+	/** Without a selection each flow stands at one end. */
 	const note = $derived(
-		focus.empty && by.id.startsWith('near.')
-			? 'Traffic between two sites stands at its sender alone. Choose one to see all that it received'
+		focus.empty && !hosts && by.id.startsWith('near.')
+			? `${BETWEEN} Choose one to see all of its traffic`
 			: undefined
 	);
 </script>
@@ -41,19 +50,35 @@
 </Choices>
 <div class="grid">
 	<OfRouters fields={[by.id]}>
-		{#key `${by.id} ${order}`}
-			<RankPanel
-				title="{by.name}: {chosen.name.toLowerCase()}"
-				{note}
-				field={by.id}
-				name={by.name}
-				span={12}
-				height={600}
-				steps={[10, 25, 50, 100, 250, 500]}
-				start={25}
-				trend={!hosts}
-				{...hosts ? { of: 'hosts' as const, direction: hosts, order: hosts } : one}
-			/>
-		{/key}
+		{#if blind}
+			<p class="t-panel">
+				Choose a site or a host first. Without one, a part of the hosts would be missing here.
+			</p>
+		{:else}{#key `${by.id} ${order}`}
+				<RankPanel
+					title="{by.name}: {chosen.name.toLowerCase()}"
+					{note}
+					field={by.id}
+					name={by.name}
+					span={12}
+					height={600}
+					steps={[10, 25, 50, 100, 250, 500]}
+					start={25}
+					trend={!hosts}
+					{...hosts ? { of: 'hosts' as const, direction: hosts, order: hosts } : one}
+				/>
+			{/key}{/if}
 	</OfRouters>
 </div>
+
+<style>
+	p {
+		grid-column: 1 / -1;
+		margin: 0;
+		padding: 48px 16px;
+		border-radius: min(var(--radius-small), 8px);
+		color: var(--ink-secondary);
+		font-size: 13px;
+		text-align: center;
+	}
+</style>
