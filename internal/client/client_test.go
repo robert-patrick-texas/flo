@@ -59,6 +59,23 @@ func TestLive(t *testing.T) {
 	}
 }
 
+// A server that sends on, perhaps to plain HTTP, never gets the token to the next address.
+func TestTheTokenGoesToOneAddressOnly(t *testing.T) {
+	asked := false
+	next := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer next.Close()
+	for _, status := range []int{301, 302, 303, 307, 308} {
+		first := httptest.NewTLSServer(http.RedirectHandler(next.URL, status))
+		c := Server(first.URL, "a-token")
+		c.http.Transport.(*http.Transport).TLSClientConfig = first.Client().Transport.(*http.Transport).TLSClientConfig
+		err := c.Do(t.Context(), "GET", "/status", nil, nil)
+		if asked || !errors.Is(err, ErrAway) || !strings.Contains(err.Error(), "it sends on to "+next.URL) {
+			t.Errorf("%d: the next address was asked: %v; %v", status, asked, err)
+		}
+		first.Close()
+	}
+}
+
 func TestAway(t *testing.T) {
 	if err := Socket(filepath.Join(t.TempDir(), "none")).Do(t.Context(), "GET", "/status", nil, nil); !errors.Is(err, ErrAway) {
 		t.Errorf("got %v", err)

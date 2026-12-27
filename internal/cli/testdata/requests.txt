@@ -1,0 +1,345 @@
+$ flo status --socket none
+GET /status
+
+$ flo top apps --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}
+POST /query {"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"both","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"bytes","values":[">1GB"]}],"time":{"last":"1h"},"view":"counted"}
+
+$ flo top apps --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view interface --direction in --limit 7 --order name --measure flows --last 15m
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /query {"direction":"in","group_by":["app"],"kind":"ranking","limit":7,"measure":"flows","order":"name","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"15m"},"view":"interface"}
+
+$ flo top apps --compare previous --order grew --minimum 1e6 --period yesterday
+POST /query {"compare":{"with":"previous"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","minimum":1000000,"order":"grew","time":{"preset":"yesterday"},"view":"counted"}
+
+$ flo top apps --compare yesterday --order change_percent
+POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"change_percent","time":{"last":"1h"},"view":"counted"}
+
+$ flo top apps --compare last-week --order change --period today
+POST /query {"compare":{"with":"week-before"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"preset":"today"},"view":"counted"}
+
+$ flo top apps --from 2026-12-14 --to 2026-12-15T10:05 --order in
+POST /query {"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"in","time":{"from":"2026-12-14T05:00:00Z","to":"2026-12-15T15:05:00Z"},"view":"counted"}
+
+$ flo top apps --export NEW --order out
+POST /exports {"format":"csv","query":{"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"out","time":{"last":"1h"},"view":"counted"}}
+GET /exports/7
+GET /exports/7/file
+
+$ flo top hours --period today-and-yesterday
+POST /query {"direction":"both","group_by":["hour"],"kind":"ranking","limit":168,"measure":"bytes","order":"both","time":{"preset":"today-and-yesterday"},"view":"counted"}
+
+$ flo compare sites --with previous
+POST /query {"compare":{"with":"previous"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"last":"1h"},"view":"counted"}
+
+$ flo compare sites --with last-week --direction out --measure hosts
+POST /query {"compare":{"with":"week-before"},"direction":"out","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"hosts","order":"change","time":{"last":"1h"},"view":"counted"}
+
+$ flo compare sites
+POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"last":"1h"},"view":"counted"}
+
+$ flo compare sites --with yesterday --order name --limit 5 --minimum 5
+POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":5,"measure":"bytes","minimum":5,"order":"name","time":{"last":"1h"},"view":"counted"}
+
+$ flo compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08
+POST /query {"compare":{"period":{"from":"2026-12-07T05:00:00Z","to":"2026-12-08T05:00:00Z"},"with":"period"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"from":"2026-12-14T05:00:00Z","to":"2026-12-15T05:00:00Z"},"view":"counted"}
+
+$ flo compare sites --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --export NEW -o json
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}
+POST /exports {"format":"json","query":{"compare":{"with":"day-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"bytes","values":[">1GB"]}],"time":{"last":"1h"},"view":"counted"}}
+GET /exports/7
+GET /exports/7/file
+
+$ flo compare sites --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view outside --last 30m
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"30m"},"view":"outside"}
+
+$ flo compare sites --period today
+POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"preset":"today"},"view":"counted"}
+
+$ flo flows --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --limit 3
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}
+POST /flows {"direction":"both","limit":3,"order":"newest","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"bytes","values":[">1GB"]}],"time":{"last":"1h"},"view":"counted"}
+
+$ flo flows --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view all --order longest --direction out --limit 2 --last 5m
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /flows {"direction":"out","limit":2,"order":"longest","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"5m"},"view":"all"}
+
+$ flo flows --order largest --period yesterday --export NEW
+POST /exports {"flows":{"direction":"both","order":"largest","time":{"preset":"yesterday"},"view":"counted"},"format":"csv"}
+GET /exports/7
+GET /exports/7/file
+
+$ flo flows --order oldest --from 08:00 --to 09:00 --limit 1
+POST /flows {"direction":"both","limit":1,"order":"oldest","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"},"view":"counted"}
+
+$ flo conversations --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --limit 3
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}
+POST /conversations {"direction":"both","limit":3,"order":"largest","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"bytes","values":[">1GB"]}],"time":{"last":"1h"},"view":"counted"}
+
+$ flo conversations --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view interface --order longest --direction in --limit 2 --last 5m
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /conversations {"direction":"in","limit":2,"order":"longest","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"5m"},"view":"interface"}
+
+$ flo conversations --one-way --order newest --period yesterday --export NEW
+POST /exports {"conversations":{"direction":"both","one_way":true,"order":"newest","time":{"preset":"yesterday"},"view":"counted"},"format":"csv"}
+GET /exports/7
+GET /exports/7/file
+
+$ flo conversations --from 08:00 --to 09:00 --limit 1
+POST /conversations {"direction":"both","limit":1,"order":"largest","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"},"view":"counted"}
+
+$ flo explain 198.18.0.10
+GET /explain/address/198.18.0.10
+
+$ flo explain --interface s01-wan-r01:Te0/0/0 --at 09:05
+GET /routers?find=s01-wan-r01&limit=1000&state=all
+GET /interfaces?find=Te0%2F0%2F0&limit=1000&router=301
+GET /explain/interface/501?at=2026-12-26T14%3A05%3A00Z
+
+$ flo routers list --site S01 --find wan
+GET /sites?find=S01&limit=1000
+GET /routers?find=wan&limit=1000&site=101
+
+$ flo routers list --disabled
+GET /routers?limit=1000&state=disabled
+
+$ flo routers list --waiting
+GET /senders?ignored=false
+
+$ flo routers list --ignored
+GET /senders?ignored=true
+
+$ flo routers health --site S01 --find wan --trouble
+GET /sites?find=S01&limit=1000
+GET /routers?find=wan&limit=1000&site=101&trouble=true
+
+$ flo routers faults --last 7d
+GET /quality/routers?last=7d
+
+$ flo routers faults --period yesterday
+GET /quality/routers?from=2026-12-25T05%3A00%3A00Z&to=2026-12-26T05%3A00%3A00Z
+
+$ flo routers faults --from 2026-12-14 --to 2026-12-15
+GET /quality/routers?from=2026-12-14T05%3A00%3A00Z&to=2026-12-15T05%3A00%3A00Z
+
+$ flo routers report s01-wan-r01
+GET /routers?find=s01-wan-r01&limit=1000&state=all
+GET /routers/301/report
+
+$ flo routers events --router s01-wan-r01 --period yesterday --limit 5
+GET /routers?find=s01-wan-r01&limit=1000&state=all
+GET /router-events?from=2026-12-25T05%3A00%3A00Z&limit=5&router=301&to=2026-12-26T05%3A00%3A00Z
+
+$ flo routers events --last 2h
+GET /router-events?from=2026-12-26T13%3A00%3A00Z&limit=100&to=2026-12-26T15%3A00%3A00Z
+
+$ flo routers events --from 08:00 --to 09:00
+GET /router-events?from=2026-12-26T13%3A00%3A00Z&limit=100&to=2026-12-26T14%3A00%3A00Z
+
+$ flo routers interfaces s01-wan-r01 --find uplink --role not-set
+GET /routers?find=s01-wan-r01&limit=1000&state=all
+GET /interfaces?find=uplink&limit=1000&role=not-set&router=301
+
+$ flo routers balance --last 2h
+GET /quality/balance?last=2h
+
+$ flo routers balance --period today
+GET /quality/balance?from=2026-12-26T05%3A00%3A00Z&to=2026-12-26T15%3A00%3A00Z
+
+$ flo routers balance --from 08:00 --to 09:00
+GET /quality/balance?from=2026-12-26T13%3A00%3A00Z&to=2026-12-26T14%3A00%3A00Z
+
+$ flo routers accept 192.0.2.77 --name s02-wan-r01 --site S02 --position site-edge
+GET /sites?find=S02&limit=1000
+POST /senders/accept {"address":"192.0.2.77","name":"s02-wan-r01","position":"site-edge","site_id":102}
+
+$ flo routers ignore 192.0.2.77
+POST /senders/ignore {"address":"192.0.2.77","ignored":true}
+
+$ flo routers ignore 192.0.2.77 --undo
+POST /senders/ignore {"address":"192.0.2.77","ignored":false}
+
+$ flo routers discover s01-wan-r01
+GET /routers?find=s01-wan-r01&limit=1000&state=all
+POST /routers/discover {"routers":[301]}
+GET /jobs/41
+
+$ flo import sites testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"sites","name":"ranges.csv","replace":true}
+
+$ flo import routers testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"routers","name":"ranges.csv","replace":true}
+
+$ flo import interfaces testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"interfaces","name":"ranges.csv","replace":true}
+
+$ flo import circuits testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"circuits","name":"ranges.csv","replace":true}
+
+$ flo import ranges testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"ranges","name":"ranges.csv","replace":true}
+
+$ flo import ranges testdata/ranges.csv --yes --replace-edits
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"ranges","name":"ranges.csv"}
+
+$ flo import organizations testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"organizations","name":"ranges.csv","replace":true}
+
+$ flo import labels testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"labels","name":"ranges.csv","replace":true}
+
+$ flo import published-servers testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"published-servers","name":"ranges.csv","replace":true}
+
+$ flo import hirdir testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"hirdir","name":"ranges.csv","replace":true}
+
+$ flo import palo-alto testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"palo-alto","name":"ranges.csv","replace":true}
+
+$ flo import infoblox --source Infoblox --plan
+GET /sources
+POST /sources/101/run?hold=true
+GET /jobs/41
+GET /imports?limit=50
+
+$ flo import infoblox
+GET /sources
+POST /sources/101/run?hold=false
+GET /jobs/41
+GET /imports?limit=50
+
+$ flo import history --kind ranges --limit 5
+GET /imports?kind=ranges&limit=5
+
+$ flo import show 42
+GET /imports/42
+
+$ flo import apply 42 --replace-edits
+POST /imports/42/apply {"replace_edits":true}
+
+$ flo import apply 42
+POST /imports/42/apply {}
+
+$ flo import rollback 42 --yes
+POST /imports/42/rollback
+
+$ flo import sources
+GET /sources
+
+$ flo import download labels
+GET /csv/labels
+
+$ flo tag list
+GET /tags?limit=1000&state=all
+
+$ flo tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait
+GET /tags?find=teams-unmarked&limit=1000&state=all
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag","reason":"Why","to":"2026-12-15T05:00:00Z"}
+POST /rebuilds {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag","reason":"Why","to":"2026-12-15T05:00:00Z"}
+
+$ flo tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --dry-run
+GET /tags?find=teams-unmarked&limit=1000&state=all
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag","to":"2026-12-15T05:00:00Z"}
+
+$ flo tag add teams-unmarked --match site:S01 --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait
+GET /tags?find=teams-unmarked&limit=1000&state=all
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag-add","match":"site:S01","reason":"Why","to":"2026-12-15T05:00:00Z"}
+POST /rebuilds {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag-add","match":"site:S01","reason":"Why","to":"2026-12-15T05:00:00Z"}
+
+$ flo tag add teams-unmarked --match site:S01 --from 2026-12-14 --to 2026-12-15 --dry-run
+GET /tags?find=teams-unmarked&limit=1000&state=all
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag-add","match":"site:S01","to":"2026-12-15T05:00:00Z"}
+
+$ flo tag remove teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait
+GET /tags?find=teams-unmarked&limit=1000&state=all
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag-remove","reason":"Why","to":"2026-12-15T05:00:00Z"}
+POST /rebuilds {"from":"2026-12-14T05:00:00Z","id":101,"kind":"tag-remove","reason":"Why","to":"2026-12-15T05:00:00Z"}
+
+$ flo tag remove teams-unmarked --from 08:00 --to 09:00 --dry-run
+GET /tags?find=teams-unmarked&limit=1000&state=all
+POST /rebuilds?dry_run=true {"from":"2026-12-26T13:00:00Z","id":101,"kind":"tag-remove","to":"2026-12-26T14:00:00Z"}
+
+$ flo category list
+GET /categories?limit=1000&state=all
+
+$ flo category rebuild --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","kind":"category","reason":"Why","to":"2026-12-15T05:00:00Z"}
+POST /rebuilds {"from":"2026-12-14T05:00:00Z","kind":"category","reason":"Why","to":"2026-12-15T05:00:00Z"}
+
+$ flo category rebuild --from 2026-12-14 --to 2026-12-15 --dry-run
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","kind":"category","to":"2026-12-15T05:00:00Z"}
+
+$ flo alerts list
+GET /alerts?limit=100&state=open
+
+$ flo alerts list --state closed --kind circuit --limit 5 --last 7d
+GET /alerts?from=2026-12-19T15%3A00%3A00Z&kind=circuit&limit=5&state=closed&to=2026-12-26T15%3A00%3A00Z
+
+$ flo alerts list --state all --period yesterday
+GET /alerts?from=2026-12-25T05%3A00%3A00Z&limit=100&state=all&to=2026-12-26T05%3A00%3A00Z
+
+$ flo alerts list --from 08:00 --to 09:00
+GET /alerts?from=2026-12-26T13%3A00%3A00Z&limit=100&state=open&to=2026-12-26T14%3A00%3A00Z
+
+$ flo alerts seen 81
+POST /alerts/81/seen
+
+$ flo alerts rules
+GET /alert-rules?limit=1000&state=all
+
+$ flo disabled list --kind tag --older-than 30d
+GET /disabled?kind=tag&older_than_days=30
+
+$ flo disabled enable --all --kind tag --older-than 30d --reason Why --yes
+POST /disabled?dry_run=true {"action":"enable","kind":"tag","older_than_days":30,"reason":"Why"}
+POST /disabled {"action":"enable","kind":"tag","older_than_days":30,"reason":"Why"}
+
+$ flo disabled enable --all --dry-run
+POST /disabled?dry_run=true {"action":"enable"}
+
+$ flo disabled delete --all --kind tag --older-than 30d --reason Why --yes
+POST /disabled?dry_run=true {"action":"delete","kind":"tag","older_than_days":30,"reason":"Why"}
+POST /disabled {"action":"delete","kind":"tag","older_than_days":30,"reason":"Why"}
+
+$ flo disabled delete --all --kind tag --older-than 30d --dry-run
+POST /disabled?dry_run=true {"action":"delete","kind":"tag","older_than_days":30}
+
+$ flo user list
+GET /accounts?limit=1000&state=all
+
+$ flo user add example --name Example --role operator
+POST /accounts {"enabled":true,"name":"Example","role":"operator","sign_in":"example"}
+PUT /accounts/101/password {"must_change":true,"password":"..."}
+
+$ flo user password example-operator
+GET /accounts?find=example-operator&limit=1000&state=all
+PUT /accounts/101/password {"must_change":true,"password":"..."}
+
+$ flo user role example-operator admin
+GET /accounts?find=example-operator&limit=1000&state=all
+PUT /accounts/101?revision=3 {"enabled":true,"name":"Example Operator","role":"admin","sign_in":"example-operator"}
+
+$ flo user enable example-operator
+GET /accounts?find=example-operator&limit=1000&state=all
+PUT /accounts/101?revision=3 {"enabled":true,"name":"Example Operator","role":"read-only","sign_in":"example-operator"}
+
+$ flo user disable example-operator
+GET /accounts?find=example-operator&limit=1000&state=all
+PUT /accounts/101?revision=3 {"enabled":false,"name":"Example Operator","role":"read-only","sign_in":"example-operator"}
+
+$ flo user delete example-operator --yes
+GET /accounts?find=example-operator&limit=1000&state=all
+DELETE /accounts/101?revision=3
+
+$ flo user token list
+GET /tokens
+
+$ flo user token add Report --file NEW --days 90 --role operator
+POST /tokens {"days":90,"kind":"service","name":"Report","role":"operator"}
+
+$ flo user token end 7
+GET /tokens
+DELETE /tokens/7
+

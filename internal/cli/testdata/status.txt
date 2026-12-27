@@ -1,0 +1,48 @@
+$ flo status
+NEWEST DATA                  2026-12-26 09:59:00
+ITS AGE                      42s
+COVERAGE, PAST HOUR          99.8%
+RECORDS A SECOND             8,120
+ROUTERS REPORTING            143
+ROUTERS EXPECTED             144
+SENDERS THAT WAIT            1
+FLOWS THAT WAIT              0
+SPOOL IN USE                 1.0%
+DAYS UNTIL THE DISK IS FULL  41
+OPEN ALERTS                  2
+
+Fault: s14-wan-r01 has been silent for 12 minutes.
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo status -o jsonl
+{"newest":"2026-12-26T14:59:00Z","age_seconds":42,"coverage_hour":0.998,"records_per_second":8120,"routers_reporting":143,"routers_expected":144,"senders_waiting":1,"spool_records":0,"spool_share":0.01,"disk_days_left":41,"alerts_open":2}
+(standard error)
+Fault: s14-wan-r01 has been silent for 12 minutes.
+
+(exit 0)
+
+$ flo status -o csv
+newest,age_seconds,coverage_hour,records_per_second,routers_reporting,routers_expected,senders_waiting,spool_records,spool_share,disk_days_left,alerts_open
+2026-12-26T14:59:00Z,42,0.998,8120,143,144,1,0,0.01,41,2
+(standard error)
+Fault: s14-wan-r01 has been silent for 12 minutes.
+
+(exit 0)
+
+$ flo status --socket testdata/none
+(state=failed)
+(standard error)
+flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+the collector does not answer on testdata/none: run this as root, and look at systemctl status flod: dial unix testdata/none: connect: no such file or directory
+
+(exit 1)
+
+$ flo status
+(state=signed-out)
+(standard error)
+flo: You are not signed in. Sign in, or give a token.
+
+(exit 3)
+

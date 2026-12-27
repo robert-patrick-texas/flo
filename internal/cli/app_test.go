@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -135,4 +137,21 @@ func TestVersionGivesUpSoon(t *testing.T) {
 			t.Errorf("after %s it ended with %d: %s", took, code, &errOut)
 		}
 	})
+}
+
+func TestATokenNeverGoesOverThePlainNetwork(t *testing.T) {
+	for server, safe := range map[string]bool{"https://flo.example.com": true, "https://192.0.2.10:8443/flo": true, "http://127.0.0.1:8480": true, "http://[::1]:8480": true, "http://localhost:8480": true,
+		"http://flo.example.com": false, "http://192.0.2.10": false, "http://127.0.0.1.example.com": false, "flo.example.com": false, "ftp://flo.example.com": false, "": false} {
+		if err := safeServer(server); (err == nil) != safe || err != nil && exitCode(err) != ExitUsage {
+			t.Errorf("%q: %v", server, err)
+		}
+	}
+	token := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(token, []byte("made-up"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := Run(t.Context(), &App{Out: &out, Err: &errOut}, []string{"status", "--server", "http://flo.example.com", "--token-file", token}); code != ExitUsage || !strings.Contains(errOut.String(), "https://") {
+		t.Errorf("it ended with %d: %s", code, &errOut)
+	}
 }

@@ -1,0 +1,186 @@
+$ flo flows --host 192.0.2.25 --last 15m --limit 2
+START                SECONDS  SOURCE        PORT  SITE  DESTINATION  PORT  SITE     PROTOCOL   BYTES  PACKETS  APP              ROUTER       MARK
+2026-12-26 09:59:19       40  198.18.0.10  49152  S01   203.0.113.1   443  Outside  TCP       900 kB      901  Voice and video  s01-wan-r01  counted
+2026-12-26 09:59:18       40  198.18.1.11  49153  S02   203.0.113.2   443  Outside  TCP       450 kB      451  Microsoft 365    s02-wan-r01  counted
+
+There are more. Give a larger --limit, or write all of them to a file with --export.
+From 2026-12-26 09:45:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo flows --limit 1 -o csv
+start,end,seconds,source,source_port,source_name,source_site,destination,destination_port,destination_name,destination_site,protocol,bytes,packets,app,router,mark,in_interface,out_interface,in_role,next_hop,tcp_flags,dscp,vrf,started_by,tags,router_app,why_mark,why_app
+2026-12-26T14:59:19Z,2026-12-26T14:59:59Z,40,198.18.0.10,49152,s01-ws-010.example.com,S01,203.0.113.1,443,,Outside,TCP,900000,901,Voice and video,s01-wan-r01,counted,Te0/0/1,Te0/0/0,hosts,198.18.255.1,SAF,0,0,source,,,It arrived on an interface that faces hosts.,Port 443 in the category Web browsing
+(standard error)
+There are more. Give a larger --limit, or write all of them to a file with --export.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo flows --limit 1 -o jsonl
+{"start":"2026-12-26T14:59:19Z","end":"2026-12-26T14:59:59Z","seconds":40,"source":"198.18.0.10","source_port":49152,"source_name":"s01-ws-010.example.com","source_site":"S01","destination":"203.0.113.1","destination_port":443,"destination_name":"","destination_site":"Outside","protocol":"TCP","bytes":900000,"packets":901,"app":"Voice and video","router":"s01-wan-r01","mark":"counted","in_interface":"Te0/0/1","out_interface":"Te0/0/0","in_role":"hosts","next_hop":"198.18.255.1","tcp_flags":"SAF","dscp":0,"vrf":0,"started_by":"source","tags":"","router_app":"","why_mark":"It arrived on an interface that faces hosts.","why_app":"Port 443 in the category Web browsing"}
+(standard error)
+There are more. Give a larger --limit, or write all of them to a file with --export.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo flows --limit 1 -o json
+{
+  "info": {
+    "age_seconds": 40,
+    "coverage": {
+      "lost": 0,
+      "notes": [],
+      "share": 1,
+      "silent": [],
+      "status": "complete"
+    },
+    "demo": false,
+    "from": "2026-12-26T14:00:00Z",
+    "newest": "2026-12-26T14:59:20Z",
+    "resolution": "records",
+    "seconds_in": 3600,
+    "seconds_out": 3600,
+    "settings_version": 57,
+    "to": "2026-12-26T15:00:00Z",
+    "took_ms": 12
+  },
+  "items": [
+    {
+      "bytes": 900000,
+      "category": {
+        "id": "101",
+        "kind": "category",
+        "name": "Voice and video"
+      },
+      "clock_shift_ms": 0,
+      "domain": 0,
+      "dscp": 0,
+      "dst": {
+        "address": "203.0.113.1",
+        "as_name": "Example Cloud",
+        "as_number": 64500,
+        "class": "internet",
+        "name": "",
+        "port": 443,
+        "range": {
+          "id": "1301",
+          "kind": "range",
+          "name": "Microsoft 365"
+        },
+        "scope": "internet",
+        "site": {
+          "id": "1",
+          "kind": "site",
+          "name": "Outside"
+        }
+      },
+      "end": "2026-12-26T14:59:59Z",
+      "exported": "2026-12-26T15:00:00Z",
+      "in_interface": {
+        "id": "502",
+        "kind": "interface",
+        "name": "Te0/0/1"
+      },
+      "in_role": "hosts",
+      "initiator": "source",
+      "mark": "counted",
+      "next_hop": "198.18.255.1",
+      "out_interface": {
+        "id": "501",
+        "kind": "interface",
+        "name": "Te0/0/0"
+      },
+      "packets": 901,
+      "protocol": 6,
+      "protocol_name": "TCP",
+      "received": "2026-12-26T15:00:00.02Z",
+      "router": {
+        "id": "301",
+        "kind": "router",
+        "name": "s01-wan-r01"
+      },
+      "router_app": "",
+      "settings_version": 57,
+      "src": {
+        "address": "198.18.0.10",
+        "as_name": "",
+        "as_number": 0,
+        "class": "internal",
+        "name": "s01-ws-010.example.com",
+        "port": 49152,
+        "range": {
+          "id": "1000",
+          "kind": "range",
+          "name": ""
+        },
+        "scope": "private",
+        "site": {
+          "id": "101",
+          "kind": "site",
+          "name": "S01"
+        }
+      },
+      "start": "2026-12-26T14:59:19Z",
+      "stored": "2026-12-26T15:00:03Z",
+      "tags": [],
+      "tcp_flags": "SAF",
+      "vrf": 0,
+      "why_category": "Port 443 in the category Web browsing",
+      "why_mark": "It arrived on an interface that faces hosts."
+    }
+  ],
+  "next": "1"
+}
+
+(exit 0)
+
+$ flo flows
+(state=empty)
+Nothing matches.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo flows --limit 1 --view all --router 301
+(state=partial)
+START                SECONDS  SOURCE        PORT  SITE  DESTINATION  PORT  SITE     PROTOCOL   BYTES  PACKETS  APP              ROUTER       MARK
+2026-12-26 09:59:19       40  198.18.0.10  49152  S01   203.0.113.1   443  Outside  TCP       900 kB      901  Voice and video  s01-wan-r01  counted
+
+There are more. Give a larger --limit, or write all of them to a file with --export.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+90.0% covered.
+s14-wan-r01 (S14) was silent from 2026-12-26 09:24:00 to 2026-12-26 09:30:00.
+The averages leave the gap out.
+
+(exit 0)
+
+$ flo flows --host S01
+(standard error)
+flo: S01 is not a host: flo knows it as S01 Alabama. Use the flag for that
+
+(exit 2)
+
+$ flo flows --last 1x
+(standard error)
+flo: The period is not clear. Write a number and m, h or d, such as 90m, 24h or 7d.
+
+(exit 2)
+
+$ flo flows --to 10:00
+(standard error)
+flo: give --from with --to
+
+(exit 2)
+
+$ flo flows --last 1h --period today
+(standard error)
+flo: give only one of --last, --period and --from
+
+(exit 2)
+

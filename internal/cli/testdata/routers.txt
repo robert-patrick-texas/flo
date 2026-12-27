@@ -1,0 +1,149 @@
+$ flo routers list --find s01
+ROUTER       SITE  ADDRESS     POSITION   STATE      INTERFACES  WITHOUT ROLE  NAMED BY
+s01-wan-r01  S01   198.18.0.1  site-edge  reporting           6             1  router
+
+1 router.
+
+(exit 0)
+
+$ flo routers list --waiting
+ADDRESS     DOMAIN  FORMAT  PACKETS/S  FIRST                LAST                 KNOWN AS  PERHAPS
+192.0.2.77       0  ipfix         3.1  2026-12-26 08:00:00  2026-12-26 09:59:00
+
+flo drops their flows. To take one: flo routers accept ADDRESS --name NAME --site SITE
+PERHAPS names a router that went silent when this sender began.
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo routers list --waiting --site S01
+(standard error)
+flo: --waiting and --ignored go with no other option: flo knows no more than the address of such a sender
+
+(exit 2)
+
+$ flo routers health --find s01
+ROUTER       SITE  STATE      LAST PACKET          RECORDS/S  DAY  PEAK  LOST  CLOCK MS  FAULTS
+s01-wan-r01  S01   reporting  2026-12-26 09:59:40         82   61   410    0%       120
+
+1 router: 1 reporting, 0 silent, 0 never heard.
+RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour.
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo routers health --find s01 -o csv
+router,site,state,last,records_per_second,average,peak,low,peak_at,lost,clock_ms,faults
+s01-wan-r01,S01,reporting,2026-12-26T14:59:40Z,82,61,410,12,2026-12-26T14:10:00Z,0,120,
+(standard error)
+1 router: 1 reporting, 0 silent, 0 never heard.
+RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour.
+
+(exit 0)
+
+$ flo routers health --trouble
+(state=empty)
+No router has a fault.
+
+(exit 0)
+
+$ flo routers faults
+ROUTER       SITE  FAULT   SINCE                DETAIL                                                           WHAT TO DO
+s01-wan-r01  S01   silent  2026-12-26 09:47:00  Nothing came for 12 minutes. It usually sends every 15 seconds.  Look at the router and at the way to flo.
+
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo routers report s01-wan-r01
+ROUTER                     s01-wan-r01
+DOMAIN                     0
+FORMAT                     netflow-v9
+FIRST                      2026-11-30 19:00:00
+LAST                       2026-12-26 09:59:40
+RECORDS PER SECOND         82
+PACKETS PER SECOND         4.2
+ACTIVE TIMEOUT, SECONDS    60
+INACTIVE TIMEOUT, SECONDS  15
+SECONDS BETWEEN TEMPLATES  60
+SAMPLING                   off
+METERS LEAVING TRAFFIC     no
+MISSING FIELDS
+FIELDS NOT KNOWN TO FLO    9/12242
+OPTION DATA                interfaces, sampling
+TEMPLATES                  256: IPV4_SRC_ADDR IPV4_DST_ADDR
+
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo routers report none
+(standard error)
+flo: there is no router none
+
+(exit 2)
+
+$ flo routers events --router s01-wan-r01 --last 30d
+AT                   ROUTER       EVENT      DETAIL
+2026-12-19 21:00:00  s01-wan-r01  restarted  The router restarted. Its interface numbers may have changed.
+
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo routers balance
+ROUTER       ENTERED     LEFT      GAP
+s01-wan-r01  9.12 GB  9.02 GB  +100 MB
+
+In all: 812 GB entered, 806 GB left. The gap is 0.7% of what entered.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo routers interfaces s01-wan-r01 --find s01-wan
+ROUTER       INTERFACE  INDEX  ROLE   SUGGESTED      SPEED  CIRCUIT  PAST DAY  COUNTED  DESCRIPTION
+s01-wan-r01  Te0/0/0        1  wan               10.0 Gbps            91.2 GB       0%  To the WAN
+s01-wan-r01  Te0/0/1        2  hosts             10.0 Gbps            91.2 GB       0%  Users and servers
+
+2 interfaces.
+
+(exit 0)
+
+$ flo routers accept 192.0.2.77 --name s02-wan-r01 --site S02 --position site-edge
+ROUTER       SITE  ADDRESS
+s02-wan-r01  S01   192.0.2.77
+
+It is a router of flo now. Next, look at the roles of its interfaces: flo routers interfaces s02-wan-r01
+
+(exit 0)
+
+$ flo routers accept 192.0.2.77 --name s02-wan-r01
+(standard error)
+flo: give --name and --site
+
+(exit 2)
+
+$ flo routers accept 192.0.2.77 --name s02-wan-r01 --site S02
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+
+$ flo routers ignore 192.0.2.77
+192.0.2.77 is ignored. flo drops its flows, as before.
+
+(exit 0)
+
+$ flo routers ignore 192.0.2.77 --undo -o jsonl
+{"message":"192.0.2.77 is in the list of senders that wait again."}
+
+(exit 0)
+
+$ flo routers discover s01-wan-r01 s02-wan-r01
+JOB  STATE  SUMMARY
+ 41  done   6 interfaces found on s01-wan-r01
+
+(exit 0)
+

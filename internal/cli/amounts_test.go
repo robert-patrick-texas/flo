@@ -1,0 +1,116 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+)
+
+// The same cases as in web/src/lib/format.test.ts: a number in a table is the one on the page.
+func TestAmountsAsOnThePages(t *testing.T) {
+	const bps, bytes = apitypes.MeasureBitsPerSecond, apitypes.MeasureBytes
+	for _, c := range []struct {
+		v    float64
+		m    apitypes.Measure
+		want string
+	}{
+		{6.56e9, bps, "6.56 Gbps"}, {957e6, bps, "957 Mbps"}, {52.24e6, bps, "52.2 Mbps"}, {999.6e6, bps, "1.00 Gbps"}, {914e3, bps, "914 kbps"}, {1.2e12, bps, "1.20 Tbps"}, {12, bps, "12 bps"}, {0, bps, "0 bps"},
+		{0.004, bps, "<0.01 bps"}, {0.006, bps, "0.01 bps"}, {5e9, bytes, "5.00 GB"}, {834, apitypes.MeasureHosts, "834"}, {12_345, apitypes.MeasureHosts, "12,345"}, {12_345, apitypes.MeasureFlows, "12.3 k"},
+		{999.6, apitypes.MeasureFlows, "1,000"}, {1500, apitypes.MeasurePacketsPerSecond, "1.50 kpps"}, {9e18, bytes, "9000 PB"},
+		{100500, bytes, "101 kB"}, {1125, bytes, "1.13 kB"}, {12250, bytes, "12.3 kB"}, {1625000, bytes, "1.63 MB"}, // half way goes up, as on the page
+	} {
+		if got := amount(c.v, c.m); got != c.want {
+			t.Errorf("%v %s is %q, want %q", c.v, c.m, got, c.want)
+		}
+	}
+	for share, want := range map[float64]string{0.304: "30%", 0.029: "2.9%", 0.0004: "under 0.1%", 3.26: "326%", 1: "100%", 0.994: "99%", 0.0225: "2.3%", 0.0325: "3.3%", 0.9951: "99.5%", 0.99949: "99.9%", 0.9996: "99.9%", 0: "0%"} {
+		if got := percent(share); got != want {
+			t.Errorf("%v is %q, want %q", share, got, want)
+		}
+	}
+	if got := showSigned(bps)(-36.5e6); got != "-36.5 Mbps" {
+		t.Errorf("a decrease is %q", got)
+	}
+	if got := count(-1234567); got != "-1,234,567" {
+		t.Errorf("a count is %q", got)
+	}
+}
+
+// The page itself writes the same numbers: its own code runs here, where node is there. A value half way between two is where
+// strconv and toFixed differ.
+func TestTheNumbersOfThePage(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not here, and it runs the code of the page")
+	}
+	values := []float64{0, 0.004, 1, 12.5, 100.5, 999.4, 999.5, 1125, 12250, 100500, 1625000, 598.5e9, 1234567, 9.995e6, 99.95e6}
+	for i := range 2000 {
+		values = append(values, float64(i)*0.125, float64(i)*5e4, math.Pow(1.013, float64(i)))
+	}
+	shares := []float64{0, 0.0225, 0.0325, 0.0995, 0.995, 0.9995, 1, 3.265}
+	for i := range 2000 {
+		shares = append(shares, float64(i)/1600)
+	}
+	ask, err := json.Marshal(map[string][]float64{"values": values, "shares": shares})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := exec.CommandContext(t.Context(), node, "--input-type=module", "-e", `import { percent, words } from './format.ts';
+		let text = ''; for await (const part of process.stdin) text += part;
+		const { values, shares } = JSON.parse(text);
+		console.log(JSON.stringify([...['bytes', 'bits_per_second', 'packets', 'hosts'].flatMap((m) => values.map((v) => words(v, m))), ...shares.map(percent)]));`)
+	c.Dir, c.Stdin = filepath.Join("..", "..", "web", "src", "lib"), bytes.NewReader(ask)
+	said, err := c.Output()
+	if err != nil {
+		t.Fatalf("node: %v", err)
+	}
+	var page, own []string
+	if err := json.Unmarshal(said, &page); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []apitypes.Measure{apitypes.MeasureBytes, apitypes.MeasureBitsPerSecond, apitypes.MeasurePackets, apitypes.MeasureHosts} {
+		for _, v := range values {
+			own = append(own, amount(v, m))
+		}
+	}
+	for _, v := range shares {
+		own = append(own, percent(v))
+	}
+	if len(own) != len(page) {
+		t.Fatalf("%d numbers here and %d on the page", len(own), len(page))
+	}
+	for i := range own {
+		if own[i] != page[i] {
+			t.Errorf("number %d is %q here and %q on the page", i, own[i], page[i])
+		}
+	}
+}
+
+func TestOnlyACompleteAnswerIsFullyCovered(t *testing.T) {
+	for _, c := range []struct {
+		share  *float64
+		status apitypes.CoverageStatus
+		want   string
+	}{
+		{new(1.0), "complete", "100% covered"}, {new(0.9996), "incomplete", "99.9% covered"}, {new(0.9999999999999999), "incomplete", "99.9% covered"},
+		{new(1.0), "incomplete", "Not complete"}, {nil, "incomplete", "Coverage not known"}, {new(0.0), "none", "No data"},
+	} {
+		if got := covered(apitypes.Coverage{Share: c.share, Status: c.status}); got != c.want {
+			t.Errorf("%v %s is %q, want %q", c.share, c.status, got, c.want)
+		}
+	}
+}
+
+func TestSpan(t *testing.T) {
+	for d, want := range map[time.Duration]string{time.Hour: "1h", 10 * time.Second: "10s", 90 * time.Minute: "1h30m", 10 * time.Minute: "10m", time.Hour + 5*time.Second: "1h0m5s", 0: "0s", 20 * time.Hour: "20h"} {
+		if got := span(d); got != want {
+			t.Errorf("%v is %q, want %q", d, got, want)
+		}
+	}
+}

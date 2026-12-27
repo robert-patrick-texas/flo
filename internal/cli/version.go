@@ -1,14 +1,9 @@
 package cli
 
 import (
-	"context"
-	"net/http"
-
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo"
-	"github.com/robert-patrick-texas/flo/internal/apitypes"
-	"github.com/robert-patrick-texas/flo/internal/client"
 )
 
 func init() { register(groupServer, newVersion) }
@@ -21,14 +16,8 @@ func newVersion(a *App) *cobra.Command {
 		Example: "  flo version",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			api, err := a.API()
+			v, err := a.serverVersion(c.Context())
 			if err != nil {
-				return err
-			}
-			ctx, stop := context.WithTimeout(c.Context(), client.Quick)
-			defer stop()
-			var v apitypes.Version
-			if err := api.Do(ctx, http.MethodGet, "/version", nil, &v); err != nil {
 				return err
 			}
 			return a.Print(v, Table{

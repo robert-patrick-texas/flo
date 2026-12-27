@@ -20,6 +20,7 @@ import (
 type Table struct {
 	Columns []Column
 	Rows    [][]any
+	Upright bool     // for one thing with many facts: each column is a line. JSON Lines and CSV stay as they are
 	Notes   []string // coverage, faults, and what was left out. In JSON they are part of the answer
 }
 
@@ -28,6 +29,7 @@ type Column struct {
 	Name  string           // small letters and _
 	Title string           // "": from Name
 	Show  func(any) string // for rates and sizes. nil: as it is
+	Data  bool             // only in JSON Lines and CSV, such as the ID beside a name
 }
 
 // setFormat takes --output before a command runs. So a wrong form never stops a command that has done its work.
@@ -39,10 +41,13 @@ func (a *App) setFormat(form string) error {
 	return nil
 }
 
+// people says that a person reads the output, and no program.
+func (a *App) people() bool { return a.format == "table" || a.format == "" }
+
 // Say prints what a command did, when that is all it has to print.
 func (a *App) Say(text string) error {
-	if a.format == "table" || a.format == "" {
-		_, err := fmt.Fprintln(a.Out, text)
+	if a.people() {
+		_, err := fmt.Fprintln(a.Out, safetext.Terminal(text))
 		return err
 	}
 	return a.Print(map[string]string{"message": text}, Table{Columns: []Column{{Name: "message"}}, Rows: [][]any{{text}}})
@@ -64,7 +69,7 @@ func (a *App) Print(answer any, t Table) error {
 	case "csv":
 		write = t.csv
 	default:
-		return t.text(a.Out)
+		return a.show(t)
 	}
 	if err := write(a.Out); err != nil {
 		return err
@@ -72,6 +77,29 @@ func (a *App) Print(answer any, t Table) error {
 	_, err := io.WriteString(a.Err, t.notes())
 	return err
 }
+
+// show prints a table for a person. The clock of the reader can be in another zone, so the zone of the times stands there.
+func (a *App) show(t Table) error {
+	if a.tz != nil && t.holdsTimes() && !strings.Contains(t.notes(), a.tz.String()) {
+		t.Notes = append(slices.Clip(t.Notes), "Times are in "+a.tz.String()+".")
+	}
+	return t.text(a.Out)
+}
+
+// holdsTimes says that a person sees a time without its zone. A column without Show writes UTC, with its Z.
+func (t Table) holdsTimes() bool {
+	return slices.ContainsFunc(t.Rows, func(row []any) bool {
+		for i, v := range row {
+			if _, ok := v.(time.Time); ok && t.Columns[i].Show != nil && !t.Columns[i].Data {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// oneLine is for a cell and for a question. A line break in a name from a router would look like a row of its own.
+func oneLine(s string) string { return safetext.Terminal(strings.ReplaceAll(s, "\n", " ")) }
 
 func (t Table) notes() string {
 	var b strings.Builder
@@ -82,17 +110,65 @@ func (t Table) notes() string {
 }
 
 func (t Table) text(w io.Writer) error {
+	t = t.shown()
+	var b strings.Builder
+	switch {
+	case t.Upright:
+		t.upright(&b)
+	case len(t.Rows) > 0 || len(t.Notes) == 0: // titles above nothing say less than a note
+		t.flat(&b)
+	}
+	if len(t.Notes) > 0 {
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(t.notes())
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// shown leaves out the columns that only a program reads.
+func (t Table) shown() Table {
+	out := t
+	out.Columns, out.Rows = nil, make([][]any, len(t.Rows))
+	for i, c := range t.Columns {
+		if c.Data {
+			continue
+		}
+		out.Columns = append(out.Columns, c)
+		for n, row := range t.Rows {
+			out.Rows[n] = append(out.Rows[n], row[i])
+		}
+	}
+	return out
+}
+
+func (t Table) upright(b *strings.Builder) {
+	width := 0
+	for _, c := range t.Columns {
+		width = max(width, utf8.RuneCountInString(c.title()))
+	}
+	for n, row := range t.Rows {
+		if n > 0 {
+			b.WriteByte('\n')
+		}
+		for i, v := range row {
+			line := fmt.Sprintf("%-*s  %s", width, t.Columns[i].title(), oneLine(t.Columns[i].cell(v)))
+			b.WriteString(strings.TrimRight(line, " ") + "\n")
+		}
+	}
+}
+
+func (t Table) flat(b *strings.Builder) {
 	lines := [][]string{make([]string, len(t.Columns))}
 	for i, c := range t.Columns {
-		lines[0][i] = strings.ToUpper(strings.ReplaceAll(c.Name, "_", " "))
-		if c.Title != "" {
-			lines[0][i] = c.Title
-		}
+		lines[0][i] = c.title()
 	}
 	for _, row := range t.Rows {
 		line := make([]string, len(row))
 		for i, v := range row {
-			line[i] = safetext.Terminal(t.Columns[i].cell(v))
+			line[i] = oneLine(t.Columns[i].cell(v))
 		}
 		lines = append(lines, line)
 	}
@@ -102,27 +178,34 @@ func (t Table) text(w io.Writer) error {
 			width[i] = max(width[i], utf8.RuneCountInString(cell))
 		}
 	}
-	var b strings.Builder
 	for n, line := range lines {
+		var l strings.Builder
 		for i, cell := range line {
 			pad := strings.Repeat(" ", width[i]-utf8.RuneCountInString(cell))
-			if n > 0 && isNumber(t.Rows[n-1][i]) || n == 0 && len(t.Rows) > 0 && isNumber(t.Rows[0][i]) {
+			if n > 0 && isNumber(t.Rows[n-1][i]) || n == 0 && t.holdsNumbers(i) {
 				cell = pad + cell
 			} else if i < len(line)-1 {
 				cell += pad
 			}
 			if i > 0 {
-				b.WriteString("  ")
+				l.WriteString("  ")
 			}
-			b.WriteString(cell)
+			l.WriteString(cell)
 		}
-		b.WriteByte('\n')
+		b.WriteString(strings.TrimRight(l.String(), " ") + "\n")
 	}
-	if len(t.Notes) > 0 {
-		b.WriteString("\n" + t.notes())
+}
+
+// holdsNumbers says that the title of a column stands at the right, above its numbers. A number that is not known says nothing.
+func (t Table) holdsNumbers(column int) bool {
+	return slices.ContainsFunc(t.Rows, func(row []any) bool { return isNumber(row[column]) })
+}
+
+func (c Column) title() string {
+	if c.Title != "" {
+		return c.Title
 	}
-	_, err := io.WriteString(w, b.String())
-	return err
+	return strings.ToUpper(strings.ReplaceAll(c.Name, "_", " "))
 }
 
 func (c Column) cell(v any) string {
@@ -144,7 +227,7 @@ func plain(v any) string {
 	case float64:
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	case time.Time:
-		return v.UTC().Format(time.RFC3339)
+		return v.UTC().Format(time.RFC3339Nano) // as in JSON
 	}
 	return fmt.Sprint(v)
 }

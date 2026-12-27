@@ -1,0 +1,97 @@
+$ flo import ranges testdata/ranges.csv --plan
+(standard error)
+flo: flo-api did not say what import 42 changes, so it is not applied. To look again: flo import show 42
+
+(exit 1)
+
+$ flo import ranges testdata/ranges.csv
+(standard error)
+flo: flo-api did not say what import 42 changes, so it is not applied. To look again: flo import show 42
+
+(exit 1)
+
+$ flo import ranges testdata/ranges.csv --yes
+(standard error)
+flo: flo-api did not say what import 42 changes, so it is not applied. To look again: flo import show 42
+
+(exit 1)
+
+$ flo import ranges testdata/ranges.csv -o json
+(standard error)
+flo: give --plan or --yes with --output json: nobody would see the question
+
+(exit 2)
+
+$ flo import ranges testdata/none.csv
+(standard error)
+flo: open testdata/none.csv: no such file or directory
+
+(exit 1)
+
+$ flo import show 42 -o csv
+change,object,what,line
+(standard error)
+Import 42 is planned. flo-api does not say what it changes.
+
+(exit 0)
+
+$ flo import history
+IMPORT  AT                   KIND    NAME        BY             STATE    ADDED  CHANGED  REMOVED  APPLIED
+    42  2026-12-26 09:00:00  ranges  ranges.csv  Example Admin  planned  -      -        -        -
+
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo import history --kind ranges -o csv
+import,at,kind,name,by,state,added,changed,removed,applied_at,settings_version
+42,2026-12-26T14:00:00Z,ranges,ranges.csv,Example Admin,planned,,,,,57
+
+(exit 0)
+
+$ flo import rollback 42
+(standard error)
+Take import 42 back? [y/N] 
+flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo import rollback x
+(standard error)
+flo: "x" is not the number of an import. flo import history shows them
+
+(exit 2)
+
+$ flo import sources
+KIND      SOURCE    ADDRESS                       ENABLED  EVERY  LAST RUN             LAST GOOD            OBJECTS  ERROR
+infoblox  Infoblox  https://infoblox.example.com  no          1h  2026-12-26 09:00:00  2026-12-26 09:00:00    1,840
+
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo import infoblox --plan
+6 interfaces found on s01-wan-r01
+Import 42 is planned. flo-api does not say what it changes.
+
+(exit 0)
+
+$ flo import vakr
+(standard error)
+flo: flo has no such source of the kind vakr. flo import sources lists them. An admin adds one on the page Admin
+
+(exit 2)
+
+$ flo import download interfaces
+prefix,site
+198.18.0.0/24,S01
+
+(exit 0)
+
+$ flo import download hirdir
+(standard error)
+flo: invalid argument "hirdir" for "flo import download"
+To see how: flo import download --help
+
+(exit 2)
+
