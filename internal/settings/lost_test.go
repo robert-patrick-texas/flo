@@ -83,11 +83,21 @@ func TestTheAnswerToTheCommitIsLost(t *testing.T) {
 		if err == nil && s.Current().Version != b.published().Version {
 			t.Errorf("this program uses version %d, and the file has %d", s.Current().Version, b.published().Version)
 		}
+		onlySaved := func() {
+			t.Helper()
+			if file, saved := int(b.published().Version), b.count("SELECT max(version) FROM settings_version"); file > saved {
+				t.Errorf("the collector gets version %d, and only %d is saved: it would count flows by settings that nobody has", file, saved)
+			}
+		}
+		onlySaved()
 		_, err = b.Finish(b.ctx)
 		must(t, err)
 		if err = add(code+"X", true); codeOf(err) != "database_away" || !strings.Contains(err.Error(), "not known") { // PostgreSQL does not come back
 			t.Errorf("nobody can know how it ended, and the person is told: %v", err)
 		}
+		onlySaved()
+		_, err = b.Finish(b.ctx)
+		must(t, err)
 	}
 }
 
