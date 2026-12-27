@@ -1,8 +1,8 @@
 package connect
 
 import (
-	"bytes"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 const (
@@ -46,29 +45,6 @@ func TestReadAS(t *testing.T) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		same(t, c.name, asText(got.AS), c.want)
-
-		// The collector reads what flo-worker writes from it.
-		var b bytes.Buffer
-		if err := WriteAS(&b, got.AS); err != nil {
-			t.Fatal(err)
-		}
-		file := filepath.Join(t.TempDir(), "as-data.csv")
-		if err := os.WriteFile(file, b.Bytes(), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		as, err := ranges.ReadAS(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		table, err := ranges.NewTable(&model.Settings{}, as)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range got.AS {
-			if e := table.Find(ranges.Last(r.Prefix)); e.AS != r.AS {
-				t.Errorf("%s: %s has the AS %d, want %d", c.name, ranges.Last(r.Prefix), e.AS, r.AS)
-			}
-		}
 	}
 }
 
@@ -81,7 +57,8 @@ func TestReadASRefuses(t *testing.T) {
 		"a wrong prefix":        {"prefix,as\n192.0.2.0/24,1\nSECRET,1\n", "line 3: the prefix is not a range"},
 		"a wrong AS":            {"prefix,as\n192.0.2.0/24,SECRET\n", "line 2: the column as has no AS number"},
 		"a wide prefix":         {"prefix,as\n0.0.0.0/0,1\n", "line 2: the prefix holds half of all addresses"},
-		"a long row":            {"prefix,as,name\n192.0.2.0/24,1," + strings.Repeat("x", maxRow) + "\n", "line 2: the row is longer than 64 KB"},
+		"a long row":            {"prefix,as,name\n192.0.2.0/24,1," + strings.Repeat("x", 2*maxRow) + "\n", "the row after line 1 is longer than 64 KB"},
+		"a column twice":        {"prefix,as,as\n192.0.2.0/24,1,2\n", "names the column as twice"},
 		"a wrong range":         {asTSV + "SECRET\t192.0.2.1\t1\tUS\tx\n", "line 5 has no range of addresses"},
 		"a line cut short":      {asTSV + "192.0.2.0\t192.0", "line 5 does not have five fields"},
 	} {
@@ -93,6 +70,29 @@ func TestReadASRefuses(t *testing.T) {
 	few := &asRows{names: map[uint32]string{}, most: 2}
 	if err := readASSheet(strings.NewReader(asCSV), few); err == nil || !strings.Contains(err.Error(), "more than 2 rows") {
 		t.Errorf("too many rows: %v", err)
+	}
+}
+
+// endless gives the same text again and again, and counts how much was read.
+type endless struct {
+	text string
+	read int
+}
+
+func (e *endless) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = e.text[(e.read+i)%len(e.text)]
+	}
+	e.read += len(p)
+	return len(p), nil
+}
+
+// A quote that never closes makes one row of the whole file.
+func TestALongRowIsNotReadWhole(t *testing.T) {
+	rest := &endless{text: "x"}
+	_, err := ReadAS(io.MultiReader(strings.NewReader("prefix,as,name\n192.0.2.0/24,64500,\""), rest))
+	if err == nil || !strings.Contains(err.Error(), "longer than 64 KB") || rest.read > 2*maxRow {
+		t.Errorf("%v after %d bytes", err, rest.read)
 	}
 }
 

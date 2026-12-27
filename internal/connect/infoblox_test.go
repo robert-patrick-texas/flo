@@ -166,14 +166,14 @@ func TestInfobloxPages(t *testing.T) {
 		f := newFakeInfoblox(t)
 		f.repeat = repeat
 		for i := range 2500 {
-			f.add("network", "default", fmt.Sprintf("198.18.%d.%d/32", i/256, i%256), "")
+			f.add("network", "default", fmt.Sprintf("198.18.%d.%d/32", i/256, i%256), `"Site": {"value": "S01"}`)
 		}
 		got, err := f.read(t, f.source(""))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got.Ranges) != 2500 {
-			t.Errorf("repeat %t: %d ranges, want 2500", repeat, len(got.Ranges))
+		if len(got.Ranges) != 2500 || len(got.Mistakes) != 0 {
+			t.Errorf("repeat %t: %d ranges, want 2500, and mistakes %v", repeat, len(got.Ranges), got.Mistakes)
 		}
 		if n := len(slices.DeleteFunc(slices.Clone(f.asked), func(k string) bool { return k != "network" })); n != 3 {
 			t.Errorf("repeat %t: %d pages, want 3", repeat, n)
@@ -202,6 +202,7 @@ func TestInfobloxMistakes(t *testing.T) {
 	f := newFakeInfoblox(t)
 	f.add("network", "default", "192.0.2.0/26", `"Site": {"value": ["S01", "S02"]}, "Trust": {"value": "threat"}, "Kind": {"value": "inside"}`)
 	f.add("network", "default", "192.0.2.64/26", `"Site": {"value": "`+strings.Repeat("x", 65)+`"}`)
+	f.add("network", "default", "192.0.2.128/26", `"Site": {"value": "`+strings.Repeat("é", 64)+`"}`)
 	got, err := f.read(t, f.source(`{"fields": {"site": "Site", "class": "Trust", "scope": "Kind"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -216,6 +217,88 @@ func TestInfobloxMistakes(t *testing.T) {
 		"site: the attribute Site of 192.0.2.0/26 in Infoblox has several values, and flo takes one: keep one, or use another attribute",
 		"site: the attribute Site of 192.0.2.64/26 in Infoblox is not a plain text of 64 characters at most",
 	})
+}
+
+// Without a word, a new name of an attribute would take the site of every network away.
+func TestInfobloxAttributeThatNobodyHas(t *testing.T) {
+	f := newFakeInfoblox(t)
+	f.add("network", "default", "192.0.2.0/26", `"Site": {"value": "S01"}, "Unit": {"value": ""}`)
+	for options, want := range map[string]string{
+		`{"fields": {"site": "Siet", "organization": "Unit"}}`: "site comes from the attribute Siet, and no network in Infoblox has it",
+		`{"fields": {"site": "site"}}`:                         "site comes from the attribute site, and",
+		`{"fields": {}}`:                                       "",
+		"":                                                     "",
+	} {
+		got, err := f.read(t, f.source(options))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := ""
+		for _, m := range got.Mistakes {
+			text += m.Field + " " + m.Message
+		}
+		if !strings.HasPrefix(text, want) || (want == "") != (text == "") {
+			t.Errorf("%s: %q, want %q", options, text, want)
+		}
+	}
+}
+
+// The proxy is for what leaves the server. It would see the password of Infoblox.
+func TestInfobloxWithoutProxy(t *testing.T) {
+	f := newFakeInfoblox(t)
+	f.add("network", "default", "192.0.2.0/26", `"Site": {"value": "S01"}`)
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("the proxy was asked for %s", r.Host)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer proxy.Close()
+	web := f.Client()
+	web.Transport.(*http.Transport).Proxy = func(*http.Request) (*url.URL, error) { return url.Parse(proxy.URL) }
+	in, err := New(f.source(""), web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := in.ReadSource(t.Context()); err != nil || len(got.Ranges) != 1 {
+		t.Errorf("%v, %v", got, err)
+	}
+	if web.Transport.(*http.Transport).Proxy == nil {
+		t.Error("the client for the Internet lost its proxy")
+	}
+}
+
+func TestInfobloxLimits(t *testing.T) {
+	network := `{"network": "%s", "extattrs": {"Site": {"value": "%s"}}}`
+	for _, c := range []struct {
+		site, want string
+		mistakes   int
+	}{{"S01", "more than 200000 networks", 0}, {strings.Repeat("é", 65), "", maxMistakes}} {
+		s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			q, page, kind := r.URL.Query(), 0, strings.TrimPrefix(r.URL.Path, "/wapi/v2.7/")
+			fmt.Sscanf(q.Get("_page_id"), "%d", &page)
+			var all []string
+			for i := range pageSize {
+				n := page*pageSize + i
+				if kind != "network" {
+					n += 1 << 22
+				}
+				all = append(all, fmt.Sprintf(network, fmt.Sprintf("10.%d.%d.%d/32", n>>16, n>>8&255, n&255), c.site))
+			}
+			next := ""
+			if page < 149 && c.mistakes == 0 {
+				next = fmt.Sprintf(`, "next_page_id": "%d"`, page+1)
+			}
+			fmt.Fprintf(w, `{"result": [%s]%s}`, strings.Join(all, ","), next)
+		}))
+		defer s.Close()
+		in, err := New(Source{Kind: "infoblox", Address: s.URL, User: "flo", Secret: "made-up"}, s.Client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := in.ReadSource(t.Context())
+		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) || c.want == "" && (err != nil || len(got.Mistakes) != c.mistakes) {
+			t.Errorf("%v, want %q or %d mistakes", err, c.want, c.mistakes)
+		}
+	}
 }
 
 func TestInfobloxSaysWhatFailed(t *testing.T) {

@@ -14,16 +14,20 @@ import (
 // maxRow is the most bytes of one row (contract/csv.md).
 const maxRow = 64 << 10
 
+var errRow = fmt.Errorf("is longer than %d KB", maxRow>>10)
+
 // sheet reads a CSV of one kind, as contract/csv.md describes it: the first line names the columns, in any order.
 type sheet struct {
 	in    *csv.Reader
-	place []int // of each column of model.CSVColumns. -1: the file does not have it
+	limit *limited // of one row: it ends one that is too long before all of it is in memory
+	place []int    // of each column of model.CSVColumns. -1: the file does not have it
 	row   []string
 	line  int
 }
 
 func openSheet(in io.Reader, kind string) (*sheet, error) {
-	s := &sheet{in: csv.NewReader(in)}
+	limit := &limited{in, maxRow, errRow}
+	s := &sheet{in: csv.NewReader(limit), limit: limit}
 	s.in.Comment, s.in.ReuseRecord = '#', true
 	columns := model.CSVColumns[kind]
 	head, err := s.in.Read()
@@ -34,6 +38,9 @@ func openSheet(in io.Reader, kind string) (*sheet, error) {
 	for i, h := range head {
 		if h = strings.TrimSpace(h); !slices.Contains(columns, h) { // a typing mistake would else lose the column
 			return nil, fmt.Errorf("column %d of the first line has a name that flo does not know: use %s", i+1, strings.Join(columns, ", "))
+		}
+		if slices.Contains(head[:i], h) {
+			return nil, fmt.Errorf("the first line names the column %s twice: keep one", h)
 		}
 		head[i] = h
 	}
@@ -48,19 +55,19 @@ func openSheet(in io.Reader, kind string) (*sheet, error) {
 
 // next goes to the next row, and gives false at the end.
 func (s *sheet) next() (bool, error) {
-	before := s.in.InputOffset()
+	s.limit.left = maxRow
 	row, err := s.in.Read()
 	if errors.Is(err, io.EOF) {
 		return false, nil
+	}
+	if errors.Is(err, errRow) {
+		return false, fmt.Errorf("the row after line %d %w", max(s.line, 1), err)
 	}
 	if err != nil {
 		return false, err // it names the line
 	}
 	s.row = row
 	s.line, _ = s.in.FieldPos(0)
-	if s.in.InputOffset()-before > maxRow {
-		return false, fmt.Errorf("line %d: the row is longer than %d KB", s.line, maxRow>>10)
-	}
 	return true, nil
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/connect"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 func init() { register(groupDefine, newFirewall) }
@@ -40,7 +41,7 @@ func firewallExtract(a *App) *cobra.Command {
 			}
 			return nil
 		},
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(c *cobra.Command, args []string) error {
 			f, err := os.Open(args[0])
 			if err != nil {
 				return err
@@ -50,34 +51,34 @@ func firewallExtract(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.Print(x, firewallTable(x))
+			found, notes, err := x.Suggest(c.Context()) // so that nobody sends a file that flo refuses
+			if err != nil {
+				return err
+			}
+			return a.Print(x, firewallTable(x, found, notes))
 		},
 	}
 }
 
-func firewallTable(x *connect.Extract) Table {
-	t := Table{Columns: []Column{{Name: "firewall"}, {Name: "rule"}, {Name: "source", Show: short}, {Name: "destination", Show: short}, {Name: "services", Show: short},
-		{Name: "source_to", Show: short}, {Name: "destination_to", Show: short}, {Name: "port_to"}}}
+func firewallTable(x *connect.Extract, found *model.Import, notes []string) Table {
+	t := Table{Columns: []Column{{Name: "firewall"}, {Name: "rule"}, {Name: "from", Show: short}, {Name: "to", Show: short}, {Name: "source", Show: short}, {Name: "destination", Show: short}, {Name: "services", Show: short},
+		{Name: "source_nat"}, {Name: "source_to", Show: short}, {Name: "destination_nat"}, {Name: "destination_to", Show: short}, {Name: "port_to"}}}
 	for _, r := range x.Rules {
 		var port any
 		if r.PortTo != 0 {
 			port = int(r.PortTo)
 		}
-		row := []any{r.Firewall, r.Name}
-		for _, list := range [][]string{r.Source, r.Destination, r.Services, r.SourceTo, r.DestinationTo} {
-			row = append(row, strings.Join(list, " "))
-		}
-		t.Rows = append(t.Rows, append(row, port))
+		list := func(texts []string) string { return strings.Join(texts, ";") }
+		t.Rows = append(t.Rows, []any{r.Firewall, r.Name, list(r.From), list(r.To), list(r.Source), list(r.Destination), list(r.Services), r.SourceNAT, list(r.SourceTo), r.DestinationNAT, list(r.DestinationTo), port})
 	}
-	found, notes := x.Suggest()
 	t.Notes = append(notes, fmt.Sprintf("flo would suggest %d published ports and %d ranges from these %d rules. A person approves them at the import.", len(found.Servers), len(found.Ranges), len(x.Rules)),
-		"This is all that leaves the configuration. To write the file for flo, add -o json.")
+		"The file for flo is the output with -o json. It holds these columns with every list in full, the reasons why flo leaves out a rule, and the time. Read it before you send it.")
 	return t
 }
 
-// short shows the first of many addresses. The other forms of the output have them all.
+// short shows the first of many addresses. The other forms of the output have them all. The name of a zone can have a space in it.
 func short(cell any) string {
-	list := strings.Fields(cell.(string))
+	list := strings.Split(cell.(string), ";")
 	if len(list) > 3 {
 		return fmt.Sprintf("%s and %d more", strings.Join(list[:2], ", "), len(list)-2)
 	}

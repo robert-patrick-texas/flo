@@ -3,9 +3,7 @@ package connect
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -13,6 +11,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -20,6 +19,9 @@ import (
 type providerOptions struct {
 	List string `json:"list"` // a key of published
 }
+
+// maxListed is how many ranges flo takes of one list, as settings.PutProvider does. AWS has some 10,000.
+const maxListed = 100_000
 
 // list is one address list as it was read, before what two lists share goes to one of them.
 type list struct {
@@ -60,7 +62,7 @@ func newProvider(s Source, web *http.Client) (reader, error) {
 	if s.Address == "" {
 		s.Address = from.address
 		if o.List == "microsoft-365" { // Microsoft asks for a random number, and refuses a call without one
-			ask = "?clientrequestid=" + randomUUID()
+			ask = "?clientrequestid=" + uuid.NewV4().String()
 		}
 	}
 	if s.Address == "" {
@@ -81,7 +83,7 @@ func newProvider(s Source, web *http.Client) (reader, error) {
 }
 
 func readLists(ctx context.Context, web *http.Client, address string, read func(io.Reader) ([]list, error)) ([]list, error) {
-	f, err := open(ctx, web, address)
+	f, err := open(ctx, web, address, maxList)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +133,18 @@ func (l *list) add(texts ...string) error {
 		if err != nil {
 			return fmt.Errorf("range %d of the list %s %w", len(l.prefixes)+1, l.name, err)
 		}
-		l.prefixes = append(l.prefixes, p)
+		if err := l.put(p); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+func (l *list) put(p netip.Prefix) error {
+	if len(l.prefixes) == maxListed {
+		return fmt.Errorf("the list %s has more than %d ranges, which is the most that flo takes", l.name, maxListed)
+	}
+	l.prefixes = append(l.prefixes, p)
 	return nil
 }
 
@@ -251,7 +263,10 @@ func readCloudflare(in io.Reader) ([]list, error) {
 		return nil, err
 	}
 	all := list{name: "Cloudflare"}
-	return []list{all}, errors.Join(all.add(file.Result.Four...), all.add(file.Result.Six...))
+	if err := all.add(slices.Concat(file.Result.Four, file.Result.Six)...); err != nil {
+		return nil, err
+	}
+	return []list{all}, nil
 }
 
 // readPlain reads one range on each line. What follows # is a comment.
@@ -267,17 +282,12 @@ func readPlain(in io.Reader, name string) ([]list, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d of the list %w", n, err)
 		}
-		all.prefixes = append(all.prefixes, p)
+		if err := all.put(p); err != nil {
+			return nil, err
+		}
 	}
 	if err := lines.Err(); err != nil {
 		return nil, fmt.Errorf("the list cannot be read: %w", err)
 	}
 	return []list{all}, nil
-}
-
-func randomUUID() string {
-	var b [16]byte
-	rand.Read(b[:])
-	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }

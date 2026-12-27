@@ -16,8 +16,13 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// maxFile is the most that flo reads of one file or answer, unpacked: a full table of AS data has some 200 MB.
-const maxFile = 512 << 20
+const (
+	// maxFile is the most that flo reads of AS data, unpacked, and of a firewall's configuration: a full table of the Internet has
+	// some 200 MB.
+	maxFile = 512 << 20
+	// maxList is the most of an address list or of the extract of a firewall. The longest list, of Azure, has some 5 MB.
+	maxList = 32 << 20
+)
 
 // newFile reads a source that is one file, on this server or at a URL.
 func newFile(s Source, web *http.Client, read func(io.Reader) (*model.Import, error)) (reader, error) {
@@ -28,7 +33,7 @@ func newFile(s Source, web *http.Client, read func(io.Reader) (*model.Import, er
 		return nil, errors.New("the source has no address: give the path of a file on this server, or a URL")
 	}
 	return func(ctx context.Context) (*model.Import, error) {
-		f, err := open(ctx, web, s.Address)
+		f, err := open(ctx, web, s.Address, maxFile)
 		if err != nil {
 			return nil, err
 		}
@@ -44,7 +49,7 @@ type file struct {
 }
 
 // open opens a path or a URL. A file that gzip packed is unpacked, whatever its name is.
-func open(ctx context.Context, web *http.Client, address string) (io.ReadCloser, error) {
+func open(ctx context.Context, web *http.Client, address string, most int64) (io.ReadCloser, error) {
 	var in io.ReadCloser
 	var err error
 	if strings.HasPrefix(address, "/") {
@@ -55,7 +60,7 @@ func open(ctx context.Context, web *http.Client, address string) (io.ReadCloser,
 	if err != nil {
 		return nil, err
 	}
-	out, err := unpacked(in, maxFile)
+	out, err := unpacked(in, most)
 	if err != nil {
 		in.Close()
 		return nil, err
@@ -77,30 +82,47 @@ func openPath(path string) (io.ReadCloser, error) {
 func unpacked(in io.Reader, most int64) (io.Reader, error) {
 	b := bufio.NewReader(in)
 	if head, _ := b.Peek(2); string(head) != "\x1f\x8b" {
-		return &limited{b, most, most}, nil
+		return &limited{b, most, tooLarge(most)}, nil
 	}
 	z, err := gzip.NewReader(b)
 	if err != nil {
 		return nil, fmt.Errorf("the file cannot be unpacked: %w", err)
 	}
-	return &limited{z, most, most}, nil
+	return &limited{z, most, tooLarge(most)}, nil
 }
 
-// limited refuses a file that is too large. A part of a file is never taken for the whole.
+// limited gives an error, and not the end, where there is more than flo reads: a part of a file is never taken for the whole.
 type limited struct {
-	in         io.Reader
-	left, most int64
+	in   io.Reader
+	left int64
+	err  error
 }
+
+func tooLarge(most int64) error { return fmt.Errorf("the file is larger than %d MB", most>>20) }
 
 func (l *limited) Read(p []byte) (int, error) {
 	if l.left < 0 {
-		return 0, fmt.Errorf("the file is larger than %d MB", l.most>>20)
+		return 0, l.err
 	}
 	n, err := l.in.Read(p[:min(int64(len(p)), l.left+1)])
 	if l.left -= int64(n); l.left < 0 {
-		return n - 1, fmt.Errorf("the file is larger than %d MB", l.most>>20)
+		return n - 1, l.err
 	}
 	return n, err
+}
+
+// direct gives a client that asks no proxy: for what stands inside the enterprise. The proxy is for what leaves the server.
+func direct(web *http.Client) *http.Client {
+	c := *web
+	if c.Transport == nil {
+		c.Transport = http.DefaultTransport
+	}
+	if t, ok := c.Transport.(*http.Transport); ok {
+		t = t.Clone()
+		t.Proxy = nil
+		c.Transport = t
+	}
+	return &c
 }
 
 // careful gives a client that follows an answer to another address only where that is safe.

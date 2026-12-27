@@ -1,17 +1,15 @@
 package connect
 
 import (
+	"cmp"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
-	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 // The parts of a Palo Alto configuration that flo reads. What is not named here is never kept: users, keys,
@@ -23,6 +21,10 @@ type (
 			Systems []paScope `xml:"vsys>entry"`
 			Groups  []paScope `xml:"device-group>entry"` // of Panorama
 		} `xml:"devices>entry"`
+		Parents []struct {
+			Name   string `xml:"name,attr"`
+			Parent string `xml:"parent-dg"`
+		} `xml:"readonly>devices>entry>device-group>entry"`
 	}
 	paScope struct {
 		Name          string      `xml:"name,attr"`
@@ -54,6 +56,19 @@ type (
 		Addresses []string `xml:"translated-address>member"`
 		Interface string   `xml:"interface-address>interface"`
 		IP        string   `xml:"interface-address>ip"`
+		Floating  string   `xml:"interface-address>floating-ip"` // of a pair of firewalls
+		Fallback  *paPool  `xml:"fallback"`                      // for when the pool is used up
+	}
+	paSource struct {
+		Pool       *paPool `xml:"dynamic-ip-and-port"`
+		PoolNoPort *paPool `xml:"dynamic-ip"`
+		Static     *struct {
+			Address string `xml:"translated-address"`
+			Both    string `xml:"bi-directional"`
+		} `xml:"static-ip"`
+		Others []struct {
+			XMLName xml.Name
+		} `xml:",any"`
 	}
 	paTarget struct {
 		Address string `xml:"translated-address"`
@@ -68,49 +83,84 @@ type (
 		Source      []string  `xml:"source>member"`
 		Destination []string  `xml:"destination>member"`
 		Service     string    `xml:"service"`
-		Pool        *paPool   `xml:"source-translation>dynamic-ip-and-port"`
-		PoolNoPort  *paPool   `xml:"source-translation>dynamic-ip"`
+		SourceNAT   *paSource `xml:"source-translation"`
 		Fixed       *paTarget `xml:"destination-translation"`
 		Spread      *paTarget `xml:"dynamic-destination-translation"`
-		Static      *struct {
-			Address string `xml:"translated-address"`
-			Both    string `xml:"bi-directional"`
-		} `xml:"source-translation>static-ip"`
 	}
 )
 
 // ExtractPaloAlto takes the NAT rules out of an XML configuration of a Palo Alto firewall or of Panorama. An error never
 // quotes the file.
 func ExtractPaloAlto(in io.Reader, now time.Time) (*Extract, error) {
-	config, err := readConfig(xml.NewDecoder(&limited{in, maxFile, maxFile}))
+	config, err := readConfig(xml.NewDecoder(&limited{in, maxFile, tooLarge(maxFile)}))
 	if err != nil {
 		return nil, err
 	}
-	var scopes []paScope
-	for _, d := range config.Devices {
-		scopes = append(append(scopes, d.Systems...), d.Groups...)
+	stacks := config.stacks()
+	total := 0
+	for _, stack := range stacks {
+		for _, s := range stack {
+			total += len(s.Before) + len(s.Rules) + len(s.After)
+		}
 	}
-	if len(scopes) == 0 {
-		scopes = []paScope{{Name: "shared"}}
+	if total > maxRules {
+		return nil, fmt.Errorf("the configuration gives %d NAT rules, and flo takes %d. Each virtual system and device group gets the rules that it shares with others too: give the effective configuration of one firewall", total, maxRules)
 	}
 	out := &Extract{Format: extractFormat, Made: now.UTC().Truncate(time.Second), Rules: []NATRule{}}
-	for _, s := range scopes {
-		names := objects(config.Shared, s) // what the scope says wins over what is shared
-		for _, rules := range [][]paRule{config.Shared.Before, s.Before, s.Rules, s.After, config.Shared.After} {
+	for _, stack := range stacks {
+		names, firewall := objects(stack), cmp.Or(stack[len(stack)-1].Name, "shared")
+		add := func(rules []paRule) {
 			for _, r := range rules {
 				if r.Disabled != "yes" {
-					out.Rules = append(out.Rules, names.rule(s.Name, r))
+					out.Rules = append(out.Rules, names.rule(firewall, r))
 				}
 			}
 		}
+		for _, s := range stack {
+			add(s.Before)
+		}
+		for _, s := range slices.Backward(stack) { // only the last has rules of its own between those of Panorama
+			add(s.Rules)
+			add(s.After)
+		}
 	}
-	switch n := len(out.Rules); {
-	case n == 0:
+	if len(out.Rules) == 0 {
 		return nil, errors.New("the configuration has no NAT rule that is in use. Where Panorama manages the firewall, some rules exist only there: give the effective configuration, or that of Panorama")
-	case n > maxRules:
-		return nil, fmt.Errorf("the configuration has %d NAT rules, and flo takes %d", n, maxRules)
 	}
 	return out, nil
+}
+
+// stacks gives what each firewall gets, from the widest scope to its own: what is shared, the parents of a device group of Panorama,
+// and the group.
+func (c *paConfig) stacks() (out [][]*paScope) {
+	groups, parent := map[string]*paScope{}, map[string]string{}
+	for i := range c.Devices {
+		for j := range c.Devices[i].Groups {
+			g := &c.Devices[i].Groups[j]
+			groups[g.Name] = g
+		}
+	}
+	for _, p := range c.Parents {
+		parent[p.Name] = p.Parent
+	}
+	for i := range c.Devices {
+		d := &c.Devices[i]
+		for j := range d.Systems {
+			out = append(out, []*paScope{&c.Shared, &d.Systems[j]})
+		}
+		for j := range d.Groups {
+			stack := []*paScope{&d.Groups[j]}
+			for up := groups[parent[d.Groups[j].Name]]; up != nil && !slices.Contains(stack, up); up = groups[parent[up.Name]] {
+				stack = append(stack, up)
+			}
+			slices.Reverse(stack)
+			out = append(out, slices.Insert(stack, 0, &c.Shared))
+		}
+	}
+	if len(out) == 0 {
+		return [][]*paScope{{&c.Shared}}
+	}
+	return out
 }
 
 // readConfig goes to the element config: the answer of the API of a firewall has others around it.
@@ -141,7 +191,8 @@ type names struct {
 	serviceGroups       map[string][]string
 }
 
-func objects(scopes ...paScope) *names {
+// objects reads the objects of some scopes. What a narrow scope says wins over a wide one.
+func objects(scopes []*paScope) *names {
 	n := &names{addresses: map[string][]string{}, groups: map[string][]string{}, serviceGroups: map[string][]string{},
 		services: map[string][]string{"service-http": {"tcp/80", "tcp/8080"}, "service-https": {"tcp/443"}}} // the firewall has these two built in
 	for _, s := range scopes {
@@ -212,69 +263,40 @@ func resolve(list []string, single, groups map[string][]string, literal func(str
 			out = append(out, text)
 		}
 	}
+	if len(out) > maxMembers {
+		return nil, fmt.Sprintf("it names more than %d addresses or services", maxMembers)
+	}
 	return out, ""
-}
-
-// matched reads an address that a rule compares with. There 192.0.2.5/24 is all of 192.0.2.0/24.
-func matched(text string) (string, bool) {
-	if p, err := netip.ParsePrefix(strings.TrimSpace(text)); err == nil {
-		text = p.Masked().String()
-	}
-	return literalAddress(text)
-}
-
-func literalAddress(text string) (string, bool) {
-	text = strings.TrimSpace(text)
-	if text == anything {
-		return text, true
-	}
-	_, err := settings.ParseRange(text)
-	return text, err == nil
-}
-
-func literalService(text string) (string, bool) {
-	if text == anything {
-		return text, true
-	}
-	_, _, _, ok := parseService(text)
-	return text, ok
 }
 
 // rule turns a rule into what flo keeps of it.
 func (n *names) rule(firewall string, r paRule) NATRule {
 	out := NATRule{Firewall: firewall, Name: r.Name, From: r.From, To: r.To, Services: []string{}}
-	find := func(list []string, literal func(string) (string, bool)) []string {
-		found, why := resolve(list, n.addresses, n.groups, literal)
+	addresses := func(list ...string) []string {
+		found, why := resolve(list, n.addresses, n.groups, literalAddress)
 		if why != "" {
 			out.LeftOut = append(out.LeftOut, why)
 		}
 		return found
 	}
-	addresses := func(list ...string) []string { return find(list, literalAddress) }
+	if len(r.From) > maxMembers || len(r.To) > maxMembers {
+		out.From, out.To = []string{anything}, []string{anything}
+		out.LeftOut = append(out.LeftOut, fmt.Sprintf("it names more than %d zones", maxMembers))
+	}
 	if r.Kind != "" && r.Kind != "ipv4" {
 		out.LeftOut = append(out.LeftOut, "it translates between IPv4 and IPv6, or prefixes of IPv6")
+		if r.Kind == "nptv6" { // so that it stands above no rule for IPv4
+			out.Source, out.Destination = []string{"::/0"}, []string{"::/0"}
+		}
 		return out
 	}
-	out.Source, out.Destination = find(r.Source, matched), find(r.Destination, matched)
+	out.Source, out.Destination = addresses(r.Source...), addresses(r.Destination...)
 	services, why := resolve([]string{strings.TrimSpace(r.Service)}, n.services, n.serviceGroups, literalService)
 	if out.Services = services; why != "" {
 		out.LeftOut = append(out.LeftOut, why)
 	}
-	switch {
-	case r.Static != nil:
-		out.SourceNAT, out.SourceTo = "static", addresses(r.Static.Address)
-		if r.Static.Both == "yes" {
-			out.SourceNAT = "both-ways"
-		}
-	case r.Pool != nil || r.PoolNoPort != nil:
-		pool := r.Pool
-		if pool == nil {
-			pool = r.PoolNoPort
-		}
-		out.SourceNAT, out.SourceTo = "dynamic", addresses(pool.Addresses...)
-		if pool.Interface != "" {
-			out.SourceTo = interfaceAddress(&out, *pool, n)
-		}
+	if r.SourceNAT != nil {
+		out.source(r.SourceNAT, n, addresses)
 	}
 	switch {
 	case r.Fixed != nil:
@@ -285,6 +307,27 @@ func (n *names) rule(firewall string, r paRule) NATRule {
 		out.target(r.Spread, addresses)
 	}
 	return out
+}
+
+func (r *NATRule) source(s *paSource, n *names, addresses func(...string) []string) {
+	switch {
+	case s.Static != nil:
+		r.SourceNAT, r.SourceTo = "static", addresses(s.Static.Address)
+		if s.Static.Both == "yes" {
+			r.SourceNAT = "both-ways"
+		}
+	case s.Pool != nil || s.PoolNoPort != nil:
+		r.SourceNAT = "dynamic"
+		for pool := cmp.Or(s.Pool, s.PoolNoPort); pool != nil; pool = pool.Fallback {
+			if pool.Interface != "" {
+				r.SourceTo = append(r.SourceTo, interfaceAddress(r, pool, n)...)
+				continue
+			}
+			r.SourceTo = append(r.SourceTo, addresses(pool.Addresses...)...)
+		}
+	case len(s.Others) > 0:
+		r.LeftOut = append(r.LeftOut, fmt.Sprintf("it changes the source in a way that flo does not know, %.50q: add the addresses that it gives to your ranges with the scope firewall-nat", s.Others[0].XMLName.Local))
+	}
 }
 
 func (r *NATRule) target(t *paTarget, addresses func(...string) []string) {
@@ -300,8 +343,8 @@ func (r *NATRule) target(t *paTarget, addresses func(...string) []string) {
 
 // interfaceAddress gives the address of the firewall itself, which it lends to users. 192.0.2.1/24 is the address of the
 // interface, and not the network around it.
-func interfaceAddress(r *NATRule, pool paPool, n *names) []string {
-	text := pool.IP
+func interfaceAddress(r *NATRule, pool *paPool, n *names) []string {
+	text := cmp.Or(pool.IP, pool.Floating)
 	if own := n.addresses[text]; len(own) == 1 {
 		text = own[0]
 	}

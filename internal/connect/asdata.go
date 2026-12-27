@@ -2,7 +2,6 @@ package connect
 
 import (
 	"bufio"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
@@ -122,20 +121,4 @@ func readIPtoASN(in io.Reader, out *asRows) error {
 		}
 	}
 	return lines.Err()
-}
-
-// WriteAS writes the file that the collector reads beside the published settings (Settings.ASFile). It takes AS data in
-// either form, so flo-worker always writes it with this.
-func WriteAS(out io.Writer, rows []model.ASRange) error {
-	w := csv.NewWriter(out)
-	if err := w.Write(model.CSVColumns["as-data"][:2]); err != nil {
-		return err
-	}
-	for _, r := range rows {
-		if err := w.Write([]string{r.Prefix.String(), strconv.FormatUint(uint64(r.AS), 10)}); err != nil {
-			return err
-		}
-	}
-	w.Flush()
-	return w.Error()
 }

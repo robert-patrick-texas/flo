@@ -3,6 +3,8 @@ package connect
 import (
 	"errors"
 	"net/netip"
+
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 var (
@@ -31,10 +33,5 @@ func prefixOf(text string) (netip.Prefix, error) {
 	return p.Masked(), nil
 }
 
-// What package ranges takes as private beside RFC 1918: space that carriers share, and that of made-up networks.
-var carriers, madeUp = netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("198.18.0.0/15")
-
 // public says that an address can be one that the Internet sees.
-func public(a netip.Addr) bool {
-	return a.IsGlobalUnicast() && !a.IsPrivate() && !carriers.Contains(a) && !madeUp.Contains(a)
-}
+func public(a netip.Addr) bool { return a.IsGlobalUnicast() && !ranges.Private(a) }

@@ -1,5 +1,5 @@
 // Package connect reads the systems and files that tell flo about addresses: Infoblox, the address lists of cloud
-// providers, AS data, published servers, and the NAT rules of a Palo Alto firewall. It only reads. flo-worker
+// providers, AS data, and the NAT rules of a Palo Alto firewall. It only reads. flo-worker
 // compares what it gives with what is there, and publishes. README.md has the options of each kind.
 package connect
 
@@ -34,7 +34,7 @@ func (r reader) ReadSource(ctx context.Context) (*model.Import, error) {
 }
 
 // New gives what reads a source. web is the client for what leaves the server: it knows the proxy and the
-// certificate of the company. The kinds hirdir and vakr are in package imports.
+// certificate of the company. Infoblox is asked without the proxy. The kinds hirdir and vakr are in package imports.
 func New(s Source, web *http.Client) (model.Importer, error) {
 	var read reader
 	var err error
@@ -46,7 +46,8 @@ func New(s Source, web *http.Client) (model.Importer, error) {
 	case "as-data":
 		read, err = newFile(s, web, ReadAS)
 	case "palo-alto":
-		read, err = newFile(s, web, ReadFirewall)
+		// A run on a schedule can publish with nobody looking, and a wrong scope changes what counts as outside.
+		err = errors.New("a person approves what the rules of a firewall suggest, so flo does not read them on a schedule: import the file with flo import palo-alto FILE")
 	default:
 		err = fmt.Errorf("flo has no connector of the kind %q", s.Kind)
 	}

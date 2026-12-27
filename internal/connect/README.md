@@ -14,9 +14,11 @@ Palo Alto wait for the first use in a network.
 | `infoblox` | `https://infoblox.example.com`. https only, with a user and a password. Use an account that can only read | `view`: the network view, `default` if it is missing. `fields`: which extensible attribute holds what |
 | `provider` | Empty: the address where the provider publishes the list. Else a URL, or a file on this server | `list`: `microsoft-365`, `azure`, `aws`, `google`, `cloudflare` or `plain` |
 | `as-data` | A URL, or a file on this server | None |
-| `palo-alto` | A file on this server, or a URL: the output of `flo firewall extract` | None |
 
-A file may be packed with gzip. It has 512 MB at most, unpacked. A read ends after 10 minutes.
+A file may be packed with gzip. AS data has 512 MB at most, unpacked, and an address list 32 MB and 100,000 ranges. A read ends after
+10 minutes. Infoblox stands inside the enterprise, so flo asks it without the proxy of `network.https_proxy`.
+
+**A firewall is no source that runs on a schedule.** A person approves what its rules suggest, so `New` refuses the kind `palo-alto`.
 
 **Infoblox:** `{"view": "default", "fields": {"site": "Site", "organization": "Department", "tag:vlan": "VLAN"}}`. The fields are
 `site`, `scope`, `class`, `organization`, `function`, and `tag:` with a key for an address tag. Without `fields`, the attribute
@@ -24,6 +26,7 @@ A file may be packed with gzip. It has 512 MB at most, unpacked. A read ends aft
 
 - flo reads networks and containers, IPv4 and IPv6. It reads no DHCP leases and no comments.
 - One wrong scope or class, or two sites for one network, stops the import: the plan names the network. The last good data stay.
+- An attribute of `fields` that no network has stops it too. It has another name in Infoblox, or a typing mistake.
 - The classes `watched` and `threat` are refused. Many people can read Infoblox, and a read-only account of flo must not learn them.
 
 **Address lists**
@@ -57,29 +60,40 @@ the terms on 2026-12-26. Read them again before you choose.
 **Use iptoasn.com.** flo shows AS names on many pages and puts no credit on them, so a source that asks for one needs a change of flo
 first. The columns of flo are `prefix`, `as` and `name` ([csv.md](../../contract/csv.md)).
 
-## Published servers and the NAT of a Palo Alto firewall
+## The NAT rules of a Palo Alto firewall
 
-`ReadServers` reads the CSV `published-servers`. For a firewall, its people run this where the configuration is:
+The people of the firewall run this where the configuration is:
 
 ```
 flo firewall extract running-config.xml
 flo firewall extract running-config.xml -o json > firewall.json
 ```
 
-The first shows what would leave the configuration, and the second writes it. The file holds the NAT rules in use, with the
-addresses and services that they name. It holds no user, password, key, security rule, description or tag. **flo refuses a
-whole configuration.** The command reads XML only, not `set` commands.
+The first shows the rules as a table, with the first two of a long list. The second writes the file for flo, with every list in full. The
+file holds the NAT rules in use, with their names and zones and the addresses and services that they name. It holds no user, password,
+key, security rule, description or tag. **flo refuses a whole configuration.** The command reads XML only, not `set` commands.
 
 | NAT rule | What flo suggests |
 |---|---|
 | Destination changed to one address | A published server for each port, from the time of the extract on. Its public address has the scope `firewall-nat` |
 | Static source, in both directions | The same, for all TCP and UDP ports |
-| Dynamic source, or static in one direction | The scope `firewall-nat` |
-| Destination spread over several servers | The scope of the public address only. Nobody can tell which server a client got |
-| No translation | The scope `registered-no-nat`. Only for a rule that holds for every partner and service, between the inside and a zone that leads to the Internet, with no rule above it that translates |
+| Dynamic source with its fallback, or static in one direction | The scope `firewall-nat` |
+| Destination spread over several servers | The scope of the public address, with the name of the rule as its function. Nobody can tell which server a client got |
+| No translation | The scope `registered-no-nat`. Only for a rule that holds for every partner and service, between the inside and a zone that leads to the Internet, with no rule above it that translates a part of the range |
 
-These are suggestions: **a person approves them at the import.** Where two rules lead one public port to two servers, flo
-takes neither. `flo firewall extract` lists all that it leaves out, with the reason.
+These are suggestions: **a person approves them at the import.** `flo firewall extract` lists all that it leaves out, with the reason.
+
+**The first rule that matches decides,** as on the firewall. flo names a server only where that is true for every client:
+
+- A rule above takes its ports, also one that flo cannot use: a server by name, several servers, or no translation. A rule for all
+  ports below it names no server for that protocol, because flo keeps either one port or all ports of an address.
+- A rule for some clients only names no server. Add it by hand, if you want it.
+- A rule that only zones inside can match publishes nothing. A zone leads to the Internet where users get a public address
+  behind it, or where a rule has it as the source and the destination.
+- Two firewalls have no order. Where they lead one public port to two servers, flo takes neither.
+
+**Panorama:** a device group gets the shared rules and those of its parents, in the order of Panorama. flo finds the parents in the part
+`readonly` of the configuration. Without that part, it takes each group as one without a parent.
 
 ## For flo-worker
 
@@ -87,5 +101,5 @@ takes neither. `flo firewall extract` lists all that it leaves out, with the rea
   password.
 - A list that is nil was not read. Infoblox, an address list or AS data with nothing in it is an error, and never an empty list.
   Only the file of a firewall can give one: none of its rules publishes anything then.
-- `ReadServers` and `ReadFirewall` read a file that a person uploads. Ranges from a firewall always wait for a person.
-- `WriteAS` writes the file for the collector (`as_file`), whatever form the source had.
+- `ReadFirewall` reads the file that a person uploads, for a minute at most. It refuses a file without its time.
+- The CSV of published servers is read by package `imports`, as all files of `flo import`.

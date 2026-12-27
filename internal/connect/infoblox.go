@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -71,7 +72,7 @@ func newInfoblox(s Source, web *http.Client) (reader, error) {
 	if s.User == "" || s.Secret == "" {
 		return nil, errors.New("flo needs a user and a password for Infoblox: use an account that can only read")
 	}
-	x.web = careful(web, true)
+	x.web = careful(direct(web), true)
 	return x.read, nil
 }
 
@@ -90,10 +91,16 @@ func (x *infoblox) read(ctx context.Context) (*model.Import, error) {
 	}
 	web := *x.web
 	web.Jar = jar
+	defer web.CloseIdleConnections()
 	out := &model.Import{Ranges: []model.SourceRange{}}
-	seen := map[netip.Prefix]bool{}
+	seen, used := map[netip.Prefix]bool{}, map[string]bool{}
 	for _, kind := range []string{"network", "networkcontainer", "ipv6network", "ipv6networkcontainer"} {
 		err := x.pages(ctx, &web, kind, func(n infobloxNetwork) error {
+			for _, attribute := range x.Fields {
+				if _, ok := n.Attributes[attribute]; ok {
+					used[attribute] = true
+				}
+			}
 			r, mistakes := x.entry(n)
 			out.Mistakes = append(out.Mistakes, mistakes...)
 			// A network that is added while flo reads can move another one to the next page, which then has it again.
@@ -110,11 +117,23 @@ func (x *infoblox) read(ctx context.Context) (*model.Import, error) {
 			return nil, err
 		}
 	}
-	out.Mistakes = out.Mistakes[:min(len(out.Mistakes), maxMistakes)]
 	if len(out.Ranges)+len(out.Mistakes) == 0 { // an empty answer would take every range of this source away
 		return nil, fmt.Errorf("the account sees no network in the view %s of Infoblox: look at the option view, and at the rights of the account", x.View)
 	}
+	out.Mistakes = append(x.unused(used), out.Mistakes...)
+	out.Mistakes = out.Mistakes[:min(len(out.Mistakes), maxMistakes)]
 	return out, nil
+}
+
+// unused names the attributes that no network has. A new name in Infoblox, or a typing mistake, would else take each site away without
+// a word.
+func (x *infoblox) unused(used map[string]bool) (mistakes []apitypes.FieldProblem) {
+	for _, field := range slices.Sorted(maps.Keys(x.Fields)) {
+		if attribute := x.Fields[field]; !used[attribute] {
+			mistakes = append(mistakes, apitypes.FieldProblem{Field: field, Message: fmt.Sprintf("comes from the attribute %s, and no network in Infoblox has it: correct the option fields, or take %s out of it", attribute, field)})
+		}
+	}
+	return mistakes
 }
 
 // pages asks for all objects of one kind, 1,000 at a time: Infoblox refuses a longer answer.
@@ -129,7 +148,7 @@ func (x *infoblox) pages(ctx context.Context, web *http.Client, kind string, eac
 			Result []infobloxNetwork `json:"result"`
 			Next   string            `json:"next_page_id"`
 		}
-		err = json.UnmarshalRead(&limited{body, maxPage, maxPage}, &got)
+		err = json.UnmarshalRead(&limited{body, maxPage, tooLarge(maxPage)}, &got)
 		body.Close()
 		if err != nil {
 			return fmt.Errorf("the answer of Infoblox cannot be read: %w", err)
@@ -219,7 +238,7 @@ func put(r *model.SourceRange, field, value string) error {
 	if isTag {
 		most = 200
 	}
-	if len(value) > most || !settings.OneLine(value) {
+	if utf8.RuneCountInString(value) > most || !settings.OneLine(value) {
 		return fmt.Errorf("is not a plain text of %d characters at most", most)
 	}
 	if value == "none" {

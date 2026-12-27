@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -152,6 +154,44 @@ func TestProviderRefuses(t *testing.T) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
 	}
+}
+
+// A list can come from an address that others control.
+func TestAProviderListHasALimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "list")
+	line, item := "192.0.2.1\n", `"192.0.2.1",`
+	for name, c := range map[string]struct{ list, text, want string }{
+		"as many as flo takes":      {"plain", strings.Repeat(line, maxListed), ""},
+		"one more":                  {"plain", strings.Repeat(line, maxListed+1), "more than 100000 ranges"},
+		"one more as JSON":          {"cloudflare", `{"result": {"ipv4_cidrs": [` + strings.Repeat(item, maxListed) + `"192.0.2.1"]}}`, "more than 100000 ranges"},
+		"a large file":              {"plain", strings.Repeat("#"+strings.Repeat(" ", 1022)+"\n", maxList>>10+1), "larger than 32 MB"},
+		"a large file for the JSON": {"aws", `{"syncToken": "` + strings.Repeat("0", maxList), "cut short"},
+	} {
+		if err := os.WriteFile(path, packed(t, []byte(c.text)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := readProvider(t, nil, Source{Name: "x", Address: path, Options: option(c.list)})
+		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+type never struct{}
+
+func (never) RoundTrip(r *http.Request) (*http.Response, error) {
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
+
+func TestAReadHasATimeLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		begin := time.Now()
+		_, err := readProvider(t, &http.Client{Transport: never{}}, Source{Name: "x", Options: option("aws")})
+		if took := time.Since(begin); err == nil || took != 10*time.Minute {
+			t.Errorf("it ended after %s with %v", took, err)
+		}
+	})
 }
 
 // Whatever two lists share, an address has one provider, and each range of the wide list stays with one of them.

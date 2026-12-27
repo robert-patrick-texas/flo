@@ -1,8 +1,8 @@
 package connect
 
 import (
-	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +11,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
@@ -31,7 +30,13 @@ func connected(t *testing.T) map[string]*model.Import {
 	if err != nil {
 		t.Fatal(err)
 	}
-	firewall, _ := x.Suggest()
+	// One port and all ports of one public address, which two servers may not have at the same time.
+	x.Rules = append(x.Rules, NATRule{Firewall: "vsys1", Name: "web", From: x.Rules[0].From, To: x.Rules[0].To, Destination: []string{"198.51.100.99"}, Services: []string{"tcp/443"}, DestinationNAT: "fixed", DestinationTo: []string{"192.0.2.1"}},
+		NATRule{Firewall: "vsys1", Name: "all", From: x.Rules[0].From, To: x.Rules[0].To, Destination: []string{"198.51.100.99"}, Services: []string{"any"}, DestinationNAT: "fixed", DestinationTo: []string{"192.0.2.2"}})
+	firewall, _, err := x.Suggest(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	out := map[string]*model.Import{"palo-alto": firewall}
 	folder := t.TempDir()
 	for name, text := range map[string]string{"provider": microsoft365File, "as-data": asTSV} {
@@ -48,7 +53,7 @@ func connected(t *testing.T) map[string]*model.Import {
 }
 
 // store writes what a source gives, in one change of the settings.
-func store(ctx context.Context, tx *settings.Tx, source int64, got *model.Import) error {
+func store(ctx context.Context, db *settings.Store, tx *settings.Tx, source int64, got *model.Import) error {
 	var rows []settings.Entry
 	for _, r := range got.Ranges {
 		rows = append(rows, settings.Entry{SourceRange: r})
@@ -65,6 +70,12 @@ func store(ctx context.Context, tx *settings.Tx, source int64, got *model.Import
 			return err
 		}
 	}
+	for _, x := range got.Servers {
+		in := apitypes.PublishedServerInput{Name: x.Name, Protocol: int64(x.Protocol), PublicAddress: x.PublicAddress.String(), PublicPort: int64(x.PublicPort), ServerAddress: x.ServerAddress.String(), ServerPort: int64(x.ServerPort), From: x.From}
+		if _, _, err := db.Servers.CreateIn(ctx, tx, in); err != nil {
+			return fmt.Errorf("%s, port %d: %w", x.Name, x.PublicPort, err)
+		}
+	}
 	return nil
 }
 
@@ -75,40 +86,26 @@ func TestStored(t *testing.T) {
 	db := settings.New(testdb.Postgres(t), settings.Options{Directory: folder, Keep: func() time.Duration { return 24 * time.Hour }})
 	root := audit.Actor{Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}}
 	all := connected(t)
-	var as bytes.Buffer
-	if err := WriteAS(&as, all["as-data"].AS); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(folder, "as-data.csv"), as.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	for kind, got := range all {
 		s, _, err := db.Sources.Create(t.Context(), root, apitypes.SourceInput{Kind: apitypes.SourceInputKind(kind), Name: kind, EveryMinutes: 60, Enabled: true}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Change(t.Context(), root, false, func(ctx context.Context, tx *settings.Tx) error { return store(ctx, tx, s.Id, got) }); err != nil {
+		if _, err := db.Change(t.Context(), root, false, func(ctx context.Context, tx *settings.Tx) error { return store(ctx, db, tx, s.Id, got) }); err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
 	}
-	if _, err := db.Change(t.Context(), root, false, func(ctx context.Context, tx *settings.Tx) error { return tx.SetASFile(ctx, "as-data.csv") }); err != nil {
-		t.Fatal(err)
-	}
-
 	s := db.Current()
 	facts := map[string]string{}
 	for _, r := range s.Ranges {
 		facts[r.Prefix.String()] = r.Scope.String() + " " + r.Class.String() + " " + r.Function
 	}
-	for prefix, want := range map[string]string{"203.0.113.0/26": "registered-no-nat internal ", "198.51.100.0/27": "firewall-nat internal outbound user pool", "198.51.100.80/32": "firewall-nat internal published servers"} {
+	for prefix, want := range map[string]string{"203.0.113.0/26": "registered-no-nat internal ", "198.51.100.0/27": "firewall-nat internal outbound user pool", "198.51.100.80/32": "firewall-nat internal published servers", "198.51.100.90/32": "firewall-nat internal Web farm"} {
 		if facts[prefix] != want {
 			t.Errorf("%s is %q, want %q", prefix, facts[prefix], want)
 		}
 	}
 	if len(s.Providers) != 2 || s.Providers[0].Slug != "microsoft-teams" {
 		t.Errorf("the lists are %+v", s.Providers)
-	}
-	if _, err := ranges.ReadAS(filepath.Join(folder, s.ASFile)); err != nil {
-		t.Errorf("the collector cannot read the AS data: %v", err)
 	}
 }
