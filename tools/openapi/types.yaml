@@ -1,4 +1,4 @@
-# How oapi-codegen makes internal/apitypes/types.gen.go. Only types: the api lane writes the routes.
+# How oapi-codegen makes internal/apitypes/types.gen.go. Only types: internal/api has the routes.
 package: apitypes
 generate:
   models: true

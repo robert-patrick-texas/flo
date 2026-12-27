@@ -313,7 +313,7 @@ flo asks each router whose interfaces come from SNMP once a day, spread over 30 
 
 A location is inside a site, and a site is inside a region. Reports, maps and dashboards use the region and the site. The location only says where a router is.
 
-The list is kept in flo, or synced from hirdir, or from vakr when there is no hirdir. vakr supplies regions and sites but no locations. A sync shows its changes before it applies them. What the source supplies is edited there, not in flo. A sync never removes a site that still has routers; it lists the site for review.
+The list is kept in flo, or synced from hirdir. vakr supplies interfaces only (D-13). A sync shows its changes before it applies them. What the source supplies is edited there, not in flo. A sync never removes a site that still has routers; it lists the site for review.
 
 ## Users and roles
 
@@ -341,12 +341,11 @@ Every filter, traffic group, time range, direction and chart choice fits in one 
 
 ### Source data, export and images
 
-Right-clicking a graph, or choosing its ⋯ button, opens one menu.
+The ⋯ button of a graph opens one menu. A right click opens that of the browser: see [Later](screens.md#later).
 
 | Action | Result |
 | --- | --- |
 | View source data | A table of the numbers behind the graph, with a second tab for the flow records each router sent |
-| View flows for one item | The same table, limited to the bar, band or cell that was right-clicked |
 | Export CSV or JSON | All matching rows, not only those on screen. JSON also carries the selection, time range and units |
 | Copy image | A picture ready to paste into email or a document |
 | Save image | The same picture as a PNG file |

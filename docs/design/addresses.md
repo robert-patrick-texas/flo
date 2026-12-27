@@ -11,7 +11,7 @@ Each kind of information has its own ranked list. CSV is fixed at the top and pu
 | Information | Default order, highest first |
 | --- | --- |
 | Addresses, tags and classes | CSV, Infoblox, hirdir, NetBox, Nautobot, then ARIN and RIPE |
-| Routers and sites | CSV, hirdir, vakr, NetBox, Nautobot |
+| Routers and sites | CSV, hirdir, NetBox, Nautobot |
 | Interface names, indexes and speeds | CSV, vakr or flo’s own SNMP polling (chosen for each router), NetBox, Nautobot |
 | NAT and published servers | CSV, Palo Alto configuration, Infoblox |
 
