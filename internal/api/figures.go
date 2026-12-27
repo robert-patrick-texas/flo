@@ -27,6 +27,9 @@ type figures struct {
 	pairs   *pairs
 	groups  map[uint32]*float64
 
+	quiet sync.Mutex
+	said  time.Time // when failed wrote to the journal
+
 	tagged  kept[map[uint32]int64]   // see taggedFlows
 	counted kept[map[uint32]float64] // see countedShares
 }
@@ -46,9 +49,14 @@ type pairs struct {
 	total    float64
 }
 
-// failed notes why a list has no figures, once in a while: it is no fault of the list.
+// failed notes why a list has no figures, once a minute: while the flow database is away, every list has the same reason.
 func (f *figures) failed(err error) {
-	f.s.Log.Warn("a list shows no amounts of the past day", "error", err)
+	f.quiet.Lock()
+	defer f.quiet.Unlock()
+	if now := f.s.Now(); now.Sub(f.said) >= time.Minute {
+		f.said = now
+		f.s.Log.Warn("a list shows no amounts of the past day", "error", err)
+	}
 }
 
 // day reads the pairs, or gives those of a moment ago. nil: not known.
@@ -300,14 +308,6 @@ func (s *Server) readTagged(ctx context.Context) (map[uint32]int64, error) {
 		out[r.Tag] = r.N
 	}
 	return out, nil
-}
-
-func idsOf[T any](list []T, id func(*T) int64) []string {
-	out := make([]string, len(list))
-	for i := range list {
-		out[i] = strconv.FormatInt(id(&list[i]), 10)
-	}
-	return out
 }
 
 // plainAddress writes an address of the flow database as people do: IPv4 without ::ffff:.

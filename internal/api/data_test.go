@@ -25,7 +25,7 @@ type world struct {
 	*bench
 	site, router map[string]int64
 	ports        map[string]int64 // "S01 hosts" to the ID of the interface
-	label, group int64
+	label        int64
 	end          time.Time // of the traffic
 }
 
