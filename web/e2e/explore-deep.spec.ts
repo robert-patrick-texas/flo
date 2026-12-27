@@ -69,11 +69,35 @@ test('a line stands against the rate of its circuit, each way by itself', async 
 	await expect(full).toContainText(
 		/620 Mbps of 1.00 Gbps.*95th percentile of means over 15 minutes/
 	);
-	await expect(full).toContainText(/80% or more for .*42 minutes outbound/);
+	await expect(full).toContainText(/Over 80%: .*42 minutes out/);
 	await rate.getByRole('slider').focus();
 	await page.keyboard.press('Home');
 	await expect(rate.getByRole('slider')).toHaveAttribute('aria-valuetext', /in \d+%, .* Mbps; out/);
 	await accessible(page);
+});
+
+/** A port without a circuit, and its own page. */
+const port = (page: Page) =>
+	page.route('**/api/v1/interfaces/501/page', async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as Schema['InterfacePage'];
+		delete json.circuit;
+		await route.fulfill({ response, json });
+	});
+
+test('a port without a circuit has the 95th percentile of its own page', async ({ page }) => {
+	await page.route('**/api/v1/interfaces/501', async (route) => {
+		const response = await route.fetch();
+		const json = { ...(await response.json()), circuit: undefined };
+		await route.fulfill({ response, json });
+	});
+	await port(page);
+	await open(page, '/explore/line?is=interface:501');
+	const full = panel(page, 'How full it was');
+	await expect(full).toContainText('620 Mbps of ');
+	await expect(full).toContainText('95th percentile of means over 15 minutes');
+	await open(page, '/interfaces/501');
+	await expect(panel(page, 'Five figures')).toContainText('620 Mbps');
 });
 
 test('a line whose speed nobody knows has amounts, and no share of nothing', async ({ page }) => {
@@ -82,6 +106,7 @@ test('a line whose speed nobody knows has amounts, and no share of nothing', asy
 		const json = { ...(await response.json()), speed: null, circuit: undefined };
 		await route.fulfill({ response, json });
 	});
+	await port(page);
 	await open(page, '/explore/line?is=interface:501');
 	await expect(panel(page, 'How full it was')).toContainText('Mbps');
 	await expect(panel(page, 'How full it was')).not.toContainText('%.');
