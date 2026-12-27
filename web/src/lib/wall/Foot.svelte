@@ -2,7 +2,7 @@
 	/** The last line of a wall: whether the numbers can be trusted, and which page this is. */
 	import { chart, useAnswer, useStatus } from '../ask/ask.ts';
 	import { covered } from '../format.ts';
-	import { troubleOf } from '../frame/states.ts';
+	import { slight, troubleOf } from '../frame/states.ts';
 	import { clock, length, points } from '../time.ts';
 	import { SECONDS, type Turns } from './turns.svelte.ts';
 
@@ -21,7 +21,13 @@
 	const status = useStatus();
 	const info = $derived(all.data?.info);
 	const mark = $derived(
-		info?.coverage.status === 'complete' ? 'ok' : info?.coverage.status === 'none' ? 'none' : 'some'
+		info?.coverage.status === 'complete'
+			? 'ok'
+			: info?.coverage.status === 'none'
+				? 'none'
+				: slight(info)
+					? 'little'
+					: 'some'
 	);
 	/** The clock of this screen only measures how long ago the answer came. */
 	const age = $derived(
@@ -97,6 +103,9 @@
 	}
 	.ok {
 		background: var(--ink-good);
+	}
+	.little {
+		background: var(--ink-muted);
 	}
 	.some {
 		background: var(--ink-warning);

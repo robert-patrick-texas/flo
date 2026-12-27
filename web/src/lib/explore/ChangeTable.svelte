@@ -12,10 +12,12 @@
 		name: string;
 		/** Why the changes are not sure. */
 		doubt?: string | undefined;
+		/** So little is missing that the words need no amber. */
+		slight?: boolean;
 		picked?: readonly string[];
 		onpick: (id: string, name: string) => void;
 	}
-	let { rows, measure, name, doubt, picked = [], onpick }: Props = $props();
+	let { rows, measure, name, doubt, slight = false, picked = [], onpick }: Props = $props();
 	const cols = $derived<Col<Ranked>[]>([
 		{ id: 'name', name, cell: who, sort: (r) => r.name },
 		{
@@ -60,7 +62,7 @@
 	{#if r.detail}<small>{r.detail}</small>{/if}
 {/snippet}
 
-<p class={{ unsure: doubt }}>
+<p class={{ unsure: doubt && !slight }}>
 	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else}Both periods are complete.{/if}
 </p>
 <DataTable

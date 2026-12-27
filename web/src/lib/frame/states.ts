@@ -97,6 +97,16 @@ export function unsure(
 	return parts.length > 0 ? parts.join(', and ') + '.' : undefined;
 }
 
+/** From this share on, what is missing changes little. A network with many routers is seldom complete, and amber all day says nothing. */
+const SLIGHT = 0.99;
+/** Whether so little is missing that the words say it in quiet ink. A share of 1 with a gap: nobody knows how much is missing. */
+export const slight = (...all: readonly (Schema['Info'] | undefined)[]): boolean =>
+	all.every((info) => {
+		const c = info?.coverage;
+		if (c?.status !== 'incomplete') return c?.status === 'complete';
+		return c.share != null && c.share >= SLIGHT && c.share < 1 && c.lost <= 1 - SLIGHT;
+	});
+
 /** The selection of a chart in words: "Site S14 Montana; Application Backup". */
 export const selected = (terms: readonly Term[] | undefined): string =>
 	(terms ?? [])
