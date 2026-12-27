@@ -46,10 +46,10 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	}
 	hour, five := a.Moment(to.Add(-time.Hour)), a.Moment(to.Add(-5*time.Minute))
 	const lost = "lost_records + no_template + broken"
-	rows, err := rowsOf[measured](ctx, s, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, argMax(reporting, time) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
+	rows, err := rowsOf[measured](ctx, s, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
 		coalesce(sumIf(records, time >= `+five+`), 0) / 300 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
 		coalesce(sumIf(lost, time >= `+hour+`) / nullIf(sumIf(records + lost, time >= `+hour+`), 0), 0) AS Lost, coalesce(sum(lost) / nullIf(sum(records + lost), 0), 0) AS LostAll,
-		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, max(extra) > 0 AS Extra, max(unmetered) AS Unmetered, sum(bad_time) AS BadTime,
+		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime,
 		toUnixTimestamp(minIf(time, lost > 0)) AS LostFrom, toUnixTimestamp(minIf(time, sampling > 1)) AS SampledFrom, toUnixTimestamp(minIf(time, extra > 0)) AS ExtraFrom, toUnixTimestamp(minIf(time, unmetered)) AS UnmeteredFrom,
 		toUnixTimestamp(minIf(time, abs(clock) > `+a.Number(clockOff.Milliseconds())+`)) AS ClockFrom, toUnixTimestamp(minIf(time, bad_time > 0)) AS BadFrom
 		FROM (SELECT router, time, max(reporting) AS reporting, sum(packets) AS packets, sum(records) AS records, sum(`+lost+`) AS lost, sum(peak_10s) AS peak, argMax(clock_ms, abs(clock_ms)) AS clock,

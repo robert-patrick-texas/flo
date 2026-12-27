@@ -99,7 +99,7 @@ func (w *world) carry(flows ...flow) {
 	now := w.store.Current()
 	e, err := enrich.New(now, w.s.Log)
 	must(w.t, err)
-	start, batch := w.end.Add(-time.Hour), &spool.Batch{Number: 1, Collector: 1, Health: []model.Health{{}}}
+	start, batch := w.end.Add(-time.Hour), &spool.Batch{Number: 1, Collector: 1}
 	for _, x := range flows {
 		code, side := x.at[:3], x.at[4:]
 		r := model.Record{Router: uint32(w.router[code]), InIf: 1, OutIf: 2, Start: start.UnixMilli(), End: start.Add(59 * time.Second).UnixMilli(), Exported: start.Add(time.Minute).UnixMilli(), Received: start.Add(time.Minute).UnixMilli(),
@@ -111,14 +111,9 @@ func (w *world) carry(flows ...flow) {
 		e.Enrich(&r, &f)
 		batch.Flows = append(batch.Flows, f)
 	}
-	h := &batch.Health[0]
 	for i := range 6 * 60 {
 		at := w.end.Add(-time.Duration(i+1) * time.Minute).Unix()
-		if i == 0 {
-			h.Collector = model.CollectorMinute{Time: at, Name: "flo01", Version: "0.0.0", Settings: now.Version, Records: 600, Peak10s: 200, SpoolLimit: 1 << 30, DiskUsed: 1 << 30, DiskAll: 1 << 40, BufferAsked: 1, BufferGot: 1}
-		} else {
-			batch.Health = append(batch.Health, model.Health{Collector: model.CollectorMinute{Time: at, Name: "flo01", Version: "0.0.0", Settings: now.Version, Records: 600, Peak10s: 200, SpoolLimit: 1 << 30, DiskUsed: 1 << 30, DiskAll: 1 << 40, BufferAsked: 1, BufferGot: 1}})
-		}
+		h := model.Health{Collector: model.CollectorMinute{Time: at, Name: "flo01", Version: "0.0.0", Settings: now.Version, Records: 600, Peak10s: 200, SpoolLimit: 1 << 30, DiskUsed: 1 << 30, DiskAll: 1 << 40, BufferAsked: 1, BufferGot: 1}}
 		for code, id := range w.router {
 			m := model.RouterMinute{Time: at, Router: uint32(id), Site: uint32(w.site[code]), Reporting: true, Packets: 10, Records: 200, Peak10s: 50, Sampling: 1}
 			if code == "S02" && i < 30 { // S02 lost one record in five in the last half hour
@@ -130,7 +125,9 @@ func (w *world) carry(flows ...flow) {
 				h.Coverage = append(h.Coverage, model.CoverageMinute{Time: at, Site: uint32(w.site[code]), Direction: d, Expected: 1, Reporting: 1, Share: share})
 			}
 		}
+		batch.Health = append(batch.Health, h)
 	}
+	h := &batch.Health[0]
 	h.Senders = []model.Sender{{Time: w.end.Add(-time.Minute).Unix(), Address: ip("192.0.2.77"), Format: "ipfix", Packets: 600}}
 	h.States = []model.RouterState{{Router: uint32(w.router["S01"]), Format: "netflow-v9", First: start, Last: w.end, Sampling: 1, ActiveMs: 60000, Missing: []string{"dscp"},
 		Templates: []model.TemplateSeen{{ID: 256, Since: start, Fields: []model.FieldSeen{{Number: 8, Name: "sourceIPv4Address", Length: 4}}}}, Unknown: []model.FieldSeen{{Vendor: 9, Number: 999, Length: 2}}}}
@@ -148,6 +145,10 @@ func (w *world) put(batch *spool.Batch) {
 		}})
 	defer st.Close()
 	must(w.t, st.Prepare(batch)(w.t.Context(), false))
+	eventually(w.t, "the question layer sees the flows", func() bool {
+		at, err := w.s.Questions.Newest(w.t.Context())
+		return err == nil && !at.IsZero()
+	})
 }
 
 func text(id int64) string { return strconv.FormatInt(id, 10) }

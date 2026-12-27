@@ -103,7 +103,8 @@ func (s *Server) networkActions(h handlers) {
 	h["getRouterReport"], h["listRouterEvents"] = s.routerReport, s.routerEvents
 }
 
-// fillRouters adds the health of the past day. While the flow database is away, the state is not known: never, and a fault says why.
+// fillRouters adds the health of the past day. While the flow database is away the state is never,
+// and a fault says that it is not known.
 func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	if len(items) == 0 {
 		return nil
@@ -119,7 +120,7 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	why := "It has sent nothing in the past day."
 	if err != nil {
 		s.figures.failed(err)
-		health, why = nil, "What it sends is not known now: the flow database does not answer."
+		health, why = nil, "What it sends is not known now."
 	}
 	for _, r := range items {
 		if h := health[uint32(r.Id)]; h != nil {

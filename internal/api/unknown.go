@@ -49,7 +49,7 @@ func (s *Server) unknownTraffic(c *call) (any, error) {
 		Site          uint32
 		Bytes         float64
 		Hosts, Total  int64
-	}](c.ctx(), s, c.who.Viewer, "SELECT "+kind+" AS Kind, ip_version = 4 AS Four, toString(tupleElement(IPv6CIDRToRange(src_addr, if(ip_version = 4, 120, 64)), 1)) AS Network, "+at+` AS Site, sum(bytes) AS Bytes, uniqExact(src_addr) AS Hosts, count() OVER () AS Total
+	}](c.ctx(), s, c.who.Viewer, "SELECT "+kind+" AS Kind, toBool(ip_version = 4) AS Four, toString(tupleElement(IPv6CIDRToRange(src_addr, if(ip_version = 4, 120, 64)), 1)) AS Network, "+at+` AS Site, sum(bytes) AS Bytes, uniqExact(src_addr) AS Hosts, count() OVER () AS Total
 		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" GROUP BY Kind, Four, Network, Site HAVING Kind != '' ORDER BY Bytes DESC, Network, Kind, Site LIMIT "+n(maxUnknown), a)
 	if err != nil {
 		return nil, err

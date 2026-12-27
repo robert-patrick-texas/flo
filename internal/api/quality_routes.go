@@ -213,7 +213,7 @@ func (s *Server) lossGrid(c *call) (any, error) {
 		Cell      int
 		Lost, All float64
 		Heard     bool
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, "+g.cell(a)+" AS Cell, sum(lost_records + no_template + broken) AS Lost, sum(records + lost_records + no_template + broken) AS All, max(reporting) AS Heard FROM router_1m FINAL WHERE "+g.when(a)+" GROUP BY Router, Cell", a)
+	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, "+g.cell(a)+" AS Cell, sum(lost_records + no_template + broken) AS Lost, sum(records + lost_records + no_template + broken) AS All, toBool(max(reporting)) AS Heard FROM router_1m FINAL WHERE "+g.when(a)+" GROUP BY Router, Cell", a)
 	if err != nil {
 		return nil, err
 	}

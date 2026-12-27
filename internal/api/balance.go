@@ -69,7 +69,7 @@ func (s *Server) balance(c *call) (any, error) {
 		Hop           string
 		NAT           bool
 		Entered, Left float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, out_if AS Out, intDiv(toUnixTimestamp(time), 3600) * 3600 AS Hour, "+hop+", dst_scope = "+a.Number(int64(model.ScopeFirewallNAT))+` AS NAT, sumIf(bytes, mark = 1) AS Entered, sum(bytes) AS Left
+	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, out_if AS Out, intDiv(toUnixTimestamp(time), 3600) * 3600 AS Hour, "+hop+", toBool(dst_scope = "+a.Number(int64(model.ScopeFirewallNAT))+`) AS NAT, sumIf(bytes, mark = 1) AS Entered, sum(bytes) AS Left
 		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark IN (1, 2) GROUP BY Router, Out, Hour, Hop, NAT", a)
 	if err != nil {
 		return nil, err
