@@ -1,0 +1,164 @@
+// Package demo makes a whole network that nobody has: 40 field sites, 4 data centers and 2 clouds, with ten days of traffic that
+// goes on from then on. People try every page with it before a router sends, and it tells them how flo looks at work.
+//
+// It has two databases of its own, one for settings and one for flows, both with the name flo_demo. The real ones are never
+// touched, and real flows are stored all the time. While an admin shows the demo, flo-api answers from the two (package api,
+// welcome_demo.go), every page says so, and flo-worker adds the traffic of each minute (Keep).
+//
+// The traffic comes from package flogen, hour by hour (story.go), and goes into the flow database as the flows of flod do
+// (package chstore). So every total on a page is the total of what flogen sent.
+package demo
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/settings"
+)
+
+// Database is the name of the settings database of the demo. That of the flow database is the option clickhouse.demo_database.
+const Database = "flo_demo"
+
+// Place says where the demo lives.
+type Place struct {
+	Postgres string       // connection to its settings database
+	Flows    chdb.Options // of the user who writes. The user who reads has another one
+	Folder   string       // where its settings are published. No collector reads them
+	Zone     *time.Location
+}
+
+// PlaceOf reads the options. read takes the user of the flow database who may only read.
+func PlaceOf(c *config.Config, read bool) (Place, error) {
+	o, err := chdb.OptionsFrom(c, read)
+	if err != nil {
+		return Place{}, err
+	}
+	if o.Database == c.Text("clickhouse.demo_database") {
+		return Place{}, fmt.Errorf("clickhouse.database and clickhouse.demo_database are both %s: give the demo a database of its own", o.Database)
+	}
+	o.Database = c.Text("clickhouse.demo_database")
+	return Place{Postgres: within(c.Text("postgres.connection"), Database), Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone()}, nil
+}
+
+// within names another database in a connection string of either form.
+func within(connection, name string) string {
+	if u, err := url.Parse(connection); err == nil && strings.HasPrefix(u.Scheme, "postgres") {
+		u.Path = "/" + name
+		return u.String()
+	}
+	return connection + " dbname=" + name // the last one counts
+}
+
+// State is what the demo knows of itself. It stands in the table setting of its own database.
+type State struct {
+	Version string    `json:"version"` // of flo, when it was filled. Another version has other tables: fill it again
+	Zone    string    `json:"zone"`    // people work by its clock
+	Rate    int       `json:"rate"`    // records a second in the busiest time
+	Begin   time.Time `json:"begin"`
+	UpTo    time.Time `json:"up_to"` // the flows that arrived before it are stored
+	Batch   uint64    `json:"batch"` // the number of the last batch
+	Next    time.Time `json:"next"`  // a batch up to here may be stored in part. Zero: none
+	Full    bool      `json:"full"`  // the first days are there
+
+	Routers map[uint32]uint32 `json:"routers"` // from the number of package flogen to the one here. People may rename a router
+	Names   map[uint32]string `json:"names"`   // of package flogen, by the number here
+}
+
+const stateName = "demo-state"
+
+// Missing is the answer of the API when nobody has filled the demo, or another version of flo did.
+func Missing(why string) error {
+	return apitypes.NotPossible(why, "On the server, run: sudo flo demo")
+}
+
+// World is the open demo.
+type World struct {
+	State State
+	DB    *pgxpool.Pool
+	Store *settings.Store
+	Flows *chpool.Pool
+}
+
+// Open connects to a demo that is filled. Else the error is a Problem that says what to do.
+func Open(ctx context.Context, p Place) (*World, error) {
+	db, err := settings.Open(ctx, p.Postgres, "flo demo")
+	if noDatabase(err) {
+		return nil, Missing("There is no demo network yet.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	w := &World{DB: db, Store: settings.New(db, settings.Options{Directory: p.Folder})}
+	if err := w.open(ctx, p); err != nil {
+		w.Close()
+		return nil, err
+	}
+	return w, nil
+}
+
+func (w *World) open(ctx context.Context, p Place) (err error) {
+	if w.State, err = readState(ctx, w.DB); err != nil {
+		return err
+	}
+	switch {
+	case !w.State.Full:
+		return Missing("The demo network is not filled.")
+	case w.State.Version != flo.Version():
+		return Missing("Another version of flo filled the demo network (" + w.State.Version + ").")
+	}
+	if err := w.Store.Refresh(ctx); err != nil {
+		return err
+	}
+	w.Flows, err = chdb.Open(ctx, p.Flows)
+	return err
+}
+
+// Close ends the connections.
+func (w *World) Close() {
+	w.DB.Close()
+	if w.Flows != nil {
+		w.Flows.Close()
+	}
+}
+
+func noDatabase(err error) bool {
+	p, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && p.Code == "3D000" // invalid_catalog_name
+}
+
+func readState(ctx context.Context, db *pgxpool.Pool) (s State, err error) {
+	var raw []byte
+	err = db.QueryRow(ctx, "SELECT value FROM setting WHERE name = $1", stateName).Scan(&raw)
+	p, _ := errors.AsType[*pgconn.PgError](err)
+	if errors.Is(err, pgx.ErrNoRows) || p != nil && p.Code == "42P01" { // undefined_table
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	return s, json.Unmarshal(raw, &s)
+}
+
+func (s *State) write(ctx context.Context, db *pgxpool.Pool) error {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, "INSERT INTO setting (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", stateName, raw)
+	return err
+}

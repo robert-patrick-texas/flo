@@ -1,0 +1,267 @@
+package demo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/contract"
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/chstore"
+	"github.com/robert-patrick-texas/flo/internal/enrich"
+	"github.com/robert-patrick-texas/flo/internal/migrate"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
+	"github.com/robert-patrick-texas/flo/internal/spool"
+)
+
+// Days is how much the demo begins with.
+const Days = 10
+
+// How is the size of a demo. Only a test gives another one than Usual.
+type How struct {
+	Days   int
+	Rate   int // records a second in the busiest time
+	Now    func() time.Time
+	Report func(string) // takes a line for the person who waits
+}
+
+// Usual is the demo that people see.
+func Usual(report func(string)) How {
+	return How{Days: Days, Rate: busiest, Now: time.Now, Report: report}
+}
+
+// Fill makes the demo in an empty settings database. What an earlier demo left in the flow database goes.
+func Fill(ctx context.Context, p Place, h How) error {
+	if err := os.MkdirAll(p.Folder, 0o770); err != nil {
+		return fmt.Errorf("the folder of the demo cannot be made: %w", err)
+	}
+	db, err := settings.Open(ctx, p.Postgres, "flo demo")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.AcquireFunc(ctx, func(conn *pgxpool.Conn) error {
+		_, err := migrate.Postgres(ctx, conn.Conn(), contract.Postgres)
+		return err
+	}); err != nil {
+		return err
+	}
+	if s, err := readState(ctx, db); err != nil || !s.Begin.IsZero() {
+		return errors.Join(err, errors.New("the settings database of the demo is not empty: run sudo flo demo, which makes it new"))
+	}
+	if err := empty(ctx, p.Flows); err != nil {
+		return err
+	}
+	store := settings.New(db, settings.Options{Directory: p.Folder})
+	now := h.Now().UTC()
+	begin := now.Truncate(time.Hour).AddDate(0, 0, -h.Days)
+	s := &story{begin: begin, zone: p.Zone, rate: h.Rate, plan: network}
+	h.Report("makes the made-up network: sites, routers, address ranges and definitions")
+	planned, err := define(ctx, db, store, p.Folder, s)
+	if err != nil {
+		return err
+	}
+	state := &State{Version: flo.Version(), Zone: p.Zone.String(), Rate: h.Rate, Begin: begin, UpTo: begin, Routers: map[uint32]uint32{}, Names: map[uint32]string{}}
+	for _, there := range store.Current().Routers {
+		for _, r := range planned.Routers {
+			if r.Name == there.Name {
+				state.Routers[r.ID], state.Names[there.ID] = there.ID, r.Name
+			}
+		}
+	}
+	w, err := newWriter(db, p, state, s)
+	if err != nil {
+		return err
+	}
+	defer w.store.Close()
+	if err := w.run(ctx, now, h.Report); err != nil {
+		return err
+	}
+	if err := store.SetDemo(ctx, audit.System, true); err != nil { // the pages read it here too
+		return err
+	}
+	state.Full = true
+	return state.write(ctx, db)
+}
+
+// mark is a table that only a flow database of the demo has.
+const mark = "demo_mark"
+
+// empty removes the flow database of an earlier demo, and makes a new one. It refuses one that holds other flows.
+func empty(ctx context.Context, o chdb.Options) error {
+	pool, err := chdb.Open(ctx, o)
+	if err != nil {
+		return err
+	}
+	defer func() { pool.Close() }()
+	tables := func(where string) (uint64, error) {
+		return chdb.Number(ctx, pool, "SELECT count() AS n FROM system.tables WHERE database = currentDatabase()"+where)
+	}
+	all, err := tables("")
+	if err != nil {
+		return err
+	}
+	ours, err := tables(" AND name = '" + mark + "'")
+	if err != nil {
+		return err
+	}
+	if all > 0 && ours == 0 {
+		return fmt.Errorf("the flow database %s holds something that flo demo did not write, so nothing was changed: name another one in clickhouse.demo_database", o.Database)
+	}
+	if all > 0 {
+		if err := chdb.Exec(ctx, pool, "DROP DATABASE "+o.Database+" SYNC"); err != nil {
+			return err
+		}
+		pool.Close()
+		if pool, err = chdb.Open(ctx, o); err != nil {
+			return err
+		}
+	}
+	if err := chdb.Exec(ctx, pool, "CREATE TABLE "+mark+" (at DateTime) ENGINE = MergeTree ORDER BY at"); err != nil {
+		return err
+	}
+	_, err = migrate.ClickHouse(ctx, pool, contract.ClickHouse)
+	return err
+}
+
+// writer stores the hours of the story, one batch after the other, as flod does.
+type writer struct {
+	db    *pgxpool.Pool
+	state *State
+	story *story
+	crew  *crew
+	store *chstore.Store
+	lists []uint32 // the provider lists
+}
+
+func newWriter(db *pgxpool.Pool, p Place, state *State, s *story) (*writer, error) {
+	now, err := model.ReadSettings(filepath.Join(p.Folder, model.SettingsFile))
+	if err != nil {
+		return nil, err
+	}
+	e, err := enrich.New(now, slog.New(slog.DiscardHandler))
+	if err != nil {
+		return nil, err
+	}
+	w := &writer{db: db, state: state, story: s, crew: newCrew(now, e, state.Routers, state.Names),
+		store: chstore.New(chstore.Options{Options: p.Flows, Name: "demo", Keep: func() chstore.Keep { return keep }, Clock: model.SystemClock{}, WithoutTables: true})}
+	for _, x := range now.Providers {
+		w.lists = append(w.lists, x.Number)
+	}
+	return w, nil
+}
+
+// played is an hour that is made in the background.
+type played struct {
+	from time.Time
+	hour *hour
+	err  error
+	done chan struct{}
+}
+
+func (w *writer) begin(ctx context.Context, from time.Time) *played {
+	x := &played{from: from, done: make(chan struct{})}
+	go func() {
+		defer close(x.done)
+		x.hour, x.err = w.story.play(ctx, w.crew, from)
+	}()
+	return x
+}
+
+// run stores all that arrives before a time. Each batch ends with an hour of the clock, or at that time. Hours are made side by
+// side, and stored in their order.
+func (w *writer) run(ctx context.Context, to time.Time, report func(string)) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop() // of the hours that nobody takes any more
+	to = to.UTC().Truncate(time.Minute)
+	if !w.state.Next.IsZero() { // an earlier run was stopped in the middle of a batch. It must end as it began
+		to = model.Later(to, w.state.Next)
+	}
+	ahead := max(1, runtime.GOMAXPROCS(0)/4)
+	var hours []*played
+	first := w.state.UpTo.Truncate(time.Hour)
+	if first.After(w.state.Begin) {
+		first = first.Add(-time.Hour) // its last records arrive in the next one
+	}
+	for next := first; w.state.UpTo.Before(to); {
+		end := w.state.UpTo.Truncate(time.Hour).Add(time.Hour)
+		if end.After(to) {
+			end = to
+		}
+		if !w.state.Next.IsZero() {
+			end = w.state.Next
+		}
+		for ; next.Before(to) && len(hours) < ahead+2; next = next.Add(time.Hour) {
+			hours = append(hours, w.begin(ctx, next))
+		}
+		var parts []*hour
+		for _, x := range hours {
+			if !x.from.Before(end) {
+				break
+			}
+			<-x.done
+			if x.err != nil {
+				return x.err
+			}
+			parts = append(parts, x.hour)
+		}
+		if err := w.batch(ctx, parts, end); err != nil {
+			return err
+		}
+		for len(hours) > 0 && !hours[0].from.Add(2*time.Hour).After(end) { // nothing of it comes any more
+			hours = hours[1:]
+		}
+		if at := end.In(w.story.zone); at.Hour() == 0 && at.Minute() == 0 {
+			report("the traffic is there up to " + at.Format("Monday, January 2"))
+		}
+	}
+	return nil
+}
+
+// batch stores what arrives up to a time. The state says first what is about to be stored, so a batch that was stopped is stored again
+// with the same content, and package chstore leaves out what is there.
+func (w *writer) batch(ctx context.Context, parts []*hour, end time.Time) error {
+	s, again := w.state, !w.state.Next.IsZero()
+	from, to := s.UpTo.UnixMilli(), end.UnixMilli()
+	b := &spool.Batch{Number: s.Batch + 1, Collector: 1, Lists: w.lists}
+	var gone []lost
+	for _, h := range parts {
+		b.Flows = append(b.Flows, h.between(from, to)...)
+		gone = append(gone, h.lost...)
+	}
+	b.Health = w.story.health(w.crew, b.Flows, gone, from, to)
+	if len(b.Health) > 0 && (end.Minute() == 0 || s.Batch == 0) {
+		b.Health[0].States = w.crew.states(s.Begin, end)
+	}
+	s.Next = end
+	if err := s.write(ctx, w.db); err != nil {
+		return err
+	}
+	if again {
+		if err := w.store.Begin(ctx, b.Collector); err != nil {
+			return err
+		}
+	}
+	if err := w.store.Prepare(b)(ctx, again); err != nil {
+		return err
+	}
+	if err := w.store.PutCounters(ctx, w.counters(parts, from, to)); err != nil {
+		return err
+	}
+	s.UpTo, s.Batch, s.Next = end, b.Number, time.Time{}
+	return s.write(ctx, w.db)
+}
+
+// keep is how long the demo keeps its flows and its summaries. It needs no more than it begins with.
+var keep = chstore.Keep{Flows: Days + 1, Minutes: Days + 1, Hours: 60, RangeHours: 60, Health: 60, DiskPercent: 95}
+
