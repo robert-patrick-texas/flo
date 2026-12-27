@@ -136,7 +136,7 @@ func (s *Server) export(c *call, id int64) (*apitypes.Export, error) {
 	args["id"] = id
 	rows, err := s.DB.Query(c.ctx(), `SELECT to_jsonb(q) FROM (SELECT x.id, CASE j.state WHEN 'cancelled' THEN 'failed' ELSE j.state END AS state, j.progress, x.file_name,
 		coalesce(x.rows, 0) AS rows, coalesce(x.bytes, 0) AS bytes, CASE j.state WHEN 'cancelled' THEN 'An admin stopped it.' ELSE j.error END AS error, x.at + interval '24 hours' AS expires_at
-		FROM export x JOIN job j ON j.id = x.job_id WHERE x.id = @id AND `+ownExport+`) q`, args)
+		FROM export x JOIN job j ON j.id = x.job_id WHERE x.id = @id AND x.at > now() - interval '24 hours' AND `+ownExport+`) q`, args)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func (s *Server) getExportFile(c *call) (any, error) {
 	if !c.who.Role.Allows(role) {
 		return nil, apitypes.Problem{Code: "refused", Status: http.StatusForbidden, Role: role, Title: "The file was made when you had another role.", Next: "Start the export again."}
 	}
-	f, err := os.Open(s.exports.path(x.Id))
+	f, err := os.Open(s.exports.path(x.Id, x.FileName))
 	if err != nil {
 		s.Log.Error("the file of an export is gone", "export", x.Id, "error", err)
 		return nil, apitypes.NotFound("file any more")

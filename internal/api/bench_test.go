@@ -53,6 +53,7 @@ type bench struct {
 	url    string
 	socket string
 	routes []contract.Route
+	config *config.Config
 
 	nobody, reader, operator, admin person
 }
@@ -91,19 +92,27 @@ func newBench(t *testing.T, options ...string) *bench {
 	_, err = b.store.Finish(t.Context())
 	must(t, err)
 	must(t, b.store.RenewDashboards(t.Context()))
-	log := slog.New(slog.NewTextHandler(t.Output(), nil))
-	b.s, err = New(Options{DB: b.db, Flows: b.flows, Settings: b.store, Log: log, Config: func() *config.Config { return c }, RootID: uint32(os.Getuid()),
-		Auth:      auth.New(b.db, func() auth.Limits { return auth.LimitsFrom(c) }),
-		Questions: query.New(query.Options{Pool: b.flows, Settings: b.store, Directory: b.store, Limits: func() query.Limits { return query.LimitsFrom(c) }, Zone: c.Zone}),
-		Pages: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>flo</title>")}, "index.html.br": {Data: []byte("made-up brotli")}, "_app/immutable/a.js": {Data: []byte("let a")},
-			"csp.json": {Data: []byte(`{"script_hashes": ["sha256-made-up"]}`)}},
-		Imports: madeUpImports{}, Alerts: madeUpAlerts()})
-	must(t, err)
+	b.config = c
+	b.s = b.server(b.flows)
 	b.routes, err = contract.Routes()
 	must(t, err)
 	b.serve(dir)
 	b.people()
 	return b
+}
+
+// server makes a flo-api over the databases of the bench.
+func (b *bench) server(flows *chpool.Pool) *Server {
+	b.t.Helper()
+	c := b.config
+	s, err := New(Options{DB: b.db, Flows: flows, Settings: b.store, Log: slog.New(slog.NewTextHandler(b.t.Output(), nil)), Config: func() *config.Config { return c }, RootID: uint32(os.Getuid()),
+		Auth:      auth.New(b.db, func() auth.Limits { return auth.LimitsFrom(c) }),
+		Questions: query.New(query.Options{Pool: flows, Settings: b.store, Directory: b.store, Limits: func() query.Limits { return query.LimitsFrom(c) }, Zone: c.Zone}),
+		Pages: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>flo</title>")}, "index.html.br": {Data: []byte("made-up brotli")}, "_app/immutable/a.js": {Data: []byte("let a")},
+			"csp.json": {Data: []byte(`{"script_hashes": ["sha256-made-up"]}`)}},
+		Imports: madeUpImports{}, Alerts: madeUpAlerts()})
+	must(b.t, err)
+	return s
 }
 
 func (b *bench) serve(dir string) {

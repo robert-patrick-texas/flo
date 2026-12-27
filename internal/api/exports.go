@@ -36,8 +36,9 @@ const (
 	exportAttempts = 3
 )
 
-func (x *exports) path(id int64) string {
-	return filepath.Join(x.s.Config().Text("query.export_directory"), filePrefix+strconv.FormatInt(id, 10))
+// path is the file of an export: its number, with the ending of the name that the person sees.
+func (x *exports) path(id int64, name string) string {
+	return filepath.Join(x.s.Config().Text("query.export_directory"), filePrefix+strconv.FormatInt(id, 10)+filepath.Ext(name))
 }
 
 // look begins what waits, at once and not only at the next look.
@@ -81,6 +82,7 @@ func (x *exports) run(ctx context.Context) {
 
 type exportJob struct {
 	id, job int64
+	name    string
 	order   exportOrder
 	viewer  model.Viewer
 }
@@ -91,7 +93,7 @@ func (x *exports) next(ctx context.Context) (bool, error) {
 	var account, token *int64
 	err := x.s.DB.QueryRow(ctx, `WITH j AS (UPDATE job SET state = 'running', attempts = attempts + 1, error = NULL, started_at = now(), beat_at = now()
 		WHERE id = (SELECT id FROM job WHERE kind = $1 AND state = 'waiting' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id)
-		SELECT x.id, j.id, x.request, x.account_id, x.token_id, x.actor FROM j JOIN export x ON x.job_id = j.id`, exportKind).Scan(&e.id, &e.job, &raw, &account, &token, &e.viewer.Name)
+		SELECT x.id, j.id, x.file_name, x.request, x.account_id, x.token_id, x.actor FROM j JOIN export x ON x.job_id = j.id`, exportKind).Scan(&e.id, &e.job, &e.name, &raw, &account, &token, &e.viewer.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -149,7 +151,7 @@ func (x *exports) make(ctx context.Context, e *exportJob) (rows, size int64, err
 	if err := x.s.DB.QueryRow(ctx, "SELECT coalesce(sum(bytes), 0) FROM export").Scan(&used); err != nil {
 		return 0, 0, err
 	}
-	path := x.path(e.id)
+	path := x.path(e.id, e.name)
 	if err := remove(path); err != nil {
 		return 0, 0, err
 	}
@@ -211,7 +213,7 @@ func (x *exports) end(ctx context.Context, e *exportJob, rows, size int64, faile
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return remove(x.path(e.id))
+			return remove(x.path(e.id, e.name))
 		}
 		_, err = tx.Exec(ctx, "UPDATE export SET rows = $2, bytes = $3 WHERE id = $1", e.id, rows, size)
 		return err
@@ -224,24 +226,22 @@ func (x *exports) tidy(ctx context.Context) error {
 		return err
 	}
 	// The files first: a new export has its row before its file.
-	files, err := filepath.Glob(filepath.Join(filepath.Dir(x.path(0)), filePrefix+"*"))
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(x.path(0, "")), filePrefix+"*"))
 	if err != nil {
 		return err
 	}
-	rows, err := x.s.DB.Query(ctx, "SELECT id FROM export")
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	rows, err := x.s.DB.Query(ctx, "SELECT id, file_name FROM export")
 	if err != nil {
 		return err
 	}
 	known := map[string]bool{}
-	for _, id := range ids {
-		known[filepath.Base(x.path(id))] = true
+	var id int64
+	var name string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error { known[x.path(id, name)] = true; return nil }); err != nil {
+		return err
 	}
 	for _, f := range files {
-		if !known[filepath.Base(f)] {
+		if !known[f] {
 			err = errors.Join(err, remove(f))
 		}
 	}
