@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -267,6 +270,27 @@ func TestTheEndOfASession(t *testing.T) {
 }
 
 // A role that is taken away is gone with the next request, and so is a person.
+// PostgreSQL answers and takes no changes, as a standby after a failover. Only the time of the last use is not kept.
+func TestASessionLivesWhileNothingCanBeWritten(t *testing.T) {
+	b := newBench(t)
+	cookie, _ := b.signedIn()
+	made, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "Script", Role: model.ReadOnly, Days: 30})
+	must(t, err)
+	c := b.db.Config().Copy()
+	c.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, err := conn.Exec(ctx, "SET default_transaction_read_only = on")
+		return err
+	}
+	b.db, err = pgxpool.NewWithConfig(t.Context(), c)
+	must(t, err)
+	t.Cleanup(b.db.Close)
+	b.clock.Add(2 * time.Minute)
+	b.wantCookie(cookie, "", "two minutes later")
+	b.wantToken(made.Secret, "", "a token")
+	b.clock.Add(time.Hour)
+	b.wantCookie(cookie, "not_signed_in", "after the idle time")
+}
+
 func TestAnAccountChangesDuringItsSession(t *testing.T) {
 	b := newBench(t)
 	cookie, _ := b.signedIn()

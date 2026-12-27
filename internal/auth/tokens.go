@@ -52,8 +52,8 @@ func checkToken(in *apitypes.TokenInput) (dashboard *int64, err error) {
 	if n := len([]rune(in.Name)); n < 1 || n > 120 {
 		bad("name", "has 1 to 120 characters")
 	}
-	if strings.ContainsRune(in.Name, 0) {
-		bad("name", "holds a control character")
+	if !settings.OneLine(in.Name) {
+		bad("name", "is one line, without characters that nobody sees")
 	}
 	if in.Days < 1 || in.Days > maxTokenDays {
 		bad("days", fmt.Sprintf("is from 1 to %d", maxTokenDays))
@@ -161,9 +161,7 @@ func (a *Auth) token(ctx context.Context, secret, kind string) (*Identity, int64
 		return nil, 0, fmt.Errorf("the settings database does not answer: %w", err)
 	}
 	if used == nil || now.Sub(*used) > seenEvery {
-		if _, err := a.db.Exec(ctx, "UPDATE token SET last_used_at = $2 WHERE id = $1", id, now); err != nil {
-			return nil, 0, err
-		}
+		_, _ = a.db.Exec(ctx, "UPDATE token SET last_used_at = $2 WHERE id = $1", id, now) // as in Cookie
 	}
 	who.Me.Display = is == "display"
 	who.finish(&id, dashboard)

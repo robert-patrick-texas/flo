@@ -38,6 +38,7 @@ type Store struct {
 	db      *pgxpool.Pool
 	o       Options
 	current atomic.Pointer[model.Settings]
+	views   *views // of the settings in force
 
 	Regions        *Set[apitypes.RegionInput, apitypes.Region]
 	Sites          *Set[apitypes.SiteInput, apitypes.Site]
@@ -70,6 +71,7 @@ func New(db *pgxpool.Pool, o Options) *Store {
 	}
 	s := &Store{db: db, o: o}
 	s.current.Store(&model.Settings{Format: model.SettingsFormat})
+	s.views = viewsOf(s)
 	s.places()
 	s.network()
 	s.definitions()

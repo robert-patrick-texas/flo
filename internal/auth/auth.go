@@ -224,9 +224,8 @@ func (a *Auth) Cookie(ctx context.Context, cookie string) (*Identity, error) {
 		return nil, fmt.Errorf("the settings database does not answer: %w", err)
 	}
 	if now.Sub(seen) > min(seenEvery, l.Idle/5) {
-		if _, err := a.db.Exec(ctx, "UPDATE session SET seen_at = $2 WHERE token_hash = $1", hash, now); err != nil {
-			return nil, err
-		}
+		// A database that takes no changes, such as a standby, locks nobody out: the session is good until its idle time ends.
+		_, _ = a.db.Exec(ctx, "UPDATE session SET seen_at = $2 WHERE token_hash = $1", hash, now)
 	}
 	who.Me.CsrfToken, who.Me.ExpiresAt = CSRF(cookie), who.Me.ExpiresAt.UTC()
 	who.finish(token, dashboard)

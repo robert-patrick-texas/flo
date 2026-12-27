@@ -16,6 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 // shared is what the table share keeps of a view: the input, and the revisions of the groups and labels that it names.
@@ -87,19 +88,20 @@ func (s *Store) OpenShare(ctx context.Context, who audit.Actor, code string) (*a
 	}
 	out := &apitypes.Share{Code: code, Url: "/s/" + code, Changed: []apitypes.Ref{}}
 	var raw []byte
-	err := s.db.QueryRow(ctx, "UPDATE share SET opened_at = now() WHERE code = $1 RETURNING actor, at, content", code).Scan(&out.By, &out.At, &raw)
+	err := s.db.QueryRow(ctx, "SELECT actor, at, content FROM share WHERE code = $1", code).Scan(&out.By, &out.At, &raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apitypes.NotFound("link")
 	}
 	if err != nil {
 		return nil, err
 	}
+	_, _ = s.db.Exec(ctx, "UPDATE share SET opened_at = now() WHERE code = $1", code) // as in OpenDashboard
 	var was shared
 	if err := json.Unmarshal(raw, &was); err != nil {
 		return nil, err
 	}
 	out.At, out.Page, out.Focus, out.Options, out.Exact = out.At.UTC(), was.Page, was.Focus, was.Options, was.Exact
-	out.Hidden = !who.Role.Allows(model.Operator) && !was.Reader && restricted(s.Current(), was.Focus.Search, was.Focus.Selection)
+	out.Hidden = !who.Role.Allows(model.Operator) && !was.Reader && s.views.restricted(was.Focus.Search, was.Focus.Selection)
 	if out.Hidden { // the selection itself says what is watched, and so may the rest: /hosts/203.0.113.9
 		kind, _, _ := strings.Cut(was.Page[1:], "/")
 		out.Page, out.Focus, out.Options = "/"+kind, apitypes.Focus{Time: was.Focus.Time}, nil
@@ -121,21 +123,23 @@ var tableOf = map[string]string{"group": "traffic_group", "label": "label"}
 // versionsIn gives the revisions of the groups and labels that a view names, by ID or in its search text.
 func (s *Store) versionsIn(ctx context.Context, f apitypes.Focus) (map[string]int64, error) {
 	out := map[string]int64{}
+	read, err := query.New(query.Options{Settings: s, Directory: s}).Parse(ctx, everything, f.Search)
+	if err != nil {
+		return nil, err
+	}
 	for kind, table := range tableOf {
-		ids, slugs := []int64{}, []string{}
-		for i, t := range slices.Concat(f.Selection, searched(f.Search)) {
+		ids := []int64{}
+		for _, t := range slices.Concat(f.Selection, read.Terms) {
 			if t.Field[strings.LastIndex(t.Field, ".")+1:] != kind {
 				continue
 			}
 			for _, v := range t.Values {
-				if i >= len(f.Selection) {
-					slugs = append(slugs, model.Slug(v))
-				} else if id, err := strconv.ParseInt(v, 10, 32); err == nil { // the query layer refuses a word that is no ID
+				if id, err := strconv.ParseInt(v, 10, 32); err == nil { // the query layer refuses a word that is no ID
 					ids = append(ids, id)
 				}
 			}
 		}
-		rows, err := s.db.Query(ctx, "SELECT id::bigint, revision::bigint FROM "+table+" WHERE (id = ANY($1::bigint[]) OR slug = ANY($2)) AND deleted_at IS NULL", ids, slugs)
+		rows, err := s.db.Query(ctx, "SELECT id::bigint, revision::bigint FROM "+table+" WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL", ids)
 		if err != nil {
 			return nil, err
 		}
