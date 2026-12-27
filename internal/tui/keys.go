@@ -144,11 +144,12 @@ func (m *Model) help(w int) []string {
 		{"Tab", "Overview, host, interface: go to the next list"},
 		{"← →", "Rankings: show by the next thing"},
 		{"g", "Rankings: choose what to show by"},
-		{"c", "Rankings: compare with the period before, yesterday or last week"},
+		{"c", "Rankings: compare with the period before, a day or a week ago"},
 		{"s", "Rankings, conversations, flows, routers: another order"},
 		{"n  b", "Conversations, flows: next page, page before"},
 		{"O", "Conversations, flows: open the host at the other end"},
 		{"f", "Routers: find by name or address"},
+		{"e", "Page of a router: its events, or its interfaces"},
 		{"w", "Conversations: only those seen in one direction"},
 		{"a", "Alerts: open ones, or all"},
 	})
