@@ -14,7 +14,7 @@
 	let { room, turn }: { room: Size; turn: number } = $props();
 	/** The headline with the key beside it, and the line below the cells. */
 	const HEAD = 62;
-	const FOOT = 22;
+	const LINE = 18;
 	const sites = useWallSites();
 	const traffic = useAnswer(() =>
 		chart({ kind: 'ranking', group_by: ['near.site'], limit: 500, trend: true })
@@ -38,7 +38,9 @@
 	);
 	const wide = $derived(room.w >= 700);
 	const head = $derived(wide ? HEAD : HEAD * 1.8);
-	const grid = $derived({ w: room.w, h: room.h - head - FOOT });
+	/** On a narrow screen the last line takes three. */
+	const foot = $derived(4 + LINE * (wide ? 1 : 3));
+	const grid = $derived({ w: room.w, h: room.h - head - foot });
 	const sheet = $derived(sheetOf(cells, grid, turn));
 	const cell = $derived((grid.w - BETWEEN * (sheet.columns - 1)) / sheet.columns);
 	const high = $derived((grid.h - BETWEEN * (sheet.rows - 1)) / sheet.rows);
@@ -51,7 +53,7 @@
 	);
 </script>
 
-<div class="every" style:--head="{head}px" style:--foot="{FOOT}px">
+<div class="every" style:--head="{head}px" style:--foot="{foot}px">
 	<div class={['head', { wide }]}>
 		<h2>{headline}</h2>
 		<ul>
@@ -255,7 +257,7 @@
 		color: var(--ink-secondary);
 		font-size: 12.5px;
 		line-height: 18px;
-		max-height: 18px;
+		max-height: calc(var(--foot) - 4px);
 	}
 	.bad {
 		color: var(--ink-warning);

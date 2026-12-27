@@ -49,6 +49,7 @@
 		{
 			id: 'opened',
 			name: 'Last opened',
+			whole: true,
 			text: (r) => at(r.opened_at),
 			sort: (r) => r.opened_at,
 			minor: true

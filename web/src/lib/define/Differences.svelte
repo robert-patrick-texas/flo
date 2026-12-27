@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** The rule before and after: what came has a plus, and what went has a minus. */
 	import type { Difference } from './facts.ts';
-	let { differs, most = 8 }: { differs: readonly Difference[]; most?: number } = $props();
+	let { differs }: { differs: readonly Difference[] } = $props();
+	const most = 8;
 	const signs = [
 		['added', '+', 'added'],
 		['removed', '−', 'removed']

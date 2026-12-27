@@ -1,4 +1,8 @@
 declare global {
+	interface Window {
+		/** static/themes/theme.js */
+		theme: { choose(id: string): void };
+	}
 	namespace App {
 		interface PageState {
 			/** Steps that "Back one step" can undo on this page. */

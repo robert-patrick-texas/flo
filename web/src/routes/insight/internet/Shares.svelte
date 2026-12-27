@@ -93,6 +93,11 @@
 				</tbody>
 			</table>
 		</div>
+		{const lacks = $derived((x: null | undefined) => s.value.some((row) => row.includes(x)))}
+		{#if lacks(null) || lacks(undefined)}<p>
+				{#if lacks(null)}<span><i class="hatched"></i> no data</span>{/if}
+				{#if lacks(undefined)}<span>Empty: {UNSEEN}</span>{/if}
+			</p>{/if}
 	{/snippet}
 </ChartPanel>
 
@@ -160,6 +165,18 @@
 	.dim .cell {
 		background: var(--surface-alt) !important;
 		color: var(--ink-muted) !important;
+	}
+	p {
+		display: flex;
+		gap: 12px;
+		margin: 8px 0 0;
+		color: var(--ink-secondary);
+		font-size: 12px;
+	}
+	i {
+		display: inline-block;
+		width: 14px;
+		height: 9px;
 	}
 	.all {
 		padding-left: 10px;

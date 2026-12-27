@@ -9,6 +9,7 @@
 	import Figures from './Figures.svelte';
 	import { isLit, stepsOf } from './matrix.ts';
 	import HeatKey from '#lib/charts/HeatKey.svelte';
+	import { UNSEEN } from '#lib/charts/known.ts';
 	import Name from './Name.svelte';
 
 	interface Props {
@@ -73,11 +74,12 @@
 		(r: number, c: number) =>
 			`M${edge + c * size},${edge + r * tall}h${size - GAP}v${tall - GAP}h${GAP - size}z`
 	);
-	/** One path for each look: a step of the ramp, no data, and nothing. */
+	/** One path for each look: a step of the ramp, no data, and nothing. A cell in which none was seen stays empty. */
 	const paths = $derived.by(() => {
 		const out: Record<string, string> = {};
 		value.forEach((row, r) =>
 			row.forEach((v, c) => {
+				if (v === undefined) return;
 				const look = v === null ? 'void' : v === 0 ? 'zero' : `${heat.step(r, c)}`;
 				const key = off(r, c) && look !== 'zero' ? `${look} off` : look;
 				out[key] = (out[key] ?? '') + box(r, c);
@@ -96,14 +98,18 @@
 			})
 		)
 	);
+	const some = $derived((v: number | null | undefined) => value.some((row) => row.includes(v)));
+	const said = (v: number | null | undefined): string =>
+		v === undefined ? UNSEEN : words(v, measure);
 	const read = $derived.by(() => {
 		const [from, to] = [at && rows[at.r], at && cols[at.c]];
 		if (!at || !from || !to) return null;
 		const [r, c] = [rows, cols].map((keys, i) =>
 			keys.findIndex((k) => idOf(k) === idOf(i === 0 ? to : from))
 		) as [number, number];
-		const same = idOf(from) === idOf(to);
-		return { from, to, value: value[at.r]?.[at.c], back: same ? undefined : value[r]?.[c] };
+		/** The way back is another cell, and a cut can leave it out. */
+		const has = idOf(from) !== idOf(to) && r >= 0 && c >= 0;
+		return { from, to, value: value[at.r]?.[at.c], back: has ? said(value[r]?.[c]) : '' };
 	});
 	function move(e: PointerEvent): void {
 		const from = (e.currentTarget as Element).getBoundingClientRect();
@@ -135,11 +141,10 @@
 
 <p class="read" role="status">
 	{#if read}
-		<b><Name of={read.from} {field} /></b> to <b><Name of={read.to} {field} /></b>&ensp;{words(
-			read.value,
-			measure
+		<b><Name of={read.from} {field} /></b> to <b><Name of={read.to} {field} /></b>&ensp;{said(
+			read.value
 		)}
-		{#if read.back !== undefined}<span>&ensp;back {words(read.back, measure)}</span>{/if}
+		{#if read.back}<span>&ensp;back {read.back}</span>{/if}
 	{:else}<span>A row sends, and a column receives. Point at a cell to read it.</span>{/if}
 </p>
 <div class="scroll" bind:clientWidth={wide}>
@@ -225,7 +230,13 @@
 		{/if}
 	</svg>
 </div>
-<HeatKey heat={byRow ? undefined : heat.heat} {measure} hatch plain />
+<HeatKey
+	heat={byRow ? undefined : heat.heat}
+	{measure}
+	hatch={some(null)}
+	empty={some(undefined)}
+	plain={some(0)}
+/>
 
 <style>
 	.read {

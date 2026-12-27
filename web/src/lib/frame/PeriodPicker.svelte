@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** The whole period: a usual one that follows the clock, or two exact times in the zone of flo. */
 	import { focus } from '../state/focus.svelte.ts';
-	import { exact, sameTime, type Part } from '../state/terms.ts';
+	import { remember } from '../state/period.ts';
+	import { exact, sameTime, USUAL, type Part, type TimeRange } from '../state/terms.ts';
 	import { fromInput, toInput, zoneName } from '../time.ts';
 	import { PERIODS, periodName } from './periods.ts';
 	import Pop from './Pop.svelte';
@@ -24,6 +25,14 @@
 	});
 	const text = $derived(periodName(focus.view.whole));
 
+	function choose(time: TimeRange): void {
+		focus.setWhole(time);
+		remember(time);
+	}
+	function reset(): void {
+		choose(USUAL);
+		window.theme.choose('system');
+	}
 	function show(close: () => void): void {
 		const [a, b] = [fromInput(from), fromInput(to)];
 		if (a === null || b === null) bad = 'Give both times.';
@@ -41,7 +50,7 @@
 			<button
 				class="item"
 				aria-pressed={sameTime(p.time, focus.view.whole)}
-				onclick={() => (focus.setWhole(p.time), close())}
+				onclick={() => (choose(p.time), close())}
 			>
 				{p.name}
 			</button>
@@ -59,6 +68,9 @@
 			<p>Times in {zoneName().replace('_', ' ')}</p>
 			<button class="control">Show this period</button>
 		</form>
+		<hr />
+		<button class="item" onclick={() => (reset(), close())}>Reset period and theme</button>
+		<p class="note">This browser remembers both, but no exact times.</p>
 	{/snippet}
 </Pop>
 
@@ -87,6 +99,9 @@
 		margin: 0;
 		font-size: 12px;
 		color: var(--ink-muted);
+	}
+	.note {
+		padding: 0 10px 6px;
 	}
 	.bad {
 		color: var(--ink-error);

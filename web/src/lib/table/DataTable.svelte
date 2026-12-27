@@ -41,6 +41,8 @@
 		/** In the place of the rows, when there are none. */
 		nothing?: string;
 		chosen?: (row: R) => boolean;
+		/** A sentence about a row, on a line of its own below it. */
+		note?: (row: R) => string;
 	}
 	let {
 		caption,
@@ -52,7 +54,8 @@
 		order = $bindable(''),
 		onorder,
 		nothing = 'Nothing here yet.',
-		chosen
+		chosen,
+		note
 	}: Props = $props();
 	const by = $derived(cols.find((c) => c.id === order.replace(/^-/, '')));
 	const down = $derived(order.startsWith('-'));
@@ -115,6 +118,7 @@
 						</td>
 					{/each}
 				</tr>
+				{#if note?.(r)}<tr class="note"><td colspan={cols.length}>{note(r)}</td></tr>{/if}
 			{:else}
 				<tr><td class="none" colspan={cols.length}>{nothing}</td></tr>
 			{/each}
@@ -210,9 +214,23 @@
 		color: var(--ink-secondary);
 		text-align: center;
 	}
+	tr:has(+ .note) td {
+		border-bottom: 0;
+	}
+	.note td {
+		padding-top: 0;
+		color: var(--ink-secondary);
+		font-size: 12.5px;
+	}
 	@media (max-width: 760px) {
 		.minor {
 			display: none;
+		}
+		/* A day and its time are two lines there, and none of them breaks inside. */
+		.whole {
+			min-width: 12ch;
+			white-space: normal;
+			overflow-wrap: normal;
 		}
 	}
 </style>

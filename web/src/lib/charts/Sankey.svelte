@@ -6,6 +6,7 @@
 	import { amount, words, type Measure } from '../format.ts';
 	import { clamp } from '../state/window.ts';
 	import { brief } from './brief.ts';
+	import { textWidth } from './labels.ts';
 	import { fill, REST, shorts } from './series.ts';
 	import { layout, type Flows, type Link, type Node } from './sankey.ts';
 
@@ -37,8 +38,14 @@
 	let stream = $state<Link | null>(null);
 	const small = $derived(width < 560);
 	const last = $derived(flows.cols.length - 1);
-	/** A wide picture has room for longer names. */
-	const left = $derived(last === 1 ? (small ? 92 : 186) : clamp(width * 0.15, 134, 240));
+	/** What an amount, and the space around it, take beside a name. */
+	const AMOUNT = 84;
+	/** The names at the left get what the longest one needs, as long as the streams keep most of the width. */
+	const left = $derived.by(() => {
+		if (last === 1) return small ? 92 : 186;
+		const longest = Math.max(...(flows.cols[0] ?? []).map((n) => textWidth(n.name, 12.5)));
+		return clamp(longest + AMOUNT, 134, clamp(width * 0.24, 134, 240));
+	});
 	const right = $derived(small ? 106 : clamp(width * 0.2, 172, 260));
 	const xs = $derived(
 		flows.cols.map((_, k) => {

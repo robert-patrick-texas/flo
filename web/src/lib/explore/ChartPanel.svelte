@@ -8,7 +8,7 @@
 	import { useAnswer } from '../ask/ask.ts';
 	import Panel from '../frame/Panel.svelte';
 	import Said from '../frame/Said.svelte';
-	import { nothing } from '../frame/states.ts';
+	import { nothing, slight } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { hasSize } from '../state/terms.ts';
 	import { byApp } from './choices.ts';
@@ -53,7 +53,7 @@
 >
 	{#snippet children(data)}
 		{#if reach.since || reach.lines.length > 0}
-			<div class={['less', { whole: whole && !reach.since }]}>
+			<div class={['less', { quiet: slight(info) && !reach.since }]}>
 				<p>
 					{#if reach.since}<b>{reach.since}.</b>{/if}
 					{reach.lines.slice(0, SHOWN).join(' ')}
@@ -81,7 +81,7 @@
 		font-size: 12.5px;
 		line-height: 18px;
 	}
-	.whole {
+	.quiet {
 		color: var(--ink-secondary);
 	}
 	p,

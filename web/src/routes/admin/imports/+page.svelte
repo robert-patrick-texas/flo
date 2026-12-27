@@ -19,7 +19,7 @@
 	const cols: Col<Row>[] = [
 		{ id: 'name', name: 'Import', cell: name, sort: (r) => r.name },
 		{ id: 'state', name: 'State', cell: state, sort: (r) => stateOf(r).name },
-		{ id: 'at', name: 'When', text: (r) => at(r.at), sort: (r) => r.at },
+		{ id: 'at', name: 'When', whole: true, text: (r) => at(r.at), sort: (r) => r.at },
 		{ id: 'by', name: 'By', text: (r) => r.by, sort: (r) => r.by, minor: true }
 	];
 </script>

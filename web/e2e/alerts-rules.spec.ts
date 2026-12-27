@@ -64,8 +64,18 @@ test('each kind of rule has its own fields', async ({ page }) => {
 		await accessible(page);
 	}
 	await form.getByLabel('Kind').selectOption('circuit');
-	await form.getByRole('button', { name: 'Chosen' }).click();
-	await form.getByRole('group', { name: 'Circuits' }).first().getByRole('checkbox').first().check();
+	const circuits = form.getByRole('group', { name: 'Circuits' }).first();
+	await circuits.getByRole('button', { name: 'Chosen' }).click();
+	await expect(circuits).toContainText('so the rule is about all of them');
+	const find = circuits.getByRole('combobox', { name: 'Find a circuit' });
+	await find.fill('S01');
+	await find.press('Enter');
+	await expect(circuits.getByRole('option', { selected: true })).toHaveCount(1);
+	await accessible(page);
+	await circuits.getByRole('button', { name: /, remove$/ }).click();
+	await expect(circuits.getByRole('option', { selected: true })).toHaveCount(0);
+	await circuits.getByRole('option').first().click();
+	await expect(circuits.getByRole('button', { name: 'Chosen: 1' })).toBeVisible();
 	await form.getByLabel('Name').fill('Main circuits');
 	await form.getByRole('button', { name: 'Add the rule' }).click();
 	await expect(form).toBeHidden();

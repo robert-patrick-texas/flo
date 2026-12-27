@@ -84,6 +84,7 @@
 		{
 			id: 'fetched',
 			name: 'Fetched',
+			whole: true,
 			text: (p) => at(p.fetched_at),
 			sort: (p) => p.fetched_at ?? '',
 			minor: true

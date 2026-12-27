@@ -44,6 +44,7 @@
 		{
 			id: 'since',
 			name: 'Since',
+			whole: true,
 			text: (r) => at(r.first_at),
 			sort: (r) => r.first_at,
 			minor: true

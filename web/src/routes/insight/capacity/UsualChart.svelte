@@ -13,9 +13,9 @@
 		measure: Measure;
 		dir: 'in' | 'out';
 		at?: number | null;
-		height?: number;
 	}
-	let { usual, measure, dir, at = $bindable(null), height = 220 }: Props = $props();
+	let { usual, measure, dir, at = $bindable(null) }: Props = $props();
+	const height = 220;
 	const id = $props.id();
 	const TOP = 20;
 	const FOOT = 24;

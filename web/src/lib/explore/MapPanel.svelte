@@ -35,8 +35,12 @@
 	const traffic = useAnswer(() => question);
 	/** Which data center is on the way is seen by the hubs. A chosen router is another one, so then there are no lines. */
 	const routed = $derived(viewFor('counted', focus.terms) === 'interface');
+	/** Without a router in a data center nothing can see them, and the API refuses the question. */
+	const seen = $derived(
+		places.data?.items.some((s) => s.kind === 'data-center' && s.routers > 0) ?? false
+	);
 	const hubs = useAnswer(() =>
-		routed || places.data?.total === 0
+		routed || !seen
 			? null
 			: chart({
 					kind: 'ranking',
@@ -61,7 +65,7 @@
 	);
 	const undrawn = $derived(routed ? 0 : (hubs.data?.rest.count ?? 0));
 	const note = $derived(
-		!routed && hubs.error
+		!routed && (hubs.error || (places.data?.total && !seen))
 			? 'The lines to the data centers are not known'
 			: undrawn > 0
 				? `${plural(undrawn, 'line')} with less traffic not drawn`

@@ -8,8 +8,11 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { chipText, need } from '../state/names.svelte.ts';
 	import { plain } from '../state/terms.ts';
+	import { session } from '../state/session.svelte.ts';
 	import BackButton from './BackButton.svelte';
+	import { examplesFor } from './examples.ts';
 	import Icon from './Icon.svelte';
+	import SearchList from './SearchList.svelte';
 
 	type Mistake = Schema['SearchMistake'];
 	type Suggestion = Schema['Suggestion'];
@@ -43,7 +46,9 @@
 		queryFn: ({ signal }: { signal: AbortSignal }) =>
 			answer(api.POST('/search/suggest', { body: { text: asked }, signal }))
 	}));
-	const items = $derived(open && text.trim() !== '' ? (found.data?.items ?? []) : []);
+	/** Without a word and without a selection it shows what a person can type. */
+	const examples = $derived(focus.empty ? examplesFor(session.may('operator')) : []);
+	const items = $derived(!open ? [] : text.trim() === '' ? examples : (found.data?.items ?? []));
 	/** New suggestions can come while one is marked. -1: none is, or it is no longer there. */
 	const at = $derived(items.findIndex((s) => s.text === marked));
 
@@ -106,7 +111,12 @@
 	/** After a chip is gone, the focus goes to the box and not to the top of the page. */
 	function remove(term: Schema['Term']): void {
 		focus.remove(term);
+		rest();
+	}
+	/** Gives the box the focus. Its list waits for a word or a click. */
+	function rest(): void {
 		input.focus();
+		open = false;
 	}
 </script>
 
@@ -146,37 +156,17 @@
 			maxlength="500"
 			oninput={() => ((open = true), (marked = ''), (mistakes = []), (failed = ''))}
 			onkeydown={key}
+			onfocus={() => (open = true)}
+			onclick={() => (open = true)}
 			onblur={() => (open = false)}
 		/>
-		<BackButton onlast={() => input.focus()} />
+		<BackButton onlast={rest} />
 		{#if !focus.empty || focus.view.part}
-			<button class="quiet" onclick={() => (focus.clear(), input.focus())}>Clear all</button>
+			<button class="quiet" onclick={() => (focus.clear(), rest())}>Clear all</button>
 		{/if}
 		<kbd aria-hidden="true">/</kbd>
 	</div>
-	<ul
-		id="{id}-list"
-		class="t-popup"
-		role="listbox"
-		aria-label="Suggestions"
-		hidden={items.length === 0}
-	>
-		{#each items as s, i (i)}
-			<!-- The input keeps the focus and takes the keys. -->
-			<!-- svelte-ignore a11y_click_events_have_key_events -->
-			<li
-				id="{id}-{i}"
-				role="option"
-				aria-selected={i === at}
-				onpointerdown={(e) => e.preventDefault()}
-				onclick={() => use(taking(s))}
-			>
-				{s.ref.name}{#if s.ref.detail}<small>{s.ref.detail}</small>{/if}<small class="kind">
-					{s.ref.kind.replace('_', ' ')}
-				</small>
-			</li>
-		{/each}
-	</ul>
+	<SearchList {id} {items} {at} typed={text.trim() !== ''} onchoose={(i) => use(taking(i))} />
 	{#if mistakes.length > 0 || failed}
 		<div id="{id}-say" class="say" role="alert">
 			{failed}
@@ -248,42 +238,6 @@
 	}
 	.chip.restricted {
 		border-color: var(--edge-warning);
-	}
-	ul {
-		position: absolute;
-		z-index: 20;
-		top: calc(100% + 4px);
-		left: 0;
-		width: min(520px, 100%);
-		max-height: 340px;
-		margin: 0;
-		padding: 6px;
-		overflow: auto;
-		list-style: none;
-		border: 1px solid var(--border);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--surface);
-		box-shadow: var(--shadow);
-		font-size: 13.5px;
-	}
-	li {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: max(30px, var(--touch));
-		padding: 3px 8px;
-		border-radius: 4px;
-		cursor: pointer;
-	}
-	li:hover,
-	li[aria-selected='true'] {
-		background: var(--tint);
-	}
-	small {
-		color: var(--ink-muted);
-	}
-	.kind {
-		margin-left: auto;
 	}
 	.say {
 		margin: 6px 2px 0;

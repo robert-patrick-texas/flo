@@ -48,6 +48,7 @@
 		{
 			id: 'last',
 			name: 'Last sign-in',
+			whole: true,
 			text: (r) => at(r.last_sign_in),
 			sort: (r) => r.last_sign_in,
 			minor: true

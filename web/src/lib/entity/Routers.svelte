@@ -19,7 +19,7 @@
 			sort: (r) => r.name
 		},
 		{ id: 'state', name: 'State', cell: state },
-		{ id: 'last', name: 'Last packet', text: (r) => at(r.health.last), minor: true },
+		{ id: 'last', name: 'Last packet', whole: true, text: (r) => at(r.health.last), minor: true },
 		{ id: 'trend', name: 'Records, past day', cell: trend, minor: true }
 	];
 </script>
