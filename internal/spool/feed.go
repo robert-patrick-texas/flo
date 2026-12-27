@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,9 @@ type Database interface {
 	Begin(ctx context.Context, collector uint16) error
 	// Has says whether the database has flows of this batch or of a later one.
 	Has(ctx context.Context, collector uint16, batch uint64) (bool, error)
+	// Whose says which flows it has under the number of a batch: mine, that arrived in this time (ms), or others, from another
+	// spool folder. When it may have removed them by their age, they count as mine.
+	Whose(ctx context.Context, collector uint16, batch uint64, from, to int64) (mine, others bool, err error)
 	// Prepare does the work that needs no database, and gives the function that stores the batch. With ask, that
 	// function asks each table first, and sends only what is missing.
 	Prepare(*Batch) (send func(ctx context.Context, ask bool) error)
@@ -45,6 +49,7 @@ const (
 	longestWait = 5 * time.Second
 	sendLimit   = 2 * time.Minute // for one try
 	tidyEvery   = time.Minute
+	tidyLimit   = 20 * time.Second // of sendLimit: a clean-up that hangs leaves time for the flows
 )
 
 // feed is the delivery to one database.
@@ -78,6 +83,9 @@ type load struct {
 	arrival float64 // sum of the times when the flows arrived, in ms
 }
 
+// digits differ between two tries that fail for the same reason, such as the local port of the connection.
+var digits = regexp.MustCompile(`\d+`)
+
 // feed stores one batch after the other. A batch that fails is tried again until it is stored: nothing overtakes it.
 func (s *Spool) feed(ctx context.Context, f *feed) {
 	wait, said := firstWait, ""
@@ -91,7 +99,7 @@ func (s *Spool) feed(ctx context.Context, f *feed) {
 		if ctx.Err() != nil {
 			return
 		}
-		if text := err.Error(); text != said { // once, and not every few seconds of an outage
+		if text := digits.ReplaceAllString(err.Error(), ""); text != said { // once, and not every few seconds of an outage
 			said = text
 			s.o.Log.Warn("flows wait in the spool", "database", f.db.Name(), "error", err)
 		}
@@ -140,6 +148,9 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 	s.mu.Unlock()
 	if !sure {
 		if err := s.lookBack(ctx, f); err != nil {
+			return d, err
+		}
+		if err := s.comeBack(ctx, f); err != nil {
 			return d, err
 		}
 	}
@@ -309,6 +320,8 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 }
 
 func (s *Spool) tidy(ctx context.Context, f *feed) {
+	ctx, cancel := context.WithTimeout(ctx, tidyLimit)
+	defer cancel()
 	disk, err := f.db.Tidy(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()

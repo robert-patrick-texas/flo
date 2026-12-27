@@ -12,7 +12,8 @@ database. It stays until the database has it. The measures of the routers go the
 3. **Seal.** The batch ends when it has `spool.batch_records` flows, or after `spool.batch_time`. While the database is
    behind, only the size counts: a few large batches are stored faster than many small ones. A sealed batch never changes.
 4. **Store.** Batches go to each database in the order of their numbers, one at a time. A batch is 10 tables. Each insert
-   holds one table and one partition, and the database stores it whole or not at all.
+   holds one table and one partition, and the database stores it whole or not at all. The measures of the batch go after all of
+   them: a minute is never called complete while its flows wait.
 5. **Cursor.** The file `cursor-<database>` holds the number of the last batch that a database has.
 6. **Clean up.** A stored batch stays for a day, in a quarter of `spool.max_size` at most, for `flo spool replay` and for a
    database that lost its newest data. It goes earlier when flows need the space.
@@ -29,10 +30,11 @@ database. It stays until the database has it. The measures of the routers go the
 | The disk is full | The same, and the fault names the disk |
 | The disk refuses for another reason | `Put` gives the error, and a fault says why flows are given up |
 | A file is damaged | What can be read is stored, also behind the damage. A fault says how many flows are lost, or how many bytes when the damage hides the number. The coverage of its minutes falls by the share that is lost, for every site: nobody knows whose flows they were. The file `losses-<database>` remembers it for measures that come later |
-| `flod` may not open a file | It waits, and all batches after it. A fault says what to do |
+| `flod` may not open a file | It waits, and all batches after it. A fault says what to do. `flod` starts and takes new flows all the same |
 | A file comes from a newer `flod` that this one cannot read | It waits, and all batches after it. A fault says to install the newer release again. New flows are still taken |
 | `node.collector` changes | Waiting batches keep the number that they were written with |
 | The folder is new or older than the database | A new batch number is above every number in the database. When that does not answer, the numbers go on from the time in ms |
+| A folder comes back after `flod` used another one | The flows that wait in it take new numbers and are stored. A batch that the database has is not stored again. One batch may have been on its way when `flod` ended: when nobody can tell, it is not sent, and a fault says how many flows can be missing |
 
 ## A replay
 

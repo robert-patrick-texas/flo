@@ -21,7 +21,8 @@ var ten = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
 // only what it does not have, and without ask it stores all, also twice.
 type memory struct {
 	mu       sync.Mutex
-	flows    map[uint64]int // by batch
+	flows    map[uint64]int   // by batch
+	came     map[uint64]int64 // when its first flow arrived
 	health   int
 	measures []model.Health
 	order    []uint64
@@ -33,7 +34,7 @@ type memory struct {
 
 var errAway = errors.New("the flow database does not answer")
 
-func newMemory() *memory { return &memory{flows: map[uint64]int{}} }
+func newMemory() *memory { return &memory{flows: map[uint64]int{}, came: map[uint64]int64{}} }
 
 func (m *memory) Name() string { return "main" }
 
@@ -77,6 +78,14 @@ func (m *memory) Has(_ context.Context, _ uint16, batch uint64) (bool, error) {
 	return m.highest() >= batch, nil
 }
 
+func (m *memory) Whose(_ context.Context, _ uint16, batch uint64, from, to int64) (mine, others bool, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	at := m.came[batch]
+	there, inside := m.flows[batch] > 0, at >= from && at <= to
+	return there && inside, there && !inside, nil
+}
+
 func (m *memory) Prepare(b *Batch) func(context.Context, bool) error {
 	return func(ctx context.Context, ask bool) error {
 		if m.slow != nil {
@@ -85,6 +94,9 @@ func (m *memory) Prepare(b *Batch) func(context.Context, bool) error {
 			case <-ctx.Done():
 				return ctx.Err()
 			}
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -100,6 +112,7 @@ func (m *memory) Prepare(b *Batch) func(context.Context, bool) error {
 		}
 		if len(b.Flows) > 0 && (!ask || m.highest() < b.Number) {
 			m.flows[b.Number] += len(b.Flows)
+			m.came[b.Number] = b.Flows[0].Received
 			m.order = append(m.order, b.Number)
 		}
 		m.health += len(b.Health)
