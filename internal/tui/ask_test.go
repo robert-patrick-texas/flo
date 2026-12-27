@@ -36,6 +36,20 @@ func TestNoDataIsNeverZero(t *testing.T) {
 	r.press("d").wants("Only in                    3.00 Gbps") // only in was asked for, and it is known
 }
 
+// The least complete answer on the screen decides, also when it is that of the other period.
+func TestTheWorstCoverageIsSaid(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	whole, half := 1.0, 0.5
+	info := apitypes.Info{From: mockapi.Now.Add(-time.Hour), To: mockapi.Now, Coverage: apitypes.Coverage{Status: apitypes.CoverageStatusComplete, Share: &whole}}
+	before := info
+	before.Coverage = apitypes.Coverage{Status: apitypes.CoverageStatusIncomplete, Share: &half, Notes: []string{"No collector ran."}}
+	r.instead = one(apitypes.Answer{Measure: apitypes.MeasureBitsPerSecond, Columns: []string{"app"}, Info: info, Before: before})
+	r.press("2", "c").wants("! 50.0% covered: No collector ran.", "Not sure", "No traffic")
+	info.Coverage = apitypes.Coverage{Status: apitypes.CoverageStatusNone}
+	r.instead = one(apitypes.Answer{Measure: apitypes.MeasureBitsPerSecond, Columns: []string{"app"}, Info: info})
+	r.press("r").wants("! No data", "Nothing seen").lacks("No traffic")
+}
+
 func TestChanged(t *testing.T) {
 	both := apitypes.QueryDirectionBoth
 	for _, c := range []struct {
@@ -135,9 +149,10 @@ func TestOldNumbersSayThatTheyAreOld(t *testing.T) {
 // Names come from routers, DNS and files. None may reach the terminal as a command.
 func TestANameCannotChangeTheScreen(t *testing.T) {
 	r := newRig(t, "", 80, 24)
-	r.instead = one(apitypes.Answer{Measure: apitypes.MeasureBitsPerSecond, Columns: []string{"app"}, Total: apitypes.Row{In: bits(1), Out: bits(1)}, Rows: []apitypes.Row{{Key: key("a\x1b[2J\x9b31m\nb\x07"), In: bits(1), Out: bits(1)}}})
-	r.press("2", "enter", "2")
-	if text := codes.ReplaceAllString(r.View().Content, ""); strings.ContainsAny(text, "\x1b\x9b\x07") {
+	r.instead = one(apitypes.Answer{Measure: apitypes.MeasureBitsPerSecond, Columns: []string{"app"}, Total: apitypes.Row{In: bits(1), Out: bits(1)}, Rows: []apitypes.Row{{Key: key("a\x1b[2J\u009b31m\nb\x07"), In: bits(1), Out: bits(1)}}})
+	r.press("2").wants("> a\ufffd[2J")
+	r.press("enter", "2").wants("\na\ufffd[2J\ufffd31m b\ufffd\n")
+	if text := codes.ReplaceAllString(r.View().Content, ""); strings.ContainsAny(text, "\x1b\u009b\x07") {
 		t.Errorf("%q", text)
 	}
 	r.text() // it still has its size
