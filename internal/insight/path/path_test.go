@@ -288,7 +288,7 @@ func stepsOf(text string) (steps []Step) {
 			if strings.HasPrefix(seen[j+1:], "'") {
 				bytes = 10
 			}
-			s.Seen[uint32(r-'0')] = Seen{Bytes: bytes, First: int64(100*i + 10), Last: int64(100*i + 90)}
+			s.Seen[uint32(r-'0')] = Seen{Bytes: bytes, First: int64(100*i + 10), Last: int64(100*i + 90), Talks: []uint64{1}}
 		}
 		for _, r := range silent {
 			s.Silent = append(s.Silent, uint32(r-'0'))
@@ -296,6 +296,30 @@ func stepsOf(text string) (steps []Step) {
 		steps = append(steps, s)
 	}
 	return steps
+}
+
+// TestFewConversations: each step has a conversation of its own, and each of them takes one of two routers. A few in a row by the same one
+// are chance. Many are not, and neither is one conversation that moved.
+func TestFewConversations(t *testing.T) {
+	for _, c := range []struct {
+		each  int
+		moved bool
+		want  int
+	}{{Enough - 1, false, 0}, {Enough, false, 1}, {3, true, 1}} {
+		steps := stepsOf(strings.TrimSpace(strings.Repeat("13 ", c.each) + strings.Repeat("14 ", c.each)))
+		for i := range steps {
+			for id, x := range steps[i].Seen {
+				x.Talks = []uint64{uint64(i)}
+				if c.moved && (i == c.each-1 || i == c.each) {
+					x.Talks = []uint64{99}
+				}
+				steps[i].Seen[id] = x
+			}
+		}
+		if got := Changes(steps); len(got) != c.want {
+			t.Errorf("%+v: %+v", c, got)
+		}
+	}
 }
 
 // TestChanges writes each step as the routers that saw the traffic. "-" is a step without traffic, "!" a silent router, and "'" one that saw
@@ -321,6 +345,11 @@ func TestChanges(t *testing.T) {
 		{"a short visit before", "13 13 13 14 13 13 13 14 14 14", "710: 13 > 14"},
 		{"a hub with a little gets all", "134' 134' 134' 14 14 14", "310: 13 > 14"},
 		{"it began in the last step of the old route", "13 13 134' 14 14 14", "210: 13 > 14"},
+		{"two share the load", "13 13 13 14 13 14 14 14 134 13 14 13 13 13 14 13 14 14 14 13 14 13", ""},
+		{"they share it, and one fails", "13 14 13 13 14 14 13 14 13 14 14 14 14 14 14 14", "890: 134 > 14"},
+		{"they share it, and both leave", "13 14 13 14 14 14 13 14 13 14 15 15 15", "1010: 134 > 15"},
+		{"a second one comes to share it", "13 13 13 13 13 13 13 14 13 14 14 14 13 14 13", "710: 13 > 134"},
+		{"three changes that last", "13 13 13 14 14 14 13 13 13 14 14 14", "310: 13 > 14, 610: 14 > 13, 910: 13 > 14"},
 		{"nothing", "- - -", ""},
 	} {
 		var got []string

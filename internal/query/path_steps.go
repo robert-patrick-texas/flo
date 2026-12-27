@@ -58,14 +58,15 @@ func (t *trail) walk(ctx context.Context, routers, blind []uint32) error {
 		}
 	}
 	a = &args{}
-	from := t.qu.passed(a, p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e"}}, t.place)
+	from := t.qu.passed(a, p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e", "cityHash64(src_addr, dst_addr, src_port, dst_port, protocol) AS talk"}}, t.place)
 	var bytes proto.ColUInt64
 	var first, last proto.ColInt64
-	return t.q.ask(ctx, "SELECT d, c, router, sum(b) AS bytes_all, min(s) AS begun, max(e) AS ended FROM "+from+" AND b > 0 GROUP BY d, c, router", a, proto.Results{{Name: "d", Data: &way}, {Name: "c", Data: &cell}, {Name: "router", Data: &router},
-		{Name: "bytes_all", Data: &bytes}, {Name: "begun", Data: &first}, {Name: "ended", Data: &last}}, func(count int) error {
+	talks := new(proto.ColUInt64).Array()
+	return t.q.ask(ctx, "SELECT d, c, router, sum(b) AS bytes_all, min(s) AS begun, max(e) AS ended, groupUniqArray("+itoa(path.Enough)+")(talk) AS talks FROM "+from+" AND b > 0 GROUP BY d, c, router", a, proto.Results{{Name: "d", Data: &way}, {Name: "c", Data: &cell}, {Name: "router", Data: &router},
+		{Name: "bytes_all", Data: &bytes}, {Name: "begun", Data: &first}, {Name: "ended", Data: &last}, {Name: "talks", Data: talks}}, func(count int) error {
 		for i := range count {
 			if list, at := t.steps[way.Row(i)], int(cell.Row(i)); at < len(list) {
-				list[at].Seen[router.Row(i)] = path.Seen{Bytes: bytes.Row(i), First: first.Row(i), Last: last.Row(i)}
+				list[at].Seen[router.Row(i)] = path.Seen{Bytes: bytes.Row(i), First: first.Row(i), Last: last.Row(i), Talks: talks.Row(i)}
 			}
 		}
 		return nil

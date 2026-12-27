@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +42,16 @@ type sheet struct {
 	limits  Limits
 	stopped bool
 	note    string // what a person must know of the rows, beside the limit
+	watched map[string]bool
+}
+
+// saw keeps the watched and threat ranges that a row names.
+func (s *sheet) saw(ends ...apitypes.FlowEnd) {
+	for _, e := range ends {
+		if e.Class == "threat" || e.Class == "watched" {
+			s.watched[e.Range.Name] = true
+		}
+	}
 }
 
 func (s *sheet) Write(p []byte) (int, error) {
@@ -107,9 +118,15 @@ func (s *sheet) end(err error) (int64, error) {
 	return s.rows, errors.Join(err, s.w.Flush())
 }
 
-// Export writes all rows that match, for one of the three questions.
-func (q *Querier) Export(ctx context.Context, v model.Viewer, in apitypes.ExportRequest, w io.Writer) (int64, error) {
-	s := &sheet{w: bufio.NewWriterSize(w, 1<<16), limits: q.o.Limits()}
+// Export writes all rows that match, for one of the three questions. watched has the watched and threat ranges that they name, for the
+// audit.
+func (q *Querier) Export(ctx context.Context, v model.Viewer, in apitypes.ExportRequest, w io.Writer) (rows int64, watched []string, err error) {
+	s := &sheet{w: bufio.NewWriterSize(w, 1<<16), limits: q.o.Limits(), watched: map[string]bool{}}
+	rows, err = q.export(ctx, v, in, s)
+	return rows, slices.Sorted(maps.Keys(s.watched)), err
+}
+
+func (q *Querier) export(ctx context.Context, v model.Viewer, in apitypes.ExportRequest, s *sheet) (int64, error) {
 	switch in.Format {
 	case apitypes.ExportRequestFormatCsv:
 		s.csv = csv.NewWriter(s)
@@ -152,6 +169,9 @@ func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Quer
 	a, err := q.query(ctx, v, in, max(most, 500), exportTime)
 	if err != nil {
 		return 0, err
+	}
+	for _, name := range q.Shown(ctx, v, a) {
+		s.watched[name] = true
 	}
 	names := []string{}
 	for _, c := range a.Columns {

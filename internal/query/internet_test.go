@@ -73,6 +73,11 @@ func TestReached(t *testing.T) {
 	if _, _, err := q.Reached(t.Context(), reader, model.TimeRange{Last: "1h"}, make([]Published, maxPublished+1)); err == nil || !strings.Contains(err.Error(), "too many") {
 		t.Errorf("over the limit: %v", err)
 	}
+	for name, when := range map[string]model.TimeRange{"the whole day of today": {From: at(8, 0), To: at(23, 0)}, "since then": {From: at(8, 0)}} {
+		if _, info, err := q.Reached(t.Context(), reader, when, list); err != nil || !info.To.Equal(at(15, 0)) || info.Coverage.Status != apitypes.CoverageStatusComplete {
+			t.Errorf("%s: %+v %v", name, info, err)
+		}
+	}
 	if got, info, err := q.Reached(t.Context(), reader, model.TimeRange{Last: "1h"}, nil); err != nil || len(got) != 0 || info.To.IsZero() {
 		t.Errorf("without a server: %v %v %v", got, info, err)
 	}

@@ -3,9 +3,11 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,13 +70,15 @@ func (x *searches) note(c *call, text string) {
 
 // saw notes in the audit which watched and threat ranges a person saw: one line for each person, range and hour. The parts of a
 // question name some, and the rows of a list others.
-func (x *searches) saw(c *call, ranges ...string) {
+func (x *searches) saw(c *call, ranges ...string) { x.sawBy(c.ctx(), c.actor(), ranges) }
+
+func (x *searches) sawBy(ctx context.Context, who audit.Actor, ranges []string) {
 	for _, name := range ranges {
-		key := searchKey(sha256.Sum256([]byte(c.who.Key + " saw " + name)))
+		key := searchKey(sha256.Sum256([]byte(who.Key + " saw " + name)))
 		if !x.seen.fresh(key) {
 			continue
 		}
-		if err := audit.Write(context.WithoutCancel(c.ctx()), x.s.DB, audit.Entry{Who: c.actor(), Action: audit.Viewed, Kind: "watch", Name: name}); err != nil {
+		if err := audit.Write(context.WithoutCancel(ctx), x.s.DB, audit.Entry{Who: who, Action: audit.Viewed, Kind: "watch", Name: name}); err != nil {
 			x.s.Log.Warn("a look at a watched range is not in the audit", "error", err)
 			x.seen.forget(key)
 		}
@@ -82,7 +86,7 @@ func (x *searches) saw(c *call, ranges ...string) {
 }
 
 // listed gives the watched and threat ranges in the rows of an answer. A reader gets no such class.
-func listed(answer any) (out []string) {
+func (x *searches) listed(c *call, answer any) (out []string) {
 	add := func(ends ...apitypes.FlowEnd) {
 		for _, e := range ends {
 			if e.Class == "threat" || e.Class == "watched" {
@@ -115,6 +119,10 @@ func listed(answer any) (out []string) {
 		for i := range list.Items {
 			add(list.Items[i].Client, list.Items[i].Server)
 		}
+	case *model.Answer:
+		return x.s.Questions.Shown(c.ctx(), c.who.Viewer, list)
+	case *apitypes.SettingsVersionList:
+		return x.s.Questions.Watched(c.ctx(), c.who.Viewer, focusOf([]model.Term{prefixesIn(list)}, ""))
 	case *apitypes.AlertList:
 		for _, a := range list.Items {
 			for _, x := range a.About {
@@ -135,19 +143,38 @@ func listed(answer any) (out []string) {
 	return out
 }
 
-// keptRanges is listed for an answer that a pin keeps.
-func keptRanges(answer any) (out []string) {
+// prefixesIn gives the prefixes that the versions name: each one says in a sentence what changed.
+func prefixesIn(list *apitypes.SettingsVersionList) model.Term {
+	t := model.Term{Field: "address"}
+	for _, v := range list.Items {
+		for _, word := range strings.Fields(v.Summary) {
+			if _, err := netip.ParsePrefix(word); err == nil {
+				t.Values = append(t.Values, word)
+			}
+		}
+	}
+	return t
+}
+
+// kept is listed for an answer that a pin keeps.
+func (s *searches) kept(c *call, answer any) (out []string) {
 	switch x := answer.(type) {
 	case []any:
 		for _, v := range x {
-			out = append(out, keptRanges(v)...)
+			out = append(out, s.kept(c, v)...)
 		}
 	case map[string]any:
+		if _, ok := x["columns"].([]any); ok {
+			var a model.Answer
+			if raw, err := json.Marshal(x); err == nil && json.Unmarshal(raw, &a) == nil {
+				return s.listed(c, &a)
+			}
+		}
 		if r, ok := x["range"].(map[string]any); ok && (x["class"] == "threat" || x["class"] == "watched") {
 			out = append(out, fmt.Sprint(r["name"]))
 		}
 		for _, v := range x {
-			out = append(out, keptRanges(v)...)
+			out = append(out, s.kept(c, v)...)
 		}
 	}
 	return out

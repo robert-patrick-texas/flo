@@ -139,8 +139,8 @@ func TestWhatNobodyMeasured(t *testing.T) {
 	}
 	free := newWay(0, noon, noon.Add(time.Hour), quarter)
 	free.add(step(noon, 900, 500))
-	if u = free.answer(make([]bool, 4)); u.MinutesOver80 != nil || known(u.P95) != 500 {
-		t.Errorf("without a rate it says %v minutes over 80%%", *u.MinutesOver80)
+	if p95 := free.percentile95(always); known(p95) != 500 {
+		t.Errorf("of an interface without a circuit it says p95 %v", known(p95))
 	}
 }
 

@@ -77,14 +77,15 @@ func (q *Querier) Reached(ctx context.Context, v model.Viewer, t model.TimeRange
 		return nil, nil, apitypes.NotPossible("There are too many published servers for one question.", "Select a site.")
 	}
 	begin := time.Now()
-	from, to, err := model.Resolve(t, model.Settled(q.o.Clock.Now()), q.o.Zone())
+	p, err := q.settledPeriod(t)
 	if err != nil {
 		return nil, nil, err
 	}
-	l, err := q.listing(ctx, v, model.FlowQuery{View: apitypes.FlowQueryViewOutside, Time: model.TimeRange{From: from, To: to}})
+	l, err := q.listing(ctx, v, model.FlowQuery{View: apitypes.FlowQueryViewOutside, Time: t})
 	if err != nil {
 		return nil, nil, err
 	}
+	l.p = p
 	out := make([]Reached, len(list))
 	var info model.Info
 	err = q.gated(ctx, v, 0, func(ctx context.Context) error {

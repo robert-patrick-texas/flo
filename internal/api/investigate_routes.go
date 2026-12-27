@@ -192,7 +192,7 @@ func (s *Server) sawPins(c *call, x *apitypes.Investigation) {
 		for _, f := range []apitypes.Focus{p.Focus, focusOf(in.Selection, in.Search)} {
 			s.searches.saw(c, s.Questions.Watched(c.ctx(), c.who.Viewer, f)...)
 		}
-		s.searches.saw(c, keptRanges(p.Answer)...)
+		s.searches.saw(c, s.searches.kept(c, p.Answer)...)
 	}
 }
 
@@ -261,15 +261,24 @@ const asksOfPin = 4
 func (s *Server) answerPin(c *call, p *apitypes.Pin) error {
 	reader := *c.who
 	reader.Role, reader.Me.Role = model.ReadOnly, model.ReadOnly
+	ask := func(who *auth.Identity) ([]byte, error) {
+		raw, err := s.askAs(c, who, string(p.Source), p.Ask)
+		if len(raw) > investigate.MostAnswer && p.Ask["limit"] == nil {
+			if short := investigate.Shorten(raw); short != nil {
+				raw, p.Cut = short, true
+			}
+		}
+		return raw, err
+	}
 	for n := 1; ; n++ {
-		raw, err := s.askAs(c, c.who, string(p.Source), p.Ask)
+		raw, err := ask(c.who)
 		if err != nil {
 			return err
 		}
 		size := len(raw)
 		var theirs []byte
 		if size <= investigate.MostAnswer {
-			theirs, err = s.askAs(c, &reader, string(p.Source), p.Ask)
+			theirs, err = ask(&reader)
 			if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status < 500 && p.Status != http.StatusTooManyRequests {
 				theirs, err = nil, nil // such an account may not ask it
 			}

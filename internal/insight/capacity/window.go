@@ -60,8 +60,6 @@ func (w *span) grow(m *measured, u *apitypes.CircuitUse) (in, out apitypes.BusyD
 // outlook says why there is a date, or why not.
 func (w *span) outlook(l *line, rate float64, full *string) string {
 	switch {
-	case rate == 0:
-		return "The rate of the circuit is not known, so there is no date."
 	case l.on(w.today) >= rate:
 		return "The line is at the rate already."
 	case full != nil:
@@ -81,8 +79,6 @@ func (w *span) sooner(a apitypes.BusyDays, al *line, aRate float64, b apitypes.B
 		return *a.FullOn < *b.FullOn
 	case (a.FullOn != nil) != (b.FullOn != nil):
 		return a.FullOn != nil
-	case aRate == 0 || bRate == 0:
-		return al.on(w.today) > bl.on(w.today)
 	}
 	return al.on(w.today)/aRate > bl.on(w.today)/bRate
 }

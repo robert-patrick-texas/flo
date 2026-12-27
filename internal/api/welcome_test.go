@@ -215,6 +215,42 @@ func TestNobodyWaitsForTheEndOfTheDemo(t *testing.T) {
 	}
 }
 
+// TestARequestOutlivesTheDemo: an admin turns the demo off while a request of it is on its way. Its databases stay open until it has its answer.
+func TestARequestOutlivesTheDemo(t *testing.T) {
+	b := newBench(t, noPasswords...)
+	d := b.shownDemo()
+	world := d.world
+	_, done, err := d.shown(t.Context())
+	must(t, err)
+	b.wants(b.admin, "PUT", "/demo", apitypes.DemoSwitch{Enabled: false}, 204, "")
+	b.wants(b.reader, "GET", "/sites", nil, 200, "") // this one ends the demo
+	time.Sleep(50 * time.Millisecond)                // for a close that does not wait
+	if err := world.DB.Ping(t.Context()); err != nil {
+		t.Errorf("the request finds its database closed: %v", err)
+	}
+	done()
+	eventually(t, "the end of the demo", func() bool { return world.DB.Ping(t.Context()) != nil })
+}
+
+// TestARealAnswerInTheDemo: a check of the server asks for the real network, and a wall goes on with it. The dashboards to choose from
+// are those of the demo then, so nobody makes the token of a screen.
+func TestARealAnswerInTheDemo(t *testing.T) {
+	b := newBench(t, noPasswords...)
+	board := made[apitypes.Dashboard](b, b.operator, "POST", "/dashboards", apitypes.DashboardInput{Name: "Real one", Shared: true, Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Time: apitypes.TimeRange{Last: "24h"}}, Panels: []apitypes.Panel{}}})
+	screen := b.screen(board.Id)
+	b.shownDemo()
+	if shown, real := made[apitypes.Status](b, b.admin, "GET", "/status", nil), made[apitypes.Status](b, b.admin, "GET", "/status?network=real", nil); shown.RoutersExpected == 0 || real.RoutersExpected != 0 {
+		t.Errorf("the demo has %d routers, and the real network %d", shown.RoutersExpected, real.RoutersExpected)
+	}
+	if got := made[apitypes.Dashboard](b, screen, "GET", "/dashboards/"+text(board.Id), nil); got.Name != "Real one" {
+		t.Errorf("the screen shows %q", got.Name)
+	}
+	if r := b.send(screen, "GET", "/status", nil); r.header.Get(demoHeader) != "" || into[apitypes.Status](t, r).RoutersExpected != 0 {
+		t.Errorf("the screen has a state of the demo: %s", r.body)
+	}
+	b.wants(b.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "display", Name: "Wall", Role: "read-only", Days: 30, DashboardId: board.Id}, 422, "demo")
+}
+
 // TestANewPersonInTheDemo: somebody whose account was made while the demo is shown can change something there at once.
 func TestANewPersonInTheDemo(t *testing.T) {
 	b := newBench(t, noPasswords...)
@@ -257,7 +293,7 @@ func TestTheSwitchIsReadOnce(t *testing.T) {
 	var all sync.WaitGroup
 	for range 8 {
 		all.Go(func() {
-			if _, err := d.shown(t.Context()); err == nil {
+			if _, _, err := d.shown(t.Context()); err == nil {
 				t.Error("no fault")
 			}
 		})

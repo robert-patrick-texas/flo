@@ -54,26 +54,21 @@ func lines(now *model.Settings) map[uint32]ownLine {
 	return out
 }
 
-// rates adds up the main circuits of each site to the WAN, by direction. 0: not known, also when the rate of one of them is not.
+// rates adds up the main circuits of each site to the WAN, by direction. 0: it has none.
 func rates(now *model.Settings) map[uint32][3]uint64 {
 	site, router := sitesOfRouters(now), map[uint32]uint32{}
 	for i := range now.Interfaces {
 		router[now.Interfaces[i].ID] = now.Interfaces[i].Router
 	}
-	out, missing := map[uint32][3]uint64{}, map[uint32][3]bool{}
+	out := map[uint32][3]uint64{}
 	for _, c := range now.Circuits {
 		at := site[router[c.Interface]]
 		if at == 0 || c.Backup || c.Internet {
 			continue
 		}
-		r, m := out[at], missing[at]
-		for d, rate := range map[model.Direction]uint64{model.In: c.RateIn, model.Out: c.RateOut} {
-			m[d] = m[d] || rate == 0
-			if r[d] += rate; m[d] {
-				r[d] = 0
-			}
-		}
-		out[at], missing[at] = r, m
+		r := out[at]
+		r[model.In], r[model.Out] = r[model.In]+c.RateIn, r[model.Out]+c.RateOut
+		out[at] = r
 	}
 	return out
 }

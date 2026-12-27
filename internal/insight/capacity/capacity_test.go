@@ -106,7 +106,7 @@ func TestCapacity(t *testing.T) {
 	for _, x := range []struct {
 		name string
 		run  func(*testing.T)
-	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"a short period", p.aShortPeriod}, {"a period to come", p.aPeriodToCome}, {"the same percentile", p.samePercentile}, {"the names of fields", p.theNamesOfFields}, {"limits", p.limits}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"a poor hour", p.aPoorHour}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}, {"other steps", p.otherSteps}, {"minutes that are gone", p.minutesThatAreGone}} {
+	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"a short period", p.aShortPeriod}, {"a period to come", p.aPeriodToCome}, {"the same percentile", p.samePercentile}, {"the names of fields", p.theNamesOfFields}, {"limits", p.limits}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"a poor hour", p.aPoorHour}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}, {"other steps", p.otherSteps}, {"minutes that are gone", p.minutesThatAreGone}, {"a new flo", p.aNewFlo}} {
 		t.Run(x.name, x.run)
 	}
 }
@@ -306,6 +306,35 @@ func (p *played) theOneThatKnowsMore(t *testing.T) {
 	u := find(t, p.circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}}).Items, "S02 main")
 	if !u.FromCounters || math.Abs(*u.Coverage.Share-20.0/24) > 0.01 || u.Coverage.Status != apitypes.CoverageStatusIncomplete {
 		t.Errorf("from counters %v, %+v", u.FromCounters, u.Coverage)
+	}
+}
+
+// aNewFlo has nothing from before the last three days. The newest reading of the counters comes later than the flows, and that decides
+// nothing: else every figure would jump each few minutes.
+func (p *played) aNewFlo(t *testing.T) {
+	main := circuit(p.now, "S01 main")
+	begin := end.AddDate(0, 0, -3)
+	for _, table := range []string{"interface_1m", "router_1m", "interface_counter", "collector_1m"} {
+		if err := chdb.Exec(t.Context(), p.pool, "DELETE FROM "+table+" WHERE time < toDateTime("+strconv.FormatInt(begin.Unix(), 10)+", 'UTC')"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.counters(t, main, begin, end.Add(-5*time.Minute), 5*time.Minute, 0.9*float64(main.RateIn))
+	later := &played{Service: service(p.pool, p.now)}
+	all := later.circuits(t, model.Focus{Time: model.TimeRange{Last: "14d"}})
+	if u := find(t, all.Items, "S01 main"); !u.FromCounters || math.Abs(*u.In.P95/float64(main.RateIn)-0.9) > 1e-4 {
+		t.Errorf("from counters %v, p95 %v", u.FromCounters, *u.In.P95)
+	}
+	const why = "For 11 days of this period no collector ran"
+	if notes := strings.Join(all.Info.Coverage.Notes, " "); !strings.Contains(notes, why) {
+		t.Errorf("%q", notes)
+	}
+	if notes := find(t, all.Items, "S02 main").Coverage.Notes; !strings.Contains(strings.Join(notes, " "), why) {
+		t.Errorf("S02 main: %q", notes)
+	}
+	all = later.circuits(t, model.Focus{Time: model.TimeRange{From: end.AddDate(0, 0, -9), To: end.AddDate(0, 0, -8)}})
+	if notes := all.Info.Coverage.Notes; all.Info.Coverage.Status != apitypes.CoverageStatusNone || len(notes) != 1 || !strings.HasPrefix(notes[0], "For 1 day") && !strings.HasPrefix(notes[0], "For 24 hours") {
+		t.Errorf("while no collector ran: %+v", all.Info.Coverage)
 	}
 }
 

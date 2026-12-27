@@ -243,7 +243,7 @@ func TestAnExportOverAClockChange(t *testing.T) {
 	in := model.Query{View: "counted", Kind: "series", Step: 86400, Selection: []model.Term{is("site", "101")}, Time: model.TimeRange{From: day(10, 30), To: day(11, 4)}}
 	for _, format := range []apitypes.ExportRequestFormat{"csv", "json"} {
 		var file bytes.Buffer
-		if _, err := q.Export(t.Context(), operator, apitypes.ExportRequest{Format: format, Query: in}, &file); err != nil {
+		if _, _, err := q.Export(t.Context(), operator, apitypes.ExportRequest{Format: format, Query: in}, &file); err != nil {
 			t.Fatal(err)
 		}
 		for _, want := range []string{"2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z", "2026-11-03T05:00:00Z"} {

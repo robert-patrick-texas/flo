@@ -33,7 +33,7 @@ const (
 	maxItems   = 2000                // as in the contract
 	maxBeside  = 50
 	maxPoints  = 800
-	goodEnough = 0.9 // of the period: with that much of its counters, nobody asks the flows
+	goodEnough = 0.9 // of the period, or of what the flows know of it: with that much of its counters, a circuit goes by them
 	// late is how long the newest reading can take to arrive, at least. vakr gives those of its routers every 5 minutes.
 	late = 10 * time.Minute
 )
@@ -67,8 +67,8 @@ func lines(circuits []model.Circuit, from, to time.Time, cell time.Duration) (al
 	return all, byLine, ids
 }
 
-// measure reads what circuits carried: from the counters, and where those do not know enough, from the flows. The one that knows
-// more of the period wins.
+// measure reads what circuits carried: from the counters, and where those know much less than the flows, from the flows. A little less
+// is normal: the newest reading comes late, and must not change every figure for that.
 func (s *Service) measure(ctx context.Context, v model.Viewer, circuits []model.Circuit, from, to time.Time, cell time.Duration) ([]*measured, error) {
 	readings, minutes := time.Duration(0), query.CapacityMinutes
 	if cell == time.Hour {
@@ -101,7 +101,7 @@ func (s *Service) measure(ctx context.Context, v model.Viewer, circuits []model.
 		return nil, err
 	}
 	for _, m := range other {
-		if i := place[m.circuit.ID]; m.known() > all[i].known() {
+		if i := place[m.circuit.ID]; all[i].known() < goodEnough*m.known() {
 			m.since = since
 			if x := s.Questions.Interface(m.circuit.Interface); x != nil {
 				m.seen = seen[x.Router]
@@ -227,6 +227,8 @@ type report struct {
 	items    []apitypes.CircuitUse
 	info     model.Info
 	notes    []string
+	gaps     []string // when no collector ran
+	dark     bool     // none ran in all of the period
 	measured []*measured
 	days     []string
 	in, out  map[uint32]apitypes.BusyDays
@@ -238,6 +240,9 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 		return nil, err
 	}
 	r := &report{items: []apitypes.CircuitUse{}, in: map[uint32]apitypes.BusyDays{}, out: map[uint32]apitypes.BusyDays{}}
+	if r.gaps, r.dark, err = s.Questions.CapacityGaps(ctx, v, from, to); err != nil {
+		return nil, err
+	}
 	if to.Sub(from) > longest {
 		from = to.Add(-longest)
 		r.notes = append(r.notes, "Circuits are measured over 31 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
@@ -264,7 +269,7 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 	r.days = w.days
 	hours := business(from.Truncate(quarter), quarter, int(to.Sub(from)/quarter)+2, s.Questions.Zone())
 	for i, m := range r.measured {
-		u := apitypes.CircuitUse{Circuit: stored[int64(m.circuit.ID)], Site: s.Questions.Ref("site", s.siteOf(&m.circuit)), FromCounters: m.counters, Coverage: m.coverage(from, s.Questions.Zone()),
+		u := apitypes.CircuitUse{Circuit: stored[int64(m.circuit.ID)], Site: s.Questions.Ref("site", s.siteOf(&m.circuit)), FromCounters: m.counters, Coverage: m.coverage(from, s.Questions.Zone(), r.gaps),
 			In: m.way[model.In].answer(hours), Out: m.way[model.Out].answer(hours)}
 		r.in[m.circuit.ID], r.out[m.circuit.ID] = w.grow(past[i], &u)
 		r.items = append(r.items, u)
@@ -280,7 +285,7 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 func fullness(u *apitypes.CircuitUse) float64 {
 	most := -1.0
 	for _, w := range []apitypes.UseOneWay{u.In, u.Out} {
-		if w.P95 != nil && w.Rate > 0 {
+		if w.P95 != nil {
 			most = max(most, *w.P95/float64(w.Rate))
 		}
 	}
@@ -296,9 +301,6 @@ func (w *way) answer(hours []bool) apitypes.UseOneWay {
 	if w.peak < 0 {
 		return u
 	}
-	u.Peak, u.PeakAt = &w.peak, time.Unix(w.peakAt, 0).UTC()
-	if w.rate > 0 {
-		u.MinutesOver80 = new(int64(w.over80/60 + 0.5))
-	}
+	u.Peak, u.PeakAt, u.MinutesOver80 = &w.peak, time.Unix(w.peakAt, 0).UTC(), new(int64(w.over80/60+0.5))
 	return u
 }

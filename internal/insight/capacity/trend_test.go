@@ -53,7 +53,6 @@ func TestGrowth(t *testing.T) {
 		"it shrinks":       {gigabit, func(d int) float64 { return 600e6 - 5e6*float64(d) }, "", -0.5, false, "does not grow"},
 		"slowly":           {gigabit, func(d int) float64 { return 100e6 + 0.1e6*float64(d) }, "", 0.03, false, "2 years"},
 		"over the rate":    {gigabit, func(d int) float64 { return 1.2e9 + 1e6*float64(d) }, "2026-12-21", 0.02, false, "already"},
-		"no rate":          {0, func(d int) float64 { return 100e6 + 5e6*float64(d) }, "", 0.38, false, "rate of the circuit is not known"},
 		"a week of days":   {gigabit, func(d int) float64 { return map[bool]float64{true: 500e6, false: -1}[d > last-7] }, "", -1, false, "No forecast yet"},
 		"nothing at all":   {gigabit, func(int) float64 { return -1 }, "", -1, false, "No forecast yet"},
 		"a line with none": {gigabit, func(int) float64 { return 0 }, "", 0, true, "usual ups and downs"},

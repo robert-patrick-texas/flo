@@ -256,7 +256,7 @@ func TestExports(t *testing.T) {
 			t.Run(fmt.Sprint(name, " ", most), func(t *testing.T) {
 				var file bytes.Buffer
 				in.Format = "csv"
-				rows, err := q.Export(t.Context(), operator, in, &file)
+				rows, _, err := q.Export(t.Context(), operator, in, &file)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -273,7 +273,7 @@ func TestExports(t *testing.T) {
 				}
 				file.Reset()
 				in.Format = "json"
-				again, err := q.Export(t.Context(), operator, in, &file)
+				again, _, err := q.Export(t.Context(), operator, in, &file)
 				var got struct {
 					Rows     []map[string]any `json:"rows"`
 					Stopped  string           `json:"stopped"`
@@ -289,7 +289,7 @@ func TestExports(t *testing.T) {
 			})
 		}
 	}
-	if _, err := querier(p, s).Export(t.Context(), operator, apitypes.ExportRequest{Format: "csv"}, new(bytes.Buffer)); problem(err).Code != "invalid" {
+	if _, _, err := querier(p, s).Export(t.Context(), operator, apitypes.ExportRequest{Format: "csv"}, new(bytes.Buffer)); problem(err).Code != "invalid" {
 		t.Errorf("an export of nothing gives %v", err)
 	}
 }

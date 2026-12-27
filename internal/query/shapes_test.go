@@ -218,6 +218,67 @@ func TestAServerThatSendsToAllSites(t *testing.T) {
 	}
 }
 
+// TestHostsThroughARouter: both lines of the edge router are outside, so each record comes in and goes out. A host has those that it sent
+// to as out, and those that sent to it as in. What came in by the line of a site has one other end for each record.
+func TestHostsThroughARouter(t *testing.T) {
+	p, s := database(t), settings()
+	var list []talk
+	for i := range 7 {
+		if i < 2 {
+			list = append(list, between(s, "198.18.2.10", "203.0.113."+itoa(100+i), at(13, i), 100))
+		}
+		list = append(list, between(s, "203.0.113."+itoa(110+i), "198.18.2.10", at(13, i), 100))
+	}
+	for i := range 30 {
+		list = append(list, between(s, "198.18.200.5", "198.18.1."+itoa(20+i), at(13, i), 100))
+	}
+	store(t, p, counted(list))
+	healthy(t, p, at(12, 0), at(15, 0), nil)
+	q := querier(p, s)
+	hosts := func(terms []model.Term, by ...string) *model.Answer {
+		kind := apitypes.QueryKindTotal
+		if by != nil {
+			kind = apitypes.QueryKindRanking
+		}
+		return ask(t, q, model.Query{View: "interface", Kind: kind, Measure: "hosts", GroupBy: by, Selection: terms, Limit: 50, Time: lastHours(3)})
+	}
+	for _, terms := range [][]model.Term{{is("router", itoa(edge))}, {is("router", itoa(edge)), is("site", itoa(dc1))}} {
+		a := hosts(terms, "near.host")
+		if len(a.Rows) != 1 || number(a.Rows[0].Out) != 2 || number(a.Rows[0].In) != 7 {
+			t.Errorf("%+v: %+v", terms, a.Rows)
+		}
+	}
+	for _, by := range [][]string{nil, {"app"}} {
+		a := hosts([]model.Term{is("circuit", "801")}, by...)
+		if number(a.Total.In) != 1 || number(a.Total.Out) != 0 {
+			t.Errorf("one host sent by the line of S01, and flo says %v in and %v out", number(a.Total.In), number(a.Total.Out))
+		}
+	}
+	far := hosts([]model.Term{is("circuit", "801")}, "near.host") // the PCs only received
+	for _, r := range far.Rows {
+		if pc := r.Key[0].Id != "198.18.200.5"; pc && (number(r.In) != 1 || number(r.Out) != 0) || !pc && number(r.Out) != 30 {
+			t.Errorf("%s: %v in, %v out", r.Key[0].Id, number(r.In), number(r.Out))
+		}
+	}
+}
+
+// TestTheFirewallIsNoHost: a server is published at an address of the firewall. It is active once.
+func TestTheFirewallIsNoHost(t *testing.T) {
+	p, s := database(t), settings()
+	store(t, p, counted([]talk{between(s, "198.18.1.10", "198.51.100.8", at(13, 0), 100), between(s, "198.18.1.10", "198.18.200.5", at(13, 0), 100)}))
+	healthy(t, p, at(12, 0), at(15, 0), nil)
+	q := querier(p, s)
+	for want, terms := range map[int][]model.Term{2: nil, 1: {is("site", itoa(dc1))}} {
+		a := ask(t, q, model.Query{View: "counted", Kind: "ranking", Measure: "hosts", GroupBy: []string{"near.host"}, Selection: terms, Limit: 1, Time: lastHours(3)})
+		if int(a.Rest.Count)+len(a.Rows) != want {
+			t.Errorf("%+v: %d active hosts, want %d", terms, int(a.Rest.Count)+len(a.Rows), want)
+		}
+	}
+	if a := ask(t, q, model.Query{View: "counted", Kind: "ranking", Measure: "hosts", GroupBy: []string{"near.host"}, Selection: []model.Term{is("host", "198.51.100.8")}, Limit: 1, Time: lastHours(3)}); len(a.Rows) != 1 {
+		t.Error("the address itself was asked for")
+	}
+}
+
 // TestEveryFieldAnswers groups by each field and selects by each value that it gave, in every view that has it. A field
 // whose SQL is wrong fails here, and so does one whose values cannot be selected again.
 func TestEveryFieldAnswers(t *testing.T) {

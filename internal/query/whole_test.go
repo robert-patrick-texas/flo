@@ -82,7 +82,7 @@ func TestExportOfAChart(t *testing.T) {
 	q, _ := working(t, 18)
 	export := func(in model.Query, format apitypes.ExportRequestFormat) string {
 		var file bytes.Buffer
-		if _, err := q.Export(t.Context(), operator, apitypes.ExportRequest{Format: format, Query: in}, &file); err != nil {
+		if _, _, err := q.Export(t.Context(), operator, apitypes.ExportRequest{Format: format, Query: in}, &file); err != nil {
 			t.Fatal(err)
 		}
 		return file.String()

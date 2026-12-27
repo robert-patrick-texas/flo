@@ -247,8 +247,15 @@ func (b *builder) orient() (near, tie, keep string) {
 
 // eachEnd says that a flow stands at both of its ends, so far as they are in the enterprise: different hosts are counted, and nothing
 // says which end is near. With one end alone, a server that sends to all field sites would be the far end of each, and have no row.
+// What came through a line has one other end, but for rows that are ends themselves.
 func (q *question) eachEnd() bool {
-	return q.hosts && q.view != apitypes.QueryViewOutside && !q.pairs && !q.centers && !q.namesEnd()
+	return q.hosts && (q.view == apitypes.QueryViewCounted || q.ranksEnds()) && !q.pairs && !q.centers && !q.namesEnd()
+}
+
+// ranksEnds says that each row is an end, such as a host, and has the number of hosts that it met: those that it sent to, and those
+// that sent to it.
+func (q *question) ranksEnds() bool {
+	return q.hosts && slices.ContainsFunc(q.by, func(c column) bool { return c.end == "near" })
 }
 
 // namesEnd says that the selection is about one end.

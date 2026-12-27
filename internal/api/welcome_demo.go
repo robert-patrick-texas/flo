@@ -29,6 +29,7 @@ type demoSide struct {
 	world *demo.World
 	made  *Server
 	stop  context.CancelFunc
+	asked *sync.WaitGroup // the requests that made still answers
 }
 
 // demoHeader is on each answer about the demo network, also where the answer has no place to say so. The command line reads it.
@@ -98,11 +99,14 @@ func (s *Server) demoFirst(routes []contract.Route) *demoSide {
 }
 
 func (d *demoSide) serve(w http.ResponseWriter, r *http.Request, operation string) {
-	made, err := d.shown(r.Context())
+	made, done, err := d.shown(r.Context())
+	defer done()
 	switch {
 	case err != nil:
 		d.real.refuse(w, r, err)
 	case made == nil:
+		d.next.ServeHTTP(w, r)
+	case operation == "getStatus" && r.URL.Query().Get("network") == "real":
 		d.next.ServeHTTP(w, r)
 	case slices.Contains(notInDemo, operation):
 		d.real.refuse(w, r, apitypes.Problem{Code: "demo", Status: http.StatusUnprocessableEntity, Title: "The demo network cannot do this.", Next: "It works with your own network. An admin turns the demo off on the page Welcome."})
@@ -133,19 +137,20 @@ func (d *demoSide) look() {
 	}
 }
 
-// shown gives the server of the demo while it is shown, and nil for the real network. A fault is kept as long as an answer: else all who
+// shown gives the server of the demo while it is shown, and nil for the real network. done says that the request has its answer. A fault is kept as long as an answer: else all who
 // wait here would ask a database that hangs, one behind the other.
-func (d *demoSide) shown(ctx context.Context) (*Server, error) {
+func (d *demoSide) shown(ctx context.Context) (made *Server, done func(), err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.known.IsZero() || time.Since(d.known) >= switchKept {
 		d.fault = d.read(ctx)
 		d.known = time.Now()
 	}
-	if d.fault != nil {
-		return nil, d.fault
+	if d.fault != nil || d.made == nil {
+		return nil, func() {}, d.fault
 	}
-	return d.made, nil
+	d.asked.Add(1)
+	return d.made, d.asked.Done, nil
 }
 
 // read asks for the switch, and opens or closes the demo.
@@ -193,22 +198,26 @@ func (d *demoSide) enter(ctx context.Context) error {
 		w.Close()
 		return err
 	}
+	made.screens = d.next // a wall goes on with the real network: its dashboard is one of those
 	life, stop := context.WithCancel(context.Background())
-	d.world, d.made, d.stop = w, made, stop
+	d.world, d.made, d.stop, d.asked = w, made, stop, &sync.WaitGroup{}
 	go w.Store.Run(life, d.real.Log)
 	go made.live.run(life)
 	return nil
 }
 
-// leave ends the demo. Its databases close when the last question in them has ended, and nobody waits for that: here every request waits
-// for d.mu. A question that comes to them later fails, and the page asks again.
+// leave ends the demo. Its databases close when the last request that began in it has its answer, and nobody waits for that: here every
+// request waits for d.mu.
 func (d *demoSide) leave() {
 	if d.made == nil {
 		return
 	}
 	d.stop()
 	d.made.live.end()
-	go d.world.Close()
+	go func(asked *sync.WaitGroup, w *demo.World) {
+		asked.Wait()
+		w.Close()
+	}(d.asked, d.world)
 	d.world, d.made, d.stop = nil, nil, nil
 }
 

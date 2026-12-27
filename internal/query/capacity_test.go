@@ -41,3 +41,16 @@ func TestALineHasTheTimeOfItsBytes(t *testing.T) {
 		}
 	}
 }
+
+// TestAPeriodThatBeganAMomentAgo has no full step yet. The step before it is no answer.
+func TestAPeriodThatBeganAMomentAgo(t *testing.T) {
+	clock := new(model.TestClock)
+	clock.Set(at(15, 5)) // the newest full minute ends at 15:03
+	q := querier(nil, settings(), func(o *Options) { o.Clock = clock })
+	for _, c := range []struct{ from, begin, end time.Time }{{at(15, 0), at(15, 0), at(15, 0)}, {at(14, 57), at(14, 55), at(15, 0)}, {at(16, 0), at(16, 0), at(16, 0)}} {
+		from, to, err := q.CapacityPeriod(model.TimeRange{From: c.from, To: at(17, 0)}, CapacityMinutes)
+		if err != nil || !from.Equal(c.begin) || !to.Equal(c.end) {
+			t.Errorf("from %s: %s to %s, %v", c.from, from, to, err)
+		}
+	}
+}

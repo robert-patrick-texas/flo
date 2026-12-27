@@ -34,16 +34,15 @@ func (s *Server) adminRoutes() handlers {
 		items, err := s.Auth.Tokens(c.ctx(), c.actor())
 		return &listOf[apitypes.Token]{Items: items, Total: int64(len(items))}, err
 	}
-	h["createToken"] = func(c *call) (any, error) {
-		in, err := read[apitypes.TokenInput](c)
+	h["createToken"] = s.createToken
+	h["deleteToken"] = func(c *call) (any, error) { return nil, s.Auth.EndToken(c.ctx(), c.actor(), c.id()) }
+	h["listSettingsVersions"] = func(c *call) (any, error) {
+		list, err := st.Versions(c.ctx(), c.actor(), c.text("cursor"), int(c.number("limit")), s.loaded(c))
 		if err != nil {
 			return nil, err
 		}
-		return s.Auth.NewToken(c.ctx(), c.actor(), in)
-	}
-	h["deleteToken"] = func(c *call) (any, error) { return nil, s.Auth.EndToken(c.ctx(), c.actor(), c.id()) }
-	h["listSettingsVersions"] = func(c *call) (any, error) {
-		return st.Versions(c.ctx(), c.actor(), c.text("cursor"), int(c.number("limit")), s.loaded(c))
+		s.searches.saw(c, s.searches.listed(c, list)...)
+		return list, nil
 	}
 	h["restoreSettings"] = func(c *call) (any, error) {
 		if c.id() >= 1<<32 {
@@ -223,4 +222,17 @@ func (s *Server) rebuildEffect(c *call, in apitypes.Rebuild) (any, error) {
 		}
 	}
 	return nil, apitypes.NotFound("interface")
+}
+
+func (s *Server) createToken(c *call) (any, error) {
+	in, err := read[apitypes.TokenInput](c)
+	if err != nil {
+		return nil, err
+	}
+	if in.Kind == apitypes.TokenInputKindDisplay { // a screen shows the real network, and the list to choose from has the dashboards of the demo
+		if on, err := s.Settings.Demo(c.ctx()); err != nil || on {
+			return nil, cmp.Or(err, error(apitypes.Problem{Code: "demo", Status: http.StatusUnprocessableEntity, Title: "The demo network is shown, and a wall screen shows your own.", Next: "Turn the demo off on the page Welcome. Then choose the dashboard."}))
+		}
+	}
+	return s.Auth.NewToken(c.ctx(), c.actor(), in)
 }

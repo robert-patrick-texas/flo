@@ -254,7 +254,11 @@ func TestPathSinceLongAgo(t *testing.T) {
 	x := between(s, "198.18.1.10", "198.18.200.5", at(12, 0), 6000)
 	store(t, p, nextHops(x.flows()))
 	healthy(t, p, at(11, 0), at(15, 0), nil)
-	q := querier(p, s, inZone(t, "America/New_York", now))
+	q := querier(p, s, inZone(t, "America/New_York", now), func(o *Options) {
+		few := o.Limits()
+		few.Memory = 500 << 20 // each minute of 56 years takes more
+		o.Limits = func() Limits { return few }
+	})
 	when := model.TimeRange{From: time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC), To: at(15, 0)}
 	if a := trace(t, q, apitypes.PathQuery{Near: "site/101", Far: "site/201", Time: when}); len(a.Out.Hops) != 2 {
 		t.Errorf("%q", hops(a.Out))

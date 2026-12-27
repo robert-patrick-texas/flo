@@ -2620,6 +2620,24 @@ func (e ListSnmpCredentialsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for GetStatusParamsNetwork.
+const (
+	GetStatusParamsNetworkReal  GetStatusParamsNetwork = "real"
+	GetStatusParamsNetworkShown GetStatusParamsNetwork = "shown"
+)
+
+// Valid indicates whether the value is a known member of the GetStatusParamsNetwork enum.
+func (e GetStatusParamsNetwork) Valid() bool {
+	switch e {
+	case GetStatusParamsNetworkReal:
+		return true
+	case GetStatusParamsNetworkShown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListTagsParamsState.
 const (
 	ListTagsParamsStateAll      ListTagsParamsState = "all"
@@ -6271,7 +6289,7 @@ type PasswordChange struct {
 
 // PathAnswer defines model for PathAnswer.
 type PathAnswer struct {
-	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Of more than 50, the last ones
+	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
 	// Differ The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
@@ -7057,7 +7075,7 @@ type RarePort struct {
 	// First Example: 2026-12-26T13:12:00Z
 	First time.Time `json:"first"`
 
-	// Hosts Different hosts that began a conversation with it
+	// Hosts Different hosts of the whole network that began a conversation with it, whatever is selected
 	//
 	// Example: 2
 	Hosts int64 `json:"hosts"`
@@ -10460,6 +10478,15 @@ type RunSourceParams struct {
 	// Hold Only plan: a person applies it
 	Hold bool `form:"hold,omitempty" json:"hold,omitempty,omitzero"`
 }
+
+// GetStatusParams defines parameters for GetStatus.
+type GetStatusParams struct {
+	// Network real: the state of the real network, also while the demo is shown. A check of this server asks so. shown, unless said otherwise: that of the network on the pages
+	Network GetStatusParamsNetwork `form:"network,omitempty" json:"network,omitempty,omitzero"`
+}
+
+// GetStatusParamsNetwork defines parameters for GetStatus.
+type GetStatusParamsNetwork string
 
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
