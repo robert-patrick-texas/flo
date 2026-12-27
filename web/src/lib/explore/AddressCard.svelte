@@ -5,7 +5,7 @@
 	import Panel from '../frame/Panel.svelte';
 	import { linkTo } from '../links.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
-	import { full } from '../time.ts';
+	import { at } from '../time.ts';
 	import { useAddress } from './address.ts';
 
 	let { address }: { address: string } = $props();
@@ -35,8 +35,8 @@
 			...text('Scope', SCOPES[a.scope] ?? a.scope),
 			...text('Class', a.class),
 			...text('Groups', a.groups.map((g) => g.name).join(', ')),
-			...text('First seen', a.first_seen && full(Date.parse(a.first_seen))),
-			...text('Last seen', a.last_seen && full(Date.parse(a.last_seen)))
+			...text('First seen', at(a.first_seen, '')),
+			...text('Last seen', at(a.last_seen, ''))
 		];
 	});
 	const cols: Col<Fact>[] = [

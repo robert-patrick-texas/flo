@@ -8,9 +8,9 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import SnmpForm from '#lib/admin/SnmpForm.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['SnmpCredential'];
 	let editing = $state.raw<Row | 'new' | null>(null);

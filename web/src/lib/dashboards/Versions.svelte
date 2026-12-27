@@ -4,7 +4,7 @@
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
-	import { full } from '../time.ts';
+	import { at } from '../time.ts';
 	import { plural } from '../format.ts';
 	import { useVersions, versionOf } from './boards.svelte.ts';
 	import type { Input } from './file.ts';
@@ -36,7 +36,7 @@
 					<div>
 						<b>Version {s.revision}</b>{s.revision === revision ? ', in use now' : ''}
 						<small>{input ? what(input) : 'This page cannot read it'}</small>
-						<small>{full(Date.parse(s.at))}, {s.by}</small>
+						<small>{at(s.at)}, {s.by}</small>
 					</div>
 					{#if input && s.revision !== revision}
 						<button class="control" onclick={() => onlook(s.revision, input)}>

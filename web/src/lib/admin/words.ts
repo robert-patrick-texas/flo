@@ -1,17 +1,13 @@
 /** The words of the pages Data quality and Admin for what the API gives as a fixed word, a time or an amount. */
 import type { Schema } from '../api/client.ts';
 import { count, percent, plural } from '../format.ts';
-import { fromInput, full, length } from '../time.ts';
+import { fromInput, length } from '../time.ts';
 
 export type Tone = 'good' | 'attention' | 'error' | 'neutral';
 export interface Choice {
 	value: string;
 	name: string;
 }
-
-/** "Wed, Dec 16, 10:10 EST", or the word for a time that is not there. */
-export const at = (time: string | null | undefined, never = 'Never'): string =>
-	time ? full(Date.parse(time)) : never;
 
 /** "40 s ago". A clock that is a little ahead gives "0 s ago". */
 export const ago = (time: string | null | undefined, now: number, never = 'Never'): string =>

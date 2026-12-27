@@ -8,10 +8,10 @@
 	import Listing from '#lib/admin/Listing.svelte';
 	import { usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Conflict'];
 	let find = $state('');

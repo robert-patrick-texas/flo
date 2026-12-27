@@ -6,7 +6,7 @@
 	import Panel from '../frame/Panel.svelte';
 	import { linkTo } from '../links.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
-	import { full } from '../time.ts';
+	import { at as shown } from '../time.ts';
 	import { PAGE } from './all.ts';
 	import { around, sought } from './ranges.ts';
 	import Refs from './Refs.svelte';
@@ -63,8 +63,8 @@
 				['Provider', a.provider?.name ?? ''],
 				['AS', a.as_number > 0 ? `${a.as_number} ${a.as_name}` : ''],
 				['Groups', a.groups],
-				['First seen', a.first_seen ? full(Date.parse(a.first_seen)) : ''],
-				['Last seen', a.last_seen ? full(Date.parse(a.last_seen)) : '']
+				['First seen', shown(a.first_seen, '')],
+				['Last seen', shown(a.last_seen, '')]
 			] as const
 		).filter(([, v]) => v.length > 0)
 	);

@@ -9,9 +9,8 @@
 	import Secret from '#lib/admin/Secret.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import TokenForm from '#lib/admin/TokenForm.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
-	import { DAY, length } from '#lib/time.ts';
+	import { at, DAY, length } from '#lib/time.ts';
 
 	type Row = Schema['Token'];
 	let making = $state(false);

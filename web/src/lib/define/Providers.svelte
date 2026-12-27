@@ -8,7 +8,7 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
-	import { full } from '../time.ts';
+	import { at } from '../time.ts';
 	import { allProviders } from './all.ts';
 	import Checked from './Checked.svelte';
 	import Kept from './Kept.svelte';
@@ -84,7 +84,7 @@
 		{
 			id: 'fetched',
 			name: 'Fetched',
-			text: (p) => (p.fetched_at ? full(Date.parse(p.fetched_at)) : 'Never'),
+			text: (p) => at(p.fetched_at),
 			sort: (p) => p.fetched_at ?? '',
 			minor: true
 		},

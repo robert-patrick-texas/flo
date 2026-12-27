@@ -73,6 +73,9 @@ export const when = (at: number): string => `${weekday(at)}, ${day(at)}, ${clock
 /** "Wed, Dec 16, 10:10 EST": it stands alone, and the hour that comes twice in autumn can be told apart. */
 export const full = (at: number): string =>
 	`${weekday(at)}, ${dated(at)}, ${clock(at)} ${shortZone(at)}`;
+/** A time as the API gives it, in the same way, or the word for one that is not there. */
+export const at = (time: string | null | undefined, never = 'Never'): string =>
+	time ? full(Date.parse(time)) : never;
 /** "2026-12-16T10:10:00-05:00", for a file. */
 export function stamp(at: number): string {
 	const shown = wall(at);

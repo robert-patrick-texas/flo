@@ -4,7 +4,7 @@
 	import Dialog from '../forms/Dialog.svelte';
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import Waiting from '../frame/Waiting.svelte';
-	import { full } from '../time.ts';
+	import { at } from '../time.ts';
 	import { useDashboard, type Dashboard } from './boards.svelte.ts';
 	import { copyName } from './file.ts';
 
@@ -40,8 +40,8 @@
 	{#if now}
 		<form onsubmit={run(() => copy(copyName(name)))}>
 			<p>
-				{now.updated_by ?? 'Someone'} saved it on {full(Date.parse(now.updated_at))}, after you
-				began. Your changes are still here.{now.enabled ? '' : ' It is disabled now, and stays so.'}
+				{now.updated_by ?? 'Someone'} saved it on {at(now.updated_at)}, after you began. Your
+				changes are still here.{now.enabled ? '' : ' It is disabled now, and stays so.'}
 			</p>
 			<Buttons main="Save mine as a copy" {wrong} oncancel={onclose}>
 				<button

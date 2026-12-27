@@ -10,7 +10,8 @@
 	import Badge from './Badge.svelte';
 	import LineChart from './LineChart.svelte';
 	import Tiles, { type Tile } from './Tiles.svelte';
-	import { at, diskFull, milliseconds, perSecond, size } from './words.ts';
+	import { diskFull, milliseconds, perSecond, size } from './words.ts';
+	import { at } from '../time.ts';
 
 	let { collector: c }: { collector: Schema['Collector'] } = $props();
 	/** From here on a machine needs a look (docs/design/components.md). */

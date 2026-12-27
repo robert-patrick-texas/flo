@@ -26,7 +26,7 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session, WHO } from '#lib/state/session.svelte.ts';
-	import { full } from '#lib/time.ts';
+	import { at } from '#lib/time.ts';
 
 	const id = $derived(idIn(page.params['id']));
 	const path = $derived(page.url.pathname);
@@ -144,8 +144,8 @@
 			<div class="t-attention bar" role="status">
 				{#if old}
 					<p>
-						<b>Version {old.saved.revision},</b> saved {full(Date.parse(old.saved.at))} by {old
-							.saved.by}. It is not in use.
+						<b>Version {old.saved.revision},</b> saved {at(old.saved.at)} by {old.saved.by}. It is
+						not in use.
 					</p>
 					<button class="control" onclick={putBack}>Put it back</button>
 				{:else if !may}

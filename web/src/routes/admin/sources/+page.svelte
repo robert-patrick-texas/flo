@@ -12,11 +12,10 @@
 	import SourceForm from '#lib/admin/SourceForm.svelte';
 	import { sourceName } from '#lib/admin/sources.ts';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
-	import { DAY, length } from '#lib/time.ts';
+	import { at, DAY, length } from '#lib/time.ts';
 
 	type Row = Schema['Source'];
 	let editing = $state.raw<Row | 'new' | null>(null);

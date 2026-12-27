@@ -11,10 +11,11 @@
 	import { shownState, usePages } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at, KEEPERS } from '#lib/admin/words.ts';
+	import { KEEPERS } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Dashboard'];
 	let find = $state('');

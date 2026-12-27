@@ -7,11 +7,12 @@
 	import { usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
 	import UsedBy from '#lib/admin/UsedBy.svelte';
-	import { ago, at, KINDS_OFF } from '#lib/admin/words.ts';
+	import { ago, KINDS_OFF } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Disabled'];
 	let doing = $state<'enable' | 'delete' | null>(null);

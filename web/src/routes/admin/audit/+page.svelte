@@ -8,9 +8,10 @@
 	import Listing from '#lib/admin/Listing.svelte';
 	import { choices, usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
-	import { at, KINDS_AUDIT, moment } from '#lib/admin/words.ts';
+	import { KINDS_AUDIT, moment } from '#lib/admin/words.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['AuditEntry'];
 	let find = $state('');

@@ -9,7 +9,7 @@
 	import { usePages, useSites } from './lists.ts';
 	import PlaceForm from './PlaceForm.svelte';
 	import Remove from './Remove.svelte';
-	import { at } from './words.ts';
+	import { at } from '../time.ts';
 
 	let { kind, adding = $bindable(false) }: { kind: 'region' | 'location'; adding?: boolean } =
 		$props();

@@ -12,11 +12,11 @@
 	import PasswordForm from '#lib/admin/PasswordForm.svelte';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Account'];
 	const STATES = [

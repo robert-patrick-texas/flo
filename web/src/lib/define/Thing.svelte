@@ -10,10 +10,11 @@
 	import { session } from '../state/session.svelte.ts';
 	import Chips from './Chips.svelte';
 	import Edit from './Edit.svelte';
-	import { moment, type NameOf } from './facts.ts';
+	import type { NameOf } from './facts.ts';
 	import History from './History.svelte';
 	import type { Input, Kind, Stored } from './kinds.ts';
 	import Refs from './Refs.svelte';
+	import { at } from '../time.ts';
 
 	interface Props {
 		kind: Kind<T, I>;
@@ -75,7 +76,7 @@
 		<p class="when">
 			{thing.enabled
 				? ''
-				: `Disabled${thing.disabled_by ? ` by ${thing.disabled_by}` : ''}. `}Changed {moment(
+				: `Disabled${thing.disabled_by ? ` by ${thing.disabled_by}` : ''}. `}Changed {at(
 				thing.updated_at
 			)}{thing.updated_by ? ` by ${thing.updated_by}` : ''}.
 			{#if thing.used_by?.length}Used by <Refs refs={thing.used_by} />.{/if}

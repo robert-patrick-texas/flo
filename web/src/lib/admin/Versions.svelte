@@ -6,7 +6,7 @@
 	import Editor from './Editor.svelte';
 	import Listing from './Listing.svelte';
 	import { usePages } from './lists.ts';
-	import { at } from './words.ts';
+	import { at } from '../time.ts';
 
 	type Row = Schema['SettingsVersion'];
 	let going = $state.raw<Row | null>(null);

@@ -10,12 +10,12 @@
 	import Plan from '#lib/admin/Plan.svelte';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import Check from '#lib/forms/Check.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { notices } from '#lib/state/notices.svelte.ts';
+	import { at } from '#lib/time.ts';
 
 	const id = $derived(Number(page.params.id));
 	const path = $derived({ path: { id } });

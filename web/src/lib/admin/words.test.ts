@@ -1,7 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
-import { setZone } from '../time.ts';
+import { at, setZone } from '../time.ts';
 import {
-	at,
 	diskFull,
 	listOf,
 	lines,

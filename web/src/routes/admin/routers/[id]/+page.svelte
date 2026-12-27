@@ -13,7 +13,7 @@
 	import RouterReport from '#lib/admin/RouterReport.svelte';
 	import Tiles, { type Tile } from '#lib/admin/Tiles.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at, measured, perSecond, STATES } from '#lib/admin/words.ts';
+	import { measured, perSecond, STATES } from '#lib/admin/words.ts';
 	import { percent } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Said from '#lib/frame/Said.svelte';
@@ -21,7 +21,7 @@
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import DataTable from '#lib/table/DataTable.svelte';
-	import { length } from '#lib/time.ts';
+	import { at, length } from '#lib/time.ts';
 
 	const id = $derived(Number(page.params.id));
 	const path = $derived({ path: { id } });

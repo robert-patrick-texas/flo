@@ -1,6 +1,6 @@
 /** A definition as facts with names, so that a page shows one, and says what differs between two of them. */
 import type { Schema } from '../api/client.ts';
-import { full } from '../time.ts';
+import { at } from '../time.ts';
 import type { Section } from './Choose.svelte';
 import { ruleWords, type Rule } from './rules.ts';
 
@@ -81,12 +81,6 @@ const rules = (list: readonly Rule[], name: NameOf): Fact => ({
 	name: 'Rules',
 	list: list.map((r) => ruleWords(r, name))
 });
-/** With its zone, and with its year when that is not this one. */
-export const moment = (text?: string): string => {
-	const at = Date.parse(text ?? '');
-	return Number.isNaN(at) ? '' : full(at);
-};
-
 export const labelFacts = (i: Schema['LabelInput']): Fact[] => [
 	{ name: 'Name', text: i.name },
 	{ name: 'Ranges', list: i.ranges },
@@ -110,8 +104,8 @@ export const categoryFacts = (i: Schema['CategoryInput'], name: NameOf): Fact[] 
 export const tagFacts = (i: Schema['TagInput'], name: NameOf): Fact[] => [
 	{ name: 'Name', text: i.name },
 	rules(i.rules, name),
-	{ name: 'From', text: moment(i.from) },
-	{ name: 'To', text: moment(i.to) },
+	{ name: 'From', text: at(i.from, '') },
+	{ name: 'To', text: at(i.to, '') },
 	noted(i.note),
 	used(i.enabled)
 ];

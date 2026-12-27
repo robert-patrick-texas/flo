@@ -4,7 +4,6 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import Chips from '#lib/define/Chips.svelte';
 	import Define from '#lib/define/Define.svelte';
-	import { moment } from '#lib/define/facts.ts';
 	import { TAG } from '#lib/define/kinds.ts';
 	import Named from '#lib/define/Named.svelte';
 	import { useNames } from '#lib/define/names.svelte.ts';
@@ -16,13 +15,13 @@
 	import { words } from '#lib/format.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
-	import { DAY, toInput } from '#lib/time.ts';
+	import { at, DAY, toInput } from '#lib/time.ts';
 
 	type Tag = Schema['Tag'];
 	const names = useNames();
 	const all = useGet(() => [TAG.path], TAG.list);
 	const span = (t: Tag): string =>
-		[t.from ? `from ${moment(t.from)}` : '', t.to ? `to ${moment(t.to)}` : ''].join(' ').trim();
+		[t.from ? `from ${at(t.from)}` : '', t.to ? `to ${at(t.to)}` : ''].join(' ').trim();
 	const slug = $derived(all.data?.items[0]?.slug ?? 'teams-unmarked');
 	const dates = [2, 1].map((back) => toInput(Date.now() - back * DAY).slice(0, 10));
 	const command = $derived(`flo tag rebuild ${slug} --from ${dates[0]} --to ${dates[1]}`);

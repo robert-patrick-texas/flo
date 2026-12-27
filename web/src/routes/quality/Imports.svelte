@@ -2,9 +2,10 @@
 	/** Whether each source of addresses, names and routers was read when it should. */
 	import type { Schema } from '#lib/api/client.ts';
 	import Badge from '#lib/admin/Badge.svelte';
-	import { at, IMPORTS } from '#lib/admin/words.ts';
+	import { IMPORTS } from '#lib/admin/words.ts';
 	import { numbered } from '#lib/admin/lists.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	let { rows }: { rows: readonly Schema['ImportHealth'][] } = $props();
 	type Row = Schema['ImportHealth'] & { n: number };

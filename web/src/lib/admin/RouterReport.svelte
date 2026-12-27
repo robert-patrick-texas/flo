@@ -2,8 +2,8 @@
 	/** What the collector learned from a router: the format, its timers, what is missing, and each template. */
 	import type { Schema } from '../api/client.ts';
 	import { plural } from '../format.ts';
-	import { length } from '../time.ts';
-	import { at, FORMATS, perSecond, type Tone } from './words.ts';
+	import { at, length } from '../time.ts';
+	import { FORMATS, perSecond, type Tone } from './words.ts';
 
 	let { report }: { report: Schema['RouterReport'] } = $props();
 	type Domain = Schema['RouterDomain'];

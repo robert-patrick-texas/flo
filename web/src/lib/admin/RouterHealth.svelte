@@ -5,7 +5,8 @@
 	import { percent } from '../format.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import Badge from './Badge.svelte';
-	import { at, measured, perSecond, STATES } from './words.ts';
+	import { measured, perSecond, STATES } from './words.ts';
+	import { at } from '../time.ts';
 
 	let { routers }: { routers: readonly Schema['Router'][] } = $props();
 	type Row = Schema['Router'];

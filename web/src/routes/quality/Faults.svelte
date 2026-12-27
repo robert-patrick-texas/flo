@@ -3,9 +3,10 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import Badge from '#lib/admin/Badge.svelte';
 	import { numbered } from '#lib/admin/lists.ts';
-	import { at, FAULTS } from '#lib/admin/words.ts';
+	import { FAULTS } from '#lib/admin/words.ts';
 	import { linkTo } from '#lib/links.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	let { rows }: { rows: readonly Schema['RouterFault'][] } = $props();
 	type Row = Schema['RouterFault'] & { n: number };

@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** The four times of a flow, and how old the newest data is (R-11). Without them nobody knows why a page is a minute late. */
 	import type { Schema } from '#lib/api/client.ts';
-	import { at, milliseconds } from '#lib/admin/words.ts';
+	import { milliseconds } from '#lib/admin/words.ts';
+	import { at } from '#lib/time.ts';
 	interface Props {
 		newest: string;
 		/** Age of the newest data in seconds, from the server. */

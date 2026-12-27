@@ -7,8 +7,8 @@
 	import { usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
 	import Upload from '#lib/admin/Upload.svelte';
-	import { at } from '#lib/admin/words.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Import'];
 	const imports = usePages(

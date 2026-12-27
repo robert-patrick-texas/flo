@@ -10,7 +10,8 @@
 	import { answer } from '../api/client.ts';
 	import Listing from './Listing.svelte';
 	import { usePages } from './lists.ts';
-	import { ago, at, FORMATS } from './words.ts';
+	import { ago, FORMATS } from './words.ts';
+	import { at } from '../time.ts';
 
 	type Row = Schema['Sender'];
 	let ignored = $state(false);

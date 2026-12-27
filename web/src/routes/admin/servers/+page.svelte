@@ -8,8 +8,9 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import ServerForm from '#lib/admin/ServerForm.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at, PROTOCOL } from '#lib/admin/words.ts';
+	import { PROTOCOL } from '#lib/admin/words.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['PublishedServer'];
 	let find = $state('');

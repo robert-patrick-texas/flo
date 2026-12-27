@@ -6,7 +6,7 @@
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
-	import { full } from '../time.ts';
+	import { at } from '../time.ts';
 	import Differences from './Differences.svelte';
 	import { differences, type NameOf } from './facts.ts';
 	import type { Input, Kind, Stored } from './kinds.ts';
@@ -53,7 +53,7 @@
 				<li>
 					<p>
 						<b>Version {v.revision}</b>
-						<small>{full(Date.parse(v.at))}, {v.by}</small>
+						<small>{at(v.at)}, {v.by}</small>
 						{#if v.revision === thing.revision}<small class="now">Now</small>
 						{:else if onrestore}
 							<button type="button" class="quiet" onclick={() => onrestore(inputOf(v), v.revision)}>
