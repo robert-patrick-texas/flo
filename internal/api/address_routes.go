@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -52,14 +53,18 @@ func (s *Server) addressRoutes() handlers {
 		return c.changed(st.SetRanking(c.ctx(), c.actor(), in, c.dry()))
 	}
 	h["runSource"] = func(c *call) (any, error) {
-		x, err := st.Sources.Get(c.ctx(), c.actor(), c.id())
+		var name, kind, address string
+		err := s.DB.QueryRow(c.ctx(), "SELECT name, kind, address FROM source WHERE id = $1 AND deleted_at IS NULL", c.id()).Scan(&name, &kind, &address)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apitypes.NotFound("source")
+		}
 		if err != nil {
 			return nil, err
 		}
-		if x.Kind == "csv" || x.Address == "" {
-			return nil, apitypes.NotPossible("The source "+x.Name+" has no address, so flo cannot read it.", "Give it an address, or import a file.")
+		if kind == "csv" || address == "" {
+			return nil, apitypes.NotPossible("The source "+name+" has no address, so flo cannot read it.", "Give it an address, or import a file.")
 		}
-		return s.enqueue(c, "read-source", map[string]any{"source": x.Id, "hold": c.yes("hold")}, strconv.FormatInt(x.Id, 10))
+		return s.enqueue(c, "read-source", map[string]any{"source": c.id(), "hold": c.yes("hold")}, strconv.FormatInt(c.id(), 10))
 	}
 	h["listRanges"], h["getCsv"] = s.listRanges, s.getCSV
 	if s.Imports == nil {
