@@ -30,6 +30,8 @@ type exits struct {
 	focus    apitypes.Focus
 	selected []model.Term
 	when     model.TimeRange // the period that was read, the same for each question
+	online   []model.Term    // what holds a question to the traffic of field sites with the Internet
+	mixed    bool            // nobody can tell the partners apart any more
 
 	internet  map[string]float64 // bytes with the Internet, in the directions that were asked for
 	all       map[string]float64 // bytes that cross the edge of the site: what stays inside it is not in it
@@ -52,8 +54,11 @@ func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 	if err := only(terms, "This is about all traffic of a site, so only a site, a region or a kind of site can be selected", "site", "region", "site_kind"); err != nil {
 		return nil, err
 	}
-	x := &exits{p: p, ctx: ctx, v: v, focus: f, selected: terms, when: f.Time}
+	x := &exits{p: p, ctx: ctx, v: v, focus: f, selected: terms, when: f.Time, online: []model.Term{fromOutside, ofFields}}
 	if err := x.readInternet(); err != nil { // the first: it says which period all of them are about
+		return nil, err
+	}
+	if err := x.leavePartners(); err != nil {
 		return nil, err
 	}
 	if err := together(x.readAll, x.readSeries, x.readThrough); err != nil {
@@ -79,7 +84,7 @@ func (x *exits) asked(d model.Direction) bool {
 }
 
 func (x *exits) readInternet() error {
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(x.when, []string{"near.site", "far.provider"}, fromOutside, notPartners, ofFields))
+	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(x.when, []string{"near.site", "far.provider"}, x.online...))
 	if err != nil {
 		return err
 	}
@@ -96,6 +101,20 @@ func (x *exits) readInternet() error {
 		x.providers[site] = append(x.providers[site], apitypes.ProviderShare{Provider: apitypes.Ref{Kind: "provider", Id: list.Id, Name: list.Name}, Share: (known(r.In) + known(r.Out)) / x.internet[site]})
 	}
 	return nil
+}
+
+// leavePartners takes the traffic with partners out where there is some. Only the summary of ranges knows it, and flo keeps that one
+// for a shorter time than the amounts. So an old period keeps the partners in it, and says so.
+func (x *exits) leavePartners() error {
+	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(x.when, []string{"near.site"}, fromOutside, partners, ofFields))
+	if err != nil {
+		return err
+	}
+	if x.mixed = !a.Info.From.Equal(x.when.From) || !a.Info.To.Equal(x.when.To); x.mixed || len(a.Rows) == 0 {
+		return nil
+	}
+	x.online = append(x.online, notPartners)
+	return x.readInternet()
 }
 
 // readAll adds up what each site sends to and gets from another one. It reads both directions also for one of them: traffic between
@@ -125,7 +144,7 @@ func (x *exits) readAll() error {
 
 // readSeries reads the rate of each site over time.
 func (x *exits) readSeries() error {
-	in := x.question(x.when, []string{"near.site"}, fromOutside, notPartners, ofFields)
+	in := x.question(x.when, []string{"near.site"}, x.online...)
 	in.Kind, in.Measure, in.Limit, in.Step = apitypes.QueryKindSeries, apitypes.MeasureBitsPerSecond, maxExits, int64(quarter.Seconds())
 	if x.when.To.Sub(x.when.From) > quarters {
 		in.Step = int64(time.Hour.Seconds())
@@ -142,7 +161,7 @@ func (x *exits) readThrough() error {
 	if last.From.Before(x.when.From) {
 		last.From = x.when.From
 	}
-	in := x.question(last, []string{"near.site", "router"}, fromOutside, notPartners, ofFields)
+	in := x.question(last, []string{"near.site", "router"}, x.online...)
 	in.Direction = apitypes.QueryDirectionIn
 	a, err := x.p.Questions.AllRows(x.ctx, x.v, in)
 	if err != nil {
@@ -208,6 +227,9 @@ func (x *exits) answer() *apitypes.SiteExits {
 		}
 		lost = lost || x.through[id] == ""
 		out.Items = append(out.Items, x.site(s.ID, rows[id], rates[s.ID], sure))
+	}
+	if x.mixed {
+		note("Traffic with partners is in these amounts. The summary that tells it apart is kept for a shorter time.")
 	}
 	if lost {
 		note("The data center on the way is not known. " + cmp.Or(x.unsure, "Only the records of the last hour of a period say it. They are gone, or there were none."))

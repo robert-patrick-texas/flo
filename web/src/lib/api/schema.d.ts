@@ -7606,7 +7606,7 @@ export interface components {
              */
             share: number;
         };
-        /** @description A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit. Traffic with partners (class extranet) is no Internet traffic here: it goes to the firewall of the data center anyway */
+        /** @description A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit. Traffic with partners (class extranet) is no Internet traffic here: it goes to the firewall of the data center anyway. Where the summary of ranges does not reach back to the period, nobody can tell it apart. Then it is in, and a note says so */
         SiteExit: {
             /**
              * Format: double

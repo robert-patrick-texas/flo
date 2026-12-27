@@ -239,6 +239,27 @@ func TestTheWayIsNotKnown(t *testing.T) {
 	check("no records", w.focus())
 }
 
+// TestAnOldPeriod: the summary that knows the partners goes long before the amounts do.
+func TestAnOldPeriod(t *testing.T) {
+	w := newWorld(t, 60, 40)
+	must(t, chdb.Exec(t.Context(), w.db, "TRUNCATE TABLE flow"))
+	for _, table := range []string{"range_pair_5m", "range_pair_1h"} {
+		must(t, chdb.Exec(t.Context(), w.db, "INSERT INTO "+table+" SELECT * REPLACE (time + INTERVAL 100 DAY AS time) FROM "+table))
+		must(t, chdb.Exec(t.Context(), w.db, "ALTER TABLE "+table+" DELETE WHERE time < toDateTime('2027-01-01 00:00:00') SETTINGS mutations_sync = 2"))
+	}
+	w.Questions = w.questions(101 * 24 * time.Hour)
+	x, err := w.Exits(t.Context(), reader, w.focus())
+	must(t, err)
+	for _, code := range []string{"S01", "S02", "S03", "S10"} {
+		if want, _ := w.shareOf(code); !near(find(t, x, code).InternetShare, want, 1e-9) {
+			t.Errorf("%s: %+v, and not %v", code, find(t, x, code), want)
+		}
+	}
+	if notes := strings.Join(x.Info.Coverage.Notes, " "); !strings.Contains(notes, "partners is in these amounts") {
+		t.Errorf("the notes are %q", notes)
+	}
+}
+
 // TestALineWhoseRouterIsSilent: without its records, the little that comes by a data center is no proof that the line is not used.
 func TestALineWhoseRouterIsSilent(t *testing.T) {
 	w := newWorld(t, 60, 40, flogen.Fault{Kind: "silent", Router: "s05-wan-r01", From: 5 * 60, To: 60 * 60})

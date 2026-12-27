@@ -24,6 +24,7 @@ type Page struct {
 // through the firewall of a data center, mostly by a VPN, so an exit of a site takes nothing of theirs off its circuit.
 var (
 	fromOutside = model.Term{Field: "far.scope", Values: []string{"internet"}}
+	partners    = model.Term{Field: "far.class", Values: []string{"extranet"}}
 	notPartners = model.Term{Field: "far.class", Op: apitypes.TermOpNot, Values: []string{"extranet"}}
 	ofFields    = model.Term{Field: "near.site_kind", Values: []string{"field"}}
 )

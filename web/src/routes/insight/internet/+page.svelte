@@ -30,7 +30,10 @@
 	const headline = together(net, all);
 	const part = $derived(partOfAll(net.data, all.data));
 	const extranet = $derived(
-		partners.data && whole(partners.data.total) ? partOfAll(partners.data, net.data) : null
+		// What tells partners apart is kept for a shorter time, so the two can be about different periods.
+		partners.data?.info.from === net.data?.info.from && partners.data && whole(partners.data.total)
+			? partOfAll(partners.data, net.data)
+			: null
 	);
 	const first = $derived(net.data ? largest(net.data) : null);
 	const span = $derived(net.data ? partOf(net.data.info) : null);
