@@ -44,6 +44,9 @@ func TestUpdate(t *testing.T) {
 	if out.Status != Updated || out.To != "1.1.0-rc.1" || out.Notes != "New: a page.\nFixed: a word." {
 		t.Fatalf("%+v", out)
 	}
+	if !slices.Equal(out.NewOptions, []string{"log.level = info  How much."}) {
+		t.Errorf("the new options are %q", out.NewOptions)
+	}
 	h.wantVersion("1.1.0-rc.1")
 	if h.data != "sites: S01, tables of 1.1.0-rc.1" {
 		t.Errorf("the settings database has %q", h.data)

@@ -7,6 +7,7 @@ github.com/jackc/pgx/v5 v5.14.0 -> v5.15.0
 Package     Current  Wanted  Latest  Location                 Depended by
 typescript  6.0.3    6.0.3   7.0.2   node_modules/typescript  web
 vite        8.4.6    8.4.6   8.4.7   node_modules/vite        web
+svelte      MISSING  5.63.0  5.63.0  -                        web
 """
 
 

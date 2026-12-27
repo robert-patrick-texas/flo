@@ -23,6 +23,7 @@ const (
 
 	aboutFile = "about.json" // written last: a folder without it is not whole
 	dumpFile  = "postgres.dump"
+	lostFile  = "lost.txt" // what people changed after the backup, once it was put back
 )
 
 // about says what a backup holds.

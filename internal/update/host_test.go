@@ -293,6 +293,9 @@ func (h *host) flo(command string) (string, error) {
 	if command == "--version" {
 		return "flo " + h.version + " (no commit, go)", nil
 	}
+	if command == "config new-options --since 1.0.0 --output jsonl" {
+		return `{"option":"log.level","default":"info","since":"1.1.0","meaning":"How much."}` + "\n", nil
+	}
 	if strings.HasPrefix(command, "self-update upgrade-database") {
 		h.data += ", tables of " + h.version
 	}

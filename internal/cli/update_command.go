@@ -176,13 +176,13 @@ func outcomeTable(out update.Outcome) Table {
 		Rows:    [][]any{{out.Status, out.From, out.To}},
 		Notes:   strings.Split(out.Message, "\n"),
 	}
-	add := func(title, text string) {
-		if text = strings.TrimSpace(text); text != "" {
-			t.Notes = append(append(t.Notes, "", title), strings.Split(text, "\n")...)
+	add := func(title string, lines []string) {
+		if len(lines) > 0 {
+			t.Notes = append(append(t.Notes, "", title), lines...)
 		}
 	}
-	add("Changes of the settings that are gone:", strings.Join(out.Lost, "\n"))
-	add("Release notes:", out.Notes)
-	add("New options:", out.NewOptions)
+	add("Changes of the settings that are gone:", out.Lost)
+	add("Release notes:", strings.FieldsFunc(out.Notes, func(r rune) bool { return r == '\n' }))
+	add("New options, with their defaults:", out.NewOptions)
 	return t
 }

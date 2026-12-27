@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -125,9 +126,24 @@ func (u *Updater) done(ctx context.Context, r release, state State) (Outcome, er
 	if err := u.save(state); err != nil {
 		return out, err
 	}
-	// A flo without this command has no new options to tell of.
-	out.NewOptions, _ = u.Run(ctx, Command{Args: []string{u.Program, "config", "new-options", "--since", u.Current.String()}, Limit: time.Minute})
+	out.NewOptions = u.newOptions(ctx)
 	return out, errors.Join(u.prunePackages(r.Version), u.pruneBackups())
+}
+
+// newOptions asks the new version which options came since the old one. Without an answer the update is done all the same.
+func (u *Updater) newOptions(ctx context.Context) []string {
+	list := []string{}
+	said, err := u.Run(ctx, Command{Args: []string{u.Program, "config", "new-options", "--since", u.Current.String(), "--output", "jsonl"}, Limit: time.Minute})
+	if err != nil {
+		return list
+	}
+	for line := range strings.Lines(said) {
+		var o struct{ Option, Default, Meaning string }
+		if json.Unmarshal([]byte(line), &o) == nil {
+			list = append(list, fmt.Sprintf("%s = %s  %s", o.Option, o.Default, o.Meaning))
+		}
+	}
+	return list
 }
 
 // Rollback goes back to the version before the last update, with its settings. It also ends an update that did not end.
@@ -221,7 +237,7 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 	if restored {
 		// The numbers are right already. This also takes in what stored flows and the last published settings know.
 		if err := u.asWorker(ctx, "raise-numbers", 2*time.Minute); err != nil {
-			u.Say(fmt.Sprintf("The numbers were taken from the newer settings database alone: %v", err))
+			u.Say(fmt.Sprintf("The flow database was not asked for its numbers. The newer settings database had them all, so nothing is wrong: %v", err))
 		}
 	}
 	step(putBack(state.Backup, a))
@@ -235,7 +251,7 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 	step(u.startAgain(ctx, running, before))
 	step(u.steady(ctx, running))
 	if len(lost) > 0 {
-		step(model.WriteFile(filepath.Join(state.Backup, "lost.txt"), []byte(strings.Join(lost, "\n")+"\n"), 0o600))
+		step(model.WriteFile(filepath.Join(state.Backup, lostFile), []byte(strings.Join(lost, "\n")+"\n"), 0o600))
 	}
 	return lost, errors.Join(failed...)
 }
@@ -244,7 +260,7 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 func (u *Updater) wentBack(out Outcome, state State, lost []string, to Version, err error) (Outcome, error) {
 	message := fmt.Sprintf("flo %s runs again, with the settings from before the update.", to)
 	if len(lost) > 0 {
-		message += fmt.Sprintf(" %d changes of the settings since then are gone: %s", len(lost), filepath.Join(state.Backup, "lost.txt"))
+		message += fmt.Sprintf("\nWhat people changed since then is gone. The list: %s", filepath.Join(state.Backup, lostFile))
 		out.Lost = lost
 	}
 	if err != nil {

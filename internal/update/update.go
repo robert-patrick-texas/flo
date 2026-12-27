@@ -70,7 +70,7 @@ type Outcome struct {
 	From       string   `json:"from"`
 	To         string   `json:"to"`
 	Notes      string   `json:"notes"`       // the begin of the release notes
-	NewOptions string   `json:"new_options"` // what the release added to config.toml
+	NewOptions []string `json:"new_options"` // what the release added to config.toml
 	Lost       []string `json:"lost"`        // changes of the settings that a way back has undone
 }
 
@@ -147,7 +147,7 @@ func (u *Updater) InstallFiles(ctx context.Context, q Request, given Files) (Out
 }
 
 func (u *Updater) outcome(status string, r release, message string) Outcome {
-	return Outcome{Status: status, Message: message, From: u.Current.String(), To: r.Version.String(), Notes: excerpt(r.Notes), Lost: []string{}}
+	return Outcome{Status: status, Message: message, From: u.Current.String(), To: r.Version.String(), Notes: excerpt(r.Notes), Lost: []string{}, NewOptions: []string{}}
 }
 
 // choose finds the release to install. An Outcome with a status says why there is none.

@@ -14,9 +14,17 @@ from pathlib import Path
 
 
 def waiting(output: str, held: set[str]) -> list[str]:
-    """Give the lines of `make outdated` whose dependency is not held."""
-    lines = [line for line in output.splitlines() if line.strip()]
-    return [line for line in lines if line.split()[0] not in held | {"Package"}]
+    """Give the lines of `make outdated` whose dependency is not held.
+
+    npm also lists each package that is not installed here. That one is late only when the lock file wants an older one.
+    """
+    late = []
+    for line in output.splitlines():
+        words = line.split()
+        if not words or words[0] in held | {"Package"} or (words[1] == "MISSING" and words[2] == words[3]):
+            continue
+        late.append(line)
+    return late
 
 
 def main() -> int:
