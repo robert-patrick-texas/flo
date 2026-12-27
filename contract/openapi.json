@@ -10801,11 +10801,6 @@
         "format": "int64",
         "type": "integer"
        },
-       "secret_expires_at": {
-        "description": "flo warns before",
-        "format": "date-time",
-        "type": "string"
-       },
        "user": {
         "example": "flo-read",
         "type": "string"

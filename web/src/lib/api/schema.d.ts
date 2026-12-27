@@ -8518,11 +8518,6 @@ export interface components {
              * @example 3
              */
             revision: number;
-            /**
-             * Format: date-time
-             * @description flo warns before
-             */
-            secret_expires_at?: string;
             /** @example flo-read */
             user?: string;
         };

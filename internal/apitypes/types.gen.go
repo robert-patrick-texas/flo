@@ -8658,9 +8658,6 @@ type Source struct {
 	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// SecretExpiresAt flo warns before
-	SecretExpiresAt time.Time `json:"secret_expires_at,omitempty,omitzero"`
-
 	// UpdatedAt Last change
 	//
 	// Example: 2026-12-20T14:00:00Z

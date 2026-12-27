@@ -15,7 +15,7 @@
 	import { count } from '#lib/format.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
-	import { at, DAY, length } from '#lib/time.ts';
+	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Source'];
 	let editing = $state.raw<Row | 'new' | null>(null);
@@ -45,15 +45,6 @@
 			}
 		);
 	}
-	const SOON = 30 * DAY;
-	const ends = (r: Row): string | undefined => {
-		if (!r.secret_expires_at) return undefined;
-		const left = Date.parse(r.secret_expires_at) - Date.now();
-		if (left > SOON) return undefined;
-		return left <= 0
-			? 'Its password or token has ended'
-			: `Its password or token ends in ${length(left / 1000)}`;
-	};
 	const cols: Col<Row>[] = [
 		{ id: 'name', name: 'Source', cell: name, sort: (r) => r.name },
 		{ id: 'state', name: 'State', cell: state },
@@ -81,14 +72,11 @@
 	<small class="second">{[sourceName(r.kind), r.address].filter(Boolean).join(', ')}</small>
 {/snippet}
 {#snippet state(r: Row)}
-	{const soon = $derived(ends(r))}
 	{#if !r.enabled}<Badge tone="neutral" text="Disabled" />
-	{:else if r.last_error}<Badge tone="error" text="Failed" /><small class="second">
-			{r.last_error}
-		</small>
+	{:else if r.last_error && r.last_good_at !== r.last_run_at}<Badge tone="error" text="Failed" />
 	{:else if r.last_good_at || r.kind === 'csv'}<Badge tone="good" text="Good" />
 	{:else}<Badge tone="attention" text="Not read yet" />{/if}
-	{#if soon}<small class="second soon">◆ {soon}</small>{/if}
+	{#if r.enabled && r.last_error}<small class="second">{r.last_error}</small>{/if}
 {/snippet}
 {#snippet act(r: Row)}
 	{#if r.kind !== 'csv'}<Acts
@@ -148,9 +136,6 @@
 	/* A URL has no place to break, and on a phone it would push the buttons out of sight. */
 	.second {
 		overflow-wrap: anywhere;
-	}
-	.soon {
-		color: var(--ink-attention);
 	}
 	.bad {
 		margin: 0 0 8px;
