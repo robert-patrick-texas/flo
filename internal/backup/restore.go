@@ -177,12 +177,15 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 		return nil, saved, fmt.Errorf("the restore stopped half way. %s stand still until a restore ends well: %w", strings.Join(stopped, " and "), err)
 	}
 	if len(r.back) > 0 {
-		h.Out("NOTE: these accounts could not sign in before the restore, and can again: " + strings.Join(r.back, ", ") + ". To stop one: flo user disable NAME")
+		h.Out("NOTE: these accounts get back what was taken from them after the backup: the right to sign in, a higher role, or an older password: " + strings.Join(r.back, ", ") + ". Look at each one on the page Users of Admin. To stop one: flo user disable NAME")
+	}
+	if err := h.Nights(ctx, r.c); err != nil {
+		h.Out("NOTE: the nightly updates keep the time of before. sudo flo setup gives them that of the backup: " + err.Error())
 	}
 	if r.sockets != nil {
 		return nil, saved, fmt.Errorf("the backup is in place and flo runs, but not on the addresses for flows that are in it: %w", r.sockets)
 	}
-	if _, err := Prune(Directory, BeforeRestore, keptBefore); err != nil {
+	if _, err := Prune(saved, BeforeRestore, keptBefore); err != nil {
 		h.Out("NOTE: the older states before a restore cannot be removed: " + err.Error())
 	}
 	return r.m, saved, nil

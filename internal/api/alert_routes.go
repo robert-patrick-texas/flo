@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
@@ -21,25 +22,49 @@ type Alerts struct {
 	Seen  func(ctx context.Context, db *pgxpool.Pool, who audit.Actor, id int64) error
 	Dress func(context.Context, *pgxpool.Pool, ...*apitypes.AlertRule) error // puts a rule into words
 	Test  func(context.Context, *pgxpool.Pool, *settings.Store, audit.Actor) error
+	Would func(context.Context, apitypes.AlertRuleInput) (alerts int, problem string)
+}
+
+// manyAlerts is how many alerts a rule has at once before flo warns of it. More than these, nobody looks at one by one.
+const manyAlerts = 10
+
+// would adds to a dry run how many alerts there are by the rule now.
+func (s *Server) would(c *call, e *apitypes.Effect) error {
+	in, err := read[apitypes.AlertRuleInput](c)
+	if err != nil || !in.Enabled {
+		return err
+	}
+	n, problem := s.Alerts.Would(c.ctx(), in)
+	switch {
+	case n > manyAlerts:
+		e.Warnings = append(e.Warnings, format.Count(float64(n))+" things are wrong now by this rule, and each one is an alert. Choose a higher limit, or less traffic.")
+	case problem != "":
+		e.Warnings = append(e.Warnings, "How many alerts there are by this rule is not known. "+problem)
+	case n == 1:
+		e.Summary += " 1 thing is wrong now by this rule."
+	default:
+		e.Summary += " " + format.Count(float64(n)) + " things are wrong now by this rule."
+	}
+	return nil
 }
 
 // understood refuses a rule whose search text means nothing, while the person who writes it is there. A rule that is off may keep its text.
-func (s *Server) understood(c *call) error {
-	raw, err := io.ReadAll(c.r.Body)
-	if err != nil {
-		return err
+// It gives the body, for who reads it again.
+func (s *Server) understood(c *call) (raw []byte, err error) {
+	if raw, err = io.ReadAll(c.r.Body); err != nil {
+		return nil, err
 	}
 	c.r.Body = io.NopCloser(bytes.NewReader(raw))
 	in, err := read[apitypes.AlertRuleInput](c)
 	c.r.Body = io.NopCloser(bytes.NewReader(raw))
 	if err != nil || !in.Enabled || in.Content.Focus.Search == "" {
-		return err
+		return raw, err
 	}
 	p, err := s.Questions.Parse(c.ctx(), c.who.Viewer, in.Content.Focus.Search)
 	if err != nil || len(p.Mistakes) == 0 {
-		return err
+		return raw, err
 	}
-	return apitypes.Mistakes([]apitypes.FieldProblem{{Field: "content.focus.search", Message: "has a word that flo does not know. " + p.Mistakes[0].Message}})
+	return nil, apitypes.Mistakes([]apitypes.FieldProblem{{Field: "content.focus.search", Message: "has a word that flo does not know. " + p.Mistakes[0].Message}})
 }
 
 func (s *Server) alertRoutes() handlers {
@@ -50,10 +75,16 @@ func (s *Server) alertRoutes() handlers {
 	for _, name := range []string{"createAlertRule", "updateAlertRule"} {
 		next := h[name]
 		h[name] = func(c *call) (any, error) {
-			if err := s.understood(c); err != nil {
+			raw, err := s.understood(c)
+			if err != nil {
 				return nil, err
 			}
-			return next(c)
+			out, err := next(c)
+			if e, dry := out.(*apitypes.Effect); dry && err == nil {
+				c.r.Body = io.NopCloser(bytes.NewReader(raw))
+				err = s.would(c, e)
+			}
+			return out, err
 		}
 	}
 	h["getAlertChannels"] = func(c *call) (any, error) {

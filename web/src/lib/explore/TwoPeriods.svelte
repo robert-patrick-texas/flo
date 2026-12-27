@@ -45,16 +45,20 @@
 		return all.map((s, k) => {
 			const sign = k === 0 ? -1 : 1;
 			const y = (v: number): number => zero + sign * v * per;
-			const lines = Math.floor((rooms[k] ?? 0) / tick);
+			const room = rooms[k] ?? 0;
 			/** What is missing is no small amount: its hatch fills the room of the direction. */
-			const end = zero + sign * (rooms[k] ?? 0) * per;
+			const end = zero + sign * room * per;
 			return {
 				...s,
 				y,
 				zero,
 				top: Math.min(zero, end),
 				high: Math.abs(end - zero),
-				lines: Array.from({ length: lines }, (_, i) => (i + 1) * tick)
+				// A direction with less room than a step has one line of its own.
+				lines:
+					room < tick
+						? [step(room / 2, 1)]
+						: Array.from({ length: Math.floor(room / tick) }, (_, i) => (i + 1) * tick)
 			};
 		});
 	});
@@ -112,6 +116,7 @@
 			<text class="side" x={x0 + 8} y={k === 0 ? TOP - 4 : bottom - 4}>{HEADS[s.dir]}</text>
 		{/each}
 		<line class="zero" x1={x0} x2={x1} y1={sides[0]?.zero} y2={sides[0]?.zero} />
+		<text class="tick" x={x0 - 7} y={sides[0]?.zero} dy=".35em" text-anchor="end">0</text>
 		{#if at !== null}
 			<line class="cursor" x1={x(at)} x2={x(at)} y1={TOP} y2={bottom} />
 		{/if}

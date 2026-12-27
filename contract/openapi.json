@@ -808,7 +808,7 @@
         "$ref": "#/components/schemas/Info"
        }
       ],
-      "description": "The same about the other period, with compare. A change is sure only when both are complete"
+      "description": "The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered"
      },
      "columns": {
       "description": "group_by again",
@@ -5476,9 +5476,6 @@
       "example": 300,
       "format": "int64",
       "type": "integer"
-     },
-     "vakr_url": {
-      "type": "string"
      }
     },
     "required": [
@@ -6509,8 +6506,7 @@
       "description": "The route that answers, by its operationId. query, unless said otherwise",
       "enum": [
        "query",
-       "listCircuitUse",
-       "getGraph"
+       "listCircuitUse"
       ],
       "example": "query",
       "type": "string"
@@ -6536,10 +6532,7 @@
        "waffle",
        "sankey",
        "matrix",
-       "graph",
-       "scatter",
        "map",
-       "slider",
        "text"
       ],
       "example": "area",
@@ -7814,21 +7807,9 @@
     "type": "object"
    },
    "Ranking": {
-    "description": "Highest first. CSV is always first.",
+    "description": "The sources of address ranges, highest first. CSV is always first.",
     "properties": {
      "addresses": {
-      "example": [
-       "csv",
-       "infoblox",
-       "hirdir"
-      ],
-      "items": {
-       "type": "string"
-      },
-      "maxItems": 20,
-      "type": "array"
-     },
-     "published_servers": {
       "example": [
        "csv",
        "palo-alto",
@@ -7845,24 +7826,10 @@
       "example": 3,
       "format": "int64",
       "type": "integer"
-     },
-     "routers": {
-      "example": [
-       "csv",
-       "hirdir",
-       "vakr"
-      ],
-      "items": {
-       "type": "string"
-      },
-      "maxItems": 20,
-      "type": "array"
      }
     },
     "required": [
-     "addresses",
-     "routers",
-     "published_servers"
+     "addresses"
     ],
     "type": "object"
    },
@@ -10133,8 +10100,18 @@
       "format": "double",
       "type": "number"
      },
+     "own_line": {
+      "description": "A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it",
+      "enum": [
+       "none",
+       "part",
+       "not-known"
+      ],
+      "example": "none",
+      "type": "string"
+     },
      "providers": {
-      "description": "The largest",
+      "description": "The largest. The provider 0 stands for all networks that are in no published list",
       "items": {
        "$ref": "#/components/schemas/ProviderShare"
       },
@@ -10180,6 +10157,7 @@
      "internet_p95",
      "rate",
      "circuit_share",
+     "own_line",
      "providers",
      "measured",
      "why"
@@ -10200,6 +10178,7 @@
         "internet_p95": 210000000,
         "internet_share": 0.71,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10240,6 +10219,7 @@
         "internet_p95": 31000000,
         "internet_share": 0.64,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10280,6 +10260,7 @@
         "internet_p95": 240000000,
         "internet_share": 0.58,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10320,6 +10301,7 @@
         "internet_p95": 88000000,
         "internet_share": 0.33,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10360,6 +10342,7 @@
         "internet_p95": 19000000,
         "internet_share": 0.82,
         "measured": 1,
+        "own_line": "none",
         "providers": [
          {
           "provider": {
@@ -10866,6 +10849,7 @@
       "type": "integer"
      },
      "kind": {
+      "description": "palo-alto holds what an imported file of a firewall says. It has no address: a person approves what the rules of a firewall suggest, so flo reads none by itself",
       "enum": [
        "infoblox",
        "hirdir",
@@ -11507,7 +11491,7 @@
     "type": "object"
    },
    "ToolLinks": {
-    "description": "Where the other tools are, for links. {name} and {code} stand for the router and the site.",
+    "description": "Where the other tools are, for links. {name} stands for the router, {interface} for the interface, and {code} for the site.",
     "properties": {
      "hirdir_router": {
       "example": "https://hirdir.example.com/devices?name={name}",
@@ -11529,6 +11513,7 @@
       "type": "string"
      },
      "vakr_interface": {
+      "example": "https://vakr.example.com/devices?name={name}\u0026interface={interface}",
       "maxLength": 500,
       "type": "string"
      },

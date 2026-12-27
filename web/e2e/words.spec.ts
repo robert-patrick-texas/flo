@@ -169,7 +169,9 @@ test('a site with a line of its own says why it is in the list of exits', async 
 	const says = 'The site has a line of its own, but most of this traffic crosses DC2.';
 	await answer<Schema['SiteExits']>(page, 'internet/exits', (json) => {
 		const [first] = json.items;
-		if (first) first.why = `23% of its traffic is with the Internet. ${says}`;
+		if (!first) return;
+		first.own_line = 'part';
+		first.through = { kind: 'site', id: '202', name: 'DC2' };
 	});
 	await open(page, '/insight/internet');
 	await expect(

@@ -1,13 +1,16 @@
 import { expect, test } from 'vitest';
 import { ApiProblem, type Schema } from '../api/client.ts';
+import { session } from '../state/session.svelte.ts';
 import {
 	ageOf,
 	briefAge,
 	captionOf,
 	gapWords,
+	hasGap,
 	missing,
 	nothing,
 	slight,
+	sure,
 	troubleOf,
 	unsure
 } from './states.ts';
@@ -46,7 +49,8 @@ test('partial names the router and the time', () => {
 	expect(missing(info('complete', { notes: ['The total is the sum of the rows.'] }))).toEqual([
 		'The total is the sum of the rows.'
 	]);
-	expect(missing(info('none'))[0]).toBe('No router reported in this period.');
+	// Routers can send, and none of them counts yet: their interfaces have no roles.
+	expect(missing(info('none'))[0]).toBe('No router that counts traffic reported in this period.');
 	expect(gapWords(info('incomplete', { silent }))).toBe('No data from s14-wan-r01');
 });
 
@@ -59,7 +63,7 @@ test('what is missing is not nothing', () => {
 	expect(nothing([], info('none'))).toBe('Nothing is known of this period.');
 });
 
-test('a change is sure only when both periods are complete', () => {
+test('a change is not sure when enough is missing to matter', () => {
 	expect(unsure(info('complete'), info('complete'))).toBeUndefined();
 	expect(unsure(info('complete'), info('incomplete'))).toBe('the period before is 90.0% covered.');
 	expect(unsure(info('incomplete', { share: 1 }), info('complete'))).toBe(
@@ -71,6 +75,22 @@ test('a change is sure only when both periods are complete', () => {
 	expect(unsure(info('none'), info('incomplete'))).toBe(
 		'this period has no data, and the period before is 90.0% covered.'
 	);
+	const most = info('incomplete', { share: 0.999 });
+	expect(unsure(most, info('complete'))).toBeUndefined();
+	expect(unsure(most, most)).toBeUndefined();
+	expect(unsure(most, info('incomplete', { share: 0.989 }))).toBe(
+		'this period is 99.9% covered, and the period before is 98.9% covered.'
+	);
+	// It still says how much there is, and names a site with a gap where the change is about that site.
+	expect(sure(most, most)).toBe(
+		'This period is 99.9% covered, and the period before is 99.9% covered.'
+	);
+	expect(sure(info('complete'), most)).toBe('The period before is 99.9% covered.');
+	expect(sure(info('complete'), info('complete'))).toBe('Both periods are complete.');
+	const gap = hasGap(info('complete'), info('incomplete', { silent }));
+	expect(gap({ id: '114', name: 'S14' })).toBe(true);
+	expect(gap({ id: '114', name: 'Backup' })).toBe(false);
+	expect(gap({ id: '115', name: 'S15' })).toBe(false);
 });
 
 test('only a gap that is known to be small needs no amber', () => {
@@ -129,6 +149,12 @@ test('a picture says which traffic it shows, when, and how complete', () => {
 	expect(captionOf(undefined, undefined)).toMatch(/^Copied \w+, /);
 	// What another site sent is missing: the share stays at 1.
 	expect(captionOf(question as never, info('incomplete', { share: 1 }))).toMatch(/ Not complete$/);
+});
+
+test('a picture of the demo says so', () => {
+	session.version = { demo: true } as Schema['Version'];
+	expect(captionOf(undefined, info('complete'))).toMatch(/^Demo network {2}· {2}Dec 26, 2026/);
+	session.version = null;
 });
 
 test('a flo without any flow has no fresh data', () => {

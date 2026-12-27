@@ -38,7 +38,7 @@ func (c change) question() string {
 // later says how to put it in force after a no.
 func (c change) later() string {
 	text := "Saved, and not in force yet. To put it in force: "
-	if c.sockets { // only flo opens them
+	if c.sockets || slices.Contains(c.restart, "time.zone") { // only flo opens them, and gives the nightly updates their time
 		text += "sudo flo setup --yes, and then "
 	}
 	return text + "sudo systemctl " + c.action() + " flod flo-api flo-worker"
@@ -51,7 +51,10 @@ func (a *App) putInForce(c *cobra.Command, old *config.Config) error {
 	if err != nil {
 		return err
 	}
-	a.warnOfProxies(now)
+	a.warn(now)
+	if !h.On(ctx) {
+		return a.Say("Saved. flo is not turned on yet: sudo flo setup does that, with these options.")
+	}
 	if err := h.Folders(ctx, now); err != nil {
 		return fmt.Errorf("saved, and not in force: %w", err)
 	}
@@ -108,6 +111,9 @@ func tell(ctx context.Context, h *setup.Host, now *config.Config, do change) err
 		if _, err := h.Run(ctx, "systemctl", do.action(), unit); err != nil {
 			return fmt.Errorf("saved, but %s does not take it: journalctl -u %s says why: %w", unit, strings.TrimSuffix(unit, ".service"), err)
 		}
+	}
+	if err := h.Nights(ctx, now); err != nil {
+		return fmt.Errorf("saved, but the nightly updates keep their old time. sudo flo setup gives them the new one: %w", err)
 	}
 	return h.SetWaiting(nil)
 }

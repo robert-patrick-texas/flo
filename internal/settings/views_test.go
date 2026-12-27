@@ -67,13 +67,13 @@ func TestAReaderSeesNoNameOfAWatchedRange(t *testing.T) {
 	}
 }
 
-// The hosts that a graph opens are a part of what it shows.
-func TestAReaderSeesNoGraphOfAWatchedHost(t *testing.T) {
+// The hosts in the body of a question are a part of what a panel shows.
+func TestAReaderSeesNoPanelOfAWatchedHost(t *testing.T) {
 	b := newBench(t)
 	_, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.9/32"), false)
 	must(t, err)
 	for host, want := range map[string]int{"203.0.113.9": 0, "203.0.113.8": 1} {
-		p := apitypes.Panel{Id: "p1", Title: "Graph", Visual: "graph", Width: 4, Height: 2, Source: "getGraph", Ask: map[string]any{"open": []string{host}}}
+		p := apitypes.Panel{Id: "p1", Title: "Circuits", Visual: "table", Width: 4, Height: 2, Source: "listCircuitUse", Ask: map[string]any{"open": []string{host}}}
 		d, _, err := b.Dashboards.Create(b.ctx, b.operator, apitypes.DashboardInput{Name: host, Shared: true, Enabled: true, Content: apitypes.DashboardContent{Panels: []apitypes.Panel{p}}}, false)
 		must(t, err)
 		d, err = b.Dashboards.Get(b.ctx, b.readOnly, d.Id)

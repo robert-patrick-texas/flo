@@ -2,7 +2,7 @@
 	/** Around each page of Admin: the menu of its pages, and nothing at all for those who are no admins. */
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { isHere, nameOfPage, SECTIONS } from '#lib/admin/sections.ts';
+	import { isDemo, isHere, nameOfPage, SECTIONS } from '#lib/admin/sections.ts';
 	import Pop from '#lib/frame/Pop.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -38,7 +38,15 @@
 			</Pop>
 		</div>
 		<nav class="side" aria-label="Admin">{@render links('link')}</nav>
-		<div class="content">{@render children()}</div>
+		<div class="content">
+			{#if session.version?.demo && isDemo(here)}
+				<p class="demo t-attention">
+					This is the demo network. What you add or change here goes away with it.
+					<a href="/welcome">Show my own network</a>
+				</p>
+			{/if}
+			{@render children()}
+		</div>
 	</main>
 {:else}
 	<main class="refused">
@@ -62,6 +70,19 @@
 	}
 	.content {
 		min-width: 0;
+	}
+	.demo {
+		margin: 0 0 16px;
+		padding: 9px 14px;
+		border: 1px solid var(--edge-attention);
+		border-radius: min(var(--radius-small), 8px);
+		background: var(--fill-attention);
+		color: var(--ink-attention);
+		font-size: 13.5px;
+	}
+	.demo a {
+		color: inherit;
+		font-weight: 600;
 	}
 	.fold {
 		display: none;

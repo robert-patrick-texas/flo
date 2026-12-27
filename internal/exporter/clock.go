@@ -6,13 +6,14 @@ import (
 	"time"
 )
 
-// checkClock notices that the clock of the server went back. After a small step the measures go on when the clock has
-// caught up, and correct the minutes that came twice. After a larger one they go on now, as if every router was accepted
-// now: else no total would have a coverage until the clock has the old time again.
+// checkClock notices that the clock of the server went back or ahead. After a small step back the measures go on when the clock
+// has caught up, and correct the minutes that came twice. After a larger one they go on now, as if every router was accepted
+// now: else no total would have a coverage until the clock has the old time again. They also do so after a step ahead: nobody
+// measured the minutes in between, and what an earlier flod said of them stays. Tick comes every second.
 func (g *Group) checkClock(now int64) {
 	open := now / minute
-	back := g.newest - open
-	if back < kept {
+	ahead := open - g.newest
+	if ahead > -kept && (ahead <= silent || g.traffic != nil) {
 		g.newest = max(g.newest, open)
 		return
 	}
@@ -20,21 +21,27 @@ func (g *Group) checkClock(now int64) {
 	g.begin.Store(open)
 	clear(g.coverage)
 	for _, r := range g.sorted() {
-		r.back(now)
+		r.step(now, ahead*minute)
 	}
-	g.clockWentBack(back)
+	g.clockStepped(ahead)
 }
 
-func (g *Group) clockWentBack(minutes int64) {
-	g.fault(faultClock, fmt.Sprintf("the clock of this server went back by %s, so flows from before have a wrong time: look at its time service (NTP)", time.Duration(minutes)*time.Minute))
+func (g *Group) clockStepped(ahead int64) {
+	word := "ahead"
+	if ahead < 0 {
+		word = "back"
+	}
+	g.fault(faultClock, fmt.Sprintf("the clock of this server went %s by %s, so flows from before have a wrong time: look at its time service (NTP)", word, time.Duration(max(ahead, -ahead))*time.Minute))
 }
 
-// back forgets the minutes that come again, and every time that is still to come.
-func (r *Router) back(now int64) {
+// step moves every time that a later one is measured against. After a step back it forgets the minutes that come again. What the
+// router says of its interfaces goes out again: the last time had a wrong one.
+func (r *Router) step(now, by int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	open := now / minute
 	r.since, r.stopped, r.ports.uses = now, 0, nil
+	clear(r.interfaces)
 	dropFrom(r.parts, open)
 	dropFrom(r.from, open)
 	dropFrom(r.unmetered, open)
@@ -43,11 +50,11 @@ func (r *Router) back(now int64) {
 		w.at = min(w.at, now)
 	}
 	for _, d := range r.domains {
-		d.First, d.Last, d.Told = min(d.First, now), min(d.Last, now), 0
+		d.First, d.Last, d.Told = min(d.First, now), min(d.Last+by, now), 0
 		dropFrom(d.Minutes, open)
 		dropFrom(d.sent, open)
 		for _, s := range d.Streams {
-			s.Last = min(s.Last, now)
+			s.Last = min(s.Last+by, now)
 		}
 	}
 }

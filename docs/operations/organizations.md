@@ -55,8 +55,8 @@ prefix,site,scope,organization,function,tags
 Look first at what a file would change, and then import it:
 
 ```sh
-flo import sites sites.csv --plan
-flo import sites sites.csv
+sudo flo import sites sites.csv --plan
+sudo flo import sites sites.csv
 ```
 
 - A mistake names its line, and then nothing of the file is taken.
@@ -68,7 +68,8 @@ and the import names both. To take the values of the CSV, import it with `--repl
 
 ## Other sources
 
-hirdir, Infoblox, vakr and address lists of cloud providers can bring the same data. CSV comes first, and an admin sets the order of the others.
+hirdir, Infoblox, vakr, the file of a Palo Alto firewall and address lists of cloud providers bring data too. CSV comes first. Where Infoblox and
+the firewall disagree on a range, the firewall wins. An admin can turn that around under Admin, Sources.
 [Addresses](../design/addresses.md) says how flo chooses.
 
 ## Watched and threat ranges

@@ -9,7 +9,7 @@
 	import { isChosen } from '../state/terms.ts';
 	import { ofGrid } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
-	import { measure } from './choices.ts';
+	import { byRow, measure } from './choices.ts';
 	import { worded, type FieldOf } from './fields.ts';
 	import { narrow } from './pick.ts';
 
@@ -56,6 +56,7 @@
 		<HeatTable
 			{dense}
 			even={dense}
+			byRow={!dense && byRow()}
 			caption={dense && isRate(a.measure) ? 'Average rate by hour and weekday' : name}
 			rowHead={rows.name}
 			rows={g.rows.map((k) => ({

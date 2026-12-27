@@ -12,13 +12,16 @@ export interface Heat {
 }
 
 /** `even`: equal steps, for one thing over time. Else each step is a multiple, for things of very different size. */
-export function heatOf(value: readonly (readonly (number | null)[])[], even: boolean): Heat {
+export function heatOf(
+	value: readonly (readonly (number | null | undefined)[])[],
+	even: boolean
+): Heat {
 	const cells = value
 		.flatMap((row, r) => row.map((v, c) => ({ v: v ?? 0, r, c })))
 		.filter((x) => x.v > 0)
 		.sort((a, b) => b.v - a.v);
 	const high = cells[0]?.v ?? 0;
-	const known = value.some((row) => row.some((v) => v !== null));
+	const known = value.some((row) => row.some((v) => v != null));
 	const low = cells.at(-1)?.v ?? 0;
 	const f = even ? (v: number): number => v : Math.log;
 	const span = high > low ? f(high) - f(low) : 0;

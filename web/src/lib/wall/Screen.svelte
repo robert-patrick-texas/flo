@@ -137,6 +137,10 @@
 <style>
 	/* A chart stands on the surface, never on the page (yellow is too faint there). */
 	main {
+		/* Out of the flow: what stands after it in the page, such as the words for a screen reader, makes no scroll bar. */
+		position: fixed;
+		top: 0;
+		left: 0;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		overflow: hidden;

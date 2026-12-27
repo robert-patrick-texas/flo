@@ -39,8 +39,7 @@ type change struct {
 	from   origin
 	choice choice
 	dry    bool
-	stop   int      // worker.stop_percent
-	order  []string // the sources of routers and sites, highest first
+	stop   int // worker.stop_percent
 	plan   *apitypes.ImportPlan
 	unread map[int64]bool // lines with a mistake that the reader found
 
@@ -143,15 +142,18 @@ func (c *change) may(owner string) verdict {
 	return keep
 }
 
+// routerSources are the sources of routers and sites, highest first. No two bring the same field yet, so nobody can choose the order.
+var routerSources = []string{"csv", hirdirKind, vakrKind}
+
 // rank is the place of a source of routers and sites. What a person makes in flo counts as CSV.
 func (c *change) rank(kind string) int {
 	if kind == "flo" {
 		kind = "csv"
 	}
-	if i := slices.Index(c.order, kind); i >= 0 {
+	if i := slices.Index(routerSources, kind); i >= 0 {
 		return i
 	}
-	return len(c.order)
+	return len(routerSources)
 }
 
 // settle applies the verdict to the fields that differ, and gives those to write. blank says that the thing has no value

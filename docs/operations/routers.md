@@ -140,8 +140,8 @@ Look at it on the router: `show services accounting flow inline-jflow fpc-slot 0
 
 ## Accept a router
 
-1. `sudo flo doctor` says whether packets come. When none come, look at each firewall on the way: UDP, from the loopback of the router to flo.
-2. The router waits on the page Routers, or in `flo routers list --waiting`. flo keeps none of its flows yet.
+1. `sudo flo doctor` says whether packets come, also from a router that flo does not know yet. When none come, look at each firewall on the way: UDP, from the loopback of the router to flo.
+2. The router waits on the page Routers, or in `sudo flo routers list --waiting`. flo keeps none of its flows yet.
 3. An admin accepts it, and gives it a name and a site. Its flows count from then on. Flows from before are not there.
 
 You can also import a list first, `routers.csv`. Then each router is accepted when it begins to send:
@@ -151,7 +151,10 @@ name,address,site,position,interfaces_from
 s01-wan-r01,198.51.100.1,S01,site-edge,snmp
 ```
 
-`address` is the one that the router sends from.
+`address` is the one that the router sends from. `interfaces_from` says where flo learns the names of the interfaces: `vakr`, `snmp`, `router` or `csv`.
+
+**For `snmp`, flo needs a credential first:** an admin adds one on the page Admin, SNMP credentials. Without one, the interfaces have only their numbers, and flo
+suggests no roles. `sudo flo doctor` says when it is missing. `sudo flo routers discover s01-wan-r01` asks the router at once.
 
 ## Give each interface a role
 

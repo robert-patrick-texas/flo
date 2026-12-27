@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"net/netip"
+	"slices"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/capture"
@@ -206,7 +207,7 @@ func TestMoreDomainsThanFloFollows(t *testing.T) {
 		for d := range uint32(80) {
 			h := r.head(r01)
 			h.Domain, h.Sequence = d, d*1000+uint32(round)
-			r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1))))
+			r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1, func(f *wire.Flow) { f.Bytes += uint64(d) }))))
 		}
 	}
 	r.at(62.5)
@@ -218,5 +219,71 @@ func TestMoreDomainsThanFloFollows(t *testing.T) {
 	}
 	if f := r.group.Faults(); records != 4000 || lost != 0 || len(f) != 1 {
 		t.Errorf("%d records, %d packets lost, faults %q", records, lost, f)
+	}
+}
+
+// A router starts again, its template 256 now has a field more, and the packet with it is lost. The data waits for the template.
+func TestTemplatesDoNotOutliveARestart(t *testing.T) {
+	r := newRig(t)
+	r.at(20)
+	r.normal(r01, s01)
+	r.at(40)
+	longer := slices.Insert(slices.Clone(wire.FlowV9), 10, wire.Field{ID: 95, Length: 4})
+	size := 0
+	for _, f := range wire.FlowV9[:10] {
+		size += int(f.Length)
+	}
+	var body []byte
+	record := r.flows(1, s01, 1)
+	for range 10 {
+		body = append(append(append(body, record[:size]...), 3, 0, 0, 80), record[size:]...)
+	}
+	send := func(seconds float64, seq uint32, sets ...[]byte) {
+		r.at(seconds)
+		h := r.head(r01)
+		h.Uptime, h.Sequence = uint32(seconds*1000)-35_000, seq
+		r.packet(r01, wire.V9(h, sets...))
+	}
+	send(40, 1, wire.Set(256, body))
+	r.group.Settle()
+	if got := len(r.group.routers[r01].waits); got != 1 {
+		t.Errorf("%d packets wait for the template", got)
+	}
+	send(50, 2, wire.Set(0, wire.Template(256, longer...)), wire.Set(256, body))
+	r.at(62.5)
+	_ = r.group.Close()
+	bytes := uint64(0)
+	for _, f := range r.sink.Flows() {
+		bytes += f.Bytes
+	}
+	if n := len(r.sink.Flows()); n != 30 || bytes != 30_000 {
+		t.Errorf("%d flows with %d bytes are stored, want 30 with 30000", n, bytes)
+	}
+	if got := r.row(r01, 0); got.Records != 30 || got.NoTemplate != 0 {
+		t.Errorf("%+v", got)
+	}
+}
+
+// Packets from before a restart that come after the first new one are late, and no gap.
+func TestLatePacketsFromBeforeARestart(t *testing.T) {
+	r := newRig(t)
+	send := func(seconds float64, uptime, seq uint32, exported float64) {
+		r.at(seconds)
+		h := r.head(r01)
+		h.Uptime, h.Sequence, h.Time = uptime, seq, uint32(start/1000+int64(exported))
+		r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1))))
+	}
+	send(10, 900_000, 4998, 10)
+	send(11, 901_000, 5000, 11)
+	send(14, 1000, 0, 14)
+	send(14, 900_500, 4999, 11)
+	send(14, 902_000, 5001, 12)
+	send(15, 2000, 1, 15)
+	r.at(62.5)
+	if got := r.row(r01, 0); got.Records != 60 || got.LostPackets != 0 || got.Late != 2 {
+		t.Errorf("%+v", got)
+	}
+	if got := r.events(r01); !slices.Equal(got, []model.EventKind{model.EventRestart}) {
+		t.Errorf("events: %v", got)
 	}
 }

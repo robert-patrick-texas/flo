@@ -26,7 +26,7 @@ import (
 //
 // It never gives an old answer. ClickHouse never changes a part of a table: an insert, a correction, a rebuild, a removal and a merge
 // each make parts with new names. So each question reads the names of the parts first (nextLook), and an answer counts only while
-// every table in its SQL has the same parts. A part that begins after the period of the SQL does not matter, because no row of it is in the
+// every table in its SQL is the same one, with the same parts. A part that begins after the period of the SQL does not matter, because no row of it is in the
 // answer: else each batch of new flows would end all answers. The SQL with its values holds all else that an answer of the database
 // depends on: the period, the sites, the ranges that a reader may not see. Names and words are added to it later, from the settings of
 // the moment. One thing it does not notice: a part that came and went between the look and a later one. That is a late record in a
@@ -219,6 +219,8 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 		}
 		all = append(all, "SELECT '"+t+"' AS name, CAST(_part, 'String') AS part, count() AS n, "+since+" AS since FROM "+t+" GROUP BY part")
 	}
+	// A new table counts its parts from 1 again. Its own number stands beside them, as a part without a time.
+	all = append(all, "SELECT name, 'table ' || toString(uuid), toUInt64(0), toUInt64(0) FROM system.tables WHERE database = currentDatabase()")
 	var name, id proto.ColStr
 	var rows, since proto.ColUInt64
 	r.parts = map[string][]tablePart{}

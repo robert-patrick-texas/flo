@@ -80,10 +80,13 @@ func (q *question) choose() error {
 	named := map[uint32]bool{}
 	for i := range q.ix.s.Interfaces {
 		x := &q.ix.s.Interfaces[i]
-		if q.centers && (x.Role != model.RoleWAN || !slices.Contains(q.ix.centers, q.ix.siteOfRouter(x.Router))) {
+		if q.centers && (x.Role != model.RoleWAN && x.Role != model.RoleTunnel || !slices.Contains(q.ix.centers, q.ix.siteOfRouter(x.Router))) {
 			continue
 		}
 		if q.ix.matches(x, mine) {
+			if q.centers && x.Role == model.RoleTunnel {
+				q.tunnels = append(q.tunnels, x.Router)
+			}
 			c.interfaces[x.ID] = true
 			named[x.Router] = true
 		}
@@ -143,6 +146,12 @@ func (ix *index) matches(x *model.Interface, terms []term) bool {
 		}
 	}
 	return true
+}
+
+// packed is the condition that a record is the outer packet of a tunnel that ends at this router. What is in it arrives by the interface of the
+// tunnel, and says whose traffic it is. The protocols are IP in IP, GRE, ESP, and ESP in UDP.
+func (b *builder) packed() string {
+	return in("router", b.a.ids(b.q.tunnels)) + " AND (in_if = 0 OR out_if = 0) AND (protocol IN (4, 41, 47, 50) OR protocol = 17 AND 4500 IN (src_port, dst_port))"
 }
 
 // lines keeps of each router only the interfaces that it stands for: wan and firewall, else outside, else router. A

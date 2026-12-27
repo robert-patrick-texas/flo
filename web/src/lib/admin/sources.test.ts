@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fieldsOf, optionsOf } from './sources.ts';
+import { fieldsOf, optionsOf, sourceName, SOURCES } from './sources.ts';
 
 const STORED = { view: 'default', fields: { site: 'Site code' }, page: 1000, verify: false };
 
@@ -23,4 +23,9 @@ test('a source has only the options of its kind', () => {
 	expect(optionsOf('provider', typed)).toEqual({ list: 'aws' });
 	expect(optionsOf('infoblox', typed)).toEqual({ view: 'inside', fields: { site: 'Site' } });
 	expect(optionsOf('as-data', typed)).toEqual({});
+});
+
+test('a firewall is no source that flo reads by itself, and has its name in the ranking', () => {
+	expect(SOURCES.map((s): string => s.value)).not.toContain('palo-alto');
+	expect(sourceName('palo-alto')).toBe('Palo Alto firewall');
 });

@@ -112,6 +112,10 @@ func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit in
 	case len(shown) > 1:
 		t.Notes = append(t.Notes, "IN 30 DAYS and FULL ON hold if the busy hours go on along a straight line. For what flo assumes about one circuit: flo capacity --circuit NAME")
 	}
+	over := func(w apitypes.UseOneWay) bool { return w.Rate > 0 && w.Peak != nil && *w.Peak > float64(w.Rate) }
+	if slices.ContainsFunc(shown, func(u apitypes.CircuitUse) bool { return over(u.In) || over(u.Out) }) {
+		t.Notes = append(t.Notes, "A peak is a mean of 5 minutes, and no line carries more than 100% for so long. Where it stands above, the rate that flo has is too low: correct it on the page Admin, Circuits.")
+	}
 	switch {
 	case len(list) == 0 && len(in.Selection) == 0 && in.Search == "":
 		t.Notes = append(t.Notes, "There is no circuit yet. To add them, with their rates: flo import circuits FILE")

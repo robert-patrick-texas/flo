@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -91,4 +93,19 @@ func moment(t time.Time) any {
 		return nil
 	}
 	return t
+}
+
+// bytesOf reads 1000000, 1e6 and 1MB, with the units of the search: 1 MB is 1,000,000 bytes.
+func bytesOf(s string) (float64, error) {
+	digits, times := strings.ToUpper(s), 1.0
+	for i, unit := range []string{"KB", "MB", "GB", "TB", "PB"} {
+		if before, ok := strings.CutSuffix(digits, unit); ok {
+			digits, times = strings.TrimSpace(before), math.Pow(1000, float64(i+1))
+		}
+	}
+	n, err := strconv.ParseFloat(digits, 64)
+	if err != nil || !(n >= 0) || math.IsInf(n*times, 0) {
+		return 0, errors.New("must be a number of 0 or more, such as 1000000 or 1MB")
+	}
+	return n * times, nil
 }

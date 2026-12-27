@@ -6,6 +6,15 @@ source /test/lib.sh
 section "a server that is not right"
 install_flo >/dev/null 2>&1
 cp /etc/flo/config.toml /root/config.toml
+refused "config edit without an editor" env -u EDITOR flo config edit
+check "it names one to install" grep -q 'sudo apt-get install nano' /root/refused.log
+cat >/root/early <<'SH'
+#!/bin/sh
+printf '[log]\nlevel = "debug"\n' >"$1"
+SH
+chmod 755 /root/early
+check "before flo setup, config edit saves and restarts nothing" bash -c 'EDITOR=/root/early flo config edit conf.d/50-early.toml </dev/null 2>&1 | tee /root/edit | grep "flo is not turned on yet" && ! grep -q "in force" /root/edit'
+rm -f /etc/flo/conf.d/50-early.toml
 systemd-run --quiet --unit taken9000 python3 -Ic 'import socket, time; s = socket.create_server(("127.0.0.1", 9000)); time.sleep(1e6)'
 systemd-run --quiet --unit taken5432 python3 -Ic 'import socket, time; s = socket.create_server(("127.0.0.1", 5432)); time.sleep(1e6)'
 await 10 bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'
@@ -109,6 +118,9 @@ check "flod runs with a spool on a disk of its own" bash -c 'systemctl is-active
 check "flo made the folder for it" is "$(stat -c %U:%a /srv/spool)" flo-collector:750
 type_this '\n[log]\nlevel = "debug"\n'
 check "then nothing waits any more" bash -c 'echo y | flo config edit 2>&1 | grep "Nothing stops"'
+type_this '\n[time]\nzone = "Europe/Berlin"\n'
+check "another time zone" bash -c 'echo y | flo config edit 2>&1 | grep "in force"'
+check "the nightly updates follow it" bash -c 'systemctl cat apt-daily-upgrade.timer | grep -q "03:00 Europe/Berlin"'
 
 section "a port that another program has"
 systemd-run --quiet --unit taken9997 python3 -Ic 'import socket, time; s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.bind(("::", 9997)); time.sleep(1e6)'

@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
 func partitionsOf(t *testing.T, db *chpool.Pool, table string) string {
@@ -309,5 +311,31 @@ func TestTidyGoesOn(t *testing.T) {
 	}
 	if got := partitionsOf(t, db, "flow") + "/" + partitionsOf(t, db, "interface_1m") + partitionsOf(t, db, "host_5m"); got != "20261221 20261224 20261225/2026122520261225" {
 		t.Errorf("these partitions are left: %s", got)
+	}
+}
+
+// The clock of flod was a year ahead for a minute. What it said of a router then must not win over what comes later.
+func TestTheStateOfAClockThatWasAhead(t *testing.T) {
+	db, o := database(t)
+	s := newStore(t, o)
+	put := func(n uint64, at time.Time, active int64, name string) {
+		h := model.Health{Collector: model.CollectorMinute{Time: at.Unix()}, States: []model.RouterState{{Router: 100, Last: at, ActiveMs: active}},
+			Interfaces: []model.RouterInterface{{Time: at.Unix(), Router: 100, Index: 3, Name: name}}}
+		if err := s.Prepare(&spool.Batch{Number: n, Collector: 1, Health: []model.Health{h}})(t.Context(), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(1, ten.AddDate(1, 0, 0), 60_000, "Te0/0/3")
+	put(2, ten, 1_800_000, "Te0/0/9")
+	o.Clock.(*model.TestClock).Set(ten)
+	if _, err := s.Tidy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	put(3, ten.Add(5*time.Minute), 1_800_000, "Te0/0/9")
+	if got := text(t, db, "SELECT toString(JSONExtractInt(state, 'active_ms')) AS n FROM router_state FINAL"); got != "1800000" {
+		t.Errorf("the active timeout is %s", got)
+	}
+	if got := text(t, db, "SELECT argMax(name, time) AS n FROM router_interface FINAL"); got != "Te0/0/9" {
+		t.Errorf("the name of the interface is %s", got)
 	}
 }

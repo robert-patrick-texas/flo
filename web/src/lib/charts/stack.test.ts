@@ -40,6 +40,17 @@ test('a gap has no band, and is never drawn as zero', () => {
 	expect(path).not.toContain('20.0,');
 });
 
+test('a period with one point alone is drawn over its whole width', () => {
+	const [up] = sides([band('a', [5], [1])], 1, 'both', false, 0, 100, 5);
+	const path = area(
+		up!.edges[0]!,
+		up!.runs,
+		(i) => i * 900,
+		(v) => yOf(up!, v)
+	);
+	expect(path).toMatch(/^M0\.0,[\d.]+L900\.0,/);
+});
+
 test('mirrored: one scale, in above the line and out below it', () => {
 	const [up, down] = sides(two, 3, 'both', false, 0, 100, 5);
 	expect(up!.per).toBe(down!.per);

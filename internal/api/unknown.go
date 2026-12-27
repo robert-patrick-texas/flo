@@ -108,7 +108,7 @@ func (s *Server) importHealth(c *call) (any, error) {
 			x.State, x.Detail = "waiting", "A person must approve what it would change."
 		case fault != "":
 			x.State, x.Detail = "failed", "Its last run failed. An admin sees why in the list of sources." // the words of the source can hold its address
-		case address == "":
+		case address == "" && x.Kind != "provider":
 			x.Detail = "It is read only from files."
 		case s.Now().Sub(since) > 2*turn:
 			x.State, x.Detail = "late", "It should run every "+format.Length(turn)+", and did not. Look at systemctl status flo-worker."

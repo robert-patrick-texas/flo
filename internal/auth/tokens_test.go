@@ -69,6 +69,39 @@ func TestTheAuditKnowsATokenFromRoot(t *testing.T) {
 	}
 }
 
+// Who can come in, and who made it so, is what an audit is for.
+func TestTokensAndPasswordsAreInTheAudit(t *testing.T) {
+	b := newBench(t)
+	made, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "Report script", Role: model.Operator, Days: 30})
+	must(t, err)
+	must(t, b.EndToken(t.Context(), root, made.Token.Id))
+	for action, sql := range map[string]string{"a token was made": "action = 'created' AND kind = 'token' AND name = 'Report script' AND after->>'role' = 'operator'",
+		"it was ended": "action = 'deleted' AND kind = 'token' AND name = 'Report script'", "the first password": "action = 'changed' AND kind = 'account' AND after ? 'password'"} {
+		if n := b.count("SELECT count(*) FROM audit WHERE actor = 'root' AND " + sql); n != 1 {
+			t.Errorf("%s: %d lines in the audit", action, n)
+		}
+	}
+}
+
+func TestTokensHaveALimit(t *testing.T) {
+	b := newBench(t)
+	run := func(sql string) {
+		t.Helper()
+		_, err := b.db.Exec(t.Context(), sql, b.clock.Now().Add(time.Hour))
+		must(t, err)
+	}
+	run("INSERT INTO token (kind, name, role, token_hash, expires_at) SELECT 'service', 'x', 'read-only', n::text::bytea, $1 FROM generate_series(2, 500) n")
+	in := apitypes.TokenInput{Kind: "service", Name: "Report script", Role: model.ReadOnly, Days: 30}
+	made, err := b.NewToken(t.Context(), root, in)
+	must(t, err)
+	if _, err := b.NewToken(t.Context(), root, in); word(err) != "not_possible" {
+		t.Errorf("token 501: %v", err)
+	}
+	b.wantToken(made.Secret, "", "a new token")
+	run("UPDATE token SET disabled_at = $1")
+	b.wantToken(made.Secret, "not_signed_in", "a disabled one")
+}
+
 func TestWallScreens(t *testing.T) {
 	b := newBench(t)
 	must(t, b.store.RenewDashboards(t.Context()))

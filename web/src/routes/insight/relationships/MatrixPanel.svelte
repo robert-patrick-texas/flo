@@ -7,7 +7,8 @@
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import Choice from '#lib/explore/Choice.svelte';
 	import Choices from '#lib/explore/Choices.svelte';
-	import { measure, MEASURES } from '#lib/explore/choices.ts';
+	import { byRow, measure, MEASURES } from '#lib/explore/choices.ts';
+	import ColorChoice from '#lib/explore/ColorChoice.svelte';
 	import { oneOf } from '#lib/explore/fields.ts';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
@@ -44,12 +45,7 @@
 	// svelte-ignore state_referenced_locally
 	let most = $state(kind.start);
 	let pairs = $state(12);
-	const COLORS = [
-		{ id: 'all', name: 'Whole table' },
-		{ id: 'row', name: 'Each row' }
-	] as const;
 	const order = $derived(oneOf(ORDERS, focus.option('order'), 'volume').id);
-	const color = $derived(oneOf(COLORS, focus.option('color'), 'all').id);
 	/** From one to another: that has no in and out, so it is always asked for both. */
 	const question = $derived.by(() => {
 		const q = chart({
@@ -128,12 +124,7 @@
 		value={order}
 		onchoose={(o) => focus.setOption('order', o === 'volume' ? null : o)}
 	/>
-	<Choice
-		label="Color scale"
-		options={COLORS}
-		value={color}
-		onchoose={(c) => focus.setOption('color', c === 'all' ? null : c)}
-	/>
+	<ColorChoice />
 </Choices>
 <div class="grid">
 	<ChartPanel
@@ -153,7 +144,7 @@
 				caption={title}
 				grid={gridOf(a)}
 				measure={a.measure}
-				byRow={color === 'row'}
+				byRow={byRow()}
 				{near}
 				{far}
 				field={kind.field}

@@ -1,10 +1,12 @@
 package exporter
 
 import (
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/robert-patrick-texas/flo/internal/capture"
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -172,27 +174,82 @@ func TestLossOverASilence(t *testing.T) {
 	r.wantShare(s01, model.Out, 5, 1, 1, 1)
 }
 
+// A line card goes silent and comes back, and the router sends all the time: what the card counts is missing, and flo says so.
+// Domain 3 only sends templates, and nothing is missing without it.
 func TestARouterWithTwoDomainsIsOneRouter(t *testing.T) {
 	r := newRig(t)
-	send := func(domain uint32, seq uint32) {
+	seq := map[uint32]uint32{}
+	send := func(domain uint32, sets ...[]byte) {
 		h := r.head(r01)
-		h.Domain, h.Sequence = domain, seq
-		r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1))))
+		h.Domain, h.Sequence = domain, seq[domain]
+		seq[domain]++
+		r.packet(r01, wire.V9(h, append([][]byte{template}, sets...)...))
 	}
-	r.at(10)
-	send(1, 0)
-	send(2, 7)
-	for m := range 5 { // domain 2 goes silent, and the router does not
-		r.at(float64(m*60 + 70))
-		send(1, uint32(m+1))
+	flows := func(in uint32) []byte { return wire.Set(256, r.flows(10, s01, in)) }
+	for m := range 20 {
+		r.at(float64(m*60 + 10))
+		if send(1, flows(1)); m < 2 || m > 8 {
+			send(2, flows(2))
+		}
+		if m == 0 {
+			send(3)
+		}
 	}
-	send(1, 6) // one packet of domain 1 is missing in the minute that is open
-	r.at(362.5)
-	r.wantShare(s01, model.Out, 3, 1, 1, 1)
-	if c, _ := r.share(s01, model.Out, 5); c.Expected != 1 || c.Share != 1 {
-		t.Errorf("%+v", c)
+	r.at(20*60 + 2.5)
+	for m, share := range map[int64]float32{1: 1, 2: 2.0 / 3, 8: 2.0 / 3, 9: 1, 19: 1} {
+		r.wantShare(s01, model.Out, m, 1, 1, share)
 	}
-	if got := r.events(r01); len(got) != 0 {
+	if got := r.events(r01); !slices.Equal(got, []model.EventKind{model.EventSilent, model.EventBack}) {
 		t.Errorf("events: %v", got)
+	}
+}
+
+// Without the input interface, or without the bytes, a flow is stored and counts nowhere: the total must not look complete.
+func TestRecordsThatCannotCount(t *testing.T) {
+	for _, field := range []uint16{10, 1} {
+		r := newRig(t)
+		fields := slices.Clone(wire.FlowV9)
+		at := slices.IndexFunc(fields, func(f wire.Field) bool { return f.ID == field })
+		fields[at].ID = 252 // flo knows it, and does not count by it
+		r.at(20)
+		r.v9(r01, wire.Set(0, wire.Template(256, fields...)), wire.Set(256, r.flows(10, s01, 1)))
+		r.at(62.5)
+		if got := r.row(r01, 0); got.Records != 0 || got.Broken != 10 {
+			t.Errorf("without field %d: %+v", field, got)
+		}
+		r.wantShare(s01, model.Out, 0, 1, 1, 0)
+		_ = r.group.Close()
+		if n := len(r.sink.Flows()); n != 10 {
+			t.Errorf("without field %d: %d of 10 flows are stored", field, n)
+		}
+	}
+}
+
+// Two exporters of a router lead to flo, with another domain or only with another port. Each flow counts once, and nothing is
+// missing when one of them ends.
+func TestTwoExportersThatSendTheSame(t *testing.T) {
+	for _, domain := range []uint32{0, 7} {
+		r := newRig(t)
+		for m := range 6 {
+			r.at(float64(m*60 + 10))
+			flows := wire.Set(256, r.flows(10, s01, 1))
+			second := r.head(r01)
+			second.Domain, second.Sequence, second.Uptime = domain, second.Sequence+5000, second.Uptime+400
+			r.v9(r01, template, flows)
+			if m < 2 {
+				r.group.Receive(capture.Datagram{At: r.clock.Now(), From: netip.AddrPortFrom(addresses[r01], 6000), Data: wire.V9(second, template, flows)})
+			}
+		}
+		r.at(6*60 + 2.5)
+		_ = r.group.Close()
+		if n := len(r.sink.Flows()); n != 60 {
+			t.Errorf("domain %d: %d flows are stored, and the router metered 60", domain, n)
+		}
+		for m := range int64(6) {
+			r.wantShare(s01, model.Out, m, 1, 1, 1)
+		}
+		if f := r.group.Faults(); len(f) != 1 || !strings.Contains(f[0], "two exporters") {
+			t.Errorf("domain %d: the faults are %q", domain, f)
+		}
 	}
 }

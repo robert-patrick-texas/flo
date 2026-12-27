@@ -3,6 +3,7 @@
 	import { chart, useAnswer, useStatus } from '../ask/ask.ts';
 	import { covered } from '../format.ts';
 	import { slight, troubleOf } from '../frame/states.ts';
+	import { phone } from '../explore/screen.ts';
 	import { clock, length, points } from '../time.ts';
 	import { SECONDS, type Turns } from './turns.svelte.ts';
 
@@ -37,6 +38,8 @@
 	const never = $derived(status.data !== undefined && !(Date.parse(status.data.newest) > 0));
 	const away = $derived(status.error ?? all.error);
 	const short = $derived(narrow || names.length > MOST_NAMES);
+	/** On a phone only the marks fit beside the coverage and the age. */
+	const hides = $derived((i: number) => short && (phone.current || i !== turns.at));
 </script>
 
 <footer>
@@ -69,7 +72,7 @@
 							{/key}
 						{/if}
 					</span>
-					<span class={{ 'sr-only': short && i !== turns.at }}>{name}</span>
+					<span class={{ 'sr-only': hides(i) }}>{name}</span>
 				</li>
 			{/each}
 		</ol>
@@ -141,6 +144,21 @@
 		flex: none;
 		max-width: 260px;
 		color: var(--ink);
+	}
+	@media (max-width: 760px) {
+		footer,
+		p {
+			gap: 12px;
+		}
+		.short {
+			flex: 0 1 auto;
+			gap: 4px;
+		}
+		.short li {
+			flex: 0 1 28px;
+			min-width: 8px;
+			padding-bottom: 18px;
+		}
 	}
 	.track {
 		display: block;

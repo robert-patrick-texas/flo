@@ -48,6 +48,52 @@ func TestValidateWarnsOfAProxyThatIsTrusted(t *testing.T) {
 	}
 }
 
+func TestWarnsOfPagesWithoutTLS(t *testing.T) {
+	if out, errOut, code := runHere(t, "[api]\nlisten = \"0.0.0.0:8480\"\n", "", "config", "validate"); code != ExitOK || !strings.Contains(errOut, "WARNING: api.listen is 0.0.0.0:8480") {
+		t.Errorf("%d: %s%s", code, out, errOut)
+	}
+}
+
+// The guides show such commands, and an ordinary user of the server types them.
+func TestSettingsThatThisPersonMayNotRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads everything")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"routers", "list"}, {"config", "validate"}} {
+		var o, e bytes.Buffer
+		if code := Run(t.Context(), &App{In: strings.NewReader(""), Out: &o, Err: &e}, append([]string{"--config", dir}, args...)); code != ExitRefused || !strings.Contains(e.String(), "put sudo before the command") {
+			t.Errorf("%q gives %d: %s", args, code, e.String())
+		}
+	}
+}
+
+func TestAnEditorThatIsNotThere(t *testing.T) {
+	for _, name := range []string{"VISUAL", "SUDO_EDITOR"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("EDITOR", "no-such-editor -w")
+	if _, err := (&App{}).inEditor(""); err == nil || !strings.Contains(err.Error(), "sudo apt-get install nano") {
+		t.Errorf("%v", err)
+	}
+}
+
+// Else the name of the first admin is asked again too, and nothing of flo runs meanwhile.
+func TestAPasswordIsAskedUntilItIsRight(t *testing.T) {
+	var said bytes.Buffer
+	a := &App{In: strings.NewReader("short\ncorrect horse battery\ncorrect horse\ncorrect horse battery\ncorrect horse battery\n"), Err: &said}
+	if got, err := a.typedPassword(t.Context(), "jsmith", 15); got != "correct horse battery" || err != nil {
+		t.Errorf("%q, %v", got, err)
+	}
+	holds(t, "the questions", said.String(), "Password for jsmith, 15 characters or more: ", "has at least 15 characters", "The two passwords differ.")
+	if _, err := a.typedPassword(t.Context(), "jsmith", 15); err == nil {
+		t.Error("the end of the input is a password")
+	}
+}
+
 func TestConfigShow(t *testing.T) {
 	const text = "[spool]\nmax_size = \"1536 MB\"\nbatch_time = \"45s\"\n[collector]\nlisten = [\"192.0.2.1:2055\", \"[2001:db8::1]:4739\"]\n"
 	out, errOut, code := runHere(t, text, "", "config", "show-effective", "--changed", "-o", "csv")
@@ -169,6 +215,7 @@ func TestWhatAChangeNeeds(t *testing.T) {
 		{change{}, "Nothing stops", "sudo systemctl reload flod"},
 		{change{restart: []string{"node.name", "api.listen"}}, "A restart is needed for node.name, api.listen.", "force: sudo systemctl restart flod"},
 		{change{sockets: true, restart: []string{"collector.listen"}}, "are lost", "sudo flo setup --yes, and then sudo systemctl restart flod"},
+		{change{restart: []string{"time.zone"}}, "No flow is lost", "sudo flo setup --yes, and then"},
 	} {
 		if q, l := c.change.question(), c.change.later(); !strings.Contains(q, c.question) || !strings.Contains(l, c.later) {
 			t.Errorf("%+v asks %q, and after a no says %q", c.change, q, l)

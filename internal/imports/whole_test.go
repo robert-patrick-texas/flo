@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"context"
 	"fmt"
 	"net/netip"
 	"os"
@@ -190,5 +191,18 @@ func TestTheLastGoodRunOfFiles(t *testing.T) {
 	}
 	if b.load("sites", sitesFile); b.count(good) != 1 {
 		t.Error("the files were imported, and nothing says so")
+	}
+}
+
+// The first file of a firewall makes the source that holds what it says.
+func TestAFileOfAFirewall(t *testing.T) {
+	b := newBench(t)
+	b.o.Files = map[string]func(context.Context, []byte) (*model.Import, error){"palo-alto": func(context.Context, []byte) (*model.Import, error) {
+		return &model.Import{Ranges: []model.SourceRange{{Prefix: netip.MustParsePrefix("198.51.100.0/26"), Scope: new(model.ScopeFirewallNAT)}}}, nil
+	}}
+	b.load("palo-alto", "{}")
+	b.load("palo-alto", "{}")
+	if got := b.text("SELECT string_agg(s.name || ' ' || s.address || e.prefix, ', ') FROM range_entry e JOIN source s ON s.id = e.source_id"); got != "palo-alto (files) 198.51.100.0/26" {
+		t.Errorf("the firewall brought %q", got)
 	}
 }

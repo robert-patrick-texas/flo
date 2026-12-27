@@ -3,6 +3,7 @@
 	import type { Schema } from '../api/client.ts';
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
+	import { session } from '../state/session.svelte.ts';
 	import { missing, slight } from './states.ts';
 
 	let { info }: { info: Schema['Info'] | undefined } = $props();
@@ -12,8 +13,8 @@
 
 {#if info && (all.length > 0 || info.coverage.status !== 'complete')}
 	{const whole = $derived(info.coverage.status === 'complete')}
-	{const quiet = $derived(slight(info))}
-	<div class={['partial', { 't-attention': !quiet, quiet }]} role="status">
+	{const little = $derived(slight(info))}
+	<div class={['partial', { 't-attention': !little, little }]} role="status">
 		<p>
 			{#if !whole}<b>
 					<span aria-hidden="true">●&nbsp;</span>
@@ -28,6 +29,9 @@
 					{#each all.slice(SHOWN) as line, i (i)}<li>{line}</li>{/each}
 				</ul>
 			</details>
+		{/if}
+		{#if info.coverage.status === 'none' && session.may('admin')}
+			<a href={focus.href('/admin/interfaces')}>Roles of the interfaces</a>
 		{/if}
 		<a href={focus.href('/quality')}>Data quality</a>
 	</div>
@@ -47,7 +51,7 @@
 		color: var(--ink-attention);
 		font-size: 13.5px;
 	}
-	.quiet {
+	.little {
 		border-color: var(--border);
 		background: none;
 		color: var(--ink-secondary);

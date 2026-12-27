@@ -12,7 +12,7 @@ import {
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
 import { brief } from './brief.ts';
-import { BY_NUMBER, isNothing, type Seen } from './known.ts';
+import { absent, BY_NUMBER, type Seen } from './known.ts';
 
 export type Values = readonly (number | null)[];
 type Row = Schema['Row'];
@@ -233,8 +233,8 @@ export function restWords(answer: Answer): string | undefined {
 export interface Grid {
 	rows: Key[];
 	cols: Key[];
-	/** value[row][column]. null: not known. 0: nothing. */
-	value: (number | null)[][];
+	/** value[row][column]. null: not known. 0: nothing. undefined: none seen (known.ts). */
+	value: (number | null | undefined)[][];
 }
 
 /**
@@ -268,10 +268,10 @@ export function grid(answer: Seen, rowAt = 0, colAt = 1): Grid {
 		(weight.get(side + idOf(b)) ?? 0) - (weight.get(side + idOf(a)) ?? 0);
 	const R = [...rows.values()].sort(order('r', answer.columns[rowAt]));
 	const C = [...cols.values()].sort(order('c', answer.columns[colAt]));
-	const nothing = isNothing(answer, [answer.columns[rowAt] ?? '', answer.columns[colAt] ?? '']);
-	const value = (r: Key, c: Key): number | null => {
+	const without = absent(answer, [answer.columns[rowAt] ?? '', answer.columns[colAt] ?? '']);
+	const value = (r: Key, c: Key): number | null | undefined => {
 		const v = cells.get(idOf(r) + '\n' + idOf(c));
-		return v === undefined ? (nothing(r, c) ? 0 : null) : v;
+		return v === undefined ? without(r, c) : v;
 	};
 	return { rows: R, cols: C, value: R.map((r) => C.map((c) => value(r, c))) };
 }

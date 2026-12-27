@@ -76,14 +76,6 @@ export const full = (at: number): string =>
 /** A time as the API gives it, in the same way, or the word for one that is not there. */
 export const at = (time: string | null | undefined, never = 'Never'): string =>
 	time ? full(Date.parse(time)) : never;
-/** "2026-12-16T10:10:00-05:00", for a file. */
-export function stamp(at: number): string {
-	const shown = wall(at);
-	const minutes = Math.round((shown - at) / MINUTE);
-	const [h, m] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60];
-	const two = (n: number): string => String(n).padStart(2, '0');
-	return `${new Date(shown).toISOString().slice(0, 19)}${minutes < 0 ? '-' : '+'}${two(h)}:${two(m)}`;
-}
 
 /**
  * "Dec 15, 00:00 to Dec 16, 14:40 EST". It has years when one of them is not this year, or `years` asks for them. When the

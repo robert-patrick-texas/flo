@@ -213,6 +213,42 @@ func TestAJobThatRepeats(t *testing.T) {
 	}
 }
 
+// The clock was ahead for a moment, and what was made then has a time of the future. It holds nothing up until that date.
+func TestTheClockWasAhead(t *testing.T) {
+	db := testdb.Postgres(t)
+	r := New(Options{DB: db, Log: slog.New(slog.DiscardHandler), Kinds: map[string]model.JobFunc{"daily": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }, "once": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }}})
+	_, err := db.Exec(t.Context(), `INSERT INTO job (kind, state, unique_key, created_at, ended_at) VALUES ('daily', 'done', 'repeat', now() + interval '30 days', now() + interval '30 days');
+		INSERT INTO job (kind, run_at) VALUES ('once', now() + interval '30 days'), ('soon', now() + interval '10 seconds');
+		INSERT INTO job (kind, state, attempts, beat_at) VALUES ('once', 'running', 1, now() + interval '30 days')`)
+	must(t, err)
+	for range 3 {
+		must(t, r.repeat(t.Context(), Repeat{"daily", func() time.Duration { return 24 * time.Hour }}))
+		must(t, r.Once(t.Context()))
+	}
+	if got := text(t, db, "SELECT string_agg(kind || ' ' || state || ' ' || n, ', ' ORDER BY kind) FROM (SELECT kind, state, count(*) AS n FROM job GROUP BY kind, state) q"); got != "daily done 2, once done 2, soon waiting 1" {
+		t.Errorf("the jobs are: %s", got)
+	}
+}
+
+// By a clock that is years ahead every row is too old. The first run at such a time removes nothing, and says why.
+func TestAWrongClockRemovesNothing(t *testing.T) {
+	db := testdb.Postgres(t)
+	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }}
+	_, err := db.Exec(t.Context(), "INSERT INTO audit (at, actor, action, kind) VALUES (now() - interval '3 years', 'flo', 'changed', 'site')")
+	must(t, err)
+	for _, x := range []struct{ last, want string }{{"", "1"}, {"3 years", "1"}, {"3 days", "1"}, {"5 minutes", "1"}, {"-3 years", "1"}, {"1 day", "0"}} {
+		if x.last != "" {
+			_, err := db.Exec(t.Context(), "INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('clean', 'done', 'repeat', now() - $1::interval)", x.last)
+			must(t, err)
+		}
+		out, err := c.run(t.Context())
+		must(t, err)
+		if got := text(t, db, "SELECT count(*) FROM audit"); got != x.want || strings.Contains(out.(Result).Summary, "clock") != (x.want == "1") {
+			t.Errorf("the last run was %q ago: %s rows stay, and the job says %q", x.last, got, out.(Result).Summary)
+		}
+	}
+}
+
 func TestOldRowsGo(t *testing.T) {
 	db := testdb.Postgres(t)
 	run := func(sql string, args ...any) {
@@ -230,6 +266,7 @@ func TestOldRowsGo(t *testing.T) {
 		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('rare', 'done', 'repeat', now() - interval '99 days')")
 	}
 	run("INSERT INTO import (kind, source_id, name, content, state, plan) SELECT 'sites', s.id, 'a.csv', 'x', 'applied', '{}' FROM source s, generate_series(1, 25) WHERE s.kind = 'csv'")
+	run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('clean', 'done', 'repeat', now() - interval '1 day')")
 	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }}
 	_, err := c.run(t.Context())
 	must(t, err)

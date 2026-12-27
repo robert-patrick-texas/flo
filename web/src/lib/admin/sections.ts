@@ -1,6 +1,8 @@
 /** The pages under Admin, in the order of their menu. */
 export interface Section {
 	name: string;
+	/** They are the real ones also while the demo is shown: who may use flo. */
+	real?: true;
 	pages: readonly { name: string; href: string }[];
 }
 
@@ -28,6 +30,7 @@ export const SECTIONS: readonly Section[] = [
 	},
 	{
 		name: 'People',
+		real: true,
 		pages: [
 			{ name: 'Users', href: '/admin/users' },
 			{ name: 'Tokens', href: '/admin/tokens' },
@@ -48,6 +51,10 @@ export const SECTIONS: readonly Section[] = [
 /** /admin/routers/301 belongs to /admin/routers, and only /admin itself to /admin. */
 export const isHere = (path: string, href: string): boolean =>
 	path === href || (href !== '/admin' && path.startsWith(href + '/'));
+
+/** Whether what this page shows belongs to the demo, while the demo is shown. */
+export const isDemo = (path: string): boolean =>
+	!SECTIONS.some((s) => s.real && s.pages.some((p) => isHere(path, p.href)));
 
 export const nameOfPage = (path: string): string =>
 	SECTIONS.flatMap((s) => s.pages).find((p) => isHere(path, p.href))?.name ?? 'Admin';

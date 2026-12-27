@@ -69,7 +69,6 @@
 			: `${count(page.drops)} packets lost here`}, both ways together.
 	{/if}
 	{#if !page.from_counters}The 95th percentile is from the flows, so the line carries a little more.{/if}
-	{#if page.vakr_url}<a href={page.vakr_url}>Open it in vakr</a>{/if}
 </p>
 
 <style>

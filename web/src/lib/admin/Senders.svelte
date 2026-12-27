@@ -1,7 +1,6 @@
 <script lang="ts">
 	/** Addresses that send flows and are not registered. flo counts what they send, and drops it until someone accepts them. */
 	import { api, type Schema } from '../api/client.ts';
-	import { count } from '../format.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import type { Col } from '../table/DataTable.svelte';
 	import AcceptSender from './AcceptSender.svelte';
@@ -10,7 +9,7 @@
 	import { answer } from '../api/client.ts';
 	import Listing from './Listing.svelte';
 	import { usePages } from './lists.ts';
-	import { ago, FORMATS } from './words.ts';
+	import { ago, FORMATS, perSecond } from './words.ts';
 	import { at } from '../time.ts';
 
 	type Row = Schema['Sender'];
@@ -46,7 +45,7 @@
 		{
 			id: 'rate',
 			name: 'Dropped',
-			text: (r) => `${count(r.packets_per_second)} packets a second`,
+			text: (r) => perSecond(r.packets_per_second, 'packets '),
 			sort: (r) => r.packets_per_second,
 			right: true
 		},

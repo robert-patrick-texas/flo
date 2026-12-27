@@ -30,7 +30,8 @@
 			id: 'inside',
 			name: 'Server',
 			text: (r) => end(r.server_address, r.server_port),
-			sort: (r) => r.server_address
+			sort: (r) => r.server_address,
+			minor: true
 		},
 		{
 			id: 'site',

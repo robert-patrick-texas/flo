@@ -22,6 +22,16 @@ func TestEachCommandSaysThatItIsTheDemo(t *testing.T) {
 	}
 }
 
+// Flows come, no interface has a role, and every total is empty.
+func TestTheStatusSaysThatNothingCounts(t *testing.T) {
+	for figures, said := range map[string]bool{`"coverage_hour":0,"records_per_second":80`: true, `"coverage_hour":0,"records_per_second":0`: false, `"coverage_hour":0.2,"records_per_second":80`: false, `"coverage_hour":null,"records_per_second":80`: false} {
+		out, _, _ := runOver(t, routes{"GET /status": says(200, `{"newest":"2026-12-26T14:59:00Z","faults":[],`+figures+`}`)}, "", "", "status")
+		if strings.Contains(out, "Fault: Flows come, and none") != said || strings.Contains(out, "flo knows of no fault.") == said {
+			t.Errorf("%s:\n%s", figures, out)
+		}
+	}
+}
+
 // TestTheStatusIsOfTheOwnNetwork: a silent router must not hide behind the demo, and a person hears which network it is.
 func TestTheStatusIsOfTheOwnNetwork(t *testing.T) {
 	own := routes{"GET /version": says(200, `{"version":"1.2.3","commit":"","time_zone":"America/New_York","demo":true}`),

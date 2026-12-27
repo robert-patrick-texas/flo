@@ -201,12 +201,14 @@ func unjudged(kind string, written time.Time, checked *time.Time, now time.Time)
 		soon += fanEvery
 	}
 	switch {
-	case checked != nil && now.Sub(*checked) <= soon:
+	case checked != nil && now.Sub(*checked).Abs() <= soon:
 		return ""
 	case now.Sub(written) <= soon:
 		return "flo has not judged this rule yet. It does so within a minute."
 	case checked == nil:
 		return "flo has never judged this rule. Look at systemctl status flo-worker."
+	case checked.After(now):
+		return "flo judged this rule last while the clock of the server was ahead. Look at systemctl status flo-worker."
 	}
 	return "flo judged this rule last " + words.Minutes(int64(now.Sub(*checked).Minutes())) + " ago. Look at systemctl status flo-worker."
 }

@@ -37,6 +37,12 @@ func (h *Host) SocketsDiffer(c *config.Config) (bool, error) {
 	return have != socketFile(c).text, err
 }
 
+// On says that flo is turned on, which is the last step of flo setup. Before that, nothing of flo runs.
+func (h *Host) On(ctx context.Context) bool {
+	_, err := h.Run(ctx, "systemctl", "is-enabled", "-q", "flo.target")
+	return err == nil
+}
+
 // OpenSockets brings the sockets of flows to the options. Flows that arrive in the second between are lost, so it does nothing
 // when they are right. When the new ones do not open, the old ones come back.
 func (h *Host) OpenSockets(ctx context.Context, c *config.Config) (changed bool, err error) {

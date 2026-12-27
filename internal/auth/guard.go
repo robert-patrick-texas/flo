@@ -21,6 +21,7 @@ import (
 const (
 	forgotten   = 15 * time.Minute // the failures of an address begin again after this quiet time, as in vakr
 	runEnds     = 24 * time.Hour   // those of a name only after this one: a right password ends them before
+	ahead       = time.Minute      // a failure from later than this counts no more: the clock was ahead then
 	maxFailures = 100_000          // rows of sign_in_failure
 	anyName     = ""               // the row that counts for an address over all names
 	timesNames  = 10               // an address may fail this many times as often over all names as one name may
@@ -87,12 +88,12 @@ func (a *Auth) count(ctx context.Context, name string, address netip.Addr) error
 			var failures int
 			var last time.Time
 			err := tx.QueryRow(ctx, `INSERT INTO sign_in_failure (sign_in, address, failures, last_at) VALUES ($1, $2, 0, $3)
-				ON CONFLICT (sign_in, address) DO UPDATE SET failures = CASE WHEN sign_in_failure.last_at < $4 THEN 0 ELSE sign_in_failure.failures END
-				RETURNING failures, last_at`, x.name, x.address, now, now.Add(-x.quiet)).Scan(&failures, &last)
+				ON CONFLICT (sign_in, address) DO UPDATE SET failures = CASE WHEN sign_in_failure.last_at BETWEEN $4 AND $5 THEN sign_in_failure.failures ELSE 0 END
+				RETURNING failures, last_at`, x.name, x.address, now, now.Add(-x.quiet), now.Add(ahead)).Scan(&failures, &last)
 			if err != nil {
 				return err
 			}
-			if wait := waitAfter(failures, x.allowed, l.LongestWait) - now.Sub(last); wait > 0 && failures > 0 && !trusted {
+			if wait := waitAfter(failures, x.allowed, l.LongestWait) - max(0, now.Sub(last)); wait > 0 && failures > 0 && !trusted {
 				seconds := int(math.Ceil(wait.Seconds()))
 				return Waiting{After: wait, Problem: apitypes.Problem{Code: "too_many", Status: http.StatusTooManyRequests, Title: "Too many failed tries.", Next: "Try again in " + format.Plural(seconds, "second") + "."}}
 			}

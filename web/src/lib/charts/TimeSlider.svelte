@@ -37,7 +37,9 @@
 	const least = $derived(Math.min(end - start, Math.max(LEAST, series.step)));
 	/** A bookmark can hold a part that a period such as "today" has left behind: it stands at the edge. */
 	const x = $derived((t: number) => clamp((t - start) / Math.max(1, end - start), 0, 1) * width);
-	const mid = $derived((i: number) => x((series.time(i) + series.time(i + 1)) / 2));
+	const mid = $derived((i: number) =>
+		series.n === 1 ? x(series.time(i)) : x((series.time(i) + series.time(i + 1)) / 2)
+	);
 	const both = $derived(sides([series.total], series.n, 'both', false, 2, H - 2, 4));
 	const times = $derived(ticks(start, end, Math.max(2, Math.floor(width / 110))));
 	/** Stretches with less than everything: a part is missing, all is missing, or nobody knows. */
@@ -134,6 +136,7 @@
 			onpointermove={move}
 			onpointerup={drop}
 			onpointercancel={drop}
+			ondblclick={() => onmove({ from: start, to: end })}
 		></div>
 		{#each ['from', 'to'] as const as what (what)}
 			<div

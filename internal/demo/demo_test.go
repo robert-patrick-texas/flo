@@ -276,7 +276,6 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	wr, err := newWriter(w.DB, w.Flows, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: busiest, plan: network})
 	must(t, err)
 	defer wr.store.Close()
-	newServer := netip.MustParseAddr("203.0.113.248")
 	who := func(at time.Time, there func(model.Flow) bool) string {
 		h, err := wr.story.play(t.Context(), wr.crew, at)
 		must(t, err)
@@ -288,7 +287,7 @@ func TestThePlacesOfTheStory(t *testing.T) {
 		}
 		return strings.Join(slices.Sorted(maps.Keys(sites)), ", ")
 	}
-	asks := func(f model.Flow) bool { return f.Src == newServer || f.Dst == newServer }
+	asks := func(f model.Flow) bool { return f.SrcFacts.AS == newNetwork || f.DstFacts.AS == newNetwork } // Security judges the network
 	threat := func(f model.Flow) bool { return (f.SrcFacts.Class|f.DstFacts.Class)&model.ClassThreat != 0 }
 	day := w.State.Begin
 	if got := who(day, asks); got != "" {
@@ -296,6 +295,11 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	}
 	if got := who(day.AddDate(0, 0, 9), asks); got != "S05 to outside, outside to S05" {
 		t.Errorf("on the tenth day the new server has traffic: %s", got)
+	}
+	h, err := wr.story.play(t.Context(), wr.crew, day.AddDate(0, 0, 9))
+	must(t, err)
+	if !slices.ContainsFunc(h.flows, func(f model.Flow) bool { return f.Dst == netip.MustParseAddr("203.0.113.248") }) {
+		t.Error("nobody asks the address that docs/guide/start.md names")
 	}
 	tried := map[netip.Addr]bool{}
 	for i := range 3 { // every third hour
@@ -312,6 +316,35 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	}
 	if got := who(day, threat); got != "S08 to outside" {
 		t.Errorf("the threat range has traffic: %s", got)
+	}
+	w.fits(t, wr)
+}
+
+// fits checks that no line carries more than its rate. These hours had up to 383% before.
+func (w *World) fits(t *testing.T, wr *writer) {
+	t.Helper()
+	rates := map[string]float64{}
+	for _, c := range w.Store.Current().Circuits {
+		if site, line, _ := strings.Cut(c.Name, " "); line == "main" {
+			rates[site] = float64(c.RateIn)
+		}
+	}
+	for _, from := range []time.Time{time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC), time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC), time.Date(2026, 12, 13, 21, 0, 0, 0, time.UTC), time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)} {
+		h, err := wr.story.play(t.Context(), wr.crew, from)
+		must(t, err)
+		sums := map[string]float64{}
+		for _, f := range h.flows {
+			if f.Mark == model.Counted {
+				window := time.UnixMilli(f.Received).Truncate(5 * time.Minute).Format(time.TimeOnly)
+				sums[w.siteOf(f.SrcFacts.Site)+" out "+window] += float64(f.Bytes) * 8 / 300
+				sums[w.siteOf(f.DstFacts.Site)+" in "+window] += float64(f.Bytes) * 8 / 300
+			}
+		}
+		for what, rate := range sums {
+			if site, _, _ := strings.Cut(what, " "); rates[site] > 0 && rate > rates[site] {
+				t.Errorf("%s: %s has %.0f%% of the rate", from, what, 100*rate/rates[site])
+			}
+		}
 	}
 }
 

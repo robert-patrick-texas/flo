@@ -74,12 +74,13 @@ func ofStory(f *model.Flow) bool {
 
 // spare says which flows that package flogen makes at random to leave out, for all routers. The story stays.
 //
-//   - All with the new server and with the threat range. Else hundreds of hosts have asked the place that is new, and nobody finds the one
-//     host at S08 whose calls the firewall stops.
+//   - All with the network of the new server and with the threat range. Else hundreds of hosts have asked the network that is new, and nobody
+//     finds the one host at S08 whose calls the firewall stops.
+//   - Each one that would carry a circuit over its rate, which no line can do: see most.
 //   - Nine of ten backups. They are large, and people see little else beside them. Those of a site with a tunnel stay: its routers see them a
 //     second time, packed.
 func spare(planned *model.Settings, hasNew bool) func(*model.Flow) bool {
-	backup, tunnel := uint16(0), map[uint32]bool{}
+	backup, tunnel, most := uint16(0), map[uint32]bool{}, map[uint32]uint64{}
 	for _, x := range planned.Categories {
 		if x.Slug == "backup" {
 			backup = x.ID
@@ -87,14 +88,21 @@ func spare(planned *model.Settings, hasNew bool) func(*model.Flow) bool {
 	}
 	for _, x := range planned.Sites {
 		tunnel[x.ID] = x.Code[0] == 'S' && x.Code[len(x.Code)-1] == '2'
+		switch x.Code {
+		case busySite, growingSite, narrowSite: // the story nearly fills their circuits
+			most[x.ID] = 7_500_000
+		}
+	}
+	tooLarge := func(f *model.Flow) bool {
+		return f.Bytes > min(cmp.Or(most[f.SrcFacts.Site], largest), cmp.Or(most[f.DstFacts.Site], largest))
 	}
 	return func(f *model.Flow) bool {
-		switch asksNew := f.Src == newAddress || f.Dst == newAddress; {
+		switch asksNew := f.SrcFacts.AS == newNetwork || f.DstFacts.AS == newNetwork; {
 		case asksNew && !hasNew:
 			return true
 		case ofStory(f):
 			return false
-		case asksNew || (f.SrcFacts.Class|f.DstFacts.Class)&model.ClassThreat != 0:
+		case asksNew || tooLarge(f) || (f.SrcFacts.Class|f.DstFacts.Class)&model.ClassThreat != 0:
 			return true
 		case f.Category != backup || tunnel[f.SrcFacts.Site] || tunnel[f.DstFacts.Site]:
 			return false
@@ -102,6 +110,9 @@ func spare(planned *model.Settings, hasNew bool) func(*model.Flow) bool {
 		return (uint32(max(f.SrcPort, f.DstPort))*2654435761)>>16%10 != 0 // the client's port is the higher one, and the same in both directions
 	}
 }
+
+// largest is what a record that is made at random has at most, in bytes: 40 Mbit/s for the minute after which a router reports a flow that goes on.
+const largest = 300_000_000
 
 // between gives the flows that arrive in a time, in ms.
 func (h *hour) between(from, to int64) []model.Flow {

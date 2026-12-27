@@ -162,7 +162,7 @@ func asKey(n uint32, names map[uint32]string) apitypes.Key {
 }
 
 // siteKinds are the names of site_kind, as in Admin, Places.
-var siteKinds = map[string]string{"field": "Field site", "data-center": "Data center or cloud", "gateway": "Gateway to the Internet", "outside": "Outside", "none": "Multicast or local"}
+var siteKinds = map[string]string{"field": "Field site", "data-center": "Data center or cloud", "gateway": "Data center with Internet access", "outside": "Outside", "none": "Multicast or local"}
 
 // numbered names a key that is a number.
 func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {

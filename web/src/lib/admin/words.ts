@@ -132,7 +132,7 @@ export const NAMERS: readonly Choice[] = [
 export const SITE_KINDS: readonly Choice[] = [
 	{ value: 'field', name: 'Field site' },
 	{ value: 'data-center', name: 'Data center or cloud' },
-	{ value: 'gateway', name: 'Gateway to the Internet' }
+	{ value: 'gateway', name: 'Data center with Internet access' }
 ];
 
 export const KEEPERS: readonly Choice[] = [
@@ -167,9 +167,11 @@ export function touches(e: Pick<Schema['Effect'], 'bytes_day' | 'share_day'>): s
 	return `It touches ${words(e.bytes_day, 'bytes')} of the past day${share}.`;
 }
 
-/** Records a second: "8,120 a second". */
-export const perSecond = (n: number | null | undefined): string =>
-	n == null ? 'no data' : `${n > 0 && n < 10 ? n.toFixed(1) : count(n)} a second`;
+/** "8,120 a second", or "0.4 packets a second". A little is not 0. */
+export const perSecond = (n: number | null | undefined, what = ''): string =>
+	n == null
+		? 'no data'
+		: `${n > 0 && n < 0.1 ? 'under 0.1' : n > 0 && n < 10 ? n.toFixed(1) : count(n)} ${what}a second`;
 
 const SIZES = ['bytes', 'KB', 'MB', 'GB', 'TB'];
 /** Memory and disk count in 1,024, and have the units of the options: "128 MB". */
@@ -252,6 +254,7 @@ export const KINDS_AUDIT: readonly Choice[] = [
 	{ value: 'csv', name: 'Saved CSV files' },
 	{ value: 'settings', name: 'Settings' },
 	{ value: 'tool-links', name: 'Links to other tools' },
+	{ value: 'alert', name: 'Alerts, marked as seen' },
 	{ value: 'alert-channels', name: 'Where alerts go' },
 	{ value: 'demo', name: 'Demo network' },
 	{ value: 'token', name: 'Tokens' },

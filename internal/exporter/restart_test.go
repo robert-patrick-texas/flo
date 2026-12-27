@@ -331,7 +331,7 @@ func TestTheClockOfTheServerGoesBack(t *testing.T) {
 	r.clock.Set(time.UnixMilli(start - 60_000))
 	r.normal(r01, s01)
 	r.group.Settle()
-	r.at(minutes*60 + 62.5)
+	r.step(time.UnixMilli(start + minutes*minute + 62_500))
 	for m := range int64(minutes) {
 		if got := r.row(r01, m); got.Records != 10 || !got.Reporting {
 			t.Fatalf("minute %d: %+v", m, got)

@@ -78,7 +78,7 @@ func (s *Server) All(ctx context.Context) []Finding {
 	if s.Config == nil {
 		return out
 	}
-	return append(out, s.run(ctx, system, buffer, secrets, flowDatabase, settingsDatabase, nightlyUpdates, github)...)
+	return append(out, s.run(ctx, system, buffer, pages, demoNetwork, secrets, flowDatabase, settingsDatabase, credential, nightlyUpdates, github)...)
 }
 
 func (s *Server) run(ctx context.Context, checks ...check) (out []Finding) {
@@ -105,6 +105,14 @@ func options(ctx context.Context, s *Server) []Finding {
 		return one(name, Fault, err.Error(), "sudo flo config edit")
 	}
 	return one(name, OK, "The settings in "+s.Dir+" are right.", "")
+}
+
+// pages is no quick check: a monitoring system would say it each minute, about a choice that somebody made.
+func pages(_ context.Context, s *Server) []Finding {
+	if err := setup.OpenPages(s.Config); err != nil {
+		return one("web pages", Warning, err.Error(), "sudo flo config edit")
+	}
+	return one("web pages", OK, "Other computers reach the pages only over a proxy.", "")
 }
 
 // secret is an option that names a file with a password or a key, and what to do when the file is gone.

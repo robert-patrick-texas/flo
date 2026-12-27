@@ -319,7 +319,10 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 			_, err := b.SetRoles(ctx, who, apitypes.RoleChange{Role: "wan"}, true)
 			return err
 		},
-		"setRanking":   func(who audit.Actor) error { _, err := b.SetRanking(ctx, who, defaultRanking(), true); return err },
+		"setRanking": func(who audit.Actor) error {
+			_, err := b.SetRanking(ctx, who, apitypes.Ranking{Addresses: usualOrder}, true)
+			return err
+		},
 		"setToolLinks": func(who audit.Actor) error { _, err := b.SetToolLinks(ctx, who, apitypes.ToolLinks{}); return err },
 		"setAlertChannels": func(who audit.Actor) error {
 			_, err := b.SetChannels(ctx, who, apitypes.AlertChannels{PerHour: 60})

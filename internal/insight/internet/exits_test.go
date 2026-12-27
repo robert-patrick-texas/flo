@@ -137,6 +137,11 @@ func TestExits(t *testing.T) {
 			t.Errorf("%s: the providers are %+v", e.Site.Name, e.Providers)
 		}
 	}
+	if !slices.ContainsFunc(x.Items, func(e apitypes.SiteExit) bool {
+		return e.OwnLine == apitypes.SiteExitOwnLineNone && slices.ContainsFunc(e.Providers, func(p apitypes.ProviderShare) bool { return p.Provider.Name == "No provider" && p.Share > 0 })
+	}) {
+		t.Error("no site says how much goes to networks in no list")
+	}
 	one, err := w.Exits(t.Context(), reader, w.focus(term("site", w.site("S01"))))
 	must(t, err)
 	if a, b := find(t, one, "S01"), find(t, x, "S01"); len(one.Items) != 1 || *a.InternetShare != *b.InternetShare || *a.InternetP95 != *b.InternetP95 {
@@ -144,6 +149,17 @@ func TestExits(t *testing.T) {
 	}
 	w.oneDirection(x)
 	w.chosenSites(x)
+}
+
+// TestTheLineOfASite: the words name the line of a site also when nobody knows how much of its traffic is with the Internet.
+func TestTheLineOfASite(t *testing.T) {
+	for line, want := range map[apitypes.SiteExitOwnLine]bool{apitypes.SiteExitOwnLineNone: false, apitypes.SiteExitOwnLinePart: true, apitypes.SiteExitOwnLineNotKnown: true} {
+		for _, share := range []*float64{nil, new(0.5)} {
+			if got := why(&apitypes.SiteExit{OwnLine: line, InternetShare: share}, 15); strings.Contains(got, "a line of its own") != want {
+				t.Errorf("%s: %s", line, got)
+			}
+		}
+	}
 }
 
 // oneDirection: what a site gets from another field site counts too, though it is out of the other one.

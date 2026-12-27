@@ -6,6 +6,7 @@
 	import { words, type Measure } from '../format.ts';
 	import { clamp } from '../state/window.ts';
 	import { LAND } from './albers.ts';
+	import { UNSEEN } from './known.ts';
 	import MapKey from './MapKey.svelte';
 	import { curves, labelsOf, next, spotsOf, type MapSite, type Spot } from './map.ts';
 	import { adds, isOff } from './pick.ts';
@@ -60,7 +61,7 @@
 	);
 	const drawn = $derived(curves(lines, spots.on, picked, k));
 	const nameOf = (s: MapSite): string =>
-		`${s.name}${s.detail ? ` ${s.detail}` : ''}, ${words(s.value, measure)}`;
+		`${s.name}${s.detail ? ` ${s.detail}` : ''}, ${s.value === undefined ? UNSEEN : words(s.value, measure)}`;
 
 	function show(s: Spot): void {
 		here = s.id;

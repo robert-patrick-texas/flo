@@ -10,10 +10,8 @@
 # Checks: choices, min and max (int, duration, size), and form: address (host:port), url, connection, zone,
 # path, prefix, time or version. No option may hold a secret: name a file for it, and url and connection refuse one. A list checks each of its values.
 #
-# To add one: put it here, then run `make config-docs`. A rename or a new meaning needs a step in
-# `flo config upgrade`, and a higher number in config_version. This file may name releases.
-
-config_version = 1
+# To add one: put it here, then run `make config-docs`. A rename needs a line in Renames
+# (internal/setup/edit.go), for `flo config upgrade`. This file may name releases.
 
 [[options]]
 key = "node.name"

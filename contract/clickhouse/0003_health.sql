@@ -3,7 +3,10 @@
 -- spool like the flows.
 
 -- model.RouterMinute: one row for each accepted router, domain and minute, also for a silent one. not_stored, not_set and
--- extra are parts of records. A rebuild of kind role writes not_set and unmetered again.
+-- extra are parts of records. NetFlow v9 counts packets: lost_packets is what is missing for certain, and lost_records is worked out from
+-- it. The pages show the records. The load test (tests/load) holds one against the other. A rebuild of kind role writes not_set and unmetered again.
+-- broken also holds records without the input interface or the bytes: they are stored, and are not in records. copies also holds packets with
+-- records that another exporter of the router had sent.
 CREATE TABLE IF NOT EXISTS router_1m
 (
     time DateTime('UTC') CODEC(DoubleDelta, ZSTD(1)),

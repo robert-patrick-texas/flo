@@ -10,6 +10,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/doctor"
 	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
@@ -40,6 +41,9 @@ func newStatus(a *App) *cobra.Command {
 			}
 			if a.tz, err = time.LoadLocation(v.TimeZone); err != nil {
 				return err
+			}
+			if words := doctor.NothingCounts(s); words != "" {
+				s.Faults = append(s.Faults, words)
 			}
 			t := statusTable(s, a.tz)
 			if v.Demo {

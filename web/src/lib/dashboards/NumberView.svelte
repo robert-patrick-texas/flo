@@ -21,7 +21,7 @@
 		</span>
 	{/if}
 	{#if n.change}
-		<p class={{ unsure: n.change.unsure && !n.change.slight }}>
+		<p class={{ unsure: n.change.unsure }}>
 			{n.change.text}{#if n.change.unsure}<span title={n.change.unsure}>
 					<span aria-hidden="true">&nbsp;▲</span> Not sure<span class="sr-only">
 						: {n.change.unsure}

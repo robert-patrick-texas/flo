@@ -62,7 +62,8 @@
 			name: 'Supplies',
 			text: (r) => count(r.objects),
 			sort: (r) => r.objects,
-			right: true
+			right: true,
+			minor: true
 		},
 		{
 			id: 'good',
@@ -144,6 +145,10 @@
 {/if}
 
 <style>
+	/* A URL has no place to break, and on a phone it would push the buttons out of sight. */
+	.second {
+		overflow-wrap: anywhere;
+	}
 	.soon {
 		color: var(--ink-attention);
 	}

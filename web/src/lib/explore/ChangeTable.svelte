@@ -1,7 +1,9 @@
 <script lang="ts">
 	/** Changes by percent, with the two figures that each one comes from. A click on a head sorts, on a name narrows. */
+	import type { Schema } from '../api/client.ts';
 	import type { Ranked } from '../charts/series.ts';
 	import { signed, words, type Measure } from '../format.ts';
+	import { hasGap, sure, unsure } from '../frame/states.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { changeOf, shareWords } from '../charts/change.ts';
 
@@ -10,14 +12,14 @@
 		measure: Measure;
 		/** The head of the first column. */
 		name: string;
-		/** Why the changes are not sure. */
-		doubt?: string | undefined;
-		/** So little is missing that the words need no amber. */
-		slight?: boolean;
+		info: Schema['Info'];
+		before: Schema['Info'] | undefined;
 		picked?: readonly string[];
 		onpick: (id: string, name: string) => void;
 	}
-	let { rows, measure, name, doubt, slight = false, picked = [], onpick }: Props = $props();
+	let { rows, measure, name, info, before, picked = [], onpick }: Props = $props();
+	const doubt = $derived(unsure(info, before));
+	const gap = $derived(hasGap(info, before));
 	const cols = $derived<Col<Ranked>[]>([
 		{ id: 'name', name, cell: who, sort: (r) => r.name },
 		{
@@ -60,10 +62,11 @@
 		{r.name}
 	</button>
 	{#if r.detail}<small>{r.detail}</small>{/if}
+	{#if gap(r)}<small>With a gap in its data</small>{/if}
 {/snippet}
 
-<p class={{ unsure: doubt && !slight }}>
-	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else}Both periods are complete.{/if}
+<p class={{ unsure: doubt }}>
+	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else if before}{sure(info, before)}{/if}
 </p>
 <DataTable
 	caption="Changes by percent"

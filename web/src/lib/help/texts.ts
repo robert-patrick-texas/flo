@@ -51,7 +51,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Two periods',
 		'What changed between two periods.',
 		'Choose the period to compare with: the one before, yesterday, last week, or your own.',
-		'A change is sure only when both periods are complete. The page says when one is not.'
+		'A change is not sure when less than 99% of one of the two periods is covered. The page then says so.'
 	),
 	'/explore/records': help(
 		'explore',

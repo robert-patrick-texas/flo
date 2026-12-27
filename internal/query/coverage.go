@@ -126,6 +126,19 @@ func (q *Querier) ran(ctx context.Context, p *period) (ran, before int64, err er
 	return sum.Row(0), max(0, min(first.Row(0), to)-from), nil // without any record the first one is of 1970
 }
 
+// absent says why a part of a period has no row.
+func (q *Querier) absent(ctx context.Context, p *period, s *seen, long, missing int64) error {
+	ran, before, err := q.ran(ctx, p)
+	if err != nil {
+		return err
+	}
+	s.off = min(long-ran, missing)
+	s.early = missing - s.off
+	s.before = min(before, s.off)
+	s.off -= s.before
+	return nil
+}
+
 func duration(seconds int64) string { return format.Length(time.Duration(seconds) * time.Second) }
 
 // sideRows gives the SELECT of the rows for one direction, with the columns side, t, share and known. A share above 0 is known,
@@ -170,9 +183,9 @@ func (p *period) minutes(a *args) string {
 }
 
 // routerShare is model.RouterCoverage in SQL, for the rows of one router and minute.
-const routerShare = `multiIf(max(unmetered), 0., NOT max(reporting), 0.,
+const routerShare = `multiIf(max(unmetered), 0.,
 	sum(records + lost_records + no_template + broken) = 0, 1 / greatest(1, max(sampling)),
-	sum((records - least(records, not_stored + not_set)) / greatest(1, sampling)) / sum(records + lost_records + no_template + broken))`
+	sum((records - least(records, not_stored + not_set)) / greatest(1, sampling)) / sum(records + lost_records + no_template + broken)) * countIf(reporting) / count()`
 
 func (qu *question) directions() []model.Direction {
 	if qu.dir != 0 {
@@ -236,6 +249,35 @@ func (q *Querier) clocked(ctx context.Context, qu *question, r covRows, p *perio
 	return out, err
 }
 
+// sentByOthers is how much of what the other field sites sent was measured. What a site gets from them came in at their routers, and its own
+// row does not know when one of those was silent. So the share of what comes in falls by as much. It is by model.Direction. 1: every sender has
+// rows of its own in the answer.
+func (q *Querier) sentByOthers(ctx context.Context, qu *question, r covRows, p *period) (share [3]float64, err error) {
+	share = [3]float64{1, 1, 1}
+	near := r.sites[model.In].near
+	if r.routers != nil || r.centers || near == nil || r.senders(model.In) != nil || !slices.Contains(qu.directions(), model.In) {
+		return share, nil
+	}
+	a, sent, rows := &args{}, 0.0, 0.0
+	var site proto.ColUInt32
+	var sum proto.ColFloat64
+	var n proto.ColUInt64
+	// The same text for each site, so flo reads it once for all of them.
+	err = q.ask(ctx, "SELECT site, sum(toFloat64(share)) AS s, count() AS n FROM coverage_1m FINAL WHERE "+and(p.minutes(a), "direction = 2", "site NOT IN "+a.ids(qu.ix.centers))+" GROUP BY site ORDER BY site", a,
+		proto.Results{{Name: "site", Data: &site}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}}, func(count int) error {
+			for i := range count {
+				if !slices.Contains(near, site.Row(i)) {
+					sent, rows = sent+sum.Row(i), rows+float64(n.Row(i))
+				}
+			}
+			return nil
+		})
+	if rows > 0 {
+		share[model.In] = sent / rows
+	}
+	return share, err
+}
+
 // shares reads the rows and fills the seconds, the share and the cells of cov.
 func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period, c cells, cov *coverage) (seen, error) {
 	a := &args{}
@@ -253,13 +295,17 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	had := [3]int64{}
 	s := seen{perfect: true}
 	means := make([]mean, len(cov.cells))
-	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "c", Data: &at}, {Name: "have", Data: &have}, {Name: "good", Data: &good}, {Name: "clear", Data: &clear}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}, {Name: "w", Data: &worst}}, func(count int) error {
+	sent, err := q.sentByOthers(ctx, qu, r, p)
+	if err != nil {
+		return s, err
+	}
+	err = q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "c", Data: &at}, {Name: "have", Data: &have}, {Name: "good", Data: &good}, {Name: "clear", Data: &clear}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}, {Name: "w", Data: &worst}}, func(count int) error {
 		for i := range count {
 			d := side.Row(i)
 			cov.seconds[d] += good.Row(i)
 			had[d] += have.Row(i)
 			m := mean{sum.Row(i), float64(n.Row(i)), float64(have.Row(i))}
-			all.add(m)
+			all.add(mean{m.sum * sent[d], m.n, m.had})
 			s.any = s.any || good.Row(i) > 0
 			s.perfect = s.perfect && worst.Row(i) == 1
 			if j := int(at.Row(i)); j < len(cov.cells) {
@@ -282,14 +328,9 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 		missing = max(missing, long-had[d])
 	}
 	if missing > 0 {
-		ran, before, err := q.ran(ctx, p)
-		if err != nil {
+		if err := q.absent(ctx, p, &s, long, missing); err != nil {
 			return s, err
 		}
-		s.off = min(long-ran, missing)
-		s.early = missing - s.off
-		s.before = min(before, s.off)
-		s.off -= s.before
 	}
 	s.perfect = s.perfect && missing == 0 && all.n > 0
 	if cov.out.Share = all.of(sides * long); cov.out.Share != nil && !s.perfect {

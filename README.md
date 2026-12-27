@@ -4,6 +4,12 @@ A NetFlow monitoring and analytics tool.
 
 **Status:** being built. The first release will be a [pilot](docs/PILOT.md): one server with a collector, a command line and a web interface.
 
+## Start here
+
+- [Install flo](docs/operations/install.md) on an Ubuntu server. Then tell it about [your sites](docs/operations/organizations.md) and [your routers](docs/operations/routers.md).
+- [Use flo](docs/guide/README.md): the first steps, each page, and a demo network to try it with.
+- [Update it](docs/operations/update.md), and [back it up](docs/operations/backup.md).
+
 ## Aims
 
 - **Works with the other tools.** flo works beside [hirdir](https://github.com/robert-patrick-texas/hirdir) (inventory), [vakr](https://github.com/robert-patrick-texas/vakr) (performance and

@@ -37,7 +37,7 @@ func (s *Service) tick(ctx context.Context, now time.Time) error {
 	}
 	s.mu.Lock()
 	for id, at := range s.news {
-		if at.After(news[id]) {
+		if at.After(news[id]) && !at.After(now) { // the clock was ahead then
 			news[id] = at
 		}
 	}
@@ -78,7 +78,7 @@ func (s *Service) tick(ctx context.Context, now time.Time) error {
 // due says whether to ask a router now. slot is its last daily turn, and news the last sign of other interface numbers.
 func (t *target) due(now, slot, news time.Time) bool {
 	switch {
-	case t.Asked.IsZero():
+	case t.Asked.IsZero(), t.Asked.After(now.Add(pause)): // the clock was ahead then
 		return true
 	case t.Problem != "" && !strings.HasPrefix(t.Problem, leftOut) && (t.Failures == 0 || t.Edited.After(t.Asked)): // what was in the way is gone, or someone corrected something
 		return true

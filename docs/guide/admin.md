@@ -11,6 +11,8 @@
   until you apply it. You can take an import back. [The files](../../contract/csv.md) have their own page.
 - **Sources:** connect hirdir, vakr, Infoblox, or the address lists of cloud providers. What a source
   supplies is changed there.
+- **SNMP credentials:** flo asks routers for the names and the counters of their interfaces with these. It needs
+  one before a router with `snmp` in its file has names.
 - **Users and Tokens:** three roles. Everybody can look, operators change definitions and dashboards, and
   admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
 - **Settings:** where vakr, hirdir and sunstone are. Then the page of a router or a site has a link to

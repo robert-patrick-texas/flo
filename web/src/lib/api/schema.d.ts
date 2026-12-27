@@ -2850,7 +2850,7 @@ export interface components {
             total: number;
         };
         Answer: {
-            /** @description The same about the other period, with compare. A change is sure only when both are complete */
+            /** @description The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered */
             before?: components["schemas"]["Info"];
             /**
              * @description group_by again
@@ -5578,7 +5578,6 @@ export interface components {
              * @example 300
              */
             step: number;
-            vakr_url?: string;
         };
         /**
          * @description What is on the far side. docs/design/data-model.md says which ones count.
@@ -6085,7 +6084,7 @@ export interface components {
              * @example query
              * @enum {string}
              */
-            source?: "query" | "listCircuitUse" | "getGraph";
+            source?: "query" | "listCircuitUse";
             /** @description For text */
             text?: string;
             /** @example Traffic by application */
@@ -6094,7 +6093,7 @@ export interface components {
              * @example area
              * @enum {string}
              */
-            visual: "line" | "area" | "bars" | "table" | "number" | "heatmap" | "waffle" | "sankey" | "matrix" | "graph" | "scatter" | "map" | "slider" | "text";
+            visual: "line" | "area" | "bars" | "table" | "number" | "heatmap" | "waffle" | "sankey" | "matrix" | "map" | "text";
             /**
              * @description On a wall display
              * @example auto
@@ -6744,16 +6743,8 @@ export interface components {
              */
             total: number;
         };
-        /** @description Highest first. CSV is always first. */
+        /** @description The sources of address ranges, highest first. CSV is always first. */
         Ranking: {
-            /**
-             * @example [
-             *       "csv",
-             *       "infoblox",
-             *       "hirdir"
-             *     ]
-             */
-            addresses: string[];
             /**
              * @example [
              *       "csv",
@@ -6761,21 +6752,13 @@ export interface components {
              *       "infoblox"
              *     ]
              */
-            published_servers: string[];
+            addresses: string[];
             /**
              * Format: int64
              * @description For the next change
              * @example 3
              */
             revision?: number;
-            /**
-             * @example [
-             *       "csv",
-             *       "hirdir",
-             *       "vakr"
-             *     ]
-             */
-            routers: string[];
         };
         /** @description A port that somebody answers on, and that 5 hosts or fewer began a conversation with. */
         RarePort: {
@@ -8061,7 +8044,13 @@ export interface components {
              * @example 1
              */
             measured: number;
-            /** @description The largest */
+            /**
+             * @description A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it
+             * @example none
+             * @enum {string}
+             */
+            own_line: "none" | "part" | "not-known";
+            /** @description The largest. The provider 0 stands for all networks that are in no published list */
             providers: components["schemas"]["ProviderShare"][];
             /**
              * Format: int64
@@ -8092,6 +8081,7 @@ export interface components {
              *         "internet_p95": 210000000,
              *         "internet_share": 0.71,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8132,6 +8122,7 @@ export interface components {
              *         "internet_p95": 31000000,
              *         "internet_share": 0.64,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8172,6 +8163,7 @@ export interface components {
              *         "internet_p95": 240000000,
              *         "internet_share": 0.58,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8212,6 +8204,7 @@ export interface components {
              *         "internet_p95": 88000000,
              *         "internet_share": 0.33,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8252,6 +8245,7 @@ export interface components {
              *         "internet_p95": 19000000,
              *         "internet_share": 0.82,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8549,6 +8543,7 @@ export interface components {
              */
             every_minutes: number;
             /**
+             * @description palo-alto holds what an imported file of a firewall says. It has no address: a person approves what the rules of a firewall suggest, so flo reads none by itself
              * @example infoblox
              * @enum {string}
              */
@@ -8899,7 +8894,7 @@ export interface components {
              */
             total: number;
         };
-        /** @description Where the other tools are, for links. {name} and {code} stand for the router and the site. */
+        /** @description Where the other tools are, for links. {name} stands for the router, {interface} for the interface, and {code} for the site. */
         ToolLinks: {
             /** @example https://hirdir.example.com/devices?name={name} */
             hirdir_router?: string;
@@ -8911,6 +8906,7 @@ export interface components {
              */
             revision?: number;
             sunstone_site?: string;
+            /** @example https://vakr.example.com/devices?name={name}&interface={interface} */
             vakr_interface?: string;
             /** @example https://vakr.example.com/devices?name={name} */
             vakr_router?: string;

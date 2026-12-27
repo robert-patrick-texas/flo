@@ -15,6 +15,8 @@ Each kind of information has its own ranked list. CSV is fixed at the top and pu
 | Interface names, indexes and speeds | CSV, vakr or flo’s own SNMP polling (chosen for each router), NetBox, Nautobot |
 | NAT and published servers | CSV, Palo Alto configuration, Infoblox |
 
+**In the pilot an administrator moves one list,** that of address ranges: CSV, then the file of a Palo Alto firewall, then Infoblox. The firewall says only the scope of an address that NAT uses, and at times its function. The order of routers and sites is fixed, because no two sources bring the same field of them yet. hirdir brings no ranges.
+
 Separate lists matter because no source is best at everything. hirdir can be the authority for which routers exist, while vakr reads current interface indexes from the routers themselves.
 
 ### How flo picks a value

@@ -73,16 +73,22 @@ func (tx *Tx) change(ctx context.Context, name string, has, revision int64, stor
 	return audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: audit.Changed, Kind: name, Name: strings.ReplaceAll(name, "-", " "), Before: b, After: a})
 }
 
-// defaultRanking is that of docs/design/addresses.md, with the sources that the pilot reads.
-func defaultRanking() apitypes.Ranking {
-	return apitypes.Ranking{Addresses: []string{"csv", "infoblox", "hirdir"}, Routers: []string{"csv", "hirdir", "vakr"}, PublishedServers: []string{"csv", "palo-alto", "infoblox"}}
+// usualOrder has the sources that bring address ranges, highest first. Palo Alto brings the scopes of NAT, and knows them better than
+// Infoblox: docs/design/addresses.md.
+var usualOrder = []string{"csv", "palo-alto", "infoblox"}
+
+// inOrder says that a list has each source of usualOrder once.
+func inOrder(list []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(list)), slices.Sorted(slices.Values(usualOrder)))
 }
 
 func ranking(ctx context.Context, db querier) (*apitypes.Ranking, error) {
-	r := defaultRanking()
-	revision, err := named(ctx, db, rankingName, &r)
-	r.Revision = revision
-	return &r, err
+	r := new(apitypes.Ranking)
+	revision, err := named(ctx, db, rankingName, r)
+	if r.Revision = revision; !inOrder(r.Addresses) { // nobody chose one, or it is from a flo with other sources
+		r.Addresses = slices.Clone(usualOrder)
+	}
+	return r, err
 }
 
 // Ranking gives the order of the sources, highest first.
@@ -100,20 +106,11 @@ func (s *Store) SetRanking(ctx context.Context, who audit.Actor, in apitypes.Ran
 	}
 	return s.Change(ctx, who, dry, func(ctx context.Context, tx *Tx) error {
 		var m mistakes
-		usual := defaultRanking()
-		for _, x := range []struct {
-			field     string
-			got, want []string
-		}{{"addresses", in.Addresses, usual.Addresses}, {"routers", in.Routers, usual.Routers}, {"published_servers", in.PublishedServers, usual.PublishedServers}} {
-			if len(x.got) == 0 || x.got[0] != "csv" {
-				m.add(x.field, "begins with csv: it always comes first")
-			}
-			got, want := slices.Clone(x.got), slices.Clone(x.want)
-			slices.Sort(got)
-			slices.Sort(want)
-			if !slices.Equal(got, want) {
-				m.add(x.field, "holds each of these once: %s", strings.Join(x.want, ", "))
-			}
+		if len(in.Addresses) == 0 || in.Addresses[0] != "csv" {
+			m.add("addresses", "begins with csv: it always comes first")
+		}
+		if !inOrder(in.Addresses) {
+			m.add("addresses", "holds each of these once: %s", strings.Join(usualOrder, ", "))
 		}
 		if err := m.problem(); err != nil {
 			return err

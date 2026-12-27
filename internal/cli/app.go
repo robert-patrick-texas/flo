@@ -93,8 +93,14 @@ func (a *App) clock() time.Time {
 	return a.now()
 }
 
-// Config reads the options of this server.
-func (a *App) Config() (*config.Config, error) { return config.Load(a.ConfigDir) }
+// Config reads the options of this server, and says when the reason is that this person may not.
+func (a *App) Config() (*config.Config, error) {
+	c, err := config.Load(a.ConfigDir)
+	if errors.Is(err, os.ErrPermission) {
+		return nil, ExitError{ExitRefused, fmt.Errorf("only root and the services of flo read %s: put sudo before the command", a.ConfigDir)}
+	}
+	return c, err
+}
 
 // API gives the client: the server of --server or FLO_SERVER with the token in a file, else the socket of
 // this server.

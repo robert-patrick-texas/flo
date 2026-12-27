@@ -91,7 +91,16 @@ type held struct {
 	id string
 }
 
-// take asks for a hold. One that a killed flo-worker left ends by itself within an hour, and the job waits for that.
+// Free ends a hold that a killed flo-worker left: no flow is stored until it ends by itself. Only a rebuild asks for one, and one
+// rebuild runs at a time. So call it only while none of this program holds the delivery.
+func Free(ctx context.Context, c control.Collector) error {
+	s, err := c.Status(ctx)
+	if err != nil || s.Spool.Hold == nil {
+		return err
+	}
+	return c.Release(ctx, s.Spool.Hold.ID)
+}
+
 func (h *held) take(ctx context.Context) error {
 	hold, err := h.by.Hold(ctx, control.MaxHold)
 	if err != nil {

@@ -4,7 +4,7 @@
 	import { changeOf, shareWords } from '../charts/change.ts';
 	import { colorOf, ranked } from '../charts/series.ts';
 	import { signed } from '../format.ts';
-	import { slight, troubleOf, unsure } from '../frame/states.ts';
+	import { troubleOf, unsure } from '../frame/states.ts';
 
 	const MOST = 3;
 	const changes = useAnswer(() =>
@@ -38,9 +38,7 @@
 		</p>
 	{/each}
 	{#if doubt}
-		<p class={{ doubt: !slight(changes.data.info, changes.data.before) }}>
-			▲ {rows.length > 0 ? 'Not sure' : 'Not known'}: {doubt}
-		</p>
+		<p class="doubt">▲ {rows.length > 0 ? 'Not sure' : 'Not known'}: {doubt}</p>
 	{:else if rows.length === 0}<p>Nothing changed</p>{/if}
 {/if}
 

@@ -42,6 +42,8 @@ func TestDue(t *testing.T) {
 		"failed, and was corrected": {target{Asked: ago(2 * time.Minute), Failures: 4, Problem: "x", Edited: ago(time.Minute)}, time.Time{}, true},
 		"edited, and nothing wrong": {target{Asked: ago(2 * time.Minute), Edited: ago(time.Minute)}, time.Time{}, false},
 		"some are left out":         {target{Asked: ago(20 * time.Minute), Problem: noteLeftOut(2)}, time.Time{}, false},
+		"asked by a clock ahead":    {target{Asked: ago(-30 * 24 * time.Hour)}, time.Time{}, true},
+		"asked a second from now":   {target{Asked: ago(-time.Second)}, time.Time{}, false},
 		"nothing in the way now":    {target{Asked: ago(2 * time.Minute), Problem: "x"}, time.Time{}, true},
 	} {
 		if got := x.t.due(now, slot, x.news); got != x.want {

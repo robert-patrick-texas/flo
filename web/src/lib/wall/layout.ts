@@ -67,8 +67,7 @@ export function placeOf(p: Panel, tall: boolean): 'hide' | 'strip' | 'own-page' 
 	if (wish === 'own-page') return wish;
 	if (p.visual === 'number') return 'strip';
 	if (p.visual === 'map') return 'own-page';
-	if (p.visual === 'sankey' || p.visual === 'graph')
-		return (p.query?.limit ?? USUAL) > CROWDED ? 'own-page' : 'shared';
+	if (p.visual === 'sankey') return (p.query?.limit ?? USUAL) > CROWDED ? 'own-page' : 'shared';
 	return 'shared';
 }
 

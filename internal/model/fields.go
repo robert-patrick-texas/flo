@@ -14,13 +14,11 @@ const (
 // Field is a fact about a flow that a query can select or group by. contract/query.md explains each one
 // for people, and a test keeps the two lists equal.
 type Field struct {
-	Name    string
-	Kind    FieldKind
-	Ends    bool // it belongs to an end: near.site, far.site, src.site and dst.site. Without an end: either one
-	Group   bool // it can stand in group_by
-	Select  bool // it can stand in a Term
-	Records bool // no summary has it: the query reads flow records, so it reaches back only as far as they do
-	Partly  bool // only the summary of the view interface has it: the other views read flow records
+	Name   string
+	Kind   FieldKind
+	Ends   bool // it belongs to an end: near.site, far.site, src.site and dst.site. Without an end: either one
+	Group  bool // it can stand in group_by
+	Select bool // it can stand in a Term
 }
 
 // Fields has every field, in the order of contract/query.md.
@@ -36,29 +34,29 @@ var Fields = []Field{
 	{Name: "provider", Kind: FieldID, Ends: true, Group: true, Select: true},
 	{Name: "group", Kind: FieldID, Ends: true, Group: true, Select: true}, // without an end: the far one
 	{Name: "as", Kind: FieldNumber, Ends: true, Group: true, Select: true},
-	{Name: "host", Kind: FieldText, Ends: true, Group: true, Select: true, Records: true},
-	{Name: "address", Kind: FieldText, Ends: true, Select: true, Records: true},
-	{Name: "port", Kind: FieldNumber, Ends: true, Group: true, Select: true, Records: true},
+	{Name: "host", Kind: FieldText, Ends: true, Group: true, Select: true},
+	{Name: "address", Kind: FieldText, Ends: true, Select: true},
+	{Name: "port", Kind: FieldNumber, Ends: true, Group: true, Select: true},
 	{Name: "app", Kind: FieldID, Group: true, Select: true},
-	{Name: "tag", Kind: FieldID, Group: true, Select: true, Records: true},
+	{Name: "tag", Kind: FieldID, Group: true, Select: true},
 	{Name: "initiator", Kind: FieldText, Group: true, Select: true},
-	{Name: "protocol", Kind: FieldNumber, Group: true, Select: true, Records: true},
-	{Name: "service", Kind: FieldText, Group: true, Select: true, Records: true},
-	{Name: "dscp", Kind: FieldNumber, Group: true, Select: true, Partly: true},
-	{Name: "router_app", Kind: FieldText, Group: true, Select: true, Records: true},
-	{Name: "vrf", Kind: FieldNumber, Group: true, Select: true, Records: true},
-	{Name: "router", Kind: FieldID, Group: true, Select: true, Partly: true},
-	{Name: "interface", Kind: FieldID, Group: true, Select: true, Partly: true},
-	{Name: "role", Kind: FieldText, Group: true, Select: true, Partly: true},
-	{Name: "circuit", Kind: FieldID, Group: true, Select: true, Partly: true},
-	{Name: "carrier", Kind: FieldText, Group: true, Select: true, Partly: true},
-	{Name: "data_center", Kind: FieldID, Group: true, Records: true}, // only beside near.site
-	{Name: "conversation", Kind: FieldText, Group: true, Records: true},
+	{Name: "protocol", Kind: FieldNumber, Group: true, Select: true},
+	{Name: "service", Kind: FieldText, Group: true, Select: true},
+	{Name: "dscp", Kind: FieldNumber, Group: true, Select: true},
+	{Name: "router_app", Kind: FieldText, Group: true, Select: true},
+	{Name: "vrf", Kind: FieldNumber, Group: true, Select: true},
+	{Name: "router", Kind: FieldID, Group: true, Select: true},
+	{Name: "interface", Kind: FieldID, Group: true, Select: true},
+	{Name: "role", Kind: FieldText, Group: true, Select: true},
+	{Name: "circuit", Kind: FieldID, Group: true, Select: true},
+	{Name: "carrier", Kind: FieldText, Group: true, Select: true},
+	{Name: "data_center", Kind: FieldID, Group: true}, // only beside near.site
+	{Name: "conversation", Kind: FieldText, Group: true},
 	{Name: "hour", Kind: FieldNumber, Group: true, Select: true},
 	{Name: "weekday", Kind: FieldNumber, Group: true, Select: true},
-	{Name: "bytes", Kind: FieldNumber, Select: true, Records: true},
-	{Name: "packets", Kind: FieldNumber, Select: true, Records: true},
-	{Name: "seconds", Kind: FieldNumber, Select: true, Records: true},
+	{Name: "bytes", Kind: FieldNumber, Select: true},
+	{Name: "packets", Kind: FieldNumber, Select: true},
+	{Name: "seconds", Kind: FieldNumber, Select: true},
 }
 
 // Ends are the words before a field with an end.

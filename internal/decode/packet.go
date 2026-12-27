@@ -94,6 +94,7 @@ type Packet struct {
 	Header
 	Flows   []model.Record
 	Records int // data records of every kind that could be read: what the sequence of IPFIX counts
+	Lacking int // of Flows: arrived, and without the input interface or the bytes. So flo cannot count them
 	Missing []Set
 	Broken  int // bytes that could not be read
 	News    bool

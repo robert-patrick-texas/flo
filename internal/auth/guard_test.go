@@ -46,6 +46,25 @@ func TestTheWaitGrows(t *testing.T) {
 	}
 }
 
+// Failures from a time when the clock was ahead do not lock a name until that date, and never for longer than the longest wait.
+func TestFailuresOfAClockThatWasAhead(t *testing.T) {
+	for ahead, code := range map[time.Duration]string{30 * 24 * time.Hour: "", 10 * time.Second: "too_many"} {
+		t.Run(ahead.String(), func(t *testing.T) {
+			b := newBench(t)
+			b.clock.Add(ahead)
+			for range 12 {
+				_, _, _ = b.try("example-operator", "wrong", desk)
+				b.clock.Add(b.limits().LongestWait)
+			}
+			b.clock.Add(-ahead - b.limits().LongestWait)
+			_, _, err := b.try("example-operator", password, other)
+			if w, _ := errors.AsType[Waiting](err); word(err) != code || w.After > b.limits().LongestWait {
+				t.Errorf("got %v after %v", err, w.After)
+			}
+		})
+	}
+}
+
 // Failures in a row count for a name wherever they come from, until its right password. A quiet hour does not end them.
 func TestManyAddressesTryOneName(t *testing.T) {
 	b := newBench(t)
@@ -141,6 +160,23 @@ func TestManyTriesAtOnce(t *testing.T) {
 	all.Wait()
 	if n := wrongs.Load(); n != 5 {
 		t.Errorf("%d passwords were tried in one moment, want 5", n)
+	}
+}
+
+// Whoever tries many names cannot fill the settings database: the oldest failures go.
+func TestTheFailuresHaveALimit(t *testing.T) {
+	b := newBench(t)
+	_, err := b.db.Exec(t.Context(), "INSERT INTO sign_in_failure (sign_in, address, last_at) SELECT 'name-' || n, '::', $1::timestamptz - n * interval '1 ms' FROM generate_series(1, 100010) n", b.clock.Now())
+	must(t, err)
+	b.tries.Store(99) // it looks at each hundredth try
+	if _, _, err := b.try("example-operator", "wrong", desk); word(err) != "wrong_sign_in" {
+		t.Error(err)
+	}
+	if n := b.count("SELECT count(*) FROM sign_in_failure"); n != 100_000 {
+		t.Errorf("%d failures are kept", n)
+	}
+	if n := b.count("SELECT count(*) FROM sign_in_failure WHERE sign_in IN ('name-1', 'name-100010')"); n != 1 {
+		t.Error("the oldest ones stay")
 	}
 }
 

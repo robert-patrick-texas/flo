@@ -70,7 +70,7 @@ The collector also reports on itself for every router: records per second, seque
 
 ```
 flo top hosts --site S01 --last 1h
-flo top apps --site S01 --last 1h --compare yesterday
+flo top apps --site S01 --last 1h --with yesterday
 flo flows --host 192.0.2.25 --last 15m --output json
 flo routers health
 flo explain --interface s01-r01:Te0/0/0 --at 10:05
@@ -260,7 +260,7 @@ The map shows sites as circles sized by traffic and data centers as squares. Dat
 Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The address of a page holds its range, so a link or a bookmark keeps it. The browser remembers the theme.
 
 - **Presets:** last 15 minutes; last 1, 6 or 24 hours; today; yesterday; today and yesterday; last 7, 30 or 90 days. The TUI has the same.
-- **Calendar:** choose a first and last day, then adjust the start and stop times. Days older than the kept flows cannot be chosen.
+- **Calendar:** choose a first and last day, then adjust the start and stop times. Days older than the kept flows can be chosen: the page then shows summaries, or says that nothing is known.
 - **Presets move, dates do not.** A preset follows the clock. Chosen dates stay fixed.
 - **Detail follows length.** A long range uses hourly points, and the page says so.
 - **Browser storage is per device.** Clearing it, or using another computer, returns to the usual theme. Saving the theme to the person’s account would fix that.
@@ -345,15 +345,16 @@ The ⋯ button of a graph opens one menu. A right click opens that of the browse
 
 | Action | Result |
 | --- | --- |
-| View source data | A table of the numbers behind the graph, with a second tab for the flow records each router sent |
-| Export CSV or JSON | All matching rows, not only those on screen. JSON also carries the selection, time range and units |
-| Copy image | A picture ready to paste into email or a document |
-| Save image | The same picture as a PNG file |
+| Copy as picture | A picture ready to paste into email or a document. Where the browser gives pages no clipboard, a PNG file |
+| Save these numbers as CSV | The numbers behind the graph |
+| Save all rows as CSV | All matching rows, not only those on screen. The API and `flo top --export` write JSON too |
+| Open at full size | The page of this graph, with its table |
+| Show the flow records | The records that each router sent |
 
-- **Images explain themselves.** Each one includes the title, selection and time range, on a white background.
+- **Images explain themselves.** Each one includes the title, selection and time range. It has the colors of the theme on the screen: for a printed page, choose a light theme first.
 - **Exports follow access rules.** The API builds them, applies the person’s permissions and logs who exported what. Large exports run in the background.
 - **CSV cells are made safe.** Host names come from outside flo, and Excel runs a cell that starts with = as a formula. flo adds a leading apostrophe to such text.
-- **Copying needs HTTPS.** Browsers allow a page to copy images only over a secure connection.
+- **Copying needs HTTPS.** Browsers allow a page to copy images only over a secure connection. Without it, the picture is saved as a file.
 
 ### Custom dashboards
 
@@ -367,7 +368,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 | Cross-filter | Click a site or application in one panel to filter the others |
 | Share | Personal or shared. Each viewer sees only the data their own role allows |
 | Versions | Every save is kept and can be restored; dashboards import and export as JSON |
-| Wall display | Fills the window. Panels keep their order, but flo chooses new sizes that use the full width and height and keep each chart near its natural shape. A map gets a page of its own, and so does a Sankey or relationship graph with more than 10 items on one side. Larger diagrams name more items, and number panels stay a low strip. Each panel can override this, and any one panel can fill the window alone. On a portrait screen every panel shares pages. Pages change every 20 seconds. Uses a read-only token, which opens one dashboard and reads what a read-only account reads, and follows the chosen time range. A screen that opened with the period and the selection of its dashboard follows them when somebody changes them. What a person typed in the address of the screen stays |
+| Wall display | Fills the window. Panels keep their order, but flo chooses new sizes that use the full width and height and keep each chart near its natural shape. A map gets a page of its own, and so does a Sankey with more than 10 items on one side. Larger diagrams name more items, and number panels stay a low strip. Each panel can override this, and any one panel can fill the window alone. On a portrait screen every panel shares pages. Pages change every 20 seconds. Uses a read-only token, which opens one dashboard and reads what a read-only account reads, and follows the chosen time range. A screen that opened with the period and the selection of its dashboard follows them when somebody changes them. What a person typed in the address of the screen stays |
 
 **Refresh limit:** routers export active flows every 60 seconds under the recommended settings. Refreshing a panel faster adds database load without newer data, so 60 seconds is the default.
 

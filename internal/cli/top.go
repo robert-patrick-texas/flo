@@ -1,12 +1,9 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -89,12 +86,12 @@ func newTop(a *App) *cobra.Command {
 		Short: "Rank what uses the network",
 		Long: "Show the hosts, applications, sites or other things with the most traffic. Join two with a comma to rank pairs.\n\n" + thingsHelp +
 			"\nA field of the API works too, such as far.site.",
-		Example: "  flo top hosts --site S01 --last 1h\n  flo top apps --site S01 --last 1h --compare yesterday\n  flo top sites,apps --period today --limit 20\n" +
+		Example: "  flo top hosts --site S01 --last 1h\n  flo top apps --site S01 --last 1h --with yesterday\n  flo top sites,apps --period today --limit 20\n" +
 			"  flo top circuits --router s01-wan-r01 --measure bits_per_second\n  flo top hosts --app backup --last 7d --export hosts.csv",
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: cobra.FixedCompletions(thingWords(), cobra.ShellCompDirectiveNoFileComp),
 	}
-	r.flags(a, c, "both", "compare")
+	r.flags(a, c, "both")
 	c.RunE = func(c *cobra.Command, args []string) error { return r.run(c, a, args[0]) }
 	return c
 }
@@ -110,35 +107,28 @@ func newCompare(a *App) *cobra.Command {
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: cobra.FixedCompletions(thingWords(), cobra.ShellCompDirectiveNoFileComp),
 	}
-	r.flags(a, c, "change", "with")
+	r.flags(a, c, "change")
 	r.against = "yesterday"
-	c.Flags().StringVar(&r.withFrom, "with-from", "", "start `time` of the other period, in place of --with")
-	c.Flags().StringVar(&r.withTo, "with-to", "", "end `time` of the other period, not included")
-	c.RunE = func(c *cobra.Command, args []string) error {
-		if c.Flags().Changed("with") && (r.withFrom != "" || r.withTo != "") {
-			return usage("give --with, or --with-from and --with-to")
-		}
-		return r.run(c, a, args[0])
-	}
+	c.RunE = func(c *cobra.Command, args []string) error { return r.run(c, a, args[0]) }
 	return c
 }
 
 // others are the periods to compare with, in the words that people use.
 var others = map[string]apitypes.CompareWith{"previous": apitypes.CompareWithPrevious, "yesterday": apitypes.CompareWithDayBefore, "last-week": apitypes.CompareWithWeekBefore}
 
-func (r *ranking) flags(a *App, c *cobra.Command, order, compare string) {
+func (r *ranking) flags(a *App, c *cobra.Command, order string) {
 	r.scope.flags(a, c)
 	atMost(c, &r.limit, "limit", "rows", 10, 500)
 	r.order = order
 	oneOf(c, &r.order, "order", "the `order` of the rows (default "+order+")", "both", "in", "out", "change", "grew", "change_percent", "name")
 	r.measure = "bytes"
 	oneOf(c, &r.measure, "measure", "the `measure` (default bytes)", "bytes", "bits_per_second", "packets", "packets_per_second", "flows", "hosts")
-	oneOf(c, &r.against, compare, "the other `period`: the one just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
-	c.Flags().Func("minimum", "leave out rows below this many `bytes` in both periods", func(s string) (err error) {
-		if r.minimum, err = strconv.ParseFloat(s, 64); err != nil || !(r.minimum >= 0) || math.IsInf(r.minimum, 0) {
-			return errors.New("must be a number of 0 or more, such as 1000000")
-		}
-		return nil
+	oneOf(c, &r.against, "with", "compare with this `period`: the one just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
+	c.Flags().StringVar(&r.withFrom, "with-from", "", "start `time` of the other period, in place of --with")
+	c.Flags().StringVar(&r.withTo, "with-to", "", "end `time` of the other period, not included")
+	c.Flags().Func("minimum", "leave out rows below this many `bytes` in both periods, such as 1GB", func(s string) (err error) {
+		r.minimum, err = bytesOf(s)
+		return err
 	})
 	exportFlag(c, &r.file)
 }
@@ -154,12 +144,14 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: columns, Limit: int64(r.limit), Order: apitypes.QueryOrder(r.order), Measure: apitypes.Measure(r.measure), Minimum: r.minimum}
 	compares := r.against != "" || r.withFrom != ""
 	switch {
+	case c.Flags().Changed("with") && (r.withFrom != "" || r.withTo != ""):
+		return usage("give --with, or --with-from and --with-to")
 	case (r.withFrom == "") != (r.withTo == ""):
 		return usage("give both --with-from and --with-to")
 	case !compares && slices.Contains([]string{"change", "grew", "change_percent"}, r.order):
-		return usage("give --compare too: the order %s is about two periods", r.order)
+		return usage("give --with too: the order %s is about two periods", r.order)
 	case !compares && c.Flags().Changed("minimum"):
-		return usage("give --compare too: --minimum is about two periods")
+		return usage("give --with too: --minimum is about two periods")
 	case compares && r.measure == "hosts" && r.direction == "both":
 		return usage("give --direction in or --direction out to compare numbers of hosts: a host can be in both, so they are never added")
 	}
@@ -326,6 +318,9 @@ func rankTable(answer apitypes.Answer, q apitypes.Query, in asked, people bool) 
 
 func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	out := in.notes(answer.Info)
+	if c := answer.Info.Coverage; c.Status == apitypes.CoverageStatusNone && len(answer.Rows) > 0 { // no counting router reported, and flows came
+		out[slices.Index(out, format.Covered(c)+".")] = "These amounts are a part of the traffic, and nobody knows how large a part."
+	}
 	if answer.Rest.Count == 0 && int64(len(answer.Rows)) >= q.Limit && slices.ContainsFunc(q.GroupBy, func(f string) bool { return f == "hour" || f == "weekday" }) {
 		out = append(out, "There can be more rows, and flo-api cannot add them up. Give a larger --limit.") // a rate has no rest here
 	}
@@ -351,8 +346,8 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	at := showTime(in.zone)
 	out = append(out, fmt.Sprintf("Before: from %s to %s. %s.", at(b.From), at(b.To), format.Covered(b.Coverage)))
 	out = append(out, coverageNotes(b.Coverage, in.zone)[1:]...)
-	if b.Coverage.Status != apitypes.CoverageStatusComplete || answer.Info.Coverage.Status != apitypes.CoverageStatusComplete {
-		out = append(out, "The changes are not sure: one of the two periods is not complete.")
+	if format.Unsure(answer.Info.Coverage, b.Coverage) {
+		out = append(out, "The changes are not sure: less than 99% of one of the two periods is covered, or nobody knows how much.")
 	}
 	return out
 }

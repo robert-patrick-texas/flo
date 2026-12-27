@@ -3,6 +3,7 @@
 	import { amount, words, type Measure } from '../format.ts';
 	import { heatOf } from './heat.ts';
 	import HeatKey from './HeatKey.svelte';
+	import HeatVoid from './HeatVoid.svelte';
 	import { textWidth } from './labels.ts';
 	import { isOff, nextCell } from './pick.ts';
 	import { REST } from './series.ts';
@@ -18,13 +19,15 @@
 		rowHead?: string;
 		rows: readonly Head[];
 		cols: readonly Head[];
-		/** value[row][column]. null: no data. 0: nothing. */
-		value: readonly (readonly (number | null)[])[];
+		/** value[row][column]. null: no data. 0: nothing. undefined: none seen, and the cell stays empty. */
+		value: readonly (readonly (number | null | undefined)[])[];
 		measure?: Measure;
 		/** Small cells without figures, such as hours by weekday. */
 		dense?: boolean;
 		/** Equal steps of color, for one thing over time. Else each step is a multiple. */
 		even?: boolean;
+		/** Each row has a scale of its own. */
+		byRow?: boolean;
 		/** The chosen columns. */
 		picked?: readonly string[];
 		onpick?: (row: string, col: string) => void;
@@ -38,10 +41,12 @@
 		measure = 'bits_per_second',
 		dense = false,
 		even = false,
+		byRow = false,
 		picked = [],
 		onpick
 	}: Props = $props();
 	const heat = $derived(heatOf(value, even));
+	const own = $derived(byRow ? value.map((row) => heatOf([row], even)) : []);
 	const dim = $derived((id: string) => isOff(picked, id));
 	/** What a cut left over is no value to narrow to. */
 	const can = $derived((r: Head, c: Head) => onpick && r.id !== REST && c.id !== REST);
@@ -118,14 +123,9 @@
 					{#each cols as c, k (c.id)}
 						{const v = $derived(value[i]?.[k])}
 						<td class={{ dim: dim(c.id) }}>
-							{#if v == null}
-								<span class="void hatched" title="{r.name}, {c.name}: no data">
-									<span class="sr-only">no data</span>
-								</span>
-							{:else if v === 0}
-								<span class="void dot"><span class="sr-only">0</span></span>
+							{#if !v}<HeatVoid value={v as 0 | null | undefined} of="{r.name}, {c.name}" />
 							{:else}
-								{const step = $derived(heat.step(v))}
+								{const step = $derived((own[i] ?? heat).step(v))}
 								{const key = $derived(`${r.id}/${c.id}`)}
 								<svelte:element
 									this={can(r, c) ? 'button' : 'span'}
@@ -150,10 +150,17 @@
 		</tbody>
 	</table>
 </div>
-<HeatKey {heat} {measure} hatch={value.some((row) => row.some((v) => v === null))} />
+<HeatKey
+	heat={byRow ? undefined : heat}
+	{measure}
+	hatch={value.some((row) => row.some((v) => v === null))}
+	empty={value.some((row) => row.some((v) => v === undefined))}
+/>
 
 <style>
 	table {
+		--high: max(25px, var(--touch));
+		--round: 3px;
 		border-collapse: separate;
 		border-spacing: 2px;
 		width: 100%;
@@ -193,29 +200,22 @@
 	th a:not(:hover) {
 		text-decoration: none;
 	}
-	.cell,
-	.void {
+	.cell {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: 5px;
 		width: 100%;
-		height: max(25px, var(--touch));
+		height: var(--high);
 		padding: 0;
 		border: 0;
-		border-radius: 3px;
+		border-radius: var(--round);
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 	}
 	.cell small {
 		font-weight: 400;
 		margin-left: 1px;
-	}
-	.dot::after {
-		content: '';
-		padding: 1.5px;
-		border-radius: 50%;
-		background: var(--chart-axis);
 	}
 	b {
 		display: inline-grid;
@@ -237,21 +237,16 @@
 		background: var(--surface-alt) !important;
 		color: var(--ink-muted) !important;
 	}
-	.dim .void {
-		opacity: 0.4;
-	}
 	.dim b {
 		background: var(--ink-muted);
 	}
 	.dense {
+		--high: 20px;
+		--round: 2px;
 		border-spacing: 1.5px;
 	}
 	.dense th:first-child {
 		width: 36px;
-	}
-	.dense :is(.cell, .void) {
-		height: 20px;
-		border-radius: 2px;
 	}
 	.dense thead th {
 		font-size: 11px;

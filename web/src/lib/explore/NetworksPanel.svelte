@@ -6,7 +6,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofGrid } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
-	import { measure } from './choices.ts';
+	import { byRow, measure } from './choices.ts';
 	import { byNetwork, cut, endOf, pickEnd, SITE } from './networks.ts';
 	import { useNetworks } from './pages.svelte.ts';
 	import { narrow } from './pick.ts';
@@ -42,6 +42,7 @@
 			cols={g.cols.map((k) => ({ id: idOf(k), name: k.name, short: short(k.name) }))}
 			value={g.value}
 			measure={a.measure}
+			byRow={byRow()}
 			picked={focus.picked('app')}
 			onpick={(end, app) => {
 				const name = (keys: typeof g.rows, id: string) => keys.find((k) => k.id === id)?.name ?? '';

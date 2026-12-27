@@ -120,6 +120,8 @@ section "what a backup takes along"
 install -D -m 0640 -g flo-worker /etc/flo/worker.key /etc/keys-of-flo/worker.key
 printf '[worker]\nsecret_key_file = "/etc/keys-of-flo/worker.key"\n' >/srv/site.toml
 ln -s /srv/site.toml /etc/flo/conf.d/50-site.toml
+refused "a folder that is not there, as of a share that is not mounted" flo backup /root/share
+mkdir /root/share
 (flo backup /root/share & flo backup /root/share & flo backup /root/share & wait) >/root/three 2>&1
 check "three at once are three files" test "$(find /root/share -name 'flo-*.tar.gz' | wc -l)" = 3
 one=$(find /root/share -name 'flo-*.tar.gz' | head -1)

@@ -196,6 +196,9 @@ func (b *builder) records(x span, at seconds, s shape) string {
 	if b.q.view == apitypes.QueryViewInterface {
 		where = append(where, b.chosen())
 	}
+	if len(b.q.tunnels) > 0 {
+		where = append(where, not(b.packed()))
+	}
 	if b.q.joined {
 		where = append(where, b.best())
 	}

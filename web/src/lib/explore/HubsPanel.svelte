@@ -17,16 +17,14 @@
 
 	let most = $state(20);
 	const question = $derived(
-		chart(
-			{
-				kind: 'cross',
-				view: 'interface',
-				group_by: ['near.site', 'data_center'],
-				limit: 100,
-				measure: measure()
-			},
-			'near.site'
-		)
+		// A chosen site can be a small one, and among all others it would not be drawn.
+		chart({
+			kind: 'cross',
+			view: 'interface',
+			group_by: ['near.site', 'data_center'],
+			limit: 100,
+			measure: measure()
+		})
 	);
 	const hubs = useAnswer(() => question);
 	const height = $derived(phone.current ? 440 : 680);

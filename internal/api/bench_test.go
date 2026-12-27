@@ -315,6 +315,9 @@ func madeUpAlerts() Alerts {
 		},
 		Seen: func(context.Context, *pgxpool.Pool, audit.Actor, int64) error { return nil },
 		Test: func(context.Context, *pgxpool.Pool, *settings.Store, audit.Actor) error { return nil },
+		Would: func(_ context.Context, in apitypes.AlertRuleInput) (int, string) {
+			return int(1000 / in.Content.Contacts), ""
+		},
 		Dress: func(_ context.Context, _ *pgxpool.Pool, rules ...*apitypes.AlertRule) error {
 			for _, r := range rules {
 				r.InWords = "When something happens"

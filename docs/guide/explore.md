@@ -14,6 +14,12 @@ you selected. The charts below say more about the same traffic.
 
 **Back** takes one step back. **Clear all** begins again.
 
+## See what crosses a data center
+
+Open **Sankey** in Explore, and choose **Data center on the way** as the middle. Each stream goes from a site
+through its data center. Below stands **The data center on the way**, for each site. What crosses two of them
+stands in both, so never add these up. In a terminal: `sudo flo top data-centers`.
+
 ## Search
 
 Type in the box at the top:
@@ -25,6 +31,8 @@ Type in the box at the top:
 | `198.18.3.0/24` | A range |
 | `app:backup` | One application |
 | `-app:backup` | All but that one |
+| `>1GB`, `<10KB` | On Conversations: those of this size |
+| `>1h`, `<5s` | On Conversations: those that lasted so long |
 
 **Each further term narrows.** `S03 S05` is only the traffic between the two sites. **A comma adds up:**
 `site:S03,S05 app:web-browsing` is the web traffic of both.
@@ -40,7 +48,8 @@ Type in the box at the top:
 ## Compare two periods
 
 **Compare** puts two periods side by side: the one before, the same hours yesterday or last week, or
-any other. A change is sure only when both periods are complete.
+any other. A change is not sure when less than 99% of one of the two periods is covered. The page then
+says so.
 
 ![What changed since the day before](pictures/compare.png)
 

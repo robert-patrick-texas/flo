@@ -101,7 +101,7 @@ func (x *exits) readInternet(ctx context.Context) error {
 	}
 	for _, r := range a.Rows { // the largest first
 		site, list := r.Key[0].Id, r.Key[1]
-		if list.Id == "0" || x.internet[site] == 0 || len(x.providers[site]) == topOfSite {
+		if x.internet[site] == 0 || len(x.providers[site]) == topOfSite {
 			continue
 		}
 		x.providers[site] = append(x.providers[site], apitypes.ProviderShare{Provider: apitypes.Ref{Kind: "provider", Id: list.Id, Name: list.Name}, Share: (model.OrZero(r.In) + model.OrZero(r.Out)) / x.internet[site]})
@@ -296,7 +296,15 @@ func (x *exits) site(id uint32, row model.Row, rate [3]uint64, line ownLine, sur
 	if whole && x.all[key] > 0 {
 		e.InternetShare = new(x.internet[key] / x.all[key])
 	}
-	e.Why = why(&e, line, sure, x.series.Info.Step/60)
+	switch {
+	case !sure:
+		e.OwnLine = apitypes.SiteExitOwnLineNotKnown
+	case line == mainLine:
+		e.OwnLine = apitypes.SiteExitOwnLinePart
+	default:
+		e.OwnLine = apitypes.SiteExitOwnLineNone
+	}
+	e.Why = why(&e, x.series.Info.Step/60)
 	return e
 }
 
@@ -311,17 +319,22 @@ func percentile(points []*float64, measured map[int64]bool) *float64 {
 	return model.Percentile95(list)
 }
 
-func why(e *apitypes.SiteExit, line ownLine, sure bool, minutes int64) string {
+func why(e *apitypes.SiteExit, minutes int64) string {
+	center := cmp.Or(e.Through.Name, "a data center")
 	var text string
 	switch {
 	case e.InternetShare == nil:
 		text = "One direction of its traffic was not measured, so its share is not known."
-	case !sure:
-		text = format.Percent(*e.InternetShare) + " of its traffic is with the Internet. The site has a line of its own, and flo cannot tell whether this traffic uses it."
-	case line == mainLine:
-		text = format.Percent(*e.InternetShare) + " of its traffic is with the Internet. The site has a line of its own, but most of this traffic crosses " + cmp.Or(e.Through.Name, "a data center") + "."
+	case e.OwnLine == apitypes.SiteExitOwnLineNone:
+		text = format.Percent(*e.InternetShare) + " of its traffic crosses " + center + " only to leave again."
 	default:
-		text = format.Percent(*e.InternetShare) + " of its traffic crosses " + cmp.Or(e.Through.Name, "a data center") + " only to leave again."
+		text = format.Percent(*e.InternetShare) + " of its traffic is with the Internet."
+	}
+	switch e.OwnLine {
+	case apitypes.SiteExitOwnLineNotKnown:
+		text += " The site has a line of its own, and flo cannot tell whether this traffic uses it."
+	case apitypes.SiteExitOwnLinePart:
+		text += " The site has a line of its own, but most of this traffic crosses " + center + "."
 	}
 	switch {
 	case e.CircuitShare != nil:
