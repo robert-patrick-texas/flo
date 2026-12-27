@@ -134,6 +134,9 @@ func (r *Router) collect(t *round) {
 			_, changed := d.highest()
 			d.News = d.News || changed
 		}
+		if t.minute == t.begin {
+			d.Away = r.silent
+		}
 		sampling = max(sampling, d.Sampling)
 	}
 	for _, w := range t.window {
@@ -222,9 +225,7 @@ func (r *Router) silence(m int64, reporting bool) {
 	}
 	r.silent = !reporting
 	if r.silent {
-		begin := (m - silent + 1) * minute
-		at := time.UnixMilli(min(last.Last, begin)).UTC().Format(time.DateTime) // a newer packet may be here already
-		r.event(last, begin, model.EventSilent, "No packet since "+at+" UTC. What the router counts is missing from the totals.")
+		r.event(last, (m-silent+1)*minute, model.EventSilent, "No packet came from this time on. What the router counts is missing from the totals.")
 		return
 	}
 	r.event(last, m*minute, model.EventBack, "The router sends again.")

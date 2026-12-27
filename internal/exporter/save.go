@@ -176,7 +176,7 @@ func (g *Group) loadCounters() {
 		g.before = savedGroup{Unsent: g.before.Unsent}
 	}
 	g.unsent, g.before.Unsent = g.before.Unsent, nil
-	if g.before.Minute == g.started {
+	if g.before.Minute >= g.started-1 { // no whole minute is missing between the two
 		g.begin.Store(g.before.Begin)
 		g.done = g.before.Done
 	}
