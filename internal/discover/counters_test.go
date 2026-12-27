@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/snmp/snmptest"
 )
 
@@ -93,6 +94,43 @@ func TestPoll(t *testing.T) {
 	m.last(1, first, 300, 700, 70)
 	if other.Asked() != asked {
 		t.Error("flo asked a router whose interfaces come from vakr")
+	}
+}
+
+// A router whose interfaces come from a CSV gives its counters when it has a credential of its own. Its names stay those of the CSV.
+func TestPollARouterOfACSV(t *testing.T) {
+	b := newBench(t)
+	c := b.v2c()
+	a := snmptest.Start(t, snmptest.Options{Community: community}, snmptest.Interface{Index: 7, Name: "Te0/0/0", Descr: "TenGigabitEthernet0/0/0"}, snmptest.Interface{Index: 8, Name: "Gi0/1"})
+	id := b.router("s01-wan-r01", "csv", a)
+	_, err := b.store.Change(b.ctx, root, false, func(ctx context.Context, tx *settings.Tx) error {
+		_, err := tx.Observe(ctx, id, "csv", []model.ImportedInterface{{Name: "TenGigabitEthernet0/0/0", Index: 7}, {Name: "Vlan8", Index: 8}})
+		return err
+	})
+	must(t, err)
+	for name, i := range b.interfaces(id) {
+		b.circuit("S01 "+name, i)
+	}
+	at := time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)
+	steps := func() {
+		t.Helper()
+		for range 2 {
+			a.Pass(5 * time.Minute)
+			at = at.Add(5 * time.Minute)
+			must(t, b.poll(b.ctx, at))
+		}
+	}
+	steps()
+	if a.Asked() != 0 {
+		t.Error("the default credential is for routers whose source is SNMP, and flo asked another one with it")
+	}
+	b.exec("UPDATE router SET snmp_credential_id = $1 WHERE id = $2", c.Id, id)
+	steps()
+	if rows := b.sink.Counters(); len(rows) != 1 || rows[0].Index != 7 {
+		t.Errorf("got %+v, want the one interface whose name is right", rows)
+	}
+	if due := b.due(time.Now().Add(20 * time.Minute)); due != nil {
+		t.Errorf("due is %v, and its interfaces do not come from SNMP", due)
 	}
 }
 

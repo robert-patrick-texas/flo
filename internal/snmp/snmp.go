@@ -201,7 +201,7 @@ func (s *session) check(p *gosnmp.SnmpPacket, err error) error {
 	case err != nil || p.PDUType != gosnmp.GetResponse:
 		return s.router.refused(s.ear.reason(), err)
 	case p.Error == gosnmp.NoAccess || p.Error == gosnmp.AuthorizationError:
-		return fmt.Errorf("%s does not let this credential read its interfaces. Give it a view with the tables ifTable, ifXTable and ipAddressTable", who)
+		return fmt.Errorf("%s does not let this credential read its interfaces. Check its level, and give it a view with the tables ifTable, ifXTable and ipAddressTable", who)
 	case p.Error != gosnmp.NoError:
 		return fmt.Errorf("%s answers with the error %s", who, p.Error)
 	case len(p.Variables) == 0:

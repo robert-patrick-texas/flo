@@ -125,14 +125,14 @@ func (a *Agent) pdu(r *reader, room int) []byte {
 		if !fits {
 			out, status = nil, 1 // tooBig
 		}
-	case tGetBulk, tGetNext:
-		if kind == tGetNext {
-			skip, times = 0, 1
-		}
+	case tGetBulk:
 		for range min(times, 100) {
 			for i := skip; i < len(asked) && fits; i++ {
 				e := a.after(asked[i])
-				if a.o.Broken != "" && slices.Equal(e.name[:min(len(e.name), len(parse(a.o.Broken)))], parse(a.o.Broken)) && len(asked[i]) > len(parse(a.o.Broken)) {
+				if in(asked[i], a.o.Circle) && !in(e.name, a.o.Circle) {
+					e = a.after(parse(a.o.Circle))
+				}
+				if in(asked[i], a.o.Broken) && in(e.name, a.o.Broken) {
 					return tlv(tResponse, integer(tInteger, uint64(id)), integer(tInteger, 5), integer(tInteger, 1), tlv(tSequence, tlv(tSequence, oid(asked[i]), tlv(tNull))))
 				}
 				add(e.name, e.value)
@@ -141,6 +141,15 @@ func (a *Agent) pdu(r *reader, room int) []byte {
 		}
 	}
 	return tlv(tResponse, integer(tInteger, uint64(id)), integer(tInteger, status), integer(tInteger, 0), tlv(tSequence, out))
+}
+
+// in says whether a name is a row of a column. No name is in the column "".
+func in(name []uint32, column string) bool {
+	if column == "" {
+		return false
+	}
+	c := parse(column)
+	return len(name) > len(c) && slices.Equal(name[:len(c)], c)
 }
 
 func (a *Agent) exact(name []uint32) []byte {

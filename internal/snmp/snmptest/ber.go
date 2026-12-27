@@ -25,7 +25,6 @@ const (
 	tEndOfMib       = 0x82
 
 	tGet      = 0xa0
-	tGetNext  = 0xa1
 	tResponse = 0xa2
 	tGetBulk  = 0xa5
 	tReport   = 0xa8

@@ -74,7 +74,7 @@ func (s *Service) Jobs() map[string]model.JobFunc { return map[string]model.JobF
 func (s *Service) Run(ctx context.Context) {
 	var all sync.WaitGroup
 	all.Go(func() {
-		s.every(ctx, "flo cannot see which routers to ask for their interfaces", func() time.Duration { return time.Minute }, s.tick)
+		s.every(ctx, "flo may miss a router that it should ask for its interfaces", func() time.Duration { return time.Minute }, s.tick)
 	})
 	all.Go(func() {
 		s.every(ctx, "flo cannot store the counters of interfaces", s.step, s.poll)

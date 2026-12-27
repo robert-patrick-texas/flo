@@ -31,8 +31,10 @@ type Options struct {
 	Address   string // 127.0.0.1 without it
 	Community string // "": it does not answer v2c
 	User      User
-	Largest   int    // bytes of an answer: 1472 without it
-	Broken    string // the column whose rows end in an error
+	Largest   int                        // bytes of an answer: 1472 without it
+	Broken    string                     // the column whose rows end in an error
+	Circle    string                     // the column that begins again after its last row
+	Before    func(a *Agent, packet int) // runs before the answer to each packet, counted from 1
 }
 
 // Agent is a router. Its clock is one that the test moves.
@@ -130,6 +132,12 @@ func (a *Agent) serve() {
 		}
 		a.mu.Lock()
 		a.asked++
+		packet := a.asked
+		a.mu.Unlock()
+		if a.o.Before != nil {
+			a.o.Before(a, packet)
+		}
+		a.mu.Lock()
 		var out []byte
 		if !a.silent {
 			out = a.answer(slices.Clone(buffer[:n]))

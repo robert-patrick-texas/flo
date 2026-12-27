@@ -137,6 +137,13 @@ func TestNamesThatAreNotClear(t *testing.T) {
 	}
 }
 
+// restart lets the router restart in the middle of its answers.
+func restart(a *snmptest.Agent, packet int) {
+	if packet == 6 {
+		a.Restart(time.Second, three()...)
+	}
+}
+
 // Each fault says what to do, and nothing that is secret.
 func TestFaults(t *testing.T) {
 	t.Parallel()
@@ -159,6 +166,8 @@ func TestFaults(t *testing.T) {
 		"level":      {ask: change(func(c *Credential) { c.Level = "authNoPriv" }), want: "does not allow the level authNoPriv"},
 		"no table":   {ask: v2c, none: true, want: "shows no interface"},
 		"half":       {ask: v2c, options: snmptest.Options{Broken: "1.3.6.1.2.1.31.1.1.1.1"}, want: "error"},
+		"circle":     {ask: v2c, options: snmptest.Options{Circle: "1.3.6.1.2.1.31.1.1.1.18"}, want: "in a wrong order"},
+		"restart":    {ask: v3, options: snmptest.Options{Before: restart}, want: "restarted while flo asked it"},
 		"half of IP": {ask: v3, options: snmptest.Options{Broken: "1.3.6.1.2.1.4.34.1.3"}, want: "error"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -206,6 +215,28 @@ func TestStopEndsAtOnce(t *testing.T) {
 	r := at(a, v2c)
 	r.Timeout = time.Minute
 	if _, err := Interfaces(ctx, r); err == nil || ctx.Err() == nil || err != ctx.Err() { //nolint:errorlint // the error itself
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestTooSlow(t *testing.T) {
+	t.Parallel()
+	a := snmptest.Start(t, snmptest.Options{})
+	ctx, stop := context.WithTimeoutCause(t.Context(), 100*time.Millisecond, errSlow)
+	defer stop()
+	if _, err := Interfaces(ctx, at(a, v2c)); err == nil || !strings.Contains(err.Error(), "too slowly") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestTooManyInterfaces(t *testing.T) {
+	t.Parallel()
+	many := make([]snmptest.Interface, maxInterfaces+1)
+	for i := range many {
+		many[i] = snmptest.Interface{Index: uint32(i + 1), Name: "Gi" + strings.Repeat("0/", i%4) + "1"}
+	}
+	a := snmptest.Start(t, snmptest.Options{Community: "made-up"}, many...)
+	if _, err := Interfaces(t.Context(), at(a, v2c)); err == nil || !strings.Contains(err.Error(), "more than 5000 rows") {
 		t.Errorf("got %v", err)
 	}
 }
