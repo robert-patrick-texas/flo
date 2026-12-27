@@ -143,17 +143,17 @@ test('delete all shows the list first, and asks for a reason', async ({ page }) 
 test('CSV stays first in the ranking, and the others move by keyboard', async ({ page }) => {
 	const bodies = sent(page, 'PUT', '/source-ranking');
 	await open(page, '/admin/sources');
-	const list = page.getByRole('region', { name: 'Addresses, tags and classes' });
+	const list = page.getByRole('list', { name: 'Sources of address ranges' });
 	await expect(list.getByRole('button', { name: 'Up: CSV' })).toHaveCount(0);
 	// Playwright does not click what is aria-disabled. A person can.
-	await list.getByRole('button', { name: 'Up: Infoblox' }).click({ force: true });
+	await list.getByRole('button', { name: 'Up: Palo Alto firewall' }).click({ force: true });
 	await expect(page.getByRole('button', { name: 'See what it changes' })).toHaveCount(0);
-	await list.getByRole('button', { name: 'Down: Infoblox' }).focus();
+	await list.getByRole('button', { name: 'Down: Palo Alto firewall' }).focus();
 	await page.keyboard.press('Enter');
-	await expect(list.getByRole('listitem')).toContainText(['CSV files', 'hirdir', 'Infoblox']);
+	await expect(list.getByRole('listitem')).toContainText(['CSV files', 'Infoblox', 'Palo Alto']);
 	await page.getByRole('button', { name: 'See what it changes' }).click();
 	await dialog(page).getByRole('button', { name: 'Check' }).click();
-	expect(bodies[0]?.body).toMatchObject({ addresses: ['csv', 'hirdir', 'infoblox'] });
+	expect(bodies[0]?.body).toMatchObject({ addresses: ['csv', 'infoblox', 'palo-alto'] });
 	expect(bodies[0]?.dry).toBe(true);
 });
 
@@ -168,7 +168,7 @@ test('a change names the revision that it began with, not the newest one', async
 	const asked: string[] = [];
 	page.on('request', (r) => r.method() === 'PUT' && asked.push(r.url()));
 	await open(page, '/admin/sources');
-	await page.getByRole('button', { name: 'Down: Infoblox' }).first().click();
+	await page.getByRole('button', { name: 'Down: Palo Alto firewall' }).click();
 	revision = 4;
 	const again = page.waitForResponse('**/api/v1/source-ranking');
 	await say('settings');

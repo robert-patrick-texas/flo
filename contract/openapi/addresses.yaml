@@ -661,13 +661,11 @@ components:
 
     Ranking:
       type: object
-      description: Highest first. CSV is always first.
+      description: The sources of address ranges, highest first. CSV is always first.
       properties:
-        addresses: {type: array, items: {type: string}, maxItems: 20, example: [csv, infoblox, hirdir]}
-        routers: {type: array, items: {type: string}, maxItems: 20, example: [csv, hirdir, vakr]}
-        published_servers: {type: array, items: {type: string}, maxItems: 20, example: [csv, palo-alto, infoblox]}
+        addresses: {type: array, items: {type: string}, maxItems: 20, example: [csv, palo-alto, infoblox]}
         revision: {type: integer, format: int64, description: For the next change, example: 3}
-      required: [addresses, routers, published_servers]
+      required: [addresses]
 
     Conflict:
       type: object

@@ -115,12 +115,12 @@ func TestTheOrderOfSources(t *testing.T) {
 	one := b.site("S01")
 	b.site("S02")
 	b.source("infoblox", "Infoblox")
-	b.source("hirdir", "hirdir")
-	b.outside("Infoblox", "198.18.1.0/24", "S02")
-	b.outside("hirdir", "198.18.1.0/24", "S01")
+	b.source("palo-alto", "Firewall")
+	b.outside("Infoblox", "198.18.1.0/24", "S01")
+	b.outside("Firewall", "198.18.1.0/24", "S02")
 	r, err := b.Ranking(b.ctx, b.admin)
 	must(t, err)
-	r.Addresses = []string{"csv", "hirdir", "infoblox"}
+	r.Addresses = []string{"csv", "infoblox", "palo-alto"}
 	p, err := b.SetRanking(b.ctx, b.admin, *r, true)
 	must(t, err)
 	if !strings.Contains(p.Summary, "1 range moves to S01.") {
@@ -133,10 +133,43 @@ func TestTheOrderOfSources(t *testing.T) {
 	}
 	_, err = b.SetRanking(b.ctx, b.admin, *r, false)
 	b.wants(err, "wrong_revision")
-	for _, bad := range [][]string{{"hirdir", "csv", "infoblox"}, {"csv", "hirdir"}, {"csv", "hirdir", "hirdir"}, nil} {
+	for _, bad := range [][]string{{"infoblox", "csv", "palo-alto"}, {"csv", "infoblox"}, {"csv", "infoblox", "infoblox"}, {"csv", "infoblox", "hirdir"}, nil} {
 		r.Addresses = bad
 		_, err = b.SetRanking(b.ctx, b.admin, *r, false)
 		b.wants(err, "invalid")
+	}
+	// An order from a flo with other sources is none.
+	_, err = b.db.Exec(b.ctx, `UPDATE setting SET value = '{"addresses": ["csv", "infoblox", "hirdir"], "routers": ["csv", "hirdir", "vakr"]}' WHERE name = 'ranking'`)
+	must(t, err)
+	if r, err = b.Ranking(b.ctx, b.admin); err != nil || !slices.Equal(r.Addresses, usualOrder) || r.Revision != 1 {
+		t.Errorf("%v %+v", err, r)
+	}
+}
+
+// The firewall knows its NAT better than the address database.
+func TestTheScopeOfTheFirewallWins(t *testing.T) {
+	b := newBench(t)
+	b.source("infoblox", "Infoblox")
+	b.source("palo-alto", "Firewall")
+	_, err := b.db.Exec(b.ctx, `INSERT INTO range_entry (source_id, prefix, scope, function) SELECT id, '198.51.100.0/26', CASE kind WHEN 'infoblox' THEN 'registered-no-nat' ELSE 'firewall-nat' END, CASE kind WHEN 'infoblox' THEN 'web' END
+		FROM source WHERE kind IN ('infoblox', 'palo-alto')`)
+	must(t, err)
+	b.entry(apitypes.RangeEntryInput{Prefix: "198.18.9.0/24"})
+	if r := rangeOf(b.published(), "198.51.100.0/26"); r.Scope.String() != "firewall-nat" || r.Function != "web" {
+		t.Errorf("the range is %+v", r)
+	}
+}
+
+// Without an address flo reads a list where its provider publishes it. For a list that has no such place, an admin gives one.
+func TestAListWithoutAnAddress(t *testing.T) {
+	b := newBench(t)
+	for list, code := range map[string]string{"aws": "", "microsoft-365": "", "azure": "invalid", "plain": "invalid"} {
+		in := apitypes.SourceInput{Kind: "provider", Name: list, Options: map[string]any{"list": list}, EveryMinutes: 60, Enabled: true}
+		_, _, err := b.Sources.Create(b.ctx, b.admin, in, true)
+		b.wants(err, code)
+		in.Address = "/srv/lists/" + list
+		_, _, err = b.Sources.Create(b.ctx, b.admin, in, true)
+		b.wants(err, "")
 	}
 }
 

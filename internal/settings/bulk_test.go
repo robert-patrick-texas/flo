@@ -45,7 +45,7 @@ func TestManyEntriesAtOnce(t *testing.T) {
 	}
 	back, err := b.Covering(b.ctx, netip.MustParseAddr("198.18.1.1"))
 	must(t, err)
-	if len(back) != 1 || *back[0].Site != "S01" || *back[0].Organization != "" || *back[0].Class != model.ClassInternal || back[0].Tags["old"] != "" || back[0].Tags["region"] != "west" || back[0].Function != nil || back[0].Rank != 1 {
+	if len(back) != 1 || *back[0].Site != "S01" || *back[0].Organization != "" || *back[0].Class != model.ClassInternal || back[0].Tags["old"] != "" || back[0].Tags["region"] != "west" || back[0].Function != nil || back[0].Rank != 2 {
 		t.Errorf("it comes back as %+v", back)
 	}
 	_, _, _, err = b.put(src.Id, []Entry{rows[0], rows[0]})

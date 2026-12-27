@@ -69,11 +69,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 	for _, m := range d.Mistakes { // the rest of the file is tried all the same: a person sees all mistakes at once
 		plan.Mistakes, unread[m.Line], dry = append(plan.Mistakes, m), true, true
 	}
-	order, err := i.o.Store.Ranking(ctx, audit.System)
-	if err != nil {
-		return nil, nil, err
-	}
-	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), order: order.Routers, plan: plan, unread: unread, noted: map[string][]string{}}
+	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), plan: plan, unread: unread, noted: map[string][]string{}}
 	p, err := i.o.Store.Change(ctx, who, dry, func(ctx context.Context, tx *settings.Tx) error {
 		c.tx, tx.Source = tx, from.kind
 		tx.Say("Import of %s.", from.name)

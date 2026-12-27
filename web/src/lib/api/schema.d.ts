@@ -6744,16 +6744,8 @@ export interface components {
              */
             total: number;
         };
-        /** @description Highest first. CSV is always first. */
+        /** @description The sources of address ranges, highest first. CSV is always first. */
         Ranking: {
-            /**
-             * @example [
-             *       "csv",
-             *       "infoblox",
-             *       "hirdir"
-             *     ]
-             */
-            addresses: string[];
             /**
              * @example [
              *       "csv",
@@ -6761,21 +6753,13 @@ export interface components {
              *       "infoblox"
              *     ]
              */
-            published_servers: string[];
+            addresses: string[];
             /**
              * Format: int64
              * @description For the next change
              * @example 3
              */
             revision?: number;
-            /**
-             * @example [
-             *       "csv",
-             *       "hirdir",
-             *       "vakr"
-             *     ]
-             */
-            routers: string[];
         };
         /** @description A port that somebody answers on, and that 5 hosts or fewer began a conversation with. */
         RarePort: {

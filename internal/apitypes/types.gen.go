@@ -7044,21 +7044,15 @@ type RangeList struct {
 	Total int64 `json:"total"`
 }
 
-// Ranking Highest first. CSV is always first.
+// Ranking The sources of address ranges, highest first. CSV is always first.
 type Ranking struct {
-	// Addresses Example: ["csv","infoblox","hirdir"]
+	// Addresses Example: ["csv","palo-alto","infoblox"]
 	Addresses []string `json:"addresses"`
-
-	// PublishedServers Example: ["csv","palo-alto","infoblox"]
-	PublishedServers []string `json:"published_servers"`
 
 	// Revision For the next change
 	//
 	// Example: 3
 	Revision int64 `json:"revision,omitempty,omitzero"`
-
-	// Routers Example: ["csv","hirdir","vakr"]
-	Routers []string `json:"routers"`
 }
 
 // RarePort A port that somebody answers on, and that 5 hosts or fewer began a conversation with.
