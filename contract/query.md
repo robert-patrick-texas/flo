@@ -244,6 +244,9 @@ comes from the range around it, and a note says so.
   active timeout before a gap of a router, also when the gap comes after the period. A note names the first such time. In `share` and
   `covered` it counts as half, for that router and for the part of the records that the gap took. Half is the mean when all traffic is
   long: flo cannot know how much of it was. A router whose timeout flo does not know has one minute.
+- **A correction that is not finished** makes each answer about its time incomplete, and a note gives the time. The records of a day are
+  corrected first, and its totals after them. A rebuild that fails between the two leaves its row in the table `half_day`, until a rebuild
+  of that day ends well.
 - **`silent` gives the true beginning of a silence,** also when it is before the period, up to 31 days back.
 
 **For `interface` and `outside`** it comes from `router_1m`, by `model.RouterCoverage`, for the routers that the question reads.

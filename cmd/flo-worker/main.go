@@ -30,8 +30,9 @@ func main() {
 func work(ctx context.Context, env *service.Env, socket string) error {
 	c := env.Config()
 	env.Ready() // it waits for its databases, and nobody waits for it
-	flod := control.Dial(socket)
-	if err := rebuild.Free(ctx, flod); err != nil { // the next rebuild tries it again
+	flod, stored := control.Dial(socket), &flows{env: env}
+	defer stored.close()
+	if err := rebuild.Free(ctx, flod, stored.open); err != nil { // the next rebuild tries it again
 		env.Log.Info("flod does not say whether a rebuild that was killed still holds its delivery", "error", err)
 	}
 	db := settingsDatabase(ctx, env)
@@ -44,8 +45,7 @@ func work(ctx context.Context, env *service.Env, socket string) error {
 		env.Log.Warn("flo-worker cannot open the stored secrets, so it asks no other system. flo setup makes the key", "error", keyless)
 	}
 	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return env.Config().LongestKept() }})
-	w := &worker{env: env, db: db, store: store, opener: opener, keyless: keyless, collector: flod, flows: &flows{env: env}}
-	defer w.flows.close()
+	w := &worker{env: env, db: db, store: store, opener: opener, keyless: keyless, collector: flod, flows: stored}
 	o, routers, done, err := w.parts(ctx)
 	if err != nil {
 		return err

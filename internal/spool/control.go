@@ -158,7 +158,7 @@ func (s *Spool) Status() control.SpoolStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.waiting()
-	out.Limit, out.Batch = uint64(limit), s.next-1
+	out.Limit, out.Batch, out.Again = uint64(limit), s.next-1, s.again
 	if s.hold != nil && s.hold.granted {
 		h := s.hold.Hold
 		out.Hold = &h

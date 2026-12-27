@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ClickHouse/ch-go"
+	"github.com/ClickHouse/ch-go/chpool"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/control"
@@ -20,9 +21,9 @@ var beside = []string{"flow", "interface_1m", "interface_1h", "site_pair_1m", "s
 
 var noLimit = []ch.Setting{ch.SettingInt("max_table_size_to_drop", 0), ch.SettingInt("max_partition_size_to_drop", 0)} // else ClickHouse refuses above 50 GB
 
-func (w *work) clear(ctx context.Context) error {
-	for _, t := range beside {
-		if err := w.flows.Do(ctx, ch.Query{Body: "DROP TABLE IF EXISTS " + aside + t + " SYNC", Settings: noLimit}); err != nil {
+func clear(ctx context.Context, flows *chpool.Pool, tables ...string) error {
+	for _, t := range tables {
+		if err := flows.Do(ctx, ch.Query{Body: "DROP TABLE IF EXISTS " + aside + t + " SYNC", Settings: noLimit}); err != nil {
 			return fmt.Errorf("a table of an earlier rebuild cannot be removed: %w", err)
 		}
 	}
@@ -60,8 +61,8 @@ func (w *work) empty(ctx context.Context, t string) error {
 // change their names in one step. REPLACE PARTITION is no such step: when ClickHouse is killed in it, the old rows and the new ones both
 // count after its start.
 //
-// It asks right before whether flod still holds its delivery, and leaves time for the exchange itself.
-func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) error {
+// It asks right before whether flod still holds its delivery, and leaves time for the exchange itself. first runs between the two.
+func (h *held) swap(ctx context.Context, w *work, t string, partition uint32, first ...string) error {
 	all, err := w.partitions(ctx, t)
 	if err != nil {
 		return err
@@ -83,9 +84,16 @@ func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) er
 	}
 	ctx, stop := context.WithTimeout(ctx, swapTime/2)
 	defer stop()
+	for _, sql := range first {
+		if err := chdb.Exec(ctx, w.flows, sql); err != nil {
+			return err
+		}
+	}
+	h.open = t
 	if err := chdb.Exec(ctx, w.flows, "EXCHANGE TABLES "+t+" AND "+aside+t); err != nil {
 		return fmt.Errorf("the partition %d of %s cannot be replaced: %w", partition, t, err)
 	}
+	h.open = ""
 	return nil
 }
 
@@ -93,18 +101,50 @@ const swapTime = time.Minute
 
 // held is the hold of the delivery of flod.
 type held struct {
-	by control.Collector
-	id string
+	by   control.Collector
+	id   string
+	ends time.Time
+	open string // the table of an exchange without an answer. "": there is none
 }
 
 // Free ends a hold that a killed flo-worker left: no flow is stored until it ends by itself. Only a rebuild asks for one, and one
 // rebuild runs at a time. So call it only while none of this program holds the delivery.
-func Free(ctx context.Context, c control.Collector) error {
+func Free(ctx context.Context, c control.Collector, flows func(context.Context) (*chpool.Pool, error)) error {
+	ctx, stop := context.WithTimeout(ctx, swapTime)
+	defer stop()
 	s, err := c.Status(ctx)
 	if err != nil || s.Spool.Hold == nil {
 		return err
 	}
+	db, err := flows(ctx)
+	if err == nil {
+		err = clear(ctx, db, beside...) // for the reason at release
+	}
+	if err != nil {
+		return err
+	}
 	return c.Release(ctx, s.Spool.Hold.ID)
+}
+
+// release gives the delivery back. An exchange without an answer may still run later, and would take away the flows that flod stores from
+// now on. So its table beside goes first: then it does nothing. As long as the flow database refuses that, the hold stays in force.
+func (h *held) release(ctx context.Context, flows *chpool.Pool) error {
+	for h.open != "" {
+		one, stop := context.WithTimeout(context.WithoutCancel(ctx), swapTime/2)
+		err := clear(one, flows, h.open)
+		stop()
+		if err == nil {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(time.Until(h.ends)):
+			return err
+		case <-time.After(time.Second):
+		}
+	}
+	return h.by.Release(context.WithoutCancel(ctx), h.id)
 }
 
 func (h *held) take(ctx context.Context) error {
@@ -112,7 +152,7 @@ func (h *held) take(ctx context.Context) error {
 	if err != nil {
 		return jobs.Away(err, 5*time.Minute)
 	}
-	h.id = hold.ID
+	h.id, h.ends = hold.ID, hold.Ends
 	return nil
 }
 

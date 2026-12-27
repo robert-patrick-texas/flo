@@ -47,17 +47,23 @@ func wants(t *testing.T, db *pgxpool.Pool, want, sql string, args ...any) {
 // options writes a configuration for two test databases, and reads it. address is that of the flow database.
 func options(t *testing.T, folder, address string) (*config.Config, *pgxpool.Pool) {
 	t.Helper()
-	db, flows := testdb.Postgres(t), testdb.ClickHouse(t)
+	db := testdb.Postgres(t)
+	pg := db.Config().ConnConfig
+	return optionsWith(t, folder, address, "host="+pg.Host+" dbname="+pg.Database), db
+}
+
+func optionsWith(t *testing.T, folder, address, connection string) *config.Config {
+	t.Helper()
+	flows := testdb.ClickHouse(t)
 	var name proto.ColStr
 	must(t, flows.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}, OnResult: func(context.Context, proto.Block) error { return nil }}))
-	pg := db.Config().ConnConfig
-	text := fmt.Sprintf("[settings]\ndirectory = %q\n[postgres]\nconnection = \"host=%s dbname=%s\"\n[clickhouse]\naddress = %q\ndatabase = %q\nuser = \"default\"\npassword_file = \"\"\n[worker]\nsecret_key_file = %q\nreverse_dns = false\n",
-		folder, pg.Host, pg.Database, address, name.Row(0), filepath.Join(folder, "none"))
+	text := fmt.Sprintf("[settings]\ndirectory = %q\n[postgres]\nconnection = %q\n[clickhouse]\naddress = %q\ndatabase = %q\nuser = \"default\"\npassword_file = \"\"\n[worker]\nsecret_key_file = %q\nreverse_dns = false\n",
+		folder, connection, address, name.Row(0), filepath.Join(folder, "none"))
 	dir := t.TempDir()
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)
 	must(t, err)
-	return c, db
+	return c
 }
 
 // start runs the program. stop ends it, and waits for its end.
@@ -124,9 +130,7 @@ func TestTheWorkerAtWork(t *testing.T) {
 // the settings database is away.
 func TestTheHoldOfAKilledWorkerEnds(t *testing.T) {
 	dir := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[postgres]\nconnection = \"host="+dir+" dbname=none\"\n"), 0o600))
-	c, err := config.Load(dir)
-	must(t, err)
+	c := optionsWith(t, dir, os.Getenv("FLO_TEST_CLICKHOUSE"), "host="+dir+" dbname=none")
 	flod := &fake.Collector{S: control.Status{Spool: control.SpoolStatus{Hold: &control.Hold{ID: "h1", Ends: time.Now().Add(time.Hour)}}}}
 	defer startWith(t, c, flod)()
 	for end := time.Now().Add(20 * time.Second); !slices.Contains(flod.Calls(), "release"); time.Sleep(time.Millisecond) {

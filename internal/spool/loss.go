@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -89,4 +91,33 @@ func readLosses(dir, database string) (list []loss) {
 		return nil
 	}
 	return list
+}
+
+const againFile = "sent-again"
+
+// keepAgain writes down that flows from a time on go to a database once more. flo-worker may be away for a day, so an earlier time stays
+// for as long.
+func (s *Spool) keepAgain(from time.Time) {
+	now := time.Now()
+	if a := s.again; a != nil && now.Sub(a.At) < faultsStay && a.From.Before(from) {
+		from = a.From
+	}
+	s.again = &control.Again{At: now, From: from}
+	data, err := json.Marshal(s.again)
+	if err == nil {
+		err = model.WriteFile(filepath.Join(s.o.Directory, againFile), data, 0o600)
+	}
+	if err != nil {
+		s.blame("the spool cannot write down which flows it sent again", err)
+	}
+}
+
+// readAgain gives nothing when there is no such file, or it was damaged.
+func readAgain(dir string) *control.Again {
+	a := new(control.Again)
+	data, err := os.ReadFile(filepath.Join(dir, againFile))
+	if err != nil || json.Unmarshal(data, a) != nil {
+		return nil
+	}
+	return a
 }

@@ -112,6 +112,20 @@ func TestACorrectionHoldsUpNewData(t *testing.T) {
 	}
 }
 
+// TestACorrectionThatFailed: a person has to start it again. One that ran later over the same time is as good.
+func TestACorrectionThatFailed(t *testing.T) {
+	w := newWorld(t, noPasswords...)
+	w.well()
+	for i, state := range []string{"failed", "done"} {
+		_, err := w.db.Exec(t.Context(), `INSERT INTO job (kind, state, input, error, ended_at) VALUES ('rebuild', $1, '{"from": "2026-12-14T10:00:00Z", "to": "2026-12-14T11:00:00Z"}', 'no space is left', now() + $2 * interval '1 second')`, state, i)
+		must(t, err)
+		w.later(time.Minute)
+		if _, faults, _ := w.state(); strings.Contains(faults, "The correction of stored flows failed (job 1), so totals can be wrong: start it again. no space is left") != (state == "failed") {
+			t.Errorf("%s: %s", state, faults)
+		}
+	}
+}
+
 // TestFlowsThatCountNowhere: flo works, and every total is empty.
 func TestFlowsThatCountNowhere(t *testing.T) {
 	w := newWorld(t)

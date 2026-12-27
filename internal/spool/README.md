@@ -25,7 +25,7 @@ database. It stays until the database has it. The measures of the routers go the
 | `flod` is killed | The next start seals the batch that was being filled. It cuts off a flow that was half written: `Put` had not returned |
 | `flod` is killed while a batch is on its way | The next start asks each table and partition for the batch, and sends what is missing |
 | The database does not answer, or an answer is lost | Flows wait. After 1 to 5 seconds the spool stops the inserts that still run, asks what is there, and goes on |
-| The database lost batches that it had | The spool sees it at the next start or error, goes back as far as it keeps them, and says so |
+| The database lost batches that it had | The spool sees it at the next start or error, goes back as far as it keeps them, and says so. The flows have the facts of their arrival again. The file `sent-again` remembers from when on, so `flo-worker` begins each correction once more that was done since then |
 | The spool is full | `Put` refuses new flows with `ErrSpoolFull`, and `flod` counts them for each router. Flows that wait are never given up. One twentieth of the space is kept for the measures that say so |
 | The disk is full | The same, and the fault names the disk |
 | The disk refuses for another reason | `Put` gives the error, and a fault says why flows are given up |

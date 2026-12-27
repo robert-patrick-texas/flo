@@ -109,8 +109,10 @@ func (w *work) replace(ctx context.Context, h *held, table string, daily bool, b
 			return err
 		}
 		for _, sql := range []string{
-			fmt.Sprintf("INSERT INTO rebuild_%s SELECT * FROM %s WHERE %s AND NOT (time >= %d AND time < %d)", table, table, part, begin.Unix(), end.Unix()),
+			fmt.Sprintf("INSERT INTO rebuild_%s SELECT * REPLACE (greatest(batch, %s) AS batch) FROM %s WHERE %s AND NOT (time >= %d AND time < %d)", table, highest, table, part, begin.Unix(), end.Unix()),
 			rows(part, highest),
+			// A collector without a row left keeps one, without amounts.
+			fmt.Sprintf("INSERT INTO rebuild_%s SELECT * REPLACE (0 AS bytes, 0 AS packets, 0 AS flows) FROM %s WHERE %s AND collector NOT IN (SELECT collector FROM rebuild_%s) ORDER BY batch DESC LIMIT 1 BY collector", table, table, part, table),
 		} {
 			if err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: quiet}); err != nil {
 				return fmt.Errorf("the table %s cannot be made again: %w", table, err)

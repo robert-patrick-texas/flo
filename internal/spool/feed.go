@@ -240,7 +240,8 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	defer s.mu.Unlock()
 	f.stored = stored[missing].number - 1
 	f.had = f.stored
-	s.note(fmt.Sprintf("The flow database %s lost %d batches that it had. The spool sends them again.", f.db.Name(), len(stored)-missing))
+	s.note(fmt.Sprintf("The flow database %s lost %d batches that it had. The spool sends them again, and the corrections of these flows begin again too: look at flo jobs.", f.db.Name(), len(stored)-missing))
+	s.keepAgain(stored[missing].first)
 	return nil
 }
 
