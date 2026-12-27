@@ -63,6 +63,7 @@ type Runner struct {
 	o     Options
 	mu    sync.Mutex
 	busy  map[string]int64 // kind to the job that runs
+	said  map[int64]string // the error of each job that waits, so that the log gets it once
 	awake chan struct{}    // a job ended, so another one of its kind may begin
 	all   sync.WaitGroup
 }
@@ -75,7 +76,7 @@ func New(o Options) *Runner {
 	if o.Beat == 0 {
 		o.Beat = 5 * time.Second
 	}
-	return &Runner{o: o, busy: map[string]int64{}, awake: make(chan struct{}, 1)}
+	return &Runner{o: o, busy: map[string]int64{}, said: map[int64]string{}, awake: make(chan struct{}, 1)}
 }
 
 // Run works until ctx ends, and returns when every job has stopped. A settings database that is away stops nothing: the

@@ -229,3 +229,19 @@ func TestWhatIsAway(t *testing.T) {
 		t.Error("nothing went wrong")
 	}
 }
+
+// A job that waits for days says why once.
+func TestTheLogGetsAnErrorOnce(t *testing.T) {
+	r := New(Options{})
+	for i, x := range []struct {
+		state, text string
+		want        bool
+	}{{"waiting", "no answer", true}, {"waiting", "no answer", false}, {"waiting", "another", true}, {"failed", "another", true}, {"done", "", false}} {
+		if r.news(7, x.state, x.text) != x.want {
+			t.Errorf("step %d: %+v", i, x)
+		}
+	}
+	if len(r.said) != 0 {
+		t.Error("a job that ended is remembered")
+	}
+}

@@ -166,7 +166,7 @@ func (r *Runner) end(ctx context.Context, j *job, result any, err error) {
 	default:
 		state, text = "failed", words(err)
 	}
-	if text != "" {
+	if r.news(j.id, state, text) {
 		r.o.Log.Warn("a job did not end well", "kind", j.kind, "job", j.id, "state", state, "error", err)
 	}
 	if err != nil {
@@ -188,6 +188,17 @@ func (r *Runner) end(ctx context.Context, j *job, result any, err error) {
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// news says whether the log does not have an error yet: a job may wait for days, and says the same each minute.
+func (r *Runner) news(id int64, state, text string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	is := text != "" && (state == "failed" || r.said[id] != text)
+	if delete(r.said, id); state == "waiting" {
+		r.said[id] = text
+	}
+	return is
 }
 
 // maxError is how much of an error a job keeps, in bytes. The log has all of it.

@@ -110,7 +110,8 @@ func TestTheLastMinutesAreMetered(t *testing.T) {
 	if n := w.count("SELECT count() AS n FROM router_1m FINAL WHERE unmetered"); n != 0 {
 		t.Errorf("%d minutes count as not metered", n)
 	}
-	if got := w.text("SELECT toString(min(share)) AS n FROM coverage_1m FINAL WHERE direction = 2 AND site = 101"); got != "1" {
+	// The router is new in its first minute, so nobody expects it there.
+	if got := w.text(fmt.Sprintf("SELECT toString(min(share)) AS n FROM coverage_1m FINAL WHERE direction = 2 AND site = 101 AND time > %d", now.Add(-30*time.Minute).Unix())); got != "1" {
 		t.Errorf("the coverage is %s", got)
 	}
 }
