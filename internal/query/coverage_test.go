@@ -30,7 +30,7 @@ func TestCoverage(t *testing.T) {
 	})
 	q := querier(p, s)
 	hour := model.TimeRange{From: at(12, 0), To: at(13, 0)}
-	const before = .5 / 60 // the minute before the silence counts as half, for one router of those that the rows stand for
+	const before = .5 * 75 / 3600 // the 75 seconds before the silence count as half, for one router of those that the rows stand for
 	for name, c := range map[string]struct {
 		terms   []model.Term
 		dir     apitypes.QueryDirection

@@ -1,123 +1,123 @@
-all, two days, hosts, "", account:100	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	c740b80b35a94fe2
-all, four hours, hosts, by out, "out", account:100	incomplete, share 0.79125, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	dbfacb740770733a
-all, just before a second, hosts before, "in", account:100	incomplete, share 0.9680296020953926, lost 0, 18001 and 0 seconds, 1 silent, 5 notes	967a7ed85b655b89
-all, seven days, hosts, by name, "", account:101	incomplete, share 0.8698116568718837, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	d7b9cd905c21ca32
-all, parts of seconds, hosts of sites, "out", account:101	incomplete, share 0.7743570557123265, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	84d85c413a51b3b0
+all, two days, hosts, "", account:100	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	fd5afcd974b919ab
+all, four hours, hosts, by out, "out", account:100	incomplete, share 0.7911388888888888, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	51b27facbc7ed703
+all, just before a second, hosts before, "in", account:100	incomplete, share 0.9679407132065038, lost 0, 18001 and 0 seconds, 1 silent, 5 notes	f544a46893760959
+all, seven days, hosts, by name, "", account:101	incomplete, share 0.8693051986903308, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	da363e0d7b390c35
+all, parts of seconds, hosts of sites, "out", account:101	incomplete, share 0.7742681717515594, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	ccc575a3b48e673a
 all, one moment more than three hours, hosts of far sites, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	b39f7f995df1118b
 all, last hour, hosts by app, "", account:100	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	1bdf40f0f47d7533
-all, thirteen days, all hosts, "out", account:100	incomplete, share 0.8034195444836465, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	0cd5c568d86b7d31
-all, two days, points of hosts, "in", account:100	incomplete, share 0.9942651089070699, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	f78670d26a1b546c
-all, four hours, trend of hosts, "", account:101	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	ee1a1414a98260b8
-all, just before a second, services, "out", account:101	incomplete, share 0.773699253478935, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	0145541d4272f77f
-all, seven days, services before, "in", account:101	incomplete, share 0.9846309633632856, lost 1.1912952059302675e-06, 602100 and 0 seconds, 182 silent, 7 notes	884b92124dfbe312
-all, parts of seconds, packets, "", account:100	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	d10eecf93712957d
+all, thirteen days, all hosts, "out", account:100	incomplete, share 0.803137269173596, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	801ef189768e887b
+all, two days, points of hosts, "in", account:100	incomplete, share 0.994199565843724, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	1a39084d35719e01
+all, four hours, trend of hosts, "", account:101	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	f3b526c202c215db
+all, just before a second, services, "out", account:101	incomplete, share 0.7736103645900462, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	2570c764a522772e
+all, seven days, services before, "in", account:101	incomplete, share 0.9841245051817328, lost 1.1912952059302675e-06, 602100 and 0 seconds, 182 silent, 7 notes	313ddde8e135f961
+all, parts of seconds, packets, "", account:100	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	1ca30d4c62b2002d
 all, one moment more than three hours, flows, "out", account:100	incomplete, share 0.7688917692806223, lost 0, 0 and 10801 seconds, 0 silent, 2 notes	0ce7a9baf75ce3df
 all, last hour, tags, "in", account:100	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 2 notes	f884c103b8c7fbf3
-all, thirteen days, points of services, "", account:101	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	8be2cde35fa09238
-all, two days, services by hour, "out", account:101	incomplete, share 0.6683287271596172, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	e8864668a6bcad84
-all, four hours, services and sites, "in", account:101	incomplete, share 0.9891666666666667, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	e5d34b547ba4fcf0
-all, just before a second, conversations, "", account:100	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	a13365b7707b7680
-all, seven days, data centers, "out", account:100	incomplete, share 0.9455721173967634, lost 0, 0 and 584640 seconds, 1 silent, 2 notes	13aed4ba68941a73
-all, two days, largest conversations	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	141b828c8ff6e2ca
-all, seven days, longest conversations	incomplete, share 0.8697878167221034, lost 1.1915374626328887e-06, 601960 and 601960 seconds, 182 silent, 7 notes	afb24f8644fabe36
+all, thirteen days, points of services, "", account:101	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	55666f60df7e9e8b
+all, two days, services by hour, "out", account:101	incomplete, share 0.6682631840962714, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	e3273ef8ed5e4d9a
+all, four hours, services and sites, "in", account:101	incomplete, share 0.9890555555555556, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	fe570194f70af792
+all, just before a second, conversations, "", account:100	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	4842d2a6b9ac1b4a
+all, seven days, data centers, "out", account:100	incomplete, share 0.9455348847404359, lost 0, 0 and 584640 seconds, 1 silent, 2 notes	13d5936be34efe37
+all, two days, largest conversations	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	8d777cbd949c58ef
+all, seven days, longest conversations	incomplete, share 0.8692812412777162, lost 1.1915374626328887e-06, 601960 and 601960 seconds, 182 silent, 7 notes	f11e91580d0630f4
 all, last hour, newest conversations	incomplete, share 0.8888888888888888, lost 0, 3460 and 3460 seconds, 0 silent, 2 notes	120210f1c45c34ff
-all, parts of seconds, servers by [server service app]	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	7e2723e5882d9de1
-all, thirteen days, servers by [service app]	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	60504393f7119088
-all, just before a second, servers by [client_site]	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	fcb8c95453b4e38c
+all, parts of seconds, servers by [server service app]	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	70386f9c2247449d
+all, thirteen days, servers by [service app]	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	6a2c248dc657abdd
+all, just before a second, servers by [client_site]	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	f296ed78e296411e
 all, one moment more than three hours, servers by []	incomplete, share 0.8543241880895801, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	f490299c0a2283fd
-S01, seven days, hosts, "out", account:100	incomplete, share 0.9844192809765301, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 4 notes	9da785eeb4d4da4a
+S01, seven days, hosts, "out", account:100	incomplete, share 0.9843944672790784, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 4 notes	81d86f8cac4ce813
 S01, parts of seconds, hosts, by out, "in", account:100	incomplete, share 0.6400386423480378, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	16d11f16caa97cd9
-S01, one moment more than three hours, hosts before, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	2f4bf9942270105c
+S01, one moment more than three hours, hosts before, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	70ad958ec9b56ebe
 S01, last hour, hosts, by name, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	3b378b6ee8724854
-S01, thirteen days, hosts of sites, "in", account:101	incomplete, share 0.6554397604653036, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	109c843e6a41c3ab
-S01, two days, hosts of far sites, "", account:100	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	f39fb45ef36e47ef
+S01, thirteen days, hosts of sites, "in", account:101	incomplete, share 0.6554225628532084, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	5b2fe5497bc30b05
+S01, two days, hosts of far sites, "", account:100	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	bdba9c943a1b77d8
 S01, four hours, hosts by app, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	0bb41e220119064d
 S01, just before a second, all hosts, "in", account:100	incomplete, share 0.6389423546116656, lost 0, 18001 and 0 seconds, 0 silent, 5 notes	26a60a35fa421c13
-S01, seven days, points of hosts, "", account:101	incomplete, share 0.8117376405337097, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	ef45128f84233d3e
+S01, seven days, points of hosts, "", account:101	incomplete, share 0.8117086912200161, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	38083f56231d94bb
 S01, parts of seconds, trend of hosts, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	16f5027b8c066971
 S01, one moment more than three hours, services, "in", account:101	incomplete, share 0.6407431410671851, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	b44962ad6c1b8c8b
 S01, last hour, services before, "", account:100	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	17c086ca7a51f5a5
-S01, thirteen days, packets, "out", account:100	incomplete, share 0.9913611854919375, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	199264f8db5f3958
-S01, two days, flows, "in", account:100	incomplete, share 0.4514957264479664, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	41fa8ec1a0a90a13
+S01, thirteen days, packets, "out", account:100	incomplete, share 0.9913474274022613, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	721b128eb82a2eb5
+S01, two days, flows, "in", account:100	incomplete, share 0.45144230764454757, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	b987fec960e914e5
 S01, four hours, tags, "", account:101	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	2215ce1f33414f31
 S01, just before a second, points of services, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	5ca870b40d3184ec
-S01, seven days, services by hour, "in", account:101	incomplete, share 0.6381048083552378, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	6ca0d9a493e8d201
+S01, seven days, services by hour, "in", account:101	incomplete, share 0.6380737912334232, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	f4e820746af6db18
 S01, parts of seconds, services and sites, "", account:100	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	41cd091ecb3a2371
 S01, one moment more than three hours, conversations, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	04931b85e6a75834
 S01, last hour, data centers, "in", account:100	complete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 0 notes	c26574edd0862e66
-S01, seven days, largest conversations	incomplete, share 0.8117111678308363, lost 9.953780615091883e-07, 601540 and 601540 seconds, 1 silent, 7 notes	f016d63373738b1e
+S01, seven days, largest conversations	incomplete, share 0.8116822118143612, lost 9.953780615091883e-07, 601540 and 601540 seconds, 1 silent, 7 notes	701b4474491740d1
 S01, last hour, longest conversations	incomplete, share 0.8333333333333333, lost 0, 3460 and 3460 seconds, 0 silent, 2 notes	d948c912f2fb040a
 S01, four hours, newest conversations	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	77130b2cf48e4d78
-S01, thirteen days, servers by [server service app]	incomplete, share 0.8236641696974136, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	d9ef61cc99473364
+S01, thirteen days, servers by [server service app]	incomplete, share 0.8236481185927914, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	0a2645f51dad5b72
 S01, just before a second, servers by [service app]	incomplete, share 0.8078051448624192, lost 0, 18001 and 18001 seconds, 0 silent, 5 notes	8eea215988d82e1a
 S01, one moment more than three hours, servers by [client_site]	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	cbc2558c0bd5afb1
-S01, two days, servers by []	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	c27b53796ed5f1ae
+S01, two days, servers by []	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	293698df8e1c3b18
 S02, last hour, hosts, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	dd86c99c36e950cd
-S02, thirteen days, hosts, by out, "", account:101	incomplete, share 0.7884586423425184, lost 5.664963413589122e-07, 1084740 and 1011600 seconds, 183 silent, 6 notes	957168533e585588
-S02, two days, hosts before, "out", account:101	incomplete, share 0.9923075879740919, lost 1.2450860603484914e-05, 0 and 139440 seconds, 1 silent, 3 notes	6b73c13e80337d61
+S02, thirteen days, hosts, by out, "", account:101	incomplete, share 0.7879973533140388, lost 5.664963413589122e-07, 1084740 and 1011600 seconds, 183 silent, 6 notes	1c2124b2e1512349
+S02, two days, hosts before, "out", account:101	incomplete, share 0.9921936000378383, lost 1.2450860603484914e-05, 0 and 139440 seconds, 1 silent, 3 notes	7e128f1efc98a1b7
 S02, four hours, hosts, by name, "in", account:101	incomplete, share 0.6666666666666666, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	36b03f1be1b48c1f
-S02, just before a second, hosts of sites, "", account:100	incomplete, share 0.7961762563942677, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	63fca27f953caa06
-S02, seven days, hosts of far sites, "out", account:100	incomplete, share 0.9594741821289062, lost 2.991613907893393e-06, 0 and 591180 seconds, 181 silent, 6 notes	f77bb1e899da151f
+S02, just before a second, hosts of sites, "", account:100	incomplete, share 0.7960281082461196, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	e8b3bb65d6dcfa78
+S02, seven days, hosts of far sites, "out", account:100	incomplete, share 0.9570535407495246, lost 2.991613907893393e-06, 0 and 591180 seconds, 181 silent, 6 notes	2e1124f1c4bba335
 S02, parts of seconds, hosts by app, "in", account:100	incomplete, share 0.6511119752606336, lost 0, 17641 and 0 seconds, 0 silent, 3 notes	c8a2f14bc73c8c3d
 S02, one moment more than three hours, all hosts, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10441 and 10441 seconds, 0 silent, 2 notes	f937f88f162d915d
 S02, last hour, points of hosts, "out", account:101	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	18705ffc57408ff0
-S02, thirteen days, trend of hosts, "in", account:101	incomplete, share 0.7002258856867383, lost 0, 1084740 and 0 seconds, 1 silent, 6 notes	419bb2ac1980b8aa
-S02, two days, services, "", account:100	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	f6f0707a4841c5e8
-S02, four hours, services before, "out", account:100	incomplete, share 0.95625, lost 0, 0 and 13800 seconds, 1 silent, 2 notes	15ad1dd63ab90e7a
+S02, thirteen days, trend of hosts, "in", account:101	incomplete, share 0.7002086880746431, lost 0, 1084740 and 0 seconds, 1 silent, 6 notes	16cd4bf1ad102cd2
+S02, two days, services, "", account:100	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	07237ef48b938415
+S02, four hours, services before, "out", account:100	incomplete, share 0.9556944444444445, lost 0, 0 and 13800 seconds, 1 silent, 2 notes	bac75b1bc1e5bc89
 S02, just before a second, packets, "in", account:100	incomplete, share 0.6500156875242614, lost 0, 17641 and 0 seconds, 0 silent, 5 notes	5ce0bee587abb572
-S02, seven days, flows, "", account:101	incomplete, share 0.8034804567731898, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	7def905b9bb9d5b7
-S02, parts of seconds, tags, "out", account:101	incomplete, share 0.9417813898887806, lost 0, 0 and 17041 seconds, 1 silent, 3 notes	ff92d65fc8dec75c
+S02, seven days, flows, "", account:101	incomplete, share 0.8026528982321862, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	b388ee3ef75a9898
+S02, parts of seconds, tags, "out", account:101	incomplete, share 0.9413369700849452, lost 0, 0 and 17041 seconds, 1 silent, 3 notes	c73e0ab63bd9392a
 S02, one moment more than three hours, points of services, "in", account:101	incomplete, share 0.6407431410671866, lost 0, 10441 and 0 seconds, 0 silent, 2 notes	da0d57d3a022e50e
 S02, last hour, services by hour, "", account:100	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	54a84849e3a72453
-S02, thirteen days, services and sites, "out", account:100	incomplete, share 0.8750274893211978, lost 1.8276278852152215e-06, 0 and 1011600 seconds, 182 silent, 6 notes	589de211e2f7e3fe
-S02, two days, conversations, "in", account:100	incomplete, share 0.4529146724139098, lost 0, 140040 and 0 seconds, 0 silent, 6 notes	5ccacdc1d6a57b5d
+S02, thirteen days, services and sites, "out", account:100	incomplete, share 0.8736780174599491, lost 1.8276278852152215e-06, 0 and 1011600 seconds, 182 silent, 6 notes	0019b5edd293c6db
+S02, two days, conversations, "in", account:100	incomplete, share 0.452861253610491, lost 0, 140040 and 0 seconds, 0 silent, 6 notes	7066a9b042695a13
 S02, four hours, data centers, "", account:101	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	9ce2700428838e7c
 S02, last hour, largest conversations	incomplete, share 0.8333333333333333, lost 0, 3460 and 3460 seconds, 0 silent, 1 notes	7c2096bc39a39462
-S02, four hours, longest conversations	incomplete, share 0.8118055555555556, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	b96d8a98dc13c358
-S02, parts of seconds, newest conversations	incomplete, share 0.7967244449521043, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	01f7c84282f65863
-S02, just before a second, servers by [server service app]	incomplete, share 0.7961762563942677, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	89e861f09508d38d
+S02, four hours, longest conversations	incomplete, share 0.8116203703703704, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	f165d1dc79c60408
+S02, parts of seconds, newest conversations	incomplete, share 0.7965763050174924, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	f37525cc122b7362
+S02, just before a second, servers by [server service app]	incomplete, share 0.7960281082461196, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	51ed8b068c2c7a36
 S02, one moment more than three hours, servers by [service app]	incomplete, share 0.8009289263339815, lost 0, 10441 and 10441 seconds, 0 silent, 2 notes	d8cbf0116bfa0e3c
-S02, two days, servers by [client_site]	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	07abe66f4ef10a21
-S02, seven days, servers by []	incomplete, share 0.8034804567731898, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	8395f742a9955176
+S02, two days, servers by [client_site]	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	59d409c3a8f1d819
+S02, seven days, servers by []	incomplete, share 0.8026528982321862, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	aa8452f3ea5191b1
 S05, four hours, hosts, "", account:101	incomplete, share 0.8127893518518519, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	ae9e287113ffb20c
 S05, just before a second, hosts, by out, "out", account:101	incomplete, share 0.9733791552373893, lost 0, 0 and 17701 seconds, 0 silent, 3 notes	f640c322b8859bf9
-S05, seven days, hosts before, "in", account:101	incomplete, share 0.6874236084544861, lost 0, 597300 and 0 seconds, 1 silent, 6 notes	2c7975ac348cfe41
+S05, seven days, hosts before, "in", account:101	incomplete, share 0.6873925913326716, lost 0, 597300 and 0 seconds, 1 silent, 6 notes	6bf57def57a3f5f3
 S05, parts of seconds, hosts, by name, "", account:100	incomplete, share 0.7974682916952077, lost 0, 17701 and 17701 seconds, 0 silent, 3 notes	0ec84addff0328e0
 S05, one moment more than three hours, hosts of sites, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10501 seconds, 0 silent, 1 notes	d263c5cf27a92259
 S05, last hour, hosts of far sites, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	f294a99ac3be9ce3
-S05, thirteen days, hosts by app, "", account:101	incomplete, share 0.7455750469729546, lost 0, 1083300 and 909960 seconds, 2 silent, 6 notes	d35c5235b1b1e2d5
-S05, two days, all hosts, "out", account:101	incomplete, share 0.3621794870362068, lost 0, 0 and 140100 seconds, 0 silent, 3 notes	40d88b9077af77a0
+S05, thirteen days, hosts by app, "", account:101	incomplete, share 0.7455589981065119, lost 0, 1083300 and 909960 seconds, 2 silent, 6 notes	138ea067e95db76a
+S05, two days, all hosts, "out", account:101	incomplete, share 0.362126068232788, lost 0, 0 and 140100 seconds, 0 silent, 3 notes	f13d7a92f7a6cba3
 S05, four hours, points of hosts, "in", account:101	incomplete, share 0.6255787037037005, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	27e2470400d07f72
 S05, just before a second, trend of hosts, "", account:100	incomplete, share 0.7958238739795382, lost 0, 17701 and 17701 seconds, 0 silent, 5 notes	4a29af479dfeb4d4
-S05, seven days, services, "out", account:100	incomplete, share 0.8399801586968972, lost 0, 0 and 597300 seconds, 0 silent, 3 notes	428a28efb8883040
+S05, seven days, services, "out", account:100	incomplete, share 0.8399553571095957, lost 0, 0 and 597300 seconds, 0 silent, 3 notes	2491b242a2f730f4
 S05, parts of seconds, services before, "in", account:100	incomplete, share 0.6182686204994651, lost 0, 17701 and 0 seconds, 0 silent, 3 notes	e7296e18e385e886
 S05, one moment more than three hours, packets, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10501 and 10501 seconds, 0 silent, 2 notes	1216d02212c1a11d
 S05, last hour, flows, "out", account:101	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	179adf2c8a3f172d
-S05, thirteen days, tags, "in", account:101	incomplete, share 0.7580963831163783, lost 0, 1083300 and 0 seconds, 1 silent, 6 notes	3846ee020337630c
-S05, two days, points of services, "", account:100	incomplete, share 0.5111826232268626, lost 0, 140100 and 140100 seconds, 0 silent, 6 notes	3cb510c9c37c0fa5
+S05, thirteen days, tags, "in", account:101	incomplete, share 0.7580791855042831, lost 0, 1083300 and 0 seconds, 1 silent, 6 notes	a5516d3b7b4300b0
+S05, two days, points of services, "", account:100	incomplete, share 0.5111292044234438, lost 0, 140100 and 140100 seconds, 0 silent, 6 notes	65ccbddd4679c76b
 S05, four hours, services by hour, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	0315cb5c1a05ee20
 S05, just before a second, services and sites, "in", account:100	incomplete, share 0.6182685927216873, lost 0, 17701 and 0 seconds, 0 silent, 5 notes	b33116d78a55f501
-S05, seven days, conversations, "", account:101	incomplete, share 0.7636977398860163, lost 0, 597300 and 597300 seconds, 1 silent, 6 notes	74c27ff924fa4153
+S05, seven days, conversations, "", account:101	incomplete, share 0.7636687946090394, lost 0, 597300 and 597300 seconds, 1 silent, 6 notes	b35de1f71138f1af
 S05, parts of seconds, data centers, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	7f26a4adccaff73e
 S05, four hours, largest conversations	incomplete, share 0.8127893518518519, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	886d6136a5c0587d
 S05, parts of seconds, longest conversations	incomplete, share 0.7974682916952077, lost 0, 17701 and 17701 seconds, 0 silent, 3 notes	df69a9bebb81bc65
-S05, thirteen days, newest conversations	incomplete, share 0.7455750469729546, lost 0, 1083300 and 909960 seconds, 2 silent, 6 notes	d60a29f8b65552ba
+S05, thirteen days, newest conversations	incomplete, share 0.7455589981065119, lost 0, 1083300 and 909960 seconds, 2 silent, 6 notes	c6480b24f66c6e09
 S05, one moment more than three hours, servers by [server service app]	incomplete, share 0.8009289263339815, lost 0, 10501 and 10501 seconds, 0 silent, 2 notes	618fc0d7f8f99dd8
-S05, two days, servers by [service app]	incomplete, share 0.5111826232268587, lost 0, 140100 and 140100 seconds, 0 silent, 6 notes	928ca64d5b2fb6f9
-S05, seven days, servers by [client_site]	incomplete, share 0.7636977398860163, lost 0, 597300 and 597300 seconds, 1 silent, 6 notes	4d642c7cd1b1fff4
+S05, two days, servers by [service app]	incomplete, share 0.5111292044234399, lost 0, 140100 and 140100 seconds, 0 silent, 6 notes	99039b0ef3c2b851
+S05, seven days, servers by [client_site]	incomplete, share 0.7636687946090394, lost 0, 597300 and 597300 seconds, 1 silent, 6 notes	d5a1cbba9cae78d1
 S05, last hour, servers by []	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	08ae784770d88ea8
 S99, parts of seconds, hosts, "out", account:101	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 2 notes	c0323f6747cf000f
 S99, one moment more than three hours, hosts, by out, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 3 notes	4c1f4aa6f2d76dcc
 S99, last hour, hosts before, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 2 notes	b13df5b899c48383
 S99, thirteen days, hosts, by name, "out", account:100	incomplete, share 0.039603960396039604, lost 0, 0 and 43200 seconds, 0 silent, 6 notes	a90caeb9a99fdfe5
-S99, two days, hosts of sites, "in", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 7 notes	ec411372b112334c
+S99, two days, hosts of sites, "in", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 7 notes	df7a3491d5e9cc02
 S99, four hours, hosts of far sites, "", account:101	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 3 notes	03bcd36dcf60b7b0
 S99, just before a second, hosts by app, "out", account:101	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 2 notes	c688653d1585394b
-S99, seven days, all hosts, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 1 silent, 7 notes	49ba9fbb7d855857
+S99, seven days, all hosts, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 1 silent, 7 notes	77f3d252b499c586
 S99, parts of seconds, points of hosts, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 4 notes	50bd5fba2908a031
 S99, one moment more than three hours, trend of hosts, "out", account:100	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 2 notes	1c651274c59cbae4
 S99, last hour, services, "in", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 2 notes	69c0ed6aa9111123
-S99, thirteen days, services before, "", account:101	incomplete, share 0.019733189749639026, lost 0, 0 and 43200 seconds, 1 silent, 7 notes	c95aea54658be1d3
+S99, thirteen days, services before, "", account:101	incomplete, share 0.019715992137543832, lost 0, 0 and 43200 seconds, 1 silent, 7 notes	0999492387c09d60
 S99, two days, packets, "out", account:101	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 2 notes	6edbbb3bd3d5d3bf
 S99, four hours, flows, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 3 notes	16b471cc35435edd
 S99, just before a second, tags, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 6 notes	8b7be3c950709a1f
@@ -125,564 +125,564 @@ S99, seven days, points of services, "out", account:100	incomplete, share 0.0714
 S99, parts of seconds, services by hour, "in", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 4 notes	cbf593ebb9feb9a1
 S99, one moment more than three hours, services and sites, "", account:101	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 3 notes	3d8620a03b5b54d1
 S99, last hour, conversations, "out", account:101	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c97023ee3f127af4
-S99, thirteen days, data centers, "in", account:101	incomplete, share 0.9698221641011757, lost 0, 1070640 and 0 seconds, 1 silent, 2 notes	bb0544a96dbaa97c
+S99, thirteen days, data centers, "in", account:101	incomplete, share 0.9698015202521229, lost 0, 1070640 and 0 seconds, 1 silent, 2 notes	e684ee0855a02834
 S99, parts of seconds, largest conversations	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 4 notes	2b55835d324c29b3
-S99, thirteen days, longest conversations	incomplete, share 0.019733189749639026, lost 0, 0 and 43200 seconds, 1 silent, 7 notes	673baeea1a1d2710
+S99, thirteen days, longest conversations	incomplete, share 0.019715992137543832, lost 0, 0 and 43200 seconds, 1 silent, 7 notes	0a06409b0d8e5c4f
 S99, just before a second, newest conversations	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 6 notes	54bfba63e0c53cfe
-S99, two days, servers by [server service app]	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 7 notes	480abe093f3e3ee0
-S99, seven days, servers by [service app]	incomplete, share 0.03559021722702753, lost 0, 0 and 43200 seconds, 1 silent, 7 notes	c00d0f15fc330949
+S99, two days, servers by [server service app]	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 7 notes	c04ceac6e8802a4b
+S99, seven days, servers by [service app]	incomplete, share 0.03555920010521298, lost 0, 0 and 43200 seconds, 1 silent, 7 notes	3834c628e2e655a7
 S99, last hour, servers by [client_site]	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 2 notes	3bbc1293d6727395
 S99, four hours, servers by []	none, share 0, lost 0, 0 and 0 seconds, 0 silent, 3 notes	feb91c62182994d0
-DC1, thirteen days, hosts, "in", account:101	incomplete, share 0.803399268541998, lost 6.927456301086093e-07, 1083300 and 0 seconds, 184 silent, 7 notes	137973ed49bf0095
-DC1, two days, hosts, by out, "", account:100	incomplete, share 0.7227404887951974, lost 5.0144415917843385e-06, 139980 and 140400 seconds, 1 silent, 7 notes	284a96ef98d7335e
-DC1, four hours, hosts before, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	0fd056e6ddab30db
-DC1, just before a second, hosts, by name, "in", account:100	incomplete, share 0.773699253478935, lost 0, 17581 and 0 seconds, 1 silent, 5 notes	d03bca8369408890
-DC1, seven days, hosts of sites, "", account:101	incomplete, share 0.8118989963990534, lost 1.1912952059302675e-06, 597300 and 597720 seconds, 182 silent, 7 notes	dc064dc7f908721d
+DC1, thirteen days, hosts, "in", account:101	incomplete, share 0.8031169932319474, lost 6.927456301086093e-07, 1083300 and 0 seconds, 184 silent, 7 notes	32e62801b9d28101
+DC1, two days, hosts, by out, "", account:100	incomplete, share 0.7226749457318515, lost 5.0144415917843385e-06, 139980 and 140400 seconds, 1 silent, 7 notes	1203022868565290
+DC1, four hours, hosts before, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	08d34751dfa92fb9
+DC1, just before a second, hosts, by name, "in", account:100	incomplete, share 0.7736103645900462, lost 0, 17581 and 0 seconds, 1 silent, 5 notes	4f72aafe5347b2b3
+DC1, seven days, hosts of sites, "", account:101	incomplete, share 0.8113925382175006, lost 1.1912952059302675e-06, 597300 and 597720 seconds, 182 silent, 7 notes	3e78a727228c7ae6
 DC1, parts of seconds, hosts of far sites, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	c21c4cc9a861842c
 DC1, one moment more than three hours, hosts by app, "in", account:101	incomplete, share 0.7688917692806223, lost 0, 10381 and 0 seconds, 0 silent, 2 notes	820dd3b5d0d20c77
 DC1, last hour, all hosts, "", account:100	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	b13b9cd55a9b411d
-DC1, thirteen days, points of hosts, "out", account:100	incomplete, share 0.9929455109817622, lost 0, 0 and 1083720 seconds, 1 silent, 2 notes	28f7515aa4196ae2
-DC1, two days, trend of hosts, "in", account:100	incomplete, share 0.6681862770256578, lost 5.0144415917843385e-06, 139980 and 0 seconds, 1 silent, 7 notes	e623c272b029e487
-DC1, four hours, services, "", account:101	incomplete, share 0.8259722222222222, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	c3e8f797ac8fd2f3
+DC1, thirteen days, points of hosts, "out", account:100	incomplete, share 0.992928313369667, lost 0, 0 and 1083720 seconds, 1 silent, 2 notes	2feac6b6c09694a1
+DC1, two days, trend of hosts, "in", account:100	incomplete, share 0.668120733962312, lost 5.0144415917843385e-06, 139980 and 0 seconds, 1 silent, 7 notes	d87a0349b6d6f55a
+DC1, four hours, services, "", account:101	incomplete, share 0.825861111111111, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	01451880cb59a672
 DC1, just before a second, services before, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	038a0339457f58a8
-DC1, seven days, packets, "in", account:101	incomplete, share 0.7769151226326346, lost 1.1912952059302675e-06, 597300 and 0 seconds, 182 silent, 7 notes	7c8ea955bb798590
-DC1, parts of seconds, flows, "", account:100	incomplete, share 0.8080199877666178, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	abd890b3cf5b15ac
+DC1, seven days, packets, "in", account:101	incomplete, share 0.7764086644510818, lost 1.1912952059302675e-06, 597300 and 0 seconds, 182 silent, 7 notes	452beacf9f270c61
+DC1, parts of seconds, flows, "", account:100	incomplete, share 0.8079311038058506, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	f65405d78ca0d86f
 DC1, one moment more than three hours, tags, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	53944b6424543596
 DC1, last hour, points of services, "in", account:100	incomplete, share 0.8, lost 0, 3600 and 0 seconds, 0 silent, 2 notes	37c44505f8a0f712
-DC1, thirteen days, services by hour, "", account:101	incomplete, share 0.8374909671075794, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	bcb8a93f9faee172
-DC1, two days, services and sites, "out", account:101	incomplete, share 0.9967948717948718, lost 0, 0 and 140400 seconds, 0 silent, 2 notes	a59271f5dd033743
-DC1, four hours, conversations, "in", account:101	incomplete, share 0.79125, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	890bf4ac2de67170
+DC1, thirteen days, services by hour, "", account:101	incomplete, share 0.8372086917975289, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	dd184ae3e3663b23
+DC1, two days, services and sites, "out", account:101	incomplete, share 0.996741452991453, lost 0, 0 and 140400 seconds, 0 silent, 2 notes	915ac66b91dae065
+DC1, four hours, conversations, "in", account:101	incomplete, share 0.7911388888888888, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	921a88abbad1eff6
 DC1, just before a second, data centers, "", account:100	incomplete, share 0.9766679351131727, lost 0, 18001 and 18001 seconds, 0 silent, 2 notes	0200403fcafb62e6
-DC1, thirteen days, largest conversations	incomplete, share 0.8374909671075794, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	87a2f9ceb07499d6
-DC1, just before a second, longest conversations	incomplete, share 0.8074718115290859, lost 0, 17581 and 18001 seconds, 1 silent, 5 notes	3bc72fdbee7e74cd
+DC1, thirteen days, largest conversations	incomplete, share 0.8372086917975289, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	3e72369b1c5c37cb
+DC1, just before a second, longest conversations	incomplete, share 0.8073829226401971, lost 0, 17581 and 18001 seconds, 1 silent, 5 notes	07adfd5711bfd628
 DC1, one moment more than three hours, newest conversations	incomplete, share 0.8009289263339815, lost 0, 10381 and 10801 seconds, 0 silent, 2 notes	1bb106170907d5e6
-DC1, seven days, servers by [server service app]	incomplete, share 0.8118989963990534, lost 1.1912952059302675e-06, 597300 and 597720 seconds, 182 silent, 7 notes	a85089b73c58cc94
+DC1, seven days, servers by [server service app]	incomplete, share 0.8113925382175006, lost 1.1912952059302675e-06, 597300 and 597720 seconds, 182 silent, 7 notes	65a8eb78b068c7ce
 DC1, last hour, servers by [service app]	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	6133beb82879339a
-DC1, four hours, servers by [client_site]	incomplete, share 0.8259722222222222, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	9c5a0c29d768868b
-DC1, parts of seconds, servers by []	incomplete, share 0.8080199877666178, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	501ca347467502d1
-S01 or S02, just before a second, hosts, "", account:100	incomplete, share 0.7229570830703757, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	ee9c572a905419ae
-S01 or S02, seven days, hosts, by out, "out", account:100	incomplete, share 0.9719467315527182, lost 2.9673731388635674e-06, 0 and 602100 seconds, 181 silent, 7 notes	526c1fbe8a484966
-S01 or S02, parts of seconds, hosts before, "in", account:100	incomplete, share 0.48833398144547524, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	a1606278c4c9a9b4
+DC1, four hours, servers by [client_site]	incomplete, share 0.825861111111111, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	9660ae5d2e7babef
+DC1, parts of seconds, servers by []	incomplete, share 0.8079311038058506, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	2cd5a37e14564bb3
+S01 or S02, just before a second, hosts, "", account:100	incomplete, share 0.7228459719592646, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	c4e18d4b1dc6d930
+S01 or S02, seven days, hosts, by out, "out", account:100	incomplete, share 0.9707240040143016, lost 2.9673731388635674e-06, 0 and 602100 seconds, 181 silent, 7 notes	acf451241efaaa23
+S01 or S02, parts of seconds, hosts before, "in", account:100	incomplete, share 0.48833398144547524, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	e0726d12e60fbf93
 S01 or S02, one moment more than three hours, hosts, by name, "", account:101	incomplete, share 0.7208360337005832, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	c363ac3ede7ab8ff
 S01 or S02, last hour, hosts of sites, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	7a1c7432869b13de
-S01 or S02, thirteen days, hosts of far sites, "in", account:101	incomplete, share 0.5078269681680073, lost 0, 1088100 and 0 seconds, 1 silent, 6 notes	51e63cb83a6c3006
-S01 or S02, two days, hosts by app, "", account:100	incomplete, share 0.5862121910008037, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	729efbf14993ad3e
-S01 or S02, four hours, all hosts, "out", account:100	incomplete, share 0.9781249999999999, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	72257c0ca9735d3f
+S01 or S02, thirteen days, hosts of far sites, "in", account:101	incomplete, share 0.5078097705559121, lost 0, 1088100 and 0 seconds, 1 silent, 6 notes	919e56b0caf128af
+S01 or S02, two days, hosts by app, "", account:100	incomplete, share 0.5861436168724761, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	f1cab7051bbff939
+S01 or S02, four hours, all hosts, "out", account:100	incomplete, share 0.9778472222222222, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	2adbcceedf322cb2
 S01 or S02, just before a second, points of hosts, "in", account:100	incomplete, share 0.48668956372980554, lost 0, 18001 and 0 seconds, 0 silent, 5 notes	8d4dbe1d6d61eedc
-S01 or S02, seven days, trend of hosts, "", account:101	incomplete, share 0.7201424193085336, lost 1.4935226668699185e-06, 602100 and 602100 seconds, 182 silent, 7 notes	ebe4149f5c413c98
-S01 or S02, parts of seconds, services, "out", account:101	incomplete, share 0.9592246763898655, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	0e3cac2931ca74e3
+S01 or S02, seven days, trend of hosts, "", account:101	incomplete, share 0.719515546978418, lost 1.4935226668699185e-06, 602100 and 602100 seconds, 182 silent, 7 notes	92c6b3328de26a33
+S01 or S02, parts of seconds, services, "out", account:101	incomplete, share 0.9590024664879478, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	3a0cf1240d6d2efd
 S01 or S02, one moment more than three hours, services before, "in", account:101	incomplete, share 0.48055735580038883, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	8094d82a93b8501d
 S01 or S02, last hour, packets, "", account:100	incomplete, share 0.75, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	925185fd347b2bf5
-S01 or S02, thirteen days, flows, "out", account:100	incomplete, share 0.9331943374065677, lost 1.7191488425314673e-06, 0 and 1088100 seconds, 182 silent, 7 notes	153465683df88532
-S01 or S02, two days, tags, "in", account:100	incomplete, share 0.18098290591126578, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	95524422ec606c45
-S01 or S02, four hours, points of services, "", account:101	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	f30f7b39a8b93c4a
-S01 or S02, just before a second, services by hour, "out", account:101	incomplete, share 0.9592246024109456, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	d0f22de97054c7ad
-S01 or S02, seven days, services and sites, "in", account:101	incomplete, share 0.4683381070643497, lost 0, 602100 and 0 seconds, 1 silent, 6 notes	71d52ec289fbb416
-S01 or S02, parts of seconds, conversations, "", account:100	incomplete, share 0.7237793289176705, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	75abfbc8e53e33ca
+S01 or S02, thirteen days, flows, "out", account:100	incomplete, share 0.9325127224311053, lost 1.7191488425314673e-06, 0 and 1088100 seconds, 182 silent, 7 notes	a376fd7b68028ec5
+S01 or S02, two days, tags, "in", account:100	incomplete, share 0.18092948710784698, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	dd0027d87b8799ac
+S01 or S02, four hours, points of services, "", account:101	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	680411047c1fc46c
+S01 or S02, just before a second, services by hour, "out", account:101	incomplete, share 0.9590023801887234, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	bf96f96d220f14aa
+S01 or S02, seven days, services and sites, "in", account:101	incomplete, share 0.46830708994253517, lost 0, 602100 and 0 seconds, 1 silent, 6 notes	e29dc739273855d0
+S01 or S02, parts of seconds, conversations, "", account:100	incomplete, share 0.7236682239667117, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	d7d167b8da7c8520
 S01 or S02, one moment more than three hours, data centers, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	46f5fe6f89c6098a
-S01 or S02, just before a second, largest conversations	incomplete, share 0.7229570830703757, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	54cd338fc64a1b0b
+S01 or S02, just before a second, largest conversations	incomplete, share 0.7228459719592646, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	264e9d864bc77d72
 S01 or S02, one moment more than three hours, longest conversations	incomplete, share 0.7208360337005832, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	ac8bae4f8ebf2eea
-S01 or S02, two days, newest conversations	incomplete, share 0.5862121910008037, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	af4a07cb4b5c3dc4
+S01 or S02, two days, newest conversations	incomplete, share 0.5861436168724761, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	d63d9e954e95ca3d
 S01 or S02, last hour, servers by [server service app]	incomplete, share 0.75, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	510a75e1df9341f3
-S01 or S02, four hours, servers by [service app]	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	6e3a0c9ad40f5cdd
-S01 or S02, parts of seconds, servers by [client_site]	incomplete, share 0.7237793289176705, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	92160fd2ff5d8451
-S01 or S02, thirteen days, servers by []	incomplete, share 0.7205106527872874, lost 8.398260518688328e-07, 1088100 and 1088100 seconds, 183 silent, 7 notes	9f0ccc3388e2be61
+S01 or S02, four hours, servers by [service app]	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	eb07e0c8731d2eac
+S01 or S02, parts of seconds, servers by [client_site]	incomplete, share 0.7236682239667117, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	3a5fc191e2dae52a
+S01 or S02, thirteen days, servers by []	incomplete, share 0.7201612464935087, lost 8.398260518688328e-07, 1088100 and 1088100 seconds, 183 silent, 7 notes	c8779d159f9c1930
 S01 to S02, one moment more than three hours, hosts, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	28d6bf81faaabdba
 S01 to S02, last hour, hosts, by out, "in", account:100	complete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 0 notes	a2610b1841f347db
-S01 to S02, thirteen days, hosts before, "", account:101	incomplete, share 0.9331943374065677, lost 1.7191488425314673e-06, 1011600 and 1087680 seconds, 182 silent, 7 notes	232193b65dcbc24a
-S01 to S02, two days, hosts, by name, "out", account:101	incomplete, share 0.9905753642065912, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 4 notes	7532ce5cf304c913
-S01 to S02, four hours, hosts of sites, "in", account:101	incomplete, share 0.95625, lost 0, 13800 and 0 seconds, 1 silent, 2 notes	a07c8c5e86c9514e
-S01 to S02, just before a second, hosts of far sites, "", account:100	incomplete, share 0.9592246024109456, lost 0, 17041 and 18001 seconds, 1 silent, 3 notes	3af8b6af65881a87
-S01 to S02, seven days, hosts by app, "out", account:100	incomplete, share 0.9844192809765301, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 4 notes	7f27c479a2662fac
-S01 to S02, parts of seconds, all hosts, "in", account:100	incomplete, share 0.9417813898887806, lost 0, 17041 and 0 seconds, 1 silent, 3 notes	abaf28834098dde6
+S01 to S02, thirteen days, hosts before, "", account:101	incomplete, share 0.9325127224311053, lost 1.7191488425314673e-06, 1011600 and 1087680 seconds, 182 silent, 7 notes	83baed852dea704e
+S01 to S02, two days, hosts, by name, "out", account:101	incomplete, share 0.9905218932363722, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 4 notes	ecd4ecc37a599ffd
+S01 to S02, four hours, hosts of sites, "in", account:101	incomplete, share 0.9556944444444445, lost 0, 13800 and 0 seconds, 1 silent, 2 notes	78af2d3e326a0aac
+S01 to S02, just before a second, hosts of far sites, "", account:100	incomplete, share 0.9590023801887234, lost 0, 17041 and 18001 seconds, 1 silent, 3 notes	f759ea676162ea4c
+S01 to S02, seven days, hosts by app, "out", account:100	incomplete, share 0.9843944672790784, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 4 notes	f423217f62cc3fec
+S01 to S02, parts of seconds, all hosts, "in", account:100	incomplete, share 0.9413369700849452, lost 0, 17041 and 0 seconds, 1 silent, 3 notes	a06a48b43a178c50
 S01 to S02, one moment more than three hours, points of hosts, "", account:101	incomplete, share 0.9611147116007777, lost 0, 10441 and 10801 seconds, 0 silent, 1 notes	adf96fc0e6771345
 S01 to S02, last hour, trend of hosts, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	807e1b866651ba5d
-S01 to S02, thirteen days, services, "in", account:101	incomplete, share 0.8750274893211978, lost 1.8276278852152215e-06, 1011600 and 0 seconds, 182 silent, 6 notes	c33ba4498eb2f03d
-S01 to S02, two days, services before, "", account:100	incomplete, share 0.9914414760903415, lost 1.250400128040973e-05, 139440 and 140400 seconds, 1 silent, 5 notes	01582234ef1b21d1
+S01 to S02, thirteen days, services, "in", account:101	incomplete, share 0.8736780174599491, lost 1.8276278852152215e-06, 1011600 and 0 seconds, 182 silent, 6 notes	f41b40b9d19cac9a
+S01 to S02, two days, services before, "", account:100	incomplete, share 0.9913577466371053, lost 1.250400128040973e-05, 139440 and 140400 seconds, 1 silent, 5 notes	ab098864b01c35fb
 S01 to S02, four hours, packets, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	8f70c89c9886862f
-S01 to S02, just before a second, flows, "in", account:100	incomplete, share 0.9417812697087186, lost 0, 17041 and 0 seconds, 1 silent, 3 notes	34dca71b39da62c5
-S01 to S02, seven days, tags, "", account:101	incomplete, share 0.9719467315527182, lost 2.9673731388635674e-06, 591180 and 601680 seconds, 181 silent, 7 notes	49a825924dfa29f2
+S01 to S02, just before a second, flows, "in", account:100	incomplete, share 0.9413368252642741, lost 0, 17041 and 0 seconds, 1 silent, 3 notes	5a2d1b45eb501269
+S01 to S02, seven days, tags, "", account:101	incomplete, share 0.9707240040143016, lost 2.9673731388635674e-06, 591180 and 601680 seconds, 181 silent, 7 notes	8be766024f543837
 S01 to S02, parts of seconds, points of services, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	3407ef37549a0af9
 S01 to S02, one moment more than three hours, services by hour, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10441 and 0 seconds, 0 silent, 1 notes	4784a2956ffa25a9
 S01 to S02, last hour, services and sites, "", account:100	incomplete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	b60841c0519129a0
-S01 to S02, thirteen days, conversations, "out", account:100	incomplete, share 0.9913611854919375, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	b32f9349bb0213a3
-S01 to S02, two days, data centers, "in", account:100	incomplete, share 0.9967948717948718, lost 0, 140400 and 0 seconds, 0 silent, 2 notes	38183d568a7a2e77
+S01 to S02, thirteen days, conversations, "out", account:100	incomplete, share 0.9913474274022613, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	9399784391800c37
+S01 to S02, two days, data centers, "in", account:100	incomplete, share 0.996741452991453, lost 0, 140400 and 0 seconds, 0 silent, 2 notes	96129a34fd3d3f1d
 S01 to S02, one moment more than three hours, largest conversations	incomplete, share 0.9611147116007777, lost 0, 10441 and 10801 seconds, 0 silent, 1 notes	d9e14fa03111ffeb
-S01 to S02, two days, longest conversations	incomplete, share 0.9914414760903415, lost 1.250400128040973e-05, 139440 and 140400 seconds, 1 silent, 5 notes	6800078eefc95d09
-S01 to S02, seven days, newest conversations	incomplete, share 0.9719405520753145, lost 2.967974369364806e-06, 591040 and 601540 seconds, 181 silent, 7 notes	bc0ad27d01c80513
-S01 to S02, four hours, servers by [server service app]	incomplete, share 0.9781249999999999, lost 0, 13800 and 14400 seconds, 1 silent, 2 notes	a4517eec07b625a1
-S01 to S02, parts of seconds, servers by [service app]	incomplete, share 0.9592246763898655, lost 0, 17041 and 18001 seconds, 1 silent, 3 notes	3ec28de7fe0ba79f
-S01 to S02, thirteen days, servers by [client_site]	incomplete, share 0.9331943374065677, lost 1.7191488425314673e-06, 1011600 and 1087680 seconds, 182 silent, 7 notes	559ddb3bb3508cba
-S01 to S02, just before a second, servers by []	incomplete, share 0.9592246024109456, lost 0, 17041 and 18001 seconds, 1 silent, 3 notes	8af805429d750168
-sent to S05, two days, hosts, "in", account:100	incomplete, share 0.6601857594175105, lost 0, 140100 and 0 seconds, 0 silent, 6 notes	544dce7c53353761
-sent to S05, four hours, hosts, by out, "", account:101	incomplete, share 0.7635686728395062, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	e9a649cb12726ecb
-sent to S05, just before a second, hosts before, "out", account:101	incomplete, share 0.773699253478935, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	2866402f8d8a7923
-sent to S05, seven days, hosts, by name, "in", account:101	incomplete, share 0.6874236084544861, lost 0, 597300 and 0 seconds, 1 silent, 6 notes	5478d0cb3ecd8d4e
-sent to S05, parts of seconds, hosts of sites, "", account:100	incomplete, share 0.7482867640347035, lost 0, 17701 and 18001 seconds, 1 silent, 4 notes	d825a94b003a86b5
+S01 to S02, two days, longest conversations	incomplete, share 0.9913577466371053, lost 1.250400128040973e-05, 139440 and 140400 seconds, 1 silent, 5 notes	ca8eeef4116bc05e
+S01 to S02, seven days, newest conversations	incomplete, share 0.9707175414325824, lost 2.967974369364806e-06, 591040 and 601540 seconds, 181 silent, 7 notes	5c8f301a931ddd9c
+S01 to S02, four hours, servers by [server service app]	incomplete, share 0.9778472222222222, lost 0, 13800 and 14400 seconds, 1 silent, 2 notes	4b0275ef1af85ca0
+S01 to S02, parts of seconds, servers by [service app]	incomplete, share 0.9590024664879478, lost 0, 17041 and 18001 seconds, 1 silent, 3 notes	0e4519f1ff8abc4c
+S01 to S02, thirteen days, servers by [client_site]	incomplete, share 0.9325127224311053, lost 1.7191488425314673e-06, 1011600 and 1087680 seconds, 182 silent, 7 notes	2b49e56d6fc66469
+S01 to S02, just before a second, servers by []	incomplete, share 0.9590023801887234, lost 0, 17041 and 18001 seconds, 1 silent, 3 notes	31a29dc3804bb80c
+sent to S05, two days, hosts, "in", account:100	incomplete, share 0.6601323406140917, lost 0, 140100 and 0 seconds, 0 silent, 6 notes	f260af39c6b8d15b
+sent to S05, four hours, hosts, by out, "", account:101	incomplete, share 0.7634575617283951, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	7747124d8194e5d3
+sent to S05, just before a second, hosts before, "out", account:101	incomplete, share 0.7736103645900462, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	234e436d9ed787ae
+sent to S05, seven days, hosts, by name, "in", account:101	incomplete, share 0.6873925913326716, lost 0, 597300 and 0 seconds, 1 silent, 6 notes	22c726949a283328
+sent to S05, parts of seconds, hosts of sites, "", account:100	incomplete, share 0.7481978800739364, lost 0, 17701 and 18001 seconds, 1 silent, 4 notes	58440419fc3ab21c
 sent to S05, one moment more than three hours, hosts of far sites, "out", account:100	incomplete, share 0.7688917692806223, lost 0, 0 and 10801 seconds, 0 silent, 2 notes	f0aa9b68834e7128
 sent to S05, last hour, hosts by app, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	fd02a7fc7976f15f
-sent to S05, thirteen days, all hosts, "", account:101	incomplete, share 0.7949732973949377, lost 6.927456301086093e-07, 1083300 and 1088100 seconds, 184 silent, 7 notes	42686c8cfc2491c5
-sent to S05, two days, points of hosts, "out", account:101	incomplete, share 0.6683287271596172, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	8511451e2aeaffb7
+sent to S05, thirteen days, all hosts, "", account:101	incomplete, share 0.7946910220848872, lost 6.927456301086093e-07, 1083300 and 1088100 seconds, 184 silent, 7 notes	0ab2d78482410840
+sent to S05, two days, points of hosts, "out", account:101	incomplete, share 0.6682631840962714, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	f84fe39a4ea1c23b
 sent to S05, four hours, trend of hosts, "in", account:101	incomplete, share 0.6255787037037037, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	a6475850752e22eb
-sent to S05, just before a second, services, "", account:100	incomplete, share 0.7477385877971716, lost 0, 17701 and 18001 seconds, 1 silent, 5 notes	e0faf3bf8fffb784
-sent to S05, seven days, services before, "out", account:100	incomplete, share 0.7769485541794366, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	7c803f0ba8e7e9d3
+sent to S05, just before a second, services, "", account:100	incomplete, share 0.7476496989082828, lost 0, 17701 and 18001 seconds, 1 silent, 5 notes	1aee1e1267500bd1
+sent to S05, seven days, services before, "out", account:100	incomplete, share 0.7764420959978838, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	fc41c601ef185640
 sent to S05, parts of seconds, packets, "in", account:100	incomplete, share 0.6182686204994651, lost 0, 17701 and 0 seconds, 0 silent, 3 notes	86c5c7b16f925cd7
 sent to S05, one moment more than three hours, flows, "", account:101	incomplete, share 0.7475336645783827, lost 0, 10501 and 10801 seconds, 0 silent, 2 notes	a4954fb1ad5675c9
 sent to S05, last hour, tags, "out", account:101	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	402fd89170882786
-sent to S05, thirteen days, points of services, "in", account:101	incomplete, share 0.7580963831163756, lost 0, 1083300 and 0 seconds, 1 silent, 6 notes	9c4fc58e5dd3ca9b
-sent to S05, two days, services by hour, "", account:100	incomplete, share 0.6667576785106034, lost 5.0144415917843385e-06, 140100 and 140400 seconds, 1 silent, 7 notes	2f8f5a68045bc645
-sent to S05, four hours, services and sites, "out", account:100	incomplete, share 0.79125, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	6c9141b92161f8a8
+sent to S05, thirteen days, points of services, "in", account:101	incomplete, share 0.7580791855042804, lost 0, 1083300 and 0 seconds, 1 silent, 6 notes	e4de3d64d893566b
+sent to S05, two days, services by hour, "", account:100	incomplete, share 0.6666921354472576, lost 5.0144415917843385e-06, 140100 and 140400 seconds, 1 silent, 7 notes	4655f215a540979e
+sent to S05, four hours, services and sites, "out", account:100	incomplete, share 0.7911388888888888, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	c015af948e63553c
 sent to S05, just before a second, conversations, "in", account:100	incomplete, share 0.6182685927216873, lost 0, 17701 and 0 seconds, 0 silent, 5 notes	1ca1ef86f03f17c3
-sent to S05, seven days, data centers, "", account:101	incomplete, share 0.9455721173967634, lost 0, 584640 and 584640 seconds, 1 silent, 2 notes	060d782ec2655599
-sent to S05, two days, largest conversations	incomplete, share 0.6667576785106034, lost 5.0144415917843385e-06, 140100 and 140400 seconds, 1 silent, 7 notes	569f5844a8b69167
-sent to S05, seven days, longest conversations	incomplete, share 0.7614579199913079, lost 1.1915374626328887e-06, 597160 and 601960 seconds, 182 silent, 7 notes	5ca6a3917d988015
+sent to S05, seven days, data centers, "", account:101	incomplete, share 0.9455348847404359, lost 0, 584640 and 584640 seconds, 1 silent, 2 notes	6103a74e6463ebb8
+sent to S05, two days, largest conversations	incomplete, share 0.6666921354472576, lost 5.0144415917843385e-06, 140100 and 140400 seconds, 1 silent, 7 notes	b4fb9772092c7a09
+sent to S05, seven days, longest conversations	incomplete, share 0.7609513445469207, lost 1.1915374626328887e-06, 597160 and 601960 seconds, 182 silent, 7 notes	7aaa34c20be54412
 sent to S05, last hour, newest conversations	incomplete, share 0.7777777777777778, lost 0, 3460 and 3460 seconds, 0 silent, 2 notes	1b4db3e00e62e453
-sent to S05, parts of seconds, servers by [server service app]	incomplete, share 0.7482867640347035, lost 0, 17701 and 18001 seconds, 1 silent, 4 notes	5a767c4f29059e65
-sent to S05, thirteen days, servers by [service app]	incomplete, share 0.7949732973949377, lost 6.927456301086093e-07, 1083300 and 1088100 seconds, 184 silent, 7 notes	4580e2e2d6a37c1d
-sent to S05, just before a second, servers by [client_site]	incomplete, share 0.7477385877971716, lost 0, 17701 and 18001 seconds, 1 silent, 5 notes	b9b9952532286ba9
+sent to S05, parts of seconds, servers by [server service app]	incomplete, share 0.7481978800739364, lost 0, 17701 and 18001 seconds, 1 silent, 4 notes	74c6460fd2a775cf
+sent to S05, thirteen days, servers by [service app]	incomplete, share 0.7946910220848872, lost 6.927456301086093e-07, 1083300 and 1088100 seconds, 184 silent, 7 notes	ca1307f762833d23
+sent to S05, just before a second, servers by [client_site]	incomplete, share 0.7476496989082828, lost 0, 17701 and 18001 seconds, 1 silent, 5 notes	ee3b3b858783efb0
 sent to S05, one moment more than three hours, servers by []	incomplete, share 0.7475336645783827, lost 0, 10501 and 10801 seconds, 0 silent, 2 notes	6e9d4e3560eb5a92
-West, seven days, hosts, "", account:101	incomplete, share 0.720142419308534, lost 1.4935226668699185e-06, 602100 and 602100 seconds, 182 silent, 7 notes	6ab9b878b9e6ca20
-West, parts of seconds, hosts, by out, "out", account:101	incomplete, share 0.9592246763898655, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	4f9487633dfdad57
-West, one moment more than three hours, hosts before, "in", account:101	incomplete, share 0.48055735580038883, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	98af050e4246521d
+West, seven days, hosts, "", account:101	incomplete, share 0.7195155469784184, lost 1.4935226668699185e-06, 602100 and 602100 seconds, 182 silent, 7 notes	2a2f4893e0b5a788
+West, parts of seconds, hosts, by out, "out", account:101	incomplete, share 0.9590024664879478, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	d0edf073e4ae00a6
+West, one moment more than three hours, hosts before, "in", account:101	incomplete, share 0.48055735580038883, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	b7118c3150bb743f
 West, last hour, hosts, by name, "", account:100	incomplete, share 0.75, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	f024096e8907231c
-West, thirteen days, hosts of sites, "out", account:100	incomplete, share 0.9331943374065677, lost 1.7191488425314673e-06, 0 and 1088100 seconds, 182 silent, 7 notes	7795fb3dc200d3c6
-West, two days, hosts of far sites, "in", account:100	incomplete, share 0.18098290591126578, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	bf95bfbef94ea580
-West, four hours, hosts by app, "", account:101	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	2a635cd91df194b9
-West, just before a second, all hosts, "out", account:101	incomplete, share 0.9592246024109456, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	4b0ee9b9562ac439
-West, seven days, points of hosts, "in", account:101	incomplete, share 0.4683381070643524, lost 0, 602100 and 0 seconds, 1 silent, 6 notes	25cc3c5c2ceb654f
-West, parts of seconds, trend of hosts, "", account:100	incomplete, share 0.7237793289176705, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	0ba5d236309729c6
+West, thirteen days, hosts of sites, "out", account:100	incomplete, share 0.9325127224311053, lost 1.7191488425314673e-06, 0 and 1088100 seconds, 182 silent, 7 notes	31fdadc00a34470a
+West, two days, hosts of far sites, "in", account:100	incomplete, share 0.18092948710784698, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	4ef43846afa06d84
+West, four hours, hosts by app, "", account:101	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	694099dcbf28f43e
+West, just before a second, all hosts, "out", account:101	incomplete, share 0.9590023801887234, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	6ec9d8220bdf2e1e
+West, seven days, points of hosts, "in", account:101	incomplete, share 0.4683070899425379, lost 0, 602100 and 0 seconds, 1 silent, 6 notes	ac7f0f78f162ba0f
+West, parts of seconds, trend of hosts, "", account:100	incomplete, share 0.7236682239667117, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	5004053bde3bb4d9
 West, one moment more than three hours, services, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	ce5df0fdbcb860a9
 West, last hour, services before, "in", account:100	incomplete, share 0.5, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	413b92d642eb2bdd
-West, thirteen days, packets, "", account:101	incomplete, share 0.7205106527872874, lost 8.398260518688328e-07, 1088100 and 1088100 seconds, 183 silent, 7 notes	6448860161c43768
-West, two days, flows, "out", account:101	incomplete, share 0.9914414760903415, lost 1.250400128040973e-05, 0 and 140400 seconds, 1 silent, 5 notes	135fd56f4a7c6148
+West, thirteen days, packets, "", account:101	incomplete, share 0.7201612464935087, lost 8.398260518688328e-07, 1088100 and 1088100 seconds, 183 silent, 7 notes	f3028cb858cb8c6a
+West, two days, flows, "out", account:101	incomplete, share 0.9913577466371053, lost 1.250400128040973e-05, 0 and 140400 seconds, 1 silent, 5 notes	863114cab2e27e82
 West, four hours, tags, "in", account:101	incomplete, share 0.5, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	cae8a6df27197e3e
-West, just before a second, points of services, "", account:100	incomplete, share 0.7229570830703793, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	7da926a5827476e0
-West, seven days, services by hour, "out", account:100	incomplete, share 0.9719467315527182, lost 2.9673731388635674e-06, 0 and 602100 seconds, 181 silent, 7 notes	e86609723d82da11
+West, just before a second, points of services, "", account:100	incomplete, share 0.7228459719592683, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	577e8c6fec47d7b8
+West, seven days, services by hour, "out", account:100	incomplete, share 0.9707240040143016, lost 2.9673731388635674e-06, 0 and 602100 seconds, 181 silent, 7 notes	a956c2fe25d08443
 West, parts of seconds, services and sites, "in", account:100	incomplete, share 0.48833398144547524, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	6d92c6bb023e1b96
 West, one moment more than three hours, conversations, "", account:101	incomplete, share 0.7208360337005832, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	e8d7f415cde2d3d8
 West, last hour, data centers, "out", account:101	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	a62e34d4f4106d57
-West, seven days, largest conversations	incomplete, share 0.7201118241343368, lost 1.4938272815983434e-06, 601960 and 601960 seconds, 182 silent, 7 notes	3f9ef0d3c8d4ad7e
+West, seven days, largest conversations	incomplete, share 0.7194848066612877, lost 1.4938272815983434e-06, 601960 and 601960 seconds, 182 silent, 7 notes	bf77cb7ea71c293a
 West, last hour, longest conversations	incomplete, share 0.75, lost 0, 3460 and 3460 seconds, 0 silent, 2 notes	90c92ba864bd72ee
-West, four hours, newest conversations	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	203544500f2a44c5
-West, thirteen days, servers by [server service app]	incomplete, share 0.7205106527872874, lost 8.398260518688328e-07, 1088100 and 1088100 seconds, 183 silent, 7 notes	776fffd279956ee6
-West, just before a second, servers by [service app]	incomplete, share 0.7229570830703757, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	77af675aa122ff13
+West, four hours, newest conversations	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	c6006fbf61566ba9
+West, thirteen days, servers by [server service app]	incomplete, share 0.7201612464935087, lost 8.398260518688328e-07, 1088100 and 1088100 seconds, 183 silent, 7 notes	8ce66216547576b1
+West, just before a second, servers by [service app]	incomplete, share 0.7228459719592646, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	4f038069a1d43010
 West, one moment more than three hours, servers by [client_site]	incomplete, share 0.7208360337005832, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	d74aa485474ccc7b
-West, two days, servers by []	incomplete, share 0.5862121910008037, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	b45981d381cbbfc4
+West, two days, servers by []	incomplete, share 0.5861436168724761, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	08c577dc9f29f75d
 contractors, last hour, hosts, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	807e1b866651ba5d
-contractors, thirteen days, hosts, by out, "in", account:101	incomplete, share 0.6554397604653036, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	d98ae5bf6d90efc9
-contractors, two days, hosts before, "", account:100	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	3fc7cb90350db68e
+contractors, thirteen days, hosts, by out, "in", account:101	incomplete, share 0.6554225628532084, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	2688a963ce66a436
+contractors, two days, hosts before, "", account:100	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	f3718f6fdacb7202
 contractors, four hours, hosts, by name, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	7a5d74067f3524a0
 contractors, just before a second, hosts of sites, "in", account:100	incomplete, share 0.6389423546116656, lost 0, 18001 and 0 seconds, 0 silent, 5 notes	d4ef3112cdd8e9e8
-contractors, seven days, hosts of far sites, "", account:101	incomplete, share 0.8117376405337069, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	ade744e2d6f2a8a0
+contractors, seven days, hosts of far sites, "", account:101	incomplete, share 0.8117086912200133, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	e4454f1fbc71db42
 contractors, parts of seconds, hosts by app, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	f137c287a590c0f2
 contractors, one moment more than three hours, all hosts, "in", account:101	incomplete, share 0.6407431410671851, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	daa8abf32c8dc76f
 contractors, last hour, points of hosts, "", account:100	incomplete, share 0.8333333333333336, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	631fb62e3c07fbf0
-contractors, thirteen days, trend of hosts, "out", account:100	incomplete, share 0.9913611854919375, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	fb95bc46f4ab5bed
-contractors, two days, services, "in", account:100	incomplete, share 0.4514957264479664, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	6c84d13cf6f8a164
+contractors, thirteen days, trend of hosts, "out", account:100	incomplete, share 0.9913474274022613, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	5090e09125a61c3b
+contractors, two days, services, "in", account:100	incomplete, share 0.45144230764454757, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	ecc3a547c414c73c
 contractors, four hours, services before, "", account:101	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	1362e1b06ebbe1b6
 contractors, just before a second, packets, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	08cd02b51ec1f85c
-contractors, seven days, flows, "in", account:101	incomplete, share 0.6381048083552378, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	78f1fa04803f9316
+contractors, seven days, flows, "in", account:101	incomplete, share 0.6380737912334232, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	7aac0c9acf178d4a
 contractors, parts of seconds, tags, "", account:100	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	5b1b0111966c5877
 contractors, one moment more than three hours, points of services, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	9ee518bf2162f581
 contractors, last hour, services by hour, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	678a59a3e00c6ee5
-contractors, thirteen days, services and sites, "", account:101	incomplete, share 0.8236641696974136, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	be0cd142d5c0aa2e
-contractors, two days, conversations, "out", account:101	incomplete, share 0.9905753642065912, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 4 notes	4edb848dec136f96
+contractors, thirteen days, services and sites, "", account:101	incomplete, share 0.8236481185927914, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	880587b172f9dad6
+contractors, two days, conversations, "out", account:101	incomplete, share 0.9905218932363722, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 4 notes	9dd2555f88dff4a3
 contractors, four hours, data centers, "in", account:101	complete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 0 notes	03c623d5b8efbe2a
 contractors, last hour, largest conversations	incomplete, share 0.8333333333333333, lost 0, 3460 and 3460 seconds, 0 silent, 2 notes	b386c296fc475c91
 contractors, four hours, longest conversations	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	9ce70b6fe479bb7d
 contractors, parts of seconds, newest conversations	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	c64d6fc146e6670b
 contractors, just before a second, servers by [server service app]	incomplete, share 0.8078051448624192, lost 0, 18001 and 18001 seconds, 0 silent, 5 notes	1d580b4a88d13c98
 contractors, one moment more than three hours, servers by [service app]	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	efc98bff052271c0
-contractors, two days, servers by [client_site]	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	dc1a4d22109b2594
-contractors, seven days, servers by []	incomplete, share 0.8117376405337069, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	1dcb43d3a7710b3f
+contractors, two days, servers by [client_site]	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	18b1b4a9fc762f4b
+contractors, seven days, servers by []	incomplete, share 0.8117086912200133, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	0127538777cde1a7
 operations, four hours, hosts, "in", account:101	incomplete, share 0, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	94ee3b2259a0a340
-operations, just before a second, hosts, by out, "", account:100	incomplete, share 0.481915823898769, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	23dbd8a0c16b5d7c
-operations, seven days, hosts before, "out", account:100	incomplete, share 0.9279578739341112, lost 1.972919963635139e-06, 0 and 602100 seconds, 181 silent, 7 notes	629c5d632696e0d8
+operations, just before a second, hosts, by out, "", account:100	incomplete, share 0.4818269350098801, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	314cd6d834c2aeed
+operations, seven days, hosts before, "out", account:100	incomplete, share 0.9271344550460663, lost 1.972919963635139e-06, 0 and 602100 seconds, 181 silent, 7 notes	f18bfc15ec696490
 operations, parts of seconds, hosts, by name, "in", account:100	incomplete, share 0, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	26085be162e8b60c
 operations, one moment more than three hours, hosts of sites, "", account:101	incomplete, share 0.48055735580038883, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	024fcb49bcfbeab7
 operations, last hour, hosts of far sites, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	5de590fb68512737
-operations, thirteen days, hosts by app, "in", account:101	incomplete, share 0.07587280987334269, lost 0, 1088100 and 0 seconds, 1 silent, 6 notes	4b749f8777a0d29e
-operations, two days, all hosts, "", account:100	incomplete, share 0.3905230149039813, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	e82581f3d82562f8
-operations, four hours, points of hosts, "out", account:100	incomplete, share 0.9854166666666667, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	34256e9a7c4bdbe9
+operations, thirteen days, hosts by app, "in", account:101	incomplete, share 0.0758556122612475, lost 0, 1088100 and 0 seconds, 1 silent, 6 notes	f7bb17e92bed1ba9
+operations, two days, all hosts, "", account:100	incomplete, share 0.3904574718406355, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	d1462e49ec4203c3
+operations, four hours, points of hosts, "out", account:100	incomplete, share 0.9852314814814815, lost 0, 0 and 14400 seconds, 1 silent, 2 notes	a624c302f1dbc3cd
 operations, just before a second, trend of hosts, "in", account:100	incomplete, share 0, lost 0, 18001 and 0 seconds, 0 silent, 5 notes	bbd2f8b55ecb23b5
-operations, seven days, services, "", account:101	incomplete, share 0.5012746445291556, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	bdeae7ed0ad336a4
-operations, parts of seconds, services before, "out", account:101	incomplete, share 0.9650391052235605, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	9dbfa431d0497320
+operations, seven days, services, "", account:101	incomplete, share 0.5007681863476028, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	4f4e59c80ae9ee2a
+operations, parts of seconds, services before, "out", account:101	incomplete, share 0.9648909652889487, lost 0, 0 and 18001 seconds, 1 silent, 3 notes	515d7e3c76379aa7
 operations, one moment more than three hours, packets, "in", account:101	incomplete, share 0, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	73f1de3b8a92aeb6
 operations, last hour, flows, "", account:100	incomplete, share 0.5, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	337e4cf429502900
-operations, thirteen days, tags, "out", account:100	incomplete, share 0.8664823268750921, lost 1.1983342195680628e-06, 0 and 1088100 seconds, 183 silent, 7 notes	5c8f416fb9e490c1
-operations, two days, points of services, "in", account:100	incomplete, share 0, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	9b0b83f338209ad8
-operations, four hours, services by hour, "", account:101	incomplete, share 0.4926388888888889, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	6d14e235bcf13223
-operations, just before a second, services and sites, "out", account:101	incomplete, share 0.9639427866864269, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	4a47953bea081814
-operations, seven days, conversations, "in", account:101	incomplete, share 0.07537688510782056, lost 0, 602100 and 0 seconds, 1 silent, 6 notes	4c0593852d1cc8cb
+operations, thirteen days, tags, "out", account:100	incomplete, share 0.866023333099738, lost 1.1983342195680628e-06, 0 and 1088100 seconds, 183 silent, 7 notes	bdeacac739bbac1c
+operations, two days, points of services, "in", account:100	incomplete, share 0, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	5383dc9331330ef6
+operations, four hours, services by hour, "", account:101	incomplete, share 0.4925277777777778, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	91bb1ba538458f2e
+operations, just before a second, services and sites, "out", account:101	incomplete, share 0.9637946385382787, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	6284d55fbe49434c
+operations, seven days, conversations, "in", account:101	incomplete, share 0.07534586798600601, lost 0, 602100 and 0 seconds, 1 silent, 6 notes	a85b291e10b2bd00
 operations, parts of seconds, data centers, "", account:100	incomplete, share 0.9766679628909505, lost 0, 18001 and 18001 seconds, 0 silent, 1 notes	cc22261151af45b0
-operations, four hours, largest conversations	incomplete, share 0.4926388888888889, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	243a83d3fa5cb1a0
-operations, parts of seconds, longest conversations	incomplete, share 0.48246400013630086, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	9999f4216076cf14
-operations, thirteen days, newest conversations	incomplete, share 0.4709588975610097, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	04a6ae650ade5f74
+operations, four hours, largest conversations	incomplete, share 0.4925277777777778, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	c1f922ec30c14aa7
+operations, parts of seconds, longest conversations	incomplete, share 0.48237511617553375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	d1a2e089c18aef86
+operations, thirteen days, newest conversations	incomplete, share 0.4706766222509592, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	0a3c2e487a3e5a1f
 operations, one moment more than three hours, servers by [server service app]	incomplete, share 0.48055735580038883, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	09a9d2fc964464a3
-operations, two days, servers by [service app]	incomplete, share 0.3905230149039813, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	99f9aab4cd2d5746
-operations, seven days, servers by [client_site]	incomplete, share 0.5012746445291556, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	1ad93e6302551ce0
+operations, two days, servers by [service app]	incomplete, share 0.3904574718406355, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	8cc5fefa8e5d27c9
+operations, seven days, servers by [client_site]	incomplete, share 0.5007681863476028, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	dd2e3a7b7bf496fb
 operations, last hour, servers by []	incomplete, share 0.5, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	246a627dcb9ca331
-a host, parts of seconds, hosts, "", account:100	incomplete, share 0.7967244449521043, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	3d7b754270356598
+a host, parts of seconds, hosts, "", account:100	incomplete, share 0.7965763050174924, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	e0f96f8f392aaef9
 a host, one moment more than three hours, hosts, by out, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10441 seconds, 0 silent, 1 notes	ab91ad14c536773c
 a host, last hour, hosts before, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	96b0fca0bb0c6666
-a host, thirteen days, hosts, by name, "", account:101	incomplete, share 0.7884586423425184, lost 5.664963413589122e-07, 1084740 and 1011600 seconds, 183 silent, 6 notes	c2b91ccf76325d25
-a host, two days, hosts of sites, "out", account:101	incomplete, share 0.9923075879740919, lost 1.2450860603484914e-05, 0 and 139440 seconds, 1 silent, 3 notes	a7f940a43eccc1bc
+a host, thirteen days, hosts, by name, "", account:101	incomplete, share 0.7879973533140388, lost 5.664963413589122e-07, 1084740 and 1011600 seconds, 183 silent, 6 notes	0b64f02593edfb99
+a host, two days, hosts of sites, "out", account:101	incomplete, share 0.9921936000378383, lost 1.2450860603484914e-05, 0 and 139440 seconds, 1 silent, 3 notes	a4dcaf0c869cff34
 a host, four hours, hosts of far sites, "in", account:101	incomplete, share 0.6666666666666666, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	acfea482859efde2
-a host, just before a second, hosts by app, "", account:100	incomplete, share 0.7961762563942677, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	7fe311d6f5dde278
-a host, seven days, all hosts, "out", account:100	incomplete, share 0.9594741821289062, lost 2.991613907893393e-06, 0 and 591180 seconds, 181 silent, 6 notes	f91535e2fbebf47e
+a host, just before a second, hosts by app, "", account:100	incomplete, share 0.7960281082461196, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	e25909bb39ba56b7
+a host, seven days, all hosts, "out", account:100	incomplete, share 0.9570535407495246, lost 2.991613907893393e-06, 0 and 591180 seconds, 181 silent, 6 notes	ca06745231b9c49d
 a host, parts of seconds, points of hosts, "in", account:100	incomplete, share 0.6511119752606316, lost 0, 17641 and 0 seconds, 0 silent, 3 notes	8a4a0827ba988df7
 a host, one moment more than three hours, trend of hosts, "", account:101	incomplete, share 0.8009289263339816, lost 0, 10441 and 10441 seconds, 0 silent, 2 notes	f53ac1d8ae181e66
 a host, last hour, services, "out", account:101	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	2d67a32dd6fee68d
-a host, thirteen days, services before, "in", account:101	incomplete, share 0.7002258856867386, lost 0, 1084740 and 0 seconds, 1 silent, 6 notes	94668448187e3ce8
-a host, two days, packets, "", account:100	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	e03eaa55ce375260
-a host, four hours, flows, "out", account:100	incomplete, share 0.95625, lost 0, 0 and 13800 seconds, 1 silent, 2 notes	1965616c6a111d26
+a host, thirteen days, services before, "in", account:101	incomplete, share 0.7002086880746434, lost 0, 1084740 and 0 seconds, 1 silent, 6 notes	719ee199f2884b67
+a host, two days, packets, "", account:100	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	8cddab99ced7df6e
+a host, four hours, flows, "out", account:100	incomplete, share 0.9556944444444445, lost 0, 0 and 13800 seconds, 1 silent, 2 notes	16eb7cbbdf4de9fc
 a host, just before a second, tags, "in", account:100	incomplete, share 0.6500156875242614, lost 0, 17641 and 0 seconds, 0 silent, 5 notes	5249784694a9ed06
-a host, seven days, points of services, "", account:101	incomplete, share 0.8034804567731878, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	7ff6807f181e989c
-a host, parts of seconds, services by hour, "out", account:101	incomplete, share 0.9417813898887806, lost 0, 0 and 17041 seconds, 1 silent, 3 notes	1a88e78c32d03047
+a host, seven days, points of services, "", account:101	incomplete, share 0.8026528982321842, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	2b1b055a954c5f20
+a host, parts of seconds, services by hour, "out", account:101	incomplete, share 0.9413369700849452, lost 0, 0 and 17041 seconds, 1 silent, 3 notes	d11cccd30f6ac054
 a host, one moment more than three hours, services and sites, "in", account:101	incomplete, share 0.6407431410671851, lost 0, 10441 and 0 seconds, 0 silent, 2 notes	e640d438d52da738
 a host, last hour, conversations, "", account:100	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	8681a0a2586340b2
-a host, thirteen days, data centers, "out", account:100	incomplete, share 0.9698221641011757, lost 0, 0 and 1070640 seconds, 1 silent, 2 notes	dbd419c074720f50
-a host, parts of seconds, largest conversations	incomplete, share 0.7967244449521043, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	3a2edda7493344c7
-a host, thirteen days, longest conversations	incomplete, share 0.7884586423425184, lost 5.664963413589122e-07, 1084740 and 1011600 seconds, 183 silent, 6 notes	a412656d3b2d0053
-a host, just before a second, newest conversations	incomplete, share 0.7961762563942677, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	546638c42b5b31db
-a host, two days, servers by [server service app]	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	dcbea12bf31d8b8b
-a host, seven days, servers by [service app]	incomplete, share 0.8034804567731898, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	8a0a94f3fbf0dc56
+a host, thirteen days, data centers, "out", account:100	incomplete, share 0.9698015202521229, lost 0, 0 and 1070640 seconds, 1 silent, 2 notes	09209ce46fe6bb61
+a host, parts of seconds, largest conversations	incomplete, share 0.7965763050174924, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	f45a78688136df36
+a host, thirteen days, longest conversations	incomplete, share 0.7879973533140388, lost 5.664963413589122e-07, 1084740 and 1011600 seconds, 183 silent, 6 notes	8676766ad0f80f31
+a host, just before a second, newest conversations	incomplete, share 0.7960281082461196, lost 0, 17641 and 17041 seconds, 1 silent, 5 notes	5b7300dbd10ef92a
+a host, two days, servers by [server service app]	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	d9c44deac575c408
+a host, seven days, servers by [service app]	incomplete, share 0.8026528982321862, lost 1.000613509496456e-06, 598740 and 591180 seconds, 182 silent, 6 notes	856b5b9641dce0f7
 a host, last hour, servers by [client_site]	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	41b6fbbd07aed59e
-a host, four hours, servers by []	incomplete, share 0.8118055555555556, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	c9a50fa277d6bdff
-web, thirteen days, hosts, "out", account:100	incomplete, share 0.8034195444836465, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	57d8ed5167a048e0
-web, two days, hosts, by out, "in", account:100	incomplete, share 0.9942651089070699, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	878f7d3b5df7b160
-web, four hours, hosts before, "", account:101	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	e382729296802758
-web, just before a second, hosts, by name, "out", account:101	incomplete, share 0.773699253478935, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	81ab6130f1c8e3f5
-web, seven days, hosts of sites, "in", account:101	incomplete, share 0.9846309633632856, lost 1.1912952059302675e-06, 602100 and 0 seconds, 182 silent, 7 notes	1aeaa7c4edf563ec
-web, parts of seconds, hosts of far sites, "", account:100	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	952e542844dda704
+a host, four hours, servers by []	incomplete, share 0.8116203703703704, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	c6d17d8533ad7cfa
+web, thirteen days, hosts, "out", account:100	incomplete, share 0.803137269173596, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	b02c3bedcdbc8669
+web, two days, hosts, by out, "in", account:100	incomplete, share 0.994199565843724, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	2509c12f031224d7
+web, four hours, hosts before, "", account:101	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	aeabacd4c60f7fd9
+web, just before a second, hosts, by name, "out", account:101	incomplete, share 0.7736103645900462, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	ee6baf61a68c63ae
+web, seven days, hosts of sites, "in", account:101	incomplete, share 0.9841245051817328, lost 1.1912952059302675e-06, 602100 and 0 seconds, 182 silent, 7 notes	0cfc8eae82942e2d
+web, parts of seconds, hosts of far sites, "", account:100	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	ccb381e37393c2b2
 web, one moment more than three hours, hosts by app, "out", account:100	incomplete, share 0.7688917692806223, lost 0, 0 and 10801 seconds, 0 silent, 2 notes	7deae5b18eb32c35
 web, last hour, all hosts, "in", account:100	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 2 notes	3bba9d8d8d56dede
-web, thirteen days, points of hosts, "", account:101	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	d053c2912de5fdd9
-web, two days, trend of hosts, "out", account:101	incomplete, share 0.6683287271596172, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	984156c47839bc42
-web, four hours, services, "in", account:101	incomplete, share 0.9891666666666667, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	e4050352307472f5
-web, just before a second, services before, "", account:100	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	72466dadfaa67f6e
-web, seven days, packets, "out", account:100	incomplete, share 0.7769485541794366, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	501f3a5352b5eba3
-web, parts of seconds, flows, "in", account:100	incomplete, share 0.9680296483536273, lost 0, 18001 and 0 seconds, 1 silent, 4 notes	433f3205c5765eff
+web, thirteen days, points of hosts, "", account:101	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	0fe7d5d64ed08ebe
+web, two days, trend of hosts, "out", account:101	incomplete, share 0.6682631840962714, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	21488c768ebd3415
+web, four hours, services, "in", account:101	incomplete, share 0.9890555555555556, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	7af9aedceb420d3c
+web, just before a second, services before, "", account:100	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	08a173519ad84122
+web, seven days, packets, "out", account:100	incomplete, share 0.7764420959978838, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	ad550772575b5efc
+web, parts of seconds, flows, "in", account:100	incomplete, share 0.9679407643928601, lost 0, 18001 and 0 seconds, 1 silent, 4 notes	88a9b7eaa18564bb
 web, one moment more than three hours, tags, "", account:101	incomplete, share 0.8543241880895801, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	ae15f4e81453f43d
 web, last hour, points of services, "out", account:101	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	9cfc7a54b5fe4c92
-web, thirteen days, services by hour, "in", account:101	incomplete, share 0.991473053393945, lost 6.927456301086093e-07, 1088100 and 0 seconds, 184 silent, 7 notes	f2fea6509f76f2b6
-web, two days, services and sites, "", account:100	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	1d9ad03b41096a51
-web, four hours, conversations, "out", account:100	incomplete, share 0.79125, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	7e323dfd2426961a
+web, thirteen days, services by hour, "in", account:101	incomplete, share 0.9911907780838944, lost 6.927456301086093e-07, 1088100 and 0 seconds, 184 silent, 7 notes	70125d48ebc2ea39
+web, two days, services and sites, "", account:100	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	ca1a4e03c8e126df
+web, four hours, conversations, "out", account:100	incomplete, share 0.7911388888888888, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	e8ded30b52312923
 web, just before a second, data centers, "in", account:100	incomplete, share 0.9766679351131727, lost 0, 18001 and 0 seconds, 0 silent, 2 notes	1ae75bcb229e73a0
-web, thirteen days, largest conversations	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	b392558158bd396b
-web, just before a second, longest conversations	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	61edfcf06a3d0546
+web, thirteen days, largest conversations	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	07e6f4235833b100
+web, just before a second, longest conversations	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	9b310c6de4025501
 web, one moment more than three hours, newest conversations	incomplete, share 0.8543241880895801, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	e6499f3afde6008e
-web, seven days, servers by [server service app]	incomplete, share 0.8698116568718837, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	bd5ad145c955313a
+web, seven days, servers by [server service app]	incomplete, share 0.8693051986903308, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	149e9fb68def7d7f
 web, last hour, servers by [service app]	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	50dfbc12acb9d5bc
-web, four hours, servers by [client_site]	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	4ffebe777194c26b
-web, parts of seconds, servers by []	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	6e2132c293885e44
-business, just before a second, hosts, "in", account:100	incomplete, share 0.9680296020953926, lost 0, 18001 and 0 seconds, 1 silent, 5 notes	2d616512fcf6c588
-business, seven days, hosts, by out, "", account:101	incomplete, share 0.8698116568718837, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	79ee9965b714aaac
-business, parts of seconds, hosts before, "out", account:101	incomplete, share 0.7743570557123265, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	640c8d33202b8a48
+web, four hours, servers by [client_site]	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	75ffa564b03313d6
+web, parts of seconds, servers by []	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	3c007bc6c286b021
+business, just before a second, hosts, "in", account:100	incomplete, share 0.9679407132065038, lost 0, 18001 and 0 seconds, 1 silent, 5 notes	8e2f70f0afb61bf8
+business, seven days, hosts, by out, "", account:101	incomplete, share 0.8693051986903308, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	a0ac9ed0c1d973fc
+business, parts of seconds, hosts before, "out", account:101	incomplete, share 0.7742681717515594, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	6bdf909dffd6ec1b
 business, one moment more than three hours, hosts, by name, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	f56445111cdd30a3
 business, last hour, hosts of sites, "", account:100	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	a87bc833d3b8b836
-business, thirteen days, hosts of far sites, "out", account:100	incomplete, share 0.8034195444836465, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	a31f8105ef5626e2
-business, two days, hosts by app, "in", account:100	incomplete, share 0.9942651089070699, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	64958b4c3e1b20bd
-business, four hours, all hosts, "", account:101	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	631e33f288b4d806
-business, just before a second, points of hosts, "out", account:101	incomplete, share 0.773699253478935, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	a1442ded423f7ab2
-business, seven days, trend of hosts, "in", account:101	incomplete, share 0.9846309633632856, lost 1.1912952059302675e-06, 602100 and 0 seconds, 182 silent, 7 notes	76ac42f553e314a4
-business, parts of seconds, services, "", account:100	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	6fae69f5e36c25ed
-business, one moment more than three hours, services before, "out", account:100	incomplete, share 0.7688917692806223, lost 0, 0 and 10801 seconds, 0 silent, 2 notes	0aa4e02415d6d936
+business, thirteen days, hosts of far sites, "out", account:100	incomplete, share 0.803137269173596, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	7db8e4fb66f68f22
+business, two days, hosts by app, "in", account:100	incomplete, share 0.994199565843724, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	bd851798d529d1fc
+business, four hours, all hosts, "", account:101	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	122db169c2e6a494
+business, just before a second, points of hosts, "out", account:101	incomplete, share 0.7736103645900462, lost 0, 0 and 18001 seconds, 1 silent, 5 notes	6467bd81da05e60b
+business, seven days, trend of hosts, "in", account:101	incomplete, share 0.9841245051817328, lost 1.1912952059302675e-06, 602100 and 0 seconds, 182 silent, 7 notes	25a23f8176418633
+business, parts of seconds, services, "", account:100	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	344ccd1c608d2835
+business, one moment more than three hours, services before, "out", account:100	incomplete, share 0.7688917692806223, lost 0, 0 and 10801 seconds, 0 silent, 2 notes	59f6cadb0f479624
 business, last hour, packets, "in", account:100	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 2 notes	c2ca60e77fbc6d9c
-business, thirteen days, flows, "", account:101	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	cd630cdc4c200099
-business, two days, tags, "out", account:101	incomplete, share 0.6683287271596172, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	6200c4685789a0dd
-business, four hours, points of services, "in", account:101	incomplete, share 0.9891666666666667, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	5a01f67780cf106a
-business, just before a second, services by hour, "", account:100	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	8e537c3bc6eab406
-business, seven days, services and sites, "out", account:100	incomplete, share 0.7769485541794366, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	b9852e8bd155ebb1
-business, parts of seconds, conversations, "in", account:100	incomplete, share 0.9680296483536273, lost 0, 18001 and 0 seconds, 1 silent, 4 notes	c1a1a12e3c683096
+business, thirteen days, flows, "", account:101	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	29dd6cc104b92412
+business, two days, tags, "out", account:101	incomplete, share 0.6682631840962714, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	ff1d93ec88c51eb1
+business, four hours, points of services, "in", account:101	incomplete, share 0.9890555555555556, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	51a59c37c452b72f
+business, just before a second, services by hour, "", account:100	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	883fb8f18d442f44
+business, seven days, services and sites, "out", account:100	incomplete, share 0.7764420959978838, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	796228ad334b62c6
+business, parts of seconds, conversations, "in", account:100	incomplete, share 0.9679407643928601, lost 0, 18001 and 0 seconds, 1 silent, 4 notes	7e04740b1b35e10b
 business, one moment more than three hours, data centers, "", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 10801 seconds, 0 silent, 1 notes	661ea09fc8a5581a
-business, just before a second, largest conversations	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	755177c43100865f
+business, just before a second, largest conversations	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	bfa3a576b3ab225f
 business, one moment more than three hours, longest conversations	incomplete, share 0.8543241880895801, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	6d3376fdafcc80a3
-business, two days, newest conversations	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	b8f72924e205ae9f
+business, two days, newest conversations	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	5922cd2f6d2979df
 business, last hour, servers by [server service app]	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	1c68f6beb81d6ece
-business, four hours, servers by [service app]	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	474d47a5a4ab734b
-business, parts of seconds, servers by [client_site]	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	c691937f2954666a
-business, thirteen days, servers by []	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	e642ba63256ff55a
+business, four hours, servers by [service app]	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	321ddce7ec12c11a
+business, parts of seconds, servers by [client_site]	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	deadf2269aac4597
+business, thirteen days, servers by []	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	4e562d2f3381cf99
 a router, one moment more than three hours, hosts, "", account:101	incomplete, share 0.9611147116007777, lost 0, 10501 and 10501 seconds, 0 silent, 1 notes	7fa81a4baf48d4b2
 a router, last hour, hosts, by out, "out", account:101	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	f7cb3d3ad960b27a
-a router, thirteen days, hosts before, "in", account:101	incomplete, share 0.7328778190319032, lost 0, 910020 and 0 seconds, 1 silent, 2 notes	abba841ddaac107f
-a router, two days, hosts, by name, "", account:100	incomplete, share 0.3607772435897436, lost 0, 140100 and 140100 seconds, 0 silent, 2 notes	b45729cf18e042db
+a router, thirteen days, hosts before, "in", account:101	incomplete, share 0.7328640676567657, lost 0, 910020 and 0 seconds, 1 silent, 2 notes	12889d997131f2a8
+a router, two days, hosts, by name, "", account:100	incomplete, share 0.3607238247863248, lost 0, 140100 and 140100 seconds, 0 silent, 2 notes	86cc706714cdd52f
 a router, four hours, hosts of sites, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	eba48f63283f35dd
 a router, just before a second, hosts of far sites, "in", account:100	incomplete, share 0.9733718883634078, lost 0, 17701 and 0 seconds, 0 silent, 2 notes	df2c0c4b6566c5a7
-a router, seven days, hosts by app, "", account:101	incomplete, share 0.8396546378968254, lost 0, 597300 and 597300 seconds, 0 silent, 2 notes	587d7f0148c661d6
+a router, seven days, hosts by app, "", account:101	incomplete, share 0.8396298363095238, lost 0, 597300 and 597300 seconds, 0 silent, 2 notes	eb13063702a11ba1
 a router, parts of seconds, all hosts, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 17701 seconds, 0 silent, 1 notes	b81cce872bd77993
 a router, one moment more than three hours, points of hosts, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10501 and 0 seconds, 0 silent, 1 notes	0b8ba0dda9ecc551
 a router, last hour, trend of hosts, "", account:100	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 0 notes	2b2a77d70d5e4e7c
-a router, thirteen days, services, "out", account:100	incomplete, share 0.7328778190319032, lost 0, 0 and 910020 seconds, 1 silent, 2 notes	07f095101ce7c882
-a router, two days, services before, "in", account:100	incomplete, share 0.3607772435897436, lost 0, 140100 and 0 seconds, 0 silent, 2 notes	1078fee0ed88a185
+a router, thirteen days, services, "out", account:100	incomplete, share 0.7328640676567657, lost 0, 0 and 910020 seconds, 1 silent, 2 notes	6b915f5080f68282
+a router, two days, services before, "in", account:100	incomplete, share 0.3607238247863248, lost 0, 140100 and 0 seconds, 0 silent, 2 notes	a4e12ee6609496f8
 a router, four hours, packets, "", account:101	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	8e6ea31380ed6d52
 a router, just before a second, flows, "out", account:101	incomplete, share 0.9733718883634078, lost 0, 0 and 17701 seconds, 0 silent, 2 notes	e73c26d06ac6d51a
-a router, seven days, tags, "in", account:101	incomplete, share 0.8396546378968254, lost 0, 597300 and 0 seconds, 0 silent, 2 notes	10453fd8af44a90b
+a router, seven days, tags, "in", account:101	incomplete, share 0.8396298363095238, lost 0, 597300 and 0 seconds, 0 silent, 2 notes	9aa8f7685036f884
 a router, parts of seconds, points of services, "", account:100	incomplete, share 0.9766679628909505, lost 0, 17701 and 17701 seconds, 0 silent, 1 notes	41b08513c0bdd174
 a router, one moment more than three hours, services by hour, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10501 seconds, 0 silent, 1 notes	bac4bab91290a0e5
 a router, last hour, services and sites, "in", account:100	complete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 0 notes	12acb4042b8a448a
-a router, thirteen days, conversations, "", account:101	incomplete, share 0.7328778190319032, lost 0, 910020 and 910020 seconds, 1 silent, 2 notes	76c69dc8e6d95a03
+a router, thirteen days, conversations, "", account:101	incomplete, share 0.7328640676567657, lost 0, 910020 and 910020 seconds, 1 silent, 2 notes	b2dade9985819a42
 a router, two days, data centers, "out", account:101	No interface fits this selection.
 a router, one moment more than three hours, largest conversations	incomplete, share 0.9611147116007777, lost 0, 10501 and 10501 seconds, 0 silent, 1 notes	fdd9c4db98f605ae
-a router, two days, longest conversations	incomplete, share 0.3607772435897436, lost 0, 140100 and 140100 seconds, 0 silent, 2 notes	c404e6812be14fa9
-a router, seven days, newest conversations	incomplete, share 0.8396224592654971, lost 0, 597160 and 597160 seconds, 0 silent, 2 notes	17ed063a65da1d66
+a router, two days, longest conversations	incomplete, share 0.3607238247863248, lost 0, 140100 and 140100 seconds, 0 silent, 2 notes	06334981372b75d6
+a router, seven days, newest conversations	incomplete, share 0.8395976519357581, lost 0, 597160 and 597160 seconds, 0 silent, 2 notes	b201704db87ee05c
 a router, four hours, servers by [server service app]	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	cd393db1a2a28611
 a router, parts of seconds, servers by [service app]	incomplete, share 0.9766679628909505, lost 0, 17701 and 17701 seconds, 0 silent, 1 notes	071d4305be093c64
-a router, thirteen days, servers by [client_site]	incomplete, share 0.7328778190319032, lost 0, 910020 and 910020 seconds, 1 silent, 2 notes	17396bf68947319a
+a router, thirteen days, servers by [client_site]	incomplete, share 0.7328640676567657, lost 0, 910020 and 910020 seconds, 1 silent, 2 notes	6a4b7d952e94bffa
 a router, just before a second, servers by []	incomplete, share 0.9733718883634078, lost 0, 17701 and 17701 seconds, 0 silent, 2 notes	964f063258254805
-a circuit, two days, hosts, "out", account:101	incomplete, share 0.9841692541399573, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 3 notes	ee098b460f2b2a9f
+a circuit, two days, hosts, "out", account:101	incomplete, share 0.9841157831697382, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 3 notes	0712283f065ea410
 a circuit, four hours, hosts, by out, "in", account:101	complete, share 1, lost 0, 14400 and 0 seconds, 0 silent, 0 notes	6b97305422faa2ed
-a circuit, just before a second, hosts before, "", account:100	incomplete, share 0.9766679351131727, lost 0, 18001 and 18001 seconds, 0 silent, 2 notes	ae62db278efde29b
-a circuit, seven days, hosts, by name, "out", account:100	incomplete, share 0.9829321482824901, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 3 notes	4f194aa28ea2c1c1
+a circuit, just before a second, hosts before, "", account:100	incomplete, share 0.9766679351131727, lost 0, 18001 and 18001 seconds, 0 silent, 2 notes	83a258bf2fd03c30
+a circuit, seven days, hosts, by name, "out", account:100	incomplete, share 0.9829073345850384, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 3 notes	38373ea8400d56ba
 a circuit, parts of seconds, hosts of sites, "in", account:100	incomplete, share 0.9766679628909505, lost 0, 18001 and 0 seconds, 0 silent, 1 notes	7271d6b9efb70295
 a circuit, one moment more than three hours, hosts of far sites, "", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 10801 seconds, 0 silent, 1 notes	da0e6c13660374b7
 a circuit, last hour, hosts by app, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	13c1ddb7926228f8
-a circuit, thirteen days, all hosts, "in", account:101	incomplete, share 0.9905366366714796, lost 1.6228258461197585e-06, 1087680 and 0 seconds, 0 silent, 3 notes	b279672ebeb58ef9
-a circuit, two days, points of hosts, "", account:100	incomplete, share 0.9841692541399573, lost 1.2557597513930561e-05, 140400 and 140400 seconds, 0 silent, 3 notes	c315efae8b4232b8
+a circuit, thirteen days, all hosts, "in", account:101	incomplete, share 0.9905228785818034, lost 1.6228258461197585e-06, 1087680 and 0 seconds, 0 silent, 3 notes	8f1f16a07011fefd
+a circuit, two days, points of hosts, "", account:100	incomplete, share 0.9841157831697382, lost 1.2557597513930561e-05, 140400 and 140400 seconds, 0 silent, 3 notes	f3590d933ac84d4e
 a circuit, four hours, trend of hosts, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	c7fecae387d3d6bd
 a circuit, just before a second, services, "in", account:100	incomplete, share 0.9766679351131727, lost 0, 18001 and 0 seconds, 0 silent, 2 notes	812390c421346b39
-a circuit, seven days, services before, "", account:101	incomplete, share 0.9829321482824901, lost 2.943522053652165e-06, 601680 and 601680 seconds, 0 silent, 3 notes	03c19b69ea39a633
+a circuit, seven days, services before, "", account:101	incomplete, share 0.9829073345850384, lost 2.943522053652165e-06, 601680 and 601680 seconds, 0 silent, 3 notes	c8a7113088c4c6de
 a circuit, parts of seconds, packets, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	c3b42cf02ae9484d
 a circuit, one moment more than three hours, flows, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 0 seconds, 0 silent, 1 notes	03423b577d23ed19
 a circuit, last hour, tags, "", account:100	incomplete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 1 notes	6e6fbd28a3e97bda
-a circuit, thirteen days, points of services, "out", account:100	incomplete, share 0.9905366366714796, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 3 notes	a43014d00bf7bdba
-a circuit, two days, services by hour, "in", account:100	incomplete, share 0.9841692541399573, lost 1.2557597513930561e-05, 140400 and 0 seconds, 0 silent, 3 notes	6be7b2c48addea64
+a circuit, thirteen days, points of services, "out", account:100	incomplete, share 0.9905228785818034, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 3 notes	d6873682f9512141
+a circuit, two days, services by hour, "in", account:100	incomplete, share 0.9841157831697382, lost 1.2557597513930561e-05, 140400 and 0 seconds, 0 silent, 3 notes	40bc2dd7e19c4553
 a circuit, four hours, services and sites, "", account:101	complete, share 1, lost 0, 14400 and 14400 seconds, 0 silent, 0 notes	a59e4d8ee6939846
 a circuit, just before a second, conversations, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	cf692b7a29b43fa1
 a circuit, seven days, data centers, "in", account:101	No interface fits this selection.
-a circuit, two days, largest conversations	incomplete, share 0.9841692541399573, lost 1.2557597513930561e-05, 140400 and 140400 seconds, 0 silent, 3 notes	fa5da6d9843fb325
-a circuit, seven days, longest conversations	incomplete, share 0.9829282464324681, lost 2.9441136569189027e-06, 601540 and 601540 seconds, 0 silent, 3 notes	7ab62e9129294516
+a circuit, two days, largest conversations	incomplete, share 0.9841157831697382, lost 1.2557597513930561e-05, 140400 and 140400 seconds, 0 silent, 3 notes	3d3d64ee9a771c88
+a circuit, seven days, longest conversations	incomplete, share 0.9829034269897751, lost 2.9441136569189027e-06, 601540 and 601540 seconds, 0 silent, 3 notes	32d06b30024b829e
 a circuit, last hour, newest conversations	incomplete, share 1, lost 0, 3460 and 3460 seconds, 0 silent, 1 notes	243b38cdd688b711
 a circuit, parts of seconds, servers by [server service app]	incomplete, share 0.9766679628909505, lost 0, 18001 and 18001 seconds, 0 silent, 1 notes	62e56b5a1527693f
-a circuit, thirteen days, servers by [service app]	incomplete, share 0.9905366366714796, lost 1.6228258461197585e-06, 1087680 and 1087680 seconds, 0 silent, 3 notes	0872b83057d922b3
+a circuit, thirteen days, servers by [service app]	incomplete, share 0.9905228785818034, lost 1.6228258461197585e-06, 1087680 and 1087680 seconds, 0 silent, 3 notes	9245e32b5091fdb4
 a circuit, just before a second, servers by [client_site]	incomplete, share 0.9766679351131727, lost 0, 18001 and 18001 seconds, 0 silent, 2 notes	0248cca46447f7a9
 a circuit, one moment more than three hours, servers by []	incomplete, share 0.9611147116007777, lost 0, 10801 and 10801 seconds, 0 silent, 1 notes	17d88ab32d48255d
-WAN, seven days, hosts, "in", account:101	incomplete, share 0.9319079081217447, lost 1.4935226668699185e-06, 602100 and 0 seconds, 182 silent, 3 notes	8958fe800f905ad9
-WAN, parts of seconds, hosts, by out, "", account:100	incomplete, share 0.9679463196404081, lost 0, 18001 and 18001 seconds, 1 silent, 2 notes	6d7106fdc63f6f6f
-WAN, one moment more than three hours, hosts before, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	14f16e2f099fe07a
+WAN, seven days, hosts, "in", account:101	incomplete, share 0.9312810357916291, lost 1.4935226668699185e-06, 602100 and 0 seconds, 182 silent, 3 notes	acfb3966f15da028
+WAN, parts of seconds, hosts, by out, "", account:100	incomplete, share 0.9678352146894493, lost 0, 18001 and 18001 seconds, 1 silent, 2 notes	6afeee4d2720cbd9
+WAN, one moment more than three hours, hosts before, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	5ddf88775b79eb5e
 WAN, last hour, hosts, by name, "in", account:100	incomplete, share 1, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	ffde71adec5fbf21
-WAN, thirteen days, hosts of sites, "", account:101	incomplete, share 0.8920658258452798, lost 8.807261105317727e-07, 1088100 and 1088100 seconds, 184 silent, 3 notes	9eb1d88573f65fea
-WAN, two days, hosts of far sites, "out", account:101	incomplete, share 0.8335106743706597, lost 6.265371043627032e-06, 0 and 140400 seconds, 1 silent, 3 notes	921b560ad23911eb
-WAN, four hours, hosts by app, "in", account:101	incomplete, share 0.9890625000000001, lost 0, 14400 and 0 seconds, 1 silent, 1 notes	9ec50f4296c59d16
-WAN, just before a second, all hosts, "", account:100	incomplete, share 0.9671222570746181, lost 0, 18001 and 18001 seconds, 1 silent, 2 notes	dd56d5457c154b92
-WAN, seven days, points of hosts, "out", account:100	incomplete, share 0.9319079081217447, lost 1.4935226668699185e-06, 0 and 602100 seconds, 182 silent, 3 notes	9e27f0c6550ccae6
-WAN, parts of seconds, trend of hosts, "in", account:100	incomplete, share 0.9679463196404081, lost 0, 18001 and 0 seconds, 1 silent, 2 notes	5d1494bac7fc2720
+WAN, thirteen days, hosts of sites, "", account:101	incomplete, share 0.891716419551501, lost 8.807261105317727e-07, 1088100 and 1088100 seconds, 184 silent, 3 notes	55a56bb91dd3d683
+WAN, two days, hosts of far sites, "out", account:101	incomplete, share 0.8334421002423321, lost 6.265371043627032e-06, 0 and 140400 seconds, 1 silent, 3 notes	c054cc337e499f60
+WAN, four hours, hosts by app, "in", account:101	incomplete, share 0.9889236111111112, lost 0, 14400 and 0 seconds, 1 silent, 1 notes	4816d7250db319dd
+WAN, just before a second, all hosts, "", account:100	incomplete, share 0.967011145963507, lost 0, 18001 and 18001 seconds, 1 silent, 2 notes	a5600d74431ca301
+WAN, seven days, points of hosts, "out", account:100	incomplete, share 0.9312810357916291, lost 1.4935226668699185e-06, 0 and 602100 seconds, 182 silent, 3 notes	5b815ab687868997
+WAN, parts of seconds, trend of hosts, "in", account:100	incomplete, share 0.9678352146894493, lost 0, 18001 and 0 seconds, 1 silent, 2 notes	896992b6bfa0c8b9
 WAN, one moment more than three hours, services, "", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 10801 seconds, 0 silent, 1 notes	7cbecba26f2683b0
 WAN, last hour, services before, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	e7cf4e2a0ea76383
-WAN, thirteen days, packets, "in", account:101	incomplete, share 0.8920658258452798, lost 8.807261105317727e-07, 1088100 and 0 seconds, 184 silent, 3 notes	849d9394bd3469ea
-WAN, two days, flows, "", account:100	incomplete, share 0.8335106743706597, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 3 notes	fc0c072697144743
-WAN, four hours, tags, "out", account:100	incomplete, share 0.9890625000000001, lost 0, 0 and 14400 seconds, 1 silent, 1 notes	9d63d27c382b62b7
-WAN, just before a second, points of services, "in", account:100	incomplete, share 0.9671222570746181, lost 0, 18001 and 0 seconds, 1 silent, 2 notes	25b30f1b7adf5f9e
-WAN, seven days, services by hour, "", account:101	incomplete, share 0.9319079081217447, lost 1.4935226668699185e-06, 602100 and 602100 seconds, 182 silent, 3 notes	45a424435110bd46
-WAN, parts of seconds, services and sites, "out", account:101	incomplete, share 0.9679463196404081, lost 0, 0 and 18001 seconds, 1 silent, 2 notes	7ce8208fd2a9fca0
+WAN, thirteen days, packets, "in", account:101	incomplete, share 0.891716419551501, lost 8.807261105317727e-07, 1088100 and 0 seconds, 184 silent, 3 notes	221bb907ce647ef1
+WAN, two days, flows, "", account:100	incomplete, share 0.8334421002423321, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 3 notes	0cd7c37821b7754a
+WAN, four hours, tags, "out", account:100	incomplete, share 0.9889236111111112, lost 0, 0 and 14400 seconds, 1 silent, 1 notes	5d4fd04517a18bcd
+WAN, just before a second, points of services, "in", account:100	incomplete, share 0.967011145963507, lost 0, 18001 and 0 seconds, 1 silent, 2 notes	f3e17218ae3a2a89
+WAN, seven days, services by hour, "", account:101	incomplete, share 0.9312810357916291, lost 1.4935226668699185e-06, 602100 and 602100 seconds, 182 silent, 3 notes	94ca0c57365f0b6e
+WAN, parts of seconds, services and sites, "out", account:101	incomplete, share 0.9678352146894493, lost 0, 0 and 18001 seconds, 1 silent, 2 notes	8218ec4362edfa03
 WAN, one moment more than three hours, conversations, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 0 seconds, 0 silent, 1 notes	d160a9a66d8d9080
 WAN, last hour, data centers, "", account:100	complete, share 1, lost 0, 3600 and 3600 seconds, 0 silent, 0 notes	0a1e3f815071e1df
-WAN, seven days, largest conversations	incomplete, share 0.9318938986604268, lost 1.4938272815983434e-06, 601960 and 601960 seconds, 182 silent, 3 notes	414450c08ff12a3e
+WAN, seven days, largest conversations	incomplete, share 0.9312668811873777, lost 1.4938272815983434e-06, 601960 and 601960 seconds, 182 silent, 3 notes	3ff95061eaf66147
 WAN, last hour, longest conversations	incomplete, share 1, lost 0, 3460 and 3460 seconds, 0 silent, 1 notes	3eddf61ec2c21f9a
-WAN, four hours, newest conversations	incomplete, share 0.9890625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 1 notes	7e24a3c009647809
-WAN, thirteen days, servers by [server service app]	incomplete, share 0.8920658258452798, lost 8.807261105317727e-07, 1088100 and 1088100 seconds, 184 silent, 3 notes	1849d1babd0be8e9
-WAN, just before a second, servers by [service app]	incomplete, share 0.9671222570746181, lost 0, 18001 and 18001 seconds, 1 silent, 2 notes	71210a7c7a7a3312
+WAN, four hours, newest conversations	incomplete, share 0.9889236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 1 notes	953bdc84698c4fa9
+WAN, thirteen days, servers by [server service app]	incomplete, share 0.891716419551501, lost 8.807261105317727e-07, 1088100 and 1088100 seconds, 184 silent, 3 notes	089ff42cb6475e84
+WAN, just before a second, servers by [service app]	incomplete, share 0.967011145963507, lost 0, 18001 and 18001 seconds, 1 silent, 2 notes	d3187c4fa574d9c9
 WAN, one moment more than three hours, servers by [client_site]	incomplete, share 0.9611147116007777, lost 0, 10801 and 10801 seconds, 0 silent, 1 notes	ce7215f9cdca0e76
-WAN, two days, servers by []	incomplete, share 0.8335106743706597, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 3 notes	42fcb27551c2b8e0
+WAN, two days, servers by []	incomplete, share 0.8334421002423321, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 3 notes	9dda7b531f64994d
 outside, last hour, hosts, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	643511c97672ab30
-outside, thirteen days, hosts, by out, "out", account:100	incomplete, share 0.9896314631463146, lost 0, 0 and 1079580 seconds, 1 silent, 2 notes	5ff730598eb45142
-outside, two days, hosts before, "in", account:100	incomplete, share 0.9709401709401709, lost 0, 136380 and 0 seconds, 1 silent, 2 notes	9be2f24b86783fc5
-outside, four hours, hosts, by name, "", account:101	incomplete, share 0.9979166666666667, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	91f4af66f66397af
-outside, just before a second, hosts of sites, "out", account:101	incomplete, share 0.9750012962242838, lost 0, 0 and 17581 seconds, 0 silent, 2 notes	e95eb4735055448b
-outside, seven days, hosts of far sites, "in", account:101	incomplete, share 0.9812996031746031, lost 0, 593580 and 0 seconds, 1 silent, 2 notes	ba21ee5dd51e88c9
-outside, parts of seconds, hosts by app, "", account:100	incomplete, share 0.9716793887527893, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	00a929954c181109
+outside, thirteen days, hosts, by out, "out", account:100	incomplete, share 0.9896108360836083, lost 0, 0 and 1079580 seconds, 1 silent, 2 notes	b695aee44cf83c7e
+outside, two days, hosts before, "in", account:100	incomplete, share 0.9708333333333333, lost 0, 136380 and 0 seconds, 1 silent, 2 notes	8212dae2492875b3
+outside, four hours, hosts, by name, "", account:101	incomplete, share 0.9973958333333334, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	032f976d26368fa2
+outside, just before a second, hosts of sites, "out", account:101	incomplete, share 0.9745846295576172, lost 0, 0 and 17581 seconds, 0 silent, 2 notes	777ec5f377e483bd
+outside, seven days, hosts of far sites, "in", account:101	incomplete, share 0.9812624007936508, lost 0, 593580 and 0 seconds, 1 silent, 2 notes	a66ebbc3b8d8ad34
+outside, parts of seconds, hosts by app, "", account:100	incomplete, share 0.9712627451866936, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	23b79436f2b7e1ce
 outside, one moment more than three hours, all hosts, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10381 seconds, 0 silent, 1 notes	dc7769aa9340a8ed
 outside, last hour, points of hosts, "in", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	689885ee94d6bc86
-outside, thirteen days, trend of hosts, "", account:101	incomplete, share 0.9896314631463146, lost 0, 1079580 and 1079580 seconds, 1 silent, 2 notes	27dff1b384744ed2
-outside, two days, services, "out", account:101	incomplete, share 0.9709401709401709, lost 0, 0 and 136380 seconds, 1 silent, 2 notes	f3c47399fee7657b
-outside, four hours, services before, "in", account:101	incomplete, share 0.9979166666666667, lost 0, 14400 and 0 seconds, 0 silent, 1 notes	178a1154f66859a8
-outside, just before a second, packets, "", account:100	incomplete, share 0.9750012962242838, lost 0, 17581 and 17581 seconds, 0 silent, 2 notes	22216cad6c2e0098
-outside, seven days, flows, "out", account:100	incomplete, share 0.9812996031746031, lost 0, 0 and 593580 seconds, 1 silent, 2 notes	c5f9ef05c039fe74
-outside, parts of seconds, tags, "in", account:100	incomplete, share 0.9716793887527893, lost 0, 17580 and 0 seconds, 1 silent, 2 notes	9cb277f0bc6107ba
+outside, thirteen days, trend of hosts, "", account:101	incomplete, share 0.9896108360836083, lost 0, 1079580 and 1079580 seconds, 1 silent, 2 notes	c5471bc2218bddf3
+outside, two days, services, "out", account:101	incomplete, share 0.9708333333333333, lost 0, 0 and 136380 seconds, 1 silent, 2 notes	4624692506b95fe3
+outside, four hours, services before, "in", account:101	incomplete, share 0.9973958333333334, lost 0, 14400 and 0 seconds, 0 silent, 1 notes	5d25082a4fa46471
+outside, just before a second, packets, "", account:100	incomplete, share 0.9745846295576172, lost 0, 17581 and 17581 seconds, 0 silent, 2 notes	d9f7fc727d22a575
+outside, seven days, flows, "out", account:100	incomplete, share 0.9812624007936508, lost 0, 0 and 593580 seconds, 1 silent, 2 notes	43f77e8a955a909f
+outside, parts of seconds, tags, "in", account:100	incomplete, share 0.9712627451866936, lost 0, 17580 and 0 seconds, 1 silent, 2 notes	fe287430066aabbd
 outside, one moment more than three hours, points of services, "", account:101	incomplete, share 0.9611147116007777, lost 0, 10381 and 10381 seconds, 0 silent, 1 notes	60cc4aa2e27c6abe
 outside, last hour, services by hour, "out", account:101	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	a771202642f311fc
-outside, thirteen days, services and sites, "in", account:101	incomplete, share 0.9896314631463146, lost 0, 1079580 and 0 seconds, 1 silent, 2 notes	92880691b062f90e
-outside, two days, conversations, "", account:100	incomplete, share 0.9709401709401709, lost 0, 136380 and 136380 seconds, 1 silent, 2 notes	e9193998d40da775
+outside, thirteen days, services and sites, "in", account:101	incomplete, share 0.9896108360836083, lost 0, 1079580 and 0 seconds, 1 silent, 2 notes	d4f6c7239b5568af
+outside, two days, conversations, "", account:100	incomplete, share 0.9708333333333333, lost 0, 136380 and 136380 seconds, 1 silent, 2 notes	43bdf7889537e8b8
 outside, four hours, data centers, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	3649d4087f728ece
 outside, last hour, largest conversations	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	2879563206f12167
-outside, four hours, longest conversations	incomplete, share 0.9979166666666667, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	e4479137e4e290f3
-outside, parts of seconds, newest conversations	incomplete, share 0.9716793887527893, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	479c11e405150972
-outside of DC1, four hours, hosts, "out", account:100	incomplete, share 0.9979166666666667, lost 0, 0 and 14400 seconds, 0 silent, 1 notes	86613121bd4eca72
-outside of DC1, just before a second, hosts, by out, "in", account:100	incomplete, share 0.9750012962242838, lost 0, 17581 and 0 seconds, 0 silent, 2 notes	0a325761b63ef9e2
-outside of DC1, seven days, hosts before, "", account:101	incomplete, share 0.9812996031746031, lost 0, 593580 and 593580 seconds, 1 silent, 2 notes	936bce8b25683a8a
-outside of DC1, parts of seconds, hosts, by name, "out", account:101	incomplete, share 0.9716793887527893, lost 0, 0 and 17580 seconds, 1 silent, 2 notes	843ff5282c1f1815
+outside, four hours, longest conversations	incomplete, share 0.9973958333333334, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	5c83b8f045450d91
+outside, parts of seconds, newest conversations	incomplete, share 0.9712627451866936, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	6a7e35629d975fbd
+outside of DC1, four hours, hosts, "out", account:100	incomplete, share 0.9973958333333334, lost 0, 0 and 14400 seconds, 0 silent, 1 notes	4f102212783c081e
+outside of DC1, just before a second, hosts, by out, "in", account:100	incomplete, share 0.9745846295576172, lost 0, 17581 and 0 seconds, 0 silent, 2 notes	fbbbee6272ec10f0
+outside of DC1, seven days, hosts before, "", account:101	incomplete, share 0.9812624007936508, lost 0, 593580 and 593580 seconds, 1 silent, 2 notes	de227526f9d91325
+outside of DC1, parts of seconds, hosts, by name, "out", account:101	incomplete, share 0.9712627451866936, lost 0, 0 and 17580 seconds, 1 silent, 2 notes	613929438a07683f
 outside of DC1, one moment more than three hours, hosts of sites, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10381 and 0 seconds, 0 silent, 1 notes	0c175d83dd52d178
 outside of DC1, last hour, hosts of far sites, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	117aa986bda774b9
-outside of DC1, thirteen days, hosts by app, "out", account:100	incomplete, share 0.9896314631463146, lost 0, 0 and 1079580 seconds, 1 silent, 2 notes	89a0b1f28c65c60b
-outside of DC1, two days, all hosts, "in", account:100	incomplete, share 0.9709401709401709, lost 0, 136380 and 0 seconds, 1 silent, 2 notes	15e06feb65bde62b
-outside of DC1, four hours, points of hosts, "", account:101	incomplete, share 0.9979166666666667, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	db491628aa7a4339
-outside of DC1, just before a second, trend of hosts, "out", account:101	incomplete, share 0.9750012962242838, lost 0, 0 and 17581 seconds, 0 silent, 2 notes	5285c619579c4d07
-outside of DC1, seven days, services, "in", account:101	incomplete, share 0.9812996031746031, lost 0, 593580 and 0 seconds, 1 silent, 2 notes	c5cbb0cccae58b98
-outside of DC1, parts of seconds, services before, "", account:100	incomplete, share 0.9716793887527893, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	2bb2e670a82ab547
+outside of DC1, thirteen days, hosts by app, "out", account:100	incomplete, share 0.9896108360836083, lost 0, 0 and 1079580 seconds, 1 silent, 2 notes	a3f0fdfdde41e1cb
+outside of DC1, two days, all hosts, "in", account:100	incomplete, share 0.9708333333333333, lost 0, 136380 and 0 seconds, 1 silent, 2 notes	8bb9506cbe7c75ff
+outside of DC1, four hours, points of hosts, "", account:101	incomplete, share 0.9973958333333334, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	1c2df7579134cfb6
+outside of DC1, just before a second, trend of hosts, "out", account:101	incomplete, share 0.9745846295576172, lost 0, 0 and 17581 seconds, 0 silent, 2 notes	b0ef02a5f83d564d
+outside of DC1, seven days, services, "in", account:101	incomplete, share 0.9812624007936508, lost 0, 593580 and 0 seconds, 1 silent, 2 notes	9933f067fdc3cb98
+outside of DC1, parts of seconds, services before, "", account:100	incomplete, share 0.9712627451866936, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	bc44896987377ab6
 outside of DC1, one moment more than three hours, packets, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10381 seconds, 0 silent, 1 notes	5c3e277c2dfaee9b
 outside of DC1, last hour, flows, "in", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	7dd02e6e7af75cb2
-outside of DC1, thirteen days, tags, "", account:101	incomplete, share 0.9896314631463146, lost 0, 1079580 and 1079580 seconds, 1 silent, 2 notes	8859d68017a3cd27
-outside of DC1, two days, points of services, "out", account:101	incomplete, share 0.9709401709401709, lost 0, 0 and 136380 seconds, 1 silent, 2 notes	88662e3c65d33f98
-outside of DC1, four hours, services by hour, "in", account:101	incomplete, share 0.9979166666666667, lost 0, 14400 and 0 seconds, 0 silent, 1 notes	aa1755e37a985261
-outside of DC1, just before a second, services and sites, "", account:100	incomplete, share 0.9750012962242838, lost 0, 17581 and 17581 seconds, 0 silent, 2 notes	62935cf4427898b9
-outside of DC1, seven days, conversations, "out", account:100	incomplete, share 0.9812996031746031, lost 0, 0 and 593580 seconds, 1 silent, 2 notes	024e3bac7422a860
+outside of DC1, thirteen days, tags, "", account:101	incomplete, share 0.9896108360836083, lost 0, 1079580 and 1079580 seconds, 1 silent, 2 notes	ce7989311fa6da1d
+outside of DC1, two days, points of services, "out", account:101	incomplete, share 0.9708333333333333, lost 0, 0 and 136380 seconds, 1 silent, 2 notes	22020e6e6876f994
+outside of DC1, four hours, services by hour, "in", account:101	incomplete, share 0.9973958333333334, lost 0, 14400 and 0 seconds, 0 silent, 1 notes	2dc25cd9bb4a5fc5
+outside of DC1, just before a second, services and sites, "", account:100	incomplete, share 0.9745846295576172, lost 0, 17581 and 17581 seconds, 0 silent, 2 notes	4b88deb0ea2280ff
+outside of DC1, seven days, conversations, "out", account:100	incomplete, share 0.9812624007936508, lost 0, 0 and 593580 seconds, 1 silent, 2 notes	79bb3728ce5eb584
 outside of DC1, parts of seconds, data centers, "in", account:100	incomplete, share 0.9766679628909505, lost 0, 18001 and 0 seconds, 0 silent, 1 notes	af4d198a74655427
-outside of DC1, four hours, largest conversations	incomplete, share 0.9979166666666667, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	016267a03594c5e1
-outside of DC1, parts of seconds, longest conversations	incomplete, share 0.9716793887527893, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	a212c7644c6789e7
-outside of DC1, thirteen days, newest conversations	incomplete, share 0.9896314631463146, lost 0, 1079580 and 1079580 seconds, 1 silent, 2 notes	f460ac7a5bf4983a
+outside of DC1, four hours, largest conversations	incomplete, share 0.9973958333333334, lost 0, 14400 and 14400 seconds, 0 silent, 1 notes	c59f7cbac2f48f25
+outside of DC1, parts of seconds, longest conversations	incomplete, share 0.9712627451866936, lost 0, 17580 and 17580 seconds, 1 silent, 2 notes	f7210b31a1275481
+outside of DC1, thirteen days, newest conversations	incomplete, share 0.9896108360836083, lost 0, 1079580 and 1079580 seconds, 1 silent, 2 notes	63214e20a3d24a89
 S01 began, parts of seconds, hosts, "in", account:100	incomplete, share 0.6400386423480378, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	20625188b016a114
 S01 began, one moment more than three hours, hosts, by out, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	40f6f820c3fec8c5
 S01 began, last hour, hosts before, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	c182570f99af9b33
-S01 began, thirteen days, hosts, by name, "in", account:101	incomplete, share 0.6554397604653036, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	0574b4fbb7c25440
-S01 began, two days, hosts of sites, "", account:100	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	9a8d49300d1e07f2
+S01 began, thirteen days, hosts, by name, "in", account:101	incomplete, share 0.6554225628532084, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	7f379718c8a7107c
+S01 began, two days, hosts of sites, "", account:100	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	cb7a50771d53e98d
 S01 began, four hours, hosts of far sites, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	44c3ffdad5ba8dac
 S01 began, just before a second, hosts by app, "in", account:100	incomplete, share 0.6389423546116656, lost 0, 18001 and 0 seconds, 0 silent, 5 notes	ff073f16fc827aea
-S01 began, seven days, all hosts, "", account:101	incomplete, share 0.8117376405337069, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	90cc06c466a98c99
+S01 began, seven days, all hosts, "", account:101	incomplete, share 0.8117086912200133, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	57dd6979868fb546
 S01 began, parts of seconds, points of hosts, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	94c2b809e2d6f1a3
 S01 began, one moment more than three hours, trend of hosts, "in", account:101	incomplete, share 0.6407431410671848, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	17aa2fa0c37b540b
 S01 began, last hour, services, "", account:100	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	412c7064ae511a74
-S01 began, thirteen days, services before, "out", account:100	incomplete, share 0.9913611854919375, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	80b76310b6df6c25
-S01 began, two days, packets, "in", account:100	incomplete, share 0.4514957264479664, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	ad4558d0c56e6040
+S01 began, thirteen days, services before, "out", account:100	incomplete, share 0.9913474274022613, lost 1.6228258461197585e-06, 0 and 1087680 seconds, 0 silent, 4 notes	06012ae111aa06d3
+S01 began, two days, packets, "in", account:100	incomplete, share 0.45144230764454757, lost 0, 140400 and 0 seconds, 0 silent, 6 notes	e288bf1c442a41e8
 S01 began, four hours, flows, "", account:101	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	b5d2971ecf0fe343
 S01 began, just before a second, tags, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	f82e03513e9e6d1f
-S01 began, seven days, points of services, "in", account:101	incomplete, share 0.6381048083552335, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	60adf4a0259918c7
+S01 began, seven days, points of services, "in", account:101	incomplete, share 0.638073791233419, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	3463cd4a23edf343
 S01 began, parts of seconds, services by hour, "", account:100	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	1cf43f9f5b9d8885
 S01 began, one moment more than three hours, services and sites, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	761c977dd666755d
 S01 began, last hour, conversations, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	b7d90ca9e1af9a0d
-S01 began, thirteen days, data centers, "", account:101	incomplete, share 0.9698221641011757, lost 0, 1070640 and 1070640 seconds, 1 silent, 2 notes	bcb0ef2fb114d481
+S01 began, thirteen days, data centers, "", account:101	incomplete, share 0.9698015202521229, lost 0, 1070640 and 1070640 seconds, 1 silent, 2 notes	42f34ffecce3c67f
 S01 began, parts of seconds, largest conversations	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	89c65a515021f36d
-S01 began, thirteen days, longest conversations	incomplete, share 0.8236641696974136, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	813c494ec5167606
+S01 began, thirteen days, longest conversations	incomplete, share 0.8236481185927914, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	ea1cb1969c253f47
 S01 began, just before a second, newest conversations	incomplete, share 0.8078051448624192, lost 0, 18001 and 18001 seconds, 0 silent, 5 notes	db41d91db10bf653
-S01 began, two days, servers by [server service app]	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	dae3fb6316995208
-S01 began, seven days, servers by [service app]	incomplete, share 0.8117376405337069, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	ee0c97d0e17312bb
+S01 began, two days, servers by [server service app]	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	1fdd57162e613a1e
+S01 began, seven days, servers by [service app]	incomplete, share 0.8117086912200133, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	589d5fb5df06f46d
 S01 began, last hour, servers by [client_site]	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	234547fc553faa4a
 S01 began, four hours, servers by []	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	f8f5ee4728dae94a
-all that began, thirteen days, hosts, "", account:101	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	3ab2343eb87875b2
-all that began, two days, hosts, by out, "out", account:101	incomplete, share 0.6683287271596172, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	5e0f85f79dcbcbd0
-all that began, four hours, hosts before, "in", account:101	incomplete, share 0.9891666666666667, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	8cfa813b7cc0b0b1
-all that began, just before a second, hosts, by name, "", account:100	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	853d205aabac2729
-all that began, seven days, hosts of sites, "out", account:100	incomplete, share 0.7769485541794366, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	07cb9bacdf05dd03
-all that began, parts of seconds, hosts of far sites, "in", account:100	incomplete, share 0.9680296483536273, lost 0, 18001 and 0 seconds, 1 silent, 4 notes	1c008c558c860c8c
+all that began, thirteen days, hosts, "", account:101	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	861bae3f0c26eaac
+all that began, two days, hosts, by out, "out", account:101	incomplete, share 0.6682631840962714, lost 5.0144415917843385e-06, 0 and 140400 seconds, 1 silent, 7 notes	d16029369c3d56c8
+all that began, four hours, hosts before, "in", account:101	incomplete, share 0.9890555555555556, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	f172597e558affea
+all that began, just before a second, hosts, by name, "", account:100	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	992aa470dc175915
+all that began, seven days, hosts of sites, "out", account:100	incomplete, share 0.7764420959978838, lost 1.1912952059302675e-06, 0 and 602100 seconds, 182 silent, 7 notes	b85024f96066d3eb
+all that began, parts of seconds, hosts of far sites, "in", account:100	incomplete, share 0.9679407643928601, lost 0, 18001 and 0 seconds, 1 silent, 4 notes	2037163292713be9
 all that began, one moment more than three hours, hosts by app, "", account:101	incomplete, share 0.8543241880895801, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	d4f322201ea0e5a4
 all that began, last hour, all hosts, "out", account:101	incomplete, share 0.8, lost 0, 0 and 3600 seconds, 0 silent, 2 notes	1e6a402f4ab6d52e
-all that began, thirteen days, points of hosts, "in", account:101	incomplete, share 0.991473053393945, lost 6.927456301086093e-07, 1088100 and 0 seconds, 184 silent, 7 notes	0f04a2024276e771
-all that began, two days, trend of hosts, "", account:100	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	732218479ec29a30
-all that began, four hours, services, "out", account:100	incomplete, share 0.79125, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	8c1d8e65c1a212bc
-all that began, just before a second, services before, "in", account:100	incomplete, share 0.9680296020953926, lost 0, 18001 and 0 seconds, 1 silent, 5 notes	4e10a138b0f47cfa
-all that began, seven days, packets, "", account:101	incomplete, share 0.8698116568718837, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	b3cf90a38d78a547
-all that began, parts of seconds, flows, "out", account:101	incomplete, share 0.7743570557123265, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	9046dac69846637e
+all that began, thirteen days, points of hosts, "in", account:101	incomplete, share 0.9911907780838944, lost 6.927456301086093e-07, 1088100 and 0 seconds, 184 silent, 7 notes	63d72c7a3777f92a
+all that began, two days, trend of hosts, "", account:100	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	8fd267708b26025f
+all that began, four hours, services, "out", account:100	incomplete, share 0.7911388888888888, lost 0, 0 and 14400 seconds, 1 silent, 3 notes	48bf73f8c7c2fc2f
+all that began, just before a second, services before, "in", account:100	incomplete, share 0.9679407132065038, lost 0, 18001 and 0 seconds, 1 silent, 5 notes	cdb030665717b925
+all that began, seven days, packets, "", account:101	incomplete, share 0.8693051986903308, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	1609c9d8d589276f
+all that began, parts of seconds, flows, "out", account:101	incomplete, share 0.7742681717515594, lost 0, 0 and 18001 seconds, 1 silent, 4 notes	a4c80e7dbf5d2050
 all that began, one moment more than three hours, tags, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 0 seconds, 0 silent, 2 notes	32561bfd6ac34ff5
 all that began, last hour, points of services, "", account:100	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	649366c372f83717
-all that began, thirteen days, services by hour, "out", account:100	incomplete, share 0.8034195444836465, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	9cd64db98d0ad481
-all that began, two days, services and sites, "in", account:100	incomplete, share 0.9942651089070699, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	2b8c0733d269736b
-all that began, four hours, conversations, "", account:101	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	7e79fa14ec8a187f
+all that began, thirteen days, services by hour, "out", account:100	incomplete, share 0.803137269173596, lost 6.927456301086093e-07, 0 and 1088100 seconds, 184 silent, 7 notes	d3b2ec108abf5383
+all that began, two days, services and sites, "in", account:100	incomplete, share 0.994199565843724, lost 5.0144415917843385e-06, 140400 and 0 seconds, 1 silent, 7 notes	cd32d1a8d65578ea
+all that began, four hours, conversations, "", account:101	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	ac2dd9fd6a225552
 all that began, just before a second, data centers, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	bf8b75024768ea43
-all that began, thirteen days, largest conversations	incomplete, share 0.891692976658159, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	a483b538d82c209b
-all that began, just before a second, longest conversations	incomplete, share 0.8600682973084717, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	66c7429587ac06af
+all that began, thirteen days, largest conversations	incomplete, share 0.8914107013481085, lost 6.927456301086093e-07, 1088100 and 1088100 seconds, 184 silent, 7 notes	7f597f479e145dd1
+all that began, just before a second, longest conversations	incomplete, share 0.8599794084195829, lost 0, 18001 and 18001 seconds, 1 silent, 5 notes	8bfb0142fb6671de
 all that began, one moment more than three hours, newest conversations	incomplete, share 0.8543241880895801, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	8aef567117847a46
-all that began, seven days, servers by [server service app]	incomplete, share 0.8698116568718837, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	98b9c7326c481b0c
+all that began, seven days, servers by [server service app]	incomplete, share 0.8693051986903308, lost 1.1912952059302675e-06, 602100 and 602100 seconds, 182 silent, 7 notes	f269c20b97506087
 all that began, last hour, servers by [service app]	incomplete, share 0.8888888888888888, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	8eef6bf553d9b8f0
-all that began, four hours, servers by [client_site]	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	ad344eecea1c7444
-all that began, parts of seconds, servers by []	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	acf79b931217b04d
+all that began, four hours, servers by [client_site]	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	d9b33c682df6be96
+all that began, parts of seconds, servers by []	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	29e4849c919e705e
 S01 to the Internet, just before a second, hosts, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	ebdf4f268610316e
-S01 to the Internet, seven days, hosts, by out, "in", account:101	incomplete, share 0.6381048083552378, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	90235d3e2a794c23
-S01 to the Internet, parts of seconds, hosts before, "", account:100	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	445f5701cd181461
+S01 to the Internet, seven days, hosts, by out, "in", account:101	incomplete, share 0.6380737912334232, lost 0, 601680 and 0 seconds, 1 silent, 6 notes	2b55417924ee5412
+S01 to the Internet, parts of seconds, hosts before, "", account:100	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	f9768e76e55a24a3
 S01 to the Internet, one moment more than three hours, hosts, by name, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	c3e76165fe35f169
 S01 to the Internet, last hour, hosts of sites, "in", account:100	incomplete, share 0.6666666666666666, lost 0, 3600 and 0 seconds, 0 silent, 1 notes	ca23cc73102a6af5
-S01 to the Internet, thirteen days, hosts of far sites, "", account:101	incomplete, share 0.8236641696974136, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	d118712989c8ec5f
-S01 to the Internet, two days, hosts by app, "out", account:101	incomplete, share 0.9905753642065912, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 4 notes	37818f3dfae064ad
+S01 to the Internet, thirteen days, hosts of far sites, "", account:101	incomplete, share 0.8236481185927914, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	3ab0df0379cf61e3
+S01 to the Internet, two days, hosts by app, "out", account:101	incomplete, share 0.9905218932363722, lost 1.2557597513930561e-05, 0 and 140400 seconds, 0 silent, 4 notes	76043e3bdff870ba
 S01 to the Internet, four hours, all hosts, "in", account:101	incomplete, share 0.6527777777777778, lost 0, 14400 and 0 seconds, 0 silent, 2 notes	2463b5360e3f6f3f
 S01 to the Internet, just before a second, points of hosts, "", account:100	incomplete, share 0.8078051448624228, lost 0, 18001 and 18001 seconds, 0 silent, 5 notes	85bcf07c86e92301
-S01 to the Internet, seven days, trend of hosts, "out", account:100	incomplete, share 0.9844192809765301, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 4 notes	acf7134f9eec028d
+S01 to the Internet, seven days, trend of hosts, "out", account:100	incomplete, share 0.9843944672790784, lost 2.943522053652165e-06, 0 and 601680 seconds, 0 silent, 4 notes	6c9682dc516dfe9a
 S01 to the Internet, parts of seconds, services, "in", account:100	incomplete, share 0.6400386423480378, lost 0, 18001 and 0 seconds, 0 silent, 3 notes	19e958ac50a8a69e
-S01 to the Internet, one moment more than three hours, services before, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	40c9a3ca609d47ee
+S01 to the Internet, one moment more than three hours, services before, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	b3e0a1eebcaca51d
 S01 to the Internet, last hour, packets, "out", account:101	incomplete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 1 notes	44ab286020398487
-S01 to the Internet, thirteen days, flows, "in", account:101	incomplete, share 0.6554397604653036, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	60b86a28eb0705ce
-S01 to the Internet, two days, tags, "", account:100	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	12737e354efc4bee
+S01 to the Internet, thirteen days, flows, "in", account:101	incomplete, share 0.6554225628532084, lost 0, 1087680 and 0 seconds, 1 silent, 6 notes	ccba39d88cf2a875
+S01 to the Internet, two days, tags, "", account:100	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	fa34aac87ade2e04
 S01 to the Internet, four hours, points of services, "out", account:100	complete, share 1, lost 0, 0 and 14400 seconds, 0 silent, 0 notes	81ac56f1618cf352
 S01 to the Internet, just before a second, services by hour, "in", account:100	incomplete, share 0.6389423546116656, lost 0, 18001 and 0 seconds, 0 silent, 5 notes	fb0169a5c7688a70
-S01 to the Internet, seven days, services and sites, "", account:101	incomplete, share 0.8117376405337069, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	c7c228253bd3157b
+S01 to the Internet, seven days, services and sites, "", account:101	incomplete, share 0.8117086912200133, lost 9.951751916359107e-07, 601680 and 601680 seconds, 1 silent, 7 notes	d4c1d9994204e853
 S01 to the Internet, parts of seconds, conversations, "out", account:101	incomplete, share 0.9766679628909505, lost 0, 0 and 18001 seconds, 0 silent, 1 notes	c0555716b91676b5
 S01 to the Internet, one moment more than three hours, data centers, "in", account:101	incomplete, share 0.9611147116007777, lost 0, 10801 and 0 seconds, 0 silent, 1 notes	02394bcf5144226f
 S01 to the Internet, just before a second, largest conversations	incomplete, share 0.8078051448624192, lost 0, 18001 and 18001 seconds, 0 silent, 5 notes	6fc308de3f5a43d8
 S01 to the Internet, one moment more than three hours, longest conversations	incomplete, share 0.8009289263339815, lost 0, 10801 and 10801 seconds, 0 silent, 2 notes	9b2ddd086494f851
-S01 to the Internet, two days, newest conversations	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	9bbf5218dac03160
+S01 to the Internet, two days, newest conversations	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	b8b8dfb3a63f6c5e
 S01 to the Internet, last hour, servers by [server service app]	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	07ca849caa577c8c
 S01 to the Internet, four hours, servers by [service app]	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	aa98adbed785e8b6
 S01 to the Internet, parts of seconds, servers by [client_site]	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	bbb6e42d70e586f1
-S01 to the Internet, thirteen days, servers by []	incomplete, share 0.8236641696974136, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	ac8fa659ae691a0a
+S01 to the Internet, thirteen days, servers by []	incomplete, share 0.8236481185927914, lost 5.451706007812731e-07, 1087680 and 1087680 seconds, 1 silent, 7 notes	31f570783f2c550d
 the firewall, one moment more than three hours, hosts, "in", account:101	incomplete, share 0.7688917692806223, lost 0, 10381 and 0 seconds, 0 silent, 2 notes	ed29661ff5726ddd
 the firewall, last hour, hosts, by out, "", account:100	incomplete, share 0.8333333333333334, lost 0, 3600 and 3600 seconds, 0 silent, 2 notes	6950317561367935
-the firewall, thirteen days, hosts before, "out", account:100	incomplete, share 0.9929455109817622, lost 0, 0 and 1083720 seconds, 1 silent, 2 notes	7f1145e493f8b1f0
-the firewall, two days, hosts, by name, "in", account:100	incomplete, share 0.6681862770256578, lost 5.0144415917843385e-06, 139980 and 0 seconds, 1 silent, 7 notes	d4176d50b710b25b
-the firewall, four hours, hosts of sites, "", account:101	incomplete, share 0.8259722222222222, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	0ad8c6e47a14334a
+the firewall, thirteen days, hosts before, "out", account:100	incomplete, share 0.992928313369667, lost 0, 0 and 1083720 seconds, 1 silent, 2 notes	93623d33a7d3474b
+the firewall, two days, hosts, by name, "in", account:100	incomplete, share 0.668120733962312, lost 5.0144415917843385e-06, 139980 and 0 seconds, 1 silent, 7 notes	ede298a524c33b55
+the firewall, four hours, hosts of sites, "", account:101	incomplete, share 0.825861111111111, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	6c86bbd524c11b93
 the firewall, just before a second, hosts of far sites, "out", account:101	incomplete, share 0.9766679351131727, lost 0, 0 and 18001 seconds, 0 silent, 2 notes	9dd7224a693ad3a7
-the firewall, seven days, hosts by app, "in", account:101	incomplete, share 0.7769151226326346, lost 1.1912952059302675e-06, 597300 and 0 seconds, 182 silent, 7 notes	ea18bfd25116948d
-the firewall, parts of seconds, all hosts, "", account:100	incomplete, share 0.8080199877666178, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	65ef0159ffce6cb1
+the firewall, seven days, hosts by app, "in", account:101	incomplete, share 0.7764086644510818, lost 1.1912952059302675e-06, 597300 and 0 seconds, 182 silent, 7 notes	8dc4d0f94782f5d4
+the firewall, parts of seconds, all hosts, "", account:100	incomplete, share 0.8079311038058506, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	839143bedf37b6f8
 the firewall, one moment more than three hours, points of hosts, "out", account:100	incomplete, share 0.9611147116007777, lost 0, 0 and 10801 seconds, 0 silent, 1 notes	f733ff6e4945108a
 the firewall, last hour, trend of hosts, "in", account:100	incomplete, share 0.8, lost 0, 3600 and 0 seconds, 0 silent, 2 notes	8b4b313484894499
-the firewall, thirteen days, services, "", account:101	incomplete, share 0.8374909671075794, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	ad3467d9f9691f9f
-the firewall, two days, services before, "out", account:101	incomplete, share 0.9967948717948718, lost 0, 0 and 140400 seconds, 0 silent, 2 notes	54aed50396ac1e16
-the firewall, four hours, packets, "in", account:101	incomplete, share 0.79125, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	b48621d666ec147f
-the firewall, just before a second, flows, "", account:100	incomplete, share 0.8074718115290859, lost 0, 17581 and 18001 seconds, 1 silent, 5 notes	d415a2648e162a7d
-the firewall, seven days, tags, "out", account:100	incomplete, share 0.9872767251635355, lost 0, 0 and 597720 seconds, 1 silent, 2 notes	022a0096da3bfd3b
-the firewall, parts of seconds, points of services, "in", account:100	incomplete, share 0.7743570557123265, lost 0, 17581 and 0 seconds, 1 silent, 4 notes	e6445ecfa262d228
+the firewall, thirteen days, services, "", account:101	incomplete, share 0.8372086917975289, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	25323f0c19b92337
+the firewall, two days, services before, "out", account:101	incomplete, share 0.996741452991453, lost 0, 0 and 140400 seconds, 0 silent, 2 notes	9e1da47107cf7bdf
+the firewall, four hours, packets, "in", account:101	incomplete, share 0.7911388888888888, lost 0, 14400 and 0 seconds, 1 silent, 3 notes	3a83c7345ecbdda9
+the firewall, just before a second, flows, "", account:100	incomplete, share 0.8073829226401971, lost 0, 17581 and 18001 seconds, 1 silent, 5 notes	b2884f4ca87d39b7
+the firewall, seven days, tags, "out", account:100	incomplete, share 0.987245708041721, lost 0, 0 and 597720 seconds, 1 silent, 2 notes	e2429caf67f5592c
+the firewall, parts of seconds, points of services, "in", account:100	incomplete, share 0.7742681717515594, lost 0, 17581 and 0 seconds, 1 silent, 4 notes	165c63a96b6e0c77
 the firewall, one moment more than three hours, services by hour, "", account:101	incomplete, share 0.8009289263339815, lost 0, 10381 and 10801 seconds, 0 silent, 2 notes	b5df2d53ee22afe3
 the firewall, last hour, services and sites, "out", account:101	complete, share 1, lost 0, 0 and 3600 seconds, 0 silent, 0 notes	091749a52b0c66d4
-the firewall, thirteen days, conversations, "in", account:101	incomplete, share 0.803399268541998, lost 6.927456301086093e-07, 1083300 and 0 seconds, 184 silent, 7 notes	b754804a4be7d5e5
-the firewall, two days, data centers, "", account:100	incomplete, share 0.9967948717948718, lost 0, 140400 and 140400 seconds, 0 silent, 2 notes	df05b12ada0169fb
+the firewall, thirteen days, conversations, "in", account:101	incomplete, share 0.8031169932319474, lost 6.927456301086093e-07, 1083300 and 0 seconds, 184 silent, 7 notes	4b7a03bfd9c04417
+the firewall, two days, data centers, "", account:100	incomplete, share 0.996741452991453, lost 0, 140400 and 140400 seconds, 0 silent, 2 notes	ef6956fa7291dda5
 the firewall, one moment more than three hours, largest conversations	incomplete, share 0.8009289263339815, lost 0, 10381 and 10801 seconds, 0 silent, 2 notes	f3a2c67dd1883c48
-the firewall, two days, longest conversations	incomplete, share 0.7227404887951974, lost 5.0144415917843385e-06, 139980 and 140400 seconds, 1 silent, 7 notes	d5e42b49f78b21c6
-the firewall, seven days, newest conversations	incomplete, share 0.8118667737995534, lost 1.1915374626328887e-06, 597160 and 597580 seconds, 182 silent, 7 notes	2030c210a76a2cb9
-the firewall, four hours, servers by [server service app]	incomplete, share 0.8259722222222222, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	27cb695e4fa4abfa
-the firewall, parts of seconds, servers by [service app]	incomplete, share 0.8080199877666178, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	262333b55bc8e20a
-the firewall, thirteen days, servers by [client_site]	incomplete, share 0.8374909671075794, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	e55bf0bfddec4bda
-the firewall, just before a second, servers by []	incomplete, share 0.8074718115290859, lost 0, 17581 and 18001 seconds, 1 silent, 5 notes	b8afb2be6df84dc9
-all, two days, fan-out by hosts	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	1beaae74fd209f5b
-all, two days, fan-out by bytes	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	6475ed73dcd2965b
-all, two days, new	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 8 notes	ae0fb56dcf4d31fe
-all, four hours, fan-out by hosts	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	2798df36521b836d
-all, four hours, fan-out by bytes	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	ca395e5dee4c44d2
-all, four hours, new	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	74b7528c44a34764
-all, parts of seconds, fan-out by hosts	incomplete, share 0.860433763571421, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	a19cca6dd03d25ab
-all, parts of seconds, fan-out by bytes	incomplete, share 0.860433763571421, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	92337d989c018b57
-all, parts of seconds, new	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	a869181f2141b57c
-S01, two days, fan-out by hosts	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	a5914495f717b05e
-S01, two days, fan-out by bytes	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	7c94034e9ee8d6bb
-S01, two days, new	incomplete, share 0.7220693521960466, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	fe24e3b5147debba
+the firewall, two days, longest conversations	incomplete, share 0.7226749457318515, lost 5.0144415917843385e-06, 139980 and 140400 seconds, 1 silent, 7 notes	7fbdb1626ded0362
+the firewall, seven days, newest conversations	incomplete, share 0.8113601983551663, lost 1.1915374626328887e-06, 597160 and 597580 seconds, 182 silent, 7 notes	6fc543562157e5bb
+the firewall, four hours, servers by [server service app]	incomplete, share 0.825861111111111, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	2aa67bdff836ecd3
+the firewall, parts of seconds, servers by [service app]	incomplete, share 0.8079311038058506, lost 0, 17581 and 18001 seconds, 1 silent, 4 notes	d0f8d338fb9a8a37
+the firewall, thirteen days, servers by [client_site]	incomplete, share 0.8372086917975289, lost 6.927456301086093e-07, 1083300 and 1083720 seconds, 184 silent, 7 notes	7b59f64fa2ddcce5
+the firewall, just before a second, servers by []	incomplete, share 0.8073829226401971, lost 0, 17581 and 18001 seconds, 1 silent, 5 notes	e0e4e24f3845ca36
+all, two days, fan-out by hosts	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	afb12b74e82c6f1b
+all, two days, fan-out by bytes	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	dd5b942524b5e371
+all, two days, new	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 8 notes	6df24dca7fcba8eb
+all, four hours, fan-out by hosts	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	0756a4e88ab5e194
+all, four hours, fan-out by bytes	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	05d457a292e6da37
+all, four hours, new	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	86d3454b77b63e98
+all, parts of seconds, fan-out by hosts	incomplete, share 0.8603448796155917, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	074a6c78776454df
+all, parts of seconds, fan-out by bytes	incomplete, share 0.8603448796155917, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	b8f29961a67fe237
+all, parts of seconds, new	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	8ed4a299750712e3
+S01, two days, fan-out by hosts	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	97a13ff868b7cd93
+S01, two days, fan-out by bytes	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	05d46258b9279fde
+S01, two days, new	incomplete, share 0.7220159160036944, lost 4.185865837976854e-06, 140400 and 140400 seconds, 0 silent, 7 notes	9441da22b4bfc8e4
 S01, four hours, fan-out by hosts	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	d235061038d9552b
 S01, four hours, fan-out by bytes	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	804644d8012738dd
 S01, four hours, new	incomplete, share 0.8263888888888888, lost 0, 14400 and 14400 seconds, 0 silent, 2 notes	162064f9192913e1
 S01, parts of seconds, fan-out by hosts	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	77450fad7d08f1d8
 S01, parts of seconds, fan-out by bytes	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	9ac7cde25f88402b
 S01, parts of seconds, new	incomplete, share 0.8083533026194941, lost 0, 18001 and 18001 seconds, 0 silent, 3 notes	02b2abe8c028f157
-a host, two days, fan-out by hosts	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	b91fbdd88349d3c9
-a host, two days, fan-out by bytes	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	052fd4c7cbc687b9
-a host, two days, new	incomplete, share 0.7226467601185468, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	4216ffb8360fda3b
-a host, four hours, fan-out by hosts	incomplete, share 0.8118055555555556, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	e468e4ba8bff5381
-a host, four hours, fan-out by bytes	incomplete, share 0.8118055555555556, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	e468e4ba8bff5381
-a host, four hours, new	incomplete, share 0.8118055555555556, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	d54b78ec485a0074
-a host, parts of seconds, fan-out by hosts	incomplete, share 0.796724444982965, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	49b13405b4df449c
-a host, parts of seconds, fan-out by bytes	incomplete, share 0.796724444982965, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	49b13405b4df449c
-a host, parts of seconds, new	incomplete, share 0.7967244449521043, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	28d23b46ed77d7bd
-West, two days, fan-out by hosts	incomplete, share 0.5862121910008037, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	0d5660becfabfbd8
-West, two days, fan-out by bytes	incomplete, share 0.5862121910008037, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	356e472ce4d6b0c2
-West, two days, new	incomplete, share 0.5862121910008037, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	c821e797151e99f9
-West, four hours, fan-out by hosts	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	9c3533295a9f632d
-West, four hours, fan-out by bytes	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	6fe073b4c6a9d828
-West, four hours, new	incomplete, share 0.7390625000000001, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	4e15732bedcbf84a
-West, parts of seconds, fan-out by hosts	incomplete, share 0.7237793289408161, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	be72c62a6daec0a5
-West, parts of seconds, fan-out by bytes	incomplete, share 0.7237793289408161, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	30ba0041c4ff40d5
-West, parts of seconds, new	incomplete, share 0.7237793289176705, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	79e2db475b87787d
-a router, two days, fan-out by hosts	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	0362f28f8aa5345b
-a router, two days, fan-out by bytes	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	0362f28f8aa5345b
-a router, two days, new	incomplete, share 0.8131893412695962, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	57d9a5e98905b381
-a router, four hours, fan-out by hosts	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	cf23dacf6cce0514
-a router, four hours, fan-out by bytes	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	cf23dacf6cce0514
-a router, four hours, new	incomplete, share 0.8792129629629629, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	74b7528c44a34764
-a router, parts of seconds, fan-out by hosts	incomplete, share 0.860433763571421, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	d9132fa12dafa538
-a router, parts of seconds, fan-out by bytes	incomplete, share 0.860433763571421, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	d9132fa12dafa538
-a router, parts of seconds, new	incomplete, share 0.8604337635529046, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	a869181f2141b57c
+a host, two days, fan-out by hosts	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	74ba18791a6775ce
+a host, two days, fan-out by bytes	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	de291a6f70204b3d
+a host, two days, new	incomplete, share 0.722573151604183, lost 4.173938595241488e-06, 140040 and 139440 seconds, 1 silent, 6 notes	daac1d008d2e4bff
+a host, four hours, fan-out by hosts	incomplete, share 0.8116203703703704, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	5263ef2729ff580a
+a host, four hours, fan-out by bytes	incomplete, share 0.8116203703703704, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	5263ef2729ff580a
+a host, four hours, new	incomplete, share 0.8116203703703704, lost 0, 14400 and 13800 seconds, 1 silent, 3 notes	6f541e0c3a8340d2
+a host, parts of seconds, fan-out by hosts	incomplete, share 0.7965763050565828, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	641ba12ed20827e1
+a host, parts of seconds, fan-out by bytes	incomplete, share 0.7965763050565828, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	641ba12ed20827e1
+a host, parts of seconds, new	incomplete, share 0.7965763050174924, lost 0, 17641 and 17041 seconds, 1 silent, 4 notes	6d42a179373eda4b
+West, two days, fan-out by hosts	incomplete, share 0.5861436168724761, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	46626b018fcb1f6a
+West, two days, fan-out by bytes	incomplete, share 0.5861436168724761, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	bc8ffdd9603e16ed
+West, two days, new	incomplete, share 0.5861436168724761, lost 6.265371043627032e-06, 140400 and 140400 seconds, 1 silent, 7 notes	6e83c28e123168e7
+West, four hours, fan-out by hosts	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	1960466a12d15ba7
+West, four hours, fan-out by bytes	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	3ce3f471dc79949a
+West, four hours, new	incomplete, share 0.7389236111111112, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	415fbc810391e0a9
+West, parts of seconds, fan-out by hosts	incomplete, share 0.7236682239960294, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	bc938e1ebcf7d240
+West, parts of seconds, fan-out by bytes	incomplete, share 0.7236682239960294, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	9722207e11304c21
+West, parts of seconds, new	incomplete, share 0.7236682239667117, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	cfc1eee5abac9916
+a router, two days, fan-out by hosts	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	4ef9d3fba393428d
+a router, two days, fan-out by bytes	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	4ef9d3fba393428d
+a router, two days, new	incomplete, share 0.8131237982062504, lost 5.0144415917843385e-06, 140400 and 140400 seconds, 1 silent, 7 notes	c532f9a5e0f8a918
+a router, four hours, fan-out by hosts	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	7c9fc8483ba846e5
+a router, four hours, fan-out by bytes	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	7c9fc8483ba846e5
+a router, four hours, new	incomplete, share 0.8791018518518517, lost 0, 14400 and 14400 seconds, 1 silent, 3 notes	86d3454b77b63e98
+a router, parts of seconds, fan-out by hosts	incomplete, share 0.8603448796155917, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	943069e3aefc6c6e
+a router, parts of seconds, fan-out by bytes	incomplete, share 0.8603448796155917, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	943069e3aefc6c6e
+a router, parts of seconds, new	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	8ed4a299750712e3
 what is 198.18.1.10		8c6ac7ece24432d5
 what is 198.18.2.10		9d5384a512bc8243
 what is 198.18.99.9		a183eb4ded2f012d

@@ -35,7 +35,7 @@ type played struct {
 
 	dir, file, database string
 	live                bool          // the scenario takes its real time, by the clock of the system
-	late                time.Duration // how much later than after a minute a router reports a long transfer
+	late                time.Duration // how much later than after a minute a router can report a transfer: contract/query.md
 }
 
 var viewer = rig.Viewer
@@ -67,8 +67,9 @@ func newPlay(t *testing.T, name string) *played {
 		t.Fatal(err)
 	}
 	p.live = scenario.Clock == "system"
+	p.late = 15 * time.Second
 	for _, x := range scenario.Routers {
-		p.late = max(p.late, time.Duration(x.Active-60)*time.Second)
+		p.late = max(p.late, time.Duration(max(60, x.Active)-60+max(15, x.Inactive))*time.Second)
 	}
 	run(t, nil, filepath.Join(bin, "flogen"), "files", p.file, "--out", p.published(), "--loopback")
 	return p

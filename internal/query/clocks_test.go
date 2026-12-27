@@ -26,7 +26,7 @@ func steady(t *testing.T, p *chpool.Pool, s *model.Settings, from, to time.Time,
 		list = append(list, x)
 	}
 	store(t, p, counted(list))
-	healthy(t, p, from, to.Add(time.Minute), nil) // it goes on, so nothing is missing before the end
+	healthy(t, p, from, to.Add(2*time.Minute), nil) // it goes on, so nothing is missing before the end
 }
 
 func inZone(t *testing.T, name string, clock time.Time) func(*Options) {

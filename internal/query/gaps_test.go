@@ -42,7 +42,7 @@ func routerRows(t *testing.T, p *chpool.Pool, router, site uint32, from, to time
 }
 
 // TestAPointWithoutACollector: flod is off from 12:30 to 13:00. The hour of 12 is covered by half, as the whole period says, and
-// the minute before it counts as half: what was due then never came.
+// the 75 seconds before it count as half: what was due then never came.
 func TestAPointWithoutACollector(t *testing.T) {
 	p, s := database(t), settings()
 	minutes(t, p, s, "198.18.1.10", "198.18.200.5", at(10, 0), at(15, 0), 6000, during(at(12, 30), at(13, 0)))
@@ -51,12 +51,12 @@ func TestAPointWithoutACollector(t *testing.T) {
 	for _, in := range []model.Query{{View: "counted", Selection: []model.Term{is("site", "101")}}, {View: "interface", Selection: []model.Term{is("router", "301")}}} {
 		in.Kind, in.Step, in.Direction, in.Time = "series", 3600, "out", model.TimeRange{From: at(10, 0), To: at(15, 0)}
 		a := ask(t, querier(p, s), in)
-		for i, want := range []float64{1, 1, 0.5 - 0.5/60, 1, 1} {
+		for i, want := range []float64{1, 1, 0.5 - 0.5*75/3600, 1, 1} {
 			if math.Abs(*a.Covered[i]-want) > 1e-9 {
 				t.Errorf("%s: point %d has %d bytes and is covered %v, want %v", in.View, i, number(a.Total.PointsOut[i]), *a.Covered[i], want)
 			}
 		}
-		if c := a.Info.Coverage; math.Abs(*c.Share-(0.9-0.5/300)) > 1e-9 || c.Status != "incomplete" || !hasNote(a, "For 30 minutes of this period no collector ran, or what it measured still waits in its spool.") {
+		if c := a.Info.Coverage; math.Abs(*c.Share-(0.9-0.5*75/18000)) > 1e-9 || c.Status != "incomplete" || !hasNote(a, "For 30 minutes of this period no collector ran, or what it measured still waits in its spool.") {
 			t.Errorf("%s: %+v, share %v", in.View, c, *c.Share)
 		}
 	}
@@ -140,7 +140,8 @@ func TestALongActiveTimeout(t *testing.T) {
 	}
 }
 
-// TestBeforeAGap: a long transfer is reported at the end of the active timeout. A gap took that report, so the time before it lacks a part.
+// TestBeforeAGap: a long transfer is reported at the end of the active timeout, and one that ends just before that waits for the inactive
+// one. A gap took that report, so the time before it lacks a part.
 func TestBeforeAGap(t *testing.T) {
 	p, s := database(t), settings()
 	silent, off := during(at(10, 5), at(10, 10)), at(12, 0) // from 12:00 on no collector runs for 10 minutes
@@ -152,7 +153,7 @@ func TestBeforeAGap(t *testing.T) {
 	})
 	healthy(t, p, off.Add(10*time.Minute), at(15, 0), nil)
 	load(t, p, "router_1m", "time UInt32, router UInt32, site UInt32, collector UInt16, reporting Bool, records UInt64, lost_records UInt64, sampling UInt32", []string{row(at(14, 0).Unix(), r02, s02, 1, true, 75, 25, 1)})
-	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(r02, 0, 1, at(15, 0).Unix(), `{"active_ms":300000}`)})
+	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(r02, 0, 1, at(15, 0).Unix(), `{"active_ms":300000,"idle_ms":30000}`)})
 	q := querier(p, s)
 	for _, c := range []struct {
 		site     string
@@ -161,11 +162,13 @@ func TestBeforeAGap(t *testing.T) {
 		note     string
 	}{
 		{"101", at(10, 4), at(10, 5), 0.5, "Long transfers of s01-wan-r01 from December 26, 10:04 to 10:05 can be missing in part: their reports were due in a gap."},
-		{"101", at(10, 0), at(10, 5), 0.9, "from December 26, 10:04 to 10:05 can be missing"},
-		{"101", at(10, 0), at(10, 4), 1, ""},
+		{"101", at(10, 0), at(10, 5), 0.875, "from December 26, 10:03 to 10:05 can be missing"},
+		{"101", at(10, 3), at(10, 4), 0.875, "from December 26, 10:03 to 10:04 can be missing"}, // a transfer from 10:03:50 to 10:04:49 was due at 10:05:04
+		{"101", at(10, 0), at(10, 3), 1, ""},
 		{"101", at(10, 10), at(10, 20), 1, ""},
 		{"101", at(11, 59), at(12, 0), 0.5, "from December 26, 11:59 to 12:00 can be missing"},
-		{"102", at(11, 54), at(11, 56), 0.75, "Long transfers of s02-wan-r01 from December 26, 11:55 to 11:56 can be missing"},
+		{"102", at(11, 54), at(11, 56), 0.625, "Long transfers of s02-wan-r01 from December 26, 11:54 to 11:56 can be missing"},
+		{"102", at(11, 53), at(11, 54), 1, ""},
 		{"102", at(13, 58), at(13, 59), 0.875, "from December 26, 13:58 to 13:59 can be missing"}, // a quarter was lost
 	} {
 		a := ask(t, q, model.Query{View: "counted", Kind: "series", Step: 60, Direction: "out", Selection: []model.Term{is("site", c.site)}, Time: model.TimeRange{From: c.from, To: c.to}})
