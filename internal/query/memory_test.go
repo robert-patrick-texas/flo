@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
@@ -79,6 +80,37 @@ func (q *Querier) count(ctx context.Context) (n uint64, err error) {
 	return n, err
 }
 
+// running is how many of these questions the database works on.
+func running(t *testing.T, p *chpool.Pool) uint64 {
+	t.Helper()
+	n, err := chdb.Number(t.Context(), p, "SELECT count() AS n FROM system.processes WHERE current_database = currentDatabase() AND query LIKE '%sleep(2)%' AND query NOT LIKE '%system.processes%'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// waitFor says whether so many need one answer.
+func (q *Querier) waitFor(n int) bool {
+	q.memory.mu.Lock()
+	defer q.memory.mu.Unlock()
+	for _, x := range q.memory.said {
+		if x.waiting == n {
+			return true
+		}
+	}
+	return false
+}
+
+func until(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal(what)
+		}
+	}
+}
+
 // TestOneFlight: many ask the same, and the database hears it once. The one who began it leaves, and the others still get their answer. When
 // all leave, the database stops.
 func TestOneFlight(t *testing.T) {
@@ -90,26 +122,12 @@ func TestOneFlight(t *testing.T) {
 	}
 	insert()
 	q := querier(p, s)
-	heard := func() uint64 {
-		n, err := chdb.Number(t.Context(), p, "SELECT count() AS n FROM system.processes WHERE current_database = currentDatabase() AND query LIKE '%sleep(2)%' AND query NOT LIKE '%system.processes%'")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	until := func(what string, ok func() bool) {
-		t.Helper()
-		for end := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
-			if time.Now().After(end) {
-				t.Fatal(what)
-			}
-		}
-	}
+	heard := func(n uint64) func() bool { return func() bool { return running(t, p) == n } }
 	first, leave := context.WithTimeout(t.Context(), 20*time.Second)
 	defer leave()
 	left := make(chan error, 1)
 	go func() { _, err := q.count(q.arrived(first)); left <- err }()
-	until("the first question did not begin", func() bool { return heard() == 1 })
+	until(t, "the first question did not begin", heard(1))
 	var got atomic.Int64
 	others := make(chan error, 5)
 	for range cap(others) {
@@ -119,19 +137,7 @@ func TestOneFlight(t *testing.T) {
 			others <- err
 		}()
 	}
-	waits := func(n int) func() bool {
-		return func() bool {
-			q.memory.mu.Lock()
-			defer q.memory.mu.Unlock()
-			for _, x := range q.memory.said {
-				if x.waiting == n {
-					return true
-				}
-			}
-			return false
-		}
-	}
-	until("the others do not wait", waits(1+cap(others)))
+	until(t, "the others do not wait", func() bool { return q.waitFor(1 + cap(others)) })
 	leave()
 	if err := <-left; !errors.Is(err, context.Canceled) {
 		t.Errorf("the one who left got %v", err)
@@ -152,12 +158,12 @@ func TestOneFlight(t *testing.T) {
 	alone, leave := context.WithCancel(t.Context())
 	defer leave()
 	go func() { _, err := q.count(q.arrived(alone)); left <- err }()
-	until("the last question did not begin", func() bool { return heard() == 1 })
+	until(t, "the last question did not begin", heard(1))
 	leave()
 	if err := <-left; !errors.Is(err, context.Canceled) {
 		t.Errorf("the one who left alone got %v", err)
 	}
-	until("the database goes on, and nobody waits", func() bool { return heard() == 0 })
+	until(t, "the database goes on, and nobody waits", heard(0))
 }
 
 // TestMemoryHasALimit: old answers go when there are too many bytes, and a long answer is not kept.

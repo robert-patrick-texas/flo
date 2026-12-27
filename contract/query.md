@@ -208,6 +208,9 @@ comes from the range around it, and a note says so.
   incomplete.
 - **Questions over a limit wait in line,** up to `query.timeout`. A page sends all of its questions at once, and never tries
   again by itself. Only when 50 of one account wait does it get 429.
+- **What several panels or people ask at the same time, flo reads once,** and it gives that answer again for a minute at most. Not when
+  the flow database changed: before each question flo reads what the tables are made of, and any new row, correction, rebuild or
+  removal that can touch the period ends the answer. So this never shows an older number, or calls something complete that is not.
 
 ## Coverage
 

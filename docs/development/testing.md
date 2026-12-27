@@ -73,6 +73,8 @@ These make a run smaller. Without them, a run has the size of [PILOT.md](../PILO
 - **Lost records are compared router by router.** IPFIX counts records, so the two numbers must be equal. It also counts the names
   of interfaces that a router sends each minute, and a lost packet does not say what was in it: the table names these apart.
   NetFlow v9 counts packets: there the packets must be equal, and the number of records is an estimate of `flod`.
+- **PT-06 stores flows all the time,** a batch every three seconds as `flod` does, and the measures of the routers once a minute. flo gives
+  an answer again only while nothing new touches it: without the batches the pages would look faster than they are.
 - **The history** is one hour that `flogen` sent through the real `flod`. ClickHouse then repeats it for ten days, more often in the
   afternoon than at night. So the totals are known. But every host comes back in every hour, and none is new.
 - **`pages.json`** says what each page asks, step by step. A step begins when the one before has all its answers. Edit it by

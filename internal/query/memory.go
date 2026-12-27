@@ -29,7 +29,8 @@ import (
 // every table in its SQL has the same parts. A part that begins after the period of the SQL does not matter, because no row of it is in the
 // answer: else each batch of new flows would end all answers. The SQL with its values holds all else that an answer of the database
 // depends on: the period, the sites, the ranges that a reader may not see. Names and words are added to it later, from the settings of
-// the moment.
+// the moment. One thing it does not notice: a part that came and went between the look and a later one. That is a late record in a
+// month or a day that flod removes in the same minute.
 type memory struct {
 	mu   sync.Mutex
 	said map[[32]byte]*said
@@ -45,9 +46,9 @@ type said struct {
 	done    chan struct{} // closed when the database has said all
 	blocks  []proto.Buffer
 	size    int
-	whole   bool // blocks hold all of it. Else each one asks for himself
+	whole   bool // blocks hold all of it. Else each one asks the database himself
 	at      time.Time
-	waiting int
+	waiting int // who needs it, with the one who asked
 	stop    context.CancelFunc
 }
 
@@ -222,7 +223,7 @@ func (m *memory) enter(key [32]byte, stop context.CancelFunc) (*said, bool) {
 	return x, true
 }
 
-// leave is for one who waits no more. When nobody waits, the database can stop.
+// leave is for one who needs the answer no more. When nobody does, the database can stop.
 func (m *memory) leave(x *said) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -273,39 +274,43 @@ func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Res
 	if first {
 		return q.first(ctx, work, x, sql, a, result, each)
 	}
+	defer q.memory.leave(x)
 	select {
 	case <-x.done:
-		if x.whole {
-			return x.again(result, each)
-		}
-		return q.run(ctx, sql, a, result, each)
 	case <-ctx.Done():
-		q.memory.leave(x)
 		return ctx.Err()
 	}
+	if x.whole {
+		return x.again(result, each)
+	}
+	return q.run(ctx, sql, a, result, each)
 }
 
 // first asks the database for himself and for all who wait, and writes down what it says.
 func (q *Querier) first(ctx, work context.Context, x *said, sql string, a *args, result proto.Results, each func(rows int) error) error {
-	defer q.memory.close(x)
+	gone := func() bool { return ctx.Err() == context.Canceled }
 	here := context.AfterFunc(ctx, func() {
-		if ctx.Err() == context.Canceled {
+		if gone() {
 			q.memory.leave(x)
 		}
 	})
 	defer here()
 	keeps := true
 	err := q.run(work, sql, a, result, func(rows int) error {
-		if keeps = keeps && x.write(result, rows); !keeps {
-			x.blocks = nil
+		if keeps && !x.write(result, rows) {
+			keeps, x.blocks = false, nil
+			q.memory.close(x) // the others need not wait for the end of it
 		}
-		if ctx.Err() == context.Canceled {
+		if gone() {
 			return nil // he left, and the others want the rest
 		}
 		return each(rows)
 	})
-	x.whole = keeps && err == nil
-	if err == nil && ctx.Err() == context.Canceled {
+	if keeps {
+		x.whole = err == nil
+		q.memory.close(x)
+	}
+	if err == nil && gone() {
 		return context.Canceled // each did not see all
 	}
 	return err
