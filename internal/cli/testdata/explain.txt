@@ -74,6 +74,8 @@ COUNTS     Every record that arrives here is counted.
 NAMED BY   router
 COUNTED    100%
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo explain --interface s01-wan-r01:Te9 --at 09:05

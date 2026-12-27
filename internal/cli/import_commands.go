@@ -2,10 +2,8 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -47,8 +45,9 @@ func newImport(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "import",
 		Short: "Import sites, routers, ranges and more",
-		Long: "Import a CSV file, or read another system now. flo first shows what would change, and then asks. One mistake stops the whole file.\n" +
-			"A file adds and changes. It removes what it does not name only with --replace.",
+		Long: "Import a CSV file, or read another system now.\n\nFor a file, flo first shows what would change, and then asks. One mistake stops the whole file. " +
+			"A file adds and changes. It removes what it does not name only with --replace.\n" +
+			"For another system, flo asks nothing: it applies a usual change, and a large one waits for flo import apply. To look first, give --plan.",
 	}
 	for _, k := range importKinds {
 		c.AddCommand(importKind(a, k.name, k.about, k.file, k.source))
@@ -99,8 +98,8 @@ func importKind(a *App, kind, about string, file, source bool) *cobra.Command {
 }
 
 func (a *App) importFile(c *cobra.Command, kind, file string, o importing) error {
-	if !a.people() && !o.plan && !o.yes {
-		return usage("give --plan or --yes with --output %s: nobody would see the question", a.format)
+	if err := a.canAsk(o.yes || o.plan, "--plan or "); err != nil {
+		return err
 	}
 	text, err := readImport(file)
 	if err != nil {
@@ -139,19 +138,14 @@ func (a *App) importFile(c *cobra.Command, kind, file string, o importing) error
 	if a.people() {
 		fmt.Fprintln(a.Err)
 	}
-	if err := a.agree(o.yes, fmt.Sprintf("Apply import %d?", x.Id)); err != nil {
+	if err := a.agree(c.Context(), o.yes, fmt.Sprintf("Apply import %d?", x.Id)); err != nil {
 		return fmt.Errorf("%w. The plan stays: flo import apply %d", err, x.Id)
 	}
 	return a.applyImport(c, x.Id, o.edits)
 }
 
 func readImport(file string) (string, error) {
-	in, err := os.Open(file)
-	if err != nil {
-		return "", err
-	}
-	defer in.Close()
-	text, err := io.ReadAll(io.LimitReader(in, maxImport+1))
+	text, err := readAtMost(file, maxImport)
 	switch {
 	case err != nil:
 		return "", err
@@ -168,7 +162,13 @@ func (a *App) checked(c *cobra.Command, x apitypes.Import) (apitypes.Import, err
 	if x.State != apitypes.ImportStateChecking {
 		return x, nil
 	}
-	return poll(c.Context(), a, importPath(x.Id), func(x apitypes.Import) bool { return x.State != apitypes.ImportStateChecking })
+	w := work{fmt.Sprintf("import %d", x.Id), importPath(x.Id), fmt.Sprintf("Nothing is changed yet. To see it: flo import show %d", x.Id)}
+	return await(c.Context(), a, w, func(x apitypes.Import) step {
+		if x.State == apitypes.ImportStateChecking {
+			return waiting
+		}
+		return ended
+	})
 }
 
 func importPath(id int64) string { return "/imports/" + strconv.FormatInt(id, 10) }
@@ -184,7 +184,13 @@ func (a *App) applyImport(c *cobra.Command, id int64, edits bool) error {
 	return a.Print(x, importRows([]apitypes.Import{x}, a.tz, "It is applied. To take it back: flo import rollback "+strconv.FormatInt(id, 10)))
 }
 
-// runSource has flo-worker read another system now. What it would change is an import of its own.
+// sourceRun is what one run of a source did. It can make several imports: vakr gives interfaces, and new pairs of routers.
+type sourceRun struct {
+	Job     apitypes.Job      `json:"job"`
+	Imports []apitypes.Import `json:"imports"`
+}
+
+// runSource has flo-worker read another system now. What it changes, or would change, is in imports of their own.
 func (a *App) runSource(c *cobra.Command, kind string, o importing) error {
 	all, err := do[apitypes.SourceList](c.Context(), a, http.MethodGet, "/sources", nil)
 	if err != nil {
@@ -210,19 +216,23 @@ func (a *App) runSource(c *cobra.Command, kind string, o importing) error {
 		return err
 	}
 	id := strconv.FormatInt(of[0].Id, 10)
-	i := slices.IndexFunc(found.Items, func(x apitypes.Import) bool { return x.Source.Id == id && !x.At.Before(job.CreatedAt) })
-	if i < 0 { // it read the source, and nothing is new
-		return a.Print(job, Table{Columns: []Column{{Name: "source"}, {Name: "summary"}}, Rows: [][]any{{of[0].Name, job.Summary}}})
+	run := sourceRun{Job: job, Imports: []apitypes.Import{}}
+	for _, x := range slices.Backward(found.Items) { // the newest is the first of the list
+		if x.Source.Id != id || x.At.Before(job.CreatedAt) {
+			continue
+		}
+		if x, err = a.checked(c, x); err != nil {
+			return err
+		}
+		run.Imports = append(run.Imports, x)
 	}
-	x, err := a.checked(c, found.Items[i])
-	if err != nil {
+	if err := a.Print(run, runTable(of[0].Name, run)); err != nil {
 		return err
 	}
-	if err := a.Print(x, planTable(x, true)); err != nil {
-		return err
-	}
-	if x.State == apitypes.ImportStateRefused {
-		return fmt.Errorf("nothing of %s is taken: %s", of[0].Name, plural(int64(len(x.Plan.Mistakes)), "mistake"))
+	for _, x := range run.Imports {
+		if x.State == apitypes.ImportStateRefused {
+			return fmt.Errorf("import %d of %s is not taken: %s", x.Id, of[0].Name, plural(int64(len(x.Plan.Mistakes)), "mistake"))
+		}
 	}
 	return nil
 }

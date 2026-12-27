@@ -49,8 +49,11 @@ func Socket(path string) *Client {
 func Server(url, token string) *Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.ResponseHeaderTimeout = longest
-	return &Client{base: strings.TrimSuffix(url, "/"), token: token, where: url, http: &http.Client{Transport: t}}
+	return &Client{base: strings.TrimSuffix(url, "/"), token: token, where: url, http: &http.Client{Transport: t, CheckRedirect: stay}}
 }
+
+// stay follows no server that sends on to another address: the token would go there too, and perhaps over plain HTTP.
+func stay(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // Do sends in as JSON, or nothing when in is nil, and reads the answer into out, unless out is nil. path
 // begins after /api/v1. When the API says no, the error is an apitypes.Problem.
@@ -133,6 +136,9 @@ func (c *Client) send(ctx context.Context, method, path string, in any) (*http.R
 		return resp, nil
 	}
 	defer resp.Body.Close()
+	if to := resp.Header.Get("Location"); to != "" && resp.StatusCode < 400 {
+		return nil, fmt.Errorf("%w at %s: it sends on to %s, and flo does not follow with a token. Give the address of flo-api itself", ErrAway, c.where, to)
+	}
 	return nil, problem(resp)
 }
 
@@ -153,27 +159,4 @@ func problem(resp *http.Response) error {
 		return fmt.Errorf("%w: it said %s, and not in the form of flo. Is it another server?", ErrAway, resp.Status)
 	}
 	return p
-}
-
-// WaitJob asks for a job until it ends. progress may be nil.
-func (c *Client) WaitJob(ctx context.Context, id int64, progress func(apitypes.Job)) (apitypes.Job, error) {
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
-	for {
-		var job apitypes.Job
-		if err := c.Do(ctx, http.MethodGet, fmt.Sprintf("/jobs/%d", id), nil, &job); err != nil {
-			return job, err
-		}
-		if progress != nil {
-			progress(job)
-		}
-		if job.State != apitypes.JobStateWaiting && job.State != apitypes.JobStateRunning {
-			return job, nil
-		}
-		select {
-		case <-ctx.Done():
-			return job, ctx.Err()
-		case <-tick.C:
-		}
-	}
 }

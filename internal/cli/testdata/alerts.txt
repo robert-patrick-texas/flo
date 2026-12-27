@@ -2,6 +2,8 @@ $ flo alerts list
 ALERT  OPENED               CLOSED  SEVERITY  TITLE                          WHY                                                            SEEN BY
    81  2026-12-26 09:50:00  -       warning   S14 main is 96% full, inbound  963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.  Example Operator
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo alerts list --state all --last 7d --kind circuit -o csv

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/csv"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -74,8 +75,8 @@ func (s *scope) text() string {
 }
 
 func hostWord(host string) string {
-	word := "host:"
-	for part := range strings.SplitSeq(host, ",") {
+	word, parts := "host:", namesOf(host)
+	for _, part := range parts {
 		if _, err := netip.ParseAddr(part); err == nil {
 			continue
 		}
@@ -84,18 +85,33 @@ func hostWord(host string) string {
 		}
 		word = "address:"
 	}
-	return word + host
+	return word + strings.Join(parts, ",")
 }
 
-// quoted puts quotes around each name that holds a space or a quote.
-func quoted(names string) string {
-	list := strings.Split(names, ",")
-	for i, n := range list {
-		if strings.ContainsAny(n, " \t\"") {
-			list[i] = `"` + strings.ReplaceAll(n, `"`, `""`) + `"`
+// namesOf cuts typed names at the commas. A name that holds a comma has quotes around it, as in a CSV.
+func namesOf(typed string) []string {
+	r := csv.NewReader(strings.NewReader(typed))
+	r.LazyQuotes, r.TrimLeadingSpace, r.FieldsPerRecord = true, true, -1
+	lines, err := r.ReadAll()
+	if err != nil {
+		return []string{typed}
+	}
+	names := slices.Concat(lines...)
+	for i := range names {
+		names[i] = strings.TrimSpace(names[i])
+	}
+	return names
+}
+
+// quoted writes typed names as the search box reads them, with quotes around each one that needs them.
+func quoted(typed string) string {
+	names := namesOf(typed)
+	for i, n := range names {
+		if strings.ContainsAny(n, " \t,\"") {
+			names[i] = `"` + strings.ReplaceAll(n, `"`, `""`) + `"`
 		}
 	}
-	return strings.Join(list, ",")
+	return strings.Join(names, ",")
 }
 
 // asked is a scope that flo-api understood.
@@ -103,12 +119,16 @@ type asked struct {
 	apitypes.Focus
 	view string
 	zone *time.Location
+	ends [2]time.Time // of the period, by the clock of this computer
 }
 
 func (s *scope) read(ctx context.Context, a *App) (asked, error) {
 	out := asked{view: s.view}
+	if strings.HasPrefix(s.host, "-") { // the search box would take it as "not", and answer about all others
+		return out, usage("%s is not a host. To leave one out: --search \"-host:192.0.2.25\"", s.host)
+	}
 	var err error
-	if out.Time, _, _, err = s.period.read(ctx, a); err != nil {
+	if out.Time, out.ends[0], out.ends[1], err = s.period.read(ctx, a); err != nil {
 		return out, err
 	}
 	out.zone = a.tz
@@ -122,6 +142,9 @@ func (s *scope) read(ctx context.Context, a *App) (asked, error) {
 		return out, err
 	}
 	if err := mistakesIn(text, parsed.Mistakes); err != nil {
+		if slices.ContainsFunc(s.values, func(v string) bool { return strings.Contains(v, ",") }) {
+			err = usage("%w\nA name that holds a comma needs quotes of its own: --label '\"Voice, Video\"'", err)
+		}
 		return out, err
 	}
 	if s.host != "" && len(parsed.Terms) > 0 {
@@ -215,10 +238,7 @@ func suggestions(a *App, word string) cobra.CompletionFunc {
 		none := cobra.ShellCompDirectiveNoFileComp
 		ctx, stop := context.WithTimeout(c.Context(), 2*time.Second) // nobody waits longer for the TAB key
 		defer stop()
-		before, last := "", typed
-		if at := strings.LastIndex(typed, ","); at >= 0 {
-			before, last = typed[:at+1], typed[at+1:]
-		}
+		before, last := lastName(typed)
 		found, err := do[apitypes.Suggestions](ctx, a, http.MethodPost, "/search/suggest", apitypes.SearchText{Text: word + ":" + last})
 		if err != nil {
 			return nil, none
@@ -226,9 +246,26 @@ func suggestions(a *App, word string) cobra.CompletionFunc {
 		var out []string
 		for _, s := range found.Items {
 			if _, name, ok := strings.Cut(s.Text, ":"); ok && s.Ref.Kind == word {
-				out = append(out, cobra.CompletionWithDesc(before+strings.ReplaceAll(strings.Trim(name, `"`), `""`, `"`), s.Ref.Detail))
+				if !strings.Contains(name, ",") { // with one, it keeps its quotes
+					name = strings.Join(namesOf(name), "")
+				}
+				out = append(out, cobra.CompletionWithDesc(before+name, s.Ref.Detail))
 			}
 		}
 		return slices.Compact(out), none
 	}
+}
+
+// lastName cuts what is typed so far at the last comma that stands in no quotes: what is ready, and the name that begins.
+func lastName(typed string) (before, last string) {
+	at, open := 0, false
+	for i, r := range typed {
+		switch {
+		case r == '"':
+			open = !open
+		case r == ',' && !open:
+			at = i + 1
+		}
+	}
+	return typed[:at], strings.Trim(typed[at:], `" `)
 }

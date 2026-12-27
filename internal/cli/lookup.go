@@ -1,11 +1,8 @@
 package cli
 
 import (
-	"bufio"
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -32,25 +29,34 @@ const everything = 100_000
 
 // pages reads a list page by page, up to most things. Next is empty when that was all of it.
 func pages[T any](ctx context.Context, a *App, path string, q url.Values, most int) (list[T], error) {
-	all := list[T]{Items: []T{}}
-	api, err := a.API()
-	if err != nil {
-		return all, err
-	}
 	if q == nil {
 		q = url.Values{}
 	}
+	var last list[T]
+	items, err := inPages(most, pageSize, func(most int, cursor string) (_ []T, _ string, err error) {
+		q.Set("limit", strconv.Itoa(most))
+		if cursor != "" {
+			q.Set("cursor", cursor)
+		}
+		last, err = do[list[T]](ctx, a, http.MethodGet, path+"?"+q.Encode(), nil)
+		return last.Items, last.Next, err
+	})
+	last.Items = items
+	return last, err
+}
+
+// inPages asks for page after page until it has as many rows as limit, or all. The cursor keeps what the first page fixed.
+func inPages[T any](limit, page int, ask func(most int, cursor string) ([]T, string, error)) ([]T, error) {
+	all, cursor := []T{}, ""
 	for {
-		q.Set("limit", strconv.Itoa(min(pageSize, most-len(all.Items))))
-		var page list[T]
-		if err := api.Do(ctx, http.MethodGet, path+"?"+q.Encode(), nil, &page); err != nil {
+		items, next, err := ask(min(page, limit-len(all)), cursor)
+		if err != nil {
 			return all, err
 		}
-		all.Items, all.Next, all.Total = append(all.Items, page.Items...), page.Next, page.Total
-		if page.Next == "" || len(page.Items) == 0 || len(all.Items) >= most {
+		all, cursor = append(all, items...), next
+		if next == "" || len(items) == 0 || len(all) >= limit {
 			return all, nil
 		}
-		q.Set("cursor", page.Next)
 	}
 }
 
@@ -74,7 +80,7 @@ func byName[T any](ctx context.Context, a *App, path string, q url.Values, word,
 		return none, err
 	}
 	for _, x := range found.Items {
-		if slices.ContainsFunc(names(x), func(n string) bool { return strings.EqualFold(n, name) }) {
+		if name != "" && slices.ContainsFunc(names(x), func(n string) bool { return strings.EqualFold(n, name) }) {
 			return x, nil
 		}
 	}
@@ -150,62 +156,4 @@ func (a *App) zone(ctx context.Context) (*time.Location, error) {
 	}
 	a.tz, err = time.LoadLocation(v.TimeZone)
 	return a.tz, err
-}
-
-// poll asks each second until the answer is one that stays.
-func poll[T any](ctx context.Context, a *App, path string, ended func(T) bool) (T, error) {
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
-	for {
-		x, err := do[T](ctx, a, http.MethodGet, path, nil)
-		if err != nil || ended(x) {
-			return x, err
-		}
-		select {
-		case <-ctx.Done():
-			return x, ctx.Err()
-		case <-tick.C:
-		}
-	}
-}
-
-// job waits for a job, and tells on standard error how far it is. A job that does not end well is an error.
-func (a *App) job(ctx context.Context, id int64) (apitypes.Job, error) {
-	api, err := a.API()
-	if err != nil {
-		return apitypes.Job{}, err
-	}
-	told := -1
-	job, err := api.WaitJob(ctx, id, func(j apitypes.Job) {
-		if tenth := int(j.Progress * 10); j.State == apitypes.JobStateRunning && tenth > told {
-			told = tenth
-			fmt.Fprintf(a.Err, "Job %d: %d%% done\n", id, tenth*10)
-		}
-	})
-	switch {
-	case ctx.Err() != nil:
-		return job, fmt.Errorf("you stopped waiting. Job %d goes on: the page Admin shows how far it is", id)
-	case err != nil:
-		return job, fmt.Errorf("nobody knows how job %d goes: %w", id, err)
-	case job.State != apitypes.JobStateDone:
-		return job, fmt.Errorf("job %d ended as %s. %s", id, job.State, job.Error)
-	}
-	return job, nil
-}
-
-// agree asks before a change. Without a person at the other end nothing is read, and that is a no.
-func (a *App) agree(yes bool, question string) error {
-	if yes {
-		return nil
-	}
-	fmt.Fprintf(a.Err, "%s [y/N] ", question)
-	answer, _ := bufio.NewReader(io.LimitReader(a.In, 100)).ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(answer)) {
-	case "y", "yes":
-		return nil
-	}
-	if !strings.HasSuffix(answer, "\n") {
-		fmt.Fprintln(a.Err)
-	}
-	return errors.New("nothing is changed. To go on without a question, give --yes")
 }

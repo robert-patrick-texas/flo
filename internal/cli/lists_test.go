@@ -136,3 +136,68 @@ func TestAJobThatFails(t *testing.T) {
 	}
 	holds(t, "standard error", errOut, "Job 41: 30% done", "job 41 ended as failed. s01-wan-r01 does not answer.")
 }
+
+// Each page names the routers to add for its own rows.
+func TestTheRoutersToAddOfAllPages(t *testing.T) {
+	page := `{"items":[{"bytes_in":1}],%s"info":{"coverage":{"status":"complete","share":1}},"one_way":2}`
+	first, second := fmt.Sprintf(page, `"next":"1","add_router":[{"kind":"router","id":"1","name":"dc1-r01"},{"kind":"router","id":"2","name":"dc2-r01"}],`), fmt.Sprintf(page, `"next":"2","add_router":[{"kind":"router","id":"1","name":"dc1-r01"}],`)
+	own := routes{"POST /conversations": says(200, first, second, fmt.Sprintf(page, ""))}
+	out, _, _ := runOver(t, own, "", "", "conversations", "--limit", "9")
+	holds(t, "output", out, "select these routers too: dc1-r01, dc2-r01.")
+}
+
+func TestTimesInACSVAreExact(t *testing.T) {
+	own := routes{"POST /flows": says(200, `{"items":[{"start":"2026-12-26T14:59:19.25Z","end":"2026-12-26T14:59:19.75Z"}],"info":{"coverage":{"status":"complete","share":1}}}`)}
+	out, _, _ := runOver(t, own, "", "", "flows", "-o", "csv")
+	holds(t, "CSV", out, "\n2026-12-26T14:59:19.25Z,2026-12-26T14:59:19.75Z,0.5,")
+}
+
+// A name or a description comes from the network. A line break in it must not make a row.
+func TestALineBreakMakesNoRow(t *testing.T) {
+	own := routes{"GET /interfaces": says(200, `{"items":[{"id":1,"router":{"name":"s01-wan-r01"},"name":"Te0/0/0","role":"not-set","description":"uplink\nlo0  Te9/9/9  99  wan"}],"total":1}`),
+		"GET /explain/interface/1": says(200, `{"router":{"name":"s01-wan-r01"},"interface":{"name":"Te0\nROLE   wan"},"index":1,"role":"hosts"}`)}
+	out, _, _ := runOver(t, own, "", "", "routers", "interfaces")
+	if lines := strings.Split(out, "\n"); len(lines) != 5 || !strings.Contains(lines[1], "uplink lo0  Te9/9/9") { // titles, one row, and the note
+		t.Errorf("one interface gives\n%s", out)
+	}
+	out, _, _ = runOver(t, own, "", "", "explain", "--interface", "s01-wan-r01:Te0/0/0")
+	if strings.Count(out, "\nROLE") != 1 {
+		t.Errorf("one role gives\n%s", out)
+	}
+}
+
+func disabledThings(names ...string) string {
+	var items []string
+	for i, n := range names {
+		items = append(items, fmt.Sprintf(`{"kind":"tag","id":%d,"name":%q,"at":"2026-10-31T20:00:00Z"}`, i+1, n))
+	}
+	return `{"done":[` + strings.Join(items, ",") + `],"kept":[]}`
+}
+
+// flo-api takes a filter and no names. What came in between is not deleted when a person looked, and is named when it was.
+func TestADeleteOfMoreThanItShowed(t *testing.T) {
+	one, two := disabledThings("Old name"), disabledThings("Old name", "Needed next week")
+	deleted := false
+	answer := func(looks ...string) routes {
+		look := says(200, looks...)
+		return routes{"POST /disabled": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("dry_run") == "true" {
+				look(w, r)
+				return
+			}
+			deleted = true
+			says(200, two)(w, r)
+		}}
+	}
+	args := []string{"disabled", "delete", "--all", "--reason", "x"}
+	_, errOut, code := runOver(t, answer(one, two), "", "y\n", args...)
+	if code != ExitFailed || deleted || !strings.Contains(errOut, "nothing is changed: tag Needed next week came to the list while you looked") {
+		t.Errorf("it ended with %d, deleted: %v: %s", code, deleted, errOut)
+	}
+	if out, _, code := runOver(t, answer(one), "", "y\n", args...); code != ExitOK || !deleted || !strings.Contains(out, "This was not in the list above, and is in what flo did: tag Needed next week.") {
+		t.Errorf("it ended with %d, deleted: %v:\n%s", code, deleted, out)
+	}
+	if out, _, _ := runOver(t, answer(one), "", "", append(args, "--yes", "-o", "csv")...); !strings.Contains(out, "Needed next week") {
+		t.Errorf("a program does not learn what is deleted:\n%s", out)
+	}
+}

@@ -116,19 +116,39 @@ func (a *App) API() (*client.Client, error) {
 	if err := safeServer(a.server); err != nil {
 		return nil, err
 	}
-	token, err := os.ReadFile(a.tokenFile)
-	if err != nil {
+	token, err := readAtMost(a.tokenFile, maxToken)
+	switch {
+	case err != nil:
 		return nil, err
+	case len(token) > maxToken:
+		return nil, fmt.Errorf("%s holds more than a token: name the file that flo user token add wrote", a.tokenFile)
 	}
 	a.api = client.Server(a.server, strings.TrimSpace(string(token)))
 	return a.api, nil
 }
 
-// safeServer refuses an address that would send the token over the network for everyone on the way to read.
+// maxToken is more than any token has.
+const maxToken = 4096
+
+// readAtMost reads a file up to a limit. One byte more than most says that the file is larger.
+func readAtMost(file string, most int64) ([]byte, error) {
+	in, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer in.Close()
+	return io.ReadAll(io.LimitReader(in, most+1))
+}
+
+// safeServer refuses an address that would send the token over the network for everyone on the way to read, and one with a
+// password, which errors would show.
 func safeServer(server string) error {
 	u, err := url.Parse(server)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return usage("give --server a whole address, such as https://flo.example.com")
+	}
+	if u.User != nil {
+		return usage("leave the name and the password out of the address of --server: flo signs in with the token alone")
 	}
 	a, _ := netip.ParseAddr(u.Hostname()) // a name gives no address, and that is not this computer
 	if u.Scheme == "http" && u.Hostname() != "localhost" && !a.IsLoopback() {
@@ -182,47 +202,16 @@ func New(a *App) *cobra.Command {
 	root.InitDefaultCompletionCmd()
 	for _, c := range root.Commands() {
 		needCommand(c)
-		needArgs(c)
+		strict(c)
 	}
 	return root
-}
-
-// needArgs makes a missing argument, or one too many, end as any other command that was typed wrong.
-func needArgs(c *cobra.Command) {
-	for _, sub := range c.Commands() {
-		needArgs(sub)
-	}
-	check := c.Args
-	if check == nil {
-		return
-	}
-	c.Args = func(c *cobra.Command, args []string) error {
-		if err := check(c, args); err != nil {
-			return usage("%w\nTo see how: %s --help", err, c.CommandPath())
-		}
-		return nil
-	}
-}
-
-// needCommand makes a command that only holds others refuse a name that it does not have, and no name at all. cobra alone
-// shows the help and ends with 0, so a script would go on as if the work were done.
-func needCommand(c *cobra.Command) {
-	for _, sub := range c.Commands() {
-		needCommand(sub)
-	}
-	if c.HasSubCommands() && !c.Runnable() {
-		c.Args = cobra.NoArgs
-		c.DisableFlagsInUseLine = true
-		c.RunE = func(c *cobra.Command, _ []string) error {
-			return usage("%s needs one of its commands\nTo see them: %[1]s --help", c.CommandPath())
-		}
-	}
 }
 
 // Main runs one command and gives the exit code.
 func Main(args []string, in io.Reader, out, errOut io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	defer context.AfterFunc(ctx, stop)() // a second Ctrl-C ends the program at once
 	return Run(ctx, &App{In: in, Out: out, Err: errOut}, args)
 }
 
@@ -233,6 +222,9 @@ func Run(ctx context.Context, a *App, args []string) int {
 	err := root.ExecuteContext(ctx)
 	if err == nil {
 		return ExitOK
+	}
+	if err.Error() == context.Canceled.Error() {
+		err = errors.New("stopped before the end")
 	}
 	if text := err.Error(); text != "" {
 		fmt.Fprintln(a.Err, "flo: "+safetext.Terminal(text))

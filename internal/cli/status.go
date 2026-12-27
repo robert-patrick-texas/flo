@@ -20,13 +20,13 @@ func newStatus(a *App) *cobra.Command {
 		Use:   "status",
 		Short: "Show whether flows arrive, and what is wrong",
 		Long: "Show how fresh and how complete the data is, how many routers send, and what is wrong now.\n" +
-			"When flo-api does not answer, the collector of this server answers in its place, and the command ends with 4.\n" +
+			"When flo-api or its database does not answer, the collector of this server says what it knows. The command ends with 4 or 1 then.\n" +
 			"A fault does not change the exit code: a monitoring system should use flo check health.",
 		Example: "  flo status\n  flo status -o json",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			s, err := do[apitypes.Status](c.Context(), a, http.MethodGet, "/status", nil)
-			if errors.Is(err, client.ErrAway) && a.server == "" {
+			if p, ok := errors.AsType[apitypes.Problem](err); a.server == "" && (errors.Is(err, client.ErrAway) || ok && p.Status >= 500) {
 				return a.collectorStatus(c, socket, err)
 			}
 			if err != nil {
@@ -77,22 +77,27 @@ func faultNotes(faults []string) []string {
 	return out
 }
 
-// collectorStatus asks the collector itself, for an outage of flo-api or its database. The exit code still says that flo-api is away.
-func (a *App) collectorStatus(c *cobra.Command, socket string, away error) error {
+// collectorStatus asks the collector itself, for an outage of flo-api or its database: do flows still arrive, and how full is the
+// spool? The error and the exit code still say what is wrong.
+func (a *App) collectorStatus(c *cobra.Command, socket string, fault error) error {
 	s, err := control.Dial(socket).Status(c.Context())
 	if err != nil {
-		return ExitError{ExitAway, errors.Join(away, err)}
+		return ExitError{exitCode(fault), errors.Join(fault, err)}
+	}
+	why := "flo-api has no figures now."
+	if errors.Is(fault, client.ErrAway) {
+		why = "flo-api does not answer."
 	}
 	last := s.Last
 	t := Table{Upright: true, Columns: []Column{{Name: "collector"}, {Name: "version"}, {Name: "started"}, {Name: "last_minute"}, {Name: "records", Title: "RECORDS IN THAT MINUTE", Show: showCount},
 		{Name: "unknown", Title: "PACKETS OF UNKNOWN SENDERS", Show: showCount}, {Name: "kernel_drops", Show: showCount}, {Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount},
 		{Name: "spool_bytes", Title: "SPOOL", Show: func(v any) string { return spoolSize(uint64(number(v))) }}, {Name: "spool_limit", Show: func(v any) string { return spoolSize(uint64(number(v))) }}},
 		Rows:  [][]any{{last.Name, s.Version, s.Started, moment(minuteOf(last.Time)), int64(last.Records), int64(last.Unknown), int64(last.KernelDrops), int64(s.Spool.Records), int64(s.Spool.Bytes), int64(s.Spool.Limit)}},
-		Notes: append([]string{"flo-api does not answer. This is what the collector says of itself."}, faultNotes(s.Faults)...)}
+		Notes: append([]string{why + " This is what the collector says of itself."}, faultNotes(s.Faults)...)}
 	if err := a.Print(s, t); err != nil {
 		return err
 	}
-	return ExitError{ExitAway, away}
+	return fault
 }
 
 // minuteOf is the start of a minute that the collector measured. Without one there is no time.

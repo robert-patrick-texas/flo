@@ -39,6 +39,8 @@ $ flo import history
 IMPORT  AT                   KIND    NAME        BY             STATE    ADDED  CHANGED  REMOVED  APPLIED
     42  2026-12-26 09:00:00  ranges  ranges.csv  Example Admin  planned  -      -        -        -
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo import history --kind ranges -o csv
@@ -64,9 +66,12 @@ $ flo import sources
 KIND      SOURCE    ADDRESS                       ENABLED  EVERY  LAST RUN             LAST GOOD            OBJECTS  ERROR
 infoblox  Infoblox  https://infoblox.example.com  no          1h  2026-12-26 09:00:00  2026-12-26 09:00:00    1,840
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo import infoblox --plan
+6 interfaces found on s01-wan-r01
 Import 42 is planned. flo-api does not say what it changes.
 
 (exit 0)

@@ -12,6 +12,7 @@ ADDRESS     DOMAIN  FORMAT  PACKETS/S  FIRST                LAST                
 
 flo drops their flows. To take one: flo routers accept ADDRESS --name NAME --site SITE
 PERHAPS names a router that went silent when this sender began.
+Times are in America/New_York.
 
 (exit 0)
 
@@ -27,6 +28,7 @@ s01-wan-r01  S01   reporting  2026-12-26 09:59:40         82   61   410    0%   
 
 1 router: 1 reporting, 0 silent, 0 never heard.
 RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour.
+Times are in America/New_York.
 
 (exit 0)
 
@@ -49,6 +51,8 @@ $ flo routers faults
 ROUTER       SITE  FAULT   SINCE                DETAIL                                                           WHAT TO DO
 s01-wan-r01  S01   silent  2026-12-26 09:47:00  Nothing came for 12 minutes. It usually sends every 15 seconds.  Look at the router and at the way to flo.
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo routers report s01-wan-r01
@@ -69,6 +73,8 @@ FIELDS NOT KNOWN TO FLO    9/12242
 OPTION DATA                interfaces, sampling
 TEMPLATES                  256: IPV4_SRC_ADDR IPV4_DST_ADDR
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo routers report none
@@ -80,6 +86,8 @@ flo: there is no router none
 $ flo routers events --router s01-wan-r01 --last 30d
 AT                   ROUTER       EVENT      DETAIL
 2026-12-19 21:00:00  s01-wan-r01  restarted  The router restarted. Its interface numbers may have changed.
+
+Times are in America/New_York.
 
 (exit 0)
 

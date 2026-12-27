@@ -17,7 +17,11 @@ func exportFlag(c *cobra.Command, file *string) {
 }
 
 // export has flo-api make a file with all rows, and fetches it. The rows never go through the memory of this program.
-func (a *App) export(ctx context.Context, file string, in apitypes.ExportRequest) error {
+func (a *App) export(c *cobra.Command, file string, in apitypes.ExportRequest) error {
+	ctx := c.Context()
+	if c.Flags().Changed("limit") {
+		return usage("give --limit or --export: a file has all rows")
+	}
 	switch a.format {
 	case "", "table", "csv":
 		in.Format = apitypes.ExportRequestFormatCsv
@@ -35,8 +39,8 @@ func (a *App) export(ctx context.Context, file string, in apitypes.ExportRequest
 	}
 	fmt.Fprintln(a.Err, "flo makes the file.")
 	path := fmt.Sprintf("/exports/%d", made.Id)
-	made, err = poll(ctx, a, path, func(e apitypes.Export) bool {
-		return e.State != apitypes.ExportStateWaiting && e.State != apitypes.ExportStateRunning
+	made, err = await(ctx, a, work{fmt.Sprintf("export %d", made.Id), path, "Until it ends, it is one of the exports that your account can have at a time."}, func(e apitypes.Export) step {
+		return map[apitypes.ExportState]step{apitypes.ExportStateDone: ended, apitypes.ExportStateFailed: ended, apitypes.ExportStateRunning: running}[e.State]
 	})
 	if err != nil {
 		return err

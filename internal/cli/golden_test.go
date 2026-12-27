@@ -19,14 +19,14 @@ type one struct {
 
 // kept has the commands of each file in testdata. Each command runs against the mock API.
 var kept = map[string][]one{
-	"status": {{args: "status"}, {args: "status -o jsonl"}, {args: "status -o csv"}, {scene: "state=failed", args: "status"}, {scene: "state=signed-out", args: "status"}},
+	"status": {{args: "status"}, {args: "status -o jsonl"}, {args: "status -o csv"}, {scene: "state=failed", args: "status --socket testdata/none"}, {scene: "state=signed-out", args: "status"}},
 	"top": {{args: "top hosts --site S01 --last 1h --limit 3"}, {args: "top apps --compare yesterday --limit 3"}, {args: "top sites,apps --period today --limit 2 -o csv"},
 		{args: "top circuits --router 301 --measure bits_per_second --limit 2"}, {args: "top circuits"}, {args: "top hosts --measure hosts --limit 2"}, {args: "top hosts --measure hosts --compare yesterday"},
 		{args: "top apps --direction in --limit 2 --compare last-week -o jsonl"}, {scene: "state=partial", args: "top apps --limit 2"}, {scene: "state=empty", args: "top apps"},
 		{args: "top apps --from 08:00 --to 09:00 --limit 1"}, {args: "top"}, {args: "top nothing"}, {args: "top apps --site S0X"}, {args: "top apps --order grew"}, {args: "top apps --limit 501"}, {args: "top apps --view outside --limit 1"},
 		{scene: "state=failed,only=query", args: "top apps"}, {scene: "role=read-only", args: "top tags --limit 2"}, {args: "top routers --limit 1"}, {args: "top sites,data-centers --limit 1"}, {args: "top hours -o csv"}},
-	"compare": {{args: "compare apps --site S01 --last 1h --with yesterday --limit 3"}, {scene: "state=partial", args: "compare sites --with previous --direction in --limit 2"},
-		{args: "compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08 --limit 2"}, {args: "compare sites --with yesterday --with-from 2026-12-07"}, {args: "compare sites --with-from 2026-12-07"}},
+	"compare": {{args: "compare apps --site S01 --last 1h --with yesterday --limit 3"}, {scene: "state=partial", args: "compare sites --with yesterday --direction in --limit 2"}, // the mock knows no other period
+		{args: "compare sites --with yesterday --with-from 2026-12-07"}, {args: "compare sites --with-from 2026-12-07"}, {args: "compare sites --last 1h --with-from 2026-12-07 --with-to 2026-12-08"}},
 	"flows": {{args: "flows --host 192.0.2.25 --last 15m --limit 2"}, {args: "flows --limit 1 -o csv"}, {args: "flows --limit 1 -o jsonl"}, {args: "flows --limit 1 -o json"}, {scene: "state=empty", args: "flows"},
 		{scene: "state=partial", args: "flows --limit 1 --view all --router 301"}, {args: "flows --host S01"}, {args: "flows --last 1x"}, {args: "flows --to 10:00"}, {args: "flows --last 1h --period today"}},
 	"conversations": {{args: "conversations --site S01 --limit 2"}, {args: "conversations --limit 1 -o csv"}, {args: "conversations --limit 1 -o jsonl"}, {scene: "state=empty", args: "conversations --one-way"}},
@@ -56,11 +56,7 @@ func TestTheOutputOfEachCommand(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var b strings.Builder
 			for _, x := range list {
-				args := strings.Fields(x.args)
-				for i := range args {
-					args[i] = strings.ReplaceAll(args[i], "~", " ")
-				}
-				out, errOut, code := runWith(t, x.scene, x.in, args...)
+				out, errOut, code := runWith(t, x.scene, x.in, cutAtSpaces(x.args)...)
 				fmt.Fprintf(&b, "$ flo %s\n", x.args)
 				if x.scene != "" {
 					fmt.Fprintf(&b, "(%s)\n", x.scene)
@@ -71,20 +67,35 @@ func TestTheOutputOfEachCommand(t *testing.T) {
 				}
 				fmt.Fprintf(&b, "\n(exit %d)\n\n", code)
 			}
-			file := filepath.Join("testdata", name+".txt")
-			if *rewrite {
-				if err := os.WriteFile(file, []byte(b.String()), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			want, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := b.String(); got != string(want) {
-				t.Errorf("%s differs. If the change is right: go test ./internal/cli -run TestTheOutputOfEachCommand -update\n%s", file, firstDifference(got, string(want)))
-			}
+			sameAsKept(t, name, b.String())
 		})
+	}
+}
+
+// cutAtSpaces gives the arguments of a command. ~ stands for a space inside one.
+func cutAtSpaces(typed string) []string {
+	args := strings.Fields(typed)
+	for i := range args {
+		args[i] = strings.ReplaceAll(args[i], "~", " ")
+	}
+	return args
+}
+
+// sameAsKept holds a text against a file of testdata.
+func sameAsKept(t *testing.T, name, got string) {
+	t.Helper()
+	file := filepath.Join("testdata", name+".txt")
+	if *rewrite {
+		if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("%s differs. If the change is right: go test ./internal/cli -run '^%s$' -update\n%s", file, strings.Split(t.Name(), "/")[0], firstDifference(got, string(want)))
 	}
 }
 

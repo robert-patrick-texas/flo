@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -50,6 +54,9 @@ func columnsOf(typed string) ([]string, error) {
 		}
 		if _, f, ok := model.FindField(field); !ok || !f.Group {
 			return nil, usage("flo has no ranking of %q. It has: %s", word, strings.Join(thingWords(), ", "))
+		}
+		if slices.ContainsFunc(out, func(f string) bool { return columnName(f) == columnName(field) }) {
+			return nil, usage("%s is there twice: name each column once", word)
 		}
 		out = append(out, field)
 	}
@@ -126,7 +133,12 @@ func (r *ranking) flags(a *App, c *cobra.Command, order, compare string) {
 	r.measure = "bytes"
 	oneOf(c, &r.measure, "measure", "the `measure` (default bytes)", "bytes", "bits_per_second", "packets", "packets_per_second", "flows", "hosts")
 	oneOf(c, &r.against, compare, "the other `period`: the one just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
-	c.Flags().Float64Var(&r.minimum, "minimum", 0, "leave out rows below this many `bytes` in both periods")
+	c.Flags().Func("minimum", "leave out rows below this many `bytes` in both periods", func(s string) (err error) {
+		if r.minimum, err = strconv.ParseFloat(s, 64); err != nil || !(r.minimum >= 0) || math.IsInf(r.minimum, 0) {
+			return errors.New("must be a number of 0 or more, such as 1000000")
+		}
+		return nil
+	})
 	exportFlag(c, &r.file)
 }
 
@@ -139,17 +151,22 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 		r.limit = 24 * 7 // a day has more hours than a usual list has rows
 	}
 	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: columns, Limit: int64(r.limit), Order: apitypes.QueryOrder(r.order), Measure: apitypes.Measure(r.measure), Minimum: r.minimum}
-	if q.Compare, err = r.other(c, a); err != nil {
-		return err
-	}
-	if q.Compare.With == "" && (slices.Contains([]string{"change", "grew", "change_percent"}, r.order) || r.minimum > 0) {
-		return usage("give --compare too: --minimum and the order %s are about two periods", r.order)
-	}
-	if q.Compare.With != "" && r.measure == "hosts" && r.direction == "both" {
+	compares := r.against != "" || r.withFrom != ""
+	switch {
+	case (r.withFrom == "") != (r.withTo == ""):
+		return usage("give both --with-from and --with-to")
+	case !compares && slices.Contains([]string{"change", "grew", "change_percent"}, r.order):
+		return usage("give --compare too: the order %s is about two periods", r.order)
+	case !compares && c.Flags().Changed("minimum"):
+		return usage("give --compare too: --minimum is about two periods")
+	case compares && r.measure == "hosts" && r.direction == "both":
 		return usage("give --direction in or --direction out to compare numbers of hosts: a host can be in both, so they are never added")
 	}
 	in, err := r.read(c.Context(), a)
 	if err != nil {
+		return err
+	}
+	if q.Compare, err = r.other(c, a, in); err != nil {
 		return err
 	}
 	if slices.Contains(columns, centers) && r.view == "counted" {
@@ -160,7 +177,7 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 	}
 	q.Selection, q.Time, q.Direction, q.View = in.Selection, in.Time, apitypes.QueryDirection(in.Direction), apitypes.QueryView(in.view)
 	if r.file != "" {
-		return a.export(c.Context(), r.file, apitypes.ExportRequest{Query: q})
+		return a.export(c, r.file, apitypes.ExportRequest{Query: q})
 	}
 	answer, err := do[apitypes.Answer](c.Context(), a, http.MethodPost, "/query", q)
 	if err != nil {
@@ -169,18 +186,22 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 	return a.Print(answer, rankTable(answer, q, in, a.people()))
 }
 
-// other gives the period to compare with.
-func (r *ranking) other(c *cobra.Command, a *App) (out apitypes.Compare, err error) {
-	if r.withFrom == "" && r.withTo == "" {
+// other gives the period to compare with. It must be as long as the first one: else the change is only that of the length.
+func (r *ranking) other(c *cobra.Command, a *App, in asked) (apitypes.Compare, error) {
+	if r.withFrom == "" {
 		return apitypes.Compare{With: others[r.against]}, nil
 	}
-	if r.withFrom == "" || r.withTo == "" {
-		return out, usage("give both --with-from and --with-to")
-	}
 	p := period{from: r.withFrom, to: r.withTo}
-	out.With = apitypes.CompareWithPeriod
-	out.Period, _, _, err = p.read(c.Context(), a)
-	return out, err
+	t, from, to, err := p.read(c.Context(), a)
+	if err != nil {
+		return apitypes.Compare{}, err
+	}
+	if !sameLength(in.ends, [2]time.Time{from, to}, in.zone) {
+		long := in.ends[1].Sub(in.ends[0])
+		return apitypes.Compare{}, usage("the two periods must have the same length. The first has %s, and the other one %s. To compare with as much: --with-to %s",
+			span(long.Round(time.Second)), span(to.Sub(from).Round(time.Second)), from.Add(long).In(in.zone).Format("2006-01-02T15:04:05"))
+	}
+	return apitypes.Compare{With: apitypes.CompareWithPeriod, Period: t}, nil
 }
 
 // figures gives the cells of the numbers of a row, and their columns.

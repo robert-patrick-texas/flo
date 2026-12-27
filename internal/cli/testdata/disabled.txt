@@ -2,6 +2,8 @@ $ flo disabled list --older-than 30d
 KIND  NAME      DISABLED AT          BY                WHAT IT STILL DOES         TRIED IN 30 DAYS  USED BY
 tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo disabled list
@@ -17,6 +19,7 @@ tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.
 
 KEPT: something still uses it, so it stays.
 Nothing is changed.
+Times are in America/New_York.
 
 (exit 0)
 
@@ -26,6 +29,7 @@ tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.
 tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  yes
 
 KEPT: something still uses it, so it stays.
+Times are in America/New_York.
 ACTION  DONE  KEPT
 enable     1     1
 (standard error)
@@ -38,6 +42,7 @@ tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.
 tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  yes
 
 KEPT: something still uses it, so it stays.
+Times are in America/New_York.
 (standard error)
 Delete for good: 1 thing? [y/N] 
 flo: nothing is changed. To go on without a question, give --yes
@@ -45,7 +50,8 @@ flo: nothing is changed. To go on without a question, give --yes
 (exit 1)
 
 $ flo disabled delete --all --older-than 30d --reason Yearly~cleanup --yes -o jsonl
-{"action":"delete","done":1,"kept":1}
+{"kind":"tag","name":"Old name","disabled_at":"2026-11-01T00:00:00Z","by":"Example Operator","still":"It still marks new flows.","uses_30_days":0,"used_by":"Internet business","kept":false,"id":101}
+{"kind":"tag","name":"Old name","disabled_at":"2026-11-01T00:00:00Z","by":"Example Operator","still":"It still marks new flows.","uses_30_days":0,"used_by":"Internet business","kept":true,"id":101}
 
 (exit 0)
 

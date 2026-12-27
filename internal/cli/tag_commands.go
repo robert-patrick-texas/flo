@@ -127,6 +127,9 @@ func (o *correction) question(c *cobra.Command, a *App, args []string) (apitypes
 	case o.reason == "" && !o.dry:
 		return q, usage("give --reason: the log keeps it. To look first, give --dry-run")
 	}
+	if err := a.canAsk(o.yes || o.dry, "--dry-run or "); err != nil {
+		return q, err
+	}
 	zone, err := a.zone(c.Context())
 	if err != nil {
 		return q, err
@@ -134,7 +137,7 @@ func (o *correction) question(c *cobra.Command, a *App, args []string) (apitypes
 	if q.From, err = typedTime(o.from, a.clock(), zone); err != nil {
 		return q, err
 	}
-	if q.To, err = typedTime(o.to, a.clock(), zone); err != nil {
+	if q.To, err = typedEnd(o.to, q.From, a.clock(), zone); err != nil {
 		return q, err
 	}
 	if !q.From.Before(q.To) {
@@ -166,16 +169,13 @@ func (a *App) correct(c *cobra.Command, q apitypes.Rebuild, o correction) error 
 		t.Notes = append(t.Notes, "Nothing is changed.")
 		return a.Print(effect, t)
 	}
-	if !a.people() && !o.yes {
-		return usage("give --dry-run or --yes with --output %s: nobody would see the question", a.format)
-	}
 	if a.people() {
-		if err := t.text(a.Out); err != nil {
+		if err := a.show(t); err != nil {
 			return err
 		}
 		fmt.Fprintln(a.Err)
 	}
-	if err := a.agree(o.yes, "Change these stored flows?"); err != nil {
+	if err := a.agree(c.Context(), o.yes, "Change these stored flows?"); err != nil {
 		return err
 	}
 	ref, err := do[apitypes.JobRef](c.Context(), a, http.MethodPost, "/rebuilds", q)

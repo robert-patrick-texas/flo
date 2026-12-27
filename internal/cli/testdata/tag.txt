@@ -13,6 +13,7 @@ BYTES OF THE PAST DAY  81.2 GB
 12 ranges move to S01. 1.2% of the traffic of the past day is affected.
 Look at this: The range 192.0.2.64/26 leaves Internet business.
 Nothing is changed.
+Times are in America/New_York.
 
 (exit 0)
 
@@ -24,6 +25,7 @@ BYTES OF THE PAST DAY  81.2 GB
 
 12 ranges move to S01. 1.2% of the traffic of the past day is affected.
 Look at this: The range 192.0.2.64/26 leaves Internet business.
+Times are in America/New_York.
 JOB  STATE  SUMMARY
  41  done   6 interfaces found on s01-wan-r01
 (standard error)
@@ -39,6 +41,7 @@ BYTES OF THE PAST DAY  81.2 GB
 
 12 ranges move to S01. 1.2% of the traffic of the past day is affected.
 Look at this: The range 192.0.2.64/26 leaves Internet business.
+Times are in America/New_York.
 (standard error)
 
 Change these stored flows? [y/N] 

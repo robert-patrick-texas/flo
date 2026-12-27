@@ -40,7 +40,7 @@ func newFlows(a *App) *cobra.Command {
 		}
 		q := apitypes.FlowQuery{Selection: in.Selection, Time: in.Time, Direction: apitypes.FlowQueryDirection(in.Direction), View: apitypes.FlowQueryView(in.view), Order: apitypes.FlowQueryOrder(order)}
 		if file != "" {
-			return a.export(c.Context(), file, apitypes.ExportRequest{Flows: q})
+			return a.export(c, file, apitypes.ExportRequest{Flows: q})
 		}
 		page, err := flowsOf(c.Context(), a, q, limit)
 		if err != nil {
@@ -53,19 +53,14 @@ func newFlows(a *App) *cobra.Command {
 
 // flowsOf reads page after page. The first page fixes the period, and the cursor keeps it.
 func flowsOf(ctx context.Context, a *App, q apitypes.FlowQuery, limit int) (apitypes.FlowPage, error) {
-	var all apitypes.FlowPage
-	for {
-		q.Limit = int64(min(1000, limit-len(all.Items)))
-		page, err := do[apitypes.FlowPage](ctx, a, http.MethodPost, "/flows", q)
-		if err != nil {
-			return all, err
-		}
-		page.Items = append(all.Items, page.Items...)
-		all = page
-		if q.Cursor = page.Next; q.Cursor == "" || len(all.Items) >= limit {
-			return all, nil
-		}
-	}
+	var last apitypes.FlowPage
+	items, err := inPages(limit, 1000, func(most int, cursor string) (_ []apitypes.FlowRecord, _ string, err error) {
+		q.Limit, q.Cursor = int64(most), cursor
+		last, err = do[apitypes.FlowPage](ctx, a, http.MethodPost, "/flows", q)
+		return last.Items, last.Next, err
+	})
+	last.Items = items
+	return last, err
 }
 
 func flowTable(p apitypes.FlowPage, in asked) Table {

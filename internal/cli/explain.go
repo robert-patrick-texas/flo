@@ -55,7 +55,7 @@ func (a *App) explainAddress(c *cobra.Command, text string) error {
 		return err
 	}
 	if a.people() {
-		if err := aboutAddress(x, zone).text(a.Out); err != nil {
+		if err := a.show(aboutAddress(x, zone)); err != nil {
 			return err
 		}
 	}

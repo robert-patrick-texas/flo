@@ -2,11 +2,15 @@ $ flo user list
 SIGN IN           NAME              ROLE       ENABLED  LAST SIGN IN         SESSIONS  TOKENS
 example-operator  Example Operator  read-only  yes      2026-12-26 07:00:00         1       0
 
+Times are in America/New_York.
+
 (exit 0)
 
 $ flo user role example-operator admin
 SIGN IN           NAME              ROLE   ENABLED  LAST SIGN IN         SESSIONS  TOKENS
 example-operator  Example Operator  admin  yes      2026-12-26 07:00:00         1       0
+
+Times are in America/New_York.
 
 (exit 0)
 
@@ -42,6 +46,8 @@ The account example-operator is deleted.
 $ flo user token list
 TOKEN  NAME           KIND     ROLE       MADE BY        LAST USED  EXPIRES
     7  Report script  service  read-only  Example Admin  -          2026-12-30 19:00:00
+
+Times are in America/New_York.
 
 (exit 0)
 

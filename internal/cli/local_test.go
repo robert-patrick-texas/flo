@@ -40,6 +40,19 @@ func TestStatusWithoutTheAPI(t *testing.T) {
 	}
 }
 
+// The usual outage: flo-api answers, and its flow database does not. A person must see that flows still arrive.
+func TestStatusWithoutADatabase(t *testing.T) {
+	socket := serveCollector(t, &fake.Collector{S: control.Status{Version: "1.2.3", Last: model.CollectorMinute{Time: 1798297140, Name: "flo01", Records: 487_200}, Spool: control.SpoolStatus{Records: 5000, Bytes: 3 << 20, Limit: 100 << 30}}})
+	out, errOut, code := runMock(t, "state=failed", "status", "--socket", socket)
+	if code != ExitFailed || !strings.Contains(errOut, "The flow database does not answer.") {
+		t.Errorf("it ended with %d: %s", code, errOut)
+	}
+	holds(t, "output", out, "487,200", "5,000", "flo-api has no figures now. This is what the collector says of itself.")
+	if out, _, code = runMock(t, "state=signed-out", "status", "--socket", socket); code != ExitRefused || out != "" {
+		t.Errorf("without a right it gave %q and %d", out, code)
+	}
+}
+
 func TestCapture(t *testing.T) {
 	flod := &fake.Collector{}
 	socket := serveCollector(t, flod)

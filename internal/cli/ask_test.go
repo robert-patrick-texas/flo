@@ -32,6 +32,8 @@ func TestTheFlagsAreWordsOfTheSearchBox(t *testing.T) {
 		{"--circuit S01~main", "circuit is 801"},
 		{"--circuit S01~main,S02~main", "circuit is 801,802"},
 		{"--interface s01-wan-r01:Te0/0/0 --port 443,445", "port is 443,445; interface is 501"},
+		{`--circuit "S01~main",S02~main`, "circuit is 801,802"},
+		{"--site S01,~S02", "site is 101,102"},
 		{"--app backup --org ops-field --label contractors", "app is 104; organization is 102; label is 101"},
 		{"--group internet-business --provider microsoft-365 --tag teams-unmarked --region west", "region is 101; group is 101; provider is 1301; tag is 101"},
 		{"--site S01 --search -app:backup~>1GB~far.site:DC1", "site is 101; app not 104; bytes over 1000000000; far.site is 201"},
@@ -52,11 +54,7 @@ func TestTheFlagsAreWordsOfTheSearchBox(t *testing.T) {
 			}
 			_ = apitypes.Write(w, out) // the command says so
 		}}
-		args := strings.Fields(c.args)
-		for i := range args {
-			args[i] = strings.ReplaceAll(args[i], "~", " ")
-		}
-		_, errOut, code := runOver(t, own, "", "", append([]string{"flows", "--limit", "1"}, args...)...)
+		_, errOut, code := runOver(t, own, "", "", append([]string{"flows", "--limit", "1"}, cutAtSpaces(c.args)...)...)
 		if joined := strings.Join(got, "; "); code != ExitOK || joined != c.want {
 			t.Errorf("%s means %q, want %q (%d: %s)", c.args, joined, c.want, code, errOut)
 		}
@@ -131,5 +129,44 @@ func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
 	out, _, _ = runOver(t, own, "", "", "compare", "apps", "-o", "csv")
 	if rows := strings.Split(out, "\n"); !slices.Contains(rows, "One,,1,,5,,3,,") || !slices.Contains(rows, "Two,,2,1,1,2,0,2,") {
 		t.Errorf("as CSV:\n%s", out)
+	}
+}
+
+// A name can hold a comma. In quotes it is one name, and the parser of flo-api reads it so.
+func TestANameWithAComma(t *testing.T) {
+	for typed, want := range map[string]string{`"Voice, Video"`: `"Voice, Video"`, `"Voice, Video",Guests`: `"Voice, Video",Guests`, "Voice, Video": "Voice,Video", `5" disk`: `"5"" disk"`, `"a ""b"", c"`: `"a ""b"", c"`} {
+		if got := quoted(typed); got != want {
+			t.Errorf("%s becomes %s, want %s", typed, got, want)
+		}
+	}
+	own := routes{"POST /search/parse": says(200, `{"terms":[],"chips":[],"mistakes":[{"start":0,"end":5,"message":"There is no label external."}]}`)}
+	if _, errOut, code := runOver(t, own, "", "", "top", "apps", "--label", "Contractors, external"); code != ExitUsage || !strings.Contains(errOut, `--label '"Voice, Video"'`) {
+		t.Errorf("a name cut at its comma ended with %d: %s", code, errOut)
+	}
+	own = routes{"POST /search/suggest": says(200, `{"items":[{"ref":{"kind":"label","id":"1","name":"Voice, Video"},"text":"label:\"Voice, Video\"","start":0}]}`)}
+	for typed, want := range map[string]string{"Voi": `"Voice, Video"`, `"Voice, V`: `"Voice, Video"`, `"Voice, Video",Vo`: `"Voice, Video","Voice, Video"`} {
+		if out, _, _ := runOver(t, own, "", "", "__completeNoDesc", "top", "apps", "--label", typed); out != want+"\n:4\n" {
+			t.Errorf("%s offers %q, want %q", typed, out, want)
+		}
+	}
+}
+
+func TestWhatHasAnotherMeaningIsRefused(t *testing.T) {
+	for args, want := range map[string]string{
+		"flows --host=-198.18.1.10":                     "-198.18.1.10 is not a host",
+		"top sites,sites":                               "sites is there twice",
+		"top sites,near.site":                           "near.site is there twice",
+		"top apps --minimum NaN --compare yesterday":    "must be a number of 0 or more",
+		"top apps --minimum -5 --compare yesterday":     "must be a number of 0 or more",
+		"top apps --minimum 1e999 --compare yesterday":  "must be a number of 0 or more",
+		"top apps --minimum 5":                          "--minimum is about two periods",
+		"top apps --limit 5 --export none/new.csv":      "give --limit or --export",
+		"flows --limit 5 --export none/new.csv":         "give --limit or --export",
+		"conversations --limit 5 --export none/new.csv": "give --limit or --export",
+		"top apps --with yesterday":                     "unknown flag",
+	} {
+		if out, errOut, code := runMock(t, "", strings.Fields(args)...); code != ExitUsage || out != "" || !strings.Contains(errOut, want) {
+			t.Errorf("%s gave %q, %q and %d", args, out, errOut, code)
+		}
 	}
 }

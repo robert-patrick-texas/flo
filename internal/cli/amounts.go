@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"math"
+	"math/big"
 	"strconv"
 	"strings"
 	"time"
@@ -45,7 +46,16 @@ func threeFigures(v float64, whole bool) string {
 	case v >= 9.995:
 		places = 1
 	}
-	return strconv.FormatFloat(v, 'f', places, 64)
+	return fixed(v, places)
+}
+
+// fixed is toFixed of the web pages for a number of 0 or more: half way goes up. strconv goes to the even digit there.
+func fixed(v float64, places int) string {
+	exact := new(big.Rat).SetFloat64(v)
+	if exact == nil { // no number, and it shows
+		return strconv.FormatFloat(v, 'f', places, 64)
+	}
+	return exact.FloatString(places)
 }
 
 // count writes a whole number with a comma between thousands.
@@ -83,7 +93,7 @@ func percent(share float64) string {
 	case p >= 9.95 || p == 0:
 		return count(p) + "%"
 	}
-	return strconv.FormatFloat(p, 'f', 1, 64) + "%"
+	return fixed(p, 1) + "%"
 }
 
 // covered says how complete an answer is. "100%" stands only where nothing is missing.

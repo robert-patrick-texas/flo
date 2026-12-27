@@ -15,6 +15,8 @@ import (
 
 func init() { register(groupDefine, newUser) }
 
+var roles = []string{"read-only", "operator", "admin"}
+
 func newUser(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "user",
@@ -76,7 +78,7 @@ func userAdd(a *App) *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&name, "name", "", "`name` that others see")
-	oneOf(c, &role, "role", "the `role` of the person (default read-only)", "read-only", "operator", "admin")
+	oneOf(c, &role, "role", "the `role` of the person (default read-only)", roles...)
 	return c
 }
 
@@ -123,10 +125,14 @@ func (a *App) change(c *cobra.Command, signIn string, edit func(*apitypes.Accoun
 }
 
 func userRole(a *App) *cobra.Command {
-	roles := []string{"read-only", "operator", "admin"}
 	return &cobra.Command{
 		Use: "role SIGN-IN ROLE", Short: "Give an account another role", Example: "  flo user role example-operator admin", Args: cobra.ExactArgs(2),
-		ValidArgsFunction: cobra.FixedCompletions(roles, cobra.ShellCompDirectiveNoFileComp),
+		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+			if len(args) != 1 { // the first one is a sign-in name
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			return roles, cobra.ShellCompDirectiveNoFileComp
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			role := apitypes.AccountRole(args[1])
 			if !role.Valid() {
@@ -156,11 +162,14 @@ func userDelete(a *App) *cobra.Command {
 		Use: "delete SIGN-IN", Short: "Delete an account for good", Long: "Delete an account for good. Its tokens work on: end them with flo user token end. To stop an account and keep it, use flo user disable.",
 		Example: "  flo user delete example-operator", Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
+			if err := a.canAsk(yes, ""); err != nil {
+				return err
+			}
 			x, err := a.account(c.Context(), args[0])
 			if err != nil {
 				return err
 			}
-			if err := a.agree(yes, fmt.Sprintf("Delete the account %s (%s) for good?", x.SignIn, x.Name)); err != nil {
+			if err := a.agree(c.Context(), yes, fmt.Sprintf("Delete the account %s (%s) for good?", x.SignIn, x.Name)); err != nil {
 				return err
 			}
 			if err := send(c.Context(), a, http.MethodDelete, accountPath(x.Id)+"?revision="+strconv.FormatInt(x.Revision, 10), nil); err != nil {

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -40,7 +41,7 @@ func newConversations(a *App) *cobra.Command {
 		q := apitypes.ConversationQuery{Selection: in.Selection, Time: in.Time, Direction: apitypes.ConversationQueryDirection(in.Direction), View: apitypes.ConversationQueryView(in.view),
 			Order: apitypes.ConversationQueryOrder(order), OneWay: oneWay}
 		if file != "" {
-			return a.export(c.Context(), file, apitypes.ExportRequest{Conversations: q})
+			return a.export(c, file, apitypes.ExportRequest{Conversations: q})
 		}
 		page, err := conversationsOf(c.Context(), a, q, limit)
 		if err != nil {
@@ -51,20 +52,22 @@ func newConversations(a *App) *cobra.Command {
 	return c
 }
 
+// conversationsOf reads page after page. Each page names the routers to add for its own rows.
 func conversationsOf(ctx context.Context, a *App, q apitypes.ConversationQuery, limit int) (apitypes.ConversationPage, error) {
-	var all apitypes.ConversationPage
-	for {
-		q.Limit = int64(min(500, limit-len(all.Items)))
-		page, err := do[apitypes.ConversationPage](ctx, a, http.MethodPost, "/conversations", q)
-		if err != nil {
-			return all, err
+	var last apitypes.ConversationPage
+	var routers []apitypes.Ref
+	items, err := inPages(limit, 500, func(most int, cursor string) (_ []apitypes.Conversation, _ string, err error) {
+		q.Limit, q.Cursor = int64(most), cursor
+		last, err = do[apitypes.ConversationPage](ctx, a, http.MethodPost, "/conversations", q)
+		for _, r := range last.AddRouter {
+			if !slices.Contains(routers, r) {
+				routers = append(routers, r)
+			}
 		}
-		page.Items = append(all.Items, page.Items...)
-		all = page
-		if q.Cursor = page.Next; q.Cursor == "" || len(all.Items) >= limit {
-			return all, nil
-		}
-	}
+		return last.Items, last.Next, err
+	})
+	last.Items, last.AddRouter = items, routers
+	return last, err
 }
 
 func conversationTable(p apitypes.ConversationPage, in asked) Table {

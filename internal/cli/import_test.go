@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,6 +39,7 @@ func TestImportAFile(t *testing.T) {
 		{"nobody", planned, "", "", ExitFailed, nil, []string{"nothing is changed"}, false},
 		{"plan", planned, "y\n", "--plan", ExitOK, []string{"Nothing is changed yet. To apply it: flo import apply 42"}, nil, false},
 		{"without a question", planned, "", "--yes", ExitOK, []string{"It is applied."}, nil, true},
+		{"over what people changed", planned, "", "--yes --replace-edits", ExitOK, []string{"It is applied."}, nil, true},
 		{"as JSON", planned, "", "--yes -o json", ExitOK, []string{`"state": "applied"`}, nil, true},
 		{"nothing new", nothing, "y\n", "", ExitOK, []string{"9 the same"}, nil, false},
 		{"mistakes", refused, "y\n", "--yes", ExitFailed, []string{"  14  prefix  192.0.2.5/25 does not start a range.", "The file names S99 twice."}, []string{"nothing of testdata/ranges.csv is taken: correct 2 mistakes"}, false},
@@ -58,6 +60,9 @@ func TestImportAFile(t *testing.T) {
 			}
 			holds(t, "output", out, c.out...)
 			holds(t, "standard error", errOut, c.err...)
+			if edits := strings.Contains(c.args, "--replace-edits"); choice.ReplaceEdits != edits {
+				t.Errorf("replace what people changed: %v, want %v", choice.ReplaceEdits, edits)
+			}
 			if sent.Kind != "ranges" || sent.Name != "ranges.csv" || !strings.HasPrefix(sent.Content, "prefix,site\n") || sent.Replace {
 				t.Errorf("it sent %+v", sent)
 			}
@@ -121,4 +126,35 @@ func TestImportASource(t *testing.T) {
 	if out, _, code = runOver(t, own, "", "", "import", "vakr", "--source", "Two"); code != ExitOK || hold != "false" || !strings.Contains(out, "Nothing is new.") || strings.Contains(out, "Import 42") {
 		t.Errorf("a run without news gave %q and %d", out, code)
 	}
+}
+
+// One run of vakr makes two imports: its interfaces, and the new pairs of routers. The first alone would hide what decides what counts.
+func TestASourceThatMakesTwoImports(t *testing.T) {
+	of := func(id, state, plan string) string {
+		return `{"id":` + id + `,"kind":"source","name":"vakr","by":"flo","at":"2026-12-26T14:00:00Z","source":{"kind":"source","id":"6","name":"vakr"},"state":"` + state + `","plan":` + plan + `}`
+	}
+	const routers = `{"added":2,"changed":0,"removed":0,"same":0,"mistakes":[],"rows":[{"change":"added","object":"s02-wan-r01","line":0,"after":{"site":"S02"}}],"questions":[],"effect":{"summary":"","warnings":[],"used_by":[]}}`
+	const interfaces = `{"added":0,"changed":40,"removed":0,"same":0,"mistakes":[],"rows":[{"change":"changed","object":"s01-wan-r01:Te0/0/0","line":0,"before":{"role":"hosts"},"after":{"role":"wan"}}],"questions":[],"effect":{"summary":"","warnings":[],"used_by":[]}}`
+	own := routes{"GET /sources": says(200, `{"items":[{"id":6,"kind":"vakr","name":"vakr"}],"total":1}`), "POST /sources/6/run": says(202, `{"job_id":41}`),
+		"GET /jobs/41": says(200, `{"id":41,"state":"done","created_at":"2026-12-26T13:59:00Z","summary":"vakr: 40 to change. vakr: 2 to add."}`), "GET /imports": says(200, `{"items":[`+of("52", "planned", routers)+","+of("51", "planned", interfaces)+`],"total":2}`)}
+	out, errOut, code := runOver(t, own, "", "", "import", "vakr", "--plan")
+	if code != ExitOK {
+		t.Errorf("it ended with %d: %s", code, errOut)
+	}
+	holds(t, "output", out, "    51  changed  s01-wan-r01:Te0/0/0  role: hosts to wan", "    52  added    s02-wan-r01          site: S02", "vakr: 40 to change. vakr: 2 to add.", "Import 51 (planned): 0 added, 40 changed", "flo import apply 51", "Import 52 (planned): 2 added", "flo import apply 52")
+	out, _, _ = runOver(t, own, "", "", "import", "vakr", "--plan", "-o", "json")
+	var run struct {
+		Job     apitypes.Job
+		Imports []apitypes.Import
+	}
+	if err := json.Unmarshal([]byte(out), &run); err != nil || len(run.Imports) != 2 || run.Job.Id != 41 {
+		t.Errorf("as JSON (%v):\n%s", err, out)
+	}
+	mistakes := `{"added":0,"changed":0,"removed":0,"same":0,"mistakes":[{"field":"site","message":"There is no site S99."}],"rows":[]}`
+	own["GET /imports"] = says(200, `{"items":[`+of("52", "refused", mistakes)+","+of("51", "applied", interfaces)+`],"total":2}`)
+	out, errOut, code = runOver(t, own, "", "", "import", "vakr")
+	if code != ExitFailed || !strings.Contains(errOut, "import 52 of vakr is not taken: 1 mistake") {
+		t.Errorf("a refusal ended with %d: %s", code, errOut)
+	}
+	holds(t, "output", out, "52  mistake  site", "There is no site S99.", "Import 51 (applied)")
 }

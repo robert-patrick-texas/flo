@@ -12,6 +12,7 @@ DAYS UNTIL THE DISK IS FULL  41
 OPEN ALERTS                  2
 
 Fault: s14-wan-r01 has been silent for 12 minutes.
+Times are in America/New_York.
 
 (exit 0)
 
@@ -30,10 +31,11 @@ Fault: s14-wan-r01 has been silent for 12 minutes.
 
 (exit 0)
 
-$ flo status
+$ flo status --socket testdata/none
 (state=failed)
 (standard error)
 flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+the collector does not answer on testdata/none: run this as root, and look at systemctl status flod: dial unix testdata/none: connect: no such file or directory
 
 (exit 1)
 

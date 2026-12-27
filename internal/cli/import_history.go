@@ -98,6 +98,9 @@ func importRollback(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use: "rollback NUMBER", Short: "Take an import back", Example: "  flo import history\n  flo import rollback 42", Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
+			if err := a.canAsk(yes, ""); err != nil {
+				return err
+			}
 			id, err := numberOf(args[0], "an import", "flo import history")
 			if err != nil {
 				return err
@@ -106,7 +109,7 @@ func importRollback(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.agree(yes, fmt.Sprintf("Take import %d back?", id)); err != nil {
+			if err := a.agree(c.Context(), yes, fmt.Sprintf("Take import %d back?", id)); err != nil {
 				return err
 			}
 			x, err := do[apitypes.Import](c.Context(), a, http.MethodPost, importPath(id)+"/rollback", nil)
@@ -173,6 +176,29 @@ func planTable(x apitypes.Import, last bool) Table {
 	}
 	if last && x.State == apitypes.ImportStatePlanned && p.Added+p.Changed+p.Removed > 0 {
 		t.Notes = append(t.Notes, fmt.Sprintf("Nothing is changed yet. To apply it: flo import apply %d", x.Id))
+	}
+	return t
+}
+
+// runTable shows the changes of all imports of a run together, each with the number of its import.
+func runTable(source string, run sourceRun) Table {
+	if len(run.Imports) == 0 { // it read the source, and nothing is new
+		return Table{Columns: []Column{{Name: "source"}, {Name: "summary"}}, Rows: [][]any{{source, run.Job.Summary}}}
+	}
+	t := Table{Columns: []Column{{Name: "import"}, {Name: "change"}, {Name: "object"}, {Name: "what"}, {Name: "line", Data: true}}}
+	if run.Job.Summary != "" {
+		t.Notes = []string{run.Job.Summary}
+	}
+	for _, x := range run.Imports {
+		plan := planTable(x, true)
+		t.Notes = append(t.Notes, plan.Notes...)
+		for i, row := range plan.Rows {
+			if len(x.Plan.Mistakes) > 0 {
+				m := x.Plan.Mistakes[i]
+				row = []any{"mistake", m.Field, m.Message, m.Line}
+			}
+			t.Rows = append(t.Rows, append([]any{x.Id}, row...))
+		}
 	}
 	return t
 }

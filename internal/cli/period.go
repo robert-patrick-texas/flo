@@ -29,7 +29,7 @@ func (p *period) flags(c *cobra.Command, usual string) {
 	c.Flags().StringVar(&p.last, "last", "", about)
 	oneOf(c, &p.day, "period", "a `day` in the time zone of flo", "today", "yesterday", "today-and-yesterday")
 	c.Flags().StringVar(&p.from, "from", "", "start `time`, such as "+timeForm)
-	c.Flags().StringVar(&p.to, "to", "", "end `time`, not included. A date is the start of that day (default now)")
+	c.Flags().StringVar(&p.to, "to", "", "end `time`, not included. A date is the start of that day, and a time alone is the next one after --from (default now)")
 }
 
 // read gives the period in the form of the API, and its two ends.
@@ -60,7 +60,7 @@ func (p *period) read(ctx context.Context, a *App) (t apitypes.TimeRange, from, 
 		}
 	}
 	if p.to != "" {
-		if t.To, err = typedTime(p.to, a.clock(), zone); err != nil {
+		if t.To, err = typedEnd(p.to, t.From, a.clock(), zone); err != nil {
 			return t, from, to, err
 		}
 	}
@@ -86,19 +86,46 @@ func typedTime(s string, now time.Time, zone *time.Location) (time.Time, error) 
 		}
 		return t.UTC(), nil
 	}
-	for _, form := range []string{"15:04", "15:04:05"} {
-		if t, err := time.Parse(form, s); err == nil {
-			n := now.In(zone)
-			at := func(day int) time.Time {
-				return time.Date(n.Year(), n.Month(), day, t.Hour(), t.Minute(), t.Second(), 0, zone)
-			}
-			if today := at(n.Day()); !today.After(now) {
-				return today.UTC(), nil
-			}
-			return at(n.Day() - 1).UTC(), nil
+	if on, ok := clockTime(s); ok {
+		if today := on(now.In(zone), 0); !today.After(now) {
+			return today, nil
 		}
+		return on(now.In(zone), -1), nil
 	}
 	return time.Time{}, usage("%q is not a time that flo reads. Write it such as %s", s, timeForm)
+}
+
+// typedEnd reads the end of a period. An end without a date is the first such time after the start, today or not.
+func typedEnd(s string, from, now time.Time, zone *time.Location) (time.Time, error) {
+	if on, ok := clockTime(s); ok {
+		if same := on(from.In(zone), 0); same.After(from) {
+			return same, nil
+		}
+		return on(from.In(zone), 1), nil
+	}
+	return typedTime(s, now, zone)
+}
+
+// clockTime reads a time without a date. It gives that time on the day of another one, or some days from it.
+func clockTime(s string) (on func(day time.Time, plus int) time.Time, ok bool) {
+	for _, form := range []string{"15:04", "15:04:05"} {
+		if t, err := time.Parse(form, s); err == nil {
+			return func(d time.Time, plus int) time.Time {
+				return time.Date(d.Year(), d.Month(), d.Day()+plus, t.Hour(), t.Minute(), t.Second(), 0, d.Location()).UTC()
+			}, true
+		}
+	}
+	return nil, false
+}
+
+// sameLength compares two periods, by the clock on the wall too: a day on which the clocks change is a day.
+func sameLength(a, b [2]time.Time, zone *time.Location) bool {
+	wall := func(p [2]time.Time) time.Duration {
+		_, from := p[0].In(zone).Zone()
+		_, to := p[1].In(zone).Zone()
+		return p[1].Sub(p[0]) + time.Duration(to-from)*time.Second
+	}
+	return a[1].Sub(a[0]) == b[1].Sub(b[0]) || wall(a) == wall(b)
 }
 
 // oneOf is a flag that takes one of a few words. about has the name of the value in back quotes. The TAB key offers the words.

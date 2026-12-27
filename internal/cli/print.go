@@ -47,7 +47,7 @@ func (a *App) people() bool { return a.format == "table" || a.format == "" }
 // Say prints what a command did, when that is all it has to print.
 func (a *App) Say(text string) error {
 	if a.people() {
-		_, err := fmt.Fprintln(a.Out, text)
+		_, err := fmt.Fprintln(a.Out, safetext.Terminal(text))
 		return err
 	}
 	return a.Print(map[string]string{"message": text}, Table{Columns: []Column{{Name: "message"}}, Rows: [][]any{{text}}})
@@ -69,7 +69,7 @@ func (a *App) Print(answer any, t Table) error {
 	case "csv":
 		write = t.csv
 	default:
-		return t.text(a.Out)
+		return a.show(t)
 	}
 	if err := write(a.Out); err != nil {
 		return err
@@ -77,6 +77,29 @@ func (a *App) Print(answer any, t Table) error {
 	_, err := io.WriteString(a.Err, t.notes())
 	return err
 }
+
+// show prints a table for a person. The clock of the reader can be in another zone, so the zone of the times stands there.
+func (a *App) show(t Table) error {
+	if a.tz != nil && t.holdsTimes() && !strings.Contains(t.notes(), a.tz.String()) {
+		t.Notes = append(slices.Clip(t.Notes), "Times are in "+a.tz.String()+".")
+	}
+	return t.text(a.Out)
+}
+
+// holdsTimes says that a person sees a time without its zone. A column without Show writes UTC, with its Z.
+func (t Table) holdsTimes() bool {
+	return slices.ContainsFunc(t.Rows, func(row []any) bool {
+		for i, v := range row {
+			if _, ok := v.(time.Time); ok && t.Columns[i].Show != nil && !t.Columns[i].Data {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// oneLine is for a cell and for a question. A line break in a name from a router would look like a row of its own.
+func oneLine(s string) string { return safetext.Terminal(strings.ReplaceAll(s, "\n", " ")) }
 
 func (t Table) notes() string {
 	var b strings.Builder
@@ -131,7 +154,7 @@ func (t Table) upright(b *strings.Builder) {
 			b.WriteByte('\n')
 		}
 		for i, v := range row {
-			line := fmt.Sprintf("%-*s  %s", width, t.Columns[i].title(), safetext.Terminal(t.Columns[i].cell(v)))
+			line := fmt.Sprintf("%-*s  %s", width, t.Columns[i].title(), oneLine(t.Columns[i].cell(v)))
 			b.WriteString(strings.TrimRight(line, " ") + "\n")
 		}
 	}
@@ -145,7 +168,7 @@ func (t Table) flat(b *strings.Builder) {
 	for _, row := range t.Rows {
 		line := make([]string, len(row))
 		for i, v := range row {
-			line[i] = safetext.Terminal(t.Columns[i].cell(v))
+			line[i] = oneLine(t.Columns[i].cell(v))
 		}
 		lines = append(lines, line)
 	}
@@ -204,7 +227,7 @@ func plain(v any) string {
 	case float64:
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	case time.Time:
-		return v.UTC().Format(time.RFC3339)
+		return v.UTC().Format(time.RFC3339Nano) // as in JSON
 	}
 	return fmt.Sprint(v)
 }

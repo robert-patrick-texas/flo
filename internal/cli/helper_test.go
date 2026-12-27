@@ -29,7 +29,7 @@ func runWith(t *testing.T, scene, in string, args ...string) (out, errOut string
 	return runOver(t, nil, scene, in, args...)
 }
 
-// routes answer in place of the mock, by method and path, such as "GET /imports/42".
+// routes answer in place of the mock, by method and path, such as "GET /imports/42". "*" sees each request, and answers none.
 type routes map[string]http.HandlerFunc
 
 // mock is made once: reading the contract takes longer than a command. It stores nothing.
@@ -37,11 +37,26 @@ var mock = sync.OnceValues(mockapi.New)
 
 func runOver(t *testing.T, own routes, scene, in string, args ...string) (out, errOut string, code int) {
 	t.Helper()
+	return runClock(t, own, scene, in, func() time.Time { return mockapi.Now }, args...)
+}
+
+// runAt runs flo at another time than that of the mock.
+func runAt(t *testing.T, now func() time.Time, args ...string) (errOut string, code int) {
+	t.Helper()
+	_, errOut, code = runClock(t, nil, "", "", now, args...)
+	return errOut, code
+}
+
+func runClock(t *testing.T, own routes, scene, in string, now func() time.Time, args ...string) (out, errOut string, code int) {
+	t.Helper()
 	api, err := mock()
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if see := own["*"]; see != nil {
+			see(w, r)
+		}
 		if f := own[r.Method+" "+strings.TrimPrefix(r.URL.Path, "/api/v1")]; f != nil {
 			f(w, r)
 			return
@@ -51,18 +66,20 @@ func runOver(t *testing.T, own routes, scene, in string, args ...string) (out, e
 	}))
 	defer server.Close()
 	var o, e bytes.Buffer
-	a := &App{In: strings.NewReader(in), Out: &o, Err: &e, api: client.Server(server.URL, ""), now: func() time.Time { return mockapi.Now }}
+	a := &App{In: strings.NewReader(in), Out: &o, Err: &e, api: client.Server(server.URL, ""), now: now}
 	code = Run(t.Context(), a, args)
 	return o.String(), e.String(), code
 }
 
-// says answers with these texts in turn, and with the last one from then on.
+// says answers with these texts in turn, and with the last one from then on. Without a text it gives only the status.
 func says(status int, texts ...string) http.HandlerFunc {
 	var asked atomic.Int64
 	return func(w http.ResponseWriter, _ *http.Request) {
 		n := min(int(asked.Add(1)), len(texts))
 		w.WriteHeader(status)
-		_, _ = io.WriteString(w, texts[n-1]) // the test sees what is missing
+		if n > 0 {
+			_, _ = io.WriteString(w, texts[n-1]) // the test sees what is missing
+		}
 	}
 }
 
