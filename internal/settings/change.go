@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -80,12 +81,9 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 		return nil, fmt.Errorf("the settings database does not answer: %w", err)
 	}
 	defer func() { _ = db.Rollback(context.WithoutCancel(ctx)) }() // after a commit it does nothing
-	// Whoever waits for longer than this is told so.
-	if _, err := db.Exec(ctx, "SET LOCAL lock_timeout = '15s'"); err != nil {
+	number, err := lock(ctx, db)
+	if err != nil {
 		return nil, err
-	}
-	if _, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", changeLock); err != nil {
-		return nil, explain(err, "", nil)
 	}
 	tx := &Tx{Tx: db, Who: who, s: s, dry: dry}
 	before, err := s.newest(ctx, tx)
@@ -116,12 +114,38 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 		return p, nil
 	}
 	if err := db.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("the change was not saved: %w", explain(err, "thing", nil))
+		if saved, unknown := s.saved(ctx, number); unknown != nil {
+			return nil, apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The settings database went away, and it is not known whether your change was saved.", Next: "Open the page again, and look before you repeat it."}
+		} else if !saved {
+			return nil, fmt.Errorf("the change was not saved: %w", explain(err, "thing", nil))
+		}
 	}
 	if p.Version > 0 {
 		s.use(p.After)
 	}
 	return p, nil
+}
+
+// lock waits for the turn of a change, and gives the number of its transaction. Whoever waits for too long is told so.
+func lock(ctx context.Context, db pgx.Tx) (number string, err error) {
+	if _, err = db.Exec(ctx, "SET LOCAL lock_timeout = '15s'"); err == nil {
+		err = db.QueryRow(ctx, "SELECT pg_current_xact_id()::text, pg_advisory_xact_lock($1)", changeLock).Scan(&number, nil)
+	}
+	return number, explain(err, "", nil)
+}
+
+// saved says how a change ended whose COMMIT has no good answer: the connection may have broken after PostgreSQL saved it.
+// Whoever gets the lock knows that the change has ended.
+func (s *Store) saved(ctx context.Context, number string) (yes bool, err error) {
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), longestEnd)
+	defer stop()
+	err = pgx.BeginFunc(ctx, s.db, func(db pgx.Tx) error {
+		if _, err := lock(ctx, db); err != nil {
+			return err
+		}
+		return db.QueryRow(ctx, "SELECT pg_xact_status($1::text::xid8) = 'committed'", number).Scan(&yes)
+	})
+	return yes, err
 }
 
 // longestEnd is how long the work after the file and the commit may take.

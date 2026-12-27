@@ -59,8 +59,10 @@ func TestTheAuditKnowsATokenFromRoot(t *testing.T) {
 	if b.count("SELECT count(*) FROM audit WHERE kind = 'account' AND name = 'Example' AND actor = 'token root'") != 1 {
 		t.Errorf("the audit says that root did it: %+v", p)
 	}
-	if _, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "a\x00", Role: model.Admin, Days: 30}); word(err) != "invalid" {
-		t.Error(err)
+	for _, name := range []string{"a\x00", "a\xff", "wall\u202escreen", "a\x1b[31mred", "two\nlines", "a\ttab", "zero\u200bwidth"} {
+		if _, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: name, Role: model.Admin, Days: 30}); word(err) != "invalid" {
+			t.Errorf("%q: %v", name, err)
+		}
 	}
 }
 

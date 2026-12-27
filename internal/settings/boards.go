@@ -91,9 +91,8 @@ func (s *Store) OpenDashboard(ctx context.Context, who audit.Actor, id int64) (*
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.db.Exec(ctx, "UPDATE dashboard SET opened_at = now() WHERE id = $1 AND (opened_at IS NULL OR opened_at < now() - interval '1 minute')", id); err != nil {
-		return nil, err
-	}
+	// A database that takes no changes stops nobody from reading.
+	_, _ = s.db.Exec(ctx, "UPDATE dashboard SET opened_at = now() WHERE id = $1 AND (opened_at IS NULL OR opened_at < now() - interval '1 minute')", id)
 	if d.Shared || d.Mine {
 		return d, nil
 	}
@@ -222,7 +221,7 @@ func (s *Store) alertRules() *Set[apitypes.AlertRuleInput, apitypes.AlertRule] {
 		filters: map[string]string{"kind": "x.kind = @kind"},
 		check:   checkAlertRule,
 		columns: func(in *apitypes.AlertRuleInput) map[string]any {
-			return map[string]any{"name": in.Name, "kind": string(in.Kind), "severity": string(in.Severity), "content": in.Content, "restricted": restrictedRule(s.Current(), string(in.Kind), in.Content.Focus)}
+			return map[string]any{"name": in.Name, "kind": string(in.Kind), "severity": string(in.Severity), "content": in.Content, "restricted": s.views.restrictedRule(string(in.Kind), in.Content.Focus)}
 		}}
 }
 

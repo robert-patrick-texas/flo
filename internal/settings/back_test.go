@@ -43,9 +43,9 @@ func TestTheWayBackKeepsWhatARouterSaid(t *testing.T) {
 	b := newBench(t)
 	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
 	b.nameIndexes(r.Id, 3)
-	b.setRole("if3", "hosts")
+	b.setRole("ifIndex3", "hosts")
 	good := b.published().Version
-	b.setRole("if3", "wan")
+	b.setRole("ifIndex3", "wan")
 	b.observe(r.Id, "snmp", model.ImportedInterface{Name: "Gi0/3", Index: 3, Speed: 1e9, Description: "LAN users"})
 	b.backTo(good)
 	i := interfaceOf(b.published(), "Gi0/3")
@@ -57,7 +57,7 @@ func TestTheWayBackKeepsWhatARouterSaid(t *testing.T) {
 	b.nameIndexes(r.Id, 3)
 	b.backTo(good)
 	s := b.published()
-	if meant(s, r.Id, 9, time.Now()) != "Gi0/3" || meant(s, r.Id, 3, time.Now()) != "if3" {
+	if meant(s, r.Id, 9, time.Now()) != "Gi0/3" || meant(s, r.Id, 3, time.Now()) != "ifIndex3" {
 		t.Errorf("the interfaces are %+v", s.Interfaces)
 	}
 }
@@ -233,7 +233,7 @@ func TestANewInterfaceNeedsNoRebuild(t *testing.T) {
 func TestTooManyInterfaces(t *testing.T) {
 	b := newBench(t)
 	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
-	_, err := b.db.Exec(b.ctx, "INSERT INTO interface (router_id, name) SELECT $1, 'if' || n FROM generate_series(1001, 1000 + $2::integer) n", r.Id, maxStandIns-2)
+	_, err := b.db.Exec(b.ctx, "INSERT INTO interface (router_id, name) SELECT $1, 'ifIndex' || n FROM generate_series(1001, 1000 + $2::integer) n", r.Id, maxStandIns-2)
 	must(t, err)
 	if o := b.nameIndexes(r.Id, 1, 2, 3, 4); o.Added != 2 || o.Refused != 2 {
 		t.Errorf("%+v", o)

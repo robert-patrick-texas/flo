@@ -2,6 +2,8 @@ package settings
 
 import (
 	"net/netip"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -10,7 +12,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func threat(prefix string) apitypes.WatchRangeInput {
@@ -60,12 +61,20 @@ func TestPrivateAddressesInAThreat(t *testing.T) {
 	}
 	_, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.0/24"), false)
 	b.wants(err, "")
-	// The list here is that of the package ranges.
-	for i := range 1 << 16 {
-		a := netip.AddrFrom4([4]byte{byte(i >> 8), byte(i)})
-		if got := slices.ContainsFunc(private, func(p netip.Prefix) bool { return p.Contains(a) }); got != ranges.Private(a) {
-			t.Fatalf("%s is private: %v, and for the collector %v", a, got, !got)
-		}
+	// The list here is that of the package ranges, and only its text has all of it.
+	source, err := os.ReadFile("../ranges/doc.go")
+	must(t, err)
+	_, list, _ := strings.Cut(string(source), "privateSpace = prefixes(")
+	list, _, found := strings.Cut(list, "\n\n")
+	var theirs []netip.Prefix
+	for _, m := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(list, -1) {
+		theirs = append(theirs, netip.MustParsePrefix(m[1]))
+	}
+	ours := slices.Clone(private)
+	slices.SortFunc(ours, netip.Prefix.Compare)
+	slices.SortFunc(theirs, netip.Prefix.Compare)
+	if !found || !slices.Equal(ours, theirs) {
+		t.Errorf("private is %v, and for the collector %v", ours, theirs)
 	}
 }
 
@@ -172,6 +181,59 @@ func TestTheLimitsAreThoseOfTheContract(t *testing.T) {
 	}
 }
 
+// A limit holds however deep the field is.
+func TestTheLimitsInsideADashboardARuleAndATag(t *testing.T) {
+	b := newBench(t)
+	long, last := func(n int) string { return strings.Repeat("x", n) }, apitypes.TimeRange{Last: "1h"}
+	panel := apitypes.Panel{Id: "p1", Title: "Note", Visual: "text", Width: 4, Height: 2}
+	for name, x := range map[string]struct {
+		change func(*[]apitypes.Panel)
+		want   string
+	}{"as allowed": {func(p *[]apitypes.Panel) { (*p)[0].Text = long(4000) }, ""}, "a long text": {func(p *[]apitypes.Panel) { (*p)[0].Text = long(4001) }, "invalid"}, "too wide": {func(p *[]apitypes.Panel) { (*p)[0].Width = 13 }, "invalid"},
+		"many panels": {func(p *[]apitypes.Panel) { *p = slices.Repeat(*p, 41) }, "invalid"}, "many groups": {func(p *[]apitypes.Panel) { (*p)[0].Query.GroupBy = slices.Repeat([]string{"app"}, 5) }, "invalid"},
+		"a large question": {func(p *[]apitypes.Panel) { (*p)[0].Ask = map[string]any{"search": long(maxInput)} }, "invalid"}, "a zero byte": {func(p *[]apitypes.Panel) { (*p)[0].Options = map[string]any{"a": []any{"a\x00"}} }, "invalid"}} {
+		panels := []apitypes.Panel{panel}
+		x.change(&panels)
+		_, _, err := b.Dashboards.Create(b.ctx, b.operator, apitypes.DashboardInput{Name: name, Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Time: last}, Panels: panels}}, true)
+		if codeOf(err) != x.want {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, x := range map[string]struct {
+		content apitypes.RuleContent
+		want    string
+	}{"as allowed": {apitypes.RuleContent{ForMinutes: 1440, Focus: apitypes.Focus{Search: long(500)}}, ""}, "a long search": {apitypes.RuleContent{Focus: apitypes.Focus{Search: long(501)}}, "invalid"}, "negative": {apitypes.RuleContent{ForMinutes: -5}, "invalid"},
+		"many values": {apitypes.RuleContent{Focus: apitypes.Focus{Selection: []apitypes.Term{{Field: "port", Values: slices.Repeat([]string{"443"}, 501)}}}}, "invalid"}} {
+		x.content.Over = 1
+		_, _, err := b.AlertRules.Create(b.ctx, b.operator, apitypes.AlertRuleInput{Name: name, Kind: "traffic", Severity: "warning", Enabled: true, Content: x.content}, true)
+		if codeOf(err) != x.want {
+			t.Errorf("a rule, %s: %v", name, err)
+		}
+	}
+	for name, x := range map[string]struct {
+		rule apitypes.RuleTests
+		want string
+	}{"as allowed": {apitypes.RuleTests{RouterApps: []string{long(100)}}, ""}, "a long name": {apitypes.RuleTests{RouterApps: []string{long(101)}}, "invalid"}, "many ports": {apitypes.RuleTests{Protocols: []int64{6}, Ports: slices.Repeat([]string{"443"}, 51)}, "invalid"}} {
+		_, _, err := b.Tags.Create(b.ctx, b.operator, apitypes.TagInput{Name: name, Enabled: true, Rules: []apitypes.RuleTests{x.rule}}, true)
+		if codeOf(err) != x.want {
+			t.Errorf("a tag, %s: %v", name, err)
+		}
+	}
+}
+
+// é is one character, or an e and an accent. Both look the same, so they are the same name.
+func TestTwoFormsOfALetterAreOneName(t *testing.T) {
+	b := newBench(t)
+	l := b.label("Caf\u00e9")
+	_, _, err := b.Labels.Create(b.ctx, b.operator, apitypes.LabelInput{Name: "Cafe\u0301", Enabled: true}, false)
+	b.wants(err, "taken")
+	page, err := b.Labels.List(b.ctx, b.readOnly, Filter{Find: "cafe\u0301"})
+	must(t, err)
+	if len(page.Items) != 1 || page.Items[0].Id != l.Id {
+		t.Errorf("the search for the other form finds %+v", page.Items)
+	}
+}
+
 func TestControlCharacters(t *testing.T) {
 	b := newBench(t)
 	for _, bad := range []string{"a\x00", "a\xff"} {
@@ -190,7 +252,7 @@ func TestControlCharacters(t *testing.T) {
 		_, err = b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: "/explore", Focus: apitypes.Focus{Search: search}, Options: map[string]any{"a": "a\x00"}})
 		b.wants(err, "invalid")
 	}
-	in := apitypes.DashboardInput{Name: "Ours", Enabled: true, Content: apitypes.DashboardContent{Panels: []apitypes.Panel{{Id: "p1", Visual: "text", Text: "a\x00"}}}}
+	in := apitypes.DashboardInput{Name: "Ours", Enabled: true, Content: apitypes.DashboardContent{Panels: []apitypes.Panel{{Id: "p1", Title: "Note", Visual: "text", Width: 4, Height: 2, Text: "a\x00"}}}}
 	_, _, err = b.Dashboards.Create(b.ctx, b.operator, in, false)
 	b.wants(err, "invalid")
 }
