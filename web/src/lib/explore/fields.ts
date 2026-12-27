@@ -37,6 +37,9 @@ export const FIELDS: readonly FieldOf[] = [
 	{ id: 'router_app', name: 'Named by router' }
 ];
 
+/** For the columns of a heatmap alone. It is no part of a selection. */
+export const HOUR: FieldOf = { id: 'hour', name: 'Hour of the day' };
+
 /**
  * Only the records of a chosen router fill these. The router that counts the traffic into a site stands in a data center, so
  * a ranking of all circuits by counted traffic leaves most of it out. internal/cli/top.go has the same rule.

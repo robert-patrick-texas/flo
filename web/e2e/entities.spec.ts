@@ -97,6 +97,33 @@ test('a thing stays in the selection of its page, and the rest narrows it', asyn
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no such page');
 });
 
+test('a server says what an outage would stop: what others did with it, and what it began', async ({
+	page
+}) => {
+	const needs = (more: boolean, bytes: number | null) =>
+		answer<Schema['ServerPage']>(page, '/servers/192.0.2.77', (a) => {
+			const [need] = a.needs;
+			a.bytes = bytes;
+			a.needs = need
+				? [2e11, 3e10].map((n) => ({
+						...need,
+						server: { ...need.server, address: `192.0.2.${n / 1e10}` },
+						bytes: n
+					}))
+				: [];
+			a.more_needs = more;
+		});
+	const lead = page.locator('.lead');
+	await needs(false, 9.23e8);
+	await open(page, '/servers/192.0.2.77');
+	await expect(lead).toContainText(
+		'what they did with it: 923 MB in this period, and what it began itself: 230 GB.'
+	);
+	await needs(true, 0);
+	await page.reload();
+	await expect(lead).toContainText('would stop what it began itself: at least 230 GB in this');
+});
+
 test('a server says who uses it, and each name leads on', async ({ page }) => {
 	await answer<Schema['ServerPage']>(page, '/servers/192.0.2.77', (a) => {
 		const [site] = a.sites;

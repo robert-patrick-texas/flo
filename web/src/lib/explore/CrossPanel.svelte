@@ -10,7 +10,7 @@
 	import { ofGrid } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { byRow, measure } from './choices.ts';
-	import { worded, type FieldOf } from './fields.ts';
+	import { HOUR, worded, type FieldOf } from './fields.ts';
 	import { narrow } from './pick.ts';
 
 	interface Props {
@@ -79,7 +79,9 @@
 						onpick: (r: string, c: string) =>
 							narrow([
 								{ field: rows.id, id: r, name: g.rows.find((k) => k.id === r)?.name ?? '' },
-								{ field: cols.id, id: c, name: g.cols.find((k) => k.id === c)?.name ?? '' }
+								...(cols.id === HOUR.id
+									? []
+									: [{ field: cols.id, id: c, name: g.cols.find((k) => k.id === c)?.name ?? '' }])
 							])
 					}}
 		/>

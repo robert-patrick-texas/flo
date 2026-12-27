@@ -14,7 +14,7 @@
 	import { pickOf } from '#lib/explore/pick.ts';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
-	import { percent, words } from '#lib/format.ts';
+	import { percent, sum, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import Said from '#lib/frame/Said.svelte';
@@ -35,6 +35,11 @@
 		() => address !== null
 	);
 	const s = $derived(server.data);
+	/** What it did with the servers that it needs. The API gives the largest of these. */
+	const own = $derived.by((): string => {
+		const bytes = sum(s?.needs.map((n) => n.bytes) ?? []);
+		return bytes ? `${s?.more_needs ? 'at least ' : ''}${words(bytes, 'bytes')}` : '';
+	});
 	const name = $derived(s?.about.name.split('.')[0] || address);
 	const SHOWN = 14;
 	const ofSites = (a: Page): Numbers => ({
@@ -84,9 +89,12 @@
 				{#if server.error}no answer{:else if s}{s.outage}{/if}
 			</h1>
 			<p class="lead">
-				{#if s?.bytes}
-					An outage would stop what they did with it: {words(s.bytes, 'bytes')} in this period. The lists
-					say who, from where, and for what.
+				{#if s && !s.bytes && own}
+					An outage would stop what it began itself: {own} in this period. The lists say with whom.
+				{:else if s?.bytes}
+					An outage would stop what they did with it: {words(s.bytes, 'bytes')} in this period{own
+						? `, and what it began itself: ${own}`
+						: ''}. The lists say who, from where, and for what.
 				{:else}The lists say who uses it, from where, and for what.{/if}
 			</p>
 		</div>

@@ -9,6 +9,7 @@
 | Security | Who had contact with a threat address, did the block work, and who does something unusual? |
 | Capacity | Which circuit is too small, and when will the next one be? |
 | Path | Which routers carried this conversation, each way? |
+| Server | Who uses this server, what does it need to work, and what would an outage stop? |
 
 Three things to know:
 
@@ -18,6 +19,10 @@ Three things to know:
   like any other.
 - **A forecast says what it assumes.** It needs ten working days of
   flows, so two weeks at least, and more flows make it better.
+
+**For one server,** open **Server** and type its address in the search box. The headline says how many hosts
+at how many sites used it. Below stands how much traffic an outage would stop: what others did with the
+server, and what it began itself.
 
 A name on any page opens the page of that thing: a site, a router, an interface, an application, a
 server or a host.
