@@ -25,6 +25,8 @@ Type in the box at the top:
 | `198.18.3.0/24` | A range |
 | `app:backup` | One application |
 | `-app:backup` | All but that one |
+| `>1GB`, `<10KB` | On Conversations: those of this size |
+| `>1h`, `<5s` | On Conversations: those that lasted so long |
 
 **Each further term narrows.** `S03 S05` is only the traffic between the two sites. **A comma adds up:**
 `site:S03,S05 app:web-browsing` is the web traffic of both.

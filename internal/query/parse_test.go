@@ -182,6 +182,26 @@ func TestSuggest(t *testing.T) {
 	}
 }
 
+// TestAWordThatHostsBeginWith is the application of that name, as the first suggestion says. A host with exactly this name comes before it.
+func TestAWordThatHostsBeginWith(t *testing.T) {
+	for host, want := range map[string]string{"backup-01.example.com": "app", "backup.example.com": "host", "backup": "host"} {
+		q := querier(nil, settings(), func(o *Options) {
+			o.Directory = fake.Directory{Hosts: map[netip.Addr]string{ip("198.18.200.5"): host}}
+		})
+		if p, err := q.Parse(t.Context(), operator, "Backup"); err != nil || len(p.Terms) != 1 || p.Terms[0].Field != want {
+			t.Errorf("with the host %s: %+v %v, want %s", host, p, err, want)
+		}
+	}
+}
+
+// TestASizeWithAWord: the form is told, because no page of names can suggest it.
+func TestASizeWithAWord(t *testing.T) {
+	p, err := offline().Parse(t.Context(), operator, "S01 bytes>1GB")
+	if err != nil || len(p.Mistakes) != 1 || !strings.Contains(p.Mistakes[0].Message, "such as >1GB") {
+		t.Errorf("%+v %v", p, err)
+	}
+}
+
 // TestEverySuggestionIsUnderstood: what the search box suggests leads to the thing that it showed.
 func TestEverySuggestionIsUnderstood(t *testing.T) {
 	q := offline(func(s *model.Settings) {

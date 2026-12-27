@@ -26,7 +26,7 @@ func newFlows(a *App) *cobra.Command {
 		Short: "List stored flow records",
 		Long:  "List flow records one by one, as the routers sent them. Each one says whether it counts, and which application it is.",
 		Example: "  flo flows --host 192.0.2.25 --last 15m --output json\n  flo flows --site S01 --port 445 --order largest --limit 20\n" +
-			"  flo flows --router s01-wan-r01 --view all --last 5m\n  flo flows --app backup --period yesterday --export backup.csv",
+			"  flo flows --router s01-wan-r01 --view all --last 5m\n  flo flows --site S01 --search \">100MB\"\n  flo flows --app backup --period yesterday --export backup.csv",
 		Args: cobra.NoArgs,
 	}
 	s.flags(a, c, "all")

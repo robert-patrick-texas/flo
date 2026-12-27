@@ -1,13 +1,8 @@
 package query
 
 import (
-	"cmp"
-	"context"
 	"slices"
-	"strings"
 	"time"
-
-	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
@@ -40,117 +35,6 @@ const (
 
 // longest is what a record can last: its amounts are spread over an hour at most (model.Record.Span).
 const longest = hour
-
-// kept says since when each table has everything, in ms. 0: since flo began. newest is the newest data.
-type kept struct {
-	since  map[string]int64
-	begin  int64 // the oldest row of all: the first flow, as far as the finer tables still know it
-	newest int64
-}
-
-// keptFor is how long the answer of the database is used again.
-const keptFor = 2 * time.Second
-
-const newestTime = 5 * time.Second
-
-// horizon asks each table for its oldest and newest row. The database knows both without reading a row, because time is
-// what its partitions are made of. So one that takes longer than newestTime does not answer, and those who wait for their turn learn the same.
-func (q *Querier) horizon(whole context.Context) (*kept, error) {
-	ctx, stop := context.WithTimeout(whole, newestTime)
-	defer stop()
-	select {
-	case q.turn <- struct{}{}:
-		defer func() { <-q.turn }()
-	case <-ctx.Done():
-		return nil, cmp.Or(whole.Err(), error(away))
-	}
-	if q.kept == nil && q.fault == nil || time.Since(q.read) >= keptFor {
-		k, err := q.extent(ctx)
-		switch {
-		case err != nil && whole.Err() != nil:
-			return nil, err // the person left, or has no more time: that says nothing of the database
-		case err != nil && ctx.Err() != nil:
-			err = away
-		}
-		q.kept, q.fault, q.read = k, err, time.Now()
-	}
-	return q.kept, q.fault
-}
-
-// extent asks for it.
-func (q *Querier) extent(ctx context.Context) (*kept, error) {
-	var parts []string
-	all := []*table{flow}
-	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m} {
-		all = append(all, f[:len(f)-1]...)
-	}
-	for _, t := range all {
-		parts = append(parts, "SELECT '"+t.name+"' AS name, toUnixTimestamp(min(time)) AS oldest, toUnixTimestamp(max(time)) AS newest FROM "+t.name)
-	}
-	// Days of records that went early because the disk was too full: the oldest ones first. Late records can fill a part of such
-	// a day again.
-	parts = append(parts, "SELECT 'removed', toUInt32(0), if(count() = 0, 0, toUnixTimestamp(toDateTime(max(day) + 1, 'UTC'))) FROM removed_day")
-	var name proto.ColStr
-	var oldest, newest proto.ColUInt32
-	first := map[string]int64{}
-	removed := int64(0)
-	k := &kept{since: map[string]int64{}}
-	err := q.ask(ctx, "SELECT name, oldest, newest FROM ("+strings.Join(parts, " UNION ALL ")+")", &args{}, proto.Results{{Name: "name", Data: &name}, {Name: "oldest", Data: &oldest}, {Name: "newest", Data: &newest}},
-		func(rows int) error {
-			for i := range rows {
-				if name.Row(i) == "removed" {
-					removed = int64(newest.Row(i)) * 1000
-					continue
-				}
-				first[name.Row(i)] = int64(oldest.Row(i)) * 1000
-				k.newest = max(k.newest, int64(newest.Row(i))*1000)
-			}
-			return nil
-		})
-	if err != nil {
-		return nil, err
-	}
-	for _, at := range first {
-		if at > 0 && (k.begin == 0 || at < k.begin) {
-			k.begin = at
-		}
-	}
-	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m, records} {
-		for i, t := range f {
-			if t != flow || len(f) == 1 {
-				k.since[t.name] = since(t, first[t.name], first[f[0].name], k)
-			}
-			if i > 0 && first[t.name]/hour == k.begin/hour {
-				k.begin = max(k.begin, first[t.name])
-			}
-		}
-	}
-	if removed > 0 {
-		k.since[flow.name] = max(k.since[flow.name], removed+longest)
-	}
-	return k, nil
-}
-
-// since is the start of the oldest partition, or 0 when nothing older was ever there. A record stands in the day in which it
-// begins. So the first hour of the oldest day lacks what the day before took with it. hours is the oldest row of the same
-// summary by the hour, which is kept longer. Where that one is empty too, there never was such traffic.
-func since(t *table, first, hours int64, k *kept) int64 {
-	switch {
-	case first == 0 && hours == 0 && t != flow, k.begin == 0:
-		return 0
-	case first == 0:
-		return k.newest + minute
-	case first/hour <= k.begin/hour+1:
-		return 0
-	case t.month:
-		at := time.UnixMilli(first).UTC()
-		return time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC).UnixMilli()
-	}
-	if t == flow {
-		return first/day*day + longest
-	}
-	return first / day * day
-}
 
 type span struct{ from, to int64 } // ms
 
@@ -208,7 +92,7 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 	if p.from == p.to {
 		p.notes = append(p.notes, NotYet)
 	}
-	if q.parts != 0 && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
+	if (q.parts != 0 || q.points) && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
 		q.parts = hour / 4
 	}
 	if q.view == apitypes.QueryViewInterface && len(q.family) > 1 {
