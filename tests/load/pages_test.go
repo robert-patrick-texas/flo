@@ -75,7 +75,7 @@ const (
 
 // TestPT06Pages is PT-06. 25 people at once, on 10 days and one billion records: 95 of 100 pages take under 2 seconds. Each person opens
 // every page, in an order of its own and with other sites, hosts and labels, and the next page as soon as the last one is there. Real
-// people read in between, so this is harder than 25 people at work.
+// people read in between, so this is harder than 25 people at work. flod goes on to store flows: see arrive.
 func TestPT06Pages(t *testing.T) {
 	var pages []page
 	if err := json.Unmarshal(pagesFile, &pages); err != nil {
@@ -98,6 +98,7 @@ func TestPT06Pages(t *testing.T) {
 	for _, u := range took {
 		u.look()
 	}
+	stop := h.arrive(t)
 	began := time.Now()
 	for i, p := range people {
 		work.Go(func() {
@@ -118,6 +119,7 @@ func TestPT06Pages(t *testing.T) {
 	}
 	work.Wait()
 	long := time.Since(began)
+	stop()
 	cost := &table{Title: "PT-06: what the pages took", Columns: []string{"Program", "Processors, as a mean", "MB of memory at the end"}}
 	for _, name := range slices.Sorted(maps.Keys(took)) {
 		u := took[name]
