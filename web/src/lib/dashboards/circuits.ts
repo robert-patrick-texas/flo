@@ -27,9 +27,12 @@ export function fullOf(u: Use): string {
 		['in', u.in],
 		['out', u.out]
 	] as const;
-	const over = ways.filter(([, w]) => w.minutes_over_80 > 0);
+	const over = ways.filter(([, w]) => (w.minutes_over_80 ?? 0) > 0);
 	if (over.length > 0)
-		return 'Over 80%: ' + over.map(([d, w]) => `${length(w.minutes_over_80 * 60)} ${d}`).join(', ');
+		return (
+			'Over 80%: ' +
+			over.map(([d, w]) => `${length((w.minutes_over_80 ?? 0) * 60)} ${d}`).join(', ')
+		);
 	if (ways.some(([, w]) => w.p95 === null || w.rate <= 0)) return '';
 	return u.coverage.status === 'complete' ? 'Never over 80%' : 'Not seen over 80%. Data is missing';
 }

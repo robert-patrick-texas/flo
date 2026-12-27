@@ -92,6 +92,7 @@ const way = (more: object = {}) => ({
 	p95: 6e8,
 	peak: 9e8,
 	business_p95: null,
+	average: null,
 	minutes_over_80: 0,
 	minutes_over_95: 0,
 	...more

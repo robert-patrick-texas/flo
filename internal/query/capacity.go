@@ -57,7 +57,7 @@ func (q *Querier) CapacityInfo(ctx context.Context, from, to time.Time) (model.I
 		return model.Info{}, problemOf(ctx, err)
 	}
 	i := q.info(q.current(), &period{from: from.UnixMilli(), to: to.UnixMilli()}, k)
-	i.Resolution = apitypes.InfoResolutionN5Minutes
+	i.Resolution, i.Step = apitypes.InfoResolutionN5Minutes, int64(CapacityMinutes.Seconds())
 	return i, nil
 }
 
