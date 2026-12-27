@@ -67,16 +67,16 @@ func (s *Server) routerReport(c *call) (any, error) {
 		return nil, err
 	}
 	a := &query.Args{}
-	states, err := rowsOf[struct{ State string }](c.ctx(), s, c.who.Viewer, "SELECT argMax(state, time) AS State FROM router_state WHERE router = "+a.Number(r.Id)+" GROUP BY domain ORDER BY domain", a)
+	states, err := query.Rows[struct{ State string }](c.ctx(), s.Questions, c.who.Viewer, "SELECT argMax(state, time) AS State FROM router_state WHERE router = "+a.Number(r.Id)+" GROUP BY domain ORDER BY domain", a)
 	if err != nil {
 		return nil, err
 	}
 	a = &query.Args{}
 	since := " FROM router_1m FINAL WHERE router = " + a.Number(r.Id) + " AND time >= " + a.Moment(s.Now().Truncate(time.Minute).Add(-5*time.Minute))
-	rates, err := rowsOf[struct {
+	rates, err := query.Rows[struct {
 		Domain           int64
 		Packets, Records float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT domain AS Domain, sum(packets) / minutes / 60 AS Packets, sum(records) / minutes / 60 AS Records FROM (SELECT *, (SELECT uniqExact(time)"+since+") AS minutes"+since+") GROUP BY domain, minutes", a)
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT domain AS Domain, sum(packets) / minutes / 60 AS Packets, sum(records) / minutes / 60 AS Records FROM (SELECT *, (SELECT uniqExact(time)"+since+") AS minutes"+since+") GROUP BY domain, minutes", a)
 	if err != nil {
 		return nil, err
 	}
@@ -136,12 +136,12 @@ func (s *Server) routerEvents(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Router, Domain  uint32
 		Collector       uint32
 		At, Left, Total int64
 		Kind, Detail    string
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, domain AS Domain, toUnixTimestamp(time) AS At, kind AS Kind, detail AS Detail, collector AS Collector, count() OVER () AS Left, (SELECT count() FROM router_event FINAL WHERE "+where+") AS Total FROM router_event FINAL WHERE "+where+after+
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT router AS Router, domain AS Domain, toUnixTimestamp(time) AS At, kind AS Kind, detail AS Detail, collector AS Collector, count() OVER () AS Left, (SELECT count() FROM router_event FINAL WHERE "+where+") AS Total FROM router_event FINAL WHERE "+where+after+
 		" ORDER BY time DESC, router, domain, kind, collector LIMIT "+a.Number(int64(limit)), a)
 	if err != nil {
 		return nil, err
@@ -202,7 +202,7 @@ func (s *Server) otherwise(c *call, e *apitypes.Effect, interfaces []int64, role
 	if len(parts) == 0 {
 		return
 	}
-	rows, err := rowsOf[struct{ N int64 }](c.ctx(), s, c.who.Viewer, "SELECT count() AS N FROM flow WHERE time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" AND in_role != "+a.Number(int64(roleNumber(role)))+" AND ("+strings.Join(parts, " OR ")+")", a)
+	rows, err := query.Rows[struct{ N int64 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT count() AS N FROM flow WHERE time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" AND in_role != "+a.Number(int64(roleNumber(role)))+" AND ("+strings.Join(parts, " OR ")+")", a)
 	if err != nil || len(rows) != 1 {
 		s.figures.failed(err)
 		e.Warnings = append(e.Warnings, "How many stored records change is not known now.")

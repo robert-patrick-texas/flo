@@ -25,22 +25,6 @@ func step(from time.Time, seconds, bits float64) query.CapacityStep {
 	return query.CapacityStep{Interface: 1, Direction: model.In, From: from.Unix(), Seconds: seconds, Bytes: bits / 8 * seconds}
 }
 
-// TestRank95 leaves out exactly the highest twentieth.
-func TestRank95(t *testing.T) {
-	for n, want := range map[int]float64{1: 1, 19: 19, 20: 19, 21: 20, 100: 95, 101: 96} {
-		var list []float64
-		for i := range n {
-			list = append(list, float64(n-i))
-		}
-		if got := known(rank95(list)); got != want {
-			t.Errorf("of 1 to %d it gives %v, want %v", n, got, want)
-		}
-	}
-	if rank95(nil) != nil {
-		t.Error("of nothing it gives a number")
-	}
-}
-
 // TestReadingsOfACounter: the readings never begin with a quarter of an hour. One that lies over two of them gives each its part, and
 // nothing is lost. The peak is that of a reading, and the time over 80% is that of the readings.
 func TestReadingsOfACounter(t *testing.T) {

@@ -14,9 +14,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"net/url"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go/chpool"
@@ -70,24 +68,11 @@ func ownDatabase(real string) (string, error) {
 	if cmp.Or(c.Database, c.User) == Database { // without a name, PostgreSQL takes that of the user
 		return "", apitypes.NotPossible("postgres.connection names the database "+Database+", and flo demo makes that one new each time.", "Keep your own settings in a database with another name.")
 	}
-	own := within(real, Database)
+	own := settings.InDatabase(real, Database)
 	if c, err = pgx.ParseConfig(own); err != nil || c.Database != Database {
 		return "", apitypes.NotPossible("postgres.connection has a form that flo demo cannot give another database.", "Write it in the form host=/var/run/postgresql dbname=flo")
 	}
 	return own, nil
-}
-
-// within names another database in a connection string of either form.
-func within(connection, name string) string {
-	u, err := url.Parse(connection)
-	if err != nil || !strings.HasPrefix(u.Scheme, "postgres") {
-		return connection + " dbname=" + name // the last one counts
-	}
-	q := u.Query() // a name there wins over the one in the path
-	q.Del("dbname")
-	q.Del("database")
-	u.Path, u.RawQuery = "/"+name, q.Encode()
-	return u.String()
 }
 
 // State is what the demo knows of itself. It stands in the table setting of its own database.

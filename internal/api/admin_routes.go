@@ -83,7 +83,7 @@ func (s *Server) adminRoutes() handlers {
 // loaded is the version of the settings that the collector uses. 0: not known.
 func (s *Server) loaded(c *call) uint32 {
 	a := &query.Args{}
-	rows, err := rowsOf[struct{ Version uint32 }](c.ctx(), s, c.who.Viewer, "SELECT argMax(settings, time) AS Version FROM collector_1m WHERE collector = "+a.Number(int64(s.Config().Int("node.collector")))+" AND time >= "+a.Moment(s.Now().Add(-day)), a)
+	rows, err := query.Rows[struct{ Version uint32 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT argMax(settings, time) AS Version FROM collector_1m WHERE collector = "+a.Number(int64(s.Config().Int("node.collector")))+" AND time >= "+a.Moment(s.Now().Add(-day)), a)
 	if err != nil || len(rows) != 1 {
 		return 0
 	}

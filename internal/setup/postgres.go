@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -194,15 +193,6 @@ type Task struct {
 // Arriving is a copy of the settings database, until flo restore gives it the name of Database.
 const Arriving = Database + "_restore"
 
-// withDatabase names another database in a connection string of either form.
-func withDatabase(connection, name string) string {
-	if u, err := url.Parse(connection); err == nil && strings.HasPrefix(u.Scheme, "postgres") {
-		u.Path = "/" + name
-		return u.String()
-	}
-	return connection + " dbname=" + name // the last one counts
-}
-
 // Result is what a Task found.
 type Result struct {
 	Files  []string `json:"files"`  // of the contract, that ran now
@@ -232,7 +222,7 @@ func (h *Host) Database(ctx context.Context, dir string, t Task) (*Result, error
 func Work(ctx context.Context, c *config.Config, t Task) (*Result, error) {
 	connection := c.Text("postgres.connection")
 	if t.Copy != "" {
-		connection = withDatabase(connection, t.Copy)
+		connection = settings.InDatabase(connection, t.Copy)
 	}
 	var db *pgxpool.Pool
 	err := Wait(ctx, 20*time.Second, func() (err error) { // the server may have just started

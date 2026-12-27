@@ -38,20 +38,20 @@ func (n *Network) words(order []*node, links, cut int) string {
 	}
 	if len(order) > 1 {
 		if len(none) > 0 {
-			out = append(out, some(none)+" sent no next hop.")
+			out = append(out, format.Some(none, few)+" sent no next hop.")
 		}
 		if len(strange) > 0 {
-			out = append(out, some(strange)+" named a next hop that is no address of a router in flo, such as one of a carrier.")
+			out = append(out, format.Some(strange, few)+" named a next hop that is no address of a router in flo, such as one of a carrier.")
 		}
 	}
 	if len(quiet) > 0 {
-		out = append(out, "A next hop is "+some(quiet)+", and no record of this traffic came from there.")
+		out = append(out, "A next hop is "+format.Some(quiet, few)+", and no record of this traffic came from there.")
 	}
 	if len(beside) > 0 {
-		out = append(out, "Side by side, each with a part of the traffic: "+some(beside)+".")
+		out = append(out, "Side by side, each with a part of the traffic: "+format.Some(beside, few)+".")
 	}
 	if len(guess) > 0 {
-		out = append(out, "The place of "+some(guess)+" is a guess.")
+		out = append(out, "The place of "+format.Some(guess, few)+" is a guess.")
 	}
 	if cut > 0 {
 		out = append(out, format.Plural(cut, "more place")+" with less traffic "+map[bool]string{true: "is", false: "are"}[cut == 1]+" left out.")
@@ -96,12 +96,4 @@ func (n *Network) name(router uint32) string {
 		return r.Name
 	}
 	return "Router " + strconv.FormatUint(uint64(router), 10)
-}
-
-// some names the first ones of a list, and says how many more there are: in the words of the notes of an answer.
-func some(names []string) string {
-	if more := len(names) - few; more > 0 {
-		return strings.Join(names[:few], ", ") + " and " + strconv.Itoa(more) + " more"
-	}
-	return strings.Join(names, ", ")
 }

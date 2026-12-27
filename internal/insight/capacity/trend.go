@@ -2,10 +2,10 @@ package capacity
 
 import (
 	"math"
-	"slices"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 const (
@@ -61,7 +61,7 @@ func (c *calendar) busy(w *way) []*float64 {
 	out := make([]*float64, len(c.days))
 	for i, list := range hours {
 		if len(list) >= fullDay {
-			out[i] = rank95(list)
+			out[i] = model.Percentile95(list)
 		}
 	}
 	return out
@@ -101,20 +101,14 @@ func fit(after []float64, busy []*float64) *line {
 			}
 		}
 	}
-	l := &line{days: n, slope: median(slopes)}
+	l := &line{days: n, slope: model.Median(slopes)}
 	rest := make([]float64, n)
 	for i := range x {
 		rest[i] = y[i] - l.slope*x[i]
 	}
-	l.at0 = median(rest)
+	l.at0 = model.Median(rest)
 	l.clear = math.Abs(float64(up)) > 1.96*math.Sqrt(float64(n*(n-1)*(2*n+5))/18)
 	return l
-}
-
-func median(list []float64) float64 {
-	slices.Sort(list)
-	n := len(list)
-	return (list[(n-1)/2] + list[n/2]) / 2
 }
 
 func (l *line) on(after float64) float64 { return max(0, l.at0+l.slope*after) }

@@ -177,7 +177,7 @@ func (s *Server) saidBy(ctx context.Context, source int64) (map[netip.Prefix]boo
 // quiet gives the ranges without traffic in all the kept summaries: none of theirs, and none of a range inside. The older flows
 // of a new range carry the number of the range around it. So while that one had traffic, nobody knows whether the new one had.
 func (s *Server) quiet(c *call, now *model.Settings) (map[uint32]bool, error) {
-	seen, err := rowsOf[struct{ N uint32 }](c.ctx(), s, c.who.Viewer, "SELECT DISTINCT arrayJoin([src_range, dst_range]) AS N FROM range_pair_1h", &query.Args{})
+	seen, err := query.Rows[struct{ N uint32 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT DISTINCT arrayJoin([src_range, dst_range]) AS N FROM range_pair_1h", &query.Args{})
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (s *Server) oldest(c *call) time.Time {
 	if !s.figures.ready(c.ctx()) {
 		return time.Time{}
 	}
-	rows, err := rowsOf[struct{ At int64 }](c.ctx(), s, c.who.Viewer, "SELECT toUnixTimestamp(min(time)) AS At FROM range_pair_1h", &query.Args{})
+	rows, err := query.Rows[struct{ At int64 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT toUnixTimestamp(min(time)) AS At FROM range_pair_1h", &query.Args{})
 	if err != nil || len(rows) != 1 {
 		s.figures.failed(fmt.Errorf("the oldest summary is not known: %w", err))
 		return time.Time{}

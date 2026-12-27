@@ -32,6 +32,12 @@ func (q *Querier) Read(ctx context.Context, v model.Viewer, sql string, a *Args,
 	return q.gated(ctx, v, 0, func(ctx context.Context) error { return q.ask(ctx, sql, &a.a, result, each) })
 }
 
+// Rows is Read for a short list: see rowsBy.
+func Rows[T any](ctx context.Context, q *Querier, v model.Viewer, sql string, a *Args) (out []T, err error) {
+	err = q.gated(ctx, v, 0, func(ctx context.Context) (err error) { out, err = rowsBy[T](ctx, q, sql, &a.a); return err })
+	return out, err
+}
+
 // Newest is the newest data that can be searched. The zero time: there is none yet. It costs next to nothing, so it needs no
 // place in the line.
 func (q *Querier) Newest(ctx context.Context) (time.Time, error) {

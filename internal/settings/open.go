@@ -3,6 +3,8 @@ package settings
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -26,4 +28,17 @@ func Open(ctx context.Context, connection, program string) (*pgxpool.Pool, error
 		return nil, fmt.Errorf("the settings database does not answer. Look at systemctl status postgresql: %w", err)
 	}
 	return db, nil
+}
+
+// InDatabase names another database in a connection string of either form.
+func InDatabase(connection, name string) string {
+	u, err := url.Parse(connection)
+	if err != nil || !strings.HasPrefix(u.Scheme, "postgres") {
+		return connection + " dbname=" + name // the last one counts
+	}
+	q := u.Query() // a name there wins over the one in the path
+	q.Del("dbname")
+	q.Del("database")
+	u.Path, u.RawQuery = "/"+name, q.Encode()
+	return u.String()
 }

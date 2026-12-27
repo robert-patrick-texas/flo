@@ -9,8 +9,8 @@ import (
 
 // settled ends a period with the newest full minute. The two minutes after it still fill up: a total of them is too low. So
 // nothing is left of a period that begins in them.
-func (j *job) settled(from, to time.Time) time.Time {
-	full := model.Settled(j.q.o.Clock.Now())
+func (q *Querier) settled(from, to time.Time) time.Time {
+	full := model.Settled(q.o.Clock.Now())
 	if from.After(full) {
 		full = from
 	}
@@ -29,7 +29,7 @@ func (j *job) times(from, to time.Time) ([]stretch, error) {
 		return times, nil
 	}
 	a, b, err := j.q.other(j.in.Compare, from, to)
-	return append(times, stretch{a.Truncate(step), j.settled(a, b).Truncate(step)}), err
+	return append(times, stretch{a.Truncate(step), j.q.settled(a, b).Truncate(step)}), err
 }
 
 type stretch struct{ from, to time.Time }

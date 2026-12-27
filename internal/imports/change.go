@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -110,12 +110,7 @@ func (c *change) mistake(line int, field, format string, args ...any) {
 func (c *change) note(remark, thing string) { c.noted[remark] = append(c.noted[remark], thing) }
 
 // names lists some things, and says how many more there are.
-func names(list []string) string {
-	if n := len(list) - maxNamed; n > 0 {
-		return fmt.Sprintf("%s and %d more", strings.Join(list[:maxNamed], ", "), n)
-	}
-	return strings.Join(list, ", ")
-}
+func names(list []string) string { return format.Some(list, maxNamed) }
 
 // verdict says what happens to a value that differs from the one that is there.
 type verdict int

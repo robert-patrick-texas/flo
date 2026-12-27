@@ -43,13 +43,13 @@ func (s *Server) unknownTraffic(c *call) (any, error) {
 	kind := "multiIf(mark = " + n(uint32(model.Outside)) + " AND src_scope IN (" + n(uint32(model.ScopePrivate)) + ", " + n(uint32(model.ScopeRegistered)) + "), 'nat-gap', in_role = " + n(uint32(model.RoleFirewall)) + " AND " + inside + ", 'from-firewall', " +
 		"mark = " + n(uint32(model.Counted)) + " AND " + s.Questions.KnownRange(a, "src_range") + " = " + n(model.RangeUnassigned) + ", 'no-range', mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_scope = " + n(uint32(model.ScopeInternet)) + ", 'spoofed', " +
 		"mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_site >= " + n(model.FirstNumber) + " AND src_site != " + at + ", 'wrong-site', '')"
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Kind, Network string
 		Four          bool
 		Site          uint32
 		Bytes         float64
 		Hosts, Total  int64
-	}](c.ctx(), s, c.who.Viewer, "SELECT "+kind+" AS Kind, toBool(ip_version = 4) AS Four, toString(tupleElement(IPv6CIDRToRange(src_addr, if(ip_version = 4, 120, 64)), 1)) AS Network, "+at+` AS Site, sum(bytes) AS Bytes, uniqExact(src_addr) AS Hosts, count() OVER () AS Total
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT "+kind+" AS Kind, toBool(ip_version = 4) AS Four, toString(tupleElement(IPv6CIDRToRange(src_addr, if(ip_version = 4, 120, 64)), 1)) AS Network, "+at+` AS Site, sum(bytes) AS Bytes, uniqExact(src_addr) AS Hosts, count() OVER () AS Total
 		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" GROUP BY Kind, Four, Network, Site HAVING Kind != '' ORDER BY Bytes DESC, Network, Kind, Site LIMIT "+n(maxUnknown), a)
 	if err != nil {
 		return nil, err

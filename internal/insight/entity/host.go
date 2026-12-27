@@ -88,13 +88,13 @@ func (p *Pages) unstarted(ctx context.Context, v model.Viewer, f model.Focus) (*
 	if err != nil {
 		return nil, err
 	}
-	all := both(a.Total)
+	all := model.Both(a.Total)
 	if all == nil || *all == 0 {
 		return nil, nil
 	}
 	share := 0.0
 	for _, r := range a.Rows {
-		if n := both(r); r.Key[0].Id == "unknown" && n != nil {
+		if n := model.Both(r); r.Key[0].Id == "unknown" && n != nil {
 			share = *n / *all
 		}
 	}

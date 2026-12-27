@@ -124,7 +124,7 @@ func TestALineIsWhatItsPageShows(t *testing.T) {
 	w.carry(flows...)
 	total := func(field, id string) *float64 {
 		a := made[model.Answer](w.bench, w.reader, "POST", "/query", model.Query{View: "counted", Kind: "total", Time: yesterday, Selection: []model.Term{{Field: field, Values: []string{id}}}})
-		return both(a.Total)
+		return model.Both(a.Total)
 	}
 	same := func(field string, id int64, name string, beside *float64) {
 		t.Helper()
@@ -143,7 +143,7 @@ func TestALineIsWhatItsPageShows(t *testing.T) {
 	for _, x := range made[listOf[apitypes.Range]](w.bench, w.reader, "GET", "/ranges", nil).Items {
 		same("range", x.Number, x.Prefix, x.BytesDay)
 	}
-	all := *both(made[model.Answer](w.bench, w.reader, "POST", "/query", model.Query{View: "counted", Kind: "total", Time: yesterday}).Total)
+	all := *model.Both(made[model.Answer](w.bench, w.reader, "POST", "/query", model.Query{View: "counted", Kind: "total", Time: yesterday}).Total)
 	for _, x := range made[listOf[apitypes.Group]](w.bench, w.reader, "GET", "/groups", nil).Items {
 		is(t, "group "+x.Name, x.ShareDay, *total("group", text(x.Id))/all)
 	}

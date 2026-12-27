@@ -36,13 +36,6 @@ func ranked(keys ...string) map[string]string {
 	return out
 }
 
-func with(m map[string]string, more ...string) map[string]string {
-	for i := 0; i < len(more); i += 2 {
-		m[more[i]] = more[i+1]
-	}
-	return m
-}
-
 const ranking = "/query" // every chart asks there
 
 // questions has every one, in the order of the page. {S03} and the like stand for the ID of the thing.

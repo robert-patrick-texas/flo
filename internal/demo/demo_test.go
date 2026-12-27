@@ -16,6 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 // now is a Wednesday, 23 minutes after 10 in New York.
@@ -198,7 +199,7 @@ func TestADemoNeverTouchesOtherFlows(t *testing.T) {
 	if x, ok := errors.AsType[apitypes.Problem](err); !ok || !strings.Contains(x.Next, "flo demo") {
 		t.Errorf("opening it gives %v", err)
 	}
-	p.Postgres = within(p.Postgres, "flo_test_that_is_not_there")
+	p.Postgres = settings.InDatabase(p.Postgres, "flo_test_that_is_not_there")
 	if _, err = Open(t.Context(), p); err == nil || !strings.Contains(err.Error(), "no demo network yet") {
 		t.Errorf("without a database: %v", err)
 	}

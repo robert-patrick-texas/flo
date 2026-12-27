@@ -54,11 +54,8 @@ func (b *builder) columns(s shape, bytes, packets, flows string) string {
 
 // frame puts the parts of one SELECT together. with has the names that orient does not need.
 func (b *builder) frame(with []string, columns, where string) string {
-	if b.ranged() {
-		with = append(with, b.number("src")+" AS c_range_src", b.number("dst")+" AS c_range_dst")
-	}
-	near, tie, keep := b.orient()
-	with = append(with, "("+near+") AS c_o", "("+tie+") AS c_tie", "toUInt8("+b.direction()+") AS c_d")
+	with, keep := b.ends(with)
+	with = append(with, "toUInt8("+b.direction()+") AS c_d")
 	conds := append([]string{where, keep}, b.conditions()...)
 	if b.q.dir != 0 && (len(b.q.sizes) == 0 || b.once) { // a size tests both directions of a conversation: having
 		conds = append(conds, "c_d = "+itoa(b.q.dir))
@@ -67,6 +64,15 @@ func (b *builder) frame(with []string, columns, where string) string {
 		conds = append(conds, "(direction = 2) = c_o") // a flow between two hosts has two rows: the one of the near end
 	}
 	return "WITH " + strings.Join(with, ", ") + " SELECT " + columns + " FROM " + b.from() + " WHERE " + and(conds...)
+}
+
+// ends adds the names that say which end of a record is the near one. keep is the condition of the records that have one.
+func (b *builder) ends(with []string) (names []string, keep string) {
+	if b.ranged() {
+		with = append(with, b.number("src")+" AS c_range_src", b.number("dst")+" AS c_range_dst")
+	}
+	near, tie, keep := b.orient()
+	return append(with, "("+near+") AS c_o", "("+tie+") AS c_tie"), keep
 }
 
 func (b *builder) direction() string {

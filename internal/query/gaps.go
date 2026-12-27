@@ -10,6 +10,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -157,7 +158,7 @@ func (q *Querier) late(ctx context.Context, qu *question, r covRows, p *period, 
 			return nil
 		})
 	if len(notes) > 0 {
-		notes[0] += some(names, len(names)) + ". So the newest amounts are too low."
+		notes[0] += format.Some(names, few) + ". So the newest amounts are too low."
 	}
 	return notes, err
 }
@@ -205,7 +206,7 @@ func (q *Querier) gaps(ctx context.Context, qu *question, r covRows, p *period) 
 	case 1:
 		notes = append(notes, "1 site sends, and no router of flo counts what it sends: "+unmeasured[0]+".")
 	default:
-		notes = append(notes, fmt.Sprintf("%d sites send, and no router of flo counts what they send: %s.", silent, some(unmeasured, silent)))
+		notes = append(notes, fmt.Sprintf("%d sites send, and no router of flo counts what they send: %s.", silent, format.SomeOf(unmeasured, silent)))
 	}
 	return notes, err
 }

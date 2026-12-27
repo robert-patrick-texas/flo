@@ -19,11 +19,11 @@ const growthDays = 7
 func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Collector, error) {
 	now, a := s.Now(), &query.Args{}
 	hour, today := a.Moment(now.Add(-time.Hour)), a.Moment(now.Add(-day))
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		apitypes.Collector
 		Last, First, PeakTime     int64
 		DiskUsed, DiskAll, DiskIn float64
-	}](ctx, s, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last, toUnixTimestamp(min(time)) AS First,
+	}](ctx, s.Questions, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last, toUnixTimestamp(min(time)) AS First,
 		argMax(records, time) / 60 AS records_per_second, coalesce(avgIf(records, time >= `+today+`), 0) / 60 AS average, maxIf(peak_10s, time >= `+today+`) / 10 AS peak, toUnixTimestamp(argMaxIf(time, peak_10s, time >= `+today+`)) AS PeakTime,
 		sumIf(kernel_drops, time >= `+hour+`) AS kernel_drops_hour, sumIf(unknown, time >= `+hour+`) AS unknown_hour, sumIf(not_stored, time >= `+hour+`) AS not_stored_hour,
 		argMax(spool_bytes, time) AS spool_bytes, argMax(spool_limit, time) AS spool_limit, argMax(spool_records, time) AS spool_records, argMax(write_ms, time) AS write_ms, argMax(searchable_ms, time) AS searchable_ms,
@@ -100,17 +100,17 @@ func (s *Server) collectorSeries(c *call) (any, error) {
 	step := stepOf(from, to, maxPoints-1, time.Minute)
 	from = from.Truncate(step)
 	a := &query.Args{}
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Cell                                    int
 		Records, Peak, CPU, Memory, Disk, Spool *float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT toUInt32(intDiv(toUnixTimestamp(time) - "+a.Number(from.Unix())+", "+a.Number(int64(step.Seconds()))+`)) AS Cell, avg(records) / 60 AS Records, max(peak_10s) / 10 AS Peak, avg(cpu_percent) AS CPU,
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT toUInt32(intDiv(toUnixTimestamp(time) - "+a.Number(from.Unix())+", "+a.Number(int64(step.Seconds()))+`)) AS Cell, avg(records) / 60 AS Records, max(peak_10s) / 10 AS Peak, avg(cpu_percent) AS CPU,
 		avg(if(memory_all = 0, NULL, 100 * memory_used / memory_all)) AS Memory, avg(if(disk_all = 0, NULL, 100 * disk_used / disk_all)) AS Disk, avg(if(spool_limit = 0, NULL, 100 * spool_bytes / spool_limit)) AS Spool
 		FROM collector_1m FINAL WHERE collector = `+a.Number(c.id())+" AND time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" GROUP BY Cell", a)
 	if err != nil {
 		return nil, err
 	}
 	if len(rows) == 0 {
-		ever, err := rowsOf[struct{ N int64 }](c.ctx(), s, c.who.Viewer, "SELECT count() AS N FROM collector_1m WHERE collector = "+a.Number(c.id()), a)
+		ever, err := query.Rows[struct{ N int64 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT count() AS N FROM collector_1m WHERE collector = "+a.Number(c.id()), a)
 		if err != nil {
 			return nil, err
 		}

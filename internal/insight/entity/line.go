@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -225,11 +224,7 @@ func percentile95(points []*float64) *float64 {
 			have = append(have, *p)
 		}
 	}
-	if len(have) == 0 {
-		return nil
-	}
-	slices.Sort(have)
-	return &have[max(0, int(math.Ceil(0.95*float64(len(have))))-1)]
+	return model.Percentile95(have)
 }
 
 // Between these shares the flows and the counters agree: the rest is traffic that is no IP, and what the router sends itself. A step

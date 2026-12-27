@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // part is a table that a version goes back to. Each row that was ever there still is, so going back means to give the
@@ -356,8 +357,5 @@ func (tx *Tx) settleInterfaces(ctx context.Context, returned []int64, old json.R
 // refsOf turns the ranges of a comparison into words.
 func refsOf(prefixes []string) string {
 	slices.Sort(prefixes)
-	if len(prefixes) > 3 {
-		return strings.Join(prefixes[:3], ", ") + fmt.Sprintf(" and %d more", len(prefixes)-3)
-	}
-	return strings.Join(prefixes, ", ")
+	return format.Some(prefixes, 3)
 }

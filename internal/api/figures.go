@@ -123,7 +123,7 @@ func (f *figures) readDay(ctx context.Context, v model.Viewer) (*pairs, error) {
 // measuredSites gives the sites with a coverage above 0 since a time, for what leaves them. Without any, nothing was measured.
 func (s *Server) measuredSites(ctx context.Context, v model.Viewer, from time.Time) (map[uint32]bool, error) {
 	a := &query.Args{}
-	rows, err := rowsOf[struct{ Site uint32 }](ctx, s, v, "SELECT DISTINCT site AS Site FROM coverage_1m WHERE time >= "+a.Moment(from)+" AND direction = "+a.Number(int64(model.Out))+" AND share > 0", a)
+	rows, err := query.Rows[struct{ Site uint32 }](ctx, s.Questions, v, "SELECT DISTINCT site AS Site FROM coverage_1m WHERE time >= "+a.Moment(from)+" AND direction = "+a.Number(int64(model.Out))+" AND share > 0", a)
 	out := map[uint32]bool{}
 	for _, r := range rows {
 		out[r.Site] = true
@@ -289,7 +289,7 @@ func (s *Server) groupShares(ctx context.Context, v model.Viewer, ids []int64) m
 			}
 			p.mu.Lock()
 			defer p.mu.Unlock()
-			p.groups[uint32(id)] = share(both(a.Total), p.total) // nil: not known, and so it stays until the next pairs
+			p.groups[uint32(id)] = share(model.Both(a.Total), p.total) // nil: not known, and so it stays until the next pairs
 		})
 	}
 	all.Wait()
@@ -308,7 +308,7 @@ func (s *Server) categoryShares(ctx context.Context, v model.Viewer) map[uint32]
 		s.figures.failed(err)
 		return nil
 	}
-	total := both(a.Total)
+	total := model.Both(a.Total)
 	out := map[uint32]float64{}
 	if total == nil || *total == 0 {
 		return out
@@ -318,18 +318,11 @@ func (s *Server) categoryShares(ctx context.Context, v model.Viewer) map[uint32]
 	}
 	for _, r := range a.Rows {
 		id, _ := strconv.ParseUint(r.Key[0].Id, 10, 32)
-		if n := both(r); n != nil {
+		if n := model.Both(r); n != nil {
 			out[uint32(id)] = *n / *total
 		}
 	}
 	return out
-}
-
-func both(r model.Row) *float64 {
-	if r.In == nil || r.Out == nil {
-		return nil
-	}
-	return new(*r.In + *r.Out)
 }
 
 // taggedFlows counts the counted records of the past day by their tags. nil: not known.
@@ -346,10 +339,10 @@ func (s *Server) taggedFlows(ctx context.Context) map[uint32]int64 {
 
 func (s *Server) readTagged(ctx context.Context) (map[uint32]int64, error) {
 	a, from := &query.Args{}, model.Settled(s.Now()).Add(-day)
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Tag uint32
 		N   int64
-	}](ctx, s, own, "SELECT arrayJoin(tags) AS Tag, count() AS N FROM flow WHERE time >= "+a.Moment(from)+" AND mark = 1 GROUP BY Tag", a)
+	}](ctx, s.Questions, own, "SELECT arrayJoin(tags) AS Tag, count() AS N FROM flow WHERE time >= "+a.Moment(from)+" AND mark = 1 GROUP BY Tag", a)
 	if err != nil {
 		return nil, err
 	}

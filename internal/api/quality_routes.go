@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -57,7 +58,7 @@ func (s *Server) quality(c *call) (any, error) {
 		}
 	}
 	part := func(n *float64) *float64 { // nil: nothing was counted at all, and the coverage says why
-		all := both(answers[0].Total)
+		all := model.Both(answers[0].Total)
 		if all == nil {
 			return nil
 		}
@@ -66,7 +67,7 @@ func (s *Server) quality(c *call) (any, error) {
 	row := func(a *model.Answer, id int) *float64 {
 		for _, r := range a.Rows {
 			if r.Key[0].Id == strconv.Itoa(id) {
-				return both(r)
+				return model.Both(r)
 			}
 		}
 		if len(a.Rows) >= rankingRows {
@@ -74,7 +75,7 @@ func (s *Server) quality(c *call) (any, error) {
 		}
 		return new(0.0)
 	}
-	out := &apitypes.Quality{Coverage: answers[0].Info.Coverage.Share, Info: answers[0].Info, Unclassified: part(row(answers[0], int(model.Unclassified))), NoOrganization: part(row(answers[1], 0)), UnknownEnterprise: part(both(answers[2].Total))}
+	out := &apitypes.Quality{Coverage: answers[0].Info.Coverage.Share, Info: answers[0].Info, Unclassified: part(row(answers[0], int(model.Unclassified))), NoOrganization: part(row(answers[1], 0)), UnknownEnterprise: part(model.Both(answers[2].Total))}
 	if err := s.DB.QueryRow(c.ctx(), "SELECT count(*) FROM conflict WHERE accepted_at IS NULL").Scan(&out.Conflicts); err != nil {
 		return nil, err
 	}
@@ -160,12 +161,12 @@ func (s *Server) coverageGrid(c *call) (any, error) {
 		return nil, err
 	}
 	a := &query.Args{}
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Site, Expected, Rows uint32
 		Direction            uint8
 		Cell                 int
 		Share                float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT site AS Site, direction AS Direction, "+g.cell(a)+" AS Cell, max(expected) AS Expected, count() AS Rows, sum(toFloat64(share)) AS Share FROM coverage_1m FINAL WHERE "+g.when(a)+" GROUP BY Site, Direction, Cell", a)
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT site AS Site, direction AS Direction, "+g.cell(a)+" AS Cell, max(expected) AS Expected, count() AS Rows, sum(toFloat64(share)) AS Share FROM coverage_1m FINAL WHERE "+g.when(a)+" GROUP BY Site, Direction, Cell", a)
 	if err != nil {
 		return nil, err
 	}
@@ -207,12 +208,12 @@ func (s *Server) lossGrid(c *call) (any, error) {
 		return nil, err
 	}
 	a := &query.Args{}
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Router    uint32
 		Cell      int
 		Lost, All float64
 		Heard     bool
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, "+g.cell(a)+" AS Cell, sum(lost_records + no_template + broken) AS Lost, sum(records + lost_records + no_template + broken) AS All, toBool(max(reporting)) AS Heard FROM router_1m FINAL WHERE "+g.when(a)+" GROUP BY Router, Cell", a)
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT router AS Router, "+g.cell(a)+" AS Cell, sum(lost_records + no_template + broken) AS Lost, sum(records + lost_records + no_template + broken) AS All, toBool(max(reporting)) AS Heard FROM router_1m FINAL WHERE "+g.when(a)+" GROUP BY Router, Cell", a)
 	if err != nil {
 		return nil, err
 	}
@@ -263,10 +264,10 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	if err != nil {
 		return nil, err
 	}
-	states, err := rowsOf[struct {
+	states, err := query.Rows[struct {
 		Router  uint32
 		Missing []string
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, arrayDistinct(arrayFlatten(groupArray(JSONExtract(state, 'missing', 'Array(String)')))) AS Missing FROM router_state FINAL GROUP BY router HAVING notEmpty(Missing)", &query.Args{})
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT router AS Router, arrayDistinct(arrayFlatten(groupArray(JSONExtract(state, 'missing', 'Array(String)')))) AS Missing FROM router_state FINAL GROUP BY router HAVING notEmpty(Missing)", &query.Args{})
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +290,7 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 			list = append(list, fault{"missing-field", "It does not send " + strings.Join(f, ", ") + ".", "Add the fields to the flow record of the router. The guide for routers has one to copy.", from})
 		}
 		if names := blind[r.ID]; len(names) > 0 {
-			list = append(list, fault{"no-addresses", "Two routers of its site face hosts, and flo does not know the addresses of " + some(names) + ". Traffic between them can count twice.", "Give the addresses, link-local and shared ones too: by SNMP, vakr, a CSV or by hand.", from})
+			list = append(list, fault{"no-addresses", "Two routers of its site face hosts, and flo does not know the addresses of " + format.Some(names, 3) + ". Traffic between them can count twice.", "Give the addresses, link-local and shared ones too: by SNMP, vakr, a CSV or by hand.", from})
 		}
 		for _, f := range list {
 			if f.since.IsZero() {
@@ -300,13 +301,6 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	}
 	slices.SortStableFunc(out, worst)
 	return out, nil
-}
-
-func some(names []string) string {
-	if len(names) <= 3 {
-		return strings.Join(names, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(names[:3], ", "), len(names)-3)
 }
 
 // withoutAddresses gives the interfaces that face hosts and have no address, by router, at sites where two routers do.

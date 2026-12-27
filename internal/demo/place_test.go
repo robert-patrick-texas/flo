@@ -11,6 +11,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
@@ -58,7 +59,7 @@ func refused(err error, about string) bool {
 // TestFillLeavesOtherSettingsAlone: only an empty database becomes a demo.
 func TestFillLeavesOtherSettingsAlone(t *testing.T) {
 	p, db := place(t), testdb.Postgres(t)
-	p.Postgres = within(p.Postgres, nameOf(db))
+	p.Postgres = settings.InDatabase(p.Postgres, nameOf(db))
 	if err := Fill(t.Context(), p, oneDay(t)); err == nil || !strings.Contains(err.Error(), "not empty") {
 		t.Errorf("filling it gives %v", err)
 	}

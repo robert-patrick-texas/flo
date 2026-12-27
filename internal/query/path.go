@@ -12,6 +12,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/insight/path"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -121,7 +122,7 @@ func (q *Querier) passage(ctx context.Context, v model.Viewer, terms []model.Ter
 	if err != nil {
 		return nil, nil, err
 	}
-	return qu, &period{from: from.UnixMilli(), to: (&job{q: q}).settled(from, to).UnixMilli()}, nil
+	return qu, &period{from: from.UnixMilli(), to: q.settled(from, to).UnixMilli()}, nil
 }
 
 // passing fits the period to what the records still hold.
@@ -222,7 +223,7 @@ func (t *trail) cover(ctx context.Context) (all, blind []uint32, err error) {
 				names = append(names, s.Router.Name)
 			}
 		}
-		t.p.cov.lacks("A router on the way can be missing: " + some(names, len(names)) + " sent nothing for a part of this period.")
+		t.p.cov.lacks("A router on the way can be missing: " + format.Some(names, few) + " sent nothing for a part of this period.")
 	}
 	late, err := t.q.late(ctx, qu, rest, t.p, now)
 	if err != nil {
@@ -271,7 +272,7 @@ func (q *Querier) blind(ctx context.Context, qu *question, p *period) ([]uint32,
 		for _, id := range out {
 			names = append(names, qu.ix.ref("router", id).Name)
 		}
-		p.cov.lacks("Not every interface of " + some(names, len(names)) + " reports what arrives. Where such a router is in one way only, that proves nothing.")
+		p.cov.lacks("Not every interface of " + format.Some(names, few) + " reports what arrives. Where such a router is in one way only, that proves nothing.")
 	}
 	return out, err
 }

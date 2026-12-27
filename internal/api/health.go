@@ -46,7 +46,7 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	}
 	hour, five := a.Moment(to.Add(-time.Hour)), a.Moment(to.Add(-5*time.Minute))
 	const lost = "lost_records + no_template + broken"
-	rows, err := rowsOf[measured](ctx, s, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
+	rows, err := query.Rows[measured](ctx, s.Questions, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
 		coalesce(avgIf(records, time >= `+five+`), 0) / 60 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
 		coalesce(sumIf(lost, time >= `+hour+`) / nullIf(sumIf(records + lost, time >= `+hour+`), 0), 0) AS Lost, coalesce(sum(lost) / nullIf(sum(records + lost), 0), 0) AS LostAll,
 		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime,
@@ -145,11 +145,11 @@ func (s *Server) trends(ctx context.Context, v model.Viewer, health map[uint32]*
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Router uint32
 		Cell   int
 		Rate   float64
-	}](ctx, s, v, "SELECT router AS Router, toUInt32(intDiv(toUnixTimestamp(time) - "+a.Number(from.Unix())+", "+a.Number(int64(step.Seconds()))+`)) AS Cell, sum(records) / uniqExact(time) / 60 AS Rate
+	}](ctx, s.Questions, v, "SELECT router AS Router, toUInt32(intDiv(toUnixTimestamp(time) - "+a.Number(from.Unix())+", "+a.Number(int64(step.Seconds()))+`)) AS Cell, sum(records) / uniqExact(time) / 60 AS Rate
 		FROM router_1m FINAL WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" AND router IN "+a.Numbers(ids)+" GROUP BY Router, Cell", a)
 	if err != nil {
 		return err
@@ -168,10 +168,10 @@ func (s *Server) trends(ctx context.Context, v model.Viewer, health map[uint32]*
 // senders lists the addresses that sent in the last minutes and are not registered. ignored gives those that an admin hides.
 func (s *Server) senders(ctx context.Context, v model.Viewer, ignored bool) ([]apitypes.Sender, error) {
 	a := &query.Args{}
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		apitypes.Sender
 		FirstAt, LastAt int64
-	}](ctx, s, v, `SELECT toString(address) AS address, domain, argMax(format, time) AS format, toUnixTimestamp(min(time)) AS FirstAt, toUnixTimestamp(max(time)) + 60 AS LastAt,
+	}](ctx, s.Questions, v, `SELECT toString(address) AS address, domain, argMax(format, time) AS format, toUnixTimestamp(min(time)) AS FirstAt, toUnixTimestamp(max(time)) + 60 AS LastAt,
 		sumIf(packets, time >= `+a.Moment(s.Now().Add(-senderNow))+`) / `+a.Number(int64(senderNow.Seconds()))+` AS packets_per_second FROM sender_1m FINAL WHERE time >= `+a.Moment(s.Now().Add(-day))+
 		" GROUP BY address, domain ORDER BY packets_per_second DESC, address, domain LIMIT 10000", a)
 	if err != nil {

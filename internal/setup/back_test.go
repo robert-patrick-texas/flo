@@ -118,14 +118,3 @@ func TestSettingsFilesThatTheBackupDoesNotHave(t *testing.T) {
 		t.Errorf("nobody says what happened: %q", m.said)
 	}
 }
-
-func TestAnotherDatabaseInTheConnection(t *testing.T) {
-	for from, want := range map[string]string{
-		"host=/var/run/postgresql dbname=flo options='-c role=flo'": "host=/var/run/postgresql dbname=flo options='-c role=flo' dbname=x",
-		"postgres:///flo?host=/var/run/postgresql":                  "postgres:///x?host=/var/run/postgresql",
-	} {
-		if got := withDatabase(from, "x"); got != want {
-			t.Errorf("%q", got)
-		}
-	}
-}

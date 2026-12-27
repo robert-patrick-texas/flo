@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -199,23 +200,8 @@ func (qu *question) doubles(r covRows) []string {
 	if len(names) == 0 {
 		return nil
 	}
-	return []string{"Two routers face the hosts of " + some(names, len(names)) + ", and flo does not know the addresses of all their interfaces. Traffic between them can count twice."}
+	return []string{"Two routers face the hosts of " + format.Some(names, few) + ", and flo does not know the addresses of all their interfaces. Traffic between them can count twice."}
 }
 
 // few is how many things of one kind a note names.
 const few = 3
-
-// some names the first ones of a list, and says how many more there are.
-func some(names []string, all int) string {
-	out := ""
-	for i, n := range names[:min(len(names), few)] {
-		if i > 0 {
-			out += ", "
-		}
-		out += n
-	}
-	if all > few {
-		out += " and " + itoa(all-few) + " more"
-	}
-	return out
-}

@@ -10,6 +10,7 @@ import (
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/healthcheck"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
@@ -161,13 +162,14 @@ func (s *Server) readStatus(ctx context.Context) (*apitypes.Status, error) {
 const maxFaults = 20
 
 func silentWords(names []string) string {
+	said := format.Some(names, 3)
 	switch {
 	case len(names) == 1:
-		return names[0] + " is silent."
+		return said + " is silent."
 	case len(names) <= 3:
-		return strings.Join(names, ", ") + " are silent."
+		return said + " are silent."
 	}
-	return fmt.Sprintf("%s and %d more routers are silent.", strings.Join(names[:3], ", "), len(names)-3)
+	return said + " routers are silent."
 }
 
 // coverageHour is the coverage of the total of the enterprise in the past hour.
@@ -203,7 +205,7 @@ func (s *Server) metrics(c *call) (any, error) {
 // lastMinute is what the collector of this server measured last, and nil when that is long ago.
 func (s *Server) lastMinute(ctx context.Context) (*model.CollectorMinute, error) {
 	a := &query.Args{}
-	rows, err := rowsOf[model.CollectorMinute](ctx, s, own, `SELECT toInt64(toUnixTimestamp(time)) AS Time, packets AS Packets, records AS Records, peak_10s AS Peak10s, kernel_drops AS KernelDrops, unknown AS Unknown, broken AS Broken,
+	rows, err := query.Rows[model.CollectorMinute](ctx, s.Questions, own, `SELECT toInt64(toUnixTimestamp(time)) AS Time, packets AS Packets, records AS Records, peak_10s AS Peak10s, kernel_drops AS KernelDrops, unknown AS Unknown, broken AS Broken,
 		not_stored AS NotStored, oldest_ms AS OldestMs, write_ms AS WriteMs, searchable_ms AS SearchableMs, cpu_percent AS CPUPercent, memory_used AS MemoryUsed, memory_all AS MemoryAll, disk_used AS DiskUsed, disk_all AS DiskAll
 		FROM collector_1m FINAL WHERE collector = `+a.Number(int64(s.Config().Int("node.collector")))+` AND time >= `+a.Moment(s.Now().Add(-silentAfter-time.Minute))+` ORDER BY collector_1m.time DESC LIMIT 1`, a)
 	if err != nil || len(rows) == 0 {

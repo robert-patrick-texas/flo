@@ -63,12 +63,12 @@ func (s *Server) balance(c *call) (any, error) {
 	if list := p.texts(); len(list) > 0 {
 		hop = "if(toString(next_hop) IN " + a.Texts(list) + ", toString(next_hop), '') AS Hop"
 	}
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		Router, Out   uint32 // the interface by which it left
 		Hop           string
 		NAT           bool
 		Entered, Left float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, "+s.Questions.InterfaceID(a, "out_if", from, to)+" AS Out, "+hop+", toBool(dst_scope = "+a.Number(int64(model.ScopeFirewallNAT))+`) AS NAT, sumIf(bytes, mark = 1) AS Entered, sum(bytes) AS Left
+	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT router AS Router, "+s.Questions.InterfaceID(a, "out_if", from, to)+" AS Out, "+hop+", toBool(dst_scope = "+a.Number(int64(model.ScopeFirewallNAT))+`) AS NAT, sumIf(bytes, mark = 1) AS Entered, sum(bytes) AS Left
 		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark IN (1, 2) GROUP BY Router, Out, Hop, NAT", a)
 	if err != nil {
 		return nil, err

@@ -1,10 +1,9 @@
 package capacity
 
 import (
-	"math"
-	"slices"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
@@ -118,16 +117,7 @@ func (w *way) percentile95(counts func(cell int) bool) *float64 {
 			list = append(list, *m)
 		}
 	}
-	return rank95(list)
-}
-
-// rank95 leaves out the highest twentieth, and gives the highest value of the rest.
-func rank95(list []float64) *float64 {
-	if len(list) == 0 {
-		return nil
-	}
-	slices.Sort(list)
-	return &list[int(math.Ceil(0.95*float64(len(list))))-1]
+	return model.Percentile95(list)
 }
 
 // points gives the mean of every so many cells together.

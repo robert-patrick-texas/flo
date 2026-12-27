@@ -33,7 +33,7 @@ func Middle(weeks []float64) *float64 {
 	if len(weeks) < Fewest {
 		return nil
 	}
-	return new(median(slices.Clone(weeks)))
+	return new(model.Median(slices.Clone(weeks)))
 }
 
 // Usual gives each hour of a period beside the same hour of the weeks before.

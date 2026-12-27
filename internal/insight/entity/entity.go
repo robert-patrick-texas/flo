@@ -102,10 +102,3 @@ func ifKnown(i model.Info, n int64) *int64 {
 	}
 	return &n
 }
-
-func both(r model.Row) *float64 {
-	if r.In == nil || r.Out == nil {
-		return nil
-	}
-	return new(*r.In + *r.Out)
-}

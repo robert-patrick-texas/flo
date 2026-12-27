@@ -183,7 +183,7 @@ func (s *Server) fillInterfaces(c *call, items []*apitypes.Interface) error {
 // heard gives the routers whose traffic of the past day flo knows, at least for a minute: contract/query.md, "Coverage".
 func (s *Server) heard(ctx context.Context, v model.Viewer) (map[uint32]bool, error) {
 	a, to := &query.Args{}, model.Settled(s.Now())
-	rows, err := rowsOf[struct{ Router uint32 }](ctx, s, v, "SELECT DISTINCT router AS Router FROM (SELECT router, "+query.RouterShare+" AS share FROM router_1m FINAL WHERE time >= "+a.Moment(to.Add(-day))+" AND time < "+a.Moment(to)+" GROUP BY router, time) WHERE share > 0", a)
+	rows, err := query.Rows[struct{ Router uint32 }](ctx, s.Questions, v, "SELECT DISTINCT router AS Router FROM (SELECT router, "+query.RouterShare+" AS share FROM router_1m FINAL WHERE time >= "+a.Moment(to.Add(-day))+" AND time < "+a.Moment(to)+" GROUP BY router, time) WHERE share > 0", a)
 	out := map[uint32]bool{}
 	for _, r := range rows {
 		out[r.Router] = true
@@ -195,10 +195,10 @@ func (s *Server) heard(ctx context.Context, v model.Viewer) (map[uint32]bool, er
 func (s *Server) countedShares(ctx context.Context) (map[uint32]float64, error) {
 	a, to := &query.Args{}, model.Settled(s.Now())
 	from := to.Add(-day)
-	rows, err := rowsOf[struct {
+	rows, err := query.Rows[struct {
 		ID    uint32
 		Share float64
-	}](ctx, s, own, "SELECT "+s.Questions.InterfaceID(a, "in_if", from, to)+" AS ID, sumIf(bytes, mark = 1) / sum(bytes) AS Share FROM flow WHERE time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark != 4 GROUP BY ID HAVING sum(bytes) > 0", a)
+	}](ctx, s.Questions, own, "SELECT "+s.Questions.InterfaceID(a, "in_if", from, to)+" AS ID, sumIf(bytes, mark = 1) / sum(bytes) AS Share FROM flow WHERE time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark != 4 GROUP BY ID HAVING sum(bytes) > 0", a)
 	out := map[uint32]float64{}
 	for _, r := range rows {
 		out[r.ID] = r.Share // 0 is an index that no interface has: nobody asks for it

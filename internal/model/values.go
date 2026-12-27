@@ -1,7 +1,9 @@
 package model
 
 import (
+	"math"
 	"net/netip"
+	"slices"
 	"time"
 )
 
@@ -32,3 +34,27 @@ func Later(a, b time.Time) time.Time {
 
 // PlainAddress is an address as the settings name it: IPv4 in its own form, and without a zone.
 func PlainAddress(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
+
+// Both adds the two directions of a row. nil: one of them is not known.
+func Both(r Row) *float64 {
+	if r.In == nil || r.Out == nil {
+		return nil
+	}
+	return new(*r.In + *r.Out)
+}
+
+// Percentile95 leaves out the highest twentieth, and gives the highest value of the rest. nil: there is none. It sorts the list.
+func Percentile95(list []float64) *float64 {
+	if len(list) == 0 {
+		return nil
+	}
+	slices.Sort(list)
+	return &list[int(math.Ceil(0.95*float64(len(list))))-1]
+}
+
+// Median gives the middle value of a list that is not empty. It sorts the list.
+func Median(list []float64) float64 {
+	slices.Sort(list)
+	n := len(list)
+	return (list[(n-1)/2] + list[n/2]) / 2
+}

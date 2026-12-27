@@ -151,11 +151,7 @@ func (q *question) shared() []term {
 // marked reads more than the selection: every record with its service and protocol. The column sel says which ones are selected. An
 // answer, or the same packet at another router, is there too: the selection of a site, a router or a direction leaves those out.
 func (b *builder) marked(with, columns []string, where string) string {
-	if b.ranged() {
-		with = append(with, b.number("src")+" AS c_range_src", b.number("dst")+" AS c_range_dst")
-	}
-	near, tie, keep := b.orient()
-	with = append(with, "("+near+") AS c_o", "("+tie+") AS c_tie")
+	with, keep := b.ends(with)
 	sel := append([]string{keep}, b.conditions()...)
 	if b.q.dir != 0 {
 		sel = append(sel, b.direction()+" = "+itoa(b.q.dir))
@@ -244,7 +240,8 @@ func (s *sight) named(ctx context.Context, list []place) []apitypes.FlowEnd {
 	return out
 }
 
-// rowsBy runs a SELECT whose rows are read by the names of their columns.
+// rowsBy runs a SELECT and reads each row into a T by the names of its columns. It is for short lists: each row travels as JSON. A NULL and
+// a number that is none become nil in a pointer.
 func rowsBy[T any](ctx context.Context, q *Querier, sql string, a *args) ([]T, error) {
 	var line proto.ColStr
 	out := []T{}

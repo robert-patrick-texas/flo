@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/connect"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -80,7 +81,7 @@ func firewallTable(x *connect.Extract, found *model.Import, notes []string) Tabl
 func short(cell any) string {
 	list := strings.Split(cell.(string), ";")
 	if len(list) > 3 {
-		return fmt.Sprintf("%s and %d more", strings.Join(list[:2], ", "), len(list)-2)
+		return format.Some(list, 2)
 	}
 	return strings.Join(list, ", ")
 }

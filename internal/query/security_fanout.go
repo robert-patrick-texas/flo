@@ -205,16 +205,10 @@ func (s *sight) usual(ctx context.Context, fans []*fan) error {
 			hosts, bytes = append(hosts, n), append(bytes, sent)
 		}
 		if len(hosts) >= leastDays {
-			f.usual, f.usualBytes = new(median(hosts)), new(median(bytes))
+			f.usual, f.usualBytes = new(model.Median(hosts)), new(model.Median(bytes))
 		}
 	}
 	return nil
-}
-
-func median(list []float64) float64 {
-	slices.Sort(list)
-	n := len(list)
-	return (list[(n-1)/2] + list[n/2]) / 2
 }
 
 // measured gives the coverage of each hour, by site and direction. An hour without a row is not there.

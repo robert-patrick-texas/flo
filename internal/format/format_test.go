@@ -107,3 +107,12 @@ func TestOnlyACompleteAnswerIsFullyCovered(t *testing.T) {
 		}
 	}
 }
+
+func TestSome(t *testing.T) {
+	names := []string{"S01", "S02", "S03", "S04"}
+	for got, want := range map[string]string{Some(nil, 3): "", Some(names[:3], 3): "S01, S02, S03", Some(names, 3): "S01, S02, S03 and 1 more", SomeOf(names[:2], 9): "S01, S02 and 7 more"} {
+		if got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}

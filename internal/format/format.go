@@ -78,6 +78,18 @@ func Plural[N int | int64](n N, one string) string {
 	return Count(float64(n)) + " " + one + "s"
 }
 
+// Some names the first ones of a list, and says how many more there are.
+func Some(names []string, most int) string { return SomeOf(names[:min(most, len(names))], len(names)) }
+
+// SomeOf does so for names that are cut already. all is how many there are.
+func SomeOf(names []string, all int) string {
+	said := strings.Join(names, ", ")
+	if more := all - len(names); more > 0 {
+		said += " and " + strconv.Itoa(more) + " more"
+	}
+	return said
+}
+
 // Partly writes a share that is not all: it is rounded down, so 0.9999 is never 100%.
 func Partly(share float64) string {
 	return strconv.FormatFloat(math.Min(99.9, math.Floor(share*1000+1e-9)/10), 'f', 1, 64) + "%"

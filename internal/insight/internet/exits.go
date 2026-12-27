@@ -3,7 +3,6 @@ package internet
 import (
 	"cmp"
 	"context"
-	"math"
 	"slices"
 	"strconv"
 	"time"
@@ -302,11 +301,7 @@ func percentile(points []*float64, measured map[int64]bool) *float64 {
 			list = append(list, *p)
 		}
 	}
-	if len(list) == 0 {
-		return nil
-	}
-	slices.Sort(list)
-	return &list[int(math.Ceil(0.95*float64(len(list))))-1]
+	return model.Percentile95(list)
 }
 
 func why(e *apitypes.SiteExit, sure bool, minutes int64) string {

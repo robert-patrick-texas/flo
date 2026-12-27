@@ -52,7 +52,7 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 	if err != nil {
 		return nil, err
 	}
-	to = j.settled(from, to)
+	to = q.settled(from, to)
 	times, err := j.times(from, to)
 	if err != nil {
 		return nil, err
