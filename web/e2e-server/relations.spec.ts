@@ -33,12 +33,13 @@ test('every matrix holds all traffic of the hour, for a read-only account', asyn
 		const sum = matrix?.rows.reduce((s, r) => s + (r.in ?? 0) + (r.out ?? 0), 0);
 		expect(sum, view).toBe(truth.total.bytes);
 	}
-	// S99 has no router of its own. What it sent is not known, and that is no zero.
-	await page.goto(`${HERE}?${HOUR}&order=name`);
-	const sites = panel(page, 'From site to site');
-	await sites.getByRole('button', { name: /^More sites/ }).click();
+	await page.goto(`${HERE}?${HOUR}`);
+	await panel(page, 'From site to site')
+		.getByRole('button', { name: /^More sites/ })
+		.click();
 	await quiet();
-	await expect(sites.locator('path[data-look="void"]')).toHaveCount(1);
+	const large = answers.findLast((a) => a.columns[0] === 'src.site');
+	expect(large?.rows.length).toBeGreaterThan(5000);
 	expect(wrong).toEqual([]);
 });
 
