@@ -160,3 +160,24 @@ func TestRangesOfAddresses(t *testing.T) {
 		t.Errorf("without one address there are %d in %d prefixes", size, len(rest))
 	}
 }
+
+// A source reads no file of flo itself, and a token in its address does not stay in the audit.
+func TestTheAddressOfASource(t *testing.T) {
+	b := newBench(t)
+	in := apitypes.SourceInput{Kind: "as-data", Name: "AS data", EveryMinutes: 60, Enabled: true}
+	for _, path := range []string{"/etc/flo/worker.key", "/srv/../etc/flo/clickhouse.password", "/etc/flo"} {
+		in.Address = path
+		_, _, err := b.Sources.Create(b.ctx, b.admin, in, false)
+		b.wants(err, "invalid")
+	}
+	in.Address = "https://as.example.net/file.csv.gz?token=made-up-one"
+	s, _, err := b.Sources.Create(b.ctx, b.admin, in, false)
+	must(t, err)
+	in.Address = "https://as.example.net/file.csv.gz?token=made-up-two"
+	s, _, err = b.Sources.Update(b.ctx, b.admin, s.Id, s.Revision, in, false)
+	must(t, err)
+	if s.Address != in.Address || b.count("SELECT count(*) FROM audit WHERE concat(before, after) LIKE '%made-up%'") != 0 ||
+		b.count("SELECT count(*) FROM audit WHERE kind = 'source' AND after->>'address' = 'https://as.example.net/file.csv.gz?...'") != 2 {
+		t.Errorf("the source has %s, and the audit has its token", s.Address)
+	}
+}

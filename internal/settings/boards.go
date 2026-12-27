@@ -293,6 +293,11 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 func shorten(fields map[string]any) {
 	const most = 4096
 	for k, v := range fields {
+		if text, ok := v.(string); ok && k == "address" { // of a source: a token can stand behind the question mark
+			if at, _, has := strings.Cut(text, "?"); has {
+				fields[k] = at + "?..."
+			}
+		}
 		if raw, err := json.Marshal(v); err == nil && len(raw) > most {
 			if list := reflect.ValueOf(v); list.Kind() == reflect.Slice {
 				fields[k] = strconv.Itoa(list.Len()) + " of them. The history has them"

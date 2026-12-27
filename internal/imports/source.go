@@ -18,6 +18,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/network"
@@ -310,7 +311,7 @@ func (i *Imports) caller(s Source) (*caller, error) {
 	if err != nil || base.Host == "" {
 		return nil, apitypes.NotPossible("The address of "+s.Name+" is not a URL.", "Give one such as https://tool.example.com.")
 	}
-	if s.Secret != "" && base.Scheme != "https" && base.Hostname() != "127.0.0.1" && base.Hostname() != "::1" && base.Hostname() != "localhost" {
+	if s.Secret != "" && connect.Exposed(base) {
 		return nil, apitypes.NotPossible("The address of "+s.Name+" begins with http, so everybody on the way could read its token.", "Give an https address.")
 	}
 	t := http.DefaultTransport.(*http.Transport).Clone()
@@ -350,7 +351,7 @@ func (c *caller) get(ctx context.Context, path string, query url.Values) ([]byte
 	}
 	answer, err := c.http.Do(r)
 	if err != nil {
-		return nil, fmt.Errorf("%s does not answer: %w", c.base.Host, err)
+		return nil, connect.NoAnswer(c.base.Host, err)
 	}
 	defer answer.Body.Close()
 	switch answer.StatusCode {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -62,6 +64,9 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				m.add("kind", "cannot change: add another source")
 			}
 			m.link("address", in.Address, true)
+			if OwnFile(in.Address) {
+				m.add("address", "is a file of flo itself, with its settings and keys: give the source a file of its own")
+			}
 			if old != nil && old.HasSecret && in.Secret == "" && in.Address != old.Address {
 				m.add("secret", "is missing: the stored one was for the old address, and flo sends it to no other")
 			}
@@ -88,6 +93,11 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 			return err
 		},
 	}
+}
+
+// OwnFile says that a path leads into the folder with flo's own options, keys and passwords.
+func OwnFile(path string) bool {
+	return strings.HasPrefix(filepath.Clean(path)+"/", config.Directory+"/")
 }
 
 // link checks an address of the web. Where file is true, a path on this server will do too.

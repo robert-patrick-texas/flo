@@ -1,6 +1,8 @@
 package imports
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -8,7 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -281,6 +285,41 @@ func TestASourceThatFails(t *testing.T) {
 	id = b.source("infoblox", h.URL, "x")
 	if err := b.reads(id); err == nil {
 		t.Error("a kind that nobody reads was read")
+	}
+}
+
+// A source with a wrong path ends at once, and what flo says of it holds no secret: not of the file, and not of the address.
+func TestASourceSaysNoSecret(t *testing.T) {
+	b := newBench(t)
+	folder := t.TempDir()
+	pipe := filepath.Join(folder, "pipe")
+	must(t, syscall.Mkfifo(pipe, 0o600))
+	for name, content := range map[string]string{"key": "SECRET", "other": `{"contract": "SECRET"}`, "names": `{"SECRET": 1, "SECRET": 2}`, "form": `{"mode": ["SECRET"]}`} {
+		must(t, os.WriteFile(filepath.Join(folder, name), []byte(content), 0o600))
+	}
+	ctx, stop := context.WithTimeout(b.ctx, 20*time.Second)
+	defer stop()
+	for address, want := range map[string]string{
+		"hirdir " + pipe: "is not a file", "hirdir " + folder + "/key": "not JSON from byte 0 on", "hirdir " + folder + "/other": "another format than " + bundleFormat,
+		"hirdir " + folder + "/names": "not JSON from byte", "hirdir " + folder + "/form": "/mode has a value of another form",
+		"hirdir http://127.0.0.1:1/x?token=SECRET": "127.0.0.1:1 does not answer", "vakr http://127.0.0.1:1/x?token=SECRET": "127.0.0.1:1 does not answer",
+	} {
+		kind, address, _ := strings.Cut(address, " ")
+		id := b.source(kind, address, "")
+		ended := make(chan error, 1)
+		go func() {
+			_, err := b.readSource(ctx, fmt.Appendf(nil, `{"source": %d}`, id), func(float64) {})
+			ended <- err
+		}()
+		select {
+		case err := <-ended:
+			if said := b.text("SELECT last_error FROM source WHERE id = $1", id); err == nil || !strings.Contains(said, want) || strings.Contains(said+err.Error(), "SECRET") {
+				t.Errorf("%s: %q, want %q", address, said, want)
+			}
+		case <-ctx.Done():
+			t.Fatalf("%s holds the job for ever", address)
+		}
+		must(t, second(b.db.Exec(b.ctx, "UPDATE source SET deleted_at = now() WHERE id = $1", id))) // the next one has its name
 	}
 }
 
