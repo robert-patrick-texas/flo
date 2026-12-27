@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -21,6 +22,7 @@ type origin struct {
 	kind   string // csv, hirdir, vakr, infoblox and so on: the word in the columns source
 	name   string // for people: the name of the file, or of the source
 	file   bool   // a person gave a file, so what it says is a wish of that person
+	csv    string // the kind of the file, such as labels
 }
 
 // choice is what a person decided.
@@ -208,9 +210,23 @@ func (c *change) try(ctx context.Context, line int, object string, do func() err
 		c.mistake(line, object, "%s %s", p.Title, p.Next)
 	}
 	for _, f := range p.Fields {
-		c.mistake(line, f.Field, "%s: %s", object, f.Message)
+		c.mistake(line, c.from.column(f.Field), "%s: %s", object, f.Message)
 	}
 	return nil
+}
+
+// column gives the column of a CSV file for a field of the API.
+func (o origin) column(field string) string {
+	switch {
+	case !o.file:
+	case field == "ranges":
+		return "range"
+	case field == "name" && (o.csv == "labels" || o.csv == "published-servers"):
+		return model.CSVColumns[o.csv][0]
+	default:
+		return strings.TrimSuffix(field, "_id") // parent_id, site_id
+	}
+	return field
 }
 
 // as does something in the name of a source, so that the thing keeps it as its owner.

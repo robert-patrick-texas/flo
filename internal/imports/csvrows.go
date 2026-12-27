@@ -116,21 +116,6 @@ func serverRow(d *data, r *row) {
 		}
 		x.Protocol = uint8(n)
 	}
-	ports := x.Protocol == 6 || x.Protocol == 17 || x.Protocol == 132 // TCP, UDP and SCTP
-	switch {
-	case x.Protocol == 0 && r.text("protocol") != "":
-		r.bad("protocol", "0 is no protocol of a server: give tcp, udp or a number")
-	case (x.PublicPort == 0) != (x.ServerPort == 0):
-		r.bad("public_port", "0 means all ports, so both ports are 0, or none is")
-	case !ports && x.PublicPort != 0:
-		r.bad("public_port", "protocol %d has no ports: give 0 for both", x.Protocol)
-	}
-	if x.PublicAddress.IsValid() && x.PublicAddress.IsUnspecified() {
-		r.bad("public_address", "%s is no address that anybody can reach", x.PublicAddress)
-	}
-	if x.PublicAddress.IsValid() && x.ServerAddress.IsValid() && x.PublicAddress.Is4() != x.ServerAddress.Is4() {
-		r.bad("server_address", "is of another IP version than the public one")
-	}
 	r.once("public_address", strconv.Itoa(int(x.Protocol)), x.PublicAddress.String(), strconv.Itoa(int(x.PublicPort)))
 	if x.PublicAddress.IsValid() && x.ServerAddress.IsValid() {
 		d.Servers = append(d.Servers, x)

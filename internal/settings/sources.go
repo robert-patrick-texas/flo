@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -90,9 +92,17 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 	}
 }
 
+// OwnFile says that a path leads into the folder with flo's own options, keys and passwords.
+func OwnFile(path string) bool {
+	return strings.HasPrefix(filepath.Clean(path)+"/", config.Directory+"/")
+}
+
 // link checks an address of the web. Where file is true, a path on this server will do too.
 func (m *mistakes) link(field, text string, file bool) {
 	if text == "" || file && strings.HasPrefix(text, "/") {
+		if OwnFile(text) {
+			m.add(field, "is a file of flo itself, with its settings and keys: give the source a file of its own")
+		}
 		return
 	}
 	u, err := url.Parse(strings.NewReplacer("{name}", "x", "{code}", "x", "{interface}", "x").Replace(text))

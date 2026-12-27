@@ -268,10 +268,50 @@ func TestFetchSaysWhatFailed(t *testing.T) {
 		"example.com/SECRET":             "neither a URL nor the path of a file",
 		"/no/such/file":                  "cannot be read",
 		"/dev/zero":                      "/dev/zero is not a file",
+		"/etc/flo/worker.key":            "belongs to flo itself",
+		"/srv/../etc/flo/worker.key":     "belongs to flo itself",
 	} {
 		_, err := readProvider(t, secure.Client(), Source{Name: "x", Address: address, Options: option("plain")})
 		if (err == nil) != (want == "") || err != nil && (!strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "SECRET")) {
 			t.Errorf("%s: %v, want %q", address, err, want)
+		}
+	}
+}
+
+// A list or AS data can stand behind a sign-in. The secret goes to the address of the source, over https, and nowhere else.
+func TestTheSecretOfAListIsSent(t *testing.T) {
+	var got string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Authorization")
+		switch {
+		case r.URL.Path == "/moved":
+			http.Redirect(w, r, "/list", http.StatusFound)
+		case strings.HasPrefix(r.URL.Path, "/as"):
+			io.WriteString(w, asTSV)
+		default:
+			io.WriteString(w, plainFile)
+		}
+	}))
+	defer server.Close()
+	for _, x := range []struct {
+		s          Source
+		want, says string
+	}{
+		{Source{Kind: "provider", Address: server.URL + "/list", User: "flo", Secret: "made-up", Options: option("plain")}, "Basic ZmxvOm1hZGUtdXA=", ""},
+		{Source{Kind: "provider", Address: server.URL + "/list", Secret: "made-up", Options: option("plain")}, "Bearer made-up", ""},
+		{Source{Kind: "provider", Address: server.URL + "/list", User: "flo", Options: option("plain")}, "", ""},
+		{Source{Kind: "as-data", Address: server.URL + "/as", User: "flo", Secret: "made-up"}, "Basic ZmxvOm1hZGUtdXA=", ""},
+		{Source{Kind: "as-data", Address: server.URL + "/moved", Secret: "made-up"}, "Bearer made-up", "gives the password to no other"},
+		{Source{Kind: "as-data", Address: "http://as.example.net/file", Secret: "made-up"}, "", "give an https address"},
+	} {
+		got = ""
+		x.s.Name = "x"
+		in, err := New(x.s, server.Client())
+		if err == nil {
+			_, err = in.ReadSource(t.Context())
+		}
+		if got != x.want || (err == nil) != (x.says == "") || err != nil && !strings.Contains(err.Error(), x.says) {
+			t.Errorf("%s: the server saw %q, and flo says %v", x.s.Address, got, err)
 		}
 	}
 }

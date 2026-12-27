@@ -94,6 +94,49 @@ func TestARollbackKeepsWhatOthersDid(t *testing.T) {
 	}
 }
 
+// flo-api stops right after an import was saved, before it writes down the plan. The import still knows its version, so it has a way back.
+func TestAnImportKeepsItsWayBack(t *testing.T) {
+	b := newBench(t)
+	i := b.planOf(b.admin, "sites", sitesFile, false)
+	must(t, second(b.db.Exec(b.ctx, `CREATE FUNCTION stop() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'flo-api is gone'; END $$;
+		CREATE TRIGGER stop BEFORE UPDATE OF plan ON import FOR EACH ROW EXECUTE FUNCTION stop()`)))
+	if _, err := b.Apply(b.ctx, b.admin, i.Id, apitypes.ImportChoice{}); err == nil {
+		t.Fatal("nothing stopped")
+	}
+	i, err := b.RollBack(b.ctx, b.admin, i.Id)
+	must(t, err)
+	if i.State != "rolled-back" || b.count("SELECT count(*) FROM site WHERE deleted_at IS NULL") != 0 {
+		t.Errorf("the import is %s", i.State)
+	}
+}
+
+// A script that brings a file each hour, and applies none, does not fill the settings database.
+func TestImportsThatWaitHaveALimit(t *testing.T) {
+	b := newBench(t)
+	first := b.planOf(b.operator, "labels", "label,range\nVoice,192.0.2.0/25\n", false)
+	sites := b.planOf(b.admin, "sites", sitesFile, false)
+	for range 20 {
+		must(t, second(b.Create(b.ctx, b.operator, inputOf("labels", "label,range\nVoice,192.0.2.0/25\n"))))
+	}
+	if n := b.count("SELECT count(*) FROM import WHERE kind = 'labels' AND content IS NOT NULL"); n != 20 {
+		t.Errorf("%d files are kept", n)
+	}
+	if _, err := b.Apply(b.ctx, b.operator, first.Id, apitypes.ImportChoice{}); err == nil || !strings.Contains(err.Error(), "out of date") {
+		t.Errorf("the oldest one: %v", err)
+	}
+	must(t, second(b.Apply(b.ctx, b.admin, sites.Id, apitypes.ImportChoice{})))
+}
+
+// The plan of a label says how many ranges it has afterward: a file that adds one takes none away.
+func TestThePlanOfALabel(t *testing.T) {
+	b := newBench(t)
+	b.load("labels", "label,range\nVoice,192.0.2.0/25\nVoice,192.0.2.128/26\n")
+	i := b.planOf(b.operator, "labels", "label,range\nVoice,198.51.100.0/24\n", false)
+	if r := i.Plan.Rows[0]; r.Before["ranges"] != "2" || r.After["ranges"] != "3" || r.After["ranges added"] != "198.51.100.0/24" {
+		t.Errorf("%+v", r)
+	}
+}
+
 // One mistake stops all of a file, also one that only the data in flo shows.
 func TestOneMistakeStopsAll(t *testing.T) {
 	b := newBench(t)

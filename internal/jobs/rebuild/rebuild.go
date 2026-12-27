@@ -5,7 +5,8 @@
 // contract/clickhouse/0002_summaries.sql hold: flod delivers nothing between the last copy and the swap, each partition keeps the
 // highest batch number of each collector, rows outside the period stay as they are, and a record counts in the hour after its start too.
 //
-// A job that stops half way begins again from its start. What it did already comes out the same.
+// A job that stops half way begins again from its start. What it did already comes out the same. A person who stops one stops it between
+// two days: the records of a day and its totals change together.
 package rebuild
 
 import (
@@ -29,6 +30,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -123,19 +125,24 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 	for n, d := range days {
 		read, changed, err := w.day(ctx, r.o.Collector, d)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", d.from.Format(time.DateOnly), err)
+			err = fmt.Errorf("%s: %w", d.from.Format(time.DateOnly), err)
+			if ctx.Err() != nil {
+				err = fmt.Errorf("%w. Corrected: %d of %s", jobs.Why(ctx, err), n, format.Plural(len(days), "day"))
+			}
+			return nil, err
 		}
 		out.Read, out.Changed = out.Read+read, out.Changed+changed
 		progress(float64(n+1) / float64(len(days)))
 	}
+	ctx = context.WithoutCancel(ctx) // every day is corrected, so a stop comes too late
 	if len(days) > 0 && w.known != nil {
 		if err := w.known(ctx, days[0].from); err != nil {
 			return nil, err
 		}
 	}
-	out.Summary = fmt.Sprintf("%d of %d records changed, in %d days.", out.Changed, out.Read, out.Days)
+	out.Summary = fmt.Sprintf("%s of %s changed, in %s.", format.Count(float64(out.Changed)), format.Plural(int64(out.Read), "record"), format.Plural(out.Days, "day"))
 	if gone > 0 {
-		out.Summary += fmt.Sprintf(" The records of %d days are gone, so their summaries stay as they were.", gone)
+		out.Summary += fmt.Sprintf(" The records of %s are gone, so the summaries stay as they were.", format.Plural(gone, "day"))
 	}
 	return out, r.log(ctx, in, out)
 }
@@ -313,13 +320,15 @@ func (w *work) day(ctx context.Context, c control.Collector, d span) (read, chan
 	if err := w.sameRecords(ctx, d.partition); err != nil {
 		return 0, 0, err
 	}
-	if err := h.swap(ctx, w, "flow", d.partition); err != nil {
-		return 0, 0, err
-	}
-	if err := w.totals(ctx, h, d.from.Truncate(hour), d.to.Add(2*hour-time.Second).Truncate(hour)); err != nil {
-		return 0, 0, fmt.Errorf("the records of this day are corrected, and a part of its totals is not, until this job has run to its end: %w", err)
-	}
-	return read, changed, nil
+	return read, changed, jobs.Finish(ctx, func(ctx context.Context) error {
+		if err := h.swap(ctx, w, "flow", d.partition); err != nil {
+			return err
+		}
+		if err := w.totals(ctx, h, d.from.Truncate(hour), d.to.Add(2*hour-time.Second).Truncate(hour)); err != nil {
+			return fmt.Errorf("the records of this day are corrected, and a part of its totals is not, until this job has run to its end: %w", err)
+		}
+		return nil
+	})
 }
 
 // totals makes again what adds up the records.

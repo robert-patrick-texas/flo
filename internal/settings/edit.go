@@ -341,7 +341,15 @@ func keepVersion(ctx context.Context, tx *Tx, kind string, id, revision int64, c
 
 // count keeps the sentence for a version. An import says its own: then single changes are left out.
 func (tx *Tx) count(action, word, name string) {
-	tx.sayFirst("The %s %s was %s.", word, name, action)
+	tx.sayFirst("The %s %s %s %s.", word, name, tx.tense("was"), action)
+}
+
+// tense gives was or were, and for a dry run what will be: nothing is saved then.
+func (tx *Tx) tense(past string) string {
+	if tx.dry {
+		return "will be"
+	}
+	return past
 }
 
 // sayFirst says something, unless the change has its own words already.

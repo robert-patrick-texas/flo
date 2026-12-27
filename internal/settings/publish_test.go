@@ -89,7 +89,7 @@ func TestADryRunKeepsNothing(t *testing.T) {
 	number := rangeOf(b.published(), "198.18.1.0/24").Number
 	_, p, err := b.Entries.Update(b.ctx, b.admin, e.Id, e.Revision, apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Site: "S02"}, true)
 	must(t, err)
-	if p.Summary != "The range 198.18.1.0/24 was changed. 1 range moves to S02." || !slices.Equal(p.Ranges, []uint32{number}) || p.BytesDay != nil {
+	if p.Summary != "The range 198.18.1.0/24 will be changed. 1 range moves to S02." || !slices.Equal(p.Ranges, []uint32{number}) || p.BytesDay != nil {
 		t.Errorf("the effect is %q for the ranges %v", p.Summary, p.Ranges)
 	}
 	if b.published().Version != version || b.count("SELECT count(*) FROM audit") != audits || rangeOf(b.Current(), "198.18.1.0/24").Site != rangeOf(b.published(), "198.18.1.0/24").Site {
@@ -296,7 +296,7 @@ func TestABrowserGoesAwayBeforeTheCommit(t *testing.T) {
 	b := newBench(t)
 	ctx, gone := context.WithCancel(b.ctx)
 	p, err := b.Change(ctx, b.admin, false, func(ctx context.Context, tx *Tx) error {
-		tx.published = func(context.Context) error { gone(); return nil }
+		tx.published = func(context.Context, uint32) error { gone(); return nil }
 		_, _, err := b.Regions.CreateIn(ctx, tx, apitypes.RegionInput{Name: "West", Enabled: true})
 		return err
 	})

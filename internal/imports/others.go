@@ -81,7 +81,7 @@ func (c *change) label(ctx context.Context, l model.ImportedLabel, ranges []stri
 	add := slices.DeleteFunc(slices.Clone(ranges), func(p string) bool { return slices.Contains(old.Ranges, p) })
 	after := values{}
 	if len(add) > 0 {
-		after["ranges added"] = strings.Join(add, " ")
+		after["ranges"], after["ranges added"] = strconv.Itoa(len(old.Ranges)+len(add)), strings.Join(add, " ")
 	}
 	c.row(l.Line, old.Name, true, values{"ranges": strconv.Itoa(len(old.Ranges))}, after)
 	if len(add) == 0 {

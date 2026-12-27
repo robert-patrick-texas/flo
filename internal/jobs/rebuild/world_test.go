@@ -168,8 +168,9 @@ type flod struct {
 	holds   int
 	holding bool
 	until   time.Time
-	lost    bool // the hold is over before its time
-	short   bool // the first hold is nearly over after its first swap
+	lost    bool              // the hold is over before its time
+	short   bool              // the first hold is nearly over after its first swap
+	asked   func(what string) // sees each question about the hold
 }
 
 func (f *flod) Status(context.Context) (*control.Status, error) {
@@ -185,12 +186,20 @@ func (f *flod) Hold(context.Context, time.Duration) (*control.Hold, error) {
 	if f.holding {
 		return nil, errors.New("another job holds the delivery")
 	}
+	f.see("hold")
 	f.deliver(max(0, len(f.waiting)-1))
 	f.holds, f.holding, f.until = f.holds+1, true, time.Now().Add(time.Hour)
 	return &control.Hold{ID: "x", Ends: f.until}, nil
 }
 
+func (f *flod) see(what string) {
+	if f.asked != nil {
+		f.asked(what)
+	}
+}
+
 func (f *flod) Held(_ context.Context, id string) (*control.Hold, error) {
+	f.see("held")
 	if !f.holding || f.lost || id != "x" {
 		return nil, errors.New("this hold is over")
 	}

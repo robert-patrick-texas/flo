@@ -38,11 +38,20 @@ func TestAFileOfAnotherKindKeepsTheWatchList(t *testing.T) {
 func TestAllMistakesAtOnce(t *testing.T) {
 	b := newBench(t)
 	b.network()
+	many := ""
+	for n := range 6000 {
+		many += fmt.Sprintf("Huge,198.18.%d.%d\n", n/128, n%128*2)
+	}
 	for _, x := range []struct{ kind, file, want string }{
 		{"routers", "name,address,site,position\nr1,192.0.2.300,S01,\nr2,192.0.2.1,S01,\nr3,192.0.2.7,S01,edge\nr4,192.0.2.8,S99,\n", "2 address, 3 address, 4 position, 5 site"},
 		{"ranges", "prefix,site\n192.0.2.5/25,S01\n198.18.1.0/24,NOPE\n198.18.2.0/24,NOPE\n", "2 prefix, 3 site, 4 site"},
 		{"sites", "code,kind\nS01,office\n", "2 kind"}, // the sites that it does not name are still used, and that is not said now
 		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port,site\nA,tcp,x,443,192.0.2.5,443,\nB,tcp,198.51.100.80,443,192.0.2.5,443,S99\n", "2 public_address, 3 site"},
+		// What the form refuses too. The mistake has the name of the column.
+		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nA,tcp,198.51.100.80,0,192.0.2.5,8443\nB,47,198.51.100.80,8,192.0.2.5,8\nC,tcp,198.51.100.81,443,2001:db8::5,443\nD,0,198.51.100.82,0,192.0.2.5,0\n", "2 public_port, 3 public_port, 4 server_address, 5 protocol"},
+		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\n" + strings.Repeat("A", 300) + ",tcp,198.51.100.80,443,192.0.2.5,443\n", "2 application"},
+		{"organizations", "code,name,parent\nc3,Example,c3\n", "2 parent"},
+		{"labels", "label,range\n" + many, "2 range"},
 		{"labels", "label,range\nA,192.0.2.0/25\nB,192.0.2.0/25\n,192.0.2.128/25\n", "3 range, 4 label"},
 	} {
 		i := b.planOf(b.admin, x.kind, x.file, true)

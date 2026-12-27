@@ -59,8 +59,8 @@ func newProvider(s Source, web *http.Client) (reader, error) {
 		from.read = func(in io.Reader) ([]list, error) { return readPlain(in, s.Name) }
 	}
 	ask := ""
-	if s.Address == "" {
-		s.Address = from.address
+	if s.Address == "" { // everybody may read it there, so the secret stays here
+		s.Address, s.Secret = from.address, ""
 		if o.List == "microsoft-365" { // Microsoft asks for a random number, and refuses a call without one
 			ask = "?clientrequestid=" + uuid.NewV4().String()
 		}
@@ -69,10 +69,10 @@ func newProvider(s Source, web *http.Client) (reader, error) {
 		return nil, fmt.Errorf("the list %s has no fixed address: download the file, and give its path on this server as the address", o.List)
 	}
 	return func(ctx context.Context) (*model.Import, error) {
-		lists, err := readLists(ctx, web, s.Address+ask, from.read)
+		lists, err := readLists(ctx, web, s, s.Address+ask, from.read)
 		if err == nil && from.beside != "" {
 			var more []list
-			more, err = readLists(ctx, web, s.Address[:strings.LastIndex(s.Address, "/")+1]+from.beside, from.read)
+			more, err = readLists(ctx, web, s, s.Address[:strings.LastIndex(s.Address, "/")+1]+from.beside, from.read)
 			lists = append(more, lists...)
 		}
 		if err != nil {
@@ -82,8 +82,8 @@ func newProvider(s Source, web *http.Client) (reader, error) {
 	}, nil
 }
 
-func readLists(ctx context.Context, web *http.Client, address string, read func(io.Reader) ([]list, error)) ([]list, error) {
-	f, err := open(ctx, web, address, maxList)
+func readLists(ctx context.Context, web *http.Client, s Source, address string, read func(io.Reader) ([]list, error)) ([]list, error) {
+	f, err := open(ctx, web, s, address, maxList)
 	if err != nil {
 		return nil, err
 	}

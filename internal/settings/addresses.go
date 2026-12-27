@@ -52,7 +52,7 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 				return apitypes.NotPossible("This range becomes several prefixes.", "Give one prefix, and add the others.")
 			}
 			pieces := strings.Fields(in.Prefix)
-			tx.sayFirst("%d ranges were created, from %s to %s.", len(pieces), pieces[0], pieces[len(pieces)-1])
+			tx.sayFirst("%d ranges %s created, from %s to %s.", len(pieces), tx.tense("were"), pieces[0], pieces[len(pieces)-1])
 			more := *in
 			more.Prefix = rest
 			_, _, err := s.Entries.add(ctx, tx, more, nil)
@@ -146,7 +146,7 @@ func Expired(day time.Time) bool {
 // warnExpired says that a range has no effect any more.
 func (tx *Tx) warnExpired(expires string) {
 	if day, err := time.Parse(time.DateOnly, expires); err == nil && Expired(day) {
-		tx.Warn("A range whose last day is over has no effect. Look at the day in expires.")
+		tx.Warn("A range whose last day is over has no effect. Look at the day in expires: it ends at midnight UTC.")
 	}
 }
 

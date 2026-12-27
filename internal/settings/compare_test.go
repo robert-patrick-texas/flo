@@ -41,7 +41,7 @@ func TestADryRunKnowsTheKindsOfAddresses(t *testing.T) {
 		if e := table.Find(ranges.Last(netip.MustParsePrefix(prefix))); e.Range != x.before || !slices.Equal(p.Ranges, x.touched) {
 			t.Errorf("%s: the dry run touches %v, want %v. The collector says %d, want %d", prefix, p.Ranges, x.touched, e.Range, x.before)
 		}
-		if want := "The range " + prefix + " was created. " + x.says; p.Summary != want {
+		if want := "The range " + prefix + " will be created. " + x.says; p.Summary != want {
 			t.Errorf("%s: %q, want %q", prefix, p.Summary, want)
 		}
 	}
