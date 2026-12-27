@@ -28,7 +28,8 @@ components:
     GraphQuery:
       description: >-
         Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both
-        ways, each by itself
+        ways, each by itself. Nor do near and far: what two hosts share is the same, whichever of them the selection is
+        about. One graph is one question, however many hosts are open
       allOf:
         - {$ref: '#/components/schemas/Focus'}
         - type: object
@@ -81,8 +82,8 @@ components:
           type: string
           enum: [client, server, both, unknown, rest]
           description: >-
-            client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both:
-            neither. unknown: nobody knows who started any of it
+            client: it started nine tenths or more of its bytes here. server: the others did. both: neither. unknown: nobody
+            knows who started the rest, and that could make it a client or a server
           example: client
         open: {type: boolean, example: true}
         more: {type: integer, format: int64, description: Neighbors that are not shown, example: 40}
@@ -102,7 +103,7 @@ components:
         from: {type: string, description: An opened host, example: 192.0.2.25}
         to: {type: string, example: 198.51.100.14}
         bytes: {type: number, format: double, description: 'Both ways together, as far as they are known', example: 91234567}
-        sent: {type: number, format: double, nullable: true, description: 'from sent it. null: no data', example: 11234567}
+        sent: {type: number, format: double, nullable: true, description: 'from sent it, also where a router is selected. null: no data', example: 11234567}
         received: {type: number, format: double, nullable: true, description: 'to sent it. null: no data', example: 80000000}
         category:
           allOf: [{$ref: '#/components/schemas/Ref'}]

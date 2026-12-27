@@ -4111,7 +4111,7 @@ export interface components {
             received: number | null;
             /**
              * Format: double
-             * @description from sent it. null: no data
+             * @description from sent it, also where a router is selected. null: no data
              * @example 11234567
              */
             sent: number | null;
@@ -4150,7 +4150,7 @@ export interface components {
             /** @example true */
             open: boolean;
             /**
-             * @description client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both: neither. unknown: nobody knows who started any of it
+             * @description client: it started nine tenths or more of its bytes here. server: the others did. both: neither. unknown: nobody knows who started the rest, and that could make it a client or a server
              * @example client
              * @enum {string}
              */
@@ -4158,7 +4158,7 @@ export interface components {
             /** @description Where most of its traffic was. Missing for rest, and for an opened host without traffic */
             site?: components["schemas"]["Ref"];
         };
-        /** @description Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself */
+        /** @description Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself. Nor do near and far: what two hosts share is the same, whichever of them the selection is about. One graph is one question, however many hosts are open */
         GraphQuery: components["schemas"]["Focus"] & {
             /**
              * Format: int64

@@ -8,12 +8,12 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 // flow is what one host sent to another one. The side that began is the source, the destination, or unknown.
@@ -24,15 +24,11 @@ type flow struct {
 	bytes    float64
 }
 
-// desk answers from a list of flows, by the rules of contract/query.md for a near and a far host.
+// desk answers from a list of flows, as internal/query does from the records. Its own tests hold that one against the selection.
 type desk struct {
-	model.Querier
 	flows []flow
-	fail  string // a host whose question fails
-	slow  bool   // a question ends with its time, as in the question layer
-
-	mu    sync.Mutex
-	asked []model.Query
+	fail  error
+	asked []query.NeighborsQuery
 }
 
 var hour = model.TimeRange{From: time.Date(2026, 12, 26, 14, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)}
@@ -41,70 +37,58 @@ func (d *desk) Parse(_ context.Context, _ model.Viewer, text string) (*model.Par
 	return &model.Parsed{Terms: []model.Term{{Field: "router", Values: []string{text}}}}, nil
 }
 
-func valuesOf(in model.Query, field string) (list []string) {
-	for _, t := range in.Selection {
-		if t.Field == field {
-			list = append(list, t.Values...)
-		}
+func (d *desk) Neighbors(_ context.Context, _ model.Viewer, in query.NeighborsQuery) ([]query.Neighbors, model.Info, error) {
+	d.asked = append(d.asked, in)
+	var out []query.Neighbors
+	for _, h := range in.Hosts {
+		out = append(out, d.of(h.String(), in.Limit))
 	}
-	return list
+	return out, model.Info{From: hour.From, To: hour.To}, d.fail
 }
 
-func (d *desk) Query(ctx context.Context, _ model.Viewer, in model.Query) (*model.Answer, error) {
-	d.mu.Lock()
-	d.asked = append(d.asked, in)
-	d.mu.Unlock()
-	near, far := valuesOf(in, "near.host"), valuesOf(in, "far.host")
-	if len(near) == 1 && near[0] == d.fail {
-		return nil, errors.New("this one fails")
-	}
-	if d.slow && len(far) == 0 && in.Time.Last == "" {
-		<-ctx.Done()
-		return nil, apitypes.Problem{Code: "too_slow", Status: 503}
-	}
-	fits := func(n, f string) bool { return slices.Contains(near, n) && (len(far) == 0 || slices.Contains(far, f)) }
-	sums, total := map[string]*model.Row{}, model.Row{In: new(0.0), Out: new(0.0)}
+// of adds up what one host has with each other one.
+func (d *desk) of(host string, limit int) query.Neighbors {
+	n := query.Neighbors{Shared: query.Shared{Address: host, Name: "the " + host}}
+	found, apps := map[string]*query.Shared{}, map[string]map[string]float64{}
 	for _, x := range d.flows {
-		out := fits(x.src, x.dst)
-		if !out && !fits(x.dst, x.src) {
+		to, began := x.dst, map[string]bool{"src": true}
+		if x.src != host {
+			to, began = x.src, map[string]bool{"dst": true}
+		}
+		if x.src != host && x.dst != host {
 			continue
 		}
-		n, f, who := x.dst, x.src, map[string]string{"src": "far", "dst": "near", "": "unknown"}[x.began]
-		if out {
-			n, f, who = x.src, x.dst, map[string]string{"src": "near", "dst": "far", "": "unknown"}[x.began]
+		if found[to] == nil {
+			found[to], apps[to] = &query.Shared{Address: to, Name: "the " + to, Site: apitypes.Ref{Kind: "site", Name: "the site of " + to}}, map[string]float64{}
 		}
-		words := map[string]string{"near.host": n, "far.host": f, "near.site": "site of " + n, "far.site": "site of " + f, "app": x.app, "initiator": who, "protocol": "6"}
-		var keys []apitypes.Key
-		var texts []string
-		for _, by := range in.GroupBy {
-			keys, texts = append(keys, apitypes.Key{Id: words[by], Name: "the " + words[by]}), append(texts, words[by])
-		}
-		id := strings.Join(texts, "|")
-		if sums[id] == nil {
-			sums[id] = &model.Row{Key: keys, In: new(0.0), Out: new(0.0)}
-		}
-		for _, r := range []*model.Row{sums[id], &total} {
-			if out {
-				*r.Out += x.bytes
+		for _, s := range []*query.Shared{found[to], &n.Shared} {
+			if x.src == host {
+				s.Sent += x.bytes
 			} else {
-				*r.In += x.bytes
+				s.Received += x.bytes
+			}
+			switch {
+			case began[x.began]:
+				s.Started += x.bytes
+			case x.began != "":
+				s.Answered += x.bytes
 			}
 		}
+		if apps[to][x.app] += x.bytes; apps[to][x.app] > apps[to][found[to].App.Id] || found[to].App.Id == "" {
+			found[to].App = apitypes.Ref{Kind: "category", Id: x.app}
+		}
 	}
-	a := &model.Answer{Total: total, Rest: apitypes.Rest{Row: model.Row{In: new(0.0), Out: new(0.0)}}, Info: model.Info{From: hour.From, To: hour.To}}
-	for _, r := range sums {
-		a.Rows = append(a.Rows, *r)
+	if n.Count = int64(len(found)); n.Count > 0 {
+		n.Site = apitypes.Ref{Kind: "site", Name: "the site of " + host}
 	}
-	slices.SortFunc(a.Rows, func(x, y model.Row) int {
-		return cmp.Or(cmp.Compare(both(y), both(x)), strings.Compare(x.Key[0].Id, y.Key[0].Id))
+	for _, s := range found {
+		n.Largest = append(n.Largest, *s)
+	}
+	slices.SortFunc(n.Largest, func(a, b query.Shared) int {
+		return cmp.Or(cmp.Compare(b.Sent+b.Received, a.Sent+a.Received), strings.Compare(a.Address, b.Address))
 	})
-	for len(a.Rows) > int(in.Limit) {
-		last := a.Rows[len(a.Rows)-1]
-		a.Rows, a.Rest.Count = a.Rows[:len(a.Rows)-1], a.Rest.Count+1
-		*a.Rest.Row.In += *last.In
-		*a.Rest.Row.Out += *last.Out
-	}
-	return a, nil
+	n.Largest = n.Largest[:min(limit, len(n.Largest))]
+	return n
 }
 
 const (
@@ -172,7 +156,7 @@ func TestTwoOpenedHosts(t *testing.T) {
 	d.flows[1].bytes = 600 // now the name server shows the PC, and the PC does the same
 	d.flows[0].bytes = 700
 	same(t, lines(open(t, d, apitypes.GraphQuery{Open: []string{pc, dns}, Limit: 1})),
-		"192.0.2.25 client 1300 open=true more=0", "198.51.100.53 server 1100 open=true more=1", "198.51.100.14 server 700 open=false more=0", "rest/198.51.100.53 rest 500 open=false more=1",
+		"192.0.2.25 client 1300 open=true more=0", "198.51.100.53 unknown 1100 open=true more=1", "198.51.100.14 server 700 open=false more=0", "rest/198.51.100.53 rest 500 open=false more=1",
 		"192.0.2.25 > 198.51.100.14: 700 + 0 by from, 102", "198.51.100.53 > 192.0.2.25: 0 + 600 by to, 110", "198.51.100.53 > rest/198.51.100.53: 0 + 500 by unknown, ")
 }
 
@@ -193,6 +177,7 @@ func TestLinksAddUp(t *testing.T) {
 		}
 		g := open(t, d, in)
 		sums, counts, seen := map[string]float64{}, map[string]int64{}, map[string]bool{}
+		sent, received := map[string]float64{}, map[string]float64{}
 		for _, l := range g.Links {
 			ends := []string{l.From, l.To}
 			slices.Sort(ends)
@@ -206,6 +191,8 @@ func TestLinksAddUp(t *testing.T) {
 			}
 			sums[l.From], sums[l.To] = sums[l.From]+l.Bytes, sums[l.To]+l.Bytes
 			counts[l.From], counts[l.To] = counts[l.From]+1, counts[l.To]+1
+			sent[l.From], received[l.From] = sent[l.From]+*l.Sent, received[l.From]+*l.Received
+			sent[l.To], received[l.To] = sent[l.To]+*l.Received, received[l.To]+*l.Sent
 		}
 		for _, n := range g.Nodes {
 			if sums[n.Id] != n.Bytes {
@@ -218,6 +205,9 @@ func TestLinksAddUp(t *testing.T) {
 					neighbors[x.dst+x.src] = true
 				}
 			}
+			if own := d.of(n.Id, most); n.Open && (sent[n.Id] != own.Sent || received[n.Id] != own.Received) {
+				t.Fatalf("%s sent %v and received %v, and its links say %v and %v", n.Id, own.Sent, own.Received, sent[n.Id], received[n.Id])
+			}
 			if own := counts[n.Id] - int64(min(1, n.More)); n.Open && own+n.More != int64(len(neighbors)/2) {
 				t.Fatalf("%s shows %d neighbors and %d more, of %d", n.Id, own, n.More, len(neighbors)/2)
 			}
@@ -225,18 +215,52 @@ func TestLinksAddUp(t *testing.T) {
 	}
 }
 
-func TestTheQuestionsOfAGraph(t *testing.T) {
-	d := usualFlows()
-	open(t, d, apitypes.GraphQuery{Open: []string{"::ffff:" + pc}, Selection: []model.Term{{Field: "app", Values: []string{"102"}}}, Search: "s01-wan-r01"})
-	for i, q := range d.asked {
-		if q.View != apitypes.QueryViewInterface || q.Selection[0].Field != "app" || q.Search == "" || i > 0 && q.Time != hour {
-			t.Errorf("%d: %+v", i, q)
+// TestRoles: what nobody knows the starter of is a part of the whole.
+func TestRoles(t *testing.T) {
+	for name, c := range map[string]struct {
+		src, dst, unknown float64
+		role              apitypes.GraphNodeRole
+		started           apitypes.GraphLinkInitiator
+	}{
+		"it starts nine tenths":     {90, 10, 0, "client", "from"},
+		"a little less":             {89, 11, 0, "both", "from"},
+		"it answers nine tenths":    {10, 90, 0, "server", "to"},
+		"half and half":             {50, 50, 0, "both", "unknown"},
+		"a tiny part is known":      {10, 0, 1e9, "unknown", "unknown"},
+		"a part that could be more": {85, 5, 10, "unknown", "from"},
+		"no part could change it":   {60, 20, 20, "both", "from"},
+		"more than half is known":   {0, 51, 49, "unknown", "to"},
+		"half is not more":          {0, 50, 50, "unknown", "unknown"},
+	} {
+		d := &desk{flows: []flow{{pc, server, "102", "src", c.src}, {pc, server, "102", "dst", c.dst}, {pc, server, "102", "", c.unknown}}}
+		g := open(t, d, apitypes.GraphQuery{Open: []string{pc}})
+		if g.Nodes[0].Role != c.role || g.Links[0].Initiator != c.started {
+			t.Errorf("%s: %s, started by %s", name, g.Nodes[0].Role, g.Links[0].Initiator)
+		}
+		other := map[apitypes.GraphNodeRole]apitypes.GraphNodeRole{"client": "server", "server": "client"}
+		if want := cmp.Or(other[c.role], c.role); g.Nodes[1].Role != want {
+			t.Errorf("%s: the neighbor is %s", name, g.Nodes[1].Role)
 		}
 	}
-	d.fail = server
-	_, err := Graph(t.Context(), d, model.Viewer{}, apitypes.GraphQuery{Open: []string{pc, server, dns}})
-	if err == nil || err.Error() != "this one fails" {
-		t.Errorf("an error of one host: %v", err)
+}
+
+// TestTheQuestionOfAGraph is one, however many hosts are open.
+func TestTheQuestionOfAGraph(t *testing.T) {
+	d := usualFlows()
+	open(t, d, apitypes.GraphQuery{Open: []string{"::ffff:" + pc, server, pc}, Selection: []model.Term{{Field: "app", Values: []string{"102"}}}, Search: "s01-wan-r01"})
+	if len(d.asked) != 1 {
+		t.Fatalf("%d questions", len(d.asked))
+	}
+	if q := d.asked[0]; q.View != apitypes.QueryViewInterface || q.Selection[0].Field != "app" || q.Search == "" || q.Time.Last != "1h" || q.Limit != usual || len(q.Hosts) != 2 {
+		t.Errorf("%+v", q)
+	}
+	open(t, d, apitypes.GraphQuery{Open: []string{pc}, Limit: most})
+	if q := d.asked[1]; q.View != apitypes.QueryViewCounted || q.Limit != most {
+		t.Errorf("%+v", q)
+	}
+	d.fail = errors.New("this one fails")
+	if _, err := Graph(t.Context(), d, model.Viewer{}, apitypes.GraphQuery{Open: []string{pc}}); !errors.Is(err, d.fail) {
+		t.Errorf("an error of the question: %v", err)
 	}
 	var many []string
 	for i := range mostOpen + 1 {
@@ -247,19 +271,6 @@ func TestTheQuestionsOfAGraph(t *testing.T) {
 		if _, err := Graph(t.Context(), d, model.Viewer{}, in); !errors.As(err, &p) || p.Status != 400 {
 			t.Errorf("%s: %v", name, err)
 		}
-	}
-}
-
-// TestAGraphThatTakesTooLong says so in the words of the question layer, and not as a fault of another part.
-func TestAGraphThatTakesTooLong(t *testing.T) {
-	d := usualFlows()
-	d.slow = true
-	ctx, stop := context.WithTimeout(t.Context(), 10*time.Millisecond)
-	defer stop()
-	var p apitypes.Problem
-	_, err := Graph(ctx, d, model.Viewer{}, apitypes.GraphQuery{Open: []string{pc, server, dns}, Time: model.TimeRange{Last: "1h"}})
-	if !errors.As(err, &p) || p.Code != "too_slow" {
-		t.Errorf("%v", err)
 	}
 }
 

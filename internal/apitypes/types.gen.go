@@ -4584,7 +4584,7 @@ type GraphLink struct {
 	// Example: 80000000
 	Received *float64 `json:"received"`
 
-	// Sent from sent it. null: no data
+	// Sent from sent it, also where a router is selected. null: no data
 	//
 	// Example: 11234567
 	Sent *float64 `json:"sent"`
@@ -4628,7 +4628,7 @@ type GraphNode struct {
 	// Open Example: true
 	Open bool `json:"open"`
 
-	// Role client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both: neither. unknown: nobody knows who started any of it
+	// Role client: it started nine tenths or more of its bytes here. server: the others did. both: neither. unknown: nobody knows who started the rest, and that could make it a client or a server
 	//
 	// Example: client
 	Role GraphNodeRole `json:"role"`
@@ -4637,12 +4637,12 @@ type GraphNode struct {
 	Site Ref `json:"site,omitempty,omitzero"`
 }
 
-// GraphNodeRole client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both: neither. unknown: nobody knows who started any of it
+// GraphNodeRole client: it started nine tenths or more of its bytes here. server: the others did. both: neither. unknown: nobody knows who started the rest, and that could make it a client or a server
 //
 // Example: client
 type GraphNodeRole string
 
-// GraphQuery Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself
+// GraphQuery Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself. Nor do near and far: what two hosts share is the same, whichever of them the selection is about. One graph is one question, however many hosts are open
 type GraphQuery struct {
 	// Direction both, unless said otherwise
 	//
