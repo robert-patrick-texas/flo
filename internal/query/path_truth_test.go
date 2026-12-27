@@ -90,3 +90,22 @@ func siteOf(run *flogen.Run, code string) uint32 {
 }
 
 func pairOf(a, b string) string { return min(a, b) + " " + max(a, b) }
+
+// entered adds up what the hops got where traffic enters the network. A router that passes it on over the LAN of the hosts does not count.
+func entered(s *model.Settings, w apitypes.PathWay, outside bool) (sum uint64) {
+	role := func(r apitypes.Ref) model.Role {
+		for i := range s.Interfaces {
+			if itoa(s.Interfaces[i].ID) == r.Id {
+				return s.Interfaces[i].Role
+			}
+		}
+		return 0
+	}
+	for _, h := range w.Hops {
+		in, out := role(h.InInterface), role(h.OutInterface)
+		if outside && in == model.RoleFirewall || !outside && (in == model.RoleHosts && out != model.RoleHosts || in == model.RoleCloud) {
+			sum += uint64(h.Bytes)
+		}
+	}
+	return sum
+}
