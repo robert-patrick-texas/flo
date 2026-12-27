@@ -10,9 +10,12 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// TestTheQualityOfTheNetwork: S02 lost a fifth of its records in the last half hour, and the rest is well.
+// TestTheQualityOfTheNetwork: S02 lost a fifth of its records in the last half hour, and the rest is well. The period ends with a full hour, so
+// the share of that hour is 0.9 and what the rounding of the database adds.
 func TestTheQualityOfTheNetwork(t *testing.T) {
 	w := newWorld(t)
+	w.clock.Set(w.clock.Now().Truncate(time.Hour).Add(2*time.Minute + 10*time.Second))
+	w.end = model.Settled(w.clock.Now())
 	w.carry(append([]flow{{"198.18.200.9", "198.18.3.5", "S01 hosts", 53, 40}, {"198.18.2.77", "198.18.3.5", "S01 hosts", 53, 30}, {"203.0.113.50", "198.18.3.5", "S01 hosts", 53, 20}}, usual...)...)
 	const all = 1790.0
 	q := made[apitypes.Quality](w.bench, w.reader, "GET", "/quality?last=2h", nil)
@@ -27,8 +30,8 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 	}
 	n := len(g.Sites[2].Out)
 	is(t, "an hour of S01 in the middle", g.Sites[1].Out[n-3], 1)
-	is(t, "the hour of S01 that is not over", g.Sites[1].Out[n-1], 1)
-	if g.Sites[1].Out[2] != nil || *g.Sites[2].Out[n-1] > 0.9 || g.Sites[1].NoRouter {
+	is(t, "the last hour of S01", g.Sites[1].Out[n-1], 1)
+	if g.Sites[1].Out[2] != nil || *g.Sites[2].Out[n-1] > 0.9001 || g.Sites[1].NoRouter {
 		t.Errorf("S01 long ago: %v. S02 now: %v. No router: %v", g.Sites[1].Out[2], *g.Sites[2].Out[n-1], g.Sites[1].NoRouter)
 	}
 	loss := made[apitypes.LossGrid](w.bench, w.reader, "GET", "/quality/loss?last=30m", nil)

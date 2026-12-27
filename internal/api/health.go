@@ -124,8 +124,11 @@ func (s *Server) routerHealth(ctx context.Context, v model.Viewer, routers []uin
 		if m.Last > 0 {
 			h.Last = new(unix(m.Last))
 		}
-		if m.reports(to) {
+		switch {
+		case m.reports(to):
 			h.State = "reporting"
+		case m.Last == 0:
+			h.State = "never"
 		}
 		for _, f := range m.faults(to, to) {
 			h.Faults = append(h.Faults, f.detail)
@@ -171,7 +174,7 @@ func (s *Server) senders(ctx context.Context, v model.Viewer, ignored bool) ([]a
 		apitypes.Sender
 		FirstAt, LastAt int64
 	}](ctx, s.Questions, v, `SELECT toString(address) AS address, domain, argMax(format, time) AS format, toUnixTimestamp(min(time)) AS FirstAt, toUnixTimestamp(max(time)) + 60 AS LastAt,
-		sumIf(packets, time >= `+a.Moment(s.Now().Add(-senderNow))+`) / `+a.Number(int64(senderNow.Seconds()))+` AS packets_per_second FROM sender_1m FINAL WHERE time >= `+a.Moment(s.Now().Add(-day))+
+		sumIf(packets, time >= `+a.Moment(s.Now().Add(-senderNow))+`) / `+a.Number(int64(senderNow.Seconds()))+` AS packets_per_second FROM sender_1m FINAL WHERE time >= `+a.Moment(s.Now().Add(-day))+" AND time <= "+a.Moment(s.Now())+
 		" GROUP BY address, domain ORDER BY packets_per_second DESC, address, domain LIMIT 10000", a)
 	if err != nil {
 		return nil, err

@@ -123,7 +123,7 @@ func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
 			t.Errorf("line %d is %q, want %q", i, got, want)
 		}
 	}
-	holds(t, "notes", out, "50.0% covered.", "0.2% of the records were lost", "S77 is not connected yet.", "demo network", "The changes are not sure")
+	holds(t, "notes", out, "50.0% covered.", "Lost on the way to flo: 0.2% of the records.", "S77 is not connected yet.", "demo network", "The changes are not sure")
 	out, _, _ = runOver(t, own, "", "", "compare", "apps", "-o", "csv")
 	if rows := strings.Split(out, "\n"); !slices.Contains(rows, "One,,1,,5,,3,,") || !slices.Contains(rows, "Two,,2,1,1,2,0,2,") {
 		t.Errorf("as CSV:\n%s", out)

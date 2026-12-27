@@ -91,7 +91,7 @@ func TestEveryTableIsKnown(t *testing.T) {
 	q := querier(p, settings())
 	look := q.nextLook(t.Context())
 	<-look.done
-	if got := look.parts["coverage_1m"]; look.err != nil || len(got) != 1 || got[0].rows != 80 || got[0].since != uint64(at(12, 0).Unix()) {
+	if got := look.parts["coverage_1m"]; look.err != nil || len(got) != 2 || got[0].rows != 80 || got[0].since != uint64(at(12, 0).Unix()) {
 		t.Errorf("%+v %v", look.parts, look.err)
 	}
 	var name proto.ColStr

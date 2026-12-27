@@ -41,7 +41,7 @@ func TestCoverage(t *testing.T) {
 		silent  int
 	}{
 		"the site itself":        {terms: []model.Term{is("site", "102")}, when: hour, status: "incomplete", share: 110. / 120, in: 3600, out: 3000, note: "What S02 sent from December 26, 12:10 to 12:20 is missing.", silent: 1},
-		"another site hears it":  {terms: []model.Term{is("site", "101")}, when: hour, status: "incomplete", share: 1, in: 3600, out: 3600, note: "What S02 sent"},
+		"another site hears it":  {terms: []model.Term{is("site", "101")}, when: hour, status: "incomplete", share: (1 + 110./120) / 2, in: 3600, out: 3600, note: "What S02 sent"},
 		"what another site sent": {terms: []model.Term{is("site", "101")}, dir: "out", when: hour, status: "complete", share: 1, out: 3600},
 		"from the far site":      {terms: []model.Term{is("near.site", "101"), is("far.site", "102")}, dir: "in", when: hour, status: "incomplete", share: 50. / 60, in: 3000, note: "What S02 sent", silent: 1},
 		"from a healthy one":     {terms: []model.Term{is("near.site", "101"), is("far.site", "201")}, when: hour, status: "complete", share: 1, in: 3600, out: 3600},
@@ -49,7 +49,7 @@ func TestCoverage(t *testing.T) {
 		"before it":              {terms: []model.Term{is("site", "102")}, when: model.TimeRange{From: at(11, 0), To: at(12, 0)}, status: "complete", share: 1, in: 3600, out: 3600},
 		"sent by the site":       {terms: []model.Term{is("src.site", "102")}, when: hour, status: "incomplete", share: 50. / 60, in: 3000, out: 3000, note: "What S02 sent", silent: 1},
 		"sent by a healthy one":  {terms: []model.Term{is("src.site", "101")}, when: hour, status: "complete", share: 1, in: 3600, out: 3600},
-		"sent to a site":         {terms: []model.Term{is("dst.site", "101")}, when: hour, status: "incomplete", share: 290. / 300, in: 3600, out: 3600, note: "What S02 sent", silent: 1},
+		"sent to a site":         {terms: []model.Term{is("dst.site", "101")}, when: hour, status: "incomplete", share: 285. / 300, in: 3600, out: 3600, note: "What S02 sent", silent: 1},
 		"a host of the site":     {terms: []model.Term{is("host", "198.18.2.10")}, dir: "out", when: hour, status: "incomplete", share: 50. / 60, out: 3000, note: "What S02 sent", silent: 1},
 		"no collector yet":       {terms: []model.Term{is("site", "101")}, dir: "out", when: model.TimeRange{From: at(7, 0), To: at(9, 0)}, status: "incomplete", share: .5, out: 3600, note: "Before the first record of flo: 1 hour of this period."},
 		"nothing at all":         {when: model.TimeRange{From: at(5, 0), To: at(6, 0)}, status: "none", note: "Before the first record of flo: 1 hour of this period."},

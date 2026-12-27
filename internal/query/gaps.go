@@ -198,8 +198,11 @@ func (q *Querier) gaps(ctx context.Context, qu *question, r covRows, p *period) 
 			}
 			return nil
 		})
-	if gaps > few {
-		notes = append(notes, fmt.Sprintf("There are %d more gaps like these.", gaps-few))
+	switch more := gaps - few; {
+	case more == 1:
+		notes = append(notes, "There is 1 more gap like these.")
+	case more > 1:
+		notes = append(notes, fmt.Sprintf("There are %d more gaps like these.", more))
 	}
 	switch silent {
 	case 0:

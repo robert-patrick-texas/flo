@@ -102,7 +102,8 @@ var niceSteps = []int64{60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 864
 
 // cut chooses the length of a point: what was asked for, where the tables have it and it gives most points or fewer.
 // coarsest is the longest step of those tables.
-// Points of a day or a part of one begin at midnight in the time zone of flo.
+// Points of a day or a part of one begin at midnight in the time zone of flo. Where that is inside a step of the tables, they begin with that step:
+// it stands in one point, whole.
 func cut(p *period, coarsest, step int64, most int, zone *time.Location) cells {
 	fits := func(s int64) bool {
 		return s >= coarsest && s%max(coarsest, 1000) == 0 && (p.to-p.from)/s < int64(most)
@@ -122,7 +123,8 @@ func cut(p *period, coarsest, step int64, most int, zone *time.Location) cells {
 	all := offsets(zone, p.from, p.to)
 	first := (p.from + all[0].ahead) / step * step // by the clock of the zone
 	for _, o := range all {
-		c.eras = append(c.eras, era{o.from, first - o.ahead})
+		origin := first - o.ahead
+		c.eras = append(c.eras, era{o.from, origin - origin%max(coarsest, 1)})
 	}
 	return c
 }

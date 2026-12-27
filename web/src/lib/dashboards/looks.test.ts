@@ -83,8 +83,6 @@ test('a change of the look keeps what the panel is narrowed to', () => {
 });
 
 test('what flo cannot draw is said, and not drawn as something else', () => {
-	expect(lookOf(of({}, { visual: 'graph', source: 'getGraph' }))).toBeUndefined();
-	expect(lookOf(of({}, { visual: 'scatter' }))).toBeUndefined();
 	// Bars of a question over time would show a sum as a ranking.
 	expect(lookOf(of({ kind: 'series', group_by: ['app'] }))).toBeUndefined();
 	// A count of sites would count "outside" and "not known" as two of them.

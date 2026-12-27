@@ -5578,7 +5578,6 @@ export interface components {
              * @example 300
              */
             step: number;
-            vakr_url?: string;
         };
         /**
          * @description What is on the far side. docs/design/data-model.md says which ones count.
@@ -6085,7 +6084,7 @@ export interface components {
              * @example query
              * @enum {string}
              */
-            source?: "query" | "listCircuitUse" | "getGraph";
+            source?: "query" | "listCircuitUse";
             /** @description For text */
             text?: string;
             /** @example Traffic by application */
@@ -6094,7 +6093,7 @@ export interface components {
              * @example area
              * @enum {string}
              */
-            visual: "line" | "area" | "bars" | "table" | "number" | "heatmap" | "waffle" | "sankey" | "matrix" | "graph" | "scatter" | "map" | "slider" | "text";
+            visual: "line" | "area" | "bars" | "table" | "number" | "heatmap" | "waffle" | "sankey" | "matrix" | "map" | "text";
             /**
              * @description On a wall display
              * @example auto
@@ -8045,7 +8044,13 @@ export interface components {
              * @example 1
              */
             measured: number;
-            /** @description The largest */
+            /**
+             * @description A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it
+             * @example none
+             * @enum {string}
+             */
+            own_line: "none" | "part" | "not-known";
+            /** @description The largest. The provider 0 stands for all networks that are in no published list */
             providers: components["schemas"]["ProviderShare"][];
             /**
              * Format: int64
@@ -8076,6 +8081,7 @@ export interface components {
              *         "internet_p95": 210000000,
              *         "internet_share": 0.71,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8116,6 +8122,7 @@ export interface components {
              *         "internet_p95": 31000000,
              *         "internet_share": 0.64,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8156,6 +8163,7 @@ export interface components {
              *         "internet_p95": 240000000,
              *         "internet_share": 0.58,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8196,6 +8204,7 @@ export interface components {
              *         "internet_p95": 88000000,
              *         "internet_share": 0.33,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {
@@ -8236,6 +8245,7 @@ export interface components {
              *         "internet_p95": 19000000,
              *         "internet_share": 0.82,
              *         "measured": 1,
+             *         "own_line": "none",
              *         "providers": [
              *           {
              *             "provider": {

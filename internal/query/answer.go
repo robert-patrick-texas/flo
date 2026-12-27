@@ -155,7 +155,7 @@ func (j *job) check() error {
 	if j.perSec > 0 && (in.Kind == apitypes.QueryKindSeries || in.Trend) && len(j.qu.clocks()) > 0 {
 		return apitypes.NotPossible("The points of an hour of the day or of a weekday have no rate.", "Ask for bytes, packets or flows.")
 	}
-	j.qu.dir = directionOf(string(in.Direction))
+	j.qu.dir, j.qu.points = directionOf(string(in.Direction)), in.Kind == apitypes.QueryKindSeries || in.Trend
 	return j.qu.prepare()
 }
 

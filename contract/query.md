@@ -105,7 +105,8 @@ against the rules of this page.
 
 **The data center on the way.** A counted record of S01 does not say which hub it crossed. So `data_center` asks the hubs
 themselves, in `view: interface`: records that arrive on an interface with the role `wan` at a router of a data center or gateway
-are out of their source's site, and those that leave by one are in to their destination's. The site of that router is the data
+are out of their source's site, and those that leave by one are in to their destination's. So are those by an interface with the role
+`tunnel`: what is inside a tunnel says whose traffic it is. Its outer packets, which end at that router, stand in no row. The site of that router is the data
 center. It needs no term for a router. Traffic that crosses two data centers stands in both rows, so `total` is the sum of the
 rows and not the total of the enterprise. A question of the kind `total` with it is refused with 422. The lines of the map and the middle of a Sankey ask in this way. **The picker "data
 center" is another thing:** it makes the term `far.site`.
@@ -228,9 +229,10 @@ comes from the range around it, and a note says so.
 - **A row with `expected` 0** is a site that sends and that no router counts, such as one that is not connected yet. Notes give the
   number of such sites and name the first few. One that has a router for a part of the period has a gap for the rest.
 - **`complete` means that nothing is known to be missing:** each share is exactly 1, no router that the rows stand for was silent,
-  and, for traffic in without far sites, no field site has an `out` row below 1. Such a site changes only the status and the
-  notes ("What S77 sent here from 10:10 to 10:20 is missing"), and not `share`. So a small gap in a long period shows as
-  incomplete with a share near 1, and the page shows both.
+  and, for traffic in without far sites, no field site has an `out` row below 1. A note names such a site ("What S77 sent from 10:10 to
+  10:20 is missing"), and the share of the traffic in is multiplied by the mean of the `out` rows of the other field sites: that much of
+  what can come from them was measured. So ten minutes of one site among forty hardly move it, and half of the sites silent for a day
+  do. `covered` of a point leaves this out. A small gap in a long period shows as incomplete with a share near 1, and the page shows both.
 - **Loss counts.** One lost record in a million is incomplete too, and `lost` says how little it is.
 
 - **A minute without a row** counts as 0 in `share`. A note says why: it is before the first record of flo; no collector ran, or
@@ -251,7 +253,7 @@ Words are joined by "and". Upper and lower case are the same.
 | Type | Means |
 |---|---|
 | `192.0.2.77`, `192.0.2.0/24`, `2001:db8:42::/48` | That address or range, at either end |
-| `s01-ws-149` | A site or router with exactly this name. Then a host name, or a word that starts one. Then a label or application with this name |
+| `s01-ws-149` | A site, a router or a host with exactly this name. Then a label or application with this name. Then the hosts whose names begin with the word |
 | `S01`, `site:S01`, `site:S01,S02` | A site, or one of two |
 | `far.site:DC1` | The far end is there |
 | `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces. Two quote signs inside quotes are one that belongs to the name |

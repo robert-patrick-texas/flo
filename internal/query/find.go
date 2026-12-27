@@ -3,6 +3,7 @@ package query
 import (
 	"cmp"
 	"context"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -160,13 +161,21 @@ func distance(a, b string, limit int) int {
 	return row[len(b)]
 }
 
-// bare finds a word without a field: a site or a router with exactly this name, then a host name or the start of one,
-// then a label or an application.
+// bare finds a word without a field: a site, a router or a host with exactly this name, then a label or an application, then the hosts
+// whose names begin with the word.
 func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error) {
 	for _, field := range []string{"site", "router"} {
 		if t, label, err := p.values(field, []string{w}); err == nil {
 			return t, label, nil
 		}
+	}
+	named := func() (t model.Term, label string, err error) {
+		for _, field := range []string{"label", "app"} {
+			if t, label, err = p.values(field, []string{w}); err == nil {
+				break
+			}
+		}
+		return t, label, err
 	}
 	if p.q.o.Directory != nil {
 		found, known := p.hosts[w]
@@ -178,6 +187,9 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 			p.hosts[w] = found
 		}
 		if len(found) > 0 {
+			if t, label, err := named(); err == nil && !p.q.isHost(ctx, w, found) {
+				return t, label, nil
+			}
 			t := model.Term{Field: "host"}
 			for _, a := range found {
 				t.Values = append(t.Values, a.String())
@@ -189,12 +201,13 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 			return t, label, nil
 		}
 	}
-	for _, field := range []string{"label", "app"} {
-		if t, label, err := p.values(field, []string{w}); err == nil {
-			return t, label, nil
-		}
+	if t, label, err := named(); err == nil {
+		return t, label, nil
 	}
 	m := "flo does not know " + w + "."
+	if strings.ContainsAny(w, "<>") {
+		return model.Term{}, "", mistake(m + " Write a size or a duration by itself, such as >1GB, <10KB, >1h or <5s.")
+	}
 	sites, _ := p.things("site")
 	as, isAS := strings.CutPrefix(strings.ToLower(w), "as")
 	if _, err := strconv.ParseUint(as, 10, 32); err == nil && isAS {
@@ -205,6 +218,17 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 		m = "There is no site " + w + ". Did you mean " + near + "?"
 	}
 	return model.Term{}, "", mistake(m)
+}
+
+// isHost says that one of the hosts has exactly this name, with or without its domain.
+func (q *Querier) isHost(ctx context.Context, w string, found []netip.Addr) bool {
+	names, _ := q.names(ctx, found, nil)
+	for _, name := range names {
+		if first, _, _ := strings.Cut(name, "."); strings.EqualFold(name, w) || strings.EqualFold(first, w) {
+			return true
+		}
+	}
+	return false
 }
 
 const maxSuggestions = 20

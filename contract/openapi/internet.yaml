@@ -199,14 +199,25 @@ components:
         through:
           allOf: [{$ref: '#/components/schemas/Ref'}]
           description: 'The data center on the way, by the records of the last hour of the period. Missing: not known'
-        providers: {type: array, items: {$ref: '#/components/schemas/ProviderShare'}, maxItems: 5, description: The largest}
+        own_line:
+          type: string
+          enum: [none, part, not-known]
+          description: >-
+            A line of its own to the Internet. none: it has none for this. part: it has one, and most of this traffic crosses a
+            data center all the same. not-known: it has one, and flo cannot tell whether this traffic uses it
+          example: none
+        providers:
+          type: array
+          items: {$ref: '#/components/schemas/ProviderShare'}
+          maxItems: 5
+          description: 'The largest. The provider 0 stands for all networks that are in no published list'
         measured:
           type: number
           format: double
           description: The part of the period in which flo measured the site, 0 to 1. Below 1 the amounts are too low
           example: 1
         why: {type: string, example: 71% of its traffic crosses DC1 only to leave again.}
-      required: [site, internet_bytes, internet_share, internet_p95, rate, circuit_share, providers, measured, why]
+      required: [site, internet_bytes, internet_share, internet_p95, rate, circuit_share, own_line, providers, measured, why]
 
     SiteExits:
       type: object
@@ -217,11 +228,11 @@ components:
           items: {$ref: '#/components/schemas/SiteExit'}
           maxItems: 500
           example:
-            - {"site": {"kind": "site", "id": "114", "name": "S14", "detail": "Montana"}, "internet_bytes": 812000000000, "internet_share": 0.71, "internet_p95": 210000000, "way": "in", "rate": 477000000, "circuit_share": 0.44, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.48}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."}
-            - {"site": {"kind": "site", "id": "107", "name": "S07", "detail": "Idaho"}, "internet_bytes": 120000000000, "internet_share": 0.64, "internet_p95": 31000000, "way": "in", "rate": 100000000, "circuit_share": 0.31, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.52}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."}
-            - {"site": {"kind": "site", "id": "122", "name": "S22", "detail": "Arizona"}, "internet_bytes": 910000000000, "internet_share": 0.58, "internet_p95": 240000000, "way": "in", "rate": 1000000000, "circuit_share": 0.24, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.31}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."}
-            - {"site": {"kind": "site", "id": "103", "name": "S03", "detail": "Arkansas"}, "internet_bytes": 301000000000, "internet_share": 0.33, "internet_p95": 88000000, "way": "in", "rate": 1000000000, "circuit_share": 0.088, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.44}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."}
-            - {"site": {"kind": "site", "id": "131", "name": "S31", "detail": "Kentucky"}, "internet_bytes": 71000000000, "internet_share": 0.82, "internet_p95": 19000000, "way": "in", "rate": null, "circuit_share": null, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.61}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known."}
+            - {"site": {"kind": "site", "id": "114", "name": "S14", "detail": "Montana"}, "internet_bytes": 812000000000, "internet_share": 0.71, "internet_p95": 210000000, "way": "in", "rate": 477000000, "circuit_share": 0.44, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "own_line": "none", "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.48}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."}
+            - {"site": {"kind": "site", "id": "107", "name": "S07", "detail": "Idaho"}, "internet_bytes": 120000000000, "internet_share": 0.64, "internet_p95": 31000000, "way": "in", "rate": 100000000, "circuit_share": 0.31, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "own_line": "none", "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.52}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."}
+            - {"site": {"kind": "site", "id": "122", "name": "S22", "detail": "Arizona"}, "internet_bytes": 910000000000, "internet_share": 0.58, "internet_p95": 240000000, "way": "in", "rate": 1000000000, "circuit_share": 0.24, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "own_line": "none", "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.31}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."}
+            - {"site": {"kind": "site", "id": "103", "name": "S03", "detail": "Arkansas"}, "internet_bytes": 301000000000, "internet_share": 0.33, "internet_p95": 88000000, "way": "in", "rate": 1000000000, "circuit_share": 0.088, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "own_line": "none", "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.44}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."}
+            - {"site": {"kind": "site", "id": "131", "name": "S31", "detail": "Kentucky"}, "internet_bytes": 71000000000, "internet_share": 0.82, "internet_p95": 19000000, "way": "in", "rate": null, "circuit_share": null, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "own_line": "none", "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.61}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known."}
         own:
           type: array
           items: {$ref: '#/components/schemas/Ref'}

@@ -339,7 +339,6 @@ components:
           type: string
           description: What the gap means
           example: Flows explain 97% of what the interface counted.
-        vakr_url: {type: string}
         info: {$ref: '#/components/schemas/Info'}
       required:
         - interface

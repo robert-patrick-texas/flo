@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Adds a rule, or changes, turns off and deletes one. Each kind shows only its own fields. */
-	import { answer, api } from '../api/client.ts';
+	import { answer, api, type Schema } from '../api/client.ts';
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
 	import Dialog from '../forms/Dialog.svelte';
@@ -29,6 +29,8 @@
 	const own = $derived<ReturnType<typeof mistakes>>(tried ? mistakes(f) : {});
 	let searchWrong = $state<string>();
 	let sure = $state(false);
+	/** What a person hears once before this rule is saved, such as that it opens a hundred alerts. */
+	let warned = $state.raw({ of: '', words: '' });
 	const wrong = new Wrong();
 	const about = $derived(KINDS.find((k) => k.value === f.kind));
 	const unit = $derived(UNITS.find((u) => u.value === f.unit)?.name ?? '');
@@ -38,6 +40,13 @@
 
 	const id = $derived(rule?.id ?? 0);
 	const params = $derived({ path: { id }, query: { revision: rule?.revision ?? 0 } });
+	const send = (body: Schema['AlertRuleInput'], dry_run: boolean) =>
+		rule
+			? api.PUT('/alert-rules/{id}', {
+					params: { path: { id }, query: { ...params.query, dry_run } },
+					body
+				})
+			: api.POST('/alert-rules', { params: { query: { dry_run } }, body });
 
 	/** The API takes a search text as it is, and such a rule would never open. So the parser reads it first. */
 	async function readable(): Promise<boolean> {
@@ -54,9 +63,13 @@
 		await wrong.during(async () => {
 			if (!(await readable())) return;
 			const body = inputOf(f);
-			await answer(
-				rule ? api.PUT('/alert-rules/{id}', { params, body }) : api.POST('/alert-rules', { body })
-			);
+			const of = JSON.stringify(body);
+			if (body.enabled && warned.of !== of) {
+				const effect = (await answer(send(body, true))) as Schema['Effect'];
+				warned = { of, words: effect.warnings.join(' ') };
+				if (warned.words) return;
+			}
+			await answer(send(body, false));
 			saved = true;
 		});
 		if (saved) done(`The rule ${f.name.trim()} is saved. flo judges it within a minute.`);
@@ -233,6 +246,10 @@
 			bind:checked={f.enabled}
 			help="A rule that is off opens nothing, and its open alerts close."
 		/>
+		{#if warned.words}<p class="kind" role="status">
+				<span aria-hidden="true">◆</span>
+				{warned.words} To keep it as it is, press the button again.
+			</p>{/if}
 		<Buttons main={rule ? 'Save' : 'Add the rule'} {wrong} oncancel={onclose}>
 			{#if rule && session.may('admin')}
 				{#if sure}

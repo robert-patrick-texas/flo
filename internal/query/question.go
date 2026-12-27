@@ -22,12 +22,14 @@ type question struct {
 	hosts bool            // the measure is the number of different hosts at the far end
 	pairs bool            // each row is a conversation: where both ends could be near, the left one is
 
-	zone  *time.Location
-	parts int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it
+	zone   *time.Location
+	parts  int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it
+	points bool  // the answer has points, and one can be a day: in a zone with half an hour it begins inside an hour of UTC
 
-	chosen  *chosen // view interface: which interfaces
-	joined  bool    // routers in a row: each direction of a conversation from one router
-	centers bool    // the data center on the way: contract/query.md
+	chosen  *chosen  // view interface: which interfaces
+	joined  bool     // routers in a row: each direction of a conversation from one router
+	centers bool     // the data center on the way: contract/query.md
+	tunnels []uint32 // for it: the routers with the interface of a tunnel
 
 	need      map[string]bool // the facts of a flow that the question reads
 	family    family

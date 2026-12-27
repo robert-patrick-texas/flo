@@ -80,7 +80,7 @@ func TestAReaderSeesNoWatchedSelection(t *testing.T) {
 	in := apitypes.DashboardInput{Name: "Ours", Shared: true, Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Search: "class:threat to 203.0.113.9"},
 		Panels: []apitypes.Panel{{Id: "p1", Title: "Case 1234", Visual: "number", Width: 4, Height: 2, Query: secret},
 			{Id: "p2", Title: "All", Visual: "number", Width: 4, Height: 2, Query: apitypes.Query{Kind: "total", View: "both", Search: "port:443"}},
-			{Id: "p3", Title: "Graph", Visual: "graph", Width: 4, Height: 2, Source: "getGraph", Ask: map[string]any{"selection": []any{map[string]any{"field": "class", "values": []any{"watched"}}}}}}}}
+			{Id: "p3", Title: "Circuits", Visual: "table", Width: 4, Height: 2, Source: "listCircuitUse", Ask: map[string]any{"selection": []any{map[string]any{"field": "class", "values": []any{"watched"}}}}}}}}
 	d, _, err := b.Dashboards.Create(b.ctx, b.operator, in, false)
 	must(t, err)
 	_, err = b.Dashboards.Get(b.ctx, b.readOnly, d.Id) // all of its panels follow that selection
