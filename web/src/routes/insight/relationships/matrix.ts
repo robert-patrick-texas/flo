@@ -1,8 +1,8 @@
 /** Who sends to whom: the kinds of a matrix, its two sides in one order, and the pairs that share the most. */
 import type { Schema } from '#lib/api/client.ts';
 import { heatOf, type Heat } from '#lib/charts/heat.ts';
-import { isNothing, type Seen } from '#lib/charts/known.ts';
-import { grid, idOf, type Grid, type Ranked } from '#lib/charts/series.ts';
+import { isNothing, isPlace, type Seen } from '#lib/charts/known.ts';
+import { grid, idOf, REST, type Grid, type Ranked } from '#lib/charts/series.ts';
 import { both, sum, whole, type Measure } from '#lib/format.ts';
 import { isChosen, type Choice, type Term } from '#lib/state/terms.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
@@ -48,14 +48,39 @@ export const KINDS: readonly Kind[] = [
 	kind('organizations', 'Organizations', 'organization', 'organization')
 ];
 
-/** Outside, not known and none are no sites. */
-const NO_SITE = new Set(['1', '2', '3']);
+/** Outside, not known and none are no sites, and 0 is no region, no group and no organization. */
 const isOne = (k: Kind, key: Key): boolean =>
-	!key.rest && !(k.field === 'site' && NO_SITE.has(key.id));
+	!key.rest && key.id !== '0' && (k.field !== 'site' || isPlace(key.id));
+
+/** One of a matrix by its ID. */
+export const keyIn = (g: Grid, id: string | undefined): Key | undefined =>
+	[...g.rows, ...g.cols].find((k) => !k.rest && k.id === id);
+
+/** What one sends to another. undefined: the limit cut one of the two off that side. */
+export function cellsOf(g: Grid): (from: string, to: string) => number | null | undefined {
+	const [atRow, atCol] = [g.rows, g.cols].map((keys) => new Map(keys.map((k, i) => [idOf(k), i])));
+	return (from, to) => g.value[atRow?.get(from) ?? -1]?.[atCol?.get(to) ?? -1];
+}
 
 /** Whether a term is about the matrix itself: it then keeps all its rows, and dims those that are not chosen. */
 export const isOwn = (k: Kind, t: Term): boolean =>
 	[k.near, k.far, `src.${k.field}`, `dst.${k.field}`].some((f) => isChosen(t, f));
+
+/**
+ * The ends of a pair, the near one first. Other terms can fix which one that is: a chosen site is always the near end, and then the
+ * pair the other way around has no traffic. What goes out in a cell has its sender at the near end, and what comes in has
+ * its receiver there. For a router, in and out say something else.
+ */
+export function inOrder(a: Seen, others: boolean, from: string, to: string): [string, string] {
+	if (!others || a.asked?.view === 'interface') return [from, to];
+	let [first, second] = [0, 0];
+	for (const { key, in: got, out } of a.rows) {
+		const [x, y] = key.map(idOf);
+		if (x === from && y === to) [first, second] = [first + (out ?? 0), second + (got ?? 0)];
+		if (x === to && y === from) [first, second] = [first + (got ?? 0), second + (out ?? 0)];
+	}
+	return second > first ? [to, from] : [from, to];
+}
 
 /** The selection for one end and the other. Chosen already, the two go away again. */
 export function withPair(choices: readonly Choice[], k: Kind, near: string, far: string): Choice[] {
@@ -64,7 +89,9 @@ export function withPair(choices: readonly Choice[], k: Kind, near: string, far:
 	const others = choices.filter((c) => !isOwn(k, c.term));
 	if (has(k.near, near) && has(k.far, far)) return others;
 	const term = (field: string, id: string): Choice => ({ term: { field, op: 'is', values: [id] } });
-	return [...others, term(k.near, near), term(k.far, far)];
+	// Beside a region, "site" alone is also met by another site of the region with this one at the far end.
+	const own = near === far ? `near.${k.field}` : k.near;
+	return [...others, term(own, near), term(k.far, far)];
 }
 
 /**
@@ -134,15 +161,13 @@ export interface Pair extends Ranked {
  * What two of them share, both ways together, the largest first. In is what the first one receives.
  */
 export function pairsOf(k: Kind, g: Grid): Pair[] {
-	const [atRow, atCol] = [g.rows, g.cols].map((keys) => new Map(keys.map((x, i) => [x.id, i])));
-	const cell = (from: Key, to: Key): number | null =>
-		g.value[atRow?.get(from.id) ?? -1]?.[atCol?.get(to.id) ?? -1] ?? null;
+	const cell = cellsOf(g);
 	const all = new Map([...g.rows, ...g.cols].filter((x) => isOne(k, x)).map((x) => [x.id, x]));
 	const list = [...all.values()];
 	return list
 		.flatMap((near, i) =>
 			list.slice(i + 1).map((far): Pair => {
-				const [out, back] = [cell(near, far), cell(far, near)];
+				const [out, back] = [cell(near.id, far.id) ?? null, cell(far.id, near.id) ?? null];
 				return {
 					id: `${near.id} ${far.id}`,
 					name: `${near.name} – ${far.name}`,
@@ -157,6 +182,26 @@ export function pairsOf(k: Kind, g: Grid): Pair[] {
 		.sort((a, b) => both(b) - both(a));
 }
 
+/** Whether the limit cut some off. */
+export const isCut = (g: Grid): boolean => [...g.rows, ...g.cols].some((k) => k.rest);
+
+/**
+ * Whether no pair can be larger than the first one. The limit keeps those with the most traffic, and two that it cut can share more
+ * with each other. What they have is in the cells of the rest: a pair is in two of these at most.
+ */
+export function isLargest(g: Grid, pairs: readonly Pair[]): boolean {
+	const [first, ...others] = pairs;
+	if (!first || !isCut(g)) return true;
+	const row = g.rows.findIndex((k) => idOf(k) === REST);
+	const col = g.cols.findIndex((k) => idOf(k) === REST);
+	const most =
+		2 * Math.max(0, ...[...(g.value[row] ?? []), ...g.value.map((r) => r[col])].map((v) => v ?? 0));
+	return (
+		both(first) >= most &&
+		others.every((p) => (p.in !== null && p.out !== null) || both(p) + most <= both(first))
+	);
+}
+
 /** The numbers behind the list of pairs. */
 export const ofPairs = (pairs: readonly Pair[], measure: Measure): Numbers => ({
 	columns: [
@@ -167,6 +212,10 @@ export const ofPairs = (pairs: readonly Pair[], measure: Measure): Numbers => ({
 	],
 	rows: pairs.map((p) => ({ cells: [p.near.name, p.far.name, p.in ?? null, p.out ?? null] }))
 });
+
+/** Whether two amounts are not of the same traffic. Two rates can differ a little: each is over the minutes with data. */
+export const isOther = (a: number | null, b: number | null): boolean =>
+	a !== null && b !== null && Math.abs(a - b) > 0.01 * Math.max(a, b);
 
 /** The share of all traffic. null: a part of it is not known. */
 export function shareOf(pair: Pair, answer: Seen): number | null {

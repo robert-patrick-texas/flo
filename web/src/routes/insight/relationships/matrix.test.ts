@@ -6,10 +6,22 @@ import type { Schema } from '#lib/api/client.ts';
 import type { Seen } from '#lib/charts/known.ts';
 import type { Choice } from '#lib/state/terms.ts';
 
-const { isLit, isOwn, KINDS, ofPairs, pairsOf, shareOf, square, stepsOf, withPair } =
-	await import('./matrix.ts');
+const {
+	inOrder,
+	isLargest,
+	isLit,
+	isOther,
+	isOwn,
+	KINDS,
+	ofPairs,
+	pairsOf,
+	shareOf,
+	square,
+	stepsOf,
+	withPair
+} = await import('./matrix.ts');
 
-const [SITES, GROUPS] = [KINDS[0]!, KINDS[2]!];
+const [SITES, REGIONS, GROUPS] = [KINDS[0]!, KINDS[1]!, KINDS[2]!];
 const site = (id: string): Schema['Key'] => ({ id, name: id === '1' ? 'Outside' : `S${id}` });
 const REST: Schema['Key'] = { id: '', name: 'Other', rest: true };
 type Way = readonly [from: Schema['Key'], to: Schema['Key'], value: number | null];
@@ -122,6 +134,63 @@ test('a pair holds both ways, and a way that is not known stays so', () => {
 	expect(ofPairs(pairs, 'bytes').rows[1]?.cells).toEqual(['S101', 'S103', 1, null]);
 });
 
+test('all that is in no region is not one of the two', () => {
+	const none: Schema['Key'] = { id: '0', name: 'No region' };
+	const g = square(
+		answer([
+			[A, none, 90],
+			[none, A, 80],
+			[A, B, 10]
+		]),
+		'volume'
+	);
+	expect(pairsOf(REGIONS, g).map((p) => p.name)).toEqual(['S101 – S102']);
+	expect(pairsOf(SITES, square(answer([[A, OUT, 90]]), 'volume'))).toEqual([]);
+});
+
+test('a pair is the largest only when none that the limit cut can be larger', () => {
+	const largest = (...ways: Way[]): boolean => {
+		const g = square(answer(ways), 'volume');
+		return isLargest(g, pairsOf(SITES, g));
+	};
+	const pair: Way[] = [
+		[A, B, 60],
+		[B, A, 40]
+	];
+	expect(largest(...pair, [A, C, 5])).toBe(true);
+	expect(largest(...pair, [REST, REST, 50])).toBe(true);
+	// Two that were cut can have all of this with each other, and one of them with S101.
+	expect(largest(...pair, [REST, REST, 238])).toBe(false);
+	expect(largest(...pair, [A, REST, 60], [REST, A, 60])).toBe(false);
+	// S103 is in the rows alone: what it got is in the rest.
+	expect(largest(...pair, [C, A, 30], [A, REST, 30])).toBe(true);
+	expect(largest(...pair, [C, A, 90], [A, REST, 30])).toBe(false);
+	expect(isLargest(square(answer([]), 'volume'), [])).toBe(true);
+});
+
+test('the near end of a pair is the one that the rest of the selection makes near', () => {
+	const row = (from: Schema['Key'], to: Schema['Key'], got: number, out: number) => ({
+		key: [from, to],
+		in: got,
+		out
+	});
+	const a = { ...answer([]), asked: { view: 'counted' as const } } as Seen;
+	// S102 is near: what it sent is out, and what S101 sent is in.
+	a.rows = [row(A, B, 30, 0), row(B, A, 0, 10), row(C, C, 0, 99)];
+	expect(inOrder(a, true, '101', '102')).toEqual(['102', '101']);
+	expect(inOrder(a, true, '102', '101')).toEqual(['102', '101']);
+	expect(inOrder(a, false, '101', '102')).toEqual(['101', '102']);
+	expect(inOrder(a, true, '103', '103')).toEqual(['103', '103']);
+	// In and out of a router do not say which end is near.
+	expect(inOrder({ ...a, asked: { view: 'interface' } }, true, '101', '102')).toEqual([
+		'101',
+		'102'
+	]);
+	expect(isOther(100, 100.5)).toBe(false);
+	expect(isOther(0, 5)).toBe(true);
+	expect(isOther(null, 5)).toBe(false);
+});
+
 test('a click chooses both ends, and the same again takes them away', () => {
 	const other: Choice = { term: { field: 'app', op: 'is', values: ['106'] } };
 	const one = withPair(
@@ -137,6 +206,9 @@ test('a click chooses both ends, and the same again takes them away', () => {
 	]);
 	expect(withPair(one, SITES, '101', '201')).toEqual([other]);
 	expect(withPair(one, SITES, '201', '101')).toHaveLength(3);
+	const inside = withPair([other], SITES, '101', '101');
+	expect(inside.map((c) => c.term.field)).toEqual(['app', 'near.site', 'far.site']);
+	expect(withPair(inside, SITES, '101', '101')).toEqual([other]);
 	// A group without an end is about the far one.
 	expect(withPair([], GROUPS, '100', '103').map((c) => c.term.field)).toEqual([
 		'near.group',

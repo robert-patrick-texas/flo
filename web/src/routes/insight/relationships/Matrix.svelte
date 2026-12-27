@@ -6,8 +6,10 @@
 	 */
 	import { words, type Measure } from '#lib/format.ts';
 	import { idOf, REST, type Grid } from '#lib/charts/series.ts';
+	import Figures from './Figures.svelte';
 	import { isLit, stepsOf } from './matrix.ts';
 	import MatrixKey from './MatrixKey.svelte';
+	import Name from './Name.svelte';
 
 	interface Props {
 		caption: string;
@@ -17,7 +19,8 @@
 		/** Chosen at each end. */
 		near?: readonly string[];
 		far?: readonly string[];
-		href?: (id: string) => string | undefined;
+		/** What the rows and columns are. */
+		field: string;
 		onpick?: (row: string, col: string) => void;
 	}
 	let {
@@ -27,7 +30,7 @@
 		byRow = false,
 		near = [],
 		far = [],
-		href,
+		field,
 		onpick
 	}: Props = $props();
 	const id = $props.id();
@@ -39,30 +42,36 @@
 		ArrowRight: [0, 1]
 	};
 	const HIGHEST = 760;
+	/** From this width on a cell has room for its figure. */
+	const FIGURE = 44;
+	const WIDEST = 96;
+	const TALL = 38;
 	let wide = $state(900);
 	let at = $state<{ r: number; c: number } | null>(null);
 	const { rows, cols, value } = $derived(grid);
 	const names = $derived([...rows, ...cols].map((k) => k.name.length));
 	const edge = $derived(Math.min(150, 14 + Math.max(...names) * 6.2));
+	/** Few enough for a figure in each cell. */
+	const room = $derived(Math.floor((wide - edge - 2) / Math.max(1, cols.length)));
+	const figures = $derived(room >= FIGURE && rows.length * TALL <= HIGHEST);
 	/** As large as the panel allows, and no higher than a screen where that leaves room for the names. */
 	const size = $derived(
-		Math.max(
-			10,
-			Math.min(
-				30,
-				Math.floor((wide - edge - 2) / Math.max(1, cols.length)),
-				Math.max(13, Math.floor(HIGHEST / Math.max(1, rows.length)))
-			)
-		)
+		figures
+			? Math.min(WIDEST, room)
+			: Math.max(
+					10,
+					Math.min(30, room, Math.max(13, Math.floor(HIGHEST / Math.max(1, rows.length))))
+				)
 	);
+	const tall = $derived(figures ? TALL : size);
 	const width = $derived(edge + cols.length * size);
-	const height = $derived(edge + rows.length * size);
+	const height = $derived(edge + rows.length * tall);
 	const heat = $derived(stepsOf(grid, byRow));
 	const lit = $derived(isLit(near, far));
 	const off = $derived((r: number, c: number) => !lit(rows[r]?.id ?? '', cols[c]?.id ?? ''));
 	const box = $derived(
 		(r: number, c: number) =>
-			`M${edge + c * size},${edge + r * size}h${size - GAP}v${size - GAP}h${GAP - size}z`
+			`M${edge + c * size},${edge + r * tall}h${size - GAP}v${tall - GAP}h${GAP - size}z`
 	);
 	/** One path for each look: a step of the ramp, no data, and nothing. */
 	const paths = $derived.by(() => {
@@ -99,7 +108,7 @@
 	function move(e: PointerEvent): void {
 		const from = (e.currentTarget as Element).getBoundingClientRect();
 		const c = Math.floor((e.clientX - from.left - edge) / size);
-		const r = Math.floor((e.clientY - from.top - edge) / size);
+		const r = Math.floor((e.clientY - from.top - edge) / tall);
 		at = r >= 0 && c >= 0 && r < rows.length && c < cols.length ? { r, c } : null;
 	}
 	/** What a cut left over is no value to narrow to. */
@@ -124,14 +133,9 @@
 	const font = $derived(Math.min(12, size - 1.5));
 </script>
 
-{#snippet end(k: { id: string; name: string; rest?: boolean })}
-	{const to = $derived(k.rest ? undefined : href?.(k.id))}
-	{#if to}<a href={to}>{k.name}</a>{:else}{k.name}{/if}
-{/snippet}
-
 <p class="read" role="status">
 	{#if read}
-		<b>{@render end(read.from)}</b> to <b>{@render end(read.to)}</b>&ensp;{words(
+		<b><Name of={read.from} {field} /></b> to <b><Name of={read.to} {field} /></b>&ensp;{words(
 			read.value,
 			measure
 		)}
@@ -166,7 +170,7 @@
 			</pattern>
 		</defs>
 		{#if at}
-			<rect class="cross" x="0" y={edge + at.r * size - GAP / 2} {width} height={size} />
+			<rect class="cross" x="0" y={edge + at.r * tall - GAP / 2} {width} height={tall} />
 			<rect class="cross" x={edge + at.c * size - GAP / 2} y="0" width={size} {height} />
 		{/if}
 		{#each paths as p (p.key)}
@@ -182,7 +186,7 @@
 			<text
 				class={{ on: shown('r', r) || near.includes(k.id) || far.includes(k.id) }}
 				x={edge - 6}
-				y={edge + r * size + size / 2}
+				y={edge + (r + 0.5) * tall}
 				dy=".34em"
 				text-anchor="end"
 				font-size={font}
@@ -200,12 +204,10 @@
 				{k.name}
 			</text>
 		{/each}
+		{#if figures}<Figures {value} {measure} {edge} {size} {tall} {off} step={heat.step} />{/if}
 		{#each ranks as { n, r, c } (n)}
-			<g
-				transform="translate({edge + (c + 0.5) * size - GAP / 2},{edge +
-					(r + 0.5) * size -
-					GAP / 2})"
-			>
+			{const x = $derived(figures ? 12 : size / 2)}
+			<g transform="translate({edge + c * size + x - GAP / 2},{edge + (r + 0.5) * tall - GAP / 2})">
 				<circle r={Math.min(8, size / 2 - 0.5)} />
 				<text class="rank" dy=".35em" text-anchor="middle" font-size={Math.min(10.5, size - 3)}>
 					{n}
@@ -216,9 +218,9 @@
 			<rect
 				class="at"
 				x={edge + at.c * size - 1}
-				y={edge + at.r * size - 1}
+				y={edge + at.r * tall - 1}
 				width={size + 1}
-				height={size + 1}
+				height={tall + 1}
 			/>
 		{/if}
 	</svg>
@@ -235,7 +237,7 @@
 	.read span {
 		color: var(--ink-secondary);
 	}
-	.read a {
+	.read :global(a) {
 		color: inherit;
 	}
 	.scroll {

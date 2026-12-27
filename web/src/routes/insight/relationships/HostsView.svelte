@@ -4,10 +4,18 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import HostsPanel from './HostsPanel.svelte';
 
-	const roots = $derived(focus.picked('host').slice(0, 20));
+	const MOST = 20;
+	const chosen = $derived(focus.picked('host'));
+	const roots = $derived(chosen.slice(0, MOST));
 </script>
 
 {#if roots.length > 0}
+	{#if chosen.length > MOST}
+		<p class="t-attention cut" role="status">
+			{chosen.length} hosts are chosen. The graph opens the first {MOST}, and the others only show
+			as neighbors.
+		</p>
+	{/if}
 	{#key roots.join()}<HostsPanel {roots} />{/key}
 {:else}
 	<h1>Choose a host to begin with</h1>
@@ -31,6 +39,9 @@
 {/if}
 
 <style>
+	.cut {
+		margin: 0 0 16px;
+	}
 	.lead {
 		margin-bottom: 20px;
 	}

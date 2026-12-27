@@ -1,13 +1,24 @@
 <script lang="ts">
-	/** The answer of a matrix in one line: which two share the most, and how much of the traffic that is. */
+	/**
+	 * The answer of a matrix in one line: which two share the most, and how much of the traffic that is. Where the limit cut some off
+	 * that could share more, it speaks of those shown.
+	 */
 	import type { Asked } from '#lib/ask/ask.ts';
 	import type { Seen } from '#lib/charts/known.ts';
 	import { figure, isRate, percent } from '#lib/format.ts';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
+	import OneWay from './OneWay.svelte';
 	import { isOwn, shareOf, type Kind, type Pair } from './matrix.ts';
 
-	let { kind, ask, pair }: { kind: Kind; ask: Asked<Seen>; pair: Pair | undefined } = $props();
+	interface Props {
+		kind: Kind;
+		ask: Asked<Seen>;
+		pair: Pair | undefined;
+		/** No other pair can be larger. */
+		sure: boolean;
+	}
+	let { kind, ask, pair, sure }: Props = $props();
 	const answer = $derived(ask.data);
 	const share = $derived(answer && pair ? shareOf(pair, answer) : null);
 	const complete = $derived(answer?.info.coverage.status === 'complete');
@@ -21,7 +32,8 @@
 		{#if ask.error}no answer
 		{:else if !answer}&nbsp;
 		{:else if pair}
-			{pair.near.name} and {pair.far.name} share the most{share === null
+			{sure ? '' : `Of the ${kind.many} shown, `}{pair.near.name} and {pair.far.name} share the most{share ===
+			null
 				? ''
 				: `: ${percent(share)} of ${complete ? 'all traffic' : 'what was seen'}`}
 		{:else}no traffic {complete ? '' : 'seen '}between two {kind.many}
@@ -33,6 +45,7 @@
 			together.
 		{/if}
 		Click a cell to see what the two do with each other.
+		<OneWay what="table" />
 	</p>
 </div>
 

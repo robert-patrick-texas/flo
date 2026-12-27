@@ -2,7 +2,7 @@
 	/** The graph of the opened hosts, and the list of all hosts in it. Everything that the picture can do, the list can do too. */
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
-	import { canOpen, linkWords, SHAPES } from '#lib/charts/graph/draw.ts';
+	import { canOpen, linkWords, nameIn, SHAPES } from '#lib/charts/graph/draw.ts';
 	import HostGraph from '#lib/charts/graph/HostGraph.svelte';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { plural, words } from '#lib/format.ts';
@@ -10,6 +10,7 @@
 	import { linkTo } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
+	import OneWay from './OneWay.svelte';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import type { Numbers } from '#lib/table/numbers.ts';
 
@@ -41,13 +42,20 @@
 	const close = (n: Node): void => {
 		opened = opened.filter((id) => id !== n.id);
 	};
+	function more(): void {
+		const next = STEPS.find((s) => s > limit);
+		if (next) limit = next;
+		else
+			notices.say(
+				`The graph shows ${limit} neighbors of a host at most. Select less to see the others.`
+			);
+	}
 	const isRoot = (n: Node): boolean => roots.includes(n.id);
 	function pick(n: Node): void {
-		if (n.role === 'rest') limit = STEPS.find((s) => s > limit) ?? limit;
+		if (n.role === 'rest') more();
 		else if (canOpen(n)) open(n);
 		else if (!isRoot(n)) close(n);
 	}
-	const nameIn = (g: Graph) => (id: string) => g.nodes.find((n) => n.id === id)?.name ?? id;
 	const started = (l: Schema['GraphLink'], g: Graph): string =>
 		l.initiator === 'unknown' ? 'not known' : nameIn(g)(l.initiator === 'from' ? l.from : l.to);
 	const numbers = (g: Graph): Numbers => ({
@@ -79,7 +87,13 @@
 			href: (n) => n.site && linkTo(n.site),
 			sort: (n) => n.site?.name ?? ''
 		},
-		{ id: 'role', name: 'It', text: (n) => SHAPES[n.role].word, sort: (n) => n.role, minor: true },
+		{
+			id: 'role',
+			name: 'Role',
+			text: (n) => SHAPES[n.role].word,
+			sort: (n) => n.role,
+			minor: true
+		},
 		{
 			id: 'bytes',
 			name: 'Volume',
@@ -97,7 +111,7 @@
 {/snippet}
 {#snippet act(n: Node)}
 	{#if n.role === 'rest'}
-		{#if limit < 50}<button class="control" onclick={() => pick(n)}>Show more</button>{/if}
+		{#if limit < (STEPS.at(-1) ?? 0)}<button class="control" onclick={more}>Show more</button>{/if}
 	{:else if canOpen(n)}
 		<button class="control" onclick={() => open(n)}>
 			Open<span class="sr-only"> {n.name}</span>
@@ -122,6 +136,7 @@
 <p class="lead">
 	{#if first}{words(first.bytes, 'bytes')} in all.{/if} What two neighbors do with each other shows when
 	one of them is open.
+	<OneWay what="graph" />
 </p>
 <div class="grid">
 	<ChartPanel

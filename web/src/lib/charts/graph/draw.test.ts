@@ -37,8 +37,8 @@ const nameOf = (id: string): string => id;
 
 test('the words of a host and of a link say what is known, and what is not', () => {
 	expect(graph.nodes.map(wordsOf)).toEqual([
-		'pc.example.com: 14.0 MB in all, starts it',
-		'files.example.com, DC1: 4.00 MB, answers',
+		'pc.example.com: 14.0 MB in all, client',
+		'files.example.com, DC1: 4.00 MB, server',
 		'7 more share 1.00 MB'
 	]);
 	expect(graph.links.map((l) => linkWords(l, nameOf))).toEqual([

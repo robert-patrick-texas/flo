@@ -81,7 +81,11 @@ for (const [view, title] of [
 			.getByRole('link', { name })
 			.click();
 		const own = panel(page, title);
-		await own.locator('td button').nth(1).click();
+		// Few enough for a figure in each cell.
+		await expect(own.locator('svg tspan').first()).toHaveText(/^[kMGT]$/);
+		await own.getByRole('application').press('ArrowRight');
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(/is=/);
 		expect(selection(page)).toMatch(
 			{
@@ -93,6 +97,51 @@ for (const [view, title] of [
 		await expect(page.getByRole('region', { name: 'The chosen pair' })).toBeVisible();
 		await accessible(page);
 	});
+
+test('Inbound changes no cell, and the page says so', async ({ page }) => {
+	const asked: Schema['Query'][] = [];
+	page.on('request', (r) => {
+		if (r.url().endsWith('/api/v1/query')) asked.push(r.postDataJSON() as Schema['Query']);
+	});
+	await answers(page, sites(12));
+	await open(page, `${HERE}?dir=in`);
+	await expect(page.locator('main')).toContainText('The table shows both ways, and not Inbound');
+	expect(asked.filter((q) => q.kind === 'cross').map((q) => q.direction)).toEqual(['both']);
+	await open(page, HERE);
+	await expect(page.locator('main')).toContainText('share the most');
+	await expect(page.locator('main')).not.toContainText('shows both ways');
+	await graphs(page);
+	await open(page, `${HERE}?view=hosts&dir=out`);
+	await panel(page, 'Busiest hosts').locator('li button').first().click();
+	await expect(page.locator('main')).toContainText('The graph shows both ways, and not Outbound');
+	await accessible(page);
+});
+
+test('a chosen pair has the end near that the selection makes near, and says when the charts have less', async ({
+	page
+}) => {
+	const all = sites(12);
+	await answers(page, (a, q) => {
+		all(a, q);
+		// The second one is near in every cell of the first pair, as after a choice of its site by another term.
+		for (const r of a.rows)
+			if (q.kind === 'cross' && r.key[0]?.id === '101') [r.in, r.out] = [r.out ?? null, 0];
+		if (q.kind === 'total') a.total = { key: [], in: 1e6, out: 0 };
+	});
+	await open(page, `${HERE}?is=region:101`);
+	const matrix = panel(page, 'From site to site').getByRole('application');
+	await matrix.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/far\.site/);
+	expect(selection(page)).toContain('is=site:102');
+	expect(selection(page)).toContain('is=far.site:101');
+	const pair = page.getByRole('region', { name: 'The chosen pair' });
+	await expect(pair).toContainText('The charts below have 1.00 Mbps. The rest of the selection');
+	await accessible(page);
+	await matrix.press('Enter');
+	await expect(pair).toHaveCount(0);
+});
 
 const PAGE = `${HERE}?view=hosts`;
 test('the graph begins with one host and opens one at a time', async ({ page }) => {
@@ -116,6 +165,9 @@ test('the graph begins with one host and opens one at a time', async ({ page }) 
 	await expect(list.getByRole('row')).toHaveCount(15);
 	await list.getByRole('button', { name: 'Show more' }).click();
 	await expect.poll(() => asked.at(-1)?.limit).toBe(25);
+	await list.getByRole('button', { name: 'Show more' }).click();
+	await expect.poll(() => asked.at(-1)?.limit).toBe(50);
+	await expect(list.getByRole('button', { name: 'Show more' })).toHaveCount(0);
 });
 
 test('a click in the picture opens a host', async ({ page }) => {

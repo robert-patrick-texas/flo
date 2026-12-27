@@ -23,10 +23,18 @@ interface Case {
 	view?: Schema['Query']['view'];
 	only?: 'in' | 'out';
 	seconds?: number;
+	notes?: string[];
+	selection?: Schema['Term'][];
 }
 function seen({ columns, silent = [silence('301', '101')], ...more }: Case): Seen {
 	const seconds = more.seconds ?? 3600;
-	const coverage = { status: more.status ?? 'incomplete', share: 0.9, lost: 0, silent, notes: [] };
+	const coverage = {
+		status: more.status ?? 'incomplete',
+		share: 0.9,
+		lost: 0,
+		silent,
+		notes: more.notes ?? []
+	};
 	const total = {
 		key: [],
 		in: 10,
@@ -46,7 +54,7 @@ function seen({ columns, silent = [silence('301', '101')], ...more }: Case): See
 			seconds_out: seconds,
 			coverage
 		},
-		asked: { view: more.view ?? 'counted' }
+		asked: { view: more.view ?? 'counted', selection: more.selection ?? [] }
 	} as unknown as Seen;
 }
 /** Whether a cell without a row is 0. */
@@ -107,6 +115,48 @@ test('where nothing was measured for a time, no cell is 0', () => {
 	expect(zero({ columns, silent: [], status: 'none' }, '102', '103')).toBe(false);
 	const many = Array.from({ length: 200 }, (_, i) => silence(String(i), '101'));
 	expect(zero({ columns, silent: many }, '102', '103')).toBe(false);
+});
+
+test('a site that the selection makes the far one was silent, and only a note says so', () => {
+	const columns = ['src.site', 'dst.site'];
+	const notes = ['What S105 sent from December 26, 12:00 to 13:00 is missing.'];
+	const is = (field: string, ...values: string[]) => ({ field, op: 'is' as const, values });
+	const far = (...selection: Schema['Term'][]): Case => ({
+		columns,
+		silent: [],
+		notes,
+		selection
+	});
+	for (const term of [
+		is('region', '101'),
+		is('organization', '102'),
+		is('host', '198.18.1.10'),
+		is('near.label', '101'),
+		is('src.site', '101')
+	])
+		expect(zero(far(term), '105', '102'), term.field).toBe(false);
+	// The routers of a chosen site itself are all in the list.
+	expect(zero(far(is('site', '101', '102')), '105', '102')).toBe(false);
+	expect(zero(far(is('site', '101', '102')), '102', '101')).toBe(true);
+	expect(zero(far(is('site', '101', '102'), is('region', '101')), '102', '101')).toBe(false);
+	expect(zero({ ...far(is('site', '102')), silent: [silence('302', '102')] }, '102', '9')).toBe(
+		false
+	);
+	expect(zero({ ...far(is('region', '1')), silent: [silence('302', '102')] }, '105', '102')).toBe(
+		false
+	);
+	expect(zero({ ...far(is('region', '1')), columns: ['router', 'app'] }, '305', '106')).toBe(false);
+	// Without a place the list has every site. Without a note nothing but lost records is missing.
+	for (const term of [
+		is('app', '106'),
+		is('far.site', '201'),
+		{ ...is('site', '9'), op: 'not' as const }
+	])
+		expect(zero(far(term), '102', '101'), term.field).toBe(true);
+	expect(zero({ ...far(is('region', '101')), notes: [] }, '105', '102')).toBe(true);
+	expect(
+		zero({ ...far(is('region', '101'), is('router', '301')), view: 'interface' }, '105', '102')
+	).toBe(true);
 });
 
 test('a table has null in the row of the silent site, and 0 in the others', () => {

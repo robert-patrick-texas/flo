@@ -236,3 +236,54 @@ func TestWhatANeighborIs(t *testing.T) {
 		t.Error("a size belongs to one conversation")
 	}
 }
+
+// TestThePanelsOfAPair: a click on a cell chooses one of the two at each end, and the charts below the matrix then have all that the
+// two share. Which one is near can depend on the rest of the selection, and the amounts in and out of the cells say it
+// (inOrder in web/src/routes/insight/relationships/matrix.ts).
+func TestThePanelsOfAPair(t *testing.T) {
+	p, s := database(t), settings()
+	store(t, p, counted(talks(s, 900, 7*time.Hour, 14)))
+	healthy(t, p, now.Add(-7*time.Hour).Truncate(time.Hour), now, nil)
+	q, when := querier(p, s), model.TimeRange{From: stretches[0].from, To: stretches[0].to}
+	one, turned := 0, 0
+	for _, k := range [][3]string{{"site", "site", "far.site"}, {"region", "region", "far.region"}, {"group", "near.group", "group"}} {
+		for _, rest := range [][]model.Term{nil, {is("site", "101")}, {is("region", "101")}, {is("host", "198.18.1.10")}, {is("label", "101")}, {is("organization", "102")}, {is("far.site", "201")}, {is("group", "101")}, {is("app", "101")}} {
+			if slices.ContainsFunc(rest, func(x model.Term) bool { return x.Field == k[1] || x.Field == k[2] }) {
+				continue // the page takes it out
+			}
+			in := matrix(k[0], 100, when)
+			in.Selection = rest
+			ends := map[[2]string][2]uint64{} // what a pair shares, by which of the two is near
+			for _, r := range ask(t, q, in).Rows {
+				a, b, first, second := r.Key[0].Id, r.Key[1].Id, number(r.Out), number(r.In)
+				if a > b {
+					a, b, first, second = b, a, second, first
+				}
+				sum := ends[[2]string{a, b}]
+				ends[[2]string{a, b}] = [2]uint64{sum[0] + first, sum[1] + second}
+			}
+			for pair, n := range ends {
+				near, far := pair[0], pair[1]
+				if rest != nil && n[1] > n[0] {
+					near, far = far, near
+					turned++
+				}
+				if rest != nil && near != far && min(n[0], n[1]) > 0 {
+					continue // each order has a part, and the page says so
+				}
+				one++
+				nearField := k[1]
+				if near == far {
+					nearField = "near." + k[0] // without an end, the other sites of a chosen region could be the near one
+				}
+				got := both(ask(t, q, model.Query{View: "counted", Kind: "total", Time: when, Selection: append(slices.Clone(rest), is(nearField, near), is(k[2], far))}).Total)
+				if got[0]+got[1] != n[0]+n[1] {
+					t.Errorf("%s %s and %s with %v: the charts have %d, and the cells %d", k[0], near, far, rest, got[0]+got[1], n[0]+n[1])
+				}
+			}
+		}
+	}
+	if one < 50 || turned < 5 {
+		t.Errorf("only %d pairs, %d of them turned", one, turned)
+	}
+}

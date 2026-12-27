@@ -13,13 +13,18 @@ export type Color = (name: string) => string;
 
 /** A shape for each role, because color never stands alone. */
 export const SHAPES: Record<Node['role'], { symbol: string; sign: string; word: string }> = {
-	client: { symbol: 'circle', sign: '●', word: 'starts it' },
-	server: { symbol: 'rect', sign: '■', word: 'answers' },
-	both: { symbol: 'diamond', sign: '◆', word: 'does both' },
+	client: { symbol: 'circle', sign: '●', word: 'client' },
+	server: { symbol: 'rect', sign: '■', word: 'server' },
+	both: { symbol: 'diamond', sign: '◆', word: 'both' },
 	unknown: { symbol: 'emptyCircle', sign: '○', word: 'not known' },
 	rest: { symbol: 'roundRect', sign: '…', word: 'more of them' }
 };
-const STARTED = { from: '', to: '', unknown: 'who started it is not known' };
+
+/** The name of a host by its ID. */
+export const nameIn =
+	(g: Graph) =>
+	(id: string): string =>
+		g.nodes.find((n) => n.id === id)?.name ?? id;
 
 /** The first word of a host name says the machine. */
 export const shorter = (name: string): string =>
@@ -37,12 +42,11 @@ export function wordsOf(n: Node): string {
 export function linkWords(l: Link, nameOf: (id: string) => string): string {
 	const started =
 		l.initiator === 'unknown'
-			? STARTED.unknown
+			? 'who started it is not known'
 			: `${nameOf(l.initiator === 'from' ? l.from : l.to)} started it`;
 	return [
 		`${nameOf(l.from)} and ${nameOf(l.to)}: ${words(l.sent, 'bytes')} sent, ${words(l.received, 'bytes')} received`,
-		...(l.category ? [`mostly ${l.category.name}`] : []),
-		...(l.category ? [started] : [])
+		...(l.category ? [`mostly ${l.category.name}`, started] : [])
 	].join(', ');
 }
 

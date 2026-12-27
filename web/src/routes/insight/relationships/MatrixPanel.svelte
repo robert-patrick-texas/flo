@@ -1,10 +1,8 @@
 <script lang="ts">
 	/** Who sends how much to whom, and the pairs that share the most. A click on either chooses both ends. */
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
-	import HeatTable from '#lib/charts/HeatTable.svelte';
 	import type { Seen } from '#lib/charts/known.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
-	import { idOf } from '#lib/charts/series.ts';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import Choice from '#lib/explore/Choice.svelte';
 	import Choices from '#lib/explore/Choices.svelte';
@@ -13,18 +11,28 @@
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
 	import { plural } from '#lib/format.ts';
-	import { linkOf } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { learn } from '#lib/state/names.svelte.ts';
 	import { ofGrid } from '#lib/table/numbers.ts';
 	import Headline from './Headline.svelte';
-	import { isLit, isOwn, ofPairs, ORDERS, pairsOf, square, withPair, type Kind } from './matrix.ts';
+	import {
+		inOrder,
+		isCut,
+		isLargest,
+		isLit,
+		isOwn,
+		keyIn,
+		ofPairs,
+		ORDERS,
+		pairsOf,
+		square,
+		withPair,
+		type Kind
+	} from './matrix.ts';
 	import Matrix from './Matrix.svelte';
 	import PairCard from './PairCard.svelte';
 
 	let { kind }: { kind: Kind } = $props();
-	/** A cell has room for its figure up to here. */
-	const FIGURES = 13;
 	/** Beside a larger matrix there is no room for the pairs. */
 	const HALF = 60;
 	/** `start` is only the number of rows to begin with: another kind makes another panel. */
@@ -37,36 +45,45 @@
 	] as const;
 	const order = $derived(oneOf(ORDERS, focus.option('order'), 'volume').id);
 	const color = $derived(oneOf(COLORS, focus.option('color'), 'all').id);
+	/** From one to another: that has no in and out, so it is always asked for both. */
 	const question = $derived.by(() => {
 		const q = chart({
 			kind: 'cross',
 			group_by: [`src.${kind.field}`, `dst.${kind.field}`],
 			limit: most,
-			measure: measure()
+			measure: measure(),
+			direction: 'both'
 		});
 		return { ...q, selection: (q.selection ?? []).filter((t) => !isOwn(kind, t)) };
 	});
 	const cross = useAnswer(() => question);
-	const page = (id: string): string | undefined => linkOf(kind.field, id);
 	const gridOf = $derived((a: Seen) => square(a, order));
 	const near = $derived(focus.picked(kind.near));
 	const far = $derived(focus.picked(kind.far));
 	/** Both ends are chosen, and the pair counts both ways. Only one: the rows and the columns of it. */
 	const chosen = $derived(near.length > 0 && far.length > 0);
-	const pick = (g: ReturnType<typeof gridOf>) => (from: string, to: string) => {
+	const pick = (a: Seen) => (one: string, other: string) => {
+		const { choices } = focus.view;
+		const [from, to] = inOrder(
+			a,
+			choices.some((c) => !isOwn(kind, c.term)),
+			one,
+			other
+		);
+		const g = gridOf(a);
 		for (const [field, id] of [
 			[kind.near, from],
 			[kind.far, to]
 		] as const) {
-			const name = [...g.rows, ...g.cols].find((k) => k.id === id && !k.rest)?.name;
+			const name = keyIn(g, id)?.name;
 			if (name) learn(field, id, name);
 		}
-		focus.set({ choices: withPair(focus.view.choices, kind, from, to) });
+		focus.set({ choices: withPair(choices, kind, from, to) });
 	};
 	/** Both ends can be the same one. */
 	const hostsOf = $derived((ids: readonly string[], more = '') => {
 		const g = answer && gridOf(answer);
-		const name = g && [...g.rows, ...g.cols].find((k) => k.id === ids[0] && !k.rest)?.name;
+		const name = g && keyIn(g, ids[0])?.name;
 		return ids.length === 1 && name && near[0] !== far[0]
 			? `Hosts: ${name}`
 			: more
@@ -77,9 +94,11 @@
 	const wide = $derived(most > HALF);
 	const answer = $derived(cross.data);
 	const top = $derived(answer ? pairsOf(kind, gridOf(answer)) : []);
+	const cut = $derived(answer !== undefined && isCut(gridOf(answer)));
+	const sure = $derived(answer === undefined || isLargest(gridOf(answer), top));
 </script>
 
-<Headline {kind} ask={cross} pair={top[0]} />
+<Headline {kind} ask={cross} pair={top[0]} {sure} />
 <Choices>
 	<Choice
 		label="Show"
@@ -94,7 +113,7 @@
 		onchoose={(o) => focus.setOption('order', o === 'volume' ? null : o)}
 	/>
 	<Choice
-		label="Compare colors in"
+		label="Color scale"
 		options={COLORS}
 		value={color}
 		onchoose={(c) => focus.setOption('color', c === 'all' ? null : c)}
@@ -114,30 +133,16 @@
 		table={(a) => ofGrid(gridOf(a), 'From', a.measure)}
 	>
 		{#snippet children(a)}
-			{const g = $derived(gridOf(a))}
-			{#if g.cols.length <= FIGURES && color === 'all'}
-				<HeatTable
-					caption={title}
-					rowHead="From"
-					rows={g.rows.map((k) => ({ id: idOf(k), name: k.name, href: page(k.id) }))}
-					cols={g.cols.map((k) => ({ id: idOf(k), name: k.name }))}
-					value={g.value}
-					measure={a.measure}
-					picked={[...near, ...far]}
-					onpick={pick(g)}
-				/>
-			{:else}
-				<Matrix
-					caption={title}
-					grid={g}
-					measure={a.measure}
-					byRow={color === 'row'}
-					{near}
-					{far}
-					href={page}
-					onpick={pick(g)}
-				/>
-			{/if}
+			<Matrix
+				caption={title}
+				grid={gridOf(a)}
+				measure={a.measure}
+				byRow={color === 'row'}
+				{near}
+				{far}
+				field={kind.field}
+				onpick={pick(a)}
+			/>
 		{/snippet}
 	</ChartPanel>
 	<div class="stack" style:--span={wide ? 12 : 4}>
@@ -150,7 +155,7 @@
 			/>{/if}
 		<ChartPanel
 			title="Busiest pairs"
-			note="In is to the first"
+			note={`${cut ? `Of the ${kind.many} shown. ` : ''}In: what the first name receives`}
 			height={420}
 			ask={cross}
 			{question}
@@ -170,7 +175,7 @@
 						.map((p) => p.id)}
 					onpick={(id) => {
 						const [from = '', to = ''] = id.split(' ');
-						pick(gridOf(a))(from, to);
+						pick(a)(from, to);
 					}}
 				/>
 			{/snippet}

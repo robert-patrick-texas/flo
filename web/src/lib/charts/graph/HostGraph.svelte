@@ -9,7 +9,7 @@
 	import type { Schema } from '../../api/client.ts';
 	import type { ECharts } from './echarts.ts';
 	import { fill } from '../series.ts';
-	import { appsOf, linkWords, optionOf, SHAPES, wordsOf } from './draw.ts';
+	import { appsOf, linkWords, nameIn, optionOf, SHAPES, wordsOf } from './draw.ts';
 	import { place, type Spot } from './place.ts';
 
 	interface Props {
@@ -45,7 +45,7 @@
 				made.on('mouseover', (e) => {
 					const link = e.dataType === 'edge' ? graph.links[e.dataIndex] : undefined;
 					const node = e.dataType === 'node' ? graph.nodes[e.dataIndex] : undefined;
-					said = link ? linkWords(link, nameOf) : node ? wordsOf(node) : '';
+					said = link ? linkWords(link, nameIn(graph)) : node ? wordsOf(node) : '';
 				});
 				made.on('mouseout', () => {
 					said = '';
@@ -62,7 +62,6 @@
 			chart?.dispose();
 		};
 	});
-	const nameOf = (id: string): string => graph.nodes.find((n) => n.id === id)?.name ?? id;
 	$effect(() => {
 		void [painted, dark.current];
 		if (!chart || !el) return;

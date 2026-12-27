@@ -6,8 +6,11 @@ import type { Schema } from '../api/client.ts';
 import { hoursOfWeek } from '../time.ts';
 
 type Key = Schema['Key'];
-/** An answer of `useAnswer` has its question, and with it the view. */
-export type Seen = Schema['Answer'] & { asked?: Pick<Schema['Query'], 'view'> };
+type Query = Schema['Query'];
+/** An answer of `useAnswer` has its question, and with it the view and the selection. */
+export type Seen = Schema['Answer'] & {
+	asked?: Pick<Query, 'view'> & Partial<Pick<Query, 'selection'>>;
+};
 type InWeek = ReturnType<typeof hoursOfWeek>[number];
 
 /** Fields whose values have an order of their own. */
@@ -16,6 +19,9 @@ export const BY_NUMBER: ReadonlySet<string> = new Set(['hour', 'weekday']);
 const MOST_SILENT = 200;
 /** Outside, not known and none are no places with a router. */
 const LAST_NO_PLACE = 3;
+export const isPlace = (site: string): boolean => Number(site) > LAST_NO_PLACE;
+/** Terms that say which sites the traffic is about, but for those with the word "far". */
+const PLACES = /^((near|src|dst)\.)?(site|region|site_kind|host|address|label|organization|range)$/;
 
 /** An hour can be outside the period, or have no data. So it is 0 only when the period has it and is complete. */
 function clock(answer: Seen, fields: readonly string[]): (keys: readonly Key[]) => boolean {
@@ -45,7 +51,7 @@ function sources(answer: Seen, fields: readonly string[], keys: readonly Key[]) 
 		const key = keys[fields.indexOf(field)];
 		// The table of networks writes the field before the ID.
 		const id = key?.id.replace(field + ':', '');
-		return key && !key.rest && Number(id) > LAST_NO_PLACE ? id : undefined;
+		return key && !key.rest && id !== undefined && isPlace(id) ? id : undefined;
 	};
 	if (fields.includes('data_center')) return [at('data_center')];
 	if ((answer.asked?.view ?? 'counted') !== 'counted') return [undefined];
@@ -54,6 +60,22 @@ function sources(answer: Seen, fields: readonly string[], keys: readonly Key[]) 
 		...(answer.total.out === undefined ? [] : [at('near.site')]),
 		...(answer.total.in === undefined ? [] : [at('far.site')])
 	];
+}
+
+/**
+ * The sites of which `silent` has every router. undefined: it has those of all sites. Once the selection names a place, it has
+ * only those of that place and of the data centers. That another site did not send there for a time then stands in a note alone.
+ */
+function named({ asked, info }: Seen): ReadonlySet<string> | undefined {
+	if ((asked?.view ?? 'counted') !== 'counted' || info.coverage.notes.length === 0)
+		return undefined;
+	const places = (asked?.selection ?? []).filter(
+		(t) => (t.op ?? 'is') === 'is' && PLACES.test(t.field)
+	);
+	const [one] = places;
+	if (!one) return undefined;
+	// Two terms together can name fewer sites than each of them, and only the API knows the sites of a region.
+	return new Set(places.length === 1 && /^(near\.)?site$/.test(one.field) ? one.values : []);
 }
 
 /** For a cell without a row: whether that means 0. */
@@ -68,13 +90,16 @@ export function isNothing(
 	}
 	if (status === 'complete') return () => true;
 	if (status === 'none' || hole(answer) || silent.length >= MOST_SILENT) return () => false;
-	if (silent.length === 0) return () => true;
+	const own = named(answer);
+	if (silent.length === 0 && !own) return () => true;
 	const routers = new Set(silent.map((s) => s.router.id));
 	const sites = new Set(silent.map((s) => s.site.id));
 	const router = fields.indexOf('router');
 	return (...keys) => {
-		const own = keys[router];
-		if (own) return !own.rest && !routers.has(own.id);
-		return sources(answer, fields, keys).every((s) => s !== undefined && !sites.has(s));
+		const by = keys[router];
+		if (by) return !own && !by.rest && !routers.has(by.id);
+		return sources(answer, fields, keys).every(
+			(s) => s !== undefined && !sites.has(s) && (!own || own.has(s))
+		);
 	};
 }
