@@ -148,13 +148,17 @@ func TestAFileThatIsNoBackup(t *testing.T) {
 		change func(*Manifest, []entry) []entry
 		says   string
 	}{
-		"changed":       {func(_ *Manifest, e []entry) []entry { e[0].text += "x"; return e }, "checksum"},
-		"one missing":   {func(_ *Manifest, e []entry) []entry { return e[1:] }, "cut short"},
-		"one too many":  {func(_ *Manifest, e []entry) []entry { return append(e, entry{"config/more.toml", ""}) }, "does not name"},
-		"twice":         {func(_ *Manifest, e []entry) []entry { return append(e, e[0]) }, "does not name"},
-		"another flo":   {func(m *Manifest, e []entry) []entry { m.Version = "98.0.0"; return e }, "Update first"},
-		"another form":  {func(m *Manifest, e []entry) []entry { m.Format = 2; return e }, "format 2"},
-		"out of folder": {func(m *Manifest, e []entry) []entry { m.Files["../x"] = m.Files[e[0].name]; e[0].name = "../x"; return e }, "../x"},
+		"changed":      {func(_ *Manifest, e []entry) []entry { e[0].text += "x"; return e }, "checksum"},
+		"one missing":  {func(_ *Manifest, e []entry) []entry { return e[1:] }, "cut short"},
+		"one too many": {func(_ *Manifest, e []entry) []entry { return append(e, entry{"config/more.toml", ""}) }, "does not name"},
+		"twice":        {func(_ *Manifest, e []entry) []entry { return append(e, e[0]) }, "does not name"},
+		"another flo":  {func(m *Manifest, e []entry) []entry { m.Version = "98.0.0"; return e }, "Update first"},
+		"another form": {func(m *Manifest, e []entry) []entry { m.Format = 2; return e }, "format 2"},
+		"out of folder": {func(m *Manifest, e []entry) []entry {
+			m.Files["../x"] = m.Files[e[0].name]
+			e[0].name = "../x"
+			return e
+		}, "../x"},
 	} {
 		into := t.TempDir()
 		_, err := Open(rewrite(t, good, c.change), into)
