@@ -34,7 +34,21 @@
 	let busy = $state<string | number | null>(null);
 
 	/** Another page can send people here with a selection: "tell me when this traffic changes". */
-	const begin = (): Form => fresh(focus.empty ? 'router' : 'traffic', focus.terms);
+	const begin = (): Form => ({
+		...fresh(focus.empty ? 'router' : 'traffic', focus.terms),
+		direction: focus.view.direction === 'total' ? 'both' : focus.view.direction
+	});
+	/** "Make an alert" of a chart opens the form at once, and only once: add.ts. */
+	let opened = false;
+	$effect(() => {
+		const asked = may && focus.option('new') !== null;
+		if (asked && !opened) form = { start: begin() };
+		opened = asked;
+	});
+	function close(): void {
+		form = null;
+		focus.setOption('new', null);
+	}
 	const again = (): void => void client.invalidateQueries({ queryKey: ['alerts'] });
 
 	async function during(
@@ -156,7 +170,7 @@
 	{/snippet}
 </Panel>
 {#if form}
-	<RuleForm start={form.start} rule={form.rule} onclose={() => (form = null)} onsaved={again} />
+	<RuleForm start={form.start} rule={form.rule} onclose={close} onsaved={again} />
 {/if}
 
 <style>

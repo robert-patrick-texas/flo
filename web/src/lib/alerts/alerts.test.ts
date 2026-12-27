@@ -1,7 +1,9 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import type { Alert } from './alerts.ts';
 
-vi.mock('$app/state', () => ({ page: { url: new URL('http://127.0.0.1/alerts'), state: {} } }));
+vi.mock('$app/state', () => ({
+	page: { url: new URL('http://127.0.0.1/explore?is=app:104'), state: {} }
+}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 let alerts: typeof import('./alerts.ts');
 beforeAll(async () => {
@@ -47,4 +49,24 @@ test('the headline is an answer', () => {
 	expect(alerts.headline([bad], 1)).toBe('One thing is wrong now, and it is critical');
 	expect(alerts.headline([bad, some({})], 2)).toBe('2 things are wrong now, 1 critical');
 	expect(alerts.headline([bad, bad], 2)).toBe('2 things are wrong now, all critical');
+});
+
+test('an alert from a chart has its traffic, and what was chosen in it', async () => {
+	const { formFor } = await import('./add.ts');
+	const { ACTIONS } = await import('../frame/actions.ts');
+	expect(ACTIONS.map((a) => [a.name, a.role])).toEqual([['Make an alert', 'operator']]);
+	const question = {
+		view: 'counted',
+		kind: 'series',
+		selection: [{ field: 'site', op: 'is', values: ['114'] }],
+		direction: 'in',
+		time: { last: '1h' }
+	} as const;
+	const to = new URL(
+		formFor({ title: 'x', question: structuredClone(question) as never }),
+		'http://x'
+	);
+	expect(to.pathname).toBe('/alerts');
+	expect(to.searchParams.getAll('is')).toEqual(['site:114', 'app:104']);
+	expect([to.searchParams.get('dir'), to.searchParams.get('new')]).toEqual(['in', 'traffic']);
 });
