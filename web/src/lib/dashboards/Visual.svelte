@@ -24,6 +24,7 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import NumbersTable from '../table/NumbersTable.svelte';
 	import AreaView from './AreaView.svelte';
+	import { brief, hostOnly } from './brief.ts';
 	import { fieldName, type Look, type Panel } from './looks.ts';
 	import MapView from './MapView.svelte';
 	import NumberView from './NumberView.svelte';
@@ -42,9 +43,11 @@
 		panel: Panel;
 		look: Look;
 		answer: Answer;
+		/** Its data is not as complete as that of the page. */
+		gap?: boolean;
 		zoom?: number;
 	}
-	let { panel, look, answer: a, zoom = $bindable(1) }: Props = $props();
+	let { panel, look, answer: a, gap = false, zoom = $bindable(1) }: Props = $props();
 	/** More columns than this have no room for figures. */
 	const DENSE = 12;
 	let width = $state(900);
@@ -83,23 +86,21 @@
 	/** A small screen has room for two columns: the last ones. */
 	const from = $derived(small && fields.length > 2 ? 1 : 0);
 	/** The names at both ends have a fixed room, the left one less. The table has them whole. */
-	const NAMES = [9, 14] as const;
-	function brief(i: Item, at: 0 | 1): Item {
-		const isHost = fields.at(at === 0 ? 0 : -1)?.endsWith('host');
-		const name = isHost ? i.name.replace(/^([a-z][\w-]*)\..*$/i, '$1') : i.name;
-		if (small || fields.length < 3) return i;
-		const most = NAMES[at];
-		return { ...i, name: name.length > most ? `${name.slice(0, most).trimEnd()}…` : name };
+	const ROOM = [8, 12] as const;
+	function shorten(column: Item[], end: 0 | 1): Item[] {
+		if (small || fields.length < 3) return column;
+		const isHost = fields.at(end === 0 ? 0 : -1)?.endsWith('host');
+		const names = column.map((i) => (isHost ? hostOnly(i.name) : i.name));
+		const cut = brief(names, ROOM[end]);
+		return column.map((i, n) => ({ ...i, name: cut[n] ?? i.name }));
 	}
 	const flows = $derived.by(() => {
 		if (look.id !== 'sankey') return null;
 		const tables = fields.slice(from + 1).map((_, i) => grid(a, from + i, from + i + 1));
 		const app = fields.slice(from).indexOf('app');
 		const f = flowsOf(tables, app);
-		f.cols = f.cols.map((c, i) => {
-			if (i > 0 && i < f.cols.length - 1) return c;
-			return c.map((x) => brief(x, i === 0 ? 0 : 1));
-		});
+		const last = f.cols.length - 1;
+		f.cols = f.cols.map((c, i) => (i > 0 && i < last ? c : shorten(c, i === 0 ? 0 : 1)));
 		// Without an application nothing has a color of its own.
 		return app < 0 ? { ...f, links: f.links.map((l) => ({ ...l, slot: PLAIN })) } : f;
 	});
@@ -117,7 +118,7 @@
 	}
 </script>
 
-{#if a.info.coverage.status !== 'complete'}
+{#if gap}
 	<!-- A small screen has no room for it beside the title. -->
 	<p class="covered">{covered(a.info.coverage)}</p>
 {/if}

@@ -153,6 +153,19 @@ test('partial is said on the page and beside each number that it touches', async
 	await accessible(page);
 });
 
+test('a panel that misses more than the page says so itself', async ({ page }) => {
+	await page.route('**/api/v1/query', async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as { info: { coverage: object } };
+		if ((route.request().postData() ?? '').includes('far.scope'))
+			Object.assign(json.info.coverage, { status: 'incomplete', share: 0.8 });
+		await route.fulfill({ response, json });
+	});
+	await open(page, '/dashboards/100');
+	await expect(panel(page, 'Internet now')).toContainText('internet, 80.0% covered');
+	await expect(panel(page, 'Busiest sites')).not.toContainText('covered');
+});
+
 test('the list says when it fails, and a dashboard that is not there leads back', async ({
 	page
 }) => {

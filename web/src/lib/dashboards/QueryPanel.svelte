@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** A panel that asks about flows. */
 	import { api } from '../api/client.ts';
-	import { useAnswer, useGet } from '../ask/ask.ts';
+	import { chart, useAnswer, useGet } from '../ask/ask.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { need } from '../state/names.svelte.ts';
@@ -32,7 +32,15 @@
 			: questionOf(panel, focus.ask(), { height, finger, typed: parsed.data?.terms ?? [] })
 	);
 	const answer = useAnswer(() => question);
-	const note = $derived(noteOf(panel, answer.data?.info));
+	/** The question behind the note of the page, so it is asked once for all. */
+	const page = useAnswer(() => chart({ kind: 'series', direction: 'both' }));
+	/** The page already says what it misses itself. */
+	const gap = $derived.by(() => {
+		const [own, all] = [answer.data?.info.coverage, page.data?.info.coverage];
+		if (!own || own.status === 'complete') return false;
+		return own.status !== all?.status || own.share !== all.share;
+	});
+	const note = $derived(noteOf(panel, gap ? answer.data?.info : undefined));
 	$effect(() => need(panel.query?.selection ?? []));
 	const map = $derived(look.id === 'map' ? [1, 1.5, 2.25, 3.4, 5] : undefined);
 	const lists = $derived(look.kind === 'ranking' || look.kind === 'cross');
@@ -51,5 +59,5 @@
 	{...question ? { question } : {}}
 	{...full ? { full } : {}}
 >
-	{#snippet children(a)}<Visual {panel} {look} answer={a} bind:zoom />{/snippet}
+	{#snippet children(a)}<Visual {panel} {look} answer={a} {gap} bind:zoom />{/snippet}
 </Panel>
