@@ -73,7 +73,7 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 	if err != nil {
 		return err
 	}
-	changed := map[int64][]model.ImportedInterface{}
+	changed, late := map[int64][]model.ImportedInterface{}, map[int64]time.Time{}
 	var order []*router
 	for _, i := range list {
 		r := routers[strings.ToLower(i.Router)]
@@ -99,6 +99,9 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 		if old != nil && len(after) == 0 {
 			continue
 		}
+		if after["index"] != "" && old != nil && old.Role != model.RoleNotSet.String() && !i.Since.IsZero() && (late[r.ID].IsZero() || i.Since.Before(late[r.ID])) {
+			late[r.ID] = i.Since // until now nobody knew the new index, so its flows since the restart have no role
+		}
 		if changed[r.ID] == nil {
 			order = append(order, r)
 		}
@@ -108,20 +111,23 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 		if c.from.file && r.InterfacesFrom != "csv" {
 			c.note("These routers name their interfaces themselves or by another source, so an index, a description and a speed from the file last until the next look: %s.", r.Name)
 		}
-		if err := c.observe(ctx, r, changed[r.ID]); err != nil {
+		if err := c.observe(ctx, r, changed[r.ID], late[r.ID]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c *change) observe(ctx context.Context, r *router, list []model.ImportedInterface) error {
+func (c *change) observe(ctx context.Context, r *router, list []model.ImportedInterface, late time.Time) error {
 	return c.try(ctx, list[0].Line, r.Name, func() error {
 		seen, err := c.tx.Observe(ctx, r.ID, c.from.kind, list)
 		if err != nil {
 			return err
 		}
-		return Late(ctx, c.tx, r.ID, seen.RebuildFrom)
+		if from := seen.RebuildFrom; late.IsZero() || !from.IsZero() && from.Before(late) {
+			late = from
+		}
+		return Late(ctx, c.tx, r.ID, late)
 	})
 }
 

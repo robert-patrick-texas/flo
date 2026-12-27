@@ -155,7 +155,9 @@ func TestRangesOfAFile(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	i := b.planOf(b.admin, "ranges", "prefix,organization\n198.51.100.0/24,ops\n", false)
-	if i.Plan.Same != 1 || !slices.ContainsFunc(i.Plan.Effect.Warnings, func(w string) bool { return strings.Contains(w, "outside the enterprise") && strings.Contains(w, "198.51.100.0/24") }) {
+	if i.Plan.Same != 1 || !slices.ContainsFunc(i.Plan.Effect.Warnings, func(w string) bool {
+		return strings.Contains(w, "outside the enterprise") && strings.Contains(w, "198.51.100.0/24")
+	}) {
 		t.Errorf("no warning about a public range of nobody: %+v", i.Plan.Effect)
 	}
 	i = b.planOf(b.admin, "ranges", "prefix,organization\n198.51.100.0/24,ops\n", true)

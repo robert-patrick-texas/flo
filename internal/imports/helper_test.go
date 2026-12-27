@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -135,4 +136,9 @@ func (b *bench) rangeOf(prefix string) *model.Range {
 		}
 	}
 	return nil
+}
+
+// v4 gives a /24 of the networks for tests.
+func v4(n int) netip.Prefix {
+	return netip.PrefixFrom(netip.AddrFrom4([4]byte{198, 18, byte(n), 0}), 24)
 }

@@ -1,0 +1,218 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
+)
+
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func text(t testing.TB, db *pgxpool.Pool, sql string, args ...any) (s string) {
+	t.Helper()
+	must(t, db.QueryRow(t.Context(), "SELECT coalesce(("+sql+")::text, '')", args...).Scan(&s))
+	return s
+}
+
+// wants waits until a query gives a text.
+func wants(t testing.TB, db *pgxpool.Pool, want, sql string, args ...any) {
+	t.Helper()
+	got := ""
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if got = text(t, db, sql, args...); got == want {
+			return
+		}
+	}
+	t.Fatalf("%s: got %q, want %q", sql, got, want)
+}
+
+func add(t testing.TB, db *pgxpool.Pool, kind string) (id int64) {
+	t.Helper()
+	must(t, db.QueryRow(t.Context(), "INSERT INTO job (kind, input) VALUES ($1, '{\"a\": 1}') RETURNING id", kind).Scan(&id))
+	return id
+}
+
+// start runs a runner, and gives the function that stops it and waits.
+func start(t testing.TB, o Options) (stop func()) {
+	t.Helper()
+	o.Log, o.Poll, o.Beat = slog.New(slog.DiscardHandler), 10*time.Millisecond, 10*time.Millisecond
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	done := make(chan struct{})
+	go func() { _ = New(o).Run(ctx); close(done) }()
+	stop = func() { cancel(); <-done }
+	t.Cleanup(stop)
+	return stop
+}
+
+func TestHowJobsEnd(t *testing.T) {
+	db := testdb.Postgres(t)
+	tries := atomic.Int32{}
+	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{
+		"good": func(ctx context.Context, in []byte, p func(float64)) (any, error) {
+			p(0.5)
+			return Result{Summary: fmt.Sprintf("%s for job %d", in, ID(ctx))}, nil
+		},
+		"bad":   func(context.Context, []byte, func(float64)) (any, error) { return nil, errors.New("no such\x00 thing") },
+		"fault": func(context.Context, []byte, func(float64)) (any, error) { panic("oh") },
+		"later": func(context.Context, []byte, func(float64)) (any, error) {
+			if tries.Add(1) < 2 {
+				return nil, Again(errors.New("not yet"), 0)
+			}
+			return nil, nil
+		},
+		"never": func(context.Context, []byte, func(float64)) (any, error) { return nil, Again(errors.New("not yet"), 0) },
+		"slow": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	}, Limits: map[string]time.Duration{"slow": 50 * time.Millisecond}})
+	for _, x := range []struct{ kind, want string }{
+		{"good", `done 1 1 {"summary": "{\"a\": 1} for job %d"}`},
+		{"bad", "failed 1 0 no such thing"},
+		{"fault", "failed 1 0 a fault in flo: oh. Look at journalctl -u flo-worker, and report it"},
+		{"later", "done 2 1 null"},
+		{"never", "failed 3 0 not yet"},
+		{"slow", "failed 1 0 the job ran for longer than flo allows"},
+	} {
+		id := add(t, db, x.kind)
+		want := x.want
+		if strings.Contains(want, "%d") {
+			want = fmt.Sprintf(want, id)
+		}
+		wants(t, db, want, "SELECT concat_ws(' ', state, attempts, progress, result, error) FROM job WHERE id = $1 AND ended_at IS NOT NULL", id)
+	}
+	if id := add(t, db, "of another program"); text(t, db, "SELECT state FROM job WHERE id = $1", id) != "waiting" {
+		t.Error("a kind that nobody here knows was taken")
+	}
+}
+
+// One of a kind runs at a time, and one that someone stops ends soon.
+func TestAJobIsStopped(t *testing.T) {
+	db := testdb.Postgres(t)
+	running, most := atomic.Int32{}, atomic.Int32{}
+	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{"long": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
+		most.Store(max(most.Load(), running.Add(1)))
+		defer running.Add(-1)
+		<-ctx.Done()
+		return nil, context.Cause(ctx)
+	}}})
+	first, second := add(t, db, "long"), add(t, db, "long")
+	for _, id := range []int64{first, second} {
+		wants(t, db, "running", "SELECT state FROM job WHERE id = $1", id)
+		_, err := db.Exec(t.Context(), "UPDATE job SET state = 'cancelled', ended_at = now() WHERE id = $1", id)
+		must(t, err)
+	}
+	for end := time.Now().Add(10 * time.Second); running.Load() > 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the job goes on")
+		}
+	}
+	if most.Load() != 1 || text(t, db, "SELECT string_agg(state, ' ') FROM job") != "cancelled cancelled" {
+		t.Errorf("%d ran at once, and the states are %s", most.Load(), text(t, db, "SELECT string_agg(state, ' ') FROM job"))
+	}
+}
+
+// A worker that ends gives its job back, and a worker that died loses it after a minute: three times at most.
+func TestAJobOutlivesItsWorker(t *testing.T) {
+	db := testdb.Postgres(t)
+	block := Options{DB: db, Kinds: map[string]model.JobFunc{"long": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { <-ctx.Done(); return nil, ctx.Err() }}}
+	stop := start(t, block)
+	id := add(t, db, "long")
+	wants(t, db, "running", "SELECT state FROM job WHERE id = $1", id)
+	stop()
+	if got := text(t, db, "SELECT state || attempts FROM job WHERE id = $1", id); got != "waiting0" {
+		t.Errorf("after a clean stop: %s", got)
+	}
+	dead := func(attempts int, age string) int64 {
+		var id int64
+		must(t, db.QueryRow(t.Context(), "INSERT INTO job (kind, state, attempts, started_at, beat_at) VALUES ('long', 'running', $1, now() - $2::interval, now() - $2::interval) RETURNING id", attempts, age).Scan(&id))
+		return id
+	}
+	fresh, old, last := dead(1, "30 s"), dead(1, "61 s"), dead(3, "61 s")
+	must(t, New(block).revive(t.Context()))
+	for id, want := range map[int64]string{fresh: "running", old: "waiting", last: "failed"} {
+		if got := text(t, db, "SELECT state FROM job WHERE id = $1", id); got != want {
+			t.Errorf("job %d is %s, want %s", id, got, want)
+		}
+	}
+	if !strings.Contains(text(t, db, "SELECT error FROM job WHERE id = $1", last), "3 times") {
+		t.Error("nobody learns why it failed")
+	}
+}
+
+func TestAJobThatRepeats(t *testing.T) {
+	db := testdb.Postgres(t)
+	runs, ticks := atomic.Int32{}, atomic.Int32{}
+	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{"often": func(context.Context, []byte, func(float64)) (any, error) { runs.Add(1); return nil, nil }, "off": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }},
+		Repeats: []Repeat{{"often", func() time.Duration { return 50 * time.Millisecond }}, {"off", func() time.Duration { return 0 }}},
+		Ticks:   []Tick{{"small", 10 * time.Millisecond, func(context.Context) error { ticks.Add(1); return errors.New("away") }}}})
+	for end := time.Now().Add(10 * time.Second); runs.Load() < 3 || ticks.Load() < 3; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("%d runs, %d ticks", runs.Load(), ticks.Load())
+		}
+	}
+	if text(t, db, "SELECT count(*) FROM job WHERE kind = 'off'") != "0" {
+		t.Error("a job that is off ran")
+	}
+}
+
+func TestOldRowsGo(t *testing.T) {
+	db := testdb.Postgres(t)
+	folder := t.TempDir()
+	run := func(sql string, args ...any) {
+		t.Helper()
+		_, err := db.Exec(t.Context(), sql, args...)
+		must(t, err)
+	}
+	for _, age := range []string{"800 days", "3 days", "1 hour"} {
+		run("INSERT INTO audit (at, actor, action, kind) VALUES (now() - $1::interval, 'flo', 'changed', 'site')", age)
+		run("INSERT INTO search_log (at, text) VALUES (now() - $1::interval, 'x')", age)
+		run("INSERT INTO sign_in_failure (sign_in, address, last_at) VALUES ($1::text, '::', now() - $1::interval)", strings.ReplaceAll(age, " ", ""))
+		run("INSERT INTO host_name (address, looked_up_at) VALUES ('198.18.0.1'::inet + (random() * 60000)::int, now() - $1::interval)", age)
+		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('often', 'done', 'repeat', now() - $1::interval)", age)
+		run("INSERT INTO job (kind, state, ended_at) VALUES ('once', 'done', now() - $1::interval)", age)
+		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('rare', 'done', 'repeat', now() - interval '99 days')")
+		run("INSERT INTO export (actor, job_id, request, file_name, at) SELECT 'root', max(id), '{}', 'flo.csv', now() - $1::interval FROM job", age)
+	}
+	run("INSERT INTO import (kind, source_id, name, content, state, plan) SELECT 'sites', s.id, 'a.csv', 'x', 'applied', '{}' FROM source s, generate_series(1, 25) WHERE s.kind = 'csv'")
+	kept := text(t, db, "SELECT id FROM export WHERE at > now() - interval '2 hours'")
+	old := time.Now().Add(-48 * time.Hour)
+	for _, name := range []string{"export-" + kept + ".csv", "export-999.csv", "export-998.csv.part", "of-somebody.csv"} {
+		must(t, os.WriteFile(filepath.Join(folder, name), nil, 0o600))
+		must(t, os.Chtimes(filepath.Join(folder, name), old, old))
+	}
+	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }, Exports: folder}
+	_, err := c.run(t.Context())
+	must(t, err)
+	for sql, want := range map[string]string{
+		"SELECT count(*) FROM audit": "2", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "2", "SELECT count(*) FROM export": "1",
+		"SELECT count(*) FROM job WHERE kind = 'often'": "2", "SELECT count(*) FROM job WHERE kind = 'once'": "2",
+		"SELECT count(*) FROM job WHERE kind = 'rare'": "1", "SELECT count(*) FROM import": "25", "SELECT count(*) FROM import WHERE content IS NOT NULL": "20",
+	} {
+		if got := text(t, db, sql); got != want {
+			t.Errorf("%s: %s, want %s", sql, got, want)
+		}
+	}
+	files, err := os.ReadDir(folder)
+	must(t, err)
+	if len(files) != 2 || files[0].Name() != "export-"+kept+".csv" || files[1].Name() != "of-somebody.csv" {
+		t.Errorf("%v", files)
+	}
+}
