@@ -52,11 +52,11 @@ for (const [theme, width] of [
 		await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0);
 		await accessible(page);
 		await noSidewaysScroll(page);
-		await page.pdf({
-			path: `test-results/print-${theme}.pdf`,
-			preferCSSPageSize: true,
-			format: 'A4'
-		});
+		// On paper there is nothing to click, and a table is as long as it is.
+		await page.emulateMedia({ media: 'print' });
+		await expect(page.getByRole('button', { name: 'Print, or save as PDF' })).toBeHidden();
+		const table = page.getByRole('region', { name: 'As a table' }).last();
+		expect(await table.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
 	});
 
 test('a chart is pinned with its selection and the times on show, and opens again as it was', async ({

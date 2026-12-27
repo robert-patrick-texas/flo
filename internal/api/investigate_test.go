@@ -165,7 +165,7 @@ func TestTheListOfInvestigations(t *testing.T) {
 	w.carry(usual...)
 	first, second, third := w.investigation("First"), w.investigation("Second"), w.investigation("Third")
 	made[apitypes.Investigation](w.bench, w.operator, "PUT", fmt.Sprintf("/investigations/%d?revision=1", third.Id), apitypes.InvestigationInput{Title: "Third", Note: "It was the ÉCLAIR backup.", Open: false})
-	first = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(first), pinOf("query", pinAsk(nil)))
+	made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(first), pinOf("query", pinAsk(nil)))
 	for path, want := range map[string]string{"": "First Second Third", "?open=true": "First Second", "?open=false": "Third", "?find=éclair": "Third", "?find=inc-1": "First Second", "?find=100%25": "", "?limit=1": "First", "?limit=1&cursor=2": "Third"} {
 		got := made[apitypes.InvestigationList](w.bench, w.reader, "GET", "/investigations"+path, nil)
 		names := []string{}
