@@ -7,9 +7,9 @@
 	import Sankey from '../charts/Sankey.svelte';
 	import { flowsOf } from '../charts/sankey.ts';
 	import { grid } from '../charts/series.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofGrid } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { cut } from './networks.ts';
 	import { narrow } from './pick.ts';
@@ -32,7 +32,7 @@
 	const height = $derived(phone.current ? 440 : 680);
 </script>
 
-<Panel
+<ChartPanel
 	title="The data center on the way"
 	note="What crosses two of them stands in both"
 	{height}
@@ -60,4 +60,4 @@
 			}}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

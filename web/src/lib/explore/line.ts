@@ -43,6 +43,19 @@ async function load(kind: 'interface' | 'circuit', id: number, signal: AbortSign
 	return lineOf(i, on ? await answer(api.GET('/circuits/{id}', one(on))) : undefined);
 }
 
+/** What an interface faces, as people say it. */
+export const ROLES: Record<Schema['InterfaceRole'], string> = {
+	'not-set': 'not set',
+	hosts: 'faces hosts',
+	cloud: 'to a cloud',
+	firewall: 'to a firewall',
+	wan: 'to other sites',
+	router: 'to another router here',
+	outside: 'outside the firewall',
+	unused: 'not in use',
+	tunnel: 'tunnel'
+};
+
 export const useLine = (kind: () => 'interface' | 'circuit', id: () => string) =>
 	createQuery(() => ({
 		queryKey: ['line', kind(), id()],

@@ -1,16 +1,15 @@
 <script lang="ts">
 	/** Conversations with both directions, and the routers that saw each one. */
 	import { api, type Schema } from '../api/client.ts';
-	import { exportAll } from '../ask/exports.ts';
 	import { chart } from '../ask/ask.ts';
 	import { count, plural, words } from '../format.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
-	import DataTable, { type Col } from '../table/DataTable.svelte';
+	import type { Col } from '../table/DataTable.svelte';
 	import { length, when } from '../time.ts';
 	import Choice from './Choice.svelte';
 	import EndCell from './EndCell.svelte';
-	import { MOST_PAGES, usePages } from './pages.svelte.ts';
+	import ListPanel from './ListPanel.svelte';
+	import { usePages } from './pages.svelte.ts';
 	import { narrow } from './pick.ts';
 	import { phone } from './screen.ts';
 	import SeenBy from './SeenBy.svelte';
@@ -18,13 +17,11 @@
 	type Talk = Schema['Conversation'];
 	type Order = NonNullable<Schema['ConversationQuery']['order']>;
 	interface Props {
-		span?: number;
 		/** Rows of one page. */
 		limit?: number;
 		height?: number;
-		full?: string;
 	}
-	let { span = 12, limit = 50, height = 640, full }: Props = $props();
+	let { limit = 50, height = 640 }: Props = $props();
 	const ORDERS: readonly { id: Order; name: string }[] = [
 		{ id: 'largest', name: 'Largest' },
 		{ id: 'longest', name: 'Longest' },
@@ -52,46 +49,40 @@
 			api.POST('/conversations', { body: { ...body, ...(cursor ? { cursor } : {}) }, signal })
 	);
 	const first = $derived(talks.data?.pages[0]);
-	const rows = $derived(talks.data?.pages.flatMap((p) => p.items) ?? []);
 	const amount = (v: number | null | undefined): string =>
 		v == null ? 'not seen' : words(v, 'bytes');
 	const seconds = (c: Talk): number => (Date.parse(c.end) - Date.parse(c.start)) / 1000;
 	const STARTED = { near: 'here', far: 'other end', unknown: 'not known' };
 	const wide: Col<Talk>[] = [
-		{ id: 'near', name: 'Here', cell: near, sort: (c) => c.near.name || c.near.address },
-		{ id: 'far', name: 'Other end', cell: far, sort: (c) => c.far.name || c.far.address },
+		{ id: 'near', name: 'Here', cell: near },
+		{ id: 'far', name: 'Other end', cell: far },
 		{
 			id: 'app',
 			name: 'Application',
-			text: (c) => `${c.category.name}, ${c.protocol_name}`,
-			sort: (c) => c.category.name
+			text: (c) => `${c.category.name}, ${c.protocol_name}`
 		},
 		{
 			id: 'by',
 			name: 'Started',
 			text: (c) => STARTED[c.initiator],
-			sort: (c) => c.initiator,
 			minor: true
 		},
 		{
 			id: 'in',
 			name: '↑ In',
 			text: (c) => amount(c.bytes_in),
-			sort: (c) => c.bytes_in,
 			right: true
 		},
 		{
 			id: 'out',
 			name: '↓ Out',
 			text: (c) => amount(c.bytes_out),
-			sort: (c) => c.bytes_out,
 			right: true
 		},
 		{
 			id: 'long',
 			name: 'Lasted',
 			text: (c) => length(seconds(c)),
-			sort: seconds,
 			right: true,
 			minor: true
 		},
@@ -99,7 +90,6 @@
 			id: 'start',
 			name: 'Began',
 			text: (c) => when(Date.parse(c.start)),
-			sort: (c) => Date.parse(c.start),
 			minor: true
 		},
 		{ id: 'seen', name: 'Seen by', cell: routers }
@@ -125,64 +115,43 @@
 	</button>
 {/snippet}
 
-<Panel
+<ListPanel
 	title="Conversations"
 	note="Both directions of each, inside the period"
-	{span}
-	height={Math.min(height, 420)}
-	ask={talks}
-	empty={() => rows.length === 0 && !oneWay}
-	{...full ? { full } : {}}
+	{height}
+	pages={talks}
+	file={{ conversations: body }}
+	{cols}
+	same={keyOf}
+	stays={oneWay}
+	nothing="No conversation shows one direction only."
 >
 	{#snippet tools()}
 		<Choice label="First" options={ORDERS} value={order} onchoose={(o) => (order = o)} />
-		<button class="control small" onclick={() => void exportAll({ conversations: body })}>
-			Save all as CSV
-		</button>
 	{/snippet}
-	{#if first && (first.one_way > 0 || oneWay)}
-		<div class="oneway">
-			<p>
-				{count(first.one_way)} show one direction only{others.length > 0
-					? ': no chosen router carried the other one'
-					: ': no router reported the other one'}.
-			</p>
-			<button class="quiet" aria-pressed={oneWay} onclick={() => (oneWay = !oneWay)}>
-				{oneWay ? 'Show all again' : 'Show only these'}
-			</button>
-			{#each others as r (r.id)}
-				<button
-					class="quiet"
-					onclick={() => narrow([{ field: 'router', id: r.id, name: r.name }], true)}
-				>
-					Add {r.name}
+	{#snippet above(page)}
+		{#if page.one_way > 0 || oneWay}
+			<div class="oneway">
+				<p>
+					{count(page.one_way)} show one direction only{others.length > 0
+						? ': no chosen router carried the other one'
+						: ': no router reported the other one'}.
+				</p>
+				<button class="quiet" aria-pressed={oneWay} onclick={() => (oneWay = !oneWay)}>
+					{oneWay ? 'Show all again' : 'Show only these'}
 				</button>
-			{/each}
-		</div>
-	{/if}
-	<DataTable
-		caption="List of conversations"
-		{cols}
-		{rows}
-		key={keyOf}
-		{height}
-		nothing="No conversation shows one direction only."
-	/>
-	<p class="foot">
-		{count(rows.length)} shown.
-		{#if talks.hasNextPage}
-			<button
-				class="quiet"
-				aria-disabled={talks.isFetchingNextPage}
-				onclick={() => talks.isFetchingNextPage || void talks.fetchNextPage()}
-			>
-				{talks.isFetchingNextPage ? 'Loading more' : 'Show more'}
-			</button>
-		{:else if (talks.data?.pages.length ?? 0) >= MOST_PAGES}
-			The list ends here. Select less, or save all of them.
+				{#each others as r (r.id)}
+					<button
+						class="quiet"
+						onclick={() => narrow([{ field: 'router', id: r.id, name: r.name }], true)}
+					>
+						Add {r.name}
+					</button>
+				{/each}
+			</div>
 		{/if}
-	</p>
-</Panel>
+	{/snippet}
+</ListPanel>
 {#if seen}<SeenBy talk={seen} onclose={() => (seen = null)} />{/if}
 
 <style>
@@ -200,21 +169,7 @@
 	p {
 		margin: 0;
 	}
-	.foot {
-		padding-top: 8px;
-		color: var(--ink-muted);
-		font-size: 12.5px;
-	}
-	.small {
-		height: max(28px, var(--touch));
-		font-size: 13px;
-	}
 	.quiet {
 		white-space: nowrap;
-	}
-	@media (max-width: 760px) {
-		.small {
-			display: none;
-		}
 	}
 </style>

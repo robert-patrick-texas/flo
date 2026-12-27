@@ -6,8 +6,6 @@ export interface FieldOf {
 	/** The field of group_by (contract/query.md). */
 	id: string;
 	name: string;
-	/** No summary has it, so it reaches back only as far as the flow records are kept. */
-	records?: true;
 }
 
 export const FIELDS: readonly FieldOf[] = [
@@ -21,24 +19,24 @@ export const FIELDS: readonly FieldOf[] = [
 	{ id: 'far.site', name: 'Other end: site' },
 	{ id: 'far.organization', name: 'Other end: organization' },
 	{ id: 'far.range', name: 'Other end: range' },
-	{ id: 'far.host', name: 'Other end: host', records: true },
+	{ id: 'far.host', name: 'Other end: host' },
 	{ id: 'far.provider', name: 'Other end: provider' },
 	{ id: 'far.as', name: 'Other end: AS number' },
 	{ id: 'group', name: 'Traffic group' },
 	{ id: 'initiator', name: 'Who started it' },
-	{ id: 'service', name: 'Service', records: true },
-	{ id: 'protocol', name: 'Protocol', records: true },
-	{ id: 'dscp', name: 'DSCP', records: true },
-	{ id: 'tag', name: 'Tag', records: true },
-	{ id: 'router', name: 'Router', records: true },
-	{ id: 'interface', name: 'Interface', records: true },
-	{ id: 'circuit', name: 'Circuit', records: true },
-	{ id: 'carrier', name: 'Carrier', records: true },
-	{ id: 'router_app', name: 'Named by router', records: true }
+	{ id: 'service', name: 'Service' },
+	{ id: 'protocol', name: 'Protocol' },
+	{ id: 'dscp', name: 'DSCP' },
+	{ id: 'tag', name: 'Tag' },
+	{ id: 'router', name: 'Router' },
+	{ id: 'interface', name: 'Interface' },
+	{ id: 'circuit', name: 'Circuit' },
+	{ id: 'carrier', name: 'Carrier' },
+	{ id: 'router_app', name: 'Named by router' }
 ];
 
-/** Beside a choice that no summary has. */
-export const RECORDS = 'From the flow records, as far back as they are kept';
+/** For a stack, whose height is the total. A flow can have several tags, so theirs would stand higher (contract/query.md). */
+export const STACKED = FIELDS.filter((f) => f.id !== 'tag');
 
 /** These fields of the list, in this order. */
 export const some = (...ids: string[]): FieldOf[] =>

@@ -8,11 +8,12 @@
 	import { gapWords } from '../frame/states.ts';
 	import { linkTo } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { partOf } from '../state/terms.ts';
+	import { isChosen, partOf } from '../state/terms.ts';
 	import { ofSeries } from '../table/numbers.ts';
 	import { points } from '../time.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import ConversationsPanel from './ConversationsPanel.svelte';
-	import { useLine } from './line.ts';
+	import { ROLES, useLine } from './line.ts';
 	import { together } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 	import RankPanel from './RankPanel.svelte';
@@ -42,16 +43,22 @@
 	);
 	const apps = useAnswer(() => question);
 	const shown = $derived(apps.data ? partOf(apps.data.info) : null);
+	/** All of the line, whatever else is chosen: a part of it would make a full line look empty. */
 	const means = useAnswer(() =>
 		shown
-			? chart({
-					kind: 'series',
-					direction: 'both',
-					measure: 'bits_per_second',
-					step: stepFor(shown.to - shown.from)
-				})
+			? {
+					...chart({
+						kind: 'series',
+						direction: 'both',
+						measure: 'bits_per_second',
+						step: stepFor(shown.to - shown.from)
+					}),
+					selection: focus.terms.filter((t) => t.field === kind)
+				}
 			: null
 	);
+	/** The chart keeps all applications after a click on one. Any other choice leaves a part of the line. */
+	const part = $derived(focus.terms.some((t) => t.field !== kind && !isChosen(t, 'app')));
 	let at = $state<number | null>(null);
 	const rate = $derived(line.data?.rate ?? null);
 	const bare = $derived(line.data !== undefined && !rate);
@@ -64,9 +71,11 @@
 	{#if bare}
 		<TrafficPanel span={12} />
 	{:else}
-		<Panel
+		<ChartPanel
 			title="Against its rate"
-			note="Each way has the whole rate for itself"
+			note={part
+				? 'Only what is chosen, against the whole rate'
+				: 'Each way has the whole rate for itself'}
 			span={9}
 			height={phone.current ? 440 : 540}
 			{ask}
@@ -89,7 +98,7 @@
 					/>
 				{/if}
 			{/snippet}
-		</Panel>
+		</ChartPanel>
 	{/if}
 	<div class="stack" style:--span={bare ? 12 : 3}>
 		<Panel title="How full it was" height={150} ask={usage}>
@@ -101,6 +110,7 @@
 				<UseBars {up} {down} {rate} />
 				<p>
 					{#if overWords(up, down)}<b>{overWords(up, down)}.</b>{/if}
+					{#if part}This is all of the line, and not only what is chosen.{/if}
 					The bar is the 95th percentile of {points(step).replace(' points', '')} means. These are the
 					packets alone: a counter of the line shows a little more, because it includes framing.
 				</p>
@@ -119,7 +129,7 @@
 							{l.interface.name}{l.interface.description ? `, ${l.interface.description}` : ''}
 						</dd>
 						<dt>Role</dt>
-						<dd>{l.interface.role}</dd>
+						<dd>{ROLES[l.interface.role]}</dd>
 						<dt>Port speed</dt>
 						<dd>{l.interface.speed ? words(l.interface.speed) : 'not known'}</dd>
 					{/if}
@@ -128,15 +138,22 @@
 						{#if l.circuit}{l.circuit.name}, {l.circuit.carrier || 'carrier not known'}{l.circuit
 								.backup
 								? ', backup'
-								: ''}{:else}none: this is measured against {l.rate ? 'the port' : 'nothing'}{/if}
+								: ''}{:else if l.rate}None. The speed of the port stands for it.{:else}None. Nobody
+							has said how fast this line is, so there are no percentages.{/if}
 					</dd>
 				</dl>
 			{/snippet}
 		</Panel>
 	</div>
-	<RankPanel title="Hosts here" field="near.host" name="Host" />
-	<RankPanel title="Hosts at the other end" field="far.host" name="Host" />
-	<RankPanel title="Marking" note="DSCP of the packets" field="dscp" name="DSCP" />
+	<RankPanel title="Hosts here" field="near.host" name="Host" of="bits_per_second" />
+	<RankPanel title="Hosts at the other end" field="far.host" name="Host" of="bits_per_second" />
+	<RankPanel
+		title="Marking"
+		note="DSCP of the packets"
+		field="dscp"
+		name="DSCP"
+		of="bits_per_second"
+	/>
 	<ConversationsPanel limit={20} height={420} />
 </div>
 

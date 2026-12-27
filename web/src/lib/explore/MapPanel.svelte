@@ -4,11 +4,11 @@
 	import { viewFor } from '../api/view.ts';
 	import { chart, useAnswer, useGet } from '../ask/ask.ts';
 	import SiteMap from '../charts/SiteMap.svelte';
-	import { both, whole } from '../format.ts';
-	import Panel from '../frame/Panel.svelte';
+	import { both, plural, whole } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Numbers } from '../table/numbers.ts';
 	import { linkOf } from '../links.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { together, watch } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
@@ -45,8 +45,10 @@
 				})
 	);
 	const rows = $derived(new Map(traffic.data?.rows.map((r) => [r.key[0]?.id ?? '', r])));
-	/** A site that is not in a whole answer had no traffic. When rows were cut, or there is no answer, nobody knows. */
-	const none = $derived(traffic.data && traffic.data.rest.count === 0 ? 0 : null);
+	/** A site without a row had no traffic only where no row was cut and nothing is missing. Else nobody knows. */
+	const none = $derived(
+		traffic.data?.rest.count === 0 && traffic.data.info.coverage.status === 'complete' ? 0 : null
+	);
 	const value = $derived((id: number): number | null => {
 		const row = rows.get(String(id));
 		return row ? whole(row) : none;
@@ -57,6 +59,14 @@
 			to: r.key[1]?.id ?? '',
 			value: both(r)
 		}))
+	);
+	const undrawn = $derived(routed ? 0 : (hubs.data?.rest.count ?? 0));
+	const note = $derived(
+		!routed && hubs.error
+			? 'The lines to the data centers are not known'
+			: undrawn > 0
+				? `${plural(undrawn, 'line')} with less traffic not drawn`
+				: undefined
 	);
 	const numbers = $derived((items: { id: number; code: string; name: string }[]): Numbers => {
 		const unit = traffic.data?.measure ?? measure();
@@ -80,12 +90,13 @@
 	watch(hubs);
 </script>
 
-<Panel
+<ChartPanel
 	title="Sites and data centers"
-	{...hubs.error ? { note: 'The lines to the data centers are not known' } : {}}
+	{note}
 	{span}
 	{height}
 	{ask}
+	info={traffic.data?.info}
 	{question}
 	steps={[1, 1.5, 2.25, 3.4, 5]}
 	bind:step={zoom}
@@ -113,4 +124,4 @@
 			onpick={pickOf('near.site')}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

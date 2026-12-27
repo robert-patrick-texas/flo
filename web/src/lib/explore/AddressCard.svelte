@@ -8,7 +8,7 @@
 	import { full } from '../time.ts';
 	import { useAddress } from './address.ts';
 
-	let { address, span = 4 }: { address: string; span?: number } = $props();
+	let { address }: { address: string } = $props();
 	const known = useAddress(() => address);
 	type Known = Schema['AddressExplained'];
 	type Fact = Schema['Fact'];
@@ -48,7 +48,7 @@
 	];
 </script>
 
-<Panel title={address} {span} height={220} ask={known}>
+<Panel title={address} span={4} height={220} ask={known}>
 	{#snippet children(a)}
 		<dl>
 			{#each lines(a) as l (l.name)}

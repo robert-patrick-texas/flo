@@ -1,6 +1,6 @@
 /** The views of Explore, and what each one is called in the tabs and in the title of the page. */
 import { isPrivate, type Term } from '../state/terms.ts';
-import { scopeOf, subjectOf } from './subject.ts';
+import { lineIn, scopeOf, subjectOf } from './subject.ts';
 
 export const TABS: readonly (readonly [path: string, name: string])[] = [
 	['', 'Overview'],
@@ -18,21 +18,23 @@ export const TABS: readonly (readonly [path: string, name: string])[] = [
 /** "/explore/map" is "/map", and Explore itself is "". */
 export const viewOf = (path: string): string => path.replace(/^\/explore/, '').replace(/\/$/, '');
 
-/** The view of what is chosen stands beside the overview, only while there is such a thing or someone is there. */
+/**
+ * The views of what is chosen stand beside the overview, only while there is such a thing or someone is there. A host on a line
+ * has both of them.
+ */
 export function tabsFor(
 	terms: readonly Term[],
 	view: string
 ): readonly (readonly [string, string])[] {
 	const { kind } = subjectOf(terms);
-	const own =
-		kind === 'pair'
-			? (['/address', 'These two'] as const)
-			: kind === 'address' || view === '/address'
-				? (['/address', 'This address'] as const)
-				: kind !== 'none' || view === '/line'
-					? (['/line', 'This line'] as const)
-					: null;
-	return own ? [['', 'Overview'], own, ...TABS.slice(1)] : TABS;
+	const address = ['address', 'pair'].includes(kind) || view === '/address';
+	const line = lineIn(terms) !== null || view === '/line';
+	return [
+		['', 'Overview'],
+		...(address ? [['/address', kind === 'pair' ? 'These two' : 'This address'] as const] : []),
+		...(line ? [['/line', 'This line'] as const] : []),
+		...TABS.slice(1)
+	];
 }
 
 /**

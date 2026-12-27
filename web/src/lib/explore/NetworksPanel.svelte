@@ -2,10 +2,10 @@
 	/** Which network each application talks to: sites, data centers and providers. */
 	import HeatTable from '../charts/HeatTable.svelte';
 	import { grid, idOf, short } from '../charts/series.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { linkOf } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofGrid } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { byNetwork, cut, endOf, pickEnd, SITE } from './networks.ts';
 	import { useNetworks } from './pages.svelte.ts';
@@ -21,7 +21,7 @@
 		id.startsWith(SITE) ? linkOf(SITE, endOf(id).id) : undefined;
 </script>
 
-<Panel
+<ChartPanel
 	title="Networks by application"
 	{span}
 	height={420}
@@ -54,4 +54,4 @@
 			}}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

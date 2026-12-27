@@ -5,13 +5,13 @@
 	import { ranked } from '../charts/series.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
+	import { sameTime } from '../state/terms.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import { period } from '../time.ts';
 	import { explore, measure } from './choices.ts';
 	import { AGAINST, usual } from './compare.ts';
 	import { pickOf } from './pick.ts';
 
-	let { span = 3, height }: { span?: number; height?: number } = $props();
 	const against = $derived(usual(focus.time));
 	const question = $derived(
 		chart(
@@ -28,17 +28,20 @@
 		)
 	);
 	const changed = useAnswer(() => question);
+	/** The same comparison: that page compares the period that it finds in its address. */
+	const full = $derived(
+		explore('/compare', sameTime(against.time, focus.time) ? {} : { t: against.time.preset ?? '' })
+	);
 </script>
 
 <Panel
 	title="What changed"
-	{span}
-	{...height ? { height } : {}}
+	span={3}
 	ask={changed}
 	{question}
 	empty={(a) => a.rows.length === 0}
 	table={(a) => ofRanking(a, 'Application')}
-	full={explore('/compare')}
+	{full}
 >
 	{#snippet children(a)}
 		<p>
@@ -54,7 +57,7 @@
 			picked={focus.picked('app')}
 			onpick={pickOf('app')}
 		/>
-		<a href={explore('/compare')}>Compare any two periods</a>
+		<a href={full}>Compare any two periods</a>
 	{/snippet}
 </Panel>
 

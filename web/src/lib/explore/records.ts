@@ -1,9 +1,12 @@
 /** From a chart to the flow records behind it: the entry of every panel's menu, and what the page of records asks. */
 import { goto } from '$app/navigation';
 import type { Schema } from '../api/client.ts';
+import { viewFor } from '../api/view.ts';
 import { ACTIONS, type PanelFacts } from '../frame/actions.ts';
 import { focus } from '../state/focus.svelte.ts';
+import { notices } from '../state/notices.svelte.ts';
 import { isChosen, sameTerm } from '../state/terms.ts';
+import { rivals } from './pick.ts';
 
 export type RecordView = Schema['FlowQuery']['view'];
 export const VIEWS: readonly { id: RecordView; name: string }[] = [
@@ -28,12 +31,13 @@ export const MARKS: Record<Schema['FlowRecord']['mark'], string> = {
 
 /**
  * The records of a chart are those of its question, and of what was chosen in the chart itself: it draws all of its values
- * after a click, and only dims them.
+ * after a click, and only dims them. A chart by site can have the providers in it too (networks.ts).
  */
 export function behind(question: Schema['Query']): Schema['Focus'] {
 	const own = question.selection ?? [];
+	const about = (question.group_by ?? []).flatMap(rivals);
 	const chosen = focus.terms.filter(
-		(t) => (question.group_by ?? []).some((f) => isChosen(t, f)) && !own.some((o) => sameTerm(o, t))
+		(t) => about.some((f) => isChosen(t, f)) && !own.some((o) => sameTerm(o, t))
 	);
 	return {
 		selection: [...own, ...chosen],
@@ -42,12 +46,18 @@ export function behind(question: Schema['Query']): Schema['Focus'] {
 	};
 }
 
-export const open = ({ question }: PanelFacts): Promise<void> =>
-	goto(
-		focus.hrefOf('/explore/records', behind(question), {
-			options: question.view === 'counted' ? {} : { view: question.view }
-		})
+export function open({ question }: PanelFacts): Promise<void> {
+	const selection = behind(question);
+	let view: RecordView = question.view;
+	// No router is chosen there: the routers of the data centers saw it, and no view of the list has theirs alone.
+	if (view === 'interface' && viewFor('counted', selection.selection ?? []) === 'counted') {
+		view = 'all';
+		notices.say('This chart has no list of its own. Here is every record of this traffic.');
+	}
+	return goto(
+		focus.hrefOf('/explore/records', selection, { options: view === 'counted' ? {} : { view } })
 	);
+}
 
 /** Once, when a page of Explore loads. */
 ACTIONS.push({ name: 'Show the flow records', role: 'read-only', run: open });

@@ -123,11 +123,11 @@ test('conversations say how many show one direction only, and another router can
 	await expect.poll(() => asked.at(-1)?.one_way).toBe(true);
 	await list.getByLabel('First').selectOption('longest');
 	await expect.poll(() => asked.at(-1)?.order).toBe('longest');
-	await expect(list).toContainText('50 shown.');
+	await expect(list).toContainText('50 shown,');
 	await list.getByRole('button', { name: 'Show more' }).click();
-	await expect(list).toContainText('100 shown.');
+	await expect(list).toContainText('100 shown,');
 	await list.getByRole('button', { name: 'Show more' }).click();
-	await expect(list).toContainText('120 shown.');
+	await expect(list).toContainText('120 shown,');
 	await expect(list.getByRole('button', { name: 'Show more' })).toHaveCount(0);
 	await list.getByRole('button', { name: 'Add s02-wan-r01' }).click();
 	expect(selection(page)).toBe('?is=router:301,302');
@@ -224,7 +224,7 @@ test('a size leads to the conversations, because no chart can show it', async ({
 	await expect(page.getByText('A size or a duration belongs to one conversation')).toBeVisible();
 	await accessible(page);
 	await page.getByRole('link', { name: 'Open Conversations' }).click();
-	await expect(panel(page, 'Conversations')).toContainText('50 shown.');
+	await expect(panel(page, 'Conversations')).toContainText('50 shown,');
 	expect(asked).toContain('/api/v1/conversations');
 });
 

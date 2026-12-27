@@ -21,11 +21,10 @@ export function changeBetween(a: Value, b: Value): Change {
 	return { now, was, by, share };
 }
 
-/** "↑ 326%", "↓ 12%", "new", "gone" */
-export function shareWords({ now, by, share }: Change): string {
+/** "↑ 326%", "↓ 12%", "new": the words of charts/Changed.svelte, which stands beside it. */
+export function shareWords({ by, share }: Change): string {
 	if (by === null) return 'not known';
 	if (share === null || by === 0) return 'no change';
 	if (share === Infinity) return 'new';
-	if (now === 0) return 'gone';
 	return `${by < 0 ? '↓' : '↑'} ${percent(Math.abs(share))}`;
 }

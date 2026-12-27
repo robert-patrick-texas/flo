@@ -2,7 +2,7 @@
 import type { Schema } from '../api/client.ts';
 import type { Answer } from '../ask/ask.ts';
 import { sum, whole } from '../format.ts';
-import { endOf, PROVIDER } from './networks.ts';
+import { endOf, PROVIDER, SITE } from './networks.ts';
 
 type Place = 'center' | 'cloud' | 'internet' | 'site' | 'nowhere';
 export interface PlaceOf {
@@ -15,7 +15,7 @@ const NAMES: readonly [Place, string][] = [
 	['center', 'Data centers'],
 	['cloud', 'Cloud and SaaS'],
 	['internet', 'Internet'],
-	['site', 'Other sites'],
+	['site', 'Field sites'],
 	['nowhere', 'No known place']
 ];
 
@@ -42,4 +42,10 @@ export function placesOf(
 		name,
 		value: sum(rows.filter((r) => r.at === id).map((r) => r.value))
 	}));
+}
+
+/** The part of a site whose other end is at that site too. null: there is none, or it is not known. */
+export function stayed(networks: Answer, site: string): number | null {
+	const row = networks.rows.find((r) => r.key[0]?.id === `${SITE}:${site}`);
+	return row ? whole(row, networks.measure) : null;
 }

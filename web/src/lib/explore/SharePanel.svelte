@@ -5,9 +5,9 @@
 	import { ranked, REST, restOf } from '../charts/series.ts';
 	import Waffle from '../charts/Waffle.svelte';
 	import { whole } from '../format.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofRanking } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { explore, measure } from './choices.ts';
 	import { worded, type FieldOf } from './fields.ts';
 	import { pickOf } from './pick.ts';
@@ -23,7 +23,7 @@
 	const all = $derived(explore('/rankings', { by: by.id }));
 </script>
 
-<Panel
+<ChartPanel
 	title={by.name}
 	span={4}
 	height={180}
@@ -46,4 +46,4 @@
 			onpick={(id, name) => (id === REST ? void goto(all) : pickOf(by.id)(id, name))}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

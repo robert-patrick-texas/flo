@@ -64,6 +64,10 @@ export function compareOf(way: With, start: number | null, first: Part | null): 
 	};
 }
 
+/** Periods that lie over each other have the same hours on both sides, so less seems to have changed. */
+export const overlap = (a: Part | null, b: Part | null): boolean =>
+	a !== null && b !== null && a.from < b.to && b.from < a.to;
+
 /** Amounts below this are left out of a ranking by percent, in bytes of the whole period (R-16). */
 export const LEAST: readonly { id: string; name: string }[] = [
 	{ id: '0', name: 'Nothing' },

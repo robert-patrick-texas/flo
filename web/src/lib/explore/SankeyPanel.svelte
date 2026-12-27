@@ -5,13 +5,13 @@
 	import Sankey from '../charts/Sankey.svelte';
 	import { flowsOf } from '../charts/sankey.ts';
 	import { grid, idOf } from '../charts/series.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofGrid } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
-	import type { FieldOf } from './fields.ts';
+	import { FIELDS, type FieldOf } from './fields.ts';
 	import { byNetwork, cut, endOf, NETWORK, pickedEnds, SITE } from './networks.ts';
-	import { useNetworks, watch } from './pages.svelte.ts';
+	import { together, useNetworks } from './pages.svelte.ts';
 	import { narrow, termField } from './pick.ts';
 	import { phone } from './screen.ts';
 	import { levelOf } from './level.ts';
@@ -47,16 +47,6 @@
 	);
 	const near = $derived(left === undefined ? levelOf(focus.terms, regions.data?.total ?? 2) : left);
 	const mid = $derived(middle.id);
-	const nearQuestion = $derived(
-		near && !phone.current
-			? chart(
-					{ kind: 'cross', group_by: [near.id, mid], limit: LIMIT, measure: measure() },
-					near.id
-				)
-			: null
-	);
-	const one = useAnswer(() => nearQuestion);
-	watch(one);
 	const splits = $derived(far.id === NETWORK.id);
 	const question = $derived.by(() => {
 		const part = { kind: 'cross', limit: LIMIT, measure: measure() } as const;
@@ -68,6 +58,22 @@
 		() => question,
 		() => splits
 	);
+	/**
+	 * Both halves are about the same traffic, or their streams would have other sizes. So the left one leaves out what the right
+	 * one does: the choice of an other end.
+	 */
+	const nearQuestion = $derived(
+		near && !phone.current
+			? {
+					...chart({ kind: 'cross', group_by: [near.id, mid], limit: LIMIT, measure: measure() }),
+					...(question.selection ? { selection: question.selection } : {})
+				}
+			: null
+	);
+	const one = useAnswer(() => nearQuestion);
+	const halves = together(two, one);
+	/** The near end of the picture, which can be one level above that of the next one. */
+	const drawn = $derived(FIELDS.find((f) => f.id === one.data?.asked.group_by?.[0]));
 	const right = $derived(two.data ? grid(cut(cut(two.data, 1, most), 0, most)) : null);
 	const flows = $derived.by(() => {
 		if (!right) return null;
@@ -84,12 +90,12 @@
 	});
 	const first = $derived(flows && flows.cols.length > 2 ? 1 : 0);
 	const heads = $derived([
-		...(first ? [near?.name ?? ''] : []),
+		...(first ? [drawn?.name ?? ''] : []),
 		middle.name,
 		far.name.replace(/: .*/, '')
 	]);
 	const picked = $derived([
-		...(first && near ? focus.picked(near.id).map((id) => `0:${id}`) : []),
+		...(first && drawn ? focus.picked(drawn.id).map((id) => `0:${id}`) : []),
 		...focus.picked(mid).map((id) => `${first}:${id}`),
 		...(splits ? pickedEnds() : focus.picked(far.id)).map((id) => `${first + 1}:${id}`)
 	]);
@@ -100,23 +106,22 @@
 				const id = full.slice(2);
 				const name = flows?.cols[col]?.find((i) => i.key === id)?.name ?? '';
 				if (col > first) return splits ? { ...endOf(id), name } : { field: far.id, id, name };
-				return { field: col === first ? mid : termField(near?.id ?? ''), id, name };
+				return { field: col === first ? mid : termField(drawn?.id ?? ''), id, name };
 			})
 		);
 	}
 </script>
 
-<Panel
+<ChartPanel
 	title="Who talks to what"
 	{span}
 	height={phone.current ? 440 : height}
-	ask={two}
+	ask={nearQuestion ? halves : two}
 	{question}
 	steps={[4, 6, 8, 12, 20, 30]}
 	bind:step={most}
 	empty={(a) => a.rows.length === 0}
 	table={(a) => ofGrid(grid(cut(a, 1, most)), middle.name, a.measure)}
-	{...near && one.error ? { note: 'The near end did not load' } : {}}
 	{...full ? { full } : {}}
 >
 	{#snippet children(a)}
@@ -132,4 +137,4 @@
 			/>
 		{/if}
 	{/snippet}
-</Panel>
+</ChartPanel>

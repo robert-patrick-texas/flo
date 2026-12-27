@@ -3,31 +3,25 @@
 	 * Two periods on one time axis: this one as an area, the other one as a line over it. Both begin at the left edge, so the
 	 * same hour of two days stands at the same place.
 	 */
-	import { timesOf } from '../charts/labels.ts';
 	import { fill, PLAIN, type Series } from '../charts/series.ts';
 	import { modeOf, stretches, valuesOf, type Mode } from '../charts/stack.ts';
 	import { axis, step, words } from '../format.ts';
 	import { when } from '../time.ts';
-	import { reached, under } from './reading.ts';
+	import TimeFrame from './TimeFrame.svelte';
 
 	interface Props {
 		now: Series;
-		/** null: it is on its way, or it failed. */
+		/** With points of the same length. null: it is not here, and the page around says why. */
 		before: Series | null;
 		mode?: Mode;
 		height?: number;
 	}
 	let { now, before, mode = 'both', height = 280 }: Props = $props();
 	const id = $props.id();
-	const X0 = 46;
 	const TOP = 22;
 	const HEADS = { in: '↑ Inbound', out: '↓ Outbound', sum: 'In and out' };
-	let width = $state(900);
 	let at = $state<number | null>(null);
 	const n = $derived(now.n);
-	const x1 = $derived(Math.max(X0 + 1, width - 4));
-	const x = $derived((i: number) => X0 + (i / Math.max(1, n - 1)) * (x1 - X0));
-	const times = $derived(timesOf(now, { x, x0: X0, x1, size: 1 }));
 	const bottom = $derived(height - 24);
 	const most = (values: readonly (number | null)[]): number =>
 		values.reduce<number>((a, v) => Math.max(a, v ?? 0), 0);
@@ -54,7 +48,12 @@
 		});
 	});
 	const unit = $derived(axis(Math.max(...sides.map((s) => s.max)), now.measure));
-	const path = (values: readonly (number | null)[], y: (v: number) => number, closed: boolean) =>
+	const path = (
+		values: readonly (number | null)[],
+		x: (i: number) => number,
+		y: (v: number) => number,
+		closed: boolean
+	) =>
 		stretches(values.length, (i) => values[i] != null)
 			.map(([a, b]) => {
 				const line = Array.from(
@@ -76,61 +75,26 @@
 		const i = at;
 		const both = sides.map((s) => {
 			const way = s.dir === 'sum' ? '' : ` ${s.dir}`;
-			return `${words(s.own[i], now.measure)}${way} against ${words(s.was[i], now.measure)}`;
+			const was = before ? ` against ${words(s.was[i], now.measure)}` : '';
+			return `${words(s.own[i], now.measure)}${way}${was}`;
 		});
 		const other = before ? ` and ${when(before.time(i))}` : '';
 		return `${when(now.time(i))}${other}: ${both.join('; ')}`;
 	});
-	const move = (e: PointerEvent): void => void (at = under(e, { x0: X0, x1, n }));
-	function key(e: KeyboardEvent): void {
-		const to = reached(e, at, n);
-		if (to !== undefined) at = to;
-	}
 </script>
 
 <p class="key">
 	<span><i style:background={fill(PLAIN)}></i>This period</span>
-	<span><i class="line"></i>The other one</span>
+	{#if before}<span><i class="line"></i>The other one</span>{/if}
 	<span class="said">{saying}</span>
 </p>
-<div class="plot" bind:clientWidth={width} style:height="{height}px">
-	<svg
-		{width}
-		{height}
-		role="slider"
-		tabindex="0"
-		aria-label="Both periods. Arrows move in time."
-		aria-valuemin={0}
-		aria-valuemax={Math.max(0, n - 1)}
-		aria-valuenow={at ?? Math.max(0, n - 1)}
-		aria-valuetext={saying}
-		onpointermove={move}
-		onpointerdown={move}
-		onpointerleave={(e) => e.pointerType !== 'touch' && (at = null)}
-		onblur={() => (at = null)}
-		onkeydown={key}
-	>
-		<defs>
-			<pattern
-				id="{id}-none"
-				width="7"
-				height="7"
-				patternUnits="userSpaceOnUse"
-				patternTransform="rotate(-45)"
-			>
-				<line y2="7" class="hatch" />
-			</pattern>
-		</defs>
-		<text class="tick" x={X0 - 7} y={TOP - 10} text-anchor="end">{unit.unit}</text>
-		{#each times as t (t.at)}
-			<text class="tick" x={t.x} y={height - 6} text-anchor={t.x < X0 + 20 ? 'start' : 'middle'}>
-				{t.text}
-			</text>
-		{/each}
+<TimeFrame series={now} label="Both periods" {saying} {height} bind:at {id}>
+	{#snippet children({ x, x0, x1 })}
+		<text class="tick" x={x0 - 7} y={TOP - 10} text-anchor="end">{unit.unit}</text>
 		{#each sides as s, k (s.dir)}
 			{#each s.lines as v (v)}
-				<line class="grid" x1={X0} x2={x1} y1={s.y(v)} y2={s.y(v)} />
-				<text class="tick" x={X0 - 7} y={s.y(v)} dy=".35em" text-anchor="end">
+				<line class="grid" x1={x0} x2={x1} y1={s.y(v)} y2={s.y(v)} />
+				<text class="tick" x={x0 - 7} y={s.y(v)} dy=".35em" text-anchor="end">
 					{+(v / unit.per).toFixed(2)}
 				</text>
 			{/each}
@@ -144,16 +108,16 @@
 					data-gap={s.dir}
 				/>
 			{/each}
-			<path style:fill={fill(PLAIN, s.dir)} d={path(s.own, s.y, true)} />
-			<path class="was" d={path(s.was, s.y, false)} />
-			<text class="side" x={X0 + 8} y={k === 0 ? TOP - 4 : bottom - 4}>{HEADS[s.dir]}</text>
+			<path style:fill={fill(PLAIN, s.dir)} d={path(s.own, x, s.y, true)} />
+			<path class="was" d={path(s.was, x, s.y, false)} />
+			<text class="side" x={x0 + 8} y={k === 0 ? TOP - 4 : bottom - 4}>{HEADS[s.dir]}</text>
 		{/each}
-		<line class="zero" x1={X0} x2={x1} y1={sides[0]?.zero} y2={sides[0]?.zero} />
+		<line class="zero" x1={x0} x2={x1} y1={sides[0]?.zero} y2={sides[0]?.zero} />
 		{#if at !== null}
 			<line class="cursor" x1={x(at)} x2={x(at)} y1={TOP} y2={bottom} />
 		{/if}
-	</svg>
-</div>
+	{/snippet}
+</TimeFrame>
 
 <style>
 	.key {
@@ -180,27 +144,10 @@
 	.said {
 		color: var(--ink-muted);
 	}
-	.plot {
-		position: relative;
-	}
-	svg {
-		position: absolute;
-		inset: 0;
-		display: block;
-		overflow: visible;
-		cursor: crosshair;
-		touch-action: pan-y;
-	}
-	svg:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 4px;
-		border-radius: 4px;
-	}
 	.grid {
 		stroke: var(--chart-grid);
 	}
-	.zero,
-	.cursor {
+	.zero {
 		stroke: var(--ink);
 	}
 	.was {
@@ -208,22 +155,5 @@
 		stroke: var(--ink);
 		stroke-width: 1.6px;
 		stroke-linejoin: round;
-	}
-	.tick {
-		fill: var(--ink-muted);
-		font-size: 11.5px;
-		font-variant-numeric: tabular-nums;
-	}
-	.side {
-		fill: var(--ink-secondary);
-		font-size: 12px;
-		font-weight: 600;
-		paint-order: stroke;
-		stroke: var(--surface);
-		stroke-width: 4px;
-	}
-	.hatch {
-		stroke: var(--ink-muted);
-		stroke-width: 1.6px;
 	}
 </style>

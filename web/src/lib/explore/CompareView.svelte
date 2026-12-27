@@ -2,24 +2,22 @@
 	/** Any two periods: their totals, their shape, and what changed most by amount and by percent. */
 	import { chart, useAnswer, type Answer } from '../ask/ask.ts';
 	import Changed from '../charts/Changed.svelte';
-	import { ranked, seriesOf } from '../charts/series.ts';
+	import { ranked } from '../charts/series.ts';
 	import { covered, inAndOut, signed } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { unsure } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { exact, partOf, sameTime } from '../state/terms.ts';
+	import { partOf, sameTime } from '../state/terms.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import { fromInput, period, toInput } from '../time.ts';
+	import BothPeriods from './BothPeriods.svelte';
 	import { changeBetween, shareWords } from './change.ts';
 	import ChangeTable from './ChangeTable.svelte';
 	import Choice from './Choice.svelte';
 	import { measure } from './choices.ts';
-	import { compareOf, LEAST, readStart, wayFor, WAYS, writeStart } from './compare.ts';
+	import { compareOf, LEAST, overlap, readStart, wayFor, WAYS, writeStart } from './compare.ts';
 	import { FIELDS, oneOf, worded } from './fields.ts';
-	import { watch } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
-	import { phone } from './screen.ts';
-	import TwoPeriods from './TwoPeriods.svelte';
 
 	const by = $derived(oneOf(FIELDS, focus.option('by'), 'app'));
 	const way = $derived(oneOf(WAYS, focus.option('with'), wayFor(focus.time)).id);
@@ -59,13 +57,6 @@
 			: null
 	);
 	const percents = useAnswer(() => relative);
-	/** Its times come from the comparison, so that the line is about the very hours of the figures. */
-	const was = useAnswer(() => {
-		const other = amounts.data?.before && partOf(amounts.data.before);
-		const step = now.data?.info.step;
-		return other ? { ...shape, time: exact(other), ...(step ? { step } : {}) } : null;
-	});
-	watch(was);
 	const times = (i: { from: string; to: string }): string =>
 		period(Date.parse(i.from), Date.parse(i.to));
 	/** Each way by itself: a rise of one can hide a fall of the other. */
@@ -76,7 +67,6 @@
 			const amount = c.by === null ? 'Not known' : signed(c.by, a.measure);
 			return [{ way: d, amount, share: c.by === null ? '' : `${shareWords(c)} ` }];
 		});
-	const fresh = $derived(was.data && !was.isPlaceholderData ? was.data : null);
 </script>
 
 <div class="grid">
@@ -138,16 +128,12 @@
 					{#if unsure(a.info, a.before)}
 						<p class="unsure">▲ Not sure: {unsure(a.info, a.before)}</p>
 					{/if}
+					{#if overlap(partOf(a.info), a.before ? partOf(a.before) : null)}
+						<p class="unsure">▲ The two periods share hours, so less seems to have changed.</p>
+					{/if}
 				</div>
 			</div>
-			{#if now.data}
-				<TwoPeriods
-					now={seriesOf(now.data)}
-					before={fresh ? seriesOf(fresh) : null}
-					mode={focus.view.direction}
-					height={phone.current ? 240 : 300}
-				/>
-			{/if}
+			<BothPeriods amounts={a} />
 		{/snippet}
 	</Panel>
 	<Panel

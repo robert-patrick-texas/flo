@@ -4,10 +4,10 @@
 	import RankBars from '../charts/RankBars.svelte';
 	import { ranked, restWords, type Ranked } from '../charts/series.ts';
 	import type { Measure } from '../format.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { linkOf } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofRanking } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { worded } from './fields.ts';
 	import { pickOf } from './pick.ts';
@@ -79,7 +79,7 @@
 	const href = (id: string): string | undefined => (isHost ? undefined : linkOf(field, id));
 </script>
 
-<Panel
+<ChartPanel
 	{title}
 	{note}
 	{span}
@@ -107,4 +107,4 @@
 			{href}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

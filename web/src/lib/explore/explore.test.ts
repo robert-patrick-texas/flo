@@ -15,7 +15,7 @@ const { levelOf } = await import('./level.ts');
 const { lineOf } = await import('./line.ts');
 const { narrow } = await import('./pick.ts');
 const { behind } = await import('./records.ts');
-const { scopeOf, startsAt, subjectOf } = await import('./subject.ts');
+const { lineIn, scopeOf, startsAt, subjectOf } = await import('./subject.ts');
 const { tabsFor, titleOf, viewOf } = await import('./tabs.ts');
 const { overWords, stepFor, useOf } = await import('./use.ts');
 const { page } = await import('$app/state');
@@ -70,6 +70,16 @@ test('a view has a title of its own, and no address stands in it', () => {
 	expect(tabsFor([is('circuit', '801')], '')[1]).toEqual(['/line', 'This line']);
 });
 
+test('a host that is chosen on the page of a line takes nothing away: both have a tab', () => {
+	const both = [is('interface', '501'), is('host', '192.0.2.77')];
+	expect(lineIn(both)).toEqual({ kind: 'interface', id: '501' });
+	expect(lineIn([is('interface', '501', '502')])).toBeNull();
+	expect(lineIn([is('interface', '501'), is('circuit', '801')])).toBeNull();
+	expect(tabsFor(both, '/line').map(([path]) => path)).toEqual(
+		expect.arrayContaining(['/address', '/line'])
+	);
+});
+
 const answer = (total: number | null, ...values: (number | null)[]): Answer =>
 	({
 		measure: 'bytes',
@@ -103,10 +113,11 @@ const ranked = (now: number | null, was: number | null): Ranked => ({
 	before: { in: was, out: 0 }
 });
 
-test('a change without one of its two figures is not known, and new and gone are said in words', () => {
+test('a change without one of its two figures is not known, and new is said in words', () => {
 	expect(shareWords(changeOf(ranked(150, 100)))).toBe('↑ 50%');
 	expect(shareWords(changeOf(ranked(10, 0)))).toBe('new');
-	expect(shareWords(changeOf(ranked(0, 10)))).toBe('gone');
+	// The words of the chart beside it.
+	expect(shareWords(changeOf(ranked(0, 10)))).toBe('↓ 100%');
 	expect(shareWords(changeOf(ranked(0, 0)))).toBe('no change');
 	expect(changeOf(ranked(10, null))).toEqual({ now: 10, was: null, by: null, share: null });
 	expect(shareWords(changeOf(ranked(null, 10)))).toBe('not known');
@@ -139,12 +150,23 @@ test('a time of your choice is as long as the first period', () => {
 
 test('how full a line was leaves gaps out, and says nothing without a rate', () => {
 	const points = [...Array.from({ length: 19 }, () => 100), 900, null];
-	expect(useOf(points, 900, 1000)).toEqual({ p95: 100, peak: 900, over: 900 });
-	expect(useOf([null, null], 900, 1000)).toEqual({ p95: null, peak: null, over: null });
+	expect(useOf(points, 900, 1000)).toEqual({
+		p95: 100,
+		peak: 900,
+		over: 900,
+		gaps: true
+	});
+	expect(useOf([null, null], 900, 1000)).toMatchObject({ p95: null, peak: null, over: null });
 	expect(useOf(points, 900, null).over).toBeNull();
 	const [up, down] = [useOf(points, 900, 1000), useOf([1], 900, 1000)];
-	expect(overWords(up, down)).toBe('Over 80% for 15 minutes inbound');
-	expect(overWords(down, down)).toBe('Never over 80%');
+	expect(overWords(up, down)).toBe('80% or more for 15 minutes inbound, in what is known');
+	expect(overWords(down, down)).toBe('Never 80% or more');
+	// Three of four points are not known, so nobody can say "never".
+	expect(overWords(useOf([null, null, null, 10], 900, 100), down)).toBe(
+		'Under 80%, in what is known'
+	);
+	// The page writes 79.7% as 80%, with the mark of a line that is nearly full.
+	expect(useOf([79.7], 900, 100).over).toBe(900);
 	expect(overWords(useOf([1], 900, null), useOf([1], 900, null))).toBe('');
 	expect(stepFor(6 * 86_400_000)).toBe(900);
 	expect(stepFor(30 * 86_400_000)).toBe(0);
@@ -203,6 +225,18 @@ test('the records behind a chart are those of its question and of what was chose
 		time: { last: '1h' }
 	});
 	expect(ACTIONS.filter((a) => a.name === 'Show the flow records')).toHaveLength(1);
+});
+
+test('a chart of networks gives the provider that was chosen in it to its records', () => {
+	page.url = new URL('http://flo.example.com/explore?is=far.provider:1301&is=site:101');
+	const question = {
+		view: 'counted',
+		kind: 'ranking',
+		group_by: ['far.site'],
+		selection: [is('site', '101')],
+		time: { last: '1h' }
+	} as Schema['Query'];
+	expect(behind(question).selection).toEqual([is('site', '101'), is('far.provider', '1301')]);
 });
 
 test('a size has no chart, an old link with a field that is gone has the usual one, and starters have words', () => {

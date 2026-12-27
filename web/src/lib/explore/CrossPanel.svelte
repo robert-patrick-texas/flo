@@ -4,11 +4,11 @@
 	import HeatTable from '../charts/HeatTable.svelte';
 	import { grid, idOf, short } from '../charts/series.ts';
 	import { isRate } from '../format.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { linkOf } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { isChosen } from '../state/terms.ts';
 	import { ofGrid } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { worded, type FieldOf } from './fields.ts';
 	import { narrow } from './pick.ts';
@@ -41,7 +41,7 @@
 		rows.id.endsWith('host') ? undefined : linkOf(rows.id, id);
 </script>
 
-<Panel
+<ChartPanel
 	title={name}
 	height={dense ? 260 : 460}
 	ask={cross}
@@ -77,4 +77,4 @@
 					}}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

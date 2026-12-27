@@ -26,6 +26,15 @@ function addresses(terms: readonly Term[]): { end: string; address: string }[] {
 	});
 }
 
+/** The one line that is chosen, whatever else is chosen beside it. */
+export function lineIn(
+	terms: readonly Term[]
+): { kind: 'interface' | 'circuit'; id: string } | null {
+	const lines = terms.filter((t) => ['interface', 'circuit'].includes(t.field));
+	const id = lines.length === 1 && lines[0] ? only(lines[0]) : undefined;
+	return id ? { kind: lines[0]?.field === 'circuit' ? 'circuit' : 'interface', id } : null;
+}
+
 export function subjectOf(terms: readonly Term[]): Subject {
 	const hosts = addresses(terms);
 	const at = (...ends: string[]): string | undefined =>
@@ -33,10 +42,7 @@ export function subjectOf(terms: readonly Term[]): Subject {
 	const [near, far] = [at('near', 'src'), at('far', 'dst')];
 	if (near && far) return { kind: 'pair', near, far };
 	if (hosts.length === 1 && hosts[0]) return { kind: 'address', address: hosts[0].address };
-	const lines = terms.filter((t) => ['interface', 'circuit'].includes(t.field));
-	const line = lines.length === 1 && lines[0] ? only(lines[0]) : undefined;
-	if (line) return { kind: lines[0]?.field === 'circuit' ? 'circuit' : 'interface', id: line };
-	return { kind: 'none' };
+	return lineIn(terms) ?? { kind: 'none' };
 }
 
 /** What names a place or a thing, the closest first. The words before the headline come from the first one there is. */

@@ -4,10 +4,10 @@
 	import FlowChart from '../charts/FlowChart.svelte';
 	import Readout from '../charts/Readout.svelte';
 	import { seriesOf } from '../charts/series.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { gapWords } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofSeries } from '../table/numbers.ts';
+	import ChartPanel from './ChartPanel.svelte';
 	import { byApp, measure } from './choices.ts';
 	import { worded, type FieldOf } from './fields.ts';
 	import { pickOf } from './pick.ts';
@@ -35,7 +35,7 @@
 	let at = $state<number | null>(null);
 </script>
 
-<Panel
+<ChartPanel
 	{title}
 	note={finger.current ? 'Touch it to read a moment' : 'Drag across to zoom in'}
 	{span}
@@ -74,4 +74,4 @@
 			onrange={(from, to) => focus.zoom({ from, to })}
 		/>
 	{/snippet}
-</Panel>
+</ChartPanel>

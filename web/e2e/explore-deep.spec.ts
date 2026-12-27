@@ -68,7 +68,7 @@ test('a line stands against the rate of its circuit, each way by itself', async 
 	const full = panel(page, 'How full it was');
 	await expect(full).toContainText(/95th percentile of 15-minute means/);
 	await expect(full).toContainText(/▲\s*13\d%/);
-	await expect(full).toContainText(/Over 80% for \d+ hours outbound/);
+	await expect(full).toContainText(/80% or more for .*\d+ hours outbound/);
 	await rate.getByRole('slider').focus();
 	await page.keyboard.press('Home');
 	await expect(rate.getByRole('slider')).toHaveAttribute('aria-valuetext', /in \d+%, .* Mbps; out/);

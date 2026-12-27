@@ -7,7 +7,7 @@ import type { Answer } from '../ask/ask.ts';
 import { grid } from '../charts/series.ts';
 
 const { byNetwork, cut, endOf, outsideOf, split } = await import('./networks.ts');
-const { placesOf } = await import('./where.ts');
+const { placesOf, stayed } = await import('./where.ts');
 const { page } = await import('$app/state');
 
 type Key = Schema['Key'];
@@ -113,6 +113,10 @@ test('where the other end is: four kinds, and what has no place is said apart', 
 		['site', 20],
 		['nowhere', 8]
 	]);
+	// No name says "other": the site itself is among them.
+	expect(placesOf(ranking, kinds).find((p) => p.id === 'site')?.name).toBe('Field sites');
+	expect(stayed(ranking, '101')).toBe(20);
+	expect(stayed(ranking, '102')).toBeNull();
 });
 
 test('the chart of networks keeps all of them after a click, and the second question is about the same flows', () => {

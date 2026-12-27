@@ -14,7 +14,7 @@ export const termField = (field: string): string => field.replace(/^near\./, '')
 
 /** The other end is a site or a provider: one choice, in two fields. */
 const ENDS = ['far.site', 'far.provider'];
-const rivals = (field: string): string[] => (ENDS.includes(field) ? ENDS : [field]);
+export const rivals = (field: string): string[] => (ENDS.includes(field) ? ENDS : [field]);
 
 /** Whether exactly this is chosen. */
 const isOnly = (p: Picked): boolean => {

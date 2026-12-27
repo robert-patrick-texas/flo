@@ -2,7 +2,7 @@
 	/** Any field ranked by what matters to the person: most sent, most received, or the most hosts (R-15). */
 	import Choice from '#lib/explore/Choice.svelte';
 	import Choices from '#lib/explore/Choices.svelte';
-	import { FIELDS, oneOf, RECORDS } from '#lib/explore/fields.ts';
+	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
@@ -19,9 +19,18 @@
 	const hosts = $derived(
 		order === 'hosts' ? ('out' as const) : order === 'by-hosts' ? ('in' as const) : undefined
 	);
+	/** "Most sent" is about what was sent, also where the page shows inbound alone. */
+	const one = $derived(
+		order === 'in' || order === 'out'
+			? {
+					order,
+					...(['in', 'out'].includes(focus.view.direction) ? { direction: order } : {})
+				}
+			: {}
+	);
 </script>
 
-<Choices note={by.records && RECORDS}>
+<Choices>
 	<Choice label="Rank" options={FIELDS} value={by.id} onchoose={(f) => focus.setOption('by', f)} />
 	<Choice
 		label="By"
@@ -41,9 +50,7 @@
 			steps={[10, 25, 50, 100, 250, 500]}
 			start={25}
 			trend={!hosts}
-			{...hosts
-				? { of: 'hosts' as const, direction: hosts, order: hosts }
-				: { order: order as 'both' | 'in' | 'out' }}
+			{...hosts ? { of: 'hosts' as const, direction: hosts, order: hosts } : one}
 		/>
 	{/key}
 </div>

@@ -1,17 +1,16 @@
 <script lang="ts">
 	/** The flow records behind a chart, as each router sent them. */
 	import { api, type Schema } from '../api/client.ts';
-	import { exportAll } from '../ask/exports.ts';
 	import { viewFor } from '../api/view.ts';
 	import { count, words } from '../format.ts';
-	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
-	import DataTable, { type Col } from '../table/DataTable.svelte';
-	import { day, clock, period } from '../time.ts';
+	import type { Col } from '../table/DataTable.svelte';
+	import { day, clock } from '../time.ts';
 	import Choice from './Choice.svelte';
 	import EndCell from './EndCell.svelte';
 	import { oneOf } from './fields.ts';
-	import { MOST_PAGES, usePages } from './pages.svelte.ts';
+	import ListPanel from './ListPanel.svelte';
+	import { usePages } from './pages.svelte.ts';
 	import RecordDetail from './RecordDetail.svelte';
 	import { MARKS, ORDERS, VIEWS } from './records.ts';
 	import { phone } from './screen.ts';
@@ -35,14 +34,11 @@
 		(cursor, signal) =>
 			api.POST('/flows', { body: { ...body, ...(cursor ? { cursor } : {}) }, signal })
 	);
-	const first = $derived(flows.data?.pages[0]);
-	const rows = $derived(flows.data?.pages.flatMap((p) => p.items) ?? []);
 	let open = $state<Flow | null>(null);
 	const at = (text: string): string => {
 		const t = Date.parse(text);
 		return `${day(t)}, ${clock(t)}:${text.slice(17, 19)}`;
 	};
-	/** The server orders the list. Sorting the rows that happen to be here would look like the order of all of them. */
 	const wide: Col<Flow>[] = [
 		{ id: 'start', name: 'Began', cell: began },
 		{ id: 'src', name: 'From', cell: source },
@@ -63,7 +59,6 @@
 		...wide.filter((c) => c.id === 'bytes')
 	];
 	const cols = $derived(phone.current ? narrowed : wide);
-	const keys = $derived(new Map(rows.map((r, i) => [r, String(i)])));
 </script>
 
 {#snippet began(f: Flow)}
@@ -80,60 +75,36 @@
 	{f.router.name}<small>{f.in_interface.name} to {f.out_interface.name}</small>
 {/snippet}
 
-<Panel
+<ListPanel
 	title="Flow records"
 	note="As the routers sent them"
-	height={420}
-	ask={flows}
-	empty={() => rows.length === 0}
+	height={680}
+	pages={flows}
+	file={{ flows: body }}
+	{cols}
+	stays={view !== usual}
+	nothing="No such flow record in this period."
 >
-	{#snippet tools()}
-		<button class="control small" onclick={() => void exportAll({ flows: body })}>
-			Save all as CSV
-		</button>
+	{#snippet above()}
+		<div class="choices">
+			<Choice
+				label="Which"
+				options={views}
+				value={view}
+				onchoose={(v) => focus.setOption('view', v === usual ? null : v)}
+			/>
+			<Choice
+				label="Order"
+				options={ORDERS}
+				value={order}
+				onchoose={(o) => focus.setOption('order', o === 'newest' ? null : o)}
+			/>
+			{#if view === 'all'}
+				<p>One flow can stand here several times, once for each router. Never add these rows up.</p>
+			{/if}
+		</div>
 	{/snippet}
-	<div class="choices">
-		<Choice
-			label="Which"
-			options={views}
-			value={view}
-			onchoose={(v) => focus.setOption('view', v === usual ? null : v)}
-		/>
-		<Choice
-			label="Order"
-			options={ORDERS}
-			value={order}
-			onchoose={(o) => focus.setOption('order', o === 'newest' ? null : o)}
-		/>
-		{#if view === 'all'}
-			<p>One flow can stand here several times, once for each router. Never add these rows up.</p>
-		{/if}
-	</div>
-	<DataTable
-		caption="List of flow records"
-		{cols}
-		{rows}
-		key={(f) => keys.get(f) ?? ''}
-		height={680}
-	/>
-	<p>
-		{count(rows.length)} shown{#if first}, of {period(
-				Date.parse(first.info.from),
-				Date.parse(first.info.to)
-			)}{/if}.
-		{#if flows.hasNextPage}
-			<button
-				class="quiet"
-				aria-disabled={flows.isFetchingNextPage}
-				onclick={() => flows.isFetchingNextPage || void flows.fetchNextPage()}
-			>
-				{flows.isFetchingNextPage ? 'Loading more' : 'Show more'}
-			</button>
-		{:else if (flows.data?.pages.length ?? 0) >= MOST_PAGES}
-			The list ends here. Select less, or save all of them.
-		{/if}
-	</p>
-</Panel>
+</ListPanel>
 {#if open}<RecordDetail flow={open} onclose={() => (open = null)} />{/if}
 
 <style>
@@ -146,21 +117,13 @@
 	}
 	p {
 		margin: 0;
-		padding-top: 8px;
 		color: var(--ink-muted);
 		font-size: 12.5px;
-	}
-	.choices p {
-		padding: 0;
 	}
 	small {
 		display: block;
 		color: var(--ink-muted);
 		font-size: 12px;
-	}
-	.small {
-		height: max(28px, var(--touch));
-		font-size: 13px;
 	}
 	.quiet {
 		margin-left: -6px;
