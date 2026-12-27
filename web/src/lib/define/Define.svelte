@@ -259,9 +259,11 @@
 	.two {
 		grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
 	}
+	/* No grid: a panel takes 12 columns, and what stands under it would get one. */
 	.list,
 	.side {
-		display: grid;
+		display: flex;
+		flex-direction: column;
 		gap: 16px;
 		min-width: 0;
 	}

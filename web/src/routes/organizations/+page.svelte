@@ -209,7 +209,6 @@
 		font-size: 12.5px;
 	}
 	.gap {
-		width: 100%;
 		padding: 12px 16px 14px;
 		border-radius: min(var(--radius-small), 8px);
 	}
