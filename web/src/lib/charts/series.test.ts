@@ -1,11 +1,13 @@
 import { expect, test } from 'vitest';
 import type { Answer } from '../ask/ask.ts';
-import { grid, ranked, restOf, restWords, seriesOf, short } from './series.ts';
+import { setZone } from '../time.ts';
+import { grid, placeOf, ranked, restOf, restWords, seriesOf, short } from './series.ts';
 
 const info = {
 	from: '2026-12-26T14:00:00Z',
 	to: '2026-12-26T14:03:00Z',
-	step: 60
+	step: 60,
+	coverage: { status: 'complete' }
 } as Answer['info'];
 const key = (id: string, name: string, slot = 0) => ({ id, name, slot });
 const row = (k: ReturnType<typeof key>[], v: number, gap = false) => ({
@@ -110,18 +112,66 @@ test('a cell that is not known stays not known, and one that is not there is not
 	const none = { ...row([key('0', '0'), key('2', 'Tue')], 0), in: null, out: null };
 	const g = grid(
 		answer({
-			columns: ['hour', 'weekday'],
+			columns: ['far.site', 'router'],
 			rows: [
 				none,
-				row([key('0', '0'), key('1', 'Mon')], 10),
+				row([key('0', '0'), key('1', 'Mon')], 30),
 				row([key('1', '1'), key('1', 'Mon')], 10)
 			]
 		})
 	);
 	expect(g.value).toEqual([
-		[15, null],
+		[45, null],
 		[15, 0]
 	]);
+});
+
+test('an hour is 0 only where the period has it and nothing of the period is missing', () => {
+	setZone('America/New_York');
+	const cells = (status: string, columns = ['weekday', 'hour']) => {
+		const at = (d: string, h: string) => {
+			const all = { weekday: key(d, d), hour: key(h, h), app: key(`10${d}`, d) };
+			const keys = columns.map((c) => all[c as keyof typeof all]);
+			return row(keys, 10);
+		};
+		// Friday, 22:00, to Saturday, 22:30.
+		const [from, to] = ['2026-12-19T03:00:00Z', '2026-12-20T03:30:00Z'];
+		const coverage = { status, share: 1, lost: 0, silent: [], notes: [] };
+		return grid(
+			answer({
+				columns,
+				info: { ...info, from, to, coverage } as unknown as Answer['info'],
+				rows: [at('5', '22'), at('5', '23'), at('6', '1')]
+			})
+		).value;
+	};
+	expect(cells('complete')).toEqual([
+		[null, 15, 15],
+		[15, 0, null]
+	]);
+	expect(cells('incomplete')).toEqual([
+		[null, 15, 15],
+		[15, null, null]
+	]);
+	expect(cells('complete', ['app', 'hour'])).toEqual([
+		[0, 15, 15],
+		[15, 0, 0]
+	]);
+	setZone('UTC');
+});
+
+test('the points of a series begin where the API says, also when they are not all of one length', () => {
+	const at = ['2026-10-31T04:00:00Z', '2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z'];
+	const more = { start: at[0]!, starts: at, info: { ...info, step: 86_400 } };
+	const s = seriesOf(answer({ ...more, info: { ...more.info, to: '2026-11-02T20:00:00Z' } }));
+	const times = [...at, '2026-11-02T20:00:00Z'].map((t) => Date.parse(t));
+	expect([0, 1, 2, 3].map(s.time)).toEqual(times);
+	expect(times.map((t) => placeOf(s, t))).toEqual([0, 1, 2, 3]);
+	expect(placeOf(s, Date.parse('2026-11-01T16:30:00Z'))).toBe(1.5);
+	const even = seriesOf(answer({}));
+	expect(even.time(3) - even.time(0)).toBe(180_000);
+	expect(placeOf(even, even.time(0) + 90_000)).toBe(1.5);
+	expect(placeOf(even, even.time(0) - 60_000)).toBe(-1);
 });
 
 test('hours and weekdays stand in their own order, whatever their traffic', () => {

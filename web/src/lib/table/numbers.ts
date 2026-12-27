@@ -103,7 +103,7 @@ export function ofSeries(s: Series): Numbers {
 			...bands.flatMap((b) => s.dirs.map((d) => ({ name: `${b.name}, ${d}`, measure: s.measure })))
 		],
 		rows: Array.from({ length: s.n }, (_, i) => ({
-			cells: [s.start + i * s.step, ...bands.flatMap((b) => s.dirs.map((d) => b[d][i] ?? null))]
+			cells: [s.time(i), ...bands.flatMap((b) => s.dirs.map((d) => b[d][i] ?? null))]
 		}))
 	};
 }

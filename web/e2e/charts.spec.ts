@@ -1,7 +1,7 @@
 /** Each chart by keyboard, and the numbers, the file, the picture and the explanation behind it. */
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { accessible, open } from './open.ts';
+import { accessible, answers, open } from './open.ts';
 
 const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 const menu = async (page: Page, title: string, item: string): Promise<void> => {
@@ -193,4 +193,35 @@ test('a router in the selection turns the charts to what the router saw', async 
 	await open(page, '/parts?is=router:301');
 	await expect(page.getByRole('slider', { name: 'Traffic by application.' })).toBeVisible();
 	expect([...views]).toEqual(['interface']);
+});
+
+test('days after a change of the clocks stand at their own midnight', async ({ page }) => {
+	const starts = ['10-30T04', '10-31T04', '11-01T04', '11-02T05', '11-03T05'].map(
+		(t) => `2026-${t}:00:00Z`
+	);
+	await answers(page, (a, q) => {
+		if (q.kind !== 'series') return;
+		for (const row of [a.total, a.rest.row, ...a.rows]) {
+			row.points_in = row.points_in?.slice(0, 5) ?? [];
+			row.points_out = row.points_out?.slice(0, 5) ?? [];
+		}
+		a.info.step = 86_400;
+		Object.assign(a, { points: 5, start: starts[0], starts, covered: [1, 1, 1, 1, 1] });
+	});
+	await open(page, '/parts?t=20261030T0400/20261104T0500');
+	const chart = page.getByRole('slider', { name: 'Traffic by application.' });
+	await chart.focus();
+	await page.keyboard.press('ArrowLeft');
+	const panels = panel(page, 'Traffic by application');
+	await expect(panels.getByRole('group', { name: 'Values' })).toContainText('Mon, Nov 2, 00:00');
+	const tick = await panels.locator('text.tick', { hasText: 'Nov 2' }).getAttribute('x');
+	expect(Number(tick)).toBeCloseTo(
+		Number(await panels.locator('line.cursor').getAttribute('x1')),
+		1
+	);
+	const start = page.getByRole('slider', { name: 'Start', exact: true });
+	await start.focus();
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+	await expect(start).toHaveAttribute('aria-valuetext', 'Mon, Nov 2, 00:00');
+	await expect(page).toHaveURL(/z=20261102T0500(\/|%2F)20261104T0500/);
 });

@@ -2,8 +2,8 @@
 import { isRate, words } from '../format.ts';
 import type { Part } from '../state/terms.ts';
 import { roomy } from '../state/window.ts';
-import { clock, DAY, day, period, when } from '../time.ts';
-import { PLAIN, type Band, type Series } from './series.ts';
+import { clock, DAY, day, period, ticks, when, type Tick } from '../time.ts';
+import { placeOf, PLAIN, type Band, type Series } from './series.ts';
 import { meet, place, valuesOf, yOf, type Box, type Side } from './stack.ts';
 
 interface Frame {
@@ -11,6 +11,13 @@ interface Frame {
 	x0: number;
 	x1: number;
 	size: number;
+}
+/** The times below the chart. None stands at its very end. */
+export function timesOf(series: Series, f: Frame): (Tick & { x: number })[] {
+	const most = Math.max(2, Math.floor((f.x1 - f.x0) / (96 * f.size)));
+	return ticks(series.time(0), series.time(Math.max(1, series.n - 1)), most)
+		.map((t) => ({ ...t, x: f.x(placeOf(series, t.at)) }))
+		.filter((t) => t.x < f.x1 - 18 * f.size);
 }
 /** About the width of a letter of Overpass, as a share of its size. */
 const LETTER = 0.54;
@@ -71,7 +78,7 @@ export function peakSpot(series: Series, all: readonly Side[], f: Frame): Peak |
 	const side = p && all.find((s) => s.dir === p.dir);
 	if (!p || !side) return null;
 	// The point that holds this moment. The API may read finer steps than it sent.
-	const i = Math.floor((p.at - series.start) / series.step);
+	const i = Math.floor(placeOf(series, p.at));
 	// The drawn height, so that the dot sits on the edge.
 	const drawn = side.edges.at(-1)?.hi[i];
 	if (
@@ -135,10 +142,10 @@ export function gapSpot(side: Side, text: string, f: Frame, keep: Box | null): G
 
 /** The period from one point to another, with both: long enough to draw, and inside the chart. */
 export function chosen(series: Series, a: number, b: number): Part {
-	const time = (i: number): number => series.start + i * series.step;
+	const { time, n } = series;
 	return roomy(
 		{ from: time(Math.min(a, b)), to: time(Math.max(a, b) + 1) },
-		{ from: series.start, to: time(series.n) }
+		{ from: time(0), to: time(n) }
 	);
 }
 
@@ -158,5 +165,5 @@ export function saying(
 		const v = valuesOf(series.total, s.dir)[at];
 		return words(v, series.measure) + (s.dir === 'sum' ? '' : ` ${s.dir}`);
 	});
-	return `${when(series.start + at * series.step)}: ${values.join(', ')}`;
+	return `${when(series.time(at))}: ${values.join(', ')}`;
 }

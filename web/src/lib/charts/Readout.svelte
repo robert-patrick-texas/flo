@@ -46,11 +46,7 @@
 <div class="readout" role="group" aria-label="Values" style:--rows={dirs.length}>
 	<div class="col head">
 		<span class="t">
-			{at !== null
-				? when(series.start + at * series.step)
-				: isRate(series.measure)
-					? 'Average'
-					: 'Whole period'}
+			{at !== null ? when(series.time(at)) : isRate(series.measure) ? 'Average' : 'Whole period'}
 		</span>
 		{#each dirs as d (d)}<span>{HEADS[d]}</span>{/each}
 	</div>

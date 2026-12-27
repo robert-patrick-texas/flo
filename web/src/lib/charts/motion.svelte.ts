@@ -27,14 +27,15 @@ export function motion(series: () => Series, wide: () => number) {
 		{ duration: CHANGE, easing: cubicOut, interpolate: between }
 	);
 	const slide = new Tween(0, { duration: SLIDE, easing: cubicOut });
-	let shown = untrack(() => ({ start: series().start, n: series().n }));
+	let shown = untrack(() => ({ start: series().time(0), next: series().time(1), n: series().n }));
 
 	$effect(() => {
-		const { start, n, step } = series();
+		const { time, n } = series();
+		const start = time(0);
 		const still = prefersReducedMotion.current;
 		const same = start === shown.start && n === shown.n;
-		const newest = start - shown.start === step && n === shown.n;
-		shown = { start, n };
+		const newest = start === shown.next && n === shown.n;
+		shown = { start, next: time(1), n };
 		// Another period is drawn at once: its points are other moments.
 		void values.set(flat, { duration: same && !still ? CHANGE : 0 });
 		if (!newest || still) return;
