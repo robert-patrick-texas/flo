@@ -2,10 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -113,4 +118,21 @@ func TestACommandAsksTheAPI(t *testing.T) {
 	if _, errOut, code := runMock(t, "state=failed", "version"); code != ExitFailed || !strings.Contains(errOut, "Try again in a minute.") {
 		t.Errorf("a failure gave %q and %d", errOut, code)
 	}
+}
+
+func TestVersionGivesUpSoon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		silent := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+		usual := http.DefaultTransport
+		defer func() { http.DefaultTransport = usual }()
+		http.DefaultTransport = silent.Client().Transport // the client takes its connections from there
+		var out, errOut bytes.Buffer
+		ctx, stop := context.WithTimeout(t.Context(), time.Hour) // the test ends, whatever the client does
+		defer stop()
+		start := time.Now()
+		code := Run(ctx, &App{Out: &out, Err: &errOut, api: client.Server("http://flo.example.com", "")}, []string{"version"})
+		if took := time.Since(start); code != ExitAway || took > 15*time.Second {
+			t.Errorf("after %s it ended with %d: %s", took, code, &errOut)
+		}
+	})
 }

@@ -1,6 +1,7 @@
 package control_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -75,6 +76,28 @@ func TestNobodyThereSaysWhatToDo(t *testing.T) {
 	_, err := control.Dial(filepath.Join(t.TempDir(), "none.sock")).Status(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "systemctl status flod") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// A collector that hangs takes the call and never answers. The advice is never the command that has just failed.
+func TestACollectorThatHangsSaysWhatToDo(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "flod.sock")
+	l, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	c := control.Dial(socket)
+	for next, call := range map[string]func(context.Context) error{
+		"systemctl status flod": func(ctx context.Context) error { _, err := c.Status(ctx); return err },
+		"flo spool status":      func(ctx context.Context) error { return c.Replay(ctx, time.Now()) },
+	} {
+		ctx, stop := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		err := call(ctx)
+		stop()
+		if err == nil || !strings.HasSuffix(err.Error(), "look at "+next) || strings.Contains(err.Error(), "/") {
+			t.Errorf("got %v, want the advice %s", err, next)
+		}
 	}
 }
 

@@ -72,7 +72,7 @@ func spoolTable(s control.SpoolStatus, faults []string, now time.Time) Table {
 }
 
 func spoolDrain(a *App, collector func() control.Collector) *cobra.Command {
-	var limit time.Duration
+	limit := 5 * time.Minute
 	c := &cobra.Command{
 		Use:   "drain",
 		Short: "Stop receiving, and store all that waits",
@@ -81,16 +81,13 @@ func spoolDrain(a *App, collector func() control.Collector) *cobra.Command {
 		Example: "  flo spool drain --limit 10m",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if limit < time.Second {
-				return usage("--limit is 1s or more, and not %s", limit)
-			}
 			if err := collector().Drain(c.Context(), limit); err != nil {
 				return err
 			}
 			return a.Say("The spool is empty. The collector receives nothing now. To begin again: systemctl restart flod")
 		},
 	}
-	c.Flags().DurationVar(&limit, "limit", 5*time.Minute, "longest time to wait")
+	c.Flags().Func("limit", "longest `time` to wait, such as 90s or 10m (default 5m)", durationOf(&limit))
 	return c
 }
 
@@ -105,7 +102,7 @@ func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
 		Example: "  flo spool replay --last 2h",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if last < time.Second {
+			if last == 0 {
 				return usage("give --last with a time, such as --last 2h")
 			}
 			from := time.Now().Add(-last)
@@ -115,7 +112,7 @@ func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
 			return a.Say(fmt.Sprintf("All batches since %s go to the flow database again. flo spool status shows how far they are.", from.UTC().Format(time.RFC3339)))
 		},
 	}
-	c.Flags().DurationVar(&last, "last", 0, "how far back: 30m, 2h")
+	c.Flags().Func("last", "`time` to go back, such as 30m, 2h or 1d", durationOf(&last))
 	return c
 }
 

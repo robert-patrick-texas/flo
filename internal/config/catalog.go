@@ -123,6 +123,13 @@ func (o Option) parseAmount(v any) (any, error) {
 	return n, nil
 }
 
+// ParseDuration reads a duration of the command line. It has the form of the options, such as "90s" or "30d".
+func ParseDuration(s string) (time.Duration, error) {
+	v, err := Option{Type: "duration", Min: "1s", Max: "3660d"}.parseAmount(s)
+	d, _ := v.(time.Duration)
+	return d, err
+}
+
 var (
 	sizeForm     = regexp.MustCompile(`^(\d{1,9}) ?(B|KB|MB|GB|TB)$`)
 	durationForm = regexp.MustCompile(`^(\d{1,9})(s|m|h|d)$`)

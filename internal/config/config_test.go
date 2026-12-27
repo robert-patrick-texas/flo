@@ -83,6 +83,19 @@ func TestAMistakeNamesTheFileAndTheLine(t *testing.T) {
 	}
 }
 
+func TestADurationOfTheCommandLine(t *testing.T) {
+	for in, want := range map[string]time.Duration{"90s": 90 * time.Second, "15m": 15 * time.Minute, "2h": 2 * time.Hour, "1d": 24 * time.Hour} {
+		if got, err := ParseDuration(in); got != want || err != nil {
+			t.Errorf("%s gave %s, %v", in, got, err)
+		}
+	}
+	for in, want := range map[string]string{"": "such as", "1x": `such as "90s", "15m", "12h" or "30d"`, "-5m": "such as", "0s": "at least 1s", "999999999d": "at most 3660d"} {
+		if got, err := ParseDuration(in); got != 0 || err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q gave %s, %v, want %q", in, got, err, want)
+		}
+	}
+}
+
 // A password in the wrong place stops the start, and the message does not repeat it.
 func TestNoOptionHoldsAPassword(t *testing.T) {
 	for _, text := range []string{

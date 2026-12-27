@@ -3,12 +3,18 @@ package client
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/mockapi"
 )
 
@@ -61,5 +67,55 @@ func TestAway(t *testing.T) {
 	cancel()
 	if err := Socket("/nowhere").Do(ctx, "GET", "/status", nil, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("a stopped question gave %v", err)
+	}
+}
+
+// No question waits for ever. Each has the time that query.timeout can give it: in line, and then to run.
+func TestAServerThatNeverAnswers(t *testing.T) {
+	options := config.Options()
+	timeout := options[slices.IndexFunc(options, func(o config.Option) bool { return o.Key == "query.timeout" })]
+	most, err := config.ParseDuration(timeout.Max.(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	silent := func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
+	halfway := func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"version":`)
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	}
+	do := func(ctx context.Context, c *Client) error {
+		return c.Do(ctx, "GET", "/version", nil, new(apitypes.Version))
+	}
+	for name, k := range map[string]struct {
+		client *Client
+		server http.HandlerFunc
+		ask    func(context.Context, *Client) error
+	}{
+		"Do over the socket": {Socket("/run/flo/api.sock"), silent, do},
+		"Do":                 {Server("http://flo.example.com", ""), silent, do},
+		"Do, half an answer": {Server("http://flo.example.com", ""), halfway, do},
+		"Download":           {Server("http://flo.example.com", ""), silent, func(ctx context.Context, c *Client) error { return c.Download(ctx, "/csv/ranges", io.Discard) }},
+		"Live":               {Server("http://flo.example.com", ""), silent, func(ctx context.Context, c *Client) error { return c.Live(ctx, nil) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				memory := httptest.NewTestServer(t, k.server).Client().Transport.(*http.Transport)
+				k.client.http.Transport.(*http.Transport).DialContext = memory.DialContext
+				ctx, stop := context.WithTimeout(t.Context(), 24*time.Hour) // the test ends, whatever the client does
+				defer stop()
+				start := time.Now()
+				err := k.ask(ctx, k.client)
+				if took := time.Since(start); !errors.Is(err, ErrAway) || !strings.Contains(err.Error(), "systemctl status flo-api") || took < 2*most || took > 3*most {
+					t.Errorf("after %s: %v", took, err)
+				}
+				ctx, stop = context.WithTimeout(t.Context(), time.Second)
+				defer stop()
+				start = time.Now()
+				if err := k.ask(ctx, k.client); !errors.Is(err, ErrAway) || time.Since(start) != time.Second {
+					t.Errorf("with a second, after %s: %v", time.Since(start), err)
+				}
+			})
+		})
 	}
 }
