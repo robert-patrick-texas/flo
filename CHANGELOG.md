@@ -8,7 +8,7 @@ The first version: a collector, the command line and the web pages on one server
 
 ### New
 
-- **Collector.** `flod` takes NetFlow v9 and IPFIX from registered routers, over IPv4 and IPv6. It counts each flow once, by the role of the interface where it enters the network. Flows wait on disk while the database is away, and a restart loses none.
+- **Collector.** `flod` takes NetFlow v9 and IPFIX from registered routers, over IPv4 and IPv6. It counts each flow once, by the role of the interface where it enters the network. Flows wait on disk while the database is away. A restart loses none when the receive buffer is large enough: `flo doctor` checks it.
 - **Explore.** From the headline to one conversation, with the routers that saw it. Click anything in a chart to narrow it. Compare two periods, look up an address, and see how full a circuit is.
 - **Dashboards.** Built-in ones and templates. Make, copy, arrange, share, import and export your own, and go back to an earlier version. Most charts have "Add to dashboard".
 - **Wall displays.** A dashboard fills a large screen and turns its pages, with a token in the place of a sign-in.
@@ -27,3 +27,4 @@ The first version: a collector, the command line and the web pages on one server
 ### Additional Notes
 
 - Infoblox, Palo Alto and SNMP are tested against made-up systems only, and no real router has sent flows yet.
+- Pages that count hosts or list conversations become slow for several people at about a billion stored records. The [roadmap](docs/ROADMAP.md) has the known limits.
