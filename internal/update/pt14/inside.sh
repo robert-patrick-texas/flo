@@ -61,12 +61,16 @@ section "from 90.1.0 to 90.2.0"
 release 90.2.0
 check "--check finds it" update --check
 check "it is available" grep -q '^available *90.1.0 *90.2.0' /root/update.log
+# The new release changes this file of the package too. The edit stays, and dpkg asks nobody.
+echo '# an edit by hand' >>/etc/needrestart/conf.d/flo.conf
+edited() { [ "$(tail -1 /etc/needrestart/conf.d/flo.conf)" = '# an edit by hand' ]; }
 before=$(flows)
 update --yes; code=$?
 check "the update ends well" is "$code" 0
 check "flo is 90.2.0" installed 90.2.0
 check "every service runs" running
 check "the record says so" is "$(state result) $(state unfinished)" "updated False"
+check "the edited file of the package stays" edited
 check "flows are stored right after it" await 30 more_flows "$before"
 check "the settings from before are there" is "$(pg "SELECT code FROM site WHERE id = $first")" S01
 check "the new tables are there" pg 'SELECT count(*) FROM later'
@@ -81,13 +85,18 @@ sleep 10
 # The number of the format stands after the 8 letters of the head. flod seals the open file at its next start.
 spool_of_2() { python3 -Ic 'import pathlib; assert any(p.read_bytes()[8:10] == b"\2\0" for p in pathlib.Path("/var/lib/flo/spool").glob("*.open"))'; }
 check "flows in the higher format wait in the spool" spool_of_2
+printf '[log]\nlevel = "info"\n' >/etc/flo/conf.d/mine.toml
 flo self-update --rollback </dev/null >/root/ask.log 2>&1
 check "it asks, and names what goes" grep -q 'created site.*S02' /root/ask.log
+check "also the file that a person wrote" grep -q 'conf.d/mine.toml goes' /root/ask.log
+echo 'not TOML' >/etc/flo/conf.d/mine.toml # and no mistake in it keeps flo from going back
 check "without an answer nothing changes" installed 90.2.0
 update --rollback --yes; code=$?
 check "the way back ends well" is "$code" 0
 check "flo is 90.1.0" installed 90.1.0
 check "every service runs" running
+check "the list of what went is kept" bash -c 'cat /var/lib/flo/update/backups/pre-update-*/lost.txt | grep -q "created site.*S02"'
+check "the timer leaves 90.2.0 alone" is "$(state failed)" "['90.2.0']"
 check "the settings file has the lower format" is "$(format_of /var/lib/flo/published/settings.json) $(format_of /var/lib/flo/collector/settings.json)" "1 1"
 check "S02 is gone" is "$(pg "SELECT count(*) FROM site WHERE code = 'S02'")" 0
 check "the new table is gone" is "$(pg "SELECT to_regclass('later') IS NULL")" t
@@ -108,7 +117,7 @@ check "the update says that it failed" is "$code" 1
 check "and why" grep -q 'flo-worker.service' /root/update.log
 check "flo is 90.1.0" installed 90.1.0
 check "every service runs" running
-check "the record says so" is "$(state result) $(state failed)" "failed ['90.3.0']"
+check "the record says so" is "$(state result) $(state failed)" "failed ['90.2.0', '90.3.0']"
 check "S03 is there" is "$(pg "SELECT code FROM site WHERE id = $third")" S03
 fourth=$(change 90.1.0 site S04)
 check "a new site gets a new number: $fourth, after $third" test "$fourth" -gt "$third"

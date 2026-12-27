@@ -4,7 +4,7 @@
 #
 #   90.1.0   this source
 #   90.2.0   with a higher format of the settings file and of the spool, a new column in the flow database, and a new table
-#            and a new column in the settings database
+#            and a new column in the settings database, and a change in a file of the package that an admin has edited
 #   90.3.0   the same, and its flo-worker ends right after its start
 #
 #   KEEP=1   leaves the container and its image, to look into it. Remove both by name: flo-pt14-N, flo-package-test:pt14-N
@@ -49,6 +49,7 @@ release() {
         replace "$src/internal/spool/file.go" $'\tformat = 1' $'\tformat = 2'
         echo 'CREATE TABLE later (n integer); ALTER TABLE site ADD COLUMN later text;' >"$src/contract/postgres/0990_later.sql"
         echo 'ALTER TABLE flow ADD COLUMN IF NOT EXISTS later UInt8 DEFAULT 0;' >"$src/contract/clickhouse/0990_later.sql"
+        echo "# of $version" >>"$src/packaging/etc/needrestart.conf"
     fi
     if [ "$version" = 90.3.0 ]; then
         replace "$src/cmd/flo-worker/main.go" 'func main() {' 'func main() { panic("made to fail for PT-14");'

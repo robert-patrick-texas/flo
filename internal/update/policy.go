@@ -23,12 +23,14 @@ func (r Request) skip(target, current Version, named bool, failed []string, all 
 	switch {
 	case r.Unattended && r.Hold != nil && target.Compare(*r.Hold) > 0:
 		return Skipped, fmt.Sprintf("%s is past update.hold_version, %s", target, r.Hold)
-	case (!named || r.IfNewer || r.Unattended) && target.Compare(current) <= 0:
-		return UpToDate, fmt.Sprintf("%s is installed, and the newest release is %s", current, target)
+	case !named && target.Compare(current) <= 0:
+		return UpToDate, fmt.Sprintf("%s is installed, and the newest release that the options allow is %s", current, target)
+	case (r.IfNewer || r.Unattended) && target.Compare(current) <= 0:
+		return UpToDate, fmt.Sprintf("%s is installed, and %s is not newer", current, target)
 	case !r.Unattended:
 		return "", ""
 	case slices.Contains(failed, target.String()):
-		return Skipped, fmt.Sprintf("%s failed before. The timer waits for a newer release. To try it again: flo self-update", target)
+		return Skipped, fmt.Sprintf("%s failed before, or somebody went back from it. The timer waits for a newer release. To install it: flo self-update", target)
 	}
 	// An update to the newest release also takes the steps of those between.
 	for _, between := range all {
@@ -37,4 +39,16 @@ func (r Request) skip(target, current Version, named bool, failed []string, all 
 		}
 	}
 	return "", ""
+}
+
+// waiting says which newer release the channel or the hold keeps from this server, or "".
+func (r Request) waiting(chosen release, all []release) string {
+	top, _ := newest(all, "prerelease", nil)
+	switch {
+	case r.Version != nil || top.Version.Compare(chosen.Version) <= 0:
+		return ""
+	case r.Hold != nil && top.Version.Compare(*r.Hold) > 0:
+		return fmt.Sprintf(". %s is there, and update.hold_version %s keeps flo from it", top.Version, r.Hold)
+	}
+	return fmt.Sprintf(". %s is there for a trial, and the channel %s leaves it out", top.Version, r.Channel)
 }

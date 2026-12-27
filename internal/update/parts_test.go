@@ -171,7 +171,7 @@ func TestTheEndOfALongOutput(t *testing.T) {
 		_, _ = out.Write([]byte(strings.Repeat("x", maxSaid/2)))
 	}
 	_, _ = out.Write([]byte("the reason"))
-	if out.Len() > maxSaid || !strings.HasSuffix(out.String(), "the reason") {
-		t.Errorf("%d bytes, ending in %q", out.Len(), out.String()[out.Len()-10:])
+	if len(out.String()) > maxSaid || !strings.HasSuffix(out.String(), "the reason") {
+		t.Errorf("%d bytes, ending in %q", len(out.String()), out.String()[len(out.String())-10:])
 	}
 }

@@ -1,6 +1,7 @@
 package update
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,9 @@ type host struct {
 	before  func(program string, args []string) error // to break a command
 	broken  string                                    // what the installed version does wrong
 	half    bool                                      // dpkg was stopped in the middle
+	edited  bool                                      // a file of the package was changed by hand
+	crashes string                                    // this service ends again and again
+	health  int                                       // what flo check health of a good version gives
 
 	key, signers string
 	releases     []map[string]any
@@ -177,7 +181,7 @@ func (h *host) updater() *Updater {
 
 func (h *host) start(name string) {
 	h.starts++
-	h.state[name] = unit{true, fmt.Sprint("run-", h.starts)}
+	h.state[name] = unit{"active", fmt.Sprint("run-", h.starts)}
 }
 
 // run stands in for Exec.
@@ -200,18 +204,18 @@ func (h *host) run(ctx context.Context, c Command) (string, error) {
 	case "systemctl":
 		return h.systemctl(args[1:])
 	case "apt-get":
-		if h.half {
+		if h.half || h.edited && !slices.Contains(args, "Dpkg::Options::=--force-confold") {
 			return "", exit(100)
 		}
 		return "", h.apt(args[len(args)-1])
 	case "dpkg":
-		return h.dpkg(args[1])
+		return h.dpkg(args[1:])
 	case "pg_dump":
 		_, err := io.WriteString(c.Out, h.data)
 		return "", err
 	case "pg_restore":
 		data, err := io.ReadAll(c.In)
-		h.data = string(data)
+		h.data, h.changed = string(data), nil // the older database has nothing in its audit since then
 		return "", err
 	case "psql":
 		if data, err := io.ReadAll(c.In); err != nil || strings.Contains(string(data), "FROM audit") {
@@ -233,8 +237,11 @@ func (h *host) systemctl(args []string) (string, error) {
 			if strings.HasPrefix(name, "--") {
 				continue
 			}
-			active := map[bool]string{true: "active", false: "inactive"}[h.state[name].up]
-			fmt.Fprintf(&out, "Id=%s\nActiveState=%s\nInvocationID=%s\n\n", name, active, h.state[name].run)
+			state := cmp.Or(h.state[name].state, "inactive")
+			if name == h.crashes && state == "active" {
+				state = "activating" // it waits for its next start
+			}
+			fmt.Fprintf(&out, "Id=%s\nActiveState=%s\nInvocationID=%s\n\n", name, state, h.state[name].run)
 		case "stop":
 			h.state[name] = unit{}
 		case "start", "restart":
@@ -264,7 +271,7 @@ func (h *host) apt(file string) error {
 		return exit(100)
 	}
 	h.version, h.broken = c.Version, c.Breaks
-	if h.state[collector].up && h.broken != "start" {
+	if h.state[collector].up() && h.broken != "start" {
 		h.start(collector)
 	} else {
 		h.state[collector] = unit{}
@@ -280,11 +287,14 @@ func (h *host) apt(file string) error {
 }
 
 // dpkg says that a package is half installed, or ends that work with the script of the newer package.
-func (h *host) dpkg(do string) (string, error) {
+func (h *host) dpkg(do []string) (string, error) {
 	if !h.half {
 		return "", nil
 	}
-	if do == "--configure" {
+	if slices.Contains(do, "--configure") {
+		if h.edited && !slices.Contains(do, "--force-confold") {
+			return "", exit(1)
+		}
 		h.half = false
 		h.write("etc/conf.d/new.toml", "# by the script of the newer package")
 		return "", nil
@@ -308,6 +318,9 @@ func (h *host) flo(command string) (string, error) {
 		if strings.HasPrefix(command, begin) {
 			return "", exit(code)
 		}
+	}
+	if strings.HasPrefix(command, "check health") && h.health != 0 {
+		return "", exit(h.health)
 	}
 	if command == "--version" {
 		return "flo " + h.version + " (no commit, go)", nil

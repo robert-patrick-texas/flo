@@ -19,11 +19,11 @@ const (
 	keepBackups = 5 // of each kind
 
 	beforeUpdate   = "pre-update"
-	beforeRollback = "pre-rollback" // what a person can take again, after going back by mistake
+	beforeRollback = "pre-rollback" // for a person who misses something after going back. No command takes it again
 
 	aboutFile = "about.json" // written last: a folder without it is not whole
 	dumpFile  = "postgres.dump"
-	lostFile  = "lost.txt" // what people changed after the backup, once it was put back
+	lostFile  = "lost.txt" // what changed after the backup. A way back writes it before it changes anything
 )
 
 // about says what a backup holds.
@@ -117,7 +117,7 @@ func (u *Updater) lastUpdateTo(v Version) (folder string, a about, err error) {
 			return folder, a, nil
 		}
 	}
-	return "", a, fmt.Errorf("there is no backup from before the update to %s, so flo cannot go back. To install an older release without its settings: flo self-update --version", v)
+	return "", a, fmt.Errorf("there is no backup from before the update to %s, so flo cannot go back. flo self-update --version installs an older release, but that may not know the settings of now", v)
 }
 
 // listBackups gives the whole backups of a kind, the oldest first.

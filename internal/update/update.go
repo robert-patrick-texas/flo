@@ -6,7 +6,8 @@
 //   - A way back moves the numbers of the older settings database up to those of the newer one.
 //
 // Nothing changes before the signature and the checksum are verified. From the backup on, the update runs to its end:
-// Ctrl-C does not stop it, and after a loss of power flo self-update --rollback ends it.
+// Ctrl-C does not stop it, and after a loss of power flo self-update --rollback ends it. Without a package of the version
+// before, that command ends the update forward.
 package update
 
 import (
@@ -36,6 +37,7 @@ type Updater struct {
 
 	github   *github
 	database database
+	remarks  []string // what the result says beside how it ended
 }
 
 // New makes the updater of this server. current is the version of the program that runs.
@@ -108,6 +110,9 @@ func (u *Updater) Update(ctx context.Context, q Request) (Outcome, error) {
 	if err != nil || out.Status != "" {
 		return out, err
 	}
+	if why := u.rather(r.Version); why != "" {
+		return u.outcome(Refused, r, why), nil
+	}
 	if err := u.ready(ctx); err != nil {
 		return u.outcome(Refused, r, err.Error()), nil
 	}
@@ -143,6 +148,9 @@ func (u *Updater) InstallFiles(ctx context.Context, q Request, given Files) (Out
 	if err != nil {
 		return u.refuse(state, r, err)
 	}
+	if why := u.rather(v); why != "" { // the package is on the disk now, for that way back
+		return u.outcome(Refused, r, why), nil
+	}
 	return u.install(ctx, q, r, files, nil, state)
 }
 
@@ -159,10 +167,10 @@ func (u *Updater) choose(ctx context.Context, q Request, all []release, failed [
 			return r, Outcome{}, err
 		}
 	} else if !ok {
-		return r, u.outcome(UpToDate, release{Version: u.Current}, "there is no release in the channel "+q.Channel+" that the options allow"), nil
+		return r, u.outcome(UpToDate, release{Version: u.Current}, "there is no release in the channel "+q.Channel+" that the options allow"+q.waiting(r, all)), nil
 	}
 	if status, why := q.skip(r.Version, u.Current, q.Version != nil, failed, all); status != "" {
-		return r, u.outcome(status, r, why), nil
+		return r, u.outcome(status, r, why+q.waiting(r, all)), nil
 	}
 	return r, Outcome{}, nil
 }
@@ -192,6 +200,14 @@ func (u *Updater) begin() (State, func(), error) {
 }
 
 const unfinished = "the last update did not end. First run: sudo flo self-update --rollback"
+
+// rather says why --rollback is the way to an older version: there is a backup of its own settings.
+func (u *Updater) rather(to Version) string {
+	if _, a, err := u.lastUpdateTo(u.Current); err != nil || to.Compare(u.Current) >= 0 || a.From != to.String() {
+		return ""
+	}
+	return fmt.Sprintf("%s may not know the settings of %s. There is a backup of its own. To go back with that: sudo flo self-update --rollback", to, u.Current)
+}
 
 // ready says why no update can begin.
 func (u *Updater) ready(ctx context.Context) error {

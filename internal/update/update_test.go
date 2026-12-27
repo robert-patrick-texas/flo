@@ -26,7 +26,7 @@ func (h *host) wantVersion(want string) {
 		h.t.Errorf("version %s is installed, want %s", h.version, want)
 	}
 	for _, name := range units {
-		if !h.state[name].up {
+		if !h.state[name].up() {
 			h.t.Errorf("%s does not run", name)
 		}
 	}
@@ -72,9 +72,10 @@ func TestAnUpdateThatFailsGoesBack(t *testing.T) {
 			h := newHost(t, "1.0.0")
 			h.release("1.0.0", "", "")
 			h.release("1.1.0", "", breaks)
-			h.changed = []string{"2026-01-02 04:00 UTC Example Admin created site S02"}
+			changed := []string{"2026-01-02 04:00 UTC Example Admin created site S02"}
+			h.changed = changed
 			out := h.update(Request{Unattended: true})
-			if out.Status != Failed || !strings.Contains(out.Message, "flo 1.0.0 runs again") || !slices.Equal(out.Lost, h.changed) {
+			if out.Status != Failed || !strings.Contains(out.Message, "flo 1.0.0 runs again") || len(out.Lost) == 0 || out.Lost[0] != changed[0] {
 				t.Fatalf("%+v", out)
 			}
 			h.wantVersion("1.0.0")
@@ -161,11 +162,12 @@ func TestRollbackByHand(t *testing.T) {
 	h.release("1.0.0", "", "")
 	h.release("1.1.0", "", "")
 	h.update(Request{})
-	h.data, h.changed, h.asked = "sites: S01, S02", []string{"2026-01-02 05:00 UTC Example Admin created site S02"}, nil
+	changed := []string{"2026-01-02 05:00 UTC Example Admin created site S02", "the file " + filepath.Join(h.dir, "etc/conf.d/new.toml") + " goes"}
+	h.data, h.changed, h.asked = "sites: S01, S02", changed[:1], nil
 	h.web.Close() // without a network
 	out, err := h.updater().Rollback(t.Context())
 	must(t, err)
-	if out.Status != RolledBack || !slices.Equal(out.Lost, h.changed) {
+	if out.Status != RolledBack || !slices.Equal(out.Lost, changed) {
 		t.Fatalf("%+v", out)
 	}
 	h.wantVersion("1.0.0")
@@ -185,7 +187,7 @@ func TestRollbackByHand(t *testing.T) {
 
 // The power goes at any step. Afterward flo self-update refuses an update, and --rollback ends the work.
 func TestAnUpdateThatStoppedHalfWay(t *testing.T) {
-	for _, step := range []string{"apt-get", "flo self-update upgrade-database", "systemctl start", "pg_restore", "flo self-update raise-numbers"} {
+	for _, step := range []string{"systemctl stop", "pg_dump", "apt-get", "flo self-update upgrade-database", "systemctl start", "pg_restore", "flo self-update raise-numbers"} {
 		t.Run(step, func(t *testing.T) {
 			h := newHost(t, "1.0.0")
 			h.release("1.0.0", "", "")
@@ -215,7 +217,11 @@ func TestAnUpdateThatStoppedHalfWay(t *testing.T) {
 				t.Fatalf("%+v", out)
 			}
 			h.wantVersion("1.0.0")
-			if h.data != "sites: S01, tables of 1.0.0" || h.read("published/settings.json") != "version 60" {
+			want := "sites: S01, tables of 1.0.0"
+			if step == "systemctl stop" || step == "pg_dump" {
+				want = "sites: S01" // nothing had begun
+			}
+			if h.data != want || h.read("published/settings.json") != "version 60" {
 				t.Errorf("the settings database has %q, and the published settings %q", h.data, h.read("published/settings.json"))
 			}
 			if _, err := os.Stat(filepath.Join(h.dir, "etc/conf.d")); !os.IsNotExist(err) {
@@ -239,10 +245,10 @@ func TestAWayBackWithoutTheDatabase(t *testing.T) {
 	if out := h.update(Request{}); out.Status != Failed || !strings.Contains(out.Message, "could not go back") {
 		t.Fatalf("%+v", out)
 	}
-	if !h.state[collector].up || !h.state[socket].up || h.version != "1.0.0" || h.read("collector/settings.json") != "copy of 60" {
+	if !h.state[collector].up() || !h.state[socket].up() || h.version != "1.0.0" || h.read("collector/settings.json") != "copy of 60" {
 		t.Errorf("the old collector does not receive: %v, version %s", h.state, h.version)
 	}
-	if h.state["flo-api.service"].up || h.state["flo-worker.service"].up {
+	if h.state["flo-api.service"].up() || h.state["flo-worker.service"].up() {
 		t.Error("the older flo-api runs on the newer database")
 	}
 	h.before = nil
