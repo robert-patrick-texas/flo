@@ -373,3 +373,18 @@ func TestPruneKeepsTheNewest(t *testing.T) {
 		t.Errorf("%d files stay, want 6", len(left))
 	}
 }
+
+// A service writes the folder of the published settings, and root reads it. A link there must not bring a file of root into a backup:
+// flo restore would give it to the group of the service.
+func TestALinkOfAServiceLeadsNowhere(t *testing.T) {
+	for _, folder := range []string{"published", "collector"} {
+		p := newPlace(t)
+		p.put("root-only/shadow", "made-up text of root")
+		if err := os.Symlink(filepath.Join(p.dir, "root-only/shadow"), filepath.Join(p.dir, folder, "as-data-link.csv")); err != nil {
+			t.Fatal(err)
+		}
+		if path, err := p.save(); err == nil || !strings.Contains(err.Error(), folder+"/as-data-link.csv cannot be saved") {
+			t.Errorf("%s: a backup took in what a link leads to: %q, %v", folder, path, err)
+		}
+	}
+}
