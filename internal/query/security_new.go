@@ -126,7 +126,9 @@ func (s *sight) newSQL(a *args, start int64) string {
 	all, begun, inner := span{start, s.p.to}, s.p.from/1000, (start+999)/1000
 	parts := []string{b.frame(with, strings.Join(columns, ", "), and(b.beginning(seconds{from: begun, to: secondsOf(all).to}), b.lasting(all), rest)),
 		"SELECT DISTINCT * FROM (" + b.frame(with, strings.Join(gone, ", "), and(b.beginning(seconds{from: secondsOf(all).from, to: min(inner, begun)}), b.lasting(all), rest)) + ")"}
-	if inner < begun {
+	if b.long() {
+		parts = []string{b.frame(with, strings.Join(columns, ", "), and(b.during(all), rest))}
+	} else if inner < begun {
 		parts = append(parts, "SELECT DISTINCT * FROM ("+b.frame(with, strings.Join(gone, ", "), and(b.beginning(seconds{from: inner, to: begun}), rest))+")")
 	}
 	groups := slices.Concat([]string{"x", "k", "n", "base", "argMax(y, b) AS far", "any(ver) AS v", "min(s) AS first", "max(own) AS asks", "sum(b) AS total", "argMax(c, b) AS cat"}, choose("1", "b"), choose("2", "b"))

@@ -103,7 +103,7 @@ func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr, wanted ...spa
 	}
 	b := s.builder(a, &qu, from, to)
 	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", in("protocol", a.ids(portProtocols())) + " AS ported", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
-	if len(wanted) == 0 {
+	if len(wanted) == 0 || b.long() {
 		wanted = []span{{from, to}}
 	}
 	var parts []string

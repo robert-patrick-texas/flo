@@ -87,6 +87,9 @@ func (b *builder) ends(with []string) (names []string, keep string) {
 // nearIs is what the selection says of a side when that side is the near end. It follows from orient, and only makes the read shorter: the
 // table is sorted by the site of the source, and has an index for each address.
 func (b *builder) nearIs(side string) string {
+	if b.long() {
+		return ""
+	}
 	other := map[string]string{"src": "dst", "dst": "src"}[side]
 	var any []string
 	for _, t := range b.q.anchors() {
@@ -166,10 +169,19 @@ func secondsOf(x span) seconds {
 func (b *builder) stretches(x span, s shape) []seconds {
 	all := secondsOf(x)
 	low, high := (x.from+999)/1000, (x.to-longest)/1000 // time is the full second: a record lasts up to a second more than an hour from it
-	if s.cells.step > 0 || b.q.parts > 0 || b.q.joined || x.from < 0 || high-low < 2*longest/1000 {
+	if s.cells.step > 0 || b.q.parts > 0 || b.q.joined || x.from < 0 || high-low < 2*longest/1000 || b.long() {
 		return []seconds{all}
 	}
 	return []seconds{{from: all.from, to: low}, {from: low, to: high, inner: true}, {from: high, to: all.to}}
+}
+
+// longSelection is from how many characters on flo writes the conditions of a selection only once: three times such as 2,000 prefixes make a
+// statement that the database refuses.
+const longSelection = 8 << 10
+
+func (b *builder) long() bool {
+	near, tie, keep := b.orient()
+	return len(near)+len(tie)+len(keep)+len(strings.Join(b.conditions(), "")) > longSelection
 }
 
 // records reads the part of each record that is in a stretch of time. The amounts are the difference of two running

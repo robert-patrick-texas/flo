@@ -11,6 +11,7 @@ import (
 	"github.com/ClickHouse/ch-go/chpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -198,4 +199,44 @@ func TestTheSameRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	differences(t, keptRecords, got, strings.Split(strings.TrimSuffix(string(want), "\n"), "\n"))
+}
+
+// TestManyServersOfASite: the clients of all servers of one site are counted in one read. When they need more memory than a question may use,
+// flo looks for the largest servers first, and the answer is the same.
+func TestManyServersOfASite(t *testing.T) {
+	p, s := database(t), settings()
+	store(t, p, []model.Flow{between(s, "198.18.1.10", "198.18.2.10", at(13, 0), 5000).flows()[0]})
+	const many = "INSERT INTO flow SELECT * EXCEPT (number) REPLACE (toIPv6(concat('::ffff:10.', toString(intDiv(number, 65536)), '.', toString(intDiv(number, 256) % 256), '.', toString(number % 256))) AS dst_addr, bytes + number AS bytes) FROM flow CROSS JOIN numbers(400000) AS n"
+	if err := chdb.Exec(t.Context(), p, many); err != nil {
+		t.Fatal(err)
+	}
+	in := Serving{Focus: model.Focus{Time: model.TimeRange{From: at(9, 0), To: at(15, 0)}}, ClientSite: s01, By: []ServedBy{ByServer}, Limit: 3}
+	var pages []string
+	for memory := int64(4 << 30); ; memory /= 2 {
+		q := querier(p, s, func(o *Options) {
+			limits := o.Limits()
+			limits.Memory = memory
+			o.Limits = func() Limits { return limits }
+		})
+		qu, err := q.question(t.Context(), operator, model.Question{View: "counted"}, nil, "")
+		if err == nil {
+			err = qu.prepare()
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		period := &period{from: at(9, 0).UnixMilli(), to: at(15, 0).UnixMilli()}
+		rows, err := q.served(t.Context(), qu, period, in)
+		if err != nil {
+			t.Fatalf("with %d bytes: %v", memory, err)
+		}
+		pages = append(pages, fmt.Sprint(rows))
+		if len(rows) != 4 || rows[0].Bytes != 5000+399999 || pages[0] != pages[len(pages)-1] {
+			t.Fatalf("with %d bytes: %+v\n%s", memory, rows, pages[0])
+		}
+		if _, err := q.servedBy(t.Context(), qu, period, in, false); err != nil {
+			t.Logf("one read needs more than %d bytes: %v", memory, err)
+			return
+		}
+	}
 }
