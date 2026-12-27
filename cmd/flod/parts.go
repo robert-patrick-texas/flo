@@ -29,9 +29,15 @@ type storage interface {
 	Replay(context.Context, time.Time) error
 }
 
+// enricher is what flod needs of package enrich.
+type enricher interface {
+	model.Enricher
+	Faults() []string
+}
+
 // parts are what other packages do for flod.
 type parts struct {
-	enricher model.Enricher
+	enricher enricher
 	storage  storage
 }
 

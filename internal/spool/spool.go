@@ -129,7 +129,8 @@ func Open(ctx context.Context, o Options) (*Spool, error) {
 	return s, nil
 }
 
-// read finds the batches and the cursors on disk.
+// read finds the batches and the cursors on disk. A file that cannot be read is a fault, and stops no start: without flod
+// the flows of all routers would be lost.
 func (s *Spool) read() error {
 	files, err := os.ReadDir(s.o.Directory)
 	if err != nil {
@@ -137,13 +138,18 @@ func (s *Spool) read() error {
 	}
 	for _, f := range files {
 		switch name := f.Name(); {
-		case strings.HasPrefix(name, "."): // a cursor that was half written
-			err = errors.Join(err, os.Remove(filepath.Join(s.o.Directory, name)))
+		case strings.HasPrefix(name, "."):
+			if f.Type().IsRegular() { // a cursor that was half written. It does no harm where it cannot be removed
+				_ = os.Remove(filepath.Join(s.o.Directory, name))
+			}
 		case strings.HasSuffix(name, ".open"):
-			e, ok, oerr := recoverOpen(s.o.Directory, name)
-			if err = errors.Join(err, oerr); ok {
+			e, ok, err := recoverOpen(s.o.Directory, name)
+			if err != nil {
+				s.blame("flows wait in the file "+name+" of the spool until flod starts again", err)
+			} else if ok {
 				s.sealed = append(s.sealed, e)
 			}
+			s.next = max(s.next, e.number+1)
 		default:
 			e, ok := parseName(name)
 			info, ierr := f.Info()
@@ -153,20 +159,17 @@ func (s *Spool) read() error {
 			}
 		}
 	}
-	if err != nil {
-		return err
-	}
 	slices.SortFunc(s.sealed, func(a, b entry) int { return cmp.Compare(a.number, b.number) })
 	for _, e := range s.sealed {
 		s.size += e.bytes
 	}
 	if n := len(s.sealed); n > 0 {
-		s.next = s.sealed[n-1].number + 1
+		s.next = max(s.next, s.sealed[n-1].number+1)
 	}
 	for _, db := range s.o.Databases {
 		f := &feed{db: db, loads: map[uint64]*load{}}
 		if f.stored, err = readCursor(s.o.Directory, db.Name()); err != nil {
-			return err
+			s.blame("the spool cannot read what is stored, so it asks the flow database", err)
 		}
 		f.had = f.stored
 		f.losses = readLosses(s.o.Directory, db.Name())
@@ -192,6 +195,9 @@ func (s *Spool) number(ctx context.Context) {
 	}
 	for _, f := range s.feeds {
 		f.sent = s.next - 1 // the last flod may have sent any of them
+		if _, waits := s.after(f.stored); !waits {
+			f.stored, f.had = f.sent, f.sent
+		}
 	}
 }
 

@@ -44,8 +44,11 @@ type Reader struct {
 func NewReader(in io.Reader) (*Reader, error) {
 	r := &Reader{in: bufio.NewReaderSize(in, 1<<20)}
 	var h [24]byte
-	if _, err := io.ReadFull(r.in, h[:]); err != nil {
-		return nil, fmt.Errorf("the file ends before its first packet: %w", err)
+	switch _, err := io.ReadFull(r.in, h[:]); {
+	case err == io.EOF || err == io.ErrUnexpectedEOF:
+		return nil, errors.New("the file ends before its first packet")
+	case err != nil:
+		return nil, fmt.Errorf("the file cannot be read: %w", err)
 	}
 	switch be.Uint32(h[:]) {
 	case 0xa1b2c3d4:

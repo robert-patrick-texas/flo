@@ -64,7 +64,8 @@ func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 		}
 	}
 	if spared {
-		disk.Notes = append(disk.Notes, fmt.Sprintf("There are no flow records of the two days before %s, so the clock of this server may be wrong. flo removes no old data until there are: if the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly)))
+		disk.Notes = append(disk.Notes, fmt.Sprintf("There are no flow records of the two days before %s: no router sent any, or the clock of this server may be wrong. "+
+			"flo removes no old data until there are, also when it is older than the options retention.* say. If the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly)))
 	}
 	if disk.Used, disk.All, err = s.disk(ctx, db); err != nil || disk.All == 0 {
 		return disk, errors.Join(append(errs, err)...)
@@ -114,7 +115,8 @@ func (s *Store) dropEarly(ctx context.Context, db *chpool.Pool, day uint32, perc
 }
 
 // clockIsSure says whether there are flow records of both days before today, or were until the disk was too full. By a clock that
-// is far ahead all data would be too old: so nothing goes by its age before flod has collected for a day at that time.
+// is far ahead all data would be too old: so nothing goes by its age before flod has collected for a day at that time. The price:
+// old data also stays when the routers stop sending for good. docs/design/data-model.md says so.
 func clockIsSure(now time.Time, flow []uint32, removed map[uint32]bool) bool {
 	for back := 1; back <= 2; back++ {
 		y, m, d := now.UTC().AddDate(0, 0, -back).Date()

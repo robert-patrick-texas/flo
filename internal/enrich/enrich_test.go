@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -82,9 +83,15 @@ func TestASNumbers(t *testing.T) {
 	write("prefix,as\n203.0.113.0/24,none\n", time.Unix(2, 0))
 	use(path)
 	check("a file with a mistake", 64502, 64500)
+	if faults := e.Faults(); len(faults) != 1 || !strings.Contains(faults[0], "uses the AS data from before: get the AS data again") {
+		t.Errorf("the faults are %q", faults)
+	}
 	write("prefix,as\n203.0.113.0/24,64510\n", time.Unix(3, 0))
 	use(path)
 	check("a new file in the same place", 64502, 64510)
+	if faults := e.Faults(); len(faults) > 0 {
+		t.Errorf("the file is good, and the faults are %q", faults)
+	}
 	use("")
 	check("without AS data again", 64502, 64502)
 }

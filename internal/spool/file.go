@@ -244,7 +244,7 @@ func decodeBatch(data []byte, records int) (*Batch, error) {
 	if bad > 0 {
 		return b, fmt.Errorf("%d bytes of it are damaged", bad)
 	}
-	if len(b.Flows) != records {
+	if len(b.Flows) < records { // more, when recoverOpen could not count them
 		return b, errors.New("its end is missing")
 	}
 	return b, nil
@@ -266,15 +266,17 @@ func (d damaged) Error() string {
 }
 
 // recoverOpen seals the batch that flod was filling when it ended. It cuts off a frame that was half written. Damage
-// stays in the file and its flows count in the name, so that the delivery says what is lost. A file without a frame
-// goes away.
+// stays in the file and its flows count in the name, so that the delivery says what is lost. So does a file that cannot be
+// read, with no flows in its name. A file without a frame goes away.
 func recoverOpen(dir, name string) (e entry, ok bool, err error) {
 	path := filepath.Join(dir, name)
+	_, other := fmt.Sscanf(name, "%d.open", &e.number)
 	data, err := os.ReadFile(path)
-	if err != nil {
-		return e, false, err
+	if err != nil && other == nil {
+		e.first = time.Now()
+		return e, true, os.Rename(path, filepath.Join(dir, e.name()))
 	}
-	if _, err := fmt.Sscanf(name, "%d.open", &e.number); err != nil || len(data) <= headSize {
+	if other != nil || len(data) <= headSize {
 		return e, false, os.Remove(path)
 	}
 	h, err := readHead(bytes.NewReader(data))

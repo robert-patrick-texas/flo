@@ -11,6 +11,7 @@ package chstore
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -129,6 +130,27 @@ func (s *Store) Has(ctx context.Context, collector uint16, batch uint64) (bool, 
 		return false, err
 	}
 	return has(ctx, db, "flow", "1", collector, batch)
+}
+
+// Whose says which flows have a batch number. See spool.Database.
+func (s *Store) Whose(ctx context.Context, collector uint16, batch uint64, from, to int64) (mine, others bool, err error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return false, false, err
+	}
+	const with = "SELECT count() AS n FROM flow WHERE collector = {collector:UInt16} AND batch = {batch:UInt64}"
+	all, err := chdb.Number(ctx, db, with, number("collector", uint64(collector)), number("batch", batch))
+	if err != nil {
+		return false, false, err
+	}
+	if all == 0 { // days go in their order: with an older day, or this one, still there, it was never stored
+		parts, err := partitions(ctx, db)
+		day := named("flow").partition(uint32(from / 1000))
+		return !slices.ContainsFunc(parts["flow"], func(p uint32) bool { return p <= day }), false, err
+	}
+	n, err := chdb.Number(ctx, db, with+" AND toUnixTimestamp64Milli(received) BETWEEN {from:UInt64} AND {to:UInt64}",
+		number("collector", uint64(collector)), number("batch", batch), number("from", uint64(from)), number("to", uint64(to)))
+	return n > 0, n == 0, err
 }
 
 func has(ctx context.Context, db *chpool.Pool, table, where string, collector uint16, batch uint64) (bool, error) {

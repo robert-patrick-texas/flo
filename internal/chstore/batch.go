@@ -112,7 +112,8 @@ func named(name string) table {
 	panic("no table " + name) // the first test that runs the code finds it
 }
 
-// Prepare makes the rows of a batch, and gives the function that stores them. See spool.Database.
+// Prepare makes the rows of a batch, and gives the function that stores them. The measures go last: they call a minute
+// complete, and that is true only when all its flows are stored. See spool.Database.
 func (s *Store) Prepare(b *spool.Batch) func(ctx context.Context, ask bool) error {
 	byTable := pieces(b)
 	health := healthRows(b)
@@ -121,7 +122,7 @@ func (s *Store) Prepare(b *spool.Batch) func(ctx context.Context, ask bool) erro
 		if err != nil {
 			return err
 		}
-		errs := make([]error, len(byTable)+1)
+		errs := make([]error, len(byTable))
 		var all sync.WaitGroup
 		for i, pieces := range byTable {
 			all.Go(func() {
@@ -132,9 +133,11 @@ func (s *Store) Prepare(b *spool.Batch) func(ctx context.Context, ask bool) erro
 				}
 			})
 		}
-		all.Go(func() { errs[len(byTable)] = s.sendHealth(ctx, db, b, health, ask) })
 		all.Wait() // the others end well also when one fails: then less is left for the next try
-		return errors.Join(errs...)
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+		return s.sendHealth(ctx, db, b, health, ask)
 	}
 }
 

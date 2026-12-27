@@ -70,11 +70,15 @@ func namesRouters(t Term) bool {
 }
 
 // Resolve turns a TimeRange into two moments. zone is the time zone of flo: it says when a day begins. For amounts, now
-// is Settled: then "today" begins two minutes late, and is never empty.
+// is Settled: then "today" begins three minutes late, with its first full minute, and is never empty.
 func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Time, err error) {
 	day := func(back int) time.Time {
-		n := now.In(zone)
-		return time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, zone)
+		n := now.Add(-1).In(zone) // at midnight the newest moment is of the day before
+		at := time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, zone)
+		if at.Hour() == 23 { // the clocks skip this midnight: the day begins with the change
+			_, at = at.ZoneBounds()
+		}
+		return at
 	}
 	switch {
 	case t.Last != "":

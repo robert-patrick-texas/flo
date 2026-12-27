@@ -77,7 +77,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
-| `flow_days` | `10` | 1 to 90 | Days that each flow record is kept. 10, 15 and 30 are the planned choices. Single hosts, ports and tags reach back only this far. |
+| `flow_days` | `10` | 1 to 90 | Days that each flow record is kept. 10, 15 and 30 are the planned choices. Single hosts, ports and tags reach back only this far. This and the other options of days need flows that come in: when the two days before today have none, flo removes no old data, because the clock of the server may be wrong. |
 | `minute_days` | `30` | 1 to 400 | Days that the summaries by 1 and 5 minutes are kept: sites, interfaces, ranges, providers and hosts. |
 | `hour_days` | `400` | 1 to 3660 | Days that the summaries by hour are kept, for sites, interfaces and providers. |
 | `range_hour_days` | `90` | 1 to 3660 | Days that the summary of range pairs by hour is kept. It is the largest one. Filters by group, label and organization reach back this far. |

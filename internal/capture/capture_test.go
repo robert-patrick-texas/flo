@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -81,6 +82,11 @@ func TestWhatAFileLeavesOut(t *testing.T) {
 	}
 	if d, err := r.Next(); err != nil || d.From != v6.From || r.Cut != 1 || r.Fragments != 1 || r.Skipped != 2 {
 		t.Errorf("%+v, %v: cut %d, pieces %d, skipped %d", d, err, r.Cut, r.Fragments, r.Skipped)
+	}
+	for name, in := range map[string]io.Reader{"the file ends before its first packet": bytes.NewReader(make([]byte, 9)), "the file cannot be read: it is a folder": iotest.ErrReader(errors.New("it is a folder"))} {
+		if _, err := NewReader(in); err == nil || err.Error() != name {
+			t.Errorf("%v, want %s", err, name)
+		}
 	}
 	if _, err := NewReader(bytes.NewReader(append([]byte{0x0a, 0x0d, 0x0d, 0x0a}, make([]byte, 40)...))); !errors.Is(err, ErrPcapNG) {
 		t.Errorf("pcapng: %v", err)

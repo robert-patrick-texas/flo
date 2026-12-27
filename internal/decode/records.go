@@ -74,13 +74,14 @@ type work struct {
 	r     *model.Record
 	names *Names
 
-	start, end         int64 // ms, absolute
-	upStart, upEnd     int64 // ms after the router started
-	hasStart, hasEnd   bool
-	hasUpStart         bool
-	hasUpEnd           bool
-	boot, lasted, rate int64
-	icmp               uint16
+	start, end       int64 // ms, absolute
+	upStart, upEnd   int64 // ms after the router started
+	hasStart, hasEnd bool
+	hasUpStart       bool
+	hasUpEnd         bool
+	boot, lasted     int64
+	sampling         sampling
+	icmp             uint16
 }
 
 func (w *work) field(id uint16, b []byte) {
@@ -169,8 +170,8 @@ func (w *work) rare(id uint16, b []byte) {
 		w.icmp |= uint16(n) << 8
 	case 177, 179:
 		w.icmp |= uint16(n) & 0xff
-	case 34, 50, 305:
-		w.rate = max(w.rate, n)
+	case 34, 50, 305, 306:
+		w.sampling.field(id, uint64(n))
 	}
 }
 
@@ -235,9 +236,7 @@ func (w *work) finish(p *Packet, base int64) {
 	if (r.Protocol == 1 || r.Protocol == 58) && w.icmp != 0 {
 		r.DstPort = w.icmp
 	}
-	if w.rate > 0 {
-		p.Rate = max(p.Rate, uint32(min(w.rate, 1<<31)))
-	}
+	p.Rate = max(p.Rate, w.sampling.rate())
 }
 
 // since turns ms after the start of the router into a time. That count begins again every 49 days, so it is read against
