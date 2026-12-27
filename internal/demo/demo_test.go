@@ -168,6 +168,7 @@ func TestTheDemoKnowsItsFlows(t *testing.T) {
 	if len(s.Providers) != 4 || len(s.Routers) != 60 || s.ASFile == "" {
 		t.Errorf("%d provider lists, %d routers, the AS data %q", len(s.Providers), len(s.Routers), s.ASFile)
 	}
+	w.alert(t)
 }
 
 // TestTheDemoGoesOn: each tick adds what has arrived since, once, also after a stop in the middle of a batch.
@@ -305,10 +306,10 @@ type fixed time.Time
 
 func (f fixed) Now() time.Time { return time.Time(f) }
 
-// TestTheWallOfTheDemoHasAnAlert: all day and all night the circuit of S27 is nearly full, and seldom more than full. So its alert is
-// open, and everybody may see it.
-func TestTheWallOfTheDemoHasAnAlert(t *testing.T) {
-	_, w := filled(t)
+// alert checks that a wall of the demo has something to show: all day and all night the circuit of S27 is nearly full, and seldom more than
+// full. So its alert is open, and everybody may see it.
+func (w *World) alert(t *testing.T) {
+	t.Helper()
 	n := w.Store.Current()
 	line := n.Circuits[slices.IndexFunc(n.Circuits, func(c model.Circuit) bool { return c.Name == "S27 main" })]
 	port := n.Interfaces[slices.IndexFunc(n.Interfaces, func(x model.Interface) bool { return x.ID == line.Interface })]
