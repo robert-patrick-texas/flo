@@ -8,10 +8,9 @@
 	import Listing from '#lib/admin/Listing.svelte';
 	import { choices, usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
-	import { at, KINDS_AUDIT } from '#lib/admin/words.ts';
+	import { at, KINDS_AUDIT, moment } from '#lib/admin/words.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
-	import { fromInput } from '#lib/time.ts';
 
 	type Row = Schema['AuditEntry'];
 	let find = $state('');
@@ -27,10 +26,6 @@
 	const action = $derived(focus.option('action') ?? '');
 	const kind = $derived(focus.option('kind') ?? '');
 	const by = $derived(Number(focus.option('by')) || undefined);
-	const moment = (text: string): string | undefined => {
-		const time = fromInput(text);
-		return time === null ? undefined : new Date(time).toISOString();
-	};
 	const from = $derived(moment(span.from));
 	const to = $derived(moment(span.to));
 	const entries = usePages(

@@ -8,7 +8,7 @@
 	 *     </Editor>
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { answer, type Schema } from '../api/client.ts';
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
@@ -52,6 +52,7 @@
 	let approved = $state(false);
 	/** Counts what a person typed: an answer about an older form says nothing. */
 	let edits = 0;
+	let would = $state<HTMLElement>();
 	const ready = $derived(plain || effect !== null);
 
 	function touched(e: Event): void {
@@ -71,9 +72,13 @@
 		if (!ready) {
 			const before = edits;
 			await wrong.during(async () => {
-				const would = (await answer(send(true))) as Schema['Effect'];
-				if (before === edits) effect = would;
+				const said = (await answer(send(true))) as Schema['Effect'];
+				if (before === edits) effect = said;
 			});
+			// Enter in a field sends the form, and now it would save. So the focus goes to what the change does: a key that is
+			// held, or pressed twice, saves nothing, and the person who uses the keys reads it next.
+			await tick();
+			if (effect) would?.focus();
 			return;
 		}
 		let thing: unknown;
@@ -92,7 +97,7 @@
 <Dialog {title} {onclose}>
 	<form onsubmit={submit} oninput={touched} onchange={touched} onclickcapture={once}>
 		{@render children?.(wrong)}
-		<div class="would" role="status">
+		<div class="would" role="status" tabindex="-1" bind:this={would}>
 			{#if effect}<EffectWords {effect} />{/if}
 		</div>
 		{#if effect?.needs_approval}<div class="yes">

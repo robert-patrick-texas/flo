@@ -3,22 +3,16 @@
 	import type { Schema } from '../api/client.ts';
 	import { plural } from '../format.ts';
 	import { length } from '../time.ts';
-	import { at, perSecond, type Tone } from './words.ts';
+	import { at, FORMATS, perSecond, type Tone } from './words.ts';
 
 	let { report }: { report: Schema['RouterReport'] } = $props();
 	type Domain = Schema['RouterDomain'];
-	const FORMAT: Record<Domain['format'], string> = {
-		'netflow-v9': 'NetFlow 9',
-		ipfix: 'IPFIX',
-		'netflow-v5': 'NetFlow 5',
-		other: 'Not known'
-	};
 	const time = (s: number | null): string => (s === null ? 'Not seen yet' : length(s));
 	const sampling = (n: number): string =>
 		n === 0 ? 'The router does not say' : n === 1 ? 'Off' : `1 of ${n} packets: totals are wrong`;
 	/** Each line with the state that it is in. */
 	const facts = $derived((d: Domain): [string, string, Tone?][] => [
-		['Format', FORMAT[d.format]],
+		['Format', FORMATS[d.format]],
 		['Records', perSecond(d.records_per_second)],
 		['Packets', perSecond(d.packets_per_second)],
 		[

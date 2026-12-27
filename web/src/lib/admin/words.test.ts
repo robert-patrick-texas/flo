@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { setZone } from '../time.ts';
 import {
 	at,
+	diskFull,
 	listOf,
 	lines,
 	milliseconds,
@@ -9,6 +10,7 @@ import {
 	perSecond,
 	rateOf,
 	rateText,
+	shareIn,
 	size,
 	touches
 } from './words.ts';
@@ -19,7 +21,10 @@ test('a rate is what people write, and never a guess', () => {
 	expect(rateOf('100M')).toBe(100e6);
 	expect(rateOf(' 1.5 Gbps ')).toBe(1.5e9);
 	expect(rateOf('2500000')).toBe(2_500_000);
-	for (const bad of ['', 'fast', '1,5G', '10 GB', '-1G', '1G 2G'])
+	expect(rateOf('1T')).toBe(1e12);
+	expect(rateOf('100 mbps')).toBe(100e6);
+	expect(rateOf('100 Mbit/s')).toBe(100e6);
+	for (const bad of ['', 'fast', '1,5G', '10 GB', '-1G', '1G 2G', '100 MB/s', '100MBps'])
 		expect(rateOf(bad), bad).toBeNull();
 	for (const rate of [64_000, 100e6, 1.544e6, 1e9, 10e9, 999])
 		expect(rateOf(rateText(rate))).toBe(rate);
@@ -49,6 +54,8 @@ test('name=value lines come back as they were, and a bad line has its number', (
 test('figures of a machine', () => {
 	expect(size(134_217_728)).toBe('128 MiB');
 	expect(size(0)).toBe('0 bytes');
+	expect(size(1000)).toBe('1000 bytes');
+	expect(size(1024)).toBe('1 KiB');
 	expect(milliseconds(210)).toBe('210 ms');
 	expect(milliseconds(4100)).toBe('4.1 s');
 	expect(perSecond(null)).toBe('no data');
@@ -59,4 +66,18 @@ test('figures of a machine', () => {
 		'fe80::1',
 		'2001:db8::1'
 	]);
+});
+
+test('the days until the disk is full are whole, and null is not "never"', () => {
+	expect(diskFull(1.3)).toMatchObject({ value: '1 day', tone: 'error' });
+	expect(diskFull(0.4)).toMatchObject({ value: 'Less than a day', tone: 'error' });
+	expect(diskFull(13.9)).toMatchObject({ value: '13 days', tone: 'error' });
+	expect(diskFull(14)).toEqual({ name: 'Disk full in', value: '14 days' });
+	expect(diskFull(null).value).toBe('Not known');
+});
+
+test('a share of nothing is not known', () => {
+	expect(shareIn({ coverage: null }, 0)).toBe('Not known');
+	expect(shareIn({ coverage: 0.9 }, 0)).toBe('0%');
+	expect(shareIn({ coverage: 0.9 }, 0.02)).toBe('2.0%');
 });

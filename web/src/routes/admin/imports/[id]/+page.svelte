@@ -75,9 +75,10 @@
 	{#if x.state === 'checking'}
 		{#if tries < MOST}<Waiting height={200} reading="the file" />
 		{:else}<Said
-				nothing="flo is still reading the file. Look at Jobs: the worker may not run."
+				nothing="flo is still reading the file. A large one takes minutes. Look at Jobs: the worker may not run."
 				height={200}
-			/>{/if}
+			/>
+			<button class="control" onclick={() => (tries = 0)}>Look again</button>{/if}
 	{:else}
 		{#if x.state === 'planned' && x.plan}
 			<div class="yes t-panel">

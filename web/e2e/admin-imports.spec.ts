@@ -171,3 +171,17 @@ test('an applied import can be taken back', async ({ page }) => {
 	await expect(page.getByText('ranges.csv is taken back.')).toBeVisible();
 	expect(back).toHaveLength(1);
 });
+
+test('a file that takes long can be looked at again', async ({ page }) => {
+	let state: Schema['Import']['state'] = 'checking';
+	await page.route('**/api/v1/imports/12', (route) => route.fulfill({ json: made({ state }) }));
+	await open(page, '/admin/imports/12');
+	const again = page.getByRole('button', { name: 'Look again' });
+	await expect(async () => {
+		await page.clock.fastForward(1000);
+		await expect(again).toBeVisible({ timeout: 20 });
+	}).toPass({ intervals: [0], timeout: 25_000 });
+	state = 'planned';
+	await again.click();
+	await expect(page.getByRole('region', { name: 'Changes' })).toBeVisible();
+});

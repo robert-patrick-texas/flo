@@ -10,7 +10,7 @@
 	import { answer } from '../api/client.ts';
 	import Listing from './Listing.svelte';
 	import { usePages } from './lists.ts';
-	import { ago, at } from './words.ts';
+	import { ago, at, FORMATS } from './words.ts';
 
 	type Row = Schema['Sender'];
 	let ignored = $state(false);
@@ -21,12 +21,6 @@
 	);
 	const client = useQueryClient();
 	const change = new Change();
-	const FORMAT: Record<Row['format'], string> = {
-		'netflow-v9': 'NetFlow 9',
-		ipfix: 'IPFIX',
-		'netflow-v5': 'NetFlow 5, not read by flo',
-		other: 'Not a flow format that flo knows'
-	};
 	async function hide(r: Row): Promise<void> {
 		const done = await change.during(async () => {
 			await answer(
@@ -44,7 +38,7 @@
 		{
 			id: 'format',
 			name: 'Sends',
-			text: (r) => FORMAT[r.format],
+			text: (r) => FORMATS[r.format],
 			sort: (r) => r.format,
 			minor: true
 		},

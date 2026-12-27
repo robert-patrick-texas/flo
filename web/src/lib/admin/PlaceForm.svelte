@@ -19,7 +19,8 @@
 	const sites = useSites();
 	let name = $state(old?.name ?? '');
 	let code = $state(untrack(() => region?.code ?? ''));
-	let site = $state(untrack(() => (location ? String(location.site_id) : '')));
+	const stored = untrack(() => location?.site_id);
+	let site = $state(stored === undefined ? '' : String(stored));
 	let enabled = $state(old?.enabled ?? true);
 
 	function send(dry_run: boolean) {
@@ -51,7 +52,7 @@
 				label="Site"
 				required
 				bind:value={site}
-				options={choices(sites.data, siteName, 'Choose a site')}
+				options={choices(sites.data, siteName, 'Choose a site', { id: stored })}
 				error={wrong.of('site_id')}
 				help="It only says where a router stands. No report uses it."
 			/>{/if}

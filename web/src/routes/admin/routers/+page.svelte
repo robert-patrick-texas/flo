@@ -6,7 +6,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { usePages } from '#lib/admin/lists.ts';
+	import { chosenWords, MOST, usePages } from '#lib/admin/lists.ts';
 	import { Picks } from '#lib/admin/picks.ts';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import Senders from '#lib/admin/Senders.svelte';
@@ -40,6 +40,7 @@
 	);
 	/** Only those that are still on the page: nobody asks a router that they do not see. */
 	const picked = $derived((routers.data?.items ?? []).filter((r) => chosen.has(r.id)));
+	const some = $derived(picked.length > 0 && picked.length <= MOST);
 	async function discover(): Promise<void> {
 		const ids = picked.map((r) => r.id);
 		const done = await change.during(async () => {
@@ -133,15 +134,13 @@
 		<p class="bar">
 			<button
 				class="control"
-				aria-disabled={picked.length === 0 || change.busy}
-				onclick={() => picked.length > 0 && void discover()}
+				aria-disabled={!some || change.busy}
+				onclick={() => some && void discover()}
 			>
 				Ask for interfaces now
 			</button>
 			<span role="status">
-				{picked.length === 0
-					? 'Choose routers first.'
-					: `${plural(picked.length, 'router')} chosen`}
+				{chosenWords(picked.length, 'router')}
 			</span>
 			{#if change.rest}<span class="bad" role="alert">▲ {change.rest}</span>{/if}
 		</p>

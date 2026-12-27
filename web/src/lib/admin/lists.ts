@@ -2,6 +2,7 @@
 import { createInfiniteQuery } from '@tanstack/svelte-query';
 import { answer, api } from '../api/client.ts';
 import { useGet, type Asked } from '../ask/ask.ts';
+import { count } from '../format.ts';
 import type { Choice } from './words.ts';
 
 interface Page<T> {
@@ -24,8 +25,8 @@ export interface PageQuery {
 	cursor?: string;
 }
 const AT_ONCE = 500;
-/** The most that the API gives in one answer. */
-const MOST = 1000;
+/** The most that the API gives in one answer, and takes in one change. */
+export const MOST = 1000;
 
 /** usePages(() => ['routers', find], (page, signal) => api.GET('/routers', { params: { query: { ...page, find } }, signal })) */
 export const usePages = <T>(
@@ -53,6 +54,14 @@ export const usePages = <T>(
 		})
 	}));
 
+/** How many rows a person chose for one change, and why it has to wait. */
+export const chosenWords = (n: number, one: string): string =>
+	n === 0
+		? `Choose ${one}s first.`
+		: n > MOST
+			? `${count(n)} chosen. One change takes ${count(MOST)} at most: choose fewer.`
+			: `${count(n)} chosen`;
+
 /** What a form offers for a site, a router or another thing. */
 export const useSites = () =>
 	useGet(
@@ -65,18 +74,32 @@ export const useRouters = () =>
 		(signal) => api.GET('/routers', { params: { query: { limit: MOST } }, signal })
 	);
 
-/** The names of things as choices, with a first one for "none". What is chosen now stays, also when it is disabled. */
+/** The busiest interfaces that count nowhere. Data quality and Collector health both ask this. */
+export const useNoRole = () =>
+	useGet(
+		() => ['quality', 'no-role'],
+		(signal) =>
+			api.GET('/interfaces', {
+				params: { query: { role: 'not-set', order: 'traffic', limit: 50 } },
+				signal
+			})
+	);
+
+/**
+ * The names of things as choices, with a first one for "none". `now` is what is stored. It stays a choice when it is not in
+ * the list: it is disabled, or it stands after the first 1,000. Without it the form would show nothing, and lose it.
+ */
 export function choices<T extends { id: number }>(
 	list: { items: readonly T[] } | undefined,
 	name: (thing: T) => string,
 	none?: string,
-	now?: { id: number; name: string } | undefined
+	now?: { id: number | null | undefined; name?: string | undefined } | undefined
 ): Choice[] {
 	const all = (list?.items ?? []).map((t) => ({ value: String(t.id), name: name(t) }));
-	const lost = now && !all.some((c) => c.value === String(now.id));
+	const lost = now?.id != null && !all.some((c) => c.value === String(now.id));
 	return [
 		...(none === undefined ? [] : [{ value: '', name: none }]),
-		...(lost ? [{ value: String(now.id), name: now.name }] : []),
+		...(lost ? [{ value: String(now.id), name: now.name ?? 'The one that it has now' }] : []),
 		...all
 	];
 }

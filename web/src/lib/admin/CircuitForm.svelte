@@ -68,7 +68,12 @@
 		<Field
 			label="Router"
 			bind:value={() => router, (v) => ((router = v), (port = ''))}
-			options={choices(routers.data, (r) => r.name, 'Not known yet')}
+			options={choices(
+				routers.data,
+				(r) => r.name,
+				'Not known yet',
+				old?.router && { id: Number(old.router.id), name: old.router.name }
+			)}
 		/>
 		{#if router !== ''}<Field
 				label="Interface"

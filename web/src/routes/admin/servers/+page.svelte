@@ -8,7 +8,7 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import ServerForm from '#lib/admin/ServerForm.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
+	import { at, PROTOCOL } from '#lib/admin/words.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 
 	type Row = Schema['PublishedServer'];
@@ -20,7 +20,6 @@
 		(page, signal) =>
 			api.GET('/published-servers', { params: { query: { ...page, find } }, signal })
 	);
-	const NAMES: Record<number, string> = { 6: 'TCP', 17: 'UDP', 132: 'SCTP', 50: 'ESP' };
 	const end = (address: string, port: number): string =>
 		`${address.includes(':') ? `[${address}]` : address} ${port === 0 ? 'all ports' : port}`;
 	const cols: Col<Row>[] = [
@@ -52,7 +51,7 @@
 </script>
 
 {#snippet outside(r: Row)}{end(r.public_address, r.public_port)}
-	<small>{NAMES[r.protocol] ?? `protocol ${r.protocol}`}</small>{/snippet}
+	<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>{/snippet}
 {#snippet act(r: Row)}<Acts
 		name={r.name}
 		onchange={() => (editing = r)}

@@ -1,7 +1,7 @@
 /** The words of the pages Data quality and Admin for what the API gives as a fixed word, a time or an amount. */
 import type { Schema } from '../api/client.ts';
-import { count, percent, words } from '../format.ts';
-import { full, length } from '../time.ts';
+import { count, percent, plural, words } from '../format.ts';
+import { fromInput, full, length } from '../time.ts';
 
 export type Tone = 'good' | 'attention' | 'error' | 'neutral';
 export interface Choice {
@@ -16,6 +16,48 @@ export const at = (time: string | null | undefined, never = 'Never'): string =>
 /** "40 s ago". A clock that is a little ahead gives "0 s ago". */
 export const ago = (time: string | null | undefined, now: number, never = 'Never'): string =>
 	time ? `${length((now - Date.parse(time)) / 1000)} ago` : never;
+
+/** What an <input type="datetime-local"> holds, as the API takes it. undefined: it is empty. */
+export function moment(text: string): string | undefined {
+	const time = fromInput(text);
+	return time === null ? undefined : new Date(time).toISOString();
+}
+
+/**
+ * A share of the counted traffic. When nothing was counted the API gives 0 for each of them, and null for the coverage: then
+ * nobody knows the share.
+ */
+export const shareIn = (q: Pick<Schema['Quality'], 'coverage'>, share: number): string =>
+	q.coverage === null ? 'Not known' : percent(share);
+
+/** The days until the disk of the flows is full. Below two weeks it needs a look. */
+export function diskFull(days: number | null): {
+	name: string;
+	value: string;
+	note?: string;
+	tone?: Tone;
+} {
+	const name = 'Disk full in';
+	// The API also gives null while a collector has less than a day of data to measure by.
+	if (days === null)
+		return { name, value: 'Not known', note: 'It does not grow, or flo began less than a day ago' };
+	const whole = Math.floor(days);
+	return {
+		name,
+		value: whole < 1 ? 'Less than a day' : plural(whole, 'day'),
+		...(days < 14 ? { tone: 'error' as const } : {})
+	};
+}
+
+/** The IP protocols that a published server can have. */
+export const PROTOCOL: Record<number, string> = { 6: 'TCP', 17: 'UDP', 132: 'SCTP', 50: 'ESP' };
+
+export const FORMATS: Record<Schema['Sender']['format'], string> = {
+	'netflow-v9': 'NetFlow 9',
+	ipfix: 'IPFIX',
+	'netflow-v5': 'NetFlow 5, not read by flo',
+	other: 'Not a flow format that flo knows'
+};
 
 export const FAULTS: Record<Schema['RouterFault']['fault'], { name: string; tone: Tone }> = {
 	silent: { name: 'Silent', tone: 'error' },
@@ -98,7 +140,8 @@ export const KEEPERS: readonly Choice[] = [
 	{ value: 'all', name: 'All' }
 ];
 
-const RATE = /^\s*(\d+(?:\.\d+)?)\s*([kmgt]?)(?:bps|bit\/s|b\/s)?\s*$/i;
+/** A large B is a byte, eight times as much: that is no rate of a circuit, and it is refused. */
+const RATE = /^\s*(\d+(?:\.\d+)?)\s*([kmgtKMGT]?)(?:bps|[bB]it\/s|b\/s)?\s*$/;
 const PER: Record<string, number> = { '': 1, k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
 
 /** "100M" and "1.5 Gbps" in bits a second, or null when it is no rate. */
@@ -196,9 +239,18 @@ export const KINDS_AUDIT: readonly Choice[] = [
 	{ value: 'range', name: 'Address ranges' },
 	{ value: 'published-server', name: 'Published servers' },
 	{ value: 'provider', name: 'Provider lists' },
+	{ value: 'as-file', name: 'AS data' },
 	{ value: 'conflict', name: 'Conflicts' },
+	{ value: 'ranking', name: 'Ranking of the sources' },
+	{ value: 'sender', name: 'Senders' },
+	{ value: 'flows', name: 'Stored flows, counted again' },
 	{ value: 'investigation', name: 'Investigations' },
+	{ value: 'export', name: 'Exports' },
+	{ value: 'csv', name: 'Saved CSV files' },
 	{ value: 'settings', name: 'Settings' },
+	{ value: 'tool-links', name: 'Links to other tools' },
+	{ value: 'alert-channels', name: 'Where alerts go' },
+	{ value: 'demo', name: 'Demo network' },
 	{ value: 'token', name: 'Tokens' },
 	{ value: 'job', name: 'Jobs' }
 ];

@@ -18,6 +18,8 @@ test('silence, a part and "not known" stay three things', () => {
 		{ from: 6, to: 7, state: 'complete', value: 1 }
 	]);
 	expect(stretchesOf([])).toEqual([]);
+	// The API rounds down, so 99.9% is a gap.
+	expect(stretchesOf([0.999])[0]?.state).toBe('part');
 });
 
 test('a row with a part that is not known has no share', () => {

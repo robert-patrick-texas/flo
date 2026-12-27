@@ -5,8 +5,8 @@
 	import Check from '../forms/Check.svelte';
 	import Field from '../forms/Field.svelte';
 	import Editor from './Editor.svelte';
-	import { SOURCES } from './sources.ts';
-	import { lines, pairs } from './words.ts';
+	import { fieldsOf, LISTS, optionsOf, SOURCES } from './sources.ts';
+	import { pairs } from './words.ts';
 
 	let { source, onclose }: { source?: Schema['Source'] | undefined; onclose: () => void } =
 		$props();
@@ -17,10 +17,10 @@
 	let user = $state(old?.user ?? '');
 	let secret = $state('');
 	let every = $state(String(old?.every_minutes ?? 60));
-	let options = $state(lines(old?.options));
+	const options = $state(fieldsOf(old?.options));
 	let enabled = $state(old?.enabled ?? true);
 	const about = $derived(SOURCES.find((s) => s.value === kind));
-	const parsed = $derived(pairs(options));
+	const bad = $derived(kind === 'infoblox' ? pairs(options.fields).bad : null);
 	const EVERY = [
 		{ value: '15', name: '15 minutes' },
 		{ value: '60', name: 'Hour' },
@@ -40,7 +40,7 @@
 	plain
 	said="{name} is saved."
 	{onclose}
-	stop={parsed.bad !== null}
+	stop={bad !== null}
 	send={() => {
 		const body: Schema['SourceInput'] = {
 			kind: kind as Schema['SourceInput']['kind'],
@@ -48,7 +48,7 @@
 			address: address.trim(),
 			every_minutes: Number(every),
 			enabled,
-			options: parsed.map,
+			options: optionsOf(kind, options, old?.options),
 			...(user.trim() ? { user: user.trim() } : {}),
 			...(secret ? { secret } : {})
 		};
@@ -101,13 +101,33 @@
 			options={often}
 			error={wrong.of('every_minutes')}
 		/>
-		<Field
-			label="Options"
-			rows={3}
-			bind:value={options}
-			error={parsed.bad === null ? wrong.of('options') : `Line ${parsed.bad} is not name=value.`}
-			help="One name=value on each line, such as view=default."
-		/>
+		{#if kind === 'infoblox'}
+			<Field
+				label="Network view"
+				maxlength={120}
+				bind:value={options.view}
+				error={wrong.of('options.view')}
+				help="Without it flo reads the view default."
+			/>
+			<Field
+				label="Which attribute holds what"
+				rows={3}
+				bind:value={options.fields}
+				error={bad === null
+					? wrong.of('options.fields')
+					: `Line ${bad} is not a field, = and an attribute.`}
+				help="One on each line, such as site=Site code. The fields are site, scope, class, organization, function, and tag: with a name, such as tag:vlan=VLAN. Without any, the attribute Site holds the site."
+			/>
+		{:else if kind === 'provider'}
+			<Field
+				label="List"
+				required
+				bind:value={options.list}
+				options={LISTS}
+				error={wrong.of('options.list')}
+				help="Without an address flo reads it where the provider publishes it."
+			/>
+		{/if}
 		<Check
 			label="In use"
 			bind:checked={enabled}

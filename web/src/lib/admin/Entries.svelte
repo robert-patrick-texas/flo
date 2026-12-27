@@ -16,7 +16,7 @@
 	let find = $state('');
 	let editing = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
-	const over = $derived(focus.option('over') === '1');
+	const over = $derived(focus.option('overrule') === '1');
 	const entries = usePages(
 		() => ['range-entries', find, over],
 		(page, signal) =>
@@ -93,7 +93,7 @@
 		<Find label="Find a range" bind:value={find} />
 		<Filter
 			label="Only"
-			name="over"
+			name="overrule"
 			options={[
 				{ value: '', name: 'All of them' },
 				{ value: '1', name: 'Those that win over smaller ranges' }

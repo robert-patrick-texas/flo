@@ -37,14 +37,16 @@
 	const here = $derived(
 		locations.data && { items: locations.data.items.filter((l) => String(l.site_id) === site) }
 	);
+	/** The stored location, while the site is the stored one. The list may not have it: it can be disabled. */
+	const stored = $derived(old && site === text(old.site_id) ? { id: old.location_id } : undefined);
+	const places = $derived(choices(here, (l) => l.name, 'Not said', stored));
 	/** A location belongs to one site, so another site takes it away. */
-	const place = $derived(here?.items.some((l) => String(l.id) === location) ? location : '');
+	const place = $derived(places.some((p) => p.value === location) ? location : '');
 	const body = $derived<Schema['RouterInput']>({
 		name: name.trim(),
 		address: address.trim(),
 		site_id: Number(site),
-		// While the list is on its way, what is stored stays.
-		location_id: idOf(here ? place : location),
+		location_id: idOf(place),
 		position,
 		interfaces_from: from as Schema['RouterInput']['interfaces_from'],
 		...(ask.trim() ? { snmp_address: ask.trim() } : {}),
@@ -92,10 +94,10 @@
 				? 'Another site is for new flows only. Older ones keep the site that they have.'
 				: ''}
 		/>
-		{#if here && here.items.length > 0}<Field
+		{#if places.length > 1}<Field
 				label="Location in the site"
 				bind:value={() => place, (v) => (location = v)}
-				options={choices(here, (l) => l.name, 'Not said')}
+				options={places}
 				error={wrong.of('location_id')}
 			/>{/if}
 		<Field
@@ -115,7 +117,9 @@
 			<Field
 				label="Credential"
 				bind:value={credential}
-				options={choices(credentials.data, (c) => c.name, 'The default one')}
+				options={choices(credentials.data, (c) => c.name, 'The default one', {
+					id: old?.snmp_credential_id
+				})}
 				error={wrong.of('snmp_credential_id')}
 				help={credentials.data?.items.length === 0
 					? 'There is none yet, so flo asks nothing. Add one under SNMP credentials.'

@@ -40,7 +40,7 @@
 						kind: kind as Schema['ImportInput']['kind'],
 						name: name.slice(0, 200),
 						content: read.text,
-						...(about?.csv && replace ? { replace } : {})
+						...(about?.columns && replace ? { replace } : {})
 					}
 				})
 			);
@@ -53,9 +53,7 @@
 	<Field label="What is in the file" bind:value={kind} options={KINDS} error={wrong.of('kind')} />
 	{#if about?.columns}<p>
 			Columns: <code>{about.columns}</code>
-			{#if about.csv}<a href="/api/v1/csv/{kind}" download="{kind}.csv">
-					Save what flo has now
-				</a>{/if}
+			<a href="/api/v1/csv/{kind}" download="{kind}.csv"> Save what flo has now </a>
 		</p>{/if}
 	<div>
 		<label
@@ -81,13 +79,16 @@
 				▲ {bad || wrong.of('content')}
 			</p>{/if}
 	</div>
-	{#if about?.csv}<Check
+	{#if about?.columns}<Check
 			label="Remove what is not in the file"
 			bind:checked={replace}
 			help="Without it a file only adds and changes."
 		/>{/if}
 	<Buttons main="Check the file" working="Checking" {wrong} />
-	<p>{count(200_000)} rows and 32 MB at most. Nothing changes until you say so.</p>
+	<p>
+		{count(200_000)} rows and 32 MB at most; quotes and line ends count twice. Nothing changes until you
+		say so.
+	</p>
 </form>
 
 <style>

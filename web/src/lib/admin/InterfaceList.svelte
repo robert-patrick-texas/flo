@@ -4,14 +4,14 @@
 	 * do to the totals.
 	 */
 	import { api, type Schema } from '../api/client.ts';
-	import { percent, words } from '../format.ts';
+	import { count, percent, words } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Col } from '../table/DataTable.svelte';
 	import Filter from './Filter.svelte';
 	import Find from './Find.svelte';
 	import InterfaceForm from './InterfaceForm.svelte';
 	import Listing from './Listing.svelte';
-	import { usePages } from './lists.ts';
+	import { chosenWords, MOST, usePages } from './lists.ts';
 	import { Picks } from './picks.ts';
 	import RoleForm from './RoleForm.svelte';
 	import { ROLES } from './words.ts';
@@ -47,9 +47,10 @@
 	/** The rows whose suggestion differs from the role that they have. */
 	const suggested = $derived(rows.filter((r) => r.suggested_role && r.role === 'not-set'));
 	const pickRole = (r: Role): void => {
-		const same = suggested.filter((x) => x.suggested_role === r);
+		const same = suggested.filter((x) => x.suggested_role === r).slice(0, MOST);
 		chosen.only(same.map((x) => x.id));
 	};
+	const some = $derived(picked.length > 0 && picked.length <= MOST);
 	const groups = $derived(
 		[...new Set(suggested.map((r) => r.suggested_role))].flatMap((r) =>
 			r ? [{ role: r, n: suggested.filter((x) => x.suggested_role === r).length }] : []
@@ -129,19 +130,21 @@
 		<div class="bar">
 			<button
 				class="control"
-				aria-disabled={picked.length === 0}
+				aria-disabled={!some}
 				onclick={() =>
-					picked[0] && (giving = { rows: picked, role: picked[0].suggested_role ?? 'hosts' })}
+					some &&
+					picked[0] &&
+					(giving = { rows: picked, role: picked[0].suggested_role ?? 'hosts' })}
 			>
 				Give a role
 			</button>
 			<span role="status">
-				{picked.length === 0 ? 'Choose interfaces first.' : `${picked.length} chosen`}
+				{chosenWords(picked.length, 'interface')}
 			</span>
 			{#if groups.length > 0}<span class="suggest">
 					Choose by suggestion:
 					{#each groups as g (g.role)}<button class="quiet" onclick={() => pickRole(g.role)}>
-							{ROLES[g.role].name}, {g.n}
+							{ROLES[g.role].name}, {g.n > MOST ? `the first ${count(MOST)} of ${count(g.n)}` : g.n}
 						</button>{/each}
 				</span>{/if}
 		</div>

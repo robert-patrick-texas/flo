@@ -3,49 +3,42 @@ import type { Schema } from '../api/client.ts';
 import type { Tone } from './words.ts';
 
 type Kind = Schema['ImportInput']['kind'];
-/** `csv`: the same data comes back from GET /csv, so that people can change it and give it again. */
-export const KINDS: readonly { value: Kind; name: string; columns: string; csv: boolean }[] = [
+/** With columns it is a CSV file, and GET /csv gives the same data back, so that people can change it and give it again. */
+export const KINDS: readonly { value: Kind; name: string; columns: string }[] = [
 	{
 		value: 'sites',
 		name: 'Sites',
-		columns: 'code, name, region, kind, latitude, longitude',
-		csv: true
+		columns: 'code, name, region, kind, latitude, longitude'
 	},
 	{
 		value: 'routers',
 		name: 'Routers',
-		columns: 'name, address, site, location, position, interfaces_from',
-		csv: true
+		columns: 'name, address, site, location, position, interfaces_from'
 	},
 	{
 		value: 'interfaces',
 		name: 'Interfaces and roles',
-		columns: 'router, name, index, description, speed, role, class, addresses',
-		csv: true
+		columns: 'router, name, index, description, speed, role, class, addresses'
 	},
 	{
 		value: 'circuits',
 		name: 'Circuits',
-		columns: 'name, router, interface, rate_in, rate_out, carrier, backup, internet',
-		csv: true
+		columns: 'name, router, interface, rate_in, rate_out, carrier, backup, internet'
 	},
 	{
 		value: 'ranges',
 		name: 'Address ranges',
-		columns: 'prefix, site, scope, class, organization, function, tags, overrule, expires, reason',
-		csv: true
+		columns: 'prefix, site, scope, class, organization, function, tags, overrule, expires, reason'
 	},
-	{ value: 'organizations', name: 'Organizations', columns: 'code, name, parent', csv: true },
-	{ value: 'labels', name: 'Labels', columns: 'label, range', csv: true },
+	{ value: 'organizations', name: 'Organizations', columns: 'code, name, parent' },
+	{ value: 'labels', name: 'Labels', columns: 'label, range' },
 	{
 		value: 'published-servers',
 		name: 'Published servers',
-		columns:
-			'application, protocol, public_address, public_port, server_address, server_port, site',
-		csv: true
+		columns: 'application, protocol, public_address, public_port, server_address, server_port, site'
 	},
-	{ value: 'hirdir', name: 'Exchange file of hirdir', columns: '', csv: false },
-	{ value: 'palo-alto', name: 'Extract of a Palo Alto firewall', columns: '', csv: false }
+	{ value: 'hirdir', name: 'Exchange file of hirdir', columns: '' },
+	{ value: 'palo-alto', name: 'Extract of a Palo Alto firewall', columns: '' }
 ];
 export const kindName = (kind: string): string => KINDS.find((k) => k.value === kind)?.name ?? kind;
 

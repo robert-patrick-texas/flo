@@ -3,21 +3,20 @@
 	import { untrack } from 'svelte';
 	import { api, type Schema } from '../api/client.ts';
 	import Field from '../forms/Field.svelte';
-	import { fromInput, toInput } from '../time.ts';
+	import { toInput } from '../time.ts';
 	import Editor from './Editor.svelte';
 	import { choices, idOf, siteName, useSites } from './lists.ts';
+	import { moment, PROTOCOL } from './words.ts';
 
 	let { server, onclose }: { server?: Schema['PublishedServer'] | undefined; onclose: () => void } =
 		$props();
 	const old = untrack(() => server);
 	const sites = useSites();
 	const time = (t: string | undefined): string => (t ? toInput(Date.parse(t)) : '');
-	const PROTOCOLS = [
-		{ value: '6', name: 'TCP' },
-		{ value: '17', name: 'UDP' },
-		{ value: '132', name: 'SCTP' },
-		{ value: '50', name: 'ESP' }
-	];
+	/** The field has no seconds, and one hour of the year comes twice. So a time that nobody changed goes back as it came. */
+	const kept = (text: string, stored: string | undefined): string | undefined =>
+		stored && text === time(stored) ? stored : moment(text);
+	const PROTOCOLS = Object.entries(PROTOCOL).map(([value, name]) => ({ value, name }));
 	let name = $state(old?.name ?? '');
 	let protocol = $state(String(old?.protocol ?? 6));
 	let publicAddress = $state(old?.public_address ?? '');
@@ -27,10 +26,6 @@
 	let site = $state(old?.site_id == null ? '' : String(old.site_id));
 	let from = $state(time(old?.from));
 	let to = $state(time(old?.to));
-	const moment = (text: string): string | undefined => {
-		const at = fromInput(text);
-		return at === null ? undefined : new Date(at).toISOString();
-	};
 	const protocols = $derived(
 		PROTOCOLS.some((p) => p.value === protocol)
 			? PROTOCOLS
@@ -43,7 +38,7 @@
 	said="{name} is saved."
 	{onclose}
 	send={(dry_run) => {
-		const [a, b] = [moment(from), moment(to)];
+		const [a, b] = [kept(from, old?.from), kept(to, old?.to)];
 		const body = {
 			name: name.trim(),
 			protocol: Number(protocol),
@@ -113,7 +108,10 @@
 		<Field
 			label="Site"
 			bind:value={site}
-			options={choices(sites.data, siteName, 'Not said')}
+			options={choices(sites.data, siteName, 'Not said', {
+				id: old?.site_id,
+				name: old?.site?.name
+			})}
 			error={wrong.of('site_id')}
 		/>
 		<Field
