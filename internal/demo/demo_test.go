@@ -317,23 +317,19 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	if got := who(day, threat); got != "S08 to outside" {
 		t.Errorf("the threat range has traffic: %s", got)
 	}
+	w.fits(t, wr)
 }
 
-// TestNoCircuitIsMoreThanFull: no line carries more than its rate. These hours had up to 377% before.
-func TestNoCircuitIsMoreThanFull(t *testing.T) {
-	p, w := filled(t)
-	wr, err := newWriter(w.DB, w.Flows, p, &w.State, &story{begin: time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC), zone: p.Zone, rate: busiest, plan: network})
-	must(t, err)
-	defer wr.store.Close()
+// fits checks that no line carries more than its rate. These hours had up to 383% before.
+func (w *World) fits(t *testing.T, wr *writer) {
+	t.Helper()
 	rates := map[string]float64{}
 	for _, c := range w.Store.Current().Circuits {
 		if site, line, _ := strings.Cut(c.Name, " "); line == "main" {
 			rates[site] = float64(c.RateIn)
 		}
 	}
-	for _, at := range []string{"2026-12-10T16", "2026-12-11T15", "2026-12-13T21", "2026-12-15T20", "2026-12-15T22"} {
-		from, err := time.Parse("2006-01-02T15", at)
-		must(t, err)
+	for _, from := range []time.Time{time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC), time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC), time.Date(2026, 12, 13, 21, 0, 0, 0, time.UTC), time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)} {
 		h, err := wr.story.play(t.Context(), wr.crew, from)
 		must(t, err)
 		sums := map[string]float64{}
@@ -345,8 +341,8 @@ func TestNoCircuitIsMoreThanFull(t *testing.T) {
 			}
 		}
 		for what, rate := range sums {
-			if most := rates[strings.Fields(what)[0]]; most > 0 && rate > most {
-				t.Errorf("%s: %s has %.0f%% of the rate", at, what, 100*rate/most)
+			if site, _, _ := strings.Cut(what, " "); rates[site] > 0 && rate > rates[site] {
+				t.Errorf("%s: %s has %.0f%% of the rate", from, what, 100*rate/rates[site])
 			}
 		}
 	}

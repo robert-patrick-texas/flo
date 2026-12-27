@@ -45,7 +45,7 @@ func TestWhatEndedStaysEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got string
-	if err := older.QueryRow(t.Context(), `SELECT concat_ws('; ', (SELECT count(*) FROM session), (SELECT string_agg(name, ', ') FROM token WHERE deleted_at IS NULL), (SELECT concat_ws(' ', actor, action, kind, name, reason) FROM audit), (SELECT 'demo ' || value FROM setting WHERE name = 'demo'))`).Scan(&got); err != nil {
+	if err := older.QueryRow(t.Context(), `SELECT concat_ws('; ', (SELECT count(*) FROM session), (SELECT string_agg(name, ', ') FROM token WHERE deleted_at IS NULL), (SELECT concat_ws(' ', actor, action, kind, name, reason) FROM audit), (SELECT 'demo ' || value::text FROM setting WHERE name = 'demo'))`).Scan(&got); err != nil {
 		t.Fatal(err)
 	}
 	if want := "0; in use; root changed settings back to an older copy flo restore of the backup of 2026-12-26T01:30:00Z; demo false"; got != want {
