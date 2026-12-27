@@ -257,7 +257,7 @@ The map shows sites as circles sized by traffic and data centers as squares. Dat
 
 ## Time range and saved settings
 
-Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The address of a page holds its range, so a link or a bookmark keeps it. The browser remembers the theme.
+Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The address of a page holds its range, so a link or a bookmark keeps it. The browser remembers the last usual period and the theme, never exact times, and one entry in the menu of the period resets both. A page that is opened without a word about what to show, such as `/explore`, begins with that period. An address that names a selection or a period means the same for everybody. Dashboards and walls have a period of their own.
 
 - **Presets:** last 15 minutes; last 1, 6 or 24 hours; today; yesterday; today and yesterday; last 7, 30 or 90 days. The TUI has the same.
 - **Calendar:** choose a first and last day, then adjust the start and stop times. Days older than the kept flows can be chosen: the page then shows summaries, or says that nothing is known.
