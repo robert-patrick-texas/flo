@@ -6633,7 +6633,7 @@
     "description": "",
     "properties": {
      "changes": {
-      "description": "When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, whichever took more for a while, until one stays away for much longer than ever. Of more than 50, the last ones",
+      "description": "When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones",
       "items": {
        "$ref": "#/components/schemas/PathChange"
       },

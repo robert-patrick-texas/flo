@@ -1,6 +1,9 @@
 package path
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Only are the routers that one way has and the other one surely does not.
 type Only struct{ Out, In []uint32 }
@@ -92,7 +95,12 @@ func (s *Step) bytes() map[uint32]uint64 {
 type Seen struct {
 	Bytes       uint64
 	First, Last int64
+	Talks       []uint64 // its conversations, by any number that stands for one. Enough of them say it all
 }
+
+// Enough is how many different conversations make a route. Where two routers share the load, fewer than that take the same one by chance,
+// for hours when there are few of them. One conversation that passed both routes says more: it moved.
+const Enough = 12
 
 // Change is a moment, in ms, when the traffic began to take another route.
 type Change struct {
@@ -114,10 +122,21 @@ type route struct {
 	silent      []uint32 // not known in every step, and on the route in none: silent, or with little traffic
 	first, last int      // steps
 	steps       int      // those with traffic
+	talks       map[uint64]bool
+}
+
+// proves says that chance does not explain the way from one route to the next.
+func (r *route) proves(next *route) bool {
+	for x := range r.talks {
+		if next.talks[x] {
+			return true
+		}
+	}
+	return min(len(r.talks), len(next.talks)) >= Enough
 }
 
 // Changes finds the moments when a route changed. Steps without traffic say nothing. A router that is missing while it was silent
-// may have carried the traffic all the same, so its silence alone is no change. The same holds for one of two that share the load.
+// may have carried the traffic all the same, so its silence alone is no change. The same holds for one of two that share the load. And chance must not explain the change: see Enough.
 func Changes(steps []Step) []Change {
 	steps = shared(steps)
 	var out []Change
@@ -130,6 +149,7 @@ func Changes(steps []Step) []Change {
 		switch {
 		case held == nil:
 			held = now
+		case held.other(now) && !held.proves(now):
 		case held.other(now):
 			out = append(out, Change{At: moment(steps, held, now), From: held.routers, To: now.routers})
 			held = now
@@ -143,7 +163,12 @@ func Changes(steps []Step) []Change {
 		if len(routers) == 0 {
 			continue
 		}
-		next := &route{routers: routers, silent: without(slices.Concat(s.Silent, worth(sum, Part)), routers), first: i, last: i, steps: 1}
+		next := &route{routers: routers, silent: without(slices.Concat(s.Silent, worth(sum, Part)), routers), first: i, last: i, steps: 1, talks: map[uint64]bool{}}
+		for _, x := range s.Seen {
+			for _, talk := range x.Talks {
+				next.talks[talk] = true
+			}
+		}
 		if now != nil && !now.other(next) {
 			now.join(next)
 			continue
@@ -228,6 +253,7 @@ func (r *route) join(next *route) {
 		return slices.Contains(r.routers, id) || !slices.Contains(next.silent, id)
 	})
 	r.last, r.steps = next.last, r.steps+next.steps
+	maps.Copy(r.talks, next.talks)
 }
 
 // moment is when a new router got its first byte. When none is new, it is when the last byte passed one that is gone. The last step of
