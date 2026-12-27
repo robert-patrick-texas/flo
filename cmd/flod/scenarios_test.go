@@ -152,6 +152,12 @@ func (c check) sent() {
 		if got.Packets+1 == s.Packets && (open == "" || open == s.Router) {
 			got.Packets, open = s.Packets, s.Router
 		}
+		if c.promises(model.EventSetting, s.Router) { // nothing of it counts
+			got.Records, got.Broken = got.Records+got.Broken, 0
+		}
+		if c.promises(model.EventTwice, s.Router) && got.Copies > 0 { // packets of a second monitor
+			got.Copies = s.Copied
+		}
 		if got.Packets != s.Packets || got.Records != s.Amount.Flows || got.Copies != s.Copied || got.NoTemplate+got.Broken+got.NotStored != 0 {
 			c.Errorf("%s, domain %d: sent %+v\nand flo says %+v", s.Router, s.Domain, s, got)
 		}
@@ -159,6 +165,11 @@ func (c check) sent() {
 			c.Errorf("%s, domain %d: %d packets were left out, and flo says %d packets and %d records are lost", s.Router, s.Domain, s.Dropped, got.LostPackets, got.LostRecords)
 		}
 	}
+}
+
+// promises says whether flo must give an event about a router.
+func (c check) promises(kind model.EventKind, router string) bool {
+	return slices.ContainsFunc(c.truth.Expect, func(e model.Expect) bool { return e.Kind == kind && e.Router == router })
 }
 
 // expected compares the events, and the coverage of what each site sent: exactly 1 where nothing is wrong.

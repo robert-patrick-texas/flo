@@ -317,11 +317,14 @@ func (s *source) flows(t *testing.T) {
 		}
 		s.buf = s.packet(wire.Set(256, body))
 	}
-	at := 12
+	at, first := 12, 20+4 // the sequence, and the first record
 	if s.ipfix {
-		at = 8
+		at, first = 8, 16+4
 	}
 	binary.BigEndian.PutUint32(s.buf[at:], s.seq)
+	for size := (len(s.buf) - first) / perPacket; first+size <= len(s.buf); first += size {
+		binary.BigEndian.PutUint16(s.buf[first+10:], uint16(s.packets)) // the port of the server: the same flow again would be a double
+	}
 	if _, err := s.conn.Write(s.buf); err != nil {
 		t.Error(err)
 	}

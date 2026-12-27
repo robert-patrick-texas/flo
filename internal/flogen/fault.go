@@ -45,6 +45,9 @@ var whole = []string{"template-late", "vendor-fields", "sampled", "clock", "not-
 // moment is how long flo may take to report what happens in one second, such as a restart.
 const moment = 60
 
+// quiet is how many seconds without a packet flo calls a silence. A shorter time has no event, but the coverage falls.
+const quiet = 180
+
 func has(faults []Fault, kind, router string) *Fault {
 	for i := range faults {
 		if faults[i].Kind == kind && faults[i].Router == router {

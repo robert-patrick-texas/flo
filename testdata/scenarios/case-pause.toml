@@ -16,10 +16,10 @@ ipv6 = 0.25
 [[fault]]
 kind = "silent"
 router = "s03-wan-r01"
-from = 185
-to = 350
+from = 180
+to = 300
 
 [[fault]]
 kind = "restart"
 router = "s03-wan-r01"
-from = 349
+from = 299
