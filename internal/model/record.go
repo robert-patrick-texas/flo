@@ -31,8 +31,9 @@ type Record struct {
 }
 
 // Sent is when the router sent the record, in ms by the collector's clock. It says what an interface index meant. The column
-// sent_ms of the table flow repeats it. Its arrival is not the same: a late packet can come after a restart of the router.
-func (r *Record) Sent() int64 { return r.Exported + r.Clock }
+// sent_ms of the table flow repeats it. Its arrival is not the same: a late packet can come after a restart of the router. But
+// nothing arrives before it was sent, and the clock is right to a second only.
+func (r *Record) Sent() int64 { return min(r.Exported+r.Clock, r.Received) }
 
 // Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse table
 // flow have the same names (contract/clickhouse). src_as and dst_as are Facts.AS, not what the router sent:

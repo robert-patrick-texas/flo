@@ -127,6 +127,10 @@ func TestWhenARouterSentARecord(t *testing.T) {
 				}
 			}
 		}
+		_ = r.group.Close()
+		if n := r.stored(); n != 60 {
+			t.Fatalf("%v ms behind: %d flows are stored", behind, n)
+		}
 		for _, f := range r.sink.Flows() {
 			if sent := f.Sent(); at == 0 || (f.OutIf == 2) != (sent >= at) || sent > f.Received+1000 || sent < f.Received-1000 {
 				t.Fatalf("%v ms behind: a record from side %d of the restart at %d was sent at %d and came at %d", behind, f.OutIf, at, sent, f.Received)

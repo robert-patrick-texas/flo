@@ -242,8 +242,13 @@ func TestAClockThatStandsStill(t *testing.T) {
 		if got := r.events(r01); !slices.Equal(got, want) {
 			t.Errorf("%d ms behind: events %v, want %v", behind, got, want)
 		}
-		for _, f := range r.sink.Flows() {
-			if first := r.sink.Flows()[0]; f.ClockShift != first.ClockShift || f.Clock != first.Clock || f.Clock < behind || f.Clock > behind+1000 {
+		_ = r.group.Close()
+		flows := r.sink.Flows()
+		if len(flows) != 300 {
+			t.Fatalf("%d flows are stored", len(flows))
+		}
+		for _, f := range flows {
+			if first := flows[0]; f.ClockShift != first.ClockShift || f.Clock != first.Clock || f.Clock < behind || f.Clock > behind+1000 {
 				t.Fatalf("%d ms behind: the shift is %d and the clock %d, after %d and %d", behind, f.ClockShift, f.Clock, first.ClockShift, first.Clock)
 			}
 		}
