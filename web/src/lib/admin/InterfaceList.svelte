@@ -12,6 +12,7 @@
 	import InterfaceForm from './InterfaceForm.svelte';
 	import Listing from './Listing.svelte';
 	import { usePages } from './lists.ts';
+	import { Picks } from './picks.ts';
 	import RoleForm from './RoleForm.svelte';
 	import { ROLES } from './words.ts';
 
@@ -20,7 +21,7 @@
 	type Row = Schema['Interface'];
 	type Role = Schema['InterfaceRole'];
 	let find = $state('');
-	let chosen = $state.raw<ReadonlySet<number>>(new Set());
+	const chosen = new Picks();
 	let editing = $state.raw<Row | null>(null);
 	let giving = $state.raw<{ rows: Row[]; role: Role } | null>(null);
 	const role = $derived(focus.option('role') as Role | null);
@@ -45,14 +46,9 @@
 	const picked = $derived(rows.filter((r) => chosen.has(r.id)));
 	/** The rows whose suggestion differs from the role that they have. */
 	const suggested = $derived(rows.filter((r) => r.suggested_role && r.role === 'not-set'));
-	function toggle(id: number): void {
-		const next = new Set(chosen);
-		if (!next.delete(id)) next.add(id);
-		chosen = next;
-	}
 	const pickRole = (r: Role): void => {
 		const same = suggested.filter((x) => x.suggested_role === r);
-		chosen = new Set(same.map((x) => x.id));
+		chosen.only(same.map((x) => x.id));
 	};
 	const groups = $derived(
 		[...new Set(suggested.map((r) => r.suggested_role))].flatMap((r) =>
@@ -91,7 +87,7 @@
 		type="checkbox"
 		aria-label="Choose {r.router.name} {r.name}"
 		checked={chosen.has(r.id)}
-		onchange={() => toggle(r.id)}
+		onchange={() => chosen.toggle(r.id)}
 	/>{/snippet}
 {#snippet name(r: Row)}
 	{r.name}
@@ -156,7 +152,7 @@
 		rows={giving.rows}
 		role={giving.role}
 		onclose={() => (giving = null)}
-		onsaved={() => (chosen = new Set())}
+		onsaved={() => chosen.clear()}
 	/>{/if}
 
 <style>

@@ -7,6 +7,7 @@
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
 	import { usePages } from '#lib/admin/lists.ts';
+	import { Picks } from '#lib/admin/picks.ts';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import Senders from '#lib/admin/Senders.svelte';
 	import Title from '#lib/admin/Title.svelte';
@@ -19,7 +20,7 @@
 	type Row = Schema['Router'];
 	let find = $state('');
 	let adding = $state(false);
-	let chosen = $state.raw<ReadonlySet<number>>(new Set());
+	const chosen = new Picks();
 	const change = new Change();
 	const only = $derived(focus.option('only'));
 	const routers = usePages(
@@ -37,11 +38,6 @@
 				signal
 			})
 	);
-	function toggle(id: number): void {
-		const next = new Set(chosen);
-		if (!next.delete(id)) next.add(id);
-		chosen = next;
-	}
 	/** Only those that are still on the page: nobody asks a router that they do not see. */
 	const picked = $derived((routers.data?.items ?? []).filter((r) => chosen.has(r.id)));
 	async function discover(): Promise<void> {
@@ -50,7 +46,7 @@
 			await answer(api.POST('/routers/discover', { body: { routers: ids } }));
 		});
 		if (!done) return;
-		chosen = new Set();
+		chosen.clear();
 		notices.say(`flo asks ${plural(ids.length, 'router')} for the interfaces.`, {
 			link: { href: '/admin/jobs', text: 'Jobs' }
 		});
@@ -82,7 +78,7 @@
 		type="checkbox"
 		aria-label="Choose {r.name}"
 		checked={chosen.has(r.id)}
-		onchange={() => toggle(r.id)}
+		onchange={() => chosen.toggle(r.id)}
 	/>{/snippet}
 {#snippet name(r: Row)}<a href="/admin/routers/{r.id}">{r.name}</a><small>
 		{r.address}

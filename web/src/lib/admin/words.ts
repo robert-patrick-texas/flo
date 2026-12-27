@@ -169,3 +169,23 @@ export const listOf = (text: string): string[] =>
 		.split(/[\n,;]/)
 		.map((t) => t.trim())
 		.filter(Boolean);
+
+/** The kinds of things that can be disabled, as the API writes them. */
+export const KINDS_OFF: readonly Choice[] = [
+	{ value: 'label', name: 'Labels' },
+	{ value: 'group', name: 'Groups' },
+	{ value: 'category', name: 'Applications' },
+	{ value: 'tag', name: 'Tags' },
+	{ value: 'organization', name: 'Organizations' },
+	{ value: 'dashboard', name: 'Dashboards' },
+	{ value: 'region', name: 'Regions' },
+	{ value: 'site', name: 'Sites' },
+	{ value: 'location', name: 'Locations' },
+	{ value: 'router', name: 'Routers' },
+	{ value: 'circuit', name: 'Circuits' },
+	{ value: 'snmp_credential', name: 'SNMP credentials' },
+	{ value: 'source', name: 'Sources' },
+	{ value: 'watch', name: 'Watched and threat ranges' },
+	{ value: 'alert_rule', name: 'Alert rules' },
+	{ value: 'account', name: 'Users' }
+];
