@@ -50,18 +50,18 @@ func TestPT05Outage(t *testing.T) {
 	p := newPlay(t, "case-outage")
 	flod := p.start(t, nil)
 	sent := make(chan error, 1)
-	go func() { sent <- p.send(t.Context(), flod.address) }()
+	go func() { sent <- p.send(t.Context(), flod.Address) }()
 	time.Sleep(3 * time.Second) // some batches are stored, and some are on their way
 	server(t, "kill")
 	began := time.Now()
 	if err := <-sent; err != nil {
 		t.Fatal(err)
 	}
-	flod.stop(t)
+	flod.Stop(t)
 	time.Sleep(outage - time.Since(began))
 	flod = p.start(t, nil)
 	server(t, "start")
-	flod.drain(t)
+	drain(t, flod)
 	p.back(t)
 	p.equal(t)
 	p.complete(t)
@@ -72,8 +72,8 @@ func TestADamagedFileOfTheSpool(t *testing.T) {
 	p := newPlay(t, "case-outage")
 	flod := p.start(t, nil)
 	server(t, "pause")
-	err := p.send(t.Context(), flod.address)
-	flod.stop(t)
+	err := p.send(t.Context(), flod.Address)
+	flod.Stop(t)
 	server(t, "unpause")
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestADamagedFileOfTheSpool(t *testing.T) {
 	if err := os.Truncate(file, info.Size()/2); err != nil {
 		t.Fatal(err)
 	}
-	p.start(t, nil).drain(t)
+	drain(t, p.start(t, nil))
 	p.back(t)
 	short := 0
 	for _, m := range p.truth.Minutes {

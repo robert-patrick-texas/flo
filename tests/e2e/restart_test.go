@@ -29,7 +29,7 @@ func TestPT04Restart(t *testing.T) {
 	p := newPlay(t, "hour")
 	flod := p.start(t, held)
 	sent := make(chan error, 1)
-	go func(to string) { sent <- p.send(t.Context(), to) }(flod.address)
+	go func(to string) { sent <- p.send(t.Context(), to) }(flod.Address)
 	restarts := 0
 	for running := true; running; {
 		select {
@@ -39,7 +39,7 @@ func TestPT04Restart(t *testing.T) {
 			}
 			running = false
 		case <-time.After(4 * time.Second):
-			flod.stop(t)
+			flod.Stop(t)
 			flod = p.start(t, held)
 			restarts++
 		}
@@ -47,7 +47,7 @@ func TestPT04Restart(t *testing.T) {
 	if restarts < 2 {
 		t.Fatalf("flod started again %d times while flows came: that is no test", restarts)
 	}
-	flod.drain(t)
+	drain(t, flod)
 	p.read(t)
 	p.equal(t)
 	p.complete(t)
