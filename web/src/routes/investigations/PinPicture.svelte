@@ -38,11 +38,9 @@
 	const fields = $derived(a.columns);
 	const rows = $derived(look.kind === 'ranking' ? rowsOf(a) : []);
 	const series = $derived(look.id === 'area' ? seriesOf(a) : null);
-	const href = $derived(
-		fields.length === 1 ? (id: string) => linkOf(fields[0] ?? '', id) : undefined
-	);
-	const cells = $derived(look.id === 'heatmap' ? grid(a) : null);
 	const link = (field: string | undefined) => (id: string) => linkOf(field ?? '', id);
+	const href = $derived(fields.length === 1 ? link(fields[0]) : undefined);
+	const cells = $derived(look.id === 'heatmap' ? grid(a) : null);
 	let width = $state(900);
 	const from = $derived(width < NARROW && fields.length > 2 ? 1 : 0);
 	const flows = $derived(look.id === 'sankey' ? streamsOf(a, from) : null);

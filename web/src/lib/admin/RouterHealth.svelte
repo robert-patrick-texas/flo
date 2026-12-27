@@ -70,11 +70,11 @@
 		tone={r.health.state === 'reporting' && fault ? 'attention' : STATES[r.health.state].tone}
 		text={STATES[r.health.state].name}
 	/>
-	{#if fault}<small>{fault}</small>{/if}
+	{#if fault}<small class="second">{fault}</small>{/if}
 {/snippet}
 {#snippet peak(r: Row)}
 	{bare(measured(r.health) ? r.health.peak : null)}
-	<small>{at(r.health.peak_at, '')}</small>
+	<small class="second">{at(r.health.peak_at, '')}</small>
 {/snippet}
 {#snippet trend(r: Row)}<SmallLine values={r.health.trend} width={90} />{/snippet}
 
@@ -86,10 +86,3 @@
 	height={560}
 	nothing="No router yet. Add one under Routers, or accept one that sends."
 />
-
-<style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
-</style>

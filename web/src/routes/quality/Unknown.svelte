@@ -41,7 +41,7 @@
 
 {#snippet kind(r: Row)}
 	{UNKNOWN[r.kind]}
-	<small>{r.detail}</small>
+	<small class="second">{r.detail}</small>
 {/snippet}
 {#snippet add(r: Row)}
 	{#if r.kind === 'no-range'}<a
@@ -71,9 +71,5 @@
 	}
 	p {
 		margin: 10px 0 0;
-	}
-	small {
-		display: block;
-		color: var(--ink-muted);
 	}
 </style>

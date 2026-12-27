@@ -66,11 +66,15 @@
 
 {#snippet what(r: Row)}
 	{says(r)}
-	{#if r.overrule === 'fields'}<small>Wins over smaller ranges, for these fields</small>{/if}
-	{#if r.overrule === 'all'}<small>Hides all that smaller ranges say</small>{/if}
-	{#if r.reason}<small>{r.reason}</small>{/if}
+	{#if r.overrule === 'fields'}<small class="second">
+			Wins over smaller ranges, for these fields
+		</small>{/if}
+	{#if r.overrule === 'all'}<small class="second">Hides all that smaller ranges say</small>{/if}
+	{#if r.reason}<small class="second">{r.reason}</small>{/if}
 {/snippet}
-{#snippet source(r: Row)}{r.source.name}{#if r.origin}<small>{r.origin}</small>{/if}{/snippet}
+{#snippet source(r: Row)}{r.source.name}{#if r.origin}<small class="second">
+			{r.origin}
+		</small>{/if}{/snippet}
 <!-- The detail of a source is its kind. Rows of a CSV file and edits are flo's own. -->
 {#snippet act(r: Row)}
 	{#if r.source.detail === 'csv'}<Acts
@@ -120,10 +124,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	.there {
 		color: var(--ink-muted);
 	}

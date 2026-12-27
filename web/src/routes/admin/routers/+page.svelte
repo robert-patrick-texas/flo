@@ -82,7 +82,7 @@
 		checked={chosen.has(r.id)}
 		onchange={() => chosen.toggle(r.id)}
 	/>{/snippet}
-{#snippet name(r: Row)}<a href="/admin/routers/{r.id}">{r.name}</a><small>
+{#snippet name(r: Row)}<a href="/admin/routers/{r.id}">{r.name}</a><small class="second">
 		{r.address}
 	</small>{/snippet}
 {#snippet state(r: Row)}
@@ -91,7 +91,7 @@
 {/snippet}
 {#snippet interfaces(r: Row)}
 	{count(r.interfaces)}
-	{#if r.without_role > 0}<small>
+	{#if r.without_role > 0}<small class="second">
 			<a href="/admin/interfaces?router={r.id}&role=not-set">
 				{count(r.without_role)} without a role
 			</a>
@@ -152,10 +152,6 @@
 <style>
 	.senders {
 		margin-bottom: 20px;
-	}
-	small {
-		display: block;
-		color: var(--ink-muted);
 	}
 	.bar {
 		display: flex;

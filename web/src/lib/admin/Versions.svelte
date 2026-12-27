@@ -27,7 +27,7 @@
 {#snippet summary(r: Row)}
 	{r.summary}
 	{#if r.loaded}<Badge tone="good" text="The collector uses it" />{/if}
-	{#if r.restores}<small>The same as version {r.restores}</small>{/if}
+	{#if r.restores}<small class="second">The same as version {r.restores}</small>{/if}
 {/snippet}
 {#snippet act(r: Row)}
 	{#if r.can_restore && !r.loaded}<button class="quiet" onclick={() => (going = r)}>
@@ -62,10 +62,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	p {
 		margin: 0;
 	}

@@ -77,15 +77,17 @@
 
 {#snippet name(r: Row)}
 	{r.name}
-	<small>{[sourceName(r.kind), r.address].filter(Boolean).join(', ')}</small>
+	<small class="second">{[sourceName(r.kind), r.address].filter(Boolean).join(', ')}</small>
 {/snippet}
 {#snippet state(r: Row)}
 	{const soon = $derived(ends(r))}
 	{#if !r.enabled}<Badge tone="neutral" text="Disabled" />
-	{:else if r.last_error}<Badge tone="error" text="Failed" /><small>{r.last_error}</small>
+	{:else if r.last_error}<Badge tone="error" text="Failed" /><small class="second">
+			{r.last_error}
+		</small>
 	{:else if r.last_good_at || r.kind === 'csv'}<Badge tone="good" text="Good" />
 	{:else}<Badge tone="attention" text="Not read yet" />{/if}
-	{#if soon}<small class="soon">◆ {soon}</small>{/if}
+	{#if soon}<small class="second soon">◆ {soon}</small>{/if}
 {/snippet}
 {#snippet act(r: Row)}
 	{#if r.kind !== 'csv'}<Acts
@@ -142,10 +144,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	.soon {
 		color: var(--ink-attention);
 	}

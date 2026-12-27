@@ -52,9 +52,13 @@
 	];
 </script>
 
-{#snippet what(r: Row)}{r.object}<small>{r.field}</small>{/snippet}
-{#snippet winner(r: Row)}<b>{r.winner_value || 'Nothing'}</b><small>{r.winner}</small>{/snippet}
-{#snippet loser(r: Row)}{r.loser_value || 'Nothing'}<small>{r.loser}</small>{/snippet}
+{#snippet what(r: Row)}{r.object}<small class="second">{r.field}</small>{/snippet}
+{#snippet winner(r: Row)}<b>{r.winner_value || 'Nothing'}</b><small class="second">
+		{r.winner}
+	</small>{/snippet}
+{#snippet loser(r: Row)}{r.loser_value || 'Nothing'}<small class="second">
+		{r.loser}
+	</small>{/snippet}
 {#snippet act(r: Row)}
 	{#if !accepted}<button class="quiet" onclick={() => void settle(r, 'winner')}>
 			It is right<span class="sr-only">: {r.object}, {r.winner_value}</span>
@@ -96,10 +100,6 @@
 </Listing>
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	p {
 		margin: 0 0 8px;
 		color: var(--ink-error);

@@ -92,7 +92,7 @@
 	/>{/snippet}
 {#snippet name(r: Row)}
 	{r.name}
-	<small>
+	<small class="second">
 		{#if !router}<a href="/admin/routers/{r.router.id}">{r.router.name}</a>, {r.site.name},{/if}
 		{r.index === null ? 'gone from the router' : `index ${r.index}`}
 	</small>
@@ -100,7 +100,7 @@
 {#snippet roleOf(r: Row)}
 	{#if r.role === 'not-set'}<span class="unset">◆ Not set</span>{:else}{ROLES[r.role].name}{/if}
 	{#if r.suggested_role && r.suggested_role !== r.role}
-		<small>
+		<small class="second">
 			Suggested: {ROLES[r.suggested_role].name}{r.suggested_why ? `. ${r.suggested_why}` : ''}
 		</small>
 	{/if}
@@ -159,10 +159,6 @@
 	/>{/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	.unset {
 		color: var(--ink-attention);
 	}

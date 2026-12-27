@@ -30,11 +30,12 @@
 
 {#snippet name(r: Row)}
 	<a href={pageOf({ kind: 'interface', id: String(r.id) })}>{r.name}</a>
-	<small>{r.router.name}, {r.site.name}</small>
+	<small class="second">{r.router.name}, {r.site.name}</small>
 {/snippet}
 {#snippet role(r: Row)}
-	{#if r.suggested_role}{ROLES[r.suggested_role].name}<small>{r.suggested_why}</small>{:else}Look at
-		the router{/if}
+	{#if r.suggested_role}{ROLES[r.suggested_role].name}<small class="second">
+			{r.suggested_why}
+		</small>{:else}Look at the router{/if}
 {/snippet}
 
 <DataTable
@@ -54,10 +55,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	p {
 		margin: 10px 0 0;
 	}

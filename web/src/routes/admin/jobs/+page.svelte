@@ -54,8 +54,8 @@
 
 {#snippet what(r: Row)}
 	{r.summary || r.kind}
-	<small>{r.kind}{r.by ? `, by ${r.by}` : ''}</small>
-	{#if r.error}<small class="bad">▲ {r.error}</small>{/if}
+	<small class="second">{r.kind}{r.by ? `, by ${r.by}` : ''}</small>
+	{#if r.error}<small class="second bad">▲ {r.error}</small>{/if}
 {/snippet}
 {#snippet state(r: Row)}
 	<Badge tone={STATE[r.state].tone} text={STATE[r.state].name} />
@@ -91,10 +91,6 @@
 </Listing>
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	.bad,
 	p {
 		color: var(--ink-error);

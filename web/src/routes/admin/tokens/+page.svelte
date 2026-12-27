@@ -46,7 +46,7 @@
 
 {#snippet name(r: Row)}
 	{r.name}
-	<small>
+	<small class="second">
 		{r.kind === 'display' ? `Wall screen${r.dashboard ? `: ${r.dashboard.name}` : ''}` : 'Program'}
 	</small>
 {/snippet}
@@ -89,10 +89,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	p {
 		margin: 0;
 	}

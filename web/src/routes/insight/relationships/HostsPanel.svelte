@@ -107,7 +107,7 @@
 
 {#snippet name(n: Node)}
 	{#if n.open}<b>{n.name}</b>{:else}{n.name}{/if}{#if n.name !== n.id && n.role !== 'rest'}
-		<small>{n.id}</small>{/if}
+		<small class="second">{n.id}</small>{/if}
 {/snippet}
 {#snippet act(n: Node)}
 	{#if n.role === 'rest'}
@@ -177,10 +177,6 @@
 <style>
 	.lead {
 		margin-bottom: 16px;
-	}
-	small {
-		display: block;
-		color: var(--ink-muted);
 	}
 	.old {
 		opacity: 0.55;

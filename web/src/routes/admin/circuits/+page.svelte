@@ -65,7 +65,7 @@
 {#snippet name(r: Row)}
 	{r.name}
 	{#if !r.enabled}<Badge tone="neutral" text="Disabled" />{/if}
-	<small>
+	<small class="second">
 		{[r.backup ? 'Backup' : 'Main', r.internet ? 'to the Internet' : '', r.carrier]
 			.filter(Boolean)
 			.join(', ')}
@@ -119,10 +119,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	.unset {
 		color: var(--ink-attention);
 	}

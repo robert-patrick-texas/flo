@@ -56,11 +56,11 @@
 {#snippet prefix(r: Row)}
 	{r.prefix}
 	{#if !r.rebuilt}<Badge tone="attention" text="Older flows not yet" />{/if}
-	{#if r.label}<small>Label {r.label.name}</small>{/if}
+	{#if r.label}<small class="second">Label {r.label.name}</small>{/if}
 {/snippet}
 {#snippet is(r: Row)}
 	{[r.class, r.scope].filter(Boolean).join(', ')}
-	<small>
+	<small class="second">
 		{[r.function, ...Object.entries(r.tags).map(([k, v]) => `${k}=${String(v)}`)]
 			.filter(Boolean)
 			.join(', ')}
@@ -96,10 +96,3 @@
 		/>
 	{/snippet}
 </Listing>
-
-<style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
-</style>

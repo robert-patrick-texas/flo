@@ -71,7 +71,7 @@
 {#snippet site(r: Row)}
 	<a href={linkTo({ kind: 'site', id: String(r.id) })}>{r.code}</a>
 	{#if !r.enabled}<Badge tone="neutral" text="Disabled" />{/if}
-	<small>{r.name}</small>
+	<small class="second">{r.name}</small>
 {/snippet}
 {#snippet act(r: Row)}<Acts
 		name={r.code}
@@ -106,10 +106,3 @@
 			})}
 	/>
 {/if}
-
-<style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
-</style>

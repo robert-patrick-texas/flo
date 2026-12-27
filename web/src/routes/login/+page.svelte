@@ -4,9 +4,9 @@
 	import { page } from '$app/state';
 	import { answer, api } from '#lib/api/client.ts';
 	import Buttons from '#lib/forms/Buttons.svelte';
+	import Door from '#lib/forms/Door.svelte';
 	import Field from '#lib/forms/Field.svelte';
 	import { Wrong } from '#lib/forms/wrong.svelte.ts';
-	import Mark from '#lib/frame/Mark.svelte';
 	import { inside } from '#lib/inside.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -49,109 +49,69 @@
 </script>
 
 <svelte:head><title>{change ? 'Change password' : 'Sign in'} · flo</title></svelte:head>
-<main>
-	<div class="t-panel card">
-		<p class="brand"><Mark size={30} />flo</p>
-		{#if change}
-			<h1>Change your password</h1>
-			{#if session.me?.must_change}<p>Choose your own password before you go on.</p>{/if}
-			<form onsubmit={setPassword}>
-				<Field
-					label="Password now"
-					type="password"
-					autocomplete="current-password"
-					required
-					maxlength={256}
-					bind:value={password}
-					error={wrong.of('old')}
-				/>
-				<Field
-					label="New password"
-					type="password"
-					autocomplete="new-password"
-					required
-					minlength={LEAST}
-					maxlength={256}
-					help="{LEAST} characters or more. A few words that only you would put together are good."
-					bind:value={next}
-					error={wrong.of('new')}
-				/>
-				<Field
-					label="New password again"
-					type="password"
-					autocomplete="new-password"
-					required
-					maxlength={256}
-					bind:value={again}
-					error={differ ? 'The two are not the same.' : undefined}
-				/>
-				<Buttons
-					main="Change password"
-					{wrong}
-					{...session.me?.must_change ? {} : { oncancel: () => void go() }}
-				/>
-			</form>
-		{:else}
-			<h1>Sign in</h1>
-			<form onsubmit={signIn}>
-				<Field
-					label="Name"
-					autocomplete="username"
-					autocapitalize="off"
-					spellcheck="false"
-					required
-					maxlength={64}
-					bind:value={name}
-					error={wrong.of('sign_in')}
-				/>
-				<Field
-					label="Password"
-					type="password"
-					autocomplete="current-password"
-					required
-					maxlength={256}
-					bind:value={password}
-					error={wrong.of('password')}
-				/>
-				<Buttons main="Sign in" working="Signing in" {wrong} />
-			</form>
-		{/if}
-	</div>
-	<theme-menu></theme-menu>
-</main>
-
-<style>
-	main {
-		display: grid;
-		justify-items: center;
-		align-content: center;
-		gap: 16px;
-		min-height: 100vh;
-		padding-block: 32px;
-	}
-	.card {
-		width: min(380px, 100%);
-		padding: 28px 28px 30px;
-		border-radius: min(var(--radius-small), 10px);
-	}
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		margin: 0 0 22px;
-		font-size: 30px;
-		font-weight: 800;
-		letter-spacing: -0.03em;
-		line-height: 1;
-	}
-	h1 {
-		min-height: 0;
-		margin-bottom: 16px;
-		font-size: 20px;
-		line-height: 26px;
-	}
-	form {
-		display: grid;
-		gap: 16px;
-	}
-</style>
+<Door>
+	{#if change}
+		<h1>Change your password</h1>
+		{#if session.me?.must_change}<p>Choose your own password before you go on.</p>{/if}
+		<form onsubmit={setPassword}>
+			<Field
+				label="Password now"
+				type="password"
+				autocomplete="current-password"
+				required
+				maxlength={256}
+				bind:value={password}
+				error={wrong.of('old')}
+			/>
+			<Field
+				label="New password"
+				type="password"
+				autocomplete="new-password"
+				required
+				minlength={LEAST}
+				maxlength={256}
+				help="{LEAST} characters or more. A few words that only you would put together are good."
+				bind:value={next}
+				error={wrong.of('new')}
+			/>
+			<Field
+				label="New password again"
+				type="password"
+				autocomplete="new-password"
+				required
+				maxlength={256}
+				bind:value={again}
+				error={differ ? 'The two are not the same.' : undefined}
+			/>
+			<Buttons
+				main="Change password"
+				{wrong}
+				{...session.me?.must_change ? {} : { oncancel: () => void go() }}
+			/>
+		</form>
+	{:else}
+		<h1>Sign in</h1>
+		<form onsubmit={signIn}>
+			<Field
+				label="Name"
+				autocomplete="username"
+				autocapitalize="off"
+				spellcheck="false"
+				required
+				maxlength={64}
+				bind:value={name}
+				error={wrong.of('sign_in')}
+			/>
+			<Field
+				label="Password"
+				type="password"
+				autocomplete="current-password"
+				required
+				maxlength={256}
+				bind:value={password}
+				error={wrong.of('password')}
+			/>
+			<Buttons main="Sign in" working="Signing in" {wrong} />
+		</form>
+	{/if}
+</Door>

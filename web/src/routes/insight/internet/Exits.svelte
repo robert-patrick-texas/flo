@@ -54,8 +54,8 @@
 
 {#snippet site(e: Exit)}
 	<a href={pageOf(e.site)}>{e.site.name}</a>
-	{#if e.site.detail}<small>{e.site.detail}</small>{/if}
-	{#if e.measured < 1}<small class="short">
+	{#if e.site.detail}<small class="second">{e.site.detail}</small>{/if}
+	{#if e.measured < 1}<small class="second short">
 			<span aria-hidden="true">◆</span>
 			{e.measured === 0
 				? 'One direction was never measured'
@@ -132,10 +132,6 @@
 </Panel>
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	.short {
 		color: var(--ink-attention);
 	}

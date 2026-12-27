@@ -7,11 +7,8 @@
 	import { handed, turns, type Dashboard } from '#lib/dashboards/boards.svelte.ts';
 	import { fromFile, MOST_BYTES, NotADashboard } from '#lib/dashboards/file.ts';
 	import Card from '#lib/dashboards/Card.svelte';
-	import Cards from '#lib/dashboards/Cards.svelte';
-	import { count, plural } from '#lib/format.ts';
-	import Said from '#lib/frame/Said.svelte';
-	import { troubleOf } from '#lib/frame/states.ts';
-	import Waiting from '#lib/frame/Waiting.svelte';
+	import Shelf from '#lib/dashboards/Shelf.svelte';
+	import { plural } from '#lib/format.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -41,7 +38,6 @@
 		() => ['dashboards', 'list', query, turns()],
 		(signal) => api.GET('/dashboards', { params: { query }, signal })
 	);
-	const items = $derived(boards.data?.items ?? []);
 
 	/** "Yours, shared, 6 panels, changed Dec 20" */
 	const about = (d: Dashboard): string =>
@@ -68,22 +64,27 @@
 	}
 </script>
 
-<svelte:head><title>Dashboards · flo</title></svelte:head>
-<main>
-	<div class="top">
-		<h1>Dashboards</h1>
-		<input
-			type="search"
-			aria-label="Find a dashboard"
-			placeholder="Find by name"
-			maxlength={200}
-			bind:value={find}
-		/>
-		<div class="seg" role="group" aria-label="Which ones">
-			{#each OF as [id, name] (id)}
-				<button aria-pressed={of === id} onclick={() => (of = id)}>{name}</button>
-			{/each}
-		</div>
+<Shelf
+	title="Dashboards"
+	label="Find a dashboard"
+	placeholder="Find by name"
+	choices={OF}
+	ask={boards}
+	nothing={find.trim()
+		? `No dashboard has "${find.trim()}" in its name.`
+		: off
+			? 'No dashboard is disabled.'
+			: make
+				? 'No dashboard here yet. Make one under "New dashboard".'
+				: 'No dashboard here yet. An operator can make one.'}
+	shown={most}
+	most={MOST}
+	more={() => (most = Math.min(MOST, most + PAGE))}
+	by="by name"
+	bind:find
+	bind:which={of}
+>
+	{#snippet tools()}
 		{#if make}
 			<button class="control" aria-pressed={off} onclick={() => (off = !off)}>Disabled ones</button>
 			<div class="end">
@@ -92,7 +93,6 @@
 			</div>
 		{/if}
 		<input
-			class="file"
 			type="file"
 			accept=".json,application/json"
 			tabindex="-1"
@@ -100,70 +100,21 @@
 			bind:this={input}
 			onchange={read}
 		/>
-	</div>
-	{#if boards.error}
-		<Said trouble={troubleOf(boards.error)} height={320} again={() => void boards.refetch()} />
-	{:else if !boards.data}<Waiting height={320} />
-	{:else if items.length === 0}
-		<Said
-			height={320}
-			nothing={find.trim()
-				? `No dashboard has "${find.trim()}" in its name.`
-				: off
-					? 'No dashboard is disabled.'
-					: make
-						? 'No dashboard here yet. Make one under "New dashboard".'
-						: 'No dashboard here yet. An operator can make one.'}
-		/>
-	{:else}
-		<Cards old={boards.isPlaceholderData}>
-			{#each items as d (d.id)}
-				<Card href={focus.href(`/dashboards/${d.id}`)} name={d.name} panels={d.content.panels}>
-					<p>{about(d)}</p>
-					{#if !d.enabled}<p class="off">
-							Disabled{d.disabled_by ? ` by ${d.disabled_by}` : ''}
-						</p>{/if}
-					{#if !d.shared && !d.mine && !d.builtin}<p>flo logs that you open it.</p>{/if}
-					{#snippet menu()}<Actions of={d} />{/snippet}
-				</Card>
-			{/each}
-		</Cards>
-		{#if boards.data.next && most === MOST}
-			<p class="more">
-				These are {count(items.length)} of {count(boards.data.total)}. Find the others by name.
-			</p>
-		{:else if boards.data.next}
-			<button class="control more" onclick={() => (most = Math.min(MOST, most + PAGE))}>
-				Show more: {count(items.length)} of {count(boards.data.total)}
-			</button>
-		{/if}
-	{/if}
-</main>
+	{/snippet}
+	{#snippet card(d)}
+		<Card href={focus.href(`/dashboards/${d.id}`)} name={d.name} panels={d.content.panels}>
+			<p>{about(d)}</p>
+			{#if !d.enabled}<p class="off">
+					Disabled{d.disabled_by ? ` by ${d.disabled_by}` : ''}
+				</p>{/if}
+			{#if !d.shared && !d.mine && !d.builtin}<p>flo logs that you open it.</p>{/if}
+			{#snippet menu()}<Actions of={d} />{/snippet}
+		</Card>
+	{/snippet}
+</Shelf>
 
 <style>
-	.top {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 10px 12px;
-		margin-bottom: 20px;
-	}
-	h1 {
-		min-height: 0;
-		margin-right: 12px;
-		font-size: 28px;
-		line-height: 36px;
-	}
-	input[type='search'] {
-		width: 220px;
-		height: max(32px, var(--touch));
-		padding: 0 10px;
-		border: 1px solid var(--edge-control);
-		border-radius: var(--corner);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.file {
+	input {
 		display: none;
 	}
 	.control[aria-pressed='true'] {
@@ -187,9 +138,5 @@
 	}
 	.off {
 		color: var(--ink-warning);
-	}
-	.more {
-		width: fit-content;
-		margin: 20px auto 0;
 	}
 </style>

@@ -67,7 +67,7 @@
 {#snippet name(r: Row)}
 	{r.name}
 	{#if !r.enabled}<Badge tone="neutral" text="Disabled" />{/if}
-	<small>{r.sign_in}{r.id === session.me?.id ? ', you' : ''}</small>
+	<small class="second">{r.sign_in}{r.id === session.me?.id ? ', you' : ''}</small>
 {/snippet}
 {#snippet act(r: Row)}
 	<Acts
@@ -121,10 +121,6 @@
 {/if}
 
 <style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
 	p {
 		margin: 0;
 	}

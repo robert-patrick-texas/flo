@@ -185,6 +185,11 @@ h1 mark {
 .icon-button:is(:disabled, [aria-disabled='true']) {
 	opacity: 0.4;
 }
+/* The second line of a cell. */
+.second {
+	display: block;
+	color: var(--ink-muted);
+}
 .quiet {
 	display: inline-flex;
 	align-items: center;

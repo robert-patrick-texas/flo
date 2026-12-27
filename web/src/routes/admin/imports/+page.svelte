@@ -26,7 +26,7 @@
 
 {#snippet name(r: Row)}
 	<a href="/admin/imports/{r.id}">{r.name}</a>
-	<small>{kindName(r.kind)}{r.needs_approval ? `. ${r.needs_approval}` : ''}</small>
+	<small class="second">{kindName(r.kind)}{r.needs_approval ? `. ${r.needs_approval}` : ''}</small>
 {/snippet}
 {#snippet state(r: Row)}<Badge tone={STATE[r.state].tone} text={STATE[r.state].name} />{/snippet}
 
@@ -59,9 +59,5 @@
 		margin: 0 0 12px;
 		font: 600 15px/20px var(--font-body);
 		letter-spacing: 0;
-	}
-	small {
-		display: block;
-		color: var(--ink-muted);
 	}
 </style>

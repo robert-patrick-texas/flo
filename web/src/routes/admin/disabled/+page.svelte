@@ -63,9 +63,11 @@
 {#snippet name(r: Row)}
 	{const href = $derived(OWN[r.kind] ?? linkTo({ kind: r.kind, id: String(r.id) }))}
 	{#if href}<a {href}>{r.name}</a>{:else}{r.name}{/if}
-	<small>{r.kind.replaceAll('_', ' ')}</small>
+	<small class="second">{r.kind.replaceAll('_', ' ')}</small>
 {/snippet}
-{#snippet when(r: Row)}{ago(r.at, Date.now())}<small>{at(r.at)}, by {r.by}</small>{/snippet}
+{#snippet when(r: Row)}{ago(r.at, Date.now())}<small class="second">
+		{at(r.at)}, by {r.by}
+	</small>{/snippet}
 {#snippet used(r: Row)}{#if r.used_by.length === 0}Nothing{:else}<UsedBy
 			refs={r.used_by}
 			title=""
@@ -104,10 +106,3 @@
 	{/snippet}
 </Listing>
 {#if doing}<DisabledAll action={doing} {filter} onclose={() => (doing = null)} />{/if}
-
-<style>
-	small {
-		display: block;
-		color: var(--ink-muted);
-	}
-</style>
