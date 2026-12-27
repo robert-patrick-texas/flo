@@ -146,11 +146,27 @@ func (w *world) put(batch *spool.Batch) {
 		}})
 	defer st.Close()
 	must(w.t, st.Prepare(batch)(w.t.Context(), false))
-	w.s.figures.counted.at, w.s.figures.tagged.at, w.s.figures.at = time.Time{}, time.Time{}, time.Time{} // as five minutes later
+	w.s.figures.forget() // as five minutes later
 	eventually(w.t, "the question layer sees the flows", func() bool {
 		at, err := w.s.Questions.Newest(w.t.Context())
 		return err == nil && !at.IsZero()
 	})
+}
+
+func (k *kept[T]) forget() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.last = nil
+}
+
+// forget makes the next list read its figures again.
+func (f *figures) forget() {
+	f.there.forget()
+	f.counted.forget()
+	f.tagged.forget()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.daily = nil
 }
 
 func text(id int64) string { return strconv.FormatInt(id, 10) }

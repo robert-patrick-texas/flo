@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -74,7 +75,6 @@ func (s *Server) createExport(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.searches.focus(c, focusOf(append(append(in.Query.Selection, in.Flows.Selection...), in.Conversations.Selection...), strings.TrimSpace(in.Query.Search+" "+in.Flows.Search+" "+in.Conversations.Search)))
 	who, id := c.actor(), int64(0)
 	err = pgx.BeginFunc(c.ctx(), s.DB, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(c.ctx(), "SELECT pg_advisory_xact_lock(hashtext('flo exports'))"); err != nil { // two at once would both find room
@@ -83,7 +83,7 @@ func (s *Server) createExport(c *call) (any, error) {
 		if err := s.roomForExport(c.ctx(), tx, c); err != nil {
 			return err
 		}
-		err := tx.QueryRow(c.ctx(), `WITH j AS (INSERT INTO job (kind, created_by) VALUES ($1, $2) RETURNING id)
+		err := tx.QueryRow(c.ctx(), `WITH j AS (INSERT INTO job (kind, created_by, actor) VALUES ($1, $2, $4) RETURNING id)
 			INSERT INTO export (account_id, token_id, actor, job_id, request, file_name) SELECT $2, $3, $4, j.id, $5, $6 FROM j RETURNING id`,
 			exportKind, who.ID(), orNil(c.token()), who.Shown(), order, name).Scan(&id)
 		if err != nil {
@@ -94,6 +94,7 @@ func (s *Server) createExport(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.searches.focus(c, focusOf(slices.Concat(in.Query.Selection, in.Flows.Selection, in.Conversations.Selection), strings.TrimSpace(in.Query.Search+" "+in.Flows.Search+" "+in.Conversations.Search)))
 	s.exports.look()
 	return s.export(c, id)
 }

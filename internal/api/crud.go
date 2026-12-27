@@ -124,45 +124,26 @@ func pointers[T any](list []T) []*T {
 	return out
 }
 
-// numbers gives the filters that are IDs, and leaves out those that nobody gave.
-func numbers(names ...string) func(*call) map[string]any {
+type filter = func(*call) map[string]any
+
+// given reads the filters of a list, and leaves out those that nobody gave.
+func given[T any](names []string, read func(*call, string) T) filter {
 	return func(c *call) map[string]any {
 		by := map[string]any{}
 		for _, name := range names {
 			if c.text(name) != "" {
-				by[name] = c.number(name)
+				by[name] = read(c, name)
 			}
 		}
 		return by
 	}
 }
 
-// texts does the same for words, and flags for true and false.
-func texts(names ...string) func(*call) map[string]any {
-	return func(c *call) map[string]any {
-		by := map[string]any{}
-		for _, name := range names {
-			if text := c.text(name); text != "" {
-				by[name] = text
-			}
-		}
-		return by
-	}
-}
+func numbers(names ...string) filter { return given(names, (*call).number) }
+func texts(names ...string) filter   { return given(names, (*call).text) }
+func flags(names ...string) filter   { return given(names, (*call).yes) }
 
-func flags(names ...string) func(*call) map[string]any {
-	return func(c *call) map[string]any {
-		by := map[string]any{}
-		for _, name := range names {
-			if c.text(name) != "" {
-				by[name] = c.yes(name)
-			}
-		}
-		return by
-	}
-}
-
-func filters(parts ...func(*call) map[string]any) func(*call) map[string]any {
+func filters(parts ...filter) filter {
 	return func(c *call) map[string]any {
 		by := map[string]any{}
 		for _, p := range parts {

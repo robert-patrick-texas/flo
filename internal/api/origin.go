@@ -32,7 +32,8 @@ func (s *Server) peer(ctx context.Context, conn net.Conn) context.Context {
 }
 
 // originOf says where a request came from. X-Forwarded-For and X-Forwarded-Proto count only from a proxy that flo
-// trusts: anybody else could write there what he likes. The last address that is no proxy is that of the person.
+// trusts: anybody else could write there what he likes. The last address that is no proxy is that of the person. One that flo
+// cannot read is not known: it is never that of the proxy, which may do more.
 func (s *Server) originOf(r *http.Request) origin {
 	if id, socket := r.Context().Value(peerKey{}).(uint32); socket {
 		return origin{root: id == s.RootID}
@@ -47,15 +48,23 @@ func (s *Server) originOf(r *http.Request) origin {
 	protos := strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")
 	o.secure = o.secure || strings.EqualFold(strings.TrimSpace(protos[len(protos)-1]), "https")
 	for _, text := range slices.Backward(strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")) {
-		a, err := netip.ParseAddr(strings.Trim(strings.TrimSpace(text), "[]"))
-		if err != nil {
-			break
+		if text = strings.TrimSpace(text); text == "" {
+			break // the proxy sends none: it asks for itself
 		}
-		if o.address = a.Unmap().WithZone(""); !s.proxy(o.address) {
+		if o.address = addressIn(text); !s.proxy(o.address) {
 			break
 		}
 	}
 	return o
+}
+
+// addressIn reads an address, as some proxies write it too: with a port, or in brackets. The zero address: it is none.
+func addressIn(text string) netip.Addr {
+	if at, err := netip.ParseAddrPort(text); err == nil {
+		return at.Addr().Unmap().WithZone("")
+	}
+	a, _ := netip.ParseAddr(strings.Trim(text, "[]"))
+	return a.Unmap().WithZone("")
 }
 
 func (s *Server) proxy(a netip.Addr) bool {

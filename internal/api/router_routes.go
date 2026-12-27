@@ -44,10 +44,14 @@ func (s *Server) guess(c *call, items []apitypes.Sender) error {
 	for i := range items {
 		x := &items[i]
 		x.Propose = at[x.Address]
+		var gone []uint32
 		for id, m := range seen {
-			if gap := x.First.Sub(unix(m.Last)); !m.Reporting && m.Last > 0 && gap.Abs() < senderSwap {
-				x.Gone = s.Questions.Ref("router", id)
+			if gap := x.First.Sub(unix(m.Last)); !m.reports(to) && m.Last > 0 && gap.Abs() < senderSwap {
+				gone = append(gone, id)
 			}
+		}
+		if len(gone) == 1 { // of several, nobody knows which one it was
+			x.Gone = s.Questions.Ref("router", gone[0])
 		}
 	}
 	return nil
@@ -68,10 +72,11 @@ func (s *Server) routerReport(c *call) (any, error) {
 		return nil, err
 	}
 	a = &query.Args{}
+	since := " FROM router_1m FINAL WHERE router = " + a.Number(r.Id) + " AND time >= " + a.Moment(s.Now().Truncate(time.Minute).Add(-5*time.Minute))
 	rates, err := rowsOf[struct {
 		Domain           int64
 		Packets, Records float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT domain AS Domain, sum(packets) / 300 AS Packets, sum(records) / 300 AS Records FROM router_1m FINAL WHERE router = "+a.Number(r.Id)+" AND time >= "+a.Moment(s.Now().Truncate(time.Minute).Add(-5*time.Minute))+" GROUP BY domain", a)
+	}](c.ctx(), s, c.who.Viewer, "SELECT domain AS Domain, sum(packets) / minutes / 60 AS Packets, sum(records) / minutes / 60 AS Records FROM (SELECT *, (SELECT uniqExact(time)"+since+") AS minutes"+since+") GROUP BY domain, minutes", a)
 	if err != nil {
 		return nil, err
 	}
@@ -135,29 +140,49 @@ func (s *Server) routerEvents(c *call) (any, error) {
 	if id := c.number("router"); id != 0 {
 		where += " AND router = " + a.Number(id)
 	}
-	place, err := c.place()
+	after, err := c.afterEvent(a)
 	if err != nil {
 		return nil, err
 	}
-	skip := int64(place)
 	rows, err := rowsOf[struct {
-		Router, Domain uint32
-		At, Total      int64
-		Kind, Detail   string
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, domain AS Domain, toUnixTimestamp(time) AS At, kind AS Kind, detail AS Detail, count() OVER () AS Total FROM router_event FINAL WHERE "+where+
-		" ORDER BY time DESC, router, domain, kind LIMIT "+a.Number(int64(limit))+" OFFSET "+a.Number(skip), a)
+		Router, Domain  uint32
+		Collector       uint32
+		At, Left, Total int64
+		Kind, Detail    string
+	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, domain AS Domain, toUnixTimestamp(time) AS At, kind AS Kind, detail AS Detail, collector AS Collector, count() OVER () AS Left, (SELECT count() FROM router_event FINAL WHERE "+where+") AS Total FROM router_event FINAL WHERE "+where+after+
+		" ORDER BY time DESC, router, domain, kind, collector LIMIT "+a.Number(int64(limit)), a)
 	if err != nil {
 		return nil, err
 	}
-	out := &listOf[apitypes.RouterEvent]{Items: []apitypes.RouterEvent{}, Total: skip}
+	out := &listOf[apitypes.RouterEvent]{Items: []apitypes.RouterEvent{}}
 	for _, r := range rows {
 		out.Total = r.Total
 		out.Items = append(out.Items, apitypes.RouterEvent{Router: s.Questions.Ref("router", r.Router), At: unix(r.At), Kind: apitypes.RouterEventKind(r.Kind), Detail: strings.TrimSpace(r.Detail)})
 	}
-	if n := skip + int64(len(rows)); n < out.Total {
-		out.Next = strconv.FormatInt(n, 10)
+	if n := len(rows); n > 0 && int64(n) < rows[0].Left {
+		x := rows[n-1]
+		out.Next = fmt.Sprintf("%d.%d.%d.%d.%s", x.At, x.Router, x.Domain, x.Collector, x.Kind)
 	}
 	return out, nil
+}
+
+// afterEvent reads a cursor of the list of events: the last event of the page before. A count would show one twice when a new
+// event comes in between.
+func (c *call) afterEvent(a *query.Args) (string, error) {
+	text := c.text("cursor")
+	if text == "" {
+		return "", nil
+	}
+	parts, n := strings.SplitN(text, ".", 5), [4]uint32{}
+	for i := range n {
+		x, err := strconv.ParseUint(parts[min(i, len(parts)-1)], 10, 32)
+		if err != nil || len(parts) != 5 {
+			return "", apitypes.BadCursor()
+		}
+		n[i] = uint32(x)
+	}
+	at := a.Moment(unix(int64(n[0])))
+	return " AND (time < " + at + " OR time = " + at + " AND (router, domain, kind, collector) > (" + a.Number(int64(n[1])) + ", " + a.Number(int64(n[2])) + ", " + a.Text(parts[4]) + ", " + a.Number(int64(n[3])) + "))", nil
 }
 
 // roleNumber gives the number that a role has in the flow database.

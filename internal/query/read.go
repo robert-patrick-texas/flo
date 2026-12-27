@@ -52,9 +52,24 @@ const newestTime = 5 * time.Second
 // Ref names a thing of the settings in force, such as a site by its number. kind is a field, such as router.
 func (q *Querier) Ref(kind string, id uint32) apitypes.Ref { return q.current().ref(kind, id) }
 
-// InterfaceAt gives the interface that an index of a router meant at a time in ms. nil: the settings know none.
-func (q *Querier) InterfaceAt(router, index uint32, at int64) *model.Interface {
-	return q.current().interfaceAt(router, index, at)
+// InterfaceID is SQL that gives the interface behind a column of flow such as in_if, for records from from to to. 0: the
+// settings know none. It holds the moment of each record against the time in which the index meant the interface.
+func (q *Querier) InterfaceID(a *Args, column string, from, to time.Time) string {
+	b := &builder{q: &question{ix: q.current()}, a: &a.a, p: &period{from: from.UnixMilli(), to: to.UnixMilli()}}
+	return b.lineAt(column)
+}
+
+// Interface gives an interface of the settings in force, or nil.
+func (q *Querier) Interface(id uint32) *model.Interface { return q.current().interfaces[id] }
+
+// KnownRange is SQL that gives the number of the range in a column of flow such as src_range. A range that nothing but the
+// watch list names says nothing about its addresses, so the range around it stands in its place.
+func (q *Querier) KnownRange(a *Args, column string) string {
+	p := q.current().visible()
+	if len(p.from) == 0 {
+		return column
+	}
+	return "transform(" + column + ", " + a.a.ids(p.from) + ", " + a.a.ids(p.to) + ")"
 }
 
 // RouterShare is model.RouterCoverage in SQL, for the rows of router_1m of one router and minute.

@@ -86,7 +86,7 @@ func newBench(t *testing.T, options ...string) *bench {
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)
 	must(t, err)
-	b := &bench{t: t, db: testdb.Postgres(t), flows: testdb.ClickHouse(t), clock: new(model.TestClock)}
+	b := &bench{t: t, db: fewConnections(t, testdb.Postgres(t)), flows: testdb.ClickHouse(t), clock: new(model.TestClock)}
 	b.clock.Set(time.Now())
 	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
 	must(t, err)
@@ -101,6 +101,18 @@ func newBench(t *testing.T, options ...string) *bench {
 	b.serve(dir)
 	b.people()
 	return b
+}
+
+// fewConnections opens a pool as large as that of flo-api (settings.Open), and not one for each core of the host.
+func fewConnections(t *testing.T, made *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
+	c := made.Config()
+	made.Close() // it would keep its idle ones
+	c.MaxConns = 20
+	pool, err := pgxpool.NewWithConfig(t.Context(), c)
+	must(t, err)
+	t.Cleanup(pool.Close)
+	return pool
 }
 
 // server makes a flo-api over the databases of the bench.

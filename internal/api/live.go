@@ -21,7 +21,7 @@ const (
 	maxStreams   = 2000        // of everybody
 	liveCheck    = time.Minute // between two looks whether the person may still read
 	liveWrite    = 30 * time.Second
-	eventsWait   = 16 // for a reader that is slow. More are dropped: each event only says that something is new
+	eventsWait   = 128 // for a reader that is slow: all the jobs of one look, and more. What comes on top is dropped
 )
 
 // event is one line of the stream. for whom: everybody, those who may see restricted alerts or not, or one person.
@@ -35,7 +35,7 @@ type event struct {
 type live struct {
 	s       *Server
 	mu      sync.Mutex
-	streams map[chan event]string // to the key of its reader
+	streams map[chan event]model.Viewer // to its reader
 	ended   chan struct{}
 	stop    sync.Once
 
@@ -46,17 +46,17 @@ type live struct {
 }
 
 func newLive(s *Server) *live {
-	return &live{s: s, streams: map[chan event]string{}, ended: make(chan struct{}), alerts: [2]int64{-1, -1}, jobs: s.Now()}
+	return &live{s: s, streams: map[chan event]model.Viewer{}, ended: make(chan struct{}), alerts: [2]int64{-1, -1}, jobs: s.Now()}
 }
 
 func (l *live) end() { l.stop.Do(func() { close(l.ended) }) }
 
-func (l *live) join(key string) (chan event, error) {
+func (l *live) join(who model.Viewer) (chan event, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	mine := 0
-	for _, k := range l.streams {
-		if k == key {
+	for _, x := range l.streams {
+		if x.Key == who.Key {
 			mine++
 		}
 	}
@@ -64,7 +64,7 @@ func (l *live) join(key string) (chan event, error) {
 		return nil, apitypes.Problem{Code: "too_many", Status: http.StatusTooManyRequests, Title: "You have too many open pages with live updates.", Next: "Close some of them. The others go on."}
 	}
 	to := make(chan event, eventsWait)
-	l.streams[to] = key
+	l.streams[to] = who
 	return to, nil
 }
 
@@ -74,10 +74,21 @@ func (l *live) leave(to chan event) {
 	delete(l.streams, to)
 }
 
+// know takes the rights that a reader has now.
+func (l *live) know(to chan event, who model.Viewer) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.streams[to] = who
+}
+
+// tell gives an event to those who may see it. What is not for a reader takes no place in his queue.
 func (l *live) tell(e event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for to := range l.streams {
+	for to, who := range l.streams {
+		if e.may != nil && !e.may(who) {
+			continue
+		}
 		select {
 		case to <- e:
 		default:
@@ -87,7 +98,7 @@ func (l *live) tell(e event) {
 
 // serve streams until the reader leaves, flo-api stops, or the session ends.
 func (l *live) serve(c *call) (any, error) {
-	to, err := l.join(c.who.Key)
+	to, err := l.join(c.who.Viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -116,9 +127,6 @@ func (l *live) serve(c *call) (any, error) {
 		case <-l.ended:
 			return sent{}, nil
 		case e := <-to:
-			if e.may != nil && !e.may(c.who.Viewer) {
-				continue
-			}
 			if write("event: "+e.kind+"\ndata: "+e.data+"\n\n") != nil {
 				return sent{}, nil
 			}
@@ -126,6 +134,7 @@ func (l *live) serve(c *call) (any, error) {
 			if l.s.admit(c) != nil || write(": \n\n") != nil { // it also keeps a proxy from closing a quiet stream
 				return sent{}, nil
 			}
+			l.know(to, c.who.Viewer)
 		}
 	}
 }

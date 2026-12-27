@@ -62,7 +62,7 @@ func (c *call) moment(name string) time.Time {
 func read[T any](c *call) (T, error) {
 	var in T
 	if err := apitypes.Read(c.r.Body, &in, true); err != nil {
-		return in, apitypes.Invalid("The request does not fit the contract.", err.Error())
+		return in, unread(err)
 	}
 	return in, nil
 }

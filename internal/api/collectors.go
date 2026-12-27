@@ -49,6 +49,9 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 			}
 		}
 		age := now.Sub(c.Newest)
+		if age > silentAfter+time.Minute {
+			c.RecordsPerSecond = 0 // it measures nothing now. Its last rate would hide that
+		}
 		warn(age > silentAfter+time.Minute, "The collector %s has not reported for %s.", c.Name, spoken(age))
 		warn(c.NotStoredHour > 0, "The spool of %s was full: %d records of the past hour are lost.", c.Name, c.NotStoredHour)
 		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %d packets in the past hour.", c.Name, c.KernelDropsHour)
@@ -106,6 +109,15 @@ func (s *Server) collectorSeries(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 {
+		ever, err := rowsOf[struct{ N int64 }](c.ctx(), s, c.who.Viewer, "SELECT count() AS N FROM collector_1m WHERE collector = "+a.Number(c.id()), a)
+		if err != nil {
+			return nil, err
+		}
+		if len(ever) == 0 || ever[0].N == 0 {
+			return nil, apitypes.NotFound("collector")
+		}
+	}
 	n := int((to.Sub(from) + step - 1) / step)
 	line := func() []*float64 { return make([]*float64, n) }
 	out := &apitypes.CollectorSeries{Start: from.UTC(), Step: int64(step.Seconds()), Records: line(), Peak: line(), Cpu: line(), Memory: line(), Disk: line(), Spool: line()}
@@ -117,14 +129,24 @@ func (s *Server) collectorSeries(c *call) (any, error) {
 	return out, nil
 }
 
-// period reads last, from and to of a page of Data quality. It ends with the newest minute that has arrived.
+// period reads last, from and to of a page of Data quality. It ends with the newest minute that has arrived, as every answer
+// with an amount does: a minute that is not over yet is not one that lacks data.
 func (s *Server) period(c *call) (from, to time.Time, err error) {
 	in := model.TimeRange{Last: c.text("last"), From: c.moment("from"), To: c.moment("to")}
 	if in.Last == "" && in.From.IsZero() {
 		in.Last = "24h"
 	}
-	from, to, err = model.Resolve(in, model.Settled(s.Now()), s.Config().Zone())
-	return from.Truncate(time.Minute), to, err
+	settled := model.Settled(s.Now())
+	if from, to, err = model.Resolve(in, settled, s.Config().Zone()); err != nil {
+		return from, to, err
+	}
+	if !from.Before(settled) {
+		return from, to, apitypes.Invalid("The period has no full minute yet.", "Choose an earlier start.")
+	}
+	if to.After(settled) {
+		to = settled
+	}
+	return from.Truncate(time.Minute), to, nil
 }
 
 // page cuts a list that is made in memory. The cursor is the place in it.

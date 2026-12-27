@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,15 +20,19 @@ import (
 type searches struct {
 	s    *Server
 	mu   sync.Mutex
-	last map[string]time.Time // whom the limits count, and the text
+	last map[searchKey]time.Time
 }
+
+// searchKey stands for whom the limits count, and the text. The text itself can be long.
+type searchKey [sha256.Size]byte
 
 const (
 	sameSearch  = 10 * time.Minute
 	maxSearches = 10_000 // that are remembered
+	maxSearch   = 4096   // bytes of a line in the log. A selection can have thousands of values
 )
 
-func newSearches(s *Server) *searches { return &searches{s: s, last: map[string]time.Time{}} }
+func newSearches(s *Server) *searches { return &searches{s: s, last: map[searchKey]time.Time{}} }
 
 // focus logs the typed text of a question, and the hosts and addresses that its selection names.
 func (x *searches) focus(c *call, f apitypes.Focus) {
@@ -39,19 +45,27 @@ func (x *searches) focus(c *call, f apitypes.Focus) {
 	x.note(c, strings.TrimSpace(strings.Join(append(parts, f.Search), " ")))
 }
 
-// note logs one text. A database that takes no changes stops nobody from reading, so a fault goes to the journal.
+// note logs one text, once flo has taken the question. It does so too when the person left before the answer. A database that
+// takes no changes stops nobody from reading, so a fault goes to the journal.
 func (x *searches) note(c *call, text string) {
-	if text == "" || !x.fresh(c.who.Key+" "+text) {
+	key := searchKey(sha256.Sum256([]byte(c.who.Key + " " + text)))
+	if text == "" || !x.fresh(key) {
 		return
 	}
 	who := c.actor()
+	if len(text) > maxSearch {
+		text = strings.ToValidUTF8(text[:maxSearch], "") + " and more"
+	}
 	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "?") // PostgreSQL takes neither
-	if _, err := x.s.DB.Exec(c.ctx(), "INSERT INTO search_log (account_id, actor, text) VALUES ($1, $2, $3)", who.ID(), who.Shown(), text); err != nil {
+	if _, err := x.s.DB.Exec(context.WithoutCancel(c.ctx()), "INSERT INTO search_log (account_id, actor, text) VALUES ($1, $2, $3)", who.ID(), who.Shown(), text); err != nil {
 		x.s.Log.Warn("a search was not logged", "error", err)
+		x.mu.Lock()
+		defer x.mu.Unlock()
+		delete(x.last, key) // the next try is a new one
 	}
 }
 
-func (x *searches) fresh(key string) bool {
+func (x *searches) fresh(key searchKey) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	now := x.s.Now()
@@ -63,6 +77,12 @@ func (x *searches) fresh(key string) bool {
 	}
 	x.last[key] = now
 	return true
+}
+
+// taken says that flo understood a question, whatever came of it.
+func taken(err error) bool {
+	p, ok := errors.AsType[apitypes.Problem](err)
+	return !ok || p.Status != http.StatusBadRequest
 }
 
 // countDisabled notes which disabled thing a question named.

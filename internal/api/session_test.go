@@ -43,7 +43,9 @@ func TestTheAddressBehindAProxy(t *testing.T) {
 		"IPv4 in the form of IPv6":        {`"127.0.0.1/32"`, map[string]string{"X-Forwarded-For": "::ffff:192.0.2.7"}, "192.0.2.7"},
 		"what the person wrote before":    {`"127.0.0.1/32"`, map[string]string{"X-Forwarded-For": "198.51.100.1, 192.0.2.7"}, "192.0.2.7"},
 		"through two proxies":             {`"127.0.0.1/32", "203.0.113.0/24"`, map[string]string{"X-Forwarded-For": "198.51.100.1, 192.0.2.7, 203.0.113.8"}, "192.0.2.7"},
-		"a word that is no address":       {`"127.0.0.1/32"`, map[string]string{"X-Forwarded-For": "192.0.2.7, unknown"}, "127.0.0.1"},
+		"a word that is no address":       {`"127.0.0.1/32"`, map[string]string{"X-Forwarded-For": "192.0.2.7, unknown"}, "none"}, // and never the address of the proxy
+		"with a port":                     {`"127.0.0.1/32"`, map[string]string{"X-Forwarded-For": "192.0.2.7:4711"}, "192.0.2.7"},
+		"IPv6 with a port":                {`"127.0.0.1/32"`, map[string]string{"X-Forwarded-For": "[2001:db8:42::7]:4711"}, "2001:db8:42::7"},
 		"no header":                       {`"127.0.0.1/32"`, nil, "127.0.0.1"},
 		"forged, from no proxy":           {`"203.0.113.0/24"`, map[string]string{"X-Forwarded-For": "192.0.2.7", "X-Forwarded-Proto": "https"}, "127.0.0.1"},
 		"forged, and no proxy is trusted": {``, map[string]string{"X-Forwarded-For": "192.0.2.7"}, "127.0.0.1"},

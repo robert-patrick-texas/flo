@@ -145,7 +145,7 @@ func inUnits(n int64, units []unit) string {
 }
 
 // jobRows gives a job in the form of the contract. A job that repeats says when it was good last.
-const jobRows = `SELECT to_jsonb(q) FROM (SELECT j.id, j.kind, j.state, j.progress, coalesce(j.result->>'summary', '') AS summary, j.error, coalesce(a.name, 'flo') AS by, j.created_at, j.started_at, j.ended_at,
+const jobRows = `SELECT to_jsonb(q) FROM (SELECT j.id, j.kind, j.state, j.progress, coalesce(j.result->>'summary', '') AS summary, j.error, coalesce(a.name, j.actor, 'flo') AS by, j.created_at, j.started_at, j.ended_at,
 	CASE WHEN j.unique_key = 'repeat' THEN (SELECT max(g.ended_at) FROM job g WHERE g.kind = j.kind AND g.state = 'done') END AS last_good_at
 	FROM job j LEFT JOIN account a ON a.id = j.created_by WHERE `
 
@@ -237,13 +237,13 @@ func (s *Server) createRebuild(c *call) (any, error) {
 	var id int64
 	err = pgx.BeginFunc(c.ctx(), s.DB, func(tx pgx.Tx) error {
 		var running bool
-		if err := tx.QueryRow(c.ctx(), "SELECT pg_advisory_xact_lock(hashtext('flo rebuild')) IS NULL, EXISTS (SELECT FROM job WHERE kind = 'rebuild' AND created_by IS NOT NULL AND state IN ('waiting', 'running'))").Scan(nil, &running); err != nil {
+		if err := tx.QueryRow(c.ctx(), "SELECT pg_advisory_xact_lock(hashtext('flo rebuild')) IS NULL, EXISTS (SELECT FROM job WHERE kind = 'rebuild' AND coalesce(created_by::text, actor) IS NOT NULL AND state IN ('waiting', 'running'))").Scan(nil, &running); err != nil {
 			return err
 		}
 		if running {
 			return apitypes.Problem{Code: "busy", Status: http.StatusConflict, Title: "Another rebuild is not done yet.", Next: "Wait for its end. flo jobs shows it."}
 		}
-		if err := tx.QueryRow(c.ctx(), "INSERT INTO job (kind, input, created_by) VALUES ('rebuild', $1, $2) RETURNING id", in, c.actor().ID()).Scan(&id); err != nil {
+		if err := tx.QueryRow(c.ctx(), "INSERT INTO job (kind, input, created_by, actor) VALUES ('rebuild', $1, $2, $3) RETURNING id", in, c.actor().ID(), c.actor().Shown()).Scan(&id); err != nil {
 			return err
 		}
 		who := c.actor()

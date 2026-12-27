@@ -206,7 +206,7 @@ func (s *Server) metrics(c *call) (any, error) {
 		if !st.Newest.IsZero() {
 			put("flo_newest_age_seconds", "Age of the newest data that can be searched", float64(st.AgeSeconds), "")
 		}
-		put("flo_records_per_second", "Mean of the last full minute", st.RecordsPerSecond, "")
+		put("flo_records_per_second", "Mean of the last full minute. 0 also when no collector reports", st.RecordsPerSecond, "")
 		put("flo_routers_reporting", "Routers that sent something in the last 3 minutes", float64(st.RoutersReporting), "")
 		put("flo_routers_expected", "Routers that are registered", float64(st.RoutersExpected), "")
 		put("flo_senders_waiting", "Senders that are not registered", float64(st.SendersWaiting), "")

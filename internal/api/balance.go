@@ -64,13 +64,12 @@ func (s *Server) balance(c *call) (any, error) {
 		hop = "if(toString(next_hop) IN " + a.Texts(list) + ", toString(next_hop), '') AS Hop"
 	}
 	rows, err := rowsOf[struct {
-		Router, Out   uint32
-		Hour          int64
+		Router, Out   uint32 // the interface by which it left
 		Hop           string
 		NAT           bool
 		Entered, Left float64
-	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, out_if AS Out, intDiv(toUnixTimestamp(time), 3600) * 3600 AS Hour, "+hop+", toBool(dst_scope = "+a.Number(int64(model.ScopeFirewallNAT))+`) AS NAT, sumIf(bytes, mark = 1) AS Entered, sum(bytes) AS Left
-		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark IN (1, 2) GROUP BY Router, Out, Hour, Hop, NAT", a)
+	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, "+s.Questions.InterfaceID(a, "out_if", from, to)+" AS Out, "+hop+", toBool(dst_scope = "+a.Number(int64(model.ScopeFirewallNAT))+`) AS NAT, sumIf(bytes, mark = 1) AS Entered, sum(bytes) AS Left
+		FROM flow WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark IN (1, 2) GROUP BY Router, Out, Hop, NAT", a)
 	if err != nil {
 		return nil, err
 	}
@@ -83,21 +82,22 @@ func (s *Server) balance(c *call) (any, error) {
 			lines[r.Router] = line
 		}
 		line.Entered += r.Entered
-		x := s.Questions.InterfaceAt(r.Router, r.Out, r.Hour*1000)
-		if x == nil || !x.Role.Entry() || r.NAT {
+		x := s.Questions.Interface(r.Out)
+		if x == nil || !x.Role.Entry() || r.NAT || p.beside(r.Router, plainAddress(r.Hop)) { // the other router of the site passes it on
 			continue
-		}
-		if p.beside(r.Router, plainAddress(r.Hop)) {
-			continue // the other router of the site passes it on
 		}
 		line.Left += r.Left
 	}
+	entered, left := 0.0, 0.0
 	for _, line := range lines {
-		out.Entered, out.Left = out.Entered+line.Entered, out.Left+line.Left
+		entered, left = entered+line.Entered, left+line.Left
 		out.Routers = append(out.Routers, *line)
 	}
-	if out.Entered > 0 {
-		out.Gap = (out.Entered - out.Left) / out.Entered
+	if len(lines) > 0 || whole.Info.Coverage.Status != apitypes.CoverageStatusNone { // else nothing was measured
+		out.Entered, out.Left = &entered, &left
+	}
+	if entered > 0 {
+		out.Gap = new((entered - left) / entered)
 	}
 	gap := func(r apitypes.BalanceRow) float64 { return max(r.Entered-r.Left, r.Left-r.Entered) }
 	slices.SortFunc(out.Routers, func(a, b apitypes.BalanceRow) int {

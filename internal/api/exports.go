@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +29,11 @@ type exports struct {
 	wake chan struct{}
 	all  sync.WaitGroup
 	busy atomic.Int32
+
+	mu      sync.Mutex
+	mine    map[int64]bool  // the jobs that run here
+	stored  int64           // bytes of the files that are done, as of the last count
+	writing map[int64]int64 // by job: the bytes of the files that stored does not have
 }
 
 const (
@@ -49,17 +56,65 @@ func (x *exports) look() {
 	}
 }
 
-// run takes the exports that wait, until ctx ends. Those that a stop of flo-api broke off begin again.
+// again puts the exports back in line that run by their row, and not here: flo-api stopped while it made the file, or the settings
+// database did not take the end.
+func (x *exports) again(ctx context.Context) error {
+	x.mu.Lock()
+	mine := slices.Collect(maps.Keys(x.mine))
+	x.mu.Unlock()
+	_, err := x.s.DB.Exec(ctx, `UPDATE job SET state = CASE WHEN attempts >= $2 THEN 'failed' ELSE 'waiting' END, ended_at = CASE WHEN attempts >= $2 THEN now() END,
+		error = 'flo-api stopped while it made this file, or could not store its end.' WHERE kind = $1 AND state = 'running' AND NOT id = ANY(coalesce($3, '{}'::bigint[]))`, exportKind, exportAttempts, mine)
+	return err
+}
+
+// count reads how much the files that are done take. One that ended before the count began is in it, and no longer in writing.
+func (x *exports) count(ctx context.Context) error {
+	x.mu.Lock()
+	var over []int64
+	for job := range x.writing {
+		if !x.mine[job] {
+			over = append(over, job)
+		}
+	}
+	x.mu.Unlock()
+	var stored int64
+	if err := x.s.DB.QueryRow(ctx, "SELECT coalesce(sum(bytes), 0) FROM export").Scan(&stored); err != nil {
+		return err
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.stored = stored
+	for _, job := range over {
+		delete(x.writing, job)
+	}
+	return nil
+}
+
+// take asks for n bytes more for the file of a job: all files together stay inside query.export_total, also those that are
+// written at the same time.
+func (x *exports) take(job, n int64) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	all := x.stored + n
+	for _, size := range x.writing {
+		all += size
+	}
+	if all > x.s.Config().Size("query.export_total") {
+		return false
+	}
+	x.writing[job] += n
+	return true
+}
+
+// run takes the exports that wait, until ctx ends. It alone calls again, count and next.
 func (x *exports) run(ctx context.Context) {
 	defer x.all.Wait()
-	_, err := x.s.DB.Exec(ctx, `UPDATE job SET state = CASE WHEN attempts >= $2 THEN 'failed' ELSE 'waiting' END, ended_at = CASE WHEN attempts >= $2 THEN now() END,
-		error = 'flo-api stopped while it made this file.' WHERE kind = $1 AND state = 'running'`, exportKind, exportAttempts)
-	if err != nil && ctx.Err() == nil {
-		x.s.Log.Warn("the exports of before cannot be read", "error", err)
-	}
 	tick := time.NewTicker(exportLook)
 	defer tick.Stop()
 	for ctx.Err() == nil {
+		if err := errors.Join(x.again(ctx), x.count(ctx)); err != nil && ctx.Err() == nil {
+			x.s.Log.Warn("the exports of before cannot be read", "error", err)
+		}
 		for x.busy.Load() < exportsAtOnce {
 			more, err := x.next(ctx)
 			if err != nil && ctx.Err() == nil {
@@ -110,9 +165,17 @@ func (x *exports) next(ctx context.Context) (bool, error) {
 		e.viewer.Key = fmt.Sprintf("token:%d", *token)
 	}
 	x.busy.Add(1)
+	x.mu.Lock()
+	x.mine[e.job], x.writing[e.job] = true, 0
+	x.mu.Unlock()
 	x.all.Go(func() {
 		defer x.look()
 		defer x.busy.Add(-1)
+		defer func() {
+			x.mu.Lock()
+			defer x.mu.Unlock()
+			delete(x.mine, e.job)
+		}()
 		rows, size, err := x.make(ctx, &e)
 		if ctx.Err() != nil {
 			return // flo-api stops: the export begins again at the next start
@@ -128,13 +191,14 @@ var errSpace = apitypes.NotPossible("The space for exports is used up.", "Export
 
 // room stops a file that would take more than all exports together may have.
 type room struct {
+	x    *exports
+	job  int64
 	f    *os.File
 	size int64
-	left int64
 }
 
 func (r *room) Write(p []byte) (int, error) {
-	if r.left -= int64(len(p)); r.left < 0 {
+	if !r.x.take(r.job, int64(len(p))) {
 		return 0, errSpace
 	}
 	n, err := r.f.Write(p)
@@ -147,10 +211,6 @@ func (x *exports) make(ctx context.Context, e *exportJob) (rows, size int64, err
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	go x.beat(ctx, e.job, stop)
-	var used int64
-	if err := x.s.DB.QueryRow(ctx, "SELECT coalesce(sum(bytes), 0) FROM export").Scan(&used); err != nil {
-		return 0, 0, err
-	}
 	path := x.path(e.id, e.name)
 	if err := remove(path); err != nil {
 		return 0, 0, err
@@ -159,7 +219,7 @@ func (x *exports) make(ctx context.Context, e *exportJob) (rows, size int64, err
 	if err != nil {
 		return 0, 0, err
 	}
-	to := &room{f: f, left: x.s.Config().Size("query.export_total") - used}
+	to := &room{x: x, job: e.job, f: f}
 	rows, err = x.s.Questions.Export(ctx, e.viewer, e.order.Request, to)
 	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return 0, 0, errors.Join(err, remove(path))

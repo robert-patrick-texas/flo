@@ -13,8 +13,8 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 	w.carry(append([]flow{{"198.18.200.9", "198.18.3.5", "S01 hosts", 53, 40}, {"198.18.2.77", "198.18.3.5", "S01 hosts", 53, 30}, {"203.0.113.50", "198.18.3.5", "S01 hosts", 53, 20}}, usual...)...)
 	const all = 1790.0
 	q := made[apitypes.Quality](w.bench, w.reader, "GET", "/quality?last=2h", nil)
-	is(t, "traffic without a known range", &q.UnknownEnterprise, 40/all)
-	is(t, "traffic without an organization", &q.NoOrganization, 0) // the near end of each flow has one: the server at DC1
+	is(t, "traffic without a known range", q.UnknownEnterprise, 40/all)
+	is(t, "traffic without an organization", q.NoOrganization, 0) // the near end of each flow has one: the server at DC1
 	if q.Coverage == nil || *q.Coverage >= 1 || *q.Coverage < 0.9 || !strings.Contains(q.Headline, "2 routers need attention.") || strings.HasPrefix(q.Headline, "100%") {
 		t.Errorf("%+v", q)
 	}
@@ -48,8 +48,8 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 		t.Errorf("the unknown traffic is %v", unknown)
 	}
 	b := made[apitypes.Balance](w.bench, w.reader, "GET", "/quality/balance?last=2h", nil)
-	is(t, "what entered", &b.Entered, all)
-	is(t, "what left", &b.Left, 1000) // to the server at DC1. What S01 got back left by no router that counts
+	is(t, "what entered", b.Entered, all)
+	is(t, "what left", b.Left, 1000) // to the server at DC1. What S01 got back left by no router that counts
 }
 
 // TestACollectorAndItsRouters: the health that the lists, the header and Prometheus show.
@@ -67,6 +67,8 @@ func TestACollectorAndItsRouters(t *testing.T) {
 		t.Errorf("%+v", r.Health)
 	}
 	is(t, "what S02 lost in the past hour", &r.Health.Lost, 50.0*30/(50*30+200*58)) // the last two minutes are not there yet
+	is(t, "its rate, while two of the last five minutes are on their way", &r.Health.RecordsPerSecond, 200.0/60)
+	is(t, "its average", &r.Health.Average, 200.0/60)
 	trouble := made[listOf[apitypes.Router]](w.bench, w.reader, "GET", "/routers?trouble=true", nil)
 	if trouble.Total != 1 || trouble.Items[0].Name != "S02-r01" {
 		t.Errorf("in trouble: %+v", trouble)
@@ -95,6 +97,7 @@ func TestACollectorAndItsRouters(t *testing.T) {
 	if len(report.Domains) != 1 || *report.Domains[0].ActiveSeconds != 60 || report.Domains[0].IdleSeconds != nil || report.Domains[0].Unknown[0] != "9/999" || len(report.Domains[0].Templates) != 1 {
 		t.Errorf("%+v", report)
 	}
+	is(t, "the rate in the report", &report.Domains[0].RecordsPerSecond, 200.0/60)
 	events := made[listOf[apitypes.RouterEvent]](w.bench, w.reader, "GET", "/router-events?router="+text(w.router["S01"]), nil)
 	if events.Total != 1 || events.Items[0].Kind != "restarted" || events.Items[0].Router.Name != "S01-r01" {
 		t.Errorf("%+v", events)

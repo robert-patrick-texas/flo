@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -89,9 +90,9 @@ func New(o Options) (*Server, error) {
 	}
 	s := &Server{Options: o, doc: doc, started: o.Now(), proxies: prefixes(o.Config().List("api.trusted_proxies"))}
 	s.searches, s.figures = newSearches(s), &figures{s: s}
-	s.figures.tagged.keep, s.figures.counted.keep = figuresKept, figuresKept
+	s.figures.tagged.keep, s.figures.counted.keep, s.figures.there.keep = figuresKept, figuresKept, statusKept
 	s.state.keep, s.healthy.keep = statusKept, statusKept
-	s.live, s.exports = newLive(s), &exports{s: s, wake: make(chan struct{}, 1)}
+	s.live, s.exports = newLive(s), &exports{s: s, wake: make(chan struct{}, 1), mine: map[int64]bool{}, writing: map[int64]int64{}}
 	if s.pages, err = newPages(o.Pages); err != nil {
 		return nil, err
 	}
@@ -153,7 +154,7 @@ func (s *Server) noRoute(routes []contract.Route) http.HandlerFunc {
 		p := apitypes.Problem{Code: "not_found", Status: http.StatusNotFound, Title: "The API has no such route.", Next: "Look at the path. contract/openapi has them all."}
 		if _, pattern := paths.Handler(r); pattern != "" {
 			p.Code, p.Status, p.Title, p.Next = "wrong_method", http.StatusMethodNotAllowed, "This route does not take "+r.Method+".", "contract/openapi says what it takes."
-			w.Header().Set("Allow", join(known[pattern[len("/api/v1"):]]))
+			w.Header().Set("Allow", strings.Join(known[pattern[len("/api/v1"):]], ", "))
 		}
 		s.refuse(w, r, p)
 	}
@@ -163,17 +164,6 @@ func prefixes(texts []string) []netip.Prefix {
 	out := make([]netip.Prefix, len(texts))
 	for i, t := range texts {
 		out[i] = netip.MustParsePrefix(t) // the config has checked it
-	}
-	return out
-}
-
-func join(words []string) string {
-	out := ""
-	for i, w := range words {
-		if i > 0 {
-			out += ", "
-		}
-		out += w
 	}
 	return out
 }

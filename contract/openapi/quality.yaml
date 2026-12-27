@@ -203,12 +203,14 @@ components:
         unclassified:
           type: number
           format: double
-          description: Share of counted bytes without a category
+          nullable: true
+          description: 'Share of counted bytes without a category. null, here and in the next two: nothing was counted'
           example: 0.06
-        no_organization: {type: number, format: double, example: 0.18}
+        no_organization: {type: number, format: double, nullable: true, example: 0.18}
         unknown_enterprise:
           type: number
           format: double
+          nullable: true
           description: Share from enterprise addresses in no range
           example: 0.02
         conflicts: {type: integer, format: int64, example: 4}
@@ -367,10 +369,16 @@ components:
       type: object
       description: ''
       properties:
-        entered: {type: number, format: double, description: Bytes that entered the network, example: 812345678901}
+        entered:
+          type: number
+          format: double
+          nullable: true
+          description: 'Bytes that entered the network. null, as in left: nothing was measured'
+          example: 812345678901
         left:
           type: number
           format: double
+          nullable: true
           description: >-
             Bytes that left it, by an interface with an entry role. Without those to a router of the same
             site, and those to a NAT address of the firewall, which come back
@@ -378,7 +386,8 @@ components:
         gap:
           type: number
           format: double
-          description: 'Entered less left, as a share of entered. Below 0: more left than entered'
+          nullable: true
+          description: 'Entered less left, as a share of entered. Below 0: more left than entered. null: nothing entered'
           example: 0.007
         routers:
           type: array
@@ -406,7 +415,11 @@ components:
         role: {type: string, enum: [primary, backup], example: primary}
         version: {type: string, example: 1.2.3}
         newest: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
-        records_per_second: {type: number, format: double, example: 8120}
+        records_per_second:
+          type: number
+          format: double
+          description: 'Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so'
+          example: 8120
         average: {type: number, format: double, description: Past day, example: 6100}
         peak: {type: number, format: double, description: Highest 10 seconds of the past day, example: 21400}
         peak_at: {type: string, format: date-time, example: '2026-12-26T14:10:00Z'}

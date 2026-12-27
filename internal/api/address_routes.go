@@ -174,22 +174,53 @@ func (s *Server) saidBy(ctx context.Context, source int64) (map[netip.Prefix]boo
 	return out, err
 }
 
-// quiet gives the ranges without traffic in all the kept summaries: none of theirs, and none of a range inside.
+// quiet gives the ranges without traffic in all the kept summaries: none of theirs, and none of a range inside. The older flows
+// of a new range carry the number of the range around it. So while that one had traffic, nobody knows whether the new one had.
 func (s *Server) quiet(c *call, now *model.Settings) (map[uint32]bool, error) {
 	seen, err := rowsOf[struct{ N uint32 }](c.ctx(), s, c.who.Viewer, "SELECT DISTINCT arrayJoin([src_range, dst_range]) AS N FROM range_pair_1h", &query.Args{})
 	if err != nil {
 		return nil, err
 	}
-	up, out := s.belongs(now, "range"), map[uint32]bool{}
-	for i := range now.Ranges {
-		out[now.Ranges[i].Number] = true
+	whole, err := s.numbered(c)
+	if err != nil {
+		return nil, err
 	}
+	up, out, had := s.belongs(now, "range"), map[uint32]bool{}, map[uint32]bool{}
 	for _, r := range seen {
-		for _, id := range up[r.N] {
+		had[r.N] = true
+	}
+	at := map[uint32]*model.Range{}
+	for i := range now.Ranges {
+		at[now.Ranges[i].Number] = &now.Ranges[i]
+	}
+	for number, r := range at {
+		out[number] = len(seen) > 0 // else nothing was kept, and nothing is known
+		for r != nil && !whole(r) {
+			if had[r.Parent] {
+				out[number] = false
+			}
+			r = at[r.Parent]
+		}
+	}
+	for id := range had {
+		for _, id := range up[id] {
 			delete(out, id)
 		}
 	}
 	return out, nil
+}
+
+// numbered says of a range whether all the kept summaries carry its number: it is older than they are, or they were made again
+// since. False too while the oldest is not known.
+func (s *Server) numbered(c *call) (func(*model.Range) bool, error) {
+	from, err := s.Settings.RebuiltFrom(c.ctx())
+	if err != nil {
+		return nil, err
+	}
+	oldest := s.oldest(c)
+	return func(r *model.Range) bool {
+		return !oldest.IsZero() && (r.Since.Before(oldest) || !from[r.Number].IsZero() && !from[r.Number].After(oldest))
+	}, nil
 }
 
 func (s *Server) listRanges(c *call) (any, error) {
@@ -215,18 +246,28 @@ func (s *Server) listRanges(c *call) (any, error) {
 	if c.reader() {
 		said = ranges.Unwatched(said)
 	}
-	from, err := s.Settings.RebuiltFrom(c.ctx())
+	whole, err := s.numbered(c)
 	if err != nil {
 		return nil, err
 	}
+	watched := 0
+	for _, r := range some.Items {
+		if r.Class.Restricted() {
+			watched++
+		}
+	}
+	if watched > 0 && !c.reader() {
+		if err := s.sawWatched(c.ctx(), c.actor(), "the list of ranges", watched); err != nil {
+			return nil, err
+		}
+	}
 	amounts, _ := s.amounts(c.ctx(), c.who.Viewer, "range")
-	oldest := s.oldest(c)
 	now := s.Settings.Current()
 	out := &listOf[apitypes.Range]{Items: []apitypes.Range{}, Next: some.Next, Total: some.Total}
 	for _, r := range some.Items {
 		x := s.rangeRow(r, c.reader())
 		x.BytesDay = known(amounts, int64(r.Number))
-		x.Rebuilt = !oldest.IsZero() && (r.Since.Before(oldest) || !from[r.Number].IsZero() && !from[r.Number].After(oldest))
+		x.Rebuilt = whole(r)
 		around := slices.DeleteFunc(slices.Clone(said), func(x model.SourceRange) bool { return !ranges.Holds(x.Prefix, r.Prefix) })
 		for _, f := range ranges.Explain(around, now, r.Prefix.Addr()) {
 			if name := strings.TrimPrefix(f.Field, "tag:"); f.Won && x.Sources[name] == "" {
@@ -256,8 +297,16 @@ func (s *Server) rangeRow(r *model.Range, reader bool) apitypes.Range {
 	return x
 }
 
+// sawWatched notes in the audit that a person read watched and threat ranges outside their own list.
+func (s *Server) sawWatched(ctx context.Context, who audit.Actor, where string, n int) error {
+	return audit.Write(ctx, s.DB, audit.Entry{Who: who, Action: audit.Viewed, Kind: "watch", Name: fmt.Sprintf("%s, with %d of them", where, n)})
+}
+
 // oldest is the oldest row of the summary by ranges. The zero time: not known.
 func (s *Server) oldest(c *call) time.Time {
+	if !s.figures.ready(c.ctx()) {
+		return time.Time{}
+	}
 	rows, err := rowsOf[struct{ At int64 }](c.ctx(), s, c.who.Viewer, "SELECT toUnixTimestamp(min(time)) AS At FROM range_pair_1h", &query.Args{})
 	if err != nil || len(rows) != 1 {
 		s.figures.failed(fmt.Errorf("the oldest summary is not known: %w", err))

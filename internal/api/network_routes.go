@@ -115,7 +115,11 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	for i, r := range items {
 		ids[i] = uint32(r.Id)
 	}
-	health, err := s.routerHealth(c.ctx(), c.who.Viewer, ids)
+	var health map[uint32]*apitypes.RouterHealth
+	err := s.figures.answers(c.ctx())
+	if err == nil {
+		health, err = s.routerHealth(c.ctx(), c.who.Viewer, ids)
+	}
 	if err == nil && len(health) > 0 {
 		err = s.trends(c.ctx(), c.who.Viewer, health)
 	}
@@ -139,7 +143,14 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 
 // fillInterfaces adds what arrived in the past day, and which part of it was counted.
 func (s *Server) fillInterfaces(c *call, items []*apitypes.Interface) error {
+	if len(items) == 0 || !s.figures.ready(c.ctx()) {
+		return nil
+	}
 	counted, err := s.figures.counted.try(c.ctx(), s.Now(), s.countedShares)
+	if err != nil {
+		s.figures.failed(err)
+	}
+	heard, err := s.heard(c.ctx(), c.who.Viewer)
 	if err != nil {
 		s.figures.failed(err)
 	}
@@ -161,40 +172,39 @@ func (s *Server) fillInterfaces(c *call, items []*apitypes.Interface) error {
 			arrived[r.Key[0].Id] = r.In
 		}
 		for i, x := range some {
-			if x.BytesDay = arrived[ids[i]]; x.BytesDay == nil && a.Info.Coverage.Status != "none" {
-				x.BytesDay = new(0.0) // the routers reported, and nothing arrived
+			router, _ := strconv.ParseUint(x.Router.Id, 10, 32)
+			if x.BytesDay = arrived[ids[i]]; x.BytesDay == nil && heard[uint32(router)] {
+				x.BytesDay = new(0.0) // its router reported, and nothing arrived
 			}
 		}
 	}
 	return nil
 }
 
+// heard gives the routers whose traffic of the past day flo knows, at least for a minute: contract/query.md, "Coverage".
+func (s *Server) heard(ctx context.Context, v model.Viewer) (map[uint32]bool, error) {
+	a, to := &query.Args{}, model.Settled(s.Now())
+	rows, err := rowsOf[struct{ Router uint32 }](ctx, s, v, "SELECT DISTINCT router AS Router FROM (SELECT router, "+query.RouterShare+" AS share FROM router_1m FINAL WHERE time >= "+a.Moment(to.Add(-day))+" AND time < "+a.Moment(to)+" GROUP BY router, time) WHERE share > 0", a)
+	out := map[uint32]bool{}
+	for _, r := range rows {
+		out[r.Router] = true
+	}
+	return out, err
+}
+
 // countedShares gives for each interface which part of the bytes of the past day that arrived on it was counted.
 func (s *Server) countedShares(ctx context.Context) (map[uint32]float64, error) {
 	a, to := &query.Args{}, model.Settled(s.Now())
+	from := to.Add(-day)
 	rows, err := rowsOf[struct {
-		Router, Index    uint32
-		Hour             int64
-		Counted, Arrived float64
-	}](ctx, s, own, `SELECT router AS Router, in_if AS Index, intDiv(toUnixTimestamp(time), 3600) * 3600 AS Hour, sumIf(bytes, mark = 1) AS Counted, sum(bytes) AS Arrived
-		FROM flow WHERE time >= `+a.Moment(to.Add(-day))+" AND time < "+a.Moment(to)+" AND mark != 4 GROUP BY Router, Index, Hour", a)
-	if err != nil {
-		return nil, err
-	}
-	sums := map[uint32][2]float64{}
-	for _, r := range rows {
-		if x := s.Questions.InterfaceAt(r.Router, r.Index, r.Hour*1000); x != nil {
-			n := sums[x.ID]
-			sums[x.ID] = [2]float64{n[0] + r.Counted, n[1] + r.Arrived}
-		}
-	}
+		ID    uint32
+		Share float64
+	}](ctx, s, own, "SELECT "+s.Questions.InterfaceID(a, "in_if", from, to)+" AS ID, sumIf(bytes, mark = 1) / sum(bytes) AS Share FROM flow WHERE time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" AND mark != 4 GROUP BY ID HAVING sum(bytes) > 0", a)
 	out := map[uint32]float64{}
-	for id, n := range sums {
-		if n[1] > 0 {
-			out[id] = n[0] / n[1]
-		}
+	for _, r := range rows {
+		out[r.ID] = r.Share // 0 is an index that no interface has: nobody asks for it
 	}
-	return out, nil
+	return out, err
 }
 
 // busyInterfaces lists the interfaces by traffic, the busiest first. The settings database cannot sort by it.
@@ -226,6 +236,9 @@ const maxSorted = 5000
 
 // busiest finds the circuit of each site that is nearest to its rate: the 95th percentile of the past day, by 15 minutes.
 func (s *Server) busiest(c *call, items []*apitypes.Site) {
+	if !s.figures.ready(c.ctx()) {
+		return
+	}
 	now := s.Settings.Current()
 	site, line := map[uint32]uint32{}, map[string]*model.Circuit{}
 	for _, r := range now.Routers {
@@ -296,7 +309,10 @@ func percentile95(points []*float64) *float64 {
 func (s *Server) enqueue(c *call, kind string, in any, key string) (any, error) {
 	var id int64
 	_, err := s.Settings.Change(c.ctx(), c.actor(), false, func(ctx context.Context, tx *settings.Tx) (err error) {
-		id, err = tx.Enqueue(ctx, kind, in, key)
+		if id, err = tx.Enqueue(ctx, kind, in, key); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, "UPDATE job SET actor = $2 WHERE id = $1 AND created_at = now()", id, c.actor().Shown()) // now() is the start of this change: not a job that waited already
 		return err
 	})
 	return apitypes.JobRef{JobId: id}, err

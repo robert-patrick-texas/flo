@@ -41,7 +41,7 @@ func (s *Server) unknownTraffic(c *call) (any, error) {
 	hosts := "in_role IN (" + n(uint32(model.RoleHosts)) + ", " + n(uint32(model.RoleCloud)) + ")"
 	inside := "src_scope BETWEEN " + n(uint32(model.ScopePrivate)) + " AND " + n(uint32(model.ScopeRegisteredRaw))
 	kind := "multiIf(mark = " + n(uint32(model.Outside)) + " AND src_scope IN (" + n(uint32(model.ScopePrivate)) + ", " + n(uint32(model.ScopeRegistered)) + "), 'nat-gap', in_role = " + n(uint32(model.RoleFirewall)) + " AND " + inside + ", 'from-firewall', " +
-		"mark = " + n(uint32(model.Counted)) + " AND src_range = " + n(model.RangeUnassigned) + ", 'no-range', mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_scope = " + n(uint32(model.ScopeInternet)) + ", 'spoofed', " +
+		"mark = " + n(uint32(model.Counted)) + " AND " + s.Questions.KnownRange(a, "src_range") + " = " + n(model.RangeUnassigned) + ", 'no-range', mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_scope = " + n(uint32(model.ScopeInternet)) + ", 'spoofed', " +
 		"mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_site >= " + n(model.FirstNumber) + " AND src_site != " + at + ", 'wrong-site', '')"
 	rows, err := rowsOf[struct {
 		Kind, Network string
@@ -106,7 +106,7 @@ func (s *Server) importHealth(c *call) (any, error) {
 		case waits:
 			x.State, x.Detail = "waiting", "A person must approve what it would change."
 		case fault != "":
-			x.State, x.Detail = "failed", fault
+			x.State, x.Detail = "failed", "Its last run failed. An admin sees why in the list of sources." // the words of the source can hold its address
 		case address == "":
 			x.Detail = "It is read only from files."
 		case s.Now().Sub(since) > 2*turn:

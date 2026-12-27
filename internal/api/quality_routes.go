@@ -26,6 +26,8 @@ func (s *Server) qualityRoutes() handlers {
 	}
 }
 
+const rankingRows = 500 // of a question. The contract allows no more
+
 // quality is the headline of the page: what the totals of the period lack.
 func (s *Server) quality(c *call) (any, error) {
 	from, to, err := s.period(c)
@@ -35,15 +37,18 @@ func (s *Server) quality(c *call) (any, error) {
 	ask := func(by string, terms ...model.Term) model.Query {
 		q := model.Query{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindTotal, Time: model.TimeRange{From: from, To: to}, Selection: terms}
 		if by != "" {
-			q.Kind, q.GroupBy, q.Limit = apitypes.QueryKindRanking, []string{by}, 500
+			q.Kind, q.GroupBy, q.Limit = apitypes.QueryKindRanking, []string{by}, rankingRows
 		}
 		return q
 	}
 	questions := []model.Query{ask("app"), ask("near.organization"), ask("", model.Term{Field: "src.range", Values: []string{strconv.Itoa(int(model.RangeUnassigned))}})}
+	// Everybody gets the figures of a read-only account: a range that only the watch list names is still an unknown one.
+	who := c.who.Viewer
+	who.Role = model.ReadOnly
 	answers, faults := make([]*model.Answer, len(questions)), make([]error, len(questions))
 	var all sync.WaitGroup
 	for i, q := range questions {
-		all.Go(func() { answers[i], faults[i] = s.Questions.Query(c.ctx(), c.who.Viewer, q) })
+		all.Go(func() { answers[i], faults[i] = s.Questions.Query(c.ctx(), who, q) })
 	}
 	all.Wait()
 	for _, err := range faults {
@@ -51,21 +56,25 @@ func (s *Server) quality(c *call) (any, error) {
 			return nil, err
 		}
 	}
-	part := func(n *float64) float64 {
-		if x := share(n, amount(answers[0].Total)); x != nil {
-			return *x
+	part := func(n *float64) *float64 { // nil: nothing was counted at all, and the coverage says why
+		all := both(answers[0].Total)
+		if all == nil {
+			return nil
 		}
-		return 0 // nothing was counted at all, and the coverage says why
+		return share(n, *all)
 	}
 	row := func(a *model.Answer, id int) *float64 {
 		for _, r := range a.Rows {
 			if r.Key[0].Id == strconv.Itoa(id) {
-				return new(amount(r))
+				return both(r)
 			}
+		}
+		if len(a.Rows) >= rankingRows {
+			return nil // it can stand below the last row
 		}
 		return new(0.0)
 	}
-	out := &apitypes.Quality{Coverage: answers[0].Info.Coverage.Share, Info: answers[0].Info, Unclassified: part(row(answers[0], int(model.Unclassified))), NoOrganization: part(row(answers[1], 0)), UnknownEnterprise: part(new(amount(answers[2].Total)))}
+	out := &apitypes.Quality{Coverage: answers[0].Info.Coverage.Share, Info: answers[0].Info, Unclassified: part(row(answers[0], int(model.Unclassified))), NoOrganization: part(row(answers[1], 0)), UnknownEnterprise: part(both(answers[2].Total))}
 	if err := s.DB.QueryRow(c.ctx(), "SELECT count(*) FROM conflict WHERE accepted_at IS NULL").Scan(&out.Conflicts); err != nil {
 		return nil, err
 	}
@@ -99,16 +108,6 @@ func headline(coverage *float64, routers int) string {
 func percent(share float64) string {
 	n := float64(int64(share*1000)) / 10
 	return strconv.FormatFloat(n, 'f', -1, 64) + "%"
-}
-
-func amount(r model.Row) float64 {
-	n := 0.0
-	for _, x := range []*float64{r.In, r.Out} {
-		if x != nil {
-			n += *x
-		}
-	}
-	return n
 }
 
 // maxCells is the most cells of a line, as in the contract.

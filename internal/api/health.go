@@ -23,7 +23,7 @@ const (
 type measured struct {
 	Router                  uint32
 	Last                    int64 // of a minute with a packet. 0: none in the period
-	Reporting               bool  // in the newest minute
+	Reporting               bool  // in the newest minute. See reports
 	Seen                    int64 // that newest minute
 	Now, Average, Low, Peak float64
 	PeakTime                int64
@@ -47,7 +47,7 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	hour, five := a.Moment(to.Add(-time.Hour)), a.Moment(to.Add(-5*time.Minute))
 	const lost = "lost_records + no_template + broken"
 	rows, err := rowsOf[measured](ctx, s, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
-		coalesce(sumIf(records, time >= `+five+`), 0) / 300 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
+		coalesce(avgIf(records, time >= `+five+`), 0) / 60 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
 		coalesce(sumIf(lost, time >= `+hour+`) / nullIf(sumIf(records + lost, time >= `+hour+`), 0), 0) AS Lost, coalesce(sum(lost) / nullIf(sum(records + lost), 0), 0) AS LostAll,
 		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime,
 		toUnixTimestamp(minIf(time, lost > 0)) AS LostFrom, toUnixTimestamp(minIf(time, sampling > 1)) AS SampledFrom, toUnixTimestamp(minIf(time, extra > 0)) AS ExtraFrom, toUnixTimestamp(minIf(time, unmetered)) AS UnmeteredFrom,
@@ -63,6 +63,12 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 		out[rows[i].Router] = &rows[i]
 	}
 	return out, nil
+}
+
+// reports says that the router sent something in the newest minute, and that this minute is not old: when flod stops, or the flow
+// database gets nothing, no router reports.
+func (m *measured) reports(now time.Time) bool {
+	return m.Reporting && now.Sub(unix(m.Seen)) <= silentAfter+time.Minute
 }
 
 // fault is one thing that is wrong with a router.
@@ -84,7 +90,7 @@ func (m *measured) faults(now time.Time) []fault {
 	if m.Last > 0 {
 		silent = "Nothing came for " + spoken(now.Sub(unix(m.Last))) + "."
 	}
-	put(!m.Reporting, fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
+	put(!m.reports(now), fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
 	put(m.Unmetered, fault{"arrival-not-metered", "Traffic leaves the router that came in by an interface without metering. It counts nowhere.", "Turn on metering for arriving traffic on that interface.", unix(m.UnmeteredFrom)})
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
@@ -119,7 +125,7 @@ func (s *Server) routerHealth(ctx context.Context, v model.Viewer, routers []uin
 		if m.Last > 0 {
 			h.Last = new(unix(m.Last))
 		}
-		if m.Reporting && to.Sub(unix(m.Seen)) <= silentAfter+time.Minute { // the newest minute is not old
+		if m.reports(to) {
 			h.State = "reporting"
 		}
 		for _, f := range m.faults(to) {

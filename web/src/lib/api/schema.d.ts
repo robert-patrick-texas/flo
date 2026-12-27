@@ -2922,23 +2922,23 @@ export interface components {
         Balance: {
             /**
              * Format: double
-             * @description Bytes that entered the network
+             * @description Bytes that entered the network. null, as in left: nothing was measured
              * @example 812345678901
              */
-            entered: number;
+            entered: number | null;
             /**
              * Format: double
-             * @description Entered less left, as a share of entered. Below 0: more left than entered
+             * @description Entered less left, as a share of entered. Below 0: more left than entered. null: nothing entered
              * @example 0.007
              */
-            gap: number;
+            gap: number | null;
             info: components["schemas"]["Info"];
             /**
              * Format: double
              * @description Bytes that left it, by an interface with an entry role. Without those to a router of the same site, and those to a NAT address of the firewall, which come back
              * @example 806345678901
              */
-            left: number;
+            left: number | null;
             /** @description Largest gap first */
             routers: components["schemas"]["BalanceRow"][];
         };
@@ -3185,6 +3185,7 @@ export interface components {
             peak_at: string;
             /**
              * Format: double
+             * @description Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so
              * @example 8120
              */
             records_per_second: number;
@@ -5606,19 +5607,19 @@ export interface components {
              * Format: double
              * @example 0.18
              */
-            no_organization: number;
+            no_organization: number | null;
             /**
              * Format: double
-             * @description Share of counted bytes without a category
+             * @description Share of counted bytes without a category. null, here and in the next two: nothing was counted
              * @example 0.06
              */
-            unclassified: number;
+            unclassified: number | null;
             /**
              * Format: double
              * @description Share from enterprise addresses in no range
              * @example 0.02
              */
-            unknown_enterprise: number;
+            unknown_enterprise: number | null;
         };
         /** @description One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix. */
         Query: components["schemas"]["Focus"] & {

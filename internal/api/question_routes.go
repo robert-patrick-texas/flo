@@ -21,8 +21,11 @@ func (s *Server) questionRoutes() handlers {
 			if err != nil {
 				return nil, err
 			}
-			s.searches.note(c, in.Text)
-			return q.Parse(c.ctx(), c.who.Viewer, in.Text)
+			out, err := q.Parse(c.ctx(), c.who.Viewer, in.Text)
+			if taken(err) {
+				s.searches.note(c, in.Text)
+			}
+			return out, err
 		},
 		"suggest": func(c *call) (any, error) {
 			in, err := read[apitypes.SearchText](c)
@@ -72,8 +75,10 @@ func asked[In, Out any](s *Server, focus func(*In) apitypes.Focus, ask func(cont
 			return nil, err
 		}
 		f := focus(&in)
-		s.searches.focus(c, f)
 		out, err := ask(c.ctx(), c.who.Viewer, in)
+		if taken(err) {
+			s.searches.focus(c, f)
+		}
 		if err != nil {
 			s.countDisabled(c, f, err)
 			return nil, err

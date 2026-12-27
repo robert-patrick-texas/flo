@@ -76,6 +76,13 @@ func (s *Server) touched(ctx context.Context, v model.Viewer, p *settings.Previe
 		p.Warnings = append(p.Warnings, "The traffic is not worked out: the change adds too many ranges.")
 		return nil, nil
 	}
+	unknown := func() (*float64, *float64) {
+		p.Warnings = append(p.Warnings, "How much traffic it touches is not known now.")
+		return nil, nil
+	}
+	if !s.figures.ready(ctx) {
+		return unknown()
+	}
 	a := &query.Args{}
 	numbers := a.Numbers(c.numbers)
 	side := func(range_, addr string) string {
@@ -92,12 +99,15 @@ func (s *Server) touched(ctx context.Context, v model.Viewer, p *settings.Previe
 		table, only = "flow", " AND mark = 1"
 	}
 	rows, err := rowsOf[struct{ Part, Total float64 }](ctx, s, v, "SELECT sumIf(bytes, "+side("src_range", "src_addr")+" OR "+side("dst_range", "dst_addr")+") AS Part, sum(bytes) AS Total FROM "+table+" WHERE time >= "+a.Moment(from)+only, a)
-	if err != nil || len(rows) != 1 {
-		if err != nil {
-			s.figures.failed(err)
-		}
-		p.Warnings = append(p.Warnings, "How much traffic it touches is not known now.")
-		return nil, nil
+	var measured map[uint32]bool
+	if err == nil {
+		measured, err = s.measuredSites(ctx, v, from)
+	}
+	if err != nil {
+		s.figures.failed(err)
+	}
+	if err != nil || len(rows) != 1 || len(measured) == 0 {
+		return unknown()
 	}
 	return &rows[0].Part, share(&rows[0].Part, rows[0].Total)
 }

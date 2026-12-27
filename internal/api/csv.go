@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/csv"
-	"fmt"
 	"maps"
 	"mime"
 	"net/http"
@@ -148,7 +147,7 @@ func (s *Server) rangeSheet(ctx context.Context, who audit.Actor) ([][]string, e
 		out = append(out, []string{w[0], "", "", w[1], "", "", "", "", w[2], w[3]})
 	}
 	if len(watched) > 0 {
-		err = audit.Write(ctx, s.DB, audit.Entry{Who: who, Action: audit.Viewed, Kind: "watch", Name: fmt.Sprintf("the file of ranges, with %s of them", strconv.Itoa(len(watched)))})
+		err = s.sawWatched(ctx, who, "the file of ranges", len(watched))
 	}
 	return out, err
 }

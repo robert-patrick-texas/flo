@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"sync"
 	"testing"
@@ -16,18 +17,19 @@ func TestTheMemoryOfSearches(t *testing.T) {
 	clock := new(model.TestClock)
 	clock.Set(time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC))
 	x := newSearches(&Server{Options: Options{Now: clock.Now}})
+	key := func(i int) searchKey { return sha256.Sum256([]byte(fmt.Sprint(i))) }
 	for i := range 3 * maxSearches {
-		if !x.fresh(fmt.Sprint(i)) {
+		if !x.fresh(key(i)) {
 			t.Fatalf("the search %d is taken for another one", i)
 		}
 		if len(x.last) > maxSearches {
 			t.Fatalf("it holds %d searches", len(x.last))
 		}
 	}
-	if x.fresh(fmt.Sprint(3*maxSearches - 1)) {
+	if x.fresh(key(3*maxSearches - 1)) {
 		t.Error("the same search twice is two lines")
 	}
-	if clock.Add(sameSearch); !x.fresh(fmt.Sprint(3*maxSearches - 1)) {
+	if clock.Add(sameSearch); !x.fresh(key(3*maxSearches - 1)) {
 		t.Error("the same search after a while is no line")
 	}
 }
@@ -45,7 +47,7 @@ func TestTooMuchForTheFigures(t *testing.T) {
 		t.Errorf("a change with %d new ranges: %+v", len(ranges), e)
 	}
 	must(t, chdb.Exec(t.Context(), w.flows, fmt.Sprintf("INSERT INTO range_pair_5m (time, src_range, dst_range, bytes) SELECT toDateTime(%d), 1000 + number %% 2000, 10000 + intDiv(number, 2000), 1 FROM numbers(%d)", w.end.Add(-time.Hour).Unix()/300*300, maxPairs+1)))
-	w.s.figures.at = time.Time{}
+	w.s.figures.forget()
 	if x := made[apitypes.Label](w.bench, w.reader, "GET", "/labels/"+text(w.label), nil); x.BytesDay != nil {
 		t.Errorf("a label shows %g bytes, and flo did not read all pairs", *x.BytesDay)
 	}
