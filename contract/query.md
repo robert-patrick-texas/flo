@@ -239,6 +239,11 @@ comes from the range around it, and a note says so.
   what it measured still waits in its spool; or a collector ran, and flo had no router yet that measures this traffic.
 - **A router with an active timeout over a minute** reports a long transfer late. A period that ends less than that time ago is
   incomplete, and a note names the router.
+- **The time before a gap lacks a part too.** A router reports a long transfer once in each active timeout. When a silence, a loss or
+  a stop of the collector takes that report, the bytes before the gap are missing. So a period is incomplete when it has a minute of the
+  active timeout before a gap of a router, also when the gap comes after the period. A note names the first such time. In `share` and
+  `covered` it counts as half, for that router and for the part of the records that the gap took. Half is the mean when all traffic is
+  long: flo cannot know how much of it was. A router whose timeout flo does not know has one minute.
 - **`silent` gives the true beginning of a silence,** also when it is before the period, up to 31 days back.
 
 **For `interface` and `outside`** it comes from `router_1m`, by `model.RouterCoverage`, for the routers that the question reads.
@@ -253,7 +258,8 @@ Words are joined by "and". Upper and lower case are the same.
 | Type | Means |
 |---|---|
 | `192.0.2.77`, `192.0.2.0/24`, `2001:db8:42::/48` | That address or range, at either end |
-| `s01-ws-149` | A site, a router or a host with exactly this name. Then a label or application with this name. Then the hosts whose names begin with the word |
+| `s01-ws-149` | A site, a router or a host with exactly this name. Then a label, application, region, group, organization, provider, circuit or tag with this name. Then the hosts whose names begin with the word |
+| `S01 backup` | The one thing with exactly this name of several words, such as a circuit. Without one, each word by itself |
 | `S01`, `site:S01`, `site:S01,S02` | A site, or one of two |
 | `far.site:DC1` | The far end is there |
 | `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces. Two quote signs inside quotes are one that belongs to the name |
