@@ -191,7 +191,11 @@ func (c client) call(ctx context.Context, method, path string, in, out any) erro
 	}
 	resp, err := c.http.Do(req)
 	if errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("the collector did not finish %s in time: look at flo spool status", path)
+		next := "flo spool status" // it shows how far the work is
+		if path == "/status" {
+			next = "systemctl status flod"
+		}
+		return fmt.Errorf("the collector did not answer in time: look at %s", next)
 	}
 	if err != nil {
 		if u, ok := err.(*url.Error); ok {
