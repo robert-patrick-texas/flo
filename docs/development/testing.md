@@ -12,7 +12,7 @@ changed.
 | `make e2e` | The whole of flo with generated flows. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | PostgreSQL, Docker |
 | `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter | the same |
 | `make load` | [Load](#the-load-tests). Hours, alone on the host. `RUN=TestPT06Pages` chooses | the same |
-| `make load-small` | The same with a small load, in some minutes. It tries the tests, and proves nothing | the same |
+| `make load-small` | The same with a small load: 20 minutes for all of it, 3 to 9 for one test with `RUN=`. It tries the tests, and proves nothing | the same |
 | `make load-pages` | Writes `tests/load/pages.json` new: what each page asks | Node.js, Docker |
 | `make package-test` | Install, update and remove in clean containers, and the pilot as a whole | Docker |
 | `make pilot-test` | The pilot as a whole: install it, import a network, take an hour of its flows, and look at its pages in a browser (`web/e2e-server`) | Docker |
@@ -44,7 +44,8 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 
 ## The load tests
 
-They need the host for themselves: other work changes every number. Each one prints its results as a table, with the
+They need the host for themselves: other work changes every number. All of them take about four hours, and up to 80 GB on the disk of
+Docker. Each one prints its results as a table, with the
 processor, the memory and the disk of the machine, and writes them to `bin/load.json`. The name of the host is in neither.
 
 | Test | Does | Fails when |
@@ -69,8 +70,9 @@ These make a run smaller. Without them, a run has the size of [PILOT.md](../PILO
 
 - **`flogen` can be the limit too.** It says how late its packets were. When that is over a second, the test fails and
   says that the sender or the host was too slow, and not `flod`.
-- **Lost records are compared router by router.** IPFIX counts records, so the two numbers must be equal. NetFlow v9 counts
-  packets: there the packets must be equal, and the number of records is an estimate of `flod`.
+- **Lost records are compared router by router.** IPFIX counts records, so the two numbers must be equal. It also counts the names
+  of interfaces that a router sends each minute, and a lost packet does not say what was in it: the table names these apart.
+  NetFlow v9 counts packets: there the packets must be equal, and the number of records is an estimate of `flod`.
 - **The history** is one hour that `flogen` sent through the real `flod`. ClickHouse then repeats it for ten days, more often in the
   afternoon than at night. So the totals are known. But every host comes back in every hour, and none is new.
 - **`pages.json`** says what each page asks, step by step. A step begins when the one before has all its answers. Edit it by

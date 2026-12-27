@@ -8,8 +8,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -92,6 +94,10 @@ func TestPT06Pages(t *testing.T) {
 	var mu sync.Mutex
 	var loads []load
 	var work sync.WaitGroup
+	took := map[string]*used{"ClickHouse": {pid: server(t)}, "flo-api, with the people of this test,": {pid: os.Getpid()}}
+	for _, u := range took {
+		u.look()
+	}
 	began := time.Now()
 	for i, p := range people {
 		work.Go(func() {
@@ -111,7 +117,15 @@ func TestPT06Pages(t *testing.T) {
 		})
 	}
 	work.Wait()
-	result(t, h, pages, loads, len(people), time.Since(began))
+	long := time.Since(began)
+	cost := &table{Title: "PT-06: what the pages took", Columns: []string{"Program", "Processors, as a mean", "MB of memory at the end"}}
+	for _, name := range slices.Sorted(maps.Keys(took)) {
+		u := took[name]
+		u.look()
+		cost.add(name, u.mean(), u.highest>>20)
+	}
+	say(t, cost)
+	result(t, h, pages, loads, len(people), long)
 }
 
 // open asks all that a page asks, and takes the time until the last answer.

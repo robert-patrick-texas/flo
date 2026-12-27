@@ -19,6 +19,7 @@ type table struct {
 	Title   string   `json:"title"`
 	Columns []string `json:"columns"`
 	Rows    [][]any  `json:"rows"`
+	Notes   []string `json:"notes,omitempty"` // what is too long for a column
 }
 
 func (r *table) add(values ...any) { r.Rows = append(r.Rows, values) }
@@ -50,6 +51,9 @@ func say(t *testing.T, r *table) {
 		fmt.Fprintln(w)
 	}
 	_ = w.Flush() // a string takes everything
+	for _, n := range r.Notes {
+		fmt.Fprintln(&b, n)
+	}
 	t.Log("\n" + b.String())
 	said.Tables = append(said.Tables, r)
 	if file := os.Getenv("FLO_LOAD_REPORT"); file != "" {

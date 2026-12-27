@@ -111,11 +111,28 @@ func past(t *testing.T, n *network) *history {
 	return h
 }
 
-// key says which history it is. The numbers of sites, ranges and interfaces stand in the flows, so it holds the settings too.
+// key says which history it is. The numbers of sites, ranges and interfaces stand in the flows, so it holds each number with its name.
 func (h *history) key(n *network) string {
 	sum := fnv.New64a()
-	s := *n.store.Current()
-	fmt.Fprint(sum, s.Sites, s.Routers, s.Interfaces, len(s.Ranges), s.Categories, s.Providers)
+	s := n.store.Current()
+	for _, x := range s.Sites {
+		fmt.Fprintln(sum, "site", x.ID, x.Code)
+	}
+	for _, x := range s.Routers {
+		fmt.Fprintln(sum, "router", x.ID, x.Name)
+	}
+	for _, x := range s.Interfaces {
+		fmt.Fprintln(sum, "interface", x.ID, x.Router, x.Name)
+	}
+	for _, x := range s.Ranges {
+		fmt.Fprintln(sum, "range", x.Number, x.Prefix)
+	}
+	for _, x := range s.Providers {
+		fmt.Fprintln(sum, "provider", x.Number, x.Name)
+	}
+	for _, x := range s.Categories {
+		fmt.Fprintln(sum, "category", x.ID, x.Name)
+	}
 	return fmt.Sprintf("%d-%d-%x", h.records, h.days, sum.Sum64())
 }
 

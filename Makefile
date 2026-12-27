@@ -72,14 +72,14 @@ load: build ## Load: PT-03, PT-06, PT-07. Hours, alone on the host. FLO_LOAD_* m
 	FLO_LOAD_REPORT=$${FLO_LOAD_REPORT:-$(CURDIR)/bin/load.json} TMPDIR=$(CURDIR)/bin/.tmp FLO_TEST_CONTAINER=flo-$(LANE)-load-ch \
 		$(WITH_CLICKHOUSE) $(LANE)-load $(PORT) 64g 32 $(GOTEST) -tags load -timeout 6h -count 1 -v ./tests/load/
 
-# A small run of make load, to try the tests: some minutes, and no proof of anything.
+# FLO_LOAD_BURST_SECONDS=0 leaves out the burst, the longest part.
 load-small: export FLO_LOAD_RATE ?= 20000
 load-small: export FLO_LOAD_SECONDS ?= 60
 load-small: export FLO_LOAD_BURST_RATE ?= 50000
 load-small: export FLO_LOAD_BURST_SECONDS ?= 60
 load-small: export FLO_LOAD_HISTORY ?= 20000000
 load-small: export FLO_LOAD_PEOPLE ?= 5
-load-small: load ## The same, small: some minutes. It proves nothing but the tests
+load-small: load ## The same, small: 20 minutes, or RUN=TestPT06Pages for one. It tries the tests, and proves nothing
 
 load-pages: web-build build ## Write tests/load/pages.json new: what each page asks, taken from the pages in a browser
 	web/e2e-load/run.sh

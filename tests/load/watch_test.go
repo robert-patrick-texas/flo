@@ -36,10 +36,38 @@ type found struct {
 // used is what one program takes.
 type used struct {
 	pid     int
-	first   float64 // seconds of processor time at the start
-	last    float64
+	marks   []mark
 	highest uint64 // memory
 }
+
+// mark is the processor time that a program had used at one moment.
+type mark struct {
+	at      time.Time
+	seconds float64
+}
+
+// mean gives the processors in use from the first look to the last, and busiest those of the busiest minute.
+func (u *used) mean() float64 {
+	if len(u.marks) < 2 {
+		return 0
+	}
+	return between(u.marks[0], u.marks[len(u.marks)-1])
+}
+
+func (u *used) busiest() (most float64) {
+	from := 0
+	for _, m := range u.marks {
+		for m.at.Sub(u.marks[from].at) > time.Minute {
+			from++
+		}
+		if m.at.Sub(u.marks[from].at) > 50*time.Second {
+			most = max(most, between(u.marks[from], m))
+		}
+	}
+	return most
+}
+
+func between(a, b mark) float64 { return (b.seconds - a.seconds) / b.at.Sub(a.at).Seconds() }
 
 // watch looks at flod, the flow database and the sender once a second.
 type watch struct {
@@ -183,10 +211,7 @@ func (u *used) look() {
 	}
 	user, _ := strconv.ParseFloat(fields[11], 64)
 	system, _ := strconv.ParseFloat(fields[12], 64)
-	u.last = (user + system) / tick
-	if u.first == 0 {
-		u.first = u.last
-	}
+	u.marks = append(u.marks, mark{time.Now(), (user + system) / tick})
 	u.highest = max(u.highest, kilobytes(first(fmt.Sprintf("/proc/%d/status", u.pid), "VmRSS")))
 }
 

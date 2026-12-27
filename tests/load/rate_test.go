@@ -63,6 +63,7 @@ func (r *traffic) result(t *testing.T, title string, highest int, over time.Time
 	out.add("Stored", l.stored, "records")
 	out.add("Lost", l.lost, "records")
 	out.add("Lost, says flod", l.said, "records")
+	out.add("Of these, names of interfaces and the sampling", l.tables, "records of IPFIX that are no flows")
 	out.add("Dropped by the kernel", w.drops, "packets")
 	out.add("Dropped by the kernel, says flod", l.kernel, "packets")
 	out.add("The sender was late by at most", r.late, "s")
@@ -74,7 +75,7 @@ func (r *traffic) result(t *testing.T, title string, highest int, over time.Time
 	r.cost(out)
 	r.disk(t, out, l.stored)
 	answer := r.says(t)
-	out.add("The answer about the total says", answer, "")
+	out.Notes = append(out.Notes, "The answer about the total says: "+answer)
 	say(t, out)
 
 	for _, line := range l.silent {
@@ -125,14 +126,14 @@ func (r *traffic) spool(t *testing.T, out *table, highest int, over time.Time) {
 
 // cost says what each program took.
 func (r *traffic) cost(out *table) {
-	took := r.watch.samples[len(r.watch.samples)-1].at.Sub(r.watch.began).Seconds()
 	for _, name := range slices.Sorted(maps.Keys(r.watch.program)) {
 		p := r.watch.program[name]
-		out.add(name+" used", (p.last-p.first)/took, "processors, as a mean of the whole run")
+		out.add(name+" used", p.mean(), "processors, as a mean of the whole run")
+		out.add(name+" used in its busiest minute", p.busiest(), "processors")
 		out.add(name+" held at most", p.highest>>20, "MB of memory")
 	}
 	for f := range r.watch.faults {
-		out.add("flod says", f, "")
+		out.Notes = append(out.Notes, "flod says: "+f)
 	}
 }
 
