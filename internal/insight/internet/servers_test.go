@@ -3,6 +3,7 @@ package internet
 import (
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -176,5 +177,38 @@ func TestSides(t *testing.T) {
 	}
 	if _, err := w.Sides(t.Context(), reader, apitypes.Focus{Time: model.TimeRange{From: w.truth.To, To: w.truth.From}}); err == nil {
 		t.Error("a period that ends before it begins")
+	}
+}
+
+// TestTheCircuitsToTheInternet asks as the page does. Each line must carry what its interface did, by the truth file.
+func TestTheCircuitsToTheInternet(t *testing.T) {
+	w := newWorld(t, 20, 60)
+	names, ids := map[string]string{}, []string{}
+	for _, c := range w.settings.Circuits {
+		if !c.Internet {
+			continue
+		}
+		i := slices.IndexFunc(w.settings.Interfaces, func(x model.Interface) bool { return x.ID == c.Interface })
+		r := slices.IndexFunc(w.settings.Routers, func(x model.Router) bool { return x.ID == w.settings.Interfaces[i].Router })
+		id := strconv.Itoa(int(c.ID))
+		names[id], ids = w.settings.Routers[r].Name+":"+w.settings.Interfaces[i].Name, append(ids, id)
+	}
+	if len(ids) < 2 {
+		t.Fatalf("the network has %d circuits to the Internet", len(ids))
+	}
+	a, err := w.Questions.Query(t.Context(), reader, model.Query{View: apitypes.QueryViewInterface, Kind: apitypes.QueryKindSeries, GroupBy: []string{"circuit"}, Limit: 500, Step: 900, Time: w.period, Selection: []model.Term{term("circuit", ids...)}})
+	must(t, err)
+	busy := 0
+	for _, row := range a.Rows {
+		want := w.truth.Interfaces[names[row.Key[0].Id]]
+		if uint64(*row.In) != want.In.Bytes || uint64(*row.Out) != want.Out.Bytes {
+			t.Errorf("%s: %.0f in, %.0f out, and not %d, %d", names[row.Key[0].Id], *row.In, *row.Out, want.In.Bytes, want.Out.Bytes)
+		}
+		if want.In.Bytes > 0 {
+			busy++
+		}
+	}
+	if busy < 2 {
+		t.Errorf("%d circuits had traffic", busy)
 	}
 }

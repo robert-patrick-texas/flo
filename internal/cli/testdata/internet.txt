@@ -15,10 +15,10 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 
 $ flo internet exits -o csv
 site,internet_share,internet_p95,way,rate,circuit_share,through,largest_provider,provider_share,measured,internet_bytes,why
-S14,0.71,210000000,in,477000000,0.44,DC1,Microsoft 365,0.48,1,812000000000,71% of its traffic crosses DC1 only to leave again. That fills 44% of its circuit in.
-S07,0.64,31000000,in,100000000,0.31,DC1,Microsoft 365,0.52,1,120000000000,64% of its traffic crosses DC1 only to leave again. That fills 31% of its circuit in.
-S22,0.58,240000000,in,1000000000,0.24,DC1,Microsoft 365,0.31,1,910000000000,58% of its traffic crosses DC1 only to leave again. That fills 24% of its circuit in.
-S03,0.33,88000000,in,1000000000,0.088,DC1,Microsoft 365,0.44,1,301000000000,33% of its traffic crosses DC1 only to leave again. That fills 9% of its circuit in.
+S14,0.71,210000000,in,477000000,0.44,DC1,Microsoft 365,0.48,1,812000000000,"71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."
+S07,0.64,31000000,in,100000000,0.31,DC1,Microsoft 365,0.52,1,120000000000,"64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."
+S22,0.58,240000000,in,1000000000,0.24,DC1,Microsoft 365,0.31,1,910000000000,"58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."
+S03,0.33,88000000,in,1000000000,0.088,DC1,Microsoft 365,0.44,1,301000000000,"33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."
 S31,0.82,19000000,in,,,DC1,Microsoft 365,0.61,1,71000000000,82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known.
 INTERNET is the part of all that crosses the edge of the site. The 95th percentile is over means of 15 minutes.
 With a line of their own to the Internet: S05.

@@ -7697,7 +7697,7 @@ export interface components {
              *           "name": "DC1"
              *         },
              *         "way": "in",
-             *         "why": "71% of its traffic crosses DC1 only to leave again. That fills 44% of its circuit in."
+             *         "why": "71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."
              *       },
              *       {
              *         "circuit_share": 0.31,
@@ -7737,7 +7737,7 @@ export interface components {
              *           "name": "DC1"
              *         },
              *         "way": "in",
-             *         "why": "64% of its traffic crosses DC1 only to leave again. That fills 31% of its circuit in."
+             *         "why": "64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."
              *       },
              *       {
              *         "circuit_share": 0.24,
@@ -7777,7 +7777,7 @@ export interface components {
              *           "name": "DC1"
              *         },
              *         "way": "in",
-             *         "why": "58% of its traffic crosses DC1 only to leave again. That fills 24% of its circuit in."
+             *         "why": "58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."
              *       },
              *       {
              *         "circuit_share": 0.088,
@@ -7817,7 +7817,7 @@ export interface components {
              *           "name": "DC1"
              *         },
              *         "way": "in",
-             *         "why": "33% of its traffic crosses DC1 only to leave again. That fills 9% of its circuit in."
+             *         "why": "33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."
              *       },
              *       {
              *         "circuit_share": null,

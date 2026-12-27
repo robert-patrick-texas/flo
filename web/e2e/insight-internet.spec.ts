@@ -1,0 +1,130 @@
+/** Internet and cloud: what it asks, what a click does, and that no gap reads as nothing. */
+import { expect, test, type Page } from '@playwright/test';
+import type { components } from '../src/lib/api/schema.d.ts';
+import { accessible, noSidewaysScroll, open } from './open.ts';
+
+type Schema = components['schemas'];
+const PAGE = '/insight/internet';
+const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+
+/** Changes one answer on its way to the page. */
+async function change<T>(page: Page, path: string, how: (json: T) => void): Promise<void> {
+	await page.route(`**/api/v1/${path}`, async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as T;
+		how(json);
+		await route.fulfill({ response, json });
+	});
+}
+/** The mock API marks no circuit as one to the Internet. */
+const lines = (page: Page, most = 2) =>
+	change<Schema['CircuitList']>(page, 'circuits?*', (json) => {
+		json.items.slice(0, most).forEach((c) => (c.internet = true));
+	});
+/** Every body that the page sent to a route. */
+function sent<T>(page: Page, path: string): T[] {
+	const all: T[] = [];
+	page.on('request', (r) => {
+		if (r.url().endsWith(`/api/v1/${path}`)) all.push(r.postDataJSON() as T);
+	});
+	return all;
+}
+async function ready(page: Page): Promise<void> {
+	await expect(panel(page, 'Both sides of the firewall')).toContainText('Total');
+	await expect(panel(page, 'Published servers across the firewall')).toContainText(
+		'Partner portal'
+	);
+	await expect(panel(page, 'Sites that would gain from their own Internet exit')).toContainText(
+		'S14'
+	);
+}
+
+for (const [theme, width] of [
+	['light', 1440],
+	['dark', 1024],
+	['military', 390]
+] as const)
+	test(`the page in ${theme} at ${width} points`, async ({ page }) => {
+		await lines(page);
+		await open(page, PAGE, { theme, width });
+		await ready(page);
+		await expect(page.getByRole('heading', { level: 1 })).toContainText(
+			'of the traffic is with the Internet'
+		);
+		await expect(panel(page, 'Circuits to the Internet')).toContainText('S01 main');
+		await accessible(page);
+		await noSidewaysScroll(page);
+	});
+
+test('each question is about the Internet, and a click goes to all of them', async ({ page }) => {
+	const queries = sent<Schema['Query']>(page, 'query');
+	const exits = sent<Schema['Focus']>(page, 'internet/exits');
+	await open(page, PAGE);
+	await ready(page);
+	const online = queries.filter((q) => q.selection?.some((t) => t.field === 'far.scope'));
+	expect(new Set(online.map((q) => q.group_by?.join()))).toEqual(
+		new Set(['far.provider', 'near.site,far.provider', 'far.as'])
+	);
+	const cell = panel(page, 'Each provider’s share by site').getByTitle(/^S02, AWS/);
+	await cell.focus();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/far\.provider/);
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('S02');
+	await expect
+		.poll(() => exits.at(-1)?.selection?.map((t) => `${t.field}:${t.values.join()}`))
+		.toEqual(['site:102', 'far.provider:1302']);
+});
+
+test('a site has no outside view, and the page says why', async ({ page }) => {
+	await change<Schema['InsideOutside']>(page, 'internet/both-sides', (json) => {
+		delete json.outside;
+		json.no_outside = 'The firewall translates addresses.';
+	});
+	await open(page, `${PAGE}?is=site:101`);
+	const sides = panel(page, 'Both sides of the firewall');
+	await expect(sides).toContainText('The firewall translates addresses.');
+	await expect(sides.getByRole('row', { name: /Microsoft 365/ })).toContainText('in the others');
+	await sides.getByRole('button', { name: 'Show everything' }).click();
+	await expect(page).not.toHaveURL(/site/);
+});
+
+test('what nobody measured is no zero', async ({ page }) => {
+	await change<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+		const [first] = json.items;
+		if (first) Object.assign(first, { measured: 0.62, internet_share: null });
+	});
+	await open(page, PAGE);
+	await ready(page);
+	const site = panel(page, 'Sites that would gain from their own Internet exit').getByRole('row', {
+		name: /S14/
+	});
+	await expect(site).toContainText('Measured for 62% of the period');
+	await expect(site).toContainText('not known');
+	const server = panel(page, 'Published servers across the firewall').getByRole('row', {
+		name: /File exchange/
+	});
+	await expect(server).toContainText('no data');
+	await expect(server).toContainText('3 of ?');
+	await expect(server).toContainText('Not known');
+});
+
+test('published servers take only the site of the selection, and the panel says so', async ({
+	page
+}) => {
+	const bodies = sent<Schema['Focus']>(page, 'internet/servers');
+	await open(page, `${PAGE}?is=site:201&is=app:104`);
+	const servers = panel(page, 'Published servers across the firewall');
+	await expect(servers).toContainText('Only the site and the address of the selection count here');
+	expect(bodies.at(-1)?.selection).toMatchObject([{ field: 'site', values: ['201'] }]);
+});
+
+test('one part that fails leaves the others', async ({ page }) => {
+	await open(page, PAGE, { scene: 'state=failed,only=getSiteExits' });
+	const exits = panel(page, 'Sites that would gain from their own Internet exit');
+	await expect(exits.getByRole('alert')).toContainText('The flow database does not answer.');
+	await expect(exits.getByRole('button', { name: 'Try again' })).toBeVisible();
+	await expect(panel(page, 'Published servers across the firewall')).toContainText(
+		'Partner portal'
+	);
+	await expect(panel(page, 'Circuits to the Internet')).toContainText('No circuit is marked');
+});

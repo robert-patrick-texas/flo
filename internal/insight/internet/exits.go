@@ -273,7 +273,7 @@ func why(e *apitypes.SiteExit) string {
 	}
 	switch {
 	case e.CircuitShare != nil:
-		text += " That fills " + format.Percent(*e.CircuitShare) + " of its circuit " + string(e.Way) + "."
+		text += " It takes " + format.Percent(*e.CircuitShare) + " of its circuit, " + map[apitypes.SiteExitWay]string{apitypes.SiteExitWayIn: "inbound", apitypes.SiteExitWayOut: "outbound"}[e.Way] + "."
 	case e.InternetP95 != nil:
 		text += " The rate of its circuit is not known."
 	}
