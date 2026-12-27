@@ -1,0 +1,121 @@
+<script lang="ts">
+	/**
+	 * A form in a window that changes one thing. First the API says what the change would do, and only then it is saved. A
+	 * change of the form after that asks again.
+	 *
+	 *     <Editor title="Change S01" said="S01 is saved." onclose={close} send={(dry) => api.PUT(...)}>
+	 *         {#snippet children(wrong)}<Field label="Name" bind:value={name} error={wrong.of('name')} />{/snippet}
+	 *     </Editor>
+	 */
+	import { useQueryClient } from '@tanstack/svelte-query';
+	import type { Snippet } from 'svelte';
+	import { answer, type Schema } from '../api/client.ts';
+	import Buttons from '../forms/Buttons.svelte';
+	import Check from '../forms/Check.svelte';
+	import Dialog from '../forms/Dialog.svelte';
+	import { notices } from '../state/notices.svelte.ts';
+	import { Change } from './change.svelte.ts';
+	import EffectWords from './EffectWords.svelte';
+	import UsedBy from './UsedBy.svelte';
+
+	interface Props {
+		title: string;
+		onclose: () => void;
+		/** Sends the change. dry: only to learn what it would do. */
+		send: (dry: boolean) => Promise<{ data?: unknown; error?: unknown; response: Response }>;
+		/** The route cannot say what it would do, or it does not matter: save at once. */
+		plain?: boolean;
+		main?: string;
+		danger?: boolean;
+		/** The message after it. */
+		said: string;
+		onsaved?: (thing: unknown) => void;
+		/** What the form itself finds wrong. The button waits for it. */
+		stop?: boolean;
+		children?: Snippet<[Change]>;
+	}
+	let {
+		title,
+		onclose,
+		send,
+		plain = false,
+		main = 'Save',
+		danger = false,
+		said,
+		onsaved,
+		stop = false,
+		children
+	}: Props = $props();
+	const client = useQueryClient();
+	const wrong = new Change();
+	let effect = $state.raw<Schema['Effect'] | null>(null);
+	let approved = $state(false);
+	/** Counts what a person typed: an answer about an older form says nothing. */
+	let edits = 0;
+	const ready = $derived(plain || effect !== null);
+
+	function touched(e: Event): void {
+		// The yes to the effect is no change of the form.
+		if ((e.target as Element).closest('.yes')) return;
+		edits++;
+		effect = null;
+		approved = false;
+	}
+	async function submit(e: SubmitEvent): Promise<void> {
+		e.preventDefault();
+		if (stop) return;
+		if (!ready) {
+			const before = edits;
+			await wrong.during(async () => {
+				const would = (await answer(send(true))) as Schema['Effect'];
+				if (before === edits) effect = would;
+			});
+			return;
+		}
+		let thing: unknown;
+		const done = await wrong.during(async () => {
+			thing = await answer(send(false));
+		});
+		if (!done) return void (effect = null);
+		// A site is a name on the pages of routers too, so everything on the page is asked again.
+		void client.invalidateQueries();
+		notices.say(said);
+		onclose();
+		onsaved?.(thing);
+	}
+</script>
+
+<Dialog {title} {onclose}>
+	<form onsubmit={submit} oninput={touched} onchange={touched}>
+		{@render children?.(wrong)}
+		<div class="would" role="status">
+			{#if effect}<EffectWords {effect} />{/if}
+		</div>
+		{#if effect?.needs_approval}<div class="yes">
+				<Check
+					label="I looked at this. Go on."
+					help={effect.needs_approval}
+					bind:checked={approved}
+				/>
+			</div>{/if}
+		<UsedBy refs={wrong.usedBy} title="First take it out of" />
+		<Buttons
+			main={ready ? main : 'Check'}
+			working={ready ? (danger ? 'Deleting' : 'Saving') : 'Checking'}
+			{wrong}
+			{danger}
+			disabled={stop || (effect?.needs_approval !== undefined && !approved)}
+			oncancel={onclose}
+		/>
+	</form>
+</Dialog>
+
+<style>
+	form {
+		display: grid;
+		gap: 16px;
+	}
+	.would:empty {
+		display: none;
+	}
+</style>
