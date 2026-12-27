@@ -23,7 +23,7 @@ const router = { kind: 'router', id: '301', name: 's01-wan-r01' };
 const site = { kind: 'site', id: '101', name: 'S01' };
 
 test('the rows of any route are a table, and what is not known is not 0', () => {
-	const table = (items: object[], source: Pin['source'] = 'listFanOut') =>
+	const table = (items: object[], source: Pin['source'] = 'getSiteExits') =>
 		tableOf(pin(source, { one_way: 1, items }));
 	const t = table([
 		{
@@ -170,4 +170,21 @@ test('a pinned series has the times of the answer when the clocks change', () =>
 	expect(tableOf(pin('getInterfacePage', answer)).rows.map((r) => r.cells[0])).toEqual(
 		starts.map((t) => Date.parse(t))
 	);
+});
+
+test('a pinned list has the numbers of its page: the use of a circuit, and the kind of a watched range', () => {
+	const way = { rate: 1e9, p95: 3e8, peak: 9e8 };
+	const use = { circuit: { name: 'S01 main' }, site, in: way, out: { ...way, p95: null } };
+	expect(cells(tableOf(pin('listCircuitUse', { items: [use] })))).toEqual([
+		['S01 main', 'S01', 1e9, 3e8, 9e8, 1e9, null, 9e8]
+	]);
+	const end = { name: 'pc-1.example.com', address: '198.18.1.1' };
+	const watch = { class: 'threat', prefix: '203.0.113.0/24', reason: 'Example' };
+	const contact = { host: end, far: end, watch, verdict: 'tried', why: '', direction: 'out' };
+	expect(cells(tableOf(pin('listContacts', { items: [contact] })))[0]).toContain('threat');
+	const fan = { host: end, hosts: 5, bytes: 7, usual: 1, usual_bytes: 2, at: '' };
+	expect(heads(tableOf(pin('listFanOut', { items: [fan] })))).toContain('Ports');
+	expect(cells(tableOf(pin('listFanOut', { items: [fan] }, { order: 'bytes' })))[0]?.[2]).toBe(7);
+	const both = { near: site, far: site, out: [router], in: [], bytes: 9 };
+	expect(cells(tableOf(pin('listPathDifferences', { items: [both] })))[0]).toContain('s01-wan-r01');
 });

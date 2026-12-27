@@ -1,10 +1,19 @@
 /** The numbers of an answer that has no chart here, as a table: every route that a pin can ask has another form. */
 import type { Schema } from '#lib/api/client.ts';
+import { ofCircuits } from '#lib/dashboards/circuits.ts';
 import { ofRows } from '#lib/dashboards/numbers.ts';
 import { percent, words, type Measure } from '#lib/format.ts';
 import { linkTo } from '#lib/links.ts';
 import type { NumberRow, Numbers } from '#lib/table/numbers.ts';
 import { at } from '#lib/time.ts';
+import { ofDifferences } from '../insight/path/path.ts';
+import {
+	contactNumbers,
+	fanNumbers,
+	newNumbers,
+	portNumbers,
+	sentNumbers
+} from '../insight/security/numbers.ts';
 import type { Pin } from './pins.ts';
 
 type Fields = Record<string, unknown>;
@@ -29,9 +38,7 @@ function cell(name: string, v: unknown): string | undefined {
 			? words(v, 'bytes')
 			: v.toLocaleString('en-US', { maximumFractionDigits: 3 });
 	if (!isFields(v)) return undefined;
-	const text = [v['name'], v['host'], v['address'], v['prefix']].find(
-		(t) => typeof t === 'string' && t !== ''
-	);
+	const text = [v['name'], v['host'], v['address']].find((t) => typeof t === 'string' && t !== '');
 	if (typeof text !== 'string') return undefined;
 	const port = v['port'];
 	return typeof port === 'number' && port > 0 ? `${text}, port ${port}` : text;
@@ -42,6 +49,29 @@ const hrefOf = (v: unknown): string | undefined =>
 	isFields(v) && typeof v['kind'] === 'string' && typeof v['id'] === 'string'
 		? linkTo({ kind: v['kind'] as Schema['Ref']['kind'], id: v['id'] })
 		: undefined;
+
+/** Lists whose pages have numbers of their own: a pin has the same ones. */
+function asOnItsPage(p: Pin, answer: Fields): Numbers | undefined {
+	const items = answer['items'];
+	if (!Array.isArray(items)) return undefined;
+	switch (p.source) {
+		case 'listCircuitUse':
+			return ofCircuits(items as Schema['CircuitUse'][]);
+		case 'listPathDifferences':
+			return ofDifferences(items as Schema['PathDifference'][]);
+		case 'listContacts':
+			return contactNumbers(items as Schema['Contact'][]);
+		case 'listFanOut':
+			return (p.ask['order'] === 'bytes' ? sentNumbers : fanNumbers)(
+				items as Schema['HostFanOut'][]
+			);
+		case 'listNewDestinations':
+			return newNumbers(items as Schema['NewContact'][]);
+		case 'listRarePorts':
+			return portNumbers(items as Schema['RarePort'][]);
+	}
+	return undefined;
+}
 
 /** What these lists show on their own pages. Their rows have more fields. */
 const OWN: Partial<Record<Pin['source'], Record<string, string>>> = {
@@ -74,7 +104,13 @@ const rank = (v: unknown): number =>
 /** The rows of any other route as a table, with each field that a cell can show. */
 export function tableOf(p: Pin): Numbers {
 	const answer = p.answer ?? {};
-	return bothSides(answer) ?? overTime(p, answer) ?? shares(p, answer) ?? listed(p, wayIn(answer));
+	return (
+		asOnItsPage(p, answer) ??
+		bothSides(answer) ??
+		overTime(p, answer) ??
+		shares(p, answer) ??
+		listed(p, wayIn(answer))
+	);
 }
 
 /** Two answers in one: what was seen inside the firewall, and outside. They never add up. */

@@ -189,7 +189,7 @@
 				note="Choose one to see its path"
 				ask={differences}
 				pin={{ source: 'listPathDifferences', ask: () => ({ ...wide }) }}
-				table={ofDifferences}
+				table={(d) => ofDifferences(d.items)}
 				height={320}
 			>
 				{#snippet children(d)}

@@ -66,7 +66,7 @@ export const ofChanges = (p: Path): Numbers => ({
 	}))
 });
 
-export const ofDifferences = (d: Schema['PathDifferences']): Numbers => ({
+export const ofDifferences = (all: readonly Schema['PathDifference'][]): Numbers => ({
 	columns: [
 		{ name: 'Between' },
 		{ name: 'And' },
@@ -74,7 +74,7 @@ export const ofDifferences = (d: Schema['PathDifferences']): Numbers => ({
 		{ name: 'In' },
 		{ name: 'Traffic', measure: 'bytes' }
 	],
-	rows: d.items.map((x) => ({
+	rows: all.map((x) => ({
 		cells: [x.near.name, x.far.name, names(x.out), names(x.in), x.bytes]
 	}))
 });
