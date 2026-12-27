@@ -134,7 +134,5 @@ func (ix *index) bySite(routers []uint32, from, to uint32) []apitypes.Ref {
 		}
 		return 1
 	}
-	routers = slices.Clone(routers)
-	slices.SortStableFunc(routers, func(a, b uint32) int { return cmp.Compare(place(a), place(b)) })
-	return ix.routersAt(routers)
+	return ix.routersBy(place, routers)
 }

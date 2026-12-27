@@ -63,27 +63,18 @@ func (a *args) float(f float64) string {
 // seconds is a moment for a column of the type DateTime.
 func (a *args) seconds(s int64) string { return "toDateTime(" + a.number(max(s, 0)) + ")" }
 
-func (a *args) ids(list []uint32) string {
-	b := make([]byte, 0, 2+8*len(list))
-	b = append(b, '[')
+func (a *args) ids(list []uint32) string  { return a.add("Array(UInt32)", listed(list)) }
+func (a *args) keys(list []uint64) string { return a.add("Array(UInt64)", listed(list)) }
+
+func listed[N uint32 | uint64](list []N) string {
+	b := append(make([]byte, 0, 2+8*len(list)), '[')
 	for i, n := range list {
 		if i > 0 {
 			b = append(b, ',')
 		}
 		b = strconv.AppendUint(b, uint64(n), 10)
 	}
-	return a.add("Array(UInt32)", string(append(b, ']')))
-}
-
-func (a *args) keys(list []uint64) string {
-	b := []byte{'['}
-	for i, n := range list {
-		if i > 0 {
-			b = append(b, ',')
-		}
-		b = strconv.AppendUint(b, n, 10)
-	}
-	return a.add("Array(UInt64)", string(append(b, ']')))
+	return string(append(b, ']'))
 }
 
 // array takes values that are ready as literals: numbers, or text that literal made.

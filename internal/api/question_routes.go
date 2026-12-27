@@ -76,14 +76,7 @@ func asked[In, Out any](s *Server, focus func(*In) apitypes.Focus, ask func(cont
 		}
 		f := focus(&in)
 		out, err := ask(c.ctx(), c.who.Viewer, in)
-		if taken(err) {
-			s.searches.focus(c, f)
-		}
-		if err != nil {
-			s.countDisabled(c, f, err)
-			return nil, err
-		}
-		return out, nil
+		return searched(s, c, f, out, err)
 	}
 }
 

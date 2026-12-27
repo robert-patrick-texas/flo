@@ -21,18 +21,19 @@ func (s *Server) securityRoutes() handlers {
 	h, q := handlers{}, s.Questions
 	page := &security.Page{Questions: q, Settings: s.Settings, Now: s.Now}
 	weeks := &weeks{s: s, page: page}
-	looks := &looks{s: s, last: map[look]time.Time{}}
+	looks := newRecent[look](s.Now, sameLook, maxLooks)
 	fill := func(c *call, items []*apitypes.WatchRange) error {
 		weeks.fill(c.ctx(), items)
 		return s.searched(c.ctx(), items)
 	}
 	crud(h, "WatchRange", "WatchRanges", s.Settings.Watched, kind[apitypes.WatchRange]{fill: fill, list: func(c *call) (*listOf[apitypes.WatchRange], error) {
-		f := settings.Filter{Find: c.text("find"), State: c.text("state"), Cursor: c.text("cursor"), Limit: int(c.number("limit")), Logged: looks.logged(c)}
+		this := look{c.who.Key, c.r.URL.RawQuery, c.actor().Address, s.Settings.Current().Version}
+		f := settings.Filter{Find: c.text("find"), State: c.text("state"), Cursor: c.text("cursor"), Limit: int(c.number("limit")), Logged: looks.holds(this)}
 		p, err := s.Settings.Watched.List(c.ctx(), c.actor(), f)
 		if err != nil {
 			return nil, err
 		}
-		looks.note(c)
+		looks.fresh(this) // now the audit has it. A look that was refused, or that failed, has no line there
 		return &listOf[apitypes.WatchRange]{p.Items, p.Next, p.Total}, fill(c, pointers(p.Items))
 	}})
 	same := func(in *apitypes.Focus) apitypes.Focus { return *in }
@@ -47,14 +48,8 @@ func (s *Server) securityRoutes() handlers {
 	return h
 }
 
-// looks remembers who saw the list of watched ranges. While a search runs, an open page reads the list again every few seconds: that is one
+// look says who saw the list of watched ranges. While a search runs, an open page reads the list again every few seconds: that is one
 // look, and one line in the audit, until the list can have changed.
-type looks struct {
-	s    *Server
-	mu   sync.Mutex
-	last map[look]time.Time
-}
-
 type look struct {
 	who, query string
 	address    netip.Addr
@@ -65,31 +60,6 @@ const (
 	sameLook = 10 * time.Minute
 	maxLooks = 1000 // that are remembered
 )
-
-func (x *looks) of(c *call) look {
-	return look{c.who.Key, c.r.URL.RawQuery, c.actor().Address, x.s.Settings.Current().Version}
-}
-
-func (x *looks) logged(c *call) bool {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	at, ok := x.last[x.of(c)]
-	return ok && x.s.Now().Sub(at) < sameLook
-}
-
-// note remembers a look that the audit has. One that was refused, or that failed, has no line there.
-func (x *looks) note(c *call) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	key, now := x.of(c), x.s.Now()
-	if at, ok := x.last[key]; ok && now.Sub(at) < sameLook {
-		return
-	}
-	if len(x.last) >= maxLooks {
-		clear(x.last) // a few lines come twice then
-	}
-	x.last[key] = now
-}
 
 // weeks holds what each watched range had to do with in the past days, for a while and for one version of the settings.
 type weeks struct {

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"time"
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
@@ -271,7 +270,7 @@ func importSources(a *App) *cobra.Command {
 				return err
 			}
 			at := showTime(zone)
-			t := Table{Columns: []Column{{Name: "kind"}, {Name: "source"}, {Name: "address"}, {Name: "enabled", Show: showYesNo}, {Name: "every", Show: func(v any) string { return span(time.Duration(number(v)) * time.Minute) }},
+			t := Table{Columns: []Column{{Name: "kind"}, {Name: "source"}, {Name: "address"}, {Name: "enabled", Show: showYesNo}, {Name: "every", Show: showMinutes},
 				{Name: "last_run", Show: at}, {Name: "last_good", Show: at}, {Name: "objects", Show: showCount}, {Name: "error"}}}
 			for _, s := range all.Items {
 				t.Rows = append(t.Rows, []any{s.Kind, s.Name, s.Address, s.Enabled, s.EveryMinutes, moment(s.LastRunAt), moment(s.LastGoodAt), s.Objects, s.LastError})

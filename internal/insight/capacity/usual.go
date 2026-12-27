@@ -145,15 +145,9 @@ type hour struct {
 // values gives the hours of a series by their time.
 func values(a *model.Answer, direction apitypes.UsualQueryDirection) map[int64]hour {
 	out := map[int64]hour{}
-	at := func(list []*float64, i int) *float64 {
-		if i < len(list) {
-			return list[i]
-		}
-		return nil
-	}
 	for i := range int(a.Points) {
-		in, other := at(a.Total.PointsIn, i), at(a.Total.PointsOut, i)
-		h := hour{sound: value(at(a.Covered, i)) >= Sound}
+		in, other := model.At(a.Total.PointsIn, i), model.At(a.Total.PointsOut, i)
+		h := hour{sound: value(model.At(a.Covered, i)) >= Sound}
 		switch {
 		case direction == apitypes.UsualQueryDirectionIn:
 			h.value = in

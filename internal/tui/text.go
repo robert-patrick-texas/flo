@@ -49,10 +49,7 @@ func cut(s string, w int) string {
 }
 
 // left and right make a text exactly w cells wide.
-func left(s string, w int) string {
-	s = cut(s, w)
-	return s + strings.Repeat(" ", max(0, w-lipgloss.Width(s)))
-}
+func left(s string, w int) string { return wide(cut(s, w), w) }
 
 func right(s string, w int) string {
 	s = cut(s, w)

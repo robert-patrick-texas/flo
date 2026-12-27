@@ -35,6 +35,14 @@ func Later(a, b time.Time) time.Time {
 // PlainAddress is an address as the settings name it: IPv4 in its own form, and without a zone.
 func PlainAddress(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
 
+// At gives one value of a list that can be shorter than its steps. nil: not known.
+func At(list []*float64, i int) *float64 {
+	if i < len(list) {
+		return list[i]
+	}
+	return nil
+}
+
 // Both adds the two directions of a row. nil: one of them is not known.
 func Both(r Row) *float64 {
 	if r.In == nil || r.Out == nil {

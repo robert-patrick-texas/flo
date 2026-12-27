@@ -13,6 +13,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 func init() {
@@ -176,19 +177,13 @@ func newUsual(a *App) *cobra.Command {
 func usualTable(answer apitypes.Usual, in asked, measure apitypes.Measure) Table {
 	show := showAs(measure)
 	t := Table{Columns: []Column{{Name: "time", Title: "HOUR", Show: showTime(in.zone)}, {Name: "value", Title: "NOW", Show: show}, {Name: "usual", Show: show}, {Name: "low", Show: show}, {Name: "high", Show: show}, {Name: "change_percent", Title: "CHANGE %", Show: showChange}, {Name: "sound", Data: true}}}
-	at := func(list []*float64, i int) *float64 {
-		if i < len(list) {
-			return list[i]
-		}
-		return nil
-	}
 	for i, v := range answer.Value {
-		usual, sound := at(answer.Usual, i), i < len(answer.Sound) && answer.Sound[i]
+		usual, sound := model.At(answer.Usual, i), i < len(answer.Sound) && answer.Sound[i]
 		var change any
 		if sound && v != nil && usual != nil && *usual > 0 {
 			change = (*v - *usual) / *usual * 100
 		}
-		t.Rows = append(t.Rows, []any{answer.Start.Add(time.Duration(i) * time.Duration(answer.Step) * time.Second), known(v), known(usual), known(at(answer.Low, i)), known(at(answer.High, i)), change, sound})
+		t.Rows = append(t.Rows, []any{answer.Start.Add(time.Duration(i) * time.Duration(answer.Step) * time.Second), known(v), known(usual), known(model.At(answer.Low, i)), known(model.At(answer.High, i)), change, sound})
 	}
 	t.Notes = append(in.notes(answer.Info), fmt.Sprintf("Usual is the median of up to 4 earlier weeks. flo knows %s of them. LOW and HIGH are the lowest and the highest of these weeks.", format.Count(float64(answer.Weeks))))
 	return t

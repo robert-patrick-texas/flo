@@ -98,12 +98,17 @@ func (t *trail) inPlace(routers []uint32, d model.Direction) []apitypes.Ref {
 		}
 		return at
 	}
-	routers = slices.Clone(routers)
-	slices.SortStableFunc(routers, func(a, b uint32) int { return cmp.Compare(place(a), place(b)) })
-	return t.qu.ix.routersAt(routers)
+	return t.qu.ix.routersBy(place, routers)
 }
 
 // routersAt names routers, as many as a way shows.
+// routersBy puts them in the order of their places.
+func (ix *index) routersBy(place func(id uint32) int, ids []uint32) []apitypes.Ref {
+	ids = slices.Clone(ids)
+	slices.SortStableFunc(ids, func(a, b uint32) int { return cmp.Compare(place(a), place(b)) })
+	return ix.routersAt(ids)
+}
+
 func (ix *index) routersAt(ids []uint32) []apitypes.Ref {
 	out := []apitypes.Ref{}
 	for _, id := range ids[:min(len(ids), path.MaxHops)] {

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -18,9 +17,8 @@ import (
 // searches writes the log of searches. A page asks several questions for one search, and again each minute, so the same text of
 // one person is one line in a while.
 type searches struct {
-	s    *Server
-	mu   sync.Mutex
-	last map[searchKey]time.Time
+	s *Server
+	*recent[searchKey]
 }
 
 // searchKey stands for whom the limits count, and the text. The text itself can be long.
@@ -32,7 +30,9 @@ const (
 	maxSearch   = 4096   // bytes of a line in the log. A selection can have thousands of values
 )
 
-func newSearches(s *Server) *searches { return &searches{s: s, last: map[searchKey]time.Time{}} }
+func newSearches(s *Server) *searches {
+	return &searches{s, newRecent[searchKey](s.Now, sameSearch, maxSearches)}
+}
 
 // focus logs the typed text of a question, and the hosts and addresses that its selection names.
 func (x *searches) focus(c *call, f apitypes.Focus) {
@@ -59,24 +59,8 @@ func (x *searches) note(c *call, text string) {
 	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "?") // PostgreSQL takes neither
 	if _, err := x.s.DB.Exec(context.WithoutCancel(c.ctx()), "INSERT INTO search_log (account_id, actor, text) VALUES ($1, $2, $3)", who.ID(), who.Shown(), text); err != nil {
 		x.s.Log.Warn("a search was not logged", "error", err)
-		x.mu.Lock()
-		defer x.mu.Unlock()
-		delete(x.last, key) // the next try is a new one
+		x.forget(key) // the next try is a new one
 	}
-}
-
-func (x *searches) fresh(key searchKey) bool {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	now := x.s.Now()
-	if at, ok := x.last[key]; ok && now.Sub(at) < sameSearch {
-		return false
-	}
-	if len(x.last) >= maxSearches {
-		clear(x.last) // a few lines come twice then
-	}
-	x.last[key] = now
-	return true
 }
 
 // taken says that flo understood a question, whatever came of it.

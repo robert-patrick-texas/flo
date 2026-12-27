@@ -124,7 +124,7 @@ func pointsOf(a *model.Answer, row *model.Row, dir apitypes.FocusDirection) []po
 		if p.minutes = end.Sub(p.at).Minutes(); p.minutes <= 0 {
 			continue
 		}
-		in, out2 := at(row.PointsIn, i), at(row.PointsOut, i)
+		in, out2 := model.At(row.PointsIn, i), model.At(row.PointsOut, i)
 		switch {
 		case dir == apitypes.FocusDirectionIn:
 			p.value = in
@@ -136,17 +136,10 @@ func pointsOf(a *model.Answer, row *model.Row, dir apitypes.FocusDirection) []po
 		if p.value != nil && a.Measure == apitypes.MeasureFlows {
 			p.value = new(*p.value / p.minutes)
 		}
-		p.covered = at(a.Covered, i)
+		p.covered = model.At(a.Covered, i)
 		out = append(out, p)
 	}
 	return out
-}
-
-func at(list []*float64, i int) *float64 {
-	if i < len(list) {
-		return list[i]
-	}
-	return nil
 }
 
 // ask puts a question for a rule.
