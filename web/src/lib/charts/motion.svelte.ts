@@ -59,6 +59,10 @@ export function motion(series: () => Series, wide: () => number) {
 		get bands() {
 			return bands;
 		},
+		/** Whether the bands are on their way. */
+		get moves() {
+			return values.current !== flat;
+		},
 		get slide() {
 			return slide.current;
 		}

@@ -121,7 +121,7 @@ test('a cross becomes a table: applications in their order, the cut rows last', 
 
 test('short names', () => {
 	expect(short('Voice and video')).toBe('Voice');
-	expect(short('Unclassified')).toBe('Unclass.');
+	expect(short('Unclassified')).toBe('Unclass…');
 	expect(short('Backup')).toBe('Backup');
 	expect([short('09:00'), short('Wednesday'), short('Holiday')]).toEqual(['09', 'Wed', 'Holiday']);
 });

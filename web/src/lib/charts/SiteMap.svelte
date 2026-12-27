@@ -38,6 +38,8 @@
 	let center = $state({ x: LAND.x + LAND.width / 2, y: LAND.y + LAND.height / 2 });
 	/** The site that the keyboard is on. */
 	let here = $state<string | null>(null);
+	/** The keyboard is on it now, so its name is there. */
+	let on = $state(false);
 	let drag = $state<{ x: number; y: number; cx: number; cy: number } | null>(null);
 	let moved = false;
 	let svg: SVGSVGElement;
@@ -50,7 +52,9 @@
 	const k = $derived(clamp(w / Math.max(1, width) / 1.2, 0.15, 1.9));
 	const spots = $derived(spotsOf(sites, k));
 	const count = $derived(Math.round((width < 520 ? 3 : names) * zoom));
-	const labels = $derived(labelsOf(spots.on, count, k, picked, [x0, y0, x0 + w, y0 + h]));
+	const labels = $derived(
+		labelsOf(spots.on, count, k, picked, [x0, y0, x0 + w, y0 + h], on ? here : null)
+	);
 	const stop = $derived(
 		[here, ...picked].find((p) => spots.on.some((s) => s.id === p)) ?? spots.on[0]?.id
 	);
@@ -138,6 +142,8 @@
 				aria-pressed={picked.includes(s.id)}
 				onclick={(e) => pick(e, s)}
 				onkeydown={(e) => key(e, s)}
+				onfocus={(e) => ((here = s.id), (on = e.currentTarget.matches(':focus-visible')))}
+				onblur={() => (on = false)}
 			>
 				<title>{nameOf(s)}</title>
 				{#if s.kind === 'field'}

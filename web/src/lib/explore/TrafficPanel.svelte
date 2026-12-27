@@ -33,11 +33,12 @@
 	const mode = $derived(focus.view.direction);
 	const pick = $derived(pickOf(field));
 	let at = $state<number | null>(null);
+	let over = $state<string | null>(null);
 </script>
 
 <ChartPanel
 	{title}
-	note={finger.current ? 'Touch it to read a moment' : 'Drag across to zoom in'}
+	hint={finger.current ? 'Touch it to read a moment' : 'Drag across to zoom in'}
 	{span}
 	height={phone.current ? 360 : height + 68}
 	ask={traffic}
@@ -60,12 +61,13 @@
 	{/snippet}
 	{#snippet children(a)}
 		{const series = $derived(seriesOf(worded(a)))}
-		<Readout {series} {at} {mode} picked={focus.picked(field)} onpick={pick} />
+		<Readout {series} {at} {mode} bind:over picked={focus.picked(field)} onpick={pick} />
 		<FlowChart
 			{series}
 			{mode}
 			{split}
 			bind:at
+			bind:over
 			label={title}
 			height={phone.current ? 300 : height}
 			gap={gapWords(a.info)}

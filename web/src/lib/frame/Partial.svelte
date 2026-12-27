@@ -3,7 +3,7 @@
 	import type { Schema } from '../api/client.ts';
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { missing } from './states.ts';
+	import { missing, slight } from './states.ts';
 
 	let { info }: { info: Schema['Info'] | undefined } = $props();
 	const SHOWN = 2;
@@ -12,7 +12,8 @@
 
 {#if info && (all.length > 0 || info.coverage.status !== 'complete')}
 	{const whole = $derived(info.coverage.status === 'complete')}
-	<div class={['partial', { 't-attention': !whole, whole }]} role="status">
+	{const quiet = $derived(slight(info))}
+	<div class={['partial', { 't-attention': !quiet, quiet }]} role="status">
 		<p>
 			{#if !whole}<b>
 					<span aria-hidden="true">●&nbsp;</span>
@@ -46,7 +47,7 @@
 		color: var(--ink-attention);
 		font-size: 13.5px;
 	}
-	.whole {
+	.quiet {
 		border-color: var(--border);
 		background: none;
 		color: var(--ink-secondary);

@@ -1,7 +1,7 @@
 /** The words of the states of a page: what is wrong, and what to do next. */
 import { ApiProblem, type Schema } from '../api/client.ts';
 import { covered, percent } from '../format.ts';
-import { clock, day, DAY, length, period } from '../time.ts';
+import { clock, day, DAY, full, length, period } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
 import { WHO } from '../state/session.svelte.ts';
@@ -75,6 +75,11 @@ export function gapWords(info: Schema['Info'] | undefined): string {
 export const hasFlows = (newest: string): boolean => Date.parse(newest) > 0;
 export const ageOf = (info: Schema['Info'], seconds = info.age_seconds): string =>
 	hasFlows(info.newest) ? `${length(seconds)} old` : 'No flow has come yet';
+/** "2 min old", where a longer word would push others out of their row. */
+export const briefAge = (info: Schema['Info'], seconds: number): string =>
+	ageOf(info, seconds)
+		.replace(/minutes?/, 'min')
+		.replace(/hours?/, 'h');
 
 /** Why a change is not sure, or nothing: both periods must be complete. */
 export function unsure(
@@ -117,9 +122,17 @@ export const selected = (terms: readonly Term[] | undefined): string =>
 		.join('; ') || 'Everything';
 
 /** What a picture must say to be read later: which traffic, when, and how complete. */
-export const captionOf = (question: Schema['Query'], info: Schema['Info']): string =>
+export const captionOf = (
+	ask: Partial<Pick<Schema['Query'], 'selection' | 'direction'>> | undefined,
+	info: Schema['Info'] | undefined
+): string =>
 	[
-		selected(question.selection),
-		period(Date.parse(info.from), Date.parse(info.to), { years: true }),
-		covered(info.coverage)
+		...(ask ? [selected(ask.selection)] : []),
+		...(ask?.direction === 'in' ? ['Inbound'] : ask?.direction === 'out' ? ['Outbound'] : []),
+		...(info
+			? [
+					period(Date.parse(info.from), Date.parse(info.to), { years: true }),
+					covered(info.coverage)
+				]
+			: [`Copied ${full(Date.now())}`])
 	].join('  ·  ');

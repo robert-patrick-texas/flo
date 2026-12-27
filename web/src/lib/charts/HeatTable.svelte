@@ -189,10 +189,9 @@
 	}
 	th a {
 		color: inherit;
-		text-decoration: none;
 	}
-	th a:hover {
-		text-decoration: underline;
+	th a:not(:hover) {
+		text-decoration: none;
 	}
 	.cell,
 	.void {
@@ -214,8 +213,7 @@
 	}
 	.dot::after {
 		content: '';
-		width: 3px;
-		height: 3px;
+		padding: 1.5px;
 		border-radius: 50%;
 		background: var(--chart-axis);
 	}
@@ -238,6 +236,9 @@
 	.dim .cell {
 		background: var(--surface-alt) !important;
 		color: var(--ink-muted) !important;
+	}
+	.dim .void {
+		opacity: 0.4;
 	}
 	.dim b {
 		background: var(--ink-muted);

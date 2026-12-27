@@ -16,7 +16,9 @@ const answer = {
 			before_in: 4e6,
 			before_out: 0
 		},
-		{ key: [{ id: '102', name: 'S02' }], in: null, out: null }
+		{ key: [{ id: '102', name: 'S02' }], in: null, out: null },
+		{ key: [{ id: '103', name: 'S03' }], in: 1e6, out: 2e6, before_in: 2e6, before_out: 2e6 },
+		{ key: [{ id: '104', name: 'S04' }], in: 1e6, out: 0, before_in: 0, before_out: 0 }
 	],
 	before: {},
 	rest: { count: 82, row: { key: [], in: 1e6, out: 2e6, before_in: 9e5, before_out: null } }
@@ -31,20 +33,33 @@ test('a ranking as numbers: no data is never 0, and what was cut stands last', (
 			'In, bits per second',
 			'Out, bits per second',
 			'Both, bits per second',
+			'Change, bits per second',
+			'Percent',
 			'In, before, bits per second',
 			'Out, before, bits per second'
 		],
-		['S01', 'Georgia', 5e6, null, null, 4e6, 0],
-		['S02', '', null, null, null, null, null],
-		['82 more', '', 1e6, 2e6, 3e6, 9e5, null]
+		['S01', 'Georgia', 5e6, null, null, null, null, 4e6, 0],
+		['S02', '', null, null, null, null, null, null, null],
+		['S03', '', 1e6, 2e6, 3e6, -1e6, -25, 2e6, 2e6],
+		['S04', '', 1e6, 0, 1e6, 1e6, 'new', 0, 0],
+		['82 more', '', 1e6, 2e6, 3e6, null, null, 9e5, null]
 	]);
-	expect(n.rows.map((r) => r.href)).toEqual(['/sites/101', '/sites/102', undefined]);
+	expect(n.rows.map((r) => r.href)).toEqual([
+		'/sites/101',
+		'/sites/102',
+		'/sites/103',
+		'/sites/104',
+		undefined
+	]);
 });
 
 test('a cell is shown in words', () => {
 	expect(shown(null, undefined)).toBe('no data');
 	expect(shown(5e6, { name: 'In', measure: 'bits_per_second' })).toBe('5.00 Mbps');
 	expect(shown('S01', undefined)).toBe('S01');
+	const change = { name: 'Change', change: true } as const;
+	expect(shown(-1e6, { ...change, measure: 'bits_per_second' })).toBe('−1.00 Mbps');
+	expect([0.326, -0.04, Infinity].map((v) => shown(v, change))).toEqual(['+33%', '−4.0%', 'new']);
 });
 
 test('a cross keeps its columns', () => {

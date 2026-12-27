@@ -13,6 +13,8 @@
 		/** Without it the column cannot be sorted. */
 		sort?: (row: R) => SortValue;
 		right?: boolean;
+		/** Its words stay on one line, such as a time. */
+		whole?: boolean;
 		/** Goes first on a small screen. */
 		minor?: boolean;
 	}
@@ -63,6 +65,15 @@
 		order = was ? (down ? c.id : `-${c.id}`) : c.right ? `-${c.id}` : c.id;
 		onorder?.(order);
 	}
+	/** Whether more of it stands at the right: there it fades. */
+	let cut = $state(false);
+	function watch(el: HTMLElement): () => void {
+		const look = (): void => void (cut = el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+		const size = new ResizeObserver(look);
+		for (const part of [el, ...el.children]) size.observe(part);
+		el.addEventListener('scroll', look, { passive: true });
+		return () => size.disconnect();
+	}
 	const sorting = $derived((c: Col<R>) =>
 		by?.id !== c.id ? undefined : down ? 'descending' : 'ascending'
 	);
@@ -70,7 +81,8 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
-	class="scroll"
+	class={['scroll', { cut }]}
+	{@attach watch}
 	style:max-height={height ? `${height}px` : undefined}
 	tabindex="0"
 	role="region"
@@ -96,7 +108,7 @@
 				<tr class={{ 't-selected': chosen?.(r) }}>
 					{#each cols as c (c.id)}
 						{const href = $derived(c.href?.(r))}
-						<td class={{ right: c.right, minor: c.minor }}>
+						<td class={{ right: c.right, whole: c.whole, minor: c.minor }}>
 							{#if c.cell}{@render c.cell(r)}{:else if href}<a {href}>
 									{c.text?.(r)}
 								</a>{:else}{c.text?.(r)}{/if}
@@ -131,6 +143,10 @@
 	}
 	.scroll:focus-visible {
 		outline: 2px solid var(--focus-ring);
+		outline-offset: -2px;
+	}
+	.cut {
+		mask-image: linear-gradient(to left, transparent, #000 44px);
 	}
 	table {
 		width: 100%;
@@ -156,6 +172,7 @@
 		color: var(--ink-muted);
 		font-size: 12px;
 		font-weight: 400;
+		vertical-align: middle;
 		white-space: nowrap;
 	}
 	th button {
@@ -173,6 +190,9 @@
 	.right {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
+	}
+	.right,
+	.whole {
 		white-space: nowrap;
 	}
 	th:last-child,

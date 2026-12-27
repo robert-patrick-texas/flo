@@ -71,17 +71,20 @@ export function optionOf(
 	graph: Graph,
 	spots: ReadonlyMap<string, Spot>,
 	color: Color,
-	still: boolean
+	still: boolean,
+	/** The rings are then twice as high as wide, so that no name lies on the next one. */
+	narrow = false
 ) {
 	const top = Math.max(0, ...graph.links.map((l) => l.bytes));
 	const middle = [...spots.values()].reduce((a, s) => a + s.x, 0) / Math.max(1, spots.size);
 	const data = graph.nodes.map((n) => {
-		const spot = spots.get(n.id) ?? { x: 0, y: 0 };
+		const { x, y } = spots.get(n.id) ?? { x: 0, y: 0 };
 		const { symbol } = SHAPES[n.role];
 		return {
 			id: n.id,
 			name: n.id,
-			...spot,
+			x,
+			y: narrow ? 2 * y : y,
 			symbol,
 			symbolSize: n.open ? 26 : scale(n.bytes, top, 9, 24),
 			itemStyle: {
@@ -91,7 +94,7 @@ export function optionOf(
 			},
 			label: {
 				formatter: shorter(n.name),
-				position: n.open ? 'bottom' : spot.x < middle ? 'left' : 'right',
+				position: n.open ? 'bottom' : x < middle ? 'left' : 'right',
 				fontWeight: n.open ? 700 : 400
 			}
 		};
@@ -123,8 +126,8 @@ export function optionOf(
 				preserveAspect: 'contain',
 				roam: true,
 				scaleLimit: { min: 0.5, max: 8 },
-				left: 110,
-				right: 110,
+				left: narrow ? 92 : 110,
+				right: narrow ? 92 : 110,
 				top: 36,
 				bottom: 44,
 				data,
