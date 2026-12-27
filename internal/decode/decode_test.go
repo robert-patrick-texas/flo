@@ -164,11 +164,16 @@ func TestOptionData(t *testing.T) {
 }
 
 func TestSamplingInWords(t *testing.T) {
-	for _, c := range []struct{ rate, space, want uint32 }{{1, 99, 100}, {10, 990, 100}, {1, 0, 1}, {512, 0, 512}} {
+	for _, c := range []struct{ rate, space, want uint32 }{{1, 99, 100}, {10, 990, 100}, {1, 0, 1}, {512, 0, 512}, {2, 1, 2}} {
 		body := slices.Concat(wire.U32(nil, 1), wire.U32(nil, c.rate, c.space))
 		p := decodeAll(t, new(Decoder), wire.IPFIX(head, wire.Set(3, wire.OptionsIPFIX(261, []wire.Field{{ID: 302, Length: 4}}, []wire.Field{{ID: 305, Length: 4}, {ID: 306, Length: 4}})), wire.Set(261, body)))
 		if len(p.Learned.Samplers) != 1 || p.Learned.Samplers[0].Rate != c.want {
 			t.Errorf("%d and %d skipped: %+v, want %d", c.rate, c.space, p.Learned.Samplers, c.want)
+		}
+		ends := []byte{192, 0, 2, 1, 203, 0, 113, 1}
+		p = decodeAll(t, new(Decoder), wire.IPFIX(head, wire.Set(2, wire.Template(300, wire.Field{ID: 8, Length: 4}, wire.Field{ID: 12, Length: 4}, wire.Field{ID: 305, Length: 4}, wire.Field{ID: 306, Length: 4})), wire.Set(300, wire.U32(ends, c.rate, c.space))))
+		if len(p.Flows) != 1 || p.Rate != c.want {
+			t.Errorf("%d and %d skipped in a flow record: %d, want %d", c.rate, c.space, p.Rate, c.want)
 		}
 	}
 }

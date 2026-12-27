@@ -75,7 +75,7 @@ func text(b []byte) string {
 type option struct {
 	iface, app, sampler uint64
 	name, desc, appName string
-	rate, space         uint64
+	sampling            sampling
 	hasIface, hasApp    bool
 }
 
@@ -102,18 +102,34 @@ func (d *Decoder) learn(p *Packet, rec *nf.OptionsDataRecord) {
 		p.Learned.kind(OptionApplications)
 		d.Names.app(o.app, o.appName)
 	}
-	if o.rate > 0 {
+	if rate := o.sampling.rate(); rate > 0 {
 		p.Learned.kind(OptionSampling)
-		p.Learned.Samplers = append(p.Learned.Samplers, Sampler{Interface: uint32(o.iface), ID: o.sampler, Rate: uint32(min((o.rate+o.space)/o.rateBase(), 1<<31))})
+		p.Learned.Samplers = append(p.Learned.Samplers, Sampler{Interface: uint32(o.iface), ID: o.sampler, Rate: rate})
 	}
 }
 
-// rateBase is 1 for "one packet in rate", and the packets taken in a row where the router also says how many it skips.
-func (o *option) rateBase() uint64 {
-	if o.space > 0 {
-		return o.rate
+// sampling is what the fields of a flow record or of option data say of the packets that a router left out.
+type sampling struct{ every, taken, skipped uint64 }
+
+func (s *sampling) field(id uint16, n uint64) {
+	switch id {
+	case 34, 50:
+		s.every = max(s.every, n)
+	case 305:
+		s.taken = n
+	case 306:
+		s.skipped = n
 	}
-	return 1
+}
+
+// rate is N for "one packet in N", and 0 when no field says it. A part counts as a whole one: a router that skips
+// packets never looks complete. A router that does not say how many it skips means N by the packets that it takes.
+func (s *sampling) rate() uint32 {
+	n := s.taken
+	if n > 0 && s.skipped > 0 {
+		n = 2 + min((s.skipped-1)/n, 1<<31)
+	}
+	return uint32(min(max(s.every, n), 1<<31))
 }
 
 func (d *Decoder) optionField(p *Packet, o *option, f *nf.DataField) {
@@ -134,10 +150,8 @@ func (d *Decoder) optionField(p *Packet, o *option, f *nf.DataField) {
 		o.appName = text(b)
 	case 48, 302:
 		o.sampler = num(b)
-	case 34, 50, 305:
-		o.rate = max(o.rate, num(b))
-	case 306:
-		o.space = num(b)
+	case 34, 50, 305, 306:
+		o.sampling.field(f.Type, num(b))
 	case bootTime:
 		d.Names.boot(p.Domain, int64(num(b)))
 		p.Booted = true
