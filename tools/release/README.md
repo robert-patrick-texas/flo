@@ -1,0 +1,63 @@
+# Making a release
+
+`release.py` builds, signs, tags and publishes a release of flo on GitHub. **Only the maintainer runs it.** It is the tool
+of [vakr](https://github.com/robert-patrick-texas/vakr/tree/main/tools/release), word for word, and its page there explains
+each key and step. The names in its comments, such as QG-011, are those of vakr. What is special to flo is in
+[`release.toml`](release.toml).
+
+## Steps
+
+1. Write the section of the version in `CHANGELOG.md`, with each paragraph and each item on one line: GitHub shows a
+   line break for each newline. It begins with a summary of one to three sentences. Then come New, Changed, Fixed and
+   Additional Notes, without the empty ones.
+2. Set `VERSION`, and commit.
+3. Rehearse. This builds and checks everything, and changes nothing outside `dist/`:
+
+   ```sh
+   uv run tools/release/release.py --dry-run
+   ```
+
+4. Push the commit and wait until its checks pass. Then:
+
+   ```sh
+   uv run tools/release/release.py
+   ```
+
+Put `manual-update-required` in the notes when a person must be there for the update. The daily timer then leaves the
+release, and every later one.
+
+## What a release holds
+
+| File | What it is |
+|---|---|
+| `flo_<version>_amd64.deb` | The package |
+| `flo-sbom.cdx.json` | What is inside it: each Go module and npm package, in the form CycloneDX. [`sbom`](sbom/main.go) reads it from the programs in the package |
+| `SHA256SUMS`, `SHA256SUMS.sig` | The checksums, and their signature. `flo self-update` installs nothing without both |
+
+## The key
+
+The private key is an SSH key at `~/.config/flo-release/release_ed25519`, with a passphrase. To make it:
+
+```sh
+ssh-keygen -t ed25519 -C flo-release -f ~/.config/flo-release/release_ed25519
+```
+
+The public one goes into `packaging/release-signers`, as one line. The package brings that file to each server:
+
+```
+flo-release namespaces="flo-release" ssh-ed25519 AAAA...
+```
+
+To change the key, add the new line and sign that release with the old key. Take the old line out in a later release.
+
+## Older dependencies
+
+A release stops while a dependency has a newer version. When the newer version fails the tests, write the reason in
+[`held.toml`](held.toml), and name the dependency under Additional Notes.
+
+## Tests
+
+```sh
+uv run --no-project --python 3.15 --with pytest pytest -p no:cacheprovider --import-mode=importlib tools/release
+go test ./tools/release/...
+```
