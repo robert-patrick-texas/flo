@@ -4,7 +4,7 @@
 	import { covered } from '../format.ts';
 	import { length, period } from '../time.ts';
 	import Dialog from '../forms/Dialog.svelte';
-	import { ageOf, missing, selected } from './states.ts';
+	import { ageOf, BETWEEN, missing, selected } from './states.ts';
 
 	interface Props {
 		title: string;
@@ -15,8 +15,7 @@
 	let { title, question, info, onclose }: Props = $props();
 
 	const VIEWS: Record<Schema['Query']['view'], string> = {
-		counted:
-			'Each flow once, at the router where it entered the network. While no place is chosen, traffic between two sites is out of its sender.',
+		counted: `Each flow once, at the router where it entered the network. While no place is chosen: ${BETWEEN}`,
 		interface: 'What the chosen routers or interfaces saw. It is not a total of the enterprise.',
 		outside: 'What was seen outside the firewall. Addresses are translated there.'
 	};
@@ -38,9 +37,12 @@
 		],
 		[
 			'Coverage',
-			info.coverage.status === 'complete'
-				? 'Complete: nothing is known to be missing.'
-				: `${covered(info.coverage)}. ${lines.join(' ')}`
+			[
+				info.coverage.status === 'complete'
+					? 'Complete: nothing is known to be missing.'
+					: `${covered(info.coverage)}.`,
+				...lines
+			].join(' ')
 		],
 		['Newest data', ageOf(info)]
 	]);

@@ -21,6 +21,7 @@ const all = sides(bands, n, 'both', false, 24, 350, 8);
 const series = (at: number): Series => ({
 	time: (i) => i * 60_000,
 	step: 60_000,
+	inside: () => 60_000,
 	n,
 	measure: 'bits_per_second',
 	bands,

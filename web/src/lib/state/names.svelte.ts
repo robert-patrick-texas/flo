@@ -58,6 +58,7 @@ const FIXED: Record<string, string> = {
 	'organization:0': 'none',
 	'group:0': 'not grouped',
 	'provider:0': 'none',
+	'role:wan': 'WAN',
 	'initiator:near': 'here',
 	'initiator:far': 'at the other end',
 	'initiator:unknown': 'not known',

@@ -8,7 +8,7 @@
 	import { gapWords } from '../frame/states.ts';
 	import { linkTo } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { isChosen, partOf } from '../state/terms.ts';
+	import { isChosen, type Term } from '../state/terms.ts';
 	import { ofSeries } from '../table/numbers.ts';
 	import { points } from '../time.ts';
 	import ChartPanel from './ChartPanel.svelte';
@@ -20,7 +20,7 @@
 	import RateChart from './RateChart.svelte';
 	import { phone } from './screen.ts';
 	import TrafficPanel from './TrafficPanel.svelte';
-	import { overWords, stepFor, useOf } from './use.ts';
+	import { MEAN, overWords, useOf } from './use.ts';
 	import UseBars from './UseBars.svelte';
 
 	let { kind, id }: { kind: 'interface' | 'circuit'; id: string } = $props();
@@ -42,21 +42,11 @@
 		)
 	);
 	const apps = useAnswer(() => question);
-	const shown = $derived(apps.data ? partOf(apps.data.info) : null);
 	/** All of the line, whatever else is chosen: a part of it would make a full line look empty. */
-	const means = useAnswer(() =>
-		shown
-			? {
-					...chart({
-						kind: 'series',
-						direction: 'both',
-						measure: 'bits_per_second',
-						step: stepFor(shown.to - shown.from)
-					}),
-					selection: focus.terms.filter((t) => t.field === kind)
-				}
-			: null
-	);
+	const means = useAnswer(() => ({
+		...chart({ kind: 'series', direction: 'both', measure: 'bits_per_second' }),
+		selection: focus.terms.filter((t) => t.field === kind)
+	}));
 	/** The chart keeps all applications after a click on one. Any other choice leaves a part of the line. */
 	const part = $derived(focus.terms.some((t) => t.field !== kind && !isChosen(t, 'app')));
 	let at = $state<number | null>(null);
@@ -65,6 +55,13 @@
 	const what = $derived(line.data?.of === 'circuit' ? 'the circuit' : 'the port');
 	const ask = together(apps, line);
 	const usage = together(means, line);
+	const site = $derived(line.data?.site);
+	/** Near and far do not follow the line (contract/query.md), so "here" is the site of its router, as people read it. */
+	const here = $derived<Term | undefined>(
+		site && { field: 'near.site', op: 'is', values: [site.id] }
+	);
+	const note = $derived(site && `Traffic with an end at ${site.name}`);
+	const mean = (ms: number): string => points(ms / 1000).replace(' points', '');
 </script>
 
 <div class="grid">
@@ -103,16 +100,18 @@
 	<div class="stack" style:--span={bare ? 12 : 3}>
 		<Panel title="How full it was" height={150} ask={usage}>
 			{#snippet children(a)}
-				{const total = $derived(seriesOf(a).total)}
-				{const step = $derived(a.info.step ?? 60)}
-				{const up = $derived(useOf(total.in, step, rate?.in ?? null))}
-				{const down = $derived(useOf(total.out, step, rate?.out ?? null))}
+				{const series = $derived(seriesOf(a))}
+				{const up = $derived(useOf(series, 'in', rate?.in ?? null))}
+				{const down = $derived(useOf(series, 'out', rate?.out ?? null))}
 				<UseBars {up} {down} {rate} />
 				<p>
 					{#if overWords(up, down)}<b>{overWords(up, down)}.</b>{/if}
 					{#if part}This is all of the line, and not only what is chosen.{/if}
-					The bar is the 95th percentile of {points(step).replace(' points', '')} means. These are the
-					packets alone: a counter of the line shows a little more, because it includes framing.
+					The bar is the 95th percentile of {mean(Math.max(series.step, MEAN))} means{series.step <
+					MEAN
+						? `, and the rest is from ${mean(series.step)} means`
+						: ''}. These are the packets alone: a counter of the line shows a little more, because
+					it includes framing.
 				</p>
 			{/snippet}
 		</Panel>
@@ -145,8 +144,24 @@
 			{/snippet}
 		</Panel>
 	</div>
-	<RankPanel title="Hosts here" field="near.host" name="Host" of="bits_per_second" />
-	<RankPanel title="Hosts at the other end" field="far.host" name="Host" of="bits_per_second" />
+	{#if here && site}
+		<RankPanel
+			title="Hosts at {site.name}"
+			{note}
+			field="near.host"
+			name="Host"
+			of="bits_per_second"
+			also={here}
+		/>
+		<RankPanel
+			title="Hosts at the other end"
+			{note}
+			field="far.host"
+			name="Host"
+			of="bits_per_second"
+			also={here}
+		/>
+	{/if}
 	<RankPanel
 		title="Marking"
 		note="DSCP of the packets"
@@ -154,7 +169,7 @@
 		name="DSCP"
 		of="bits_per_second"
 	/>
-	<ConversationsPanel limit={20} height={420} />
+	{#if here}<ConversationsPanel limit={20} height={420} {note} also={here} />{/if}
 </div>
 
 <style>

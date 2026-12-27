@@ -48,7 +48,7 @@ export const USUAL: TimeRange = { preset: 'today-and-yesterday' };
 export const plain = (field: string): string => field.replace(/^(near|far|src|dst)\./, '');
 
 /** Without an end, a field is about the near one, and a traffic group about the far one (contract/query.md). */
-const endOf = (field: string): string =>
+export const endOf = (field: string): string =>
 	field.includes('.') ? (field.split('.')[0] ?? '') : field === 'group' ? 'far' : 'near';
 
 /** A chart by site is not asked for the chosen sites alone: it keeps every site and dims the others. */

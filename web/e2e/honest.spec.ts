@@ -50,7 +50,7 @@ test('out is explained, and the totals of all sites never stand under another na
 	await open(page, '/explore');
 	const head = page.getByRole('heading', { level: 1 });
 	await expect(head).toContainText('All sites:');
-	await expect(page.getByText('Traffic between two sites is out of its sender.')).toBeVisible();
+	await expect(page.getByText('Traffic between two sites stands at the field site')).toBeVisible();
 	const totals = await page.locator('.lead').textContent();
 	let go = (): void => undefined;
 	hold = new Promise((done) => (go = done));
@@ -64,7 +64,7 @@ test('out is explained, and the totals of all sites never stand under another na
 	await expect(page.getByText(/\d{4,} days old/)).toHaveCount(0);
 	go();
 	await expect(head).toContainText('S10');
-	await expect(page.getByText('Traffic between two sites is out')).toHaveCount(0);
+	await expect(page.getByText('Traffic between two sites stands')).toHaveCount(0);
 });
 
 test('a flo without a flow or a router says so, and what to do', async ({ page }) => {

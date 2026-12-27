@@ -32,7 +32,10 @@ test('partial names the router and the time', () => {
 	expect(missing(info('incomplete', { lost: 0.304 }))).toEqual([
 		'Lost on the way: 30% of the records.'
 	]);
-	expect(missing(info('complete', { notes: ['Detail has expired.'] }))).toEqual([]);
+	// Nothing is missing, and still the sum is not what a reader would take it for.
+	expect(missing(info('complete', { notes: ['The total is the sum of the rows.'] }))).toEqual([
+		'The total is the sum of the rows.'
+	]);
 	expect(missing(info('none'))[0]).toBe('No router reported in this period.');
 	expect(gapWords(info('incomplete', { silent }))).toBe('No data from s14-wan-r01');
 });

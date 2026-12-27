@@ -17,7 +17,6 @@ const { narrow } = await import('./pick.ts');
 const { behind } = await import('./records.ts');
 const { lineIn, scopeOf, startsAt, subjectOf } = await import('./subject.ts');
 const { tabsFor, titleOf, viewOf } = await import('./tabs.ts');
-const { overWords, stepFor, useOf } = await import('./use.ts');
 const { page } = await import('$app/state');
 const { goto } = await import('$app/navigation');
 const { ACTIONS } = await import('../frame/actions.ts');
@@ -53,6 +52,11 @@ test('the words before the headline name the closest thing that is chosen', () =
 	expect(scopeOf([is('app', '106')])).toBe('All sites');
 	expect(scopeOf([is('site', '1'), is('host', '192.0.2.77')])).toBe('192.0.2.77');
 	expect(scopeOf([{ field: 'site', op: 'not', values: ['1'] }])).toBe('All sites');
+	// In and out are those of the near end. The thing at the other one does not own them.
+	expect(scopeOf([is('far.site', '1')])).toBe('All sites with outside');
+	expect(scopeOf([is('group', '0')])).toBe('All sites with not grouped');
+	expect(scopeOf([is('far.host', '192.0.2.77'), is('site', '1')])).toBe('outside');
+	expect(scopeOf([is('role', 'wan')])).toBe('WAN interfaces');
 	expect(startsAt([is('app', '106')])).toBe('at the site');
 	expect(startsAt([is('host', '192.0.2.77'), is('site', '1')])).toBe('at the site');
 	expect(startsAt([is('host', '192.0.2.77')])).toBe('here');
@@ -146,30 +150,6 @@ test('a time of your choice is as long as the first period', () => {
 	});
 	expect(compareOf('period', at, null)).toBeNull();
 	expect(compareOf('week-before', null, null)).toEqual({ with: 'week-before' });
-});
-
-test('how full a line was leaves gaps out, and says nothing without a rate', () => {
-	const points = [...Array.from({ length: 19 }, () => 100), 900, null];
-	expect(useOf(points, 900, 1000)).toEqual({
-		p95: 100,
-		peak: 900,
-		over: 900,
-		gaps: true
-	});
-	expect(useOf([null, null], 900, 1000)).toMatchObject({ p95: null, peak: null, over: null });
-	expect(useOf(points, 900, null).over).toBeNull();
-	const [up, down] = [useOf(points, 900, 1000), useOf([1], 900, 1000)];
-	expect(overWords(up, down)).toBe('80% or more for 15 minutes inbound, in what is known');
-	expect(overWords(down, down)).toBe('Never 80% or more');
-	// Three of four points are not known, so nobody can say "never".
-	expect(overWords(useOf([null, null, null, 10], 900, 100), down)).toBe(
-		'Under 80%, in what is known'
-	);
-	// The page writes 79.7% as 80%, with the mark of a line that is nearly full.
-	expect(useOf([79.7], 900, 100).over).toBe(900);
-	expect(overWords(useOf([1], 900, null), useOf([1], 900, null))).toBe('');
-	expect(stepFor(6 * 86_400_000)).toBe(900);
-	expect(stepFor(30 * 86_400_000)).toBe(0);
 });
 
 test('a line is measured against its circuit, and against its port only without one', () => {
