@@ -1,6 +1,7 @@
 /** What a person reads on a chart: no figure over another, names that tell rows apart, and a picture that is what the screen shows. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { board, remember, text } from './boards.ts';
 import { graphs } from './relations.ts';
 import { accessible, answers, open } from './open.ts';
 
@@ -216,16 +217,17 @@ test.describe('a copied picture', () => {
 	});
 
 	test('has all of a panel that scrolls, and no scrollbar', async ({ page }) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		await open(page, '/dashboards/100');
-		const own = panel(page, 'Sites on the map');
-		await expect(own.locator('svg').first()).toBeVisible();
+		const long = { ...text('p1', 'Notes'), text: 'Call the provider first.\n'.repeat(40) };
+		await remember(page, board({ content: { ...board().content, panels: [long] } }));
+		await open(page, '/dashboards/200');
+		const own = panel(page, 'Notes');
+		await expect(own).toContainText('Call the provider');
 		const [height, more] = await own.evaluate((el) => {
 			const body = el.querySelector('.body');
 			return [el.clientHeight, (body?.scrollHeight ?? 0) - (body?.clientHeight ?? 0)] as const;
 		});
 		expect(more).toBeGreaterThan(20);
-		const { png, svg } = await picture(page, 'Sites on the map');
+		const { png, svg } = await picture(page, 'Notes');
 		expect(png.readUInt32BE(20) / 2).toBeGreaterThan(height + more);
 		expect(svg).not.toMatch(/overflow(-[xy])?:[^;]*(auto|scroll)/);
 	});

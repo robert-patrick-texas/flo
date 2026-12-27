@@ -53,6 +53,21 @@ test('1080p and 4K show the same, twice as large', async ({ page }) => {
 	for (const [i, v] of small.entries()) expect(Math.abs(v - (large[i] ?? 0))).toBeLessThan(2);
 });
 
+test('the key of a chart has the full names, for nobody can point at a short one', async ({
+	page
+}) => {
+	await network(page);
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	const names = shown(page).locator('.readout .t');
+	await expect(names.filter({ hasText: 'Voice and video' })).toBeVisible();
+	expect(await names.allInnerTexts()).toEqual(
+		expect.arrayContaining(['Microsoft 365', 'Voice and video', 'File services'])
+	);
+});
+
 for (const [width, height] of [
 	[1920, 1080],
 	[3840, 2160]

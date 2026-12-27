@@ -51,9 +51,18 @@
 		overflow: hidden;
 		zoom: var(--larger);
 	}
-	/* Nobody can point at a wall to read the rest of a name, so none is cut. */
+	/* Nobody can point at a wall to read the rest of a name, so none is cut or short, and the head needs no room for a time. */
 	.place :global(.readout) {
 		flex-wrap: wrap;
+		& :global(.t > [aria-hidden]) {
+			display: none;
+		}
+		& :global(.t > .sr-only) {
+			all: unset;
+		}
+		& :global(.head .t::before) {
+			content: none;
+		}
 	}
 	/* Six names and more take two lines each, so that the key stays one row. */
 	.narrow :global(.readout:has(> :nth-child(8))) {
@@ -62,7 +71,6 @@
 			padding-inline: 5px;
 		}
 		& :global(.head) {
-			flex-basis: auto;
 			padding-left: 0;
 		}
 		& :global(.t) {
