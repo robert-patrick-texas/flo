@@ -260,12 +260,9 @@ func TestARebuildWaits(t *testing.T) {
 	if _, err := r.run(t.Context(), []byte(raw), func(float64) {}); err == nil || !strings.Contains(err.Error(), "the newest is") {
 		t.Errorf("flod has older settings: %v", err)
 	}
-	f.version, f.holding = right.Version, true
-	if _, err := r.run(t.Context(), []byte(raw), func(float64) {}); err == nil || !strings.Contains(err.Error(), "another job holds") {
-		t.Errorf("another job holds the delivery: %v", err)
-	}
-	if !f.holding {
-		t.Error("the hold of another job was released")
+	f.version, f.refuses = right.Version, true
+	if _, err := r.run(t.Context(), []byte(raw), func(float64) {}); err == nil || !strings.Contains(err.Error(), "does not take flows") {
+		t.Errorf("flod gives no hold: %v", err)
 	}
 	for _, bad := range []string{`{"kind":"role","from":"2026-12-14T11:00:00Z","to":"2026-12-14T11:00:00Z"}`, `{"kind":"tag","id":12345,"from":"2026-12-14T10:00:00Z","to":"2026-12-14T11:00:00Z"}`, `{"kind":"range","id":12345,"from":"2026-12-14T10:00:00Z","to":"2026-12-14T11:00:00Z"}`, `{"kind":"x","from":"2026-12-14T10:00:00Z","to":"2026-12-14T11:00:00Z"}`} {
 		if _, err := r.run(t.Context(), []byte(bad), func(float64) {}); err == nil {

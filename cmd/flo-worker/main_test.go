@@ -63,7 +63,12 @@ func options(t *testing.T, folder, address string) (*config.Config, *pgxpool.Poo
 // start runs the program. stop ends it, and waits for its end.
 func start(t *testing.T, c *config.Config) (stop func()) {
 	t.Helper()
-	socket := fake.Serve(t, &fake.Collector{S: control.Status{Settings: 1 << 30}})
+	return startWith(t, c, &fake.Collector{S: control.Status{Settings: 1 << 30}})
+}
+
+func startWith(t *testing.T, c *config.Config, flod *fake.Collector) (stop func()) {
+	t.Helper()
+	socket := fake.Serve(t, flod)
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() {
@@ -113,6 +118,22 @@ func TestTheWorkerAtWork(t *testing.T) {
 	}
 	theFirewall(t, api, db)
 	stop()
+}
+
+// A flo-worker that was killed during a rebuild left its hold, and no flow is stored until it is gone. The next start ends it, also while
+// the settings database is away.
+func TestTheHoldOfAKilledWorkerEnds(t *testing.T) {
+	dir := t.TempDir()
+	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[postgres]\nconnection = \"host="+dir+" dbname=none\"\n"), 0o600))
+	c, err := config.Load(dir)
+	must(t, err)
+	flod := &fake.Collector{S: control.Status{Spool: control.SpoolStatus{Hold: &control.Hold{ID: "h1", Ends: time.Now().Add(time.Hour)}}}}
+	defer startWith(t, c, flod)()
+	for end := time.Now().Add(20 * time.Second); !slices.Contains(flod.Calls(), "release"); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the hold stays")
+		}
+	}
 }
 
 // A server can start without its flow database. A message about an alert needs only the settings database, so it leaves all the same. No rule

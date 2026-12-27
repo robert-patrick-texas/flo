@@ -163,23 +163,29 @@ type flod struct {
 	holds   int
 	holding bool
 	until   time.Time
+	refuses bool              // to hold
 	lost    bool              // the hold is over before its time
 	short   bool              // the first hold is nearly over after its first swap
 	asked   func(what string) // sees each question about the hold
 }
 
 func (f *flod) Status(context.Context) (*control.Status, error) {
-	f.deliver(max(0, len(f.waiting)-1))
+	var hold *control.Hold
+	if f.holding {
+		hold = &control.Hold{ID: "x", Ends: f.until}
+	} else {
+		f.deliver(max(0, len(f.waiting)-1))
+	}
 	stored := f.number
 	if len(f.waiting) > 0 {
 		stored = f.waiting[0].Number - 1
 	}
-	return &control.Status{Settings: f.version, Spool: control.SpoolStatus{Batch: f.number, Databases: []control.Feed{{Name: "main", Stored: stored}}}}, nil
+	return &control.Status{Settings: f.version, Spool: control.SpoolStatus{Batch: f.number, Hold: hold, Databases: []control.Feed{{Name: "main", Stored: stored}}}}, nil
 }
 
 func (f *flod) Hold(context.Context, time.Duration) (*control.Hold, error) {
-	if f.holding {
-		return nil, errors.New("another job holds the delivery")
+	if f.holding || f.refuses {
+		return nil, errors.New("the flow database does not take flows now")
 	}
 	f.see("hold")
 	f.deliver(max(0, len(f.waiting)-1))

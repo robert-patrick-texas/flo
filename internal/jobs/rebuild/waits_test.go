@@ -21,7 +21,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-// Flows that wait in the spool with the marks of the old role are stored before the rebuild, and not behind it.
+// Flows that wait in the spool with the marks of the old role are stored before the rebuild, and not behind it. Here they wait because a
+// flo-worker that was killed left its hold.
 func TestWhatWaitsInTheSpoolIsRebuiltToo(t *testing.T) {
 	t.Parallel()
 	run := scenario(t, "case-not-set")
@@ -40,7 +41,7 @@ func TestWhatWaitsInTheSpoolIsRebuiltToo(t *testing.T) {
 		part.Number, part.Flows = a.number, all[i*len(all)/4:(i+1)*len(all)/4]
 		a.waiting = append(a.waiting, &part)
 	}
-	f := &flod{world: a, version: right.Version}
+	f := &flod{world: a, version: right.Version, holding: true, until: time.Now().Add(time.Hour)}
 	a.rebuild(a.rebuilder(testdb.Postgres(t), right, f), settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}})
 	a.deliver(0)
 	a.same(b)
@@ -139,7 +140,7 @@ func ends(t *testing.T, db *pgxpool.Pool, r *Rebuilder) (state, text string, att
 	return "", "", 0
 }
 
-// What is away for a while costs no attempt: the flow database, and a hold that a killed flo-worker left.
+// What is away for a while costs no attempt: the flow database, and a flod that cannot hold its delivery now.
 func TestARebuildOutlivesWhatIsAway(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
@@ -165,10 +166,10 @@ func TestARebuildOutlivesWhatIsAway(t *testing.T) {
 		must(t, err)
 	}
 	again("connection refused")
-	away, f.holding = false, true
-	again("another job holds")
-	again("another job holds")
-	f.holding = false
+	away, f.refuses = false, true
+	again("does not take flows")
+	again("does not take flows")
+	f.refuses = false
 	if state, text, _ := ends(t, db, r); state != "done" {
 		t.Errorf("%s: %s", state, text)
 	}
