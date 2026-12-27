@@ -32,6 +32,7 @@ var apps = []app{
 	{"control", "Network control", 17, []uint16{161, 514}, 16, 3, []string{"center"}, 400, 700, 0, 400},
 	{"ping", "Network control", 1, []uint16{0}, 0, 2, []string{"center", "internet"}, 400, 400, 4, 100},
 	{"printing", "Unclassified", 6, []uint16{9100, 6100}, 0, 4, []string{"site", "center"}, 300_000, 4_000, 8, 1400},
+	{"odd", "Unclassified", 6, []uint16{4444}, 0, 0, []string{"site"}, 20_000, 60_000, 30, 900}, // nobody starts one, but a scenario that names it
 }
 
 func appByWord(word string) *app {

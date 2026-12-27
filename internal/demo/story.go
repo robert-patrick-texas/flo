@@ -55,7 +55,7 @@ func (s *story) hour(from time.Time) *flogen.Scenario {
 			x.Traffic.Bursts = append(x.Traffic.Bursts, flogen.Burst{From: int64(i * step), To: int64((i + 1) * step), RecordsPerSecond: r})
 		}
 	}
-	x.Flows = slices.Concat(s.backups(from), s.busyHost(from), s.growing(from), s.newServer(from), s.asksEverybody(from), s.threat())
+	x.Flows = slices.Concat(s.backups(from), s.busyHost(from), s.growing(from), s.newServer(from), s.asksEverybody(from), s.threat(), s.oddPort(from))
 	return x
 }
 
@@ -119,6 +119,14 @@ func (s *story) asksEverybody(from time.Time) (out []flogen.Spec) {
 		out = append(out, flogen.Spec{From: "S12 users 9", To: fmt.Sprintf("S%02d users %d", 13+i%(s.plan.Sites-12), 1+i%100), Family: 4, App: app, Start: float64(300 + 4*i), Bytes: 120, Packets: 2})
 	}
 	return out
+}
+
+// oddPort is a person at S17 whose computer talks to one at S31 by a port that nobody else uses, in the hours of work.
+func (s *story) oddPort(from time.Time) []flogen.Spec {
+	if s.load(from) < .4 {
+		return nil
+	}
+	return []flogen.Spec{{From: "S17 users 6", To: "S31 users 11", Family: 4, App: "odd", Start: 1200, Length: 50, Bytes: 40_000, Packets: 60, ReplyBytes: 900_000, ReplyPackets: 800}}
 }
 
 // threat is a host at S08 that calls an address on the threat list every ten minutes. The firewall stops it: see blocked.

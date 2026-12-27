@@ -25,6 +25,7 @@ Things to find in it:
 | A router that was silent, and the gap that it left | Data quality |
 | A host at S12 that tries hundreds of others | Explore, with the address of that host |
 | A circuit at S20 that gets fuller each day | Dashboards, Network today |
+| Two computers at S17 and S31 that talk by a port that nobody else uses | Insight, Security, on a working day |
 | A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
 | A new place on the Internet, which only a server at S05 asks, from the ninth day on | Explore, with `203.0.113.248` |
 
