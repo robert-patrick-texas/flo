@@ -153,6 +153,34 @@ func TestTooManyCauses(t *testing.T) {
 	}
 }
 
+// TestTheFurtherSentence costs a question, so only 10 new alerts of a run get one.
+func TestTheFurtherSentence(t *testing.T) {
+	b, asked := newBench(t), 0
+	var many []cause
+	for i := range 15 {
+		many = append(many, cause{key: fmt.Sprint(i), title: "x", more: func(context.Context) (string, error) { asked++; return "More.", nil }})
+	}
+	if n, _ := b.open(b.rule("router", apitypes.RuleContent{SilentMinutes: 5}), noon, many...); n != 15 || asked != 10 {
+		t.Errorf("%d alerts asked %d questions", n, asked)
+	}
+}
+
+// TestTheMessagesOfOneRun: a flood takes 100 messages into memory at a time, whatever an admin allows in an hour.
+func TestTheMessagesOfOneRun(t *testing.T) {
+	b, h := newBench(t), newHook(t)
+	b.ways(apitypes.AlertChannels{WebhookEnabled: true, WebhookUrl: h.URL, PerHour: 1000})
+	for range 2 {
+		var many []cause
+		for i := range 60 {
+			many = append(many, cause{key: fmt.Sprint(i), title: "x"})
+		}
+		b.open(b.rule("router", apitypes.RuleContent{SilentMinutes: 5}), noon, many...)
+	}
+	if list, err := b.waiting(t.Context(), "webhook", noon); err != nil || len(list) != 100 {
+		t.Errorf("%d messages at once: %v", len(list), err)
+	}
+}
+
 // TestPages: the list gives each alert once, the open ones first, also when several opened at the same moment.
 func TestPages(t *testing.T) {
 	b := newBench(t)
