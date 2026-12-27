@@ -28,6 +28,11 @@ paths:
       tags: [system]
       x-role: read-only
       x-display: true
+      parameters:
+        - name: network
+          in: query
+          description: 'own: your own network, also while flo shows the demo. A monitoring system must hear of its faults'
+          schema: {type: string, enum: [own]}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
         '401': {$ref: '#/components/responses/Error401'}

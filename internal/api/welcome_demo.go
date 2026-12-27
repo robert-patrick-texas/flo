@@ -102,7 +102,7 @@ func (d *demoSide) serve(w http.ResponseWriter, r *http.Request, operation strin
 	switch {
 	case err != nil:
 		d.real.refuse(w, r, err)
-	case made == nil:
+	case made == nil, operation == "getStatus" && r.URL.Query().Get("network") == "own":
 		d.next.ServeHTTP(w, r)
 	case slices.Contains(notInDemo, operation):
 		d.real.refuse(w, r, apitypes.Problem{Code: "demo", Status: http.StatusUnprocessableEntity, Title: "The demo network cannot do this.", Next: "It works with your own network. An admin turns the demo off on the page Welcome."})

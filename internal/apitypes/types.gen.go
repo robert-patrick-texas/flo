@@ -2620,6 +2620,21 @@ func (e ListSnmpCredentialsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for GetStatusParamsNetwork.
+const (
+	GetStatusParamsNetworkOwn GetStatusParamsNetwork = "own"
+)
+
+// Valid indicates whether the value is a known member of the GetStatusParamsNetwork enum.
+func (e GetStatusParamsNetwork) Valid() bool {
+	switch e {
+	case GetStatusParamsNetworkOwn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListTagsParamsState.
 const (
 	ListTagsParamsStateAll      ListTagsParamsState = "all"
@@ -10460,6 +10475,15 @@ type RunSourceParams struct {
 	// Hold Only plan: a person applies it
 	Hold bool `form:"hold,omitempty" json:"hold,omitempty,omitzero"`
 }
+
+// GetStatusParams defines parameters for GetStatus.
+type GetStatusParams struct {
+	// Network own: your own network, also while flo shows the demo. A monitoring system must hear of its faults
+	Network GetStatusParamsNetwork `form:"network,omitempty" json:"network,omitempty,omitzero"`
+}
+
+// GetStatusParamsNetwork defines parameters for GetStatus.
+type GetStatusParamsNetwork string
 
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {

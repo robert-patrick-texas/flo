@@ -134,6 +134,7 @@ can reach. Then let only the proxy reach that port.
 ## Watch flo itself
 
 `flo check health` is one line in the form of Nagios and CheckMK, and it ends with 0 (OK), 1 (WARNING), 2 (CRITICAL) or 3 (UNKNOWN).
+It is about your own network, also while the pages show the demo. So are `flo doctor`, `flo status` and the figures for Prometheus.
 Run it each minute, as root:
 
 <!-- test: health -->

@@ -21889,6 +21889,19 @@
   "/status": {
    "get": {
     "operationId": "getStatus",
+    "parameters": [
+     {
+      "description": "own: your own network, also while flo shows the demo. A monitoring system must hear of its faults",
+      "in": "query",
+      "name": "network",
+      "schema": {
+       "enum": [
+        "own"
+       ],
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {

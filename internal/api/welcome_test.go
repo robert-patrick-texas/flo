@@ -151,6 +151,13 @@ func TestTheDemoSwitch(t *testing.T) {
 			t.Errorf("the answer of %s has the header %q", path, got)
 		}
 	}
+	// A monitoring system hears of the own network: a silent router there, and not the alerts of the demo.
+	if own := b.send(b.admin, "GET", "/status?network=own", nil).header.Get(demoHeader); own != "" {
+		t.Error("the state of the own network comes from the demo")
+	}
+	if own, shown := made[apitypes.Status](b, b.admin, "GET", "/status?network=own", nil), made[apitypes.Status](b, b.admin, "GET", "/status", nil); own.RoutersExpected != 0 || shown.RoutersExpected == 0 {
+		t.Errorf("%d routers of the own network, and %d of the demo", own.RoutersExpected, shown.RoutersExpected)
+	}
 	if sites.Total != 46 {
 		t.Errorf("the demo has %d sites", sites.Total)
 	}

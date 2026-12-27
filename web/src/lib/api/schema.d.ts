@@ -15493,7 +15493,10 @@ export interface operations {
     };
     getStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description own: your own network, also while flo shows the demo. A monitoring system must hear of its faults */
+                network?: "own";
+            };
             header?: never;
             path?: never;
             cookie?: never;

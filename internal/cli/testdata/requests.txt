@@ -1,5 +1,5 @@
 $ flo status --socket none
-GET /status
+GET /status?network=own
 
 $ flo top apps --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB
 POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}

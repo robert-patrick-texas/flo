@@ -11,7 +11,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -60,7 +62,10 @@ func newPatient(t *testing.T) *patient {
 			"dpkg --verify":                      "",
 			"apt-mark showhold":                  "",
 		}}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.String() != "/api/v1/status?network=own" {
+			t.Errorf("doctor asks %s, and the demo could answer", r.URL)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = apitypes.Write(w, &p.api)
 	}))
@@ -278,6 +283,30 @@ func TestASettingsDatabaseThatHangs(t *testing.T) {
 			t.Errorf("after %s it says %+v", took, got)
 		}
 	})
+}
+
+// One full disk with five folders is one finding, and flo-api says it too. Else it fills the line of flo check health alone.
+func TestAFullDiskIsOneFinding(t *testing.T) {
+	statfs = func(path string, d *syscall.Statfs_t) error {
+		*d = syscall.Statfs_t{Blocks: 100, Bavail: 1}
+		if strings.HasSuffix(path, "/postgresql") {
+			d.Fsid.X__val[0], d.Bavail = 1, 10
+		}
+		return nil
+	}
+	t.Cleanup(func() { statfs = syscall.Statfs })
+	p := newPatient(t)
+	p.api.Faults = append(FullDisks(p.Config), "s14-wan-r01 is silent.")
+	var got []string
+	for _, f := range p.Quick(t.Context()) {
+		if f.State != OK {
+			got = append(got, f.Check+" "+f.Text)
+		}
+	}
+	want := []string{"flo-api s14-wan-r01 is silent.", "disk The disk of /var/lib/flo/spool, /var/lib/flo/published, /var/lib/clickhouse, /var/lib/flo/export is 99% full.", "disk The disk of /var/lib/postgresql is 90% full."}
+	if !slices.Equal(got, want) {
+		t.Errorf("doctor says %q", got)
+	}
 }
 
 // The page Admin marks a disk from 85% on.
