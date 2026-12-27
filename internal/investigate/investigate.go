@@ -156,6 +156,19 @@ func Asked(p *apitypes.Pin) (q model.Query) {
 // only the watch list names too.
 var aboutNew = []string{"newer than the start of this period", "around each new range"}
 
+// CountsRanges says that a pin ranks ranges, and that its rest says how many more there are. The answer of an operator counts those
+// that only the watch list names, and a read-only account could compare it with its own.
+func CountsRanges(p *apitypes.Pin) bool {
+	columns, _ := p.Answer["columns"].([]any)
+	rest, _ := p.Answer["rest"].(map[string]any)
+	count, _ := rest["count"].(float64)
+	return count > 0 && slices.ContainsFunc(columns, func(c any) bool {
+		name, _ := c.(string)
+		_, f, _ := model.FindField(name)
+		return f.Name == "range"
+	})
+}
+
 // ForReader takes out of a pin what would tell a read-only account that a range is watched (P-17). The settings store has
 // already taken away each pin whose question or answer names one.
 func ForReader(p *apitypes.Pin) {

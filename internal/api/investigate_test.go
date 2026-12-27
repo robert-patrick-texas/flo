@@ -124,6 +124,7 @@ func TestAPinAboutAWatchedRange(t *testing.T) {
 		pinAsk(object{"group_by": []string{"far.range"}, "limit": 50}),
 		pinAsk(object{"group_by": []string{"far.class"}}),
 		pinAsk(object{"group_by": []string{"far.host"}, "limit": 50}),
+		pinAsk(object{"group_by": []string{"far.range"}, "limit": 1}), // the largest is another one, and the rest counts it
 	} {
 		r := w.send(w.operator, "POST", pinPath(x), pinOf("query", ask))
 		if r.status != 201 {
@@ -131,13 +132,13 @@ func TestAPinAboutAWatchedRange(t *testing.T) {
 		}
 		x = into[apitypes.Investigation](t, r)
 	}
-	// The largest range is another one. Only a note of the question layer says that there is a new range.
-	harmless := pinOf("query", pinAsk(object{"group_by": []string{"far.range"}, "limit": 1}))
+	// S02 never met the range. Only a note of the question layer says that there is a new one.
+	harmless := pinOf("query", pinAsk(object{"group_by": []string{"far.range"}, "selection": []object{{"field": "near.site", "values": []string{text(w.site["S02"])}}}}))
 	harmless["title"], harmless["focus"] = "By range", object{"search": "far.class:threat", "time": object{"last": "1h"}}
 	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), harmless)
 	for name, who := range map[string]person{"an operator": w.operator, "an admin": w.admin} {
 		got := made[apitypes.Investigation](w.bench, who, "GET", "/investigations/"+text(x.Id), nil)
-		if len(got.Pins) != 7 || got.Pins[6].Focus.Search != "far.class:threat" || !strings.Contains(rawOf(got.Pins[6].Answer), "newer than") {
+		if len(got.Pins) != 8 || got.Pins[7].Focus.Search != "far.class:threat" || !strings.Contains(rawOf(got.Pins[7].Answer), "newer than") {
 			t.Errorf("%s sees %d pins, the last one is %s", name, len(got.Pins), rawOf(got.Pins[len(got.Pins)-1]))
 		}
 	}

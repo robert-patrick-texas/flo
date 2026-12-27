@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -83,6 +84,9 @@ func (s *Server) dressPins(c *call, list ...*apitypes.Investigation) {
 		s.Log.Debug("it is not known which pins have expired", "error", err)
 	}
 	for _, x := range list {
+		if c.reader() {
+			x.Pins = slices.DeleteFunc(x.Pins, func(p apitypes.Pin) bool { return investigate.CountsRanges(&p) })
+		}
 		n := int64(0)
 		x.ExpiredPins = nil
 		for i := range x.Pins {

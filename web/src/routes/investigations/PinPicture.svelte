@@ -59,11 +59,15 @@
 			short: short(k.name),
 			href: k.rest ? undefined : linkOf(field, k.id)
 		}));
+	/** A small screen has room for two columns of streams: the last ones, as on a dashboard. The table has them all. */
+	const NARROW = 560;
+	let width = $state(900);
+	const from = $derived(width < NARROW && fields.length > 2 ? 1 : 0);
 	const flows = $derived.by(() => {
 		if (look.id !== 'sankey') return null;
-		const app = fields.indexOf('app');
+		const app = fields.slice(from).indexOf('app');
 		const f = flowsOf(
-			fields.slice(1).map((_, i) => grid(a, i, i + 1)),
+			fields.slice(from + 1).map((_, i) => grid(a, from + i, from + i + 1)),
 			app
 		);
 		// Without an application nothing has a color of its own.
@@ -127,5 +131,12 @@
 		measure={a.measure}
 	/>
 {:else if flows}
-	<Sankey {flows} label={pin.title} heads={fields.map(fieldName)} measure={a.measure} />
+	<div bind:clientWidth={width}>
+		<Sankey
+			{flows}
+			label={pin.title}
+			heads={fields.slice(from).map(fieldName)}
+			measure={a.measure}
+		/>
+	</div>
 {:else}<NumbersTable numbers={numbersOf(look, a)} caption={pin.title} />{/if}
