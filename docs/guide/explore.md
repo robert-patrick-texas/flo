@@ -31,11 +31,27 @@ Type in the box at the top:
 | `198.18.3.0/24` | A range |
 | `app:backup` | One application |
 | `-app:backup` | All but that one |
+| `port 445` | One port |
+| `internet` | What goes to the Internet or comes from it |
+| `192.0.2.111 <-> 198.51.100.14` | Only what two addresses said to each other |
+| `threat` | Contact with a threat address, for operators and admins |
 | `>1GB`, `<10KB` | On Conversations: those of this size |
 | `>1h`, `<5s` | On Conversations: those that lasted so long |
 
 **Each further term narrows.** `S03 S05` is only the traffic between the two sites. **A comma adds up:**
 `site:S03,S05 app:web-browsing` is the web traffic of both.
+
+A click in the empty box shows examples that you can try.
+
+## Choose the period
+
+The browser remembers the last usual period that you chose, such as **Last 7 days**, and begins with it the
+next time. **Reset period and theme,** in the same menu, goes back to today and yesterday.
+
+## See when each site is busy
+
+Open **Heatmap** and click **Sites by hour of the day**. Each row is a site, and each column is an hour.
+An hour is the average over all days of the period. **Rows** takes applications or anything else.
 
 ## Read the charts
 

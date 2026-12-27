@@ -60,6 +60,7 @@
 		{
 			id: 'last',
 			name: 'Last used',
+			whole: true,
 			text: (r: Need) => at(r.last),
 			sort: (r: Need) => r.last,
 			minor: true

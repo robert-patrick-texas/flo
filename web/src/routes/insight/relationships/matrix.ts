@@ -1,8 +1,9 @@
 /** Who sends to whom: the kinds of a matrix, its two sides in one order, and the pairs that share the most. */
 import type { Schema } from '#lib/api/client.ts';
 import { heatOf, type Heat } from '#lib/charts/heat.ts';
-import { isNothing, isPlace, type Seen } from '#lib/charts/known.ts';
+import { absent, isPlace, type Seen } from '#lib/charts/known.ts';
 import { grid, idOf, REST, type Grid, type Ranked } from '#lib/charts/series.ts';
+import { slight } from '#lib/frame/states.ts';
 import { both, figure, percent, sum, whole, type Measure } from '#lib/format.ts';
 import { isChosen, type Choice, type Term } from '#lib/state/terms.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
@@ -144,11 +145,13 @@ export function square(answer: Seen, order: Order): Grid {
 	const [rows, cols] = [sort(fill(g.rows, g.cols)), sort(fill(g.cols, g.rows))];
 	const place = (keys: readonly Key[]) => new Map(keys.map((k, i) => [idOf(k), i]));
 	const [atRow, atCol] = [place(g.rows), place(g.cols)];
-	const nothing = isNothing(answer, answer.columns);
-	const value = (r: Key, c: Key): number | null => {
+	const without = absent(answer, answer.columns);
+	const value = (r: Key, c: Key): number | null | undefined => {
 		const [i, k] = [atRow.get(idOf(r)), atCol.get(idOf(c))];
-		if (i !== undefined && k !== undefined) return g.value[i]?.[k] ?? null;
-		return i === undefined ? (complete ? 0 : null) : nothing(r, c) ? 0 : null;
+		if (i !== undefined && k !== undefined) return g.value[i]?.[k];
+		const v = without(r, c);
+		if (i !== undefined || complete || v !== 0) return v;
+		return slight(answer.info) ? undefined : null;
 	};
 	return { rows, cols, value: rows.map((r) => cols.map((c) => value(r, c))) };
 }

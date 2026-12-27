@@ -49,6 +49,11 @@ GoFlow2 passes on without an error. Guards around GoFlow2, each found by a test:
   it, and drops unknown senders before decoding.
 - The store never answers GoFlow2 with an error, because GoFlow2 then drops the rest of the
   packet. It counts the refusal.
+- **A record is read with the template of its own time.** A packet that comes late, after a change of
+  its template or after a restart of the router, is read with the one from before. A set that does
+  not fit its template waits for the next one: the router may have changed it while nothing arrived.
+  It does not fit when it ends in more than padding, or when a record says what cannot be, such as
+  more bytes than its packets can hold.
 - A withdrawn data template leaves the store. A withdrawn options template, or a set number from 4
   to 255, stops GoFlow2 in the middle of a packet. flo walks the sets itself, so it reads the rest of
   such a packet, and counts only a set with a number from 4 to 255 as broken.
@@ -257,7 +262,7 @@ The map shows sites as circles sized by traffic and data centers as squares. Dat
 
 ## Time range and saved settings
 
-Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The address of a page holds its range, so a link or a bookmark keeps it. The browser remembers the theme.
+Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The address of a page holds its range, so a link or a bookmark keeps it. The browser remembers the last usual period and the theme, never exact times, and one entry in the menu of the period resets both. A page that is opened without a word about what to show, such as `/explore`, begins with that period. An address that names a selection or a period means the same for everybody. Dashboards and walls have a period of their own.
 
 - **Presets:** last 15 minutes; last 1, 6 or 24 hours; today; yesterday; today and yesterday; last 7, 30 or 90 days. The TUI has the same.
 - **Calendar:** choose a first and last day, then adjust the start and stop times. Days older than the kept flows can be chosen: the page then shows summaries, or says that nothing is known.
@@ -396,7 +401,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 
 - **Jobs are safe to repeat.** Each is recorded in PostgreSQL with its state, so a restart resumes it and never runs it twice at once.
 - **It does not publish settings directly.** Imports go through the same validation and versioning as a person’s change.
-- **Failures are visible.** The data quality page shows the last good run of every job.
+- **Failures are visible.** The page Data quality shows the last good run of every source. An admin sees every job under Admin, Jobs.
 
 ## Parts to reuse
 

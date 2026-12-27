@@ -10,7 +10,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/control"
-	"github.com/robert-patrick-texas/flo/internal/doctor"
 	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
@@ -42,9 +41,6 @@ func newStatus(a *App) *cobra.Command {
 			if a.tz, err = time.LoadLocation(v.TimeZone); err != nil {
 				return err
 			}
-			if words := doctor.NothingCounts(s); words != "" {
-				s.Faults = append(s.Faults, words)
-			}
 			t := statusTable(s, a.tz)
 			if v.Demo {
 				t.Notes = append(t.Notes, "This is your own network. The pages and the other commands show the demo network now.")
@@ -57,17 +53,13 @@ func newStatus(a *App) *cobra.Command {
 }
 
 func statusTable(s apitypes.Status, zone *time.Location) Table {
-	old := any(s.AgeSeconds)
-	if s.Newest.IsZero() { // no flow has come yet
-		old = nil
-	}
 	return Table{Upright: true, Columns: []Column{
 		{Name: "newest", Title: "NEWEST DATA", Show: showTime(zone)}, {Name: "age_seconds", Title: "ITS AGE", Show: func(v any) string { return age(int64(number(v))) }},
-		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showCount},
+		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showRate},
 		{Name: "routers_reporting"}, {Name: "routers_expected"}, {Name: "senders_waiting", Title: "SENDERS THAT WAIT"},
 		{Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount}, {Name: "spool_share", Title: "SPOOL IN USE", Show: showPercent},
 		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
-	}, Rows: [][]any{{moment(s.Newest), old, known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), s.AlertsOpen}},
+	}, Rows: [][]any{{moment(s.Newest), known(s.AgeSeconds), known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), s.AlertsOpen}},
 		Notes: faultNotes(s.Faults, "flo knows of no fault.")}
 }
 

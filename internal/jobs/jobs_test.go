@@ -311,3 +311,13 @@ func TestTheLogGetsAnErrorOnce(t *testing.T) {
 		t.Error("a job that ended is remembered")
 	}
 }
+
+// An error can hold a whole answer of another system. The job keeps its beginning, as a text that PostgreSQL takes.
+func TestALongErrorIsCut(t *testing.T) {
+	if got := words(errors.New("\x00" + strings.Repeat("é", maxError))); got != strings.Repeat("é", maxError/2) {
+		t.Errorf("%d bytes stay", len(got))
+	}
+	if got := words(errors.New("a" + strings.Repeat("é", maxError))); len(got) != maxError-1 {
+		t.Errorf("%d bytes stay where the cut is inside a letter", len(got))
+	}
+}

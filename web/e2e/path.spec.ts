@@ -60,7 +60,9 @@ const hops = (page: Page, way: string) =>
 test('both ways in their order, with what only one of them has', async ({ page }) => {
 	const asked = await paths(page, twoWays);
 	await open(page, BOTH + '&is=app:106&dir=in');
-	await expect(headline(page)).toContainText('the way back takes other routers');
+	await expect(headline(page)).toContainText(
+		'much of the traffic takes other routers on the way back'
+	);
 	await expect(hops(page, 'Out')).toHaveText(['s01-wan-r01', 's02-wan-r01', 'dc1-hub-r01']);
 	await expect(hops(page, 'In')).toHaveText(['dc1-hub-r01', 's01-wan-r01']);
 	const odd = page.locator('.hop', { hasText: 's02-wan-r01' });
@@ -134,7 +136,9 @@ test('without two ends it lists the sites whose ways differ, and one click shows
 	await open(page, '/insight/path');
 	await expect(headline(page)).toHaveText('1 pair of sites uses other routers for the way back');
 	await page.getByRole('button', { name: /show the path$/ }).click();
-	await expect(headline(page)).toContainText('the way back takes other routers');
+	await expect(headline(page)).toContainText(
+		'much of the traffic takes other routers on the way back'
+	);
 	expect(asked.at(-1)?.near).toMatch(/^site\/\d+$/);
 	await page.goBack();
 	await expect(headline(page)).toContainText('1 pair of sites');

@@ -36,7 +36,7 @@
 	let button: HTMLButtonElement;
 	let panel = $state<HTMLDivElement>();
 	let shift = $state(0);
-	/** What a menu may take of the window below its button. */
+	/** What it may take of the window below its button. */
 	let below = $state(0);
 
 	/** Measured first, out of the way: a panel that starts too far right would make the page wider. */
@@ -113,7 +113,7 @@
 			role={kind === 'dialog' ? 'dialog' : undefined}
 			aria-label={kind === 'dialog' ? (text ?? label) : undefined}
 			style:left="{placed ? shift : 0}px"
-			style:--below={kind === 'menu' ? `${below}px` : undefined}
+			style:--below="{below}px"
 		>
 			{@render children(close)}
 		</div>

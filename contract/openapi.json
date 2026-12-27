@@ -978,7 +978,7 @@
     "description": "",
     "properties": {
      "action": {
-      "description": "created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected",
+      "description": "created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched",
       "example": "changed",
       "type": "string"
      },
@@ -3872,7 +3872,7 @@
     "description": "",
     "properties": {
      "status": {
-      "description": "degraded: a database or the collector does not answer",
+      "description": "degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault",
       "enum": [
        "ok",
        "degraded"
@@ -3903,7 +3903,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "only": {
-      "description": "The other way does not have this router. This is what differ rests on, so it is false while that is not known",
+      "description": "A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known",
       "example": false,
       "type": "boolean"
      },
@@ -6634,7 +6634,7 @@
       "type": "array"
      },
      "differ": {
-      "description": "The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives",
+      "description": "The two ways use different routers, for all of the traffic or for a large part. So it is when a router saw at least a quarter of what the busiest one saw of one way, and of the other way less than a quarter: of what the busiest one saw there, and of what it saw itself of the first way. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives",
       "example": true,
       "nullable": true,
       "type": "boolean"
@@ -6706,7 +6706,7 @@
     "type": "object"
    },
    "PathDifference": {
-    "description": "Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.",
+    "description": "Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has.",
     "properties": {
      "bytes": {
       "description": "Both directions, as counted",
@@ -8323,7 +8323,7 @@
       "type": "string"
      },
      "kind": {
-      "description": "domain-gone: a part of the router, such as a line card, was silent for a day",
+      "description": "domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once",
       "enum": [
        "template-changed",
        "restarted",
@@ -8333,7 +8333,8 @@
        "egress-metering",
        "clock",
        "unknown-interface",
-       "domain-gone"
+       "domain-gone",
+       "sent-twice"
       ],
       "example": "restarted",
       "type": "string"
@@ -10801,11 +10802,6 @@
         "format": "int64",
         "type": "integer"
        },
-       "secret_expires_at": {
-        "description": "flo warns before",
-        "format": "date-time",
-        "type": "string"
-       },
        "user": {
         "example": "flo-read",
         "type": "string"
@@ -10923,8 +10919,10 @@
     "description": "What flo status prints, and the header of the web shows.",
     "properties": {
      "age_seconds": {
+      "description": "null: no flow has arrived yet",
       "example": 42,
       "format": "int64",
+      "nullable": true,
       "type": "integer"
      },
      "alerts_open": {
@@ -10934,7 +10932,7 @@
       "type": "integer"
      },
      "coverage_hour": {
-      "description": "Coverage of the past hour, 0 to 1",
+      "description": "Coverage of the past hour, 0 to 1. null: not known, also while only the newest minutes hold flows that count",
       "example": 0.998,
       "format": "double",
       "nullable": true,
@@ -13026,6 +13024,7 @@
       }
      },
      {
+      "description": "searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out",
       "in": "query",
       "name": "action",
       "schema": {

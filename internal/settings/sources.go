@@ -33,7 +33,7 @@ var sourceKinds = []apitypes.SourceInputKind{apitypes.SourceInputKindInfoblox, a
 // A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source.
 func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 	return &Set[apitypes.SourceInput, apitypes.Source]{s: s, kind: "source", op: "Source", table: "source", publishes: true,
-		fields: storedFields + `, x.kind, x.name, x.address, x.user_name AS user, x.options, x.secrets IS NOT NULL AS has_secret, x.secret_expires_at, x.every_minutes,
+		fields: storedFields + `, x.kind, x.name, x.address, x.user_name AS user, x.options, x.secrets IS NOT NULL AS has_secret, x.every_minutes,
 			x.last_good_at, x.last_run_at, x.last_error,
 			(SELECT count(*) FROM range_entry e WHERE e.source_id = x.id) + (SELECT count(*) FROM provider p WHERE p.source_id = x.id AND p.deleted_at IS NULL)
 				+ (SELECT count(*) FROM router o WHERE o.source = x.kind AND x.kind <> 'csv' AND o.deleted_at IS NULL)

@@ -58,14 +58,15 @@
 		exported: 'Exported',
 		'signed-in': 'Signed in',
 		'sign-in-failed': 'Sign-in failed',
-		corrected: 'Corrected stored flows'
+		corrected: 'Corrected stored flows',
+		searched: 'Searched'
 	};
 	const actions = [
 		{ value: '', name: 'Anything' },
 		...Object.entries(ACTIONS).map(([value, name]) => ({ value, name }))
 	];
 	const cols: Col<Row>[] = [
-		{ id: 'at', name: 'When', text: (r) => at(r.at) },
+		{ id: 'at', name: 'When', whole: true, text: (r) => at(r.at) },
 		{ id: 'by', name: 'Who', cell: who },
 		{ id: 'action', name: 'Did', text: (r) => ACTIONS[r.action] ?? r.action },
 		{ id: 'what', name: 'What', cell: what },

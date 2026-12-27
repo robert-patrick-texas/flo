@@ -12,6 +12,7 @@ package update
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -103,6 +104,13 @@ func (u *Updater) Update(ctx context.Context, q Request) (Outcome, error) {
 		return u.outcome(Refused, release{Version: u.Current}, unfinished), nil
 	}
 	all, err := u.github.recent(ctx)
+	if q.Unattended && state.Unreached.IsZero() == (err != nil) { // nobody sees that the timer fails: flo check health says it
+		state.Unreached = time.Time{}
+		if err != nil {
+			state.Unreached = u.Now().UTC()
+		}
+		err = errors.Join(err, u.save(state))
+	}
 	if err != nil {
 		return Outcome{}, err
 	}

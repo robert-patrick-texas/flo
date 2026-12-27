@@ -4,15 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/netip"
 	"os"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/secret"
 )
@@ -122,6 +125,33 @@ func TrustedProxies(c *config.Config) error {
 	}
 	return nil
 }
+
+// NotHere finds an address for flows that this server does not have. The sockets open all the same (FreeBind), and no flow can come.
+func NotHere(c *config.Config) error {
+	for _, listen := range c.List("collector.listen") {
+		at := netip.MustParseAddrPort(listen).Addr()
+		socket, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(at, 0))) // the kernel knows its routes too
+		if errors.Is(err, syscall.EADDRNOTAVAIL) {
+			return fmt.Errorf("collector.listen has %s, and this server does not have the address %s: no flow can arrive there", listen, at)
+		}
+		if err == nil {
+			_ = socket.Close() // nothing was sent
+		}
+	}
+	return nil
+}
+
+// Behind says that a newer flo has changed the settings database, and an older one was installed over it. changes is how many are in it.
+func Behind(changes string) string {
+	files, _ := fs.Glob(contract.Postgres, "postgres/*.sql") // the pattern is right
+	if n, err := strconv.Atoi(changes); err != nil || n <= len(files) {
+		return ""
+	}
+	return fmt.Sprintf("This flo is older than its settings database, which has %s changes of the tables. This release knows %d.", changes, len(files))
+}
+
+// GoBack is what to do then.
+const GoBack = "Put back the backup from before the newer release: sudo flo restore FILE. Or install the newer release again."
 
 // OpenPages finds pages that other computers reach without TLS. Whoever names a proxy on another server knows it: the guide says how.
 func OpenPages(c *config.Config) error {

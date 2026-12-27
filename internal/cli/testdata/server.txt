@@ -62,7 +62,7 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo server S01
-flo: "S01" is not an address. Write one such as 192.0.2.73 or 2001:db8::1
+flo: "S01" is not an address or the name of a host. Write one such as 192.0.2.73, 2001:db8::1 or a name that flo top hosts shows
 
 (exit 2)
 

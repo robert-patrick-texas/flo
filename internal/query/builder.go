@@ -374,12 +374,9 @@ func (b *builder) line() string {
 	case b.t != flow:
 		return b.interfaceID("router", "interface", "toInt64(toUnixTimestamp(time)) * 1000", b.t.step)
 	case b.q.view == apitypes.QueryViewInterface:
-		return b.interfaceID("router", "c_if", sent, 0)
+		return b.interfaceID("router", "c_if", "sent_ms", 0)
 	}
 	return b.lineAt("in_if")
 }
 
-func (b *builder) lineAt(index string) string { return b.interfaceID("router", index, sent, 0) }
-
-// sent is when a router sent a record, in ms by the collector's clock: it says what an interface index meant.
-const sent = "(toUnixTimestamp64Milli(exported) + clock_shift)"
+func (b *builder) lineAt(index string) string { return b.interfaceID("router", index, "sent_ms", 0) }

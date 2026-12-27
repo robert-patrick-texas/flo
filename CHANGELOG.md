@@ -8,8 +8,8 @@ The first version: a collector, the command line and the web pages on one server
 
 ### New
 
-- **Collector.** `flod` takes NetFlow v9 and IPFIX from registered routers, over IPv4 and IPv6. It counts each flow once, by the role of the interface where it enters the network. Flows wait on disk while the database is away, and a restart loses none.
-- **Explore.** From the headline to one conversation, with the routers that saw it. Click anything in a chart to narrow it. Compare two periods, look up an address, and see how full a circuit is.
+- **Collector.** `flod` takes NetFlow v9 and IPFIX from registered routers, over IPv4 and IPv6. It counts each flow once, by the role of the interface where it enters the network. Flows wait on disk while the database is away. A restart loses none when the receive buffer is large enough: `flo doctor` checks it.
+- **Explore.** From the headline to one conversation, with the routers that saw it. Click anything in a chart to narrow it. Compare two periods, look up an address, see each site by the hour of the day, and see how full a circuit is. The browser remembers the last period.
 - **Dashboards.** Built-in ones and templates. Make, copy, arrange, share, import and export your own, and go back to an earlier version. Most charts have "Add to dashboard".
 - **Wall displays.** A dashboard fills a large screen and turns its pages, with a token in the place of a sign-in.
 - **Insight.** Internet and cloud, with published servers and both sides of the firewall. Relationships between sites, groups and organizations. Security, with threat contacts and unusual hosts. Capacity, with a forecast for each circuit. Path, with the routers that carried a conversation each way.
@@ -18,7 +18,7 @@ The first version: a collector, the command line and the web pages on one server
 - **Demo and Welcome.** `sudo flo demo` shows a made-up network with ten days of traffic on every page. Welcome says what is set up and what comes next. The user guide is in `docs/guide`, and every page has short help.
 - **Alerts.** Rules for traffic, unusual traffic, circuits, routers, hosts with many contacts, and contact with watched or threat ranges. Messages go out by webhook and syslog. Both are off at first. Most charts have "Make an alert".
 - **Definitions.** Labels, traffic groups, applications, tags and organizations, each with its effect before you save it.
-- **Data quality and Admin.** What is missing in the totals and why, the health of the collector, routers and their interfaces, address data, users, tokens, jobs and the audit.
+- **Data quality and Admin.** What is missing in the totals and why, the health of the collector, routers and their interfaces, address data, users, tokens, jobs and the audit. The audit also says who searched for which host, for admins only.
 - **Imports.** CSV files, the bundle of hirdir, interfaces and counters from vakr, networks from Infoblox, address lists of cloud providers, AS data, and what `flo firewall extract` takes from a Palo Alto configuration. Each one shows its plan first.
 - **SNMP.** flo can ask the routers for their interfaces each day and for their counters, over v2c and v3. It is off for a router until it has a credential.
 - **Command line and terminal.** `flo` answers the same questions as the pages, as a table, JSON, JSON Lines or CSV. `flo internet`, `security`, `capacity`, `usual`, `path` and `server` ask what the pages of Insight and of a server ask. `flo tui` shows the network in a terminal.
@@ -27,3 +27,4 @@ The first version: a collector, the command line and the web pages on one server
 ### Additional Notes
 
 - Infoblox, Palo Alto and SNMP are tested against made-up systems only, and no real router has sent flows yet.
+- Pages that count hosts or list conversations become slow for several people at about a billion stored records. The [roadmap](docs/ROADMAP.md) has the known limits.

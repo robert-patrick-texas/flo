@@ -122,7 +122,7 @@ func (u *Updater) goOn(ctx context.Context, state State, noBack error) (Outcome,
 	if failure != nil {
 		return u.stays(ctx, r, state, failure, noBack)
 	}
-	return u.done(ctx, r, state)
+	return u.done(ctx, r, state, noBack)
 }
 
 func (u *Updater) askBack(ctx context.Context, state State, a about, to Version, began bool) string {

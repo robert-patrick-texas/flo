@@ -20,7 +20,7 @@ import (
 func TestAFlowKeepsEveryField(t *testing.T) {
 	flows := madeup.Flows(1, 5_000, ten)
 	flows[1].Src, flows[1].Dst, flows[1].NextHop = netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("192.0.2.1"), netip.Addr{}
-	flows[2].Bytes, flows[2].Packets, flows[2].ClockShift = 1<<64-1, 1<<64-1, -1<<63
+	flows[2].Bytes, flows[2].Packets, flows[2].ClockShift, flows[2].Clock = 1<<64-1, 1<<64-1, -1<<63, 41_000
 	flows[3] = model.Flow{Record: model.Record{Received: ten.UnixMilli()}}
 	payload := encodeFlows(flows)
 	got, err := decodeFlows(payload, len(flows), map[string]string{}, nil)
@@ -37,8 +37,8 @@ func TestAFlowKeepsEveryField(t *testing.T) {
 		t.Errorf("a flow takes %d bytes: the option spool.max_size promises 83", size)
 	}
 	// A new field of the type must be in the file too, or a stored flow would lack it.
-	if n := reflect.TypeFor[model.Flow]().NumField() + reflect.TypeFor[model.Record]().NumField() + reflect.TypeFor[model.Facts]().NumField(); n != 39 {
-		t.Errorf("model.Flow has %d fields, and codec.go knows 39: add the new one at the end of a flow on disk", n)
+	if n := reflect.TypeFor[model.Flow]().NumField() + reflect.TypeFor[model.Record]().NumField() + reflect.TypeFor[model.Facts]().NumField(); n != 40 {
+		t.Errorf("model.Flow has %d fields, and codec.go knows 40: add the new one at the end of a flow on disk", n)
 	}
 }
 

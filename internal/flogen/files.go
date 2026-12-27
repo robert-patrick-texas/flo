@@ -108,11 +108,7 @@ func (n *Network) tables() map[string][][]string {
 		label[l.ID] = l.Name
 	}
 	for _, r := range s.Ranges {
-		site := n.codes[r.Site]
-		if r.Site < model.FirstNumber {
-			site = "none"
-		}
-		add("ranges", r.Prefix.String(), site, r.Scope.String(), r.Class.String(), org[r.Organization], r.Function, "", "", "", "made up by flogen")
+		add("ranges", n.rangeRow(&r, org[r.Organization])...)
 		if r.Label != 0 {
 			add("labels", label[r.Label], r.Prefix.String())
 		}
@@ -130,6 +126,19 @@ func (n *Network) tables() map[string][][]string {
 		}
 	}
 	return t
+}
+
+// rangeRow is the row of a range. A watched one has its class only: with another fact everybody would see it.
+func (n *Network) rangeRow(r *model.Range, org string) []string {
+	const why = "made up by flogen"
+	if r.WatchOnly {
+		return []string{r.Prefix.String(), "", "", r.Class.String(), "", "", "", "", "", why}
+	}
+	site := n.codes[r.Site]
+	if r.Site < model.FirstNumber {
+		site = "none"
+	}
+	return []string{r.Prefix.String(), site, r.Scope.String(), r.Class.String(), org, r.Function, "", "", "", why}
 }
 
 // dry are parts of the United States without a coast, a large lake or a border in them: south, north, west and east, in degrees. The data

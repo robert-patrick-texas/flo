@@ -86,7 +86,8 @@ func (q *Querier) exportTalks(ctx context.Context, v model.Viewer, in model.Conv
 		if err := s.begin(names, in, q.info(qu.ix, p, k), "bytes"); err != nil {
 			return err
 		}
-		rows, err := q.joinedRows(ctx, qu, p, in, int(min(s.limits.ExportRows, maxTalkRows))+1, 0)
+		s.limits.ExportRows = min(s.limits.ExportRows, maxTalkRows) // so that add says when there are more
+		rows, err := q.joinedRows(ctx, qu, p, in, int(s.limits.ExportRows)+1, 0)
 		if err != nil {
 			return err
 		}

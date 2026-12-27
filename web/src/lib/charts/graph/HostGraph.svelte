@@ -15,11 +15,11 @@
 	interface Props {
 		graph: Schema['Graph'];
 		label: string;
-		height?: number;
 		/** A click on a host, or on the neighbors that were cut. */
 		onpick: (node: Schema['GraphNode']) => void;
 	}
-	let { graph, label, height = 620, onpick }: Props = $props();
+	let { graph, label, onpick }: Props = $props();
+	const height = 620;
 	let el = $state<HTMLElement>();
 	let chart = $state.raw<ECharts>();
 	let failed = $state(false);

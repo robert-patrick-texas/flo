@@ -56,6 +56,7 @@
 		{
 			id: 'last',
 			name: 'Last packet',
+			whole: true,
 			text: (r) => at(r.health.last),
 			sort: (r) => r.health.last,
 			minor: true

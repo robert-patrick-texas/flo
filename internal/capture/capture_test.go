@@ -92,6 +92,12 @@ func TestWhatAFileLeavesOut(t *testing.T) {
 	if _, err := NewReader(bytes.NewReader(append([]byte{0x0a, 0x0d, 0x0d, 0x0a}, make([]byte, 40)...))); !errors.Is(err, ErrPcapNG) {
 		t.Errorf("pcapng: %v", err)
 	}
+	large := file(binary.LittleEndian, linkIP, nil)
+	binary.LittleEndian.PutUint32(large[headSize+8:], 256<<10+1)
+	r, _ = NewReader(bytes.NewReader(large))
+	if _, err := r.Next(); err == nil || err.Error() != "the file is damaged: it has a packet of 262145 bytes" {
+		t.Errorf("a packet that is too large: %v", err)
+	}
 	whole := file(binary.LittleEndian, linkIP, ip(v4))
 	r, _ = NewReader(bytes.NewReader(whole[:len(whole)-2]))
 	if _, err := r.Next(); err != io.ErrUnexpectedEOF {

@@ -348,7 +348,8 @@ func (q *Querier) CapacitySilences(ctx context.Context, v model.Viewer, routers 
 	}
 	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
 		qu := &question{ix: q.current(), view: apitypes.QueryViewInterface, zone: q.o.Zone()}
-		out, _, err = q.silent(ctx, qu, covRows{routers: routers}, &period{from: from.UnixMilli(), to: to.UnixMilli()}, model.Settled(q.o.Clock.Now()).UnixMilli())
+		gone, err := q.gone(ctx, qu, covRows{routers: routers}, &period{from: from.UnixMilli(), to: to.UnixMilli()}, model.Settled(q.o.Clock.Now()).UnixMilli())
+		out = gone.silent
 		return err
 	})
 	return out, err

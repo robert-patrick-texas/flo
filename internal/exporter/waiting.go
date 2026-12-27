@@ -87,7 +87,7 @@ func (r *Router) readWaiting(d *domain) {
 
 // readOne reads what it can of a packet that waits, and says whether that was all.
 func (r *Router) readOne(d *domain, w *waiting) (all bool) {
-	r.decoder.Read(w.header, w.sets, &r.packet)
+	r.decoder.Read(w.header, w.sets, w.at, &r.packet)
 	p, c := &r.packet, d.at(w.at)
 	broken := d.usual(p.Broken)
 	all = len(p.Missing) == 0
@@ -128,7 +128,7 @@ func (r *Router) settle(d *domain, w *waiting, n uint32, all bool) {
 		c := d.at(w.told)
 		if w.read < w.booked {
 			c.LostRecords += uint64(w.booked - w.read)
-			s.dig(hole{from: w.header.Sequence + w.read, to: w.header.Sequence + w.booked, minute: w.told / minute})
+			s.dig(hole{w.header.Sequence + w.read, w.header.Sequence + w.booked, w.told / minute})
 			return
 		}
 		c.LostRecords -= min(c.LostRecords, uint64(min(w.lost, w.read-w.booked)))

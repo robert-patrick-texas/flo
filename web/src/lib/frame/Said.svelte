@@ -21,7 +21,7 @@
 			<b>
 				{#if !trouble.refused}<span aria-hidden="true">▲&nbsp;</span>{/if}{trouble.title}
 			</b>
-			{trouble.next}
+			<span class="next">{trouble.next}</span>
 		</p>
 		{#if again && !trouble.refused}<button class="control" onclick={again}>Try again</button>{/if}
 	{:else}<p>{nothing}</p>{/if}
@@ -30,7 +30,7 @@
 <style>
 	.said {
 		display: grid;
-		align-content: center;
+		align-content: safe center;
 		justify-items: center;
 		gap: 12px;
 		padding: 24px 12px;

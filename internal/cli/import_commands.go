@@ -79,7 +79,7 @@ func importKind(a *App, kind, about string, file, source bool) *cobra.Command {
 		f.BoolVar(&o.edits, "replace-edits", false, "also replace what somebody changed in flo")
 	}
 	if source {
-		c.Long = about + ".\n\nWithout a file, flo asks the source now, and applies a usual change by itself. A large one waits for flo import apply."
+		c.Long = about + ".\n\n" + map[bool]string{true: "Without a file, flo asks", false: "It takes no file: flo asks"}[file] + " the source now, and applies a usual change by itself. A large one waits for flo import apply."
 		f.StringVar(&o.source, "source", "", "`name` of the source, when there are several of this kind")
 	}
 	c.RunE = func(c *cobra.Command, args []string) error {

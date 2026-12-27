@@ -31,7 +31,14 @@
 			sort: (r) => r.site.name,
 			minor: true
 		},
-		{ id: 'since', name: 'Since', text: (r) => at(r.since), sort: (r) => r.since, minor: true },
+		{
+			id: 'since',
+			name: 'Since',
+			whole: true,
+			text: (r) => at(r.since),
+			sort: (r) => r.since,
+			minor: true
+		},
 		{ id: 'detail', name: 'What, and what to do', cell: detail }
 	];
 </script>

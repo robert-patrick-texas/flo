@@ -25,7 +25,7 @@ var asks = []string{
 	"compare sites --with previous", "compare sites --with last-week --direction out --measure hosts", "compare sites", "compare sites --with yesterday --order name --limit 5 --minimum 5",
 	"compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08",
 	"compare sites --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --export NEW -o json",
-	"compare sites --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view outside --last 30m", "compare sites --period today",
+	"compare sites --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view outside --last 30m", "compare sites --period today", "compare sites --last 7d", "compare sites --last 30d",
 	"flows --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --limit 3",
 	"flows --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view all --order longest --direction out --limit 2 --last 5m",
 	"flows --order largest --period yesterday --export NEW", "flows --order oldest --from 08:00 --to 09:00 --limit 1",

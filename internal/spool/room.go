@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -24,9 +25,22 @@ func (s *Spool) room(n, limit int64) bool {
 	return s.size+n <= limit
 }
 
-// clean removes stored batches that are too old or take too much space.
+// keepFree is the part of the disk that stored batches leave to others, one in so many: flod saves its state there, and a small
+// server has both databases on it.
+const keepFree = 20
+
+// lacking says how many bytes a disk needs until that part of it is free.
+func lacking(directory string) int64 {
+	var d syscall.Statfs_t
+	if err := syscall.Statfs(directory, &d); err != nil {
+		return 0
+	}
+	return (int64(d.Blocks/keepFree) - int64(d.Bavail)) * d.Bsize
+}
+
+// clean removes stored batches that are too old, take too much space, or leave too little on the disk.
 func (s *Spool) clean() {
-	limit := s.o.Limits().Bytes / keepShare
+	limit, need := s.o.Limits().Bytes/keepShare, s.lacking(s.o.Directory)
 	old := s.o.Clock.Now().Add(-keepFor)
 	all, stored := s.everywhere(), int64(0)
 	for _, e := range s.sealed {
@@ -34,8 +48,9 @@ func (s *Spool) clean() {
 			stored += e.bytes
 		}
 	}
-	for stored > limit || (stored > 0 && s.sealed[0].first.Before(old)) {
+	for stored > limit || (stored > 0 && (need > 0 || s.sealed[0].first.Before(old))) {
 		stored -= s.sealed[0].bytes
+		need -= s.sealed[0].bytes
 		s.dropStored()
 	}
 }

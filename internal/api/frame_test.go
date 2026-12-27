@@ -76,7 +76,8 @@ func TestTheWebPages(t *testing.T) {
 		if status != 200 || !strings.Contains(body, "<title>flo") || h.Get("Content-Type") != "text/html; charset=utf-8" || h.Get("Cache-Control") != "no-cache" {
 			t.Errorf("%s: %d %s %v", path, status, body, h)
 		}
-		if p := h.Get("Content-Security-Policy"); !strings.Contains(p, "script-src 'self' 'sha256-made-up';") || strings.Contains(p, "unsafe") || !strings.Contains(p, "frame-ancestors 'none'") {
+		if p := h.Get("Content-Security-Policy"); !strings.Contains(p, "script-src 'self' 'sha256-made-up';") || strings.Contains(p, "unsafe") || !strings.Contains(p, "frame-ancestors 'none'") ||
+			!strings.Contains(p, "default-src 'self'") || !strings.Contains(p, "object-src 'none'") || !strings.Contains(p, "base-uri 'none'") || !strings.Contains(p, "form-action 'self'") {
 			t.Errorf("the policy is %s", p)
 		}
 	}

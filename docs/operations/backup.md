@@ -24,7 +24,10 @@ The file goes to `/var/backups/flo`. Name another folder after the command, such
 server in it, so several servers can use one share. flo keeps the newest 14 of this server there: `--keep 30` keeps 30.
 
 **Each night, to a share:** make a folder on the share, such as `/mnt/backup/flo`, and name that one. When the share is not mounted, the folder is not there. `flo
-backup` then fails and says so, and does not fill the disk of this server. Put this line in `/etc/cron.d/flo-backup`. The time is before the nightly updates of the databases.
+backup` then fails, and does not fill the disk of this server. **`flo check health` and `flo doctor` warn an hour later,** until a backup works again.
+
+Put this line in `/etc/cron.d/flo-backup`. Choose a time before the nightly updates of the databases. Those run at 03:00 of `time.zone`, and cron uses the time zone
+of the server: `timedatectl` shows it.
 
 ```text
 30 1 * * * root /usr/bin/flo backup /mnt/backup/flo
@@ -75,7 +78,7 @@ sudo flo restore flo-backup.tar.gz
 Then look at the whole server with `sudo flo doctor`.
 
 The first admin of the new installation is gone then: sign in with an account of the backup. Give the service address to the new
-server, and all routers send there.
+server, and all routers send there. Until then `flo doctor` says that the server does not have the address.
 
 ## The flows
 

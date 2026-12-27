@@ -13,11 +13,9 @@ type Version struct {
 	candidate           int // 0: a finished release
 }
 
-// The package has ~rc. for -rc., because that sorts before the finished release there. GitHub makes .rc. of it in the
-// name of a file.
-var versionText = regexp.MustCompile(`^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:[-~.]rc\.([1-9]\d{0,5}))?$`)
+var versionText = regexp.MustCompile(`^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-rc\.([1-9]\d{0,5}))?$`)
 
-// ParseVersion reads a version, a tag such as v1.2.3, or the version of a package.
+// ParseVersion reads a version, or a tag such as v1.2.3.
 func ParseVersion(text string) (Version, error) {
 	m := versionText.FindStringSubmatch(text)
 	if m == nil {
@@ -27,21 +25,16 @@ func ParseVersion(text string) (Version, error) {
 	return Version{n(1), n(2), n(3), n(4)}, nil
 }
 
-func (v Version) String() string { return v.text("-rc.") }
-
-// Package is the version as the package has it.
-func (v Version) Package() string { return v.text("~rc.") }
-
-// Tag is the name of the release in git.
-func (v Version) Tag() string { return "v" + v.String() }
-
-func (v Version) text(rc string) string {
+func (v Version) String() string {
 	s := fmt.Sprintf("%d.%d.%d", v.major, v.minor, v.patch)
 	if v.candidate > 0 {
-		s += rc + strconv.Itoa(v.candidate)
+		s += "-rc." + strconv.Itoa(v.candidate)
 	}
 	return s
 }
+
+// Tag is the name of the release in git.
+func (v Version) Tag() string { return "v" + v.String() }
 
 // Compare gives -1 when v is older than w, 0 when they are the same, and 1 when v is newer.
 func (v Version) Compare(w Version) int {

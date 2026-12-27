@@ -87,6 +87,11 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{name, Fault, fmt.Sprintf("flod receives flows on %s, and collector.listen says %s.", strings.Join(st.Listen, " and "), strings.Join(want.List("collector.listen"), " and ")),
 			"sudo flo setup opens the addresses of the options."})
 	}
+	if s.Config != nil {
+		if err := setup.NotHere(s.Config); err != nil {
+			out = append(out, Finding{name, Fault, err.Error() + ".", "Give the server this address, so that it stays after a restart (netplan). Or correct the option: sudo flo config edit"})
+		}
+	}
 	switch {
 	case st.Last.Time == 0:
 		out = append(out, Finding{name, OK, "flod has started less than a minute ago.", ""})
@@ -154,9 +159,6 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 			out = append(out, Finding{name, Warning, f, ""})
 		}
 	}
-	if words := NothingCounts(st); words != "" {
-		out = append(out, Finding{"coverage", Warning, words, "Give the interfaces their roles: on the page Admin, Interfaces, or with sudo flo import interfaces."})
-	}
 	if st.AlertsOpen > 0 {
 		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
 	}
@@ -167,14 +169,6 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		return one(name, OK, fmt.Sprintf("%d of %d routers report.", st.RoutersReporting, st.RoutersExpected), "")
 	}
 	return out
-}
-
-// NothingCounts says that flows come and every total is empty: flo works, and is of no use yet.
-func NothingCounts(st apitypes.Status) string {
-	if st.RecordsPerSecond > 0 && st.CoverageHour != nil && *st.CoverageHour == 0 {
-		return "Flows come, and none of the past hour counts in a total. Most often no interface has a role yet."
-	}
-	return ""
 }
 
 func disks(_ context.Context, s *Server) []Finding { return space(s.Host.Root, s.Config) }

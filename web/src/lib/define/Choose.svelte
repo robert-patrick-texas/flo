@@ -17,12 +17,11 @@
 	interface Props {
 		label: string;
 		sections: readonly Section[];
-		help?: string;
 		error?: string | undefined;
 		/** What it means that nothing is chosen, on the button. */
 		none?: string;
 	}
-	let { label, sections, help, error, none = 'Any' }: Props = $props();
+	let { label, sections, error, none = 'Any' }: Props = $props();
 	const id = $props.id();
 	const SHOWN = 40;
 	let find = $state('');
@@ -53,7 +52,7 @@
 	class="choose"
 	role="group"
 	aria-labelledby={id}
-	aria-describedby={help || error ? `${id}-said` : undefined}
+	aria-describedby={error ? `${id}-said` : undefined}
 	data-invalid={error ? true : undefined}
 	bind:this={group}
 >
@@ -107,10 +106,8 @@
 			</div>
 		</Pop>
 	</div>
-	{#if help || error}
-		<p id="{id}-said" class={{ error }}>
-			{#if error}<span aria-hidden="true">▲</span>&nbsp;{/if}{error ?? help}
-		</p>
+	{#if error}
+		<p id="{id}-said" class="error"><span aria-hidden="true">▲</span>&nbsp;{error}</p>
 	{/if}
 </div>
 

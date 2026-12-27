@@ -67,6 +67,31 @@ func TestAReaderSeesNoNameOfAWatchedRange(t *testing.T) {
 	}
 }
 
+// A link also has a page and options. Each can name a watched host by itself. The page of an IPv6 host comes in two forms.
+func TestAReaderSeesNoLinkToAWatchedHost(t *testing.T) {
+	b := newBench(t)
+	for _, prefix := range []string{"203.0.113.9/32", "2001:db8:42::7/128"} {
+		_, _, err := b.Watched.Create(b.ctx, b.operator, threat(prefix), false)
+		must(t, err)
+	}
+	for _, x := range []struct {
+		page, pick, want string
+	}{
+		{"/hosts/203.0.113.8", "203.0.113.8", ""}, {"/hosts/203.0.113.9", "", "not_found"}, {"/explore", "203.0.113.9", "not_found"},
+		{"/hosts/2001:db8:42::8", "", ""}, {"/hosts/2001:db8:42::7", "", "not_found"}, {"/servers/2001:DB8:42:0::7", "", "not_found"}, {"/hosts/2001%3Adb8%3A42%3A%3A7", "", "not_found"},
+	} {
+		s, err := b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: x.page, Options: map[string]any{"pick": x.pick}})
+		must(t, err)
+		if _, err = b.OpenShare(b.ctx, b.readOnly, s.Code); codeOf(err) != x.want {
+			t.Errorf("%s with %q: a reader gets %v, want %q", x.page, x.pick, err, x.want)
+		}
+	}
+	for _, page := range []string{"//example.com", "/%2Fexample.com", "/hosts/%", "/hosts/%00", "https://example.com"} {
+		_, err := b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: page})
+		b.wants(err, "invalid")
+	}
+}
+
 // The hosts in the body of a question are a part of what a panel shows.
 func TestAReaderSeesNoPanelOfAWatchedHost(t *testing.T) {
 	b := newBench(t)

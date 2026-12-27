@@ -215,24 +215,20 @@ func (t *trail) cover(ctx context.Context) (all, blind []uint32, err error) {
 		return nil, nil, err
 	}
 	now, rest := model.Settled(t.q.o.Clock.Now()).UnixMilli(), covRows{routers: sorted(others)}
-	away, _, err := t.q.silent(ctx, qu, rest, t.p, now)
+	away, err := t.q.gone(ctx, qu, rest, t.p, now)
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(away) > 0 {
+	if len(away.silent) > 0 {
 		var names []string
-		for _, s := range away {
+		for _, s := range away.silent {
 			if !slices.Contains(names, s.Router.Name) {
 				names = append(names, s.Router.Name)
 			}
 		}
 		t.p.cov.lacks("A router on the way can be missing: " + format.Some(names, few) + " sent nothing for a part of this period.")
 	}
-	late, err := t.q.late(ctx, qu, rest, t.p, now)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, note := range late {
+	for _, note := range slices.Concat(away.before(qu), away.late(qu, t.p, now)) {
 		t.p.cov.lacks(note)
 	}
 	maps.Copy(set, others)

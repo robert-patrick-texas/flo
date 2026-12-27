@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -35,6 +36,12 @@ func TestTheLastAdmin(t *testing.T) {
 	b.wants(err, "not_possible")
 	_, err = b.db.Exec(b.ctx, "UPDATE account SET password_hash = 'made-up' WHERE id = $1", other.Id)
 	must(t, err)
+	// Now there is another one, and still nobody takes the role from himself.
+	for _, change := range []apitypes.AccountInput{demoted, disabled} {
+		_, _, err = b.Accounts.Update(b.ctx, b.admin, me, 1, change, false)
+		b.wants(err, "not_possible")
+	}
+	b.wants(b.Accounts.Delete(b.ctx, b.admin, me, 1), "not_possible")
 	// The two demote each other at one moment: one of them wins.
 	two := audit.Actor{Viewer: model.Viewer{Account: other.Id, Name: "Two", Role: model.Admin}}
 	var all sync.WaitGroup
@@ -247,7 +254,7 @@ func TestPagesAndTheirOrder(t *testing.T) {
 	if one.Total != 8 || len(one.Items) != 5 || len(two.Items) != 3 || two.Next != "" || one.Items[4].Id <= two.Items[0].Id || one.Items[0].By != b.admin.Name || one.Items[0].Address != "192.0.2.25" {
 		t.Errorf("the audit gives %d and %d of %d", len(one.Items), len(two.Items), one.Total)
 	}
-	if l := all(audit.Filter{Find: "ZETA", From: time.Now().Add(-time.Hour), By: b.admin.Name, Action: "created"}); l.Total != 1 || l.Items[0].After["name"] != "Zeta" {
+	if l := all(audit.Filter{Find: "ZETA", From: time.Now().Add(-time.Hour), By: strconv.FormatInt(b.admin.Account, 10), Action: "created"}); l.Total != 1 || l.Items[0].After["name"] != "Zeta" {
 		t.Errorf("the search in the audit gives %d", l.Total)
 	}
 }

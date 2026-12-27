@@ -25,7 +25,9 @@ export function headline(p: Path): string {
 	if (p.in.hops.length === 0) return 'no router saw the way back';
 	if (p.out.hops.length === 0) return 'only the way back was seen';
 	if (p.differ === null) return 'flo cannot tell whether both ways are the same';
-	return p.differ ? 'the way back takes other routers' : 'both ways take the same routers';
+	return p.differ
+		? 'much of the traffic takes other routers on the way back'
+		: 'both ways take the same routers for most of the traffic';
 }
 
 export const names = (refs: readonly Ref[]): string => refs.map((r) => r.name).join(', ');

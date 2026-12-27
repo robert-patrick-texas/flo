@@ -39,6 +39,7 @@
 		{
 			id: 'opened',
 			name: 'Opened',
+			whole: true,
 			text: (a) => at(a.opened_at, now),
 			sort: (a) => Date.parse(a.opened_at)
 		},

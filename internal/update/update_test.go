@@ -265,8 +265,8 @@ func TestInstallFromFiles(t *testing.T) {
 	h.release("1.0.0", "", "")
 	h.release("1.1.0-rc.2", "", "")
 	dir := t.TempDir()
-	files := Files{filepath.Join(dir, "flo_1.1.0.rc.2_amd64.deb"), filepath.Join(dir, "sums"), filepath.Join(dir, "sig")} // as GitHub names it
-	for path, name := range map[string]string{files.Package: "flo_1.1.0.rc.2_amd64.deb", files.List: listFile, files.Signature: signatureFile} {
+	files := Files{filepath.Join(dir, "flo_1.1.0-rc.2_amd64.deb"), filepath.Join(dir, "sums"), filepath.Join(dir, "sig")}
+	for path, name := range map[string]string{files.Package: "flo_1.1.0-rc.2_amd64.deb", files.List: listFile, files.Signature: signatureFile} {
 		must(t, os.WriteFile(path, h.files["/get/v1.1.0-rc.2/"+name], 0o600))
 	}
 	h.web.Close()
@@ -274,12 +274,66 @@ func TestInstallFromFiles(t *testing.T) {
 	if out, err := h.updater().InstallFiles(t.Context(), Request{Unattended: true}, files); err != nil || out.Status != Refused {
 		t.Errorf("%+v, %v", out, err)
 	}
+	// Nor does anybody read the question after --yes.
+	const bring = "sudo flo self-update --file flo_1.0.0_amd64.deb --sums SHA256SUMS --sig SHA256SUMS.sig"
+	if out, err := h.updater().InstallFiles(t.Context(), Request{Yes: true}, files); err != nil || out.Status != Refused || !strings.Contains(out.Message, bring) {
+		t.Errorf("%+v, %v", out, err)
+	}
 	out, err := h.updater().InstallFiles(t.Context(), Request{}, files)
 	must(t, err)
-	if out.Status != Updated || !strings.Contains(h.asked[0], "cannot go back") {
+	if out.Status != Updated || !strings.Contains(h.asked[0], "cannot go back") || !strings.Contains(h.asked[0], bring) || !strings.Contains(out.Message, bring+", and then sudo flo self-update --rollback") {
 		t.Errorf("%+v after the question %q", out, h.asked)
 	}
 	h.wantVersion("1.1.0-rc.2")
+}
+
+// The first package came with apt. Once flo has it too, the first update from a file goes back by itself.
+func TestTheFirstUpdateFromAFileGoesBack(t *testing.T) {
+	h := newHost(t, "1.0.0")
+	h.release("1.0.0", "", "")
+	h.release("1.1.0", "", "crash")
+	h.web.Close()
+	give := func(version string) Outcome {
+		dir := t.TempDir()
+		files := Files{filepath.Join(dir, "flo_"+version+"_amd64.deb"), filepath.Join(dir, listFile), filepath.Join(dir, signatureFile)}
+		for _, path := range []string{files.Package, files.List, files.Signature} {
+			must(t, os.WriteFile(path, h.files["/get/v"+version+"/"+filepath.Base(path)], 0o600))
+		}
+		out, err := h.updater().InstallFiles(t.Context(), Request{Yes: true}, files)
+		must(t, err)
+		return out
+	}
+	if out := give("1.0.0"); out.Status != Updated {
+		t.Fatalf("%+v", out)
+	}
+	if out := give("1.1.0"); out.Status != Failed || !strings.Contains(out.Message, "flo 1.0.0 runs again") {
+		t.Errorf("%+v", out)
+	}
+	h.wantVersion("1.0.0")
+}
+
+// The timer fails at night, and nobody sees it.
+func TestTheTimerCannotReachGitHub(t *testing.T) {
+	h := newHost(t, "1.0.0")
+	h.release("1.0.0", "", "")
+	serve := h.web.Config.Handler
+	h.web.Config.Handler = http.NotFoundHandler()
+	night := func(q Request) State {
+		q.Channel = "stable"
+		_, _ = h.updater().Update(t.Context(), q)
+		return h.record()
+	}
+	if s := night(Request{}); !s.Unreached.IsZero() {
+		t.Errorf("a person saw it: %+v", s)
+	}
+	first := night(Request{Unattended: true}).Unreached
+	if again := night(Request{Unattended: true}).Unreached; first.IsZero() || !again.Equal(first) {
+		t.Errorf("since %s, and then since %s", first, again)
+	}
+	h.web.Config.Handler = serve
+	if s := night(Request{Unattended: true}); !s.Unreached.IsZero() {
+		t.Errorf("GitHub answers again: %+v", s)
+	}
 }
 
 func TestOneUpdateAtATime(t *testing.T) {

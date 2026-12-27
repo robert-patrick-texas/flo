@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -94,6 +95,29 @@ func (a *App) router(ctx context.Context, name string) (apitypes.Router, error) 
 
 func (a *App) site(ctx context.Context, code string) (apitypes.Site, error) {
 	return byName(ctx, a, "/sites", nil, "site", code, func(s apitypes.Site) []string { return []string{s.Code} })
+}
+
+// address gives a typed address, or that of a host name. The search box reads the name, so it means the same as with --host.
+func (a *App) address(ctx context.Context, typed string) (string, error) {
+	if _, err := netip.ParseAddr(typed); err == nil {
+		return typed, nil
+	}
+	none := usage("%q is not an address or the name of a host. Write one such as 192.0.2.73, 2001:db8::1 or a name that flo top hosts shows", typed)
+	if typed == "" || strings.HasPrefix(typed, "-") {
+		return "", none
+	}
+	parsed, err := do[apitypes.Parsed](ctx, a, http.MethodPost, "/search/parse", apitypes.SearchText{Text: hostWord(typed)})
+	if err != nil {
+		return "", err
+	}
+	if len(parsed.Mistakes) > 0 || len(parsed.Terms) != 1 || parsed.Terms[0].Field != "host" || len(parsed.Terms[0].Values) == 0 {
+		return "", none
+	}
+	found := parsed.Terms[0].Values
+	if len(found) > 1 {
+		return "", usage("%s has several addresses. Name one of them: %s", typed, format.Some(found, 10))
+	}
+	return found[0], nil
 }
 
 // interfaceOf reads ROUTER:NAME. The name of an interface can hold a colon, and that of a router cannot.

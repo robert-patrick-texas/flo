@@ -66,7 +66,7 @@ One table, `flow`, one partition for each day, kept 10, 15 or 30 days.
 | Group | Columns |
 |---|---|
 | Origin | router, observation domain, collector, batch |
-| Time | start, end, exported, received, stored; the clock shift, if one was used; and `time`, where the record counts: the start, corrected by the shift |
+| Time | start, end, exported, received, stored; how far the router's clock was behind; the clock shift, if one was used; and `time`, where the record counts: the start, corrected by the shift |
 | Ends, for source and for destination | address, port, range number, site, scope, class, AS number |
 | Network | IP version, protocol, TCP flags, DSCP, VRF, next hop |
 | Amount | bytes, packets |
@@ -90,6 +90,11 @@ reports the router. The start and end stay as the router sent them. A record who
 end is still over a day before its arrival, or in the future, has a time of no use: the shift
 then puts its end at its arrival, and the router is reported. Tests give the
 collector a clock of their own, so that a made-up day can be sent in minutes.
+
+**The measure of a clock is right to a second,** because an export packet has the full second in
+which it was sent. flo follows the measure only when it moves by more than that: else records would
+jump over the edge of a minute. So up to a second of traffic can stand in the minute beside its own,
+and only for a router whose clock is wrong by more than 60 seconds.
 
 ## Summaries
 
@@ -195,7 +200,7 @@ above would call new flows stored, and they would be lost without an error.
 **The measures of the routers wait in the spool too,** with coverage and events. Else a database
 that was away for 10 minutes would leave a gap in coverage, although no flow is missing.
 
-**A rebuild holds the delivery** while it copies and swaps a partition. Its rules are in
+**A rebuild holds the delivery** while it copies the last rows and puts the new table in place. Its rules are in
 [`0002_summaries.sql`](../../contract/clickhouse/0002_summaries.sql).
 
 **The spool holds flows with their facts added,** not packets. A batch that is sent again after
@@ -240,8 +245,8 @@ crosses both adds to the outside totals twice.
 **A port to the Internet at a site has the role `firewall`,** also where the router itself
 translates the addresses.
 
-**The interface index of a record is looked up by the time when the router sent it,** with the
-clock shift. When a changed index is published late, the records in between have the role of the
+**The interface index of a record is looked up by the time when the router sent it,** corrected by
+its measured clock, also where that is wrong by less than 60 seconds. When a changed index is published late, the records in between have the role of the
 old one. So the worker rebuilds the marks from that time on.
 
 A router with an interface whose role is `hosts`, `cloud` or `firewall` is a *counting
@@ -276,7 +281,8 @@ this, so a page can show a gap as a gap.
   brings only what another one brings too, is never missed. A domain that was silent for a day is forgotten, with an event.
 - **These lower the share too:** records without a template, packets that cannot be read, records without the input
   interface or without the bytes (flo stores them, and nothing can count them), records
-  given up because the spool was full, records from an interface without a role, and sampling. A
+  given up because the spool was full, records from an interface without a role, and sampling. A record
+  that also holds the way back of its conversation (RFC 5103) counts as two, one of them missing: flo reads the way out only. A
   router that meters traffic only as it leaves has the share 0.
 - **When the clock of the collector goes ahead at once,** nobody measured the minutes in between. They get no row, and the rows
   that an earlier run wrote for them stay.

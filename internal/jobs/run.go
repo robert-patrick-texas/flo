@@ -19,6 +19,7 @@ import (
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/proto"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Result is what a job did, in words. Every job gives one, or a type that has the field summary too: the page Jobs shows it.
@@ -69,6 +70,18 @@ type idKey struct{}
 func ID(ctx context.Context) int64 {
 	id, _ := ctx.Value(idKey{}).(int64)
 	return id
+}
+
+// Keep writes down what the next try of a job must know of this one. Kept gives it back, and an empty T to the first try.
+func Keep(ctx context.Context, db *pgxpool.Pool, what any) error {
+	_, err := db.Exec(ctx, "UPDATE job SET kept = $2 WHERE id = $1", ID(ctx), what)
+	return err
+}
+
+// Kept is described at Keep.
+func Kept[T any](ctx context.Context, db *pgxpool.Pool) (out T, err error) {
+	err = db.QueryRow(ctx, "SELECT coalesce((SELECT kept FROM job WHERE id = $1), '{}')", ID(ctx)).Scan(&out)
+	return out, err
 }
 
 var (

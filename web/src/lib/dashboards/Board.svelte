@@ -100,6 +100,21 @@
 		max-height: 100% !important;
 	}
 	@media (min-width: 1081px) {
+		/* What stands there instead of a chart fits its place too. A low panel has room for what is wrong, with the button beside it. */
+		.view :global(:is(.said, .waiting)) {
+			flex: 1;
+			min-height: 0 !important;
+			padding-block: 0;
+			overflow: auto;
+		}
+		.low .view :global(.said) {
+			grid-auto-flow: column;
+			padding-inline: 0;
+			text-align: left;
+		}
+		.low .view :global(.said .next) {
+			display: none;
+		}
 		/* A wide map is as high as its place, and its key stays in sight. */
 		.view :global(.body > .map) {
 			display: flex;

@@ -48,7 +48,7 @@ func (w *work) room(ctx context.Context, partition uint32) error {
 // copies is how much space a day needs, in times of its records: the copy, the summaries beside it, and as much again for new flows.
 const copies = 3
 
-// empty makes the table beside t, without rows.
+// empty makes the table beside t, without rows. After a swap it is the table that t was before.
 func (w *work) empty(ctx context.Context, t string) error {
 	if err := chdb.Exec(ctx, w.flows, "CREATE TABLE IF NOT EXISTS "+aside+t+" AS "+t); err != nil {
 		return err
@@ -56,17 +56,23 @@ func (w *work) empty(ctx context.Context, t string) error {
 	return w.flows.Do(ctx, ch.Query{Body: "TRUNCATE TABLE " + aside + t + " SYNC", Settings: noLimit})
 }
 
-// swap puts a partition in place. It asks right before whether flod still holds its delivery, and leaves time for the swap itself.
+// swap puts a partition in place. The table beside gets every other partition too, as links to the same files, and then the two tables
+// change their names in one step. REPLACE PARTITION is no such step: when ClickHouse is killed in it, the old rows and the new ones both
+// count after its start.
 //
-// ClickHouse refuses to replace a partition by nothing. Nothing is right where no record counts any more: then the partition goes.
+// It asks right before whether flod still holds its delivery, and leaves time for the exchange itself.
 func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) error {
-	rows, err := chdb.Number(ctx, w.flows, "SELECT count() AS n FROM "+aside+t)
+	all, err := w.partitions(ctx, t)
 	if err != nil {
 		return err
 	}
-	sql := fmt.Sprintf("ALTER TABLE %s REPLACE PARTITION %d FROM %s%s", t, partition, aside, t)
-	if rows == 0 {
-		sql = fmt.Sprintf("ALTER TABLE %s DROP PARTITION %d", t, partition)
+	for _, p := range all {
+		if p == partition {
+			continue
+		}
+		if err := chdb.Exec(ctx, w.flows, fmt.Sprintf("ALTER TABLE %s%s ATTACH PARTITION %d FROM %s", aside, t, p, t)); err != nil {
+			return fmt.Errorf("the partition %d of %s cannot be linked: %w", p, t, err)
+		}
 	}
 	now, err := h.by.Held(ctx, h.id)
 	if err != nil {
@@ -77,7 +83,7 @@ func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) er
 	}
 	ctx, stop := context.WithTimeout(ctx, swapTime/2)
 	defer stop()
-	if err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: noLimit}); err != nil {
+	if err := chdb.Exec(ctx, w.flows, "EXCHANGE TABLES "+t+" AND "+aside+t); err != nil {
 		return fmt.Errorf("the partition %d of %s cannot be replaced: %w", partition, t, err)
 	}
 	return nil

@@ -182,6 +182,30 @@ func TestSuggest(t *testing.T) {
 	}
 }
 
+// TestTheNameOfAnOffer: who types the name that the box shows, and presses Enter, gets what the box offers first.
+func TestTheNameOfAnOffer(t *testing.T) {
+	q := offline(func(s *model.Settings) {
+		s.Circuits = append(s.Circuits, model.Circuit{ID: 803, Name: "S01 backup", Carrier: "Example Carrier", Interface: 3012})
+		s.Providers = append(s.Providers, model.Provider{Number: 1399, Name: "AWS", Slug: "aws"})
+	})
+	for text, want := range map[string]string{"AWS": "provider is 1399", "West": "region is 101", "field operations": "organization is 102", "ops-field": "organization is 102", "Microsoft 365": "provider is 1301",
+		"S01 backup": "circuit is 803", "S01 main": "circuit is 801"} {
+		s, err := q.Suggest(t.Context(), operator, text)
+		if err != nil || len(s.Items) == 0 || s.Items[0].Ref.Kind+" is "+s.Items[0].Ref.Id != want {
+			t.Errorf("%q offers %+v first, want %s (%v)", text, s, want, err)
+		}
+		for before, terms := range map[string]int{"": 1, "S02 ": 2} {
+			p, err := q.Parse(t.Context(), operator, before+text)
+			if err != nil || len(p.Mistakes) > 0 || len(p.Terms) != terms || p.Terms[terms-1].Field+" is "+p.Terms[terms-1].Values[0] != want {
+				t.Errorf("%q means %+v, want %s (%v)", before+text, p, want, err)
+			}
+		}
+	}
+	if p, err := q.Parse(t.Context(), operator, "S01 backup main"); err != nil || len(p.Terms) != 1 || len(p.Mistakes) != 1 || p.Mistakes[0].Start != 11 {
+		t.Errorf("a word behind a name: %+v (%v)", p, err)
+	}
+}
+
 // TestAWordThatHostsBeginWith is the application of that name, as the first suggestion says. A host with exactly this name comes before it.
 func TestAWordThatHostsBeginWith(t *testing.T) {
 	for host, want := range map[string]string{"backup-01.example.com": "app", "backup.example.com": "host", "backup": "host"} {

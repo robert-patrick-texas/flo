@@ -80,6 +80,7 @@ func (w *writer) flow(f *model.Flow, base int64) {
 	for _, t := range f.Tags {
 		w.uint(uint64(t))
 	}
+	w.int(f.Clock - f.ClockShift) // at the end: a batch of an older release has none, and that reads as 0
 }
 
 // encodeFlows makes the payload of a frame of flows.
@@ -198,6 +199,10 @@ func (r *reader) flow(f *model.Flow, base int64) {
 		}
 	} else if n > 0 {
 		r.bad = true
+	}
+	f.Clock = f.ClockShift
+	if len(r.b) > 0 {
+		f.Clock += r.int()
 	}
 }
 

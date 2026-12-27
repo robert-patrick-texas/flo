@@ -87,6 +87,7 @@ type Refusal struct {
 type Set struct {
 	ID   uint16
 	Body []byte // part of the packet: copy it to keep it
+	Cut  bool   // the packet ended before the set did
 }
 
 // Packet is what one export packet held. Decode uses its lists again.
@@ -95,6 +96,7 @@ type Packet struct {
 	Flows   []model.Record
 	Records int // data records of every kind that could be read: what the sequence of IPFIX counts
 	Lacking int // of Flows: arrived, and without the input interface or the bytes. So flo cannot count them
+	OneWay  int // of Flows: the record also has bytes of the way back, and flo reads only the way out (RFC 5103)
 	Missing []Set
 	Broken  int // bytes that could not be read
 	News    bool
@@ -131,7 +133,7 @@ func (d *Decoder) Decode(b []byte, at int64, p *Packet) error {
 		}
 		if n > len(sets) { // the packet is cut: read what is whole
 			p.Broken += n - len(sets)
-			n = len(sets)
+			n, s.Cut = len(sets), true
 		}
 		s.Body = sets[4:n]
 		d.set(p, s, at)
@@ -140,13 +142,22 @@ func (d *Decoder) Decode(b []byte, at int64, p *Packet) error {
 	return nil
 }
 
-// Read reads data sets that waited for a template. What still has none is in p.Missing.
-func (d *Decoder) Read(h Header, sets []Set, p *Packet) {
+// Read reads data sets that came at a time in ms, and waited for a template. What still has none is in p.Missing.
+func (d *Decoder) Read(h Header, sets []Set, at int64, p *Packet) {
 	d.begin(h, p)
 	for _, s := range sets {
-		d.set(p, s, 0)
+		d.newest(p, s, at)
 	}
 }
+
+// newest reads a set with the template that holds now, or lets it wait.
+func (d *Decoder) newest(p *Packet, s Set, at int64) {
+	if t := d.Templates.get(p.key(s.ID)); t == nil || !d.data(p, s, at, t) {
+		p.Missing = append(p.Missing, s)
+	}
+}
+
+func (h *Header) key(id uint16) Key { return Key{Version: h.Version, Domain: h.Domain, ID: id} }
 
 func (d *Decoder) begin(h Header, p *Packet) {
 	*p = Packet{Header: h, Flows: p.Flows[:0], Missing: p.Missing[:0], Changes: p.Changes[:0], Refused: p.Refused[:0]}
@@ -156,7 +167,9 @@ func (d *Decoder) set(p *Packet, s Set, at int64) {
 	switch v9 := p.Version == V9; {
 	case s.ID >= firstData && d.TemplatesOnly:
 	case s.ID >= firstData:
-		d.data(p, s)
+		if x := d.Templates.past[p.key(s.ID)]; !x.holds(&p.Header) || !d.data(p, s, at, x.Template) {
+			d.newest(p, s, at)
+		}
 	case v9 && s.ID == 0, !v9 && s.ID == 2:
 		d.templates(p, s.Body, false, at)
 	case v9 && s.ID == 1, !v9 && s.ID == 3:
@@ -201,13 +214,13 @@ func extent(version uint16, options bool, b []byte) (n, fields int, ok bool) {
 
 func (d *Decoder) templates(p *Packet, b []byte, options bool, at int64) {
 	for len(b) >= 4 {
-		k := Key{Version: p.Version, Domain: p.Domain, ID: be.Uint16(b)}
+		k := p.key(be.Uint16(b))
 		count := be.Uint16(b[2:])
 		if k.ID == 0 {
 			return // zeros at the end of the set
 		}
 		if p.Version == IPFIX && count == 0 {
-			d.Templates.remove(k, options)
+			d.Templates.remove(k, options, &p.Header)
 			b = b[4:]
 			continue
 		}
@@ -223,7 +236,7 @@ func (d *Decoder) templates(p *Packet, b []byte, options bool, at int64) {
 				p.Broken += n
 			}
 		}
-		change, isNew := d.Templates.add(t, at)
+		change, isNew := d.Templates.add(t, &p.Header, at)
 		if t.refused {
 			p.Refused = append(p.Refused, Refusal{k.ID, fields})
 		}
@@ -265,11 +278,11 @@ func plain(fields []nf.Field) []nf.Field {
 	return fields
 }
 
-func (d *Decoder) data(p *Packet, s Set) {
-	t := d.Templates.get(Key{Version: p.Version, Domain: p.Domain, ID: s.ID})
-	switch {
-	case t == nil:
-		p.Missing = append(p.Missing, s)
+// data reads a set that came at a time in ms, and says whether it could. A router can change a template while nothing
+// arrives, or while flod is down: with the old one, 1,000 bytes became exabytes. So data that does not fit waits, until the
+// router sends the template again.
+func (d *Decoder) data(p *Packet, s Set, at int64, t *Template) bool {
+	switch before := *p; {
 	case t.Options:
 		list, err := nf.DecodeOptionsDataSet(p.Version, bytes.NewBuffer(s.Body), t.Scopes, t.Fields)
 		if err != nil {
@@ -279,7 +292,10 @@ func (d *Decoder) data(p *Packet, s Set) {
 		for i := range list {
 			d.learn(p, &list[i])
 		}
-	default:
-		d.records(p, t, s.Body)
+	case !d.records(p, t, s.Body) && t.Last < at && !s.Cut:
+		t.doubted = true
+		*p = before
+		return false
 	}
+	return true
 }

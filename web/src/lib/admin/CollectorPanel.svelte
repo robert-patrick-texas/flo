@@ -105,6 +105,7 @@
 					{step}
 					height={190}
 					say={perSecond}
+					mark={count}
 					lines={[
 						{ name: 'mean', values: series.data.records },
 						{ name: 'highest 10 seconds', values: series.data.peak, thin: true }
@@ -119,6 +120,7 @@
 					top={100}
 					limit={FULL}
 					say={pct}
+					mark={pct}
 					lines={[{ name: m.name, values: m.values }]}
 				/>
 			{/each}

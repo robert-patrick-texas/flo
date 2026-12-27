@@ -259,6 +259,7 @@ const (
 	EventClock    EventKind = "clock"
 	EventNewIndex EventKind = "unknown-interface" // a flow names an interface that is not in the settings. Never for 0
 	EventDomain   EventKind = "domain-gone"       // an observation domain was silent for a day and is forgotten
+	EventTwice    EventKind = "sent-twice"        // two exporters of the router send the same records
 )
 
 // RouterInterface is one row of the interface table that a router sent as option data.

@@ -27,4 +27,7 @@ func TestTheCoverageOfTheDemo(t *testing.T) {
 	if got := h[0].Coverage; !slices.Equal(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
+	if sent := h[0].Senders[0].Packets + h[0].Senders[1].Packets; h[0].Collector.Unknown != sent {
+		t.Errorf("two senders that wait sent %d packets, and the collector counts %d", sent, h[0].Collector.Unknown)
+	}
 }

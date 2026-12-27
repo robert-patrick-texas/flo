@@ -138,12 +138,16 @@ func (s *Server) flowStep(ctx context.Context) apitypes.WelcomeStep {
 		x.State, x.Page, x.Count, x.Detail = stepLater, "/admin/routers", st.SendersWaiting, format.Plural(st.SendersWaiting, "sender")+" waiting to be accepted. flo keeps none of their flows yet."
 	case st.Newest.IsZero():
 		x.State, x.Page, x.Detail = stepLater, "/admin/routers", "No flow has arrived. Let a router send NetFlow v9 or IPFIX "+ports
-	case st.AgeSeconds > int64(silentAfter.Seconds()):
-		x.State, x.Detail = stepProblem, "No flow for "+format.Plural(st.AgeSeconds/60, "minute")+". On the server: sudo flo doctor."
+	case st.held:
+		x.Count, x.Detail = st.RoutersReporting, "A correction of stored flows holds up new data. New flows wait in the spool until it is done."
+	case *st.AgeSeconds > int64(silentAfter.Seconds()):
+		x.State, x.Detail = stepProblem, "No flow for "+format.Plural(*st.AgeSeconds/60, "minute")+". On the server: sudo flo doctor."
 	case st.RoutersReporting == 0 && st.RoutersExpected > 0: // flo measures a router by whole minutes, and the first one is not over
 		x.State, x.Detail = stepLater, "The first flows are here. In a minute or two flo knows which routers send them."
 	case st.RoutersReporting < st.RoutersExpected:
 		x.State, x.Count, x.Detail = stepProblem, st.RoutersReporting, fmt.Sprintf("%d of %d routers send flows. %s Flows go %s", st.RoutersReporting, st.RoutersExpected, silentWords(st.silent), ports)
+	case st.SendersWaiting > 0:
+		x.State, x.Page, x.Count, x.Detail = stepProblem, "/admin/routers", st.RoutersReporting, fmt.Sprintf("%s sending flows. %s waiting to be accepted: flo keeps none of their flows.", format.Plural(st.RoutersReporting, "router"), format.Plural(st.SendersWaiting, "sender"))
 	default:
 		x.Count, x.Detail = st.RoutersReporting, format.Plural(st.RoutersReporting, "router")+" sending flows."
 	}

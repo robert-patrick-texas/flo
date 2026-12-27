@@ -17,7 +17,9 @@ import (
 
 func (p *played) ask(t *testing.T, in model.Query) *model.Answer {
 	t.Helper()
-	in.Time = model.TimeRange{From: p.truth.From, To: p.truth.To}
+	if in.Time.To.IsZero() {
+		in.Time = model.TimeRange{From: p.truth.From, To: p.truth.To}
+	}
 	a, err := p.query.Query(t.Context(), viewer, in)
 	if err != nil {
 		t.Fatalf("%+v: %v", in, err)
@@ -46,7 +48,8 @@ func (p *played) lacks(t *testing.T) {
 }
 
 // complete asks each site for what it sent, and holds what the answer says of itself against what the scenario planted: the
-// share where something is missing, and "complete" where nothing is.
+// share where something is missing, and "complete" where nothing is. After the scenario nothing more comes. So flo cannot know whether
+// the last reports of a router with a long active timeout came, and says "complete" only of the time before.
 func (p *played) complete(t *testing.T) {
 	t.Helper()
 	for _, s := range p.settings.Sites {
@@ -56,8 +59,11 @@ func (p *played) complete(t *testing.T) {
 				planted = append(planted, e)
 			}
 		}
-		a := p.ask(t, model.Query{Kind: "total", View: "counted", Selection: []model.Term{{Field: "src.site", Values: []string{strconv.FormatUint(uint64(s.ID), 10)}}}})
-		c := a.Info.Coverage
+		q := model.Query{Kind: "total", View: "counted", Selection: []model.Term{{Field: "src.site", Values: []string{strconv.FormatUint(uint64(s.ID), 10)}}}}
+		if len(planted) == 0 {
+			q.Time = model.TimeRange{From: p.truth.From, To: p.truth.To.Add(-p.late)}
+		}
+		c := p.ask(t, q).Info.Coverage
 		if len(planted) == 0 {
 			if _, sends := p.truth.Sites[s.Code]; sends && (c.Status != "complete" || c.Share == nil || *c.Share != 1) {
 				t.Errorf("%s: nothing is missing, and the answer says %s", s.Code, said(&c))

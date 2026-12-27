@@ -642,7 +642,6 @@ components:
             options: {type: object, additionalProperties: true, description: '{"view": "default"}'}
             user: {type: string, example: flo-read}
             has_secret: {type: boolean, example: true}
-            secret_expires_at: {type: string, format: date-time, description: flo warns before}
             every_minutes: {type: integer, format: int64, example: 60}
             enabled: {type: boolean, example: false}
             last_good_at: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}

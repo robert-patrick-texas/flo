@@ -3,12 +3,14 @@ package cli
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 func init() { register(groupAsk, newFlows) }
@@ -74,6 +76,9 @@ func flowTable(p apitypes.FlowPage, in asked) Table {
 		{Name: "in_interface", Data: true}, {Name: "out_interface", Data: true}, {Name: "in_role", Data: true}, {Name: "next_hop", Data: true}, {Name: "tcp_flags", Data: true},
 		{Name: "dscp", Data: true}, {Name: "vrf", Data: true}, {Name: "initiator", Data: true}, {Name: "tags", Data: true}, {Name: "router_app", Data: true}, {Name: "why_mark", Data: true}, {Name: "why_category", Data: true}},
 		Notes: append(more(len(p.Items), p.Next), in.notes(p.Info)...)}
+	if len(p.Items) == 0 && slices.ContainsFunc(in.Selection, func(x model.Term) bool { return x.Op == apitypes.TermOpOver }) {
+		t.Notes = append(t.Notes, "A size or a duration is that of one record here, and a router reports a long conversation in many. For whole conversations: flo conversations")
+	}
 	for _, r := range p.Items {
 		t.Rows = append(t.Rows, []any{r.Start, r.End, seconds(r.Start, r.End), r.Src.Address, r.Src.Port, r.Src.Name, r.Src.Site.Name, r.Dst.Address, r.Dst.Port, r.Dst.Name, r.Dst.Site.Name,
 			r.ProtocolName, r.Bytes, r.Packets, r.Category.Name, r.Router.Name, string(r.Mark), r.InInterface.Name, r.OutInterface.Name, r.InRole, r.NextHop, r.TcpFlags,

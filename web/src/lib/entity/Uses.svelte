@@ -13,9 +13,8 @@
 		rows: readonly Use[];
 		more: boolean;
 		unstarted: number | null;
-		height?: number;
 	}
-	let { rows, more, unstarted, height = 320 }: Props = $props();
+	let { rows, more, unstarted }: Props = $props();
 	const service = (r: Use): string => serviceOf(nameOf('protocol', String(r.protocol)), r.port);
 	const cols: Col<Use>[] = [
 		{ id: 'service', name: 'Service', cell: offered, sort: service },
@@ -58,7 +57,7 @@
 	{cols}
 	{rows}
 	key={(r) => `${r.protocol} ${r.port} ${r.category.id}`}
-	{height}
+	height={320}
 	nothing="Nobody was seen to start a conversation with it."
 />
 {#if more}<p>These are the {rows.length} with the most traffic. There are more.</p>{/if}

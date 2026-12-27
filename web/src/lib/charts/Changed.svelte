@@ -95,10 +95,20 @@
 </ol>
 
 <style>
+	/* One width of the figures for all rows, so that the zero of each stands below the one above. */
 	ol {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 12px;
 		list-style: none;
 		margin: 0;
 		padding: 0;
+	}
+	li,
+	.row {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 	}
 	li {
 		position: relative;
@@ -123,9 +133,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.row {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 0 12px;
 		width: calc(100% + 12px);
 		margin: 0 -6px;
 		padding: calc(5px * var(--s)) 6px;

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -232,5 +233,18 @@ func TestDisabledThings(t *testing.T) {
 	must(t, err)
 	if len(r.Done) != 1 || b.count("SELECT count(*) FROM label WHERE disabled_at IS NULL AND deleted_at IS NULL") != 1 {
 		t.Errorf("after enable: %+v", r)
+	}
+}
+
+// A tag or a category has so many rules: each flow goes through them.
+func TestTooManyRules(t *testing.T) {
+	b := newBench(t)
+	for n, want := range map[int]string{maxRules: "", maxRules + 1: "invalid"} {
+		in := apitypes.TagInput{Name: "Many", Enabled: true}
+		for i := range n {
+			in.Rules = append(in.Rules, apitypes.RuleTests{Protocols: []int64{6}, Ports: []string{strconv.Itoa(1000 + i)}})
+		}
+		_, _, err := b.Tags.Create(b.ctx, b.operator, in, true)
+		b.wants(err, want)
 	}
 }

@@ -251,5 +251,8 @@ func TestTwoExportersThatSendTheSame(t *testing.T) {
 		if f := r.group.Faults(); len(f) != 1 || !strings.Contains(f[0], "two exporters") {
 			t.Errorf("domain %d: the faults are %q", domain, f)
 		}
+		if got := r.events(r01); !slices.Equal(got, []model.EventKind{model.EventTwice}) {
+			t.Errorf("domain %d: events %v", domain, got)
+		}
 	}
 }

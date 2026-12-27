@@ -15,6 +15,7 @@
 		{
 			id: 'good',
 			name: 'Last good run',
+			whole: true,
 			text: (r) => at(r.last_good_at),
 			sort: (r) => r.last_good_at
 		},

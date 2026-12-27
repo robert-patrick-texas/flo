@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -14,10 +13,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-func init() {
-	register(groupAsk, newTop)
-	register(groupAsk, newCompare)
-}
+func init() { register(groupAsk, newTop) }
 
 // things are the usual words for the fields of a ranking. Any field of contract/query.md that can stand in group_by works too.
 var things = []struct{ word, field string }{
@@ -96,26 +92,6 @@ func newTop(a *App) *cobra.Command {
 	return c
 }
 
-func newCompare(a *App) *cobra.Command {
-	r := new(ranking)
-	c := &cobra.Command{
-		Use:   "compare WHAT",
-		Short: "Show what changed between two periods",
-		Long:  "Compare a period with another one of the same length, and rank by the largest change.\n\n" + thingsHelp,
-		Example: "  flo compare apps --site S01 --last 1h --with yesterday\n  flo compare hosts --circuit \"S01 main\" --from 10:00 --to 11:00 --with previous\n" +
-			"  flo compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08",
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: cobra.FixedCompletions(thingWords(), cobra.ShellCompDirectiveNoFileComp),
-	}
-	r.flags(a, c, "change")
-	r.against = "yesterday"
-	c.RunE = func(c *cobra.Command, args []string) error { return r.run(c, a, args[0]) }
-	return c
-}
-
-// others are the periods to compare with, in the words that people use.
-var others = map[string]apitypes.CompareWith{"previous": apitypes.CompareWithPrevious, "yesterday": apitypes.CompareWithDayBefore, "last-week": apitypes.CompareWithWeekBefore}
-
 func (r *ranking) flags(a *App, c *cobra.Command, order string) {
 	r.scope.flags(a, c)
 	atMost(c, &r.limit, "limit", "rows", 10, 500)
@@ -123,7 +99,11 @@ func (r *ranking) flags(a *App, c *cobra.Command, order string) {
 	oneOf(c, &r.order, "order", "the `order` of the rows (default "+order+")", "both", "in", "out", "change", "grew", "change_percent", "name")
 	r.measure = "bytes"
 	oneOf(c, &r.measure, "measure", "the `measure` (default bytes)", "bytes", "bits_per_second", "packets", "packets_per_second", "flows", "hosts")
-	oneOf(c, &r.against, "with", "compare with this `period`: the one just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
+	with := "compare with this `period`"
+	if r.against == usual {
+		with += " (default yesterday, last-week for more than a day, and previous for more than a week)"
+	}
+	oneOf(c, &r.against, "with", with+": the one just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
 	c.Flags().StringVar(&r.withFrom, "with-from", "", "start `time` of the other period, in place of --with")
 	c.Flags().StringVar(&r.withTo, "with-to", "", "end `time` of the other period, not included")
 	c.Flags().Func("minimum", "leave out rows below this many `bytes` in both periods, such as 1GB", func(s string) (err error) {
@@ -177,24 +157,6 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 		return err
 	}
 	return a.Print(answer, rankTable(answer, q, in, a.people()))
-}
-
-// other gives the period to compare with. It must be as long as the first one: else the change is only that of the length.
-func (r *ranking) other(c *cobra.Command, a *App, in asked) (apitypes.Compare, error) {
-	if r.withFrom == "" {
-		return apitypes.Compare{With: others[r.against]}, nil
-	}
-	p := period{from: r.withFrom, to: r.withTo}
-	t, from, to, err := p.read(c.Context(), a)
-	if err != nil {
-		return apitypes.Compare{}, err
-	}
-	if !sameLength(in.ends, [2]time.Time{from, to}, in.zone) {
-		long := in.ends[1].Sub(in.ends[0])
-		return apitypes.Compare{}, usage("the two periods must have the same length. The first has %s, and the other one %s. To compare with as much: --with-to %s",
-			span(long.Round(time.Second)), span(to.Sub(from).Round(time.Second)), from.Add(long).In(in.zone).Format("2006-01-02T15:04:05"))
-	}
-	return apitypes.Compare{With: apitypes.CompareWithPeriod, Period: t}, nil
 }
 
 // figures gives the cells of the numbers of a row, and their columns.
@@ -346,6 +308,12 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	at := showTime(in.zone)
 	out = append(out, fmt.Sprintf("Before: from %s to %s. %s.", at(b.From), at(b.To), format.Covered(b.Coverage)))
 	out = append(out, coverageNotes(b.Coverage, in.zone)[1:]...)
+	if b.From.Before(answer.Info.To) && answer.Info.From.Before(b.To) {
+		out = append(out, "The two periods share hours, so less seems to have changed.")
+	}
+	if q.Order == apitypes.QueryOrderGrew && len(answer.Rows) == 0 && b.Coverage.Status != apitypes.CoverageStatusNone {
+		out = append(out, "Nothing here grew.")
+	}
 	if format.Unsure(answer.Info.Coverage, b.Coverage) {
 		out = append(out, "The changes are not sure: less than 99% of one of the two periods is covered, or nobody knows how much.")
 	}

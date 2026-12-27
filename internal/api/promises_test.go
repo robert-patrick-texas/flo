@@ -1,11 +1,17 @@
 package api
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -46,6 +52,94 @@ func TestAFaultThatNobodyForesaw(t *testing.T) {
 	p := b.s.problem(r, errors.New("made-up-secret"))
 	if p.Status != http.StatusInternalServerError || strings.Contains(p.Text()+p.Title+p.Next, "made-up-secret") {
 		t.Errorf("%+v", p)
+	}
+}
+
+// TestTheLogHasNoSecret: neither a fault that nobody foresaw nor a handler that breaks writes a session or a token to the journal. The person
+// gets words in place of a closed connection, and the journal has a line.
+func TestTheLogHasNoSecret(t *testing.T) {
+	b := newBench(t)
+	var log bytes.Buffer
+	s := b.server(b.flows)
+	s.Log = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	r := b.request(person{cookie: "made-up-session", csrf: "made-up-word", token: "made-up-token"}, "GET", "/sites", nil)
+	s.refuse(httptest.NewRecorder(), r, errors.New("nobody foresaw this"))
+	w := httptest.NewRecorder()
+	s.guard(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("it breaks here") })).ServeHTTP(w, r)
+	if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "flo could not do this.") || strings.Contains(w.Body.String(), "breaks here") {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	for _, line := range []string{"a request failed", "nobody foresaw this", "a request broke", "it breaks here"} {
+		if !strings.Contains(log.String(), line) {
+			t.Errorf("the log lacks %q:\n%s", line, log.String())
+		}
+	}
+	if strings.Contains(log.String(), "made-up") {
+		t.Errorf("a secret is in the log:\n%s", log.String())
+	}
+}
+
+// deadline is an answer that notes how long the other side may take.
+type deadline struct {
+	*httptest.ResponseRecorder
+	at time.Time
+}
+
+func (d *deadline) SetWriteDeadline(at time.Time) error { d.at = at; return nil }
+
+// TestAnAnswerHasADeadline: who takes an answer too slowly holds no connection open.
+func TestAnAnswerHasADeadline(t *testing.T) {
+	b := newBench(t)
+	w := &deadline{ResponseRecorder: httptest.NewRecorder()}
+	b.s.write(w, b.request(b.reader, "GET", "/sites", nil), http.StatusOK, "application/json", apitypes.Health{})
+	if left := time.Until(w.at); left <= 0 || left > 2*time.Minute {
+		t.Errorf("an answer may take %v", left)
+	}
+}
+
+// TestAFullDiskOfTheSettings names the disk, and not a fault that nobody knows.
+func TestAFullDiskOfTheSettings(t *testing.T) {
+	b := newBench(t)
+	p := b.s.problem(b.request(b.admin, "PUT", "/sites/1", nil), fmt.Errorf("the site cannot be saved: %w", &pgconn.PgError{Code: "53100"}))
+	if p.Status != http.StatusServiceUnavailable || p.Code != "disk_full" || !strings.Contains(p.Title, "The disk of the settings database is full") {
+		t.Errorf("%+v", p)
+	}
+}
+
+// TestALiveStreamKeepsNoRights: an operator who becomes read-only hears no more of what only an operator may know.
+func TestALiveStreamKeepsNoRights(t *testing.T) {
+	b := newBench(t)
+	b.s.live.check = 50 * time.Millisecond
+	lines, stop := b.listen(b.operator)
+	defer stop()
+	// hears tells something to operators and then something to all, and says whether the first one came. A line of the check stands before it.
+	hears := func() bool {
+		for range 2 {
+			for line := range lines {
+				if line == ": " {
+					break
+				}
+			}
+		}
+		b.s.live.tell(event{kind: "secret", data: "{}", may: func(v model.Viewer) bool { return v.Role.Allows(model.Operator) }})
+		b.s.live.tell(event{kind: "end", data: "{}"})
+		heard := false
+		for line := range lines {
+			heard = heard || line == "event: secret"
+			if line == "event: end" {
+				return heard
+			}
+		}
+		t.Fatal("the stream ended")
+		return false
+	}
+	if !hears() {
+		t.Fatal("an operator does not hear it")
+	}
+	a := made[apitypes.Account](b, b.admin, "GET", "/accounts/"+text(b.operator.id), nil)
+	made[apitypes.Account](b, b.admin, "PUT", "/accounts/"+text(a.Id)+"?revision="+text(a.Revision), apitypes.AccountInput{SignIn: a.SignIn, Name: a.Name, Role: "read-only", Enabled: true})
+	if hears() {
+		t.Error("the stream still has the rights of an operator")
 	}
 }
 

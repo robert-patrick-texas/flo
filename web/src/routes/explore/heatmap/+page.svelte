@@ -5,7 +5,7 @@
 	import CrossPanel from '#lib/explore/CrossPanel.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ColorChoice from '#lib/explore/ColorChoice.svelte';
-	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
+	import { FIELDS, HOUR, oneOf } from '#lib/explore/fields.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
 	import NetworksPanel from '#lib/explore/NetworksPanel.svelte';
 	import OfRouters from '#lib/explore/OfRouters.svelte';
@@ -14,8 +14,9 @@
 	/** Without a choice: networks by application. */
 	const chosen = $derived(focus.option('rows') !== null);
 	const rows = $derived(oneOf(FIELDS, focus.option('rows'), 'near.site'));
-	const cols = $derived(oneOf(FIELDS, focus.option('cols'), 'app'));
 	const ROWS = [NETWORK, ...FIELDS];
+	const COLS = [HOUR, ...FIELDS];
+	const cols = $derived(oneOf(COLS, focus.option('cols'), 'app'));
 </script>
 
 <Choices>
@@ -28,11 +29,13 @@
 	{#if chosen}
 		<Choice
 			label="Columns"
-			options={FIELDS}
+			options={COLS}
 			value={cols.id}
 			onchoose={(f) => focus.setOption('cols', f)}
 		/>
 		<a href={explore('/heatmap')}>Networks by application</a>
+	{:else}
+		<a href={explore('/heatmap', { rows: 'near.site', cols: HOUR.id })}>Sites by hour of the day</a>
 	{/if}
 	<ColorChoice />
 </Choices>

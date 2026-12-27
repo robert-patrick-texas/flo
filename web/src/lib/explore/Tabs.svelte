@@ -13,10 +13,18 @@
 	/** A ranking by a number of hosts has a measure already. */
 	const hosts = $derived(at === '/rankings' && (focus.option('order') ?? '').endsWith('hosts'));
 	const measured = $derived(!lists.includes(at) && !hosts);
+
+	let nav: HTMLElement;
+	/** On a phone the row is longer than the screen. The open view, with a part of the next one, is in it. */
+	$effect(() => {
+		void at;
+		const tab = nav.querySelector<HTMLElement>('[aria-current]');
+		if (tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+	});
 </script>
 
 <div class="row">
-	<nav aria-label="Views of Explore">
+	<nav aria-label="Views of Explore" bind:this={nav}>
 		{#each tabs as [path, name] (path)}
 			<a href={explore(path)} aria-current={at === path ? 'page' : undefined}>{name}</a>
 		{/each}
@@ -42,6 +50,7 @@
 		border-bottom: 1px solid var(--border);
 	}
 	nav {
+		position: relative;
 		display: flex;
 		align-self: end;
 		gap: 0 26px;

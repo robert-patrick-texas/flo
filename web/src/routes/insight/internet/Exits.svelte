@@ -48,6 +48,17 @@
 		},
 		{ id: 'providers', name: 'Goes to', text: (e) => providersIn(e), minor: true }
 	];
+	const noteOf = (e: Exit): string =>
+		[
+			e.measured === 0
+				? 'One direction was never measured.'
+				: e.measured < 1
+					? `Measured for ${percent(e.measured)} of the period.`
+					: '',
+			ownLine(e)
+		]
+			.filter(Boolean)
+			.join(' ');
 	const wide = (share: number): string => `${Math.min(100, share * 100)}%`;
 	const own = $derived(exits.data?.own ?? []);
 </script>
@@ -55,13 +66,6 @@
 {#snippet site(e: Exit)}
 	<a href={pageOf(e.site)}>{e.site.name}</a>
 	{#if e.site.detail}<small class="second">{e.site.detail}</small>{/if}
-	{#if ownLine(e)}<small class="second">{ownLine(e)}</small>{/if}
-	{#if e.measured < 1}<small class="second short">
-			<span aria-hidden="true">◆</span>
-			{e.measured === 0
-				? 'One direction was never measured'
-				: `Measured for ${percent(e.measured)} of the period`}
-		</small>{/if}
 {/snippet}
 {#snippet fills(e: Exit)}
 	{#if e.circuit_share === null}<span class="none">not known</span>
@@ -98,6 +102,7 @@
 			{cols}
 			rows={x.items.slice(0, most)}
 			key={(e) => e.site.id}
+			note={noteOf}
 			height={440}
 			nothing="No site here reaches the Internet through a data center."
 		/>
@@ -121,9 +126,6 @@
 </Panel>
 
 <style>
-	.short {
-		color: var(--ink-attention);
-	}
 	.none {
 		color: var(--ink-muted);
 	}

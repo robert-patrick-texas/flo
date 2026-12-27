@@ -72,6 +72,26 @@ func (f one) open() (*os.File, error) {
 	return os.OpenInRoot(f.within, strings.TrimPrefix(f.path, f.within+"/"))
 }
 
+// Failed is there from the begin of flo backup until one has ended well, and says what went wrong. flo check health shows it.
+const Failed = "/var/lib/flo/backup.failed"
+
+// Save makes the backup that somebody asked for, and keeps so many of them.
+func Save(ctx context.Context, h *setup.Host, dir string, c *config.Config, into string, keep int) (path string, err error) {
+	note := filepath.Join(h.Root, Failed)
+	if err := os.WriteFile(note, []byte("it did not end"), 0o600); err != nil {
+		return "", err
+	}
+	if path, err = Create(ctx, h, dir, c, into, Asked); err == nil {
+		if _, err = Prune(path, Asked, keep); err != nil {
+			err = fmt.Errorf("%s was saved, but the older ones cannot be removed: %w", path, err)
+		}
+	}
+	if err != nil {
+		return "", errors.Join(err, os.WriteFile(note, []byte(err.Error()), 0o600))
+	}
+	return path, os.Remove(note)
+}
+
 // Create writes a backup into a folder, and gives its path. It makes only its own folder: one that somebody names and that is not there
 // is most often on a share that is not mounted.
 func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, into, kind string) (path string, err error) {

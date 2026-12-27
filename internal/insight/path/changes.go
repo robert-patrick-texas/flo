@@ -5,66 +5,74 @@ import (
 	"slices"
 )
 
-// Only are the routers that one way has and the other one surely does not.
+// Only are the routers that one way has and the other one surely does without.
 type Only struct{ Out, In []uint32 }
 
 // Differ says whether two ways used different routers, and which ones. nil: not known, because a way has no traffic, or because a
-// router may have carried more than flo has: see Step.Silent. A router that one way has, and of which the other one saw next to nothing,
-// is no difference that flo can be sure of, and does not make them the same.
+// router may have carried more than flo has: see Step.Silent.
+//
+// Two routers of a site can both be on both ways, and one takes most of what goes out while the other takes most of what comes back. So the
+// amounts decide: a router that is on one way with a quarter of what the busiest one saw makes the difference when the other way does without it.
 func Differ(out, in []Step) (*bool, Only) {
 	there, back := tally(out), tally(in)
-	if len(there.on) == 0 || len(back.on) == 0 {
+	if there.most == 0 || back.most == 0 {
 		return nil, Only{}
 	}
-	there.on, back.on = there.with(back), back.with(there)
-	only := Only{Out: without(without(there.on, back.on), back.maybe), In: without(without(back.on, there.on), there.maybe)}
+	var only Only
+	var doubt, more bool
+	only.Out, doubt = there.beside(back)
+	only.In, more = back.beside(there)
 	switch {
 	case len(only.Out)+len(only.In) > 0:
 		return new(true), only
-	case len(without(slices.Concat(there.on, there.maybe), back.on))+len(without(slices.Concat(back.on, back.maybe), there.on)) > 0, there.hardly(back), back.hardly(there):
+	case doubt || more:
 		return nil, only
 	}
 	return new(false), only
 }
 
-// carriers are the routers that a way belongs to: each saw at least a twentieth of what the busiest one saw. So a few packets that
-// went another way do not make it another route. maybe are those that can have seen so much while flo did not get their records: no
-// more than the busiest one saw in those steps.
-type carriers struct {
-	on, maybe []uint32
-	sum       map[uint32]uint64 // bytes of every router
-	most      uint64
+// amounts are the bytes that each router saw of one way. hidden is what it can have seen while flo did not get its records: no more than
+// the busiest one saw in those steps.
+type amounts struct {
+	sum, hidden map[uint32]uint64
+	most        uint64
 }
 
-// with adds the routers of the other way that this one saw too, however little: a tunnel beside a large transfer passes them both ways.
-func (c carriers) with(other carriers) []uint32 {
-	return slices.Concat(c.on, slices.DeleteFunc(without(other.on, c.on), func(id uint32) bool { return c.sum[id] == 0 }))
+// beside gives the routers of a way that the other way surely does without. doubt: there may be another one.
+func (c amounts) beside(other amounts) (only []uint32, doubt bool) {
+	ids := slices.Collect(maps.Keys(c.sum))
+	ids = append(ids, without(slices.Collect(maps.Keys(c.hidden)), ids)...)
+	slices.Sort(ids)
+	for _, id := range ids {
+		seen, all := c.sum[id], c.sum[id]+c.hidden[id]
+		switch {
+		case seen*Main >= c.most && other.lacks(id, seen, other.hidden[id]):
+			only = append(only, id)
+		case all*Main >= c.most && other.lacks(id, all, 0):
+			doubt = true
+		}
+	}
+	return only, doubt
 }
 
-// hardly says that a router of the ways saw so little here that this way need not pass it: neither a twentieth of what the busiest one
-// saw, nor of what it saw of the other way.
-func (c carriers) hardly(other carriers) bool {
-	return slices.ContainsFunc(c.on, func(id uint32) bool { return c.sum[id] < min(c.most, other.sum[id])/Part })
+// lacks says that a way does without a router that saw so much of the other way: it saw less than a quarter of that, and of what the
+// busiest one saw. So a tunnel beside a large transfer is on both ways: it saw as much of the one as of the other.
+func (c amounts) lacks(id uint32, seen, hidden uint64) bool {
+	return (c.sum[id]+hidden)*Main < min(c.most, seen)
 }
 
-func tally(steps []Step) (c carriers) {
-	sum, hidden, most := map[uint32]uint64{}, map[uint32]uint64{}, uint64(0)
+func tally(steps []Step) amounts {
+	c := amounts{sum: map[uint32]uint64{}, hidden: map[uint32]uint64{}}
 	for _, s := range steps {
 		top := uint64(0)
 		for id, x := range s.Seen {
-			sum[id] += x.Bytes
-			top, most = max(top, x.Bytes), max(most, sum[id])
+			c.sum[id] += x.Bytes
+			top, c.most = max(top, x.Bytes), max(c.most, c.sum[id])
 		}
 		for _, id := range s.Silent {
-			hidden[id] += top
+			c.hidden[id] += top
 		}
 	}
-	for id, b := range hidden {
-		if b > 0 && sum[id]+b >= most/Part {
-			c.maybe = append(c.maybe, id)
-		}
-	}
-	c.on, c.sum, c.most = worth(sum, Part), sum, most
 	return c
 }
 
@@ -112,9 +120,9 @@ type Change struct {
 // turns are no change of a route.
 const Settled = 3
 
-// main is the share of the busiest router with which a router is on the route in one step: one of so many. Below Part it is not on it.
+// Main is the share of the busiest router with which a router is on the route: one of so many. Below Part it is not on it.
 // Between the two nobody can say: one long conversation more or less by a second router is no change of a route.
-const main = 4
+const Main = 4
 
 // route is what stayed the same for some steps.
 type route struct {
@@ -159,7 +167,7 @@ func Changes(steps []Step) []Change {
 	}
 	for i, s := range steps {
 		sum := s.bytes()
-		routers := worth(sum, main)
+		routers := worth(sum, Main)
 		if len(routers) == 0 {
 			continue
 		}
@@ -190,7 +198,7 @@ type stay struct {
 func stays(steps []Step, id uint32) (out []stay) {
 	for i, s := range steps {
 		sum := s.bytes()
-		on := slices.Contains(worth(sum, main), id)
+		on := slices.Contains(worth(sum, Main), id)
 		known := on || !slices.Contains(worth(sum, Part), id) && !slices.Contains(s.Silent, id)
 		switch n := len(out); {
 		case len(sum) == 0 || n == 0 && !known:

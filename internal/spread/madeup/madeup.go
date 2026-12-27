@@ -41,7 +41,7 @@ func flow(r *rand.Rand, received int64) model.Flow {
 		InRole: model.RoleHosts, Mark: model.Mark(1 + r.IntN(4)), Category: uint16(100 + r.IntN(15)), Rule: 101, Initiator: model.Initiator(1 + r.IntN(3)), Settings: 57,
 	}
 	if r.IntN(50) == 0 { // a clock that is 10 minutes behind
-		f.ClockShift, f.Start, f.End = 600_000, f.Start-600_000, f.End-600_000
+		f.ClockShift, f.Clock, f.Start, f.End = 600_000, 600_000, f.Start-600_000, f.End-600_000
 	}
 	if r.IntN(4) == 0 {
 		f.App, f.Tags = "ms-teams", []uint32{100, uint32(101 + r.IntN(5))}

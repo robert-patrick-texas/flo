@@ -1,15 +1,16 @@
 import { redirect } from '@sveltejs/kit';
-import { answer, api, ApiProblem } from '#lib/api/client.ts';
+import { answer, api } from '#lib/api/client.ts';
+import { session } from '#lib/state/session.svelte.ts';
 
 /** flo begins with Explore. An admin of a flo that is not set up begins with Welcome. */
 export const load = async ({ url }: { url: URL }): Promise<never> => {
-	let start = '/explore';
-	try {
-		const { steps, demo } = await answer(api.GET('/welcome'));
-		if (!demo && steps.some((s) => s.state === 'next')) start = '/welcome';
-	} catch (e) {
-		// Who is not signed in comes back here afterward. For everybody but admins there is nothing to set up.
-		if (e instanceof ApiProblem && e.problem.status === 401) start = '/login';
+	// The layout asks who is signed in too, but only after this.
+	if (!session.ready) await session.start().catch(() => undefined);
+	// Who is not signed in comes back here afterward. For everybody but admins there is nothing to set up.
+	let start = session.me || session.trouble ? '/explore' : '/login';
+	if (session.may('admin')) {
+		const found = await answer(api.GET('/welcome')).catch(() => null);
+		if (found && !found.demo && found.steps.some((s) => s.state === 'next')) start = '/welcome';
 	}
 	redirect(307, start + url.search);
 };

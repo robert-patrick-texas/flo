@@ -10,7 +10,7 @@ changed.
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
 | `make e2e` | The whole of flo with generated flows. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | PostgreSQL, Docker |
-| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter | the same |
+| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter. Then a rebuild, with a kill in each swap | the same |
 | `make load` | [Load](#the-load-tests). Hours, alone on the host. `RUN=TestPT06Pages` chooses | the same |
 | `make load-small` | The same with a small load: 20 minutes for all of it, 3 to 9 for one test with `RUN=`. It tries the tests, and proves nothing | the same |
 | `make load-pages` | Writes `tests/load/pages.json` new: what each page asks | Node.js, Docker |
@@ -35,7 +35,7 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
 | PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
 | PT-08 Install to remove | `packaging/tests/`: `install`, `trouble`, `backup`, `databases` and `update`. They run the marked blocks of the guides word for word. And the numbers after a restore in `internal/numbers` | `make package-test` |
-| PT-09 Security | `internal/api` (each route with each role, from the contract), fuzz tests of what comes from outside: `internal/decode`, `internal/exporter`, `internal/capture`, `internal/spool`, `internal/imports`, `internal/connect` and `internal/query` | `make check` runs their examples. To search for longer: `go test -fuzz FuzzPacket -fuzztime 10m ./internal/decode` |
+| PT-09 Security | Each route with each role, sessions and the live stream: `internal/api`, `contract/routes_test.go`. Sign-in, the waits after wrong passwords, and tokens: `internal/auth`. Rights, stored secrets and the audit: `internal/settings`. Who may read which file, and the rights of `flod`: `install` and `trouble` in `packaging/tests/`. Fuzz tests of what comes from outside: `internal/decode`, `internal/exporter`, `internal/capture`, `internal/spool`, `internal/imports`, `internal/connect` and `internal/query` | `make test-db`, `make package-test`. `make check` runs the examples of the fuzz tests. To search for longer: `go test -fuzz FuzzPacket -fuzztime 10m ./internal/decode` |
 | PT-10 Web pages | `web/e2e/`: nine themes, keyboard, three widths, five states | `make web-e2e` |
 | PT-11 Against nfdump | `tests/e2e/nfdump_test.go` | `make e2e` |
 | PT-12 The questions | `tests/e2e/questions_test.go` | `make e2e` |

@@ -2,6 +2,8 @@ package imports
 
 import (
 	"context"
+	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -224,9 +226,32 @@ func TestWatchedRangesOfAFile(t *testing.T) {
 	if b.count("SELECT count(*) FROM job WHERE kind = 'backward-search'") != 1 {
 		t.Error("nobody looks for earlier contact")
 	}
-	i := b.planOf(b.admin, "ranges", "prefix,class\n203.0.113.200/32,threat\n", true)
-	if i.Plan.Same != 1 || i.Plan.Removed != 0 {
+	// With another fact the range is known from elsewhere, and everybody sees it (P-17). The import says so.
+	hidden := func(prefix string) bool {
+		return slices.ContainsFunc(b.published().Ranges, func(r model.Range) bool { return r.Prefix == netip.MustParsePrefix(prefix) && r.WatchOnly })
+	}
+	i := b.load("ranges", "prefix,scope,class,reason\n203.0.113.32/28,internet,threat,case 17\n203.0.113.16/28,,threat,case 18\n")
+	said := strings.Join(i.Plan.Effect.Warnings, " ")
+	if !hidden("203.0.113.200/32") || !hidden("203.0.113.16/28") || hidden("203.0.113.32/28") || !strings.Contains(said, "Everybody sees these ranges") || !strings.Contains(said, "203.0.113.32/28") || strings.Contains(said, "203.0.113.16/28") {
+		t.Errorf("the import says %q", said)
+	}
+	i = b.planOf(b.admin, "ranges", "prefix,class\n203.0.113.200/32,threat\n203.0.113.32/28,threat\n203.0.113.16/28,threat\n", true)
+	if i.Plan.Same != 3 {
 		t.Errorf("%+v", i.Plan)
+	}
+}
+
+// A file waits for its check while its account goes. Nobody is there any more in whose name flo could go on.
+func TestAFileOfAnAccountThatIsGone(t *testing.T) {
+	b := newBench(t)
+	for _, column := range []string{"disabled_at", "deleted_at"} {
+		i, err := b.Create(b.ctx, b.admin, inputOf("sites", sitesFile))
+		must(t, err)
+		must(t, second(b.db.Exec(b.ctx, "UPDATE account SET "+column+" = now() WHERE id = $1", b.admin.Account)))
+		if _, err := b.check(b.ctx, fmt.Appendf(nil, `{"import": %d}`, i.Id), func(float64) {}); codeOf(err) != "not_possible" {
+			t.Errorf("%s: the check says %v", column, err)
+		}
+		must(t, second(b.db.Exec(b.ctx, "UPDATE account SET disabled_at = NULL, deleted_at = NULL WHERE id = $1", b.admin.Account)))
 	}
 }
 

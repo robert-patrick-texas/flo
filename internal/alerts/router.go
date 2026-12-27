@@ -12,6 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -54,7 +55,15 @@ func (e *Engine) routers(ctx context.Context, r *rule, f *found) error {
 		}
 	}
 	if unmeasured {
-		f.cannot("The collector measured nothing in some of the last minutes, so flo does not know the state of every router.")
+		held, err := jobs.Held(ctx, e.o.DB, f.to, f.to)
+		if err != nil {
+			return away(err)
+		}
+		why := "The collector measured nothing in some of the last minutes"
+		if held {
+			why = "A correction of stored flows holds up what the collector measures"
+		}
+		f.cannot(why + ", so flo does not know the state of every router.")
 	}
 	// The longest silence first, then the greatest loss.
 	slices.SortStableFunc(f.causes, func(a, b cause) int { return cmp.Compare(b.value, a.value) })

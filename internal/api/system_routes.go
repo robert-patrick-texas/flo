@@ -12,6 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/healthcheck"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
@@ -78,7 +79,7 @@ const (
 	pingTime   = 2 * time.Second
 )
 
-// health says that both databases answer, and that the collector measured in the last minutes.
+// health says that both databases answer, that the collector measured in the last minutes, and that flo-worker works.
 func (s *Server) health(ctx context.Context) (bool, error) {
 	ctx, stop := context.WithTimeout(ctx, pingTime)
 	defer stop()
@@ -86,13 +87,31 @@ func (s *Server) health(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	c, err := s.collectors(ctx, own)
-	return err == nil && len(c) > 0 && s.Now().Sub(c[0].Newest) < silentAfter+time.Minute, nil
+	if err != nil || len(c) == 0 {
+		return false, nil
+	}
+	stopped, err := jobs.Stopped(ctx, s.DB)
+	if err != nil || stopped != "" {
+		return false, nil
+	}
+	held, err := s.held(ctx, c[0].Newest)
+	return err == nil && (held || s.Now().Sub(c[0].Newest) < silentAfter+time.Minute), nil
+}
+
+// held says that a correction of stored flows holds up what the collector measured after newest. Without that the collector is away, or
+// newest is of now.
+func (s *Server) held(ctx context.Context, newest time.Time) (bool, error) {
+	if s.Now().Sub(newest) <= silentAfter+time.Minute {
+		return false, nil
+	}
+	return jobs.Held(ctx, s.DB, newest, s.Now())
 }
 
 // state is what the header shows, without the alerts.
 type state struct {
 	apitypes.Status
 	silent []string // the routers that send nothing
+	held   bool     // a correction holds up new data
 }
 
 // status gives a copy of the state.
@@ -115,7 +134,7 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	if newest.IsZero() {
 		fault("No flow has arrived yet.")
 	} else {
-		st.AgeSeconds = max(0, int64(now.Sub(newest).Seconds()))
+		st.AgeSeconds = new(max(0, int64(now.Sub(newest).Seconds())))
 	}
 	st.Faults = append(st.Faults, s.FullDisks()...) // the collector's own warning comes by the database, which then takes nothing
 	all, err := s.collectors(ctx, own)
@@ -124,6 +143,8 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	}
 	if len(all) == 0 {
 		fault("The collector has not measured anything yet. On the server: systemctl status flod.")
+	} else if st.held, err = s.held(ctx, all[0].Newest); err != nil {
+		return nil, err
 	}
 	for _, c := range all {
 		st.RecordsPerSecond += c.RecordsPerSecond
@@ -136,9 +157,35 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 		}
 		st.Faults = append(st.Faults, c.Warnings...)
 	}
-	health, err := s.routerHealth(ctx, own, nil)
+	if err := s.lookAtRouters(ctx, st); err != nil {
+		return nil, err
+	}
+	stopped, err := jobs.Stopped(ctx, s.DB)
 	if err != nil {
 		return nil, err
+	}
+	if stopped != "" {
+		fault("%s", stopped)
+	}
+	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {
+		return nil, err
+	}
+	if st.RecordsPerSecond > 0 && st.CoverageHour != nil && *st.CoverageHour == 0 { // flo works, and is of no use yet
+		fault("Flows come, and none of the past hour counts in a total. Most often no interface has a role yet: Admin, Interfaces.")
+	}
+	waiting, err := s.senders(ctx, own, false)
+	st.SendersWaiting = int64(len(waiting))
+	if len(st.Faults) > maxFaults {
+		st.Faults = st.Faults[:maxFaults]
+	}
+	return st, err
+}
+
+// lookAtRouters counts the routers that report, and names the others.
+func (s *Server) lookAtRouters(ctx context.Context, st *state) error {
+	health, err := s.routerHealth(ctx, own, nil)
+	if err != nil {
+		return err
 	}
 	for _, r := range s.Settings.Current().Routers {
 		if r.Retired {
@@ -152,17 +199,9 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 		}
 	}
 	if len(st.silent) > 0 {
-		fault("%s", silentWords(st.silent))
+		st.Faults = append(st.Faults, silentWords(st.silent))
 	}
-	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {
-		return nil, err
-	}
-	waiting, err := s.senders(ctx, own, false)
-	st.SendersWaiting = int64(len(waiting))
-	if len(st.Faults) > maxFaults {
-		st.Faults = st.Faults[:maxFaults]
-	}
-	return st, err
+	return nil
 }
 
 const maxFaults = 20
@@ -178,13 +217,18 @@ func silentWords(names []string) string {
 	return said + " routers are silent."
 }
 
-// coverageHour is the coverage of the total of the enterprise in the past hour.
+// coverageHour is the coverage of the total of the enterprise in the past hour. Coverage leaves out the newest minutes. So while only
+// they hold flows that count, as in a new network, it is not known yet, and not 0: 0 would say that nothing counts.
 func (s *Server) coverageHour(ctx context.Context) (*float64, error) {
 	a, err := s.Questions.Query(ctx, own, model.Query{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindTotal, Time: model.TimeRange{Last: "1h"}})
 	if err != nil {
 		return nil, err
 	}
-	return a.Info.Coverage.Share, nil
+	share, some := a.Info.Coverage.Share, func(v *float64) bool { return v != nil && *v > 0 }
+	if !some(share) && (some(a.Total.In) || some(a.Total.Out)) {
+		return nil, nil
+	}
+	return share, nil
 }
 
 // metrics writes the figures in the text form of Prometheus. What is not known is left out, and never 0.
