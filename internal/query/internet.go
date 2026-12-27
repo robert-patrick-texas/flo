@@ -147,10 +147,11 @@ type SiteDirection struct {
 	Direction model.Direction
 }
 
-// MeasuredSites gives the coverage of every site for a period of whole minutes, cut into cells of some seconds from start on. A
-// site without a row is not in it: nothing of it was measured. The coverage of a chart is about all of its sites together, and
-// this tells which of them has the gap.
+// MeasuredSites gives the coverage of every site for the minutes that a period touches, cut into cells of some seconds from start
+// on. A site without a row is not in it: nothing of it was measured. The coverage of a chart is about all of its sites together,
+// and this tells which of them has the gap.
 func (q *Querier) MeasuredSites(ctx context.Context, v model.Viewer, from, to, start time.Time, cell int64) (map[SiteDirection]Measured, error) {
+	from, to = from.Truncate(time.Minute), to.Add(time.Minute-time.Nanosecond).Truncate(time.Minute)
 	a := &Args{}
 	low, high := a.Number(from.Unix()), a.Number(to.Unix())
 	first, step := a.Number(start.Unix()), a.Number(max(cell, 60))
