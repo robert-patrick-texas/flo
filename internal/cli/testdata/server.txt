@@ -1,0 +1,86 @@
+$ flo server 192.0.2.77
+SITE  CLIENTS  TRAFFIC  LAST USED
+S01        31   912 MB  2026-12-26 09:59:00
+
+s01-ph-073.example.com: 212 hosts at 14 sites used it in this period.
+Nobody knows who started 2.0% of its traffic. That is in no list here.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo server 192.0.2.77 --list services --last 2h
+SERVICE  APPLICATION   CLIENTS  OUTSIDE  TRAFFIC
+tcp/443  Web browsing      212        0  8.12 GB
+
+s01-ph-073.example.com: 212 hosts at 14 sites used it in this period.
+Nobody knows who started 2.0% of its traffic. That is in no list here.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo server 192.0.2.77 --list needs -o csv
+server,name,site,service,application,bytes,last
+192.0.2.25,s01-ws-025.example.com,S01,tcp/51234,Web browsing,91234567,2026-12-26T14:59:00Z
+s01-ph-073.example.com: 212 hosts at 14 sites used it in this period.
+Nobody knows who started 2.0% of its traffic. That is in no list here.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo server 2001:db8::1 --list needs -o jsonl
+{"server":"192.0.2.25","name":"s01-ws-025.example.com","site":"S01","service":"tcp/51234","application":"Web browsing","bytes":91234567,"last":"2026-12-26T14:59:00Z"}
+s01-ph-073.example.com: 212 hosts at 14 sites used it in this period.
+Nobody knows who started 2.0% of its traffic. That is in no list here.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo server 192.0.2.77 --period yesterday
+(state=partial)
+SITE  CLIENTS  TRAFFIC  LAST USED
+S01        31   912 MB  2026-12-26 09:59:00
+
+s01-ph-073.example.com: 212 hosts at 14 sites used it in this period.
+Nobody knows who started 2.0% of its traffic. That is in no list here.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+90.0% covered.
+s14-wan-r01 (S14) was silent from 2026-12-25 19:36:00 to 2026-12-25 22:00:00.
+The averages leave the gap out.
+
+(exit 0)
+
+$ flo server 192.0.2.77
+(state=empty)
+s01-ph-073.example.com: 212 hosts at 14 sites used it in this period.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+
+(exit 0)
+
+$ flo server S01
+flo: "S01" is not an address. Write one such as 192.0.2.73 or 2001:db8::1
+
+(exit 2)
+
+$ flo server
+flo: type it in this form: flo server ADDRESS [flags]
+To see more: flo server --help
+
+(exit 2)
+
+$ flo server 192.0.2.77 --list nothing
+flo: invalid argument "nothing" for "--list" flag: must be sites, services or needs
+To see how: flo server --help
+
+(exit 2)
+
+$ flo server 192.0.2.77
+(state=failed)
+flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+
+(exit 1)
+
