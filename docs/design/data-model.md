@@ -267,7 +267,8 @@ this, so a page can show a gap as a gap.
   [`contract/query.md`](../../contract/query.md#coverage) says which rows an answer reads.
 - **A router reports** when any packet came from it in the last 3 minutes. A quiet router still
   sends templates, so quiet is not silent. When the 3 minutes have passed, the collector writes
-  them again as silent: else each outage would begin with 3 minutes that look complete.
+  them again as silent: else each outage would begin with 3 minutes that look complete. A router that was silent when the
+  collector stopped stays silent after the start, until a packet comes.
 - **A router is one router,** however many observation domains it has. It reports when one of them
   does, and its share is that of all its records together. A domain that was silent for a day is
   forgotten, with an event.

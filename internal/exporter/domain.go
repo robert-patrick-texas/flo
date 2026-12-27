@@ -58,6 +58,7 @@ type domain struct {
 	Clocks   []int64            `json:"clocks"` // of the last packets
 	Options  []string           `json:"options"`
 	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
+	Away     bool               `json:"away"`     // its router was silent before flod began to measure
 	Told     int64              `json:"-"`        // minute in which its state was last given out
 	News     bool               `json:"-"`
 
@@ -192,7 +193,8 @@ func (d *domain) clock() int64 {
 }
 
 // reporting says whether the domain was there in a minute. closed is the newest full minute, and begin the first one that
-// flod measured. A minute without a packet is quiet until there are 3 in a row: then all of them were silent.
+// flod measured. A minute without a packet is quiet until there are 3 in a row: then all of them were silent. What was
+// silent before the begin stays so until its first packet.
 func (d *domain) reporting(m, closed, begin int64) bool {
 	seen := func(m int64) bool { c := d.Minutes[m]; return c != nil && c.Seen }
 	if seen(m) {
@@ -205,7 +207,7 @@ func (d *domain) reporting(m, closed, begin int64) bool {
 	for to < closed && to < m+silent && !seen(to+1) {
 		to++
 	}
-	return to-from+1 < silent
+	return to-from+1 < silent && !(d.Away && from == begin)
 }
 
 // row gives the measures of one minute.
