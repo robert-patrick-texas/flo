@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,13 +92,57 @@ func TestAnIndexThatNothingNames(t *testing.T) {
 		})
 		must(t, err)
 	}
-	if s := b.published(); len(s.Interfaces) != 1 || meant(s, r.Id, 3, time.Now()) != "if3" {
+	if s := b.published(); len(s.Interfaces) != 1 || meant(s, r.Id, 3, time.Now()) != "ifIndex3" {
 		t.Fatalf("the interfaces are %+v", s.Interfaces)
 	}
-	b.setRole("if3", "hosts")
+	b.setRole("ifIndex3", "hosts")
 	b.observe(r.Id, "snmp", model.ImportedInterface{Name: "Gi0/1", Index: 3, Speed: 1e9})
 	if s := b.published(); len(s.Interfaces) != 1 || s.Interfaces[0].Name != "Gi0/1" || s.Interfaces[0].Role != model.RoleHosts || s.Interfaces[0].Speed != 1e9 {
 		t.Errorf("the name came, and the interfaces are %+v", s.Interfaces)
+	}
+}
+
+// Many routers call an interface if3, and its index is another number.
+func TestARealInterfaceIsNoStandIn(t *testing.T) {
+	b := newBench(t)
+	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
+	three := model.ImportedInterface{Name: "if3", Index: 7, Role: model.RoleHosts}
+	b.observe(r.Id, "csv", three)
+	b.observe(r.Id, "csv", three, model.ImportedInterface{Name: "if4", Index: 3, Role: model.RoleWAN})
+	b.nameIndexes(r.Id, 4)
+	s := b.published()
+	for index, name := range map[uint32]string{7: "if3", 3: "if4", 4: "ifIndex4"} {
+		if got := meant(s, r.Id, index, time.Now()); got != name {
+			t.Errorf("index %d means %q, want %q", index, got, name)
+		}
+	}
+	if b.roleOf("if3") != model.RoleHosts || b.roleOf("if4") != model.RoleWAN {
+		t.Error("an interface lost its role")
+	}
+}
+
+// What a router says is for people to read, and one bad name stops nothing.
+func TestWhatARouterSaysIsMadeHarmless(t *testing.T) {
+	b := newBench(t)
+	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
+	seen := []model.ImportedInterface{{Name: "Te0/0/1\u202e", Index: 1, Description: strings.Repeat("d", 4<<20)}, {Name: "Te0/0/2\x00rest", Index: 2, Description: "To\xff the\nWAN"}, {Name: " \x00", Index: 3},
+		{Name: strings.Repeat("n", 300), Index: 4}, {Name: "Te0/0/1", Index: 5}}
+	for _, added := range []int{4, 0} {
+		if o := b.observe(r.Id, "snmp", seen...); o.Added != added || o.Changed != 0 {
+			t.Errorf("%+v, want %d added", o, added)
+		}
+	}
+	s := b.published()
+	for index, name := range map[uint32]string{1: "Te0/0/1\ufffd", 2: "Te0/0/2", 3: "", 4: strings.Repeat("n", 200), 5: "Te0/0/1"} {
+		if got := meant(s, r.Id, index, time.Now()); got != name {
+			t.Errorf("index %d means %q, want %q", index, got, name)
+		}
+	}
+	if got := s.Interfaces[0].Description; got != strings.Repeat("d", 500) {
+		t.Errorf("a description has %d bytes", len(got))
+	}
+	if got := s.Interfaces[1].Description; got != "To\ufffd the\ufffdWAN" {
+		t.Errorf("a description is %q", got)
 	}
 }
 
@@ -107,7 +152,7 @@ func TestAStandInGoesWhenTheNameIsKnown(t *testing.T) {
 	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
 	b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 1})
 	b.setRole("Te0/0/0", "wan")
-	b.observe(r.Id, "router", model.ImportedInterface{Name: "if7", Index: 7})
+	b.observe(r.Id, "router", model.ImportedInterface{Name: "ifIndex7", Index: 7})
 	seen := time.Now().Add(-10 * time.Minute).UTC().Truncate(time.Microsecond)
 	_, err := b.db.Exec(b.ctx, "UPDATE interface_index SET valid = tstzrange($1, NULL) WHERE index = 7", seen)
 	must(t, err)

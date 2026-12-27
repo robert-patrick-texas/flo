@@ -7,9 +7,12 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -29,7 +32,23 @@ type Observed struct {
 const (
 	maxInterfaces = 5000 // of one router
 	maxStandIns   = 500  // of them that only flows name. An index comes from a packet that anybody can send
+
+	maxSaidName = 200 // bytes, as of a name in option data: internal/decode
+	maxSaidText = 500 // bytes, as the contract allows a description
 )
+
+// heard makes a text of a router harmless: nobody can correct it here. What no name should hold stays visible, so two names
+// that differ do not become one.
+func heard(text string, most int) string {
+	text, _, _ = strings.Cut(text, "\x00")
+	text = strings.ToValidUTF8(text[:min(len(text), most)], string(unicode.ReplacementChar))
+	return norm.NFC.String(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if OneLine(string(r)) {
+			return r
+		}
+		return unicode.ReplacementChar
+	}, text)))
+}
 
 // Observe takes in what a router, vakr, SNMP or a CSV says of the interfaces of a router. An interface is known by its name,
 // and keeps its identity, its role and its class when its index changes. One that is not in the list stays: missing is
@@ -41,6 +60,11 @@ func (tx *Tx) Observe(ctx context.Context, router int64, source string, seen []m
 	if err != nil {
 		return nil, explain(err, "router", nil)
 	}
+	seen = slices.Clone(seen)
+	for i := range seen {
+		seen[i].Name, seen[i].Description = heard(seen[i].Name, maxSaidName), heard(seen[i].Description, maxSaidText)
+	}
+	seen = slices.DeleteFunc(seen, func(i model.ImportedInterface) bool { return i.Name == "" }) // flows still name its index
 	if err := tx.fewInterfaces(ctx, router, name, seen); err != nil {
 		return nil, err
 	}
@@ -115,7 +139,9 @@ func (o *observer) find(ctx context.Context, sql string, args ...any) (*known, e
 	return k, err
 }
 
-func placeholder(index uint32) string { return fmt.Sprintf("if%d", index) }
+// placeholder is the name of the stand-in for an index that nothing names. No router calls an interface so, but many have an
+// if3 whose index is another number.
+func placeholder(index uint32) string { return fmt.Sprintf("ifIndex%d", index) }
 
 func (o *observer) one(ctx context.Context, i model.ImportedInterface) error {
 	have, err := o.find(ctx, " WHERE x.router_id = $1 AND x.name = $2 AND x.deleted_at IS NULL", o.router, i.Name)
@@ -260,12 +286,12 @@ func (tx *Tx) endIndexes(ctx context.Context, where string, id int64) error {
 }
 
 // NameIndexes gives a row to each index that flows name and nothing else does, so that a person can give it a role. It is
-// called if3 for the index 3, and gets its real name when something names it. A router gets maxStandIns of them at most, and
+// called ifIndex3 for the index 3, and gets its real name when something names it. A router gets maxStandIns of them at most, and
 // Refused says how many had to wait: a person then looks at what sends them.
 func (tx *Tx) NameIndexes(ctx context.Context, router int64, indexes []uint32) (*Observed, error) {
 	var missing []model.ImportedInterface
 	var free int
-	if err := tx.QueryRow(ctx, "SELECT greatest(0, $2 - count(*)) FROM interface WHERE router_id = $1 AND deleted_at IS NULL AND name ~ '^if[0-9]+$'", router, maxStandIns).Scan(&free); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT greatest(0, $2 - count(*)) FROM interface WHERE router_id = $1 AND deleted_at IS NULL AND name ~ '^ifIndex[0-9]+$'", router, maxStandIns).Scan(&free); err != nil {
 		return nil, err
 	}
 	refused := 0
