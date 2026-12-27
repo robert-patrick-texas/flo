@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // longestWait is how long one try waits for the flows in the spool.
@@ -58,7 +59,7 @@ func (r *Rebuilder) untilNow(ctx context.Context, w *work, to time.Time) error {
 		return err
 	}
 	if open {
-		w.to = later(w.to, time.Now().UTC().Add(clocks+time.Second).Truncate(time.Second))
+		w.to = model.Later(w.to, time.Now().UTC().Add(clocks+time.Second).Truncate(time.Second))
 	}
 	return nil
 }

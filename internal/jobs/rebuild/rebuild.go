@@ -34,7 +34,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
-// Options say what a Rebuilder works with. Count needs no Collector, and a user of the flow database who may only read.
+// Options say what a Rebuilder works with.
 type Options struct {
 	Flows     func(context.Context) (*chpool.Pool, error)
 	DB        *pgxpool.Pool
@@ -140,26 +140,6 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 	return out, r.log(ctx, in, out)
 }
 
-// Count says how many records a rebuild would change, and reads the flow database only.
-func (r *Rebuilder) Count(ctx context.Context, in settings.RoleRebuild) (changed uint64, err error) {
-	w, err := r.work(ctx, in)
-	if err != nil {
-		return 0, err
-	}
-	days, _, err := w.days(ctx)
-	if err != nil {
-		return 0, err
-	}
-	for _, d := range days {
-		_, n, err := w.read(ctx, d, "true", nil)
-		if err != nil {
-			return 0, err
-		}
-		changed += n
-	}
-	return changed, nil
-}
-
 // log notes the rebuild in the audit: who, why, and how many records changed.
 func (r *Rebuilder) log(ctx context.Context, in settings.RoleRebuild, out Result) error {
 	who := audit.System
@@ -252,7 +232,7 @@ func (w *work) days(ctx context.Context) (out []span, gone int, err error) {
 	}
 	whole := func(t time.Time) bool { n := ymd(t); return slices.Contains(there, n) && !slices.Contains(removed, n) }
 	for d := w.from.Truncate(day); d.Before(w.to); d = d.Add(day) {
-		x := span{ymd(d), later(d, w.from), earlier(d.Add(day), w.to)}
+		x := span{ymd(d), model.Later(d, w.from), model.Earlier(d.Add(day), w.to)}
 		had := func(from time.Time, length time.Duration) (bool, error) {
 			n, err := chdb.Number(ctx, w.flows, fmt.Sprintf("SELECT count() AS n FROM (SELECT 1 FROM interface_1h WHERE time >= %d AND time < %d LIMIT 1)", from.Unix(), from.Add(length).Unix()))
 			return n > 0, err
@@ -281,20 +261,6 @@ func (w *work) days(ctx context.Context) (out []span, gone int, err error) {
 		}
 	}
 	return out, gone, nil
-}
-
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
-}
-
-func earlier(a, b time.Time) time.Time {
-	if a.Before(b) {
-		return a
-	}
-	return b
 }
 
 func ymd(t time.Time) uint32 { return uint32(t.Year()*10_000 + int(t.Month())*100 + t.Day()) }
@@ -326,7 +292,7 @@ func (w *work) day(ctx context.Context, c control.Collector, d span) (read, chan
 	if err != nil {
 		return 0, 0, err
 	}
-	read, changed, err = w.read(ctx, d, complete, new("rebuild_flow"))
+	read, changed, err = w.read(ctx, d, complete)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -339,7 +305,7 @@ func (w *work) day(ctx context.Context, c control.Collector, d span) (read, chan
 			err = free
 		}
 	}()
-	more, too, err := w.read(ctx, d, "NOT ("+complete+")", new("rebuild_flow"))
+	more, too, err := w.read(ctx, d, "NOT ("+complete+")")
 	if err != nil {
 		return 0, 0, err
 	}

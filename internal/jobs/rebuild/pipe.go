@@ -31,37 +31,27 @@ func (b *block) tags() *proto.ColArr[uint32] { return b.cols["tags"].(*proto.Col
 // quiet lets everything else in the flow database go first: the collector, and the questions of people.
 var quiet = []ch.Setting{ch.SettingInt("priority", 10), ch.SettingInt("max_bytes_before_external_group_by", 4<<30), ch.SettingInt("max_bytes_before_external_sort", 4<<30)}
 
-const (
-	blockRows = 200_000
-	used      = `time, router, start, end, exported, clock_shift, src_addr, dst_addr, src_port, dst_port, ip_version, protocol, dscp, vrf, next_hop, in_if, out_if, in_role, mark, category, rule, router_app, tags,
-		src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class, src_as, dst_as`
-)
+const blockRows = 200_000
 
-// read takes the records of a day, changes those of the period, and writes all of them to the table to. nil: it only counts, and reads
-// only the records that may change.
-func (w *work) read(ctx context.Context, d span, where string, to *string) (read, changed uint64, err error) {
+// read takes the records of a day, changes those of the period, and writes all of them beside the old ones.
+func (w *work) read(ctx context.Context, d span, where string) (read, changed uint64, err error) {
 	mine := fmt.Sprintf("time >= %d AND time < %d AND (%s)", d.from.Unix(), d.to.Unix(), w.where)
-	sql := fmt.Sprintf("SELECT * FROM flow WHERE toYYYYMMDD(time) = %d AND (%s) AND NOT (%s)", d.partition, where, mine)
-	if to != nil { // what stays as it is never leaves the database
-		if err := w.flows.Do(ctx, ch.Query{Body: "INSERT INTO " + *to + " " + sql, Settings: quiet}); err != nil {
-			return 0, 0, fmt.Errorf("the records of a day cannot be copied: %w", err)
-		}
+	// What stays as it is never leaves the database.
+	sql := fmt.Sprintf("INSERT INTO "+aside+"flow SELECT * FROM flow WHERE toYYYYMMDD(time) = %d AND (%s) AND NOT (%s)", d.partition, where, mine)
+	if err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: quiet}); err != nil {
+		return 0, 0, fmt.Errorf("the records of a day cannot be copied: %w", err)
 	}
-	columns := used
-	if to != nil {
-		columns = "*"
-	}
-	sql = fmt.Sprintf("SELECT %s FROM flow WHERE toYYYYMMDD(time) = %d AND (%s) AND %s", columns, d.partition, where, mine)
-	err = w.pipe(ctx, sql, to, func(b *block) {
+	sql = fmt.Sprintf("SELECT * FROM flow WHERE toYYYYMMDD(time) = %d AND (%s) AND %s", d.partition, where, mine)
+	err = w.pipe(ctx, sql, func(b *block) {
 		read += uint64(b.rows)
 		changed += uint64(w.change(b))
 	})
 	return read, changed, err
 }
 
-// pipe gives each block of a query to a function, and then sends it on into a table. The two connections use the same columns, one after
-// the other: so a block is in memory once.
-func (w *work) pipe(ctx context.Context, sql string, to *string, each func(*block)) error {
+// pipe gives each block of a query to a function, and then sends it on into the table beside. The two connections use the same columns,
+// one after the other: so a block is in memory once.
+func (w *work) pipe(ctx context.Context, sql string, each func(*block)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var cols proto.Results
@@ -75,10 +65,8 @@ func (w *work) pipe(ctx context.Context, sql string, to *string, each func(*bloc
 			for _, c := range cols {
 				b.cols[c.Name] = c.Data.(proto.Column)
 			}
-			if each(b); to == nil {
-				return nil
-			}
-			return out.send(ctx, w, *to, cols)
+			each(b)
+			return out.send(ctx, w, cols)
 		}})
 	if !out.writes {
 		return err
@@ -107,14 +95,16 @@ type sender struct {
 	ended  chan error
 }
 
-func (s *sender) send(ctx context.Context, w *work, to string, cols proto.Results) error {
+func (s *sender) send(ctx context.Context, w *work, cols proto.Results) error {
 	if !s.writes {
 		s.writes = true
 		in := make(proto.Input, len(cols))
 		for i, c := range cols {
 			in[i] = proto.InputColumn{Name: c.Name, Data: c.Data.(proto.ColInput)}
 		}
-		go func() { s.ended <- w.flows.Do(ctx, ch.Query{Body: in.Into(to), Input: in, OnInput: s.more(in)}) }()
+		go func() {
+			s.ended <- w.flows.Do(ctx, ch.Query{Body: in.Into(aside + "flow"), Input: in, OnInput: s.more(in)})
+		}()
 	} else {
 		select {
 		case s.next <- struct{}{}:

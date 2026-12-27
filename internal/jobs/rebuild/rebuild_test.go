@@ -137,18 +137,15 @@ func TestARangeThatCameLater(t *testing.T) {
 	f := &flod{world: a, version: right.Version}
 	r := a.rebuilder(testdb.Postgres(t), right, f)
 	in := settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "range", Id: int64(late.Number), From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}}
-	would, err := r.Count(t.Context(), in)
-	must(t, err)
-	out := a.rebuild(r, in)
-	if out.Changed == 0 || out.Changed != would {
-		t.Errorf("%d records changed, and a dry run said %d", out.Changed, would)
+	if out := a.rebuild(r, in); out.Changed == 0 {
+		t.Errorf("no record changed: %+v", out)
 	}
 	a.same(b)
 	if from := r.o.Store.(*published).from[late.Number]; from.IsZero() || from.Before(in.From) {
 		t.Errorf("the summaries know the range from %v on", from)
 	}
-	if would, err = r.Count(t.Context(), in); err != nil || would != 0 {
-		t.Errorf("a second time %d records would change: %v", would, err)
+	if out := a.rebuild(r, in); out.Changed != 0 {
+		t.Errorf("a second time %d records changed", out.Changed)
 	}
 }
 
@@ -196,7 +193,7 @@ func TestCategoriesAndTagsOfThePast(t *testing.T) {
 		t.Errorf("%+v, want %d", out, want)
 	}
 	for _, x := range []struct{ match, says string }{{"", "Nothing says"}, {"nonsense:x", "mistake"}, {"far.site:S01", "does not go with tag-add"}, {">1GB", "does not go with tag-add"}} {
-		if _, err := r.Count(t.Context(), settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "tag-add", Id: 899, Match: x.match, From: all.From, To: all.To}}); err == nil || !strings.Contains(err.Error(), x.says) {
+		if _, err := r.work(t.Context(), settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "tag-add", Id: 899, Match: x.match, From: all.From, To: all.To}}); err == nil || !strings.Contains(err.Error(), x.says) {
 			t.Errorf("%q: %v", x.match, err)
 		}
 	}
