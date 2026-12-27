@@ -31,6 +31,9 @@ server in it, so several servers can use one share. flo keeps the newest 14 of t
 
 `flo self-update` makes its own copy before each update.
 
+A backup or a restore that is killed leaves a hidden folder with the passwords and keys, such as `.making-...` or `.restore-...`. Only root can read it. The
+next backup into the same folder removes it, when it is a day old.
+
 ## Put one back
 
 ```sh
