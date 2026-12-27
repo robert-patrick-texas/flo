@@ -63,26 +63,36 @@ func focused[Out any](s *Server, page func(*call, model.Focus) (*Out, error)) ha
 			return nil, err
 		}
 		out, err := page(c, f)
-		if taken(err) {
-			s.searches.focus(c, f)
-		}
-		if err != nil {
-			s.countDisabled(c, f, err)
-			return nil, err
-		}
-		return out, nil
+		return searched(s, c, f, out, err)
 	}
 }
 
+// searched logs what a page was asked for, once flo has taken the question, and gives its answer.
+func searched[Out any](s *Server, c *call, f model.Focus, out *Out, err error) (any, error) {
+	if taken(err) {
+		s.searches.focus(c, f)
+	}
+	if err != nil {
+		s.countDisabled(c, f, err)
+		return nil, err
+	}
+	return out, nil
+}
+
 func atAddress[Out any](s *Server, page func(context.Context, model.Viewer, netip.Addr, model.Focus) (*Out, error)) handler {
-	return focused(s, func(c *call, f model.Focus) (*Out, error) {
+	return func(c *call) (any, error) {
+		f, err := read[apitypes.Focus](c)
+		if err != nil {
+			return nil, err
+		}
 		a, err := netip.ParseAddr(c.r.PathValue("address"))
 		if err != nil || a.Zone() != "" {
 			return nil, apitypes.Invalid("This is not an address.", "Write one such as 192.0.2.77.")
 		}
-		s.searches.note(c, a.String())
-		return page(c.ctx(), c.who.Viewer, a.Unmap(), f)
-	})
+		f = entity.About(f, "host", a.Unmap().String()) // the web page has it in its selection too, and it is one search
+		out, err := page(c.ctx(), c.who.Viewer, a.Unmap(), f)
+		return searched(s, c, f, out, err)
+	}
 }
 
 // maxInterfaces is the most that a router page lists (contract/openapi/entities.yaml).
@@ -108,6 +118,7 @@ func (s *Server) routerPage(c *call, f model.Focus) (*apitypes.RouterPage, error
 	if err != nil {
 		return nil, err
 	}
+	more := len(interfaces) > maxInterfaces
 	interfaces = interfaces[:min(len(interfaces), maxInterfaces)]
 	if err := s.fillInterfaces(c, pointers(interfaces)); err != nil {
 		return nil, err
@@ -116,11 +127,12 @@ func (s *Server) routerPage(c *call, f model.Focus) (*apitypes.RouterPage, error
 	if err != nil {
 		return nil, err
 	}
-	events, err := s.routerEvents(of)
+	list, err := s.routerEvents(of)
 	if err != nil {
 		return nil, err
 	}
-	return &apitypes.RouterPage{Router: *r, Report: *report.(*apitypes.RouterReport), Interfaces: interfaces, Events: events.(*listOf[apitypes.RouterEvent]).Items, Info: total.Info}, nil
+	events := list.(*listOf[apitypes.RouterEvent])
+	return &apitypes.RouterPage{Router: *r, Report: *report.(*apitypes.RouterReport), Interfaces: interfaces, MoreInterfaces: more, Events: events.Items, MoreEvents: events.Next != "", Info: total.Info}, nil
 }
 
 // about is the same call with other parameters, for the handler of a list that a page shows a part of.

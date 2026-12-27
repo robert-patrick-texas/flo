@@ -3884,7 +3884,7 @@ export interface components {
             circuit_rate: number | null;
             /**
              * Format: double
-             * @description Share of it that the flows explain, over the steps that have both. 0 to 1, and a little over 1 where the clocks of the two differ
+             * @description Share of it that the flows explain, over the steps that both cover whole. 0 to 1, and a little over 1 where the clocks of the two differ. null: there is no such step, or nothing was counted
              * @example 0.97
              */
             explained: number | null;
@@ -4325,11 +4325,16 @@ export interface components {
              * @example false
              */
             more_serves: boolean;
-            /** @description Networks that it contacts for the first time: an AS number outside, a published list or a range */
+            /** @description Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not */
             new: components["schemas"]["Ref"][];
             /**
+             * @description Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo could not read that much. Missing: all of that time was seen, or flo has nothing from before the period
+             * @example flo saw 62% of the traffic before this period, so a network in this list need not be new.
+             */
+            new_note?: string;
+            /**
              * Format: date-time
-             * @description How far back flo looked for them. Missing: it has nothing older to compare with, so nobody knows what is new
+             * @description How far back flo looked for them. Missing: nobody knows what is new
              * @example 2026-12-16T00:00:00Z
              */
             new_since?: string;
@@ -4749,6 +4754,12 @@ export interface components {
              */
             counter_out: (number | null)[];
             /**
+             * Format: double
+             * @description Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody reads them
+             * @example 0.98
+             */
+            counter_share: number | null;
+            /**
              * Format: int64
              * @example 12
              */
@@ -4797,6 +4808,8 @@ export interface components {
              * @example 2026-12-25T15:00:00Z
              */
             start: string;
+            /** @description When each step begins, as in Answer. It is there only when the clocks changed and a step is longer than an hour */
+            starts?: string[];
             /**
              * Format: int64
              * @example 300
@@ -6338,9 +6351,20 @@ export interface components {
             total: number;
         };
         RouterPage: {
+            /** @description The newest of the period */
             events: components["schemas"]["RouterEvent"][];
             info: components["schemas"]["Info"];
             interfaces: components["schemas"]["Interface"][];
+            /**
+             * @description There are older ones in this period
+             * @example false
+             */
+            more_events: boolean;
+            /**
+             * @description It has more than these
+             * @example false
+             */
+            more_interfaces: boolean;
             report: components["schemas"]["RouterReport"];
             router: components["schemas"]["Router"];
         };

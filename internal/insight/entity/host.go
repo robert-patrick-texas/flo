@@ -2,6 +2,7 @@ package entity
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -13,12 +14,13 @@ import (
 const whoUses = "Clients and servers"
 
 // Host says what an address is, how much it moves, what it serves, and which networks it contacts for the first time.
+// f is about that address already (About), and so it is for Server.
 func (p *Pages) Host(ctx context.Context, v model.Viewer, a netip.Addr, f model.Focus) (*apitypes.HostPage, error) {
-	f = about(f, "host", a.String())
 	var known *model.AddressExplained
 	var total, pairs *model.Answer
 	var serves *query.ServedPage
 	var unstarted *float64
+	var fresh *query.Contacts
 	out := &apitypes.HostPage{}
 	err := together(ctx,
 		func(ctx context.Context) (err error) { known, err = p.Questions.ExplainAddress(ctx, v, a); return err },
@@ -33,13 +35,17 @@ func (p *Pages) Host(ctx context.Context, v model.Viewer, a netip.Addr, f model.
 		func(ctx context.Context) (err error) { serves, err = p.offers(ctx, v, a, f); return err },
 		func(ctx context.Context) (err error) { unstarted, err = p.unstarted(ctx, v, f); return err },
 		func(ctx context.Context) (err error) {
-			out.New, out.NewSince, err = p.Questions.FirstContacts(ctx, v, a, f.Time, maxNew)
+			fresh, err = p.Questions.FirstContacts(ctx, v, a, f, maxNew)
+			if bad, ok := errors.AsType[apitypes.Problem](err); ok { // it reads all that is kept, whatever the period: the rest is still right
+				fresh, err = &query.Contacts{Networks: []apitypes.Ref{}, Note: "What is new is not known now: " + bad.Title}, nil
+			}
 			return err
 		})
 	if err != nil {
 		return nil, err
 	}
 	out.About, out.FirstSeen, out.LastSeen = *known, known.FirstSeen, known.LastSeen
+	out.New, out.NewSince, out.NewNote = fresh.Networks, fresh.Since, fresh.Note
 	out.In, out.Out, out.Hosts = total.Total.In, total.Total.Out, int64(len(pairs.Rows))+pairs.Rest.Count
 	out.Serves, out.MoreServes, out.Unstarted = uses(serves), serves.More, unstarted
 	out.Info = total.Info
@@ -81,7 +87,6 @@ func (p *Pages) unstarted(ctx context.Context, v model.Viewer, f model.Focus) (*
 
 // Server says who uses a server, from where, what it needs, and what an outage would touch.
 func (p *Pages) Server(ctx context.Context, v model.Viewer, a netip.Addr, f model.Focus) (*apitypes.ServerPage, error) {
-	f = about(f, "host", a.String())
 	serving := func(in query.Serving, to **query.ServedPage) func(context.Context) error {
 		in.Focus = f
 		return func(ctx context.Context) (err error) { *to, err = p.Questions.Serving(ctx, v, in); return err }

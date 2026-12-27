@@ -17,11 +17,11 @@ func (p *Pages) Site(ctx context.Context, v model.Viewer, site apitypes.Site, f 
 	var depends *query.ServedPage
 	err := together(ctx,
 		func(ctx context.Context) (err error) { // near.site, and not site: then the summary by host can answer
-			active, err = p.Questions.Query(ctx, v, ask(about(f, "near.site", id), model.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{"near.host"}, Limit: 1}))
+			active, err = p.Questions.Query(ctx, v, ask(About(f, "near.site", id), model.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{"near.host"}, Limit: 1}))
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			depends, err = p.Questions.Serving(ctx, v, query.Serving{Focus: about(f, "site", id), ClientSite: uint32(site.Id), By: []query.ServedBy{query.ByServer, query.ByService, query.ByApp}, Limit: maxDepends})
+			depends, err = p.Questions.Serving(ctx, v, query.Serving{Focus: About(f, "site", id), ClientSite: uint32(site.Id), By: []query.ServedBy{query.ByServer, query.ByService, query.ByApp}, Limit: maxDepends})
 			return err
 		})
 	if err != nil {
@@ -55,7 +55,7 @@ func (p *Pages) facts(site uint32, reader bool) []string {
 
 // Application says who depends on an application, from how many sites, and which servers answer.
 func (p *Pages) Application(ctx context.Context, v model.Viewer, category apitypes.Category, f model.Focus) (*apitypes.ApplicationPage, error) {
-	f = about(f, "app", strconv.FormatInt(category.Id, 10))
+	f = About(f, "app", strconv.FormatInt(category.Id, 10))
 	var everybody, servers *query.ServedPage
 	err := together(ctx,
 		func(ctx context.Context) (err error) {

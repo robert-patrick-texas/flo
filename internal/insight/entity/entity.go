@@ -4,30 +4,17 @@ package entity
 
 import (
 	"context"
-	"net/netip"
 	"slices"
 	"sync"
-	"time"
-
-	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
-// Questions is what the pages ask. query.Querier answers. Each one waits in the line of the account and has its limits.
-type Questions interface {
-	Query(context.Context, model.Viewer, model.Query) (*model.Answer, error)
-	Serving(context.Context, model.Viewer, query.Serving) (*query.ServedPage, error)
-	FirstContacts(context.Context, model.Viewer, netip.Addr, model.TimeRange, int) ([]apitypes.Ref, time.Time, error)
-	ExplainAddress(context.Context, model.Viewer, netip.Addr) (*model.AddressExplained, error)
-	Read(context.Context, model.Viewer, string, *query.Args, proto.Results, func(int) error) error
-}
-
-// Pages makes the pages.
+// Pages makes the pages. Each question waits in the line of the account and has its limits.
 type Pages struct {
-	Questions Questions
+	Questions *query.Querier
 	Settings  model.SettingsSource
 }
 
@@ -59,8 +46,8 @@ func together(ctx context.Context, work ...func(context.Context) error) error {
 	return first
 }
 
-// about holds a selection to one thing. The page of the thing has it in its selection too: once is enough.
-func about(f model.Focus, field, value string) model.Focus {
+// About holds a selection to one thing. The page of the thing has it in its selection too: once is enough.
+func About(f model.Focus, field, value string) model.Focus {
 	f.Selection = slices.DeleteFunc(slices.Clone(f.Selection), func(t model.Term) bool {
 		return t.Field == plain(field) && t.Op != apitypes.TermOpNot && slices.Equal(t.Values, []string{value})
 	})

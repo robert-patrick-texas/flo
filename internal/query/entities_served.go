@@ -54,6 +54,11 @@ type ServedPage struct {
 	Info model.Info
 }
 
+// ServiceName writes a service as the search box takes it, such as tcp/443. A protocol without ports has only its name.
+func ServiceName(protocol, port int64) string {
+	return serviceName(uint32(uint8(protocol))<<16 | uint32(uint16(port)))
+}
+
 // Serving answers from the records: no summary has both hosts.
 func (q *Querier) Serving(ctx context.Context, v model.Viewer, in Serving) (*ServedPage, error) {
 	begin := time.Now()

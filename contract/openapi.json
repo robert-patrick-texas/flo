@@ -2933,7 +2933,7 @@
       "type": "integer"
      },
      "explained": {
-      "description": "Share of it that the flows explain, over the steps that have both. 0 to 1, and a little over 1 where the clocks of the two differ",
+      "description": "Share of it that the flows explain, over the steps that both cover whole. 0 to 1, and a little over 1 where the clocks of the two differ. null: there is no such step, or nothing was counted",
       "example": 0.97,
       "format": "double",
       "nullable": true,
@@ -3801,15 +3801,20 @@
       "type": "boolean"
      },
      "new": {
-      "description": "Networks that it contacts for the first time: an AS number outside, a published list or a range",
+      "description": "Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
       "maxItems": 50,
       "type": "array"
      },
+     "new_note": {
+      "description": "Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo could not read that much. Missing: all of that time was seen, or flo has nothing from before the period",
+      "example": "flo saw 62% of the traffic before this period, so a network in this list need not be new.",
+      "type": "string"
+     },
      "new_since": {
-      "description": "How far back flo looked for them. Missing: it has nothing older to compare with, so nobody knows what is new",
+      "description": "How far back flo looked for them. Missing: nobody knows what is new",
       "example": "2026-12-16T00:00:00Z",
       "format": "date-time",
       "type": "string"
@@ -4576,6 +4581,13 @@
       "maxItems": 600,
       "type": "array"
      },
+     "counter_share": {
+      "description": "Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody reads them",
+      "example": 0.98,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
      "drops": {
       "example": 12,
       "format": "int64",
@@ -4647,6 +4659,15 @@
       "format": "date-time",
       "type": "string"
      },
+     "starts": {
+      "description": "When each step begins, as in Answer. It is there only when the clocks changed and a step is longer than an hour",
+      "items": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "maxItems": 600,
+      "type": "array"
+     },
      "step": {
       "example": 300,
       "format": "int64",
@@ -4662,6 +4683,7 @@
      "out",
      "start",
      "step",
+     "counter_share",
      "counter_in",
      "counter_out",
      "flow_in",
@@ -7719,6 +7741,7 @@
     "description": "",
     "properties": {
      "events": {
+      "description": "The newest of the period",
       "items": {
        "$ref": "#/components/schemas/RouterEvent"
       },
@@ -7735,6 +7758,16 @@
       "maxItems": 5000,
       "type": "array"
      },
+     "more_events": {
+      "description": "There are older ones in this period",
+      "example": false,
+      "type": "boolean"
+     },
+     "more_interfaces": {
+      "description": "It has more than these",
+      "example": false,
+      "type": "boolean"
+     },
      "report": {
       "$ref": "#/components/schemas/RouterReport"
      },
@@ -7746,7 +7779,9 @@
      "router",
      "report",
      "interfaces",
+     "more_interfaces",
      "events",
+     "more_events",
      "info"
     ],
     "type": "object"

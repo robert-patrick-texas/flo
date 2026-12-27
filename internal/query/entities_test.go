@@ -3,6 +3,7 @@ package query
 import (
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -176,17 +177,78 @@ func TestFirstContacts(t *testing.T) {
 	store(t, p, counted(list))
 	healthy(t, p, at(8, 0), at(15, 0), nil)
 	q := querier(p, s)
-	got, since, err := q.FirstContacts(t.Context(), operator, ip(host), model.TimeRange{From: at(12, 30), To: at(15, 0)}, 10)
-	var names []string
-	for _, r := range got {
-		names = append(names, r.Kind+" "+r.Name)
+	got, err := q.FirstContacts(t.Context(), operator, ip(host), afternoon, 10)
+	if err != nil || !slices.Equal(newOnes(got), []string{"as Example Suite", "range 198.18.2.0/24"}) || !got.Since.Equal(at(9, 0)) || got.Note != "" {
+		t.Errorf("%+v, %v", got, err)
 	}
-	if err != nil || !slices.Equal(names, []string{"as Example Suite", "range 198.18.2.0/24"}) || !since.Equal(at(9, 0)) {
-		t.Errorf("%q since %s, %v", names, since, err)
+	// The page can be about a part of the traffic, and the direction of the page changes nothing.
+	got, err = q.FirstContacts(t.Context(), operator, ip(host), model.Focus{Time: afternoon.Time, Direction: "in", Selection: []model.Term{is("host", host), is("far.site", "102")}}, 10)
+	if err != nil || !slices.Equal(newOnes(got), []string{"range 198.18.2.0/24"}) {
+		t.Errorf("at S02: %+v, %v", got, err)
 	}
-	got, since, err = q.FirstContacts(t.Context(), operator, ip(host), model.TimeRange{From: at(8, 0), To: at(15, 0)}, 10)
-	if err != nil || len(got) != 0 || !since.IsZero() {
-		t.Errorf("without older records: %v since %s, %v", got, since, err)
+	got, err = q.FirstContacts(t.Context(), operator, ip(host), model.Focus{Time: model.TimeRange{From: at(8, 0), To: at(15, 0)}}, 10)
+	if err != nil || len(got.Networks) != 0 || !got.Since.IsZero() || got.Note != "" {
+		t.Errorf("without older records: %+v, %v", got, err)
+	}
+}
+
+var afternoon = model.Focus{Time: model.TimeRange{From: at(12, 30), To: at(15, 0)}}
+
+func newOnes(c *Contacts) (names []string) {
+	if c != nil {
+		for _, r := range c.Networks {
+			names = append(names, r.Kind+" "+r.Name)
+		}
+	}
+	return names
+}
+
+// TestWhoAnswersContactsNobody: a server sends to each of its clients, and that is no contact of its own. When it starts one
+// itself, the network is new, also when a client there came first. An older record of which nobody knows who started it can have been
+// a contact.
+func TestWhoAnswersContactsNobody(t *testing.T) {
+	const server = "198.18.200.5"
+	p, s := database(t), settings()
+	started := func(dst string, from time.Time, by model.Initiator) talk {
+		x := between(s, server, dst, from, 100)
+		x.started = by
+		return x
+	}
+	store(t, p, counted([]talk{started("203.0.113.5", at(9, 0), model.ByDestination), started("203.0.113.5", at(13, 0), model.ByDestination), started("198.18.1.10", at(13, 0), model.ByDestination), started("198.18.5.10", at(13, 0), model.ByUnknown),
+		started("198.18.2.10", at(9, 0), model.ByUnknown), started("198.18.2.10", at(13, 0), model.BySource)}))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	got, err := querier(p, s).FirstContacts(t.Context(), operator, ip(server), afternoon, 10)
+	if err != nil || len(got.Networks) != 0 || got.Since.IsZero() {
+		t.Errorf("it only answered: %+v, %v", got, err)
+	}
+	store(t, p, counted([]talk{started("203.0.113.5", at(13, 30), model.BySource)}))
+	if got, err = querier(p, s).FirstContacts(t.Context(), operator, ip(server), afternoon, 10); err != nil || !slices.Equal(newOnes(got), []string{"as Example Suite"}) {
+		t.Errorf("it began one: %+v, %v", got, err)
+	}
+}
+
+// TestNewAfterAGap: where flo did not see all of the time before, a network that looks new can be an old one.
+func TestNewAfterAGap(t *testing.T) {
+	const host = "198.18.1.10"
+	for name, x := range map[string]struct {
+		back  time.Time // when the router of S01 reports again
+		note  string
+		found int
+	}{"a gap": {at(12, 0), "flo saw 14.2% of the traffic before this period, so a network in this list need not be new.", 2}, "nothing before": {at(12, 30), "nobody knows what is new", 0}} {
+		t.Run(name, func(t *testing.T) {
+			p, s := database(t), settings()
+			store(t, p, counted([]talk{between(s, "198.18.2.10", "198.18.200.5", at(9, 0), 100), between(s, host, "203.0.113.5", at(13, 0), 900), between(s, host, "198.18.200.5", at(13, 0), 100)}))
+			healthy(t, p, at(8, 0), at(15, 0), func(site uint32, _ model.Direction, when time.Time) float64 {
+				if site == s01 && when.Before(x.back) {
+					return 0
+				}
+				return 1
+			})
+			got, err := querier(p, s).FirstContacts(t.Context(), operator, ip(host), model.Focus{Time: afternoon.Time, Selection: []model.Term{is("host", host)}}, 10)
+			if err != nil || !strings.Contains(got.Note, x.note) || len(got.Networks) != x.found || got.Since.IsZero() != (x.found == 0) {
+				t.Errorf("%+v, %v", got, err)
+			}
+		})
 	}
 }
 
@@ -237,12 +299,9 @@ func TestFirstContactsOfAReader(t *testing.T) {
 	}
 	store(t, p, counted(list))
 	healthy(t, p, at(8, 0), at(15, 0), nil)
-	for v, want := range map[model.Viewer][]string{operator: {"203.0.113.96/27", "203.0.113.128/27"}, reader: {"203.0.113.128/27"}} {
-		got, _, err := querier(p, s).FirstContacts(t.Context(), v, ip("198.18.1.10"), model.TimeRange{From: at(12, 0), To: at(15, 0)}, 10)
-		var names []string
-		for _, r := range got {
-			names = append(names, r.Name)
-		}
+	for v, want := range map[model.Viewer][]string{operator: {"range 203.0.113.96/27", "range 203.0.113.128/27"}, reader: {"range 203.0.113.128/27"}} {
+		got, err := querier(p, s).FirstContacts(t.Context(), v, ip("198.18.1.10"), model.Focus{Time: model.TimeRange{From: at(12, 0), To: at(15, 0)}}, 10)
+		names := newOnes(got)
 		if err != nil || !slices.Equal(names, want) {
 			t.Errorf("%s: %q, want %q. %v", v.Role, names, want, err)
 		}

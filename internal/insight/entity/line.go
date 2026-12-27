@@ -28,7 +28,7 @@ const (
 // Interface puts the five figures of an interface side by side (R-19): the rate of its circuit, the speed of its port, what it
 // counted, the part of that which the flows explain, and the 95th percentile. circuit is nil when it has none.
 func (p *Pages) Interface(ctx context.Context, v model.Viewer, x apitypes.Interface, circuit *apitypes.Circuit, f model.Focus) (*apitypes.InterfacePage, error) {
-	now := p.inForce(uint32(x.Id))
+	now := p.Questions.Interface(uint32(x.Id))
 	if now == nil {
 		return nil, apitypes.NotPossible("The settings in force do not have this interface yet.", "Try again in a minute.")
 	}
@@ -44,37 +44,47 @@ func (p *Pages) Interface(ctx context.Context, v model.Viewer, x apitypes.Interf
 		return nil, err
 	}
 	i := bits.Info
-	counted, err := p.counters(ctx, v, now, i.From, i.To)
+	part := finest
+	if step := time.Duration(i.Step) * time.Second; step >= quarter {
+		part = quarter
+	}
+	counted, err := p.counters(ctx, v, now, i.From, i.To, part)
 	if err != nil {
 		return nil, err
 	}
 	g := gridOf(bits)
-	out := &apitypes.InterfacePage{Interface: x, Start: bits.Start, Step: i.Step, Info: i, Errors: counted.errors, Drops: counted.drops, FromCounters: counted.known(),
+	out := &apitypes.InterfacePage{Interface: x, Start: bits.Start, Step: i.Step, Starts: bits.Starts, Info: i, Errors: counted.errors, Drops: counted.drops, FromCounters: counted.known(),
 		FlowIn: framed(bits.Total.PointsIn, packets.Total.PointsIn), FlowOut: framed(bits.Total.PointsOut, packets.Total.PointsOut), CounterIn: []*float64{}, CounterOut: []*float64{}}
+	out.P95Step = int64(quarter / time.Second)
+	if !out.FromCounters {
+		out.P95Step = max(out.P95Step, i.Step)
+	}
+	seen := g.seen(bits)
+	figures := func(rate *int64, counter []reading, flows []*float64) (apitypes.FiveFigures, []*float64) {
+		points, seconds := g.means(counter)
+		all, covered := grid{i.From, i.To}.means(counter)
+		if share := min(1, covered[0]/i.To.Sub(i.From).Seconds()); all[0] != nil && (out.CounterShare == nil || share < *out.CounterShare) {
+			out.CounterShare = &share
+		}
+		explained := g.explained(only(points, func(n int) bool { return seconds[n] > g[n+1].Sub(g[n]).Seconds()-1 }), only(flows, seen))
+		five := apitypes.FiveFigures{CircuitRate: rate, PortSpeed: x.Speed, Measured: all[0], Explained: explained}
+		if len(counter) > 0 || !out.FromCounters { // else the page would call a figure of the flows measured
+			five.P95 = percentile95(p95Means(counter, g, flows))
+		}
+		return five, points
+	}
 	rates := [2]*int64{}
 	if circuit != nil {
 		out.Circuit, rates = *circuit, [2]*int64{model.OrNil(circuit.RateIn), model.OrNil(circuit.RateOut)}
 	}
-	out.P95Step = int64(quarter / time.Second)
+	var in, sent []*float64
+	out.In, in = figures(rates[0], counted.in, out.FlowIn)
+	out.Out, sent = figures(rates[1], counted.out, out.FlowOut)
 	if out.FromCounters {
-		out.CounterIn, out.CounterOut = g.means(counted.in), g.means(counted.out)
-	} else {
-		out.P95Step = max(out.P95Step, i.Step)
+		out.CounterIn, out.CounterOut = in, sent
 	}
-	figures := func(rate *int64, counter []reading, points, flows []*float64) apitypes.FiveFigures {
-		return apitypes.FiveFigures{CircuitRate: rate, PortSpeed: x.Speed, Measured: mean(counter), Explained: g.explained(points, flows), P95: percentile95(p95Means(counter, g, flows))}
-	}
-	out.In, out.Out = figures(rates[0], counted.in, out.CounterIn, out.FlowIn), figures(rates[1], counted.out, out.CounterOut, out.FlowOut)
 	out.Note = note(out)
 	return out, nil
-}
-
-func (p *Pages) inForce(id uint32) *model.Interface {
-	list := p.Settings.Current().Interfaces
-	if i := slices.IndexFunc(list, func(x model.Interface) bool { return x.ID == id }); i >= 0 {
-		return &list[i]
-	}
-	return nil
 }
 
 // framed adds the framing to what the flows hold. A step without data stays one.
@@ -89,6 +99,7 @@ func framed(bits, packets []*float64) []*float64 {
 }
 
 // grid has the start of each step of a chart, and the end of the last one. A day in which the clocks change is not 24 hours long.
+// The first and the last step are as long as their part of the period.
 type grid []time.Time
 
 func gridOf(a *model.Answer) grid {
@@ -98,39 +109,66 @@ func gridOf(a *model.Answer) grid {
 		g = append(g, a.Start.Add(time.Duration(i)*step))
 	}
 	if len(g) > 0 {
-		g = append(g, g[len(g)-1].Add(step))
+		g[0] = model.Later(g[0], a.Info.From)
+		g = append(g, model.Earlier(g[len(g)-1].Add(step), a.Info.To))
 	}
 	return g
 }
 
-// means gives the rate of the counters in each step, in bit/s. nil: no reading touches it.
-func (g grid) means(list []reading) []*float64 {
+// means gives the rate of the counters in each step, in bit/s, and for how many of its seconds they know it. nil: no reading
+// touches the step.
+func (g grid) means(list []reading) (rates []*float64, seconds []float64) {
 	if len(g) == 0 {
-		return []*float64{}
+		return []*float64{}, nil
 	}
-	bytes, seconds := make([]float64, len(g)-1), make([]float64, len(g)-1)
+	bytes := make([]float64, len(g)-1)
+	rates, seconds = make([]*float64, len(g)-1), make([]float64, len(g)-1)
 	at := 0
 	for _, r := range list { // in the order of time
 		for at < len(bytes) && !r.from.Before(g[at+1]) {
 			at++
 		}
 		for i := at; i < len(bytes) && r.to.After(g[i]); i++ {
-			part := model.Earlier(r.to, g[i+1]).Sub(model.Later(r.from, g[i])).Seconds()
+			part := model.Earlier(r.to, g[i+1]).Sub(model.Later(r.from, g[i])).Seconds() / r.to.Sub(r.from).Seconds()
 			if part > 0 {
-				bytes[i], seconds[i] = bytes[i]+r.bytes*part/r.to.Sub(r.from).Seconds(), seconds[i]+part
+				bytes[i], seconds[i] = bytes[i]+r.bytes*part, seconds[i]+r.seconds*part
 			}
 		}
 	}
-	out := make([]*float64, len(bytes))
-	for i := range out {
+	for i := range rates {
 		if seconds[i] > 0 {
-			out[i] = new(bytes[i] * 8 / seconds[i])
+			rates[i] = new(bytes[i] * 8 / seconds[i])
+		}
+	}
+	return rates, seconds
+}
+
+// seen says of each step whether the flows of it are whole. The rate of a step is that of the time in which the router reported:
+// where it was silent for a part, nobody knows what passed then.
+func (g grid) seen(a *model.Answer) func(int) bool {
+	return func(i int) bool {
+		if i >= len(a.Covered) || a.Covered[i] == nil || *a.Covered[i] < enough {
+			return false
+		}
+		return !slices.ContainsFunc(a.Info.Coverage.Silent, func(s apitypes.Silence) bool {
+			return s.From.Before(g[i+1]) && (s.To.IsZero() || s.To.After(g[i]))
+		})
+	}
+}
+
+// only keeps the points of which something holds. The others are not known.
+func only(points []*float64, holds func(int) bool) []*float64 {
+	out := make([]*float64, len(points))
+	for i, p := range points {
+		if p != nil && holds(i) {
+			out[i] = p
 		}
 	}
 	return out
 }
 
-// explained is the part of what was counted that the flows hold, over the steps that have both.
+// explained is the part of what was counted that the flows hold, over the steps that have both. Both must be whole: a rate over a
+// part of a step says nothing of the rest, and a line is busiest just when readings get lost.
 func (g grid) explained(counted, flows []*float64) *float64 {
 	all, part := 0.0, 0.0
 	for i := range counted {
@@ -153,7 +191,8 @@ func p95Means(counter []reading, g grid, flows []*float64) []*float64 {
 	}
 	first := g[0].Truncate(quarter)
 	if len(counter) > 0 {
-		return steps(first, g[len(g)-1]).means(counter)
+		means, _ := steps(first, g[len(g)-1]).means(counter)
+		return means
 	}
 	if g[1].Sub(g[0]) >= quarter {
 		return flows
@@ -161,10 +200,12 @@ func p95Means(counter []reading, g grid, flows []*float64) []*float64 {
 	var list []reading
 	for i, f := range flows {
 		if f != nil {
-			list = append(list, reading{g[i], g[i+1], *f / 8 * g[i+1].Sub(g[i]).Seconds()})
+			length := g[i+1].Sub(g[i]).Seconds()
+			list = append(list, reading{g[i], g[i+1], length, *f / 8 * length})
 		}
 	}
-	return steps(first, g[len(g)-1]).means(list)
+	means, _ := steps(first, g[len(g)-1]).means(list)
+	return means
 }
 
 func steps(from, to time.Time) grid {
@@ -191,7 +232,8 @@ func percentile95(points []*float64) *float64 {
 	return &have[max(0, int(math.Ceil(0.95*float64(len(have))))-1)]
 }
 
-// Between these shares the flows and the counters agree: the rest is traffic that is no IP, and what the router sends itself.
+// Between these shares the flows and the counters agree: the rest is traffic that is no IP, and what the router sends itself. A step
+// of which flo saw less than enough is not compared.
 const (
 	enough  = 0.9
 	tooMuch = 1.1
@@ -201,6 +243,10 @@ const (
 func note(p *apitypes.InterfacePage) string {
 	if !p.FromCounters {
 		return "flo has no counters of this interface in this period, so nobody knows how much of its traffic the flows explain. flo reads the counters of each interface with a circuit, from vakr or by SNMP."
+	}
+	covered := ""
+	if s := p.CounterShare; s != nil && *s < 0.995 {
+		covered = " The counters cover " + format.Percent(*s) + " of this period, and the mean and the 95th percentile are of that part."
 	}
 	var said, low, high []string
 	for _, d := range []struct {
@@ -218,16 +264,16 @@ func note(p *apitypes.InterfacePage) string {
 		}
 	}
 	if len(said) == 0 {
-		return "No step of this period has both counters and flows, so nobody knows how much the flows explain."
+		return "No step of the chart has all of its counters and all of its flows, so nobody knows how much the flows explain." + covered
 	}
 	text := "Of what the interface counted, the flows explain " + strings.Join(said, " and ") + ", with framing added."
 	switch {
 	case len(high) > 0:
-		return text + " More than all: look for a router that meters twice, or for a number that belongs to another interface."
+		return text + " More than all: look for a router that meters twice, or for a number that belongs to another interface." + covered
 	case len(low) > 0:
-		return text + fmt.Sprintf(" A part of what goes %s is not in the flows: traffic that is no IP, or that the router does not meter.", strings.Join(low, " and "))
+		return text + fmt.Sprintf(" A part of what goes %s is not in the flows: traffic that is no IP, or that the router does not meter.", strings.Join(low, " and ")) + covered
 	}
-	return text + " The rest is usual: traffic that is no IP, and what the router sends itself."
+	return text + " The rest is usual: traffic that is no IP, and what the router sends itself." + covered
 }
 
 // sumOf adds up a counter that can be unknown. nil: it always is.

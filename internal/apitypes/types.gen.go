@@ -4325,7 +4325,7 @@ type FiveFigures struct {
 	// Example: 1000000000
 	CircuitRate *int64 `json:"circuit_rate"`
 
-	// Explained Share of it that the flows explain, over the steps that have both. 0 to 1, and a little over 1 where the clocks of the two differ
+	// Explained Share of it that the flows explain, over the steps that both cover whole. 0 to 1, and a little over 1 where the clocks of the two differ. null: there is no such step, or nothing was counted
 	//
 	// Example: 0.97
 	Explained *float64 `json:"explained"`
@@ -4874,10 +4874,15 @@ type HostPage struct {
 	// Example: false
 	MoreServes bool `json:"more_serves"`
 
-	// New Networks that it contacts for the first time: an AS number outside, a published list or a range
+	// New Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not
 	New []Ref `json:"new"`
 
-	// NewSince How far back flo looked for them. Missing: it has nothing older to compare with, so nobody knows what is new
+	// NewNote Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo could not read that much. Missing: all of that time was seen, or flo has nothing from before the period
+	//
+	// Example: flo saw 62% of the traffic before this period, so a network in this list need not be new.
+	NewNote string `json:"new_note,omitempty,omitzero"`
+
+	// NewSince How far back flo looked for them. Missing: nobody knows what is new
 	//
 	// Example: 2026-12-16T00:00:00Z
 	NewSince time.Time `json:"new_since,omitempty,omitzero"`
@@ -5325,6 +5330,11 @@ type InterfacePage struct {
 	// CounterOut Example: [112000000]
 	CounterOut []*float64 `json:"counter_out"`
 
+	// CounterShare Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody reads them
+	//
+	// Example: 0.98
+	CounterShare *float64 `json:"counter_share"`
+
 	// Drops Example: 12
 	Drops *int64 `json:"drops"`
 
@@ -5366,6 +5376,9 @@ type InterfacePage struct {
 
 	// Start Example: 2026-12-25T15:00:00Z
 	Start time.Time `json:"start"`
+
+	// Starts When each step begins, as in Answer. It is there only when the clocks changed and a step is longer than an hour
+	Starts []time.Time `json:"starts,omitempty,omitzero"`
 
 	// Step Example: 300
 	Step    int64  `json:"step"`
@@ -7325,11 +7338,22 @@ type RouterList struct {
 
 // RouterPage defines model for RouterPage.
 type RouterPage struct {
+	// Events The newest of the period
 	Events []RouterEvent `json:"events"`
 
 	// Info Stands on every answer that has numbers.
 	Info       Info        `json:"info"`
 	Interfaces []Interface `json:"interfaces"`
+
+	// MoreEvents There are older ones in this period
+	//
+	// Example: false
+	MoreEvents bool `json:"more_events"`
+
+	// MoreInterfaces It has more than these
+	//
+	// Example: false
+	MoreInterfaces bool `json:"more_interfaces"`
 
 	// Report What flod learned from the router: the questions of Phase 0.
 	Report RouterReport `json:"report"`

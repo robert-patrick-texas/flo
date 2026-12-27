@@ -45,12 +45,27 @@ var none = math.NaN()
 // TestMeans: a reading that lies in two steps gives each one its part, and a step that no reading touches has no value.
 func TestMeans(t *testing.T) {
 	g := grid{at(0), at(5), at(10), at(15), at(20)}
-	same(t, "in step", g.means([]reading{{at(0), at(5), 300}, {at(5), at(10), 0}}), 8, 0, none, none)
-	same(t, "between two steps", g.means([]reading{{at(2.5), at(7.5), 300}, {at(15), at(20), 600}}), 8, 8, none, 16)
-	same(t, "longer than a step", g.means([]reading{{at(-5), at(15), 1200}}), 8, 8, 8, none)
-	same(t, "after the end", g.means([]reading{{at(30), at(35), 1200}}), none, none, none, none)
-	same(t, "no step", grid(nil).means([]reading{{at(0), at(5), 300}}))
+	for _, x := range []struct {
+		what    string
+		list    []reading
+		rates   []float64
+		seconds []float64
+	}{{"in step", []reading{read(0, 5, 300), read(5, 10, 0)}, []float64{8, 0, none, none}, []float64{300, 300, 0, 0}},
+		{"between two steps", []reading{read(2.5, 7.5, 300), read(15, 20, 600)}, []float64{8, 8, none, 16}, []float64{150, 150, 0, 300}},
+		{"longer than a step", []reading{read(-5, 15, 1200)}, []float64{8, 8, 8, none}, []float64{300, 300, 300, 0}},
+		{"with a hole", []reading{{at(0), at(10), 300, 300}}, []float64{8, 8, none, none}, []float64{150, 150, 0, 0}},
+		{"after the end", []reading{read(30, 35, 1200)}, []float64{none, none, none, none}, []float64{0, 0, 0, 0}}} {
+		rates, seconds := g.means(x.list)
+		same(t, x.what, rates, x.rates...)
+		same(t, x.what+", seconds", points(seconds...), x.seconds...)
+	}
+	if rates, _ := grid(nil).means([]reading{read(0, 5, 300)}); len(rates) != 0 {
+		t.Errorf("no step: %v", rates)
+	}
 }
+
+// read is a reading without a hole.
+func read(from, to, bytes float64) reading { return reading{at(from), at(to), (to - from) * 60, bytes} }
 
 // TestExplained: only the steps that have both say how much the flows explain. A silent router explains nothing, and that is
 // not the fault of its flows.
@@ -71,7 +86,7 @@ func TestPercentile(t *testing.T) {
 	g := grid{at(0), at(5), at(10), at(15), at(20), at(25), at(30)}
 	flows := points(30, 60, 90, none, 10, 20)
 	same(t, "of the flows", p95Means(nil, g, flows), 60, 15)
-	same(t, "of the counters", p95Means([]reading{{at(0), at(5), 300}, {at(5), at(10), 600}}, g, flows), 12, none)
+	same(t, "of the counters", p95Means([]reading{read(0, 5, 300), read(5, 10, 600)}, g, flows), 12, none)
 	hours := grid{noon, noon.Add(time.Hour), noon.Add(2 * time.Hour)}
 	same(t, "of longer steps", p95Means(nil, hours, points(7, 9)), 7, 9)
 	many := make([]float64, 100)
@@ -86,17 +101,25 @@ func TestPercentile(t *testing.T) {
 	}
 }
 
+// TestSeen: a step in which the router was silent for a part has a rate, and it says nothing of that part.
+func TestSeen(t *testing.T) {
+	g := grid{at(0), at(5), at(10), at(15), at(20), at(25)}
+	seen := g.seen(&model.Answer{Covered: points(1, 0.95, 0.5, none, 1), Info: model.Info{Coverage: model.Coverage{Silent: []apitypes.Silence{{From: at(4), To: at(5)}, {From: at(22)}}}}})
+	same(t, "seen", only(points(1, 2, 3, 4, 5), seen), none, 2, none, none, none)
+}
+
 func TestFramed(t *testing.T) {
 	same(t, "framing", framed(points(1000, none, 1000), points(10, 10, none)), 1000+10*18*8, none, none)
 }
 
 func TestTheClocksChange(t *testing.T) {
 	starts := []time.Time{noon, noon.Add(24 * time.Hour), noon.Add(49 * time.Hour)}
-	g := gridOf(&model.Answer{Start: noon, Starts: starts, Points: 3, Info: model.Info{Step: 86400}})
+	g := gridOf(&model.Answer{Start: noon, Starts: starts, Points: 3, Info: model.Info{Step: 86400, From: noon, To: noon.Add(73 * time.Hour)}})
 	if len(g) != 4 || g[2].Sub(g[1]) != 25*time.Hour || !g[3].Equal(noon.Add(73*time.Hour)) {
 		t.Errorf("%v", g)
 	}
-	if g := gridOf(&model.Answer{Start: noon, Points: 2, Info: model.Info{Step: 300}}); len(g) != 3 || !g[2].Equal(at(10)) {
+	// The first and the last step end with the period.
+	if g := gridOf(&model.Answer{Start: noon, Points: 2, Info: model.Info{Step: 300, From: at(1), To: at(9)}}); len(g) != 3 || !g[0].Equal(at(1)) || !g[1].Equal(at(5)) || !g[2].Equal(at(9)) {
 		t.Errorf("%v", g)
 	}
 	if g := gridOf(&model.Answer{}); len(g) != 0 {
@@ -108,10 +131,12 @@ func TestNote(t *testing.T) {
 	page := func(in, out *float64) *apitypes.InterfacePage {
 		return &apitypes.InterfacePage{FromCounters: true, In: apitypes.FiveFigures{Explained: in}, Out: apitypes.FiveFigures{Explained: out}}
 	}
+	short := page(new(0.97), nil)
+	short.CounterShare = new(0.08)
 	for _, x := range []struct {
 		page *apitypes.InterfacePage
 		want string
-	}{{page(new(0.97), new(0.99)), "97% in and 99% out, with framing added. The rest is usual"}, {page(new(0.5), nil), "50% in, with framing added. A part of what goes in is not in the flows"},
+	}{{short, "sends itself. The counters cover 8.0% of this period"}, {page(new(0.97), new(0.99)), "97% in and 99% out, with framing added. The rest is usual"}, {page(new(0.5), nil), "50% in, with framing added. A part of what goes in is not in the flows"},
 		{page(new(1.4), new(0.5)), "More than all"}, {page(nil, nil), "nobody knows"}, {&apitypes.InterfacePage{}, "no counters"}} {
 		if got := note(x.page); !strings.Contains(got, x.want) {
 			t.Errorf("%q lacks %q", got, x.want)
@@ -136,7 +161,7 @@ func TestOutage(t *testing.T) {
 // TestAbout: the page of a thing has it in its selection, and it stands there once.
 func TestAbout(t *testing.T) {
 	f := model.Focus{Selection: []model.Term{{Field: "site", Values: []string{"101"}}, {Field: "site", Values: []string{"102"}}, {Field: "site", Op: apitypes.TermOpNot, Values: []string{"101"}}, {Field: "app", Values: []string{"7"}}}}
-	got := about(f, "near.site", "101").Selection
+	got := About(f, "near.site", "101").Selection
 	if len(got) != 4 || got[0].Values[0] != "102" || got[1].Op != apitypes.TermOpNot || got[3].Field != "near.site" || len(f.Selection) != 4 || f.Selection[0].Values[0] != "101" {
 		t.Errorf("%+v from %+v", got, f.Selection)
 	}

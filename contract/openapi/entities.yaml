@@ -178,12 +178,20 @@ components:
           type: array
           items: {$ref: '#/components/schemas/Ref'}
           maxItems: 50
-          description: 'Networks that it contacts for the first time: an AS number outside, a published list or a range'
+          description: >-
+            Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or
+            a range. The selection narrows them, and the direction does not
         new_since:
           type: string
           format: date-time
-          description: 'How far back flo looked for them. Missing: it has nothing older to compare with, so nobody knows what is new'
+          description: 'How far back flo looked for them. Missing: nobody knows what is new'
           example: '2026-12-16T00:00:00Z'
+        new_note:
+          type: string
+          description: >-
+            Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo
+            could not read that much. Missing: all of that time was seen, or flo has nothing from before the period
+          example: 'flo saw 62% of the traffic before this period, so a network in this list need not be new.'
         info: {$ref: '#/components/schemas/Info'}
       required: [about, in, out, hosts, serves, more_serves, unstarted, new, info]
 
@@ -278,6 +286,19 @@ components:
         out: {$ref: '#/components/schemas/FiveFigures'}
         start: {type: string, format: date-time, example: '2026-12-25T15:00:00Z'}
         step: {type: integer, format: int64, example: 300}
+        starts:
+          type: array
+          items: {type: string, format: date-time}
+          maxItems: 600
+          description: When each step begins, as in Answer. It is there only when the clocks changed and a step is longer than an hour
+        counter_share:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody
+            reads them
+          example: 0.98
         counter_in:
           type: array
           items: {type: number, format: double, nullable: true}
@@ -324,6 +345,7 @@ components:
         - out
         - start
         - step
+        - counter_share
         - counter_in
         - counter_out
         - flow_in
@@ -352,8 +374,8 @@ components:
           format: double
           nullable: true
           description: >-
-            Share of it that the flows explain, over the steps that have both. 0 to 1, and a little over 1 where the clocks of the
-            two differ
+            Share of it that the flows explain, over the steps that both cover whole. 0 to 1, and a little over 1 where the clocks of
+            the two differ. null: there is no such step, or nothing was counted
           example: 0.97
         p95: {type: number, format: double, nullable: true, example: 620000000}
       required: [circuit_rate, port_speed, measured, explained, p95]
@@ -365,9 +387,11 @@ components:
         router: {$ref: '#/components/schemas/Router'}
         report: {$ref: '#/components/schemas/RouterReport'}
         interfaces: {type: array, items: {$ref: '#/components/schemas/Interface'}, maxItems: 5000}
-        events: {type: array, items: {$ref: '#/components/schemas/RouterEvent'}, maxItems: 100}
+        more_interfaces: {type: boolean, description: It has more than these, example: false}
+        events: {type: array, items: {$ref: '#/components/schemas/RouterEvent'}, maxItems: 100, description: The newest of the period}
+        more_events: {type: boolean, description: There are older ones in this period, example: false}
         info: {$ref: '#/components/schemas/Info'}
-      required: [router, report, interfaces, events, info]
+      required: [router, report, interfaces, more_interfaces, events, more_events, info]
 
     SitePage:
       type: object

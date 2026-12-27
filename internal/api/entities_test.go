@@ -3,12 +3,15 @@ package api
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/insight/entity"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 // used is a world in which three hosts of two sites use one server of DC1, and that server uses one of S02.
@@ -80,6 +83,55 @@ func TestAHost(t *testing.T) {
 	}
 }
 
+// older stores a number of records of S01 to DC1 from three days ago.
+func (w *world) older(src, dst string, records int) {
+	w.sql("INSERT INTO flow (time, router, start, end, exported, received, src_addr, dst_addr, src_site, dst_site, src_scope, dst_scope, bytes, packets, mark, initiator, protocol) SELECT s, %[2]d, fromUnixTimestamp64Milli(s * 1000), fromUnixTimestamp64Milli(s * 1000 + 1000), now64(), now64(), toIPv6('::ffff:%[5]s'), toIPv6('::ffff:%[6]s'), %[3]d, %[4]d, 1, 1, 10, 1, 1, 1, 6 FROM (SELECT toInt64(%[1]d - intDiv(number, 1000)) AS s FROM numbers(%[7]d))",
+		w.end.Add(-3*24*time.Hour).Unix(), w.router["S01"], w.site["S01"], w.site["DC1"], src, dst, records)
+}
+
+// TestTheNewNetworksOfAHost: they are of the selection of the page. When that question reads too much, the page goes on without it.
+func TestTheNewNetworksOfAHost(t *testing.T) {
+	w := newWorld(t, "query.read_records = 1000000")
+	w.older("198.18.1.77", "198.18.3.77", 1)
+	w.sql("INSERT INTO coverage_1m (time, site, direction, collector, expected, reporting, share) SELECT %d, %d, 2, 1, 1, 1, 1", w.end.Add(-3*24*time.Hour).Unix()/60*60, w.site["S01"])
+	w.carry(flow{"198.18.1.5", "198.18.3.10", "S01 hosts", 443, 1_000_000})
+	host := func(site string) apitypes.HostPage {
+		f := w.lately()
+		f.Selection = []model.Term{{Field: "host", Values: []string{"198.18.1.5"}}, {Field: "far.site", Values: []string{text(w.site[site])}}}
+		return made[apitypes.HostPage](w.bench, w.reader, "POST", "/hosts/198.18.1.5", f)
+	}
+	if h := host("DC1"); len(h.New) != 1 || h.NewSince.IsZero() || !strings.Contains(h.NewNote, "flo saw") {
+		t.Errorf("at DC1: %+v since %s, %q", h.New, h.NewSince, h.NewNote)
+	}
+	if h := host("S02"); len(h.New) != 0 || h.NewSince.IsZero() {
+		t.Errorf("at S02: %+v since %s, %q", h.New, h.NewSince, h.NewNote)
+	}
+	w.older("198.18.1.5", "198.18.3.10", 1_100_000)
+	w.later(3 * time.Second)
+	if h := host("DC1"); len(h.New) != 0 || !h.NewSince.IsZero() || *h.Out != 1_000_000 || h.NewNote != "What is new is not known now: The answer would read too many flows." {
+		t.Errorf("with a million older records: %+v since %s, %q, out %v", h.New, h.NewSince, h.NewNote, *h.Out)
+	}
+}
+
+// TestALookIsOneSearch: the web page has the address in its path and in its selection. What flo refuses is no search.
+func TestALookIsOneSearch(t *testing.T) {
+	w := used(t)
+	logged := func() int { return w.count("SELECT count(*) FROM search_log") }
+	f := w.lately()
+	f.Selection = []model.Term{{Field: "nothing", Values: []string{"1"}}}
+	w.wants(w.reader, "POST", "/servers/198.18.3.10", f, 400, "invalid")
+	if n := logged(); n != 0 {
+		t.Errorf("%d lines for a question that flo refused", n)
+	}
+	f.Selection = []model.Term{{Field: "host", Values: []string{"198.18.3.10"}}}
+	for _, focus := range []apitypes.Focus{f, w.lately()} {
+		made[apitypes.ServerPage](w.bench, w.reader, "POST", "/servers/198.18.3.10", focus)
+	}
+	if n := logged(); n != 1 {
+		t.Errorf("%d lines for one search", n)
+	}
+}
+
 func TestASiteAndAnApplication(t *testing.T) {
 	w := used(t)
 	s := made[apitypes.SitePage](w.bench, w.reader, "POST", "/sites/"+text(w.site["S01"])+"/page", w.lately())
@@ -106,26 +158,35 @@ func TestASiteAndAnApplication(t *testing.T) {
 	}
 }
 
+// linePage asks for the page of an interface.
+func (w *world) linePage(port string, when apitypes.TimeRange) apitypes.InterfacePage {
+	return made[apitypes.InterfacePage](w.bench, w.reader, "POST", "/interfaces/"+text(w.ports[port])+"/page", apitypes.Focus{Time: when})
+}
+
+// reading stores one of the wide area interface of S01.
+func (w *world) reading(at time.Time, seconds, out int) {
+	w.sql("INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, in_errors, out_errors, in_drops, source) SELECT %d, %d, 2, %d, 0, %d, 1, 0, 2, 'snmp'", at.Unix(), w.router["S01"], seconds, out)
+}
+
+const carried = 1_000_000 + 2000 + 500 + 70 + (1001+3+1+1)*18 // what leaves S01 in used, with its framing
+
 // TestAnInterface: the counters hold 18 bytes more for each packet than the flows, and the page says that the flows explain all.
 func TestAnInterface(t *testing.T) {
 	w := used(t)
-	path := "/interfaces/" + text(w.ports["S01 wan"]) + "/page"
-	i := made[apitypes.InterfacePage](w.bench, w.reader, "POST", path, w.lately())
-	if i.FromCounters || i.Out.Measured != nil || i.Out.Explained != nil || i.Errors != nil || len(i.CounterOut) != 0 || i.Out.P95 == nil || *i.Out.CircuitRate != 1_000_000 || i.Out.PortSpeed != nil || !strings.Contains(i.Note, "no counters") {
+	when := w.lately().Time
+	i := w.linePage("S01 wan", when)
+	if i.FromCounters || i.Out.Measured != nil || i.Out.Explained != nil || i.CounterShare != nil || i.Errors != nil || len(i.CounterOut) != 0 || i.Out.P95 == nil || *i.Out.CircuitRate != 1_000_000 || i.Out.PortSpeed != nil || !strings.Contains(i.Note, "no counters") {
 		t.Errorf("without counters: %+v", i)
 	}
-	const packets = 1001 + 3 + 1 + 1 // of what leaves S01
-	const all = 1_000_000 + 2000 + 500 + 70 + packets*18
-	step := w.end.Add(-time.Hour).Truncate(5 * time.Minute).Unix()
-	for n := range int64(24) {
-		at := step + (n-12)*300
+	begin := w.end.Add(-time.Hour).Truncate(5 * time.Minute)
+	for n := range 24 {
 		bytes := 0
 		if n == 12 {
-			bytes = all
+			bytes = carried
 		}
-		w.sql("INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, in_errors, out_errors, in_drops, source) SELECT %d, %d, 2, 300, 0, %d, 1, 0, 2, 'snmp'", at, w.router["S01"], bytes)
+		w.reading(begin.Add(time.Duration(n-12)*5*time.Minute), 300, bytes)
 	}
-	i = made[apitypes.InterfacePage](w.bench, w.reader, "POST", path, w.lately())
+	i = w.linePage("S01 wan", when)
 	if !i.FromCounters || i.Out.Explained == nil || math.Abs(*i.Out.Explained-1) > 1e-9 || i.Out.Measured == nil || i.Step != 300 || len(i.CounterOut) != len(i.FlowOut) || i.Drops == nil || *i.Drops < 40 || *i.Errors != *i.Drops/2 {
 		t.Fatalf("with counters: %+v, %s", i, i.Note)
 	}
@@ -135,8 +196,126 @@ func TestAnInterface(t *testing.T) {
 	// A selection of the page does not change what the interface carried.
 	f := w.lately()
 	f.Direction, f.Selection = "in", []model.Term{{Field: "app", Values: []string{"1"}}}
-	if again := made[apitypes.InterfacePage](w.bench, w.reader, "POST", path, f); again.Out.Explained == nil || math.Abs(*again.Out.Explained-1) > 1e-9 {
+	if again := made[apitypes.InterfacePage](w.bench, w.reader, "POST", "/interfaces/"+text(w.ports["S01 wan"])+"/page", f); again.Out.Explained == nil || math.Abs(*again.Out.Explained-1) > 1e-9 {
 		t.Errorf("with a selection: %+v", again.Out)
+	}
+}
+
+// TestOneReadingIsLost: it is the one in which the line was busy. Over a week a step is an hour, and nobody can compare that hour.
+func TestOneReadingIsLost(t *testing.T) {
+	w := used(t)
+	busy := w.end.Add(-time.Hour) // the transfers: a minute from here
+	first := busy.Truncate(time.Hour).Add(-time.Hour)
+	for n := range 24 {
+		if at := first.Add(time.Duration(n) * 5 * time.Minute); !at.Add(5*time.Minute).After(busy) || at.After(busy.Add(time.Minute)) {
+			w.reading(at, 300, 1000)
+		}
+	}
+	for _, last := range []string{"3h", "7d"} {
+		i := w.linePage("S01 wan", apitypes.TimeRange{Last: last})
+		if i.Out.Explained != nil && *i.Out.Explained > 1 || strings.Contains(i.Note, "More than all") || i.CounterShare == nil || *i.CounterShare > 0.7 || !strings.Contains(i.Note, "The counters cover") {
+			t.Errorf("%s, step %d: %+v, %v, %s", last, i.Step, i.Out, i.CounterShare, i.Note)
+		}
+	}
+}
+
+// TestTheRouterWasSilentForAPart: the rate of its flows is that of the other 40 minutes of the hour, and says nothing of the whole.
+func TestTheRouterWasSilentForAPart(t *testing.T) {
+	w := used(t)
+	busy := w.end.Add(-time.Hour)
+	hour := busy.Truncate(time.Hour)
+	for n := range 12 {
+		at, bytes := hour.Add(time.Duration(n)*5*time.Minute), 0
+		if !at.After(busy) && at.Add(5*time.Minute).After(busy) {
+			bytes = carried
+		}
+		w.reading(at, 300, bytes)
+	}
+	week := apitypes.TimeRange{Last: "7d"}
+	if i := w.linePage("S01 wan", week); i.Out.Explained == nil || math.Abs(*i.Out.Explained-1) > 1e-9 {
+		t.Errorf("while it reports: %+v, %s", i.Out, i.Note)
+	}
+	silent := hour
+	if busy.Before(hour.Add(30 * time.Minute)) {
+		silent = hour.Add(35 * time.Minute)
+	}
+	w.sql("INSERT INTO router_1m SELECT * REPLACE (false AS reporting) FROM router_1m WHERE router = %d AND time >= %d AND time < %d", w.router["S01"], silent.Unix(), silent.Add(20*time.Minute).Unix())
+	w.later(time.Second)
+	if i := w.linePage("S01 wan", week); i.Out.Explained != nil {
+		t.Errorf("silent from %s: explained %v, %s", silent, *i.Out.Explained, i.Note)
+	}
+}
+
+// TestOneReadingOfAll: it holds just what the flows do. No step has all of its counters, so nobody can compare, and the figures say
+// how little of the period they are of.
+func TestOneReadingOfAll(t *testing.T) {
+	w := used(t)
+	begin := w.end.Add(-61 * time.Minute)
+	if begin.Truncate(5 * time.Minute).Equal(begin) {
+		begin = begin.Add(-time.Minute) // it lies across two steps, whenever the test runs
+	}
+	w.reading(begin, 300, carried)
+	for last, share := range map[string]float64{"2h": 300. / 7200, "24h": 300. / 86400, "30d": 300. / 86400 / 30} {
+		i := w.linePage("S01 wan", apitypes.TimeRange{Last: last})
+		if i.Out.Explained != nil || i.CounterShare == nil || math.Abs(*i.CounterShare-share) > share/10 || !strings.Contains(i.Note, "nobody knows how much the flows explain. The counters cover") {
+			t.Errorf("%s, step %d: %+v, %v, %s", last, i.Step, i.Out, i.CounterShare, i.Note)
+		}
+	}
+}
+
+// TestTheClocksOfTheRouter: a router counts 298 seconds where 300 went by, and polls lie across the steps. No reading is lost there.
+func TestTheClocksOfTheRouter(t *testing.T) {
+	w := used(t)
+	begin := w.end.Add(-3*time.Hour - 97*time.Second)
+	for n := range 38 { // past the end
+		at, bytes := begin.Add(time.Duration(n)*5*time.Minute), 0
+		if busy := w.end.Add(-time.Hour); !at.After(busy) && at.Add(5*time.Minute).After(busy) {
+			bytes = carried
+		}
+		w.reading(at, 298, bytes)
+	}
+	for _, last := range []string{"150m", "7d"} {
+		i := w.linePage("S01 wan", apitypes.TimeRange{Last: last})
+		if i.Out.Explained == nil || math.Abs(*i.Out.Explained-1) > 0.01 {
+			t.Errorf("%s, step %d: %+v, %s", last, i.Step, i.Out, i.Note)
+		}
+	}
+	if i := w.linePage("S01 wan", apitypes.TimeRange{Last: "150m"}); *i.CounterShare < 0.9999 {
+		t.Errorf("the counters cover %v", *i.CounterShare)
+	}
+}
+
+// TestCountersOfEachMinute: half a year of them is more than a quarter of a million, and the newest ones count too.
+func TestCountersOfEachMinute(t *testing.T) {
+	w := used(t)
+	const all, busy = 259_200, 9_200 // 180 days
+	_, err := w.db.Exec(t.Context(), "UPDATE interface_index SET valid = tstzrange($1, NULL) WHERE interface_id = $2", w.end.AddDate(-1, 0, 0), w.ports["S01 wan"])
+	must(t, err)
+	_, err = w.store.Republish(t.Context())
+	must(t, err)
+	from := w.end.Add(-all * time.Minute)
+	w.sql("INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, in_errors, source) SELECT %d + number * 60, %d, 2, 60, if(number >= %d, 60000000, 0), 0, 1, 'snmp' FROM numbers(%d)", from.Unix(), w.router["S01"], all-busy, all)
+	i := w.linePage("S01 wan", apitypes.TimeRange{From: from, To: w.end})
+	want := float64(busy) * 60e6 * 8 / (all * 60)
+	if *i.Errors != all || math.Abs(*i.In.Measured-want) > want/1e6 || *i.CounterShare < 0.9999 || math.Abs(*i.CounterIn[len(i.CounterIn)-1]-8e6) > 1 || i.Drops != nil {
+		t.Errorf("%d errors, measured %v and not %v, %v covered, last step %v", *i.Errors, *i.In.Measured, want, *i.CounterShare, *i.CounterIn[len(i.CounterIn)-1])
+	}
+}
+
+// TestStepsOverAClockChange: a day of 25 hours moves each step after it, and the page says when each one begins, as an answer does.
+func TestStepsOverAClockChange(t *testing.T) {
+	w := used(t)
+	zone, err := time.LoadLocation("America/New_York")
+	must(t, err)
+	questions := query.New(query.Options{Pool: w.flows, Settings: w.store, Clock: w.clock, Limits: func() query.Limits { return query.LimitsFrom(w.config) }, Zone: func() *time.Location { return zone }})
+	pages := entity.Pages{Questions: questions, Settings: w.store}
+	who, when, port := model.Viewer{Role: model.ReadOnly, Key: "reader"}, apitypes.TimeRange{Last: "300d"}, w.ports["S01 wan"]
+	i, err := pages.Interface(t.Context(), who, apitypes.Interface{Id: port}, nil, model.Focus{Time: when})
+	must(t, err)
+	a, err := questions.Query(t.Context(), who, model.Query{View: "interface", Kind: "series", Measure: "bits_per_second", Step: 300, Time: when, Selection: []model.Term{{Field: "interface", Values: []string{text(port)}}}})
+	must(t, err)
+	if len(a.Starts) == 0 || !slices.EqualFunc(i.Starts, a.Starts, time.Time.Equal) || len(i.Starts) != len(i.FlowIn) {
+		t.Errorf("%d starts of %d steps, the answer has %d", len(i.Starts), len(i.FlowIn), len(a.Starts))
 	}
 }
 
@@ -146,9 +325,16 @@ func TestARouterPage(t *testing.T) {
 	if r.Router.Name != "S01-r01" || r.Router.Health.State != "reporting" || len(r.Interfaces) != 2 || len(r.Report.Domains) != 1 || len(r.Events) != 1 || r.Events[0].Kind != "restarted" || r.Interfaces[0].Router.Name != "S01-r01" {
 		t.Errorf("%+v", r)
 	}
+	if r.MoreEvents || r.MoreInterfaces {
+		t.Error("it says that there is more")
+	}
 	early := made[apitypes.RouterPage](w.bench, w.reader, "POST", "/routers/"+text(w.router["S01"])+"/page", apitypes.Focus{Time: apitypes.TimeRange{Last: "10m"}})
 	if len(early.Events) != 0 {
 		t.Errorf("an event from before the period: %+v", early.Events)
+	}
+	w.sql("INSERT INTO router_event (time, router, kind, detail) SELECT %d - number * 20, %d, 'silent', 'It went silent.' FROM numbers(150)", w.end.Unix()-60, w.router["S01"])
+	if r = made[apitypes.RouterPage](w.bench, w.reader, "POST", "/routers/"+text(w.router["S01"])+"/page", w.lately()); len(r.Events) != 100 || !r.MoreEvents {
+		t.Errorf("%d events, more %v", len(r.Events), r.MoreEvents)
 	}
 }
 

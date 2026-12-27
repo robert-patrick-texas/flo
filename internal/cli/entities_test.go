@@ -32,10 +32,10 @@ func TestWhatTheServerCommandSends(t *testing.T) {
 			t.Error(err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(apitypes.ServerPage{Outage: "3 hosts used it.", MoreServices: true, Services: []apitypes.ServiceUse{{Protocol: 1, Clients: 3, Bytes: 5000}, {Protocol: 47}}})
+		_ = json.NewEncoder(w).Encode(apitypes.ServerPage{Outage: "3 hosts used it.", MoreServices: true, Services: []apitypes.ServiceUse{{Protocol: 1, Clients: 3, Bytes: 5000}, {Protocol: 47}, {Protocol: 17}}})
 	}}
 	out, errOut, code := runOver(t, own, "", "", "server", "2001:db8::1", "--last", "6h", "--list", "services", "-o", "csv")
-	if code != 0 || sent.Time.Last != "6h" || !strings.Contains(out, "icmp,,3,0,5000\nprotocol 47,,0,0,0\n") || !strings.Contains(errOut, "These are the 2 with the most traffic. There are more.") {
+	if code != 0 || sent.Time.Last != "6h" || !strings.Contains(out, "icmp,,3,0,5000\ngre,,0,0,0\nudp/0,,0,0,0\n") || !strings.Contains(errOut, "These are the 3 with the most traffic. There are more.") {
 		t.Errorf("exit %d, sent %+v\n%s\n%s", code, sent, out, errOut)
 	}
 }

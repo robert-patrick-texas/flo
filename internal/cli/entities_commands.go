@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 func init() { register(groupAsk, newServer) }
@@ -69,7 +69,7 @@ func servicesOfServer(x apitypes.ServerPage, _ asked) Table {
 	count := showAs(apitypes.MeasureHosts)
 	t := Table{Columns: []Column{{Name: "service"}, {Name: "application"}, {Name: "clients", Show: count}, {Name: "outside", Show: count}, {Name: "bytes", Title: "TRAFFIC", Show: showBytes}}}
 	for _, s := range x.Services {
-		t.Rows = append(t.Rows, []any{serviceWord(s.Protocol, s.Port), s.Category.Name, s.Clients, s.Outside, s.Bytes})
+		t.Rows = append(t.Rows, []any{query.ServiceName(s.Protocol, s.Port), s.Category.Name, s.Clients, s.Outside, s.Bytes})
 	}
 	return withRest(t, x.MoreServices)
 }
@@ -77,7 +77,7 @@ func servicesOfServer(x apitypes.ServerPage, _ asked) Table {
 func needsOfServer(x apitypes.ServerPage, in asked) Table {
 	t := Table{Columns: []Column{{Name: "server"}, {Name: "name"}, {Name: "site"}, {Name: "service"}, {Name: "application"}, {Name: "bytes", Title: "TRAFFIC", Show: showBytes}, {Name: "last", Title: "LAST USED", Show: showTime(in.zone)}}}
 	for _, n := range x.Needs {
-		t.Rows = append(t.Rows, []any{n.Server.Address, n.Server.Name, n.Server.Site.Name, serviceWord(n.Protocol, n.Server.Port), n.Category.Name, n.Bytes, n.Last})
+		t.Rows = append(t.Rows, []any{n.Server.Address, n.Server.Name, n.Server.Site.Name, query.ServiceName(n.Protocol, n.Server.Port), n.Category.Name, n.Bytes, n.Last})
 	}
 	return withRest(t, x.MoreNeeds)
 }
@@ -87,13 +87,4 @@ func withRest(t Table, yes bool) Table {
 		t.Notes = append(t.Notes, fmt.Sprintf("These are the %d with the most traffic. There are more.", len(t.Rows)))
 	}
 	return t
-}
-
-// serviceWord writes a service as the search box takes it, such as tcp/443. A protocol without ports has only its name.
-func serviceWord(protocol, port int64) string {
-	name := map[int64]string{1: "icmp", 6: "tcp", 17: "udp", 33: "dccp", 58: "icmpv6", 132: "sctp", 136: "udp-lite"}[protocol]
-	if name == "" {
-		return fmt.Sprintf("protocol %d", protocol)
-	}
-	return strings.TrimSuffix(fmt.Sprintf("%s/%d", name, port), "/0")
 }
