@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // usual is the traffic of most tests: 1,000 bytes from S01 to DC1 with 300 of a contractor, 500 back, and 200 to the Internet.
@@ -101,5 +102,49 @@ func TestAWatchedRangeInTheList(t *testing.T) {
 		if x.BytesDay == nil {
 			t.Errorf("the amount of %s is missing since another range is watched", prefix)
 		}
+	}
+}
+
+// TestALineIsWhatItsPageShows compares the amount beside each thing with the total that its page asks for, over traffic between
+// every pair of a few hosts.
+func TestALineIsWhatItsPageShows(t *testing.T) {
+	w := newWorld(t)
+	made[apitypes.Label](w.bench, w.operator, "POST", "/labels", apitypes.LabelInput{Name: "Servers", Ranges: []string{"198.18.3.0/28", "198.18.2.64/26", "203.0.113.0/28"}, Enabled: true})
+	made[apitypes.RangeEntry](w.bench, w.admin, "POST", "/range-entries", apitypes.RangeEntryInput{Prefix: "198.18.2.64/26", Organization: "ops"})
+	w.old()
+	hosts := []string{"198.18.1.10", "198.18.1.200", "198.18.2.5", "198.18.2.70", "198.18.3.5", "198.18.3.200", "203.0.113.9", "10.9.9.9", "198.51.100.7"}
+	var flows []flow
+	for i, src := range hosts {
+		for j, dst := range hosts {
+			if i != j {
+				flows = append(flows, flow{src, dst, []string{"S01 hosts", "S02 hosts", "DC1 hosts"}[(i+j)%3], 443, uint64(1000 + 97*i + 13*j)})
+			}
+		}
+	}
+	w.carry(flows...)
+	total := func(field, id string) *float64 {
+		a := made[model.Answer](w.bench, w.reader, "POST", "/query", model.Query{View: "counted", Kind: "total", Time: yesterday, Selection: []model.Term{{Field: field, Values: []string{id}}}})
+		return both(a.Total)
+	}
+	same := func(field string, id int64, name string, beside *float64) {
+		t.Helper()
+		page := total(field, text(id))
+		if page == nil {
+			t.Fatalf("the page of %s %s has no total", field, name)
+		}
+		is(t, field+" "+name, beside, *page)
+	}
+	for _, x := range made[listOf[apitypes.Label]](w.bench, w.reader, "GET", "/labels", nil).Items {
+		same("label", x.Id, x.Name, x.BytesDay)
+	}
+	for _, x := range made[listOf[apitypes.Organization]](w.bench, w.reader, "GET", "/organizations", nil).Items {
+		same("organization", x.Id, x.Code, x.BytesDay)
+	}
+	for _, x := range made[listOf[apitypes.Range]](w.bench, w.reader, "GET", "/ranges", nil).Items {
+		same("range", x.Number, x.Prefix, x.BytesDay)
+	}
+	all := *both(made[model.Answer](w.bench, w.reader, "POST", "/query", model.Query{View: "counted", Kind: "total", Time: yesterday}).Total)
+	for _, x := range made[listOf[apitypes.Group]](w.bench, w.reader, "GET", "/groups", nil).Items {
+		is(t, "group "+x.Name, x.ShareDay, *total("group", text(x.Id))/all)
 	}
 }
