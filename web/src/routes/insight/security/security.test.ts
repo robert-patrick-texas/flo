@@ -7,7 +7,9 @@ import {
 	headline,
 	KINDS,
 	notesOf,
+	of,
 	pairs,
+	patterns,
 	tally,
 	times,
 	type Contact,
@@ -47,6 +49,32 @@ test('the headline has the worst that happened with a threat', () => {
 	expect(say(Array.from({ length: 1000 }, (_, n) => contact(n, 'tried')))).toMatch(
 		/^At least 1,000 /
 	);
+});
+
+test('only a threat gets through: with a watched range, what passes is allowed', () => {
+	const name = (verdict: Verdict, kind: string) => of(contact(1, verdict, kind));
+	expect(name('through', 'watched')).toEqual({ name: 'Allowed', tone: 'neutral' });
+	expect(name('through', 'threat')).toEqual({ name: 'Got through', tone: 'error' });
+	expect(name('tried', 'watched')).toEqual({ name: 'Tried, and was stopped', tone: 'neutral' });
+});
+
+test('the headline of the patterns names the host that is unusual, and not the one that is always busy', () => {
+	const fan = (name: string, more: Partial<Fan>): Fan =>
+		({ host: { name }, hosts: 1, usual: 1, bytes: 1, usual_bytes: 1, ...more }) as Fan;
+	const busy = fan('busy.example.com', { hosts: 241, usual: 240 });
+	const scan = fan('scan.example.com', { hosts: 90, usual: 14 });
+	const few = fan('few.example.com', { hosts: 4, usual: 1 });
+	const sender = fan('sender.example.com', { bytes: 32.8e9, usual_bytes: 3.94e9 });
+	const says = (items: Fan[], sent: Fan[] = []) =>
+		patterns({ items, info: info() }, { items: sent, info: info() });
+	expect(says([busy, few])).toBe('busy contacted 241 hosts in one hour, and usually 240');
+	expect(says([busy, few], [sender])).toBe('sender sent 32.8 GB in one hour, and usually 3.94 GB');
+	expect(says([busy, scan])).toBe('scan contacted 90 hosts in one hour, and usually 14');
+	expect(says([busy, scan], [sender])).toMatch(/^sender/);
+	// Nobody knows what is usual, so nobody is unusual.
+	const fresh = fan('new.example.com', { hosts: 300, usual: null, bytes: 9e9, usual_bytes: null });
+	expect(says([fresh, busy], [fresh])).toBe('new contacted 300 hosts in one hour');
+	expect(patterns({ items: [busy], info: info() })).toMatch(/^busy/);
 });
 
 test('a list that is cut has a count of at least so many, but for the threats, which come first', () => {
