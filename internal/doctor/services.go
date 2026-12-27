@@ -130,13 +130,13 @@ func spool(sp control.SpoolStatus, now time.Time) []Finding {
 	return one("spool", OK, text, "")
 }
 
-// api asks for the state that the pages show.
+// api asks for the state of the own network: the pages can show the demo now, and nobody may miss a fault for that.
 func api(ctx context.Context, s *Server) (out []Finding) {
 	const name = "flo-api"
 	ctx, stop := context.WithTimeout(ctx, client.Quick)
 	defer stop()
 	var st apitypes.Status
-	if err := s.API.Do(ctx, "GET", "/status", nil, &st); err != nil {
+	if err := s.API.Do(ctx, "GET", "/status?network=own", nil, &st); err != nil {
 		state := Unknown
 		if errors.Is(err, client.ErrAway) {
 			state = Fault
@@ -144,7 +144,9 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		return one(name, state, err.Error(), "sudo journalctl -n 50 -u flo-api")
 	}
 	for _, f := range st.Faults {
-		out = append(out, Finding{name, Warning, f, ""})
+		if !strings.HasSuffix(f, fullDisk) { // the check of the disks says it
+			out = append(out, Finding{name, Warning, f, ""})
+		}
 	}
 	if st.AlertsOpen > 0 {
 		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
@@ -160,26 +162,38 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 
 func disks(_ context.Context, s *Server) []Finding { return space(s.Host.Root, s.Config) }
 
+const fullDisk = " Flows can wait, or get lost."
+
 // FullDisks says which disk has no space left for flo or a database.
 func FullDisks(c *config.Config) (out []string) {
 	for _, f := range space("/", c) {
 		if f.State == Fault {
-			out = append(out, f.Text+" Flows can wait, or get lost.")
+			out = append(out, f.Text+fullDisk)
 		}
 	}
 	return out
 }
 
-// space looks at the disks where flo and the databases write.
+var statfs = syscall.Statfs // a test has disks of its own
+
+// space looks at the disks where flo and the databases write. A disk with several of their folders is one finding.
 func space(root string, c *config.Config) (out []Finding) {
+	folders := map[syscall.Fsid][]string{}
+	var disks []syscall.Statfs_t
 	for _, path := range []string{c.Text("spool.directory"), c.Text("settings.directory"), "/var/lib/clickhouse", "/var/lib/postgresql", c.Text("query.export_directory")} {
 		var d syscall.Statfs_t
-		if err := syscall.Statfs(filepath.Join(root, path), &d); err != nil || d.Blocks == 0 {
+		if err := statfs(filepath.Join(root, path), &d); err != nil || d.Blocks == 0 {
 			continue // it is not there: another check says so
 		}
+		if folders[d.Fsid] == nil {
+			disks = append(disks, d)
+		}
+		folders[d.Fsid] = append(folders[d.Fsid], path)
+	}
+	for _, d := range disks {
 		used := 100 - 100*d.Bavail/d.Blocks
 		if state := diskState(used); state != OK {
-			out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", path, used), "Make space on it, or give it more."})
+			out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", strings.Join(folders[d.Fsid], ", "), used), "Make space on it, or give it more."})
 		}
 	}
 	if len(out) == 0 {

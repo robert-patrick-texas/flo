@@ -113,6 +113,8 @@ func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit in
 		t.Notes = append(t.Notes, "IN 30 DAYS and FULL ON hold if the busy hours go on along a straight line. For what flo assumes about one circuit: flo capacity --circuit NAME")
 	}
 	switch {
+	case len(list) == 0 && len(in.Selection) == 0 && in.Search == "":
+		t.Notes = append(t.Notes, "There is no circuit yet. To add them, with their rates: flo import circuits FILE")
 	case len(list) == 0:
 		t.Notes = append(t.Notes, "No circuit fits. To see all of them: flo capacity")
 	case len(list) > limit:

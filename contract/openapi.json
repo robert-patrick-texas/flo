@@ -21891,14 +21891,12 @@
     "operationId": "getStatus",
     "parameters": [
      {
-      "description": "real: the state of the real network, also while the demo is shown. A check of this server asks so. shown, unless said otherwise: that of the network on the pages",
-      "example": "real",
+      "description": "own: your own network, also while flo shows the demo. A monitoring system must hear of its faults",
       "in": "query",
       "name": "network",
       "schema": {
        "enum": [
-        "shown",
-        "real"
+        "own"
        ],
        "type": "string"
       }

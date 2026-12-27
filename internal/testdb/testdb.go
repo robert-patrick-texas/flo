@@ -3,7 +3,7 @@
 //
 //	FLO_TEST_DB=1                    the databases are there: a test that cannot reach one fails
 //	FLO_TEST_POSTGRES                a connection string. Without it: the socket of this host
-//	FLO_TEST_CLICKHOUSE              host:port. tools/ch-test.sh starts a server for a lane
+//	FLO_TEST_CLICKHOUSE              host:port. tools/ch-test.sh starts a server
 package testdb
 
 import (

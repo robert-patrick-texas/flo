@@ -104,9 +104,7 @@ func (d *demoSide) serve(w http.ResponseWriter, r *http.Request, operation strin
 	switch {
 	case err != nil:
 		d.real.refuse(w, r, err)
-	case made == nil:
-		d.next.ServeHTTP(w, r)
-	case operation == "getStatus" && r.URL.Query().Get("network") == "real":
+	case made == nil, operation == "getStatus" && r.URL.Query().Get("network") == "own":
 		d.next.ServeHTTP(w, r)
 	case slices.Contains(notInDemo, operation):
 		d.real.refuse(w, r, apitypes.Problem{Code: "demo", Status: http.StatusUnprocessableEntity, Title: "The demo network cannot do this.", Next: "It works with your own network. An admin turns the demo off on the page Welcome."})
@@ -192,7 +190,7 @@ func (d *demoSide) enter(ctx context.Context) error {
 	o := d.real.Options
 	o.DB, o.Flows, o.Settings, o.Questions = w.DB, w.Flows, w.Store, w.Questions(o.Config)
 	o.Imports = imports.New(imports.Options{DB: w.DB, Store: w.Store, Stop: func() int { return o.Config().Int("worker.stop_percent") }})
-	o.FullDisks = func() []string { return nil } // those of the server are not of the demo
+	o.FullDisks = w.Faults // the full disks of the server are not of the demo
 	made, err := New(o)
 	if err != nil {
 		w.Close()

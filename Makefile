@@ -1,9 +1,10 @@
-# make help lists what there is. Each lane runs `make check` before it hands over, and `make web-check` when it
+# make help lists what there is. Run `make check` before you hand over, and `make web-check` when you
 # changed the web pages. CI runs the same.
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 
-# For the tests with a database. A lane gives its own: make test-db LANE=store PORT=19110
+# For the tests with a database. LANE is a name for the run and its containers. Two runs at once need a name and a port each:
+# make test-db LANE=store PORT=19110
 LANE ?= foundation
 PORT ?= 19100
 # Which tests: make test RUN=TestSpan PKG=./internal/model
@@ -56,7 +57,7 @@ openapi-check:
 test: ## Go tests with the race detector, without a database. PKG= and RUN= choose some
 	CGO_ENABLED=1 $(GOTEST) -race $(PKG)
 
-test-db: ## The same with PostgreSQL and a ClickHouse of its own. LANE= and PORT= are those of your lane
+test-db: ## The same with PostgreSQL and a ClickHouse of its own. For two runs at once, give each a name and a port: LANE=store PORT=19110
 	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) -race $(PKG)
 
 e2e: build ## The whole of flo with generated flows: PT-01, PT-02, PT-04, PT-05, PT-11, PT-12

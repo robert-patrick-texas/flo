@@ -158,12 +158,17 @@ func definitions(ctx context.Context, _ *pgxpool.Pool, store *settings.Store) er
 	return store.RenewDashboards(ctx)
 }
 
-// alertRules are three that find what the story hides.
-func alertRules(ctx context.Context, _ *pgxpool.Pool, store *settings.Store) error {
+// alertRules find what the story hides. The page Security calls a contact with a watched range allowed, so it is no critical alert.
+func alertRules(ctx context.Context, db *pgxpool.Pool, store *settings.Store) error {
+	var threats, watched []int64
+	if err := db.QueryRow(ctx, "SELECT array_agg(id) FILTER (WHERE class = 'threat'), array_agg(id) FILTER (WHERE class = 'watched') FROM watch_range").Scan(&threats, &watched); err != nil {
+		return err
+	}
 	for _, r := range []apitypes.AlertRuleInput{
 		{Name: "A router is silent", Kind: "router", Severity: "critical", Enabled: true, Content: apitypes.RuleContent{SilentMinutes: 10}},
 		{Name: "A circuit is nearly full", Kind: "circuit", Severity: "warning", Enabled: true, Content: apitypes.RuleContent{Percent: 80, ForMinutes: 10}},
-		{Name: "Contact with the threat list", Kind: "contact", Severity: "critical", Enabled: true},
+		{Name: "Contact with a threat range", Kind: "contact", Severity: "critical", Enabled: true, Content: apitypes.RuleContent{Ranges: threats}},
+		{Name: "Contact with a watched range", Kind: "contact", Severity: "warning", Enabled: true, Content: apitypes.RuleContent{Ranges: watched}},
 	} {
 		if _, _, err := store.AlertRules.Create(ctx, audit.System, r, false); err != nil {
 			return fmt.Errorf("the alert rule %q: %w", r.Name, err)

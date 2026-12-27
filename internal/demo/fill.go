@@ -190,6 +190,16 @@ func tablesOf(ctx context.Context, p Place) (*chpool.Pool, error) {
 	return pool, nil
 }
 
+// Room says in an error that the flow disk is too full for new traffic of the demo.
+func Room(ctx context.Context, p Place) error {
+	flows, err := chdb.Open(ctx, p.Flows)
+	if err != nil {
+		return err
+	}
+	defer flows.Close()
+	return room(ctx, flows, p.Fullest, 0)
+}
+
 // room refuses when some more bytes would make the flow disk fuller than a percentage.
 func room(ctx context.Context, flows *chpool.Pool, fullest int, more uint64) error {
 	is, err := chdb.Number(ctx, flows, fmt.Sprintf("SELECT toUInt64(free_space >= intDiv(total_space, 100) * %d + %d) AS n FROM system.disks WHERE name = 'default'", 100-fullest, more))
@@ -289,8 +299,12 @@ func (w *writer) run(ctx context.Context, to time.Time, report func(string)) err
 			hours = append(hours, w.begin(ctx, next))
 		}
 		if err := room(ctx, w.flows, w.full, 0); err != nil {
+			if _, w.state.Stuck = errors.AsType[apitypes.Problem](err); w.state.Stuck { // the pages say why nothing comes
+				err = errors.Join(err, w.state.write(ctx, w.db))
+			}
 			return err
 		}
+		w.state.Stuck = false
 		var parts []*hour
 		for _, x := range hours {
 			if !x.from.Before(end) {

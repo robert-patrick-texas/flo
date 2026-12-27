@@ -72,7 +72,7 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo internet exits
-No site here reaches the Internet through a data center.
+No site here is known to reach the Internet through a data center.
 With a line of their own to the Internet: S05.
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.

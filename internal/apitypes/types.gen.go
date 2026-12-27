@@ -2622,16 +2622,13 @@ func (e ListSnmpCredentialsParamsState) Valid() bool {
 
 // Defines values for GetStatusParamsNetwork.
 const (
-	GetStatusParamsNetworkReal  GetStatusParamsNetwork = "real"
-	GetStatusParamsNetworkShown GetStatusParamsNetwork = "shown"
+	GetStatusParamsNetworkOwn GetStatusParamsNetwork = "own"
 )
 
 // Valid indicates whether the value is a known member of the GetStatusParamsNetwork enum.
 func (e GetStatusParamsNetwork) Valid() bool {
 	switch e {
-	case GetStatusParamsNetworkReal:
-		return true
-	case GetStatusParamsNetworkShown:
+	case GetStatusParamsNetworkOwn:
 		return true
 	default:
 		return false
@@ -10481,7 +10478,7 @@ type RunSourceParams struct {
 
 // GetStatusParams defines parameters for GetStatus.
 type GetStatusParams struct {
-	// Network real: the state of the real network, also while the demo is shown. A check of this server asks so. shown, unless said otherwise: that of the network on the pages
+	// Network own: your own network, also while flo shows the demo. A monitoring system must hear of its faults
 	Network GetStatusParamsNetwork `form:"network,omitempty" json:"network,omitempty,omitzero"`
 }
 

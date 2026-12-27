@@ -21,23 +21,31 @@ func newStatus(a *App) *cobra.Command {
 		Use:   "status",
 		Short: "Show whether flows arrive, and what is wrong",
 		Long: "Show how fresh and how complete the data is, how many routers send, and what is wrong now.\n" +
+			"It is always about your own network, also while the pages show the demo.\n" +
 			"When flo-api or its database does not answer, the collector of this server says what it knows. The command ends with 4 or 1 then.\n" +
 			"A fault does not change the exit code: a monitoring system should use flo check health.",
 		Example: "  flo status\n  flo status -o json",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			s, err := do[apitypes.Status](c.Context(), a, http.MethodGet, "/status", nil)
+			s, err := do[apitypes.Status](c.Context(), a, http.MethodGet, "/status?network=own", nil)
 			if p, ok := errors.AsType[apitypes.Problem](err); a.server == "" && (errors.Is(err, client.ErrAway) || ok && p.Status >= 500) {
 				return a.collectorStatus(c, socket, err)
 			}
 			if err != nil {
 				return err
 			}
-			zone, err := a.zone(c.Context())
+			v, err := a.serverVersion(c.Context())
 			if err != nil {
 				return err
 			}
-			return a.Print(s, statusTable(s, zone))
+			if a.tz, err = time.LoadLocation(v.TimeZone); err != nil {
+				return err
+			}
+			t := statusTable(s, a.tz)
+			if v.Demo {
+				t.Notes = append(t.Notes, "This is your own network. The pages and the other commands show the demo network now.")
+			}
+			return a.Print(s, t)
 		},
 	}
 	socketFlag(c.Flags(), &socket)
@@ -54,7 +62,7 @@ func statusTable(s apitypes.Status, zone *time.Location) Table {
 		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showCount},
 		{Name: "routers_reporting"}, {Name: "routers_expected"}, {Name: "senders_waiting", Title: "SENDERS THAT WAIT"},
 		{Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount}, {Name: "spool_share", Title: "SPOOL IN USE", Show: showPercent},
-		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "OPEN ALERTS"},
+		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
 	}, Rows: [][]any{{moment(s.Newest), old, known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), s.AlertsOpen}},
 		Notes: faultNotes(s.Faults, "flo knows of no fault.")}
 }

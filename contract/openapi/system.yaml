@@ -31,11 +31,8 @@ paths:
       parameters:
         - name: network
           in: query
-          schema: {type: string, enum: [shown, real]}
-          description: >-
-            real: the state of the real network, also while the demo is shown. A check of this server asks so. shown, unless said
-            otherwise: that of the network on the pages
-          example: real
+          description: 'own: your own network, also while flo shows the demo. A monitoring system must hear of its faults'
+          schema: {type: string, enum: [own]}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
         '401': {$ref: '#/components/responses/Error401'}

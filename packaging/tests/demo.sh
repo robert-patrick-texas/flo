@@ -17,7 +17,7 @@ sed 's/^/      /' /root/check.log
 section "what people see"
 check "the version says so" bash -c 'curl -sf --unix-socket /run/flo/api.sock http://flo/api/v1/version | grep -q "\"demo\":true"'
 check "the numbers say that it is the demo" bash -c 'flo top apps --last 24h | grep -q "demo network"'
-check "flo status says that it is the demo" bash -c 'flo status | grep -q "demo network"'
+check "flo status is about the own network" bash -c 'flo status | grep -q "This is your own network"'
 check "the real network has no site" is "$(pg 'SELECT count(*) FROM site')" 0
 check "the real flow database has no flow" is "$(ch -q 'SELECT count() FROM flo.flow')" 0
 newest() { ch -q 'SELECT toUnixTimestamp(max(time)) FROM flo_demo.collector_1m'; }

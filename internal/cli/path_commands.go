@@ -149,10 +149,15 @@ func differenceTable(d apitypes.PathDifferences, in asked) Table {
 	for _, x := range d.Items {
 		t.Rows = append(t.Rows, []any{x.Near.Name, x.Far.Name, refNames(x.Out), refNames(x.In), x.Bytes})
 	}
-	if len(d.Items) == 0 {
-		t.Notes = []string{"No two sites are known to use different routers for their two ways."}
+	return withNotes(t.orNone("No two sites are known to use different routers for their two ways."), in, d.Info)
+}
+
+// orNone puts words first when a list has no rows. The notes about the period and the coverage do not say that it is empty.
+func (t Table) orNone(words string) Table {
+	if len(t.Rows) == 0 {
+		t.Notes = append([]string{words}, t.Notes...)
 	}
-	return withNotes(t, in, d.Info)
+	return t
 }
 
 func withNotes(t Table, in asked, i apitypes.Info) Table {

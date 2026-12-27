@@ -119,4 +119,5 @@ never draws a gap as zero.
 
 ## Later
 
-The state of two servers, sign-in through a company account, and scheduled reports by mail.
+The state of two servers, sign-in through a company account, and scheduled reports by mail. A right click on a graph that opens its menu,
+with the flow records of the one bar, band or cell under the pointer.

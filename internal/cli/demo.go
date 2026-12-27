@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -68,7 +70,14 @@ func (a *App) demo(ctx context.Context) error {
 			return err
 		}
 	}
-	return a.Say("Every page shows the demo network now. To show your own again: sudo flo demo off")
+	if err := a.Say("Every page shows the demo network now. To show your own again: sudo flo demo off"); err != nil {
+		return err
+	}
+	place, err := a.demoPlace()
+	if err != nil {
+		return err
+	}
+	return demo.Room(ctx, place) // without space it stands still
 }
 
 // fillDemo makes the settings database, as its owner may not, and lets the user flo-worker do the rest.
@@ -78,12 +87,23 @@ func (a *App) fillDemo(ctx context.Context, h *setup.Host) error {
 		return err
 	}
 	defer unlock()
+	if !signal.Ignored(syscall.SIGHUP) { // the terminal goes away. nohup ignores that
+		var stop context.CancelFunc
+		ctx, stop = signal.NotifyContext(ctx, syscall.SIGHUP)
+		defer stop()
+	}
 	for _, sql := range []string{dropDemo, setup.NewDatabase(demo.Database)} {
 		if _, err := h.SQL(ctx, "postgres", sql); err != nil {
 			return fmt.Errorf("the settings database of the demo cannot be made: %w", err)
 		}
 	}
-	return a.asWorker(ctx, h, "demo", "fill")
+	if a.asWorker(ctx, h, "demo", "fill") == nil {
+		return nil
+	}
+	// It clears the disk itself, but not when a signal ended it at once.
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer stop()
+	return errors.Join(ExitError{ExitFailed, errors.New("the demo network is not there: the lines above say why")}, a.clearDemo(ctx, h))
 }
 
 // holdDemo comes before each command that drops something: one at a time may make or remove the demo, and none when demoPlace refuses.
@@ -126,10 +146,8 @@ func (a *App) asWorker(ctx context.Context, h *setup.Host, args ...string) error
 	c := exec.CommandContext(ctx, "runuser", append([]string{"-u", "flo-worker", "--", program, "--config", a.ConfigDir}, args...)...)
 	c.Env, c.Dir = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/", "LC_ALL=C.UTF-8"}, "/"
 	c.Stdout, c.Stderr = a.Err, a.Err
-	if err := h.Do(ctx, c); err != nil {
-		return ExitError{ExitFailed, errors.New("the demo network is not there: the lines above say why")}
-	}
-	return nil
+	c.Cancel = func() error { return c.Process.Signal(syscall.SIGTERM) } // runuser passes it on. A killed one would leave the program behind
+	return h.Do(ctx, c)
 }
 
 func demoOff(a *App) *cobra.Command {
@@ -164,10 +182,14 @@ func (a *App) dropDemo(ctx context.Context, h *setup.Host) error {
 		return err
 	}
 	defer unlock()
+	return a.clearDemo(ctx, h)
+}
+
+func (a *App) clearDemo(ctx context.Context, h *setup.Host) error {
 	if err := a.asWorker(ctx, h, "demo", "fill", "--clear"); err != nil {
-		return err
+		return ExitError{ExitFailed, errors.New("a part of the demo network is still on the disk: the lines above say why. To remove it: sudo flo demo remove")}
 	}
-	_, err = h.SQL(ctx, "postgres", dropDemo)
+	_, err := h.SQL(ctx, "postgres", dropDemo)
 	return err
 }
 

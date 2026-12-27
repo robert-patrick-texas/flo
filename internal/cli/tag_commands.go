@@ -65,7 +65,7 @@ func categoryList(a *App) *cobra.Command {
 		for _, x := range all {
 			t.Rows = append(t.Rows, []any{x.Place, x.Slug, x.Name, x.Enabled, len(x.Rules), known(x.ShareDay), x.Changed, x.Id})
 		}
-		return t
+		return t.orNone("There is none.")
 	})
 }
 

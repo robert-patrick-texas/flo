@@ -46,7 +46,7 @@ func TestPostgresRunsEachFileOnce(t *testing.T) {
 	}
 }
 
-// A lane adds number 20 after another lane's number 30 is in the database.
+// Somebody adds number 20 after number 30 of another branch is in the database.
 func TestPostgresRunsALowerNumberLater(t *testing.T) {
 	pool := testdb.EmptyPostgres(t)
 	files := fstest.MapFS{"postgres/0030_b.sql": {Data: []byte("CREATE TABLE b (n int);")}}

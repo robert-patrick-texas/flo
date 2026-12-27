@@ -15494,11 +15494,8 @@ export interface operations {
     getStatus: {
         parameters: {
             query?: {
-                /**
-                 * @description real: the state of the real network, also while the demo is shown. A check of this server asks so. shown, unless said otherwise: that of the network on the pages
-                 * @example real
-                 */
-                network?: "shown" | "real";
+                /** @description own: your own network, also while flo shows the demo. A monitoring system must hear of its faults */
+                network?: "own";
             };
             header?: never;
             path?: never;

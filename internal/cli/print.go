@@ -58,6 +58,9 @@ const demoNote = "This belongs to the demo network."
 // Print writes in the form that --output asks for. answer is what the API said: --output json prints it
 // whole. The other forms print the table. JSON Lines and CSV have no place for the notes: they go to standard error.
 func (a *App) Print(answer any, t Table) error {
+	if len(t.Rows) == 0 && len(t.Notes) == 0 { // before the note about the demo: that alone does not say it
+		t.Notes = []string{"There is none."}
+	}
 	demo := a.api != nil && a.api.Demo()
 	if demo && !slices.Contains(t.Notes, demoNote) { // an answer to a question says it by itself
 		t.Notes = append(slices.Clip(t.Notes), demoNote)

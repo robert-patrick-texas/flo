@@ -6,7 +6,7 @@ changed.
 | Command | Runs | Needs |
 |---|---|---|
 | `make check` | Format, vet, staticcheck, sizes, shell scripts, the contract, known faults, tests with the race detector | Go, shellcheck, the Internet for the list of known faults |
-| `make test-db` | The same tests with both databases. `PKG=./internal/spool` and `RUN=TestName` choose | PostgreSQL 19 on this host, Docker |
+| `make test-db` | The same tests with both databases. `PKG=./internal/spool` and `RUN=TestName` choose. For two runs at once, give each a name and a port: `LANE=store PORT=19110` | PostgreSQL 19 on this host, Docker |
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
 | `make e2e` | The whole of flo with generated flows | PostgreSQL, Docker |

@@ -109,10 +109,28 @@ func TestNoJobOfTheDemoWaits(t *testing.T) {
 		t.Errorf("after a new range: %s", got)
 	}
 	// The disk is full now, so the demo stands still.
-	k.place = func() (Place, error) { p.Fullest = 1; return p, nil }
+	k.place, p.Fullest = func() (Place, error) { return p, nil }, 1
 	k.leave()
 	clock = clock.Add(time.Minute)
+	w, err := Open(t.Context(), p)
+	must(t, err)
+	defer w.Close()
+	_, err = w.DB.Exec(t.Context(), "TRUNCATE alert_check")
+	must(t, err)
 	noSpace(t, k.Tick(t.Context()))
+	if got := numberOf(t, w.DB, "SELECT count(*) FROM alert_check"); got == 0 {
+		t.Error("no alert rule is judged while the disk is full")
+	}
+	must(t, w.Know(t.Context(), w.DB))
+	if got := w.Faults(); len(got) != 1 || !strings.Contains(got[0], "too little space") {
+		t.Errorf("the pages say %q about a demo that stands still", got)
+	}
+	p.Fullest = 99
+	must(t, k.Tick(t.Context()))
+	must(t, w.Know(t.Context(), w.DB))
+	if got := w.Faults(); got != nil {
+		t.Errorf("there is space again, and the pages say %q", got)
+	}
 }
 
 // noSpace checks the error of a demo that finds no space.

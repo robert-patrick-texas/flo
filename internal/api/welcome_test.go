@@ -151,6 +151,7 @@ func TestTheDemoSwitch(t *testing.T) {
 			t.Errorf("the answer of %s has the header %q", path, got)
 		}
 	}
+	b.hearsOfItsOwn()
 	if sites.Total != 46 {
 		t.Errorf("the demo has %d sites", sites.Total)
 	}
@@ -180,6 +181,19 @@ func TestTheDemoSwitch(t *testing.T) {
 	}
 	if v := made[apitypes.Version](b, b.nobody, "GET", "/version", nil); v.Demo {
 		t.Error("the version still says that it is the demo")
+	}
+}
+
+// hearsOfItsOwn: while the demo is shown, a monitoring system still hears of the own network: a silent router there, and not the alerts of
+// the demo.
+func (b *bench) hearsOfItsOwn() {
+	b.t.Helper()
+	const own = "/status?network=own"
+	if b.send(b.admin, "GET", own, nil).header.Get(demoHeader) != "" {
+		b.t.Error("the state of the own network comes from the demo")
+	}
+	if own, shown := made[apitypes.Status](b, b.admin, "GET", own, nil), made[apitypes.Status](b, b.admin, "GET", "/status", nil); own.RoutersExpected != 0 || shown.RoutersExpected == 0 {
+		b.t.Errorf("%d routers of the own network, and %d of the demo", own.RoutersExpected, shown.RoutersExpected)
 	}
 }
 
@@ -232,16 +246,13 @@ func TestARequestOutlivesTheDemo(t *testing.T) {
 	eventually(t, "the end of the demo", func() bool { return world.DB.Ping(t.Context()) != nil })
 }
 
-// TestARealAnswerInTheDemo: a check of the server asks for the real network, and a wall goes on with it. The dashboards to choose from
-// are those of the demo then, so nobody makes the token of a screen.
-func TestARealAnswerInTheDemo(t *testing.T) {
+// TestAWallInTheDemo goes on with the real network. The dashboards to choose from are those of the demo then, so nobody makes the token of a
+// screen.
+func TestAWallInTheDemo(t *testing.T) {
 	b := newBench(t, noPasswords...)
 	board := made[apitypes.Dashboard](b, b.operator, "POST", "/dashboards", apitypes.DashboardInput{Name: "Real one", Shared: true, Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Time: apitypes.TimeRange{Last: "24h"}}, Panels: []apitypes.Panel{}}})
 	screen := b.screen(board.Id)
 	b.shownDemo()
-	if shown, real := made[apitypes.Status](b, b.admin, "GET", "/status", nil), made[apitypes.Status](b, b.admin, "GET", "/status?network=real", nil); shown.RoutersExpected == 0 || real.RoutersExpected != 0 {
-		t.Errorf("the demo has %d routers, and the real network %d", shown.RoutersExpected, real.RoutersExpected)
-	}
 	if got := made[apitypes.Dashboard](b, screen, "GET", "/dashboards/"+text(board.Id), nil); got.Name != "Real one" {
 		t.Errorf("the screen shows %q", got.Name)
 	}

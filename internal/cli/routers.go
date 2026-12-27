@@ -97,9 +97,6 @@ func (a *App) listSenders(c *cobra.Command, ignored bool) error {
 	if len(s.Items) > 0 && !ignored {
 		t.Notes = []string{"flo drops their flows. To take one: flo routers accept ADDRESS --name NAME --site SITE", "PERHAPS names a router that went silent when this sender began."}
 	}
-	if len(s.Items) == 0 {
-		t.Notes = []string{"There is none."}
-	}
 	return a.Print(s, t)
 }
 
