@@ -80,6 +80,15 @@ type App struct {
 	server    string
 	tokenFile string
 	api       *client.Client
+	tz        *time.Location   // zone reads it once
+	now       func() time.Time // nil: the clock of this computer
+}
+
+func (a *App) clock() time.Time {
+	if a.now == nil {
+		return time.Now()
+	}
+	return a.now()
 }
 
 // Config reads the options of this server.
@@ -154,8 +163,26 @@ func New(a *App) *cobra.Command {
 	root.InitDefaultCompletionCmd()
 	for _, c := range root.Commands() {
 		needCommand(c)
+		needArgs(c)
 	}
 	return root
+}
+
+// needArgs makes a missing argument, or one too many, end as any other command that was typed wrong.
+func needArgs(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		needArgs(sub)
+	}
+	check := c.Args
+	if check == nil {
+		return
+	}
+	c.Args = func(c *cobra.Command, args []string) error {
+		if err := check(c, args); err != nil {
+			return usage("%w\nTo see how: %s --help", err, c.CommandPath())
+		}
+		return nil
+	}
 }
 
 // needCommand makes a command that only holds others refuse a name that it does not have, and no name at all. cobra alone

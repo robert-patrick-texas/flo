@@ -18,18 +18,30 @@ func newSpool(a *App) *cobra.Command {
 		Use:   "spool",
 		Short: "Flows that wait on disk for the flow database",
 		Long:  "The spool keeps each flow on disk until the flow database has it. Run these commands as root on the server of flo.",
-		PersistentPreRunE: func(*cobra.Command, []string) error {
-			if a.server != "" { // else a drain meant for another server would stop this one
-				return usage("flo spool works only on the server of flo itself: sign in there, and leave out --server and FLO_SERVER")
-			}
-			return nil
-		},
 	}
-	c.PersistentFlags().StringVar(&socket, "socket", control.Socket, "socket of the collector")
-	_ = c.PersistentFlags().MarkHidden("socket") // for tests
-	collector := func() control.Collector { return control.Dial(socket) }
+	collector := a.collector(c, &socket)
 	c.AddCommand(spoolStatus(a, collector), spoolDrain(a, collector), spoolReplay(a, collector))
 	return c
+}
+
+// collector is for a command that works only with the collector of this server.
+func (a *App) collector(c *cobra.Command, socket *string) func() control.Collector {
+	c.PersistentPreRunE = func(*cobra.Command, []string) error {
+		if a.server != "" { // else a drain meant for another server would stop this one
+			return usage("flo %s works only on the server of flo itself: sign in there, and leave out --server and FLO_SERVER", c.Name())
+		}
+		return nil
+	}
+	socketFlag(c.PersistentFlags(), socket)
+	return func() control.Collector { return control.Dial(*socket) }
+}
+
+func socketFlag(f interface {
+	StringVar(*string, string, string, string)
+	MarkHidden(string) error
+}, socket *string) {
+	f.StringVar(socket, "socket", control.Socket, "socket of the collector")
+	_ = f.MarkHidden("socket") // for tests
 }
 
 func spoolStatus(a *App, collector func() control.Collector) *cobra.Command {

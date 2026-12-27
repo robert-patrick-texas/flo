@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+)
+
+func init() { register(groupAsk, newFlows) }
+
+// maxListed is the most rows that a list holds in memory. --export has no such limit.
+const maxListed = 10_000
+
+func newFlows(a *App) *cobra.Command {
+	var s scope
+	var limit int
+	var file string
+	order := "newest"
+	c := &cobra.Command{
+		Use:   "flows",
+		Short: "List stored flow records",
+		Long:  "List flow records one by one, as the routers sent them. Each one says whether it counts, and which application it is.",
+		Example: "  flo flows --host 192.0.2.25 --last 15m --output json\n  flo flows --site S01 --port 445 --order largest --limit 20\n" +
+			"  flo flows --router s01-wan-r01 --view all --last 5m\n  flo flows --app backup --period yesterday --export backup.csv",
+		Args: cobra.NoArgs,
+	}
+	s.flags(a, c, "all")
+	atMost(c, &limit, "limit", "records", 100, maxListed)
+	oneOf(c, &order, "order", "what comes first (default newest)", "newest", "oldest", "largest", "longest")
+	exportFlag(c, &file)
+	c.RunE = func(c *cobra.Command, _ []string) error {
+		in, err := s.read(c.Context(), a)
+		if err != nil {
+			return err
+		}
+		q := apitypes.FlowQuery{Selection: in.Selection, Time: in.Time, Direction: apitypes.FlowQueryDirection(in.Direction), View: apitypes.FlowQueryView(in.view), Order: apitypes.FlowQueryOrder(order)}
+		if file != "" {
+			return a.export(c.Context(), file, apitypes.ExportRequest{Flows: q})
+		}
+		page, err := flowsOf(c.Context(), a, q, limit)
+		if err != nil {
+			return err
+		}
+		return a.Print(page, flowTable(page, in))
+	}
+	return c
+}
+
+// flowsOf reads page after page. The first page fixes the period, and the cursor keeps it.
+func flowsOf(ctx context.Context, a *App, q apitypes.FlowQuery, limit int) (apitypes.FlowPage, error) {
+	var all apitypes.FlowPage
+	for {
+		q.Limit = int64(min(1000, limit-len(all.Items)))
+		page, err := do[apitypes.FlowPage](ctx, a, http.MethodPost, "/flows", q)
+		if err != nil {
+			return all, err
+		}
+		page.Items = append(all.Items, page.Items...)
+		all = page
+		if q.Cursor = page.Next; q.Cursor == "" || len(all.Items) >= limit {
+			return all, nil
+		}
+	}
+}
+
+func flowTable(p apitypes.FlowPage, in asked) Table {
+	at := showTime(in.zone)
+	bytes, packets := showAs(apitypes.MeasureBytes), showAs(apitypes.MeasurePackets)
+	t := Table{Columns: []Column{{Name: "start", Show: at}, {Name: "end", Show: at, Data: true}, {Name: "seconds"},
+		{Name: "source"}, {Name: "source_port", Title: "PORT"}, {Name: "source_name", Data: true}, {Name: "source_site", Title: "SITE"},
+		{Name: "destination"}, {Name: "destination_port", Title: "PORT"}, {Name: "destination_name", Data: true}, {Name: "destination_site", Title: "SITE"},
+		{Name: "protocol"}, {Name: "bytes", Show: bytes}, {Name: "packets", Show: packets}, {Name: "app"}, {Name: "router"}, {Name: "mark"},
+		{Name: "in_interface", Data: true}, {Name: "out_interface", Data: true}, {Name: "in_role", Data: true}, {Name: "next_hop", Data: true}, {Name: "tcp_flags", Data: true},
+		{Name: "dscp", Data: true}, {Name: "vrf", Data: true}, {Name: "started_by", Data: true}, {Name: "tags", Data: true}, {Name: "router_app", Data: true}, {Name: "why_mark", Data: true}, {Name: "why_app", Data: true}},
+		Notes: append(more(len(p.Items), p.Next), in.notes(p.Info)...)}
+	for _, r := range p.Items {
+		t.Rows = append(t.Rows, []any{r.Start, r.End, seconds(r.Start, r.End), r.Src.Address, r.Src.Port, r.Src.Name, r.Src.Site.Name, r.Dst.Address, r.Dst.Port, r.Dst.Name, r.Dst.Site.Name,
+			r.ProtocolName, r.Bytes, r.Packets, r.Category.Name, r.Router.Name, string(r.Mark), r.InInterface.Name, r.OutInterface.Name, r.InRole, r.NextHop, r.TcpFlags,
+			r.Dscp, r.Vrf, string(r.Initiator), refNames(r.Tags), r.RouterApp, r.WhyMark, r.WhyCategory})
+	}
+	return t
+}
+
+// more says what a list leaves out.
+func more(rows int, next string) []string {
+	switch {
+	case rows == 0:
+		return []string{"Nothing matches."}
+	case next == "":
+		return nil
+	}
+	return []string{"There are more. Give a larger --limit, or write all of them to a file with --export."}
+}
+
+func refNames(refs []apitypes.Ref) string {
+	var names []string
+	for _, r := range refs {
+		names = append(names, r.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
+// seconds is the length of a flow or a conversation.
+func seconds(from, to time.Time) float64 { return to.Sub(from).Round(time.Millisecond).Seconds() }

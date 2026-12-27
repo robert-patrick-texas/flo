@@ -20,6 +20,7 @@ import (
 type Table struct {
 	Columns []Column
 	Rows    [][]any
+	Upright bool     // for one thing with many facts: each column is a line. JSON Lines and CSV stay as they are
 	Notes   []string // coverage, faults, and what was left out. In JSON they are part of the answer
 }
 
@@ -28,6 +29,7 @@ type Column struct {
 	Name  string           // small letters and _
 	Title string           // "": from Name
 	Show  func(any) string // for rates and sizes. nil: as it is
+	Data  bool             // only in JSON Lines and CSV, such as the ID beside a name
 }
 
 // setFormat takes --output before a command runs. So a wrong form never stops a command that has done its work.
@@ -39,9 +41,12 @@ func (a *App) setFormat(form string) error {
 	return nil
 }
 
+// people says that a person reads the output, and no program.
+func (a *App) people() bool { return a.format == "table" || a.format == "" }
+
 // Say prints what a command did, when that is all it has to print.
 func (a *App) Say(text string) error {
-	if a.format == "table" || a.format == "" {
+	if a.people() {
 		_, err := fmt.Fprintln(a.Out, text)
 		return err
 	}
@@ -82,12 +87,60 @@ func (t Table) notes() string {
 }
 
 func (t Table) text(w io.Writer) error {
+	t = t.shown()
+	var b strings.Builder
+	switch {
+	case t.Upright:
+		t.upright(&b)
+	case len(t.Rows) > 0 || len(t.Notes) == 0: // titles above nothing say less than a note
+		t.flat(&b)
+	}
+	if len(t.Notes) > 0 {
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(t.notes())
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// shown leaves out the columns that only a program reads.
+func (t Table) shown() Table {
+	out := t
+	out.Columns, out.Rows = nil, make([][]any, len(t.Rows))
+	for i, c := range t.Columns {
+		if c.Data {
+			continue
+		}
+		out.Columns = append(out.Columns, c)
+		for n, row := range t.Rows {
+			out.Rows[n] = append(out.Rows[n], row[i])
+		}
+	}
+	return out
+}
+
+func (t Table) upright(b *strings.Builder) {
+	width := 0
+	for _, c := range t.Columns {
+		width = max(width, utf8.RuneCountInString(c.title()))
+	}
+	for n, row := range t.Rows {
+		if n > 0 {
+			b.WriteByte('\n')
+		}
+		for i, v := range row {
+			line := fmt.Sprintf("%-*s  %s", width, t.Columns[i].title(), safetext.Terminal(t.Columns[i].cell(v)))
+			b.WriteString(strings.TrimRight(line, " ") + "\n")
+		}
+	}
+}
+
+func (t Table) flat(b *strings.Builder) {
 	lines := [][]string{make([]string, len(t.Columns))}
 	for i, c := range t.Columns {
-		lines[0][i] = strings.ToUpper(strings.ReplaceAll(c.Name, "_", " "))
-		if c.Title != "" {
-			lines[0][i] = c.Title
-		}
+		lines[0][i] = c.title()
 	}
 	for _, row := range t.Rows {
 		line := make([]string, len(row))
@@ -102,27 +155,34 @@ func (t Table) text(w io.Writer) error {
 			width[i] = max(width[i], utf8.RuneCountInString(cell))
 		}
 	}
-	var b strings.Builder
 	for n, line := range lines {
+		var l strings.Builder
 		for i, cell := range line {
 			pad := strings.Repeat(" ", width[i]-utf8.RuneCountInString(cell))
-			if n > 0 && isNumber(t.Rows[n-1][i]) || n == 0 && len(t.Rows) > 0 && isNumber(t.Rows[0][i]) {
+			if n > 0 && isNumber(t.Rows[n-1][i]) || n == 0 && t.holdsNumbers(i) {
 				cell = pad + cell
 			} else if i < len(line)-1 {
 				cell += pad
 			}
 			if i > 0 {
-				b.WriteString("  ")
+				l.WriteString("  ")
 			}
-			b.WriteString(cell)
+			l.WriteString(cell)
 		}
-		b.WriteByte('\n')
+		b.WriteString(strings.TrimRight(l.String(), " ") + "\n")
 	}
-	if len(t.Notes) > 0 {
-		b.WriteString("\n" + t.notes())
+}
+
+// holdsNumbers says that the title of a column stands at the right, above its numbers. A number that is not known says nothing.
+func (t Table) holdsNumbers(column int) bool {
+	return slices.ContainsFunc(t.Rows, func(row []any) bool { return isNumber(row[column]) })
+}
+
+func (c Column) title() string {
+	if c.Title != "" {
+		return c.Title
 	}
-	_, err := io.WriteString(w, b.String())
-	return err
+	return strings.ToUpper(strings.ReplaceAll(c.Name, "_", " "))
 }
 
 func (c Column) cell(v any) string {
