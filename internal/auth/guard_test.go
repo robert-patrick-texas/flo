@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -182,6 +183,7 @@ func TestTheFailuresHaveALimit(t *testing.T) {
 
 func TestOnlyFourChecksAtOnce(t *testing.T) {
 	b := newBench(t)
+	_, who := b.signedIn()
 	b.passwords.wait = time.Millisecond
 	for range checksAtOnce {
 		done, err := b.passwords.turn(t.Context())
@@ -190,6 +192,9 @@ func TestOnlyFourChecksAtOnce(t *testing.T) {
 	}
 	if _, _, err := b.try("example-operator", password, desk); word(err) != "too_many" {
 		t.Errorf("a fifth check: %v", err)
+	}
+	if err := b.ChangePassword(t.Context(), who, desk, apitypes.PasswordChange{Old: password, New: "five other words of mine"}); word(err) != "too_many" {
+		t.Errorf("a fifth check, for a new password: %v", err)
 	}
 }
 

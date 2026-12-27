@@ -1,8 +1,10 @@
 package connect
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -298,6 +300,24 @@ func TestInfobloxLimits(t *testing.T) {
 		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) || c.want == "" && (err != nil || len(got.Mistakes) != c.mistakes) {
 			t.Errorf("%v, want %q or %d mistakes", err, c.want, c.mistakes)
 		}
+	}
+}
+
+// A page without an end does not fill the memory.
+func TestAPageOfInfobloxHasALimit(t *testing.T) {
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"result": [`)
+		for spaces := bytes.Repeat([]byte(" "), 1<<20); r.Context().Err() == nil; {
+			w.Write(spaces)
+		}
+	}))
+	defer s.Close()
+	in, err := New(Source{Kind: "infoblox", Address: s.URL, User: "flo", Secret: "made-up"}, s.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := in.ReadSource(t.Context()); err == nil || !strings.Contains(err.Error(), "larger than 64 MB") {
+		t.Error(err)
 	}
 }
 
