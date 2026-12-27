@@ -127,8 +127,7 @@
        "order": "change",
        "compare": {
         "with": "day-before"
-       },
-       "minimum": 1000000000
+       }
       },
       "width": 4,
       "height": 6
