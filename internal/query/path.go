@@ -1,12 +1,11 @@
 package query
 
 import (
-	"cmp"
 	"context"
+	"maps"
 	"math"
 	"net/netip"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -20,7 +19,7 @@ import (
 // Limits of a path. contract/openapi/path.yaml has maxChanges too.
 const (
 	maxSights  = 1000 // pairs of interfaces and next hops, those with the most traffic
-	maxSteps   = 120  // of time, to find when a route changed
+	maxSteps   = 300  // of time, to find when a route changed. A day has steps of 5 minutes
 	maxChanges = 50
 )
 
@@ -34,7 +33,7 @@ type trail struct {
 	net      *path.Network
 	ways     [3]path.Way // by model.Direction
 	cells    cells
-	silent   []apitypes.Silence
+	steps    [3][]path.Step // by model.Direction
 }
 
 // Path gives the routers that saw the traffic between two ends, each way in its order, and when a route changed.
@@ -53,15 +52,16 @@ func (q *Querier) Path(ctx context.Context, v model.Viewer, in apitypes.PathQuer
 		if err := t.follow(ctx); err != nil {
 			return err
 		}
-		blind, err := t.cover(ctx)
+		routers, blind, err := t.cover(ctx)
 		if err != nil {
 			return err
 		}
-		out.Differ = path.Differ(t.ways[model.Out], t.ways[model.In], blind)
-		out.Out, out.In = t.way(model.Out), t.way(model.In)
-		if out.Changes, err = t.changes(ctx); err != nil {
+		if err := t.walk(ctx, routers, blind); err != nil {
 			return err
 		}
+		differ, only := path.Differ(t.steps[model.Out], t.steps[model.In])
+		out.Differ, out.Out, out.In = differ, t.way(model.Out, only.Out), t.way(model.In, only.In)
+		out.Changes, out.SettlesSeconds = t.changes(), path.Settled*t.cells.step/1000
 		out.Info = q.info(t.qu.ix, t.p, k)
 		return nil
 	})
@@ -77,17 +77,14 @@ func (q *Querier) trail(ctx context.Context, v model.Viewer, in apitypes.PathQue
 	if in.Direction != "" && in.Direction != apitypes.PathQueryDirectionBoth {
 		return nil, apitypes.Invalid("A path always shows both ways.", "Leave direction out.")
 	}
-	if strings.EqualFold(in.Near, in.Far) {
-		return nil, apitypes.NotPossible("Both ends are the same.", "Choose two sites, or two hosts.")
-	}
 	ends := PathEnds(&in)
 	terms := append(ends[:], in.Selection...)
-	if in.Port > 0 {
-		terms = append(terms, model.Term{Field: "port", Values: []string{strconv.FormatInt(in.Port, 10)}})
-	}
 	qu, p, err := q.passage(ctx, v, terms, in.Search, in.Time)
 	if err != nil {
 		return nil, err
+	}
+	if a, b := qu.terms[0], qu.terms[1]; a.field == b.field && slices.Equal(a.ids, b.ids) && slices.Equal(a.addrs, b.addrs) && slices.Equal(a.prefixes, b.prefixes) {
+		return nil, apitypes.NotPossible("Both ends are the same.", "Choose two sites, or two hosts.")
 	}
 	return &trail{q: q, qu: qu, p: p, from: qu.sitesOf("near"), to: qu.sitesOf("far"), place: ends[0].Field == "near.site" || ends[1].Field == "far.site", net: path.New(qu.ix.s)}, nil
 }
@@ -120,18 +117,11 @@ func (q *Querier) passage(ctx context.Context, v model.Viewer, terms []model.Ter
 	if err := qu.prepare(); err != nil {
 		return nil, nil, err
 	}
-	full := model.Settled(q.o.Clock.Now())
-	from, to, err := model.Resolve(when, full, q.o.Zone())
+	from, to, err := model.Resolve(when, model.Settled(q.o.Clock.Now()), q.o.Zone())
 	if err != nil {
 		return nil, nil, err
 	}
-	if from.After(full) {
-		full = from
-	}
-	if to.After(full) {
-		to = full
-	}
-	return qu, &period{from: from.UnixMilli(), to: to.UnixMilli()}, nil
+	return qu, &period{from: from.UnixMilli(), to: (&job{q: q}).settled(from, to).UnixMilli()}, nil
 }
 
 // passing fits the period to what the records still hold.
@@ -198,9 +188,9 @@ func (t *trail) follow(ctx context.Context) error {
 	return err
 }
 
-// cover reads how complete the answer is: from the routers that saw the traffic, and from all of both sites. It gives those that do
-// not report all that arrives.
-func (t *trail) cover(ctx context.Context) (blind []uint32, err error) {
+// cover reads how complete the answer is: from the routers that saw the traffic, and from all of both sites. It gives all routers that
+// can have been on the way, and those that do not report all that arrives.
+func (t *trail) cover(ctx context.Context) (all, blind []uint32, err error) {
 	ix, set, others := t.qu.ix, map[uint32]bool{}, map[uint32]bool{}
 	for _, w := range t.ways {
 		for _, h := range w.Hops {
@@ -218,14 +208,13 @@ func (t *trail) cover(ctx context.Context) (blind []uint32, err error) {
 	}
 	qu := t.q.routersOf(t.qu, set)
 	if err := t.q.cover(ctx, qu, t.p); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	now := model.Settled(t.q.o.Clock.Now()).UnixMilli()
-	away, _, err := t.q.silent(ctx, qu, covRows{routers: sorted(others)}, t.p, now)
+	now, rest := model.Settled(t.q.o.Clock.Now()).UnixMilli(), covRows{routers: sorted(others)}
+	away, _, err := t.q.silent(ctx, qu, rest, t.p, now)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	t.silent = slices.Concat(t.p.cov.out.Silent, away)
 	if len(away) > 0 {
 		var names []string
 		for _, s := range away {
@@ -235,7 +224,16 @@ func (t *trail) cover(ctx context.Context) (blind []uint32, err error) {
 		}
 		t.p.cov.lacks("A router on the way can be missing: " + some(names, len(names)) + " sent nothing for a part of this period.")
 	}
-	return t.q.blind(ctx, qu, t.p)
+	late, err := t.q.late(ctx, qu, rest, t.p, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, note := range late {
+		t.p.cov.lacks(note)
+	}
+	maps.Copy(set, others)
+	blind, err = t.q.blind(ctx, t.q.routersOf(t.qu, set), t.p)
+	return sorted(set), blind, err
 }
 
 // routersOf is a question about what some routers saw. The coverage of a path is theirs.
@@ -243,9 +241,14 @@ func (q *Querier) routersOf(qu *question, set map[uint32]bool) *question {
 	return &question{ix: qu.ix, reader: qu.reader, view: apitypes.QueryViewInterface, zone: qu.zone, notes: qu.notes, chosen: &chosen{routers: set}}
 }
 
+// note adds one. When there are as many as an answer can have, it takes the place of the last one.
+func (c *coverage) note(text string) {
+	c.out.Notes = append(slices.Clone(c.out.Notes[:min(len(c.out.Notes), maxNotes-1)]), text)
+}
+
 // lacks says that something is missing, and what.
 func (c *coverage) lacks(note string) {
-	c.out.Notes = append(slices.Clone(c.out.Notes[:min(len(c.out.Notes), maxNotes-1)]), note)
+	c.note(note)
 	if c.out.Status == apitypes.CoverageStatusComplete {
 		c.out.Status = apitypes.CoverageStatusIncomplete
 	}
@@ -273,14 +276,14 @@ func (q *Querier) blind(ctx context.Context, qu *question, p *period) ([]uint32,
 	return out, err
 }
 
-// way names what one direction crossed.
-func (t *trail) way(d model.Direction) apitypes.PathWay {
+// way names what one direction crossed. only are the routers that the other one does not have.
+func (t *trail) way(d model.Direction, only []uint32) apitypes.PathWay {
 	ix, w := t.qu.ix, t.ways[d]
 	out := apitypes.PathWay{Hops: []apitypes.Hop{}, Inferred: w.Inferred}
 	firewall := false
 	for _, h := range w.Hops {
 		out.Hops = append(out.Hops, apitypes.Hop{Router: ix.ref("router", h.Router), Site: ix.ref("site", ix.siteOfRouter(h.Router)), InInterface: ix.portOf(h.Router, h.In), OutInterface: ix.portOf(h.Router, h.Out),
-			Bytes: float64(h.Bytes), Share: h.Share, Sure: h.Sure})
+			Bytes: float64(h.Bytes), Share: h.Share, Sure: h.Sure, Beside: h.Beside, Only: slices.Contains(only, h.Router)})
 		for _, p := range []path.Port{h.In, h.Out} {
 			firewall = firewall || ix.interfaces[p.ID] != nil && ix.interfaces[p.ID].Role == model.RoleFirewall
 		}
@@ -296,85 +299,4 @@ func (ix *index) portOf(router uint32, p path.Port) apitypes.Ref {
 		return apitypes.Ref{Kind: "interface", Id: itoa(x.ID), Name: x.Name, Detail: x.Description}
 	}
 	return ix.port(router, p.Index, math.MinInt64) // at no time did the settings know it
-}
-
-// changes asks which routers saw the traffic in each step of time.
-func (t *trail) changes(ctx context.Context) ([]apitypes.PathChange, error) {
-	out := []apitypes.PathChange{}
-	if t.p.from >= t.p.to || len(t.ways[model.In].Hops)+len(t.ways[model.Out].Hops) == 0 {
-		return out, nil
-	}
-	t.cells = cut(t.p, 0, 0, maxSteps, t.qu.zone)
-	a := &args{}
-	from := t.qu.passed(a, t.p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e"}}, t.place)
-	steps := [3][]path.Step{}
-	for d := range steps {
-		steps[d] = t.steps()
-	}
-	var way proto.ColUInt8
-	var cell, router proto.ColUInt32
-	var bytes proto.ColUInt64
-	var first, last proto.ColInt64
-	err := t.q.ask(ctx, "SELECT d, c, router, sum(b) AS bytes_all, min(s) AS begun, max(e) AS ended FROM "+from+" AND b > 0 GROUP BY d, c, router", a, proto.Results{{Name: "d", Data: &way}, {Name: "c", Data: &cell}, {Name: "router", Data: &router},
-		{Name: "bytes_all", Data: &bytes}, {Name: "begun", Data: &first}, {Name: "ended", Data: &last}}, func(count int) error {
-		for i := range count {
-			if list, at := steps[way.Row(i)], int(cell.Row(i)); at < len(list) {
-				list[at].Seen[router.Row(i)] = path.Seen{Bytes: bytes.Row(i), First: first.Row(i), Last: last.Row(i)}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	for d, word := range map[model.Direction]apitypes.PathChangeDirection{model.In: apitypes.PathChangeDirectionIn, model.Out: apitypes.PathChangeDirectionOut} {
-		for _, x := range path.Changes(steps[d]) {
-			out = append(out, apitypes.PathChange{At: time.UnixMilli(x.At).UTC(), Direction: word, From: t.inPlace(x.From, d), To: t.inPlace(x.To, d)})
-		}
-	}
-	slices.SortFunc(out, func(a, b apitypes.PathChange) int {
-		return cmp.Or(a.At.Compare(b.At), -cmp.Compare(a.Direction, b.Direction))
-	})
-	if over := len(out) - maxChanges; over > 0 {
-		t.p.cov.out.Notes = append(slices.Clone(t.p.cov.out.Notes), "The routes changed "+itoa(len(out))+" times. The list has the last "+itoa(maxChanges)+".")
-		out = out[over:]
-	}
-	return out, nil
-}
-
-// steps are those of the period, with the routers that were silent in each.
-func (t *trail) steps() []path.Step {
-	out := make([]path.Step, t.cells.count(t.p.to))
-	for i := range out {
-		out[i].Seen = map[uint32]path.Seen{}
-		from, to := t.cells.begin(i), t.cells.begin(i+1)
-		for _, s := range t.silent {
-			if s.From.Before(to) && (s.To.IsZero() || s.To.After(from)) {
-				out[i].Silent = append(out[i].Silent, numbersIn(s.Router.Id))
-			}
-		}
-	}
-	return out
-}
-
-// inPlace names routers in the order of the way.
-func (t *trail) inPlace(routers []uint32, d model.Direction) []apitypes.Ref {
-	place := func(id uint32) int {
-		at := slices.IndexFunc(t.ways[d].Hops, func(h path.Hop) bool { return h.Router == id })
-		if at < 0 {
-			return path.MaxHops
-		}
-		return at
-	}
-	routers = slices.Clone(routers)
-	slices.SortStableFunc(routers, func(a, b uint32) int { return cmp.Compare(place(a), place(b)) })
-	return t.qu.ix.refs("router", routers)
-}
-
-func (ix *index) refs(kind string, ids []uint32) []apitypes.Ref {
-	out := []apitypes.Ref{}
-	for _, id := range ids {
-		out = append(out, ix.ref(kind, id))
-	}
-	return out
 }

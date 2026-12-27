@@ -1,28 +1,51 @@
 package path
 
-import (
-	"slices"
-)
+import "slices"
 
-// Differ says whether two ways used different routers. blind are routers that do not report all that arrives: when one of those is
-// in one way only, that proves nothing. nil: not known, because a way has no traffic, or only blind routers differ.
-func Differ(a, b Way, blind []uint32) *bool {
-	if len(a.Routers) == 0 || len(b.Routers) == 0 {
-		return nil
+// Only are the routers that one way has and the other one surely does not.
+type Only struct{ Out, In []uint32 }
+
+// Differ says whether two ways used different routers, and which ones. nil: not known, because a way has no traffic, or because a
+// router may have carried more than flo has: see Step.Silent.
+func Differ(out, in []Step) (*bool, Only) {
+	there, back := tally(out), tally(in)
+	if len(there.on) == 0 || len(back.on) == 0 {
+		return nil, Only{}
 	}
-	doubt := false
-	for _, pair := range [][2][]uint32{{a.Routers, b.Routers}, {b.Routers, a.Routers}} {
-		for _, id := range without(pair[0], pair[1]) {
-			if !slices.Contains(blind, id) {
-				return new(true)
-			}
-			doubt = true
+	only := Only{Out: without(without(there.on, back.on), back.maybe), In: without(without(back.on, there.on), there.maybe)}
+	switch {
+	case len(only.Out)+len(only.In) > 0:
+		return new(true), only
+	case len(without(slices.Concat(there.on, there.maybe), back.on))+len(without(slices.Concat(back.on, back.maybe), there.on)) > 0:
+		return nil, only
+	}
+	return new(false), only
+}
+
+// carriers are the routers that a way belongs to: each saw at least a twentieth of what the busiest one saw. So a few packets that
+// went another way do not make it another route. maybe are those that can have seen so much while flo did not get their records: no
+// more than the busiest one saw in those steps.
+type carriers struct{ on, maybe []uint32 }
+
+func tally(steps []Step) (c carriers) {
+	sum, hidden, most := map[uint32]uint64{}, map[uint32]uint64{}, uint64(0)
+	for _, s := range steps {
+		top := uint64(0)
+		for id, x := range s.Seen {
+			sum[id] += x.Bytes
+			top, most = max(top, x.Bytes), max(most, sum[id])
+		}
+		for _, id := range s.Silent {
+			hidden[id] += top
 		}
 	}
-	if doubt {
-		return nil
+	for id, b := range hidden {
+		if b > 0 && sum[id]+b >= most/Part {
+			c.maybe = append(c.maybe, id)
+		}
 	}
-	return new(false)
+	c.on = worth(sum, Part)
+	return c
 }
 
 func without(list, gone []uint32) (out []uint32) {
@@ -37,7 +60,7 @@ func without(list, gone []uint32) (out []uint32) {
 // Step is what the routers saw of one direction in one step of time.
 type Step struct {
 	Seen   map[uint32]Seen // by router
-	Silent []uint32        // routers that reported nothing for a part of it: what is missing there is not known
+	Silent []uint32        // routers that may have seen more than flo has. What is missing there is not known
 }
 
 // Seen is the traffic of one router. First and Last are the times of its first and last byte in the step, in ms.
@@ -124,13 +147,15 @@ func (r *route) join(next *route) {
 	r.last, r.steps = next.last, r.steps+next.steps
 }
 
-// moment is when a new router got its first byte. When none is new, it is when the last byte passed one that is gone.
+// moment is when a new router got its first byte. When none is new, it is when the last byte passed one that is gone. The last step of
+// the old route can hold the beginning of the new one. But a router that had a little traffic all along is not new there.
 func moment(steps []Step, from, to *route) int64 {
 	first, last := int64(0), int64(0)
 	fresh, gone := without(to.routers, from.routers), without(from.routers, to.routers)
 	for i := from.first; i <= to.first; i++ {
 		for _, id := range fresh {
-			if x := steps[i].Seen[id]; i >= from.last && x.Bytes > 0 && (first == 0 || x.First < first) {
+			known := i == from.last && i > 0 && steps[i-1].Seen[id].Bytes > 0
+			if x := steps[i].Seen[id]; i >= from.last && !known && x.Bytes > 0 && (first == 0 || x.First < first) {
 				first = x.First
 			}
 		}

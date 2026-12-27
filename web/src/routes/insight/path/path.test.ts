@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headline, ofPath, onlyIn, type Path } from './path.ts';
+import { headline, ofPath, places, type Path } from './path.ts';
 
 const ref = (kind: string, id: string) => ({ kind, id, name: `${kind}-${id}` });
 const way = (...routers: string[]): Path['out'] => ({
@@ -11,7 +11,9 @@ const way = (...routers: string[]): Path['out'] => ({
 		out_interface: ref('interface', '2'),
 		bytes: 10,
 		share: 1,
-		sure: id !== '9'
+		sure: id !== '9',
+		beside: id === '7',
+		only: false
 	}))
 });
 const path = (out: Path['out'], back: Path['in'], differ: boolean | null): Path =>
@@ -33,17 +35,21 @@ describe('a path', () => {
 		expect(headline(p)).toBe(want);
 	});
 
-	it('marks a router of one way only where the ways are known to differ', () => {
-		expect([...onlyIn(path(way('1', '2'), way('3', '1'), true), 'out')]).toEqual(['2']);
-		expect([...onlyIn(path(way('1', '2'), way('3', '1'), true), 'in')]).toEqual(['3']);
-		expect(onlyIn(path(way('1', '2'), way('1'), null), 'out').size).toBe(0);
+	it('puts hops that stand beside each other in one place', () => {
+		const shown = (...routers: string[]) =>
+			places(way(...routers)).map((p) => p.map((h) => h.router.id).join('+'));
+		expect(shown('1', '7', '7', '2')).toEqual(['1+7+7', '2']);
+		expect(shown('7', '1')).toEqual(['7', '1']);
+		expect(shown()).toEqual([]);
 	});
 
 	it('has a row for each hop, and says which place is a guess', () => {
-		const rows = ofPath(path(way('1', '9'), way('1'), true)).rows.map((r) => r.cells);
+		const rows = ofPath(path(way('1', '9', '2', '7'), way('1'), true)).rows.map((r) => r.cells);
 		expect(rows.map((r) => [r[0], r[1], r[6]])).toEqual([
 			['Out', 'router-1', '1'],
 			['Out', 'router-9', '2, a guess'],
+			['Out', 'router-2', '3, side by side'],
+			['Out', 'router-7', '3, side by side'],
 			['In', 'router-1', '1']
 		]);
 	});

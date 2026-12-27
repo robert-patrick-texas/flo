@@ -16,6 +16,9 @@ import (
 // maxDifferences is how many pairs of sites an answer has: contract/openapi/path.yaml.
 const maxDifferences = 200
 
+// pairSteps is into how many steps a period is cut to see what a silent router can have missed. Each pair of sites has them, so they are few.
+const pairSteps = 60
+
 // PathDifferences gives the pairs of sites whose two directions took different routers, by the rule of path.Differ.
 func (q *Querier) PathDifferences(ctx context.Context, v model.Viewer, in model.Focus) (*apitypes.PathDifferences, error) {
 	begin := time.Now()
@@ -46,12 +49,12 @@ func (q *Querier) PathDifferences(ctx context.Context, v model.Viewer, in model.
 		if err != nil {
 			return err
 		}
-		if out.Items, err = q.differing(ctx, qu, p, blind); err != nil {
+		if out.Items, err = q.differing(ctx, qu, p, sorted(all), blind); err != nil {
 			return err
 		}
 		if len(out.Items) > maxDifferences {
 			out.Items = out.Items[:maxDifferences]
-			p.cov.out.Notes = append(slices.Clone(p.cov.out.Notes), "There are more than these "+itoa(maxDifferences)+" pairs of sites. Select a site to see its own.")
+			p.cov.note("There are more than these " + itoa(maxDifferences) + " pairs of sites. Select a site to see its own.")
 		}
 		out.Info = q.info(qu.ix, p, k)
 		return nil
@@ -63,22 +66,29 @@ func (q *Querier) PathDifferences(ctx context.Context, v model.Viewer, in model.
 	return out, nil
 }
 
-// differing compares the routers of the two directions of each pair of sites. An address without a known site belongs to no pair.
-func (q *Querier) differing(ctx context.Context, qu *question, p *period, blind []uint32) ([]apitypes.PathDifference, error) {
+// differing compares the routers of the two directions of each pair of sites, by the rule of path.Differ in SQL. An address without a
+// known site belongs to no pair.
+func (q *Querier) differing(ctx context.Context, qu *question, p *period, routers, blind []uint32) ([]apitypes.PathDifference, error) {
 	if p.from >= p.to {
 		return []apitypes.PathDifference{}, nil
 	}
-	a := &args{}
-	from := qu.passed(a, p, shape{more: []string{"src_site", "dst_site", "mark"}}, true)
+	a, c := &args{}, cut(p, 0, 0, pairSteps, qu.zone)
+	from := qu.passed(a, p, shape{cells: c, more: []string{"src_site", "dst_site", "mark"}}, true)
 	nowhere := a.ids([]uint32{model.SiteUnknown, model.SiteNone})
-	each := "SELECT least(src_site, dst_site) AS one, greatest(src_site, dst_site) AS two, src_site = one AS there, router, sum(b) AS seen, sumIf(b, mark = " + itoa(model.Counted) + ") AS counted FROM " + from +
-		" AND src_site != dst_site AND src_site NOT IN " + nowhere + " AND dst_site NOT IN " + nowhere + " GROUP BY one, two, there, router HAVING seen > 0"
-	carried := func(way string) string {
-		return "arraySort(arrayMap(x -> x.1, arrayFilter(x -> x.2 >= intDiv(arrayMax(x -> x.2, " + way + "), " + itoa(path.Part) + "), " + way + ")))"
+	each := "SELECT least(src_site, dst_site) AS one, greatest(src_site, dst_site) AS two, src_site = one AS there, c, router, sum(b) AS seen, sumIf(b, mark = " + itoa(model.Counted) + ") AS counted FROM " + from +
+		" AND src_site != dst_site AND src_site NOT IN " + nowhere + " AND dst_site NOT IN " + nowhere + " GROUP BY one, two, there, c, router HAVING seen > 0"
+	step := "SELECT one, two, there, c, sum(counted) AS part, groupArray(router) AS ids, groupArray(seen) AS amounts, max(seen) AS top FROM (" + each + ") GROUP BY one, two, there, c"
+	quiet := "SELECT c, groupArray(router) AS quiet FROM (" + q.doubts(a, routers, blind, p, c) + ") GROUP BY c"
+	// saw and hid are routers with their bytes: what each one saw, and the most that can have passed it unseen.
+	way := "SELECT one, two, there, sum(part) AS whole, sumMap(ids, amounts) AS saw, sumMap(quiet, arrayMap(x -> top, quiet)) AS hid, intDiv(arrayMax(saw.2), " + itoa(path.Part) + ") AS least, " +
+		"arrayFilter((id, n) -> n >= least, saw.1, saw.2) AS carried, arrayFilter((id, n) -> n + arraySum((i, m) -> if(i = id, m, 0), saw.1, saw.2) >= least, hid.1, hid.2) AS maybe" +
+		" FROM (" + step + ") AS s LEFT JOIN (" + quiet + ") AS q USING c GROUP BY one, two, there"
+	lacks := func(one, other, maybe string) string {
+		return "arrayExists(x -> NOT has(" + other + ", x) AND NOT has(" + maybe + ", x), " + one + ")"
 	}
-	known := func(way string) string { return "arrayFilter(x -> NOT has(" + a.ids(blind) + ", x), " + way + ")" }
-	sql := "SELECT one, two, sum(counted) AS bytes_all, " + carried("groupArrayIf((router, seen), there)") + " AS onward, " + carried("groupArrayIf((router, seen), NOT there)") + " AS back FROM (" + each +
-		") GROUP BY one, two HAVING notEmpty(onward) AND notEmpty(back) AND " + known("onward") + " != " + known("back") + " ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
+	sql := "SELECT one, two, sum(whole) AS bytes_all, anyIf(carried, there) AS onward, anyIf(carried, NOT there) AS back, anyIf(maybe, there) AS onward_maybe, anyIf(maybe, NOT there) AS back_maybe FROM (" + way +
+		") GROUP BY one, two HAVING notEmpty(onward) AND notEmpty(back) AND (" + lacks("onward", "back", "back_maybe") + " OR " + lacks("back", "onward", "onward_maybe") + ") ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
+	sql = "SELECT one, two, bytes_all, onward, back FROM (" + sql + ") ORDER BY bytes_all DESC, one, two"
 	var one, two proto.ColUInt32
 	var bytes proto.ColUInt64
 	onward, back := new(proto.ColUInt32).Array(), new(proto.ColUInt32).Array()
@@ -126,5 +136,5 @@ func (ix *index) bySite(routers []uint32, from, to uint32) []apitypes.Ref {
 	}
 	routers = slices.Clone(routers)
 	slices.SortStableFunc(routers, func(a, b uint32) int { return cmp.Compare(place(a), place(b)) })
-	return ix.refs("router", routers[:min(len(routers), path.MaxHops)])
+	return ix.routersAt(routers)
 }

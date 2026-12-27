@@ -6,7 +6,6 @@ import (
 	"math/rand/v2"
 	"net/netip"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -59,13 +58,16 @@ func sitesOf(id uint32) []uint32 {
 	return []uint32{id}
 }
 
-// shown writes a way as names, with "?" at each guess.
+// shown writes a way as names, with "?" at each guess, and "+" before a hop that stands beside the one before.
 func shown(n *Network, w Way) string {
 	var out []string
 	for _, h := range w.Hops {
 		name := n.name(h.Router)
 		if !h.Sure {
 			name += "?"
+		}
+		if h.Beside {
+			name = "+" + name
 		}
 		out = append(out, name)
 	}
@@ -85,7 +87,7 @@ func TestWorkedFlows(t *testing.T) {
 		{"flow-04", "outside > S01", way(inside, hub, s01), "", ""},
 		{"flow-05", "S01 > S02", way(s01, s02), "", ""},
 		{"flow-06", "S01 > S01", s01, "", ""},
-		{"flow-07", "S01 > DC1", way(s01b, s01, hub), "", way(s01, s01b, hub)}, // without the next hop, nothing tells that r02 was first
+		{"flow-07", "S01 > DC1", way(s01b, s01, hub), "", ""}, // without the next hop, the LAN tells that r02 was first
 		{"flow-08", "S10 > DC1", way("s10-core-r01", "s10-wan-r01", hub), "", ""},
 		{"flow-09", "CLOUD1 > S01", way("dc1-cloud-r01", hub, s01), "", ""},
 		{"flow-10", "outside > DC1", way(inside, hub), "", ""},
@@ -174,7 +176,7 @@ func TestOrder(t *testing.T) {
 	}{
 		{"two hubs in a row by next hops", []Sight{saw(2, 2, 1, 90, ""), saw(4, 2, 2, 100, toB), saw(3, 2, 2, 100, toHub2), saw(1, 1, 2, 100, toHub1)}, "a hub1 hub2 b", []string{"From next hops"}},
 		{"two hubs without next hops", []Sight{saw(2, 2, 1, 90, ""), saw(4, 2, 2, 100, ""), saw(3, 2, 2, 101, ""), saw(1, 1, 2, 100, "")}, "a hub1? hub2? b",
-			[]string{"No next hop leads from one of these routers to another.", "a, hub1 and hub2 sent no next hop.", "The place of hub1 and hub2 is a guess."}},
+			[]string{"No next hop leads from one of these routers to another.", "a, hub1, hub2 sent no next hop.", "The place of hub1, hub2 is a guess."}},
 		{"the next hop is a loopback", []Sight{saw(2, 2, 1, 90, ""), saw(4, 2, 2, 50, ""), saw(3, 2, 2, 100, toB), saw(1, 1, 2, 100, loopback1)}, "a hub1 hub2? b", []string{"The place of hub2 is a guess."}},
 		{"a hub that does not report", []Sight{saw(2, 2, 1, 90, ""), saw(1, 1, 2, 100, toHub1)}, "a b", []string{"A next hop is hub1, and no record of this traffic came from there."}},
 		{"a carrier between them", []Sight{saw(2, 2, 1, 90, ""), saw(1, 1, 2, 100, "192.0.2.254")}, "a b", []string{"a named a next hop that is no address of a router in flo"}},
@@ -199,38 +201,98 @@ func TestOrder(t *testing.T) {
 	}
 }
 
-// TestShares: two sights of one hop add up, and a few packets elsewhere do not make another route.
+// TestShares: two sights of one hop add up.
 func TestShares(t *testing.T) {
 	n := New(small())
 	w := n.Way([]Sight{saw(1, 1, 2, 600, "198.18.3.2"), saw(1, 1, 2, 400, "198.18.4.2"), saw(3, 2, 2, 600, ""), saw(4, 2, 2, 40, "")}, []uint32{101}, []uint32{102})
-	if len(w.Hops) != 3 || w.Hops[0].Bytes != 1000 || w.Hops[0].Share != 1 || w.Hops[1].Share != 0.6 || !slices.Equal(w.Routers, []uint32{1, 3}) {
-		t.Errorf("%+v", w)
+	if len(w.Hops) != 3 || w.Hops[0].Bytes != 1000 || w.Hops[0].Share != 1 || w.Hops[1].Share != 0.6 || shown(n, w) != "a hub1 +hub2" {
+		t.Errorf("%s %+v", shown(n, w), w)
 	}
 }
 
-func TestDiffer(t *testing.T) {
-	way := func(routers ...uint32) Way { return Way{Routers: routers} }
+// TestSideBySide: routers that share the traffic stand beside each other, and the LAN of the hosts tells who passed it on to whom. S01 has
+// the routers a and c, and what is not said by a next hop or an interface is a guess.
+func TestSideBySide(t *testing.T) {
+	s := small()
+	s.Routers = append(s.Routers, model.Router{ID: 5, Name: "c", Site: 101})
+	s.Interfaces = append(s.Interfaces, model.Interface{ID: 51, Router: 5, Role: model.RoleHosts}, model.Interface{ID: 52, Router: 5, Role: model.RoleWAN}, model.Interface{ID: 54, Router: 5, Role: model.RoleTunnel})
+	const toHub1, toHub2 = "198.18.3.2", "198.18.4.2"
+	entered := func(x Sight) Sight { x.Counted = true; return x }
 	for _, c := range []struct {
-		name  string
-		a, b  Way
-		blind []uint32
-		want  string
+		name   string
+		sights []Sight
+		want   string
+		words  string
 	}{
-		{"the same", way(1, 3), way(1, 3), nil, "no"},
-		{"another hub", way(1, 3), way(1, 4), nil, "yes"},
-		{"one more", way(1, 3), way(1), nil, "yes"},
-		{"a blind one is missing", way(1, 3), way(3), []uint32{1}, "not known"},
-		{"and another hub", way(1, 3), way(4), []uint32{1}, "yes"},
-		{"no traffic back", way(1, 3), way(), nil, "not known"},
+		{"two routers of a site", []Sight{saw(1, 1, 2, 100, toHub1), entered(saw(5, 1, 2, 90, toHub1)), saw(3, 2, 1, 190, "")}, "a +c hub1", "Side by side, each with a part of the traffic: a, c."},
+		{"each to its own hub", []Sight{saw(1, 1, 2, 100, toHub1), entered(saw(5, 1, 2, 90, toHub2)), saw(3, 2, 2, 100, ""), saw(4, 2, 2, 90, ""), saw(2, 2, 1, 190, "")}, "a +c hub1? hub2? b", ""},
+		{"two circuits of one router", []Sight{entered(saw(5, 1, 2, 90, "")), entered(saw(5, 1, 4, 80, "")), saw(2, 2, 1, 170, "")}, "c +c b", "of the traffic: c."},
+		{"two hubs that share", []Sight{saw(1, 1, 2, 100, toHub1), saw(1, 1, 2, 90, toHub2), saw(3, 2, 2, 100, "198.18.2.2"), saw(4, 2, 2, 90, "198.18.2.2"), saw(2, 2, 1, 190, "")}, "a hub1 +hub2 b", "of the traffic: hub1, hub2."},
+		{"over the LAN, and both counted", []Sight{saw(1, 1, 2, 100, ""), entered(saw(5, 1, 1, 100, "")), saw(2, 2, 1, 100, "")}, "c a b", ""},
+		{"over the LAN, and counted once", []Sight{saw(1, 1, 2, 100, ""), saw(5, 1, 1, 100, ""), saw(2, 2, 1, 100, "")}, "c a b", ""},
+		{"over the LAN from both", []Sight{saw(1, 1, 1, 100, ""), entered(saw(5, 1, 1, 90, "")), saw(2, 2, 1, 100, "")}, "a? c? b", "The place of a, c is a guess."},
+	} {
+		n := New(s)
+		w := n.Way(c.sights, []uint32{101}, []uint32{102})
+		if got := shown(n, w); got != c.want || !strings.Contains(w.Inferred, c.words) {
+			t.Errorf("%s: %s, want %s\n%s", c.name, got, c.want, w.Inferred)
+		}
+	}
+}
+
+// TestDiffer writes the steps of each way as TestChanges does.
+func TestDiffer(t *testing.T) {
+	for _, c := range []struct{ name, out, in, want string }{
+		{"the same", "13 13", "13 13", "no"},
+		{"another hub", "13 13", "14 14", "yes, only 3 and 4"},
+		{"one more", "13", "1", "yes, only 3 and "},
+		{"a tenth by another hub", "13 134'", "13 13", "yes, only 4 and "},
+		{"a few packets by another hub", "13 13 13 134'", "13", "no"},
+		{"one that may be there is missing", "13!1", "3!1", "not known"},
+		{"and another hub", "13!1", "4!1", "yes, only 3 and 4"},
+		{"a hub is silent in one half, and only then something comes back", "13 1!3", "- 1!3", "not known"},
+		{"two routers that nobody saw", "3!12 3!12", "3!12 3!12", "not known"},
+		{"silent for a moment", "13" + strings.Repeat(" 13", 30) + " 1!3", "1" + strings.Repeat(" 1", 30) + " 1!3", "yes, only 3 and "},
+		{"another one was silent for a moment", "13" + strings.Repeat(" 13", 30) + " 13!4", "13" + strings.Repeat(" 13", 30) + " 13!4", "no"},
+		{"silent while nothing was sent", "13 -!4", "13 -!4", "no"},
+		{"no traffic back", "13", "-", "not known"},
+		{"no traffic", "-", "-", "not known"},
 	} {
 		got := "not known"
-		if d := Differ(c.a, c.b, c.blind); d != nil {
-			got = map[bool]string{true: "yes", false: "no"}[*d]
+		if d, only := Differ(stepsOf(c.out), stepsOf(c.in)); d != nil {
+			got = map[bool]string{true: "yes, only " + digits(only.Out) + " and " + digits(only.In), false: "no"}[*d]
 		}
 		if got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}
+}
+
+func digits(list []uint32) (out string) {
+	for _, id := range list {
+		out += string(rune('0' + id))
+	}
+	return out
+}
+
+// stepsOf reads the steps that TestChanges describes.
+func stepsOf(text string) (steps []Step) {
+	for i, text := range strings.Fields(text) {
+		s := Step{Seen: map[uint32]Seen{}}
+		seen, silent, _ := strings.Cut(text, "!")
+		for j, r := range strings.Trim(seen, "-'") {
+			bytes := uint64(100)
+			if strings.HasPrefix(seen[j+1:], "'") {
+				bytes = 10
+			}
+			s.Seen[uint32(r-'0')] = Seen{Bytes: bytes, First: int64(100*i + 10), Last: int64(100*i + 90)}
+		}
+		for _, r := range silent {
+			s.Silent = append(s.Silent, uint32(r-'0'))
+		}
+		steps = append(steps, s)
+	}
+	return steps
 }
 
 // TestChanges writes each step as the routers that saw the traffic. "-" is a step without traffic, "!" a silent router, and "'" one that saw
@@ -253,33 +315,14 @@ func TestChanges(t *testing.T) {
 		{"a little by another hub", "13 13 13 134' 134' 134' 13 13 13", ""},
 		{"a hub with a little gets more", "134' 134' 134' 134 134 134", ""},
 		{"a hub that is left with a little", "134 134 134 134' 134' 134'", ""},
+		{"a short visit before", "13 13 13 14 13 13 13 14 14 14", "710: 13 > 14"},
+		{"a hub with a little gets all", "134' 134' 134' 14 14 14", "310: 13 > 14"},
+		{"it began in the last step of the old route", "13 13 134' 14 14 14", "210: 13 > 14"},
 		{"nothing", "- - -", ""},
 	} {
-		var steps []Step
-		for i, text := range strings.Fields(c.steps) {
-			s := Step{Seen: map[uint32]Seen{}}
-			seen, silent, _ := strings.Cut(text, "!")
-			for j, r := range strings.Trim(seen, "-'") {
-				bytes := uint64(100)
-				if strings.HasPrefix(seen[j+1:], "'") {
-					bytes = 10
-				}
-				s.Seen[uint32(r-'0')] = Seen{Bytes: bytes, First: int64(100*i + 10), Last: int64(100*i + 90)}
-			}
-			for _, r := range silent {
-				s.Silent = append(s.Silent, uint32(r-'0'))
-			}
-			steps = append(steps, s)
-		}
 		var got []string
-		for _, x := range Changes(steps) {
-			name := func(list []uint32) (out string) {
-				for _, id := range list {
-					out += string(rune('0' + id))
-				}
-				return out
-			}
-			got = append(got, fmt.Sprintf("%d: %s > %s", x.At, name(x.From), name(x.To)))
+		for _, x := range Changes(stepsOf(c.steps)) {
+			got = append(got, fmt.Sprintf("%d: %s > %s", x.At, digits(x.From), digits(x.To)))
 		}
 		if text := strings.Join(got, ", "); text != c.want {
 			t.Errorf("%s: %q, want %q", c.name, text, c.want)

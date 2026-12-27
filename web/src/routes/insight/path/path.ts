@@ -5,13 +5,17 @@ import type { Numbers } from '#lib/table/numbers.ts';
 export type Path = Schema['PathAnswer'];
 type Ref = Schema['Ref'];
 
-const idsOf = (w: Schema['PathWay']): Set<string> => new Set(w.hops.map((h) => h.router.id));
+type Hop = Schema['Hop'];
 
-/** The routers of one way that the other one does not have. None while flo does not know whether the ways differ. */
-export function onlyIn(p: Path, way: 'in' | 'out'): Set<string> {
-	if (p.differ !== true) return new Set();
-	const other = idsOf(p[way === 'in' ? 'out' : 'in']);
-	return new Set([...idsOf(p[way])].filter((id) => !other.has(id)));
+/** The places of one way in their order. Hops that stand beside each other share one: no packet crossed both. */
+export function places(w: Schema['PathWay']): Hop[][] {
+	const out: Hop[][] = [];
+	for (const h of w.hops) {
+		const last = out.at(-1);
+		if (h.beside && last) last.push(h);
+		else out.push([h]);
+	}
+	return out;
 }
 
 /** The answer in one line. "Not known" is never "the same". */
@@ -38,17 +42,19 @@ export function ofPath(p: Path): Numbers {
 			{ name: 'Its place' }
 		],
 		rows: (['out', 'in'] as const).flatMap((way) =>
-			p[way].hops.map((h, i) => ({
-				cells: [
-					way === 'out' ? 'Out' : 'In',
-					h.router.name,
-					h.site.name,
-					h.in_interface.name,
-					h.out_interface.name,
-					h.bytes,
-					h.sure ? `${i + 1}` : `${i + 1}, a guess`
-				]
-			}))
+			places(p[way]).flatMap((place, i) =>
+				place.map((h) => ({
+					cells: [
+						way === 'out' ? 'Out' : 'In',
+						h.router.name,
+						h.site.name,
+						h.in_interface.name,
+						h.out_interface.name,
+						h.bytes,
+						`${i + 1}${h.sure ? '' : ', a guess'}${place.length > 1 ? ', side by side' : ''}`
+					]
+				}))
+			)
 		)
 	};
 }

@@ -15,15 +15,23 @@ const hop = (id: string, router: string, site: string, more: Partial<Schema['Hop
 	bytes: 6_000_000,
 	share: 1,
 	sure: true,
+	beside: false,
+	only: false,
 	...more
 });
 const r1 = hop('1', 's01-wan-r01', 'S01');
-const r2 = hop('2', 's02-wan-r01', 'S02', { bytes: 3_000_000, share: 0.5, sure: false });
+const r2 = hop('2', 's02-wan-r01', 'S02', {
+	bytes: 3_000_000,
+	share: 0.5,
+	sure: false,
+	only: true
+});
 const hub = hop('3', 'dc1-hub-r01', 'DC1');
 const twoWays = (p: Path): void => {
 	p.out = { hops: [r1, r2, hub], inferred: 'From next hops and the addresses of interfaces.' };
 	p.in = { hops: [hub, r1], inferred: 'From next hops and the addresses of interfaces.' };
 	p.differ = true;
+	p.settles_seconds = 900;
 	p.changes = [
 		{
 			at: '2026-12-26T14:20:00Z',
@@ -82,16 +90,41 @@ test('both ways in their order, with what only one of them has', async ({ page }
 	await expect(page.getByRole('table').first()).toContainText('2, a guess');
 });
 
+test('routers that share the traffic stand in one place, with one arrow', async ({ page }) => {
+	const second = hop('4', 's01-wan-r02', 'S01', { bytes: 5_000_000, share: 0.8, beside: true });
+	await paths(page, (p) => {
+		twoWays(p);
+		p.out.hops = [r1, second, hub];
+	});
+	await open(page, BOTH);
+	const out = page.getByRole('region', { name: /^Out: / });
+	await expect(out.locator('.place')).toHaveCount(2);
+	await expect(out.locator('.place').first()).toContainText('Side by side');
+	await expect(out.locator('.place').first().locator('.hop > a')).toHaveText([
+		's01-wan-r01',
+		's01-wan-r02'
+	]);
+	// The server says which router only one way has. The page has no rule of its own.
+	await expect(page.getByText('Only this way')).toHaveCount(0);
+	await accessible(page);
+	await page.screenshot({ path: 'test-results/path-side-by-side.png', fullPage: true });
+});
+
 test('what is not known is not called the same', async ({ page }) => {
 	await paths(page, (p) => {
 		twoWays(p);
 		p.differ = null;
+		p.out.hops = [r1, { ...r2, only: false }, hub];
 		p.changes = [];
 	});
 	await open(page, BOTH);
 	await expect(headline(page)).toContainText('flo cannot tell whether both ways are the same');
 	await expect(page.getByText('Only this way')).toHaveCount(0);
-	await expect(page.getByText('No change was seen in this period.')).toBeVisible();
+	await expect(
+		page.getByText(
+			'No change was seen in this period. A new route counts once it has lasted 15 minutes.'
+		)
+	).toBeVisible();
 });
 
 test('without two ends it lists the sites whose ways differ, and one click shows a path', async ({
@@ -111,17 +144,34 @@ test('two ends are chosen by name, and one of them again', async ({ page }) => {
 	const asked = await paths(page, twoWays);
 	await open(page, '/insight/path');
 	await page.getByRole('button', { name: 'From: choose' }).click();
-	await page.getByRole('searchbox', { name: 'From: find a site' }).fill('S01');
-	await page.locator('.ends .item', { hasText: 'S01' }).first().click();
+	await page.getByRole('combobox', { name: 'From: find a site' }).fill('S01');
+	await page.getByRole('option', { name: 'S01' }).first().click();
 	await page.getByRole('button', { name: 'To: choose' }).click();
-	await page.locator('.ends .item', { hasText: 'Outside' }).click();
+	await page.getByRole('option', { name: 'Outside' }).click();
 	await expect(headline(page)).toContainText('outside:');
 	expect(asked.at(-1)).toMatchObject({ near: 'site/101', far: 'site/1' });
 	await page.getByRole('button', { name: /^To: / }).click();
-	await page.getByRole('searchbox', { name: 'To: find a site' }).fill('S02');
-	await page.locator('.ends .item', { hasText: 'S02' }).first().click();
+	await page.getByRole('combobox', { name: 'To: find a site' }).fill('S02');
+	await page.getByRole('option', { name: 'S02' }).first().click();
 	await expect.poll(() => asked.at(-1)?.far).toBe('site/102');
 	expect(asked.at(-1)?.near).toBe('site/101');
+});
+
+test('the keys choose an end, as in the pickers of the selection', async ({ page }) => {
+	const asked = await paths(page, twoWays);
+	await open(page, '/insight/path');
+	await page.getByRole('button', { name: 'From: choose' }).click();
+	await page.keyboard.type('S01');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/is=site(:|%3A)101/);
+	await page.getByRole('button', { name: 'To: choose' }).click();
+	await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('ArrowDown');
+	await expect(page.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Enter');
+	await expect.poll(() => asked.at(-1)?.far).toBe('site/1');
+	await expect(page.getByRole('combobox', { name: 'To: find a site' })).toHaveCount(0);
 });
 
 test('two hosts from the search box stay out of the address', async ({ page }) => {

@@ -33,12 +33,12 @@ type Hop struct {
 	Bytes   uint64
 	Share   float64 // of the busiest hop
 	Sure    bool    // false: its place is a guess
+	Beside  bool    // it stands beside the hop before it: no packet crossed both
 }
 
 // Way is one direction.
 type Way struct {
 	Hops     []Hop
-	Routers  []uint32 // those that carried a part worth the name, sorted: see carriers
 	Inferred string
 }
 
@@ -96,17 +96,15 @@ const (
 	after // outside the firewall, on the way out
 )
 
-// fixed says that such a hop has its place by what flo knows of its interfaces.
-func (s stage) fixed() bool { return s != atStart && s != between && s != atEnd }
-
 // node is a hop while its place is looked for.
 type node struct {
 	Hop
 	stage    stage
 	counted  bool
 	nexts    []netip.Addr
-	from     []*node // hops that name this one as their next hop
-	part     *node   // the first one of those that hang together: root
+	from     []*node        // hops that name this one as their next hop
+	part     *node          // the first one of those that hang together: root
+	ahead    map[*node]bool // hops that lead to this one, straight or by others
 	loop     bool
 	hasPlace bool
 }
@@ -121,12 +119,12 @@ func (x *node) root() *node {
 // Way orders what the routers saw of one direction. from and to are the sites of the two ends: none for an end outside.
 func (n *Network) Way(sights []Sight, from, to []uint32) Way {
 	nodes := n.nodes(sights, from, to)
-	w := Way{Routers: carriers(nodes)}
+	w := Way{}
 	cut := max(0, len(nodes)-MaxHops)
 	nodes = nodes[:len(nodes)-cut]
 	links := n.link(nodes)
 	order := n.inOrder(nodes)
-	sure(order)
+	n.judge(order)
 	for _, x := range order {
 		x.Share = float64(x.Bytes) / float64(max(nodes[0].Bytes, 1))
 		w.Hops = append(w.Hops, x.Hop)
@@ -177,7 +175,7 @@ func (n *Network) stageOf(x *node, from, to []uint32) stage {
 		return after
 	case ends && !starts && (out == model.RoleHosts || out == model.RoleCloud), len(to) == 0 && out == model.RoleFirewall:
 		return exit
-	case x.counted:
+	case x.counted, starts && !ends && (in == model.RoleHosts || in == model.RoleCloud): // not counted: it went on over the LAN to a router that counts it
 		return entry
 	case starts:
 		return atStart
@@ -185,16 +183,6 @@ func (n *Network) stageOf(x *node, from, to []uint32) stage {
 		return atEnd
 	}
 	return between
-}
-
-// carriers are the routers that a direction belongs to: each saw at least a twentieth of what the busiest one saw. So a few
-// packets that went another way do not make it another route.
-func carriers(nodes []*node) []uint32 {
-	sum := map[uint32]uint64{}
-	for _, x := range nodes {
-		sum[x.Router] += x.Bytes
-	}
-	return worth(sum, Part)
 }
 
 // Part is the smallest share of the busiest router with which a router belongs to a way: one of so many.
@@ -262,84 +250,4 @@ func (n *Network) oneLink(x, y *node, next netip.Addr) bool {
 	}
 	role := n.role(x.Out)
 	return role == n.role(y.In) && (role == model.RoleWAN || role == model.RoleTunnel || n.site(x.Router) == n.site(y.Router))
-}
-
-// depth orders hops of one site without a next hop: from the Internet and the firewall inward, and on the way out the other way
-// round.
-func (n *Network) depth(x *node) int {
-	inward := func(r model.Role) int {
-		switch r {
-		case model.RoleOutside:
-			return 0
-		case model.RoleFirewall, model.RoleWAN:
-			return 1
-		}
-		return 2
-	}
-	if x.stage == atStart {
-		return -inward(n.role(x.Out))
-	}
-	return inward(n.role(x.In))
-}
-
-// inOrder places a hop only after those that lead to it, and next to them where it can. Else the one with the lowest stage comes
-// first, and of those one that does not lead to the end yet, then by depth, then the one with the most traffic. Traffic that went
-// in a circle has no first one: then the stage alone decides.
-func (n *Network) inOrder(nodes []*node) []*node {
-	starts, ends := map[*node]bool{}, map[*node]bool{}
-	for _, x := range nodes {
-		starts[x.root()] = starts[x.root()] || x.stage <= entry
-		ends[x.root()] = ends[x.root()] || x.stage >= exit
-	}
-	late := func(x *node) int {
-		if ends[x.root()] && !starts[x.root()] {
-			return 1
-		}
-		return 0
-	}
-	nodes = slices.Clone(nodes)
-	slices.SortStableFunc(nodes, func(a, b *node) int {
-		return cmp.Or(cmp.Compare(a.stage, b.stage), cmp.Compare(late(a), late(b)), cmp.Compare(n.depth(a), n.depth(b)))
-	})
-	ready := func(x *node) bool {
-		return !x.hasPlace && !slices.ContainsFunc(x.from, func(y *node) bool { return !y.hasPlace })
-	}
-	out := make([]*node, 0, len(nodes))
-	for len(out) < len(nodes) {
-		at := -1
-		if len(out) > 0 {
-			at = slices.IndexFunc(nodes, func(x *node) bool { return ready(x) && x.stage < exit && slices.Contains(x.from, out[len(out)-1]) })
-		}
-		if at < 0 {
-			at = slices.IndexFunc(nodes, ready)
-		}
-		if at < 0 {
-			at = slices.IndexFunc(nodes, func(x *node) bool { return !x.hasPlace })
-			nodes[at].loop = true
-		}
-		nodes[at].hasPlace = true
-		out = append(out, nodes[at])
-	}
-	return out
-}
-
-// sure marks the hops whose place is no guess: those that hang together with one of a fixed place. The others came in between.
-// When all of those hang together too, and nothing else stands between the fixed ones, there is only one order.
-func sure(nodes []*node) {
-	held, loose, middle := map[*node]bool{}, map[*node]bool{}, false
-	for _, x := range nodes {
-		if x.stage.fixed() {
-			held[x.root()] = true
-		}
-	}
-	for _, x := range nodes {
-		if !held[x.root()] {
-			loose[x.root()] = true
-		} else if !x.stage.fixed() {
-			middle = true
-		}
-	}
-	for _, x := range nodes {
-		x.Sure = !x.loop && (held[x.root()] || len(loose) == 1 && !middle)
-	}
 }

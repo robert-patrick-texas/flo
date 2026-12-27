@@ -30,6 +30,12 @@ func (n *Network) words(order []*node, links, cut int) string {
 		out = append(out, "No router counted it where it entered, so a router before the first one can be missing.")
 	}
 	none, strange, quiet, guess := n.gaps(order)
+	var beside []string
+	for i, x := range order {
+		if name := n.name(x.Router); (x.Beside || i+1 < len(order) && order[i+1].Beside) && !slices.Contains(beside, name) {
+			beside = append(beside, name)
+		}
+	}
 	if len(order) > 1 {
 		if len(none) > 0 {
 			out = append(out, some(none)+" sent no next hop.")
@@ -40,6 +46,9 @@ func (n *Network) words(order []*node, links, cut int) string {
 	}
 	if len(quiet) > 0 {
 		out = append(out, "A next hop is "+some(quiet)+", and no record of this traffic came from there.")
+	}
+	if len(beside) > 0 {
+		out = append(out, "Side by side, each with a part of the traffic: "+some(beside)+".")
 	}
 	if len(guess) > 0 {
 		out = append(out, "The place of "+some(guess)+" is a guess.")
@@ -89,13 +98,10 @@ func (n *Network) name(router uint32) string {
 	return "Router " + strconv.FormatUint(uint64(router), 10)
 }
 
-// some names the first ones of a list, and says how many more there are.
+// some names the first ones of a list, and says how many more there are: in the words of the notes of an answer.
 func some(names []string) string {
 	if more := len(names) - few; more > 0 {
 		return strings.Join(names[:few], ", ") + " and " + strconv.Itoa(more) + " more"
 	}
-	if last := len(names) - 1; last > 0 {
-		return strings.Join(names[:last], ", ") + " and " + names[last]
-	}
-	return names[0]
+	return strings.Join(names, ", ")
 }

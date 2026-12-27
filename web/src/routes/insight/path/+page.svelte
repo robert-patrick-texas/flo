@@ -10,10 +10,10 @@
 	import { learn, nameOf, need } from '#lib/state/names.svelte.ts';
 	import type { Term } from '#lib/state/terms.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import { MINUTE, period, when } from '#lib/time.ts';
+	import { length, MINUTE, period, when } from '#lib/time.ts';
 	import EndPicker from './EndPicker.svelte';
 	import { endsOf, fit, wire } from './ends.ts';
-	import { headline, names, ofPath, onlyIn } from './path.ts';
+	import { headline, names, ofPath } from './path.ts';
 	import Way from './Way.svelte';
 
 	type Difference = Schema['PathDifference'];
@@ -156,8 +156,8 @@
 				empty={(p) => p.out.hops.length + p.in.hops.length === 0}
 			>
 				{#snippet children(p)}
-					<Way way={p.out} from={near} to={far} only={onlyIn(p, 'out')} />
-					<Way way={p.in} from={far} to={near} only={onlyIn(p, 'in')} back />
+					<Way way={p.out} from={near} to={far} />
+					<Way way={p.in} from={far} to={near} back />
 					<p class="more">
 						<a href={focus.href('/explore/conversations')}>Conversations between the two</a>
 					</p>
@@ -175,7 +175,9 @@
 						rows={p.changes}
 						key={(c) => `${c.at} ${c.direction}`}
 						height={360}
-						nothing="No change was seen in this period. A new route counts once it has lasted a few minutes."
+						nothing="No change was seen in this period.{p.settles_seconds > 0
+							? ` A new route counts once it has lasted ${length(p.settles_seconds)}.`
+							: ''}"
 					/>
 				{/snippet}
 			</Panel>

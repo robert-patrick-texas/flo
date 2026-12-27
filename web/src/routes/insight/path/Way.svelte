@@ -1,11 +1,12 @@
 <script lang="ts">
 	/**
 	 * One direction: the routers in the order in which the traffic passed them. The way back runs from right to left, so that the
-	 * near end stands at the left of both. A phone shows each way from top to bottom.
+	 * near end stands at the left of both. A phone shows each way from top to bottom. Routers that share the traffic stand in one place.
 	 */
 	import type { Schema } from '#lib/api/client.ts';
 	import { percent, words } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
+	import { places } from './path.ts';
 
 	interface Props {
 		way: Schema['PathWay'];
@@ -13,10 +14,8 @@
 		from: string;
 		to: string;
 		back?: boolean;
-		/** The routers that the other way does not have. */
-		only: ReadonlySet<string>;
 	}
-	let { way, from, to, back = false, only }: Props = $props();
+	let { way, from, to, back = false }: Props = $props();
 	const title = $derived(back ? '↑ In' : '↓ Out');
 </script>
 
@@ -25,19 +24,24 @@
 	{#if way.hops.length > 0}
 		<ol class={{ back }}>
 			<li class="end">{from}</li>
-			{#each way.hops as h, i (i)}
-				<li class={['hop', { guess: !h.sure, only: only.has(h.router.id) }]}>
-					<a href={linkTo(h.router)}>{h.router.name}</a>
-					<span class="line">{h.site.name}</span>
-					<span class="line">
-						{h.in_interface.name || 'not known'} to {h.out_interface.name || 'not known'}
-					</span>
-					<span class="amount">{words(h.bytes, 'bytes')}<small>{percent(h.share)}</small></span>
-					<span class="track" aria-hidden="true">
-						<i class={{ stripe: !back }} style:width="{h.share * 100}%"></i>
-					</span>
-					{#if only.has(h.router.id)}<b>Only this way</b>{/if}
-					{#if !h.sure}<em>Its place is a guess</em>{/if}
+			{#each places(way) as place, i (i)}
+				<li class="place">
+					{#if place.length > 1}<span class="line">Side by side</span>{/if}
+					{#each place as h, j (j)}
+						<div class={['hop', { guess: !h.sure, only: h.only }]}>
+							<a href={linkTo(h.router)}>{h.router.name}</a>
+							<span class="line">{h.site.name}</span>
+							<span class="line">
+								{h.in_interface.name || 'not known'} to {h.out_interface.name || 'not known'}
+							</span>
+							<span class="amount">{words(h.bytes, 'bytes')}<small>{percent(h.share)}</small></span>
+							<span class="track" aria-hidden="true">
+								<i class={{ stripe: !back }} style:width="{h.share * 100}%"></i>
+							</span>
+							{#if h.only}<b>Only this way</b>{/if}
+							{#if !h.sure}<em>Its place is a guess</em>{/if}
+						</div>
+					{/each}
 				</li>
 			{/each}
 			<li class="end">{to}</li>
@@ -99,10 +103,14 @@
 		font-weight: 600;
 		overflow-wrap: anywhere;
 	}
-	.hop {
+	.place {
 		display: grid;
 		flex: 0 1 210px;
+		gap: 6px;
 		min-width: 170px;
+	}
+	.hop {
+		display: grid;
 		padding: 8px 12px 10px;
 		border: 1px solid var(--edge-control);
 		border-radius: var(--corner);
@@ -172,7 +180,7 @@
 		li {
 			align-self: stretch;
 		}
-		.hop {
+		.place {
 			flex: none;
 		}
 		li:not(:last-child)::after,

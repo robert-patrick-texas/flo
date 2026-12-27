@@ -50,11 +50,11 @@ func trace(t *testing.T, q *Querier, in apitypes.PathQuery) *apitypes.PathAnswer
 	return a
 }
 
-// hops writes a way as names and bytes, with "?" at each guess.
+// hops writes a way as names and bytes, with "?" at each guess, and "+" before one that stands beside the one before.
 func hops(w apitypes.PathWay) (out []string) {
 	for _, h := range w.Hops {
 		guess := map[bool]string{false: "?"}[h.Sure]
-		out = append(out, fmt.Sprintf("%s%s %s>%s %.0f", h.Router.Name, guess, h.InInterface.Name, h.OutInterface.Name, h.Bytes))
+		out = append(out, fmt.Sprintf("%s%s%s %s>%s %.0f", map[bool]string{true: "+"}[h.Beside], h.Router.Name, guess, h.InInterface.Name, h.OutInterface.Name, h.Bytes))
 	}
 	return out
 }
@@ -184,7 +184,7 @@ func TestARouteThatChanged(t *testing.T) {
 		t.Errorf("%q, want %q", got, want)
 	}
 	// Seen from the other end, it is the way in.
-	b := trace(t, q, apitypes.PathQuery{Near: "198.18.200.5", Far: "site/101", Port: 443, Time: model.TimeRange{From: at(12, 0), To: at(12, 30)}})
+	b := trace(t, q, apitypes.PathQuery{Near: "198.18.200.5", Far: "site/101", Selection: []model.Term{is("port", "443")}, Time: model.TimeRange{From: at(12, 0), To: at(12, 30)}})
 	if len(b.Changes) != 1 || b.Changes[0].Direction != "in" || len(b.In.Hops) != 3 || len(b.Out.Hops) != 2 {
 		t.Errorf("%+v", b)
 	}
@@ -371,6 +371,9 @@ func TestPathRefusals(t *testing.T) {
 		code string
 	}{
 		"one end twice":           {apitypes.PathQuery{Near: "site/101", Far: "site/101", Time: hour}, "not_possible"},
+		"a site in two ways":      {apitypes.PathQuery{Near: "site/101", Far: "site/0101", Time: hour}, "not_possible"},
+		"a host in two ways":      {apitypes.PathQuery{Near: "198.18.1.10", Far: "::ffff:198.18.1.10", Time: hour}, "not_possible"},
+		"IPv6 in two ways":        {apitypes.PathQuery{Near: "2001:db8::1", Far: "2001:DB8:0::1", Time: hour}, "not_possible"},
 		"no such site":            {apitypes.PathQuery{Near: "site/999", Far: "site/101", Time: hour}, "unknown_name"},
 		"no site at all":          {apitypes.PathQuery{Near: "site/x' OR 1", Far: "site/101", Time: hour}, "invalid"},
 		"a router":                {apitypes.PathQuery{Near: "site/102", Far: "site/101", Time: hour, Selection: []model.Term{is("router", "301")}}, "not_possible"},
