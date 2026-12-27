@@ -11,7 +11,7 @@ From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from th
 
 (exit 0)
 
-$ flo top apps --compare yesterday --limit 3
+$ flo top apps --with yesterday --limit 3
 APP                    IN      OUT     BOTH   BEFORE    CHANGE  CHANGE %
 Voice and video   1.55 TB   665 GB  2.22 TB  2.13 TB  +88.6 GB     +4.2%
 Microsoft 365     1.03 TB   443 GB  1.48 TB  1.42 TB  +59.1 GB     +4.2%
@@ -70,13 +70,13 @@ These are different hosts at the other end. Never add two of these numbers.
 
 (exit 0)
 
-$ flo top hosts --measure hosts --compare yesterday
+$ flo top hosts --measure hosts --with yesterday
 (standard error)
 flo: give --direction in or --direction out to compare numbers of hosts: a host can be in both, so they are never added
 
 (exit 2)
 
-$ flo top apps --direction in --limit 2 --compare last-week -o jsonl
+$ flo top apps --direction in --limit 2 --with last-week -o jsonl
 {"app":"Voice and video","app_detail":"","app_id":"101","in":1551347459370,"before":1396212713433,"change":155134745937,"change_percent":11.11111111111111}
 {"app":"Microsoft 365","app_detail":"","app_id":"102","in":1034231639580,"before":930808475622,"change":103423163958,"change_percent":11.11111111111111}
 (standard error)
@@ -145,7 +145,7 @@ flo: site:S0X: flo does not know "site:S0X".
 
 $ flo top apps --order grew
 (standard error)
-flo: give --compare too: the order grew is about two periods
+flo: give --with too: the order grew is about two periods
 
 (exit 2)
 

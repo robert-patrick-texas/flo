@@ -20,9 +20,9 @@ type one struct {
 // kept has the commands of each file in testdata. Each command runs against the mock API.
 var kept = map[string][]one{
 	"status": {{args: "status"}, {args: "status -o jsonl"}, {args: "status -o csv"}, {scene: "state=failed", args: "status --socket testdata/none"}, {scene: "state=signed-out", args: "status"}},
-	"top": {{args: "top hosts --site S01 --last 1h --limit 3"}, {args: "top apps --compare yesterday --limit 3"}, {args: "top sites,apps --period today --limit 2 -o csv"},
-		{args: "top circuits --router 301 --measure bits_per_second --limit 2"}, {args: "top circuits"}, {args: "top hosts --measure hosts --limit 2"}, {args: "top hosts --measure hosts --compare yesterday"},
-		{args: "top apps --direction in --limit 2 --compare last-week -o jsonl"}, {scene: "state=partial", args: "top apps --limit 2"}, {scene: "state=empty", args: "top apps"},
+	"top": {{args: "top hosts --site S01 --last 1h --limit 3"}, {args: "top apps --with yesterday --limit 3"}, {args: "top sites,apps --period today --limit 2 -o csv"},
+		{args: "top circuits --router 301 --measure bits_per_second --limit 2"}, {args: "top circuits"}, {args: "top hosts --measure hosts --limit 2"}, {args: "top hosts --measure hosts --with yesterday"},
+		{args: "top apps --direction in --limit 2 --with last-week -o jsonl"}, {scene: "state=partial", args: "top apps --limit 2"}, {scene: "state=empty", args: "top apps"},
 		{args: "top apps --from 08:00 --to 09:00 --limit 1"}, {args: "top"}, {args: "top nothing"}, {args: "top apps --site S0X"}, {args: "top apps --order grew"}, {args: "top apps --limit 501"}, {args: "top apps --view outside --limit 1"},
 		{scene: "state=failed,only=query", args: "top apps"}, {scene: "role=read-only", args: "top tags --limit 2"}, {args: "top routers --limit 1"}, {args: "top sites,data-centers --limit 1"}, {args: "top hours -o csv"}},
 	"capacity": {{args: "capacity --site S01"}, {args: "capacity --last 24h --order soonest --limit 1 -o csv"}, {scene: "state=empty", args: "capacity"}, {scene: "state=partial", args: "capacity --order grows"}, {args: "capacity --app backup"},

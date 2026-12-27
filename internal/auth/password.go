@@ -151,6 +151,11 @@ func runs(s string) bool {
 	return false
 }
 
+// NewPassword refuses a weak password before anybody types it twice. least is the option auth.password_length.
+func NewPassword(password, signIn string, least int) error {
+	return refuseWeak("password", password, signIn, least)
+}
+
 func refuseWeak(field, password, signIn string, least int) error {
 	found := weak(password, signIn, least)
 	if len(found) == 0 {

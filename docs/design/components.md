@@ -70,7 +70,7 @@ The collector also reports on itself for every router: records per second, seque
 
 ```
 flo top hosts --site S01 --last 1h
-flo top apps --site S01 --last 1h --compare yesterday
+flo top apps --site S01 --last 1h --with yesterday
 flo flows --host 192.0.2.25 --last 15m --output json
 flo routers health
 flo explain --interface s01-r01:Te0/0/0 --at 10:05

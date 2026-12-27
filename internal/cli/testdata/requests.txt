@@ -9,14 +9,17 @@ $ flo top apps --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 -
 POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
 POST /query {"direction":"in","group_by":["app"],"kind":"ranking","limit":7,"measure":"flows","order":"name","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"15m"},"view":"interface"}
 
-$ flo top apps --compare previous --order grew --minimum 1e6 --period yesterday
+$ flo top apps --with previous --order grew --minimum 1e6 --period yesterday
 POST /query {"compare":{"with":"previous"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","minimum":1000000,"order":"grew","time":{"preset":"yesterday"},"view":"counted"}
 
-$ flo top apps --compare yesterday --order change_percent
+$ flo top apps --with yesterday --order change_percent
 POST /query {"compare":{"with":"day-before"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"change_percent","time":{"last":"1h"},"view":"counted"}
 
-$ flo top apps --compare last-week --order change --period today
+$ flo top apps --with last-week --order change --period today
 POST /query {"compare":{"with":"week-before"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"preset":"today"},"view":"counted"}
+
+$ flo top apps --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08
+POST /query {"compare":{"period":{"from":"2026-12-07T05:00:00Z","to":"2026-12-08T05:00:00Z"},"with":"period"},"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"both","time":{"from":"2026-12-14T05:00:00Z","to":"2026-12-15T05:00:00Z"},"view":"counted"}
 
 $ flo top apps --from 2026-12-14 --to 2026-12-15T10:05 --order in
 POST /query {"direction":"both","group_by":["app"],"kind":"ranking","limit":10,"measure":"bytes","order":"in","time":{"from":"2026-12-14T05:00:00Z","to":"2026-12-15T15:05:00Z"},"view":"counted"}

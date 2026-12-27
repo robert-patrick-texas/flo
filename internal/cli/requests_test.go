@@ -20,7 +20,7 @@ var asks = []string{
 	"status --socket none",
 	"top apps --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB",
 	"top apps --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --view interface --direction in --limit 7 --order name --measure flows --last 15m",
-	"top apps --compare previous --order grew --minimum 1e6 --period yesterday", "top apps --compare yesterday --order change_percent", "top apps --compare last-week --order change --period today",
+	"top apps --with previous --order grew --minimum 1e6 --period yesterday", "top apps --with yesterday --order change_percent", "top apps --with last-week --order change --period today", "top apps --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08",
 	"top apps --from 2026-12-14 --to 2026-12-15T10:05 --order in", "top apps --export NEW --order out", "top hours --period today-and-yesterday",
 	"compare sites --with previous", "compare sites --with last-week --direction out --measure hosts", "compare sites", "compare sites --with yesterday --order name --limit 5 --minimum 5",
 	"compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08",

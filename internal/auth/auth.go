@@ -300,7 +300,7 @@ func (a *Auth) SetPassword(ctx context.Context, who audit.Actor, id int64, in ap
 	if err != nil {
 		return err
 	}
-	if err := refuseWeak("password", in.Password, signIn, a.limits().PasswordLength); err != nil {
+	if err := NewPassword(in.Password, signIn, a.limits().PasswordLength); err != nil {
 		return err
 	}
 	done, err := a.passwords.turn(ctx)

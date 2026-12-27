@@ -179,6 +179,9 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 	if len(r.back) > 0 {
 		h.Out("NOTE: these accounts could not sign in before the restore, and can again: " + strings.Join(r.back, ", ") + ". To stop one: flo user disable NAME")
 	}
+	if err := h.Nights(ctx, r.c); err != nil {
+		h.Out("NOTE: the nightly updates keep the time of before. sudo flo setup gives them that of the backup: " + err.Error())
+	}
 	if r.sockets != nil {
 		return nil, saved, fmt.Errorf("the backup is in place and flo runs, but not on the addresses for flows that are in it: %w", r.sockets)
 	}

@@ -160,19 +160,62 @@ func TestANameWithAComma(t *testing.T) {
 	}
 }
 
+// A network with many routers is seldom complete: only what is missing in a mass that matters makes a change unsure (P-20).
+func TestAChangeIsSureWhenLittleIsMissing(t *testing.T) {
+	const incomplete, unsure = apitypes.CoverageStatusIncomplete, "The changes are not sure"
+	whole := apitypes.Coverage{Status: apitypes.CoverageStatusComplete, Share: new(1.0)}
+	for _, x := range []struct {
+		c    apitypes.Coverage
+		sure bool
+	}{{whole, true}, {apitypes.Coverage{Status: incomplete, Share: new(.9997)}, true}, {apitypes.Coverage{Status: incomplete, Share: new(.99)}, true},
+		{apitypes.Coverage{Status: incomplete, Share: new(.989)}, false}, {apitypes.Coverage{Status: incomplete, Share: new(.999), Lost: .02}, false},
+		{apitypes.Coverage{Status: incomplete, Share: new(1.0)}, false}, {apitypes.Coverage{Status: incomplete}, false}, {apitypes.Coverage{Status: apitypes.CoverageStatusNone}, false}} {
+		for _, both := range [][2]apitypes.Coverage{{x.c, whole}, {whole, x.c}} {
+			answer := apitypes.Answer{Info: apitypes.Info{Coverage: both[0]}, Before: apitypes.Info{Coverage: both[1]}}
+			notes := strings.Join(rankNotes(answer, apitypes.Query{Compare: apitypes.Compare{With: apitypes.CompareWithDayBefore}}, asked{zone: time.UTC}), "\n")
+			if strings.Contains(notes, unsure) == x.sure {
+				t.Errorf("%+v: %s", both, notes)
+			}
+		}
+	}
+}
+
+// Rows and "No data." together would say two things.
+func TestRowsThatNobodyCanJudge(t *testing.T) {
+	answer := apitypes.Answer{Info: apitypes.Info{Coverage: apitypes.Coverage{Status: apitypes.CoverageStatusNone, Share: new(0.0)}}}
+	for rows, want := range [][]string{{"No data."}, {"nobody knows how large a part."}} {
+		answer.Rows = make([]apitypes.Row, rows)
+		if notes := strings.Join(rankNotes(answer, apitypes.Query{}, asked{zone: time.UTC}), "\n"); !strings.Contains(notes, want[0]) || rows > 0 && strings.Contains(notes, "No data") {
+			t.Errorf("%d rows: %s", rows, notes)
+		}
+	}
+}
+
+func TestAnAmountWithItsUnit(t *testing.T) {
+	for typed, want := range map[string]float64{"5": 5, "1e6": 1e6, "1GB": 1e9, "1.5 mb": 1.5e6, "0": 0} {
+		if got, err := bytesOf(typed); got != want || err != nil {
+			t.Errorf("%s is %g (%v)", typed, got, err)
+		}
+	}
+	for _, typed := range []string{"", "GB", "-1GB", "1XB", "1e308PB", "NaN"} {
+		if got, err := bytesOf(typed); err == nil {
+			t.Errorf("%q is %g", typed, got)
+		}
+	}
+}
+
 func TestWhatHasAnotherMeaningIsRefused(t *testing.T) {
 	for args, want := range map[string]string{
 		"flows --host=-198.18.1.10":                     "-198.18.1.10 is not a host",
 		"top sites,sites":                               "sites is there twice",
 		"top sites,near.site":                           "near.site is there twice",
-		"top apps --minimum NaN --compare yesterday":    "must be a number of 0 or more",
-		"top apps --minimum -5 --compare yesterday":     "must be a number of 0 or more",
-		"top apps --minimum 1e999 --compare yesterday":  "must be a number of 0 or more",
+		"top apps --minimum NaN --with yesterday":       "must be a number of 0 or more",
+		"top apps --minimum -5 --with yesterday":        "must be a number of 0 or more",
+		"top apps --minimum 1e999 --with yesterday":     "must be a number of 0 or more",
 		"top apps --minimum 5":                          "--minimum is about two periods",
 		"top apps --limit 5 --export none/new.csv":      "give --limit or --export",
 		"flows --limit 5 --export none/new.csv":         "give --limit or --export",
 		"conversations --limit 5 --export none/new.csv": "give --limit or --export",
-		"top apps --with yesterday":                     "unknown flag",
 	} {
 		if out, errOut, code := runMock(t, "", strings.Fields(args)...); code != ExitUsage || out != "" || !strings.Contains(errOut, want) {
 			t.Errorf("%s gave %q, %q and %d", args, out, errOut, code)

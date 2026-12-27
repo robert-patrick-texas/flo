@@ -14,8 +14,10 @@ import (
 
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/contract"
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/demo"
 	"github.com/robert-patrick-texas/flo/internal/network"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 	"github.com/robert-patrick-texas/flo/internal/update"
@@ -119,6 +121,21 @@ func settingsDatabase(ctx context.Context, s *Server) []Finding {
 		return one(name, Warning, fmt.Sprintf("PostgreSQL %s runs, and %s is installed: a fix is not in force.", rows[0], installed), "sudo systemctl restart postgresql")
 	}
 	return one(name, OK, "PostgreSQL "+rows[0]+" runs, with the tables of this release.", "")
+}
+
+// demoNetwork says what else nobody may know: that all people look at a made-up network, or that one lies on the disk and nobody sees it.
+func demoNetwork(ctx context.Context, s *Server) []Finding {
+	const name = "demo network"
+	ctx, stop := context.WithTimeout(ctx, patience)
+	defer stop()
+	var v apitypes.Version
+	if err := s.API.Do(ctx, http.MethodGet, "/version", nil, &v); err == nil && v.Demo {
+		return one(name, OK, "Every page shows the demo network, and not your own.", "sudo flo demo off")
+	}
+	if there, err := s.Host.SQL(ctx, "postgres", "SELECT count(*) FROM pg_database WHERE datname = '"+demo.Database+"'"); err == nil && there == "1" {
+		return one(name, OK, "The demo network takes space on the disk, and no page shows it. An update of flo turns it off.", "sudo flo demo shows it again, and sudo flo demo remove clears it.")
+	}
+	return nil
 }
 
 // github is the way that flo self-update takes. A server without the Internet has none, and works all the same.

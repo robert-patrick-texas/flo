@@ -179,7 +179,7 @@ func (h *Host) install(ctx context.Context, c *config.Config) error {
 	}
 	h.Out("asks the repositories for their lists")
 	if err := h.apt(ctx, "-q", "--error-on=any", "update"); err != nil {
-		return fmt.Errorf("the repositories do not answer as they should. A server without the Internet needs a mirror: docs/operations/install.md says how: %w", err)
+		return fmt.Errorf("the repositories do not answer as they should. A server without the Internet needs a mirror: https://github.com/robert-patrick-texas/flo/blob/main/docs/operations/install.md says how: %w", err)
 	}
 	h.Out("installs PostgreSQL " + Postgres + " and ClickHouse " + ClickHouse + ". This takes a few minutes")
 	err = h.apt(ctx, "install", "-y", "-q", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",

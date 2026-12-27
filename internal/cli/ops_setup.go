@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 )
 
@@ -69,7 +70,7 @@ func (a *App) setup(c *cobra.Command, f setupFlags) error {
 		return fmt.Errorf("the settings database cannot take the tables of flo: %w", err)
 	}
 	if done.Admins == 0 {
-		if err := a.firstAdmin(c, h, &f); err != nil {
+		if err := a.firstAdmin(c, h, options, &f); err != nil {
 			return err
 		}
 	}
@@ -88,7 +89,7 @@ func (a *App) setup(c *cobra.Command, f setupFlags) error {
 }
 
 // firstAdmin asks for what the flags do not say.
-func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, f *setupFlags) (err error) {
+func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, options *config.Config, f *setupFlags) (err error) {
 	who := f.admin
 	if who.SignIn == "" {
 		if f.yes {
@@ -109,7 +110,7 @@ func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, f *setupFlags) (err er
 	if f.passwordFile != "" {
 		who.Password, err = passwordFrom(f.passwordFile)
 	} else {
-		who.Password, err = a.newPassword(c.Context(), who.SignIn)
+		who.Password, err = a.newPassword(c.Context(), who.SignIn, options.Int("auth.password_length"))
 	}
 	if err != nil {
 		return err

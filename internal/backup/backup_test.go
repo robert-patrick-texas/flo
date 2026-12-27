@@ -71,7 +71,22 @@ func (p *place) save() (string, error) {
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	return Create(p.t.Context(), p.Host, etc, c, filepath.Join(p.dir, "backups"), Asked)
+	into := filepath.Join(p.dir, "backups")
+	if err := os.MkdirAll(into, 0o700); err != nil {
+		p.t.Fatal(err)
+	}
+	return Create(p.t.Context(), p.Host, etc, c, into, Asked)
+}
+
+// A share that is not mounted is a folder that is not there. A backup on the disk of the server would look well each night.
+func TestAFolderThatIsNotThere(t *testing.T) {
+	into := filepath.Join(t.TempDir(), "share", "flo")
+	if _, err := Create(t.Context(), nil, "", nil, into, Asked); err == nil || !strings.Contains(err.Error(), "Mount its share") {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Stat(filepath.Dir(into)); err == nil {
+		t.Error("it made the folder")
+	}
 }
 
 // names gives what a backup holds, after Open has checked all of it.

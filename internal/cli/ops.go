@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 )
 
@@ -88,8 +89,8 @@ func (a *App) confirm(ctx context.Context, question string) bool {
 	return answer == "y" || answer == "yes"
 }
 
-// newPassword asks twice, and the terminal does not show it. From a pipe it takes one line.
-func (a *App) newPassword(ctx context.Context, who string) (string, error) {
+// newPassword asks at a terminal, which does not show it. From a pipe it takes one line.
+func (a *App) newPassword(ctx context.Context, who string, least int) (string, error) {
 	in, isFile := a.In.(*os.File)
 	info, err := os.Stdin.Stat()
 	if !isFile || err != nil || info.Mode()&os.ModeCharDevice == 0 {
@@ -104,19 +105,31 @@ func (a *App) newPassword(ctx context.Context, who string) (string, error) {
 		return "", fmt.Errorf("the terminal would show the password: give it in a file with --password-file: %w", err)
 	}
 	defer func() { _ = hide("echo") }()
-	var typed [2]string
-	for i, ask := range []string{"Password for " + who + ": ", "The same again: "} {
-		fmt.Fprint(a.Err, ask)
-		if typed[i], err = a.line(ctx); err != nil {
-			fmt.Fprintln(a.Err)
+	return a.typedPassword(ctx, who, least)
+}
+
+// typedPassword asks until a password is strong enough and comes twice.
+func (a *App) typedPassword(ctx context.Context, who string, least int) (string, error) {
+	ask := func(question string) (string, error) {
+		fmt.Fprint(a.Err, question)
+		defer fmt.Fprintln(a.Err) // the terminal does not show the end of the line either
+		return a.line(ctx)
+	}
+	for {
+		first, err := ask(fmt.Sprintf("Password for %s, %d characters or more: ", who, least))
+		if err != nil {
 			return "", err
 		}
-		fmt.Fprintln(a.Err)
+		if err := auth.NewPassword(first, who, least); err != nil {
+			fmt.Fprintf(a.Err, "%v\n", err)
+			continue
+		}
+		again, err := ask("The same again: ")
+		if err != nil || first == again {
+			return first, err
+		}
+		fmt.Fprintln(a.Err, "The two passwords differ.")
 	}
-	if typed[0] != typed[1] {
-		return "", errors.New("the two passwords differ. Nothing was saved")
-	}
-	return typed[0], nil
 }
 
 // passwordFrom reads the first line of a file.

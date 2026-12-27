@@ -37,6 +37,12 @@ func (h *Host) SocketsDiffer(c *config.Config) (bool, error) {
 	return have != socketFile(c).text, err
 }
 
+// Ready says that flo setup came as far as the sockets. Before that, nothing of flo runs.
+func (h *Host) Ready() (bool, error) {
+	have, err := h.Read(dropIn)
+	return have != "", err
+}
+
 // OpenSockets brings the sockets of flows to the options. Flows that arrive in the second between are lost, so it does nothing
 // when they are right. When the new ones do not open, the old ones come back.
 func (h *Host) OpenSockets(ctx context.Context, c *config.Config) (changed bool, err error) {
