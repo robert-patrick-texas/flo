@@ -195,8 +195,7 @@ func TestCountersFromVakr(t *testing.T) {
 	must(t, second(b.db.Exec(b.ctx, "UPDATE router SET vakr_id = $1", uuid(1))))
 	sink := new(fake.Sink)
 	now := time.Date(2026, 12, 26, 10, 13, 0, 0, time.UTC)
-	_, err := b.counters(b.ctx, sink, now)
-	must(t, err)
+	must(t, b.counters(b.ctx, sink, now))
 	got := sink.Counters()
 	if len(got) != 2 || got[0].Time != now.Add(-8*time.Minute).Unix() || got[1].Time != now.Add(-13*time.Minute).Unix() {
 		t.Fatalf("%+v", got)

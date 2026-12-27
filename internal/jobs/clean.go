@@ -23,9 +23,12 @@ const (
 	namesKept   = 90 * 24 * time.Hour
 )
 
-// Kinds gives the job "clean".
+// CleanJob is the kind of the job that removes old rows, once a day.
+const CleanJob = "clean"
+
+// Kinds gives that job.
 func (c *Clean) Kinds() map[string]model.JobFunc {
-	return map[string]model.JobFunc{"clean": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return c.run(ctx) }}
+	return map[string]model.JobFunc{CleanJob: func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return c.run(ctx) }}
 }
 
 func (c *Clean) run(ctx context.Context) (any, error) {

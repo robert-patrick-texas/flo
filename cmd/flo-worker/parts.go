@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"maps"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/chstore"
+	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/imports"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/jobs/chores"
+	"github.com/robert-patrick-texas/flo/internal/jobs/rebuild"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
+	"github.com/robert-patrick-texas/flo/internal/secret"
+	"github.com/robert-patrick-texas/flo/internal/service"
+	"github.com/robert-patrick-texas/flo/internal/settings"
+)
+
+// worker has what the parts share.
+type worker struct {
+	env       *service.Env
+	db        *pgxpool.Pool
+	store     *settings.Store
+	opener    *secret.Opener
+	keyless   error // why there is no opener
+	collector control.Collector
+	flows     *flows
+}
+
+const day = 24 * time.Hour
+
+// parts joins the packages that do the work. Each one gives its kinds of jobs. A new one goes into this list, and nowhere else. done ends
+// what they opened.
+func (w *worker) parts() (o jobs.Options, done func()) {
+	c := w.env.Config
+	clock := model.SystemClock{}
+	where, err := chdb.OptionsFrom(c(), false)
+	if err != nil {
+		w.env.Log.Error("the flow database will refuse flo-worker", "error", err)
+	}
+	counters := chstore.New(chstore.Options{Options: where, Name: "counters", Keep: func() chstore.Keep { return chstore.KeepFrom(c()) }, Clock: clock, WithoutTables: true})
+
+	files := imports.New(imports.Options{DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Stop: func() int { return c().Int("worker.stop_percent") },
+		Opener: w.opener, OpenErr: w.keyless, CAFile: c().Text("network.ca_file")})
+	flows := rebuild.New(rebuild.Options{Flows: w.flows.open, DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Collector: w.collector,
+		Search: query.New(query.Options{Settings: w.store, Directory: w.store})}) // it reads a search text, and asks no question
+	small := chores.New(chores.Options{DB: w.db, Flows: w.flows.open, Store: w.store, Imports: files, Clock: clock,
+		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }})
+	old := &jobs.Clean{DB: w.db, Audit: func() time.Duration { return time.Duration(c().Int("retention.audit_days")) * day }}
+
+	kinds := map[string]model.JobFunc{}
+	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds()} {
+		maps.Copy(kinds, part)
+	}
+	return jobs.Options{DB: w.db, Log: w.env.Log, Kinds: kinds,
+		Limits:  map[string]time.Duration{rebuild.Kind: rebuild.Longest},
+		Repeats: append(small.Repeats(), jobs.Repeat{Kind: jobs.CleanJob, Every: func() time.Duration { return day }}),
+		Ticks: append(small.Ticks(),
+			jobs.Tick{Name: "the published settings", Every: time.Minute, Do: w.finish},
+			jobs.Tick{Name: "ranges that expire", Every: time.Hour, Do: func(ctx context.Context) error { _, err := w.store.Republish(ctx); return err }},
+			jobs.Tick{Name: "files and sources to import", Every: imports.BeginEvery, Do: files.Begin},
+			jobs.Tick{Name: "counters from vakr", Every: imports.CounterStep, Do: files.Counters(counters, clock)},
+		)}, counters.Close
+}
+
+// finish makes the published file and the newest version agree, and says what was wrong.
+func (w *worker) finish(ctx context.Context) error {
+	did, err := w.store.Finish(ctx)
+	if did != "" {
+		w.env.Log.Warn(did)
+	}
+	return err
+}
