@@ -7444,12 +7444,9 @@ type Saved struct {
 	Revision int64 `json:"revision"`
 }
 
-// SavedList A page of earlier versions.
+// SavedList The earlier versions, newest first.
 type SavedList struct {
 	Items []Saved `json:"items"`
-
-	// Next Give this as cursor for the next page. Missing on the last one
-	Next string `json:"next,omitempty,omitzero"`
 
 	// Total All that match, not only this page
 	//

@@ -9,7 +9,8 @@
 	import Panel from '../frame/Panel.svelte';
 	import Said from '../frame/Said.svelte';
 	import { focus } from '../state/focus.svelte.ts';
-	import { byApp, hasSize } from './choices.ts';
+	import { hasSize } from '../state/terms.ts';
+	import { byApp } from './choices.ts';
 	import { reachOf } from './reach.ts';
 
 	type Props = ComponentProps<typeof Panel<T>> & {

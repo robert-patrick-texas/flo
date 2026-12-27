@@ -6488,11 +6488,9 @@ export interface components {
              */
             revision: number;
         };
-        /** @description A page of earlier versions. */
+        /** @description The earlier versions, newest first. */
         SavedList: {
             items: components["schemas"]["Saved"][];
-            /** @description Give this as cursor for the next page. Missing on the last one */
-            next?: string;
             /**
              * Format: int64
              * @description All that match, not only this page

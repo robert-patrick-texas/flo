@@ -47,7 +47,6 @@
 			{:else}<li>Nothing is saved yet.</li>
 			{/each}
 		</ol>
-		{#if all.data.next}<p>Older ones exist too. This list has the newest.</p>{/if}
 	{/if}
 </Dialog>
 

@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
-	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -39,7 +38,7 @@ func work(ctx context.Context, env *service.Env, socket string) error {
 	if keyless != nil {
 		env.Log.Warn("flo-worker cannot open the stored secrets, so it asks no other system. flo setup makes the key", "error", keyless)
 	}
-	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return longestKept(env.Config()) }})
+	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return env.Config().LongestKept() }})
 	w := &worker{env: env, db: db, store: store, opener: opener, keyless: keyless, collector: control.Dial(socket), flows: &flows{env: env}}
 	defer w.flows.close()
 	o, routers, done := w.parts()
@@ -70,15 +69,6 @@ func settingsDatabase(ctx context.Context, env *service.Env) *pgxpool.Pool {
 }
 
 const connectAgain = 5 * time.Second
-
-// longestKept is how long a summary can name a range that has ended.
-func longestKept(c *config.Config) time.Duration {
-	days := 0
-	for _, key := range []string{"retention.flow_days", "retention.minute_days", "retention.hour_days", "retention.range_hour_days"} {
-		days = max(days, c.Int(key))
-	}
-	return time.Duration(days) * 24 * time.Hour
-}
 
 // flows opens the flow database when something needs it first.
 type flows struct {

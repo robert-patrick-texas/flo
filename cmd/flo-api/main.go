@@ -17,7 +17,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/api"
 	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
-	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/query"
@@ -42,7 +41,7 @@ func run(ctx context.Context, env *service.Env) error {
 		env.Log.Warn("no secret can be stored: run flo setup, which makes the keys", "error", err)
 		sealer = nil
 	}
-	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer, Keep: func() time.Duration { return longestKept(env.Config()) }})
+	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer, Keep: func() time.Duration { return env.Config().LongestKept() }})
 	if err := store.Refresh(ctx); err != nil {
 		return fmt.Errorf("the settings cannot be read. flo setup makes the tables: %w", err)
 	}
@@ -95,15 +94,6 @@ func openFlows(ctx context.Context, env *service.Env) (*chpool.Pool, error) {
 	}
 	o.Conns = int32(env.Config().Int("query.at_once")) + 8 // a few small questions need no place in the line
 	return chdb.Open(ctx, o)
-}
-
-// longestKept is how long a summary can name a range that has ended.
-func longestKept(c *config.Config) time.Duration {
-	days := 0
-	for _, key := range []string{"retention.flow_days", "retention.minute_days", "retention.hour_days", "retention.range_hour_days"} {
-		days = max(days, c.Int(key))
-	}
-	return time.Duration(days) * 24 * time.Hour
 }
 
 // listenSocket opens the socket for commands on this server. Everybody may connect: the kernel says who is root, and anybody

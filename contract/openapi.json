@@ -8054,17 +8054,13 @@
     "type": "object"
    },
    "SavedList": {
-    "description": "A page of earlier versions.",
+    "description": "The earlier versions, newest first.",
     "properties": {
      "items": {
       "items": {
        "$ref": "#/components/schemas/Saved"
       },
       "type": "array"
-     },
-     "next": {
-      "description": "Give this as cursor for the next page. Missing on the last one",
-      "type": "string"
      },
      "total": {
       "description": "All that match, not only this page",

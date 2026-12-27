@@ -3,13 +3,14 @@
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import { useAnswer } from '#lib/ask/ask.ts';
-	import { byApp, explore, hasSize } from '#lib/explore/choices.ts';
+	import { byApp, explore } from '#lib/explore/choices.ts';
 	import Hero from '#lib/explore/Hero.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import { titleOf } from '#lib/explore/tabs.ts';
 	import Tabs from '#lib/explore/Tabs.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
+	import { hasSize } from '#lib/state/terms.ts';
 
 	let { children }: { children: Snippet } = $props();
 	const LISTS = ['/explore/conversations', '/explore/records'];

@@ -6,7 +6,7 @@
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { STARTED } from '../state/names.svelte.ts';
-	import { MOST_TERMS, partOf, sameTime, type Direction } from '../state/terms.ts';
+	import { hasSize, MOST_TERMS, partOf, sameTime, type Direction } from '../state/terms.ts';
 	import { canIn, canLater } from '../state/window.ts';
 	import { length, period, points } from '../time.ts';
 	import Icon from './Icon.svelte';
@@ -26,11 +26,13 @@
 	const starters = [['', 'Started by anyone'], ...Object.entries(STARTED)] as [string, string][];
 	let open = $state(false);
 
+	/** A size belongs to a conversation, so no chart can answer. */
+	const sized = $derived(hasSize(focus.terms));
 	/** The slider always shows both directions of the whole period, whatever part and direction the page shows. */
 	const whole = useAnswer(() =>
-		chart({ kind: 'series', time: focus.view.whole, direction: 'both' })
+		sized ? null : chart({ kind: 'series', time: focus.view.whole, direction: 'both' })
 	);
-	const part = useAnswer(() => chart({ kind: 'series', direction: 'both' }));
+	const part = useAnswer(() => (sized ? null : chart({ kind: 'series', direction: 'both' })));
 	/** An answer about two exact times is never asked again, so it does not know of newer data. The status does. */
 	const status = useStatus();
 	/** While another period loads, the old answers are about times that nobody asks for any more. */

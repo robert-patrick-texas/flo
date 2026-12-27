@@ -53,7 +53,12 @@ func TestDownload(t *testing.T) {
 func TestLive(t *testing.T) {
 	stop := errors.New("enough")
 	var event string
-	err := mock(t).Live(t.Context(), func(e string, _ []byte) error { event = e; return stop })
+	err := mock(t).Live(t.Context(), func(e string, _ []byte) error {
+		if event = e; e == "" {
+			return nil // a sign of life
+		}
+		return stop
+	})
 	if !errors.Is(err, stop) || event != "newest" {
 		t.Errorf("got %q, %v", event, err)
 	}

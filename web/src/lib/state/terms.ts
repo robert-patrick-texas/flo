@@ -66,6 +66,10 @@ export const sameTerm = (a: Term, b: Term): boolean =>
 export const isChosen = (term: Term, field: string): boolean =>
 	(term.op ?? 'is') === 'is' && isAbout(term, field);
 
+const SIZES = new Set(['bytes', 'packets', 'seconds']);
+/** A size or a duration belongs to a whole conversation: no chart can answer it (contract/query.md). */
+export const hasSize = (terms: readonly Term[]): boolean => terms.some((t) => SIZES.has(t.field));
+
 /** The first of each term. */
 const distinct = (choices: readonly Choice[]): Choice[] =>
 	choices.filter((c, i) => choices.findIndex((d) => sameTerm(c.term, d.term)) === i);

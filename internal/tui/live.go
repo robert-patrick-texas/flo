@@ -118,7 +118,7 @@ func (m *Model) refresh(names ...string) tea.Cmd {
 }
 
 var (
-	errQuiet = apitypes.NotPossible("No news came for 90 seconds.", "flo-api or the network does not answer, or no router sends. flo opens the line again by itself.")
+	errQuiet = apitypes.NotPossible("No news came for 90 seconds.", "flo-api or the network does not answer. flo opens the line again by itself.")
 	errEnded = apitypes.NotPossible("flo-api ended the line for news.", "flo opens it again by itself.")
 )
 
@@ -139,7 +139,7 @@ func (m *Model) broken(msg brokenMsg) {
 // moves on, and a silence shows only in new answers.
 func (m *Model) check() tea.Cmd {
 	next, now := lookLater(), m.now()
-	if !m.live.paused && !m.live.speaks(now) {
+	if !m.live.paused && (!m.live.speaks(now) || now.Sub(m.live.newest) >= fresh) {
 		next = tea.Batch(next, m.ask(func(q question, a *answer) bool { return q.every > 0 && now.Sub(a.at) >= q.every }))
 	}
 	if !m.live.open {

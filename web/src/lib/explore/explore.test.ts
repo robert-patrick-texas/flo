@@ -8,7 +8,7 @@ import type { Ranked } from '../charts/series.ts';
 
 const { changeOf, shareWords } = await import('./change.ts');
 const { compareOf, readStart, usual, wayFor, writeStart } = await import('./compare.ts');
-const { hasSize } = await import('./choices.ts');
+const { hasSize } = await import('../state/terms.ts');
 const { FIELDS, oneOf, worded } = await import('./fields.ts');
 const { headlineOf } = await import('./headline.ts');
 const { levelOf } = await import('./level.ts');

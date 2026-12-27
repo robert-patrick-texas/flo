@@ -1,5 +1,4 @@
 /** What every tab of Explore keeps in the address of the page: the measure. And the questions that several parts ask. */
-import type { Schema } from '../api/client.ts';
 import { chart, type Question } from '../ask/ask.ts';
 import type { Measure } from '../format.ts';
 import { focus } from '../state/focus.svelte.ts';
@@ -24,8 +23,3 @@ export function explore(path = '', options: Record<string, string> = {}): string
 /** The headline and the chart below it ask the same, so it is asked once. */
 export const byApp = (): Question =>
 	chart({ kind: 'series', group_by: ['app'], limit: 20, measure: measure() }, 'app');
-
-const SIZES = new Set(['bytes', 'packets', 'seconds']);
-/** A size or a duration belongs to a whole conversation: no chart can answer it (contract/query.md). */
-export const hasSize = (terms: readonly Schema['Term'][]): boolean =>
-	terms.some((t) => SIZES.has(t.field));

@@ -959,12 +959,11 @@ components:
 
     SavedList:
       type: object
-      description: A page of earlier versions.
+      description: The earlier versions, newest first.
       required: [items, total]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Saved'}}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
-        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
 
     Rebuild:
       type: object

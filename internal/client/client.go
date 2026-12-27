@@ -88,7 +88,8 @@ func (c *Client) Download(ctx context.Context, path string, w io.Writer) error {
 	return err
 }
 
-// Live reads GET /live and calls got for each event, until ctx ends or got gives an error.
+// Live reads GET /live and calls got for each event, until ctx ends or got gives an error. flo-api also says a word without an event,
+// one each minute, so that a quiet network does not look like a dead line: got gets it with no name.
 func (c *Client) Live(ctx context.Context, got func(event string, data []byte) error) error {
 	resp, err := c.send(ctx, http.MethodGet, "/live", nil)
 	if err != nil {
@@ -100,6 +101,12 @@ func (c *Client) Live(ctx context.Context, got func(event string, data []byte) e
 	for lines.Scan() {
 		name, value, _ := strings.Cut(lines.Text(), ": ")
 		switch name {
+		case "":
+			if strings.HasPrefix(lines.Text(), ":") {
+				if err := got("", nil); err != nil {
+					return err
+				}
+			}
 		case "event":
 			event = value
 		case "data":

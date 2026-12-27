@@ -199,6 +199,15 @@ func (c *Config) Size(key string) int64             { return get[int64](c, key) 
 func (c *Config) Duration(key string) time.Duration { return get[time.Duration](c, key) }
 func (c *Config) List(key string) []string          { return get[[]string](c, key) }
 
+// LongestKept is how long a summary can name a range that has ended.
+func (c *Config) LongestKept() time.Duration {
+	days := 0
+	for _, key := range []string{"retention.flow_days", "retention.minute_days", "retention.hour_days", "retention.range_hour_days"} {
+		days = max(days, c.Int(key))
+	}
+	return time.Duration(days) * 24 * time.Hour
+}
+
 // Zone is the time zone of flo.
 func (c *Config) Zone() *time.Location {
 	zone, err := time.LoadLocation(c.Text("time.zone"))
