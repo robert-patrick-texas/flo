@@ -120,15 +120,6 @@ func (m *mistakes) ranges(field string, texts []string, most int) []string {
 	return out
 }
 
-// prefixes turns checked texts into prefixes.
-func prefixes(texts []string) []netip.Prefix {
-	out := make([]netip.Prefix, len(texts))
-	for i, t := range texts {
-		out[i] = netip.MustParsePrefix(t)
-	}
-	return out
-}
-
 // firstYear is the earliest that an input may name. PostgreSQL has no year 0, and gives a time from before the time zones
 // of today in a form that Go does not read.
 const firstYear = 1970

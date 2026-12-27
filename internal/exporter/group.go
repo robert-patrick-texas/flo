@@ -107,7 +107,7 @@ func (g *Group) Use(s *model.Settings) {
 	old := g.plan.Load()
 	g.plan.Store(p)
 	for id, r := range g.routers {
-		if was, is := old.routers[id], p.routers[id]; was != nil && (is == nil || sender(is.Address) != sender(was.Address)) {
+		if was, is := old.routers[id], p.routers[id]; was != nil && (is == nil || model.PlainAddress(is.Address) != model.PlainAddress(was.Address)) {
 			r.leave(old, now)
 		}
 	}
@@ -117,14 +117,14 @@ func (g *Group) Use(s *model.Settings) {
 			continue
 		}
 		// What the box said while it waited in the list is newer than all that flo kept.
-		fresh := g.senders.accept(sender(m.Address))
+		fresh := g.senders.accept(model.PlainAddress(m.Address))
 		if r != nil {
 			r.enter(now)
 			r.in.put(&queued{renew: &renewal{fresh}})
 			continue
 		}
 		r = g.newRouter(id, now)
-		g.loadRouter(r, sender(m.Address))
+		g.loadRouter(r, model.PlainAddress(m.Address))
 		if len(fresh) > 0 {
 			r.decoder.Templates.Load(fresh)
 			r.decoder.Templates.Dirty = true
@@ -163,7 +163,7 @@ func (g *Group) nameOf(id uint32) string {
 
 // Receive takes one packet as it arrived. The packet is copied.
 func (g *Group) Receive(d capture.Datagram) {
-	from := sender(d.From.Addr())
+	from := model.PlainAddress(d.From.Addr())
 	at := d.At.UnixMilli()
 	p := g.plan.Load()
 	_, known := p.senders[from]

@@ -98,9 +98,6 @@ func (t Table) holdsTimes() bool {
 	})
 }
 
-// oneLine is for a cell and for a question. A line break in a name from a router would look like a row of its own.
-func oneLine(s string) string { return safetext.Terminal(strings.ReplaceAll(s, "\n", " ")) }
-
 func (t Table) notes() string {
 	var b strings.Builder
 	for _, note := range t.Notes {
@@ -154,7 +151,7 @@ func (t Table) upright(b *strings.Builder) {
 			b.WriteByte('\n')
 		}
 		for i, v := range row {
-			line := fmt.Sprintf("%-*s  %s", width, t.Columns[i].title(), oneLine(t.Columns[i].cell(v)))
+			line := fmt.Sprintf("%-*s  %s", width, t.Columns[i].title(), safetext.Line(t.Columns[i].cell(v)))
 			b.WriteString(strings.TrimRight(line, " ") + "\n")
 		}
 	}
@@ -168,7 +165,7 @@ func (t Table) flat(b *strings.Builder) {
 	for _, row := range t.Rows {
 		line := make([]string, len(row))
 		for i, v := range row {
-			line[i] = oneLine(t.Columns[i].cell(v))
+			line[i] = safetext.Line(t.Columns[i].cell(v))
 		}
 		lines = append(lines, line)
 	}

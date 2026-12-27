@@ -30,12 +30,7 @@ type Actor struct {
 var System = Actor{Viewer: model.Viewer{Key: "system", Name: "flo", Role: model.Admin}}
 
 // ID gives the account for a column that may be NULL: a token, root and flo itself have none.
-func (a Actor) ID() *int64 {
-	if a.Account == 0 {
-		return nil
-	}
-	return &a.Account
-}
+func (a Actor) ID() *int64 { return model.OrNil(a.Account) }
 
 // Shown is the name for people, in the audit and on the versions. A token has a name that a person chose, so it could be
 // that of another person, or root: the word token tells them apart.
@@ -148,7 +143,7 @@ func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error
 	if f.Limit < 1 || f.Limit > maxPage {
 		f.Limit = 200
 	}
-	args := pgx.NamedArgs{"find": f.Find, "kind": f.Kind, "action": f.Action, "by": f.By, "from": moment(f.From), "to": moment(f.To), "before": nil, "limit": f.Limit + 1}
+	args := pgx.NamedArgs{"find": f.Find, "kind": f.Kind, "action": f.Action, "by": f.By, "from": model.OrNil(f.From), "to": model.OrNil(f.To), "before": nil, "limit": f.Limit + 1}
 	const where = `(@find = '' OR position(lower(@find COLLATE "pg_c_utf8") IN lower(concat_ws(' ', a.name, a.object_id, a.actor, a.reason) COLLATE "pg_c_utf8")) > 0)
 		AND (@kind = '' OR a.kind = @kind) AND (@action = '' OR a.action = @action) AND (@by = '' OR a.actor = @by)
 		AND (@from::timestamptz IS NULL OR a.at >= @from) AND (@to::timestamptz IS NULL OR a.at < @to)`
@@ -181,11 +176,4 @@ func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error
 		out.Next = strconv.FormatInt(out.Items[f.Limit-1].Id, 10)
 	}
 	return out, nil
-}
-
-func moment(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
 }

@@ -19,14 +19,12 @@ type plan struct {
 	entries map[uint32][]*model.Interface             // by router: where traffic enters the network
 }
 
-func sender(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
-
 func newPlan(s *model.Settings) *plan {
 	p := &plan{version: s.Version, sites: s.Sites, kinds: map[uint32]model.SiteKind{}, routers: map[uint32]*model.Router{}, senders: map[netip.Addr]uint32{}, ignored: map[netip.Addr]bool{},
 		periods: map[uint32]map[uint32][]model.IndexPeriod{}, entries: map[uint32][]*model.Interface{}}
 	for i := range s.Routers {
 		if r := &s.Routers[i]; !r.Retired {
-			p.routers[r.ID], p.senders[sender(r.Address)] = r, r.ID
+			p.routers[r.ID], p.senders[model.PlainAddress(r.Address)] = r, r.ID
 			p.periods[r.ID] = map[uint32][]model.IndexPeriod{}
 		}
 	}
@@ -34,7 +32,7 @@ func newPlan(s *model.Settings) *plan {
 		p.kinds[x.ID] = x.Kind
 	}
 	for _, a := range s.Ignored {
-		p.ignored[sender(a)] = true
+		p.ignored[model.PlainAddress(a)] = true
 	}
 	for i := range s.Interfaces {
 		f := &s.Interfaces[i]

@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // Recorder writes what arrives to a file, while somebody asked for it. The reader of the socket never waits for the
@@ -64,7 +66,7 @@ var plainName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 
 // Start begins a capture. Only one runs at a time, and it never writes over a file.
 func (r *Recorder) Start(q Request) error {
-	q.From = plain(q.From)
+	q.From = model.PlainAddress(q.From)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch {
@@ -100,13 +102,10 @@ func (r *Recorder) Start(q Request) error {
 	return nil
 }
 
-// plain is an address without its zone, as the settings name it.
-func plain(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
-
 // See gives the capture one packet. It costs nothing while none runs.
 func (r *Recorder) See(d Datagram) {
 	c := r.busy.Load()
-	if c == nil || (c.From.IsValid() && plain(d.From.Addr()) != c.From) {
+	if c == nil || (c.From.IsValid() && model.PlainAddress(d.From.Addr()) != c.From) {
 		return
 	}
 	size := int64(packetHead + 48 + len(d.Data))

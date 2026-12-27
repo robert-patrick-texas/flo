@@ -10,6 +10,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // putProvider writes a provider list as flo-worker does.
@@ -93,7 +94,7 @@ func TestWhatTheWorkerWritesIsLogged(t *testing.T) {
 	var csv int64
 	must(t, b.db.QueryRow(b.ctx, "SELECT id FROM source WHERE kind = 'csv'").Scan(&csv))
 	_, err = b.Change(b.ctx, audit.System, false, func(ctx context.Context, tx *Tx) error {
-		_, _, _, err := tx.PutEntries(ctx, csv, []Entry{{SourceRange: model.SourceRange{Prefix: prefixes([]string{"198.18.7.0/24"})[0]}}}, nil)
+		_, _, _, err := tx.PutEntries(ctx, csv, []Entry{{SourceRange: model.SourceRange{Prefix: ranges.Prefixes("198.18.7.0/24")[0]}}}, nil)
 		return err
 	})
 	must(t, err)

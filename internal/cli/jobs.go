@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/safetext"
 )
 
 // work is what flo-worker does while a command waits for it.
@@ -119,7 +120,7 @@ func (a *App) agree(ctx context.Context, yes bool, question string) error {
 	if yes {
 		return nil
 	}
-	fmt.Fprintf(a.Err, "%s [y/N] ", oneLine(question))
+	fmt.Fprintf(a.Err, "%s [y/N] ", safetext.Line(question))
 	typed := make(chan string, 1)
 	go func() { // a read of a terminal does not end with ctx
 		answer, _ := bufio.NewReader(io.LimitReader(a.In, 100)).ReadString('\n')

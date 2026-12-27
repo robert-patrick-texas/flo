@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 const (
@@ -46,7 +47,7 @@ func nameKey(signIn string) string {
 
 // from is the address that failures count for. Whoever has one IPv6 address has the whole /64.
 func from(a netip.Addr) netip.Addr {
-	a = a.Unmap().WithZone("")
+	a = model.PlainAddress(a)
 	if !a.IsValid() {
 		return netip.IPv4Unspecified()
 	}
@@ -66,7 +67,7 @@ func waitAfter(failures, allowed int, longest time.Duration) time.Duration {
 
 // trusts says whether an address may always try. It is the one that the request came from, and not its /64.
 func (l Limits) trusts(address netip.Addr) bool {
-	address = address.Unmap().WithZone("")
+	address = model.PlainAddress(address)
 	return slices.ContainsFunc(l.Trusted, func(p netip.Prefix) bool { return p.Contains(address) })
 }
 

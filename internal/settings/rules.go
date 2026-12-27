@@ -66,7 +66,7 @@ func (s *Store) tags() *Set[apitypes.TagInput, apitypes.Tag] {
 			return m.problem()
 		},
 		columns: func(in *apitypes.TagInput) map[string]any {
-			return map[string]any{"name": in.Name, "slug": model.Slug(in.Name), "note": in.Note, "from_at": nilIfZero(in.From), "to_at": nilIfZero(in.To)}
+			return map[string]any{"name": in.Name, "slug": model.Slug(in.Name), "note": in.Note, "from_at": model.OrNil(in.From), "to_at": model.OrNil(in.To)}
 		},
 		after: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.Tag, in *apitypes.TagInput) error {
 			return tx.keepRules(ctx, "tag_id", id, in.Rules)

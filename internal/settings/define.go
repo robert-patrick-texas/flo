@@ -8,6 +8,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func (s *Store) definitions() {
@@ -59,7 +60,7 @@ func (s *Store) labels() *Set[apitypes.LabelInput, apitypes.Label] {
 			}
 			// The names of the prefix and of the label that has it, for each one that is not free.
 			held, err := list[[2]string](ctx, tx, `SELECT jsonb_build_array(r.prefix, l.name) FROM label_range r JOIN label l ON l.id = r.label_id
-				WHERE r.prefix = ANY($1::cidr[]) AND r.label_id <> $2 LIMIT $3`, prefixes(in.Ranges), self, maxMistakes)
+				WHERE r.prefix = ANY($1::cidr[]) AND r.label_id <> $2 LIMIT $3`, ranges.Prefixes(in.Ranges...), self, maxMistakes)
 			if err != nil || len(held) == 0 {
 				return err
 			}
@@ -72,10 +73,10 @@ func (s *Store) labels() *Set[apitypes.LabelInput, apitypes.Label] {
 			return map[string]any{"name": in.Name, "slug": model.Slug(in.Name), "note": in.Note}
 		},
 		after: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.Label, in *apitypes.LabelInput) error {
-			if _, err := tx.Exec(ctx, "DELETE FROM label_range WHERE label_id = $1 AND prefix <> ALL($2::cidr[])", id, prefixes(in.Ranges)); err != nil {
+			if _, err := tx.Exec(ctx, "DELETE FROM label_range WHERE label_id = $1 AND prefix <> ALL($2::cidr[])", id, ranges.Prefixes(in.Ranges...)); err != nil {
 				return err
 			}
-			_, err := tx.Exec(ctx, "INSERT INTO label_range (prefix, label_id) SELECT unnest($2::cidr[]), $1 ON CONFLICT DO NOTHING", id, prefixes(in.Ranges))
+			_, err := tx.Exec(ctx, "INSERT INTO label_range (prefix, label_id) SELECT unnest($2::cidr[]), $1 ON CONFLICT DO NOTHING", id, ranges.Prefixes(in.Ranges...))
 			return err
 		},
 		removes: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.Label) error {

@@ -27,14 +27,9 @@ func look(s lipgloss.Style) func(string) string {
 	}
 }
 
-// clean makes a text from outside safe for one line of the screen.
-func clean(s string) string {
-	return safetext.Terminal(strings.ReplaceAll(s, "\n", " "))
-}
-
 // cut makes a text w cells wide at most, and ends it with … when something is gone. It takes plain text, without looks.
 func cut(s string, w int) string {
-	s = clean(s)
+	s = safetext.Line(s)
 	if lipgloss.Width(s) <= w {
 		return s
 	}
@@ -74,7 +69,7 @@ func wrap(s string, w int) []string {
 	var out []string
 	for part := range strings.SplitSeq(s, "\n") {
 		line := ""
-		for _, word := range strings.Fields(clean(part)) {
+		for _, word := range strings.Fields(safetext.Line(part)) {
 			switch {
 			case line == "":
 				line = word

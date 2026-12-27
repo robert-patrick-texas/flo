@@ -16,6 +16,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
@@ -157,7 +158,7 @@ func (c *Chores) contacts(ctx context.Context, p netip.Prefix, day uint32, out *
 			if !added && host.Rows() > 0 { // each row has them
 				added = true
 				out.Records += allRecords[0]
-				out.First, out.Last = earlier(out.First, begin.Row(0).UTC()), later(out.Last, end.Row(0).UTC())
+				out.First, out.Last = model.Earlier(out.First, begin.Row(0).UTC()), model.Later(out.Last, end.Row(0).UTC())
 				out.AtLeast = out.AtLeast || allHosts[0] > mostADay
 			}
 			for i := range host.Rows() {
@@ -172,7 +173,7 @@ func (c *Chores) contacts(ctx context.Context, p netip.Prefix, day uint32, out *
 					hosts[a] = h
 				}
 				h.Records += records[i]
-				h.First, h.Last = earlier(h.First, since), later(h.Last, until)
+				h.First, h.Last = model.Earlier(h.First, since), model.Later(h.Last, until)
 			}
 			return nil
 		}})
@@ -183,18 +184,4 @@ func version(p netip.Prefix) int {
 		return 4
 	}
 	return 6
-}
-
-func earlier(a, b time.Time) time.Time {
-	if a.IsZero() || b.Before(a) {
-		return b
-	}
-	return a
-}
-
-func later(a, b time.Time) time.Time {
-	if b.After(a) {
-		return b
-	}
-	return a
 }

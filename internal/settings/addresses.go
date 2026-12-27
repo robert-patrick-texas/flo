@@ -14,6 +14,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func (s *Store) addresses() {
@@ -118,7 +119,7 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 
 // freePieces refuses a range of addresses when one of its prefixes has an entry already, and says which one.
 func (tx *Tx) freePieces(ctx context.Context, pieces []string) error {
-	held, err := list[string](ctx, tx, "SELECT to_jsonb(prefix) FROM range_entry WHERE prefix = ANY($1::cidr[]) AND source_id = "+csvSource+" ORDER BY prefix", prefixes(pieces))
+	held, err := list[string](ctx, tx, "SELECT to_jsonb(prefix) FROM range_entry WHERE prefix = ANY($1::cidr[]) AND source_id = "+csvSource+" ORDER BY prefix", ranges.Prefixes(pieces...))
 	if err != nil || len(held) == 0 {
 		return err
 	}
@@ -171,9 +172,9 @@ func entryColumns(in *apitypes.RangeEntryInput) map[string]any {
 	if len(in.Tags) > 0 {
 		tags = in.Tags
 	}
-	return map[string]any{"prefix": prefixes([]string{first})[0], "site": nilIfEmpty(in.Site), "scope": nilIfEmpty(in.Scope), "class": nilIfEmpty(in.Class),
-		"organization": nilIfEmpty(in.Organization), "function": nilIfEmpty(in.Function), "tags": tags, "overrule": nilIfEmpty(string(in.Overrule)),
-		"expires": nilIfEmpty(in.Expires), "reason": nilIfEmpty(in.Reason),
+	return map[string]any{"prefix": ranges.Prefixes(first)[0], "site": model.OrNil(in.Site), "scope": model.OrNil(in.Scope), "class": model.OrNil(in.Class),
+		"organization": model.OrNil(in.Organization), "function": model.OrNil(in.Function), "tags": tags, "overrule": model.OrNil(string(in.Overrule)),
+		"expires": model.OrNil(in.Expires), "reason": model.OrNil(in.Reason),
 		"origin": nil} // a person changed it: see Entry.Origin
 }
 

@@ -6,6 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/robert-patrick-texas/flo/internal/safetext"
 )
 
 // maxTyped is what the API takes as a search text.
@@ -25,7 +27,7 @@ func (i *input) set(s string) {
 }
 
 func (i *input) insert(s string) {
-	more := []rune(clean(s))
+	more := []rune(safetext.Line(s))
 	more = more[:min(len(more), max(0, maxTyped-len(i.text)))]
 	i.text = slices.Insert(i.text, i.at, more...)
 	i.at += len(more)

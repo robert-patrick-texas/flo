@@ -78,7 +78,7 @@ func (r *router) addPeer(x *model.Interface) {
 		kind = entryLink
 	}
 	for _, a := range x.Addresses {
-		r.peers[a.Unmap().WithZone("")] |= kind
+		r.peers[model.PlainAddress(a)] |= kind
 	}
 }
 

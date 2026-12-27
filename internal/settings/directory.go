@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/netip"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,13 +12,6 @@ import (
 
 var _ model.Directory = (*Store)(nil)
 var _ model.SettingsSource = (*Store)(nil)
-
-func nilIfZero(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
-}
 
 // HostNames gives the names from reverse DNS. An address without one is missing.
 func (s *Store) HostNames(ctx context.Context, list []netip.Addr) (map[netip.Addr]string, error) {
@@ -67,7 +59,7 @@ func (s *Store) ASNames(ctx context.Context, numbers []uint32) (map[uint32]strin
 // Covering gives what each source, and the watch list, say of the ranges that hold an address. Values that an overruling
 // row masks, and the watch list, are for some eyes only: see ranges.Unmasked and model.Class.ForReader.
 func (s *Store) Covering(ctx context.Context, a netip.Addr) ([]model.SourceRange, error) {
-	return said(ctx, s.db, " AND prefix >>= $1", a.Unmap().WithZone(""))
+	return said(ctx, s.db, " AND prefix >>= $1", model.PlainAddress(a))
 }
 
 // Around gives what each source, and the watch list, say of the ranges that hold any one of a list: for a page of the merged

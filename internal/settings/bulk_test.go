@@ -10,12 +10,13 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func (b *bench) put(source int64, rows []Entry, remove ...string) (added, changed, removed int, err error) {
 	_, err = b.Change(b.ctx, audit.System, false, func(ctx context.Context, tx *Tx) (err error) {
 		tx.Say("Import of ranges.csv.")
-		added, changed, removed, err = tx.PutEntries(ctx, source, rows, prefixes(remove))
+		added, changed, removed, err = tx.PutEntries(ctx, source, rows, ranges.Prefixes(remove...))
 		return err
 	})
 	return added, changed, removed, err

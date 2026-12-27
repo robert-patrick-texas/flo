@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func TestCredentials(t *testing.T) {
@@ -136,7 +137,7 @@ func TestRangesOfAddresses(t *testing.T) {
 		"192.0.2.5-192.0.2.5": {"192.0.2.5/32"}, "2001:db8::-2001:db8::ffff": {"2001:db8::/112"},
 	} {
 		got, err := ParseRange(text)
-		if err != nil || !slices.Equal(got, prefixes(want)) {
+		if err != nil || !slices.Equal(got, ranges.Prefixes(want...)) {
 			t.Errorf("%q is %v, %v, want %q", text, got, err, want)
 		}
 	}

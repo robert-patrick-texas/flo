@@ -25,3 +25,6 @@ func Terminal(s string) string {
 		return r
 	}, s)
 }
+
+// Line is Terminal for a cell of a table, a line or a question. A line break in a name from a router would look like a row of its own.
+func Line(s string) string { return Terminal(strings.ReplaceAll(s, "\n", " ")) }

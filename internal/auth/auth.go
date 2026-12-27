@@ -23,6 +23,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -37,11 +38,7 @@ type Limits struct {
 
 // LimitsFrom reads the options.
 func LimitsFrom(c *config.Config) Limits {
-	var trusted []netip.Prefix
-	for _, text := range c.List("auth.trusted_sources") {
-		trusted = append(trusted, netip.MustParsePrefix(text)) // the config has checked it
-	}
-	return Limits{Trusted: trusted, Idle: c.Duration("auth.idle_timeout"), Lifetime: c.Duration("auth.lifetime"), PasswordLength: c.Int("auth.password_length"),
+	return Limits{Trusted: ranges.Prefixes(c.List("auth.trusted_sources")...), Idle: c.Duration("auth.idle_timeout"), Lifetime: c.Duration("auth.lifetime"), PasswordLength: c.Int("auth.password_length"),
 		WaitAfter: c.Int("auth.wait_after"), LongestWait: c.Duration("auth.longest_wait")}
 }
 

@@ -114,7 +114,7 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 			order = append(order, l)
 		}
 		if after["index"] != "" && old != nil && old.Role != model.RoleNotSet.String() {
-			l.late = earliest(l.late, i.Since) // until now nobody knew the new index, so its flows since the restart have no role
+			l.late = model.Earlier(l.late, i.Since) // until now nobody knew the new index, so its flows since the restart have no role
 		}
 		l.list, l.rows = append(l.list, i), append(l.rows, row)
 	}
@@ -128,7 +128,7 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 			return err
 		}
 		if !l.late.IsZero() {
-			routersLate, since = append(routersLate, l.router.ID), earliest(since, l.late)
+			routersLate, since = append(routersLate, l.router.ID), model.Earlier(since, l.late)
 		}
 	}
 	return Late(ctx, c.tx, routersLate, since)
@@ -140,14 +140,6 @@ type look struct {
 	list   []model.ImportedInterface
 	rows   []func()  // of the plan
 	late   time.Time // since when an index had another meaning. Zero: none had
-}
-
-// earliest gives the first of two times. A zero one does not count.
-func earliest(a, b time.Time) time.Time {
-	if a.IsZero() || !b.IsZero() && b.Before(a) {
-		return b
-	}
-	return a
 }
 
 // observe takes in one look. What a router or a tool says of one router must not hold up the others: flo leaves that router out, and
@@ -166,7 +158,7 @@ func (c *change) observe(ctx context.Context, l *look) error {
 		c.plan.Mistakes, l.late = c.plan.Mistakes[:before], time.Time{}
 		return nil
 	}
-	l.late = earliest(l.late, seen.RebuildFrom)
+	l.late = model.Earlier(l.late, seen.RebuildFrom)
 	if seen.Added+seen.Changed == 0 && !slices.ContainsFunc(l.list, func(i model.ImportedInterface) bool { return i.Role != 0 || i.Class != 0 }) {
 		c.plan.Same += int64(len(l.list)) // flo keeps the text in another form, such as without a space at its end
 		return nil

@@ -9,15 +9,16 @@ import (
 )
 
 // Address space that is nobody's on the Internet. An enterprise uses it without telling anyone.
-var privateSpace = prefixes("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
+var privateSpace = Prefixes("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
 	"100.64.0.0/10", // shared by carriers
 	"198.18.0.0/15") // for tests of network devices, and for the made-up networks of flogen
 
 // Address space that no site can hold: multicast, broadcast, link-local, and an address that is not set.
-var noSiteSpace = prefixes("224.0.0.0/4", "255.255.255.255/32", "169.254.0.0/16", "0.0.0.0/8", "127.0.0.0/8",
+var noSiteSpace = Prefixes("224.0.0.0/4", "255.255.255.255/32", "169.254.0.0/16", "0.0.0.0/8", "127.0.0.0/8",
 	"ff00::/8", "fe80::/10", "::/128", "::1/128")
 
-func prefixes(texts ...string) []netip.Prefix {
+// Prefixes turns texts into prefixes. Something has checked them: the config, a table, or a person who wrote the code.
+func Prefixes(texts ...string) []netip.Prefix {
 	out := make([]netip.Prefix, len(texts))
 	for i, t := range texts {
 		out[i] = netip.MustParsePrefix(t)

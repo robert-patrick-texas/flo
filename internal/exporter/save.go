@@ -143,7 +143,7 @@ func (r *Router) marshal() (out routerState) {
 	out.Router = r
 	s := savedRouter{Since: r.since, Gone: r.gone, Parts: r.parts, Silent: r.silent, From: r.from, Events: r.events, Uses: r.ports.uses, Missed: r.unmetered}
 	if m := r.group.plan.Load().routers[r.id]; m != nil {
-		s.Address = sender(m.Address)
+		s.Address = model.PlainAddress(m.Address)
 	}
 	for _, d := range r.domains {
 		s.Domains = append(s.Domains, d)

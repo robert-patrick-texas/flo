@@ -12,6 +12,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // storedFields has the fields that every kind has.
@@ -47,7 +48,7 @@ func (s *Store) places() {
 			return m.problem()
 		},
 		columns: func(in *apitypes.RegionInput) map[string]any {
-			return map[string]any{"name": in.Name, "code": nilIfEmpty(in.Code)}
+			return map[string]any{"name": in.Name, "code": model.OrNil(in.Code)}
 		}}
 	s.Sites = s.sites()
 	s.Locations = &Set[apitypes.LocationInput, apitypes.Location]{s: s, kind: "location", op: "Location", table: "location",
@@ -71,13 +72,6 @@ func (s *Store) places() {
 			return map[string]any{"name": in.Name, "site_id": in.SiteId}
 		}}
 	s.Organizations = s.organizations()
-}
-
-func nilIfEmpty(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // exists checks an ID of another thing. nil means none.

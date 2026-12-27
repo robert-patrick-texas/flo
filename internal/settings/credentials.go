@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/secret"
 )
 
@@ -59,8 +60,8 @@ func (s *Store) credentials() *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCr
 		secret: func(in *apitypes.SnmpCredentialInput) bool { return in.Community+in.AuthSecret+in.PrivSecret != "" },
 		check:  checkCredential,
 		columns: func(in *apitypes.SnmpCredentialInput) map[string]any {
-			return map[string]any{"name": in.Name, "version": string(in.Version), "user_name": nilIfEmpty(in.UserName), "level": nilIfEmpty(string(in.Level)),
-				"auth_protocol": nilIfEmpty(string(in.AuthProtocol)), "priv_protocol": nilIfEmpty(string(in.PrivProtocol))}
+			return map[string]any{"name": in.Name, "version": string(in.Version), "user_name": model.OrNil(in.UserName), "level": model.OrNil(string(in.Level)),
+				"auth_protocol": model.OrNil(string(in.AuthProtocol)), "priv_protocol": model.OrNil(string(in.PrivProtocol))}
 		},
 		seals: func(in *apitypes.SnmpCredentialInput) (string, []byte, error) {
 			plain, err := json.Marshal(SNMPSecret{in.Community, in.AuthSecret, in.PrivSecret})

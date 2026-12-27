@@ -206,7 +206,7 @@ func (o *observer) facts(ctx context.Context, have *known, i model.ImportedInter
 	if i.Addresses != nil {
 		want.addresses = make([]netip.Addr, 0, len(i.Addresses))
 		for _, a := range i.Addresses {
-			want.addresses = append(want.addresses, a.Unmap().WithZone(""))
+			want.addresses = append(want.addresses, model.PlainAddress(a))
 		}
 		slices.SortFunc(want.addresses, netip.Addr.Compare)
 	}

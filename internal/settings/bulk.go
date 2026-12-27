@@ -110,8 +110,8 @@ func (e *Entry) row(source int64) []any {
 	if !e.Expires.IsZero() {
 		expires = &e.Expires
 	}
-	overrule := nilIfEmpty(e.Overrule)
-	return []any{source, e.Prefix, word(e.Site), scope, class, word(e.Organization), word(e.Function), tags, overrule, expires, nilIfEmpty(e.Reason), nilIfEmpty(e.Origin)}
+	overrule := model.OrNil(e.Overrule)
+	return []any{source, e.Prefix, word(e.Site), scope, class, word(e.Organization), word(e.Function), tags, overrule, expires, model.OrNil(e.Reason), model.OrNil(e.Origin)}
 }
 
 // NoteRebuilt says from when on the stored summaries know a range by its number. flo-worker calls it after a rebuild.

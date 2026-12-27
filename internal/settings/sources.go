@@ -13,6 +13,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/secret"
 )
 
@@ -70,7 +71,7 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 			if options == nil {
 				options = map[string]any{}
 			}
-			return map[string]any{"kind": string(in.Kind), "name": in.Name, "address": in.Address, "user_name": nilIfEmpty(in.User), "options": options, "every_minutes": in.EveryMinutes}
+			return map[string]any{"kind": string(in.Kind), "name": in.Name, "address": in.Address, "user_name": model.OrNil(in.User), "options": options, "every_minutes": in.EveryMinutes}
 		},
 		removes: func(ctx context.Context, tx *Tx, id int64, old *apitypes.Source) error {
 			if old.Kind == "csv" {
@@ -115,7 +116,7 @@ func (tx *Tx) PutProvider(ctx context.Context, source int64, name string, list [
 	}
 	var before int
 	var same bool
-	err = tx.QueryRow(ctx, "SELECT cardinality(prefixes), prefixes = $2 AND source_id IS NOT DISTINCT FROM $3 FROM provider WHERE slug = $1 AND deleted_at IS NULL", model.Slug(name), prefixes(list), source).Scan(&before, &same)
+	err = tx.QueryRow(ctx, "SELECT cardinality(prefixes), prefixes = $2 AND source_id IS NOT DISTINCT FROM $3 FROM provider WHERE slug = $1 AND deleted_at IS NULL", model.Slug(name), ranges.Prefixes(list...), source).Scan(&before, &same)
 	added := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !added {
 		return 0, err
@@ -123,7 +124,7 @@ func (tx *Tx) PutProvider(ctx context.Context, source int64, name string, list [
 	err = tx.QueryRow(ctx, `INSERT INTO provider (name, slug, source_id, prefixes, fetched_at, created_by, updated_by) VALUES ($1, $2, $3, $4, now(), $5, $5)
 		ON CONFLICT (slug) WHERE deleted_at IS NULL DO UPDATE SET prefixes = EXCLUDED.prefixes, source_id = EXCLUDED.source_id, fetched_at = now(),
 			revision = provider.revision + CASE WHEN provider.prefixes = EXCLUDED.prefixes THEN 0 ELSE 1 END, updated_at = now() RETURNING id`,
-		name, model.Slug(name), source, prefixes(list), tx.Who.ID()).Scan(&id)
+		name, model.Slug(name), source, ranges.Prefixes(list...), tx.Who.ID()).Scan(&id)
 	if err != nil || same {
 		return id, err
 	}
@@ -149,6 +150,6 @@ func (s *Store) providers() *Set[apitypes.ProviderInput, apitypes.Provider] {
 			return m.problem()
 		},
 		columns: func(in *apitypes.ProviderInput) map[string]any {
-			return map[string]any{"added": prefixes(in.Added), "left_out": prefixes(in.LeftOut)}
+			return map[string]any{"added": ranges.Prefixes(in.Added...), "left_out": ranges.Prefixes(in.LeftOut...)}
 		}}
 }

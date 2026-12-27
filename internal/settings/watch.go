@@ -60,7 +60,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			return nil
 		},
 		columns: func(in *apitypes.WatchRangeInput) map[string]any {
-			return map[string]any{"prefix": prefixes([]string{in.Prefix})[0], "class": string(in.Class), "owner": in.Owner, "reason": in.Reason, "expires": in.Expires}
+			return map[string]any{"prefix": ranges.Prefixes(in.Prefix)[0], "class": string(in.Class), "owner": in.Owner, "reason": in.Reason, "expires": in.Expires}
 		},
 		after: func(ctx context.Context, tx *Tx, id int64, old *apitypes.WatchRange, in *apitypes.WatchRangeInput) error {
 			if !in.Enabled || old != nil && old.Enabled && old.Prefix == in.Prefix {

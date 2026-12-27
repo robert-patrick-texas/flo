@@ -13,6 +13,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // recent is a condition: a thing that is gone stays in the settings as long as summaries carry its number.
@@ -57,7 +58,7 @@ func (tx *Tx) plain(ctx context.Context, n *model.Settings, since time.Time) err
 
 // members turns what the API calls a member into what the published file has. numbers leads from a provider to its number.
 func members(in apitypes.GroupMembers, numbers map[int64]uint32) (out model.Members, err error) {
-	out = model.Members{Enterprise: in.Enterprise, Sites: small[uint32](in.Sites), Labels: small[uint32](in.Labels), Groups: small[uint32](in.Groups), Prefixes: prefixes(in.Prefixes)}
+	out = model.Members{Enterprise: in.Enterprise, Sites: small[uint32](in.Sites), Labels: small[uint32](in.Labels), Groups: small[uint32](in.Groups), Prefixes: ranges.Prefixes(in.Prefixes...)}
 	if len(in.Prefixes) == 0 {
 		out.Prefixes = nil
 	}
@@ -96,7 +97,7 @@ func rule(number uint32, t apitypes.RuleTests, numbers map[int64]uint32) (r mode
 		return r, err
 	}
 	if len(t.Prefixes) > 0 {
-		r.Prefixes = prefixes(t.Prefixes)
+		r.Prefixes = ranges.Prefixes(t.Prefixes...)
 	}
 	for _, text := range t.Ports {
 		p, err := ParsePorts(text)

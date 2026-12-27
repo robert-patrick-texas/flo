@@ -6,7 +6,7 @@
 // The counters of interfaces with a circuit are read every few minutes, without a job.
 //
 //	d := discover.New(discover.Options{...})
-//	maps.Copy(kinds, d.Jobs()) // for the package jobs
+//	maps.Copy(kinds, d.Kinds()) // for the package jobs
 //	go d.Run(ctx)              // the schedule and the counters
 //
 // flo-api starts a job when a person says so.
@@ -63,8 +63,8 @@ func New(o Options) *Service {
 	return &Service{o: o, news: map[int64]time.Time{}, readings: map[port]reading{}, strange: map[port]string{}, trouble: map[int64]string{}}
 }
 
-// Jobs gives the work that the package jobs runs.
-func (s *Service) Jobs() map[string]model.JobFunc { return map[string]model.JobFunc{Kind: s.discover} }
+// Kinds gives the work that the package jobs runs.
+func (s *Service) Kinds() map[string]model.JobFunc { return map[string]model.JobFunc{Kind: s.discover} }
 
 // Run starts what is due, and reads the counters, until ctx ends.
 func (s *Service) Run(ctx context.Context) {

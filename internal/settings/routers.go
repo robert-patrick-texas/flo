@@ -8,6 +8,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 var positions = []string{"", "site-core", "site-edge", "hub", "cloud-edge", "inside", "internet-edge"}
@@ -49,7 +50,7 @@ func (s *Store) routers() *Set[apitypes.RouterInput, apitypes.Router] {
 				state = "retired" // its address is free for another router, and its past flows keep its name
 			}
 			return map[string]any{"state": state, "name": in.Name, "address": in.Address, "site_id": in.SiteId, "location_id": in.LocationId, "position": in.Position,
-				"interfaces_from": string(in.InterfacesFrom), "snmp_address": nilIfEmpty(in.SnmpAddress), "snmp_credential_id": in.SnmpCredentialId, "note": in.Note}
+				"interfaces_from": string(in.InterfacesFrom), "snmp_address": model.OrNil(in.SnmpAddress), "snmp_credential_id": in.SnmpCredentialId, "note": in.Note}
 		},
 		removes: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.Router) error {
 			if _, err := tx.Exec(ctx, "UPDATE interface SET deleted_at = now(), updated_at = now(), updated_by = $2 WHERE router_id = $1 AND deleted_at IS NULL", id, tx.Who.ID()); err != nil {

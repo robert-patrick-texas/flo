@@ -152,7 +152,7 @@ func (b *bench) ask(routers ...int64) *Result {
 	input, err := json.Marshal(apitypes.Discover{Routers: routers})
 	must(b.t, err)
 	last := 0.0
-	out, err := b.Jobs()[Kind](b.ctx, input, func(p float64) { last = p })
+	out, err := b.Kinds()[Kind](b.ctx, input, func(p float64) { last = p })
 	must(b.t, err)
 	if last != 1 {
 		b.t.Errorf("the job ended, and its progress is %v", last)

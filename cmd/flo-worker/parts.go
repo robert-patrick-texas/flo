@@ -60,7 +60,7 @@ func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()
 	routers = w.discovery(counters)
 
 	kinds := map[string]model.JobFunc{}
-	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), alerts.New(judge.options()).Jobs(), routers.Jobs()} {
+	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), alerts.New(judge.options()).Kinds(), routers.Kinds()} {
 		maps.Copy(kinds, part)
 	}
 	return jobs.Options{DB: w.db, Log: w.env.Log, Kinds: kinds,
