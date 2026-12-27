@@ -8,7 +8,8 @@ import type { WallSite } from './data.ts';
 import type { Size } from './layout.ts';
 
 type Use = Schema['CircuitUse'];
-export type State = 'full' | 'nearly' | 'silent' | 'fine' | 'unknown';
+/** unknown: a way of a circuit was not measured. gaps: all were, and some of the data is missing. */
+export type State = 'full' | 'nearly' | 'silent' | 'fine' | 'gaps' | 'unknown';
 export interface Cell {
 	id: string;
 	code: string;
@@ -21,50 +22,84 @@ export interface Cell {
 	says: string;
 }
 
-/** The fuller way of the busiest circuit. null: no way of any circuit was measured against a known rate. */
-function fullest(uses: readonly Use[]): number | null {
-	const shares = uses
-		.flatMap((u) => [u.in, u.out])
-		.flatMap((w) => (w.p95 !== null && w.rate > 0 ? [w.p95 / w.rate] : []));
-	return shares.length > 0 ? Math.max(...shares) : null;
+/** The fuller way of the busiest circuit, and what is not known of the others. One of them can be the full one. */
+function busiest(uses: readonly Use[]): { share: number | null; lacks: 'unknown' | 'gaps' | null } {
+	const ways = uses.flatMap((u) => [u.in, u.out]);
+	const shares = ways.flatMap((w) => (w.p95 !== null && w.rate > 0 ? [w.p95 / w.rate] : []));
+	return {
+		share: shares.length > 0 ? Math.max(...shares) : null,
+		lacks:
+			shares.length === 0 || shares.length < ways.length
+				? 'unknown'
+				: uses.some((u) => u.coverage.status !== 'complete')
+					? 'gaps'
+					: null
+	};
+}
+
+type Silence = Schema['Silence'];
+/** Whether these are all routers that count the traffic of a site. Where another one still counts, the site is not silent. */
+const all = (s: WallSite, silences: readonly Silence[]): boolean =>
+	s.routers > 0 && new Set(silences.map((x) => x.router.id)).size >= s.routers;
+
+/**
+ * The points of the small line, without those in which the site was silent. The answer has them too low, down to 0, when other
+ * sites still report (contract/query.md). It does not say when a point begins, so they are taken as equally long.
+ */
+function known(trend: Values, s: WallSite, silences: readonly Silence[], info: Answer['info']) {
+	const from = Date.parse(info.from);
+	const long = (Date.parse(info.to) - from) / Math.max(1, trend.length);
+	const during = (x: Silence, i: number): boolean => {
+		const [a, b] = [from + i * long, from + (i + 1) * long];
+		const least = x.to ? long / 2 : 0;
+		return Math.min(b, x.to ? Date.parse(x.to) : b) - Math.max(a, Date.parse(x.from)) > least;
+	};
+	return trend.map((v, i) =>
+		all(
+			s,
+			silences.filter((x) => during(x, i))
+		)
+			? null
+			: v
+	);
 }
 
 /** S2, S10, S100. */
 const byCode = (a: WallSite, b: WallSite): number =>
 	a.code.localeCompare(b.code, 'en', { numeric: true });
 
-/**
- * `uses` undefined: the circuits are not known. A site is silent when one of its routers has stopped and nothing of its newest
- * traffic is there: where another router still counts it, the site itself is not silent.
- */
+/** `uses` undefined: the circuits are not known. */
 export function cellsOf(
 	sites: readonly WallSite[],
 	traffic: Answer | undefined,
 	uses: readonly Use[] | undefined
 ): Cell[] {
 	const rows = new Map(traffic?.rows.map((r) => [r.key[0]?.id ?? '', r]));
-	const stopped = new Set(traffic?.info.coverage.silent.filter((s) => !s.to).map((s) => s.site.id));
+	const silences = Map.groupBy(traffic?.info.coverage.silent ?? [], (x) => x.site.id);
 	const bySite = Map.groupBy(uses ?? [], (u) => u.site.id);
 	return sites.toSorted(byCode).map((s) => {
 		const id = String(s.id);
-		const trend = rows.get(id)?.trend ?? [];
-		const share = fullest(bySite.get(id) ?? []);
-		const silent = stopped.has(id) && trend.at(-1) == null;
-		const state = silent ? 'silent' : share === null ? 'unknown' : load(share);
-		const says = silent
-			? 'Silent'
-			: share !== null
-				? percent(share)
-				: s.routers === 0
-					? 'No router'
-					: uses
-						? 'no data'
-						: '';
-		return { id, code: s.code, name: s.name, share, state, trend, says };
+		const past = silences.get(id) ?? [];
+		const now = past.filter((x) => !x.to);
+		const { share, lacks } = busiest(bySite.get(id) ?? []);
+		const about = { id, code: s.code, name: s.name, share };
+		const trend = traffic ? known(rows.get(id)?.trend ?? [], s, past, traffic.info) : [];
+		if (all(s, now)) return { ...about, trend, state: 'silent', says: 'Silent' };
+		const full = share === null ? 'unknown' : load(share);
+		const state = full === 'fine' ? (lacks ?? (now.length > 0 ? 'gaps' : 'fine')) : full;
+		const none = s.routers === 0 ? 'Not counted' : uses ? 'no data' : '';
+		return { ...about, trend, state, says: share === null ? none : percent(share) };
 	});
 }
 
-const URGENT: Record<State, number> = { full: 0, silent: 1, nearly: 2, unknown: 3, fine: 4 };
+const URGENT: Record<State, number> = {
+	full: 0,
+	silent: 1,
+	nearly: 2,
+	unknown: 3,
+	gaps: 4,
+	fine: 5
+};
 /** The smallest cell whose figure can be read, and the gap between two. */
 const CELL: Size = { w: 104, h: 37 };
 export const BETWEEN = 5;
@@ -117,7 +152,7 @@ function are(cells: readonly Cell[], what: string): string {
 	if (cells.length > MOST_NAMES) return `${plural(cells.length, 'site')} are ${what}`;
 	return `${and(cells.map((c) => c.code))} ${cells.length === 1 ? 'is' : 'are'} ${what}`;
 }
-/** What is worst. "Well" is only said when every site was measured. */
+/** What is worst. "Well" is only said when every circuit of every site was measured, and no data is missing. */
 export function headlineOf(cells: readonly Cell[]): string {
 	if (cells.length === 0) return 'No site yet';
 	const of = (state: State): Cell[] => cells.filter((c) => c.state === state);
@@ -125,10 +160,10 @@ export function headlineOf(cells: readonly Cell[]): string {
 	if (full.length > 0) return are(full, 'full');
 	if (silent.length > 0) return are(silent, 'silent');
 	if (nearly.length > 0) return are(nearly, 'nearly full');
-	if (unknown.length === cells.length)
+	if (cells.every((c) => c.share === null))
 		return `${plural(cells.length, 'site')}, no circuit measured`;
-	if (unknown.length > 0)
-		return `No circuit is full, ${plural(unknown.length, 'site')} not measured`;
+	if (unknown.length > 0) return `${plural(unknown.length, 'site')} not fully measured`;
+	if (of('gaps').length > 0) return 'No circuit seen nearly full';
 	return cells.length === 1 ? 'The site is well' : `All ${cells.length} sites are well`;
 }
 
@@ -137,5 +172,6 @@ export const KEYS: readonly { state: State; sign: string; says: string }[] = [
 	{ state: 'full', sign: '▲', says: `${percent(FULL)} or more` },
 	{ state: 'nearly', sign: '●', says: `${percent(NEARLY)} or more` },
 	{ state: 'silent', sign: '', says: 'Silent' },
-	{ state: 'unknown', sign: '', says: 'Not measured' }
+	{ state: 'unknown', sign: '', says: 'Not fully measured' },
+	{ state: 'gaps', sign: '', says: 'Data missing' }
 ];

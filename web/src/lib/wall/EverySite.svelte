@@ -24,9 +24,18 @@
 		() => ['circuit-use', focus.ask()],
 		(signal) => api.POST('/capacity/circuits', { body: focus.ask(), signal })
 	);
-	const cells = $derived(cellsOf(sites.data?.sites ?? [], traffic.data, circuits.data?.items));
+	/** An old answer stays after a failure, and it does not say what is so now. */
+	const uses = $derived(circuits.error ? undefined : circuits.data?.items);
+	const seen = $derived(traffic.error ? undefined : traffic.data);
+	const cells = $derived(cellsOf(sites.data?.sites ?? [], seen, uses));
 	/** While a part is not here, nobody knows whether all is well. */
-	const known = $derived(sites.data && traffic.data && !circuits.isPending);
+	const headline = $derived(
+		circuits.error
+			? 'The circuits are not known'
+			: sites.data && seen && uses
+				? headlineOf(cells)
+				: 'Every site'
+	);
 	const wide = $derived(room.w >= 700);
 	const head = $derived(wide ? HEAD : HEAD * 1.8);
 	const grid = $derived({ w: room.w, h: room.h - head - FOOT });
@@ -34,18 +43,20 @@
 	const cell = $derived((grid.w - BETWEEN * (sheet.columns - 1)) / sheet.columns);
 	const high = $derived((grid.h - BETWEEN * (sheet.rows - 1)) / sheet.rows);
 	const failed = $derived(sites.error ?? traffic.error);
-	const count = (state: string): number => cells.filter((c) => c.state === state).length;
+	/** Without the circuits nobody knows either which of them were measured. */
+	const keys = $derived(
+		KEYS.map((k) => ({ ...k, n: cells.filter((c) => c.state === k.state).length })).filter(
+			(k) => k.n > 0 && (uses || k.state !== 'unknown')
+		)
+	);
 </script>
 
 <div class="every" style:--head="{head}px" style:--foot="{FOOT}px">
 	<div class={['head', { wide }]}>
-		<h2>{known ? headlineOf(cells) : 'Every site'}</h2>
+		<h2>{headline}</h2>
 		<ul>
-			{#each KEYS as k (k.state)}
-				{const n = $derived(count(k.state))}
-				{#if n > 0}
-					<li class={k.state}><b>{k.sign} {n}</b>{k.says}</li>
-				{/if}
+			{#each keys as k (k.state)}
+				<li class={k.state}><b>{k.sign} {k.n}</b>{k.says}</li>
 			{/each}
 		</ul>
 	</div>
@@ -81,10 +92,16 @@
 		{#if circuits.error}<span class="bad">
 				▲ The circuits are not known. {troubleOf(circuits.error).title}
 			</span>
-		{:else if !circuits.isPending}The busiest circuit of each site: 95th percentile against its rate{/if}
+		{:else if uses}<span>
+				The busiest circuit of each site: 95th percentile against its rate{uses.some(
+					(u) => !u.from_counters
+				)
+					? '. Where it comes from flows, the line carries more'
+					: ''}
+			</span>{/if}
 		{#if traffic.error && cells.length > 0}<span class="bad">▲ The traffic is not known.</span>{/if}
 		{#if sheet.pages > 1}<span>
-				Sites {(turn % sheet.pages) + 1} of {sheet.pages}, worst first
+				Page {(turn % sheet.pages) + 1} of {sheet.pages} of all sites, worst first
 			</span>{/if}
 	</p>
 </div>
@@ -198,7 +215,7 @@
 		--mark: var(--ink-warning);
 		background: color-mix(in srgb, var(--status-warning) 16%, var(--surface));
 	}
-	ol .unknown .says {
+	ol :is(.unknown, .gaps) .says {
 		color: var(--ink-muted);
 		font-size: 13px;
 	}

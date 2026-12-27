@@ -98,7 +98,6 @@
 	onpointermove={stir}
 	onpointerdown={stir}
 />
-<svelte:head><title>{of.name} · flo</title></svelte:head>
 <main
 	class={{ idle }}
 	style:zoom={unit}

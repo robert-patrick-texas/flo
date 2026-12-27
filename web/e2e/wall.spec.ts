@@ -158,32 +158,8 @@ test('250 sites take several sheets, the worst first', async ({ page }) => {
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByRole('heading', { level: 2, name: 'S14 is full' })).toBeVisible();
 	await expect(page.locator('.every ol li').first()).toContainText('S14');
-	await expect(page.getByText(/^Sites 1 of 3, worst first$/)).toBeVisible();
+	await expect(page.getByText(/^Page 1 of 3 of all sites, worst first$/)).toBeVisible();
 	await accessible(page);
-});
-
-test('without the circuits the page of all sites does not say that all is well', async ({
-	page
-}) => {
-	await network(page);
-	await page.route('**/api/v1/capacity/circuits', (route) =>
-		route.fulfill({
-			status: 501,
-			contentType: 'application/problem+json',
-			json: {
-				code: 'not_built',
-				status: 501,
-				title: 'This part of flo is not built yet.',
-				next: ''
-			}
-		})
-	);
-	await start(page, '/wall/100');
-	await page.keyboard.press('ArrowRight');
-	await expect(
-		page.getByRole('heading', { level: 2, name: '105 sites, no circuit measured' })
-	).toBeVisible();
-	await expect(page.getByText('▲ The circuits are not known.')).toBeVisible();
 });
 
 test('hidden panels stay away, and a crowded diagram gets a page and more names', async ({

@@ -12,6 +12,8 @@ export interface Network {
 	full?: Record<string, number | null>;
 	/** The number of sites. 105 in the mock. */
 	sites?: number;
+	/** Each site has a second circuit that nobody measured. */
+	backup?: boolean;
 	notes?: Schema['WallNote'][];
 	open?: number;
 }
@@ -63,9 +65,16 @@ export async function network(page: Page, n: Network = {}): Promise<void> {
 				circuit: { ...one.circuit, id: 800 + i, name: `${s.code} main` },
 				site: { kind: 'site', id: String(s.id), name: s.code },
 				in: way(1),
-				out: way(0.4)
+				out: way(0.4),
+				coverage: { status: 'complete' as const, share: 1, lost: 0, silent: [], notes: [] }
 			};
 		});
+		if (n.backup)
+			for (const u of [...answer.items]) {
+				const none = { ...u.in, p95: null, peak: null };
+				const circuit = { ...u.circuit, id: u.circuit.id + 5000, name: `${u.site.name} backup` };
+				answer.items.push({ ...u, circuit, in: none, out: none });
+			}
 		answer.items.sort((a, b) => (b.in.p95 ?? 0) - (a.in.p95 ?? 0));
 		await route.fulfill({ response, json: answer });
 	});

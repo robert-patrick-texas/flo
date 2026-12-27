@@ -27,6 +27,8 @@
 	const age = $derived(
 		status.data ? status.data.age_seconds + Math.max(0, now - status.dataUpdatedAt) / 1000 : null
 	);
+	/** Before the first flow, the newest one is of the year 1, and its age is 0. */
+	const never = $derived(status.data !== undefined && !(Date.parse(status.data.newest) > 0));
 	const away = $derived(status.error ?? all.error);
 	const short = $derived(narrow || names.length > MOST_NAMES);
 </script>
@@ -40,7 +42,8 @@
 			</span>
 		{:else if info}
 			<span><i class={mark}></i>{covered(info.coverage)}</span>
-			{#if age !== null}
+			{#if never}<span class="bad">▲ No flow has arrived yet</span>
+			{:else if age !== null}
 				<span class={{ bad: age > OLD }}>{age > OLD ? '▲ ' : ''}Newest data {length(age)} old</span>
 			{/if}
 			{#if !narrow && info.step}<span>{points(info.step)}</span>{/if}

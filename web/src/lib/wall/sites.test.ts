@@ -22,14 +22,33 @@ const way = (p95: number | null, rate = 1000): Schema['UseOneWay'] => ({
 	minutes_over_80: 0,
 	minutes_over_95: 0
 });
-const use = (id: number, into: Schema['UseOneWay'], out: Schema['UseOneWay']) =>
-	({ site: { kind: 'site', id: String(id), name: '' }, in: into, out }) as Schema['CircuitUse'];
-const answer = (trends: Record<number, (number | null)[]>, silent: { id: number; to?: string }[]) =>
+const use = (
+	id: number,
+	into: Schema['UseOneWay'],
+	out: Schema['UseOneWay'],
+	status: Schema['Coverage']['status'] = 'complete'
+) =>
+	({
+		site: { kind: 'site', id: String(id), name: '' },
+		in: into,
+		out,
+		coverage: { status }
+	}) as Schema['CircuitUse'];
+type Stop = { id: number; router?: number; from?: string; to?: string };
+/** Six hours, to 15:00. */
+const answer = (trends: Record<number, (number | null)[]>, silent: Stop[]) =>
 	({
 		rows: Object.entries(trends).map(([id, trend]) => ({ key: [{ id, name: '' }], trend })),
 		info: {
+			from: '2026-12-26T09:00:00Z',
+			to: '2026-12-26T15:00:00Z',
 			coverage: {
-				silent: silent.map((s) => ({ site: { id: String(s.id) }, ...(s.to ? { to: s.to } : {}) }))
+				silent: silent.map(({ id, router = 301, from = '11:00', to }) => ({
+					site: { id: String(id) },
+					router: { id: String(router) },
+					from: `2026-12-26T${from}:00Z`,
+					...(to ? { to: `2026-12-26T${to}:00Z` } : {})
+				}))
 			}
 		}
 	}) as unknown as Answer;
@@ -58,19 +77,55 @@ describe('the cell of a site', () => {
 			...none,
 			says: 'no data'
 		});
-		expect(cellsOf([site(101, { routers: 0 })], undefined, [])[0]?.says).toBe('No router');
+		expect(cellsOf([site(101, { routers: 0 })], undefined, [])[0]?.says).toBe('Not counted');
 	});
 	it('stands in the order in which people count', () => {
 		const codes = ['S100', 'S10', 'DC1', 'S2'].map((code, i) => site(101 + i, { code }));
 		expect(cellsOf(codes, undefined, []).map((c) => c.code)).toEqual(['DC1', 'S2', 'S10', 'S100']);
 	});
-	it('is silent only when a router stopped and nothing new is there', () => {
-		const state = (trend: (number | null)[], silent: { id: number; to?: string }[]) =>
-			cellsOf([site(101)], answer({ 101: trend }, silent), [use(101, way(990), way(1))])[0]?.state;
-		expect(state([1, null], [{ id: 101 }])).toBe('silent');
-		expect(state([1, 2], [{ id: 101 }])).toBe('full');
-		expect(state([1, null], [{ id: 101, to: '2026-12-26T14:00:00Z' }])).toBe('full');
-		expect(state([1, null], [{ id: 102 }])).toBe('full');
+	const trend = [5, 5, 0, 0, 0, 0];
+	const one = (silent: Stop[], routers = 1, uses = [use(101, way(400), way(1))]) =>
+		cellsOf(
+			[site(101, { routers }), site(102)],
+			answer({ 101: trend, 102: trend }, silent),
+			uses
+		)[0];
+	it('is silent when all routers that count it have stopped, also while other sites report', () => {
+		expect(one([{ id: 101 }])).toMatchObject({ state: 'silent', says: 'Silent' });
+		expect(one([{ id: 101, router: 301 }], 2)).toMatchObject({ state: 'gaps', says: '40%' });
+		expect(
+			one(
+				[
+					{ id: 101, router: 301 },
+					{ id: 101, router: 302 }
+				],
+				2
+			)?.state
+		).toBe('silent');
+		expect(one([{ id: 101, to: '14:00' }])?.state).toBe('fine');
+		expect(one([{ id: 102 }])?.state).toBe('fine');
+		// The limit of the answer can cut the row of a site. That says nothing of its routers.
+		const [cut] = cellsOf([site(101, { routers: 2 })], answer({}, [{ id: 101 }]), undefined);
+		expect(cut?.state).toBe('unknown');
+	});
+	it('draws no zero for the time in which nothing counted it', () => {
+		expect(one([{ id: 101 }])?.trend).toEqual([5, 5, null, null, null, null]);
+		expect(one([{ id: 101, to: '13:00' }])?.trend).toEqual([5, 5, null, null, 0, 0]);
+		expect(one([{ id: 101, from: '14:50' }])?.trend).toEqual([5, 5, 0, 0, 0, null]);
+		expect(one([{ id: 101, from: '09:10', to: '09:20' }])?.trend).toEqual(trend);
+		expect(one([{ id: 101 }], 2)?.trend).toEqual(trend);
+	});
+	it('is fine only when every way of every circuit was measured, and no data is missing', () => {
+		const low = way(100);
+		const state = (...uses: Schema['CircuitUse'][]) => one([], 1, uses);
+		expect(state(use(101, low, low), use(101, low, low))?.state).toBe('fine');
+		expect(state(use(101, low, low), use(101, way(null), way(null)))).toMatchObject({
+			state: 'unknown',
+			says: '10%'
+		});
+		expect(state(use(101, low, way(5, 0)))?.state).toBe('unknown');
+		expect(state(use(101, low, low, 'incomplete'))).toMatchObject({ state: 'gaps', says: '10%' });
+		expect(state(use(101, way(990), way(null), 'incomplete'))?.state).toBe('full');
 	});
 });
 
@@ -95,9 +150,10 @@ describe('the headline', () => {
 		expect(headlineOf(cells('silent', 'nearly'))).toBe('S1 is silent');
 		expect(headlineOf(cells('fine', 'nearly'))).toBe('S2 is nearly full');
 	});
-	it('says that all is well only when every site was measured', () => {
+	it('says that all is well only when every site was measured, and no data is missing', () => {
 		expect(headlineOf(cells('fine', 'fine'))).toBe('All 2 sites are well');
-		expect(headlineOf(cells('fine', 'unknown'))).toBe('No circuit is full, 1 site not measured');
+		expect(headlineOf(cells('fine', 'unknown', 'gaps'))).toBe('1 site not fully measured');
+		expect(headlineOf(cells('fine', 'gaps'))).toBe('No circuit seen nearly full');
 		expect(headlineOf(cells('unknown', 'unknown'))).toBe('2 sites, no circuit measured');
 		expect(headlineOf([])).toBe('No site yet');
 	});
