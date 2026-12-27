@@ -73,7 +73,7 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), "The routers inside "+name+" did not report all of this period.")
 	}
 	slices.SortStableFunc(out.Items, func(a, b apitypes.ServerJoined) int {
-		return cmp.Or(-cmp.Compare(known(a.OutsideBytes)+known(a.InsideBytes), known(b.OutsideBytes)+known(b.InsideBytes)), strings.Compare(a.Server.Name, b.Server.Name))
+		return cmp.Or(-cmp.Compare(model.OrZero(a.OutsideBytes)+model.OrZero(a.InsideBytes), model.OrZero(b.OutsideBytes)+model.OrZero(b.InsideBytes)), strings.Compare(a.Server.Name, b.Server.Name))
 	})
 	out.Total = int64(len(out.Items))
 	out.Items = out.Items[:min(len(out.Items), maxServers)]

@@ -17,12 +17,11 @@ import (
 )
 
 const (
-	mostFans  = 200  // hosts that the answer has
-	mostHeavy = 500  // hosts whose usual value is looked up, for the order by bytes
-	mostHours = 24   // hours of each of them: a host with a large job each night has its unusual hour beside it
-	usualDays = 7    // before the hour of a host
-	leastDays = 3    // of these that must be measured
-	soundHour = 0.95 // the coverage from which on an hour counts as measured
+	mostFans  = 200 // hosts that the answer has
+	mostHeavy = 500 // hosts whose usual value is looked up, for the order by bytes
+	mostHours = 24  // hours of each of them: a host with a large job each night has its unusual hour beside it
+	usualDays = 7   // before the hour of a host
+	leastDays = 3   // of these that must be measured
 )
 
 // fan is one host in one hour: its busiest one, or the most unusual one.
@@ -195,7 +194,7 @@ func (s *sight) usual(ctx context.Context, fans []*fan) error {
 		var hosts, bytes []float64
 		for day := 1; day <= usualDays; day++ {
 			at := s.before(f.at, day).UnixMilli()
-			if at < from || measured[siteHour{f.Site1, model.Out, at}] < soundHour {
+			if at < from || measured[siteHour{f.Site1, model.Out, at}] < model.Sound {
 				continue
 			}
 			n, sent := 0.0, 0.0 // measured, and nothing came: that is known
@@ -264,7 +263,7 @@ func (s *sight) answered(ctx context.Context, fans []*fan) error {
 		at := f.at.UnixMilli()
 		part := float64(min(at+hour, s.p.to)-max(at, s.p.from)) / float64(hour) // of the hour that is in the period
 		r := seen[hostHour{f.X, at}]
-		if r != nil && r.N > 0 && measured[siteHour{f.Site1, model.In, at}] >= soundHour*part {
+		if r != nil && r.N > 0 && measured[siteHour{f.Site1, model.In, at}] >= model.Sound*part {
 			f.answered = new(float64(r.Sent) / float64(r.N))
 		}
 	}

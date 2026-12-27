@@ -187,6 +187,7 @@ func (d *demoSide) enter(ctx context.Context) error {
 	o := d.real.Options
 	o.DB, o.Flows, o.Settings, o.Questions = w.DB, w.Flows, w.Store, w.Questions(o.Config)
 	o.Imports = imports.New(imports.Options{DB: w.DB, Store: w.Store, Stop: func() int { return o.Config().Int("worker.stop_percent") }})
+	o.FullDisks = func() []string { return nil } // those of the server are not of the demo
 	made, err := New(o)
 	if err != nil {
 		w.Close()

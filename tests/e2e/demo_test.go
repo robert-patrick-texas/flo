@@ -68,7 +68,7 @@ func showDemo(t *testing.T) *demoFlo {
 		t.Fatal(err)
 	}
 	options := func() *config.Config { return c }
-	server, err := api.New(api.Options{DB: world.DB, Flows: world.Flows, Settings: world.Store, Questions: world.Questions(options), Config: options, RootID: uint32(os.Getuid()),
+	server, err := api.New(api.Options{DB: world.DB, Flows: world.Flows, Settings: world.Store, Questions: world.Questions(options), Config: options, RootID: uint32(os.Getuid()), FullDisks: func() []string { return nil },
 		Auth: auth.New(world.DB, func() auth.Limits { return auth.LimitsFrom(c) }), Log: slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelWarn}))})
 	if err != nil {
 		t.Fatal(err)

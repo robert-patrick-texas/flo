@@ -16,8 +16,6 @@ import (
 const (
 	Weeks  = 4 // earlier weeks that say what is usual
 	Fewest = 2 // of them that must be known
-	// Sound is the coverage from which on an hour of the past counts.
-	Sound = 0.95
 
 	longestUsual = 24 // days: with an hour more in one of them, as many hours as one series has points
 )
@@ -142,7 +140,7 @@ func values(a *model.Answer, direction apitypes.UsualQueryDirection) map[int64]h
 	out := map[int64]hour{}
 	for i := range int(a.Points) {
 		in, other := model.At(a.Total.PointsIn, i), model.At(a.Total.PointsOut, i)
-		h := hour{sound: value(model.At(a.Covered, i)) >= Sound}
+		h := hour{sound: model.OrZero(model.At(a.Covered, i)) >= model.Sound}
 		switch {
 		case direction == apitypes.UsualQueryDirectionIn:
 			h.value = in

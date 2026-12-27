@@ -172,7 +172,7 @@ func TestJoin(t *testing.T) {
 func TestTogether(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		broke := errors.New("it broke")
-		err := together(t.Context(), func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, func(context.Context) error { time.Sleep(time.Second); return broke })
+		err := query.Together(t.Context(), func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, func(context.Context) error { time.Sleep(time.Second); return broke })
 		if !errors.Is(err, broke) {
 			t.Error(err)
 		}

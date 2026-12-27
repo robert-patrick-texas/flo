@@ -30,7 +30,7 @@ func TestPathAgainstTheTruth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store(t, p, append(flows, again(run, flows)...))
+	store(t, p, append(flows, anHourLater(run, flows)...))
 	s := run.Network.Settings
 	q := querier(p, s)
 	codes, when := map[string]string{"outside": "1"}, model.TimeRange{From: from, To: from.Add(6 * time.Minute)}
@@ -84,8 +84,8 @@ func alone(t *testing.T, q *Querier, codes map[string]string, when model.TimeRan
 	}
 }
 
-// again gives the records of the odd transfer, an hour later.
-func again(run *flogen.Run, flows []model.Flow) (out []model.Flow) {
+// anHourLater gives the records of the odd transfer, an hour later.
+func anHourLater(run *flogen.Run, flows []model.Flow) (out []model.Flow) {
 	for _, f := range flows {
 		if ends := []uint32{f.SrcFacts.Site, f.DstFacts.Site}; f.Bytes > 100_000_000 && slices.Contains(ends, siteOf(run, "S01")) && slices.Contains(ends, siteOf(run, "DC2")) {
 			f.Start, f.End, f.Exported, f.Received = f.Start+hour, f.End+hour, f.Exported+hour, f.Received+hour

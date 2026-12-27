@@ -12,6 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 const (
@@ -37,7 +38,7 @@ func (p *Pages) Interface(ctx context.Context, v model.Viewer, x apitypes.Interf
 			return err
 		}
 	}
-	if err := together(ctx, series(apitypes.MeasureBitsPerSecond, &bits), series(apitypes.MeasurePacketsPerSecond, &packets)); err != nil {
+	if err := query.Together(ctx, series(apitypes.MeasureBitsPerSecond, &bits), series(apitypes.MeasurePacketsPerSecond, &packets)); err != nil {
 		return nil, err
 	}
 	i := bits.Info

@@ -24,7 +24,6 @@ const (
 // exits is one question about them on its way. The keys of the maps are IDs of sites, as the answers write them.
 type exits struct {
 	p        *Page
-	ctx      context.Context
 	v        model.Viewer
 	focus    apitypes.Focus
 	selected []model.Term
@@ -54,17 +53,17 @@ func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 	if err := only(terms, "This is about all traffic of a site, so only a site, a region or a kind of site can be selected", "site", "region", "site_kind"); err != nil {
 		return nil, err
 	}
-	x := &exits{p: p, ctx: ctx, v: v, focus: f, selected: terms, when: f.Time, online: []model.Term{fromOutside, ofFields}}
-	if err := x.readInternet(); err != nil { // the first: it says which period all of them are about
+	x := &exits{p: p, v: v, focus: f, selected: terms, when: f.Time, online: []model.Term{fromOutside, ofFields}}
+	if err := x.readInternet(ctx); err != nil { // the first: it says which period all of them are about
 		return nil, err
 	}
 	if !x.when.From.Before(x.when.To) { // nothing is known of it yet, and an empty period cannot be asked for
 		return &apitypes.SiteExits{Items: []apitypes.SiteExit{}, Own: []apitypes.Ref{}, Info: x.info, MeanSeconds: int64(quarter.Seconds())}, nil
 	}
-	if err := x.leavePartners(); err != nil {
+	if err := x.leavePartners(ctx); err != nil {
 		return nil, err
 	}
-	if err := together(x.readAll, x.readSeries, x.readThrough); err != nil {
+	if err := query.Together(ctx, x.readAll, x.readSeries, x.readThrough); err != nil {
 		return nil, err
 	}
 	from, to := x.series.Info.From, x.series.Info.To
@@ -90,30 +89,30 @@ func (x *exits) asked(d model.Direction) bool {
 	return word == "" || word == "both" || word == d.String()
 }
 
-func (x *exits) readInternet() error {
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(x.when, []string{"near.site", "far.provider"}, x.online...))
+func (x *exits) readInternet(ctx context.Context) error {
+	a, err := x.p.Questions.AllRows(ctx, x.v, x.question(x.when, []string{"near.site", "far.provider"}, x.online...))
 	if err != nil {
 		return err
 	}
 	x.info, x.when = a.Info, model.TimeRange{From: a.Info.From, To: a.Info.To}
 	x.internet, x.providers = map[string]float64{}, map[string][]apitypes.ProviderShare{}
 	for _, r := range a.Rows {
-		x.internet[r.Key[0].Id] += known(r.In) + known(r.Out)
+		x.internet[r.Key[0].Id] += model.OrZero(r.In) + model.OrZero(r.Out)
 	}
 	for _, r := range a.Rows { // the largest first
 		site, list := r.Key[0].Id, r.Key[1]
 		if list.Id == "0" || x.internet[site] == 0 || len(x.providers[site]) == topOfSite {
 			continue
 		}
-		x.providers[site] = append(x.providers[site], apitypes.ProviderShare{Provider: apitypes.Ref{Kind: "provider", Id: list.Id, Name: list.Name}, Share: (known(r.In) + known(r.Out)) / x.internet[site]})
+		x.providers[site] = append(x.providers[site], apitypes.ProviderShare{Provider: apitypes.Ref{Kind: "provider", Id: list.Id, Name: list.Name}, Share: (model.OrZero(r.In) + model.OrZero(r.Out)) / x.internet[site]})
 	}
 	return nil
 }
 
 // leavePartners takes the traffic with partners out where there is some. Only the summary of ranges knows it, and flo keeps that one
 // for a shorter time than the amounts. So an old period keeps the partners in it, and says so.
-func (x *exits) leavePartners() error {
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(x.when, []string{"near.site"}, fromOutside, partners, ofFields))
+func (x *exits) leavePartners(ctx context.Context) error {
+	a, err := x.p.Questions.AllRows(ctx, x.v, x.question(x.when, []string{"near.site"}, fromOutside, partners, ofFields))
 	if err != nil {
 		return err
 	}
@@ -121,21 +120,21 @@ func (x *exits) leavePartners() error {
 		return nil
 	}
 	x.online = append(x.online, notPartners)
-	return x.readInternet()
+	return x.readInternet(ctx)
 }
 
 // readAll adds up what each site sends to and gets from another one. It reads both directions also for one of them: traffic between
 // two sites is out of the sender alone, so what the other one gets is not in the answer about in.
-func (x *exits) readAll() error {
+func (x *exits) readAll(ctx context.Context) error {
 	in := x.question(x.when, []string{"src.site", "dst.site"})
 	in.Direction = apitypes.QueryDirectionBoth
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, in)
+	a, err := x.p.Questions.AllRows(ctx, x.v, in)
 	if err != nil {
 		return err
 	}
 	x.all = map[string]float64{}
 	for _, r := range a.Rows {
-		src, dst, n := r.Key[0].Id, r.Key[1].Id, known(r.In)+known(r.Out)
+		src, dst, n := r.Key[0].Id, r.Key[1].Id, model.OrZero(r.In)+model.OrZero(r.Out)
 		if src == dst {
 			continue
 		}
@@ -150,34 +149,34 @@ func (x *exits) readAll() error {
 }
 
 // readSeries reads the rate of each site over time.
-func (x *exits) readSeries() error {
+func (x *exits) readSeries(ctx context.Context) error {
 	in := x.question(x.when, []string{"near.site"}, x.online...)
 	in.Kind, in.Measure, in.Limit, in.Step = apitypes.QueryKindSeries, apitypes.MeasureBitsPerSecond, maxExits, int64(quarter.Seconds())
 	if x.when.To.Sub(x.when.From) > quarters {
 		in.Step = int64(time.Hour.Seconds())
 	}
 	var err error
-	x.series, err = x.p.Questions.Query(x.ctx, x.v, in)
+	x.series, err = x.p.Questions.Query(ctx, x.v, in)
 	return err
 }
 
 // readThrough asks which router counted what came from the Internet: it stands at the data center on the way, or at the site itself.
 // Only records say it, so it reads no more than the last hour of the period. Without an answer the rest of the page stands.
-func (x *exits) readThrough() error {
+func (x *exits) readThrough(ctx context.Context) error {
 	last := model.TimeRange{From: x.when.To.Add(-lastPart), To: x.when.To}
 	if last.From.Before(x.when.From) {
 		last.From = x.when.From
 	}
 	in := x.question(last, []string{"near.site", "router"}, x.online...)
 	in.Direction = apitypes.QueryDirectionIn
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, in)
+	a, err := x.p.Questions.AllRows(ctx, x.v, in)
 	if err != nil {
-		if x.unsure = unavailable(x.ctx, err); x.unsure != "" {
+		if x.unsure = unavailable(ctx, err); x.unsure != "" {
 			return nil
 		}
 		return err
 	}
-	if x.lastHour, err = x.p.Questions.MeasuredSites(x.ctx, x.v, last.From, last.To, []time.Time{last.From}, int64(lastPart.Seconds())); err != nil {
+	if x.lastHour, err = x.p.Questions.MeasuredSites(ctx, x.v, last.From, last.To, []time.Time{last.From}, int64(lastPart.Seconds())); err != nil {
 		return err
 	}
 	at, sums := sitesOfRouters(x.p.Settings.Current()), map[[2]string]float64{}
@@ -185,7 +184,7 @@ func (x *exits) readThrough() error {
 	for _, r := range a.Rows {
 		router, _ := strconv.ParseUint(r.Key[1].Id, 10, 32)
 		site, center := r.Key[0].Id, strconv.Itoa(int(at[uint32(router)]))
-		sums[[2]string{site, center}] += known(r.In)
+		sums[[2]string{site, center}] += model.OrZero(r.In)
 		if best := x.through[site]; best == "" || sums[[2]string{site, center}] > sums[[2]string{site, best}] {
 			x.through[site] = center
 		}

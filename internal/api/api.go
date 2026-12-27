@@ -52,7 +52,7 @@ type Options struct {
 	// What other packages build.
 	Imports   Imports
 	Alerts    Alerts
-	FullDisks func() []string // names each disk of this server that is full. nil: nobody looks
+	FullDisks func() []string // names each disk of this server that is full
 }
 
 // Server is a http.Handler for both listeners.

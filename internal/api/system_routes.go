@@ -111,9 +111,7 @@ func (s *Server) readStatus(ctx context.Context) (*apitypes.Status, error) {
 	} else {
 		st.AgeSeconds = max(0, int64(now.Sub(newest).Seconds()))
 	}
-	if s.FullDisks != nil { // the warnings of the collector come by a database that takes nothing while its disk is full
-		st.Faults = append(st.Faults, s.FullDisks()...)
-	}
+	st.Faults = append(st.Faults, s.FullDisks()...) // the collector's own warning comes by the database, which then takes nothing
 	all, err := s.collectors(ctx, own)
 	if err != nil {
 		return nil, err

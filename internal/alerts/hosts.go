@@ -12,7 +12,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
-	"github.com/robert-patrick-texas/flo/internal/insight/capacity"
 	"github.com/robert-patrick-texas/flo/internal/insight/security"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
@@ -67,7 +66,7 @@ func (e *Engine) contacts(ctx context.Context, r *rule, f *found) error {
 		if err != nil {
 			return err
 		}
-		enough, all = enough && value(a.Info.Coverage.Share) >= capacity.Sound, all && a.Rest.Count == 0
+		enough, all = enough && model.OrZero(a.Info.Coverage.Share) >= model.Sound, all && a.Rest.Count == 0
 		e.touch(list, a.Rows, end == "src")
 	}
 	if !enough {
@@ -261,17 +260,17 @@ func (e *Engine) scanners(ctx context.Context, r *rule, f *found, view apitypes.
 		if err != nil {
 			return nil, err
 		}
-		gap := value(a.Info.Coverage.Share) < capacity.Sound
+		gap := model.OrZero(a.Info.Coverage.Share) < model.Sound
 		if gap {
 			f.cannot(noHour)
 		}
-		if gap || a.Rest.Count > 0 && int64(value(a.Rows[len(a.Rows)-1].Out)) >= r.c.Contacts {
+		if gap || a.Rest.Count > 0 && int64(model.OrZero(a.Rows[len(a.Rows)-1].Out)) >= r.c.Contacts {
 			for key := range r.open { // a host that is not in the answer can have more contacts than flo saw
 				f.hold[key] = true
 			}
 		}
 		for i := range a.Rows {
-			if n := int64(value(a.Rows[i].Out)); n >= r.c.Contacts {
+			if n := int64(model.OrZero(a.Rows[i].Out)); n >= r.c.Contacts {
 				list = append(list, &scanner{key: a.Rows[i].Key[0], n: n})
 			}
 		}
@@ -298,7 +297,7 @@ func (e *Engine) senders(ctx context.Context, r *rule, view apitypes.QueryView, 
 			return nil, err
 		}
 		for i := range a.Rows {
-			sent[a.Rows[i].Key[0].Id] = value(a.Rows[i].Out)
+			sent[a.Rows[i].Key[0].Id] = model.OrZero(a.Rows[i].Out)
 		}
 	}
 	return slices.DeleteFunc(hosts, func(h *scanner) bool { return sent[h.key.Id] < r.c.Minimum }), nil

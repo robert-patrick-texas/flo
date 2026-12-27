@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -76,3 +77,21 @@ func (q *Querier) KnownRange(a *Args, column string) string {
 
 // RouterShare is model.RouterCoverage in SQL, for the rows of router_1m of one router and minute.
 const RouterShare = routerShare
+
+// Together runs questions side by side. The first error ends the others.
+func Together(ctx context.Context, work ...func(context.Context) error) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	var all sync.WaitGroup
+	var once sync.Once
+	var first error
+	for _, do := range work {
+		all.Go(func() {
+			if err := do(ctx); err != nil {
+				once.Do(func() { first = err; stop() })
+			}
+		})
+	}
+	all.Wait()
+	return first
+}

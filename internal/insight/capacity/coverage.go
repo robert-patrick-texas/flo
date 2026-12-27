@@ -50,7 +50,7 @@ func (s *Service) cover(ctx context.Context, v model.Viewer, r *report) error {
 	for _, m := range r.measured {
 		c := m.coverage(r.info.From, s.Questions.Zone())
 		counted[string(c.Status)]++
-		share += value(c.Share)
+		share += model.OrZero(c.Share)
 		if m.circuit.RateIn == 0 || m.circuit.RateOut == 0 {
 			counted["no rate"]++
 		}
@@ -113,11 +113,4 @@ func (r *report) remarks(counted map[string]int) []string {
 		notes = append(notes, "The 95th percentile goes by means of 15 minutes, from one quarter of an hour to the next, and needs 10 known minutes of one. This period has none.")
 	}
 	return notes
-}
-
-func value(p *float64) float64 {
-	if p == nil {
-		return 0
-	}
-	return *p
 }
