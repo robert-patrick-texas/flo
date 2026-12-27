@@ -10,7 +10,6 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import { clock } from '#lib/time.ts';
 	import Contacts from './Contacts.svelte';
-	import Notes from './Notes.svelte';
 	import Patterns from './Patterns.svelte';
 	import Ranges from './Ranges.svelte';
 	import { headline, patterns } from './security.ts';
@@ -88,7 +87,6 @@
 	</div>
 	<Partial info={now?.data?.info} />
 	{#if view === 'contacts'}
-		<Notes infos={[contacts.data?.info]} />
 		{#if contacts.data?.ranges === 0}
 			<p>
 				flo looks for no address yet. Add the first range under

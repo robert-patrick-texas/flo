@@ -86,14 +86,11 @@ export function headline({ items, ranges, info }: Schema['Contacts']): string {
 		: 'No contact is known, and data is missing';
 }
 
-/**
- * What answers say about themselves, once each: that a list is cut, or what it could not compare with. The notice about missing data
- * shows it only for an answer that is not complete.
- */
+/** What answers say about themselves, once each: that a list is cut, or what it could not compare with. The notice above has all of the first. */
 export function notesOf(infos: readonly (Schema['Info'] | undefined)[]): string[] {
 	const [first, ...others] = infos;
-	const said = first && first.coverage.status !== 'complete' ? first.coverage.notes : [];
-	const all = [first, ...others].flatMap((i) => i?.coverage.notes ?? []);
+	const said = first?.coverage.notes ?? [];
+	const all = others.flatMap((i) => i?.coverage.notes ?? []);
 	return [...new Set(all)].filter((n) => !said.includes(n));
 }
 

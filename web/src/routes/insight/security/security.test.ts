@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '#lib/api/client.ts';
+import { missing } from '#lib/frame/states.ts';
 import { ending, headline, notesOf, pairs, times, type Contact, type Verdict } from './security.ts';
 
 const contact = (n: number, verdict: Verdict, kind = 'threat', direction = 'out'): Contact =>
@@ -39,7 +40,8 @@ test('no contact is said only when flo looked, and missed nothing', () => {
 
 test('a list that is cut says so, also when the data is complete', () => {
 	const cut = info('complete', ['There are more than 1000 contacts.']);
-	expect(notesOf([cut])).toEqual(['There are more than 1000 contacts.']);
+	expect(missing(cut)).toEqual(['There are more than 1000 contacts.']); // the notice above the lists says it
+	expect(notesOf([cut])).toEqual([]);
 	expect(
 		notesOf([
 			info('incomplete', ['S99 has no router.']),
