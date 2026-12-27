@@ -85,6 +85,13 @@
 		const part = chosen(series, a, b);
 		onrange?.(part.from, part.to);
 	}
+	/** A finger has no hover, so it only reads: the moment that it touches stays on show. */
+	function down(e: PointerEvent): void {
+		at = near(e);
+		(e.currentTarget as SVGElement).focus({ preventScroll: true });
+		if (e.pointerType !== 'touch' && grabs(e)) from = at;
+	}
+	const leave = (): void => void (at = from = null);
 	function up(e: PointerEvent): void {
 		if (e.button !== 0 || from === null) return;
 		const b = near(e);
@@ -116,7 +123,6 @@
 		} else return;
 		e.preventDefault();
 	}
-	const say = $derived(saying(series, all, at, from));
 </script>
 
 <div
@@ -137,12 +143,13 @@
 		aria-valuemin={0}
 		aria-valuemax={Math.max(0, n - 1)}
 		aria-valuenow={at ?? Math.max(0, n - 1)}
-		aria-valuetext={say}
+		aria-valuetext={saying(series, all, at, from)}
 		tabindex="0"
-		onblur={() => ((pressed = false), (from = null), (at = null))}
+		onblur={() => ((pressed = false), leave())}
 		onpointermove={(e) => (at = near(e))}
-		onpointerleave={() => ((at = null), (from = null))}
-		onpointerdown={(e) => ((pressed = true), grabs(e) && (from = near(e)))}
+		onpointerleave={(e) => e.pointerType !== 'touch' && leave()}
+		onpointercancel={leave}
+		onpointerdown={(e) => ((pressed = true), down(e))}
 		onpointerup={up}
 		onkeydown={key}
 	>

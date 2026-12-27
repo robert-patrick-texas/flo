@@ -84,6 +84,9 @@ function readPart(text: string | null): Part | null {
 export function exact(part: Part): TimeRange {
 	return { from: new Date(part.from).toISOString(), to: new Date(part.to).toISOString() };
 }
+/** null: it follows the clock, so only an answer knows its times. */
+export const partOf = ({ from, to }: TimeRange): Part | null =>
+	from && to ? { from: Date.parse(from), to: Date.parse(to) } : null;
 
 function writeTime(t: TimeRange): string {
 	if (t.preset) return t.preset;

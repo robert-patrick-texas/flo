@@ -85,7 +85,7 @@
 			{@render tools?.()}
 			{#if steps}
 				{#each [-1, 1] as const as by (by)}
-					<button class="icon-button" disabled={steps[at + by] === undefined} onclick={go(by)}>
+					<button class="icon-button" aria-disabled={steps[at + by] === undefined} onclick={go(by)}>
 						<span aria-hidden="true">{by < 0 ? '−' : '+'}</span><span class="sr-only">
 							{stepNames[by < 0 ? 0 : 1]}: {title}
 						</span>

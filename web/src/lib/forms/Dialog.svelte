@@ -11,6 +11,8 @@
 	}
 	let { title, onclose, children, foot }: Props = $props();
 	const id = $props.id();
+	/** The press began on the backdrop. One that selects text can end there. */
+	let outside = false;
 	function open(node: HTMLDialogElement): () => void {
 		const before = document.activeElement;
 		node.showModal();
@@ -27,7 +29,8 @@
 		e.preventDefault();
 		onclose();
 	}}
-	onclick={(e) => e.target === e.currentTarget && onclose()}
+	onpointerdown={(e) => (outside = e.target === e.currentTarget)}
+	onclick={(e) => outside && e.target === e.currentTarget && onclose()}
 >
 	<div class="inside">
 		<header>
