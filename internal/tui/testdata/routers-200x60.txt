@@ -3,6 +3,7 @@ As it is now                                                                    
 
 
 143 of 144 routers report  8,120 records/s  2 open alerts  1 new sender to accept  disk full in 41 days
+! s14-wan-r01 has been silent for 12 minutes.
 
 Routers, those with trouble first                                                                                                                                                               1 of 105
     Router                   Site   State       Rec/s   Lost Past day                       Wrong
@@ -53,8 +54,7 @@ Routers, those with trouble first                                               
     s39-wan-r01              S39    reporting      82     0% ███████████████××××××××███████
     s40-wan-r01              S40    reporting      82     0% ███████████████××××××××███████
     s41-wan-r01              S41    reporting      82     0% ███████████████××××××××███████
-    s42-wan-r01              S42    reporting      82     0% ███████████████××××××××███████
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Last packet Dec 26, 09:59 EST from 198.18.100.1. Past day: 61 records/s, 410 at most. Clock right
 Nothing is wrong that flo knows of.
-Enter open  f find  s order  / search  t period  Esc back  ? all keys  q quit
+Enter open  f find  s order  / search  Esc back  ? all keys  q quit

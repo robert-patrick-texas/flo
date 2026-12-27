@@ -37,4 +37,4 @@ Used by: group Internet business
 
 
 
-↑↓ move  / search  t period  Esc back  ? all keys  q quit
+↑↓ move  / search  Esc back  ? all keys  q quit

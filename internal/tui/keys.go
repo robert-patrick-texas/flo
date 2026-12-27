@@ -18,7 +18,7 @@ var everywhere = [][2]string{
 	{"t", "choose the period"},
 	{"d", "in and out, in only, out only"},
 	{"m", "bits a second, bytes, packets, flows"},
-	{"i", "about these numbers: what is missing, and why"},
+	{"i", "about these numbers: what is missing or wrong, and why"},
 	{"Space", "stop and start live updates"},
 	{"r", "ask again now"},
 	{"q", "leave"},
@@ -69,11 +69,19 @@ func (m *Model) common(key string) tea.Cmd {
 			return m.change(choices[:own])
 		}
 	case "t":
-		m.over = periodPicker(m)
+		if !m.ofNow() {
+			m.over = periodPicker(m)
+		}
 	case "d":
+		if m.ofNow() {
+			return nil
+		}
 		m.selection.direction = after(directions, m.selection.direction, 1)
 		return m.begin()
 	case "m":
+		if !m.measured() {
+			return nil
+		}
 		m.selection.measure = after(measures, m.selection.measure, 1)
 		return m.begin()
 	case "i":
@@ -111,7 +119,7 @@ func periodPicker(m *Model) overlay {
 		if i < len(periods) {
 			return m.during(periods[i].time)
 		}
-		m.over = &typed{title: "Period", help: "Write 90m, 6h or 7d, or a start and an end:\n2026-12-26 08:00 to 2026-12-26 10:00\n08:00 to 10:00 is today.",
+		m.over = &typed{title: "Period", help: "Write 90m, 6h or 7d, or a start and an end:\n2026-12-26 08:00 to 2026-12-26 10:00\n2026-12-24 to 2026-12-25 is one day.\n22:00 to 02:00 is the last time that the clock showed 22:00, and the 02:00 after it.",
 			done: func(m *Model, text string) (tea.Cmd, error) {
 				t, err := readPeriod(text, m.now(), m.Zone)
 				if err != nil {
@@ -147,6 +155,7 @@ func (m *Model) help(w int) []string {
 		{"c", "Rankings: compare with the period before, a day or a week ago"},
 		{"s", "Rankings, conversations, flows, routers: another order"},
 		{"n  b", "Conversations, flows: next page, page before"},
+		{"Home", "Conversations, flows: to the top. A list with a marked row is held until then"},
 		{"O", "Conversations, flows: open the host at the other end"},
 		{"f", "Routers: find by name or address"},
 		{"e", "Page of a router: its events, or its interfaces"},
@@ -159,6 +168,9 @@ func (m *Model) help(w int) []string {
 // about is the page of the key i.
 func (m *Model) about(w int) []string {
 	out := []string{strong("About these numbers")}
+	if m.ofRouters() {
+		out = append(append(out, ""), wrap("This is all that the chosen routers saw, counted or not. Never add it to a total of the enterprise.", w)...)
+	}
 	seen := map[string]bool{}
 	for _, info := range m.infos() {
 		lines := append([]string{"", covered(info.Coverage) + ", " + resolutionWords[info.Resolution] + ", " + m.period(info.From, info.To)}, m.why(info.Coverage)...)
@@ -169,11 +181,17 @@ func (m *Model) about(w int) []string {
 			seen[text] = true
 		}
 	}
-	if err := m.live.err; err != nil && !m.live.open {
-		out = append(append(out, "", strong("Not live")), wrap(err.Error(), w)...)
-	}
 	if len(out) == 1 {
-		return append(out, "", "No numbers yet.")
+		out = append(out, "", "No numbers here.")
+	}
+	if s, _ := got[apitypes.Status](m, "status"); s != nil && len(s.Faults) > 0 {
+		out = append(out, "", strong("Wrong now"))
+		for _, f := range s.Faults {
+			out = append(out, wrap("! "+f, w)...)
+		}
+	}
+	if err := m.live.err; err != nil {
+		out = append(append(out, "", strong("Not live")), wrap(err.Error(), w)...)
 	}
 	return out
 }

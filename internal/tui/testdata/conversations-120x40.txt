@@ -34,7 +34,7 @@ Conversations, largest first, n next page                                       
   s28-ws-037:49179                           203.0.113.28:443                         Backup           3.21 MB    143 kB
   s29-ws-038:49180                           203.0.113.29:443                         File services    3.10 MB    138 kB
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-TCP, 09:54:00 to 09:59:00, started at the near end, S01 to Example Cloud
-Near end 198.18.0.10   other end 203.0.113.1
+TCP, Dec 26, 09:54 to 09:59 EST, lasted 5 minutes, started at the near end
+Near end 198.18.0.10 in S01, other end 203.0.113.1 in Example Cloud
 Seen by s01-wan-r01 out (counted), dc1-wan-r01 out (kept), dc1-wan-r01 in (counted)
 Enter records  o O host  s order  w one way  / search  t period  Esc back  ? all keys  q quit

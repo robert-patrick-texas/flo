@@ -16,29 +16,60 @@ type column struct {
 }
 
 // table draws rows with one of them marked, and keeps that one in sight.
+//
+// The mark belongs to a row and not to a line: when new numbers move the row, the mark goes with it. ids says which row is
+// which. On the first line it belongs to the line, so that a person who has not moved it sees what comes first.
 type table struct {
 	cursor int
-	active bool // the keys move in this one: its row has the mark
+	mark   string // the ID of the marked row. "": the mark is on the first line
+	active bool   // the keys move in this one: its row has the mark
 }
 
-// move takes the keys that every list has.
-func (t *table) move(key string, rows int) bool {
-	step, ok := map[string]int{"up": -1, "k": -1, "down": 1, "j": 1, "pgup": -10, "pgdown": 10, "home": -rows, "end": rows}[key]
+// step takes the keys that every list has, and gives the new place in it.
+func step(key string, at, rows int) (int, bool) {
+	by, ok := map[string]int{"up": -1, "k": -1, "down": 1, "j": 1, "pgup": -10, "pgdown": 10, "home": -rows, "end": rows}[key]
+	return max(0, min(at+by, rows-1)), ok
+}
+
+func (t *table) move(key string, ids []string) bool {
+	at, ok := step(key, t.at(ids), len(ids))
 	if ok {
-		t.cursor = max(0, min(t.at(rows)+step, rows-1))
+		t.cursor, t.mark = at, ""
+		if at > 0 {
+			t.mark = ids[at]
+		}
 	}
 	return ok
 }
 
-// at is the marked row. The list can have become shorter.
-func (t *table) at(rows int) int { return max(0, min(t.cursor, rows-1)) }
+// at is the marked row. When it is gone, the mark stays at its line.
+func (t *table) at(ids []string) int {
+	if t.mark != "" && len(ids) > 0 && ids[t.line(len(ids))] != t.mark {
+		if i := slices.Index(ids, t.mark); i >= 0 {
+			t.cursor = i
+		}
+	}
+	return t.line(len(ids))
+}
+
+// line is the place of the mark. The list can have become shorter.
+func (t *table) line(rows int) int { return max(0, min(t.cursor, rows-1)) }
+
+// idsOf gives the ID of each row.
+func idsOf[T any](items []T, id func(T) string) []string {
+	out := make([]string, len(items))
+	for i, x := range items {
+		out[i] = id(x)
+	}
+	return out
+}
 
 // heading is the title of a list, with the place of the mark when the list is longer than its room.
 func (t *table) heading(title string, rows, room, w int) string {
 	if rows <= room {
 		return strong(left(title, w))
 	}
-	return strong(ends(title, fmt.Sprintf("%d of %d", t.at(rows)+1, rows), w))
+	return strong(ends(title, fmt.Sprintf("%d of %d", t.line(rows)+1, rows), w))
 }
 
 // draw gives the titles of the columns, unless none has one, and then the rows that fit in h lines.
@@ -52,7 +83,7 @@ func (t *table) draw(columns []column, rows [][]string, w, h int) []string {
 		out = append(out, faint(line(columns, titles, "  ", false)))
 	}
 	room := max(1, h-len(out))
-	at := t.at(len(rows))
+	at := t.line(len(rows))
 	first := max(0, min(at-room/2, len(rows)-room))
 	for i := first; i < min(len(rows), first+room); i++ {
 		if t.active && i == at {

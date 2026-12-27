@@ -57,13 +57,20 @@ func whole(facts []string, w int) string {
 	return out
 }
 
-// state says in a line how flo is, and then what is wrong now, in most lines at most.
+func days(n float64) string {
+	if n < 1 {
+		return "<1 day"
+	}
+	return plural(int64(n), "day")
+}
+
+// state says in a line how flo is, and then what is wrong now, in most lines at most. The key i has all of it.
 func (m *Model) state(w, most int) []string {
 	s, words := got[apitypes.Status](m, "status")
 	if s == nil {
 		return wrap(words, w)[:1]
 	}
-	facts := []string{fmt.Sprintf("%s of %s routers report", count(float64(s.RoutersReporting)), count(float64(s.RoutersExpected))), count(s.RecordsPerSecond) + " records/s",
+	facts := []string{fmt.Sprintf("%s of %s routers report", count(float64(s.RoutersReporting)), count(float64(s.RoutersExpected))), rate(s.RecordsPerSecond) + " records/s",
 		plural(s.AlertsOpen, "open alert")}
 	if s.SpoolRecords > 0 {
 		facts = append(facts, count(float64(s.SpoolRecords))+" records wait for the database")
@@ -72,12 +79,16 @@ func (m *Model) state(w, most int) []string {
 		facts = append(facts, plural(s.SendersWaiting, "new sender")+" to accept")
 	}
 	if s.DiskDaysLeft != nil {
-		facts = append(facts, "disk full in "+count(*s.DiskDaysLeft)+" days")
+		facts = append(facts, "disk full in "+days(*s.DiskDaysLeft))
 	}
 	out := []string{whole(facts, w)}
 	for i, fault := range s.Faults {
 		if i == most-1 && len(s.Faults) > most {
-			return append(out, alarm(left(fmt.Sprintf("! %d more are wrong. Key 5 shows the routers.", len(s.Faults)-i), w)))
+			words := fmt.Sprintf("! %d things are wrong. Key i shows them.", len(s.Faults))
+			if i > 0 {
+				words = fmt.Sprintf("! %d more are wrong. Key i shows them.", len(s.Faults)-i)
+			}
+			return append(out, alarm(left(words, w)))
 		}
 		out = append(out, alarm(left("! "+fault, w)))
 	}

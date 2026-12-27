@@ -13,7 +13,7 @@ Keys on every screen
   t               choose the period
   d               in and out, in only, out only
   m               bits a second, bytes, packets, flows
-  i               about these numbers: what is missing, and why
+  i               about these numbers: what is missing or wrong, and why
   Space           stop and start live updates
   r               ask again now
   q               leave
@@ -25,6 +25,7 @@ Keys of one screen
   c               Rankings: compare with the period before, a day or a week ago
   s               Rankings, conversations, flows, routers: another order
   n  b            Conversations, flows: next page, page before
+  Home            Conversations, flows: to the top. A list with a marked row is held until then
   O               Conversations, flows: open the host at the other end
   f               Routers: find by name or address
   e               Page of a router: its events, or its interfaces
@@ -35,6 +36,5 @@ Signs
   ≥ one direction has no data, so the truth is this or more
   × no data at this time. It is never 0
   ! something is missing or wrong
-
 
 ↑↓ read on  Esc close

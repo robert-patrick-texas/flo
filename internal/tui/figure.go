@@ -91,13 +91,24 @@ func percent(share float64) string {
 	p := share * 100
 	switch {
 	case p > 0 && p < 0.1:
-		return "<0.1%"
+		return "under 0.1%"
 	case p >= 99.5 && p < 100:
 		return partly(share)
 	case p == 0, p >= 9.95:
 		return count(p) + "%"
 	}
 	return strconv.FormatFloat(p, 'f', 1, 64) + "%"
+}
+
+// narrow writes a percentage in the few cells of a table.
+func narrow(share float64) string { return strings.Replace(percent(share), "under ", "<", 1) }
+
+// rate writes how many records come in a second. A quiet router is not a silent one, so less than one is never 0.
+func rate(n float64) string {
+	if n > 0 && n < 0.5 {
+		return "<1"
+	}
+	return count(n)
 }
 
 // both adds in and out. known is false when one of them has no data: the sum is then only the least that it can be.
@@ -134,5 +145,5 @@ func part(row, total apitypes.Row, d apitypes.QueryDirection) string {
 	if !known || !all || *of <= 0 {
 		return "-"
 	}
-	return percent(*v / *of)
+	return narrow(*v / *of)
 }

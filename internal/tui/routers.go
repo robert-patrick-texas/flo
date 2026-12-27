@@ -55,11 +55,11 @@ func (r *routers) sorted(items []apitypes.Router) []apitypes.Router {
 func (r *routers) press(m *Model, key string) (tea.Cmd, bool) {
 	switch key {
 	case "s":
-		r.byName, r.cursor = !r.byName, 0
+		r.byName, r.table = !r.byName, table{}
 		return nil, true
 	case "f":
 		m.over = &typed{title: "Find a router", help: "A part of its name or address. Nothing shows all routers.", done: func(m *Model, text string) (tea.Cmd, error) {
-			r.find, r.cursor = strings.TrimSpace(text), 0
+			r.find, r.table = strings.TrimSpace(text), table{}
 			return m.begin(), nil
 		}}
 		return nil, true
@@ -68,17 +68,23 @@ func (r *routers) press(m *Model, key string) (tea.Cmd, bool) {
 	if a == nil || len(a.Items) == 0 {
 		return nil, false
 	}
-	if x := r.sorted(a.Items)[r.at(len(a.Items))]; key == "enter" || key == "o" {
-		return m.open("router", fmt.Sprint(x.Id), x.Name), true
+	items := r.sorted(a.Items)
+	ids := idsOf(items, idOfRouter)
+	if x := items[r.at(ids)]; key == "enter" || key == "o" {
+		return m.open("router", idOfRouter(x), x.Name), true
 	}
-	return nil, r.move(key, len(a.Items))
+	return nil, r.move(key, ids)
 }
+
+func idOfRouter(x apitypes.Router) string       { return fmt.Sprint(x.Id) }
+func idOfInterface(x apitypes.Interface) string { return fmt.Sprint(x.Id) }
+func idOfEvent(x apitypes.RouterEvent) string   { return fmt.Sprint(x.At, x.Kind, x.Detail) }
 
 func (*routers) keys() string { return "Enter open  f find  s order" }
 
 func (r *routers) draw(m *Model, w, h int) []string {
 	r.active = true
-	out := append(m.state(w, 1)[:1], "")
+	out := append(m.state(w, 1), "")
 	title := "Routers, those with trouble first"
 	if r.byName {
 		title = "Routers by name"
@@ -108,35 +114,44 @@ func (r *routers) draw(m *Model, w, h int) []string {
 			sign = "!"
 		}
 		if x.Health.State == apitypes.RouterHealthStateReporting {
-			lost = percent(x.Health.Lost) // of a silent router nobody knows what it would have sent
+			lost = narrow(x.Health.Lost) // of a silent router nobody knows what it would have sent
 		}
-		rows = append(rows, []string{sign, x.Name, x.Site.Name, string(x.Health.State), count(x.Health.RecordsPerSecond), lost, small(x.Health.Trend, columns[6].width), wrong})
+		rows = append(rows, []string{sign, x.Name, x.Site.Name, string(x.Health.State), rate(x.Health.RecordsPerSecond), lost, small(x.Health.Trend, columns[6].width), wrong})
 	}
-	room := h - len(out) - 5
+	foot := m.health(items[r.at(idsOf(items, idOfRouter))], w, 1)
+	room := h - len(out) - len(foot) - 3
 	out = append(out, r.heading(title, len(rows), room, w))
 	out = append(out, r.table.draw(columns, rows, w, room+1)...)
-	return append(append(out, faint(strings.Repeat("─", w))), m.health(items[r.at(len(items))], w, 2)...)
+	return append(append(out, faint(strings.Repeat("─", w))), foot...)
 }
 
-// health says how one router does, in lines lines at most.
-func (m *Model) health(r apitypes.Router, w, lines int) []string {
+// health says how one router does, with most faults at most.
+func (m *Model) health(r apitypes.Router, w, most int) []string {
 	h := r.Health
 	words := "Nothing ever came from " + r.Address
 	if h.Last != nil {
-		words = fmt.Sprintf("Last packet %s from %s. Past day: %s records/s, %s at most. Clock %s", m.moment(*h.Last), r.Address, count(h.Average), count(h.Peak), clockWords(h.ClockMs))
+		words = fmt.Sprintf("Last packet %s from %s. Past day: %s records/s, %s at most. Clock %s", m.moment(*h.Last), r.Address, rate(h.Average), rate(h.Peak), clockWords(h.ClockMs))
 	}
-	out := []string{cut(words, w)}
-	for _, f := range h.Faults {
-		out = append(out, alarm(left("! "+f, w)))
+	out := wrap(words, w)
+	for i, f := range h.Faults {
+		if i == most {
+			out = append(out, alarm(fmt.Sprintf("! %d more", len(h.Faults)-most)))
+			break
+		}
+		for _, line := range wrap("! "+f, w) {
+			out = append(out, alarm(line))
+		}
 	}
 	switch {
 	case len(h.Faults) > 0:
 	case h.State == apitypes.RouterHealthStateReporting:
 		out = append(out, "Nothing is wrong that flo knows of.")
 	default:
-		out = append(out, alarm("! Nothing comes from it. Look at the router and at the way to flo."))
+		for _, line := range wrap("! Nothing comes from it. Look at the router and at the way to flo.", w) {
+			out = append(out, alarm(line))
+		}
 	}
-	return out[:min(len(out), lines)]
+	return out
 }
 
 func clockWords(ms int64) string {
@@ -165,7 +180,7 @@ func (r *router) asks(s selection) []question {
 
 func (r *router) press(m *Model, key string) (tea.Cmd, bool) {
 	if key == "e" {
-		r.events, r.cursor = !r.events, 0
+		r.events, r.table = !r.events, table{}
 		return nil, true
 	}
 	a, _ := got[apitypes.RouterPage](m, "page")
@@ -173,12 +188,12 @@ func (r *router) press(m *Model, key string) (tea.Cmd, bool) {
 	case a == nil:
 		return nil, false
 	case r.events:
-		return nil, r.move(key, len(a.Events))
+		return nil, r.move(key, idsOf(a.Events, idOfEvent))
 	case (key == "enter" || key == "o") && len(a.Interfaces) > 0:
-		x := a.Interfaces[r.at(len(a.Interfaces))]
-		return m.open("interface", fmt.Sprint(x.Id), x.Router.Name+" "+x.Name), true
+		x := a.Interfaces[r.at(idsOf(a.Interfaces, idOfInterface))]
+		return m.open("interface", idOfInterface(x), x.Router.Name+" "+x.Name), true
 	}
-	return nil, r.move(key, len(a.Interfaces))
+	return nil, r.move(key, idsOf(a.Interfaces, idOfInterface))
 }
 
 func (*router) keys() string { return "Enter open interface  e events" }
@@ -191,13 +206,13 @@ func (r *router) draw(m *Model, w, h int) []string {
 	}
 	x := a.Router
 	out := []string{strong(cut("Router "+x.Name+" at "+x.Site.Name+", "+string(x.Health.State), w))}
-	out = append(out, m.health(x, w, 3)...)
+	out = append(out, m.health(x, w, max(1, h/8))...)
 	for i, d := range a.Report.Domains {
 		if i == 2 {
 			out = append(out, fmt.Sprintf("%d more parts of the router send. The web shows them.", len(a.Report.Domains)-2))
 			break
 		}
-		out = append(out, cut(m.sends(d), w))
+		out = append(out, wrap(sends(d), w)...)
 	}
 	if t, words := got[apitypes.Answer](m, "time"); t != nil {
 		out = append(out, m.traffic(t, w, max(2, h/6))...)
@@ -205,16 +220,16 @@ func (r *router) draw(m *Model, w, h int) []string {
 		out = append(out, wrap(words, w)...)
 	}
 	out = append(out, "")
-	room := h - len(out) - 2
+	out = out[:min(len(out), h-3)] // the list keeps its title, its columns and the marked row
 	if r.events {
-		return append(out, r.happened(m, a.Events, w, room)...)
+		return append(out, r.happened(m, a.Events, w, h-len(out))...)
 	}
-	return append(out, r.interfaces(a.Interfaces, w, room)...)
+	return append(out, r.interfaces(a.Interfaces, w, h-len(out)-2)...)
 }
 
 // sends says what one part of a router sends.
-func (m *Model) sends(d apitypes.RouterDomain) string {
-	parts := []string{fmt.Sprintf("Sends %s, %s records/s", d.Format, count(d.RecordsPerSecond))}
+func sends(d apitypes.RouterDomain) string {
+	parts := []string{fmt.Sprintf("Sends %s, %s records/s", d.Format, rate(d.RecordsPerSecond))}
 	if d.ActiveSeconds != nil {
 		parts = append(parts, fmt.Sprintf("active timeout %.0f s", *d.ActiveSeconds))
 	}
@@ -236,13 +251,14 @@ func (m *Model) sends(d apitypes.RouterDomain) string {
 }
 
 func (r *router) interfaces(items []apitypes.Interface, w, room int) []string {
+	r.at(idsOf(items, idOfInterface)) // the mark goes with its row
 	out := []string{r.heading("Interfaces", len(items), room, w)}
 	columns := []column{{title: "Interface", width: 14}, {title: "Role", width: 10}, {title: "Circuit", width: 14, spare: true}, {title: "In, past day", width: 12, right: true}, {title: "Counted", width: 7, right: true}, {title: "Description"}}
 	var rows [][]string
 	for _, x := range items {
 		counted := "-"
 		if x.CountedDay != nil {
-			counted = percent(*x.CountedDay)
+			counted = narrow(*x.CountedDay)
 		}
 		rows = append(rows, []string{x.Name, roleWords(x.Role), x.Circuit.Name, amount(x.BytesDay, apitypes.MeasureBytes), counted, x.Description})
 	}
@@ -259,14 +275,15 @@ func roleWords(r apitypes.InterfaceRole) string {
 	return string(r)
 }
 
-func (r *router) happened(m *Model, items []apitypes.RouterEvent, w, room int) []string {
-	out := []string{r.heading("Events", len(items), room, w)}
+// happened lists the events, and under them all the words of the marked one: they are too long for a line.
+func (r *router) happened(m *Model, items []apitypes.RouterEvent, w, h int) []string {
+	if len(items) == 0 {
+		return []string{strong(left("Events", w)), "  Nothing happened"}
+	}
 	var rows [][]string
 	for _, x := range items {
 		rows = append(rows, []string{m.moment(x.At), string(x.Kind), x.Detail})
 	}
-	if len(rows) == 0 {
-		return append(out, "  Nothing happened")
-	}
-	return append(out, r.table.draw([]column{{title: "When", width: 23}, {title: "What", width: 17}, {title: "Detail"}}, rows, w, room+1)...)
+	columns := []column{{title: "When", width: 23}, {title: "What", width: 17}, {title: "Detail"}}
+	return m.withDetail(&r.table, "Events", columns, rows, idsOf(items, idOfEvent), false, apitypes.Info{}, w, h, func(i int) []string { return wrap(items[i].Detail, w) })
 }

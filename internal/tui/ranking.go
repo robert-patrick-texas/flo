@@ -74,35 +74,36 @@ func (r *ranking) press(m *Model, key string) (tea.Cmd, bool) {
 		m.over = p
 		return nil, true
 	case "s":
-		r.order, r.cursor = after(r.orders(), r.order, 1), 0
+		r.order, r.table = after(r.orders(), r.order, 1), table{}
 		return m.begin(), true
 	case "c":
 		r.compare = after(compares, r.compare, 1)
-		r.order, r.cursor = r.orders()[0], 0
+		r.order, r.table = r.orders()[0], table{}
 		return m.begin(), true
 	}
 	a, _ := got[apitypes.Answer](m, "rows")
 	if a == nil || len(a.Rows) == 0 {
 		return nil, false
 	}
-	k := a.Rows[r.at(len(a.Rows))].Key[0]
+	ids := idsOf(a.Rows, idOfRow)
+	k := a.Rows[r.at(ids)].Key[0]
 	switch key {
 	case "enter":
 		s, below := m.selection.with(r.by.chosen(k)), *r
 		if len(s.choices) == len(m.selection.choices) {
 			return nil, true // it was chosen before
 		}
-		below.by, below.cursor = r.next(s), 0
+		below.by, below.table = r.next(s), table{}
 		return m.show(&below, s), true
 	case "o":
 		return m.openRow(r.by.field, k), true
 	}
-	return nil, r.move(key, len(a.Rows))
+	return nil, r.move(key, ids)
 }
 
 // showBy keeps the selection and shows it by another thing.
 func (r *ranking) showBy(m *Model, d dimension) tea.Cmd {
-	r.by, r.cursor = d, 0
+	r.by, r.table = d, table{}
 	return m.begin()
 }
 
@@ -118,6 +119,7 @@ func (r *ranking) draw(m *Model, w, h int) []string {
 	if a == nil {
 		return append([]string{strong(left(title, w)), ""}, wrap(words, w)...)
 	}
+	r.table.at(idsOf(a.Rows, idOfRow)) // the mark goes with its row
 	columns, cells := r.usual(m, a, w)
 	if r.compare != "" {
 		columns, cells = r.compared(m, a, w)
@@ -219,7 +221,7 @@ func changed(row apitypes.Row, d apitypes.QueryDirection) (*float64, string) {
 	case *before == 0:
 		return &by, "new"
 	case by < 0:
-		return &by, "-" + percent(-by / *before)
+		return &by, "-" + narrow(-by / *before)
 	}
-	return &by, "+" + percent(by / *before)
+	return &by, "+" + narrow(by / *before)
 }

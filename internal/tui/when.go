@@ -7,8 +7,16 @@ import (
 
 // Times are in the time zone of flo, and not in that of the terminal (D-14).
 
-func (m *Model) clock(t time.Time) string { return t.In(m.Zone).Format("15:04") }
-func (m *Model) exact(t time.Time) string { return t.In(m.Zone).Format("15:04:05") }
+func (m *Model) clock(t time.Time) string   { return t.In(m.Zone).Format("15:04") }
+func (m *Model) seconds(t time.Time) string { return t.In(m.Zone).Format(time.TimeOnly) }
+
+// exact has its day when that is not today: old data must not read as that of this moment.
+func (m *Model) exact(t time.Time) string {
+	if m.day(t) == m.day(m.now()) {
+		return m.seconds(t)
+	}
+	return m.day(t) + ", " + m.seconds(t)
+}
 
 // moment is a time that stands alone: "Dec 26, 09:58 EST".
 func (m *Model) moment(t time.Time) string {

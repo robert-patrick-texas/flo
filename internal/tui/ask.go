@@ -60,10 +60,19 @@ func (m *Model) begin() tea.Cmd {
 	return m.ask(func(question, *answer) bool { return true })
 }
 
+// current is the selection at this moment.
+func (m *Model) current() selection {
+	s := m.selection
+	s.now = m.now()
+	return s
+}
+
+func (m *Model) questions() []question { return m.screen.asks(m.current()) }
+
 // ask sends the questions that are due and not on their way.
 func (m *Model) ask(due func(question, *answer) bool) tea.Cmd {
 	var out []tea.Cmd
-	for _, q := range m.screen.asks(m.selection) {
+	for _, q := range m.questions() {
 		a := m.answers[q.name]
 		if a == nil {
 			a = new(answer)
@@ -117,7 +126,7 @@ func got[T any](m *Model, name string) (*T, string) {
 
 // old gives the first failure of an answer whose old value is still on the screen.
 func (m *Model) old() error {
-	for _, q := range m.screen.asks(m.selection) {
+	for _, q := range m.questions() {
 		if a := m.answers[q.name]; a != nil && a.err != nil && a.value != nil {
 			return a.err
 		}
@@ -128,7 +137,7 @@ func (m *Model) old() error {
 // infos gives what each answer on the screen says about itself, in the order of the questions.
 func (m *Model) infos() []apitypes.Info {
 	var out []apitypes.Info
-	for _, q := range m.screen.asks(m.selection) {
+	for _, q := range m.questions() {
 		a := m.answers[q.name]
 		if a == nil {
 			continue

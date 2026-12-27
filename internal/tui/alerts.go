@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // alerts shows what is wrong now. The API leaves out what the role may not see.
@@ -33,14 +34,15 @@ func (a *alerts) asks(selection) []question {
 
 func (a *alerts) press(m *Model, key string) (tea.Cmd, bool) {
 	if key == "a" {
-		a.all, a.cursor = !a.all, 0
+		a.all, a.table = !a.all, table{}
 		return m.begin(), true
 	}
 	list, _ := got[apitypes.AlertList](m, "alerts")
 	if list == nil || len(list.Items) == 0 {
 		return nil, false
 	}
-	x := list.Items[a.at(len(list.Items))]
+	ids := idsOf(list.Items, idOfAlert)
+	x := list.Items[a.at(ids)]
 	switch key {
 	case "enter":
 		return m.trafficOf(x), true
@@ -52,19 +54,22 @@ func (a *alerts) press(m *Model, key string) (tea.Cmd, bool) {
 		}
 		return nil, true
 	}
-	return nil, a.move(key, len(list.Items))
+	return nil, a.move(key, ids)
 }
+
+func idOfAlert(x apitypes.Alert) string { return fmt.Sprint(x.Id) }
 
 func (*alerts) keys() string { return "Enter its traffic  o open  a open or all" }
 
-// trafficOf shows the traffic that an alert is about, in its period.
+// trafficOf shows the traffic that an alert is about, in its period and its direction.
 func (m *Model) trafficOf(x apitypes.Alert) tea.Cmd {
 	s := m.selection
-	s.choices, s.time = nil, x.Focus.Time
+	s.choices, s.time, s.direction = nil, x.Focus.Time, cmp.Or(apitypes.QueryDirection(x.Focus.Direction), apitypes.QueryDirectionBoth)
 	for _, t := range x.Focus.Selection {
 		s = s.with(choice{t, termWords(t, x.About)})
 	}
 	cmd := m.show(new(overview), s)
+	m.lent = true
 	if x.Focus.Search == "" {
 		return cmd
 	}
@@ -74,12 +79,17 @@ func (m *Model) trafficOf(x apitypes.Alert) tea.Cmd {
 	return tea.Batch(cmd, box.send(m))
 }
 
-// termWords names a term, with the names that are known.
+// termWords names a term, with the names that are known. Nobody knows a thing by its number in the database, so that never
+// stands there.
 func termWords(t apitypes.Term, known []apitypes.Ref) string {
 	values := slices.Clone(t.Values)
+	_, field, _ := model.FindField(t.Field)
 	for i, v := range values {
+		if field.Kind == model.FieldID {
+			values[i] = "(name not known)"
+		}
 		for _, r := range known {
-			if r.Id == v && r.Kind == strings.TrimPrefix(strings.TrimPrefix(t.Field, "near."), "far.") {
+			if r.Id == v && r.Kind == field.Name {
 				values[i] = r.Name
 			}
 		}
@@ -108,7 +118,8 @@ func (a *alerts) draw(m *Model, w, h int) []string {
 	for _, x := range list.Items {
 		rows = append(rows, []string{map[bool]string{true: "!"}[x.State == apitypes.AlertStateOpen], string(x.Severity), m.moment(x.OpenedAt), x.Title})
 	}
-	x := list.Items[a.at(len(rows))]
+	ids := idsOf(list.Items, idOfAlert)
+	x := list.Items[a.at(ids)]
 	foot := append(wrap(x.Why, w), "")
 	switch {
 	case !x.ClosedAt.IsZero():
@@ -119,11 +130,11 @@ func (a *alerts) draw(m *Model, w, h int) []string {
 		foot = append(foot, "Nobody looks at it yet.")
 	}
 	foot = append(foot, cut("Rule: "+x.Rule.Name, w))
-	return m.listAndFoot(&a.table, title, []column{{width: 1, look: alarm}, {title: "Severity", width: 9}, {title: "Since", width: 23}, {title: "What"}}, rows, foot, w, h)
+	return m.listAndFoot(&a.table, title, []column{{width: 1, look: alarm}, {title: "Severity", width: 9}, {title: "Since", width: 23}, {title: "What"}}, rows, ids, foot, w, h)
 }
 
-func (m *Model) listAndFoot(t *table, title string, columns []column, rows [][]string, foot []string, w, h int) []string {
-	return m.withDetail(t, title, columns, rows, false, apitypes.Info{}, w, h, func(int) []string { return foot })
+func (m *Model) listAndFoot(t *table, title string, columns []column, rows [][]string, ids, foot []string, w, h int) []string {
+	return m.withDetail(t, title, columns, rows, ids, false, apitypes.Info{}, w, h, func(int) []string { return foot })
 }
 
 // disabled lists what is out of use, oldest first, and what it still does. Only admins see it.
@@ -137,14 +148,16 @@ func (*disabled) asks(selection) []question {
 
 func (d *disabled) press(m *Model, key string) (tea.Cmd, bool) {
 	list, _ := got[apitypes.DisabledList](m, "rows")
-	return nil, list != nil && d.move(key, len(list.Items))
+	return nil, list != nil && d.move(key, idsOf(list.Items, idOfDisabled))
 }
+
+func idOfDisabled(x apitypes.Disabled) string { return x.Kind + " " + fmt.Sprint(x.Id) }
 
 func (*disabled) keys() string { return "↑↓ move" }
 
 func (d *disabled) draw(m *Model, w, h int) []string {
 	d.active = true
-	const title = "Disabled things, oldest first"
+	title := "Disabled things, oldest first"
 	list, words := got[apitypes.DisabledList](m, "rows")
 	if list == nil {
 		return append([]string{strong(left(title, w)), ""}, wrap(words, w)...)
@@ -152,16 +165,20 @@ func (d *disabled) draw(m *Model, w, h int) []string {
 	if len(list.Items) == 0 {
 		return []string{strong(left(title, w)), "", "  None"}
 	}
+	if int(list.Total) > len(list.Items) {
+		title += fmt.Sprintf(", %d of %d", len(list.Items), list.Total)
+	}
 	var rows [][]string
 	for _, x := range list.Items {
 		rows = append(rows, []string{m.day(x.At), x.Kind, x.Name, x.By, count(float64(x.Uses30Days))})
 	}
-	x := list.Items[d.at(len(rows))]
+	ids := idsOf(list.Items, idOfDisabled)
+	x := list.Items[d.at(ids)]
 	var users []string
 	for _, r := range x.UsedBy {
 		users = append(users, r.Kind+" "+r.Name)
 	}
 	foot := []string{cut(cmp.Or(x.Still, "It does nothing now."), w), cut("Used by: "+cmp.Or(strings.Join(users, ", "), "nothing"), w)}
 	columns := []column{{title: "Since", width: 12}, {title: "Kind", width: 13}, {title: "Name"}, {title: "By", width: 18, spare: true}, {title: "Uses, 30 days", width: 13, right: true}}
-	return m.listAndFoot(&d.table, title, columns, rows, foot, w, h)
+	return m.listAndFoot(&d.table, title, columns, rows, ids, foot, w, h)
 }

@@ -3,6 +3,7 @@ As it is now                                                    waiting for news
 
 
 143 of 144 routers report  8,120 records/s  2 open alerts  disk full in 41 days
+! s14-wan-r01 has been silent for 12 minutes.
 
 Routers, those with trouble first                                       1 of 105
     Router          Site   State       Rec/s   Lost Past day     Wrong
@@ -16,9 +17,8 @@ Routers, those with trouble first                                       1 of 105
     s03-wan-r01     S03    reporting      82     0% ██████×××███
     s04-wan-r01     S04    reporting      82     0% ██████×××███
     s05-wan-r01     S05    reporting      82     0% ██████×××███
-    s06-wan-r01     S06    reporting      82     0% ██████×××███
-    s07-wan-r01     S07    reporting      82     0% ██████×××███
 ────────────────────────────────────────────────────────────────────────────────
-Last packet Dec 26, 09:59 EST from 198.18.100.1. Past day: 61 records/s, 410 at…
+Last packet Dec 26, 09:59 EST from 198.18.100.1. Past day: 61 records/s, 410 at
+most. Clock right
 Nothing is wrong that flo knows of.
-Enter open  f find  s order  / search  t period  Esc back  ? all keys  q quit
+Enter open  f find  s order  / search  Esc back  ? all keys  q quit

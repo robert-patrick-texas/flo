@@ -2,8 +2,11 @@ package tui
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
@@ -74,6 +77,15 @@ func highest(lists ...[]*float64) float64 {
 	return top
 }
 
+func hasValue(lists ...[]*float64) bool {
+	for _, list := range lists {
+		if slices.ContainsFunc(list, func(v *float64) bool { return v != nil }) {
+			return true
+		}
+	}
+	return false
+}
+
 func hasGap(lists ...[]*float64) bool {
 	for _, list := range lists {
 		for _, v := range list {
@@ -113,23 +125,33 @@ func (m *Model) traffic(a *apitypes.Answer, w, h int) []string {
 	if m.selection.direction != apitypes.QueryDirectionBoth {
 		each = h
 	}
-	for _, way := range ways {
+	// The words of a chart of one line stand before it. They take what they need, up to three quarters, and what has no room
+	// is left out whole: half a date is another date.
+	most, label := w, w/2
+	if each < 2 {
+		most = w*3/4 - 1
+	}
+	words := make([]string, len(ways))
+	for i, way := range ways {
+		facts := []string{way.word + "  " + amount(way.mean, a.Measure)}
+		if hasGap(way.points) {
+			facts = append(facts, "× no data")
+		}
+		if a.Peak.Value > 0 && string(a.Peak.Direction) == string(way.of) {
+			facts = append(facts, "peak "+amount(&a.Peak.Value, a.Measure)+" at "+m.clockOrDay(a.Peak.At))
+		}
+		words[i] = whole(facts, most)
+		label = max(label, lipgloss.Width(words[i])+1)
+	}
+	for i, way := range ways {
 		if m.selection.direction != apitypes.QueryDirectionBoth && m.selection.direction != way.of {
 			continue
 		}
-		words := way.word + "  " + amount(way.mean, a.Measure)
-		if a.Peak.Value > 0 && string(a.Peak.Direction) == string(way.of) {
-			words += "  peak " + amount(&a.Peak.Value, a.Measure) + " at " + m.clockOrDay(a.Peak.At)
-		}
-		if hasGap(way.points) {
-			words += "  × no data"
-		}
 		if each < 2 {
-			label := left(words, w/2)
-			out = append(out, label+way.look(chart(way.points, w-w/2, 1, top)[0]))
+			out = append(out, left(words[i], label)+way.look(chart(way.points, w-label, 1, top)[0]))
 			continue
 		}
-		out = append(out, left(words, w))
+		out = append(out, left(words[i], w))
 		for _, line := range chart(way.points, w, each-1, top) {
 			out = append(out, way.look(line))
 		}
@@ -137,10 +159,15 @@ func (m *Model) traffic(a *apitypes.Answer, w, h int) []string {
 	return out
 }
 
-// clockOrDay has the day only when the period is longer than one.
+// clockOrDay has the day only when the period is longer than one. In a shorter one, the clock shows each time once.
 func (m *Model) clockOrDay(t time.Time) string {
-	if infos := m.infos(); len(infos) > 0 && infos[0].To.Sub(infos[0].From) > 24*time.Hour {
+	if m.overADay() {
 		return m.day(t) + ", " + m.clock(t)
 	}
 	return m.clock(t)
+}
+
+func (m *Model) overADay() bool {
+	infos := m.infos()
+	return len(infos) > 0 && infos[0].To.Sub(infos[0].From) > 24*time.Hour
 }

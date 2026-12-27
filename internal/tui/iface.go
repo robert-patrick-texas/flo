@@ -97,7 +97,7 @@ func figures(a *apitypes.InterfacePage, w int) []string {
 // counters draws what the interface counted, or what the flows say when nobody reads its counters.
 func (m *Model) counters(a *apitypes.InterfacePage, w int) []string {
 	in, outward, from := a.CounterIn, a.CounterOut, "counters"
-	if len(in) == 0 && len(outward) == 0 {
+	if !hasValue(in, outward) {
 		in, outward, from = a.FlowIn, a.FlowOut, "flows"
 	}
 	top := highest(in, outward)

@@ -1,12 +1,15 @@
 package tui
 
 import (
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/mockapi"
 )
 
 func TestNarrowPivotAndBack(t *testing.T) {
@@ -62,8 +65,31 @@ func TestAPeriodThatIsTyped(t *testing.T) {
 		r.press("backspace")
 	}
 	r.press("08:00 to 09:30", "enter").wants("Dec 26, 08:00 to 09:30 EST")
-	if r.selection.every() != 0 {
-		t.Error("a period with an end is asked again and again")
+	r.hear(mockapi.Now)
+	if got := r.hear(mockapi.Now.Add(time.Hour)); strings.Contains(got, "POST /query") {
+		t.Errorf("a period that is over is asked again:\n%s", got)
+	}
+	// One that ends later today goes on until then, and a little longer: the last numbers come late.
+	r = newRig(t, "", 80, 24)
+	r.press("t", "end", "enter", "08:00 to 11:00", "enter").wants("Dec 26, 08:00 to 11:00 EST")
+	r.hear(mockapi.Now)
+	for _, c := range []struct {
+		minutes time.Duration
+		asks    bool
+	}{{30, true}, {63, true}, {90, false}} {
+		at := mockapi.Now.Add(c.minutes * time.Minute)
+		r.now = func() time.Time { return at }
+		if got := r.hear(at); strings.Contains(got, "POST /query") != c.asks {
+			t.Errorf("after %d minutes:\n%s", c.minutes, got)
+		}
+	}
+}
+
+func TestALongPeriodIsAskedLessOften(t *testing.T) {
+	for last, want := range map[string]time.Duration{"15m": time.Minute, "24h": time.Minute, "7d": 5 * time.Minute, "720h": 5 * time.Minute} {
+		if got := (selection{time: apitypes.TimeRange{Last: last}, now: mockapi.Now}).every(); got != want {
+			t.Errorf("%s is asked again after %s", last, got)
+		}
 	}
 }
 
@@ -72,17 +98,26 @@ func TestReadPeriod(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 26, 14, 58, 0, 0, time.UTC) // 09:58 there
+	at := func(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, zone).UTC() }
 	for text, want := range map[string]apitypes.TimeRange{
 		"90m":                                  {Last: "90m"},
 		" 7D ":                                 {Last: "7d"},
-		"2026-12-24 08:00 to 2026-12-25 07:00": {From: time.Date(2026, 12, 24, 13, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)},
+		"2026-12-24 08:00 to 2026-12-25 07:00": {From: at(24, 8), To: at(25, 7)},
+		"2026-12-24t08:00 TO 2026-12-25":       {From: at(24, 8), To: at(25, 0)},
+		"2026-12-24 to 2026-12-25":             {From: at(24, 0), To: at(25, 0)},
+		"2026-12-24t08:00:00z to 09:00":        {From: at(24, 3), To: at(26, 9)},
+		// A time alone is the last one that the clock showed, as in the commands. Then comes the end.
+		"08:00 to 09:00":    {From: at(26, 8), To: at(26, 9)},
+		"08:00 to 23:00":    {From: at(26, 8), To: at(26, 23)},
+		"14:00 to 16:00:00": {From: at(25, 14), To: at(25, 16)},
+		"22:00 to 02:00":    {From: at(25, 22), To: at(26, 2)},
 	} {
 		if got, err := readPeriod(text, now, zone); err != nil || got != want {
 			t.Errorf("%q: %+v, %v", text, got, err)
 		}
 	}
-	for _, text := range []string{"", "x", "0m", "10:00 to 09:00", "to", " to ", "99999999999d"} {
+	for _, text := range []string{"", "x", "0m", "2026-12-25 to 2026-12-24", "2026-12-25 10:00 to 2026-12-25 09:00", "8 to 9", "to", " to ", "99999999999d"} {
 		if got, err := readPeriod(text, now, zone); err == nil {
 			t.Errorf("%q gave %+v", text, got)
 		}
@@ -101,18 +136,69 @@ func TestPages(t *testing.T) {
 	r.press("n").wants(", page 2") // it is the last one
 	r.press("b").wants("s01-ws-010").lacks("page 2")
 	r.press("w").wants("only one direction seen")
-	r.press("enter").wants(">4 Flows", "+ other end 203.0.113.1")
+}
+
+// A key that can change nothing here asks nothing, and the last line does not offer it.
+func TestKeysThatDoNothing(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	r.press("3")
+	r.since()
+	if got := r.press("m").since(); got != "" {
+		t.Errorf("conversations have no measure, and m asked\n%s", got)
+	}
+	for _, key := range []string{"6", "7", "5"} {
+		r.press(key)
+		r.since()
+		if got := r.press("m", "d", "t").since(); got != "" {
+			t.Errorf("screen %s asked\n%s", key, got)
+		}
+		r.wants("As it is now").lacks("t period", "Another period")
+	}
+	r.press("enter").wants("in and out", "t period") // the page of a router
+}
+
+func TestASuggestedHostHasItsName(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	r.instead = func(w http.ResponseWriter, path string) bool {
+		if path != "/search/suggest" {
+			return false
+		}
+		_ = apitypes.Write(w, apitypes.Suggestions{Items: []apitypes.Suggestion{
+			{Text: "192.0.2.26", Ref: apitypes.Ref{Kind: "host", Id: "192.0.2.26", Name: "s01-ws-026.example.com", Detail: "192.0.2.26"}},
+			{Text: "a\x1b[2J\nb", Ref: apitypes.Ref{Kind: "site", Name: "S01", Detail: "Alabama"}},
+		}}) // the test went away
+		return true
+	}
+	r.press("/", "s01-ws", "tab").wants("> 192.0.2.26  host s01-ws-026.example.com\n", "site S01 Alabama\n")
+	r.press("tab").wants("\n> a\ufffd[2J b\n") // a text of the API is clean in the line too
+}
+
+func TestALongTextInWideLetters(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	r.press("/")
+	r.do(tea.PasteMsg{Content: strings.Repeat("日本語", 30) + "end"})
+	r.wants("日本語end\n")
+	r.press("home").wants("> 日本語日")
+	for range 45 {
+		r.press("right")
+		r.text()
+	}
 }
 
 func TestAnAlertLeadsToItsTraffic(t *testing.T) {
 	r := newRig(t, "", 80, 24)
-	r.press("6")
+	r.press("d", "d", "6")
 	list, _ := got[apitypes.AlertList](r.Model, "alerts")
 	x := &list.Items[0]
 	x.About = []apitypes.Ref{{Kind: "site", Id: "114", Name: "S14"}, {Kind: "router", Id: "314", Name: "s14-wan-r01"}}
-	x.Focus = apitypes.Focus{Time: apitypes.TimeRange{Last: "6h"}, Search: "S01", Selection: []apitypes.Term{{Field: "site", Values: []string{"114"}}, {Field: "app", Op: apitypes.TermOpNot, Values: []string{"104"}}}}
-	r.press("enter").wants(">1 Overview", "site:S14 + not app:104 + S01 Alabama", "Dec 26, 03:58 to 09:58 EST")
-	r.press("esc", "esc", "6", "enter", "6")
+	x.Focus = apitypes.Focus{Time: apitypes.TimeRange{Last: "6h"}, Direction: apitypes.FocusDirectionIn, Search: "S01", Selection: []apitypes.Term{{Field: "site", Values: []string{"114"}}, {Field: "app", Op: apitypes.TermOpNot, Values: []string{"104"}}}}
+	r.press("enter").wants(">1 Overview", "site:S14 + not app:(name not known) + S01 Alabama", "Dec 26, 03:58 to 09:58 EST", "in only")
+	// The alert chose the period and the direction, so a step back takes them back.
+	r.press("esc", "esc").wants(">6 Alerts").press("1").wants("Dec 26, 08:58 to 09:58 EST", "out only")
+	r.press("6")
+	list, _ = got[apitypes.AlertList](r.Model, "alerts")
+	list.Items[0].Focus.Direction = "" // then it is about both
+	r.press("enter").wants("in and out").press("6")
 	list, _ = got[apitypes.AlertList](r.Model, "alerts")
 	list.Items[0].About = x.About
 	r.press("o").wants("Router ")

@@ -25,6 +25,7 @@ type selection struct {
 	time      apitypes.TimeRange
 	direction apitypes.QueryDirection
 	measure   apitypes.Measure
+	now       time.Time // set by Model.current. It says how long the period is, and if it is over
 }
 
 func usual() selection {
@@ -74,17 +75,29 @@ func (s selection) focus() apitypes.Focus {
 	return apitypes.Focus{Selection: s.terms()[1:], Time: s.time, Direction: apitypes.FocusDirection(s.direction)}
 }
 
+// late is how long after its end the numbers of a period can still change: routers and the collector take their time.
+const late = 5 * time.Minute
+
 // every is how much newer the newest data must be before the same question is asked again. 0: never.
 func (s selection) every() time.Duration {
 	switch {
-	case !s.time.To.IsZero():
+	case !s.time.To.IsZero() && s.now.Sub(s.time.To) > late:
 		return 0
 	case s.time.Preset == apitypes.TimeRangePresetYesterday:
 		return time.Hour // it is another day after midnight
-	case strings.HasSuffix(s.time.Last, "d"):
+	case s.length() > 48*time.Hour:
 		return 5 * time.Minute
 	}
 	return time.Minute
+}
+
+// length is how long the period is. The zone does not matter for that.
+func (s selection) length() time.Duration {
+	from, to, err := model.Resolve(s.time, s.now, time.UTC)
+	if err != nil {
+		return 0 // the API says what is wrong with it
+	}
+	return to.Sub(from)
 }
 
 var periods = []struct {
@@ -116,7 +129,8 @@ func periodWords(t apitypes.TimeRange) string {
 
 var errPeriod = apitypes.Invalid("The period is not clear.", "Write 90m, 6h or 7d, or a start and an end such as 2026-12-26 08:00 to 2026-12-26 10:00.")
 
-// readPeriod reads a typed period: 90m, or "08:00 to 10:00", with a date before each time or none for today.
+// readPeriod reads a typed period: 90m, or "08:00 to 10:00". A time means the same as in the options --from and --to of the
+// commands. An end without a date can also be still to come: "22:00 to 02:00", and "08:00 to 23:00" at noon.
 func readPeriod(text string, now time.Time, zone *time.Location) (apitypes.TimeRange, error) {
 	text = strings.ToLower(strings.TrimSpace(text))
 	from, to, found := strings.Cut(text, " to ")
@@ -126,6 +140,9 @@ func readPeriod(text string, now time.Time, zone *time.Location) (apitypes.TimeR
 		b, okB := readMoment(to, now, zone)
 		if !okA || !okB {
 			return t, errPeriod
+		}
+		if hasNoDate(to) && !b.After(a) {
+			b = b.In(zone).AddDate(0, 0, 1).UTC()
 		}
 		t = apitypes.TimeRange{From: a, To: b}
 	}
@@ -138,13 +155,41 @@ func readPeriod(text string, now time.Time, zone *time.Location) (apitypes.TimeR
 	return t, nil
 }
 
+// readMoment reads a time. A date alone is the start of that day, and a time alone the last time that the clock showed it.
 func readMoment(text string, now time.Time, zone *time.Location) (time.Time, bool) {
-	text = strings.TrimSpace(text)
-	if t, err := time.ParseInLocation("2006-01-02 15:04", text, zone); err == nil {
+	text = strings.ToUpper(strings.TrimSpace(text))
+	for _, form := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04", time.DateTime, "2006-01-02 15:04"} {
+		if t, err := time.ParseInLocation(form, text, zone); err == nil {
+			return t.UTC(), true
+		}
+	}
+	if t, err := time.ParseInLocation(time.DateOnly, text, zone); err == nil {
+		if t.Hour() == 23 { // the clocks skip this midnight: the day begins with the change
+			_, t = t.ZoneBounds()
+		}
 		return t.UTC(), true
 	}
-	t, err := time.ParseInLocation("2006-01-02 15:04", now.In(zone).Format("2006-01-02 ")+text, zone)
-	return t.UTC(), err == nil
+	clock, ok := readClock(text)
+	n := now.In(zone)
+	t := time.Date(n.Year(), n.Month(), n.Day(), clock.Hour(), clock.Minute(), clock.Second(), 0, zone)
+	if t.After(now) {
+		t = time.Date(n.Year(), n.Month(), n.Day()-1, clock.Hour(), clock.Minute(), clock.Second(), 0, zone)
+	}
+	return t.UTC(), ok
+}
+
+func readClock(text string) (time.Time, bool) {
+	for _, form := range []string{"15:04", time.TimeOnly} {
+		if t, err := time.Parse(form, text); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+func hasNoDate(text string) bool {
+	_, ok := readClock(strings.TrimSpace(text))
+	return ok
 }
 
 var measures = []apitypes.Measure{apitypes.MeasureBitsPerSecond, apitypes.MeasureBytes, apitypes.MeasurePacketsPerSecond, apitypes.MeasurePackets, apitypes.MeasureFlows}

@@ -52,6 +52,7 @@ type screen interface {
 type place struct {
 	screen    screen
 	selection selection
+	lent      bool // an alert chose its period and direction, and not the person: a step back gives the old ones back
 }
 
 // maxBack is how many steps back are kept.
@@ -77,7 +78,7 @@ type Model struct {
 }
 
 func newModel(ctx context.Context, o Options) *Model {
-	return &Model{Options: o, ctx: ctx, now: time.Now, width: 80, height: 24, stop: func() {}, place: place{new(overview), usual()}}
+	return &Model{Options: o, ctx: ctx, now: time.Now, width: 80, height: 24, stop: func() {}, place: place{screen: new(overview), selection: usual()}}
 }
 
 // Init asks the first questions, and opens the line for news.
@@ -120,7 +121,7 @@ func (m *Model) show(s screen, sel selection) tea.Cmd {
 	if len(m.back) > maxBack {
 		m.back = m.back[1:]
 	}
-	m.place = place{s, sel}
+	m.place = place{screen: s, selection: sel}
 	return m.begin()
 }
 
@@ -134,16 +135,18 @@ func (m *Model) change(choices []choice) tea.Cmd {
 	return m.show(m.screen.clone(), s)
 }
 
-// goBack takes back what was chosen. The period, the direction and the measure stay as they are now.
+// goBack takes back what was chosen. The period, the direction and the measure that the person chose stay as they are now.
 func (m *Model) goBack() tea.Cmd {
 	if len(m.back) == 0 {
 		return nil
 	}
-	s := m.selection
+	left := m.place
 	m.place = m.back[len(m.back)-1]
 	m.back = m.back[:len(m.back)-1]
-	s.choices = m.selection.choices
-	m.selection = s
+	if !left.lent {
+		left.selection.choices = m.selection.choices
+		m.selection = left.selection
+	}
 	return m.begin()
 }
 

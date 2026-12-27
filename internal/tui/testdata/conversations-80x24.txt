@@ -16,9 +16,9 @@ Conversations, largest first, n next page                               1 of 100
   s10-ws-019:49161       203.0.113.10:443     Microsoft 365    9.00 MB    400 kB
   s11-ws-020:49162       203.0.113.11:443     Software upda…   8.18 MB    364 kB
   s12-ws-021:49163       203.0.113.12:443     Backup           7.50 MB    333 kB
-  s13-ws-022:49164       203.0.113.13:443     File services    6.92 MB    308 kB
 ────────────────────────────────────────────────────────────────────────────────
-TCP, 09:54:00 to 09:59:00, started at the near end, S01 to Example Cloud
-Near end 198.18.0.10   other end 203.0.113.1
-Seen by s01-wan-r01 out (counted), dc1-wan-r01 out (kept), dc1-wan-r01 in (coun…
+TCP, Dec 26, 09:54 to 09:59 EST, lasted 5 minutes, started at the near end
+Near end 198.18.0.10 in S01, other end 203.0.113.1 in Example Cloud
+Seen by s01-wan-r01 out (counted), dc1-wan-r01 out (kept), dc1-wan-r01 in
+(counted)
 Enter records  o O host  s order  w one way  ? all keys  q quit

@@ -54,7 +54,7 @@ Conversations, largest first, n next page                                       
   s48-ws-057:49199                                                                   203.0.113.48:443                                                                 Mail             1.88 MB   83.3 kB
   s49-ws-058:49200                                                                   203.0.113.49:443                                                                 Voice and vid…   1.84 MB   81.6 kB
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-TCP, 09:54:00 to 09:59:00, started at the near end, S01 to Example Cloud
-Near end 198.18.0.10   other end 203.0.113.1
+TCP, Dec 26, 09:54 to 09:59 EST, lasted 5 minutes, started at the near end
+Near end 198.18.0.10 in S01, other end 203.0.113.1 in Example Cloud
 Seen by s01-wan-r01 out (counted), dc1-wan-r01 out (kept), dc1-wan-r01 in (counted)
 Enter records  o O host  s order  w one way  / search  t period  Esc back  ? all keys  q quit

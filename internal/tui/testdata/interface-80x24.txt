@@ -1,6 +1,6 @@
 flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
 Dec 26, 09:00 to 10:00 EST  in and out  bits a second           waiting for news
-s01-wan-r01 Te0/0/0
+s01-wan-r01 Te0/0/0                                            as routers saw it
 100% covered                                     by the minute, data to 09:59:00
 Interface s01-wan-r01 Te0/0/0 at S01
 Role not set, To the WAN

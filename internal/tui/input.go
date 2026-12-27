@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // maxTyped is what the API takes as a search text.
@@ -19,8 +20,8 @@ type input struct {
 func (i *input) value() string { return string(i.text) }
 
 func (i *input) set(s string) {
-	i.text = []rune(s)
-	i.at = len(i.text)
+	i.text, i.at = nil, 0
+	i.insert(s)
 }
 
 func (i *input) insert(s string) {
@@ -70,10 +71,14 @@ func (i *input) remove(from, to int) {
 	}
 }
 
-// draw shows the end of a long text, and the cursor.
+// draw shows the part of a long text that ends at the cursor, and what fits after it.
 func (i *input) draw(w int) string {
-	first := max(0, i.at-w+4)
-	shown := append(slices.Clone(i.text[first:]), ' ')
-	at := i.at - first
-	return "> " + string(shown[:at]) + marked(string(shown[at])) + cut(string(shown[at+1:]), w-3-at)
+	shown := append(slices.Clone(i.text), ' ')
+	room := w - 2 - lipgloss.Width(string(shown[i.at]))
+	first := i.at
+	for first > 0 && lipgloss.Width(string(shown[first-1:i.at])) < room {
+		first--
+	}
+	before := string(shown[first:i.at])
+	return "> " + before + marked(string(shown[i.at])) + cut(string(shown[i.at+1:]), room-lipgloss.Width(before))
 }

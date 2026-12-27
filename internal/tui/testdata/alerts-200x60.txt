@@ -57,4 +57,4 @@ Rule: Circuit nearly full
 
 
 
-Enter its traffic  o open  a open or all  / search  t period  Esc back  ? all keys  q quit
+Enter its traffic  o open  a open or all  / search  Esc back  ? all keys  q quit

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/mockapi"
 )
@@ -76,6 +79,68 @@ func TestItNeverSaysLiveWithoutALine(t *testing.T) {
 	r.do(brokenMsg{r.live.events, errors.New("the cable is cut")})
 	r.wants("not live").press("i").wants("Not live", "the cable is cut")
 	r.do(brokenMsg{nil, nil}) // the end of an older line says nothing of this one
+	r.wants("the cable is cut")
+	r.do(brokenMsg{r.live.events, nil})
+	r.wants("flo-api ended the line for news.")
+}
+
+// A dead address can take the connection and say nothing. So a try to connect is no news, and the screen is live only when
+// the API has said something on this line.
+func TestATryToConnectIsNotLive(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	r.hear(mockapi.Now)
+	r.wants("live, data to 10:00:00")
+	r.do(brokenMsg{r.live.events, context.Canceled})
+	r.wants("not live").press("i").wants("No news came for 90 seconds.").lacks("context canceled")
+	r.press("esc")
+	r.API = client.Socket("/nowhere/flo.sock")
+	for half := range 10 {
+		at := mockapi.Now.Add(time.Duration(half+1) * lookEvery)
+		r.now = func() time.Time { return at }
+		r.Update(lookMsg{}) // what it asks for never comes back
+		if r.live.open {
+			r.wants("no news since 10:00:00")
+		}
+		r.lacks("live, data")
+		if half%4 == 3 {
+			r.Update(brokenMsg{r.live.events, context.Canceled})
+			r.wants("not live")
+		}
+	}
+	r.hear(r.now())
+	r.wants("live, data to 10:05:00")
+	if r.press("i"); r.live.err != nil {
+		t.Error("it still says why the line before ended")
+	}
+}
+
+// The API says nothing when no router sends. The period moves on, and only a new answer shows the silence.
+func TestWithoutNewsTheClockAsks(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	r.press("2")
+	r.hear(mockapi.Now)
+	r.live.stop = func() {}
+	for _, c := range []struct {
+		after time.Duration
+		asks  bool
+	}{{time.Minute, false}, {2 * time.Minute, true}} { // after a minute the last word is still news
+		r.now = func() time.Time { return mockapi.Now.Add(c.after) }
+		if r.check(); r.answers["rows"].asking != c.asks {
+			t.Errorf("after %s it asks: %t", c.after, !c.asks)
+		}
+	}
+}
+
+// The numbers of three days ago are not those of this moment.
+func TestOldDataHasItsDay(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	old := mockapi.Now.AddDate(0, 0, -3)
+	r.hear(old)
+	for _, name := range []string{"time", "apps", "sites", "hosts"} {
+		a, _ := got[apitypes.Answer](r.Model, name)
+		a.Info.Newest = old
+	}
+	r.wants("no data after Dec 23, 10:00:00", "by the minute, data to Dec 23, 10:00:00").lacks("live, data")
 }
 
 // screenOf keeps what the program writes, for a test that waits for a word of it.
@@ -99,6 +164,16 @@ func (s *screenOf) has(word string) bool {
 // The whole program: it opens the line, shows the first screen, takes a key, and leaves.
 func TestRun(t *testing.T) {
 	r := newRig(t, "", 80, 24)
+	r.instead = func(w http.ResponseWriter, path string) bool {
+		if path != "/live" {
+			return false
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, "event: newest\ndata: {\"newest\":%q}\n\n", time.Now().UTC().Format(time.RFC3339))
+		_ = http.NewResponseController(w).Flush() // the test went away
+		<-t.Context().Done()
+		return true
+	}
 	in, keys := io.Pipe()
 	out := new(screenOf)
 	done := make(chan error, 1)

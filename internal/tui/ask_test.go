@@ -84,10 +84,16 @@ func TestFigures(t *testing.T) {
 			t.Errorf("%v %s is %q, want %q", c.v, c.m, got, c.want)
 		}
 	}
-	for share, want := range map[float64]string{0: "0%", 0.0004: "<0.1%", 0.029: "2.9%", 0.304: "30%", 0.9996: "99.9%", 1: "100%", 12.5: "1,250%"} {
+	for share, want := range map[float64]string{0: "0%", 0.0004: "under 0.1%", 0.029: "2.9%", 0.304: "30%", 0.9996: "99.9%", 1: "100%", 12.5: "1,250%"} {
 		if got := percent(share); got != want {
 			t.Errorf("%v is %q, want %q", share, got, want)
 		}
+	}
+	if narrow(0.0004) != "<0.1%" || narrow(0.304) != "30%" {
+		t.Error(narrow(0.0004), narrow(0.304))
+	}
+	if rate(0.4) != "<1" || rate(0) != "0" || rate(0.6) != "1" || rate(8120) != "8,120" {
+		t.Error(rate(0.4), rate(0), rate(0.6), rate(8120))
 	}
 	if count(1234567) != "1,234,567" || count(12) != "12" {
 		t.Error(count(1234567), count(12))

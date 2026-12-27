@@ -3,6 +3,7 @@ package tui
 import (
 	"bytes"
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -17,16 +18,23 @@ import (
 const (
 	lookEvery = 30 * time.Second // between two looks at the line
 	quiet     = 90 * time.Second // without any word, the line counts as broken: a cut cable says nothing
+	fresh     = 5 * time.Minute  // the age from which on the newest data is not that of this moment
 )
 
 type live struct {
 	paused bool
-	open   bool // the line stands, as far as anybody knows
-	err    error
+	open   bool      // somebody listens. It does not say that anything comes: a dead address can take the connection
+	err    error     // why the last line ended, until the API says something again
 	newest time.Time // the end of the newest data
-	heard  time.Time // when the API last said something
+	opened time.Time // when the line was opened
+	heard  time.Time // when the API last said something, on this line or on one before
 	stop   context.CancelFunc
 	events chan tea.Msg
+}
+
+// speaks says whether the API said something on this line, and not long ago. Only that makes the screen live.
+func (l live) speaks(now time.Time) bool {
+	return l.open && !l.heard.IsZero() && !l.heard.Before(l.opened) && now.Sub(l.heard) < quiet
 }
 
 type (
@@ -45,7 +53,7 @@ type (
 func (m *Model) listen() tea.Cmd {
 	ctx, stop := context.WithCancel(m.ctx)
 	events := make(chan tea.Msg)
-	m.live.open, m.live.stop, m.live.events, m.live.heard = true, stop, events, m.now()
+	m.live.open, m.live.stop, m.live.events, m.live.opened = true, stop, events, m.now()
 	send := func(msg tea.Msg) error {
 		select {
 		case events <- msg:
@@ -109,38 +117,54 @@ func (m *Model) refresh(names ...string) tea.Cmd {
 	})
 }
 
+var (
+	errQuiet = apitypes.NotPossible("No news came for 90 seconds.", "flo-api or the network does not answer, or no router sends. flo opens the line again by itself.")
+	errEnded = apitypes.NotPossible("flo-api ended the line for news.", "flo opens it again by itself.")
+)
+
 func (m *Model) broken(msg brokenMsg) {
-	if msg.events == m.live.events {
-		m.live.open, m.live.err = false, msg.err
+	if msg.events != m.live.events {
+		return
+	}
+	m.live.open, m.live.err = false, msg.err
+	switch {
+	case msg.err == nil:
+		m.live.err = errEnded
+	case errors.Is(msg.err, context.Canceled): // by check
+		m.live.err = errQuiet
 	}
 }
 
-// check looks at the line every half a minute. While there is none, the clock says when to ask again.
+// check looks at the line every half a minute. While no news comes, the clock says when to ask again: a period that ends now
+// moves on, and a silence shows only in new answers.
 func (m *Model) check() tea.Cmd {
-	if !m.live.open {
-		again := tea.Cmd(nil)
-		if !m.live.paused {
-			again = m.ask(func(q question, a *answer) bool { return q.every > 0 && m.now().Sub(a.at) >= q.every })
-		}
-		return tea.Batch(lookLater(), m.listen(), again)
+	next, now := lookLater(), m.now()
+	if !m.live.paused && !m.live.speaks(now) {
+		next = tea.Batch(next, m.ask(func(q question, a *answer) bool { return q.every > 0 && now.Sub(a.at) >= q.every }))
 	}
-	if m.now().Sub(m.live.heard) >= quiet {
+	if !m.live.open {
+		return tea.Batch(next, m.listen())
+	}
+	if now.Sub(m.live.opened) >= quiet && now.Sub(m.live.heard) >= quiet {
 		m.live.stop()
 	}
-	return lookLater()
+	return next
 }
 
-// words says how far the screen follows the network. It never says live when nothing came for a while.
+// words says how far the screen follows the network. It says live only while news comes, and the data is of this moment.
 func (l live) words(m *Model) string {
+	now := m.now()
 	switch {
 	case l.paused:
 		return "paused"
 	case !l.open:
 		return "not live"
-	case l.newest.IsZero():
+	case l.heard.IsZero(), l.newest.IsZero() && l.speaks(now):
 		return "waiting for news"
-	case m.now().Sub(l.heard) >= quiet:
-		return "no news since " + m.clock(l.heard)
+	case !l.speaks(now):
+		return "no news since " + m.exact(l.heard)
+	case now.Sub(l.newest) >= fresh:
+		return "no data after " + m.exact(l.newest)
 	}
 	return "live, data to " + m.exact(l.newest)
 }

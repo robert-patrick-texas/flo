@@ -2,7 +2,6 @@ package tui
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -78,6 +77,7 @@ func (r *ranked) draw(m *Model, w, h int) []string {
 	if a == nil {
 		return append([]string{strong(left(r.title, w))}, wrap(words, w)...)
 	}
+	r.table.at(idsOf(a.Rows, idOfRow)) // the mark goes with its row
 	rest := restWords(m, a)
 	room := h - 1
 	if rest != "" {
@@ -196,18 +196,14 @@ func (l *lists) press(m *Model, key string) (tea.Cmd, bool) {
 	if a == nil || len(a.Rows) == 0 {
 		return nil, false
 	}
+	ids := idsOf(a.Rows, idOfRow)
 	switch key {
 	case "enter":
-		return m.change(m.selection.with(r.chosen(a.Rows[r.table.at(len(a.Rows))].Key[0])).choices), true
+		return m.change(m.selection.with(r.chosen(a.Rows[r.table.at(ids)].Key[0])).choices), true
 	case "o":
-		return m.openRow(r.field, a.Rows[r.table.at(len(a.Rows))].Key[0]), true
+		return m.openRow(r.field, a.Rows[r.table.at(ids)].Key[0]), true
 	}
-	return nil, r.move(key, len(a.Rows))
+	return nil, r.move(key, ids)
 }
 
-func pageWords(page int) string {
-	if page == 0 {
-		return ""
-	}
-	return fmt.Sprintf(", page %d", page+1)
-}
+func idOfRow(r apitypes.Row) string { return r.Key[0].Id }

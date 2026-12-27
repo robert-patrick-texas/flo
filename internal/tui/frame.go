@@ -59,7 +59,10 @@ func (m *Model) render() string {
 
 func (m *Model) foot(w int) string {
 	own := m.screen.keys()
-	for _, rest := range []string{"/ search  t period  Esc back  ? all keys  q quit", "/ search  Esc back  ? all keys  q quit", "? all keys  q quit"} {
+	for i, rest := range []string{"/ search  t period  Esc back  ? all keys  q quit", "/ search  Esc back  ? all keys  q quit", "? all keys  q quit"} {
+		if i == 0 && m.ofNow() {
+			continue
+		}
 		if lipgloss.Width(own)+2+lipgloss.Width(rest) <= w {
 			return strings.TrimSpace(own + "  " + rest)
 		}
@@ -90,15 +93,37 @@ func (m *Model) tabs(w int) string {
 	return "flo"
 }
 
+// ofNow says that the screen shows a state. It has no period, no direction and no measure, and the selection does not narrow it.
+func (m *Model) ofNow() bool {
+	switch m.screen.(type) {
+	case *routers, *alerts, *disabled:
+		return true
+	}
+	return false
+}
+
+// measured says that the person can choose the measure. Conversations and records have bytes.
+func (m *Model) measured() bool {
+	switch m.screen.(type) {
+	case *conversations, *flows:
+		return false
+	}
+	return !m.ofNow()
+}
+
+// ofRouters says that the numbers are all that the chosen routers saw, and no part of a total (contract/query.md).
+func (m *Model) ofRouters() bool {
+	return !m.ofNow() && m.selection.query(apitypes.Query{}).View == apitypes.QueryViewInterface
+}
+
 // how is the second line: the period, the direction, the measure, and how live the screen is.
 func (m *Model) how(w int) string {
 	s := m.selection
 	rest := gap + directionWords[s.direction]
-	switch m.screen.(type) {
-	case *routers, *alerts, *disabled:
+	if m.ofNow() {
 		return ends("As it is now", m.live.words(m), w)
-	case *conversations, *flows: // they have bytes
-	default:
+	}
+	if m.measured() {
 		rest += gap + measureWords[s.measure]
 	}
 	words, period := periodWords(s.time), ""
@@ -117,18 +142,20 @@ func (m *Model) how(w int) string {
 }
 
 func (m *Model) chosen(w int) string {
-	words := m.selection.words()
-	switch m.screen.(type) {
-	case *routers, *alerts, *disabled:
-		if words = ""; len(m.selection.choices) > 0 {
-			words = m.selection.words() + " does not narrow this list"
-		}
+	words, more := m.selection.words(), ""
+	switch {
+	case m.ofNow() && len(m.selection.choices) == 0:
+		words = ""
+	case m.ofNow():
+		words += " does not narrow this list"
+	case m.ofRouters():
+		more = "as routers saw it"
 	}
 	infos := m.infos()
-	if demo := m.Demo || len(infos) > 0 && infos[0].Demo; !demo {
-		return strong(left(words, w))
+	if m.Demo || len(infos) > 0 && infos[0].Demo {
+		more = strings.TrimSpace(more + gap + "DEMO NETWORK")
 	}
-	return strong(ends(words, "DEMO NETWORK", w))
+	return strong(ends(words, more, w))
 }
 
 // note is the fourth line. It says how complete the numbers are, and it is always there.
@@ -189,12 +216,12 @@ func covered(c apitypes.Coverage) string {
 		return "No data"
 	case c.Share == nil:
 		return "Coverage not known"
+	case *c.Share < 1:
+		return partly(*c.Share) + " covered"
 	case c.Status == apitypes.CoverageStatusComplete:
 		return "100% covered"
-	case *c.Share >= 1:
-		return "Not complete"
 	}
-	return partly(*c.Share) + " covered"
+	return "Not complete"
 }
 
 // why gives each reason for a gap.

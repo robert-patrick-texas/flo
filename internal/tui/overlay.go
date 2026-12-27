@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
@@ -39,9 +40,9 @@ func (p *picker) draw(_ *Model, w, h int) []string {
 func (p *picker) press(m *Model, msg tea.KeyPressMsg) tea.Cmd {
 	if key := msg.String(); key == "enter" {
 		m.over = nil
-		return p.chosen(m, p.list.at(len(p.items)))
+		return p.chosen(m, p.list.at(p.items))
 	} else {
-		p.list.move(key, len(p.items))
+		p.list.move(key, p.items)
 	}
 	return nil
 }
@@ -63,9 +64,7 @@ func (p *page) draw(_ *Model, w, h int) []string {
 }
 
 func (p *page) press(_ *Model, msg tea.KeyPressMsg) tea.Cmd {
-	list := table{cursor: p.top}
-	list.move(msg.String(), p.most+1)
-	p.top = list.cursor
+	p.top, _ = step(msg.String(), p.top, p.most+1)
 	return nil
 }
 func (*page) other(*Model, tea.Msg) tea.Cmd { return nil }
@@ -148,7 +147,7 @@ func (s *search) draw(_ *Model, w, h int) []string {
 		if i == s.pick {
 			mark = "> "
 		}
-		out = append(out, cut(mark+x.Text+"  "+x.Ref.Kind+" "+x.Ref.Detail, w))
+		out = append(out, cut(mark+x.Text+"  "+what(x), w))
 	}
 	if len(s.found) == 0 {
 		out = append(out, "")
@@ -157,6 +156,17 @@ func (s *search) draw(_ *Model, w, h int) []string {
 		}
 	}
 	return out[:min(len(out), h)]
+}
+
+// what says what a suggestion is, without what its text says already: the text of a host is its address.
+func what(x apitypes.Suggestion) string {
+	out := x.Ref.Kind
+	for _, more := range []string{x.Ref.Name, x.Ref.Detail} {
+		if more != "" && !strings.Contains(x.Text, more) {
+			out += " " + more
+		}
+	}
+	return out
 }
 
 var examples = []string{
@@ -173,9 +183,10 @@ var examples = []string{
 
 // under marks a part of the text above it.
 func under(text string, x apitypes.SearchMistake) string {
-	size := len([]rune(text))
-	start := max(0, min(int(x.Start), size))
-	return "  " + strings.Repeat(" ", start) + strings.Repeat("^", max(1, min(int(x.End), size)-start))
+	letters := []rune(text)
+	start := max(0, min(int(x.Start), len(letters)))
+	end := max(start, min(int(x.End), len(letters)))
+	return "  " + strings.Repeat(" ", lipgloss.Width(string(letters[:start]))) + strings.Repeat("^", max(1, lipgloss.Width(string(letters[start:end]))))
 }
 
 func (s *search) press(m *Model, msg tea.KeyPressMsg) tea.Cmd {

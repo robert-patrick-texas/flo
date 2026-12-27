@@ -129,5 +129,8 @@ func split(w, n int) []int {
 
 // ends sets one text at the left end of a line and one at the right. The right one stays whole when both don't fit.
 func ends(a, b string, w int) string {
+	if b == "" {
+		return left(a, w)
+	}
 	return left(a, w-lipgloss.Width(b)-1) + " " + b
 }
