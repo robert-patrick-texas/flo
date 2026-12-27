@@ -27,8 +27,16 @@ const path = (out: Path['out'], back: Path['in'], differ: boolean | null): Path 
 
 describe('a path', () => {
 	it.each<[string, Path, string]>([
-		['the same', path(way('1', '2'), way('2', '1'), false), 'both ways take the same routers'],
-		['another one', path(way('1', '2'), way('3', '1'), true), 'the way back takes other routers'],
+		[
+			'the same',
+			path(way('1', '2'), way('2', '1'), false),
+			'both ways take the same routers for most of the traffic'
+		],
+		[
+			'another one',
+			path(way('1', '2'), way('3', '1'), true),
+			'much of the traffic takes other routers on the way back'
+		],
 		[
 			'not known',
 			path(way('1', '2'), way('2'), null),

@@ -8740,7 +8740,7 @@ type Status struct {
 	// Example: 2
 	AlertsOpen int64 `json:"alerts_open"`
 
-	// CoverageHour Coverage of the past hour, 0 to 1
+	// CoverageHour Coverage of the past hour, 0 to 1. null: not known, also while only the newest minutes hold flows that count
 	//
 	// Example: 0.998
 	CoverageHour *float64 `json:"coverage_hour"`

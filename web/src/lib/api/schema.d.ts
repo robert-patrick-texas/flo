@@ -8587,7 +8587,7 @@ export interface components {
             alerts_open: number;
             /**
              * Format: double
-             * @description Coverage of the past hour, 0 to 1
+             * @description Coverage of the past hour, 0 to 1. null: not known, also while only the newest minutes hold flows that count
              * @example 0.998
              */
             coverage_hour: number | null;
