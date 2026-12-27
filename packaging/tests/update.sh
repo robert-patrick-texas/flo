@@ -9,6 +9,10 @@ running() { curl -sf --unix-socket /run/flo-collector/control.sock http://flod/s
 section "a later release, while flows arrive"
 flows_begin 2 2000
 sleep 15
+# The made-up network is not in the settings database. So flod keeps it in its own copy, and the published file is again
+# what the database says: else the update would publish the database over it.
+rm -f /var/lib/flo/published/settings.json
+echo '{}' | runuser -u flo-worker -- flo setup database >/dev/null
 systemctl stop flo-worker # a person stopped it
 socket=$(systemctl show -p ActiveEnterTimestampMonotonic --value flo-listen.socket)
 cp /dist/flo-later.deb /root/flo_later_amd64.deb
@@ -28,7 +32,7 @@ check "it says that it is not finished, and why" bash -c "grep -q 'NOT FINISHED'
 check "flod runs on" is "$(systemctl show -p MainPID --value flod)" "$pid"
 rm -f /etc/flo/conf.d/50-site.toml
 lost=$(pg "DELETE FROM migration WHERE number = 20 RETURNING name") # its file cannot run a second time
-check "a change of the tables that fails is said too" bash -c 'dpkg-reconfigure flo 2>&1 | tee /root/update.log | grep -q "NOT FINISHED" && grep -q "0020_settings.sql" /root/update.log'
+check "a change of the tables that fails is said too" bash -c 'dpkg-reconfigure flo >/root/update.log 2>&1; grep -q "NOT FINISHED" /root/update.log && grep -q "0020_settings.sql" /root/update.log'
 check "flod runs on" is "$(systemctl show -p MainPID --value flod)" "$pid"
 pg "INSERT INTO migration (number, name) VALUES (20, '$lost')"
 check "dpkg-reconfigure finishes it" bash -c '! dpkg-reconfigure flo 2>&1 | grep "NOT FINISHED"'
