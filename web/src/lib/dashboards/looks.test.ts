@@ -36,6 +36,11 @@ test('flo can draw every panel that it ships', () => {
 			expect(lookOf(p)?.id, `${board.key} ${p.id} ${p.title}`).toBeDefined();
 });
 
+test('a panel does not have the title of a chart of Explore that splits the other end in another way', () => {
+	const titles = all.flatMap((b) => b.content.panels.map((p) => p.title));
+	expect(titles).not.toContain('Where the other end is');
+});
+
 test('no shipped dashboard has a hole between its panels', () => {
 	for (const board of all) {
 		const places = placesOf(board.content.panels);
@@ -129,6 +134,8 @@ test('a higher panel has room for more rows, and a finger for fewer', () => {
 	expect(rowsIn(bars, heightOf(4), true)).toBeLessThan(rowsIn(bars, heightOf(4)));
 	expect(rowsIn(bars, heightOf(1))).toBe(1);
 	expect(rowsIn(bars, 1e6)).toBe(200);
+	// The sentence that says why a change is not sure takes two lines, and no row may be cut for it.
+	expect(rowsIn(look('changed'), heightOf(6))).toBe(5);
 });
 
 test('a field that the form does not offer stays in the question', () => {

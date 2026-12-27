@@ -186,7 +186,7 @@
      },
      {
       "id": "p10",
-      "title": "Where the other end is",
+      "title": "Kind of site at the other end",
       "visual": "waffle",
       "query": {
        "view": "counted",
@@ -628,7 +628,7 @@
      },
      {
       "id": "p8",
-      "title": "Where the other end is",
+      "title": "Sites at the other end",
       "visual": "bars",
       "query": {
        "view": "counted",
@@ -1066,7 +1066,7 @@
      },
      {
       "id": "p8",
-      "title": "Where the other end is",
+      "title": "Sites at the other end",
       "visual": "bars",
       "query": {
        "view": "counted",

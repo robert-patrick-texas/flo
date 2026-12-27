@@ -22,7 +22,8 @@
 			id: 'verdict',
 			name: 'The firewall',
 			cell: verdict,
-			sort: (c) => KINDS.findIndex((k) => k.has(c)) * KINDS.length + KINDS.indexOf(of(c))
+			sort: (c) =>
+				KINDS.findIndex((k) => k.has(c)) * KINDS.length + KINDS.findIndex((k) => k.id === c.verdict)
 		},
 		{ id: 'host', name: 'Host', cell: host, sort: (c) => c.host.name || c.host.address },
 		{
@@ -41,7 +42,7 @@
 </script>
 
 {#snippet verdict(c: Contact)}
-	<Badge tone={c.watch.class === 'threat' ? of(c).tone : 'neutral'} text={of(c).name} />
+	<Badge tone={of(c).tone} text={of(c).name} />
 	<small class="why">{c.why}</small>
 {/snippet}
 {#snippet host(c: Contact)}<EndCell end={c.host} />{/snippet}
@@ -85,7 +86,7 @@
 <div class="grid">
 	<Panel
 		title={chosen?.name ?? 'Contacts'}
-		note="From which routers saw them: a sign, and no proof"
+		note="From which routers saw them: a sign, and no proof. A row for each direction"
 		{ask}
 		pin={{ ...pin, visual: chosen?.id }}
 		table={() => contactNumbers(rows)}

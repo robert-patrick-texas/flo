@@ -23,12 +23,13 @@
 	const net = useAnswer(() =>
 		sized
 			? null
-			: online({ kind: 'ranking', group_by: [PROVIDER], limit: 10, trend: true }, PROVIDER)
+			: online({ kind: 'ranking', group_by: [PROVIDER], limit: 5, trend: true }, PROVIDER)
 	);
 	const partners = useAnswer(() => (sized ? null : withPartners()));
 	watch(all, net, partners);
 	const headline = together(net, all);
 	const part = $derived(partOfAll(net.data, all.data));
+	const none = $derived(headline.data?.info.coverage.status === 'none');
 	const extranet = $derived(
 		// What tells partners apart is kept for a shorter time, so the two can be about different periods.
 		partners.data?.info.from === net.data?.info.from && partners.data && whole(partners.data.total)
@@ -41,15 +42,16 @@
 
 <svelte:head><title>Internet and cloud · flo</title></svelte:head>
 <main>
-	<div class={['hero', { old: headline.isPlaceholderData }]}>
+	<div class={['said', { old: headline.isPlaceholderData }]}>
 		<h1>
 			<span class="of">{scope}:</span>
 			{#if headline.error}no answer
 			{:else if part}{part} of the traffic is with the Internet
+			{:else if none}nothing is known of this period
 			{:else if headline.data}not all of it is known{/if}
 		</h1>
 		<p class="lead">
-			{#if headline.data}{inAndOut(headline.data.total, headline.data.measure)} on average.
+			{#if headline.data && !none}{inAndOut(headline.data.total, headline.data.measure)} on average.
 				{#if first}{first.name} is {percent(first.share)} of it.{/if}
 				{#if extranet}Partners (extranet) are {extranet} of it.{/if}{/if}
 		</p>
@@ -63,26 +65,29 @@
 	{:else}
 		<div class="grid">
 			<OverTime />
-			<Rank
-				title="Providers"
-				field={PROVIDER}
-				name="Provider"
-				note="By their published lists"
-				height={400}
-			/>
+			<div class="stack">
+				<Rank
+					title="Providers"
+					field={PROVIDER}
+					name="Provider"
+					note="By their published lists"
+					height={170}
+				/>
+				<Rank title="Networks by AS number" field="far.as" name="Network" height={170} />
+			</div>
 			<Shares />
 			<Lines />
 			<Exits />
 			<Sides />
-			<Rank title="Networks by AS number" field="far.as" name="Network" height={360} />
 			<Servers />
 		</div>
 	{/if}
 </main>
 
 <style>
-	.hero {
+	.said {
 		min-height: 76px;
+		margin-bottom: 20px;
 	}
 	.lead {
 		min-height: 21px;

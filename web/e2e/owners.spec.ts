@@ -172,7 +172,7 @@ test('the squares of the built-in dashboard are all in view', async ({ page }) =
 		a.rest = { count: 3, row: { ...row, key: [] } };
 	});
 	await open(page, '/dashboards/100', { width: 1440 });
-	const box = panel(page, 'Where the other end is').locator('.waffle');
+	const box = panel(page, 'Kind of site at the other end').locator('.waffle');
 	await expect(box).toContainText('3 more');
 	const over = await box.evaluate((e) => {
 		let up = e.parentElement;

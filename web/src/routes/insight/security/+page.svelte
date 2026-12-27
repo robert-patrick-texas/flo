@@ -34,12 +34,17 @@
 		(signal) => api.POST('/security/fan-out', { body, signal }),
 		() => view === 'patterns'
 	);
+	const bytes = useGet(
+		() => ['security', 'bytes', key],
+		(signal) => api.POST('/security/fan-out', { body: { ...body, order: 'bytes' }, signal }),
+		() => view === 'patterns'
+	);
 	const now = $derived(view === 'contacts' ? contacts : view === 'patterns' ? hosts : undefined);
 	const title = $derived(
 		view === 'contacts' && contacts.data
 			? headline(contacts.data)
-			: view === 'patterns' && hosts.data
-				? patterns(hosts.data)
+			: view === 'patterns' && hosts.data && (bytes.data || bytes.error)
+				? patterns(hosts.data, bytes.data)
 				: view === 'ranges'
 					? 'Watched and threat ranges'
 					: 'Security'
@@ -104,5 +109,5 @@
 		{/if}
 		<Contacts ask={contacts} pin={{ source: 'listContacts', ask: () => ({ ...body }) }} />
 	{:else if view === 'ranges'}<Ranges />
-	{:else}<Patterns {body} {hosts} />{/if}
+	{:else}<Patterns {body} {hosts} {bytes} />{/if}
 </main>

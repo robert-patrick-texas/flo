@@ -20,11 +20,13 @@
 	} from './use.ts';
 
 	interface Props {
-		rows: readonly Use[];
+		all: readonly Use[];
+		/** How many of them to show. */
+		rows: number;
 		order: string;
 		chosen: readonly string[];
 	}
-	let { rows, order = $bindable(), chosen }: Props = $props();
+	let { all, rows, order = $bindable(), chosen }: Props = $props();
 	const idOf = (u: Use): string => String(u.circuit.id);
 	/** A click on the only chosen one takes the choice back. */
 	const pick = (u: Use) => (e: MouseEvent) =>
@@ -60,6 +62,18 @@
 		},
 		{ id: 'full', name: 'Full', cell: full, ...sortBy('full'), right: true }
 	];
+	/** A weekend has no business hours, and a few days show no growth: a column that has no answer at all is left out. */
+	const some: Record<string, boolean> = $derived({
+		business: all.some(inBusiness),
+		grows: all.some((u) => u.grows !== null),
+		full: all.some((u) => u.fills)
+	});
+	/** On a small screen there is room for one of the last ones. */
+	const shown = $derived(
+		cols
+			.filter((c) => some[c.id] ?? true)
+			.map((c) => (c.id === 'over' && !some.full ? { ...c, minor: false } : c))
+	);
 	function sortBy(id: string): Pick<Col<Use>, 'sort'> {
 		const sort = ORDERS[id];
 		return sort ? { sort } : {};
@@ -112,8 +126,8 @@
 
 <DataTable
 	caption="Circuits against their rate"
-	{cols}
-	{rows}
+	cols={shown}
+	rows={all.slice(0, rows)}
 	key={idOf}
 	bind:order
 	onorder={() => undefined}

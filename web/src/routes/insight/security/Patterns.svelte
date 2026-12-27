@@ -9,13 +9,14 @@
 	import Notes from './Notes.svelte';
 	import Ports from './Ports.svelte';
 
-	let { body, hosts }: { body: Schema['Focus']; hosts: Asked<Schema['FanOuts']> } = $props();
+	interface Props {
+		body: Schema['Focus'];
+		hosts: Asked<Schema['FanOuts']>;
+		bytes: Asked<Schema['FanOuts']>;
+	}
+	let { body, hosts, bytes }: Props = $props();
 	// The key is a text on purpose: an answer about days of records is not asked again each minute (ask/live.ts).
 	const key = $derived(JSON.stringify(body));
-	const bytes = useGet(
-		() => ['security', 'bytes', key],
-		(signal) => api.POST('/security/fan-out', { body: { ...body, order: 'bytes' }, signal })
-	);
 	const fresh = useGet(
 		() => ['security', 'new', key],
 		(signal) => api.POST('/security/new-destinations', { body, signal })

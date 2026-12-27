@@ -46,10 +46,20 @@
 			const sign = k === 0 ? -1 : 1;
 			const y = (v: number): number => zero + sign * v * per;
 			const lines = Math.floor((rooms[k] ?? 0) / tick);
-			return { ...s, y, zero, lines: Array.from({ length: lines }, (_, i) => (i + 1) * tick) };
+			/** What is missing is no small amount: its hatch fills the room of the direction. */
+			const end = zero + sign * (rooms[k] ?? 0) * per;
+			return {
+				...s,
+				y,
+				zero,
+				top: Math.min(zero, end),
+				high: Math.abs(end - zero),
+				lines: Array.from({ length: lines }, (_, i) => (i + 1) * tick)
+			};
 		});
 	});
 	const unit = $derived(axis(Math.max(...sides.map((s) => s.max)), now.measure));
+	const blank = $derived(sides.every((s) => s.was.every((v) => v === null)));
 	const gaps = $derived((values: readonly (number | null)[]) =>
 		stretches(n, (i) => values[i] == null)
 	);
@@ -69,7 +79,9 @@
 
 <p class="key">
 	<span><i style:background={fill(PLAIN)}></i>This period</span>
-	{#if before}<span><i class="line"></i>The other one</span>{/if}
+	{#if before}<span>
+			{#if blank}The other one has no data{:else}<i class="line"></i>The other one{/if}
+		</span>{/if}
 	{#if cutWords(now)}<span>{cutWords(now)}</span>{/if}
 	<span class="said">{saying}</span>
 </p>
@@ -87,8 +99,8 @@
 				<rect
 					x={x(a)}
 					width={Math.max(2, x(b) - x(a))}
-					y={Math.min(s.zero, s.y(s.max))}
-					height={Math.max(1, Math.abs(s.y(s.max) - s.zero))}
+					y={s.top}
+					height={s.high}
 					fill="url(#{id}-none)"
 					data-gap={s.dir}
 				/>

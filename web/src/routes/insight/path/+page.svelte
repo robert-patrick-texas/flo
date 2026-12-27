@@ -129,9 +129,11 @@
 					<span class="of">{near} and {far}:</span>
 					{now ? headline(now) : 'path'}
 				{:else if list}
-					{list.items.length === 0
-						? 'No two sites are known to use different routers each way'
-						: `${plural(list.items.length, 'pair')} of sites ${list.items.length === 1 ? 'uses' : 'use'} other routers for the way back`}
+					{list.info.coverage.status === 'none'
+						? 'Nothing is known of this period'
+						: list.items.length === 0
+							? 'No two sites are known to use different routers each way'
+							: `${plural(list.items.length, 'pair')} of sites ${list.items.length === 1 ? 'uses' : 'use'} other routers for the way back`}
 				{:else}Path{/if}
 			</h1>
 			<p class="lead">
@@ -169,6 +171,7 @@
 				note={now ? count(now.changes.length) : undefined}
 				ask={path}
 				table={ofChanges}
+				empty={(p) => p.info.coverage.status === 'none'}
 			>
 				{#snippet children(p)}
 					<DataTable
@@ -191,6 +194,7 @@
 				pin={{ source: 'listPathDifferences', ask: () => ({ ...wide }) }}
 				table={(d) => ofDifferences(d.items)}
 				height={320}
+				empty={(d) => d.info.coverage.status === 'none'}
 			>
 				{#snippet children(d)}
 					<DataTable

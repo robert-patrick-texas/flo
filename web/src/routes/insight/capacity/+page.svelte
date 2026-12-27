@@ -35,6 +35,16 @@
 	/** The scope is that of the list, and not of the circuit that was chosen in it. */
 	const scope = $derived(scopeOf(focus.terms.filter((t) => !isChosen(t, 'circuit'))));
 
+	let grid = $state<HTMLElement>();
+	/** The chosen circuit opens below the list, and that can be below the window. A page that opens with one stays at its headline. */
+	let last: string | null | undefined = null;
+	$effect(() => {
+		// The first panel is the list, and the next one is the circuit over time.
+		if (last !== null && one && one !== last)
+			grid?.children[1]?.scrollIntoView({ block: 'nearest' });
+		last = one;
+	});
+
 	const STEPS = [10, 25, 50, 100, 500, 2000];
 	let rows = $state(10);
 	/** The API gives the fullest first. */
@@ -67,7 +77,7 @@
 	{#if uses.data && all.length > 0}
 		<div class="tiles"><Tiles tiles={facts(all, Date.parse(uses.data.info.to))} /></div>
 	{/if}
-	<div class="grid">
+	<div class="grid" bind:this={grid}>
 		<Panel
 			title="Circuits against their rate"
 			note={uses.data
@@ -95,7 +105,7 @@
 							<a href="/admin/circuits">Add circuits</a>
 						</p>{/if}
 				{:else}
-					<UseTable rows={list.slice(0, rows)} bind:order {chosen} />
+					<UseTable all={list} {rows} bind:order {chosen} />
 				{/if}
 			{/snippet}
 		</Panel>

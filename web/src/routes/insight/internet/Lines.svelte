@@ -52,8 +52,7 @@
 		note={focus.terms.length > 0
 			? 'All traffic of each line. Only the site of the selection counts here'
 			: 'All traffic of each line'}
-		span={4}
-		height={380}
+		height={160}
 		{ask}
 		pin={{ source: 'listCircuitUse', ask: () => ({ ...body }) }}
 		table={(a) => ofCircuits(a.items)}
@@ -88,7 +87,7 @@
 
 <style>
 	.none {
-		grid-column: span 4;
+		grid-column: 1 / -1;
 		padding: 12px 16px 14px;
 		border-radius: min(var(--radius-small), 8px);
 	}
@@ -98,7 +97,8 @@
 	}
 	ul {
 		display: grid;
-		gap: 20px;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+		gap: 20px 32px;
 		margin: 4px 0 0;
 		padding: 0;
 		list-style: none;
@@ -124,10 +124,5 @@
 	}
 	.foot {
 		margin: 14px 0 0;
-	}
-	@media (max-width: 1080px) {
-		.none {
-			grid-column: span 12;
-		}
 	}
 </style>
