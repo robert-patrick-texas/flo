@@ -22,7 +22,7 @@ $ flo capacity
 (state=empty)
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.
-No circuit fits. To see all of them: flo capacity
+There is no circuit yet. To add them, with their rates: flo import circuits FILE
 
 (exit 0)
 

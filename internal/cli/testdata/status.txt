@@ -9,7 +9,7 @@ SENDERS THAT WAIT    1
 FLOWS THAT WAIT      0
 SPOOL IN USE         1.0%
 DISK FULL IN         41 days
-OPEN ALERTS          2
+ALERTS TO SHOW       2
 
 Fault: s14-wan-r01 has been silent for 12 minutes.
 Times are in America/New_York.

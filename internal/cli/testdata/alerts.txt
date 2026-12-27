@@ -14,7 +14,7 @@ alert,opened_at,closed_at,severity,title,why,seen_by,kind,rule,last_at,page
 
 $ flo alerts list
 (state=empty)
-No alert is open.
+No open alert to show here.
 
 (exit 0)
 

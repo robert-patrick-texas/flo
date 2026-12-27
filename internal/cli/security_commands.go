@@ -95,11 +95,11 @@ func contactTable(p apitypes.Contacts, in asked) Table {
 func fanTable(p apitypes.FanOuts, in asked) Table {
 	bytes := showAs(apitypes.MeasureBytes)
 	t := Table{Columns: []Column{{Name: "host"}, {Name: "name"}, {Name: "site"}, {Name: "at", Title: "HOUR", Show: showTime(in.zone)}, {Name: "hosts"}, {Name: "usual_hosts", Title: "USUAL"}, {Name: "ports"},
-		{Name: "answered", Show: showShare}, {Name: "bytes", Title: "SENT", Show: bytes}, {Name: "usual_bytes", Title: "USUAL", Show: bytes}}, Notes: in.notes(p.Info)}
+		{Name: "answered", Show: showShare}, {Name: "bytes", Title: "SENT", Show: bytes}, {Name: "usual_bytes", Title: "USUAL", Show: bytes}}}
 	for _, x := range p.Items {
 		t.Rows = append(t.Rows, []any{x.Host.Address, x.Host.Name, x.Host.Site.Name, x.At, x.Hosts, known(x.Usual), x.Ports, known(x.Answered), x.Bytes, known(x.UsualBytes)})
 	}
-	return t
+	return withNotes(t.orNone("No host stands out."), in, p.Info)
 }
 
 func newTable(p apitypes.NewContacts, in asked) Table {
@@ -114,15 +114,14 @@ func newTable(p apitypes.NewContacts, in asked) Table {
 	} else {
 		t.Notes = []string{"Compared with the flows since " + at(p.ComparedFrom) + "."}
 	}
-	t.Notes = append(t.Notes, in.notes(p.Info)...)
-	return t
+	return withNotes(t.orNone("No host is known to have contacted a new network."), in, p.Info)
 }
 
 func portTable(p apitypes.RarePorts, in asked) Table {
 	t := Table{Columns: []Column{{Name: "protocol"}, {Name: "port"}, {Name: "hosts"}, {Name: "client", Title: "MOST FROM"}, {Name: "client_name", Data: true}, {Name: "server", Title: "TO"}, {Name: "server_name", Data: true},
-		{Name: "bytes", Show: showAs(apitypes.MeasureBytes)}, {Name: "first", Show: showTime(in.zone)}}, Notes: in.notes(p.Info)}
+		{Name: "bytes", Show: showAs(apitypes.MeasureBytes)}, {Name: "first", Show: showTime(in.zone)}}}
 	for _, x := range p.Items {
 		t.Rows = append(t.Rows, []any{x.ProtocolName, x.Port, x.Hosts, x.Client.Address, x.Client.Name, x.Server.Address, x.Server.Name, x.Bytes, x.First})
 	}
-	return t
+	return withNotes(t.orNone("No rare port is known."), in, p.Info)
 }

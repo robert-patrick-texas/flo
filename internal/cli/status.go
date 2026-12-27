@@ -54,7 +54,7 @@ func statusTable(s apitypes.Status, zone *time.Location) Table {
 		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showCount},
 		{Name: "routers_reporting"}, {Name: "routers_expected"}, {Name: "senders_waiting", Title: "SENDERS THAT WAIT"},
 		{Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount}, {Name: "spool_share", Title: "SPOOL IN USE", Show: showPercent},
-		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "OPEN ALERTS"},
+		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
 	}, Rows: [][]any{{moment(s.Newest), old, known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), s.AlertsOpen}},
 		Notes: faultNotes(s.Faults, "flo knows of no fault.")}
 }

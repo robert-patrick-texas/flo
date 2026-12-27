@@ -62,9 +62,11 @@ func internetExits(a *App) *cobra.Command {
 			}
 			t.Rows = append(t.Rows, []any{e.Site.Name, known(e.InternetShare), known(e.InternetP95), string(e.Way), known(e.Rate), known(e.CircuitShare), word(e.Through.Name), provider, part, e.Measured, e.InternetBytes, e.Why})
 		}
-		if len(x.Items) == 0 {
-			t.Notes = append(t.Notes, "No site here reaches the Internet through a data center.")
-		} else {
+		switch {
+		case x.Info.Coverage.Status == apitypes.CoverageStatusNone: // nobody knows, and the notes say that there is no data
+		case len(x.Items) == 0:
+			t.Notes = append(t.Notes, "No site here is known to reach the Internet through a data center.")
+		default:
 			t.Notes = append(t.Notes, "INTERNET is the part of all that crosses the edge of the site. Traffic with partners is not in it. The 95th percentile is over means of "+strconv.FormatInt(x.MeanSeconds/60, 10)+" minutes.")
 		}
 		if n := len(x.Items); n > limit {

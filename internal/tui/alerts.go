@@ -124,7 +124,7 @@ func (a *alerts) draw(m *Model, w, h int) []string {
 	}
 	blind := a.blind(m)
 	if len(list.Items) == 0 {
-		return append([]string{strong(left(title, w)), "", "  None", ""}, wrap(blind, w)...)
+		return append([]string{strong(left(title, w)), "", "  No " + map[bool]string{false: "open "}[a.all] + "alert to show here", ""}, wrap(blind, w)...)
 	}
 	if int(list.Total) > len(list.Items) {
 		title += fmt.Sprintf(", %d of %d", len(list.Items), list.Total)

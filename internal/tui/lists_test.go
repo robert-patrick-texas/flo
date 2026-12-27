@@ -46,10 +46,10 @@ func TestNoAlertWhileNobodyCanJudge(t *testing.T) {
 		_, _ = io.WriteString(w, answer)
 		return true
 	}
-	r.press("6").wants("Open alerts", "None", "flo cannot judge 1 of 1 rule now")
-	r.press("a").lacks("cannot judge")
+	r.press("6").wants("Open alerts", "No open alert to show here", "flo cannot judge 1 of 1 rule now")
+	r.press("a").wants("No alert to show here").lacks("cannot judge")
 	answer = `{"items":[],"total":0}`
-	r.press("a").wants("None").lacks("cannot judge")
+	r.press("a").wants("No open alert to show here").lacks("cannot judge")
 	answer = "no answer"
-	r.press("a", "a").wants("None", "Whether flo can judge its rules is not known")
+	r.press("a", "a").wants("No open alert to show here", "Whether flo can judge its rules is not known")
 }

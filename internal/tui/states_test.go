@@ -50,7 +50,7 @@ func TestAnEmptyList(t *testing.T) {
 	r := newRig(t, "state=empty", 80, 24)
 	r.press("2").wants("No traffic", "0 bps")
 	r.press("5").wants("No router")
-	r.press("6").wants("None")
+	r.press("6").wants("No open alert to show here")
 }
 
 func TestRoutersWithTroubleComeFirst(t *testing.T) {
