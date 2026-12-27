@@ -9,6 +9,7 @@
 	import { count, plural } from '../format.ts';
 	import Waiting from '../frame/Waiting.svelte';
 	import { notices } from '../state/notices.svelte.ts';
+	import { session } from '../state/session.svelte.ts';
 	import DataTable from '../table/DataTable.svelte';
 	import Effect from './Effect.svelte';
 	import { noPlan, planned, read, rowWords, send, type Import } from './import.ts';
@@ -36,7 +37,12 @@
 	let approved = $state(false);
 	const plan = $derived(got?.plan);
 	const why = $derived(got?.needs_approval ?? plan?.effect.needs_approval);
+	/** A large change needs a second yes, and only an admin can give it. */
+	const refused = $derived(!!why && !session.may('admin'));
 	const changes = $derived(plan ? plan.added + plan.changed + plan.removed : 0);
+	const questions = $derived(plan?.questions.length ?? 0);
+	/** An answer has no more mistakes than this (contract/openapi/addresses.yaml), so then there can be more. */
+	const MOST = 1000;
 	const mistakes = $derived(got?.state === 'refused' ? (plan?.mistakes ?? []) : []);
 
 	const check = (e: SubmitEvent): void => {
@@ -70,7 +76,13 @@
 					bad: true
 				}
 			);
-		else notices.say(`${done.name} is imported: ${plural(changes, 'change')}.`);
+		else {
+			const what = [
+				changes > 0 || !edits ? plural(changes, 'change') : '',
+				edits ? `${plural(questions, 'edit')} replaced` : ''
+			];
+			notices.say(`${done.name} is imported: ${what.filter(Boolean).join(', ')}.`);
+		}
 		void client.invalidateQueries();
 		onclose();
 	}
@@ -86,8 +98,10 @@
 		<div class="part">
 			<p role="alert">
 				<b>Nothing was imported.</b>
-				{got.name} has {mistakes.length > 0 ? plural(mistakes.length, 'mistake') : 'a mistake'}. Put
-				it right, then choose the file again.
+				{got.name} has {mistakes.length > 0
+					? plural(mistakes.length, 'mistake')
+					: 'a mistake'}{mistakes.length >= MOST ? ' or more' : ''}. Put it right, then choose the
+				file again.
 			</p>
 			<DataTable
 				caption="Mistakes in the file"
@@ -112,6 +126,7 @@
 				<DataTable
 					caption="Changes"
 					cols={[
+						{ id: 'line', name: 'Line', text: (r) => (r.line ? count(r.line) : ''), right: true },
 						{ id: 'change', name: 'Change', text: (r) => r.change },
 						{ id: 'object', name: 'What', text: (r) => r.object },
 						{ id: 'before', name: 'Before', text: (r) => rowWords(r.before) },
@@ -126,7 +141,7 @@
 					</p>{/if}
 				<Effect effect={{ ...plan.effect, needs_approval: '' }} />
 			{/if}
-			{#if plan.questions.length > 0}
+			{#if questions > 0}
 				<DataTable
 					caption="Edits made in flo that the file would replace"
 					cols={[
@@ -139,22 +154,32 @@
 					key={(q) => `${q.id}:${q.object}:${q.field}`}
 					height={200}
 				/>
-				<Check
-					label="Take the values of the file"
-					help="Without this, what was edited in flo stays."
-					bind:checked={edits}
-				/>
+				{#if !refused}
+					<Check
+						label="Take the values of the file"
+						help="Without this, what was edited in flo stays."
+						bind:checked={edits}
+					/>
+				{/if}
 			{/if}
-			{#if why}<Check label="Yes, do it" help={why} bind:checked={approved} />{/if}
-			<Buttons
-				main="Import"
-				working="Importing"
-				{wrong}
-				disabled={(changes === 0 && !(edits && plan.questions.length > 0)) || (!!why && !approved)}
-				oncancel={onclose}
-			>
-				<button type="button" class="control" onclick={again}>Choose another file</button>
-			</Buttons>
+			{#if refused}
+				<p><b>An admin has to import this file.</b> {why}</p>
+				<div class="foot">
+					<button type="button" class="control" onclick={onclose}>Cancel</button>
+					<button type="button" class="control" onclick={again}>Choose another file</button>
+				</div>
+			{:else}
+				{#if why}<Check label="Yes, do it" help={why} bind:checked={approved} />{/if}
+				<Buttons
+					main="Import"
+					working="Importing"
+					{wrong}
+					disabled={(changes === 0 && !(edits && questions > 0)) || (!!why && !approved)}
+					oncancel={onclose}
+				>
+					<button type="button" class="control" onclick={again}>Choose another file</button>
+				</Buttons>
+			{/if}
 		</form>
 	{:else}
 		<form class="part" onsubmit={check}>
@@ -178,6 +203,11 @@
 	}
 	.part > .control {
 		justify-self: start;
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 	}
 	p,
 	pre {

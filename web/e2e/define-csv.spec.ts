@@ -1,8 +1,8 @@
 /** CSV files of labels and organizations: the plan first, then the change. */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { alter, type Json } from './define.ts';
 import { accessible, open } from './open.ts';
 
-type Json = Record<string, unknown>;
 const effect = {
 	summary: '15 changes.',
 	warnings: [],
@@ -125,4 +125,54 @@ test('the file of now is saved, and a failure is said', async ({ page }) => {
 	await page.route('**/api/v1/csv/*', (route) => route.abort());
 	await page.getByRole('button', { name: 'Export CSV' }).click();
 	await expect(page.getByText('flo does not answer.')).toBeVisible();
+});
+
+/** Chooses a file whose check gives this answer, and leaves the window open. */
+async function plannedAs(page: Page, answer: Json, scene: string) {
+	await alter(page, '**/api/v1/imports', (json) => ({ ...json, ...answer }), 'POST');
+	await alter(page, /\/imports\/42\/apply$/, (json) => ({ ...json, state: 'applied' }), 'POST');
+	await open(page, '/labels', { scene });
+	await page.getByRole('button', { name: 'Import CSV' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Import labels' });
+	await dialog
+		.getByLabel('CSV file')
+		.setInputFiles({ name: 'l.csv', mimeType: 'text/csv', buffer: Buffer.from('label\nx') });
+	await dialog.getByRole('button', { name: 'Check the file' }).click();
+	return dialog;
+}
+
+test('an import that only replaces edits says how many', async ({ page }) => {
+	const none = { ...plan, added: 0, changed: 0, removed: 0, rows: [] };
+	const dialog = await plannedAs(
+		page,
+		{ state: 'planned', needs_approval: '', plan: none },
+		'role=operator'
+	);
+	await dialog.getByLabel('Take the values of the file').check();
+	await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(page.getByText('is imported: 1 edit replaced.')).toBeVisible();
+});
+
+test('a list of mistakes at its limit says that there can be more', async ({ page }) => {
+	const mistakes = Array.from({ length: 1000 }, (_, i) => ({ ...mistake, line: i + 2 }));
+	const dialog = await plannedAs(
+		page,
+		{ state: 'refused', plan: { ...plan, rows: [], mistakes } },
+		'role=operator'
+	);
+	await expect(dialog.getByRole('alert')).toContainText('has 1,000 mistakes or more.');
+});
+
+test('an operator hears that an admin has to import, and is not asked for a yes', async ({
+	page
+}) => {
+	const needs_approval = 'It would remove 9 of 10 labels, and the limit is 20%.';
+	const dialog = await plannedAs(page, { state: 'planned', needs_approval, plan }, 'role=operator');
+	await expect(dialog).toContainText(`An admin has to import this file. ${needs_approval}`);
+	await expect(dialog.getByRole('row').filter({ hasText: 'ops-lab' })).toContainText('14');
+	await expect(dialog.getByLabel('Yes, do it')).toHaveCount(0);
+	await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+	await accessible(page);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toHaveCount(0);
 });
