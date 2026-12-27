@@ -2,6 +2,7 @@ package demo
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -124,11 +125,9 @@ func (k *Keeper) step(ctx context.Context) error {
 	if _, err := k.w.store.Tidy(ctx); err != nil { // first, as it can make the space for what comes
 		slog.Debug("old flows of the demo stay for now", "error", err)
 	}
-	if err := k.w.run(ctx, now, func(string) {}); err != nil {
-		return err
-	}
-	_, err = k.alert.Check(ctx)
-	return err
+	stored := k.w.run(ctx, now, func(string) {})
+	_, err = k.alert.Check(ctx) // also when the disk is full: a rule can still be judged, or says why not
+	return errors.Join(stored, err)
 }
 
 // renew makes the writer again.

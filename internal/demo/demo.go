@@ -15,6 +15,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/ClickHouse/ch-go/chpool"
@@ -90,6 +91,7 @@ type State struct {
 	Batch   uint64    `json:"batch"` // the number of the last batch
 	Next    time.Time `json:"next"`  // a batch up to here may be stored in part. Zero: none
 	Full    bool      `json:"full"`  // the first days are there
+	Stuck   bool      `json:"stuck"` // the disk is too full for new traffic
 
 	Routers map[uint32]uint32 `json:"routers"` // from the number of package flogen to the one here. People may rename a router
 	Names   map[uint32]string `json:"names"`   // of package flogen, by the number here
@@ -111,6 +113,15 @@ type World struct {
 	DB    *pgxpool.Pool
 	Store *settings.Store
 	Flows *chpool.Pool
+	stuck atomic.Bool // State.Stuck when Know read it last
+}
+
+// Faults says why the demo stands still.
+func (w *World) Faults() []string {
+	if w.stuck.Load() {
+		return []string{"The demo network gets no new traffic: the disk of the flow database has too little space for it."}
+	}
+	return nil
 }
 
 // Open connects to a demo that is filled. Else the error is a Problem that says what to do.
@@ -148,7 +159,7 @@ func (w *World) open(ctx context.Context, p Place) (err error) {
 }
 
 // Know copies the people of the real settings database, so that the demo can say who changed something. Their passwords stay where they are.
-// It fails when somebody has made another demo since Open.
+// It fails when somebody has made another demo since Open, and learns whether this one gets new traffic.
 func (w *World) Know(ctx context.Context, real *pgxpool.Pool) error {
 	s, err := readState(ctx, w.DB)
 	if err != nil {
@@ -157,6 +168,7 @@ func (w *World) Know(ctx context.Context, real *pgxpool.Pool) error {
 	if !s.Full || !s.Begin.Equal(w.State.Begin) {
 		return errors.New("another demo network was made")
 	}
+	w.stuck.Store(s.Stuck)
 	rows, err := real.Query(ctx, "SELECT jsonb_agg(jsonb_build_object('id', id, 'sign_in', sign_in, 'name', name, 'role', role, 'deleted_at', deleted_at)) FROM account")
 	if err != nil {
 		return err

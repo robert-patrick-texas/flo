@@ -105,14 +105,17 @@ func TestADemoOfOneDay(t *testing.T) {
 	}
 }
 
-// whole checks the counters: each interface of a router has one for each step up to a time, and they fit the flows wherever no record is
+// whole checks the counters: each circuit has one for each step up to a time, and they fit the flows wherever no record is
 // missing.
 func (w *World) whole(t *testing.T, upTo time.Time) {
 	t.Helper()
 	steps := upTo.Add(-settling*time.Millisecond).Sub(w.State.Begin) / (5 * time.Minute)
-	ports := 0
+	ports, routers := 0, map[uint32]uint32{}
 	for _, x := range w.Store.Current().Interfaces {
-		if w.State.Names[x.Router] != "" {
+		routers[x.ID] = x.Router
+	}
+	for _, c := range w.Store.Current().Circuits {
+		if w.State.Names[routers[c.Interface]] != "" {
 			ports++
 		}
 	}
@@ -154,6 +157,11 @@ func TestTheDemoKnowsItsFlows(t *testing.T) {
 	must(t, err)
 	if names[netip.MustParseAddr("198.18.3.16")] != "pc-s03-007.example.com" {
 		t.Errorf("the names are %v", names)
+	}
+	var rules string // the page Security calls contacts with a watched range allowed
+	must(t, w.DB.QueryRow(t.Context(), "SELECT string_agg(DISTINCT r.severity || ' ' || w.class, ', ') FROM alert_rule r, jsonb_array_elements_text(r.content->'ranges') n JOIN watch_range w ON w.id = n::bigint WHERE r.kind = 'contact'").Scan(&rules))
+	if rules != "critical threat, warning watched" {
+		t.Errorf("the alerts about contacts are %q", rules)
 	}
 	s := w.Store.Current()
 	if len(s.Providers) != 4 || len(s.Routers) != 60 || s.ASFile == "" {
