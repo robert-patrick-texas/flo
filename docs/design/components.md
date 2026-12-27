@@ -53,7 +53,7 @@ GoFlow2 passes on without an error. Guards around GoFlow2, each found by a test:
   to 255, stops GoFlow2 in the middle of a packet. flo walks the sets itself, so it reads the rest of
   such a packet, and counts only a set with a number from 4 to 255 as broken.
 
-**Keep each router on one worker.** Linux spreads UDP packets by hashing their headers, which is [uneven when there are few senders](https://github.com/akvorado/akvorado/blob/main/console/data/docs/81-internals.md). Spreading packets at random would separate templates from their data. Assign routers to workers by address and rebalance the busiest ones.
+**Keep each router on one worker.** Linux spreads UDP packets by hashing their headers, which is [uneven when there are few senders](https://github.com/akvorado/akvorado/blob/main/console/data/docs/81-internals.md). Spreading packets at random would separate templates from their data. So each registered router has a worker of its own, and Go shares the processor cores among the workers.
 
 The collector also reports on itself for every router: records per second, sequence gaps, missing templates, clock offset and time since last export.
 
@@ -87,7 +87,7 @@ flo tui
 ```
 
 - **Settings can be files.** Interface roles and prefixes can live in Git as CSV files. `--plan` shows what will change, including how many past records would be counted differently.
-- **Output suits scripts.** Every query supports table, JSON and CSV output, with stable exit codes.
+- **Output suits scripts.** Every command supports table, JSON, JSON Lines and CSV output, with stable exit codes. JSON Lines and CSV hold only rows: the notes, such as the coverage, go to standard error.
 - **Local mode.** On a collector VM, status and drain work without the API, for use during an outage.
 - **TUI screens:** overview, router health, top-N with pivot, host detail and interface detail. The TUI leaves Sankey diagrams and dashboard building to the web.
 

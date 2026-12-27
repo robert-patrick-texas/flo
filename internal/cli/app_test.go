@@ -46,6 +46,27 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+// A command that only holds others never ends with 0: a script would go on as if the work were done.
+func TestAMistypedSubcommandIsAMistake(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"spool", "drian"}, `unknown command "drian" for "flo spool"`},
+		{[]string{"spool"}, "flo spool --help"},
+		{[]string{"completion", "bsh"}, `unknown command "bsh" for "flo completion"`},
+	} {
+		if out, errOut, code := runMock(t, "", c.args...); code != ExitUsage || out != "" || !strings.Contains(errOut, c.want) {
+			t.Errorf("%v gave %q, %q and %d", c.args, out, errOut, code)
+		}
+	}
+	for _, args := range [][]string{{"spool", "--help"}, {"help", "spool"}, {}} {
+		if out, _, code := runMock(t, "", args...); code != ExitOK || !strings.Contains(out, "Usage:") {
+			t.Errorf("%v gave %q and %d", args, out, code)
+		}
+	}
+}
+
 func TestEachCommandHasAGroupAndAnExample(t *testing.T) {
 	for _, c := range New(&App{}).Commands() {
 		if c.Name() == "help" || c.Name() == "completion" {
@@ -70,17 +91,17 @@ func TestPrint(t *testing.T) {
 		"csv":   "site,bits_per_second\nS01,1500000000\n'=cmd(),12000000000\nbad\x1b[2J,\n",
 		"json":  "{\n  \"a\": 1\n}\n",
 	} {
-		var out bytes.Buffer
-		a := &App{Out: &out, format: format}
+		var out, errOut bytes.Buffer
+		a := &App{Out: &out, Err: &errOut, format: format}
 		if err := a.Print(map[string]int{"a": 1}, table); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != want {
 			t.Errorf("%s:\n%q\nwant\n%q", format, out.String(), want)
 		}
-	}
-	if err := (&App{Out: new(bytes.Buffer), format: "xml"}).Print(nil, table); exitCode(err) != ExitUsage {
-		t.Errorf("xml gave %v", err)
+		if rowsOnly := format == "jsonl" || format == "csv"; rowsOnly != (errOut.String() == "Coverage 98%\n") {
+			t.Errorf("%s: %q on standard error", format, errOut.String())
+		}
 	}
 }
 

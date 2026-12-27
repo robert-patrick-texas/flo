@@ -4,8 +4,10 @@ import (
 	"encoding/csv"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +20,7 @@ import (
 type Table struct {
 	Columns []Column
 	Rows    [][]any
-	Notes   []string // under a table: coverage, and what was left out. In JSON they are part of the answer
+	Notes   []string // coverage, faults, and what was left out. In JSON they are part of the answer
 }
 
 // Column has the name that JSON Lines and CSV use, and how a table shows its cells.
@@ -28,12 +30,29 @@ type Column struct {
 	Show  func(any) string // for rates and sizes. nil: as it is
 }
 
+// setFormat takes --output before a command runs. So a wrong form never stops a command that has done its work.
+func (a *App) setFormat(form string) error {
+	if !slices.Contains([]string{"table", "json", "jsonl", "csv"}, form) {
+		return errors.New("must be table, json, jsonl or csv")
+	}
+	a.format = form
+	return nil
+}
+
+// Say prints what a command did, when that is all it has to print.
+func (a *App) Say(text string) error {
+	if a.format == "table" || a.format == "" {
+		_, err := fmt.Fprintln(a.Out, text)
+		return err
+	}
+	return a.Print(map[string]string{"message": text}, Table{Columns: []Column{{Name: "message"}}, Rows: [][]any{{text}}})
+}
+
 // Print writes in the form that --output asks for. answer is what the API said: --output json prints it
-// whole. The other forms print the table.
+// whole. The other forms print the table. JSON Lines and CSV have no place for the notes: they go to standard error.
 func (a *App) Print(answer any, t Table) error {
+	var write func(io.Writer) error
 	switch a.format {
-	case "table", "":
-		return t.text(a.Out)
 	case "json":
 		if err := json.MarshalWrite(a.Out, answer, jsontext.WithIndent("  ")); err != nil {
 			return err
@@ -41,11 +60,25 @@ func (a *App) Print(answer any, t Table) error {
 		_, err := fmt.Fprintln(a.Out)
 		return err
 	case "jsonl":
-		return t.lines(a.Out)
+		write = t.lines
 	case "csv":
-		return t.csv(a.Out)
+		write = t.csv
+	default:
+		return t.text(a.Out)
 	}
-	return usage("--output is table, json, jsonl or csv, and not %q", a.format)
+	if err := write(a.Out); err != nil {
+		return err
+	}
+	_, err := io.WriteString(a.Err, t.notes())
+	return err
+}
+
+func (t Table) notes() string {
+	var b strings.Builder
+	for _, note := range t.Notes {
+		b.WriteString(safetext.Terminal(note) + "\n")
+	}
+	return b.String()
 }
 
 func (t Table) text(w io.Writer) error {
@@ -85,11 +118,8 @@ func (t Table) text(w io.Writer) error {
 		}
 		b.WriteByte('\n')
 	}
-	for i, note := range t.Notes {
-		if i == 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteString(safetext.Terminal(note) + "\n")
+	if len(t.Notes) > 0 {
+		b.WriteString("\n" + t.notes())
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

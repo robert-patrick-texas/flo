@@ -42,8 +42,12 @@ func TestSpoolStatus(t *testing.T) {
 	if code != ExitOK {
 		t.Errorf("it ended with %d", code)
 	}
-	if out, _, _ = runMock(t, "", "spool", "status", "--socket", socket, "-o", "csv"); !strings.HasPrefix(out, "database,stored_batch,newest_batch,error\nmain,100,120,it does not answer") {
+	out, errOut, _ = runMock(t, "", "spool", "status", "--socket", socket, "-o", "csv")
+	if !strings.HasPrefix(out, "database,stored_batch,newest_batch,error\nmain,100,120,it does not answer") {
 		t.Errorf("as CSV: %s", out)
+	}
+	if !strings.Contains(errOut, "30000000 flows wait") || !strings.Contains(errOut, "Flows wait in the spool.") {
+		t.Errorf("as CSV, standard error leaves out what waits: %s", errOut)
 	}
 	out, _, _ = runMock(t, "", "spool", "status", "--socket", socket, "-o", "json")
 	var got struct {
@@ -71,6 +75,21 @@ func TestSpoolDrainAndReplay(t *testing.T) {
 		if _, errOut, code := runMock(t, "", append([]string{"spool"}, args...)...); code != ExitUsage {
 			t.Errorf("%v ended with %d: %s", args, code, errOut)
 		}
+	}
+	for format, want := range map[string]string{"json": "{\n  \"message\": \"The spool is empty.", "jsonl": `{"message":"The spool is empty.`, "csv": "message\nThe spool is empty."} {
+		if out, _, code := runMock(t, "", "spool", "drain", "-o", format, "--socket", socket); code != ExitOK || !strings.HasPrefix(out, want) {
+			t.Errorf("drain as %s gave %q and %d", format, out, code)
+		}
+	}
+	before := len(flod.Calls())
+	for _, args := range [][]string{{"drain"}, {"replay", "--last", "1h"}, {"status"}} {
+		_, errOut, code := runMock(t, "", append([]string{"spool", "-o", "xml", "--socket", socket}, args...)...)
+		if code != ExitUsage || !strings.Contains(errOut, "table, json, jsonl or csv") {
+			t.Errorf("%v as xml gave %q and %d", args, errOut, code)
+		}
+	}
+	if calls := flod.Calls(); len(calls) != before {
+		t.Errorf("flod was asked %v for a form that does not exist", calls[before:])
 	}
 	flod.Err = errors.New("5 flows still wait")
 	if _, errOut, code := runMock(t, "", "spool", "drain", "--socket", socket); code != ExitFailed || !strings.Contains(errOut, "5 flows still wait") {

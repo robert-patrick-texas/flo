@@ -132,7 +132,7 @@ func New(a *App) *cobra.Command {
 		return usage("%w\nTo see how: %s --help", err, c.CommandPath())
 	})
 	f := root.PersistentFlags()
-	f.StringVarP(&a.format, "output", "o", "table", "table, json, jsonl or csv")
+	f.FuncP("output", "o", "`form` of the output: table, json, jsonl or csv (default table)", a.setFormat)
 	f.StringVar(&a.server, "server", os.Getenv("FLO_SERVER"), "URL of another server (FLO_SERVER)")
 	f.StringVar(&a.tokenFile, "token-file", os.Getenv("FLO_TOKEN_FILE"), "file with a service token (FLO_TOKEN_FILE)")
 	f.StringVar(&a.ConfigDir, "config", config.Directory, "folder of config.toml")
@@ -142,7 +142,26 @@ func New(a *App) *cobra.Command {
 		c.GroupID = m.group
 		root.AddCommand(c)
 	}
+	root.InitDefaultCompletionCmd()
+	for _, c := range root.Commands() {
+		needCommand(c)
+	}
 	return root
+}
+
+// needCommand makes a command that only holds others refuse a name that it does not have, and no name at all. cobra alone
+// shows the help and ends with 0, so a script would go on as if the work were done.
+func needCommand(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		needCommand(sub)
+	}
+	if c.HasSubCommands() && !c.Runnable() {
+		c.Args = cobra.NoArgs
+		c.DisableFlagsInUseLine = true
+		c.RunE = func(c *cobra.Command, _ []string) error {
+			return usage("%s needs one of its commands\nTo see them: %[1]s --help", c.CommandPath())
+		}
+	}
 }
 
 // Main runs one command and gives the exit code.

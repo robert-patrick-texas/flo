@@ -1,6 +1,6 @@
 # Addresses, labels, groups, categories and tags
 
-flo imports IPv4 and IPv6 ranges from several ranked sources, merges them into one versioned prefix table, and uses it to label every flow address with a site, scope, class and tags. CSV ranks highest. The scopes themselves are defined in [counting](counting.md).
+flo imports IPv4 and IPv6 ranges from several ranked sources, merges them into one versioned prefix table, and uses it to give every flow address a site, scope and class. CSV ranks highest. The scopes themselves are defined in [counting](counting.md).
 
 **What makes public address space ours.** A site, a scope other than `internet`, or the class `internal`. A public range that has only an organization, a function or tags stays outside, because a partner has those too. Where a range has the scope `internet`, a smaller range inside it that names a site is ours again, unless the outer one overrules.
 
@@ -117,7 +117,7 @@ prefix,site,scope,class,organization,tags,overrule,expires
 2001:db8:42::/48,S01,registered-no-nat,,ops,region=west,,
 ```
 
-Start and end addresses are accepted too, and split into prefixes automatically. Tags hold one value per key, so group charts add up. A CSV works alone or alongside any other source.
+Start and end addresses are accepted too, and split into prefixes automatically. Tags hold one value per key, so that a chart by one key could add up. A CSV works alone or alongside any other source.
 
 Only `prefix` is required. A file can leave out any other column. The organization is a code from the [organization list](data-model.md#organizations).
 
@@ -189,7 +189,7 @@ A flow tag is a mark that a rule writes on a flow when it arrives. Tag rules use
 | Effect of an edit | Past and new flows | New flows | New flows |
 | Name in a search | `group:internet-business` | `app:voice-and-video` | `tag:teams-unmarked` |
 
-- **A tag keeps its rule version.** flo can show which rule put a tag on a flow, even after the rule changes.
+- **A flow keeps the version of the settings, not the rule of each tag.** flo shows which rule chose the category of a flow. It does not show which rule put a tag on it.
 - **A tag based on a group uses the group as it was on arrival.** Later edits to the group do not change the tag.
 - **Duplicates get the same tags.** Each router’s record of a flow is tagged separately. DSCP can differ between routers, so the counted record decides what totals show.
 
@@ -314,7 +314,7 @@ Prefer XML over `set` text, because its structure is easier to read reliably. Th
 3. Routine changes publish automatically. A sync that would remove more than 5% of a source’s ranges, or empty a site, stops for approval. Set that limit from experience.
 4. Collectors load the new version without a restart. If a source is down, its last good data stays in use.
 
-Each flow record stores its site, scope, class, prefix and table version when it arrives. Address tags, which come from the CSV or IPAM, are looked up when someone runs a query. Flow tags are different: they are written on arrival. A site change therefore applies from that point on, while an address tag change shows up in past traffic at once. The backward search covers new threat and watched ranges.
+Each flow record stores its site, scope, class, prefix and table version when it arrives. Address tags, which come from the CSV or IPAM, are not stored with a flow. In the pilot flo shows them, and the function, with the range only: no search or chart uses them yet ([O-14](../DECISIONS.md#open)). Flow tags are different: they are written on arrival. A site change therefore applies from that point on. The backward search covers new threat and watched ranges.
 
 Totals barely depend on this data. Counting follows interface roles, so a wrong prefix puts traffic under the wrong site but does not double it. The exception is firewall-facing service interfaces, where scope decides whether a source is outside the enterprise.
 
