@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"path/filepath"
 
 	"github.com/jackc/pgx/v5"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/migrate"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/numbers"
@@ -17,53 +19,44 @@ import (
 // flo-worker, because root has no access to the settings database.
 
 func upgradeDatabase(a *App) *cobra.Command {
-	return &cobra.Command{
-		Use:    "upgrade-database",
-		Short:  "Give the settings database the tables of this version",
-		Hidden: true,
-		Args:   cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			o, err := a.Config()
-			if err != nil {
-				return err
-			}
-			db, err := pgx.Connect(c.Context(), o.Text("postgres.connection"))
-			if err != nil {
-				return err
-			}
-			defer db.Close(c.Context())
-			_, err = migrate.Postgres(c.Context(), db, contract.Postgres)
-			return err
-		},
-	}
+	return a.databaseStep("upgrade-database", "Give the settings database the tables of this version", func(ctx context.Context, _ *config.Config, db *pgx.Conn) error {
+		_, err := migrate.Postgres(ctx, db, contract.Postgres)
+		return err
+	})
 }
 
 func raiseNumbers(a *App) *cobra.Command {
+	return a.databaseStep("raise-numbers", "Move the numbers of the settings database above every one that is in use", func(ctx context.Context, c *config.Config, db *pgx.Conn) error {
+		where, err := chdb.OptionsFrom(c, false)
+		if err != nil {
+			return err
+		}
+		flows, err := chdb.Open(ctx, where)
+		if err != nil {
+			return err
+		}
+		defer flows.Close()
+		return numbers.Raise(ctx, db, flows, filepath.Join(c.Text("settings.directory"), model.SettingsFile))
+	})
+}
+
+func (a *App) databaseStep(name, short string, do func(context.Context, *config.Config, *pgx.Conn) error) *cobra.Command {
 	return &cobra.Command{
-		Use:    "raise-numbers",
-		Short:  "Move the numbers of the settings database above every one that is in use",
+		Use:    name,
+		Short:  short,
 		Hidden: true,
 		Args:   cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			o, err := a.Config()
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			c, err := a.Config()
 			if err != nil {
 				return err
 			}
-			db, err := pgx.Connect(c.Context(), o.Text("postgres.connection"))
+			db, err := pgx.Connect(cmd.Context(), c.Text("postgres.connection"))
 			if err != nil {
 				return err
 			}
-			defer db.Close(c.Context())
-			where, err := chdb.OptionsFrom(o, false)
-			if err != nil {
-				return err
-			}
-			flows, err := chdb.Open(c.Context(), where)
-			if err != nil {
-				return err
-			}
-			defer flows.Close()
-			return numbers.Raise(c.Context(), db, flows, filepath.Join(o.Text("settings.directory"), model.SettingsFile))
+			defer db.Close(cmd.Context())
+			return do(cmd.Context(), c, db)
 		},
 	}
 }

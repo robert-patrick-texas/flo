@@ -97,6 +97,9 @@ func (u *Updater) Update(ctx context.Context, q Request) (Outcome, error) {
 		return Outcome{}, err
 	}
 	defer unlock()
+	if state.Unfinished {
+		return u.outcome(Refused, release{Version: u.Current}, unfinished), nil
+	}
 	all, err := u.github.recent(ctx)
 	if err != nil {
 		return Outcome{}, err
@@ -105,7 +108,7 @@ func (u *Updater) Update(ctx context.Context, q Request) (Outcome, error) {
 	if err != nil || out.Status != "" {
 		return out, err
 	}
-	if err := u.ready(state); err != nil {
+	if err := u.ready(); err != nil {
 		return u.outcome(Refused, r, err.Error()), nil
 	}
 	files, err := u.download(ctx, r)
@@ -127,10 +130,13 @@ func (u *Updater) InstallFiles(ctx context.Context, q Request, given Files) (Out
 		return Outcome{}, err
 	}
 	r := release{Version: v}
+	if state.Unfinished {
+		return u.outcome(Refused, r, unfinished), nil
+	}
 	if status, why := q.skip(v, u.Current, true, state.Failed, nil); status != "" {
 		return u.outcome(status, r, why), nil
 	}
-	if err := u.ready(state); err != nil {
+	if err := u.ready(); err != nil {
 		return u.outcome(Refused, r, err.Error()), nil
 	}
 	files, err := u.copyIn(ctx, v, given)
@@ -185,11 +191,10 @@ func (u *Updater) begin() (State, func(), error) {
 	return state, unlock, nil
 }
 
+const unfinished = "the last update did not end. First run: sudo flo self-update --rollback"
+
 // ready says why no update can begin.
-func (u *Updater) ready(state State) (err error) {
-	if state.Unfinished {
-		return fmt.Errorf("the last update did not end. First run: flo self-update --rollback")
-	}
+func (u *Updater) ready() (err error) {
 	if _, err := config.Load(u.ConfigFolder); err != nil {
 		return fmt.Errorf("a service would not start again with these settings. Correct them first, with flo config edit:\n%w", err)
 	}

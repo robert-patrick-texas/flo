@@ -51,13 +51,31 @@ func newSelfUpdate(a *App) *cobra.Command {
 	l.BoolVar(&f.yes, "yes", false, "do not ask")
 	l.BoolVar(&f.ifNewer, "if-newer", false, "with --version or --file: only when it is newer")
 	l.BoolVar(&f.unattended, "unattended", false, "for the daily timer: ask nothing, and leave what needs a person")
-	c.MarkFlagsMutuallyExclusive("check", "rollback", "version", "file")
-	c.MarkFlagsRequiredTogether("file", "sums", "sig")
 	c.AddCommand(upgradeDatabase(a), raiseNumbers(a))
 	return c
 }
 
+// mistake says what cannot be typed together.
+func (f *updateFlags) mistake() error {
+	ways := 0
+	for _, given := range []bool{f.check, f.rollback, f.version != "", f.files.Package != ""} {
+		if given {
+			ways++
+		}
+	}
+	switch {
+	case ways > 1:
+		return usage("give only one of --check, --rollback, --version and --file")
+	case (f.files.Package != "") != (f.files.List != "") || (f.files.Package != "") != (f.files.Signature != ""):
+		return usage("--file, --sums and --sig go together: the package, and the two files that prove it")
+	}
+	return nil
+}
+
 func (a *App) selfUpdate(ctx context.Context, f *updateFlags) error {
+	if err := f.mistake(); err != nil {
+		return err
+	}
 	if a.server != "" {
 		return usage("flo self-update works only on the server of flo itself: sign in there, and leave out --server and FLO_SERVER")
 	}
