@@ -2,18 +2,26 @@
 # Makes the users and the folders, brings the settings to the form of this release, and restarts what ran before.
 # On a first installation nothing starts: flo setup does that.
 #
-# A service would not start on settings with a mistake. So then nothing is restarted, the release before runs on, and the
-# last lines say what to do.
+# A service would not start on settings with a mistake, or on tables of another release. So then nothing is restarted, the
+# release before runs on, and the last lines say what to do. apt gets a success all the same: a package that is half
+# configured would stop every other update on this server.
 set -e
 
 SERVICES="flod.service flo-api.service flo-worker.service"
 FLO=/opt/flo/bin/flo
 
-refused() {
-    echo "flo: NOT FINISHED: this release refuses the settings in /etc/flo:"
-    "$FLO" config validate 2>&1 | sed 's/^/  /' || true
-    echo "flo: No service was restarted. What ran before runs on, and would not start again."
-    echo "flo: Correct the settings with: flo config edit"
+# Brings the settings files and the settings database to this release. flod does it for the flow database, at its start.
+upgrade() {
+    "$FLO" config upgrade && "$FLO" config validate || return 1
+    [ -s /etc/flo/worker.key ] || return 0 # flo setup has not run yet
+    echo '{}' | runuser -u flo-worker -- "$FLO" setup database
+}
+
+not_finished() {
+    echo "flo: NOT FINISHED: this release cannot use what is on this server:"
+    printf '%s\n' "$1" | tail -n 20 | sed 's/^/  /'
+    echo "flo: No service was restarted. What ran before runs on, and would not start again. Do not restart it."
+    echo "flo: Correct the cause. For the settings: flo config edit. For the database: systemctl status postgresql"
     echo "flo: Then run: dpkg-reconfigure flo"
 }
 
@@ -33,10 +41,10 @@ case "$1" in
             install -m 0640 -g flo /opt/flo/share/config.toml /etc/flo/config.toml
         fi
         [ -d /run/systemd/system ] && systemctl daemon-reload
-        if "$FLO" config upgrade >/dev/null 2>&1 && "$FLO" config validate >/dev/null 2>&1; then
+        if said=$(upgrade 2>&1); then
             [ -d /run/systemd/system ] && restart_what_ran
         else
-            refused >&2
+            not_finished "$said" >&2
         fi
         [ -n "$2" ] || echo "flo: installed. To begin: sudo flo setup"
         ;;

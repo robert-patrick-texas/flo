@@ -27,7 +27,11 @@ check "apt ends well: a broken package would stop all other updates" bash -c "cd
 check "it says that it is not finished, and why" bash -c "grep -q 'NOT FINISHED' /root/update.log && grep -q '50-site.toml:2: spool.max_size' /root/update.log"
 check "flod runs on" is "$(systemctl show -p MainPID --value flod)" "$pid"
 rm -f /etc/flo/conf.d/50-site.toml
-check "dpkg-reconfigure finishes it" dpkg-reconfigure flo
+lost=$(pg "DELETE FROM migration WHERE number = 20 RETURNING name") # its file cannot run a second time
+check "a change of the tables that fails is said too" bash -c 'dpkg-reconfigure flo 2>&1 | tee /root/update.log | grep -q "NOT FINISHED" && grep -q "0020_settings.sql" /root/update.log'
+check "flod runs on" is "$(systemctl show -p MainPID --value flod)" "$pid"
+pg "INSERT INTO migration (number, name) VALUES (20, '$lost')"
+check "dpkg-reconfigure finishes it" bash -c '! dpkg-reconfigure flo 2>&1 | grep "NOT FINISHED"'
 await 20 running
 check "flod runs what is installed" is "$(running)" "$(version flo)"
 check "every flow is stored once: $(flows_truth)" flows_end 200

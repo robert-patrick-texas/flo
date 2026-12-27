@@ -44,9 +44,9 @@ sudo apt-get install -y ./flo_*_amd64.deb
 The package restarts what ran before, and starts nothing that you had stopped. There is no check afterward and no way back by itself: that is what
 `flo self-update` adds. Look with `sudo flo doctor`.
 
-**When it says `NOT FINISHED`,** the new release refuses a settings file. The old programs run on, and would not start again. So do not restart them:
+**When it says `NOT FINISHED`,** the new release cannot use a settings file or the settings database. The old programs run on, and would not start again. So do not restart them:
 
-1. `sudo flo config edit` corrects the file that the message names.
+1. Correct the cause that the message names. For a settings file: `sudo flo config edit`.
 2. `sudo dpkg-reconfigure flo` finishes the installation.
 
 After an update, `flo config new-options --since 1.2.3` lists the options that came after that release. Nothing must be done: each has a default.
