@@ -290,7 +290,7 @@ func TestTheTest(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 	h.say(403)
-	if err := RequestTest(t.Context(), b.pg, b.store, admin); err == nil || !strings.Contains(err.Error(), "answered 403") {
+	if err := RequestTest(t.Context(), b.pg, b.store, admin); err == nil || err.Error() != "The test message did not arrive: the webhook answered 403 and not 200. Look at the address, save it, and test again." {
 		t.Errorf("a webhook that refuses: %v", err)
 	}
 	if err := RequestTest(t.Context(), b.pg, b.store, audit.Actor{Viewer: operator}); err == nil {

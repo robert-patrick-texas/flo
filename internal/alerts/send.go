@@ -169,10 +169,10 @@ func (e *Engine) sendTest(ctx context.Context) error {
 	if len(ways) == 0 {
 		return errOff
 	}
-	m := message{Event: "test", Severity: "warning", At: e.o.Clock.Now().UTC(), Text: "This is a test message from flo. Alerts arrive here."}
+	m := message{Event: "test", Severity: "warning", At: e.o.Clock.Now().UTC(), Text: "This is a test message from flo. Alerts come here."}
 	for way := range slices.Values(ways) {
 		if err := e.send(ctx, c, way, m); err != nil {
-			return fmt.Errorf("the test by %s did not arrive: %w", way, err)
+			return err
 		}
 	}
 	return away(e.lastError(ctx, ""))

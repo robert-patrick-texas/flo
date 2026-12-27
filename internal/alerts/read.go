@@ -213,7 +213,7 @@ func RequestTest(ctx context.Context, db *pgxpool.Pool, store *settings.Store, w
 		case "done":
 			return nil
 		case "failed", "cancelled":
-			return apitypes.NotPossible("The test message did not arrive.", problem)
+			return apitypes.NotPossible("The test message did not arrive: "+strings.TrimSuffix(problem, ".")+".", "Look at the address, save it, and test again.")
 		}
 		select {
 		case <-wait.Done():
