@@ -664,7 +664,7 @@ components:
         note: {type: string, maxLength: 1000}
         ranges:
           type: array
-          items: {type: string, maxLength: 50}
+          items: {type: string, maxLength: 100}
           maxItems: 5000
           description: A range belongs to one label. The smallest one wins
           example: [192.0.2.128/26, '2001:db8:42:7::/64']

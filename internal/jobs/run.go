@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/ClickHouse/ch-go"
@@ -48,7 +49,10 @@ func IfAway(err error) error {
 	if _, marked := errors.AsType[retry](err); marked || err == nil {
 		return err
 	}
-	_, network := errors.AsType[net.Error](err)
+	fault, network := errors.AsType[net.Error](err)
+	if _, bare := fault.(syscall.Errno); bare { // that of a file: a connection has a net.OpError around it
+		network = false
+	}
 	p, said := errors.AsType[*pgconn.PgError](err)
 	switch {
 	case network, errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, net.ErrClosed), errors.Is(err, ch.ErrClosed),

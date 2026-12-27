@@ -31,6 +31,11 @@ func used(kind, table, name, where string) string {
 
 func union(parts ...string) string { return strings.Join(parts, " UNION ALL ") }
 
+// SameName is a condition: two names are one name, in whatever case. The search and the command line read them so.
+func SameName(a, b string) string {
+	return "casefold(" + a + " COLLATE pg_c_utf8) = casefold(" + b + " COLLATE pg_c_utf8)"
+}
+
 // joinSite brings the site s of the row x.
 const joinSite = "LEFT JOIN site s ON s.id = x.site_id"
 
@@ -43,7 +48,7 @@ func (s *Store) places() {
 		taken: map[string]string{"region_name_key": "name"},
 		check: func(_ context.Context, _ *Tx, _ *apitypes.Region, in *apitypes.RegionInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			m.text("code", &in.Code, 0)
 			return m.problem()
 		},
@@ -62,11 +67,23 @@ func (s *Store) places() {
 				}
 			}
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			if err := m.exists(ctx, tx, "site_id", "site", "site", &in.SiteId); err != nil {
 				return err
 			}
-			return m.problem()
+			// No index holds this: a restore can bring a location back beside a newer one.
+			var self int64
+			if old != nil {
+				self = old.Id
+			}
+			var twice bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM location WHERE site_id = $1 AND "+SameName("name", "$2")+" AND id <> $3 AND deleted_at IS NULL)", in.SiteId, in.Name, self).Scan(&twice); err != nil {
+				return err
+			}
+			if err := m.problem(); err != nil || !twice {
+				return err
+			}
+			return isTaken("location", "name")
 		},
 		columns: func(in *apitypes.LocationInput) map[string]any {
 			return map[string]any{"name": in.Name, "site_id": in.SiteId}
@@ -129,7 +146,7 @@ func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 			}
 			var m mistakes
 			m.code("code", &in.Code)
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			if (in.Latitude == nil) != (in.Longitude == nil) {
 				m.add("latitude", "and longitude go together: give both, or none")
 			}
@@ -165,7 +182,7 @@ func (s *Store) organizations() *Set[apitypes.OrganizationInput, apitypes.Organi
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Organization, in *apitypes.OrganizationInput) error {
 			var m mistakes
 			m.code("code", &in.Code)
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			if err := m.exists(ctx, tx, "parent_id", "organization", "organization", in.ParentId); err != nil {
 				return err
 			}

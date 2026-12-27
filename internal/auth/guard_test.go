@@ -28,6 +28,9 @@ func TestTheWaitGrows(t *testing.T) {
 		if !ok || w.After != want*time.Second || word(err) != "too_many" {
 			t.Fatalf("got %v, want a wait of %d seconds", err, want)
 		}
+		if want == 1 && !strings.Contains(err.Error(), "in 1 second.") {
+			t.Error(err)
+		}
 		if _, _, err := b.try("example-operator", password, other); word(err) != "too_many" {
 			t.Fatalf("another address gets more tries: %v", err)
 		}

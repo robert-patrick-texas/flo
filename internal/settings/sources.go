@@ -34,7 +34,8 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 		fields: storedFields + `, x.kind, x.name, x.address, x.user_name AS user, x.options, x.secrets IS NOT NULL AS has_secret, x.secret_expires_at, x.every_minutes,
 			x.last_good_at, x.last_run_at, x.last_error,
 			(SELECT count(*) FROM range_entry e WHERE e.source_id = x.id) + (SELECT count(*) FROM provider p WHERE p.source_id = x.id AND p.deleted_at IS NULL)
-				+ (SELECT count(*) FROM router o WHERE o.source = x.kind AND x.kind <> 'csv' AND o.deleted_at IS NULL) AS objects`,
+				+ (SELECT count(*) FROM router o WHERE o.source = x.kind AND x.kind <> 'csv' AND o.deleted_at IS NULL)
+				+ (SELECT count(*) FROM as_name WHERE x.kind = 'as-data' AND x.last_good_at IS NOT NULL) AS objects`,
 		order: "x.name", find: "concat_ws(' ', x.name, x.kind, x.address)",
 		filters: map[string]string{"kind": "x.kind = @kind"},
 		// Its provider lists go with it, so what uses one of them uses the source.
@@ -52,7 +53,7 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				return apitypes.NotPossible("This source is what people and CSV files say. It is always there.", "Import a file, or change a range.")
 			}
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			m.text("user", &in.User, 0)
 			if !slices.Contains(sourceKinds, in.Kind) {
 				m.add("kind", "is not one that flo reads")

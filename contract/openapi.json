@@ -4980,7 +4980,7 @@
        "2001:db8:42:7::/64"
       ],
       "items": {
-       "maxLength": 50,
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 5000,
@@ -10519,7 +10519,7 @@
      },
      "prefix": {
       "example": "203.0.113.200/32",
-      "maxLength": 50,
+      "maxLength": 100,
       "type": "string"
      },
      "reason": {

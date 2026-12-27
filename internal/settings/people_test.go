@@ -154,7 +154,7 @@ func TestInvestigations(t *testing.T) {
 
 func TestPagesAndTheirOrder(t *testing.T) {
 	b := newBench(t)
-	names := []string{"Zeta", "alpha", "Alpha", "Émile", "beta", "S-1", "S1", "S 1"}
+	names := []string{"Zeta", "alpha", "Alps", "Émile", "beta", "S-1", "S1", "S 1"}
 	for _, n := range names {
 		_, _, err := b.Regions.Create(b.ctx, b.admin, apitypes.RegionInput{Name: n, Enabled: true}, false)
 		must(t, err)

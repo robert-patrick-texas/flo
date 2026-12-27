@@ -39,6 +39,7 @@ type change struct {
 	stop   int      // worker.stop_percent
 	order  []string // the sources of routers and sites, highest first
 	plan   *apitypes.ImportPlan
+	unread map[int64]bool // lines with a mistake that the reader found
 
 	first     []string // pairs that a person must confirm
 	conflicts []clash
@@ -100,7 +101,11 @@ func (c *change) keep(r apitypes.ImportRow) {
 	}
 }
 
+// mistake notes one. What follows from a line that was not read is no mistake of its own.
 func (c *change) mistake(line int, field, format string, args ...any) {
+	if c.unread[int64(line)] || line == 0 && len(c.unread) > 0 {
+		return
+	}
 	if len(c.plan.Mistakes) < maxMistakes {
 		c.plan.Mistakes = append(c.plan.Mistakes, apitypes.FieldProblem{Line: int64(line), Field: field, Message: fmt.Sprintf(format, args...)})
 	}

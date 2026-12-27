@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -161,14 +160,15 @@ func (r *row) needed(column string) string {
 	return s
 }
 
-// once refuses a second row about the same thing.
-func (r *row) once(column string, parts ...string) {
+// once refuses a second row about the same thing. It says whether this one is the first.
+func (r *row) once(column string, parts ...string) bool {
 	key := strings.ToLower(strings.Join(parts, "\x00"))
 	if first, twice := r.seen[key]; twice {
 		r.bad(column, "%s stands in line %d too: keep one of the two", strings.Join(parts, " "), first)
-		return
+		return false
 	}
 	r.seen[key] = r.line
+	return true
 }
 
 func (r *row) address(column string) netip.Addr {
@@ -242,18 +242,6 @@ func (r *row) degrees(column string, most float64) *float64 {
 		return nil
 	}
 	return &v
-}
-
-func (r *row) day(column string) (string, time.Time) {
-	s := r.text(column)
-	if s == "" {
-		return "", time.Time{}
-	}
-	t, err := time.Parse(time.DateOnly, s)
-	if err != nil {
-		r.bad(column, "%q is not a day such as 2027-06-30", s)
-	}
-	return s, t
 }
 
 // list gives the parts between semicolons.

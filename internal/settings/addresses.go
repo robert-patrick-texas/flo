@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -50,6 +51,8 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 			if old != nil {
 				return apitypes.NotPossible("This range becomes several prefixes.", "Give one prefix, and add the others.")
 			}
+			pieces := strings.Fields(in.Prefix)
+			tx.sayFirst("%d ranges were created, from %s to %s.", len(pieces), pieces[0], pieces[len(pieces)-1])
 			more := *in
 			more.Prefix = rest
 			_, _, err := s.Entries.add(ctx, tx, more, nil)
@@ -91,12 +94,25 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 		m.add("scope", "%q is not one of %s", in.Scope, strings.Join(scopes[1:], ", "))
 	}
 	in.Class = m.class(in.Class)
-	m.text("function", &in.Function, 0)
-	m.text("reason", &in.Reason, 0)
-	m.date("expires", in.Expires)
+	m.said(in)
 	if in.Overrule == "no" {
 		in.Overrule = ""
 	}
+	tx.warnExpired(in.Expires)
+	if err := m.codes(ctx, tx, in); err != nil {
+		return err
+	}
+	if err := m.problem(); err != nil || old != nil || !strings.Contains(in.Prefix, " ") {
+		return err
+	}
+	return tx.freePieces(ctx, strings.Fields(in.Prefix))
+}
+
+// said checks what an entry says in words of its own.
+func (m *mistakes) said(in *apitypes.RangeEntryInput) {
+	m.line("function", &in.Function, 0)
+	m.text("reason", &in.Reason, 0)
+	m.date("expires", in.Expires)
 	if len(in.Tags) > maxTags {
 		m.add("tags", "has %d keys: %d at most", len(in.Tags), maxTags)
 	}
@@ -105,16 +121,33 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 			m.add("tags", "has %q: a key holds no \";\" and no \"=\", and a value no \";\". In a CSV file they stand between the tags", k)
 			break
 		} else if strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 || !plain(k+v) {
-			m.add("tags", "%q=%q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)
+			m.add("tags", "%.80q=%.80q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)
 		}
 	}
-	if err := m.codes(ctx, tx, in); err != nil {
-		return err
+}
+
+// WrongWords gives the mistakes in the words of an entry, for an import: PutEntries does not look at them.
+func WrongWords(in apitypes.RangeEntryInput) ([]apitypes.FieldProblem, error) {
+	var m mistakes
+	if err := m.within(&in); err != nil && len(m) == 0 {
+		return nil, err
 	}
-	if err := m.problem(); err != nil || old != nil || !strings.Contains(in.Prefix, " ") {
-		return err
+	if len(m) == 0 {
+		m.said(&in)
 	}
-	return tx.freePieces(ctx, strings.Fields(in.Prefix))
+	return m, nil
+}
+
+// Expired says that a last day is over, as notExpired does.
+func Expired(day time.Time) bool {
+	return !day.IsZero() && day.Before(time.Now().UTC().Truncate(24*time.Hour))
+}
+
+// warnExpired says that a range has no effect any more.
+func (tx *Tx) warnExpired(expires string) {
+	if day, err := time.Parse(time.DateOnly, expires); err == nil && Expired(day) {
+		tx.Warn("A range whose last day is over has no effect. Look at the day in expires.")
+	}
 }
 
 // freePieces refuses a range of addresses when one of its prefixes has an entry already, and says which one.

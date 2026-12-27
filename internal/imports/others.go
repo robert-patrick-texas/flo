@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/csv"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"net/netip"
 	"os"
@@ -297,7 +299,12 @@ func (c *change) asData(ctx context.Context, list []model.ASRange, folder string
 		c.plan.Same++
 		return nil
 	}
-	c.row(0, "AS data", old != "", values{}, values{"ranges": strconv.Itoa(len(list)), "names": strconv.Itoa(len(names))})
+	before, err := asRanges(folder, old)
+	if err != nil {
+		return err
+	}
+	c.row(0, "AS data", old != "", values{"ranges": strconv.Itoa(before)}, values{"ranges": strconv.Itoa(len(list)), "names": strconv.Itoa(len(names))})
+	c.tooMany(before-len(list), before, "ranges of the AS data")
 	if c.dry {
 		return nil
 	}
@@ -317,6 +324,15 @@ func (c *change) asData(ctx context.Context, list []model.ASRange, folder string
 		return err
 	}
 	return c.tx.SetASFile(ctx, file)
+}
+
+// asRanges counts the ranges of the AS data in use. Without the file the collector has none either.
+func asRanges(folder, file string) (int, error) {
+	content, err := os.ReadFile(filepath.Join(folder, file))
+	if file == "" || errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	return max(0, bytes.Count(content, []byte("\n"))-1), err // the first line names the columns
 }
 
 // forgetAS removes the AS data that no settings name: neither the new ones nor those that the collector uses now.

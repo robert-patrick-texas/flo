@@ -37,6 +37,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			}
 			if in.Expires != nil {
 				m.date("expires", *in.Expires)
+				tx.warnExpired(*in.Expires)
 			}
 			p, err := ParseRange(in.Prefix)
 			switch {
@@ -97,7 +98,7 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 		from:   joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			m.address("public_address", &in.PublicAddress)
 			m.address("server_address", &in.ServerAddress)
 			m.moment("from", in.From)

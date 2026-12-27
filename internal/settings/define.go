@@ -33,7 +33,7 @@ func inRules(field string) string {
 
 // named checks a name that people also type in a search, as its slug.
 func (m *mistakes) named(name, note *string) {
-	m.text("name", name, 1)
+	m.line("name", name, 1)
 	m.text("note", note, 0)
 	if *name != "" && model.Slug(*name) == "" {
 		m.add("name", "holds no letter and no digit, so nobody could type it in a search")

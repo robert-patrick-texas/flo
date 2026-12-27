@@ -124,6 +124,9 @@ func (c *change) router(ctx context.Context, r model.ImportedRouter, old *router
 		address = r.Propose[0].Unmap().String()
 		c.first = append(c.first, "router "+r.Name+" with the address "+address)
 	}
+	if strings.EqualFold(r.Location, was.Location) {
+		r.Location = was.Location
+	}
 	before := values{"name": was.Name, "address": was.Address, "site": was.Site, "location": was.Location, "position": was.Position, "interfaces_from": was.InterfacesFrom}
 	after := values{"name": text(r.Name, was.Name), "address": address, "site": text(r.Site, was.Site), "location": text(r.Location, was.Location), "position": text(r.Position, was.Position), "interfaces_from": text(r.InterfacesFrom, was.InterfacesFrom)}
 	if s := sites[strings.ToUpper(r.Site)]; s != nil {
@@ -189,7 +192,7 @@ func (c *change) saveRouter(ctx context.Context, r model.ImportedRouter, was *ro
 // location gives the ID of a place inside a site, and makes it when it is new.
 func (c *change) location(ctx context.Context, site int64, name string) (*int64, error) {
 	var id *int64
-	err := c.tx.QueryRow(ctx, "SELECT min(id) FROM location WHERE site_id = $1 AND name = $2 AND deleted_at IS NULL", site, name).Scan(&id)
+	err := c.tx.QueryRow(ctx, "SELECT min(id) FROM location WHERE site_id = $1 AND "+settings.SameName("name", "$2")+" AND deleted_at IS NULL", site, name).Scan(&id)
 	if err != nil || id != nil {
 		return id, err
 	}
