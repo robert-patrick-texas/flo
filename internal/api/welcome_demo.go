@@ -30,7 +30,7 @@ type demoSide struct {
 	stop  context.CancelFunc
 }
 
-// demoHeader is on each answer that comes from the demo network, also where the answer has no place to say so.
+// demoHeader is on each answer about the demo network, also where the answer has no place to say so. The command line reads it.
 const demoHeader = "Flo-Demo"
 
 const (
@@ -106,7 +106,9 @@ func (d *demoSide) serve(w http.ResponseWriter, r *http.Request, operation strin
 	case slices.Contains(notInDemo, operation):
 		d.real.refuse(w, r, apitypes.Problem{Code: "demo", Status: http.StatusUnprocessableEntity, Title: "The demo network cannot do this.", Next: "It works with your own network. An admin turns the demo off on the page Welcome."})
 	default:
-		w.Header().Set(demoHeader, "1")
+		if operation != "getVersion" { // it has a field for that, and a command about the people of flo asks it for the time zone
+			w.Header().Set(demoHeader, "1")
+		}
 		made.handler.ServeHTTP(w, r)
 	}
 }

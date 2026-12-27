@@ -53,7 +53,7 @@ func (k *Keeper) leave() {
 }
 
 // Tick brings the demo up to the last whole minute. After a time in which nobody showed it, the hours between come first: some seconds
-// for a day, and never more than Days.
+// for a day, and never more days than it began with.
 func (k *Keeper) Tick(ctx context.Context) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -108,8 +108,8 @@ func (k *Keeper) step(ctx context.Context) error {
 			return err
 		}
 	}
-	// After a long pause the demo goes on with the days that it began with. The hours before them would go at once, and make people wait.
-	if first := now.UTC().Truncate(time.Hour).AddDate(0, 0, -Days); state.UpTo.Before(first) {
+	// After a long pause only as many days come as it began with. Those before them would go at once, and make people wait.
+	if first := now.UTC().Truncate(time.Hour).AddDate(0, 0, -state.Days); state.UpTo.Before(first) {
 		state.UpTo = first
 	}
 	if err := k.w.run(ctx, now, func(string) {}); err != nil {

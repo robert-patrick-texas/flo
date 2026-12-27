@@ -77,7 +77,7 @@ func Fill(ctx context.Context, p Place, h How) error {
 	if err != nil {
 		return err
 	}
-	state := &State{Version: flo.Version(), Zone: p.Zone.String(), Rate: h.Rate, Begin: begin, UpTo: begin, Routers: map[uint32]uint32{}, Names: map[uint32]string{}}
+	state := &State{Version: flo.Version(), Zone: p.Zone.String(), Rate: h.Rate, Days: h.Days, Begin: begin, UpTo: begin, Routers: map[uint32]uint32{}, Names: map[uint32]string{}}
 	for _, there := range store.Current().Routers {
 		for _, r := range planned.Routers {
 			if r.Name == there.Name {

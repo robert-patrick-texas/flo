@@ -144,8 +144,10 @@ func TestTheDemoSwitch(t *testing.T) {
 	if got := b.send(b.reader, "GET", "/sites", nil).header.Get(demoHeader); got != "1" {
 		t.Errorf("an answer of the demo has the header %q", got)
 	}
-	if got := b.send(b.admin, "GET", "/accounts", nil).header.Get(demoHeader); got != "" {
-		t.Errorf("an answer about the people of flo has the header %q", got)
+	for _, path := range []string{"/accounts", "/version"} { // flo user list asks both
+		if got := b.send(b.admin, "GET", path, nil).header.Get(demoHeader); got != "" {
+			t.Errorf("the answer of %s has the header %q", path, got)
+		}
 	}
 	if sites.Total != 46 {
 		t.Errorf("the demo has %d sites", sites.Total)

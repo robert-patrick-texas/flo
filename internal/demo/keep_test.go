@@ -55,7 +55,7 @@ func TestABatchEndsAsItBegan(t *testing.T) {
 	}
 }
 
-// TestTheDemoComesBackAfterAMonth: the demo makes no hour that it would throw away at once, and has the days that it began with.
+// TestTheDemoComesBackAfterAMonth: the demo makes only as many days as it began with, up to now. The hours before them would be thrown away at once.
 func TestTheDemoComesBackAfterAMonth(t *testing.T) {
 	p := place(t)
 	small := oneDay(t)
@@ -67,7 +67,7 @@ func TestTheDemoComesBackAfterAMonth(t *testing.T) {
 	if !k.world.State.UpTo.Equal(clock) {
 		t.Errorf("it is at %s, and now is %s", k.world.State.UpTo, clock)
 	}
-	from := clock.Truncate(time.Hour).AddDate(0, 0, -Days)
+	from := clock.Truncate(time.Hour).AddDate(0, 0, -small.Days)
 	if got, want := textOf(t, k.world.Flows, fmt.Sprintf("SELECT toString((min(time), uniqExact(time))) AS n FROM collector_1m WHERE time >= toDateTime(%d)", now.Unix())), fmt.Sprintf("('%s',%d)", from.Format(time.DateTime), int(clock.Sub(from).Minutes())); got != want {
 		t.Errorf("after the pause the collector measured %s, want %s", got, want)
 	}

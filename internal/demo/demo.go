@@ -95,6 +95,7 @@ type State struct {
 	Version string    `json:"version"` // of flo, when it was filled. Another version has other tables: fill it again
 	Zone    string    `json:"zone"`    // people work by its clock
 	Rate    int       `json:"rate"`    // records a second in the busiest time
+	Days    int       `json:"days"`    // how many it began with. After a long pause it goes on with as many
 	Begin   time.Time `json:"begin"`
 	UpTo    time.Time `json:"up_to"` // the flows that arrived before it are stored
 	Batch   uint64    `json:"batch"` // the number of the last batch
