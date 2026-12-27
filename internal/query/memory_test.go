@@ -21,7 +21,7 @@ func TestReads(t *testing.T) {
 	a := &args{}
 	when := "time >= " + a.seconds(100) + " AND time < " + a.seconds(200)
 	later := "time >= " + a.seconds(100) + " AND time < " + a.seconds(300)
-	const always = math.MaxUint64
+	const always = uint64(math.MaxUint64)
 	for sql, want := range map[string]map[string]uint64{
 		"SELECT 1 FROM flow WHERE " + when:                                                                        {"flow": 200},
 		"SELECT 1 FROM flow WHERE (" + when + " AND mark = 1) GROUP BY router":                                    {"flow": 200},
@@ -29,6 +29,12 @@ func TestReads(t *testing.T) {
 		"SELECT 1 FROM router_1m FINAL WHERE " + when + " AND x IN (SELECT x FROM router_1m WHERE " + later + ")": {"router_1m": 300},
 		"SELECT 1 FROM router_1m WHERE " + when + " AND x IN (SELECT x FROM router_1m)":                           {"router_1m": always},
 		"SELECT 1 FROM site_pair_1h WHERE ((" + when + ") OR (" + later + "))":                                    {"site_pair_1h": always},
+		"SELECT 1 FROM flow WHERE " + when + " AND mark = 1 OR mark = 2":                                          {"flow": always},
+		"SELECT 1 FROM flow WHERE (" + when + " AND (mark = 1 OR mark = 2)) GROUP BY mark OR mark":                {"flow": 200},
+		"SELECT 1 FROM flow WHERE ((" + when + ") AND mark = 1 OR mark = 2)":                                      {"flow": always},
+		"SELECT x OR y FROM (SELECT 1 FROM flow WHERE " + when + ") WHERE x OR y":                                 {"flow": 200},
+		"SELECT 1 FROM flow WHERE " + when + " + 5":                                                               {"flow": always},
+		"SELECT 1 FROM flow WHERE NOT (" + when + ")":                                                             {"flow": always},
 		"SELECT 1 FROM flow WHERE time >= " + a.seconds(100):                                                      {"flow": always},
 		"SELECT 1 FROM flow WHERE " + when + " OR mark = 1":                                                       {"flow": always},
 		"SELECT 1 FROM router_state FINAL WHERE " + when:                                                          {"router_state": always},
@@ -170,7 +176,7 @@ func TestOneFlight(t *testing.T) {
 func TestMemoryHasALimit(t *testing.T) {
 	m := &memory{}
 	for i := range 100 {
-		x, first := m.enter([32]byte{byte(i)}, func() {})
+		x, first := m.enter([32]byte{byte(i)})
 		if !first {
 			t.Fatal("nobody asked this before")
 		}
@@ -180,10 +186,10 @@ func TestMemoryHasALimit(t *testing.T) {
 	if m.size > maxSaid || len(m.said) != 10 || len(m.kept) != 10 {
 		t.Errorf("%d bytes, %d and %d answers", m.size, len(m.said), len(m.kept))
 	}
-	if _, first := m.enter([32]byte{99}, func() {}); first {
+	if _, first := m.enter([32]byte{99}); first {
 		t.Error("the newest answer is gone")
 	}
-	if _, first := m.enter([32]byte{0}, func() {}); !first {
+	if _, first := m.enter([32]byte{0}); !first {
 		t.Error("the oldest answer is still there")
 	}
 	p := database(t)
@@ -204,5 +210,65 @@ func TestMemoryHasALimit(t *testing.T) {
 	}
 	if size != 200 || q.memory.size != 0 {
 		t.Errorf("%d rows, and %d bytes are kept", size, q.memory.size)
+	}
+}
+
+// TestAFaultInTheMiddle: a question that stops in the middle of a result leaves nothing of it to the next one.
+func TestAFaultInTheMiddle(t *testing.T) {
+	p := database(t)
+	q := querier(p, settings())
+	var n proto.ColUInt64
+	stopped := errors.New("the disk of the export is full")
+	for range 3 {
+		err := q.ask(t.Context(), "SELECT number AS n FROM numbers(1000000)", &args{}, proto.Results{{Name: "n", Data: &n}}, func(int) error { return stopped })
+		if !errors.Is(err, stopped) {
+			t.Fatal(err)
+		}
+		var other proto.ColUInt64
+		got := uint64(0)
+		err = q.ask(t.Context(), "SELECT toUInt64(7) AS other", &args{}, proto.Results{{Name: "other", Data: &other}}, func(int) error { got = other.Row(0); return nil })
+		if err != nil || got != 7 {
+			t.Fatalf("the next question got %d, %v", got, err)
+		}
+	}
+}
+
+// TestAFlightThatFails: the one who asks has too little time. Those who wait ask again, one for all of them, and get their answer.
+func TestAFlightThatFails(t *testing.T) {
+	p := testdb.ClickHouse(t) // not beside the others: see TestOneFlight
+	if err := chdb.Exec(t.Context(), p, "INSERT INTO flow (time) VALUES ('2026-12-26 10:00:00')"); err != nil {
+		t.Fatal(err)
+	}
+	q := querier(p, settings())
+	hurried, leave := context.WithTimeout(t.Context(), time.Second)
+	defer leave()
+	failed := make(chan error, 1)
+	go func() { _, err := q.count(q.arrived(hurried)); failed <- err }()
+	until(t, "the first question did not begin", func() bool { return running(t, p) == 1 })
+	others := make(chan uint64, 5)
+	for range cap(others) {
+		go func() {
+			n, err := q.count(q.arrived(t.Context()))
+			if err != nil {
+				t.Error(err)
+			}
+			others <- n
+		}()
+	}
+	if err := <-failed; err == nil {
+		t.Error("an answer of two seconds came within one")
+	}
+	most, sum := uint64(0), uint64(0)
+	for left := cap(others); left > 0; {
+		select {
+		case n := <-others:
+			sum += n
+			left--
+		default:
+			most = max(most, running(t, p))
+		}
+	}
+	if most > 2 || sum != uint64(cap(others)) { // the one that failed can still be on its way out
+		t.Errorf("%d ran at once, want 2 at most, and all counted %d", most, sum)
 	}
 }

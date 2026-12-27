@@ -46,7 +46,8 @@ type said struct {
 	done    chan struct{} // closed when the database has said all
 	blocks  []proto.Buffer
 	size    int
-	whole   bool // blocks hold all of it. Else each one asks the database himself
+	whole   bool // blocks hold all of it
+	long    bool // it is too long to keep, so each one asks the database himself
 	at      time.Time
 	waiting int // who needs it, with the one who asked
 	stop    context.CancelFunc
@@ -96,18 +97,18 @@ func tablesOf(files fs.FS) map[string]bool {
 
 var (
 	// inSQL finds each table of a statement. heldTo finds those that are read up to a moment only: the condition stands right behind the
-	// table, and nothing but AND follows it.
+	// table. Its second group begins with what follows the condition.
 	inSQL  = regexp.MustCompile(`\b(` + strings.Join(slices.Sorted(maps.Keys(tables)), "|") + `)\b`)
-	heldTo = regexp.MustCompile(`^(?: FINAL| ARRAY JOIN \[in_if, out_if\] AS c_if, \[1, 2\] AS c_side)? WHERE \(*time >= toDateTime\(\{p\d+:Int64\}\) AND time < toDateTime\(\{p(\d+):Int64\}\)(?: AND |\)* GROUP BY |\)*$)`)
+	heldTo = regexp.MustCompile(`^(?: FINAL| ARRAY JOIN \[in_if, out_if\] AS c_if, \[1, 2\] AS c_side)? WHERE (\(*)time >= toDateTime\(\{p\d+:Int64\}\) AND time < toDateTime\(\{p(\d+):Int64\}\)( AND |\)| GROUP BY |$)`)
 )
 
 // reads gives the tables that a statement reads, and up to which second. More than one place can read a table.
 func reads(sql string, a *args) map[string]uint64 {
 	out := map[string]uint64{}
 	for _, at := range inSQL.FindAllStringIndex(sql, -1) {
-		name, until := sql[at[0]:at[1]], uint64(math.MaxUint64)
-		if m := heldTo.FindStringSubmatch(sql[at[1]:]); m != nil && tables[name] {
-			if i, err := strconv.Atoi(m[1]); err == nil && i < len(a.list) {
+		name, rest, until := sql[at[0]:at[1]], sql[at[1]:], uint64(math.MaxUint64)
+		if m := heldTo.FindStringSubmatchIndex(rest); m != nil && tables[name] && always(rest[m[6]:], m[3]-m[2]) {
+			if i, err := strconv.Atoi(rest[m[4]:m[5]]); err == nil && i < len(a.list) {
 				if n, err := strconv.ParseUint(strings.Trim(a.list[i].Value, "'"), 10, 64); err == nil {
 					until = n
 				}
@@ -116,6 +117,29 @@ func reads(sql string, a *args) map[string]uint64 {
 		out[name] = max(out[name], until)
 	}
 	return out
+}
+
+// always says that a condition holds for every row, whatever follows it: up to the end of its WHERE there is no OR beside it. It stands
+// inside so many open brackets.
+func always(rest string, open int) bool {
+	depth := 0
+	for i := range len(rest) {
+		switch rest[i] {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth < -open {
+				return true
+			}
+		case ' ':
+			if after := rest[i+1:]; depth <= 0 && strings.HasPrefix(after, "OR ") {
+				return false
+			} else if depth == -open && (strings.HasPrefix(after, "GROUP BY ") || strings.HasPrefix(after, "UNION ")) {
+				return true
+			}
+		}
+	}
+	return true
 }
 
 // keyOf names a statement on the tables as they are. false: it is not one to keep.
@@ -207,7 +231,7 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 }
 
 // enter gives the answer for a key, and true to the one who has to ask the database for it.
-func (m *memory) enter(key [32]byte, stop context.CancelFunc) (*said, bool) {
+func (m *memory) enter(key [32]byte) (*said, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.tidy(0)
@@ -218,7 +242,7 @@ func (m *memory) enter(key [32]byte, stop context.CancelFunc) (*said, bool) {
 	if m.said == nil {
 		m.said = map[[32]byte]*said{}
 	}
-	x := &said{key: key, done: make(chan struct{}), waiting: 1, stop: stop}
+	x := &said{key: key, done: make(chan struct{}), waiting: 1}
 	m.said[key] = x
 	return x, true
 }
@@ -262,7 +286,32 @@ func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Res
 	if !ok {
 		return q.run(ctx, sql, a, result, each)
 	}
-	// The work goes on when the one who began it leaves and others wait. It never lasts longer than the time that he had.
+	for {
+		x, first := q.memory.enter(key)
+		if first {
+			return q.first(ctx, x, sql, a, result, each)
+		}
+		select {
+		case <-x.done:
+		case <-ctx.Done():
+		}
+		q.memory.leave(x)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case x.whole:
+			return x.again(result, each)
+		case x.long:
+			return q.run(ctx, sql, a, result, each)
+		}
+		// The one who asked had a fault, or no more time. One of those who waited asks again, and the others wait for that one: all at once
+		// would only be slower.
+	}
+}
+
+// first asks the database for himself and for all who wait, and writes down what it says. The work goes on when he leaves and others
+// wait. It never lasts longer than the time that he had.
+func (q *Querier) first(ctx context.Context, x *said, sql string, a *args, result proto.Results, each func(rows int) error) error {
 	work, stop := context.WithCancel(context.WithoutCancel(ctx))
 	defer stop()
 	if end, has := ctx.Deadline(); has {
@@ -270,24 +319,7 @@ func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Res
 		work, free = context.WithDeadline(work, end)
 		defer free()
 	}
-	x, first := q.memory.enter(key, stop)
-	if first {
-		return q.first(ctx, work, x, sql, a, result, each)
-	}
-	defer q.memory.leave(x)
-	select {
-	case <-x.done:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	if x.whole {
-		return x.again(result, each)
-	}
-	return q.run(ctx, sql, a, result, each)
-}
-
-// first asks the database for himself and for all who wait, and writes down what it says.
-func (q *Querier) first(ctx, work context.Context, x *said, sql string, a *args, result proto.Results, each func(rows int) error) error {
+	x.stop = stop // nobody calls it before he leaves
 	gone := func() bool { return ctx.Err() == context.Canceled }
 	here := context.AfterFunc(ctx, func() {
 		if gone() {
@@ -298,7 +330,7 @@ func (q *Querier) first(ctx, work context.Context, x *said, sql string, a *args,
 	keeps := true
 	err := q.run(work, sql, a, result, func(rows int) error {
 		if keeps && !x.write(result, rows) {
-			keeps, x.blocks = false, nil
+			keeps, x.long, x.blocks = false, true, nil
 			q.memory.close(x) // the others need not wait for the end of it
 		}
 		if gone() {
