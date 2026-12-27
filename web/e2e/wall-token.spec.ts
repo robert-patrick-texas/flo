@@ -19,10 +19,10 @@ test('a screen connects with its token, and shows its own dashboard and nothing 
 				status: 401,
 				contentType: 'application/problem+json',
 				json: {
-					code: 'not_signed_in',
+					code: 'wrong_token',
 					status: 401,
-					title: 'This token does not open flo.',
-					next: 'Ask an admin for another one.'
+					title: 'The token is wrong, or it has ended.',
+					next: 'Type it again, or ask an admin for a new one.'
 				}
 			});
 		await page
@@ -36,7 +36,7 @@ test('a screen connects with its token, and shows its own dashboard and nothing 
 	await accessible(page);
 	await field.fill('wrong');
 	await page.getByRole('button', { name: 'Connect' }).click();
-	await expect(page.getByRole('alert')).toContainText('This token does not open flo.');
+	await expect(page.getByRole('alert')).toContainText('The token is wrong, or it has ended.');
 	await field.fill(token);
 	await page.getByRole('button', { name: 'Connect' }).click();
 	await expect(page).toHaveURL(/\/wall\/101/);
