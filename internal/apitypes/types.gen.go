@@ -648,10 +648,11 @@ func (e GraphLinkInitiator) Valid() bool {
 
 // Defines values for GraphNodeRole.
 const (
-	GraphNodeRoleBoth   GraphNodeRole = "both"
-	GraphNodeRoleClient GraphNodeRole = "client"
-	GraphNodeRoleRest   GraphNodeRole = "rest"
-	GraphNodeRoleServer GraphNodeRole = "server"
+	GraphNodeRoleBoth    GraphNodeRole = "both"
+	GraphNodeRoleClient  GraphNodeRole = "client"
+	GraphNodeRoleRest    GraphNodeRole = "rest"
+	GraphNodeRoleServer  GraphNodeRole = "server"
+	GraphNodeRoleUnknown GraphNodeRole = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the GraphNodeRole enum.
@@ -664,6 +665,8 @@ func (e GraphNodeRole) Valid() bool {
 	case GraphNodeRoleRest:
 		return true
 	case GraphNodeRoleServer:
+		return true
+	case GraphNodeRoleUnknown:
 		return true
 	default:
 		return false
@@ -4547,35 +4550,59 @@ type FocusDirection string
 // Graph defines model for Graph.
 type Graph struct {
 	// Info Stands on every answer that has numbers.
-	Info  Info        `json:"info"`
+	Info Info `json:"info"`
+
+	// Links Each one has an opened host at its end. What two neighbors do with each other is not here
 	Links []GraphLink `json:"links"`
+
+	// Nodes The opened hosts in the order of the question, then their neighbors, the largest first
 	Nodes []GraphNode `json:"nodes"`
 }
 
 // GraphLink defines model for GraphLink.
 type GraphLink struct {
-	// Bytes Example: 91234567
+	// Bytes Both ways together, as far as they are known
+	//
+	// Example: 91234567
 	Bytes float64 `json:"bytes"`
 
-	// Category A thing with its name, so that a page can link to it.
-	Category Ref `json:"category"`
+	// Category The application with most of the bytes. Missing for rest
+	Category Ref `json:"category,omitempty,omitzero"`
 
-	// From Example: 192.0.2.25
+	// From An opened host
+	//
+	// Example: 192.0.2.25
 	From string `json:"from"`
 
-	// Initiator Example: from
+	// Initiator Who started more than half of the bytes
+	//
+	// Example: from
 	Initiator GraphLinkInitiator `json:"initiator"`
+
+	// Received to sent it. null: no data
+	//
+	// Example: 80000000
+	Received *float64 `json:"received"`
+
+	// Sent from sent it. null: no data
+	//
+	// Example: 11234567
+	Sent *float64 `json:"sent"`
 
 	// To Example: 198.51.100.14
 	To string `json:"to"`
 }
 
-// GraphLinkInitiator Example: from
+// GraphLinkInitiator Who started more than half of the bytes
+//
+// Example: from
 type GraphLinkInitiator string
 
 // GraphNode defines model for GraphNode.
 type GraphNode struct {
-	// Bytes Example: 912345678
+	// Bytes Of an opened host: all of its traffic in the selection. Its links add up to it. Of a neighbor: only what it shares with the opened hosts that show it
+	//
+	// Example: 912345678
 	Bytes float64 `json:"bytes"`
 
 	// Id An address, or rest/ADDRESS for the neighbors that were cut
@@ -4588,23 +4615,29 @@ type GraphNode struct {
 	// Example: 40
 	More int64 `json:"more"`
 
-	// Name Example: s01-ws-025
+	// Name Its address when it has no name
+	//
+	// Example: s01-ws-025
 	Name string `json:"name"`
 
 	// Open Example: true
 	Open bool `json:"open"`
 
-	// Role Example: client
+	// Role client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both: neither. unknown: nobody knows who started any of it
+	//
+	// Example: client
 	Role GraphNodeRole `json:"role"`
 
-	// Site A thing with its name, so that a page can link to it.
-	Site Ref `json:"site"`
+	// Site Where most of its traffic was. Missing for rest, and for an opened host without traffic
+	Site Ref `json:"site,omitempty,omitzero"`
 }
 
-// GraphNodeRole Example: client
+// GraphNodeRole client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both: neither. unknown: nobody knows who started any of it
+//
+// Example: client
 type GraphNodeRole string
 
-// GraphQuery Opens one host at a time. It never draws the whole network.
+// GraphQuery Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself
 type GraphQuery struct {
 	// Direction both, unless said otherwise
 	//

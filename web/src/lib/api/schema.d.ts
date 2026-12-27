@@ -4078,29 +4078,50 @@ export interface components {
         };
         Graph: {
             info: components["schemas"]["Info"];
+            /** @description Each one has an opened host at its end. What two neighbors do with each other is not here */
             links: components["schemas"]["GraphLink"][];
+            /** @description The opened hosts in the order of the question, then their neighbors, the largest first */
             nodes: components["schemas"]["GraphNode"][];
         };
         GraphLink: {
             /**
              * Format: double
+             * @description Both ways together, as far as they are known
              * @example 91234567
              */
             bytes: number;
-            category: components["schemas"]["Ref"];
-            /** @example 192.0.2.25 */
+            /** @description The application with most of the bytes. Missing for rest */
+            category?: components["schemas"]["Ref"];
+            /**
+             * @description An opened host
+             * @example 192.0.2.25
+             */
             from: string;
             /**
+             * @description Who started more than half of the bytes
              * @example from
              * @enum {string}
              */
             initiator: "from" | "to" | "unknown";
+            /**
+             * Format: double
+             * @description to sent it. null: no data
+             * @example 80000000
+             */
+            received: number | null;
+            /**
+             * Format: double
+             * @description from sent it. null: no data
+             * @example 11234567
+             */
+            sent: number | null;
             /** @example 198.51.100.14 */
             to: string;
         };
         GraphNode: {
             /**
              * Format: double
+             * @description Of an opened host: all of its traffic in the selection. Its links add up to it. Of a neighbor: only what it shares with the opened hosts that show it
              * @example 912345678
              */
             bytes: number;
@@ -4115,18 +4136,23 @@ export interface components {
              * @example 40
              */
             more: number;
-            /** @example s01-ws-025 */
+            /**
+             * @description Its address when it has no name
+             * @example s01-ws-025
+             */
             name: string;
             /** @example true */
             open: boolean;
             /**
+             * @description client: it started nine tenths or more of the traffic in the picture, by bytes. server: the others did. both: neither. unknown: nobody knows who started any of it
              * @example client
              * @enum {string}
              */
-            role: "client" | "server" | "both" | "rest";
-            site: components["schemas"]["Ref"];
+            role: "client" | "server" | "both" | "unknown" | "rest";
+            /** @description Where most of its traffic was. Missing for rest, and for an opened host without traffic */
+            site?: components["schemas"]["Ref"];
         };
-        /** @description Opens one host at a time. It never draws the whole network. */
+        /** @description Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself */
         GraphQuery: components["schemas"]["Focus"] & {
             /**
              * Format: int64
