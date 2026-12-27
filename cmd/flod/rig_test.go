@@ -262,8 +262,12 @@ func newSource(t *testing.T, i int, to string) *source {
 	return &source{conn: c, ipfix: i%2 == 1}
 }
 
+// booted is when the routers of the tests began. Their uptime only grows: one that goes back is a router that began again, and flo then
+// says nothing of a loss in between.
+var booted = time.Now().Unix() - 100
+
 func (s *source) head(now time.Time) wire.Head {
-	return wire.Head{Uptime: uint32(now.Unix()%1000)*1000 + 100_000, Time: uint32(now.Unix()), Sequence: s.seq}
+	return wire.Head{Uptime: uint32(now.Unix()-booted) * 1000, Time: uint32(now.Unix()), Sequence: s.seq}
 }
 
 func (s *source) packet(sets ...[]byte) []byte {
