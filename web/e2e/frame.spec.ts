@@ -176,3 +176,11 @@ test('a panel without numbers has no button for them', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Copy as picture' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /CSV/ })).toHaveCount(0);
 });
+
+test('Change password and Cancel lead back to the page and its selection', async ({ page }) => {
+	await open(page, '/parts?is=site:114&t=6h');
+	await page.getByRole('button', { name: 'Account' }).click();
+	await page.getByRole('link', { name: 'Change password' }).click();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page).toHaveURL(/\/parts\?is=site(:|%3A)114&t=6h$/);
+});

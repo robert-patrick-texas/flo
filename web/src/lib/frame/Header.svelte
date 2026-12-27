@@ -90,7 +90,13 @@
 		{#snippet children(close)}
 			<p class="me"><b>{session.me?.name}</b><small>{session.me?.role}</small></p>
 			<hr />
-			<a class="item" href="/login?password" onclick={close}>Change password</a>
+			<a
+				class="item"
+				href="/login?password&to={encodeURIComponent(page.url.pathname + page.url.search)}"
+				onclick={close}
+			>
+				Change password
+			</a>
 			<button class="item" onclick={signOut}>Sign out</button>
 			<p class="version">flo {session.version?.version}</p>
 		{/snippet}
