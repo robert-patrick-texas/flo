@@ -94,7 +94,7 @@ type correction struct {
 func (a *App) rebuild(o correction) *cobra.Command {
 	named := strings.Contains(o.use, " ")
 	c := &cobra.Command{Use: o.use, Short: o.short, Example: o.example, Args: cobra.NoArgs,
-		Long: o.short + ".\n\nflo shows how many flows change, and asks. The work goes on in the background, and the summaries follow. Flows that have expired stay as they are in the summaries."}
+		Long: o.short + ".\n\nflo shows the period, and asks. How many flows change is known when the work is done. It goes on in the background, and the summaries follow. Flows that have expired stay as they are in the summaries."}
 	if named {
 		c.Args, c.ValidArgsFunction = cobra.ExactArgs(1), suggestions(a, "tag")
 	}
@@ -102,7 +102,7 @@ func (a *App) rebuild(o correction) *cobra.Command {
 	f.StringVar(&o.from, "from", "", "start `time`, such as "+timeForm)
 	f.StringVar(&o.to, "to", "", "end `time`, not included. A date is the start of that day")
 	f.StringVar(&o.reason, "reason", "", "`text` for the log: why you do it")
-	f.BoolVar(&o.dry, "dry-run", false, "only say how many flows would change")
+	f.BoolVar(&o.dry, "dry-run", false, "only check the command, and show the period")
 	yesFlag(c, &o.yes)
 	f.BoolVar(&o.quick, "no-wait", false, "do not wait for the end of the work")
 	if o.kind == apitypes.RebuildKindTagAdd {

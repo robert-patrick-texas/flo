@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
@@ -117,7 +118,7 @@ func (o *Contacts) finish(hosts map[netip.Addr]*Contact) {
 		if o.AtLeast {
 			few = "at least "
 		}
-		o.Summary = fmt.Sprintf("%d records show contact with %s, of %s%d hosts, from %s to %s UTC. The records go back to %s.", o.Records, o.Prefix, few, len(o.Hosts)+o.More, o.First.Format(minute), o.Last.Format(minute), o.Since.Format(day))
+		o.Summary = fmt.Sprintf("Records that show contact with %s: %s, of %s%s, from %s to %s UTC. The records go back to %s.", o.Prefix, format.Count(float64(o.Records)), few, format.Plural(len(o.Hosts)+o.More, "host"), o.First.Format(minute), o.Last.Format(minute), o.Since.Format(day))
 	}
 }
 

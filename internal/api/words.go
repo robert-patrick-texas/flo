@@ -55,8 +55,8 @@ func mistaken(err error) error {
 			case in != "body":
 				name = in + "." + name
 			}
-			if parts, ok := errors.AsType[openapi3.MultiError](e.Origin); ok && e.SchemaField == "allOf" { // they know the field and its limit
-				walk(parts, name)
+			if parts, ok := errors.AsType[openapi3.MultiError](e.Origin); ok && e.SchemaField == "allOf" { // they know the whole path of the field, and its limit
+				walk(parts, in)
 				return
 			}
 			add(name, inWords(e.SchemaField, e.Schema))

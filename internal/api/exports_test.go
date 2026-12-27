@@ -1,8 +1,11 @@
 package api
 
 import (
+	"bytes"
+	"context"
 	"encoding/csv"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -77,6 +82,31 @@ func (b *bench) count(sql string, args ...any) (n int) {
 	b.t.Helper()
 	must(b.t, b.db.QueryRow(b.t.Context(), sql, args...).Scan(&n))
 	return n
+}
+
+// TestAnOutageIsSaidOnce: flo-api looks for exports every few seconds, also while the settings database is away for a weekend.
+func TestAnOutageIsSaidOnce(t *testing.T) {
+	b := newBench(t)
+	var log bytes.Buffer
+	b.s.Log = slog.New(slog.NewTextHandler(&log, nil))
+	x := &exports{s: b.s, wake: make(chan struct{}), mine: map[int64]bool{}, writing: map[int64]int64{}}
+	db := b.s.DB
+	closed, err := pgxpool.NewWithConfig(t.Context(), db.Config())
+	must(t, err)
+	closed.Close()
+	b.s.DB = closed
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() { defer close(ended); x.run(ctx) }()
+	for range 3 {
+		x.wake <- struct{}{} // it takes this only after a look
+	}
+	stop()
+	<-ended
+	b.s.DB = db
+	if n := strings.Count(log.String(), "\n"); n != 3 {
+		t.Errorf("%d lines, want one for each of 3 things:\n%s", n, log.String())
+	}
 }
 
 // TestTheLimitsOfExports: two at a time for one person, and a space for the files of all.

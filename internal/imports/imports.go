@@ -16,6 +16,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -82,7 +83,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 		if len(plan.Mistakes) > 0 {
 			return errMistakes
 		}
-		tx.Say("%d added, %d changed, %d removed.", plan.Added, plan.Changed, plan.Removed)
+		tx.Say("%s.", format.Changes(plan.Added, plan.Changed, plan.Removed))
 		if !dry {
 			if err := c.keepConflicts(ctx); err != nil {
 				return err

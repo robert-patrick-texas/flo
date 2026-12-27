@@ -35,7 +35,7 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 		fields: `x.id, x.revision, x.created_at, x.updated_at, (SELECT a.name FROM account a WHERE a.id = x.updated_by) AS updated_by, x.prefix, x.site, x.scope, x.class, x.organization,
 			x.function, x.tags, x.overrule, x.expires, x.reason, x.origin, ` + ref("source", "o.id", "o.name", "o.kind") + " AS source",
 		from: "JOIN source o ON o.id = x.source_id", order: byAddress("x.prefix"),
-		find: "concat_ws(' ', x.prefix::text, x.site, x.organization, x.function, x.reason, x.tags::text)",
+		find: "concat_ws(' ', x.prefix::text, x.site, x.organization, x.function, x.reason, x.tags::text)", around: "x.prefix && @range",
 		filters: map[string]string{"source": "x.source_id = @source", "overrule": "(x.overrule IS NOT NULL) = @overrule",
 			"site": "upper(x.site) = upper(@site)", "organization": "lower(x.organization) = lower(@organization)"},
 		taken:   map[string]string{"range_entry_source_id_prefix_key": "prefix"},

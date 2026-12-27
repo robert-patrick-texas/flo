@@ -81,8 +81,8 @@ func TestAFileHasLimits(t *testing.T) {
 }
 
 func TestValuesOfAFile(t *testing.T) {
-	d := readCSV("circuits", []byte("\ufeffname,router,interface,rate_in,rate_out,backup\r\n'=c1,r1,Te0,100M,1.5g,yes\r\nc2,r1,Te1,64000,10G,\r\n"))
-	if len(d.Mistakes) > 0 || d.Circuits[0].Name != "=c1" || d.Circuits[0].RateIn != 100_000_000 || d.Circuits[0].RateOut != 1_500_000_000 || !*d.Circuits[0].Backup || d.Circuits[1].Backup != nil || d.Circuits[1].RateIn != 64_000 {
+	d := readCSV("circuits", []byte("\ufeffname,router,interface,rate_in,rate_out,backup\r\n'=c1,r1,Te0,100M,1.5g,yes\r\nc2,r1,Te1,64000,10G,\r\n'#c3,r1,Te3,1M,1M,\r\n"))
+	if len(d.Mistakes) > 0 || d.Circuits[0].Name != "=c1" || d.Circuits[0].RateIn != 100_000_000 || d.Circuits[0].RateOut != 1_500_000_000 || !*d.Circuits[0].Backup || d.Circuits[1].Backup != nil || d.Circuits[1].RateIn != 64_000 || d.Circuits[2].Name != "#c3" {
 		t.Errorf("%+v %+v", d.Circuits, d.Mistakes)
 	}
 	d = readCSV("ranges", []byte("prefix,site,scope,class,organization,tags,overrule,expires\n192.0.2.10-192.0.2.13,none,none,none,,region=west;owner=none,all,2027-06-30\n"))

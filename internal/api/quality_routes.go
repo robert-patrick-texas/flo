@@ -282,6 +282,10 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	for _, x := range states {
 		missing[x.Router] = x.Missing
 	}
+	end := to
+	if to.Equal(model.Settled(s.Now())) { // the period goes up to now, but for what is on its way: the page of the router says the same
+		end = s.Now().Truncate(time.Minute)
+	}
 	now, blind := s.Settings.Current(), s.withoutAddresses()
 	out := []apitypes.RouterFault{}
 	for _, r := range now.Routers {
@@ -292,7 +296,7 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 		if m == nil {
 			m = &measured{}
 		}
-		list := m.faults(to)
+		list := m.faults(to, end)
 		if m.Quiet > 0 && m.reports(to) {
 			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period. At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
 		}

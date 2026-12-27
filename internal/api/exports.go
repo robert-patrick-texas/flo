@@ -112,22 +112,23 @@ func (x *exports) run(ctx context.Context) {
 	defer x.all.Wait()
 	tick := time.NewTicker(exportLook)
 	defer tick.Stop()
-	for ctx.Err() == nil {
-		if err := errors.Join(x.again(ctx), x.count(ctx)); err != nil && ctx.Err() == nil {
-			x.s.Log.Warn("the exports of before cannot be read", "error", err)
+	failing := map[string]bool{}
+	warn := func(what string, err error) { // the settings database can be away for days: once is enough, until it works again
+		if err != nil && !failing[what] && ctx.Err() == nil {
+			x.s.Log.Warn(what, "error", err)
 		}
+		failing[what] = err != nil
+	}
+	for ctx.Err() == nil {
+		warn("the exports of before cannot be read", errors.Join(x.again(ctx), x.count(ctx)))
 		for x.busy.Load() < exportsAtOnce {
 			more, err := x.next(ctx)
-			if err != nil && ctx.Err() == nil {
-				x.s.Log.Warn("the exports that wait cannot be read", "error", err)
-			}
+			warn("the exports that wait cannot be read", err)
 			if !more {
 				break
 			}
 		}
-		if err := x.tidy(ctx); err != nil && ctx.Err() == nil {
-			x.s.Log.Warn("old exports cannot be removed", "error", err)
-		}
+		warn("old exports cannot be removed", x.tidy(ctx))
 		select {
 		case <-ctx.Done():
 		case <-tick.C:

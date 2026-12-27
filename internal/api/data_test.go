@@ -114,7 +114,7 @@ func (w *world) carry(flows ...flow) {
 	}
 	for i := range 6 * 60 {
 		at := w.end.Add(-time.Duration(i+1) * time.Minute).Unix()
-		h := model.Health{Collector: model.CollectorMinute{Time: at, Name: "flo01", Version: "0.0.0", Settings: now.Version, Records: 600, Peak10s: 200, SpoolLimit: 1 << 30, DiskUsed: 1 << 30, DiskAll: 1 << 40, BufferAsked: 1, BufferGot: 1}}
+		h := model.Health{Collector: model.CollectorMinute{Time: at, Name: "flo01", Version: "0.0.0", Settings: now.Version, Records: 600, Peak10s: 200, SpoolLimit: 1 << 30, DiskUsed: 1 << 30, DiskAll: 1 << 40, BufferAsked: 128 << 20, BufferGot: 256 << 20}}
 		for code, id := range w.router {
 			m := model.RouterMinute{Time: at, Router: uint32(id), Site: uint32(w.site[code]), Reporting: true, Packets: 10, Records: 200, Peak10s: 50, Sampling: 1}
 			if code == "S02" && i < 30 { // S02 lost one record in five in the last half hour

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -49,7 +50,7 @@ func (x *searches) focus(c *call, f apitypes.Focus) {
 // takes no changes stops nobody from reading, so a fault goes to the journal.
 func (x *searches) note(c *call, text string) {
 	key := searchKey(sha256.Sum256([]byte(c.who.Key + " " + text)))
-	if text == "" || !x.fresh(key) {
+	if text == "" || !x.fresh(key, sameSearch) {
 		return
 	}
 	who := c.actor()
@@ -59,17 +60,60 @@ func (x *searches) note(c *call, text string) {
 	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "?") // PostgreSQL takes neither
 	if _, err := x.s.DB.Exec(context.WithoutCancel(c.ctx()), "INSERT INTO search_log (account_id, actor, text) VALUES ($1, $2, $3)", who.ID(), who.Shown(), text); err != nil {
 		x.s.Log.Warn("a search was not logged", "error", err)
-		x.mu.Lock()
-		defer x.mu.Unlock()
-		delete(x.last, key) // the next try is a new one
+		x.forget(key)
 	}
 }
 
-func (x *searches) fresh(key searchKey) bool {
+// saw notes in the audit which watched and threat ranges a person saw: one line for each person, range and hour. The parts of a
+// question name some, and the rows of a list others.
+func (x *searches) saw(c *call, ranges ...string) {
+	for _, name := range ranges {
+		key := searchKey(sha256.Sum256([]byte(c.who.Key + " saw " + name)))
+		if !x.fresh(key, time.Hour) {
+			continue
+		}
+		if err := audit.Write(context.WithoutCancel(c.ctx()), x.s.DB, audit.Entry{Who: c.actor(), Action: audit.Viewed, Kind: "watch", Name: name}); err != nil {
+			x.s.Log.Warn("a look at a watched range is not in the audit", "error", err)
+			x.forget(key)
+		}
+	}
+}
+
+// listed gives the watched and threat ranges in the rows of a list. A reader gets no such class.
+func listed(answer any) (out []string) {
+	add := func(ends ...apitypes.FlowEnd) {
+		for _, e := range ends {
+			if e.Class == "threat" || e.Class == "watched" {
+				out = append(out, e.Range.Name)
+			}
+		}
+	}
+	switch list := answer.(type) {
+	case *model.FlowPage:
+		for i := range list.Items {
+			add(list.Items[i].Src, list.Items[i].Dst)
+		}
+	case *model.ConversationPage:
+		for i := range list.Items {
+			add(list.Items[i].Near, list.Items[i].Far)
+		}
+	}
+	return out
+}
+
+// forget makes the next try a new one.
+func (x *searches) forget(key searchKey) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	delete(x.last, key)
+}
+
+// fresh says that something was not logged for a while, and takes it as logged from now on.
+func (x *searches) fresh(key searchKey, again time.Duration) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	now := x.s.Now()
-	if at, ok := x.last[key]; ok && now.Sub(at) < sameSearch {
+	if at, ok := x.last[key]; ok && now.Sub(at) < again {
 		return false
 	}
 	if len(x.last) >= maxSearches {

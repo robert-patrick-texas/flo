@@ -28,7 +28,7 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		argMax(records, time) / 60 AS records_per_second, coalesce(avgIf(records, time >= `+today+`), 0) / 60 AS average, maxIf(peak_10s, time >= `+today+`) / 10 AS peak, toUnixTimestamp(argMaxIf(time, peak_10s, time >= `+today+`)) AS PeakTime,
 		sumIf(kernel_drops, time >= `+hour+`) AS kernel_drops_hour, sumIf(unknown, time >= `+hour+`) AS unknown_hour, sumIf(not_stored, time >= `+hour+`) AS not_stored_hour,
 		argMax(spool_bytes, time) AS spool_bytes, argMax(spool_limit, time) AS spool_limit, argMax(spool_records, time) AS spool_records, argMax(write_ms, time) AS write_ms, argMax(searchable_ms, time) AS searchable_ms,
-		argMax(buffer_asked, time) AS buffer_asked, argMax(buffer_got, time) AS buffer_got, argMax(disk_used, time) AS DiskUsed, argMax(disk_all, time) AS DiskAll, argMin(disk_used, time) AS DiskIn
+		argMax(buffer_asked, time) AS buffer_asked, intDiv(argMax(buffer_got, time), 2) AS buffer_got, argMax(disk_used, time) AS DiskUsed, argMax(disk_all, time) AS DiskAll, argMin(disk_used, time) AS DiskIn
 		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` GROUP BY collector ORDER BY Last DESC, collector`, a)
 	if err != nil {
 		return nil, err
@@ -44,9 +44,9 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 			left := (r.DiskAll - r.DiskUsed) / ((r.DiskUsed - r.DiskIn) / long)
 			c.DiskDaysLeft = &left
 		}
-		warn := func(is bool, format string, args ...any) {
+		warn := func(is bool, text string, args ...any) {
 			if is {
-				c.Warnings = append(c.Warnings, fmt.Sprintf(format, args...))
+				c.Warnings = append(c.Warnings, fmt.Sprintf(text, args...))
 			}
 		}
 		age := now.Sub(c.Newest)
@@ -54,8 +54,8 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 			c.RecordsPerSecond = 0 // it measures nothing now. Its last rate would hide that
 		}
 		warn(age > silentAfter+time.Minute, "The collector %s has not reported for %s.", c.Name, format.Length(age))
-		warn(c.NotStoredHour > 0, "The spool of %s was full: %d records of the past hour are lost.", c.Name, c.NotStoredHour)
-		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %d packets in the past hour.", c.Name, c.KernelDropsHour)
+		warn(c.NotStoredHour > 0, "The spool of %s was full: it lost %s in the past hour.", c.Name, format.Plural(c.NotStoredHour, "record"))
+		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %s in the past hour.", c.Name, format.Plural(c.KernelDropsHour, "packet"))
 		warn(c.SpoolLimit > 0 && c.SpoolBytes*2 > c.SpoolLimit, "The spool of %s is more than half full: the flow database is away or too slow.", c.Name)
 		warn(c.BufferGot > 0 && c.BufferGot < c.BufferAsked, "The kernel gave %s a smaller receive buffer than it asked for. Raise net.core.rmem_max.", c.Name)
 		warn(c.DiskDaysLeft != nil && *c.DiskDaysLeft < growthDays, "The flow disk of %s is full in less than a week.", c.Name)

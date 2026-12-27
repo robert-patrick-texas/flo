@@ -18,6 +18,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/network"
@@ -276,7 +277,7 @@ func (i *Imports) publish(ctx context.Context, s *Source, from origin, d *data) 
 	if len(plan.Mistakes) > 0 {
 		return "", false, jobs.Again(errors.New("the settings changed while "+s.Name+" was read"), time.Minute)
 	}
-	return fmt.Sprintf("%s: %d added, %d changed, %d removed.", s.Name, plan.Added, plan.Changed, plan.Removed), true, i.done(ctx, id, plan, p.Version)
+	return s.Name + ": " + format.Changes(plan.Added, plan.Changed, plan.Removed) + ".", true, i.done(ctx, id, plan, p.Version)
 }
 
 // wait keeps a plan for an admin. The one of an earlier run is out of date then. The same plan again is no news.

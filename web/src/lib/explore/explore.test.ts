@@ -245,11 +245,6 @@ test('a size has no chart, an old link with a field that is gone has the usual o
 	expect(oneOf(FIELDS, 'gone', 'near.site').id).toBe('near.site');
 	const a = { columns: ['initiator'], rows: [{ key: [{ id: 'near', name: 'near' }] }] };
 	expect(worded(a as unknown as Answer).rows[0]?.key[0]?.name).toBe('Started here');
-	const d = { columns: ['app', 'dscp'], rows: [{ key: [{ id: '46' }, { id: '46', name: '46' }] }] };
-	expect(worded(d as unknown as Answer).rows[0]?.key.map((k) => k.name)).toEqual([
-		undefined,
-		'46, EF'
-	]);
 });
 
 test('a chart by circuit needs a chosen router, and one by router says what it counts', () => {

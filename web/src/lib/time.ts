@@ -108,9 +108,11 @@ function shortZone(at: number): string {
 	return parts.find((p) => p.type === 'timeZoneName')?.value ?? zone;
 }
 
-/** "40 s", "12 minutes", "3 hours", "14 days" */
+/** "40 s", "12 minutes", "3 hours", "14 days". `format.Length` of the API has the same rule. */
 export function length(seconds: number): string {
 	const s = Math.max(0, Math.round(seconds));
+	if (s === 60) return '1 minute';
+	if (s === 3600) return '1 hour';
 	if (s < 120) return `${s} s`;
 	if (s < 2 * 3600) return `${Math.round(s / 60)} minutes`;
 	if (s < 2 * 86_400) return `${Math.round(s / 3600)} hours`;

@@ -111,7 +111,8 @@ func TestOnlyACompleteAnswerIsFullyCovered(t *testing.T) {
 
 func TestLength(t *testing.T) {
 	for d, want := range map[time.Duration]string{0: "0 seconds", time.Second: "1 second", time.Minute: "1 minute", 90 * time.Second: "90 seconds", 2 * time.Minute: "2 minutes", time.Hour: "1 hour", 61 * time.Minute: "61 minutes",
-		119 * time.Minute: "119 minutes", 2 * time.Hour: "2 hours", 24 * time.Hour: "24 hours", 47 * time.Hour: "47 hours", 14 * 24 * time.Hour: "14 days"} {
+		119 * time.Minute: "119 minutes", 2 * time.Hour: "2 hours", 24 * time.Hour: "24 hours", 47 * time.Hour: "47 hours", 14 * 24 * time.Hour: "14 days",
+		173 * time.Second: "3 minutes", 13*time.Hour + 50*time.Minute: "14 hours", 90 * time.Hour: "4 days", 738214 * time.Second: "9 days"} {
 		if got := Length(d); got != want {
 			t.Errorf("Length(%v) = %q, want %q", d, got, want)
 		}

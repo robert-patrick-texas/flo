@@ -55,8 +55,10 @@ func TestAServerThatHangs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if _, err := db.Exec(t.Context(), "SELECT 1"); err != nil { // a connection that was in use a moment ago is no better than others
+		t.Fatal(err)
+	}
 	hangs.Store(true)
-	time.Sleep(1100 * time.Millisecond) // the pool trusts a connection for a second after its last use
 	begin := time.Now()
 	if _, err := db.Exec(t.Context(), "SELECT 1"); err == nil {
 		t.Error("a server that hangs gave an answer")

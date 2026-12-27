@@ -82,9 +82,6 @@ func TestCompare(t *testing.T) {
 		"change": func(p pair) float64 { return math.Abs(p.now - p.was) },
 		"grew":   func(p pair) float64 { return p.now - p.was },
 		"change_percent": func(p pair) float64 {
-			if p.now == p.was {
-				return 0
-			}
 			return math.Abs(math.Log(p.now / p.was)) // a fall to a tenth is as much as a growth to ten times
 		},
 	} {
@@ -103,14 +100,10 @@ func TestCompare(t *testing.T) {
 				last = score(got)
 				sum += got.now
 			}
-			more := 0
-			for _, p := range want {
-				if score(p) > last && (order != "grew" || p.now > p.was) {
-					more++
+			for id, p := range want {
+				if score(p) > last && !slices.ContainsFunc(a.Rows, func(r model.Row) bool { return r.Key[0].Id+"/"+r.Key[1].Id == id }) {
+					t.Errorf("%s is left out: %+v", id, p)
 				}
-			}
-			if more > len(a.Rows) {
-				t.Errorf("%d rows are before the last one of %d", more, len(a.Rows))
 			}
 			if sum != *a.Total.In+*a.Total.Out || int(a.Rest.Count)+len(a.Rows) != len(want) {
 				t.Errorf("%v of %v, %d rows of %d", sum, *a.Total.In+*a.Total.Out, int(a.Rest.Count)+len(a.Rows), len(want))

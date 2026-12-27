@@ -70,23 +70,7 @@ export const oneOf = <T extends { id: string }>(
 	return found;
 };
 
-/** The usual names of the markings (RFC 2474, 2597 and 3246). */
-const DSCP: Record<string, string> = {
-	'0': '0, best effort',
-	'8': '8, CS1',
-	'10': '10, AF11',
-	'16': '16, CS2',
-	'18': '18, AF21',
-	'24': '24, CS3',
-	'26': '26, AF31',
-	'32': '32, CS4',
-	'34': '34, AF41',
-	'40': '40, CS5',
-	'46': '46, EF',
-	'48': '48, CS6',
-	'56': '56, CS7'
-};
-const WORDS: Record<string, Record<string, string>> = { initiator: STARTED, dscp: DSCP };
+const WORDS: Record<string, Record<string, string>> = { initiator: STARTED };
 
 /** Some values come as the word or the number of the field. A page says them as people do. */
 export function worded<A extends Answer>(answer: A): A {

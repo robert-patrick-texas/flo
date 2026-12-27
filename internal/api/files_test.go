@@ -20,13 +20,14 @@ func TestTheCSVFiles(t *testing.T) {
 	}
 	made[apitypes.Site](w.bench, w.admin, "POST", "/sites", apitypes.SiteInput{Code: "S03", Name: "Example S03", Kind: "field", Latitude: new(33.5), Longitude: new(-84.25), Enabled: true})
 	made[apitypes.PublishedServer](w.bench, w.admin, "POST", "/published-servers", apitypes.PublishedServerInput{Name: "Shop", Protocol: 6, PublicAddress: "203.0.113.20", PublicPort: 443, ServerAddress: "198.18.3.5", ServerPort: 8443, SiteId: new(w.site["DC1"])})
+	made[apitypes.Label](w.bench, w.operator, "POST", "/labels", apitypes.LabelInput{Name: "#net", Ranges: []string{"192.0.2.0/27"}, Enabled: true})
 	for kind, want := range map[string][]string{
 		"sites":             {"code,name,region,kind,latitude,longitude", "S01,Example S01,West,field,,", "S03,Example S03,,field,33.5,-84.25"},
 		"routers":           {"name,address,site,location,position,interfaces_from", "S01-r01,192.0.2.1,S01,,,router"},
 		"interfaces":        {"router,name,index,description,speed,role,class,addresses", "S01-r01,Gi1,1,users LAN,,hosts,,"},
 		"circuits":          {"name,router,interface,rate_in,rate_out,carrier,backup,internet", "S01 main,S01-r01,Te2,1000000,1000000,Example carrier,no,no"},
 		"organizations":     {"code,name,parent", "ops-field,Field operations,ops", "x,'=HYPERLINK(1),"},
-		"labels":            {"label,range", "Contractors,198.18.1.128/25"},
+		"labels":            {"label,range", "Contractors,198.18.1.128/25", "'#net,192.0.2.0/27"},
 		"published-servers": {"application,protocol,public_address,public_port,server_address,server_port,site", "Shop,tcp,203.0.113.20,443,198.18.3.5,8443,DC1"},
 		"ranges": {"prefix,site,scope,class,organization,function,tags,overrule,expires,reason", "198.18.1.0/24,S01,,,ops-field,,,,,", "203.0.113.64/27,,internet,extranet;threat,,,owner=a;zone=b,fields,2099-06-30,A partner",
 			"203.0.113.9/32,,,threat,,,,,,Ticket 1234"},

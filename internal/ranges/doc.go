@@ -26,6 +26,16 @@ func Prefixes(texts ...string) []netip.Prefix {
 	return out
 }
 
+// Typed reads what a person looks for in a list of ranges: an address, or a range.
+func Typed(text string) (netip.Prefix, bool) {
+	if a, err := netip.ParseAddr(text); err == nil && a.Zone() == "" {
+		a = a.Unmap()
+		return netip.PrefixFrom(a, a.BitLen()), true
+	}
+	p, err := netip.ParsePrefix(text)
+	return p.Masked(), err == nil
+}
+
 // Holds says that all of b is inside a.
 func Holds(a, b netip.Prefix) bool { return a.Bits() <= b.Bits() && a.Contains(b.Addr()) }
 

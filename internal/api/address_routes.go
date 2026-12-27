@@ -125,6 +125,7 @@ func (s *Server) chosen(c *call) ([]*model.Range, error) {
 		}
 	}
 	find := strings.ToLower(c.text("find"))
+	near, isRange := ranges.Typed(find)
 	is := func(name string, id uint32) bool { return c.text(name) == "" || c.number(name) == int64(id) }
 	out := []*model.Range{}
 	for i := range now.Ranges {
@@ -133,7 +134,7 @@ func (s *Server) chosen(c *call) ([]*model.Range, error) {
 			within.IsValid() && !ranges.Holds(within, r.Prefix) || of != nil && !of[r.Prefix] || quiet != nil && !quiet[r.Number] {
 			continue
 		}
-		if find != "" && !strings.Contains(strings.ToLower(s.rangeText(r)), find) {
+		if find != "" && !(isRange && near.Overlaps(r.Prefix)) && !strings.Contains(strings.ToLower(s.rangeText(r)), find) {
 			continue
 		}
 		out = append(out, r)

@@ -29,6 +29,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -133,9 +134,9 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 			return nil, err
 		}
 	}
-	out.Summary = fmt.Sprintf("%d of %d records changed, in %d days.", out.Changed, out.Read, out.Days)
+	out.Summary = fmt.Sprintf("%s of %s changed, in %s.", format.Count(float64(out.Changed)), format.Plural(int64(out.Read), "record"), format.Plural(int64(out.Days), "day"))
 	if gone > 0 {
-		out.Summary += fmt.Sprintf(" The records of %d days are gone, so their summaries stay as they were.", gone)
+		out.Summary += fmt.Sprintf(" The records of %s are gone, so their summaries stay as they were.", format.Plural(int64(gone), "day"))
 	}
 	return out, r.log(ctx, in, out)
 }

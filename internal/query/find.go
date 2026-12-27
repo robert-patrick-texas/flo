@@ -214,12 +214,7 @@ const maxSuggestions = 20
 func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*model.Suggestions, error) {
 	p := &parser{q: q, ix: q.current(), v: v}
 	out := &model.Suggestions{Items: []apitypes.Suggestion{}}
-	words, typed := split(text), []rune(text)
-	if len(words) == 0 || words[len(words)-1].end < len(typed) {
-		return out, nil // it ends with a space
-	}
-	w := words[len(words)-1]
-	text = string(typed[:w.start])
+	text, w := lastWord(text)
 	last, minus := strings.CutPrefix(unmarked(w.text), "-")
 	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface"}
 	name, begin, given := strings.Cut(last, ":")
@@ -271,6 +266,16 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 		}
 	}
 	return out, err
+}
+
+// lastWord gives the word that a person types now, and the text before it. It is empty after a space.
+func lastWord(text string) (string, word) {
+	words, typed := split(text), []rune(text)
+	if len(words) == 0 || words[len(words)-1].end < len(typed) {
+		return text, word{start: len(typed)}
+	}
+	w := words[len(words)-1]
+	return string(typed[:w.start]), w
 }
 
 // begins gives where a name begins in the text before the last word: at its end, or as far back as each word is one of the name.

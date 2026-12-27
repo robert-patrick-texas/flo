@@ -79,18 +79,24 @@ func Plural[N int | int64](n N, one string) string {
 	return Count(float64(n)) + " " + one + "s"
 }
 
-// Length writes a length of time in the largest unit that has two or more of it: 90 seconds, 119 minutes, 3 hours, 14 days. A single
-// minute or hour is one.
+// Changes says what an import did: "1,108 added, 3 changed, 0 removed".
+func Changes[N int | int64](added, changed, removed N) string {
+	return Count(float64(added)) + " added, " + Count(float64(changed)) + " changed, " + Count(float64(removed)) + " removed"
+}
+
+// Length writes a length of time in the largest unit that has two or more of it: 90 seconds, 119 minutes, 3 hours, 14 days. It is
+// rounded, as on the pages. A single minute or hour is one.
 func Length(d time.Duration) string {
-	switch s := int64(d / time.Second); {
+	in := func(unit time.Duration) int64 { return int64(d.Round(unit) / unit) }
+	switch s := in(time.Second); {
 	case s < 120 && s != 60:
 		return Plural(s, "second")
 	case s < 7200 && s != 3600:
-		return Plural(s/60, "minute")
+		return Plural(in(time.Minute), "minute")
 	case s < 2*86400:
-		return Plural(s/3600, "hour")
+		return Plural(in(time.Hour), "hour")
 	default:
-		return Plural(s/86400, "day")
+		return Plural(in(24*time.Hour), "day")
 	}
 }
 
