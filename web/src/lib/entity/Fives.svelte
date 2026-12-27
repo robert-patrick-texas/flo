@@ -46,11 +46,11 @@
 		</dl>
 		{#if rateOf(w.of)}
 			{const p95 = $derived(share(w.of.p95, w.of))}
-			{const mean = $derived(share(w.of.measured, w.of))}
 			<div class="against">
-				<Track bar={p95} mark={mean} stripe={w.stripe} />
+				<Track bar={p95} mark={null} stripe={w.stripe} />
 				<span>
-					{#if p95 === null}not known{:else}<Load share={p95} />{/if} of the {w.of.circuit_rate
+					95th percentile: {#if p95 === null}not known{:else}<Load share={p95} />{/if} of the {w.of
+						.circuit_rate
 						? 'circuit'
 						: 'port'}
 				</span>
