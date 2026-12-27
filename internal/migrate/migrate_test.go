@@ -85,6 +85,19 @@ func TestClickHouseRunsEachFileOnce(t *testing.T) {
 	}
 }
 
+// A kill can come after the last statement of a file, and before ClickHouse knows that the file ran. So each statement runs again, over
+// what it made.
+func TestClickHouseRunsAFileAgain(t *testing.T) {
+	pool := testdb.ClickHouse(t)
+	if err := chdb.Exec(t.Context(), pool, "TRUNCATE TABLE migration"); err != nil {
+		t.Fatal(err)
+	}
+	ran, err := migrate.ClickHouse(t.Context(), pool, contract.ClickHouse)
+	if want := count(t, contract.ClickHouse, "clickhouse"); err != nil || len(ran) != want {
+		t.Fatalf("%d files ran again, want %d: %v", len(ran), want, err)
+	}
+}
+
 // The question "is there a row with batch >= N?" needs the highest number to survive a merge.
 func TestASummaryKeepsTheHighestBatch(t *testing.T) {
 	pool := testdb.ClickHouse(t)
