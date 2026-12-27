@@ -337,9 +337,10 @@ The ranking of sources lives in one package, which the imports and the collector
 
 The collector never reads PostgreSQL while flows arrive. `flo-api` and `flo-worker` publish a
 checked settings file with a version. `flod` looks for a newer one every 2 seconds, loads it, and
-keeps the last good one on disk. Whoever publishes holds one lock from the new version in the
-database to the file in its place. Each minute `flo-worker` compares the two, and writes the file
-again when it differs.
+keeps the last good one on disk. The database saves a version first, and only then does its file
+get into its place, both under one lock. So `flod` never counts flows by settings that nobody has,
+also when PostgreSQL ends in the middle of a change. Each minute `flo-worker` compares the two, and
+writes the file again when it differs.
 
 **An interface that nothing names still gets a row,** called `ifIndex3` for index 3, when flows name
 it. Else nobody could give it a role, and its traffic would stay out of the totals unseen.
