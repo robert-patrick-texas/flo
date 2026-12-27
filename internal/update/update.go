@@ -135,8 +135,12 @@ func (u *Updater) InstallFiles(ctx context.Context, q Request, given Files) (Out
 		return Outcome{}, err
 	}
 	r := release{Version: v}
-	if state.Unfinished {
-		return u.outcome(Refused, r, unfinished), nil
+	if state.Unfinished { // the way back can be waiting for this package
+		message := unfinished + "\nThe package is on the disk now, for the case that this needs it."
+		if _, err := u.copyIn(ctx, v, given); err != nil {
+			message = unfinished + "\nThe package cannot be used: " + err.Error()
+		}
+		return u.outcome(Refused, r, message), nil
 	}
 	if status, why := q.skip(v, u.Current, true, state.Failed, nil); status != "" {
 		return u.outcome(status, r, why), nil

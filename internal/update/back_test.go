@@ -233,19 +233,37 @@ func TestAPackageThatAPersonBringsForTheWayBack(t *testing.T) {
 	if _, err := h.updater().Rollback(t.Context()); err == nil || !strings.Contains(err.Error(), "--file") {
 		t.Fatalf("without the package: %v", err)
 	}
-	const name = "flo_1.0.0_amd64.deb"
-	for _, file := range []string{name, listFile, signatureFile} {
-		h.write("brought/"+file, string(h.files["/get/v1.0.0/"+file]))
-	}
-	brought := filepath.Join(h.dir, "brought")
-	out, err := h.updater().InstallFiles(t.Context(), Request{}, Files{filepath.Join(brought, name), filepath.Join(brought, listFile), filepath.Join(brought, signatureFile)})
-	if err != nil || out.Status != Refused || !strings.Contains(out.Message, "--rollback") {
-		t.Fatalf("%+v, %v", out, err)
-	}
+	h.bring("1.0.0")
 	if out := h.rollback(); out.Status != RolledBack {
 		t.Errorf("%+v", out)
 	}
 	h.wantVersion("1.0.0")
+
+	// Also for an update that stopped half way.
+	h = newHost(t, "1.0.0")
+	h.release("1.1.0", "", "")
+	h.cut("flo self-update upgrade-database", func() { h.update(Request{}) })
+	h.release("1.0.0", "", "")
+	h.web.Close()
+	h.bring("1.0.0")
+	if out := h.rollback(); out.Status != RolledBack {
+		t.Errorf("%+v", out)
+	}
+	h.wantVersion("1.0.0")
+}
+
+// bring gives flo the files of a release that it does not install.
+func (h *host) bring(version string) {
+	h.t.Helper()
+	var paths []string
+	for _, file := range []string{"flo_" + version + "_amd64.deb", listFile, signatureFile} {
+		h.write("brought/"+file, string(h.files["/get/v"+version+"/"+file]))
+		paths = append(paths, filepath.Join(h.dir, "brought", file))
+	}
+	out, err := h.updater().InstallFiles(h.t.Context(), Request{}, Files{paths[0], paths[1], paths[2]})
+	if err != nil || out.Status != Refused || !strings.Contains(out.Message, "--rollback") {
+		h.t.Fatalf("%+v, %v", out, err)
+	}
 }
 
 func TestAFailureWithoutAWayBack(t *testing.T) {

@@ -130,7 +130,7 @@ func (a *App) updater(ctx context.Context, f *updateFlags) (*update.Updater, upd
 	if q.Channel != "stable" && q.Channel != "prerelease" {
 		return nil, q, usage("--channel must be stable or prerelease")
 	}
-	if hold := c.Text("update.hold_version"); hold != "" && !f.rollback {
+	if hold := c.Text("update.hold_version"); hold != "" {
 		v, err := update.ParseVersion(hold)
 		if err != nil {
 			return nil, q, fmt.Errorf("the option update.hold_version: %w", err)
