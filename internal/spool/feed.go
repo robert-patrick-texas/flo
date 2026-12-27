@@ -64,6 +64,7 @@ type feed struct {
 	busy   bool   // a batch is on its way, or the database is being asked
 	turn   int    // goes up when a replay moves the cursor
 	fault  string // of the last try
+	untidy string // why the last clean-up is not complete
 
 	// Of the goroutine of the feed alone:
 	loads  map[uint64]*load
@@ -325,8 +326,13 @@ func (s *Spool) tidy(ctx context.Context, f *feed) {
 	disk, err := f.db.Tidy(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	before := f.untidy
+	f.untidy = ""
 	if err != nil {
-		s.blame("the clean-up of the flow database "+f.db.Name()+" is not complete", err)
+		f.untidy = fmt.Sprintf("the clean-up of the flow database %s is not complete: %v", f.db.Name(), err)
+		if f.untidy != before {
+			s.o.Log.Warn(f.untidy)
+		}
 	}
 	if disk.All > 0 {
 		s.measure.disk = disk

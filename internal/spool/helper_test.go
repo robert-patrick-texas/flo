@@ -30,6 +30,7 @@ type memory struct {
 	fail     func(batch uint64) (before, after error) // after: it is stored, and the answer is lost
 	slow     chan struct{}                            // not nil: each insert waits for a value
 	disk     Disk
+	untidy   error // of each clean-up
 }
 
 var errAway = errors.New("the flow database does not answer")
@@ -121,7 +122,11 @@ func (m *memory) Prepare(b *Batch) func(context.Context, bool) error {
 	}
 }
 
-func (m *memory) Tidy(context.Context) (Disk, error) { return m.disk, nil }
+func (m *memory) Tidy(context.Context) (Disk, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.disk, m.untidy
+}
 
 func (m *memory) stored() (n int) {
 	m.mu.Lock()
