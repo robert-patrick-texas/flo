@@ -51,6 +51,25 @@ test('a change is checked first, and a new letter asks again', async ({ page }) 
 	});
 });
 
+test('the second click of a double click never saves', async ({ page }) => {
+	const all = sent(page, 'POST', '/sites');
+	await open(page, '/admin/places');
+	await page.getByRole('button', { name: 'Add a site' }).click();
+	const form = dialog(page);
+	await form.getByLabel('Code').fill('S99');
+	await form.getByLabel('Name').fill('Example');
+	await form.getByRole('button', { name: 'Check' }).click();
+	const save = form.getByRole('button', { name: 'Save' });
+	await save.hover();
+	await page.mouse.down({ clickCount: 2 });
+	await page.mouse.up({ clickCount: 2 });
+	await expect(save).toBeEnabled();
+	expect(all.map((r) => r.dry)).toEqual([true]);
+	await save.click();
+	await expect(form).toHaveCount(0);
+	expect(all.map((r) => r.dry)).toEqual([true, false]);
+});
+
 test('an answer about an older form is not shown', async ({ page }) => {
 	let go = (): void => undefined;
 	const held = new Promise<void>((done) => (go = done));

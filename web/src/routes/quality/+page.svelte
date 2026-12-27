@@ -228,7 +228,7 @@
 			span={6}
 			ask={noRole}
 		>
-			{#snippet children(list)}<NoRole rows={list.items} />{/snippet}
+			{#snippet children(list)}<NoRole rows={list.items} total={list.total} />{/snippet}
 		</Panel>
 		<Panel title="Records lost on the way" span={6} ask={loss}>
 			{#snippet children(grid)}<Loss loss={grid} />{/snippet}

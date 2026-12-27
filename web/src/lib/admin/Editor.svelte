@@ -61,6 +61,10 @@
 		effect = null;
 		approved = false;
 	}
+	/** "Check" becomes "Save" in its place, so the second click of a double click would save what nobody has read. */
+	function once(e: MouseEvent): void {
+		if (e.detail > 1 && (e.target as Element).closest('button')) e.preventDefault();
+	}
 	async function submit(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
 		if (stop) return;
@@ -86,7 +90,7 @@
 </script>
 
 <Dialog {title} {onclose}>
-	<form onsubmit={submit} oninput={touched} onchange={touched}>
+	<form onsubmit={submit} oninput={touched} onchange={touched} onclickcapture={once}>
 		{@render children?.(wrong)}
 		<div class="would" role="status">
 			{#if effect}<EffectWords {effect} />{/if}

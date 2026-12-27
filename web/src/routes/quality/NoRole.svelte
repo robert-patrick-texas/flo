@@ -2,12 +2,12 @@
 	/** Interfaces that nobody gave a role. Their traffic is kept, and stands in no total until they have one. */
 	import type { Schema } from '#lib/api/client.ts';
 	import { ROLES } from '#lib/admin/words.ts';
-	import { words } from '#lib/format.ts';
+	import { count, words } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
-	let { rows }: { rows: readonly Schema['Interface'][] } = $props();
+	let { rows, total }: { rows: readonly Schema['Interface'][]; total: number } = $props();
 	type Row = Schema['Interface'];
 	const cols: Col<Row>[] = [
 		{
@@ -46,8 +46,11 @@
 	order="-bytes"
 	nothing="Every interface has a role."
 />
-{#if session.may('admin') && rows.length > 0}
-	<p><a href="/admin/interfaces?role=not-set">Give them a role</a></p>
+{#if rows.length > 0}
+	<p>
+		{#if total > rows.length}The {rows.length} busiest of {count(total)}.{/if}
+		{#if session.may('admin')}<a href="/admin/interfaces?role=not-set">Give them a role</a>{/if}
+	</p>
 {/if}
 
 <style>

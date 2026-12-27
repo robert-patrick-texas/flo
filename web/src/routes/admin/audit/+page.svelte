@@ -8,7 +8,7 @@
 	import Listing from '#lib/admin/Listing.svelte';
 	import { choices, usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
-	import { at } from '#lib/admin/words.ts';
+	import { at, KINDS_AUDIT } from '#lib/admin/words.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { fromInput } from '#lib/time.ts';
@@ -25,6 +25,7 @@
 		(signal) => api.GET('/accounts', { params: { query: { state: 'all', limit: 1000 } }, signal })
 	);
 	const action = $derived(focus.option('action') ?? '');
+	const kind = $derived(focus.option('kind') ?? '');
 	const by = $derived(Number(focus.option('by')) || undefined);
 	const moment = (text: string): string | undefined => {
 		const time = fromInput(text);
@@ -33,13 +34,14 @@
 	const from = $derived(moment(span.from));
 	const to = $derived(moment(span.to));
 	const entries = usePages(
-		() => ['audit', find, action, by, from, to],
+		() => ['audit', find, kind, action, by, from, to],
 		(page, signal) =>
 			api.GET('/audit', {
 				params: {
 					query: {
 						...page,
 						find,
+						...(kind ? { kind } : {}),
 						...(action ? { action } : {}),
 						...(by ? { by } : {}),
 						...(from ? { from } : {}),
@@ -103,6 +105,7 @@
 	{#snippet filters()}
 		<Find label="Find a name" bind:value={find} />
 		<Filter label="Did" name="action" options={actions} />
+		<Filter label="With" name="kind" options={[{ value: '', name: 'Anything' }, ...KINDS_AUDIT]} />
 		<Filter label="Who" name="by" options={choices(accounts.data, (a) => a.name, 'Anyone')} />
 		{#each SPAN as [name, id] (id)}
 			<label>

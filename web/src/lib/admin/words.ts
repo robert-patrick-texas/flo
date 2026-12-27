@@ -189,3 +189,16 @@ export const KINDS_OFF: readonly Choice[] = [
 	{ value: 'alert_rule', name: 'Alert rules' },
 	{ value: 'account', name: 'Users' }
 ];
+/** And the other things that stand in the audit. */
+export const KINDS_AUDIT: readonly Choice[] = [
+	...KINDS_OFF,
+	{ value: 'interface', name: 'Interfaces' },
+	{ value: 'range', name: 'Address ranges' },
+	{ value: 'published-server', name: 'Published servers' },
+	{ value: 'provider', name: 'Provider lists' },
+	{ value: 'conflict', name: 'Conflicts' },
+	{ value: 'investigation', name: 'Investigations' },
+	{ value: 'settings', name: 'Settings' },
+	{ value: 'token', name: 'Tokens' },
+	{ value: 'job', name: 'Jobs' }
+];
