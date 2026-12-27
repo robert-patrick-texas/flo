@@ -12,13 +12,13 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-func TestEveryKindOfFileHasAReaderAndAnExport(t *testing.T) {
+func TestEveryKindOfFileHasAReader(t *testing.T) {
 	for kind := range model.CSVColumns {
 		if kind == "as-data" {
 			continue
 		}
-		if readers[kind] == nil || exports[kind] == "" {
-			t.Errorf("%s has no reader or no export", kind)
+		if readers[kind] == nil {
+			t.Errorf("%s has no reader", kind)
 		}
 	}
 }

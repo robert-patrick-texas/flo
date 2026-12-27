@@ -1,0 +1,65 @@
+// Package chores has the small steady work of flo-worker: it names hosts by reverse DNS, looks for earlier contact with a range that is
+// watched now, and gives every interface that flows name a row, so that a person can give it a role.
+package chores
+
+import (
+	"context"
+	"net/netip"
+	"time"
+
+	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo/internal/imports"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
+)
+
+// Options say what the chores work with.
+type Options struct {
+	DB      *pgxpool.Pool
+	Flows   func(context.Context) (*chpool.Pool, error)
+	Store   *settings.Store
+	Imports *imports.Imports
+	Clock   model.Clock
+	ByName  func() bool     // worker.reverse_dns
+	Servers func() []string // worker.dns_servers. Empty: those of this server
+	lookup  func(context.Context, netip.Addr) ([]string, error)
+}
+
+// Chores is one set of them.
+type Chores struct {
+	o Options
+	// told has what was taken in already. flo may write a name in another way than the router, and would else take it for news each minute.
+	told map[string]string
+}
+
+// New makes the chores.
+func New(o Options) *Chores {
+	c := &Chores{o: o, told: map[string]string{}}
+	if c.o.lookup == nil {
+		c.o.lookup = c.ask
+	}
+	return c
+}
+
+// Kinds gives the jobs.
+func (c *Chores) Kinds() map[string]model.JobFunc {
+	return map[string]model.JobFunc{namesJob: c.names, settings.SearchBackward: c.backward}
+}
+
+// Repeats says when a job comes back by itself.
+func (c *Chores) Repeats() []jobs.Repeat {
+	return []jobs.Repeat{{Kind: namesJob, Every: func() time.Duration {
+		if !c.o.ByName() {
+			return 0
+		}
+		return namesEvery
+	}}}
+}
+
+// Ticks gives the work that leaves no row.
+func (c *Chores) Ticks() []jobs.Tick {
+	return []jobs.Tick{{Name: "interfaces that flows name", Every: time.Minute, Do: c.Interfaces}}
+}

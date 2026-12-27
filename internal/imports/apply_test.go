@@ -1,7 +1,6 @@
 package imports
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -47,14 +46,6 @@ func TestANetworkFromFiles(t *testing.T) {
 	for _, x := range [][2]string{{"sites", sitesFile}, {"routers", routersFile}, {"interfaces", portsFile}, {"circuits", linesFile}} {
 		if p := b.planOf(b.admin, x[0], x[1], true).Plan; p.Added+p.Changed+p.Removed != 0 || p.Same == 0 {
 			t.Errorf("%s again: %+v", x[0], p)
-		}
-	}
-	// And so do the files that flo writes.
-	for kind := range exports {
-		var file bytes.Buffer
-		must(t, b.WriteCSV(b.ctx, b.admin, kind, &file))
-		if i := b.planOf(b.admin, kind, file.String(), true); i.State != "planned" || i.Plan.Added+i.Plan.Changed+i.Plan.Removed != 0 {
-			t.Errorf("the export of %s: %s %+v\n%s", kind, i.State, i.Plan, file.String())
 		}
 	}
 	// A role that comes late is a reason to count again.
@@ -211,9 +202,6 @@ func TestAnOperatorImportsLabelsOnly(t *testing.T) {
 		t.Errorf("an operator reads an import of sites: %v", err)
 	}
 	if _, err := b.Apply(b.ctx, b.operator, i.Id, apitypes.ImportChoice{}); codeOf(err) != "refused" {
-		t.Errorf("got %v", err)
-	}
-	if err := b.WriteCSV(b.ctx, b.operator, "routers", new(bytes.Buffer)); codeOf(err) != "refused" {
 		t.Errorf("got %v", err)
 	}
 }

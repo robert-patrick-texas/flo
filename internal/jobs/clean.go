@@ -2,32 +2,25 @@ package jobs
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// Clean says how long the rows stay that only grow in number. contract/postgres has the rules, beside each table.
+// Clean says how long the rows stay that only grow in number. contract/postgres has the rules, beside each table. flo-api removes
+// the exports itself: their files are its own.
 type Clean struct {
-	DB      *pgxpool.Pool
-	Audit   func() time.Duration // retention.audit_days: also for searches, imports, closed alerts and page views
-	Exports string               // query.export_directory
+	DB    *pgxpool.Pool
+	Audit func() time.Duration // retention.audit_days: also for searches, imports, closed alerts and page views
 }
 
 const (
 	maxFailures = 100_000 // rows of sign_in_failure
 	plansKept   = 20      // of each source and kind
 	namesKept   = 90 * 24 * time.Hour
-	exportKept  = 24 * time.Hour
 )
 
 // Kinds gives the job "clean".
@@ -55,7 +48,6 @@ func (c *Clean) run(ctx context.Context) (any, error) {
 		{"failed sign-ins", "DELETE FROM sign_in_failure WHERE (sign_in, address) IN (SELECT sign_in, address FROM sign_in_failure ORDER BY last_at DESC, sign_in, address OFFSET $1)", []any{maxFailures}},
 		{"shares", "DELETE FROM share WHERE coalesce(opened_at, at) < now() - interval '1 year'", nil},
 		{"host names", "DELETE FROM host_name WHERE looked_up_at < now() - $1::interval", []any{namesKept}},
-		{"exports", "DELETE FROM export WHERE at < now() - $1::interval", []any{exportKept}},
 		{"jobs", `DELETE FROM job j WHERE ended_at < now() - interval '30 days' AND NOT EXISTS (SELECT FROM export e WHERE e.job_id = j.id)
 			AND id NOT IN (SELECT max(id) FROM job WHERE state = 'done' AND unique_key IS NOT NULL GROUP BY kind, unique_key)`, nil},
 	} {
@@ -65,56 +57,5 @@ func (c *Clean) run(ctx context.Context) (any, error) {
 		}
 		rows += tag.RowsAffected()
 	}
-	files, err := c.files(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("old files of exports cannot be removed: %w", err)
-	}
-	return Result{Summary: fmt.Sprintf("%d old rows and %d files of exports are gone.", rows, files)}, nil
-}
-
-// files removes the files of exports that have no row any more.
-func (c *Clean) files(ctx context.Context) (n int, err error) {
-	rows, err := c.DB.Query(ctx, "SELECT id, file_name FROM export")
-	if err != nil {
-		return 0, err
-	}
-	known := map[string]bool{}
-	var id int64
-	var name string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error { known[ExportFile(id, name)] = true; return nil }); err != nil {
-		return 0, err
-	}
-	folder, err := os.OpenRoot(c.Exports)
-	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	defer folder.Close()
-	entries, err := fs.ReadDir(folder.FS(), ".")
-	if err != nil {
-		return 0, err
-	}
-	for _, e := range entries {
-		about, err := e.Info()
-		if err != nil || !about.Mode().IsRegular() || !strings.HasPrefix(e.Name(), exportPrefix) || known[strings.TrimSuffix(e.Name(), partOf)] || time.Since(about.ModTime()) < exportKept {
-			continue
-		}
-		if err := folder.Remove(e.Name()); err != nil {
-			return n, err
-		}
-		n++
-	}
-	return n, nil
-}
-
-const (
-	exportPrefix = "export-"
-	partOf       = ".part" // a file that is still written
-)
-
-// ExportFile is the name of the file of an export on the disk. The number makes it the only one, whatever name the person sees.
-func ExportFile(id int64, name string) string {
-	return fmt.Sprintf("%s%d%s", exportPrefix, id, filepath.Ext(filepath.Base(name)))
+	return Result{Summary: fmt.Sprintf("%d old rows are gone.", rows)}, nil
 }

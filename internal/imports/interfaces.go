@@ -2,6 +2,7 @@ package imports
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -330,4 +332,13 @@ func (c *change) saveCircuit(ctx context.Context, x model.ImportedCircuit, was, 
 			return c.tx.SetKey(ctx, "circuit", "hirdir", id, x.HirdirID)
 		})
 	})
+}
+
+// Observe takes in what a source says of the interfaces of some routers. source is router, vakr or snmp.
+func (i *Imports) Observe(ctx context.Context, source string, list []model.ImportedInterface) error {
+	plan, _, err := i.run(ctx, audit.System, origin{kind: source, name: "interfaces from " + source}, choice{}, &data{Import: model.Import{Interfaces: list}}, false, nil)
+	if err == nil && len(plan.Mistakes) > 0 {
+		err = errors.New(plan.Mistakes[0].Message)
+	}
+	return err
 }

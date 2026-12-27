@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -175,7 +173,6 @@ func TestAJobThatRepeats(t *testing.T) {
 
 func TestOldRowsGo(t *testing.T) {
 	db := testdb.Postgres(t)
-	folder := t.TempDir()
 	run := func(sql string, args ...any) {
 		t.Helper()
 		_, err := db.Exec(t.Context(), sql, args...)
@@ -189,30 +186,18 @@ func TestOldRowsGo(t *testing.T) {
 		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('often', 'done', 'repeat', now() - $1::interval)", age)
 		run("INSERT INTO job (kind, state, ended_at) VALUES ('once', 'done', now() - $1::interval)", age)
 		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('rare', 'done', 'repeat', now() - interval '99 days')")
-		run("INSERT INTO export (actor, job_id, request, file_name, at) SELECT 'root', max(id), '{}', 'flo.csv', now() - $1::interval FROM job", age)
 	}
 	run("INSERT INTO import (kind, source_id, name, content, state, plan) SELECT 'sites', s.id, 'a.csv', 'x', 'applied', '{}' FROM source s, generate_series(1, 25) WHERE s.kind = 'csv'")
-	kept := text(t, db, "SELECT id FROM export WHERE at > now() - interval '2 hours'")
-	old := time.Now().Add(-48 * time.Hour)
-	for _, name := range []string{"export-" + kept + ".csv", "export-999.csv", "export-998.csv.part", "of-somebody.csv"} {
-		must(t, os.WriteFile(filepath.Join(folder, name), nil, 0o600))
-		must(t, os.Chtimes(filepath.Join(folder, name), old, old))
-	}
-	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }, Exports: folder}
+	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }}
 	_, err := c.run(t.Context())
 	must(t, err)
 	for sql, want := range map[string]string{
-		"SELECT count(*) FROM audit": "2", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "2", "SELECT count(*) FROM export": "1",
+		"SELECT count(*) FROM audit": "2", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "2",
 		"SELECT count(*) FROM job WHERE kind = 'often'": "2", "SELECT count(*) FROM job WHERE kind = 'once'": "2",
 		"SELECT count(*) FROM job WHERE kind = 'rare'": "1", "SELECT count(*) FROM import": "25", "SELECT count(*) FROM import WHERE content IS NOT NULL": "20",
 	} {
 		if got := text(t, db, sql); got != want {
 			t.Errorf("%s: %s, want %s", sql, got, want)
 		}
-	}
-	files, err := os.ReadDir(folder)
-	must(t, err)
-	if len(files) != 2 || files[0].Name() != "export-"+kept+".csv" || files[1].Name() != "of-somebody.csv" {
-		t.Errorf("%v", files)
 	}
 }
