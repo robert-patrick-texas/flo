@@ -103,7 +103,8 @@ func TestTheAnswerToApplyHasTheNumbers(t *testing.T) {
 
 // Each command that asks takes -y for --yes.
 func TestYesIsOneFlag(t *testing.T) {
-	for _, c := range leaves(New(&App{})) {
+	root := New(&App{})
+	for _, c := range append(leaves(root), root.Commands()...) { // flo demo works alone and has commands of its own
 		if yes := c.Flags().Lookup("yes"); yes != nil && (yes.Shorthand != "y" || yes.Usage != "do not ask") {
 			t.Errorf("%s has --yes without -y", c.CommandPath())
 		}

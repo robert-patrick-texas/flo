@@ -39,7 +39,7 @@ func newDemo(a *App) *cobra.Command {
 			return a.demo(c.Context())
 		},
 	}
-	c.Flags().BoolVar(&yes, "yes", false, "do not ask")
+	yesFlag(c, &yes)
 	c.AddCommand(demoOff(a), demoRemove(a), demoFill(a))
 	return c
 }
