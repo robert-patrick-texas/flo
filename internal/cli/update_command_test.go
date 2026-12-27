@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,20 +51,54 @@ func TestSelfUpdateFlags(t *testing.T) {
 			t.Errorf("without root: exit %d, %q", code, errOut)
 		}
 	}
-	if _, errOut, code := runUpdate(t, "[update]\nhold_version = \"soon\"\n", "", "--rollback"); code != ExitFailed || !strings.Contains(errOut, "hold_version") {
+	if _, errOut, code := runUpdate(t, "[update]\nhold_version = \"soon\"\n", ""); code != ExitFailed || !strings.Contains(errOut, "hold_version") {
 		t.Errorf("a mistake in the options: exit %d, %q", code, errOut)
+	}
+	// The way back puts the older settings back, so no mistake in those of now may stop it.
+	for _, mistake := range []string{"[log]\nnot_known_to_this_release = 1\n", "[update]\nhold_version = \"soon\"\n", "[network]\nca_file = \"/no/such/file\"\n", "not TOML"} {
+		if _, errOut, code := runUpdate(t, mistake, "", "--rollback"); !update.Root() && (code != ExitFailed || !strings.Contains(errOut, "with sudo")) {
+			t.Errorf("--rollback with the settings %q: exit %d, %q", mistake, code, errOut)
+		}
 	}
 }
 
 func TestAQuestion(t *testing.T) {
 	for typed, want := range map[string]bool{"y\n": true, " YES \n": true, "y": true, "\n": false, "n\n": false, "yesterday\n": false} {
 		a := &App{In: strings.NewReader(typed), Err: new(bytes.Buffer)}
-		if got, err := a.ask("Go on?"); err != nil || got != want {
+		if got, err := a.ask(t.Context(), "Go on?"); err != nil || got != want {
 			t.Errorf("%q gives %v, %v", typed, got, err)
 		}
 	}
-	if _, err := (&App{In: strings.NewReader(""), Err: new(bytes.Buffer)}).ask("Go on?"); err == nil || !strings.Contains(err.Error(), "--yes") {
+	if _, err := (&App{In: strings.NewReader(""), Err: new(bytes.Buffer)}).ask(t.Context(), "Go on?"); err == nil || !strings.Contains(err.Error(), "--yes") {
 		t.Errorf("nobody at the terminal: %v", err)
+	}
+}
+
+// Ctrl-C at the question is a no, also when a yes comes after it.
+func TestCtrlCAtAQuestion(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	in, typed := io.Pipe()
+	defer typed.Close()
+	a := &App{In: in, Err: writerFunc(func(p []byte) { stop() })}
+	if yes, err := a.ask(ctx, "Go on?"); yes || err != nil {
+		t.Errorf("Ctrl-C gives %v, %v", yes, err)
+	}
+	a = &App{In: strings.NewReader("y\n"), Err: new(bytes.Buffer)}
+	if yes, err := a.ask(ctx, "Go on?"); yes || err != nil {
+		t.Errorf("a yes after Ctrl-C gives %v, %v", yes, err)
+	}
+}
+
+type writerFunc func(p []byte)
+
+func (w writerFunc) Write(p []byte) (int, error) { w(p); return len(p), nil }
+
+// A name from the database must not write to the terminal of root.
+func TestAQuestionWithANameThatHasControlCharacters(t *testing.T) {
+	var said bytes.Buffer
+	a := &App{In: strings.NewReader("n\n"), Err: &said}
+	if _, err := a.ask(t.Context(), "These changes go:\n  created label \x1b[2Jx\x1b]0;title\x07"); err != nil || strings.ContainsAny(said.String(), "\x1b\x07") || !strings.Contains(said.String(), ":\n  created") {
+		t.Errorf("the question is %q, %v", said.String(), err)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -13,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/safetext"
 	"github.com/robert-patrick-texas/flo/internal/update"
 )
 
@@ -79,7 +81,7 @@ func (a *App) selfUpdate(ctx context.Context, f *updateFlags) error {
 	if a.server != "" {
 		return usage("flo self-update works only on the server of flo itself: sign in there, and leave out --server and FLO_SERVER")
 	}
-	u, q, err := a.updater(f)
+	u, q, err := a.updater(ctx, f)
 	if err != nil {
 		return err
 	}
@@ -112,11 +114,15 @@ func (a *App) selfUpdate(ctx context.Context, f *updateFlags) error {
 }
 
 // updater reads the options and the flags. A mistake in a settings file does not stop --check: Update itself refuses it.
-func (a *App) updater(f *updateFlags) (*update.Updater, update.Request, error) {
+// Nor does it stop --rollback, which puts the older settings back: perhaps only this release calls it a mistake.
+func (a *App) updater(ctx context.Context, f *updateFlags) (*update.Updater, update.Request, error) {
 	q := update.Request{Channel: f.channel, IfNewer: f.ifNewer, Unattended: f.unattended}
 	c, err := a.Config()
-	if err != nil && (c == nil || !f.check) {
+	if err != nil && (c == nil || !f.check && !f.rollback) {
 		return nil, q, err
+	}
+	if err != nil {
+		fmt.Fprintln(a.Err, safetext.Terminal("The settings have a mistake: "+err.Error()))
 	}
 	if q.Channel == "" {
 		q.Channel = c.Text("update.channel")
@@ -124,7 +130,7 @@ func (a *App) updater(f *updateFlags) (*update.Updater, update.Request, error) {
 	if q.Channel != "stable" && q.Channel != "prerelease" {
 		return nil, q, usage("--channel must be stable or prerelease")
 	}
-	if hold := c.Text("update.hold_version"); hold != "" {
+	if hold := c.Text("update.hold_version"); hold != "" && !f.rollback {
 		v, err := update.ParseVersion(hold)
 		if err != nil {
 			return nil, q, fmt.Errorf("the option update.hold_version: %w", err)
@@ -139,6 +145,9 @@ func (a *App) updater(f *updateFlags) (*update.Updater, update.Request, error) {
 		q.Version = &v
 	}
 	client, err := update.Client(c)
+	if err != nil && f.rollback { // it needs GitHub only without a package on the disk
+		client, err = &http.Client{Transport: noWay{err}}, nil
+	}
 	if err != nil {
 		return nil, q, err
 	}
@@ -146,20 +155,40 @@ func (a *App) updater(f *updateFlags) (*update.Updater, update.Request, error) {
 	if err != nil {
 		return nil, q, err
 	}
-	u.Say = func(line string) { fmt.Fprintln(a.Err, line) }
+	u.Say = func(line string) { fmt.Fprintln(a.Err, safetext.Terminal(line)) }
 	u.Confirm = func(question string) (bool, error) {
 		if f.yes || f.unattended {
 			return true, nil
 		}
-		return a.ask(question)
+		return a.ask(ctx, question)
 	}
 	return u, q, nil
 }
 
-// ask puts a question to the person at the terminal. Without an answer it is no.
-func (a *App) ask(question string) (bool, error) {
-	fmt.Fprint(a.Err, question+" [y/N] ")
-	line, err := bufio.NewReader(io.LimitReader(a.In, 1000)).ReadString('\n')
+// noWay is the way to GitHub when the options network.* have a mistake.
+type noWay struct{ why error }
+
+func (n noWay) RoundTrip(*http.Request) (*http.Response, error) { return nil, n.why }
+
+// ask puts a question to the person at the terminal. Without an answer it is no, and so is Ctrl-C.
+func (a *App) ask(ctx context.Context, question string) (bool, error) {
+	fmt.Fprint(a.Err, safetext.Terminal(question)+" [y/N] ")
+	var line string
+	var err error
+	answered := make(chan struct{})
+	go func() {
+		line, err = bufio.NewReader(io.LimitReader(a.In, 1000)).ReadString('\n')
+		close(answered)
+	}()
+	select {
+	case <-ctx.Done():
+		fmt.Fprintln(a.Err)
+		return false, nil
+	case <-answered:
+	}
+	if ctx.Err() != nil {
+		return false, nil
+	}
 	if errors.Is(err, io.EOF) && line == "" {
 		return false, usage("nobody answered. To go on without a question, give --yes")
 	}
