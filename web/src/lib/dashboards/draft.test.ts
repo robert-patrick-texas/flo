@@ -54,6 +54,18 @@ test('a size stays inside the grid', () => {
 	expect(d.panels[0]).toMatchObject({ width: 12, height: 1 });
 });
 
+test('each drag of a corner is a step, and so is each choice in the form', () => {
+	const d = draft();
+	d.resize('p1', 4, 2);
+	d.resize('p1', 3, 2);
+	d.undo();
+	expect(d.panels[0]?.width).toBe(4);
+	// Holding an arrow key is one step.
+	for (const width of [5, 6, 7]) d.resize('p1', width, 2, 'key');
+	d.undo();
+	expect(d.panels[0]?.width).toBe(4);
+});
+
 test('it knows whether something is not saved', () => {
 	const d = draft();
 	expect(d.dirty).toBe(false);

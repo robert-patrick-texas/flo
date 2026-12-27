@@ -8,6 +8,7 @@ import {
 	looksFor,
 	measuresFor,
 	questionFor,
+	withChange,
 	withLook,
 	type Panel
 } from './looks.ts';
@@ -140,4 +141,36 @@ test('tags overlap, so they are never drawn as parts of a whole', () => {
 	expect(lookOf(of({ group_by: ['tag'] }, { visual: 'waffle' }))).toBeUndefined();
 	expect(lookOf(of({ kind: 'series', group_by: ['tag'] }, { visual: 'area' }))).toBeUndefined();
 	expect(lookOf(of({ group_by: ['tag'] }))?.id).toBe('bars');
+});
+
+test('a change in the form leaves the rest of the question as it was', () => {
+	const own = { order: 'in', limit: 40, minimum: 5, step: 300 };
+	const ranking = of({ ...own, group_by: ['app'], measure: 'bits_per_second', trend: true });
+	expect(withChange(ranking, { measure: 'bytes' }).query).toEqual({
+		...ranking.query,
+		measure: 'bytes'
+	});
+	const changed = of(
+		{ order: 'grew', compare: { with: 'previous' }, group_by: ['app'] },
+		{ visual: 'table' }
+	);
+	expect(withChange(changed, { group_by: ['near.site'] }).query?.order).toBe('grew');
+	const series = of({ kind: 'series', limit: 5, group_by: ['app'] }, { visual: 'area' });
+	expect(withChange(series, { group_by: ['near.site'] }).query?.limit).toBe(5);
+	expect(withChange(series, { group_by: [] }).query).not.toHaveProperty('group_by');
+});
+
+test('what does not go with a change follows it, and comes back', () => {
+	const bars = of({ group_by: ['app'], measure: 'bytes', trend: true });
+	const hours = withChange(bars, { group_by: ['hour'] });
+	expect(hours.query).not.toHaveProperty('trend');
+	expect(withChange(hours, { group_by: ['app'] }).query?.trend).toBe(true);
+	const cells = of(
+		{ kind: 'cross', limit: 10, group_by: ['near.site', 'app'] },
+		{ visual: 'heatmap' }
+	);
+	const clock = withChange(cells, { group_by: ['near.site', 'hour'] });
+	expect(clock.query?.limit).toBe(24);
+	expect(withChange(clock, { group_by: ['near.site', 'app'] }).query?.limit).toBe(8);
+	expect(withChange(cells, { measure: 'bytes' }).query?.limit).toBe(10);
 });

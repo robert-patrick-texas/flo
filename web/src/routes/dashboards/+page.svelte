@@ -18,6 +18,8 @@
 	import { day } from '#lib/time.ts';
 
 	const PAGE = 60;
+	/** The API gives no more at once. */
+	const MOST = 1000;
 	const OF = [
 		['', 'All'],
 		['me', 'Mine'],
@@ -126,8 +128,12 @@
 				</Card>
 			{/each}
 		</Cards>
-		{#if boards.data.next}
-			<button class="control more" onclick={() => (most = Math.min(1000, most + PAGE))}>
+		{#if boards.data.next && most === MOST}
+			<p class="more">
+				These are {count(items.length)} of {count(boards.data.total)}. Find the others by name.
+			</p>
+		{:else if boards.data.next}
+			<button class="control more" onclick={() => (most = Math.min(MOST, most + PAGE))}>
 				Show more: {count(items.length)} of {count(boards.data.total)}
 			</button>
 		{/if}
@@ -183,6 +189,7 @@
 		color: var(--ink-warning);
 	}
 	.more {
+		width: fit-content;
 		margin: 20px auto 0;
 	}
 </style>

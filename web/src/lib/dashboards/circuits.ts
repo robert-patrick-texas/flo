@@ -1,6 +1,6 @@
 /** Circuits against their rate, in words. What was not measured is never said to be low. */
 import type { Schema } from '../api/client.ts';
-import { percent, words } from '../format.ts';
+import { percent, plural, words } from '../format.ts';
 import { length } from '../time.ts';
 import type { Numbers } from '../table/numbers.ts';
 
@@ -32,6 +32,16 @@ export function fullOf(u: Use): string {
 		return 'Over 80%: ' + over.map(([d, w]) => `${length(w.minutes_over_80 * 60)} ${d}`).join(', ');
 	if (ways.some(([, w]) => w.p95 === null || w.rate <= 0)) return '';
 	return u.coverage.status === 'complete' ? 'Never over 80%' : 'Not seen over 80%. Data is missing';
+}
+
+/** The circuits that the panel has no room for. They are the less full ones, but for those that nobody has measured. */
+export function moreOf(rest: readonly Use[]): string {
+	const unknown = rest.filter((u) => [u.in, u.out].some((w) => w.p95 === null || w.rate <= 0));
+	const more = `${plural(rest.length, 'circuit')} more`;
+	if (unknown.length === 0) return `${more}, all less full`;
+	return unknown.length === rest.length
+		? `${more}, not measured`
+		: `${more}, ${unknown.length} of them not measured`;
 }
 
 /** One way against its own rate, where the two differ. */

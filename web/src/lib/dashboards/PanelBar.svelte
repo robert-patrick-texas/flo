@@ -42,7 +42,7 @@
 		];
 		if (!by) return;
 		e.preventDefault();
-		draft.resize(p.id, p.width + (by[0] ?? 0), p.height + (by[1] ?? 0));
+		draft.resize(p.id, p.width + (by[0] ?? 0), p.height + (by[1] ?? 0), 'key');
 	}
 </script>
 

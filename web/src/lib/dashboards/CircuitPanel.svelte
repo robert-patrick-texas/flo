@@ -3,11 +3,10 @@
 	import { api, type Schema } from '../api/client.ts';
 	import { useGet } from '../ask/ask.ts';
 	import Circuit from '../charts/Circuit.svelte';
-	import { plural } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { linkOf } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { fullOf, detailOf, ofCircuits, oneRate, wayOf } from './circuits.ts';
+	import { fullOf, detailOf, moreOf, ofCircuits, oneRate, wayOf } from './circuits.ts';
 	import type { Panel as Stored } from './looks.ts';
 	import { focusOf, noteOf } from './panels.ts';
 
@@ -61,7 +60,7 @@
 			{/if}
 		{/each}
 		{#if a.items.length > fits}
-			<p class="more">{plural(a.items.length - fits, 'circuit')} more, all less full</p>
+			<p class="more">{moreOf(a.items.slice(fits))}</p>
 		{/if}
 	{/snippet}
 </Panel>

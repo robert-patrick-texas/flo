@@ -6,9 +6,9 @@ import { covered } from '../format.ts';
 import { periodName } from '../frame/periods.ts';
 import { period } from '../time.ts';
 import { ranked, slotOf, type Ranked } from '../charts/series.ts';
-import { isChosen, plain, sameTerm, type Choice, type Term } from '../state/terms.ts';
+import { isChosen, sameTerm, type Choice, type Term } from '../state/terms.ts';
 import { chipText } from '../state/names.svelte.ts';
-import { lookOf, type Look, type Panel } from './looks.ts';
+import { dimmed, lookOf, named, pickField, type Look, type Panel } from './looks.ts';
 
 export type Content = Schema['DashboardContent'];
 type Focus = Schema['Focus'];
@@ -58,15 +58,6 @@ const limitOf = (l: Look, q: Question, height: number, finger: boolean): number 
 				? rowsIn(l, height, finger)
 				: q.limit;
 
-/**
- * The field of the term that a click makes: contract/query.md takes a term without an end as the near one, and says why it
- * should have none. A group alone is about the far end, so near.group keeps its end. undefined: nobody can narrow to it.
- */
-export function pickField(field: string): string | undefined {
-	if (field === 'data_center' || field === 'conversation') return undefined;
-	return field.startsWith('near.') && field !== 'near.group' ? field.slice(5) : field;
-}
-
 /** The selection of a panel now: its own terms always, and those of the page unless it keeps its own focus. */
 export function focusOf(p: Panel, now: Focus): Focus {
 	const own = p.query ?? (p.ask as Partial<Focus> | undefined);
@@ -78,7 +69,10 @@ export function focusOf(p: Panel, now: Focus): Focus {
 			time: own?.time ?? now.time,
 			...(own?.search ? { search: own.search } : {})
 		};
-	const fields = (p.query?.group_by ?? []).map(pickField).filter((f) => f !== undefined);
+	const l = lookOf(p);
+	const fields = (l ? dimmed(l, p.query?.group_by ?? []) : [])
+		.map(pickField)
+		.filter((f) => f !== undefined);
 	// A chart keeps its rows after a click, and dims those that were not chosen.
 	const page = (now.selection ?? []).filter((t) => !fields.some((f) => isChosen(t, f)));
 	return {
@@ -207,22 +201,32 @@ export const pickedRows = (
 		.map((r) => r.id);
 };
 
-const ROUTERS = new Set(['router', 'interface', 'circuit', 'role']);
-/**
- * A question of any page as the question of a panel that follows its dashboard: without what the page had selected. When that
- * named the router, nothing says any more which interfaces are meant, so it is about counted traffic again.
- */
+/** The terms that belong to the panel itself, on the question that it asked. JSON leaves it out. */
+const OWN = Symbol('own');
+type Marked = Question & { [OWN]?: readonly Term[] };
+export const markOwn = (q: Question, p: Panel): Question =>
+	({ ...q, [OWN]: p.query?.selection ?? [] }) as Marked;
+/** A question of any page as the question of a panel that follows its dashboard: without what the page had selected. */
 export function without(q: Question, page: readonly Term[]): Question {
-	const selection = (q.selection ?? []).filter((t) => !page.some((p) => sameTerm(p, t)));
-	const names = selection.some((t) => t.op !== 'not' && ROUTERS.has(plain(t.field)));
-	const lost = q.view === 'interface' && !names && !q.group_by?.includes('data_center');
-	return { ...q, selection, view: lost ? 'counted' : q.view };
+	const own = (q as Marked)[OWN] ?? [];
+	const has = (terms: readonly Term[], t: Term): boolean => terms.some((x) => sameTerm(x, t));
+	return named({
+		...q,
+		selection: (q.selection ?? []).filter((t) => has(own, t) || !has(page, t))
+	});
 }
 
 export function freshId(panels: readonly { id: string }[]): string {
 	const highest = Math.max(0, ...panels.map((p) => Number(/^p(\d+)$/.exec(p.id)?.[1] ?? 0)));
 	return `p${highest + 1}`;
 }
+
+/** A stored selection with the terms of its text, as POST /search/parse gives them. */
+export const resolved = (f: Focus, typed: readonly Term[]): Focus => ({
+	selection: [...(f.selection ?? []), ...typed],
+	direction: f.direction ?? 'both',
+	time: f.time
+});
 
 /** Whether two selections ask for the same. The order of the terms says nothing. */
 export function sameFocus(a: Focus, b: Focus): boolean {

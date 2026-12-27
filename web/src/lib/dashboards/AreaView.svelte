@@ -6,8 +6,7 @@
 	import { seriesOf } from '../charts/series.ts';
 	import { gapWords } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import type { Panel } from './looks.ts';
-	import { pickField } from './panels.ts';
+	import { pickField, type Panel } from './looks.ts';
 
 	let { answer, panel }: { answer: Answer; panel: Panel } = $props();
 	/** Less than this has no room for two directions and an axis. */

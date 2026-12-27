@@ -62,6 +62,38 @@ test('a file that is something else is refused with the reason', () => {
 			file({ focus, panels: Array.from({ length: 41 }, (_, i) => ({ ...panel, id: `p${i}` })) })
 		)
 	).toContain('more than 40');
+	const time = { last: '1h' };
+	for (const bad of [
+		{},
+		{ last: 5 },
+		{ last: 'today' },
+		{ preset: 'tomorrow' },
+		{ from: 'x', to: 'y' },
+		{ from: '2026-12-26T10:00:00Z' },
+		{ from: '2026-12-26T10:00:00Z', to: '2026-12-26T10:00:00Z' }
+	]) {
+		expect(refused(file({ focus: { time: bad }, panels: [] })), JSON.stringify(bad)).toBe(
+			'Its selection cannot be read.'
+		);
+		const own = { ...panel, own_focus: true, query: { view: 'counted', kind: 'total', time: bad } };
+		expect(refused(file({ focus, panels: [own] })), JSON.stringify(bad)).toContain('cannot read');
+	}
+	for (const bad of [
+		{ measure: 'nope' },
+		{ order: 'constructor' },
+		{ kind: 'other' },
+		{ search: 5 },
+		{ compare: null },
+		{ compare: { with: 'period' } },
+		{ limit: '5' },
+		{ selection: [{ field: 'site', values: [] }] },
+		{ selection: [{ field: 'site', op: 'like', values: ['1'] }] }
+	])
+		expect(
+			refused(file({ focus, panels: [{ ...panel, query: { kind: 'total', time, ...bad } }] })),
+			JSON.stringify(bad)
+		).toContain('cannot read');
+	expect(refused(file({ focus, panels: [{ ...panel, text: {} }] }))).toContain('a text');
 	expect(refused(' '.repeat(MOST_BYTES + 1))).toBe('It is larger than 1 MB.');
 	expect(refused(file({ focus, panels: [panel] }))).toBe('');
 });

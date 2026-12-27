@@ -2,6 +2,7 @@
 	/** Puts a chart on a dashboard. It stands outside the page that opened it, so it asks the API itself. */
 	import { answer, api } from '../api/client.ts';
 	import type { Question } from '../ask/ask.ts';
+	import { plural } from '../format.ts';
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
 	import Dialog from '../forms/Dialog.svelte';
@@ -14,6 +15,7 @@
 	import type { Term } from '../state/terms.ts';
 	import { asInput, store } from './boards.svelte.ts';
 	import { kept, look, looksFor, type LookId, type Panel } from './looks.ts';
+	import { MOST_NAME } from './file.ts';
 	import { freshId, MOST_PANELS, without } from './panels.ts';
 
 	interface Props {
@@ -38,8 +40,12 @@
 	let own = $state(false);
 
 	/** Those that the person may change: their own, and shared ones that do not come with flo. */
-	const boards = answer(api.GET('/dashboards', { params: { query: { limit: MOST } } })).then((p) =>
-		p.items.filter((d) => !d.builtin && (d.mine || d.shared || session.may('admin')))
+	let cut = $state(0);
+	const boards = answer(api.GET('/dashboards', { params: { query: { limit: MOST } } })).then(
+		(p) => {
+			if (p.next) cut = p.total - p.items.length;
+			return p.items.filter((d) => !d.builtin && (d.mine || d.shared || session.may('admin')));
+		}
 	);
 	boards.then(
 		(all) => (to = String((all.find((d) => d.mine) ?? all[0])?.id ?? NEW)),
@@ -107,18 +113,21 @@
 						...all.map((d) => ({ value: String(d.id), name: d.name })),
 						{ value: NEW, name: 'A new one' }
 					]}
+					{...cut > 0
+						? { help: `${plural(cut, 'dashboard')} more have no room in this list.` }
+						: {}}
 					bind:value={to}
 				/>
 				{#if to === NEW}
 					<Field
 						label="Name of the new one"
 						required
-						maxlength={120}
+						maxlength={MOST_NAME}
 						bind:value={fresh}
 						error={wrong.of('name')}
 					/>
 				{/if}
-				<Field label="Title of the panel" required maxlength={120} bind:value={name} />
+				<Field label="Title of the panel" required maxlength={MOST_NAME} bind:value={name} />
 				{#if looks.length > 1}
 					<Field
 						label="Look"

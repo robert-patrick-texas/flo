@@ -4,17 +4,16 @@
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
-	import type { Schema } from '../api/client.ts';
 	import { full } from '../time.ts';
 	import { plural } from '../format.ts';
-	import { useVersions } from './boards.svelte.ts';
-	import { inputOf } from './file.ts';
+	import { useVersions, versionOf } from './boards.svelte.ts';
+	import type { Input } from './file.ts';
 
 	interface Props {
 		id: number;
 		/** The one that holds now. */
 		revision: number;
-		onlook: (revision: number) => void;
+		onlook: (revision: number, version: Input) => void;
 		onclose: () => void;
 	}
 	let { id, revision, onlook, onclose }: Props = $props();
@@ -22,15 +21,8 @@
 		() => id,
 		() => true
 	);
-	/** null: a version that this page cannot read. */
-	function read(s: Schema['Saved']): string | null {
-		try {
-			const { name, content } = inputOf(s.content);
-			return `${name}, ${plural(content.panels.length, 'panel')}`;
-		} catch {
-			return null;
-		}
-	}
+	const what = ({ name, content }: Input): string =>
+		`${name}, ${plural(content.panels.length, 'panel')}`;
 </script>
 
 <Dialog title="Versions" {onclose}>
@@ -39,15 +31,15 @@
 	{:else}
 		<ol>
 			{#each all.data.items.toSorted((a, b) => b.revision - a.revision) as s (s.revision)}
-				{const what = $derived(read(s))}
+				{const input = $derived(versionOf(all.data.items, s.revision)?.input)}
 				<li>
 					<div>
 						<b>Version {s.revision}</b>{s.revision === revision ? ', in use now' : ''}
-						<small>{what ?? 'This page cannot read it'}</small>
+						<small>{input ? what(input) : 'This page cannot read it'}</small>
 						<small>{full(Date.parse(s.at))}, {s.by}</small>
 					</div>
-					{#if what !== null && s.revision !== revision}
-						<button class="control" onclick={() => onlook(s.revision)}>
+					{#if input && s.revision !== revision}
+						<button class="control" onclick={() => onlook(s.revision, input)}>
 							Look at it<span class="sr-only">: version {s.revision}</span>
 						</button>
 					{/if}

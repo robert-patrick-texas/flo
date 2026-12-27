@@ -8,11 +8,13 @@
 		idIn,
 		turns,
 		useDashboard,
-		useTemplates
+		useTemplates,
+		useVersions,
+		versionOf
 	} from '#lib/dashboards/boards.svelte.ts';
 	import Editor from '#lib/dashboards/Editor.svelte';
-	import { hasNumbers, type Input } from '#lib/dashboards/file.ts';
-	import { editAddress } from '#lib/dashboards/open.ts';
+	import { copyName, hasNumbers, type Input } from '#lib/dashboards/file.ts';
+	import { useOpening } from '#lib/dashboards/open.svelte.ts';
 	import type { Panel } from '#lib/dashboards/looks.ts';
 	import Card from '#lib/dashboards/Card.svelte';
 	import Cards from '#lib/dashboards/Cards.svelte';
@@ -23,35 +25,44 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
-	const MOST_NAME = 120;
 	const may = $derived(session.may('operator'));
 	const from = $derived(focus.option('from'));
 	const copied = $derived(idIn(focus.option('copy') ?? undefined));
 	const templates = useTemplates();
 	const source = useDashboard(() => (may ? copied : null));
+	/** The copy can be one of an earlier version. */
+	const wanted = $derived(copied === null ? 0 : Number(focus.option('version') ?? 0));
+	const history = useVersions(
+		() => copied ?? 0,
+		() => may && wanted > 0
+	);
 	const shipped = useGet(
 		() => ['dashboards', 'shipped', turns()],
-		(signal) => api.GET('/dashboards', { params: { query: { of: 'shared', limit: 200 } }, signal })
+		(signal) => api.GET('/dashboards', { params: { query: { of: 'shared', limit: 1000 } }, signal })
 	);
 	/** The file is only in this tab. After loading the page again it has to be chosen once more. */
 	const file = handed.file;
 	const template = $derived(templates.data?.items.find((t) => t.key === from));
 
 	const start = $derived.by((): Pick<Input, 'name' | 'shared' | 'content'> | null => {
-		if (copied !== null)
-			return source.data && source.data.id === copied
-				? {
-						name: `${source.data.name.slice(0, MOST_NAME - 7)} (copy)`,
-						shared: false,
-						content: source.data.content
-					}
-				: null;
+		if (copied !== null) {
+			const of =
+				wanted > 0
+					? versionOf(history.data?.items, wanted)?.input
+					: source.data?.id === copied
+						? source.data
+						: null;
+			return of ? { name: copyName(of.name), shared: false, content: of.content } : null;
+		}
 		if (from === 'empty')
 			return { name: '', shared: false, content: { focus: focus.ask(), panels: [] } };
 		if (from === 'file') return file && { ...file, shared: false };
 		return template ? { name: template.name, shared: false, content: template.content } : null;
 	});
-	const waits = $derived(copied !== null ? source : from && from !== 'file' ? templates : null);
+	const waits = $derived(
+		wanted > 0 ? history : copied !== null ? source : from && from !== 'file' ? templates : null
+	);
+	const opening = useOpening(() => (from === 'empty' ? undefined : start?.content.focus));
 </script>
 
 {#snippet card(name: string, note: string, href: string, panels: readonly Panel[])}
@@ -61,6 +72,8 @@
 <svelte:head><title>New dashboard · flo</title></svelte:head>
 <main>
 	{#if !may}<Said trouble={ROLE_NEEDED} height={320} />
+	{:else if opening.failed}<Said trouble={troubleOf(opening.failed)} height={320} />
+	{:else if start && from !== 'empty' && !opening.settled}<Waiting height={320} />
 	{:else if start}
 		{#if from === 'file' && hasNumbers(start.content)}
 			<p class="t-attention check" role="status">
@@ -79,7 +92,10 @@
 	{:else if waits && !waits.data}<Waiting height={320} />
 	{:else}
 		<h1>New dashboard</h1>
-		{#if waits}<p class="lead">There is no such template. Choose one of these.</p>{/if}
+		{#if waits}<p class="lead">
+				{copied === null ? 'There is no such template.' : 'This version is not here any more.'} Choose
+				one of these.
+			</p>{/if}
 		<h2>Begin with a template</h2>
 		{#if templates.error}
 			<Said trouble={troubleOf(templates.error)} again={() => void templates.refetch()} />
@@ -95,7 +111,7 @@
 				{@render card(
 					t.name,
 					t.note,
-					editAddress('/dashboards/new', t.content.focus, { from: t.key }),
+					focus.href('/dashboards/new', { from: t.key }),
 					t.content.panels
 				)}
 			{/each}
@@ -108,7 +124,7 @@
 					{@render card(
 						d.name,
 						'Copy it, and change the copy',
-						editAddress('/dashboards/new', d.content.focus, { copy: String(d.id) }),
+						focus.href('/dashboards/new', { copy: String(d.id) }),
 						d.content.panels
 					)}
 				{/each}

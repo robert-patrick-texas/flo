@@ -1,9 +1,9 @@
 /** One large number: what it is, what stands below it, and whether it is sure. */
-import type { Answer } from '../ask/ask.ts';
+import { moves, type Answer, type Question } from '../ask/ask.ts';
 import { seriesOf, type Values } from '../charts/series.ts';
 import { figure, inAndOut, percent, sum, whole, words } from '../format.ts';
 import { unsure } from '../frame/states.ts';
-import { clock, DAY, day } from '../time.ts';
+import { clock, DAY, day, period } from '../time.ts';
 import type { LookId } from './looks.ts';
 
 export interface BigNumber {
@@ -18,27 +18,38 @@ export interface BigNumber {
 	change?: { text: string; unsure?: string };
 }
 
-export function numberOf(id: LookId, a: Answer): BigNumber {
+/** With its question an answer can tell whether its period follows the clock. */
+type Asked = Answer & { asked?: Question };
+export function numberOf(id: LookId, a: Asked): BigNumber {
 	return id === 'now' ? newest(a) : id === 'count' ? howMany(a) : overall(a);
 }
 
 /** The last point. When it has no data, nobody knows how much it is now: an older point is not now. */
-function newest(a: Answer): BigNumber {
+function newest(a: Asked): BigNumber {
 	const s = seriesOf(a);
 	const at = s.n - 1;
 	const last = { in: a.total.points_in?.[at], out: a.total.points_out?.[at] };
 	const line = Array.from({ length: s.n }, (_, i) => sum(s.dirs.map((d) => s.total[d][i])));
-	const from = s.step < DAY ? clock : day;
 	const known = at >= 0 && s.dirs.some((d) => last[d] != null);
+	const [from, to] = [s.time(at), s.time(at + 1)];
+	const today = day(from) === day(Date.now());
+	const when =
+		s.step >= DAY
+			? `${day(from)} to ${day(to)}`
+			: today
+				? `${clock(from)} to ${clock(to)}`
+				: period(from, to, { zone: false });
+	const average = `on average ${figure(a.total, a.measure)}`;
+	/** The title of the panel can say "now", and this period does not reach it. */
+	const over = a.asked !== undefined && !moves([a.asked]);
 	return {
 		text: known ? figure(last, a.measure) : 'no data',
 		known,
-		below: known
-			? [
-					inAndOut(last, a.measure),
-					`${from(s.time(at))} to ${from(s.time(at + 1))}, on average ${figure(a.total, a.measure)}`
-				]
-			: ['The newest point has no data'],
+		below: !known
+			? ['The newest point has no data']
+			: over
+				? [`Not now: ${when}`, average]
+				: [inAndOut(last, a.measure), `${when}, ${average}`],
 		line
 	};
 }

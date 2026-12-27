@@ -4,6 +4,7 @@
 	import '#lib/dashboards/add.ts';
 	import { idIn, useDashboard } from '#lib/dashboards/boards.svelte.ts';
 	import Editor from '#lib/dashboards/Editor.svelte';
+	import { useOpening } from '#lib/dashboards/open.svelte.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { ROLE_NEEDED } from '#lib/dashboards/words.ts';
 	import { troubleOf } from '#lib/frame/states.ts';
@@ -19,6 +20,9 @@
 		if (board.data && board.data.id === id && first?.id !== id && !board.isFetching)
 			first = board.data;
 	});
+	const opening = useOpening(() =>
+		first?.id === id && !first?.builtin ? first?.content.focus : undefined
+	);
 </script>
 
 <svelte:head><title>{first?.name ?? 'Dashboard'} · flo</title></svelte:head>
@@ -39,6 +43,8 @@
 				Make a copy
 			</a>
 		</p>
+	{:else if opening.failed}<Said trouble={troubleOf(opening.failed)} height={320} />
+	{:else if !opening.settled}<Waiting height={320} />
 	{:else}
 		{#key first.id}<Editor from={first} of={first} />{/key}
 	{/if}

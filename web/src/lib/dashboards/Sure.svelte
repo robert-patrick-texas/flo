@@ -13,10 +13,8 @@
 		run: () => Promise<void> | void;
 		onclose: () => void;
 		children: Snippet;
-		/** Other ways out, beside the main one. */
-		more?: Snippet;
 	}
-	let { title, main, danger = false, run, onclose, children, more }: Props = $props();
+	let { title, main, danger = false, run, onclose, children }: Props = $props();
 	const wrong = new Wrong();
 	async function go(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
@@ -27,9 +25,7 @@
 <Dialog {title} {onclose}>
 	<form onsubmit={go}>
 		<div class="text">{@render children()}</div>
-		<Buttons {main} {danger} {wrong} working="One moment" oncancel={onclose}>
-			{@render more?.()}
-		</Buttons>
+		<Buttons {main} {danger} {wrong} working="One moment" oncancel={onclose} />
 	</form>
 </Dialog>
 

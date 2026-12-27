@@ -3,6 +3,7 @@
  * page draws no other: a panel from a file can ask for one that flo cannot draw yet.
  */
 import type { Schema } from '../api/client.ts';
+import { viewFor } from '../api/view.ts';
 import { chipText } from '../state/names.svelte.ts';
 
 export type Panel = Schema['Panel'];
@@ -80,32 +81,47 @@ export function lookOf(p: Panel): Look | undefined {
 		.find((l) => l.id !== 'changed' || (BY_CHANGE.has(q.order) && q.compare !== undefined));
 }
 
-/** What a chart can be grouped by, in the words of the editor. */
-const FIELDS: readonly (readonly [string, string])[] = [
-	['app', 'Application'],
-	['near.site', 'Site'],
-	['far.site', 'Site at the other end'],
-	['near.region', 'Region'],
-	['near.host', 'Host'],
-	['far.host', 'Host at the other end'],
-	['near.organization', 'Organization'],
-	['far.organization', 'Organization at the other end'],
-	['near.label', 'Label'],
-	['far.label', 'Label at the other end'],
-	['group', 'Traffic group'],
-	['far.provider', 'Provider'],
-	['far.as', 'Network on the Internet'],
-	['far.site_kind', 'Kind of place at the other end'],
-	['initiator', 'Who started it'],
-	['service', 'Service'],
-	['protocol', 'Protocol'],
-	['dscp', 'DSCP'],
-	['router', 'Router'],
-	['hour', 'Hour'],
-	['weekday', 'Weekday']
+/** What a chart can be grouped by. */
+const FIELDS: readonly string[] = [
+	'app',
+	'near.site',
+	'far.site',
+	'near.region',
+	'near.host',
+	'far.host',
+	'near.organization',
+	'far.organization',
+	'near.label',
+	'far.label',
+	'group',
+	'far.provider',
+	'far.as',
+	'far.site_kind',
+	'initiator',
+	'service',
+	'protocol',
+	'dscp',
+	'router',
+	'hour',
+	'weekday'
 ];
+/**
+ * The field of the term that a click makes: contract/query.md takes a term without an end as the near one, and says why it
+ * should have none. A group alone is about the far end, so near.group keeps its end. undefined: nobody can narrow to it.
+ */
+export function pickField(field: string): string | undefined {
+	if (field === 'data_center' || field === 'conversation') return undefined;
+	return field.startsWith('near.') && field !== 'near.group' ? field.slice(5) : field;
+}
+/** The name of the chip that a click makes, so that one thing has one name on the page. */
 export const fieldName = (field: string): string =>
-	FIELDS.find(([f]) => f === field)?.[1] ?? chipText({ field, values: [] }).kind;
+	chipText({ field: pickField(field) ?? field, values: [] }).kind;
+/**
+ * The fields whose choice this look can show: it keeps every value, and dims those that were not chosen. A table and a number
+ * dim nothing, and a heatmap only its columns.
+ */
+export const dimmed = (l: Look, fields: readonly string[]): readonly string[] =>
+	l.id === 'table' || l.id === 'count' ? [] : l.id === 'heatmap' ? fields.slice(1) : fields;
 
 const MEASURES: readonly (readonly [Measure, string])[] = [
 	['bits_per_second', 'Rate'],
@@ -125,7 +141,7 @@ const takes = (l: Look, field: string): boolean =>
 		: (l.kind !== 'series' || !isClock(field)) &&
 			(field !== 'tag' || (l.kind !== 'series' && l.id !== 'waffle'));
 export const fieldsFor = (l: Look): readonly (readonly [string, string])[] =>
-	FIELDS.filter(([f]) => takes(l, f));
+	FIELDS.filter((f) => takes(l, f)).map((f) => [f, fieldName(f)]);
 export const measuresFor = (l: Look): readonly (readonly [Measure, string])[] =>
 	l.id === 'count' ? [] : MEASURES.filter(([m]) => l.hosts || m !== 'hosts');
 
@@ -153,6 +169,18 @@ export function looksFor(q: Query): Look[] {
 export const kept = (l: Look, q: Query): Query =>
 	l.id === 'changed' && !BY_CHANGE.has(q.order) ? { ...q, order: 'change' } : q;
 
+/**
+ * When nothing names a router any more, nothing says which interfaces are meant, and the API refuses that. The question is about
+ * counted traffic then.
+ */
+export function named(q: Query): Query {
+	const lost =
+		q.view === 'interface' &&
+		viewFor('counted', q.selection ?? []) === 'counted' &&
+		!q.group_by?.includes('data_center');
+	return lost ? { ...q, view: 'counted' } : q;
+}
+
 /** The question of a panel for another look. The fields stay as far as they fit, and so does its own selection. */
 export function questionFor(l: Look, was: Query | undefined): Query | undefined {
 	if (!l.kind) return undefined;
@@ -165,7 +193,7 @@ export function questionFor(l: Look, was: Query | undefined): Query | undefined 
 		? was?.measure
 		: 'bits_per_second';
 	const clocks = fields.some(isClock);
-	return {
+	return named({
 		view: was?.view ?? 'counted',
 		kind: l.kind,
 		time: was?.time ?? { last: '24h' },
@@ -185,7 +213,26 @@ export function questionFor(l: Look, was: Query | undefined): Query | undefined 
 			: {}),
 		...(l.id === 'changed' && was?.minimum ? { minimum: was.minimum } : {}),
 		...(l.id === 'whole' && was?.compare ? { compare: was.compare } : {})
-	};
+	});
+}
+
+/** Only a ranking of traffic by something else than the clock has small lines. */
+const hasLines = (q: Query): boolean => q.measure !== 'hosts' && !(q.group_by ?? []).some(isClock);
+/**
+ * The same look with a change in its question, such as another measure or other fields. The rest of the question stays, also what
+ * no form shows, but for what does not go with the change.
+ */
+export function withChange(p: Panel, change: Partial<Query>): Panel {
+	const was = p.query;
+	if (!was) return p;
+	const l = lookOf(p);
+	const q = named({ ...was, ...change });
+	const clocks = (x: Query): boolean => (x.group_by ?? []).some(isClock);
+	if (l?.kind === 'cross' && clocks(q) !== clocks(was)) q.limit = clocks(q) ? 24 : 8;
+	if (!hasLines(q)) delete q.trend;
+	else if (l?.id === 'bars' && !hasLines(was)) q.trend = true;
+	if (q.group_by?.length === 0) delete q.group_by;
+	return { ...p, query: q };
 }
 
 /** The same panel in another look. */

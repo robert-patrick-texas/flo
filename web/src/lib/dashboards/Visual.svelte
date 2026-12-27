@@ -17,7 +17,8 @@
 		type Grid
 	} from '../charts/series.ts';
 	import Waffle from '../charts/Waffle.svelte';
-	import { covered, whole } from '../format.ts';
+	import { covered, plural, whole, words } from '../format.ts';
+	import Said from '../frame/Said.svelte';
 	import { linkOf } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { learn } from '../state/names.svelte.ts';
@@ -25,19 +26,11 @@
 	import NumbersTable from '../table/NumbersTable.svelte';
 	import AreaView from './AreaView.svelte';
 	import { brief, hostOnly } from './brief.ts';
-	import { fieldName, type Look, type Panel } from './looks.ts';
+	import { fieldName, pickField, type Look, type Panel } from './looks.ts';
 	import MapView from './MapView.svelte';
 	import NumberView from './NumberView.svelte';
 	import { ofRows } from './numbers.ts';
-	import {
-		pickedRows,
-		pickField,
-		picksOf,
-		rowPicks,
-		rowsOf,
-		toggled,
-		type Pick
-	} from './panels.ts';
+	import { pickedRows, picksOf, rowPicks, rowsOf, toggled, type Pick } from './panels.ts';
 
 	interface Props {
 		panel: Panel;
@@ -85,9 +78,25 @@
 	});
 	/** A small screen has room for two columns: the last ones. */
 	const from = $derived(small && fields.length > 2 ? 1 : 0);
+	/** A choice in the column that is left out cannot dim the others, so only its streams stay. */
+	const seen = $derived.by((): Answer => {
+		const only = from === 0 ? [] : chosen(pickField(fields[0] ?? '') ?? '');
+		return only.length === 0
+			? a
+			: { ...a, rows: a.rows.filter((r) => only.includes(r.key[0]?.id ?? '')) };
+	});
 	/** The names at both ends have a fixed room, the left one less. The table has them whole. */
 	const ROOM = [8, 12] as const;
+	/** The left end of a small screen, which shows the short names. */
+	const SMALL = 6;
 	function shorten(column: Item[], end: 0 | 1): Item[] {
+		if (small && end === 0) {
+			const cut = brief(
+				column.map((i) => i.short),
+				SMALL
+			);
+			return column.map((i, n) => ({ ...i, short: cut[n] ?? i.short }));
+		}
 		if (small || fields.length < 3) return column;
 		const isHost = fields.at(end === 0 ? 0 : -1)?.endsWith('host');
 		const names = column.map((i) => (isHost ? hostOnly(i.name) : i.name));
@@ -96,7 +105,7 @@
 	}
 	const flows = $derived.by(() => {
 		if (look.id !== 'sankey') return null;
-		const tables = fields.slice(from + 1).map((_, i) => grid(a, from + i, from + i + 1));
+		const tables = fields.slice(from + 1).map((_, i) => grid(seen, from + i, from + i + 1));
 		const app = fields.slice(from).indexOf('app');
 		const f = flowsOf(tables, app);
 		const last = f.cols.length - 1;
@@ -122,7 +131,14 @@
 	<!-- A small screen has no room for it beside the title. -->
 	<p class="covered">{covered(a.info.coverage)}</p>
 {/if}
-{#if look.id === 'area'}
+{#if look.kind === 'ranking' && rows.length === 0 && a.rest.count > 0}
+	<Said
+		nothing="Nothing larger than {words(
+			panel.query?.minimum ?? 0,
+			'bytes'
+		)}, in this period or the other one. {plural(a.rest.count, 'smaller row')} left out."
+	/>
+{:else if look.id === 'area'}
 	<AreaView answer={a} {panel} />
 {:else if look.visual === 'number'}
 	<NumberView answer={a} look={look.id} />
@@ -173,6 +189,8 @@
 		picked={chosen(pickField(fields[1] ?? '') ?? '')}
 		onpick={(row, col) => narrow(picksOf(fields, [row, col]))}
 	/>
+{:else if seen.rows.length === 0 && a.rows.length > 0}
+	<Said nothing="What you chose is not among the largest here. A wider window shows all of them." />
 {:else if flows}
 	<div class="room" bind:clientHeight={room} bind:clientWidth={width}>
 		{#if room > 0}

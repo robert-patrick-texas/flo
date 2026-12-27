@@ -5,19 +5,19 @@
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import Waiting from '../frame/Waiting.svelte';
 	import { full } from '../time.ts';
-	import { useDashboard } from './boards.svelte.ts';
+	import { useDashboard, type Dashboard } from './boards.svelte.ts';
+	import { copyName } from './file.ts';
 
 	interface Props {
 		id: number;
 		name: string;
 		onclose: () => void;
-		/** Saves over the newest one, which this names. */
-		replace: (revision: number) => Promise<void>;
+		/** Saves over the newest one. */
+		replace: (newest: Dashboard) => Promise<void>;
 		copy: (name: string) => Promise<void>;
 		reload: () => Promise<void>;
 	}
 	let { id, name, onclose, replace, copy, reload }: Props = $props();
-	const MOST = 120;
 	const wrong = new Wrong();
 	/** What the editor began with is in the cache. The one that is stored now has to come from the server. */
 	const theirs = useDashboard(() => id);
@@ -34,22 +34,21 @@
 			e.preventDefault();
 			if (await wrong.during(what)) onclose();
 		};
-	const mine = $derived(`${name.slice(0, MOST - 7)} (copy)`);
 </script>
 
 <Dialog title="Someone else changed this dashboard" {onclose}>
 	{#if now}
-		<form onsubmit={run(() => copy(mine))}>
+		<form onsubmit={run(() => copy(copyName(name)))}>
 			<p>
 				{now.updated_by ?? 'Someone'} saved it on {full(Date.parse(now.updated_at))}, after you
-				began. Your changes are still here.
+				began. Your changes are still here.{now.enabled ? '' : ' It is disabled now, and stays so.'}
 			</p>
 			<Buttons main="Save mine as a copy" {wrong} oncancel={onclose}>
 				<button
 					type="button"
 					class="control"
 					disabled={wrong.busy}
-					onclick={run(() => replace(now.revision))}
+					onclick={run(() => replace(now))}
 				>
 					Save mine over it
 				</button>

@@ -1,7 +1,9 @@
 /** Reading and changing dashboards. Every page that shows one asks again after a change. */
-import { answer, api, type Schema } from '../api/client.ts';
+import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
 import { useGet } from '../ask/ask.ts';
-import type { Input } from './file.ts';
+import { notices } from '../state/notices.svelte.ts';
+import { session } from '../state/session.svelte.ts';
+import { inputOf, type Input } from './file.ts';
 
 export type Dashboard = Schema['Dashboard'];
 
@@ -33,6 +35,20 @@ export const useVersions = (id: () => number, when: () => boolean) =>
 		when
 	);
 
+/** An earlier version. null: it is not there, or this page cannot read it. */
+export function versionOf(
+	all: readonly Schema['Saved'][] | undefined,
+	revision: number
+): { saved: Schema['Saved']; input: Input } | null {
+	const saved = all?.find((s) => s.revision === revision);
+	if (!saved) return null;
+	try {
+		return { saved, input: inputOf(saved.content) };
+	} catch {
+		return null;
+	}
+}
+
 /** The number in the address of the page. null: it is none. */
 export const idIn = (text: string | undefined): number | null =>
 	/^[1-9]\d{0,14}$/.test(text ?? '') ? Number(text) : null;
@@ -53,6 +69,35 @@ export async function store(id: number | null, revision: number, body: Input): P
 	);
 	changed();
 	return saved as Dashboard;
+}
+/** Whether the person can take a dashboard from the others. The API has the same rule. */
+export const mayHide = (d: Dashboard): boolean => d.mine || session.may('admin');
+
+/** One change at a time, with a notice. What it gave back is newer than the list or the page, until those ask again. */
+export class Changes {
+	#newest = $state.raw<Dashboard>();
+	#busy = false;
+	latest(d: Dashboard): Dashboard {
+		const n = this.#newest;
+		return n && n.id === d.id && n.revision > d.revision ? n : d;
+	}
+	/** False: it was not done. A second click while the first one is on its way does nothing. */
+	async make(of: Dashboard, what: Partial<Input>, said: string): Promise<boolean> {
+		if (this.#busy) return false;
+		this.#busy = true;
+		try {
+			const d = this.latest(of);
+			this.#newest = await store(d.id, d.revision, asInput(d, what));
+			notices.say(said);
+			return true;
+		} catch (e) {
+			if (!(e instanceof ApiProblem)) throw e;
+			notices.say(e.message, { bad: true });
+			return false;
+		} finally {
+			this.#busy = false;
+		}
+	}
 }
 export async function removeBoard(d: Dashboard): Promise<void> {
 	await answer(

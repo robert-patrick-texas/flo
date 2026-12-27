@@ -3,10 +3,6 @@
 	import Check from '../forms/Check.svelte';
 	import Field from '../forms/Field.svelte';
 	import Icon from '../frame/Icon.svelte';
-	import { focus } from '../state/focus.svelte.ts';
-	import { chipText, need } from '../state/names.svelte.ts';
-	import { sameTerm, type Term } from '../state/terms.ts';
-	import { periodName } from '../frame/periods.ts';
 	import type { Draft } from './draft.svelte.ts';
 	import {
 		fieldName,
@@ -15,12 +11,15 @@
 		LOOKS,
 		lookOf,
 		measuresFor,
+		withChange,
 		withLook,
 		type Look,
 		type LookId,
 		type Panel
 	} from './looks.ts';
+	import { MOST_NAME } from './file.ts';
 	import { COLUMNS, MOST_HEIGHT } from './panels.ts';
+	import PanelTraffic from './PanelTraffic.svelte';
 
 	interface Props {
 		draft: Draft;
@@ -42,15 +41,13 @@
 	const WORDS = ['By', 'And by', 'And then by'];
 	const now = $derived(lookOf(p));
 	const q = $derived(p.query);
-	const terms = $derived(q?.selection ?? []);
-	$effect(() => need(terms));
 	const numbers = (n: number): { value: string; name: string }[] =>
 		Array.from({ length: n }, (_, i) => ({ value: String(i + 1), name: String(i + 1) }));
 
 	const set = (change: Partial<Panel>, step = ''): void =>
 		draft.update({ ...p, ...change }, step && `${step} ${p.id}`);
 	const ask = (change: Partial<NonNullable<Panel['query']>>): void => {
-		if (q) set({ query: { ...q, ...change } });
+		draft.update(withChange(p, change));
 	};
 	/** A field that is chosen twice says nothing. The other one takes its place. */
 	function group(at: number, field: string): void {
@@ -61,16 +58,21 @@
 			if (twin >= 0 && was[at]) next[twin] = was[at];
 			next[at] = field;
 		}
-		// The look knows what goes with these fields, such as the small lines.
-		if (q && now) set(withLook({ ...p, query: { ...q, group_by: next } }, now));
+		ask({ group_by: next });
 	}
-	/** A panel from a file can be grouped by a field that is not in the list. It stays one of the choices. */
-	const offered = (l: Look, has: string | undefined): { value: string; name: string }[] => {
-		const list = fieldsFor(l).map(([value, name]) => ({ value, name }));
-		return !has || list.some((o) => o.value === has)
-			? list
-			: [{ value: has, name: fieldName(has) }, ...list];
-	};
+	interface Option {
+		value: string;
+		name: string;
+	}
+	/** A panel from a file can have a value that is not in the list. It stays one of the choices. */
+	const withOwn = (list: Option[], has: string | undefined, name: string): Option[] =>
+		!has || list.some((o) => o.value === has) ? list : [{ value: has, name }, ...list];
+	const offered = (l: Look, has: string | undefined): Option[] =>
+		withOwn(
+			fieldsFor(l).map(([value, name]) => ({ value, name })),
+			has,
+			fieldName(has ?? '')
+		);
 	const groups = $derived.by(() => {
 		if (!now?.kind || now.most === 0) return [];
 		const have = q?.group_by ?? [];
@@ -88,21 +90,6 @@
 	/** The keyboard goes to the form, which stands behind all panels. */
 	const begin = (form: HTMLElement): void =>
 		form.querySelector('input')?.focus({ preventScroll: true });
-	const own = (selection: Term[]): void => ask({ selection });
-	function take(): void {
-		const f = focus.ask();
-		if (p.own_focus) return ask({ ...f });
-		own([...terms, ...(f.selection ?? []).filter((t) => !terms.some((m) => sameTerm(m, t)))]);
-	}
-	/** A panel that begins to keep its own takes the page as it is now. */
-	function keepOwn(on: boolean): void {
-		if (!q) return;
-		const { direction, time } = focus.ask();
-		set({
-			own_focus: on,
-			...(on ? { query: { ...q, time, direction: direction ?? 'both' } } : {})
-		});
-	}
 </script>
 
 <aside class="t-panel" aria-label="Change {p.title}" {@attach begin}>
@@ -115,7 +102,7 @@
 	<Field
 		label="Title"
 		required
-		maxlength={120}
+		maxlength={MOST_NAME}
 		bind:value={() => p.title, (title) => set({ title }, 'title')}
 	/>
 	<Field
@@ -131,25 +118,29 @@
 			label="Measure"
 			options={measuresFor(now).map(([value, name]) => ({ value, name }))}
 			bind:value={
-				() => q.measure ?? 'bytes',
-				(m) => {
-					const measure = m as NonNullable<typeof q.measure>;
-					set(withLook({ ...p, query: { ...q, measure } }, now));
-				}
+				() => q.measure ?? 'bytes', (m) => ask({ measure: m as NonNullable<typeof q.measure> })
 			}
 		/>
 	{/if}
 	{#if now?.kind === 'cross' && !(q?.group_by ?? []).includes('hour')}
 		<Field
 			label="The largest of each"
-			options={['5', '8', '10', '15', '20'].map((n) => ({ value: n, name: n }))}
+			options={withOwn(
+				['5', '8', '10', '15', '20'].map((n) => ({ value: n, name: n })),
+				String(q?.limit ?? 8),
+				String(q?.limit)
+			)}
 			bind:value={() => String(q?.limit ?? 8), (n) => ask({ limit: Number(n) })}
 		/>
 	{/if}
 	{#if now?.id === 'changed' || now?.id === 'whole'}
 		<Field
 			label="Against"
-			options={now.id === 'whole' ? [{ value: '', name: 'Nothing' }, ...WITH] : WITH}
+			options={withOwn(
+				now.id === 'whole' ? [{ value: '', name: 'Nothing' }, ...WITH] : WITH,
+				q?.compare?.with,
+				'Another period'
+			)}
 			bind:value={
 				() => q?.compare?.with ?? '',
 				(w) => {
@@ -178,36 +169,7 @@
 		/>
 	{/if}
 	{#if q}
-		<fieldset>
-			<legend>Traffic</legend>
-			<Check
-				label="Keeps its own selection and time"
-				help="Else it follows the page: its search, its period and each click."
-				bind:checked={() => p.own_focus === true, keepOwn}
-			/>
-			{#if terms.length > 0}
-				<ul aria-label="Always narrowed to">
-					{#each terms as t (t.field + (t.op ?? 'is') + t.values.join())}
-						{const chip = $derived(chipText(t))}
-						<li>
-							<span>{chip.kind} <b>{chip.value}</b></span>
-							<button class="icon-button" onclick={() => own(terms.filter((x) => x !== t))}>
-								<Icon name="close" size={13} /><span class="sr-only">
-									Remove {chip.kind}
-									{chip.value}
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			{#if p.own_focus}<p>Period: {periodName(q.time)}</p>{/if}
-			<button class="control" aria-disabled={focus.empty && !p.own_focus} onclick={take}>
-				{p.own_focus
-					? 'Take selection and period of the page'
-					: 'Always narrow it to the selection of the page'}
-			</button>
-		</fieldset>
+		<PanelTraffic panel={p} onchange={(next) => draft.update(next)} />
 	{/if}
 	<div class="two">
 		<Field
@@ -244,48 +206,6 @@
 		margin: 0;
 		font: 600 15px/20px var(--font-body);
 		letter-spacing: 0;
-	}
-	fieldset {
-		display: grid;
-		gap: 10px;
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-	legend {
-		margin-bottom: 6px;
-		padding: 0;
-		font-size: 13px;
-		font-weight: 600;
-	}
-	ul {
-		display: grid;
-		gap: 4px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	li {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding-left: 9px;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		font-size: 13px;
-	}
-	p {
-		margin: 0;
-		color: var(--ink-secondary);
-		font-size: 13px;
-	}
-	.control {
-		height: auto;
-		min-height: max(32px, var(--touch));
-		padding-block: 5px;
-		text-align: left;
-		white-space: normal;
 	}
 	.two {
 		display: grid;

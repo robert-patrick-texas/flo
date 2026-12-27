@@ -1,7 +1,12 @@
-import { expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { Answer } from '../ask/ask.ts';
 import { fullOf, wayOf, ofCircuits, detailOf } from './circuits.ts';
 import { numberOf } from './number.ts';
+
+beforeAll(
+	() => void vi.useFakeTimers({ now: Date.parse('2026-12-26T15:00:00Z'), toFake: ['Date'] })
+);
+afterAll(() => void vi.useRealTimers());
 
 const info = (status = 'complete', share = 1) => ({
 	from: '2026-12-26T14:00:00Z',
@@ -26,6 +31,20 @@ test('now is the newest point, and not the average', () => {
 	expect(n.text).toBe('6.00 Gbps');
 	expect(n.below).toEqual(['5.00 Gbps in, 1.00 Gbps out', '14:02 to 14:03, on average 4.00 Gbps']);
 	expect(n.line).toEqual([2e9, 3e9, 6e9]);
+});
+
+test('a number of another day has its day, and an old period is not now', () => {
+	const points = { points_in: [1e9, 2e9, 5e9], points_out: [1e9, 1e9, 1e9] };
+	const asked = (time: object, day: string): string[] =>
+		numberOf('now', {
+			...answer(points, { info: { ...info(), from: `${day}T14:00:00Z`, to: `${day}T14:03:00Z` } }),
+			asked: { view: 'counted', kind: 'series', time }
+		}).below;
+	expect(asked({ from: '2026-12-20T14:00:00Z', to: '2026-12-20T14:03:00Z' }, '2026-12-20')).toEqual(
+		['Not now: Dec 20, 14:02 to 14:03', 'on average 4.00 Gbps']
+	);
+	expect(asked({ preset: 'yesterday' }, '2026-12-25')[0]).toBe('Not now: Dec 25, 14:02 to 14:03');
+	expect(asked({ last: '1h' }, '2026-12-26')[1]).toBe('14:02 to 14:03, on average 4.00 Gbps');
 });
 
 test('without a newest point nobody knows how much it is now', () => {

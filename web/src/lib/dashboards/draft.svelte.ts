@@ -15,7 +15,7 @@ export class Draft {
 	/** What was just done, for the screen reader. */
 	said = $state('');
 	#past = $state.raw<Content[]>([]);
-	/** Typing in one field, or dragging one corner, is one step. */
+	/** Typing in one field, or holding an arrow key on one corner, is one step. */
 	#last = '';
 	#saved = $state('');
 
@@ -82,12 +82,12 @@ export class Draft {
 		this.said = `${panel.title}: place ${place + 1} of ${this.panels.length}.`;
 	}
 
-	resize(id: string, width: number, height: number): void {
+	resize(id: string, width: number, height: number, step = ''): void {
 		const w = clamp(Math.round(width), 1, COLUMNS);
 		const h = clamp(Math.round(height), 1, MOST_HEIGHT);
 		const panel = this.panels.find((p) => p.id === id);
 		if (!panel || (panel.width === w && panel.height === h)) return;
-		this.update({ ...panel, width: w, height: h }, `size ${id}`);
+		this.update({ ...panel, width: w, height: h }, step && `${step} ${id}`);
 		this.said = `${panel.title}: ${w} of ${COLUMNS} columns, ${h} steps high.`;
 	}
 
