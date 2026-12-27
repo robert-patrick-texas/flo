@@ -108,7 +108,7 @@ func readAlert(row pgx.CollectableRow) (a apitypes.Alert, err error) {
 	if seen != nil {
 		a.SeenAt = seen.UTC()
 	}
-	a.Why, a.About, a.Focus, a.Page, a.Value, a.Limit = sentences(d.Why, d.More), d.About, d.Focus, d.Page, d.Value, d.Limit
+	a.Why, a.About, a.Focus, a.Page, a.Value, a.Limit = sentences(d.Why, d.More, d.Ended), d.About, d.Focus, d.Page, d.Value, d.Limit
 	return a, nil
 }
 
@@ -155,8 +155,13 @@ func Seen(ctx context.Context, db *pgxpool.Pool, who audit.Actor, id int64) erro
 	})
 }
 
-// Dress puts each rule into words, and says why it cannot be judged. The API calls it for every rule that it answers with.
+// Dress puts each rule into words, and says why it cannot be judged. The API calls it for every rule that it answers with. A
+// rule that nobody judged for some minutes has a problem too: otherwise a stopped flo-worker would look like calm.
 func Dress(ctx context.Context, db *pgxpool.Pool, rules ...*apitypes.AlertRule) error {
+	return dress(ctx, db, time.Now(), rules...)
+}
+
+func dress(ctx context.Context, db *pgxpool.Pool, now time.Time, rules ...*apitypes.AlertRule) error {
 	byID, ids := map[int64]*apitypes.AlertRule{}, make([]int64, 0, len(rules))
 	for _, r := range rules {
 		r.InWords = words.Rule(string(r.Kind), &r.Content)
@@ -167,21 +172,44 @@ func Dress(ctx context.Context, db *pgxpool.Pool, rules ...*apitypes.AlertRule) 
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := db.Query(ctx, "SELECT rule_id, problem FROM alert_check WHERE problem IS NOT NULL AND rule_id = ANY($1)", ids)
+	rows, err := db.Query(ctx, `SELECT r.id, r.kind, r.updated_at, c.checked_at, coalesce(c.problem, '')
+		FROM alert_rule r LEFT JOIN alert_check c ON c.rule_id = r.id WHERE r.id = ANY($1)`, ids)
 	if err != nil {
 		return away(err)
 	}
 	var id int64
-	var problem string
-	_, err = pgx.ForEachRow(rows, []any{&id, &problem}, func() error {
+	var kind, problem string
+	var written time.Time
+	var checked *time.Time
+	_, err = pgx.ForEachRow(rows, []any{&id, &kind, &written, &checked, &problem}, func() error {
+		if old := unjudged(kind, written, checked, now); old != "" {
+			problem = old
+		}
 		byID[id].Problem = problem
 		return nil
 	})
 	return away(err)
 }
 
+// unjudged says that nobody judged a rule lately, or nothing. A rule without a turn says so itself: Engine.one.
+func unjudged(kind string, written time.Time, checked *time.Time, now time.Time) string {
+	soon := 3 * Every
+	if kind == "fan-out" {
+		soon += fanEvery
+	}
+	switch {
+	case checked != nil && now.Sub(*checked) <= soon:
+		return ""
+	case now.Sub(written) <= soon:
+		return "flo has not judged this rule yet. It does so within a minute."
+	case checked == nil:
+		return "flo has never judged this rule. Look at systemctl status flo-worker."
+	}
+	return "flo judged this rule last " + words.Minutes(int64(now.Sub(*checked).Minutes())) + " ago. Look at systemctl status flo-worker."
+}
+
 // patience is how long RequestTest waits for flo-worker: longer than each way may take.
-const patience = 2*oneSend + 5*time.Second
+var patience = 2*usualLimits.oneSend + 5*time.Second
 
 // RequestTest asks flo-worker for a test message, because only it can open the address of the webhook, and waits for the end.
 func RequestTest(ctx context.Context, db *pgxpool.Pool, store *settings.Store, who audit.Actor) error {

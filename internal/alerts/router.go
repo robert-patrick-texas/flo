@@ -54,7 +54,7 @@ func (e *Engine) routers(ctx context.Context, r *rule, f *found) error {
 		}
 	}
 	if unmeasured {
-		f.problem = "The collector measured nothing in some of the last minutes, so flo does not know the state of every router."
+		f.cannot("The collector measured nothing in some of the last minutes, so flo does not know the state of every router.")
 	}
 	// The longest silence first, then the greatest loss.
 	slices.SortStableFunc(f.causes, func(a, b cause) int { return cmp.Compare(b.value, a.value) })
@@ -73,7 +73,7 @@ func (e *Engine) silence(r *rule, f *found, x *model.Router, h health) (unmeasur
 		return h.minutes == 0
 	}
 	long := int64(f.to.Sub(h.last).Minutes())
-	f.causes = append(f.causes, cause{key: key, title: x.Name + " is silent", value: float64(long), limit: float64(minutes),
+	f.causes = append(f.causes, cause{key: key, since: h.last, title: x.Name + " is silent", value: float64(long), limit: float64(minutes),
 		why:   "It has sent nothing since " + e.clock(h.last, f.to) + ", for " + words.Minutes(long) + ". Its traffic is missing in every total.",
 		more:  func(ctx context.Context) (string, error) { return e.moved(ctx, h.last, f.to) },
 		about: routerRefs(e.o.Settings.Current(), x.ID), page: "/routers/" + strconv.FormatUint(uint64(x.ID), 10), focus: routerFocus(x.ID)})
@@ -95,7 +95,7 @@ func (e *Engine) loss(r *rule, f *found, x *model.Router, h health) (unmeasured 
 	if share*100 <= r.c.Percent {
 		return false
 	}
-	f.causes = append(f.causes, cause{key: key, title: x.Name + " loses records", value: share * 100, limit: r.c.Percent,
+	f.causes = append(f.causes, cause{key: key, since: f.to.Add(-time.Duration(words.Losing(&r.c)) * time.Minute), title: x.Name + " loses records", value: share * 100, limit: r.c.Percent,
 		why:   words.Percent(share) + " of its records did not arrive, or could not be read, in the last " + words.Minutes(words.Losing(&r.c)) + ". Every total with its traffic is too low.",
 		about: routerRefs(e.o.Settings.Current(), x.ID), page: "/routers/" + strconv.FormatUint(uint64(x.ID), 10), focus: routerFocus(x.ID)})
 	return false

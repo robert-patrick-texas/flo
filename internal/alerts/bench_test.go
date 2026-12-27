@@ -75,9 +75,14 @@ func network() *model.Settings {
 	return s
 }
 
+// places is how many of these tests run at once: each holds connections to the PostgreSQL server that all of the host shares.
+var places = make(chan struct{}, 8)
+
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
+	places <- struct{}{}
+	t.Cleanup(func() { <-places })
 	b := &bench{t: t, pg: testdb.Postgres(t), clock: new(model.TestClock), settings: network()}
 	ch := testdb.ClickHouse(t)
 	b.clock.Set(noon.Add(late))
@@ -267,6 +272,6 @@ func (b *bench) watch(from, to time.Time, step time.Duration) (opened, closed []
 func (b *bench) problem(id int64) string {
 	b.t.Helper()
 	r := &apitypes.AlertRule{Id: id, Enabled: true}
-	must(b.t, Dress(b.t.Context(), b.pg, r))
+	must(b.t, dress(b.t.Context(), b.pg, b.clock.Now(), r))
 	return r.Problem
 }

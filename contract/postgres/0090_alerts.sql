@@ -9,8 +9,10 @@ CREATE TABLE alert_check (
     problem text
 );
 
--- A message that did not get through is tried again later, and is given up an hour after created_at.
-ALTER TABLE alert_message ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(), ADD COLUMN next_at timestamptz NOT NULL DEFAULT now();
+-- A message that did not get through is tried again later, and is given up an hour after created_at. tried_at holds each try:
+-- the limit of an hour counts them all.
+ALTER TABLE alert_message ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(), ADD COLUMN next_at timestamptz NOT NULL DEFAULT now(),
+    ADD COLUMN tried_at timestamptz[] NOT NULL DEFAULT '{}';
 CREATE INDEX alert_message_waiting ON alert_message (next_at) WHERE sent_at IS NULL;
-CREATE INDEX alert_message_sent ON alert_message (sent_at) WHERE sent_at IS NOT NULL;
+CREATE INDEX alert_message_created ON alert_message (created_at);
 CREATE INDEX alert_rule_id ON alert (rule_id, opened_at DESC);

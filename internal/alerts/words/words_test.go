@@ -47,7 +47,7 @@ func TestRule(t *testing.T) {
 		{"circuit", apitypes.RuleContent{Percent: 90, ForMinutes: 5}, "When a circuit is over 90% of its rate for 5 minutes"},
 		{"circuit", apitypes.RuleContent{Percent: 87.5, Circuits: []int64{1, 2}}, "When one of 2 circuits is over 87.5% of its rate for 1 minute"},
 		{"traffic", apitypes.RuleContent{Over: 5e8, ForMinutes: 10}, "When all traffic is over 500 Mbps for 10 minutes"},
-		{"traffic", apitypes.RuleContent{Over: 5e8, Under: 1e6, Focus: site}, "When the chosen traffic, inbound, is over 500 Mbps or under 1 Mbps for 1 minute"},
+		{"traffic", apitypes.RuleContent{Over: 5e8, Under: 1e6, Focus: site}, "When traffic that matches \"site:S01\", inbound, is over 500 Mbps or under 1 Mbps for 1 minute"},
 		{"traffic", apitypes.RuleContent{Under: 100, Measure: apitypes.MeasureFlows}, "When all traffic is under 100 flows a minute for 1 minute"},
 		{"unusual", apitypes.RuleContent{Times: 3, Minimum: 1e6, ForMinutes: 5}, "When all traffic is over 3 times the usual value of this hour and weekday for 5 minutes, and at least 1 Mbps"},
 		{"router", apitypes.RuleContent{SilentMinutes: 10}, "When a router sends nothing for 10 minutes"},
@@ -55,6 +55,7 @@ func TestRule(t *testing.T) {
 		{"contact", apitypes.RuleContent{}, "When a host has contact with a watched or threat range"},
 		{"contact", apitypes.RuleContent{Ranges: []int64{1}}, "When a host has contact with the chosen range"},
 		{"contact", apitypes.RuleContent{Ranges: []int64{1, 2}}, "When a host has contact with one of 2 ranges"},
+		{"fan-out", apitypes.RuleContent{Contacts: 500, Focus: apitypes.Focus{Search: "app:web", Selection: []apitypes.Term{{Field: "site", Values: []string{"101"}}}}}, "When a host in the chosen traffic that matches \"app:web\" starts conversations with 500 other hosts or more in an hour"},
 		{"fan-out", apitypes.RuleContent{Contacts: 500, Minimum: 1e6}, "When a host starts conversations with 500 other hosts or more in an hour, and sends at least 1 MB"},
 	} {
 		if got := Rule(x.kind, &x.c); got != x.want {

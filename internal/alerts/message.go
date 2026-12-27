@@ -48,10 +48,13 @@ func messageOf(id int64, about, severity, kind string, opened time.Time, closed 
 
 // fill adds the words. About a restricted alert nobody outside learns more than that there is one: neither the range, nor the
 // name of the rule, nor its kind (D-26).
-func (m *message) fill(title, why string, restricted bool) {
+func (m *message) fill(title string, d *detail, restricted bool) {
+	why := sentences(d.Why, d.More)
 	switch {
 	case restricted:
 		m.Kind, m.Title, m.Text = "", "", "An alert "+m.Event+" that only operators and admins may read. Sign in to flo to see it."
+	case m.Event == "closed" && d.Ended != "": // whoever reads "Ended" believes that all is well again
+		m.Title, m.Text = title, "Closed: "+title+". "+d.Ended
 	case m.Event == "closed":
 		m.Title, m.Text = title, "Ended: "+title+"."
 	default:

@@ -24,7 +24,7 @@ const (
 // keep opens, renews and closes the alerts of a rule by what it found. The questions of new alerts end with run.
 func (e *Engine) keep(run, ctx context.Context, r *rule, f *found, now time.Time) (opened, closed int, err error) {
 	causes := e.room(r, f)
-	details := e.details(run, r, f, causes)
+	details := e.details(run, r, causes)
 	channels, err := e.channels(ctx)
 	if err != nil {
 		return 0, 0, err
@@ -39,6 +39,12 @@ func (e *Engine) keep(run, ctx context.Context, r *rule, f *found, now time.Time
 		}
 		if err != nil {
 			return err
+		}
+		for _, a := range r.past { // before the new ones: one of them can have the same key
+			if err := end(ctx, tx, a.id, ruleChanged, channels, now); err != nil {
+				return err
+			}
+			closed++
 		}
 		still := map[string]bool{}
 		for i, c := range causes {
@@ -55,7 +61,11 @@ func (e *Engine) keep(run, ctx context.Context, r *rule, f *found, now time.Time
 			if still[key] || f.hold[key] {
 				continue
 			}
-			if err := end(ctx, tx, a.id, "", channels, now); err != nil {
+			why := ""
+			if a.detail.Revision != r.revision { // it was opened by other words, and they may still be true
+				why = ruleChanged
+			}
+			if err := end(ctx, tx, a.id, why, channels, now); err != nil {
 				return err
 			}
 			closed++
@@ -64,6 +74,12 @@ func (e *Engine) keep(run, ctx context.Context, r *rule, f *found, now time.Time
 	})
 	return opened, closed, away(err)
 }
+
+// Why an alert closed although its cause may still be there.
+const (
+	ruleOff     = "It closed because its rule was turned off, so its cause may still be there."
+	ruleChanged = "It closed because its rule was changed, so its cause may still be there."
+)
 
 // room leaves out new causes when too many alerts of the rule are open. Those that are open already stay.
 func (e *Engine) room(r *rule, f *found) []cause {
@@ -80,54 +96,39 @@ func (e *Engine) room(r *rule, f *found) []cause {
 		out = append(out, c)
 	}
 	if cut > 0 {
-		f.problem = "One rule has " + words.Count(maxOpen) + " open alerts at most, so " + words.Many(int64(cut), "more cause") + " opened none. Make the rule narrower."
+		f.cannot("One rule has " + words.Count(maxOpen) + " open alerts at most, so " + words.Many(int64(cut), "more cause") + " opened none. Make the rule narrower.")
 	}
 	return out
 }
 
 // details gives what is kept of each cause. The further sentence is asked before the transaction, which must not wait for the
 // flow database. Without an answer the alert opens all the same.
-func (e *Engine) details(ctx context.Context, r *rule, f *found, causes []cause) []detail {
+func (e *Engine) details(ctx context.Context, r *rule, causes []cause) []detail {
 	var out []detail
 	asked := 0
 	for i, c := range causes {
-		d := detail{Why: c.why, About: c.about, Focus: c.focus, Page: c.page, Value: c.value, Limit: c.limit, Since: f.to}
+		d := detail{Why: c.why, About: c.about, Focus: c.focus, Page: c.page, Value: c.value, Limit: c.limit, Since: c.since, Revision: r.revision, Watches: r.watches()}
 		if d.About == nil {
 			d.About = []apitypes.Ref{}
 		}
-		if a := r.open[c.key]; a != nil {
+		d.Focus.Time = apitypes.TimeRange{From: d.Since.Add(-before)}
+		a := r.open[c.key]
+		if a != nil {
 			d.More, d.Since, d.Focus = a.detail.More, a.detail.Since, a.detail.Focus
 			// These two look at an hour, and it moves on. What the alert says stays that of the worst hour.
 			if (r.kind == "contact" || r.kind == "fan-out") && c.value <= a.detail.Value {
 				causes[i].title, d.Why, d.Value = a.title, a.detail.Why, a.detail.Value
 			}
-		} else {
-			d.Since = e.began(r, c, f.to)
-			d.Focus.Time = apitypes.TimeRange{From: d.Since.Add(-before)}
-			if c.more != nil && asked < maxAsked {
-				asked++
-				if more, err := c.more(ctx); err == nil {
-					d.More = more
-				}
+		}
+		if c.more != nil && asked < maxAsked && (a == nil || c.outdated != nil && c.outdated(d.More)) {
+			asked++
+			if more, err := c.more(ctx); err == nil {
+				d.More = more
 			}
 		}
 		out = append(out, d)
 	}
 	return out
-}
-
-// began is when a new cause began, as far as its rule can tell.
-func (e *Engine) began(r *rule, c cause, to time.Time) time.Time {
-	switch r.kind {
-	case "contact", "fan-out":
-		return to.Add(-watching)
-	case "router":
-		if c.value > c.limit && r.c.SilentMinutes > 0 && c.key[0] == 's' {
-			return to.Add(-time.Duration(c.value) * time.Minute)
-		}
-		return to.Add(-time.Duration(words.Losing(&r.c)) * time.Minute)
-	}
-	return to.Add(-time.Duration(words.Lasts(&r.c)) * time.Minute)
 }
 
 // put writes a cause: into its open alert, or as a new one.
@@ -154,13 +155,13 @@ func put(ctx context.Context, tx pgx.Tx, r *rule, c cause, d detail, channels []
 	return true, err
 }
 
-// end closes an alert. Who was told that it opened is told that it closed.
+// end closes an alert. why is empty when its cause has ended. Who was told that it opened is told that it closed.
 func end(ctx context.Context, tx pgx.Tx, id int64, why string, channels []string, now time.Time) error {
 	to, err := json.Marshal(now.UTC())
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE alert SET closed_at = $2, detail = jsonb_set(jsonb_set(detail, '{focus,time,to}', $3), '{more}', to_jsonb(concat_ws(' ', nullif(detail->>'more', ''), nullif($4, ''))))
+	_, err = tx.Exec(ctx, `UPDATE alert SET closed_at = $2, detail = jsonb_set(jsonb_set(detail, '{focus,time,to}', $3), '{ended}', to_jsonb($4::text))
 		WHERE id = $1 AND closed_at IS NULL`, id, now, to, why)
 	if err != nil {
 		return err
@@ -188,7 +189,7 @@ func (e *Engine) closeUnwatched(ctx context.Context, now time.Time) (int, error)
 			return err
 		}
 		for _, id := range ids {
-			if err := end(ctx, tx, id, "It closed because its rule was turned off, so its cause may still be there.", channels, now); err != nil {
+			if err := end(ctx, tx, id, ruleOff, channels, now); err != nil {
 				return err
 			}
 			n++

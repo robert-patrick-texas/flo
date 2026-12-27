@@ -112,6 +112,9 @@ func TestContactWhileTheWorkerWasAway(t *testing.T) {
 	if r := b.check(noon); r.Opened != 1 {
 		t.Errorf("the contact at 07:30 opened nothing at noon: %+v", r)
 	}
+	if a := one(t, b.list(operator, "open")); a.Focus.Time.From.After(from.Add(30 * time.Minute)) {
+		t.Errorf("the chart begins at %s, after the contact", a.Focus.Time.From.Format("15:04"))
+	}
 	if r := b.check(minutes(1)); r.Closed != 1 {
 		t.Errorf("there was no contact for hours: %+v", r)
 	}

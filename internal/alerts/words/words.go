@@ -1,5 +1,4 @@
-// Package words puts alert rules, and the numbers of an alert, into words. It stands by itself, so that the store of the
-// settings can use it too.
+// Package words puts alert rules, and the numbers of an alert, into words. It asks no database.
 package words
 
 import (
@@ -107,6 +106,12 @@ func MeasureOf(c *apitypes.RuleContent) apitypes.Measure {
 	return c.Measure
 }
 
+// Judges says whether a rule can have a limit in this measure: a rate, or flows. How large an amount is depends on how long flo
+// counts, and hosts of two minutes do not add up.
+func Judges(m apitypes.Measure) bool {
+	return m == apitypes.MeasureBitsPerSecond || m == apitypes.MeasurePacketsPerSecond || m == apitypes.MeasureFlows
+}
+
 // Rule says in one sentence when a rule opens an alert.
 func Rule(kind string, c *apitypes.RuleContent) string {
 	lasts := " for " + Minutes(Lasts(c))
@@ -178,9 +183,9 @@ func limits(c *apitypes.RuleContent) string {
 }
 
 func traffic(c *apitypes.RuleContent) string {
-	s := "all traffic"
-	if chosen(c) {
-		s = "the chosen traffic"
+	s := which(c)
+	if s == "" {
+		s = "all traffic"
 	}
 	if d := c.Focus.Direction; d == "in" || d == "out" {
 		s += ", " + string(d) + "bound,"
@@ -189,10 +194,23 @@ func traffic(c *apitypes.RuleContent) string {
 }
 
 func where(c *apitypes.RuleContent) string {
-	if chosen(c) {
-		return " in the chosen traffic"
+	if s := which(c); s != "" {
+		return " in " + s
 	}
 	return ""
 }
 
-func chosen(c *apitypes.RuleContent) bool { return len(c.Focus.Selection) > 0 || c.Focus.Search != "" }
+// which says what traffic was chosen, or nothing. A selection holds numbers, and the pages know their names.
+func which(c *apitypes.RuleContent) string {
+	search := ""
+	if c.Focus.Search != "" {
+		search = " that matches \"" + c.Focus.Search + "\""
+	}
+	switch {
+	case len(c.Focus.Selection) > 0:
+		return "the chosen traffic" + search
+	case search != "":
+		return "traffic" + search
+	}
+	return ""
+}

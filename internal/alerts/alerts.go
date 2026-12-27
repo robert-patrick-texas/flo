@@ -18,6 +18,7 @@ import (
 	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
@@ -50,7 +51,17 @@ type Options struct {
 type Engine struct {
 	o     Options
 	usual map[usualKey]*float64 // what was usual, for the rules of the kind unusual
+	limits
 }
+
+// limits are how long the parts of a run may take. Together they are less than Every, so that the next run begins on time.
+type limits struct {
+	judging time.Duration // all rules together
+	sending time.Duration // the time in which a message may still begin
+	oneSend time.Duration
+}
+
+var usualLimits = limits{judging: 35 * time.Second, sending: 10 * time.Second, oneSend: 10 * time.Second}
 
 // New makes an engine.
 func New(o Options) *Engine {
@@ -60,7 +71,7 @@ func New(o Options) *Engine {
 	if o.Zone == nil {
 		o.Zone = func() *time.Location { return time.UTC }
 	}
-	return &Engine{o: o, usual: map[usualKey]*float64{}}
+	return &Engine{o: o, usual: map[usualKey]*float64{}, limits: usualLimits}
 }
 
 // Jobs gives the work of this package for the runner of jobs.
@@ -74,14 +85,11 @@ type Result struct {
 	Problems                    int // rules that could not be judged. Each one says why on the page of the rules
 }
 
-// longest is how long one run may take, so that the next one begins on time. A rule that got no turn comes first then.
-const longest = 50 * time.Second
-
 // Check judges every rule once, and sends what waits.
 func (e *Engine) Check(ctx context.Context) (*Result, error) {
 	now := e.o.Clock.Now()
 	res := &Result{}
-	run, stop := context.WithTimeout(ctx, longest)
+	run, stop := context.WithTimeout(ctx, e.judging)
 	defer stop()
 	closed, err := e.closeUnwatched(ctx, now)
 	if err != nil {
@@ -107,19 +115,28 @@ func (e *Engine) Check(ctx context.Context) (*Result, error) {
 	return res, err
 }
 
-// one judges a rule and keeps what it found. run ends before ctx: then the rule stays as it is until the next minute. An
+// What a rule says when the time of a run was over. Without a turn it keeps its place in the line. A rule that had most of the
+// time goes to the end: otherwise it would come first again, and no other rule would ever be judged.
+const (
+	noTurn  = "There was no time left for this rule in the last minute. flo tries it first in the next one."
+	tooSlow = "This rule takes longer than flo has for it in a minute, so nobody knows whether its cause is there. Choose less traffic for it."
+)
+
+// one judges a rule and keeps what it found. run ends before ctx: then the rule stays as it is until a later minute. An
 // error is one of the settings database, and ends the run: any other one is the problem of the rule alone.
 func (e *Engine) one(run, ctx context.Context, r *rule, now time.Time) (opened, closed int, problem string, err error) {
 	if r.kind == "fan-out" && now.Sub(r.checked) < fanEvery {
 		return 0, 0, "", nil
 	}
+	began := time.Now()
 	f, err := e.judge(run, r, now)
 	switch {
 	case ctx.Err() != nil:
 		return 0, 0, "", ctx.Err()
-	case run.Err() != nil:
-		problem = "There was no time left for this rule in the last minute. flo tries it first in the next one."
-		return 0, 0, problem, e.note(ctx, r, later(r.checked, time.Unix(0, 0)), time.Time{}, problem) // it keeps its place in the line
+	case err != nil && run.Err() != nil && time.Since(began) >= e.judging/2:
+		return 0, 0, tooSlow, e.note(ctx, r, now, time.Time{}, tooSlow)
+	case err != nil && run.Err() != nil:
+		return 0, 0, noTurn, e.note(ctx, r, later(r.checked, time.Unix(0, 0)), time.Time{}, noTurn)
 	case err != nil:
 		problem = problemWords(err)
 		return 0, 0, problem, e.note(ctx, r, now, time.Time{}, problem)
@@ -140,9 +157,11 @@ func problemWords(err error) string {
 
 // cause is one thing that is wrong now.
 type cause struct {
-	key          string // names it within the rule
+	key          string    // names it within the rule
+	since        time.Time // when it began, as far as its rule can tell
 	title, why   string
 	more         func(context.Context) (string, error) // a further sentence that costs a question: asked once, when it opens
+	outdated     func(more string) bool                // whether that sentence is no longer true, and is asked again. nil: never
 	about        []apitypes.Ref
 	page         string
 	focus        apitypes.Focus // without a time
@@ -157,11 +176,21 @@ type found struct {
 	problem string // why some of it is not known, or ""
 }
 
+// cannot adds why some of a rule is not known. Each reason stands there once.
+func (f *found) cannot(why string) {
+	if !strings.Contains(f.problem, why) {
+		f.problem = sentences(f.problem, why)
+	}
+}
+
 // judge gives what is wrong by one rule.
 func (e *Engine) judge(ctx context.Context, r *rule, now time.Time) (*found, error) {
 	f := &found{to: model.Settled(now), hold: map[string]bool{}}
 	if e.o.Settings.Current().Version == 0 { // without them no router is there, and every alert would seem to have ended
 		return nil, apitypes.NotPossible("flo has no settings yet.", "Add a router first.")
+	}
+	if (r.kind == "traffic" || r.kind == "unusual") && !words.Judges(words.MeasureOf(&r.c)) {
+		return nil, apitypes.NotPossible("flo judges a rate, or flows a minute, and this rule measures "+string(r.c.Measure)+".", "Give it a limit in another measure.")
 	}
 	var err error
 	switch r.kind {

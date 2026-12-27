@@ -30,6 +30,9 @@ func (b *bench) open(rule int64, at time.Time, causes ...cause) (opened, closed 
 	b.t.Helper()
 	rules, err := b.rules(b.t.Context())
 	must(b.t, err)
+	for i := range causes {
+		causes[i].since = at
+	}
 	for _, r := range rules {
 		if r.id == rule {
 			opened, closed, err = b.keep(b.t.Context(), b.t.Context(), r, &found{to: at, causes: causes, hold: map[string]bool{}}, at)
@@ -97,7 +100,8 @@ func TestSeen(t *testing.T) {
 
 // TestARuleThatIsOff opens nothing, and closes what is open.
 func TestARuleThatIsOff(t *testing.T) {
-	b := newBench(t)
+	b, h := newBench(t), newHook(t)
+	b.ways(apitypes.AlertChannels{WebhookEnabled: true, WebhookUrl: h.URL})
 	id := b.rule("router", apitypes.RuleContent{SilentMinutes: 5})
 	b.put(b.healthy(noon, last, silentFrom(10, 90, r01)))
 	b.check(minutes(20))
@@ -109,6 +113,9 @@ func TestARuleThatIsOff(t *testing.T) {
 	a := b.list(operator, "closed")
 	if len(a) != 1 || !strings.Contains(a[0].Why, "its rule was turned off") {
 		t.Errorf("%+v", a)
+	}
+	if got := h.got(); len(got) != 2 || !strings.Contains(got[1], "Closed: s01-wan-r01 is silent. It closed because its rule was turned off, so its cause may still be there.") {
+		t.Errorf("the router is still silent, and the messages say %v", got)
 	}
 }
 
