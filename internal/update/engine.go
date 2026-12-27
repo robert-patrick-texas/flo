@@ -231,24 +231,22 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 	}
 	_, err = u.systemctl(ctx, append([]string{"stop"}, settling...)...)
 	step(err)
-	// After a loss of power apt refuses all work until dpkg has ended its own. It can run the script of the newer package, so
-	// it goes before the older settings come back. When it cannot, apt says why.
+	// After a loss of power apt refuses all work until dpkg has ended its own. That can run the script of the newer package, so
+	// it goes before the older settings come back. When it fails, apt says why.
 	_, _ = u.Run(ctx, Command{Args: []string{"dpkg", "--configure", "-a"}, Limit: 30 * time.Minute})
 	if lost, err = u.database.changes(ctx, a.At); err != nil {
 		u.Say(fmt.Sprintf("Which changes of the settings are gone cannot be told: %v", err))
 	}
-	restored := step(u.database.restore(ctx, filepath.Join(state.Backup, dumpFile)))
-	if restored {
-		// The numbers are right already. This also takes in what stored flows and the last published settings know.
-		if err := u.asWorker(ctx, "raise-numbers", 2*time.Minute); err != nil {
-			u.Say(fmt.Sprintf("The flow database was not asked for its numbers. The newer settings database had them all, so nothing is wrong: %v", err))
-		}
-	}
+	// The collector first: the old flod starts with the package, on the old settings, and needs no database.
 	step(putBack(state.Backup, a))
 	step(u.apt(ctx, back.Package))
 	running := state.Running
-	if restored {
+	if step(u.database.restore(ctx, filepath.Join(state.Backup, dumpFile))) {
 		step(u.asWorker(ctx, "upgrade-database", databaseLimit)) // when the package did not go back
+		// The numbers are right already. This also takes in what stored flows and the published settings know.
+		if err := u.asWorker(ctx, "raise-numbers", 2*time.Minute); err != nil {
+			u.Say(fmt.Sprintf("The flow database was not asked for its numbers. The newer settings database had them all, so nothing is wrong: %v", err))
+		}
 	} else { // the older flo-api does not know the newer database
 		running = slices.DeleteFunc(slices.Clone(running), func(name string) bool { return slices.Contains(settling, name) })
 	}

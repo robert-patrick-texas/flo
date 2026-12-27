@@ -325,3 +325,12 @@ func (h *host) flo(command string) (string, error) {
 func (h *host) position(begin string) int {
 	return slices.IndexFunc(h.ran, func(line string) bool { return strings.HasPrefix(line, begin) })
 }
+
+func (h *host) lastPosition(begin string) int {
+	for i, line := range slices.Backward(h.ran) {
+		if strings.HasPrefix(line, begin) {
+			return i
+		}
+	}
+	return -1
+}

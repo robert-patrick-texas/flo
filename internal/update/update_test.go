@@ -95,9 +95,11 @@ func TestAnUpdateThatFailsGoesBack(t *testing.T) {
 			if info.Mode().Perm() != 0o440 {
 				t.Errorf("the password file has the mode %o", info.Mode().Perm())
 			}
-			raise := h.position("flo self-update raise-numbers")
-			if raise < 0 || slices.ContainsFunc(h.ran[h.position("pg_restore"):raise], func(line string) bool { return strings.HasPrefix(line, "systemctl start") }) {
-				t.Errorf("a service started before the numbers were raised:\n%s", strings.Join(h.ran, "\n"))
+			// The old collector first, then the database, its numbers, and only then who uses them.
+			back := h.position("pg_restore")
+			raise, start := h.position("flo self-update raise-numbers"), h.lastPosition("systemctl start flo-api")
+			if apt := h.lastPosition("apt-get"); !slices.IsSorted([]int{apt, back, raise, start}) || start < 0 {
+				t.Errorf("the steps ran in another order:\n%s", strings.Join(h.ran, "\n"))
 			}
 			if again := h.update(Request{Unattended: true}); again.Status != Skipped {
 				t.Errorf("the timer tries it again: %+v", again)
