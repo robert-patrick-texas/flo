@@ -3,11 +3,12 @@ package exporter
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"math"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -184,10 +185,18 @@ func TestClocks(t *testing.T) {
 
 func TestAFullSpool(t *testing.T) {
 	r := newRig(t)
+	var log bytes.Buffer
+	r.group.Log = slog.New(slog.NewTextHandler(&log, nil))
 	r.sink.Limit = 5
 	r.at(10)
 	r.normal(r01, s01)
-	waitFor(t, func() bool { return len(r.group.Faults()) == 1 })
+	if err := r.group.Save(); err != nil { // the batch goes to the spool now
+		t.Fatal(err)
+	}
+	// The spool itself says it to a person, and stops when it takes flows again.
+	if f := r.group.Faults(); len(f) != 0 || !strings.Contains(log.String(), "flows are given up: "+model.ErrSpoolFull.Error()) {
+		t.Errorf("the faults are %q, and the log has %q", f, log.String())
+	}
 	r.at(62.5)
 	if got := r.row(r01, 0); got.NotStored != 10 || got.Records != 10 {
 		t.Errorf("%+v", got)
@@ -195,15 +204,6 @@ func TestAFullSpool(t *testing.T) {
 	r.wantShare(s01, model.Out, 0, 1, 1, 0)
 	if c := r.sink.Health()[0].Collector; c.NotStored != 10 {
 		t.Errorf("the collector: %+v", c)
-	}
-}
-
-func waitFor(t *testing.T, ok func() bool) {
-	t.Helper()
-	for end := time.Now().Add(10 * time.Second); !ok(); time.Sleep(time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("it did not happen in 10 seconds")
-		}
 	}
 }
 

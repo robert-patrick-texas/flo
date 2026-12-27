@@ -46,3 +46,41 @@ func TestReadMoment(t *testing.T) {
 		}
 	}
 }
+
+// Twice a year the clock shows an hour twice, or skips one. A time that it skips means the same as on the pages: 02:30 gives 03:30.
+func TestTypedTimesAroundAClockChange(t *testing.T) {
+	const newYork, chicago, berlin, lordHowe = "America/New_York", "America/Chicago", "Europe/Berlin", "Australia/Lord_Howe"
+	for _, c := range []struct{ zone, now, from, to, wantFrom, wantTo string }{
+		// The hour that comes twice: the first such time after the start.
+		{newYork, "2026-11-05T12:00:00Z", "2026-11-01T01:10:00-04:00", "01:45", "2026-11-01T05:10:00Z", "2026-11-01T05:45:00Z"},
+		{newYork, "2026-11-05T12:00:00Z", "2026-11-01T01:50:00-04:00", "01:45", "2026-11-01T05:50:00Z", "2026-11-01T06:45:00Z"},
+		{newYork, "2026-11-05T12:00:00Z", "2026-11-01T01:10:00-05:00", "01:45", "2026-11-01T06:10:00Z", "2026-11-01T06:45:00Z"},
+		{newYork, "2026-11-05T12:00:00Z", "2026-11-01T01:50:00-05:00", "01:45", "2026-11-01T06:50:00Z", "2026-11-02T06:45:00Z"},
+		{newYork, "2026-11-05T12:00:00Z", "2026-10-31T22:00", "01:45", "2026-11-01T02:00:00Z", "2026-11-01T05:45:00Z"},
+		{lordHowe, "2026-04-08T12:00:00Z", "2026-04-05T01:50:00+11:00", "01:45", "2026-04-04T14:50:00Z", "2026-04-04T15:15:00Z"},
+		// And the last such time before now.
+		{chicago, "2026-11-01T07:50:00Z", "01:30", "01:40", "2026-11-01T07:30:00Z", "2026-11-01T07:40:00Z"},
+		{chicago, "2026-11-01T07:20:00Z", "01:30", "01:10", "2026-11-01T06:30:00Z", "2026-11-01T07:10:00Z"},
+		{chicago, "2026-11-01T06:20:00Z", "01:30", "01:40", "2026-10-31T06:30:00Z", "2026-10-31T06:40:00Z"},
+		// With its date it is the one that the pages take.
+		{newYork, "2026-11-05T12:00:00Z", "2026-11-01T01:30", "03:00", "2026-11-01T05:30:00Z", "2026-11-01T08:00:00Z"},
+		{berlin, "2026-11-05T12:00:00Z", "2026-10-25T02:30", "03:00", "2026-10-25T01:30:00Z", "2026-10-25T02:00:00Z"},
+		// The hour that the clock skips.
+		{newYork, "2026-03-10T12:00:00Z", "2026-03-08T02:30", "2026-03-08 04:00", "2026-03-08T07:30:00Z", "2026-03-08T08:00:00Z"},
+		{berlin, "2026-03-30T12:00:00Z", "2026-03-29T02:30", "04:00", "2026-03-29T01:30:00Z", "2026-03-29T02:00:00Z"},
+		{newYork, "2026-03-10T12:00:00Z", "2026-03-08T01:45", "02:15", "2026-03-08T06:45:00Z", "2026-03-08T07:15:00Z"},
+		{newYork, "2026-03-10T12:00:00Z", "2026-03-08T01:10", "02:30", "2026-03-08T06:10:00Z", "2026-03-08T07:30:00Z"},
+		{newYork, "2026-03-08T14:00:00Z", "02:30", "03:45", "2026-03-08T07:30:00Z", "2026-03-08T07:45:00Z"},
+	} {
+		zone, err := time.LoadLocation(c.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now, _ := time.Parse(time.RFC3339, c.now)
+		from, okFrom := ReadMoment(c.from, now, zone)
+		to, okTo := ReadEnd(c.to, from, now, zone)
+		if got := [2]string{from.Format(time.RFC3339), to.Format(time.RFC3339)}; !okFrom || !okTo || got != [2]string{c.wantFrom, c.wantTo} {
+			t.Errorf("%s: %s to %s is %s, want %s to %s", c.zone, c.from, c.to, got, c.wantFrom, c.wantTo)
+		}
+	}
+}

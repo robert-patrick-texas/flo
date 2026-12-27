@@ -74,11 +74,7 @@ func namesRouters(t Term) bool {
 func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Time, err error) {
 	day := func(back int) time.Time {
 		n := now.Add(-1).In(zone) // at midnight the newest moment is of the day before
-		at := time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, zone)
-		if at.Hour() == 23 { // the clocks skip this midnight: the day begins with the change
-			_, at = at.ZoneBounds()
-		}
-		return at
+		return onWall(time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, time.UTC), zone)
 	}
 	switch {
 	case t.Last != "":
