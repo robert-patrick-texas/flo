@@ -25,7 +25,8 @@ Things to find in it:
 | A router that was silent, and the gap that it left | Data quality |
 | A host at S12 that tries hundreds of others | Explore, with the address of that host |
 | A circuit at S20 that gets fuller each day | Dashboards, Network today |
-| A host at S08 that calls an address on the threat list | Alerts, as an operator or admin |
+| A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
+| A new place on the Internet, which only a server at S05 asks, from the ninth day on | Explore, with `203.0.113.248` |
 
 **Everybody who uses flo sees the demo until you turn it off.** Your own flows are stored all the
 time. To see your own network again, press the button on Welcome, or run:
@@ -34,6 +35,9 @@ time. To see your own network again, press the button on Welcome, or run:
 sudo flo demo off
 sudo flo demo remove    # takes it from the disk too
 ```
+
+**After a pause, the demo makes the traffic since then first.** That takes some minutes, and the newest hours
+come last. It never makes more than ten days.
 
 What you change in the demo stays in the demo. It takes no imports, asks no other system, and makes no
 export files.

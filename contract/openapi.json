@@ -2439,7 +2439,7 @@
     "description": "",
     "properties": {
      "enabled": {
-      "description": "Every page and command then shows the made-up network, and says so",
+      "description": "Every page and command then shows the made-up network, and says so. Each answer about that network has the header \"Flo-Demo: 1\"",
       "example": true,
       "type": "boolean"
      }
@@ -10601,6 +10601,11 @@
       "example": "ranges",
       "type": "string"
      },
+     "needed": {
+      "description": "flo says little without it. The first of these that is not done is the next step",
+      "example": true,
+      "type": "boolean"
+     },
      "page": {
       "description": "Where to do it",
       "example": "/admin/addresses",
@@ -10626,6 +10631,7 @@
      "title",
      "state",
      "detail",
+     "needed",
      "page"
     ],
     "type": "object"

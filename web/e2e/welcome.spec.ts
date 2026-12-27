@@ -2,10 +2,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { accessible, noSidewaysScroll, open } from './open.ts';
 
+const NEEDED = ['places', 'ranges', 'routers', 'roles', 'flows'];
 const step = (key: string, title: string, state: string, page = '/admin/places', count = 0) => ({
 	key,
 	title,
 	state,
+	needed: NEEDED.includes(key),
 	page,
 	count,
 	detail: `What to know about ${title}.`

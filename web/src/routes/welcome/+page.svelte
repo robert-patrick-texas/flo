@@ -23,7 +23,6 @@
 		title: 'Only admins can see this.',
 		next: 'An admin can give you this role, under Admin, Users.'
 	};
-	const NEEDED = new Set(['places', 'ranges', 'routers', 'roles', 'flows']);
 	const GUIDE = [
 		{ page: 'start', name: 'First steps', about: 'From an empty server to the first chart' },
 		{ page: 'explore', name: 'Explore', about: 'Find who uses the network, in four clicks' },
@@ -38,8 +37,8 @@
 		(signal) => api.GET('/welcome', { signal })
 	);
 	const steps = $derived(welcome.data?.steps ?? []);
-	const needed = $derived(steps.filter((s) => NEEDED.has(s.key)));
-	const more = $derived(steps.filter((s) => !NEEDED.has(s.key)));
+	const needed = $derived(steps.filter((s) => s.needed));
+	const more = $derived(steps.filter((s) => !s.needed));
 	const open = $derived(needed.filter((s) => s.state !== 'done'));
 	const next = $derived(open.find((s) => s.state === 'problem') ?? open[0]);
 	const headline = $derived(

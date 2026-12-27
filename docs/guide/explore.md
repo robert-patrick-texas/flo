@@ -46,4 +46,5 @@ any other. A change is sure only when both periods are complete.
 
 ## Share what you see
 
-**Share** makes a short link. It holds your selection and your period, and no address of a host.
+**Share** makes a short link to your selection and your period. The link itself shows no address.
+**Whoever opens it signs in first, and then sees what you selected,** also the address of a host.

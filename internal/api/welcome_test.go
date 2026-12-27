@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,6 +52,36 @@ func TestTheFirstPage(t *testing.T) {
 	b.wants(b.operator, "GET", "/welcome", nil, 403, "refused")
 	b.wants(b.operator, "PUT", "/demo", apitypes.DemoSwitch{Enabled: true}, 403, "refused")
 	b.wants(b.admin, "PUT", "/demo", apitypes.DemoSwitch{Enabled: true}, 422, "not_possible") // nobody has filled it
+}
+
+// TestARouterThatSendsFirst: routers often send before anybody has added a site. There is still one next step, and Flows says that a sender
+// waits.
+func TestARouterThatSendsFirst(t *testing.T) {
+	b := newBench(t, noPasswords...)
+	at := b.clock.Now().UTC().Add(-time.Minute).Format("2006-01-02 15:04:00")
+	must(t, b.flows.Do(t.Context(), ch.Query{Body: "INSERT INTO sender_1m (time, collector, address, domain, format, packets) VALUES ('" + at + "', 1, toIPv6('::ffff:192.0.2.77'), 0, 'netflow-v9', 10)"}))
+	steps, all := stepsOf(b)
+	var next []string
+	for _, x := range all.Steps {
+		if x.State == "next" {
+			next = append(next, x.Key)
+		}
+	}
+	if len(next) != 1 || next[0] != "places" || !steps["places"].Needed || steps["people"].Needed {
+		t.Errorf("the next steps are %v: %+v", next, all.Steps)
+	}
+	if steps["flows"].Count != 1 || !strings.HasPrefix(steps["flows"].Detail, "1 sender waiting") {
+		t.Errorf("Flows says %q", steps["flows"].Detail)
+	}
+}
+
+// TestThePortsOfTheFirstPage: people send the flows to where the collector listens.
+func TestThePortsOfTheFirstPage(t *testing.T) {
+	b := newBench(t, append(noPasswords, `collector.listen = ["127.0.0.1:9995", "[::1]:9995", "127.0.0.1:9996"]`)...)
+	steps, _ := stepsOf(b)
+	if got := steps["flows"].Detail; !strings.HasSuffix(got, "to this server, UDP port 9995 or 9996.") {
+		t.Errorf("Flows says %q", got)
+	}
 }
 
 func TestTheFirstPageOfANetwork(t *testing.T) {
@@ -110,6 +141,12 @@ func TestTheDemoSwitch(t *testing.T) {
 		t.Error("the version does not say that it is the demo")
 	}
 	sites := made[listOf[apitypes.Site]](b, b.reader, "GET", "/sites", nil)
+	if got := b.send(b.reader, "GET", "/sites", nil).header.Get(demoHeader); got != "1" {
+		t.Errorf("an answer of the demo has the header %q", got)
+	}
+	if got := b.send(b.admin, "GET", "/accounts", nil).header.Get(demoHeader); got != "" {
+		t.Errorf("an answer about the people of flo has the header %q", got)
+	}
 	if sites.Total != 46 {
 		t.Errorf("the demo has %d sites", sites.Total)
 	}
@@ -140,6 +177,47 @@ func TestTheDemoSwitch(t *testing.T) {
 	if v := made[apitypes.Version](b, b.nobody, "GET", "/version", nil); v.Demo {
 		t.Error("the version still says that it is the demo")
 	}
+}
+
+// shownDemo fills a small demo and shows it.
+func (b *bench) shownDemo() *demoSide {
+	b.t.Helper()
+	p, d := b.withDemo()
+	how := demo.Usual(func(string) {})
+	how.Days, how.Rate = 1, 1
+	must(b.t, demo.Fill(b.t.Context(), p, how))
+	must(b.t, b.store.SetDemo(b.t.Context(), b.actor(b.admin), true))
+	d.look()
+	b.wants(b.reader, "GET", "/sites", nil, 200, "")
+	return d
+}
+
+// TestNobodyWaitsForTheEndOfTheDemo: a question of the demo still runs when an admin turns it off, and the pages of the real network open.
+func TestNobodyWaitsForTheEndOfTheDemo(t *testing.T) {
+	b := newBench(t, noPasswords...)
+	d := b.shownDemo()
+	question, err := d.world.Flows.Acquire(t.Context())
+	must(t, err)
+	end := sync.OnceFunc(question.Release)
+	defer end()
+	b.wants(b.admin, "PUT", "/demo", apitypes.DemoSwitch{Enabled: false}, 204, "")
+	late := time.AfterFunc(10*time.Second, func() {
+		t.Error("the real network waits for a question of the demo")
+		end()
+	})
+	defer late.Stop()
+	if got := made[listOf[apitypes.Site]](b, b.reader, "GET", "/sites", nil).Total; got != 0 {
+		t.Errorf("the real network has %d sites", got)
+	}
+}
+
+// TestANewPersonInTheDemo: somebody whose account was made while the demo is shown can change something there at once.
+func TestANewPersonInTheDemo(t *testing.T) {
+	b := newBench(t, noPasswords...)
+	b.shownDemo()
+	a := made[apitypes.Account](b, b.admin, "POST", "/accounts", apitypes.AccountInput{SignIn: "newcomer", Name: "Example newcomer", Role: "operator", Enabled: true})
+	b.wants(b.admin, "PUT", "/accounts/"+text(a.Id)+"/password", apitypes.NewPassword{Password: password}, 204, "")
+	b.wants(b.signIn("newcomer"), "POST", "/labels", apitypes.LabelInput{Name: "At once", Ranges: []string{"198.18.1.0/28"}, Enabled: true}, 201, "")
 }
 
 // TestADemoThatIsGone: when the demo cannot be shown any more, people see the real network, and the pages say so. A database that does not

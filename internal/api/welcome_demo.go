@@ -30,6 +30,9 @@ type demoSide struct {
 	stop  context.CancelFunc
 }
 
+// demoHeader is on each answer that comes from the demo network, also where the answer has no place to say so.
+const demoHeader = "Flo-Demo"
+
 const (
 	switchKept = 2 * time.Second
 	demoOpen   = 15 * time.Second
@@ -40,6 +43,7 @@ const (
 var (
 	ofReal = []string{"getWelcome", "setDemo", "getHealth", "getMetrics", "listAccounts", "createAccount", "deleteAccount", "getAccount", "updateAccount", "setPassword",
 		"listTokens", "createToken", "deleteToken", "listOptions", "listAudit", "listPageUse", "getAlertChannels", "setAlertChannels", "testAlertChannels"}
+	ofPeople  = []string{"createAccount", "updateAccount", "deleteAccount"} // of ofReal: the demo copies the people again after them
 	notInDemo = []string{"createImport", "applyImport", "rollBackImport", "createSource", "updateSource", "deleteSource", "runSource", "createSnmpCredential", "updateSnmpCredential", "deleteSnmpCredential",
 		"discoverRouters", "createRebuild", "createExport"}
 )
@@ -78,6 +82,11 @@ func (s *Server) demoFirst(routes []contract.Route) *demoSide {
 				next.ServeHTTP(w, req)
 				d.look()
 			})
+		case slices.Contains(ofPeople, r.Operation):
+			mux.HandleFunc(r.Method+" /api/v1"+r.Path, func(w http.ResponseWriter, req *http.Request) {
+				next.ServeHTTP(w, req)
+				d.forget()
+			})
 		case r.Area == "session" || slices.Contains(ofReal, r.Operation):
 		default:
 			mux.HandleFunc(r.Method+" /api/v1"+r.Path, func(w http.ResponseWriter, req *http.Request) { d.serve(w, req, r.Operation) })
@@ -97,8 +106,16 @@ func (d *demoSide) serve(w http.ResponseWriter, r *http.Request, operation strin
 	case slices.Contains(notInDemo, operation):
 		d.real.refuse(w, r, apitypes.Problem{Code: "demo", Status: http.StatusUnprocessableEntity, Title: "The demo network cannot do this.", Next: "It works with your own network. An admin turns the demo off on the page Welcome."})
 	default:
+		w.Header().Set(demoHeader, "1")
 		made.handler.ServeHTTP(w, r)
 	}
+}
+
+// forget makes the next request read the switch and the people again.
+func (d *demoSide) forget() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.known = time.Time{}
 }
 
 // look makes the next request read the switch again, and tells the open pages to ask again.
@@ -174,14 +191,15 @@ func (d *demoSide) enter(ctx context.Context) error {
 	return nil
 }
 
-// leave closes the demo. A request that still runs in it fails, and the page asks again.
+// leave ends the demo. Its databases close when the last question in them has ended, and nobody waits for that: here every request waits
+// for d.mu. A question that comes to them later fails, and the page asks again.
 func (d *demoSide) leave() {
 	if d.made == nil {
 		return
 	}
 	d.stop()
 	d.made.live.end()
-	d.world.Close()
+	go d.world.Close()
 	d.world, d.made, d.stop = nil, nil, nil
 }
 

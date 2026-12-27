@@ -3,6 +3,9 @@ package api
 import (
 	"context"
 	"fmt"
+	"net"
+	"slices"
+	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
@@ -38,12 +41,6 @@ func (s *Server) welcomeRoutes() handlers {
 	}
 }
 
-// setupStep is one thing to set up. needed: flo says little without it, so the first of these that is not done is the next one.
-type setupStep struct {
-	apitypes.WelcomeStep
-	needed bool
-}
-
 const (
 	stepDone    = apitypes.WelcomeStepStateDone
 	stepNext    = apitypes.WelcomeStepStateNext
@@ -63,26 +60,23 @@ func (s *Server) steps(ctx context.Context) ([]apitypes.WelcomeStep, error) {
 		return nil, err
 	}
 	now := s.Settings.Current()
-	list := append(networkSteps(now), s.flowStep(ctx),
+	out := append(networkSteps(now), s.flowStep(ctx),
 		counted("people", "People", "/admin/users", max(0, people-1), "person beside you can sign in", "people beside you can sign in", "Only you can sign in. Add the people who will use flo.", false),
 		counted("organizations", "Organizations", "/organizations", int64(len(now.Organizations)), "organization", "organizations", "None yet. With them, flo says which part of the company uses the network.", false),
 		counted("circuits", "Circuits", "/admin/circuits", int64(len(now.Circuits)), "circuit with its rate", "circuits with their rates", "None yet. With their rates, flo says how full each line is.", false),
 		counted("sources", "Other systems", "/admin/sources", sources, "system is connected", "systems are connected", "None is connected. hirdir, vakr and Infoblox can keep places, interfaces and addresses up to date.", false),
 		counted("alerts", "Alert rules", "/alerts", rules, "rule", "rules", "None yet. A rule tells you when a router is silent or a circuit is full.", false),
 		linkStep(links))
-	out, next := make([]apitypes.WelcomeStep, len(list)), false
-	for i, x := range list {
-		if x.State == stepLater && x.needed && !next {
-			x.State, next = stepNext, true
-		}
-		out[i] = x.WelcomeStep
+	// flo says little without the needed ones. So the first of them that is not done is the next one, and it is the only one.
+	if i := slices.IndexFunc(out, func(x apitypes.WelcomeStep) bool { return x.Needed && x.State == stepLater }); i >= 0 {
+		out[i].State = stepNext
 	}
 	return out, nil
 }
 
 // counted is a step that is done when there is one of its things. one and many are the words after the number.
-func counted(key, title, page string, n int64, one, many, none string, needed bool) setupStep {
-	x := setupStep{apitypes.WelcomeStep{Key: key, Title: title, Page: page, Count: n, State: stepDone, Detail: format.Count(float64(n)) + " " + many + "."}, needed}
+func counted(key, title, page string, n int64, one, many, none string, needed bool) apitypes.WelcomeStep {
+	x := apitypes.WelcomeStep{Key: key, Title: title, Page: page, Needed: needed, Count: n, State: stepDone, Detail: format.Count(float64(n)) + " " + many + "."}
 	switch n {
 	case 0:
 		x.State, x.Detail = stepLater, none
@@ -93,7 +87,7 @@ func counted(key, title, page string, n int64, one, many, none string, needed bo
 }
 
 // networkSteps are those of the network itself.
-func networkSteps(now *model.Settings) []setupStep {
+func networkSteps(now *model.Settings) []apitypes.WelcomeStep {
 	ranges, routers := int64(0), map[uint32]bool{}
 	for _, r := range now.Ranges {
 		if r.Ended == nil && !r.WatchOnly {
@@ -118,7 +112,7 @@ func networkSteps(now *model.Settings) []setupStep {
 	if unset > 0 && known > unset {
 		roles.State, roles.Detail = stepProblem, format.Plural(unset, "interface")+" without a role. What arrives there may be missing in the totals."
 	}
-	return []setupStep{
+	return []apitypes.WelcomeStep{
 		counted("places", "Sites", "/admin/places", int64(len(now.Sites)), "site", "sites", "No site yet. Import a CSV, connect hirdir, or add one by hand.", true),
 		counted("ranges", "Address ranges", "/admin/addresses", ranges, "range", "ranges", "No range yet. Import a CSV, or connect Infoblox. They tell flo where each address is.", true),
 		counted("routers", "Routers", "/admin/routers", int64(len(routers)), "router", "routers", "No router yet. flo keeps flows only from the routers that you add or accept.", true),
@@ -127,17 +121,17 @@ func networkSteps(now *model.Settings) []setupStep {
 }
 
 // flowStep says whether flows arrive. A database that is away is a problem of this step, and the page still opens.
-func (s *Server) flowStep(ctx context.Context) setupStep {
-	x := setupStep{apitypes.WelcomeStep{Key: "flows", Title: "Flows", Page: "/quality", State: stepDone}, true}
+func (s *Server) flowStep(ctx context.Context) apitypes.WelcomeStep {
+	x := apitypes.WelcomeStep{Key: "flows", Title: "Flows", Page: "/quality", Needed: true, State: stepDone}
 	st, err := s.status(ctx)
 	switch {
 	case err != nil:
 		s.Log.Warn("the page Welcome cannot say whether flows arrive", "error", err)
 		x.State, x.Detail = stepProblem, "The flow database does not answer. On the server: sudo flo doctor."
 	case st.Newest.IsZero() && st.SendersWaiting > 0:
-		x.State, x.Page, x.Count, x.Detail = stepNext, "/admin/routers", st.SendersWaiting, format.Plural(st.SendersWaiting, "sender")+" waiting to be accepted. flo keeps none of their flows yet."
+		x.State, x.Page, x.Count, x.Detail = stepLater, "/admin/routers", st.SendersWaiting, format.Plural(st.SendersWaiting, "sender")+" waiting to be accepted. flo keeps none of their flows yet."
 	case st.Newest.IsZero():
-		x.State, x.Page, x.Detail = stepLater, "/admin/routers", "No flow has arrived. Let a router send NetFlow v9 to UDP port 2055 of this server, or IPFIX to 4739."
+		x.State, x.Page, x.Detail = stepLater, "/admin/routers", "No flow has arrived. Let a router send NetFlow v9 or IPFIX to this server, "+udpPorts(s.Config().List("collector.listen"))+"."
 	case st.AgeSeconds > int64(silentAfter.Seconds()):
 		x.State, x.Detail = stepProblem, "No flow for "+format.Plural(st.AgeSeconds/60, "minute")+". On the server: sudo flo doctor."
 	case st.RoutersReporting < st.RoutersExpected:
@@ -148,7 +142,18 @@ func (s *Server) flowStep(ctx context.Context) setupStep {
 	return x
 }
 
-func linkStep(l *apitypes.ToolLinks) setupStep {
+// udpPorts names the ports where the collector listens. Each takes both forms.
+func udpPorts(addresses []string) string {
+	var ports []string
+	for _, a := range addresses {
+		if _, port, err := net.SplitHostPort(a); err == nil && !slices.Contains(ports, port) {
+			ports = append(ports, port)
+		}
+	}
+	return "UDP port " + strings.Join(ports, " or ")
+}
+
+func linkStep(l *apitypes.ToolLinks) apitypes.WelcomeStep {
 	n := int64(0)
 	for _, address := range []string{l.VakrRouter, l.VakrInterface, l.HirdirRouter, l.HirdirSite, l.SunstoneSite} {
 		if address != "" {
