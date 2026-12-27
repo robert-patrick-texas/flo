@@ -151,13 +151,7 @@ func TestTheDemoSwitch(t *testing.T) {
 			t.Errorf("the answer of %s has the header %q", path, got)
 		}
 	}
-	// A monitoring system hears of the own network: a silent router there, and not the alerts of the demo.
-	if own := b.send(b.admin, "GET", "/status?network=own", nil).header.Get(demoHeader); own != "" {
-		t.Error("the state of the own network comes from the demo")
-	}
-	if own, shown := made[apitypes.Status](b, b.admin, "GET", "/status?network=own", nil), made[apitypes.Status](b, b.admin, "GET", "/status", nil); own.RoutersExpected != 0 || shown.RoutersExpected == 0 {
-		t.Errorf("%d routers of the own network, and %d of the demo", own.RoutersExpected, shown.RoutersExpected)
-	}
+	b.hearsOfItsOwn()
 	if sites.Total != 46 {
 		t.Errorf("the demo has %d sites", sites.Total)
 	}
@@ -187,6 +181,19 @@ func TestTheDemoSwitch(t *testing.T) {
 	}
 	if v := made[apitypes.Version](b, b.nobody, "GET", "/version", nil); v.Demo {
 		t.Error("the version still says that it is the demo")
+	}
+}
+
+// hearsOfItsOwn: while the demo is shown, a monitoring system still hears of the own network: a silent router there, and not the alerts of
+// the demo.
+func (b *bench) hearsOfItsOwn() {
+	b.t.Helper()
+	const own = "/status?network=own"
+	if b.send(b.admin, "GET", own, nil).header.Get(demoHeader) != "" {
+		b.t.Error("the state of the own network comes from the demo")
+	}
+	if own, shown := made[apitypes.Status](b, b.admin, "GET", own, nil), made[apitypes.Status](b, b.admin, "GET", "/status", nil); own.RoutersExpected != 0 || shown.RoutersExpected == 0 {
+		b.t.Errorf("%d routers of the own network, and %d of the demo", own.RoutersExpected, shown.RoutersExpected)
 	}
 }
 
