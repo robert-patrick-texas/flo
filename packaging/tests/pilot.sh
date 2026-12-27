@@ -29,6 +29,8 @@ section "an hour of flows"
 check "they are sent" /opt/flo/bin/flogen send /root/import.toml --loopback --to 127.0.0.1:2055 --out /root/flows
 check "every flow is stored once" await 120 flows_all
 note "flo must show $(flows_truth), and has $(flows_stored)"
+# The clock of the traffic stands still now, so the last minute would stay open, and its coverage would not be known.
+check "flod closes the last minute" bash -c 'flo spool drain --limit 2m && systemctl restart flod'
 
 judged() { is "$(pg 'SELECT count(*) FROM alert_check')" 1; }
 check "flo-worker judges the rule" await 90 judged

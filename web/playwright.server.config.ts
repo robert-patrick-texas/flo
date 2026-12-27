@@ -7,7 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
 	testDir: 'e2e-server',
 	outputDir: 'test-results/server',
-	workers: 4,
+	// One after the other: flo lets a name that signs in several times at one moment wait, as if someone guessed its password.
+	workers: 1,
 	timeout: 60_000,
 	expect: { timeout: 15_000 },
 	reporter: [['list']],
