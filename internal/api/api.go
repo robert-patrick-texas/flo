@@ -168,12 +168,16 @@ const (
 	stopTime   = 10 * time.Second
 )
 
+func (s *Server) web(work context.Context) *http.Server {
+	return &http.Server{Handler: s, ReadHeaderTimeout: headerTime, IdleTimeout: idleTime, MaxHeaderBytes: maxHeader, ConnContext: s.peer,
+		BaseContext: func(net.Listener) context.Context { return work }, ErrorLog: slog.NewLogLogger(s.Log.Handler(), slog.LevelDebug)}
+}
+
 // Serve answers on the listeners until ctx ends. Then it lets running answers end for a few seconds.
 func (s *Server) Serve(ctx context.Context, listeners ...net.Listener) error {
 	work, stop := context.WithCancel(ctx)
 	defer stop()
-	web := &http.Server{Handler: s, ReadHeaderTimeout: headerTime, IdleTimeout: idleTime, MaxHeaderBytes: maxHeader, ConnContext: s.peer,
-		BaseContext: func(net.Listener) context.Context { return work }, ErrorLog: slog.NewLogLogger(s.Log.Handler(), slog.LevelDebug)}
+	web := s.web(work)
 	ended := make(chan error, len(listeners))
 	for _, l := range listeners {
 		go func() { ended <- web.Serve(l) }()
