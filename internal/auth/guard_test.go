@@ -163,6 +163,23 @@ func TestManyTriesAtOnce(t *testing.T) {
 	}
 }
 
+// Whoever tries many names cannot fill the settings database: the oldest failures go.
+func TestTheFailuresHaveALimit(t *testing.T) {
+	b := newBench(t)
+	_, err := b.db.Exec(t.Context(), "INSERT INTO sign_in_failure (sign_in, address, last_at) SELECT 'name-' || n, '::', $1::timestamptz - n * interval '1 ms' FROM generate_series(1, 100010) n", b.clock.Now())
+	must(t, err)
+	b.tries.Store(99) // it looks at each hundredth try
+	if _, _, err := b.try("example-operator", "wrong", desk); word(err) != "wrong_sign_in" {
+		t.Error(err)
+	}
+	if n := b.count("SELECT count(*) FROM sign_in_failure"); n != 100_000 {
+		t.Errorf("%d failures are kept", n)
+	}
+	if n := b.count("SELECT count(*) FROM sign_in_failure WHERE sign_in IN ('name-1', 'name-100010')"); n != 1 {
+		t.Error("the oldest ones stay")
+	}
+}
+
 func TestOnlyFourChecksAtOnce(t *testing.T) {
 	b := newBench(t)
 	b.passwords.wait = time.Millisecond
