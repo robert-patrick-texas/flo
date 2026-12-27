@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<response status="success"><result>
+<config version="11.1.0" urldb="paloaltonetworks">
+  <mgt-config>
+    <users><entry name="SECRET-admin"><phash>SECRET-hash</phash><public-key>SECRET-public-key</public-key></entry></users>
+  </mgt-config>
+  <shared>
+    <certificate><entry name="SECRET-certificate"><private-key>SECRET-private-key</private-key></entry></certificate>
+    <address>
+      <entry name="Portal public"><ip-netmask>198.51.100.80/32</ip-netmask><description>SECRET-description</description></entry>
+      <entry name="Portal server"><ip-netmask>192.0.2.99</ip-netmask></entry>
+      <entry name="Never used"><ip-netmask>203.0.113.99</ip-netmask></entry>
+    </address>
+    <service>
+      <entry name="tcp-8443"><protocol><tcp><port>8443</port></tcp></protocol></entry>
+    </service>
+  </shared>
+  <devices><entry name="localhost.localdomain">
+    <network><ike><gateway><entry name="SECRET-gateway"><authentication><pre-shared-key><key>SECRET-psk</key></pre-shared-key></authentication></entry></gateway></ike></network>
+    <vsys><entry name="vsys1">
+      <address>
+        <entry name="Portal server"><ip-netmask>192.0.2.215</ip-netmask></entry>
+        <entry name="DNS server"><ip-netmask>192.0.2.210/32</ip-netmask></entry>
+        <entry name="Mail server"><ip-netmask>192.0.2.220</ip-netmask></entry>
+        <entry name="User pool"><ip-range>198.51.100.0-198.51.100.31</ip-range></entry>
+        <entry name="Laboratory"><ip-netmask>203.0.113.1/26</ip-netmask></entry>
+        <entry name="By name"><fqdn>portal.example.com</fqdn></entry>
+      </address>
+      <address-group>
+        <entry name="Inside"><static><member>Branches</member><member>198.19.0.0/16</member></static></entry>
+        <entry name="Branches"><static><member>198.18.0.0/16</member><member>Inside</member></static></entry>
+        <entry name="By tag"><dynamic><filter>'SECRET-tag'</filter></dynamic></entry>
+      </address-group>
+      <service>
+        <entry name="udp-dns"><protocol><udp><port>53</port></udp></protocol></entry>
+        <entry name="web-ports"><protocol><tcp><port>80,8000-8002</port></tcp></protocol></entry>
+      </service>
+      <service-group><entry name="Web"><members><member>service-https</member><member>web-ports</member></members></entry></service-group>
+      <rulebase>
+        <security><rules><entry name="SECRET-security-rule"><source><member>192.0.2.7</member></source></entry></rules></security>
+        <nat><rules>
+          <entry name="Old portal">
+            <to><member>internet</member></to><from><member>internet</member></from><source><member>any</member></source>
+            <destination><member>Portal public</member></destination><service>service-https</service>
+            <destination-translation><translated-address>192.0.2.1</translated-address></destination-translation><disabled>yes</disabled>
+          </entry>
+          <entry name="Partner portal">
+            <description>SECRET-description</description><tag><member>SECRET-tag</member></tag>
+            <to><member>internet</member></to><from><member>internet</member></from><source><member>any</member></source>
+            <destination><member>Portal public</member></destination><service>service-https</service>
+            <destination-translation><translated-address>Portal server</translated-address><translated-port>8443</translated-port></destination-translation>
+          </entry>
+          <entry name="Public DNS">
+            <to><member>internet</member></to><from><member>any</member></from><source><member>any</member></source>
+            <destination><member>198.51.100.53</member></destination><service>udp-dns</service>
+            <destination-translation><translated-address>DNS server</translated-address></destination-translation>
+          </entry>
+          <entry name="Mail">
+            <to><member>internet</member></to><from><member>servers</member></from><source><member>Mail server</member></source>
+            <destination><member>any</member></destination><service>any</service>
+            <source-translation><static-ip><translated-address>198.51.100.25</translated-address><bi-directional>yes</bi-directional></static-ip></source-translation>
+          </entry>
+          <entry name="Web farm">
+            <to><member>internet</member></to><from><member>internet</member></from><source><member>any</member></source>
+            <destination><member>198.51.100.90</member></destination><service>Web</service>
+            <dynamic-destination-translation><translated-address>192.0.2.224-192.0.2.231</translated-address><distribution>round-robin</distribution></dynamic-destination-translation>
+          </entry>
+          <entry name="Cloud portal">
+            <to><member>internet</member></to><from><member>internet</member></from><source><member>any</member></source>
+            <destination><member>198.51.100.91</member></destination><service>service-https</service>
+            <destination-translation><translated-address>By name</translated-address></destination-translation>
+          </entry>
+          <entry name="Laboratory without NAT">
+            <to><member>internet</member></to><from><member>servers</member></from><source><member>Laboratory</member></source>
+            <destination><member>any</member></destination><service>any</service>
+          </entry>
+          <entry name="Users">
+            <to><member>internet</member></to><from><member>users</member><member>servers</member></from><source><member>Inside</member></source>
+            <destination><member>any</member></destination><service>any</service>
+            <source-translation><dynamic-ip-and-port><translated-address><member>User pool</member></translated-address></dynamic-ip-and-port></source-translation>
+          </entry>
+          <entry name="Guests">
+            <to><member>internet</member></to><from><member>guests</member></from><source><member>any</member></source>
+            <destination><member>any</member></destination><service>any</service>
+            <source-translation><dynamic-ip-and-port><interface-address><interface>ethernet1/1</interface><ip>198.51.100.254/24</ip></interface-address></dynamic-ip-and-port></source-translation>
+          </entry>
+        </rules></nat>
+      </rulebase>
+    </entry></vsys>
+  </entry></devices>
+</config></result></response>
