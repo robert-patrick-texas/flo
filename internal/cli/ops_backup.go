@@ -48,7 +48,7 @@ func newBackup(a *App) *cobra.Command {
 			return a.Print(map[string]string{"file": path}, t)
 		},
 	}
-	c.Flags().IntVar(&keep, "keep", keep, "how many backups stay in the folder")
+	c.Flags().IntVar(&keep, "keep", keep, "`number` of backups that stay in the folder")
 	return c
 }
 
@@ -84,6 +84,6 @@ func newRestore(a *App) *cobra.Command {
 			return a.Say(fmt.Sprintf("The settings of %s are back, from flo %s on %s.\nThe state before is in %s.", m.At.Format(time.RFC3339), m.Version, m.Server, saved))
 		},
 	}
-	c.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
+	yesFlag(c, &yes)
 	return c
 }

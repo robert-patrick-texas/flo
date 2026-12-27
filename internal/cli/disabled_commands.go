@@ -100,7 +100,7 @@ func disabledChange(a *App, action apitypes.DisabledActionAction, short, example
 	o.flags(c)
 	c.Flags().BoolVar(&o.all, "all", false, "all that --kind and --older-than leave. It must be there")
 	c.Flags().BoolVar(&o.dry, "dry-run", false, "only show what would happen")
-	c.Flags().BoolVar(&o.yes, "yes", false, "do not ask")
+	yesFlag(c, &o.yes)
 	c.Flags().StringVar(&o.reason, "reason", "", "`text` for the log: why you do it")
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		switch {

@@ -183,6 +183,6 @@ func userDelete(a *App) *cobra.Command {
 			return a.Say(said)
 		},
 	}
-	c.Flags().BoolVar(&yes, "yes", false, "do not ask")
+	yesFlag(c, &yes)
 	return c
 }

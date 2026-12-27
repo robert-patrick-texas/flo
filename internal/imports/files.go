@@ -14,6 +14,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
@@ -234,7 +235,7 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 	if err := i.save(ctx, w.id, state, plan); err != nil {
 		return nil, err
 	}
-	return jobs.Result{Summary: fmt.Sprintf("%s: %d to add, %d to change, %d to remove, %d mistakes.", w.from.name, plan.Added, plan.Changed, plan.Removed, len(plan.Mistakes))}, nil
+	return jobs.Result{Summary: fmt.Sprintf("%s: %d to add, %d to change, %d to remove, %s.", w.from.name, plan.Added, plan.Changed, plan.Removed, format.Plural(len(plan.Mistakes), "mistake"))}, nil
 }
 
 // wrongFile is the plan of a file that cannot be read at all.

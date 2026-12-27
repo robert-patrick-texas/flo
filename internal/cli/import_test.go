@@ -18,6 +18,7 @@ const (
 		"questions":[{"id":1,"kind":"range","object":"198.51.100.0/24","field":"site","winner":"flo","winner_value":"S01","loser":"ranges.csv","loser_value":"S02","first_at":"2026-12-26T14:00:00Z","accepted":false}],
 		"effect":{"summary":"2 ranges change.","warnings":["192.0.2.0/25 has no organization."],"records_changed":12000,"bytes_day":1,"share_day":0.1,"used_by":[]}}}`
 	nothing  = planHead + `"state":"planned","plan":{"added":0,"changed":0,"removed":0,"same":9,"mistakes":[],"rows":[],"questions":[],"effect":{"summary":"","warnings":[],"bytes_day":0,"share_day":0,"used_by":[]}}}`
+	edited   = planHead + `"state":"planned","plan":{"added":0,"changed":0,"removed":0,"same":9,"mistakes":[],"rows":[],"questions":[{"id":1,"kind":"site","object":"S04","field":"name","winner":"flo","winner_value":"Named on the page","loser":"e.csv","loser_value":"Named in the file","first_at":"2026-12-26T14:00:00Z","accepted":false}],"effect":{"summary":"","warnings":[],"used_by":[]}}}`
 	refused  = planHead + `"state":"refused","plan":{"added":0,"changed":0,"removed":0,"same":0,"mistakes":[{"line":14,"field":"prefix","message":"192.0.2.5/25 does not start a range."},{"field":"","message":"The file names S99 twice."}],"rows":[],"questions":[],"effect":{"summary":"","warnings":[],"bytes_day":0,"share_day":0,"used_by":[]}}}`
 	checking = planHead + `"state":"checking"}`
 	applied  = planHead + `"state":"applied","applied_at":"2026-12-26T14:01:00Z"}`
@@ -40,6 +41,8 @@ func TestImportAFile(t *testing.T) {
 		{"plan", planned, "y\n", "--plan", ExitOK, []string{"Nothing is changed yet. To apply it: flo import apply 42"}, nil, false},
 		{"without a question", planned, "", "--yes", ExitOK, []string{"It is applied."}, nil, true},
 		{"over what people changed", planned, "", "--yes --replace-edits", ExitOK, []string{"It is applied."}, nil, true},
+		{"only what people changed", edited, "", "--yes --replace-edits", ExitOK, []string{"It is applied."}, nil, true},
+		{"only what people changed, which stays", edited, "", "--yes", ExitOK, []string{"They stay, unless you apply the import with --replace-edits."}, nil, false},
 		{"as JSON", planned, "", "--yes -o json", ExitOK, []string{`"state": "applied"`}, nil, true},
 		{"nothing new", nothing, "y\n", "", ExitOK, []string{"9 the same"}, nil, false},
 		{"mistakes", refused, "y\n", "--yes", ExitFailed, []string{"  14  prefix  192.0.2.5/25 does not start a range.", "The file names S99 twice."}, []string{"nothing of testdata/ranges.csv is taken: correct 2 mistakes"}, false},
@@ -67,6 +70,30 @@ func TestImportAFile(t *testing.T) {
 				t.Errorf("it sent %+v", sent)
 			}
 		})
+	}
+}
+
+// The API gives the reason in the import and in its effect. A person reads it once.
+func TestThePlanSaysItsReasonOnce(t *testing.T) {
+	const why = "It would remove 8% of the ranges."
+	plan := strings.NewReplacer(`"state"`, `"needs_approval":"`+why+`","state"`, `"effect":{`, `"effect":{"needs_approval":"`+why+`",`).Replace(planned)
+	if out, _, _ := runOver(t, routes{"GET /imports/42": says(200, plan)}, "", "", "import", "show", "42"); strings.Count(out, why) != 1 {
+		t.Errorf("not once:\n%s", out)
+	}
+}
+
+func TestTheAnswerToApplyHasTheNumbers(t *testing.T) {
+	own := routes{"POST /imports/42/apply": says(200, strings.Replace(planned, `"state":"planned"`, `"state":"applied"`, 1))}
+	out, _, _ := runOver(t, own, "", "", "import", "apply", "42")
+	holds(t, "output", out, "Import 42 (applied): 1 added, 1 changed, 0 removed, 7 the same.")
+}
+
+// Each command that asks takes -y for --yes.
+func TestYesIsOneFlag(t *testing.T) {
+	for _, c := range leaves(New(&App{})) {
+		if yes := c.Flags().Lookup("yes"); yes != nil && (yes.Shorthand != "y" || yes.Usage != "do not ask") {
+			t.Errorf("%s has --yes without -y", c.CommandPath())
+		}
 	}
 }
 

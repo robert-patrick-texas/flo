@@ -87,7 +87,7 @@ flo tui
 ```
 
 - **Settings can be files.** Interface roles and prefixes can live in Git as CSV files. `--plan` shows what will change, including how many past records would be counted differently.
-- **Output suits scripts.** Every command supports table, JSON, JSON Lines and CSV output, with stable exit codes. JSON Lines and CSV hold only rows: the notes, such as the coverage, go to standard error.
+- **Output suits scripts.** Every command supports table, JSON, JSON Lines and CSV output, with stable exit codes. Only `flo check health` has one form: the line of Nagios. JSON Lines and CSV hold only rows: the notes, such as the coverage, go to standard error.
 - **Local mode.** On a collector VM, status and drain work without the API, for use during an outage.
 - **TUI screens:** overview, router health, top-N with pivot, host detail and interface detail. The TUI leaves Sankey diagrams and dashboard building to the web.
 
@@ -257,13 +257,13 @@ The map shows sites as circles sized by traffic and data centers as squares. Dat
 
 ## Time range and saved settings
 
-Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The browser remembers the last range and theme, and one command resets both.
+Every page works inside one time range, shown in one time zone that an admin sets. The default zone is America/New_York. The default is today and yesterday. The address of a page holds its range, so a link or a bookmark keeps it. The browser remembers the theme.
 
-- **Presets:** past 6, 24 or 72 hours; today; yesterday; today and yesterday; past 7, 10 or 30 days.
+- **Presets:** last 15 minutes; last 1, 6 or 24 hours; today; yesterday; today and yesterday; last 7, 30 or 90 days. The TUI has the same.
 - **Calendar:** choose a first and last day, then adjust the start and stop times. Days older than the kept flows cannot be chosen.
 - **Presets move, dates do not.** A preset follows the clock. Chosen dates stay fixed.
 - **Detail follows length.** A long range uses hourly points, and the page says so.
-- **Browser storage is per device.** Clearing it, or using another computer, returns to the defaults. Saving the same settings to the person’s account would fix that.
+- **Browser storage is per device.** Clearing it, or using another computer, returns to the usual theme. Saving the theme to the person’s account would fix that.
 
 ## Collector health
 
