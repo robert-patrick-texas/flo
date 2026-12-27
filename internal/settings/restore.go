@@ -135,8 +135,28 @@ func (tx *Tx) noteWatched(ctx context.Context, before map[int64]map[string]any) 
 			return err
 		}
 	}
-	if len(lost) > 0 {
-		tx.Warn("%s newer than this version: %s.", many(len(lost), "watched or threat range goes, because it is", "watched or threat ranges go, because they are"), refsOf(lost))
+	tx.warnNewer(lost, "watched or threat range")
+	return nil
+}
+
+// warnNewer names what the way back takes away.
+func (tx *Tx) warnNewer(names []string, word string) {
+	if len(names) > 0 {
+		tx.Warn("%s newer than this version: %s.", many(len(names), word+" goes, because it is", word+"s go, because they are"), refsOf(names))
+	}
+}
+
+// warnGone names all that came later than the version, what matters most first. noteWatched does it for the watch list.
+func (tx *Tx) warnGone(ctx context.Context, old map[string]json.RawMessage) error {
+	for _, x := range []struct{ table, name, word string }{{"router", "name", "router"}, {"site", "code", "site"}, {"circuit", "name", "circuit"}, {"organization", "code", "organization"}, {"label", "name", "label"},
+		{"tag", "name", "tag"}, {"category", "name", "application"}, {"traffic_group", "name", "group"}, {"region", "name", "region"}} {
+		names, err := list[string](ctx, tx, "SELECT to_jsonb("+x.name+") FROM "+x.table+" t WHERE deleted_at IS NULL AND NOT EXISTS (SELECT FROM jsonb_populate_recordset(NULL::"+x.table+", $1) o WHERE o.id = t.id)", old[x.table])
+		if err != nil {
+			return err
+		}
+		if tx.warnNewer(names, x.word); x.table == "router" && len(names) > 0 {
+			tx.Warn("flo then takes no flows from %s any more.", many(len(names), "router", "routers"))
+		}
 	}
 	return nil
 }
@@ -144,6 +164,9 @@ func (tx *Tx) noteWatched(ctx context.Context, before map[int64]map[string]any) 
 func (tx *Tx) goBack(ctx context.Context, old map[string]json.RawMessage) error {
 	watched, err := tx.watchList(ctx)
 	if err != nil {
+		return err
+	}
+	if err := tx.warnGone(ctx, old); err != nil {
 		return err
 	}
 	returned, err := tx.returning(ctx, old["router"])

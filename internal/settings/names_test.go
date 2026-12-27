@@ -88,7 +88,7 @@ func TestTheWordsOfADryRunOfARange(t *testing.T) {
 		must(t, err)
 		return p
 	}
-	if p := dry(apitypes.RangeEntryInput{Prefix: "0.0.0.0-127.255.255.254"}); !strings.HasPrefix(p.Summary, "31 ranges were created, from 0.0.0.0/2 to 127.255.255.254/32.") {
+	if p := dry(apitypes.RangeEntryInput{Prefix: "0.0.0.0-127.255.255.254"}); !strings.HasPrefix(p.Summary, "31 ranges will be created, from 0.0.0.0/2 to 127.255.255.254/32.") {
 		t.Error(p.Summary)
 	}
 	if p := dry(apitypes.RangeEntryInput{Prefix: "198.18.9.0/24", Expires: "2020-01-01"}); len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "no effect") {

@@ -172,7 +172,7 @@ func (c *change) ranges(ctx context.Context, list []entry) error {
 			e.Origin = text(e.Origin, c.from.name)
 			rows = append(rows, e.Entry)
 			if settings.Expired(e.Expires) {
-				c.note("The last day of these ranges is over, so they have no effect: %s.", object)
+				c.note("The last day of these ranges is over in UTC, so they have no effect: %s.", object)
 			}
 		}
 	}
