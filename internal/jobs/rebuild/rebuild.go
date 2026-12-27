@@ -9,6 +9,7 @@
 package rebuild
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -41,6 +42,8 @@ type Options struct {
 	Folder    string // settings.directory, where the AS data is
 	Collector control.Collector
 	Search    model.Querier // reads the text of tag-add
+
+	poll time.Duration // between two looks at flod. 0: a second
 }
 
 // Store is what a rebuild needs of the settings. Package settings has it.
@@ -54,7 +57,10 @@ type Store interface {
 type Rebuilder struct{ o Options }
 
 // New makes a Rebuilder.
-func New(o Options) *Rebuilder { return &Rebuilder{o} }
+func New(o Options) *Rebuilder {
+	o.poll = cmp.Or(o.poll, time.Second)
+	return &Rebuilder{o}
+}
 
 // Kind is the kind of the job. Its input is settings.RoleRebuild.
 const Kind = "rebuild"
@@ -81,7 +87,16 @@ type Result struct {
 // ErrInput is a request that no rebuild can do.
 func errInput(title, next string) error { return apitypes.NotPossible(title, next) }
 
+// run does the job. What is away now may be back later. What the flow database refuses, such as for a lack of memory, is tried three times.
 func (r *Rebuilder) run(ctx context.Context, input []byte, progress func(float64)) (any, error) {
+	out, err := r.do(ctx, input, progress)
+	if err = jobs.IfAway(err); errors.As(err, new(*ch.Exception)) {
+		err = jobs.Again(err, 10*time.Minute)
+	}
+	return out, err
+}
+
+func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)) (any, error) {
 	var in settings.RoleRebuild
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, err
@@ -91,6 +106,9 @@ func (r *Rebuilder) run(ctx context.Context, input []byte, progress func(float64
 		return nil, err
 	}
 	if err := r.loaded(ctx, w.settings.Version); err != nil {
+		return nil, err
+	}
+	if err := r.untilNow(ctx, w, in.To); err != nil {
 		return nil, err
 	}
 	defer func() { _ = w.clear(context.WithoutCancel(ctx)) }() // the next rebuild clears them too
@@ -122,15 +140,54 @@ func (r *Rebuilder) run(ctx context.Context, input []byte, progress func(float64
 	return out, r.log(ctx, in, out)
 }
 
-// loaded makes sure that the collector stores new flows by the settings of this rebuild. With older ones it would go on to store wrong
-// ones behind it.
+// longestWait is how long one try waits for the flows in the spool.
+const longestWait = 10 * time.Minute
+
+// loaded makes sure that the collector stores only flows by the settings of this rebuild from now on. It has them, and no flow from before
+// waits in its spool any more: that one would be stored behind the rebuild as it was marked.
 func (r *Rebuilder) loaded(ctx context.Context, version uint32) error {
-	s, err := r.o.Collector.Status(ctx)
-	if err != nil {
-		return jobs.Again(fmt.Errorf("flod does not answer, and a rebuild must hold its delivery: %w", err), 10*time.Minute)
+	var last uint64 // the newest batch that can have such flows
+	for look, end := 0, time.Now().Add(longestWait); ; look++ {
+		s, err := r.o.Collector.Status(ctx)
+		if err != nil {
+			return jobs.Away(fmt.Errorf("flod does not answer, and a rebuild must hold its delivery: %w", err), time.Minute)
+		}
+		if s.Settings < version {
+			return jobs.Away(fmt.Errorf("flod still has version %d of the settings, and the newest is %d", s.Settings, version), time.Minute)
+		}
+		if look == 1 { // at the first look a flow could still be on its way to the spool
+			last = s.Spool.Batch
+		}
+		if look > 0 && !slices.ContainsFunc(s.Spool.Databases, func(f control.Feed) bool { return f.Stored < last }) {
+			return nil
+		}
+		if time.Now().After(end) {
+			return jobs.Away(errors.New("flows from before the change still wait in the spool of flod, and must be stored first: look at flo spool status"), time.Minute)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(r.o.poll):
+		}
 	}
-	if s.Settings < version {
-		return jobs.Again(fmt.Errorf("flod still has version %d of the settings, and the newest is %d", s.Settings, version), time.Minute)
+}
+
+// clocks is how far the clock of a router may be ahead before flo corrects its times (internal/model, ClockIsOff).
+const clocks = time.Minute
+
+// untilNow moves the end of a period that lasts until the change behind it is in force: whoever added the job could only guess when
+// that would be. A period that ended before the job was made stays as it is.
+func (r *Rebuilder) untilNow(ctx context.Context, w *work, to time.Time) error {
+	id := jobs.ID(ctx)
+	if id == 0 {
+		return nil
+	}
+	var open bool
+	if err := r.o.DB.QueryRow(ctx, "SELECT created_at <= $2 FROM job WHERE id = $1", id, to).Scan(&open); err != nil {
+		return err
+	}
+	if open {
+		w.to = later(w.to, time.Now().UTC().Add(clocks+time.Second).Truncate(time.Second))
 	}
 	return nil
 }
@@ -219,8 +276,10 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 	for _, n := range gone {
 		w.lists = append(w.lists, uint32(n))
 	}
-	w.flows, err = r.o.Flows(ctx)
-	return w, err
+	if w.flows, err = r.o.Flows(ctx); err != nil {
+		return nil, jobs.Away(err, time.Minute)
+	}
+	return w, nil
 }
 
 // span is the part of one day that a rebuild changes.
@@ -320,11 +379,10 @@ func (w *work) day(ctx context.Context, c control.Collector, d span) (read, chan
 	if err != nil {
 		return 0, 0, err
 	}
-	hold, err := c.Hold(ctx, control.MaxHold)
-	if err != nil {
-		return 0, 0, jobs.Again(err, 5*time.Minute)
+	h := &held{by: c}
+	if err := h.take(ctx); err != nil {
+		return 0, 0, err
 	}
-	h := &held{c, hold.ID}
 	defer func() {
 		if free := c.Release(context.WithoutCancel(ctx), h.id); free != nil && err == nil {
 			err = free
@@ -341,18 +399,23 @@ func (w *work) day(ctx context.Context, c control.Collector, d span) (read, chan
 	if err := h.swap(ctx, w, "flow", d.partition); err != nil {
 		return 0, 0, err
 	}
-	begin, end := d.from.Truncate(hour), d.to.Add(2*hour-time.Second).Truncate(hour)
+	if err := w.totals(ctx, h, d.from.Truncate(hour), d.to.Add(2*hour-time.Second).Truncate(hour)); err != nil {
+		return 0, 0, fmt.Errorf("the records of this day are corrected, and a part of its totals is not, until this job has run to its end: %w", err)
+	}
+	return read, changed, nil
+}
+
+// totals makes again what adds up the records.
+func (w *work) totals(ctx context.Context, h *held, begin, end time.Time) error {
 	if w.sums {
 		if err := w.summaries(ctx, h, begin, end); err != nil {
-			return 0, 0, err
+			return err
 		}
 	}
 	if w.coverage {
-		if err := w.measures(ctx, h, begin, end); err != nil {
-			return 0, 0, err
-		}
+		return w.measures(ctx, h, begin, end)
 	}
-	return read, changed, nil
+	return nil
 }
 
 // complete is the condition for the batches of a day that are stored whole.

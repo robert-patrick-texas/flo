@@ -21,56 +21,75 @@ const (
 // measures writes what depends on roles in the measures of the routers, and from those the coverage of each site: else a site whose role
 // was set late has totals and no coverage. The other measures stay as flod made them.
 func (w *work) measures(ctx context.Context, h *held, begin, end time.Time) error {
+	if err := h.fresh(ctx); err != nil {
+		return err
+	}
 	missed, err := w.unmetered(ctx, begin, end)
 	if err != nil {
 		return err
 	}
 	inside := fmt.Sprintf("time >= %d AND time < %d", begin.Unix(), end.Unix())
-	const again = `INSERT INTO rebuild_router_1m SELECT m.* REPLACE (least(n.records, m.records) AS not_set, (m.router, toUnixTimestamp(m.time)) IN (%s) AS unmetered) FROM (SELECT * FROM router_1m FINAL WHERE %s AND %s) AS m
+	const again = `INSERT INTO rebuild_router_1m SELECT m.* REPLACE (least(n.records, m.records) AS not_set, (m.router, toUnixTimestamp(m.time)) IN (SELECT router, minute FROM missed) AS unmetered) FROM (SELECT * FROM router_1m FINAL WHERE %s AND %s) AS m
 		LEFT JOIN (SELECT router, domain, collector, toStartOfMinute(received) AS time, count() AS records FROM flow WHERE time >= %d AND time < %d AND received >= %d AND received < %d AND in_role = %d AND mark != %d
 			GROUP BY router, domain, collector, toStartOfMinute(received)) AS n USING (router, domain, collector, time)`
 	for _, p := range partitionsOf(false, begin, end) {
 		part := fmt.Sprintf("toYYYYMM(time) = %d", p)
-		if err := w.fill(ctx, h, "router_1m", p, inside, fmt.Sprintf(again, missed, part, inside, begin.Add(-late).Unix(), end.Add(hour).Unix(), begin.Unix(), end.Unix(), model.RoleNotSet, model.Extra)); err != nil {
+		if err := w.fill(ctx, h, "router_1m", p, inside, fmt.Sprintf(again, part, inside, begin.Add(-late).Unix(), end.Add(hour).Unix(), begin.Unix(), end.Unix(), model.RoleNotSet, model.Extra), missed); err != nil {
 			return err
 		}
+	}
+	if err := h.fresh(ctx); err != nil {
+		return err
 	}
 	return w.cover(ctx, h, begin, end)
 }
 
-// fill makes one partition of a table of measures again: the rows outside a time as they are, and the rest by a statement.
-func (w *work) fill(ctx context.Context, h *held, table string, partition uint32, inside, rest string) error {
+// minutesOf is a table of minutes of routers that goes along with a statement: as text it would soon be longer than a statement may be.
+type minutesOf struct{ router, minute proto.ColUInt32 }
+
+func (m *minutesOf) add(router, minute uint32) {
+	m.router.Append(router)
+	m.minute.Append(minute)
+}
+
+// fill makes one partition of a table of measures again: the rows outside a time as they are, and the rest by a statement, which can
+// read missed.
+func (w *work) fill(ctx context.Context, h *held, table string, partition uint32, inside, rest string, missed *minutesOf) error {
 	if err := w.empty(ctx, table); err != nil {
 		return err
 	}
 	keep := fmt.Sprintf("INSERT INTO rebuild_%s SELECT * FROM %s FINAL WHERE toYYYYMM(time) = %d AND NOT (%s)", table, table, partition, inside)
-	for _, sql := range []string{keep, rest} {
-		if err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: quiet}); err != nil {
+	for _, q := range []ch.Query{{Body: keep}, {Body: rest, ExternalTable: "missed", ExternalData: []proto.InputColumn{{Name: "router", Data: &missed.router}, {Name: "minute", Data: &missed.minute}}}} {
+		q.Settings = quiet
+		if err := w.flows.Do(ctx, q); err != nil {
 			return fmt.Errorf("the table %s cannot be made again: %w", table, err)
 		}
 	}
 	return h.swap(ctx, w, table, partition)
 }
 
-// unmetered gives, as a list for SQL, the minutes in which a router metered traffic only as it left. That holds for a stretch without a record
+// unmetered gives the minutes in which a router metered traffic only as it left. That holds for a stretch without a record
 // of any arrival on the interface that it came in by, when the stretch is long enough and the interface has an entry role.
-func (w *work) unmetered(ctx context.Context, begin, end time.Time) (string, error) {
+func (w *work) unmetered(ctx context.Context, begin, end time.Time) (*minutesOf, error) {
 	var router, port, minute proto.ColUInt32
 	var arrived, left proto.ColUInt64
 	var entry proto.ColUInt8
 	sql := fmt.Sprintf(`SELECT router, in_if, toUInt32(intDiv(toUnixTimestamp64Milli(received), 60000)) AS minute, countIf(mark != %[1]d) AS arrived, countIf(mark = %[1]d) AS gone,
 		toUInt8(max(in_role IN (%[2]d, %[3]d, %[4]d))) AS entry FROM flow WHERE time >= %[5]d AND time < %[6]d AND (router, in_if) IN (SELECT DISTINCT router, in_if FROM flow WHERE time >= %[5]d AND time < %[6]d AND mark = %[1]d)
 		GROUP BY router, in_if, minute ORDER BY router, in_if, minute`, model.Extra, model.RoleHosts, model.RoleCloud, model.RoleFirewall, begin.Add(-hour).Unix(), end.Add(hour).Unix())
-	list := "(0, 0)"
+	list := new(minutesOf)
+	list.add(0, 0) // no router has it: an empty table does not arrive
+	// The records of an hour more are read. What is still to come shows nothing yet.
+	until := uint32(min(end.Add(hour).Unix(), time.Now().Unix()) / 60)
 	type stretch struct {
 		router, port, since, last uint32
 		entry                     bool
 	}
 	var now stretch
-	close := func(until uint32) {
-		if now.entry && now.last > 0 && until-now.since >= uint32(unmetered/time.Minute) {
+	close := func(at uint32) {
+		if now.entry && now.last > 0 && at >= now.since+uint32(unmetered/time.Minute) {
 			for m := max(now.since, uint32(begin.Unix()/60)); m <= now.last && int64(m) < end.Unix()/60; m++ {
-				list += fmt.Sprintf(", (%d, %d)", now.router, m*60)
+				list.add(now.router, m*60)
 			}
 		}
 		now = stretch{router: now.router, port: now.port}
@@ -79,7 +98,7 @@ func (w *work) unmetered(ctx context.Context, begin, end time.Time) (string, err
 		OnResult: func(context.Context, proto.Block) error {
 			for i := range router.Rows() {
 				if router[i] != now.router || port[i] != now.port {
-					close(uint32(end.Unix() / 60))
+					close(until)
 					now = stretch{router: router[i], port: port[i]}
 				}
 				if arrived[i] > 0 {
@@ -93,7 +112,7 @@ func (w *work) unmetered(ctx context.Context, begin, end time.Time) (string, err
 			}
 			return nil
 		}})
-	close(uint32(end.Unix() / 60))
+	close(until)
 	return list, err
 }
 

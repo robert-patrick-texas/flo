@@ -82,14 +82,17 @@ func (b *block) setFacts(end string, i int, f model.Facts) {
 // roles gives the marks again. A role of one router changes what the other routers of its site count (the peer router rule), so all
 // records of those sites are held against the roles of now. Without an interface it is every router.
 func (w *work) roles(interfaces []int64) error {
-	router, site := map[uint32]uint32{}, map[uint32]bool{}
+	named, router, site := map[int64]bool{}, map[uint32]bool{}, map[uint32]bool{} // an import names thousands
+	for _, id := range interfaces {
+		named[id] = true
+	}
 	for _, x := range w.settings.Interfaces {
-		if slices.Contains(interfaces, int64(x.ID)) {
-			router[x.Router] = 0
+		if named[int64(x.ID)] {
+			router[x.Router] = true
 		}
 	}
 	for _, x := range w.settings.Routers {
-		if _, named := router[x.ID]; named {
+		if router[x.ID] {
 			site[x.Site] = true
 		}
 	}

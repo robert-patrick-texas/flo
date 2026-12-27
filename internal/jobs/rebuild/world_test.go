@@ -160,34 +160,44 @@ func (w *world) count(sql string) uint64 {
 	return n
 }
 
-// flod holds its delivery as the real one does: a batch that is on its way when a rebuild asks is stored first.
+// flod is like the real one: it stores one batch after the other, and a hold waits for the one that is on its way only.
 type flod struct {
 	*world
 	fake.Collector
 	version uint32
 	holds   int
 	holding bool
-	lost    bool // the hold is over before its time
+	until   time.Time
+	lost    bool            // the hold is over before its time
+	ends    []time.Duration // how long each hold lasts. Without one: an hour
 }
 
 func (f *flod) Status(context.Context) (*control.Status, error) {
-	return &control.Status{Settings: f.version}, nil
+	f.deliver(max(0, len(f.waiting)-1))
+	stored := f.number
+	if len(f.waiting) > 0 {
+		stored = f.waiting[0].Number - 1
+	}
+	return &control.Status{Settings: f.version, Spool: control.SpoolStatus{Batch: f.number, Databases: []control.Feed{{Name: "main", Stored: stored}}}}, nil
 }
 
 func (f *flod) Hold(context.Context, time.Duration) (*control.Hold, error) {
 	if f.holding {
 		return nil, errors.New("another job holds the delivery")
 	}
-	f.deliver(0)
-	f.holds, f.holding = f.holds+1, true
-	return &control.Hold{ID: "x", Ends: time.Now().Add(time.Hour)}, nil
+	f.deliver(max(0, len(f.waiting)-1))
+	f.holds, f.holding, f.until = f.holds+1, true, time.Now().Add(time.Hour)
+	if len(f.ends) > 0 {
+		f.until, f.ends = time.Now().Add(f.ends[0]), f.ends[1:]
+	}
+	return &control.Hold{ID: "x", Ends: f.until}, nil
 }
 
 func (f *flod) Held(_ context.Context, id string) (*control.Hold, error) {
 	if !f.holding || f.lost || id != "x" {
 		return nil, errors.New("this hold is over")
 	}
-	return &control.Hold{ID: id, Ends: time.Now().Add(time.Hour)}, nil
+	return &control.Hold{ID: id, Ends: f.until}, nil
 }
 
 func (f *flod) Release(context.Context, string) error { f.holding = false; return nil }
@@ -204,7 +214,7 @@ func (p *published) NoteRebuilt(_ context.Context, number uint32, from time.Time
 }
 
 func (w *world) rebuilder(db *pgxpool.Pool, s *model.Settings, f *flod) *Rebuilder {
-	return New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return w.db, nil }, DB: db, Store: &published{fake.Settings{S: s}, map[uint32]time.Time{}}, Collector: f})
+	return New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return w.db, nil }, DB: db, Store: &published{fake.Settings{S: s}, map[uint32]time.Time{}}, Collector: f, poll: time.Millisecond})
 }
 
 func (w *world) rebuild(r *Rebuilder, in settings.RoleRebuild) Result {

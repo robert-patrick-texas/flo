@@ -2,7 +2,6 @@ package rebuild
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -10,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
 )
 
 // aside is how the names of the tables begin that a rebuild fills beside the real ones.
@@ -70,10 +70,10 @@ func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) er
 	}
 	now, err := h.by.Held(ctx, h.id)
 	if err != nil {
-		return err
+		return jobs.Away(err, time.Minute) // flod started again, for example
 	}
 	if time.Until(now.Ends) < swapTime {
-		return errors.New("the copy took longer than flod may hold its delivery: rebuild a shorter period")
+		return jobs.Again(fmt.Errorf("the copy of %s took longer than flod may hold its delivery. Give the flow database more to work with, or keep fewer days", t), time.Minute)
 	}
 	ctx, stop := context.WithTimeout(ctx, swapTime/2)
 	defer stop()
@@ -87,6 +87,27 @@ const swapTime = time.Minute
 
 // held is the hold of the delivery of flod.
 type held struct {
-	by control.Collector
-	id string
+	by   control.Collector
+	id   string
+	ends time.Time
+}
+
+// take asks for a hold. One that a killed flo-worker left ends by itself within an hour, and the job waits for that.
+func (h *held) take(ctx context.Context) error {
+	hold, err := h.by.Hold(ctx, control.MaxHold)
+	if err != nil {
+		return jobs.Away(err, 5*time.Minute)
+	}
+	h.id, h.ends = hold.ID, hold.Ends
+	return nil
+}
+
+// fresh takes a new hold when half of the time is over. It is for the moment between two tables: each one is made from what is there then,
+// so flows may arrive in between.
+func (h *held) fresh(ctx context.Context) error {
+	if time.Until(h.ends) > control.MaxHold/2 {
+		return nil
+	}
+	_ = h.by.Release(ctx, h.id) // it may be over already
+	return h.take(ctx)
 }

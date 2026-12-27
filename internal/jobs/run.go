@@ -6,11 +6,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"net"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/ClickHouse/ch-go"
+	"github.com/ClickHouse/ch-go/proto"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Result is what a job did, in words. Every job gives one, or a type that has the field summary too: the page Jobs shows it.
@@ -21,12 +28,36 @@ type Result struct {
 type retry struct {
 	error
 	wait time.Duration
+	away bool
 }
 
 func (r retry) Unwrap() error { return r.error }
 
 // Again marks an error that may be gone after a while. The job begins once more then, as long as it has attempts left.
-func Again(err error, wait time.Duration) error { return retry{err, wait} }
+func Again(err error, wait time.Duration) error { return retry{err, wait, false} }
+
+// Away marks an error of something that is away for now: a database that is down, or a collector that holds its delivery for another job.
+// The job waits for it, and such a try does not count. After patience it does.
+func Away(err error, wait time.Duration) error { return retry{err, wait, true} }
+
+// patience is how long a job waits for what is away. A flow database may be down for a weekend.
+const patience = 3 * 24 * time.Hour
+
+// IfAway marks an error of a connection with Away, and leaves every other one as it is.
+func IfAway(err error) error {
+	if _, marked := errors.AsType[retry](err); marked || err == nil {
+		return err
+	}
+	_, network := errors.AsType[net.Error](err)
+	p, said := errors.AsType[*pgconn.PgError](err)
+	switch {
+	case network, errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, net.ErrClosed), errors.Is(err, ch.ErrClosed),
+		ch.IsErr(err, proto.ErrAborted, proto.ErrTooManySimultaneousQueries),              // it stops, or has too much to do
+		said && slices.Contains([]string{"08", "53", "57"}, p.Code[:min(2, len(p.Code))]): // the same of PostgreSQL
+		return Away(err, time.Minute)
+	}
+	return err
+}
 
 type idKey struct{}
 
@@ -128,6 +159,8 @@ func (r *Runner) end(ctx context.Context, j *job, result any, err error) {
 		return
 	case ctx.Err() != nil: // flo-worker ends: that is no fault of the job
 		state, j.attempts = "waiting", j.attempts-1
+	case temporary && again.away && j.age < patience:
+		state, text, wait, j.attempts = "waiting", words(err), again.wait, j.attempts-1
 	case errors.Is(err, errLost), temporary && j.attempts < maxAttempts:
 		state, text, wait = "waiting", words(err), again.wait
 	default:

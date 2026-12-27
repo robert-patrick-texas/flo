@@ -4,12 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/ch-go"
+	"github.com/ClickHouse/ch-go/proto"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -75,6 +80,9 @@ func TestHowJobsEnd(t *testing.T) {
 			}
 			return nil, nil
 		},
+		"away": func(context.Context, []byte, func(float64)) (any, error) {
+			return nil, Away(errors.New("no answer"), time.Hour)
+		},
 		"never": func(context.Context, []byte, func(float64)) (any, error) { return nil, Again(errors.New("not yet"), 0) },
 		"slow": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
 			<-ctx.Done()
@@ -96,6 +104,12 @@ func TestHowJobsEnd(t *testing.T) {
 		}
 		wants(t, db, want, "SELECT concat_ws(' ', state, attempts, progress, result, error) FROM job WHERE id = $1 AND ended_at IS NOT NULL", id)
 	}
+	// What is away costs no attempt for three days. Then it does.
+	id := add(t, db, "away")
+	wants(t, db, "waiting 0 no answer", "SELECT concat_ws(' ', state, attempts, error) FROM job WHERE id = $1 AND run_at > now()", id)
+	_, err := db.Exec(t.Context(), "UPDATE job SET created_at = now() - interval '73 hours', attempts = 2, run_at = now() WHERE id = $1", id)
+	must(t, err)
+	wants(t, db, "failed 3 no answer", "SELECT concat_ws(' ', state, attempts, error) FROM job WHERE id = $1 AND ended_at IS NOT NULL", id)
 	if id := add(t, db, "of another program"); text(t, db, "SELECT state FROM job WHERE id = $1", id) != "waiting" {
 		t.Error("a kind that nobody here knows was taken")
 	}
@@ -199,5 +213,19 @@ func TestOldRowsGo(t *testing.T) {
 		if got := text(t, db, sql); got != want {
 			t.Errorf("%s: %s, want %s", sql, got, want)
 		}
+	}
+}
+
+// An error of a connection is one that may be gone soon, and an answer that says no is not.
+func TestWhatIsAway(t *testing.T) {
+	refused := &net.OpError{Op: "dial", Err: errors.New("connection refused")}
+	for err, want := range map[error]bool{refused: true, fmt.Errorf("the flow database: %w", refused): true, io.ErrUnexpectedEOF: true, ch.ErrClosed: true, &pgconn.PgError{Code: "57P01"}: true, &pgconn.PgError{Code: "53300"}: true,
+		&ch.Exception{Code: proto.ErrAborted}: true, &ch.Exception{Code: proto.ErrSyntaxError}: false, &pgconn.PgError{Code: "42601"}: false, errors.New("no such thing"): false, Again(refused, 0): false} {
+		if again, _ := errors.AsType[retry](IfAway(err)); again.away != want {
+			t.Errorf("%v: %t", err, again.away)
+		}
+	}
+	if IfAway(nil) != nil {
+		t.Error("nothing went wrong")
 	}
 }

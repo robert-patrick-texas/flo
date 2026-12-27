@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ type arriving struct {
 }
 
 func (a *arriving) Status(context.Context) (*control.Status, error) {
-	return &control.Status{Settings: a.version}, nil
+	return &control.Status{Settings: a.version, Spool: a.spool.Status()}, nil
 }
 func (a *arriving) Hold(ctx context.Context, limit time.Duration) (*control.Hold, error) {
 	return a.spool.Hold(ctx, limit)
@@ -66,10 +67,16 @@ func TestARebuildWhileFlowsArrive(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- s.Run(ctx) }()
+	var arrives sync.WaitGroup
+	defer arrives.Wait() // a test that failed must not end before them
+	defer stop()
 	put := func(list []model.Flow, wait time.Duration) {
 		for some := range slices.Chunk(list, 300) {
-			if err := s.Put(ctx, some); err != nil {
+			if err := s.Put(ctx, some); err != nil && ctx.Err() == nil {
 				t.Error(err)
+			}
+			if ctx.Err() != nil {
+				return
 			}
 			time.Sleep(wait) // the pace of the arrival, not a wait for something
 		}
@@ -82,9 +89,9 @@ func TestARebuildWhileFlowsArrive(t *testing.T) {
 		}
 	}
 	arrived := make(chan struct{})
-	go func() { put(after[half:], 30*time.Millisecond); close(arrived) }()
+	arrives.Go(func() { put(after[half:], 30*time.Millisecond); close(arrived) })
 	c := &arriving{spool: s, version: right.Version}
-	r := New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return a.db, nil }, DB: testdb.Postgres(t), Store: &published{fake.Settings{S: right}, map[uint32]time.Time{}}, Collector: c})
+	r := New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return a.db, nil }, DB: testdb.Postgres(t), Store: &published{fake.Settings{S: right}, map[uint32]time.Time{}}, Collector: c, poll: 10 * time.Millisecond})
 	in := settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}}
 	runs := 0
 	for more := true; more; runs++ { // at least once while flows arrive

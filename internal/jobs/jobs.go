@@ -152,6 +152,7 @@ type job struct {
 	kind     string
 	input    []byte
 	attempts int
+	age      time.Duration // since it was made
 }
 
 // next takes the job that has waited for the longest time, of a kind that does not run now. nil: there is none.
@@ -170,7 +171,7 @@ func (r *Runner) next(ctx context.Context) (*job, error) {
 	j := new(job)
 	err := r.o.DB.QueryRow(ctx, `UPDATE job SET state = 'running', attempts = attempts + 1, progress = 0, error = NULL, started_at = now(), beat_at = now()
 		WHERE id = (SELECT id FROM job WHERE state = 'waiting' AND run_at <= now() AND kind = ANY($1) ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-		RETURNING id, kind, input, attempts`, free).Scan(&j.id, &j.kind, &j.input, &j.attempts)
+		RETURNING id, kind, input, attempts, now() - created_at`, free).Scan(&j.id, &j.kind, &j.input, &j.attempts, &j.age)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

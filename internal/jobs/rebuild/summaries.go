@@ -98,6 +98,9 @@ func (w *work) replace(ctx context.Context, h *held, table string, daily bool, b
 		if daily {
 			part = fmt.Sprintf("toYYYYMMDD(time) = %d", p)
 		}
+		if err := h.fresh(ctx); err != nil {
+			return err
+		}
 		if err := w.empty(ctx, table); err != nil {
 			return err
 		}
