@@ -55,6 +55,38 @@ rm -f /run/systemd/system/clickhouse-server.service.d/slow.conf
 systemctl daemon-reload
 check "then all of flo runs" await 60 systemctl is-active clickhouse-server flo-api flo-worker flod
 
+section "a flod that fails again and again, while flows come"
+shut_in() { systemctl show -p NoNewPrivileges,CapabilityBoundingSet,ProtectSystem,ProtectHome,PrivateDevices,RestrictAddressFamilies,MemoryDenyWriteExecute flod | sort | tr '\n' ' '; }
+check "flod has no more rights than it needs" is "$(shut_in)" 'CapabilityBoundingSet= MemoryDenyWriteExecute=yes NoNewPrivileges=yes PrivateDevices=yes ProtectHome=yes ProtectSystem=strict RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX '
+opened=$(systemctl show -p InvocationID --value flo-listen.socket)
+mkdir -p /run/systemd/system/flod.service.d
+printf '[Service]\nExecStart=\nExecStart=/bin/false\n' >/run/systemd/system/flod.service.d/fails.conf
+systemctl daemon-reload
+systemd-run --quiet --unit packets python3 -Ic 'import socket, time
+s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+while True: s.sendto(b"x", ("::1", 2055)); time.sleep(0.01)'
+# systemd gives up after five starts in 10 seconds, where a unit does not say otherwise.
+for _ in $(seq 12); do systemctl restart flod >/dev/null 2>&1 || true; done
+check "the sockets stay open" is "$(systemctl show -p ActiveState,InvocationID --value flo-listen.socket | tr '\n' ' ')" "active $opened "
+systemctl stop packets
+rm -f /run/systemd/system/flod.service.d/fails.conf
+systemctl daemon-reload
+check "flod runs again by itself" await 20 systemctl is-active flod
+for _ in $(seq 12); do systemctl restart flo-listen.socket || break; done
+check "the sockets open however often a person tries" systemctl is-active flo-listen.socket
+systemctl start flod
+
+section "an address for flows that the server does not have"
+printf '[collector]\nlisten = ["192.0.2.10:2055"]\n' >/etc/flo/conf.d/60-address.toml
+check "config validate warns" bash -c 'flo config validate 2>&1 | grep "WARNING: collector.listen has 192.0.2.10:2055, and this server does not have the address"'
+flo setup --yes >/root/setup.log 2>&1
+flo doctor >/root/doctor 2>&1
+check "doctor names it" grep -q '^fault.*does not have the address 192.0.2.10' /root/doctor
+rm -f /etc/flo/conf.d/60-address.toml
+flo setup --yes >/root/setup.log 2>&1
+flo doctor >/root/doctor 2>&1
+refused "and then no more" grep 'does not have the address' /root/doctor
+
 section "mistakes in the settings"
 refused "config validate finds a wrong value" bash -c 'printf "[spool]\nmax_size = \"lots\"\n" >/etc/flo/conf.d/50-site.toml; flo config validate'
 check "it names the file and the line" grep -q '/etc/flo/conf.d/50-site.toml:2: spool.max_size' /root/refused.log

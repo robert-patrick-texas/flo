@@ -5,10 +5,8 @@
 source /test/lib.sh
 
 { install_flo && setup_flo; } >/root/setup.log 2>&1 || { tail -20 /root/setup.log; fail "flo does not install"; finish; }
-publish() { echo '{}' | runuser -u flo-worker -- flo setup database >/dev/null; } # as flo-worker does each minute
 version_of() { python3 -Ic 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$1"; }
 add_site() { as_flo "INSERT INTO site (code, name) VALUES ('$1', 'A site') RETURNING id"; }
-republish() { rm -f /var/lib/flo/published/settings.json && publish; }
 
 section "a state worth keeping"
 add_site S90 >/dev/null
@@ -21,6 +19,15 @@ file=$(cat /root/file)
 check "only root reads it" is "$(stat -c '%a %U' "$file" /var/backups/flo | tr '\n' ' ')" '600 root 700 root '
 check "it holds what it should" bash -c "tar -tzf $file | sort | tr '\n' ' ' | grep 'config/clickhouse-read.password config/clickhouse.password config/config.toml config/worker.key config/worker.pub manifest.json published/settings.json settings.dump'"
 check "it holds no flows" bash -c "[ \$(stat -c %s $file) -lt 2000000 ]"
+
+section "a nightly backup to a share that is not mounted"
+refused "it fails" flo backup /mnt/backup/flo
+touch -d '2 hours ago' /var/lib/flo/backup.failed
+flo check health >/root/health
+check "flo check health says so" grep -q 'last backup: The flo backup of .* failed: there is no folder /mnt/backup/flo' /root/health
+check "the next one works" flo backup
+flo check health >/root/health
+refused "and nothing is said any more" grep 'last backup' /root/health
 
 section "then people change things, and flows come with new numbers"
 as_flo "SELECT setval(pg_get_serial_sequence('site', 'id'), 150)" >/dev/null
