@@ -14,7 +14,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -43,11 +42,12 @@ type Place struct {
 	Zone     *time.Location
 }
 
-// PlaceOf reads the options. When they give the demo and the real network one database, the error is a Problem that says so. read takes the user of the flow database who may only read.
+// PlaceOf reads the options. An error is a Problem, which says what is wrong with them: such as one database for the demo
+// and for the real network. read takes the user of the flow database who may only read.
 func PlaceOf(c *config.Config, read bool) (Place, error) {
 	o, err := chdb.OptionsFrom(c, read)
 	if err != nil {
-		return Place{}, err
+		return Place{}, apitypes.NotPossible("The demo network cannot be opened: "+err.Error()+".", "On the server, run: sudo flo doctor")
 	}
 	if o.Database == c.Text("clickhouse.demo_database") {
 		return Place{}, apitypes.NotPossible("clickhouse.database and clickhouse.demo_database are both "+o.Database+".", "Give the demo a flow database of its own: sudo flo config edit")
@@ -65,14 +65,14 @@ func PlaceOf(c *config.Config, read bool) (Place, error) {
 func ownDatabase(real string) (string, error) {
 	c, err := pgx.ParseConfig(real)
 	if err != nil {
-		return "", fmt.Errorf("postgres.connection cannot be read: %w", err)
+		return "", apitypes.NotPossible("postgres.connection cannot be read.", "Correct it with sudo flo config edit.")
 	}
 	if cmp.Or(c.Database, c.User) == Database { // without a name, PostgreSQL takes that of the user
 		return "", apitypes.NotPossible("postgres.connection names the database "+Database+", and flo demo makes that one new each time.", "Keep your own settings in a database with another name.")
 	}
 	own := within(real, Database)
 	if c, err = pgx.ParseConfig(own); err != nil || c.Database != Database {
-		return "", errors.New("postgres.connection has a form that flo demo cannot give another database: write it in the form host=/var/run/postgresql dbname=flo")
+		return "", apitypes.NotPossible("postgres.connection has a form that flo demo cannot give another database.", "Write it in the form host=/var/run/postgresql dbname=flo")
 	}
 	return own, nil
 }
