@@ -115,9 +115,13 @@
 	{cols}
 	key={(r) => String(r.id)}
 	chosen={(r) => chosen.has(r.id)}
-	nothing={role === 'not-set'
-		? 'Every interface has a role.'
-		: 'No interface yet. flo learns them from the router: ask for them under Routers.'}
+	nothing={find
+		? `No interface has "${find}" in it.`
+		: role === 'not-set'
+			? 'Every interface has a role.'
+			: role
+				? 'No interface has this role.'
+				: 'No interface yet. flo learns them from the router: ask for them under Routers.'}
 >
 	{#snippet filters()}
 		<Find label="Find an interface" bind:value={find} />
