@@ -24,16 +24,10 @@ type round struct {
 	minute, begin int64
 	window        []int64
 	plan          *plan
-	rows          map[int64][]routerRows    // of the window, sorted by router
-	from          map[int64]map[uint32]bool // sites that records came from
+	rows          map[int64][]model.RouterRows // of the window, sorted by router
+	from          map[int64]map[uint32]bool    // sites that records came from
 	tens          [6]uint32
 	health        model.Health
-}
-
-// routerRows are the rows of one router in one minute, one for each domain, and what it was in that minute.
-type routerRows struct {
-	part
-	rows []model.RouterMinute
 }
 
 // Tick sends the measures of each minute that is over. Call it every second. With the clock of the traffic, Receive
@@ -74,7 +68,7 @@ func (g *Group) Tick() {
 }
 
 func (g *Group) minute(m, begin int64) {
-	t := &round{minute: m, begin: begin, plan: g.plan.Load(), rows: map[int64][]routerRows{}, from: map[int64]map[uint32]bool{}}
+	t := &round{minute: m, begin: begin, plan: g.plan.Load(), rows: map[int64][]model.RouterRows{}, from: map[int64]map[uint32]bool{}}
 	for w := max(begin, m-kept+1); w <= m; w++ {
 		t.window = append(t.window, w)
 		t.from[w] = map[uint32]bool{}
@@ -88,8 +82,8 @@ func (g *Group) minute(m, begin int64) {
 	c := &t.health.Collector
 	c.Time, c.Settings, c.Peak10s = m*60, t.plan.version, slices.Max(t.tens[:])
 	for _, r := range t.rows[m] {
-		for i := range r.rows {
-			row := &r.rows[i]
+		for i := range r.Rows {
+			row := &r.Rows[i]
 			c.Packets += row.Packets
 			c.Records += row.Records
 			c.Broken += row.Broken
@@ -177,7 +171,7 @@ func (r *Router) collect(t *round) {
 // rows adds the rows of one minute. The newest one says whether the router went silent.
 func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 	x := r.parts[w]
-	mine, reporting := routerRows{part: x}, false
+	mine, reporting := model.RouterRows{RouterPart: x}, false
 	for _, id := range ids {
 		d := r.domains[id]
 		if w < d.First/minute {
@@ -191,7 +185,7 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 		reporting = reporting || row.Reporting
 		t.add(&mine, row, &d.sent)
 	}
-	if len(mine.rows) == 0 { // accepted, and it never sent
+	if len(mine.Rows) == 0 { // accepted, and it never sent
 		t.add(&mine, model.RouterMinute{Time: w * 60, Router: r.id, Site: x.Site}, &r.sent)
 	} else if w == t.minute {
 		r.silence(w, reporting)
@@ -200,9 +194,9 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 }
 
 // add keeps a row, and sends it when it differs from what was sent before.
-func (t *round) add(to *routerRows, row model.RouterMinute, sent *map[int64]model.RouterMinute) {
+func (t *round) add(to *model.RouterRows, row model.RouterMinute, sent *map[int64]model.RouterMinute) {
 	m := row.Time / 60
-	to.rows = append(to.rows, row)
+	to.Rows = append(to.Rows, row)
 	if *sent == nil {
 		*sent = map[int64]model.RouterMinute{}
 	}

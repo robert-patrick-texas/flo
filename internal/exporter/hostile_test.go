@@ -51,11 +51,11 @@ func FuzzRouter(f *testing.F) {
 		w.read(&queued{data: a, at: at})
 		w.read(&queued{data: b, at: at + 70_000, port: 1})
 		for m := start / minute; m < start/minute+2; m++ {
-			round := &round{plan: newPlan(network()), minute: m, begin: start / minute, window: []int64{start / minute, start/minute + 1}, rows: map[int64][]routerRows{}, from: map[int64]map[uint32]bool{start / minute: {}, start/minute + 1: {}}}
+			round := &round{plan: newPlan(network()), minute: m, begin: start / minute, window: []int64{start / minute, start/minute + 1}, rows: map[int64][]model.RouterRows{}, from: map[int64]map[uint32]bool{start / minute: {}, start/minute + 1: {}}}
 			w.collect(round)
 			for _, rows := range round.rows {
 				for _, x := range rows {
-					if c := model.RouterCoverage(x.rows); c < 0 || c > 1 {
+					if c := model.RouterCoverage(x.Rows); c < 0 || c > 1 {
 						t.Fatalf("coverage %v of %+v", c, x)
 					}
 				}

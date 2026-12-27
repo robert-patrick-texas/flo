@@ -1,7 +1,9 @@
 package model
 
 import (
+	"math"
 	"net/netip"
+	"slices"
 	"time"
 )
 
@@ -78,7 +80,8 @@ func RouterCoverage(domains []RouterMinute) float64 {
 // A router counts in the minutes in which it was registered from start to end. A minute keeps the routers that it had:
 // new settings do not change it.
 //
-// flod writes these rows, and flo-worker writes them again when it rebuilds after a change of a role.
+// flod writes these rows, and flo-worker writes them again when it rebuilds after a change of a role. SiteCoverage makes them
+// for both, and for the demo.
 type CoverageMinute struct {
 	Time      int64
 	Site      uint32
@@ -86,6 +89,86 @@ type CoverageMinute struct {
 	Expected  uint16 // counting routers, not domains
 	Reporting uint16
 	Share     float32 // 0 to 1
+}
+
+// RouterPart is what a router counts in one minute, by the rules of CoverageMinute.
+type RouterPart struct {
+	Site uint32 `json:"site"`
+	Out  bool   `json:"out,omitempty"`  // it counts what its site sends
+	In   bool   `json:"in,omitempty"`   // and what all sites get: it stands at a data center or a gateway
+	Line bool   `json:"line,omitempty"` // and what its own site gets from the Internet: a field site with a line of its own
+}
+
+// PartOf gives the part of a router at a site. counts says that it has an interface where traffic enters, and line that one of
+// those leads to the Internet.
+func PartOf(site uint32, kind SiteKind, counts, line bool) RouterPart {
+	in := counts && (kind == DataCenter || kind == Gateway)
+	return RouterPart{Site: site, Out: counts, In: in, Line: counts && !in && line}
+}
+
+// RouterRows are the measures of one router in one minute, a row for each domain, and its part in that minute.
+type RouterRows struct {
+	RouterPart
+	Rows []RouterMinute
+}
+
+// SiteCoverage gives the rows of all sites for the minute that starts at a time, in seconds. sent are the sites that any router
+// saw a record from.
+func SiteCoverage(at int64, sites []Site, routers []RouterRows, sent map[uint32]bool) (out []CoverageMinute) {
+	own, lines, centers := map[uint32]share{}, map[uint32]share{}, share{}
+	for _, r := range routers {
+		s := shareOf(r.Rows)
+		if r.Out {
+			own[r.Site] = own[r.Site].plus(s)
+		}
+		if r.In {
+			centers = centers.plus(s)
+		}
+		if r.Line {
+			lines[r.Site] = lines[r.Site].plus(s)
+		}
+	}
+	for _, x := range sites {
+		if x.ID < FirstNumber {
+			continue
+		}
+		out = append(out, centers.plus(lines[x.ID]).row(at, x.ID, In))
+		if o := own[x.ID]; o.expected > 0 || sent[x.ID] {
+			out = append(out, o.row(at, x.ID, Out))
+		}
+	}
+	return out
+}
+
+// share adds up the coverage of some routers.
+type share struct {
+	expected, reporting uint16
+	sum                 float64
+}
+
+func shareOf(rows []RouterMinute) share {
+	s := share{expected: 1, sum: RouterCoverage(rows)}
+	if slices.ContainsFunc(rows, func(m RouterMinute) bool { return m.Reporting }) {
+		s.reporting = 1
+	}
+	return s
+}
+
+func (s share) plus(o share) share {
+	return share{s.expected + o.expected, s.reporting + o.reporting, s.sum + o.sum}
+}
+
+// row holds the mean. One that is nearly 1 stays below it: one lost record in a billion is a loss too.
+func (s share) row(at int64, site uint32, d Direction) CoverageMinute {
+	c := CoverageMinute{Time: at, Site: site, Direction: d, Expected: s.expected, Reporting: s.reporting}
+	if s.expected > 0 {
+		mean := s.sum / float64(s.expected)
+		c.Share = float32(mean)
+		if c.Share >= 1 && mean < 1 {
+			c.Share = math.Nextafter32(1, 0)
+		}
+	}
+	return c
 }
 
 // CollectorMinute is what flod measured about itself in one minute.
