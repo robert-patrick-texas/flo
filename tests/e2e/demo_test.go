@@ -26,6 +26,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/demo"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
+	"github.com/robert-patrick-texas/flo/tests/rig"
 )
 
 // demoFlo is a flo-api that shows the demo network, and the programs that ask it.
@@ -50,7 +51,7 @@ func showDemo(t *testing.T) *demoFlo {
 		where = "host=/var/run/postgresql"
 	}
 	place := demo.Place{Postgres: where + " dbname=" + db.Config().ConnConfig.Database, Folder: filepath.Join(f.dir, "demo"), Zone: zone, Fullest: 99,
-		Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: databaseName(t, flows), User: "default"}}
+		Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: rig.Database(t, flows), User: "default"}}
 	if err := demo.Fill(t.Context(), place, demo.Usual(func(line string) { t.Log(line) })); err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,4102 @@
+[
+	{
+		"name": "Explore",
+		"path": "/explore",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"view": "interface",
+					"group_by": [
+						"near.site",
+						"data_center"
+					],
+					"limit": 500
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 18,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/regions?limit=1"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.site"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.provider"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.region",
+						"app"
+					],
+					"limit": 30,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "hosts",
+					"selection": [],
+					"direction": "out",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 12,
+					"order": "out",
+					"view": "counted"
+				}
+			}
+		]
+	},
+	{
+		"name": "Explore, the past 7 days",
+		"path": "/explore?t=7d",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "week-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"view": "interface",
+					"group_by": [
+						"near.site",
+						"data_center"
+					],
+					"limit": 500
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 18,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/regions?limit=1"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.site"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.provider"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.region",
+						"app"
+					],
+					"limit": 30,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "hosts",
+					"selection": [],
+					"direction": "out",
+					"time": {
+						"last": "7d"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 12,
+					"order": "out",
+					"view": "counted"
+				}
+			}
+		]
+	},
+	{
+		"name": "Explore, a site",
+		"path": "/explore?is=site:{site}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"view": "interface",
+					"group_by": [
+						"near.site",
+						"data_center"
+					],
+					"limit": 500
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 18,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/regions?limit=1"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.site"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.provider"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.range",
+						"app"
+					],
+					"limit": 30,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "hosts",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "out",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 12,
+					"order": "out",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites/{site}"
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Explore, a group",
+		"path": "/explore?is=group:{group}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"view": "interface",
+					"group_by": [
+						"near.site",
+						"data_center"
+					],
+					"limit": 500
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 18,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/regions?limit=1"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.site"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.provider"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.region",
+						"app"
+					],
+					"limit": 30,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "hosts",
+					"selection": [
+						{
+							"field": "group",
+							"op": "is",
+							"values": [
+								"{group}"
+							]
+						}
+					],
+					"direction": "out",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 12,
+					"order": "out",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/groups/{group}"
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Explore, a label",
+		"path": "/explore?is=label:{label}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"view": "interface",
+					"group_by": [
+						"near.site",
+						"data_center"
+					],
+					"limit": 500
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 18,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/regions?limit=1"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.site"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.provider"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.region",
+						"app"
+					],
+					"limit": 30,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "hosts",
+					"selection": [
+						{
+							"field": "label",
+							"op": "is",
+							"values": [
+								"{label}"
+							]
+						}
+					],
+					"direction": "out",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 12,
+					"order": "out",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/labels/{label}"
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Explore, an organization",
+		"path": "/explore?is=organization:{organization}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"view": "interface",
+					"group_by": [
+						"near.site",
+						"data_center"
+					],
+					"limit": 500
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.site"
+					],
+					"limit": 18,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/regions?limit=1"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.site"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"limit": 30,
+					"group_by": [
+						"app",
+						"far.provider"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.region",
+						"app"
+					],
+					"limit": 30,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "hosts",
+					"selection": [
+						{
+							"field": "organization",
+							"op": "is",
+							"values": [
+								"{organization}"
+							]
+						}
+					],
+					"direction": "out",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 12,
+					"order": "out",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/organizations/{organization}"
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Conversations of a site",
+		"path": "/explore/conversations?is=site:{site}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/conversations",
+				"body": {
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"view": "counted",
+					"order": "largest",
+					"limit": 50
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites/{site}"
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "A site",
+		"path": "/sites/{site}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/sites/{site}/page",
+				"body": {
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/routers?site={site}&limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/capacity/circuits",
+				"body": {
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"near.host"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/conversations",
+				"body": {
+					"selection": [
+						{
+							"field": "site",
+							"op": "is",
+							"values": [
+								"{site}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"view": "counted",
+					"order": "largest",
+					"limit": 50
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites/{site}"
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/tool-links"
+			},
+			{
+				"step": 5,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "A host",
+		"path": "/hosts/{host}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/hosts/{host}",
+				"body": {
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"initiator"
+					],
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/explain/address/{host}"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.site"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						},
+						{
+							"field": "far.site",
+							"op": "is",
+							"values": [
+								"1"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 500,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.host"
+					],
+					"limit": 12,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"service"
+					],
+					"limit": 12,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/conversations",
+				"body": {
+					"selection": [
+						{
+							"field": "host",
+							"op": "is",
+							"values": [
+								"{host}"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"view": "counted",
+					"order": "largest",
+					"limit": 50
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Internet",
+		"path": "/insight/internet",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"op": "is",
+							"values": [
+								"internet"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 10,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"op": "is",
+							"values": [
+								"internet"
+							]
+						},
+						{
+							"field": "far.class",
+							"op": "is",
+							"values": [
+								"extranet"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "total",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"op": "is",
+							"values": [
+								"internet"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"far.provider"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"op": "is",
+							"values": [
+								"internet"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"near.site",
+						"far.provider"
+					],
+					"limit": 50,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/internet/exits",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/internet/both-sides",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/circuits?limit=1000"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"op": "is",
+							"values": [
+								"internet"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"far.as"
+					],
+					"limit": 10,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/internet/servers",
+				"body": {
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"selection": []
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/internet/both-sides",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			}
+		]
+	},
+	{
+		"name": "Capacity",
+		"path": "/insight/capacity",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/capacity/circuits",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/capacity/usual",
+				"body": {
+					"selection": [],
+					"direction": "in",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"measure": "bits_per_second"
+				}
+			}
+		]
+	},
+	{
+		"name": "Relationships",
+		"path": "/insight/relationships",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"src.site",
+						"dst.site"
+					],
+					"limit": 50,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Security",
+		"path": "/insight/security",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/security/contacts",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "Security, patterns",
+		"path": "/insight/security?view=patterns",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/security/fan-out",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/security/fan-out",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"order": "bytes"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/security/new-destinations",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/security/rare-ports",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					}
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "cross",
+					"group_by": [
+						"weekday",
+						"hour"
+					],
+					"limit": 24,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 20,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	},
+	{
+		"name": "A dashboard",
+		"path": "/dashboards/{dashboard}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/dashboards/{dashboard}"
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "24h"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"view": "counted",
+					"compare": {
+						"with": "day-before"
+					},
+					"kind": "total",
+					"measure": "bits_per_second",
+					"time": {
+						"last": "24h"
+					},
+					"selection": [],
+					"direction": "both"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"time": {
+						"last": "24h"
+					},
+					"view": "counted",
+					"kind": "series",
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"values": [
+								"internet"
+							]
+						}
+					],
+					"direction": "both"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"group_by": [
+						"near.host"
+					],
+					"kind": "ranking",
+					"limit": 1,
+					"measure": "hosts",
+					"time": {
+						"last": "24h"
+					},
+					"view": "counted",
+					"selection": [],
+					"direction": "both"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"time": {
+						"last": "24h"
+					},
+					"view": "counted",
+					"group_by": [
+						"app"
+					],
+					"kind": "series",
+					"limit": 8,
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"view": "counted",
+					"compare": {
+						"with": "day-before"
+					},
+					"group_by": [
+						"near.site",
+						"app"
+					],
+					"kind": "ranking",
+					"measure": "bits_per_second",
+					"order": "change",
+					"time": {
+						"last": "24h"
+					},
+					"selection": [],
+					"direction": "both",
+					"limit": 6
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/capacity/circuits",
+				"body": {
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "24h"
+					}
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"group_by": [
+						"near.site"
+					],
+					"kind": "ranking",
+					"measure": "bits_per_second",
+					"time": {
+						"last": "24h"
+					},
+					"trend": true,
+					"view": "counted",
+					"selection": [],
+					"direction": "both",
+					"limit": 10
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"kind": "ranking",
+					"limit": 500,
+					"measure": "bits_per_second",
+					"time": {
+						"last": "24h"
+					},
+					"view": "counted",
+					"group_by": [
+						"near.site"
+					],
+					"selection": [],
+					"direction": "both"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"view": "counted",
+					"group_by": [
+						"far.site_kind"
+					],
+					"kind": "ranking",
+					"limit": 3,
+					"measure": "bits_per_second",
+					"time": {
+						"last": "24h"
+					},
+					"selection": [],
+					"direction": "both"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"kind": "ranking",
+					"measure": "bits_per_second",
+					"time": {
+						"last": "24h"
+					},
+					"trend": true,
+					"view": "counted",
+					"group_by": [
+						"far.site"
+					],
+					"selection": [],
+					"direction": "both",
+					"limit": 4
+				}
+			},
+			{
+				"step": 5,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			}
+		]
+	},
+	{
+		"name": "A wall",
+		"path": "/wall/{dashboard}",
+		"questions": [
+			{
+				"step": 1,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 2,
+				"method": "GET",
+				"path": "/session"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/version"
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/dashboards/{dashboard}"
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "24h"
+					},
+					"kind": "series",
+					"group_by": [
+						"app"
+					],
+					"limit": 8,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/wall/today"
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "24h"
+					},
+					"kind": "ranking",
+					"group_by": [
+						"app"
+					],
+					"limit": 3,
+					"order": "change",
+					"compare": {
+						"with": "day-before"
+					},
+					"view": "counted"
+				}
+			},
+			{
+				"step": 4,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [],
+					"direction": "both",
+					"time": {
+						"last": "24h"
+					},
+					"kind": "series",
+					"view": "counted"
+				}
+			},
+			{
+				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			}
+		]
+	}
+]

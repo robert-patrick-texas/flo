@@ -12,6 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/truth"
+	"github.com/robert-patrick-texas/flo/tests/rig"
 )
 
 func (p *played) ask(t *testing.T, in model.Query) *model.Answer {
@@ -27,23 +28,7 @@ func (p *played) ask(t *testing.T, in model.Query) *model.Answer {
 // equal holds every total of flo against the truth.
 func (p *played) equal(t *testing.T) {
 	t.Helper()
-	got, err := truth.Ask(t.Context(), p.query, viewer, p.settings, p.truth)
-	if err != nil {
-		t.Fatal(err)
-	}
-	most := uint64(0)
-	for _, m := range p.truth.Minutes {
-		most = max(most, m.Amount.Flows)
-	}
-	differences := truth.Differences(p.truth, got, most)
-	for _, d := range differences[:min(len(differences), 40)] {
-		t.Error(d)
-	}
-	if len(differences) > 40 {
-		t.Errorf("and %d more differences", len(differences)-40)
-	}
-	t.Logf("%d sites, %d pairs of sites, %d applications, %d interfaces, %d organizations, %d groups, %d lists, %d hosts and %d minutes compared. The total is %+v",
-		len(got.Sites), len(got.SitePairs), len(got.Applications), len(got.Interfaces), len(got.Organizations), len(got.Groups), len(got.Providers), len(got.Hosts), len(got.Minutes), got.Total)
+	rig.Equal(t, p.query, p.settings, p.truth)
 }
 
 // lacks holds the total alone against what must be left of it: nobody knows what else each thing on a page lacks.

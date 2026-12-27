@@ -64,8 +64,8 @@ func (h *History) Empty(ctx context.Context) error {
 	return nil
 }
 
-// repeats says how often the hour comes in each hour of the history.
-func (h *History) repeats(hour uint64) []uint64 {
+// Repeats says how often the hour comes in each hour of the history, when the hour has so many records.
+func (h *History) Repeats(hour uint64) []uint64 {
 	n := h.Days * 24
 	out := make([]uint64, n)
 	mean := float64(h.Records) / float64(hour) / float64(n)
@@ -88,7 +88,7 @@ func (h *History) Fill(ctx context.Context, progress func(string)) (*model.Truth
 	if err != nil {
 		return nil, err
 	}
-	times := h.repeats(rows)
+	times := h.Repeats(rows)
 	for _, n := range times {
 		h.Stored += n * rows
 	}

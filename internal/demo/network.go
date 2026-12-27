@@ -26,26 +26,30 @@ import (
 // files are the CSV files of package flogen, in the order in which they build on one another.
 var files = []string{"sites", "organizations", "routers", "interfaces", "circuits", "ranges", "labels", "published-servers"}
 
-// define puts the made-up network into an empty settings database, as an admin would: the files first, and then what no file
-// brings. It gives the settings of package flogen.
+// define makes the network of the story, and gives the settings of package flogen.
 func define(ctx context.Context, db *pgxpool.Pool, store *settings.Store, folder string, s *story) (*model.Settings, error) {
 	r := &flogen.Run{Scenario: s.hour(s.begin)}
 	if err := r.Prepare(); err != nil {
 		return nil, err
 	}
-	n := r.Network.Settings
-	rates(n)
+	rates(r.Network.Settings)
+	return r.Network.Settings, Define(ctx, db, store, folder, r.Network)
+}
+
+// Define puts a made-up network into an empty settings database, as an admin would: the files first, and then what no file brings. The
+// load tests use it too.
+func Define(ctx context.Context, db *pgxpool.Pool, store *settings.Store, folder string, network *flogen.Network) error {
 	dir, err := os.MkdirTemp("", "flo-demo-")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }() // MkdirTemp made it
-	if err := r.Network.WriteFiles(dir); err != nil {
-		return nil, err
+	if err := network.WriteFiles(dir); err != nil {
+		return err
 	}
 	in := imports.New(imports.Options{DB: db, Store: store, Folder: folder, Stop: func() int { return 100 }, Files: map[string]func(context.Context, []byte) (*model.Import, error){
 		"provider": func(context.Context, []byte) (*model.Import, error) {
-			return &model.Import{Providers: providers(n)}, nil
+			return &model.Import{Providers: providers(network.Settings)}, nil
 		},
 		"as-data": func(_ context.Context, text []byte) (*model.Import, error) {
 			return connect.ReadAS(bytes.NewReader(text))
@@ -55,19 +59,19 @@ func define(ctx context.Context, db *pgxpool.Pool, store *settings.Store, folder
 		text := []byte("made up by flogen")
 		if kind != "provider" {
 			if text, err = os.ReadFile(filepath.Join(dir, kind+".csv")); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		if err := bring(ctx, in, kind, text); err != nil {
-			return nil, fmt.Errorf("the file %s of the demo network: %w", kind, err)
+			return fmt.Errorf("the file %s of the made-up network: %w", kind, err)
 		}
 	}
 	for _, do := range []func(context.Context, *pgxpool.Pool, *settings.Store) error{definitions, alertRules, old, hostNames} {
 		if err := do(ctx, db, store); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return n, nil
+	return nil
 }
 
 // rates gives the circuits of the field sites rates that their traffic fits: a few are nearly full, and most are not.

@@ -16,7 +16,9 @@ type Sender struct {
 	Rate int               // records a second at most. 0: no limit
 	Live bool              // a packet waits for its time by the clock of this host
 
-	Refused uint64 // packets that found nobody at the port. They are lost
+	Refused uint64        // packets that found nobody at the port. They are lost
+	Late    time.Duration // while Live, in the seconds of Judged: the most that a packet left after its second was over
+	Judged  [2]int64      // from and to. The first seconds make good for the late start, and all that is open ends in the last one
 
 	conns map[*Router]*net.UDPConn
 	free  time.Time // when the next packet may go
@@ -54,6 +56,9 @@ func (s *Sender) wait(ctx context.Context, p Packet) error {
 			return err
 		}
 		now = time.Now()
+	}
+	if s.Live && p.Seconds >= s.Judged[0] && p.Seconds < s.Judged[1] {
+		s.Late = max(s.Late, now.Sub(time.Unix(p.Seconds+1, 0)))
 	}
 	if s.Rate == 0 {
 		return ctx.Err()
