@@ -35,7 +35,7 @@
 				<small class="share">{shareWords(c)}</small>
 			{/if}
 		</p>
-	{:else}<p>Nothing changed</p>{/each}
+	{:else}<p>{doubt ? 'Not known' : 'Nothing changed'}</p>{/each}
 	{#if doubt}<p class="doubt">▲ Not sure: {doubt}</p>{/if}
 {/if}
 
