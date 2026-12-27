@@ -5743,6 +5743,7 @@
     "description": "",
     "properties": {
      "changes": {
+      "description": "When a route changed, in order. A new route counts when it lasts three steps with traffic, so the newest change shows a few minutes late. Of more than 50, the last ones",
       "items": {
        "$ref": "#/components/schemas/PathChange"
       },
@@ -5750,8 +5751,9 @@
       "type": "array"
      },
      "differ": {
-      "description": "The two ways use different routers",
+      "description": "The two ways use different routers. null: not known, because one way has no traffic, or because a router that is in one way only does not report all that arrives",
       "example": true,
+      "nullable": true,
       "type": "boolean"
      },
      "in": {
@@ -5777,6 +5779,7 @@
     "description": "",
     "properties": {
      "at": {
+      "description": "When a new router saw its first traffic. Where none is new, when the last traffic passed one that is gone",
       "example": "2026-12-26T11:20:00Z",
       "format": "date-time",
       "type": "string"
@@ -5813,10 +5816,10 @@
     "type": "object"
    },
    "PathDifference": {
-    "description": "Two sites whose traffic goes out by other routers than it comes back by.",
+    "description": "Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. Two sites of which one direction has no traffic are not here.",
     "properties": {
      "bytes": {
-      "description": "Both directions",
+      "description": "Both directions, as counted",
       "example": 912345678,
       "format": "double",
       "type": "number"
@@ -5825,7 +5828,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "in": {
-      "description": "Routers from far to near",
+      "description": "Routers from far to near, in the order of their sites",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
@@ -5836,7 +5839,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "out": {
-      "description": "Routers from near to far",
+      "description": "Routers from near to far, in the order of their sites",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
@@ -5860,7 +5863,7 @@
       "$ref": "#/components/schemas/Info"
      },
      "items": {
-      "description": "Most traffic first",
+      "description": "Most traffic first. A note says when there are more",
       "items": {
        "$ref": "#/components/schemas/PathDifference"
       },
@@ -5882,17 +5885,21 @@
      {
       "properties": {
        "far": {
+        "description": "A host, or site/ID. site/1 is all that is outside",
         "example": "site/101",
         "maxLength": 64,
+        "minLength": 1,
         "type": "string"
        },
        "near": {
         "description": "A host, or site/ID",
         "example": "site/114",
         "maxLength": 64,
+        "minLength": 1,
         "type": "string"
        },
        "port": {
+        "description": "At either end",
         "format": "int64",
         "maximum": 65535,
         "minimum": 0,
@@ -5906,7 +5913,7 @@
       "type": "object"
      }
     ],
-    "description": "A conversation, or two sites."
+    "description": "A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none."
    },
    "PathWay": {
     "description": "",

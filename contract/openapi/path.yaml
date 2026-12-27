@@ -47,13 +47,15 @@ components:
   schemas:
     PathDifference:
       type: object
-      description: Two sites whose traffic goes out by other routers than it comes back by.
+      description: >-
+        Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a
+        twentieth of what the busiest one saw. Two sites of which one direction has no traffic are not here.
       properties:
         near: {$ref: '#/components/schemas/Ref'}
         far: {$ref: '#/components/schemas/Ref'}
-        out: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: Routers from near to far}
-        in: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: Routers from far to near}
-        bytes: {type: number, format: double, description: Both directions, example: 912345678}
+        out: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers from near to far, in the order of their sites'}
+        in: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers from far to near, in the order of their sites'}
+        bytes: {type: number, format: double, description: 'Both directions, as counted', example: 912345678}
       required: [near, far, out, in, bytes]
 
     PathDifferences:
@@ -64,19 +66,21 @@ components:
           type: array
           items: {$ref: '#/components/schemas/PathDifference'}
           maxItems: 200
-          description: Most traffic first
+          description: Most traffic first. A note says when there are more
         info: {$ref: '#/components/schemas/Info'}
       required: [items, info]
 
     PathQuery:
-      description: A conversation, or two sites.
+      description: >-
+        A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the
+        selection names none.
       allOf:
         - {$ref: '#/components/schemas/Focus'}
         - type: object
           properties:
-            near: {type: string, maxLength: 64, description: 'A host, or site/ID', example: site/114}
-            far: {type: string, maxLength: 64, example: site/101}
-            port: {type: integer, format: int64, minimum: 0, maximum: 65535}
+            near: {type: string, minLength: 1, maxLength: 64, description: 'A host, or site/ID', example: site/114}
+            far: {type: string, minLength: 1, maxLength: 64, description: 'A host, or site/ID. site/1 is all that is outside', example: site/101}
+            port: {type: integer, format: int64, minimum: 0, maximum: 65535, description: At either end}
           required: [near, far]
 
     PathAnswer:
@@ -85,8 +89,20 @@ components:
       properties:
         out: {$ref: '#/components/schemas/PathWay'}
         in: {$ref: '#/components/schemas/PathWay'}
-        differ: {type: boolean, description: The two ways use different routers, example: true}
-        changes: {type: array, items: {$ref: '#/components/schemas/PathChange'}, maxItems: 50}
+        differ:
+          type: boolean
+          nullable: true
+          description: >-
+            The two ways use different routers. null: not known, because one way has no traffic, or because a router that is in
+            one way only does not report all that arrives
+          example: true
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/PathChange'}
+          maxItems: 50
+          description: >-
+            When a route changed, in order. A new route counts when it lasts three steps with traffic, so the newest change shows
+            a few minutes late. Of more than 50, the last ones
         info: {$ref: '#/components/schemas/Info'}
       required: [out, in, differ, changes, info]
 
@@ -122,7 +138,11 @@ components:
       type: object
       description: ''
       properties:
-        at: {type: string, format: date-time, example: '2026-12-26T11:20:00Z'}
+        at:
+          type: string
+          format: date-time
+          description: When a new router saw its first traffic. Where none is new, when the last traffic passed one that is gone
+          example: '2026-12-26T11:20:00Z'
         direction: {type: string, enum: [in, out], example: out}
         from: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
         to: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}

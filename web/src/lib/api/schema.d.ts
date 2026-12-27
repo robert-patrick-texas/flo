@@ -5305,12 +5305,13 @@ export interface components {
             old: string;
         };
         PathAnswer: {
+            /** @description When a route changed, in order. A new route counts when it lasts three steps with traffic, so the newest change shows a few minutes late. Of more than 50, the last ones */
             changes: components["schemas"]["PathChange"][];
             /**
-             * @description The two ways use different routers
+             * @description The two ways use different routers. null: not known, because one way has no traffic, or because a router that is in one way only does not report all that arrives
              * @example true
              */
-            differ: boolean;
+            differ: boolean | null;
             in: components["schemas"]["PathWay"];
             info: components["schemas"]["Info"];
             out: components["schemas"]["PathWay"];
@@ -5318,6 +5319,7 @@ export interface components {
         PathChange: {
             /**
              * Format: date-time
+             * @description When a new router saw its first traffic. Where none is new, when the last traffic passed one that is gone
              * @example 2026-12-26T11:20:00Z
              */
             at: string;
@@ -5329,36 +5331,42 @@ export interface components {
             from: components["schemas"]["Ref"][];
             to: components["schemas"]["Ref"][];
         };
-        /** @description Two sites whose traffic goes out by other routers than it comes back by. */
+        /** @description Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. Two sites of which one direction has no traffic are not here. */
         PathDifference: {
             /**
              * Format: double
-             * @description Both directions
+             * @description Both directions, as counted
              * @example 912345678
              */
             bytes: number;
             far: components["schemas"]["Ref"];
-            /** @description Routers from far to near */
+            /** @description Routers from far to near, in the order of their sites */
             in: components["schemas"]["Ref"][];
             near: components["schemas"]["Ref"];
-            /** @description Routers from near to far */
+            /** @description Routers from near to far, in the order of their sites */
             out: components["schemas"]["Ref"][];
         };
         PathDifferences: {
             info: components["schemas"]["Info"];
-            /** @description Most traffic first */
+            /** @description Most traffic first. A note says when there are more */
             items: components["schemas"]["PathDifference"][];
         };
-        /** @description A conversation, or two sites. */
+        /** @description A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none. */
         PathQuery: components["schemas"]["Focus"] & {
-            /** @example site/101 */
+            /**
+             * @description A host, or site/ID. site/1 is all that is outside
+             * @example site/101
+             */
             far: string;
             /**
              * @description A host, or site/ID
              * @example site/114
              */
             near: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description At either end
+             */
             port?: number;
         };
         PathWay: {
