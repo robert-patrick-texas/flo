@@ -3560,12 +3560,12 @@ type CircuitUse struct {
 	// Example: true
 	FromCounters bool `json:"from_counters"`
 
-	// FullOn When a busy hour reaches the rate, if it goes on like this. null: it does not clearly grow, it takes more than 2 years, or too few days are known. assumptions says which
+	// FullOn When a busy hour reaches the rate, if it goes on like this. The last working day of the period: it is there already. null: it does not clearly grow, it takes more than 2 years, or too few days are known. assumptions says which
 	//
 	// Example: 2027-08-01
 	FullOn *string `json:"full_on"`
 
-	// Grows Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is the 95th percentile of its hours. null: too few days are known
+	// Grows Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is the 95th percentile of its hours. null: no line could be drawn, and fills is not there, or it grows from nothing
 	//
 	// Example: 0.04
 	Grows *float64  `json:"grows"`
@@ -8812,7 +8812,7 @@ type UseOneWay struct {
 	// Example: 620000000
 	P95 *float64 `json:"p95"`
 
-	// Peak Highest mean of 5 minutes
+	// Peak Highest mean of 5 minutes, or of one reading of the counters where that is longer
 	//
 	// Example: 940000000
 	Peak *float64 `json:"peak"`
@@ -8838,6 +8838,11 @@ type Usual struct {
 	//
 	// Example: [900,1000]
 	Low []*float64 `json:"low"`
+
+	// Sound false: under 95% of the routers reported in this hour, so its traffic can have been more. Do not hold it against the usual value
+	//
+	// Example: [true,true]
+	Sound []bool `json:"sound"`
 
 	// Start Example: 2026-12-26T00:00:00Z
 	Start time.Time `json:"start"`

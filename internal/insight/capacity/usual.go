@@ -61,30 +61,35 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 		}
 	}
 	out := &apitypes.Usual{Start: from, Step: 3600, Info: answers[0].Info}
-	past := make([]map[int64]float64, Weeks+1)
+	past := make([]map[int64]hour, Weeks+1)
 	for w := range answers {
-		past[w] = values(answers[w], in.Direction, w > 0)
+		past[w] = values(answers[w], in.Direction)
 	}
+	poor := 0
 	for at := from; at.Before(to); at = at.Add(time.Hour) {
-		var now *float64
-		if n, known := past[0][at.Unix()]; known {
-			now = &n
+		now := past[0][at.Unix()]
+		if now.value != nil && !now.sound {
+			poor++
 		}
 		var weeks []float64
 		for w := 1; w <= Weeks; w++ {
-			if n, known := past[w][s.earlier(at, w).Unix()]; known {
-				weeks = append(weeks, n)
+			if h := past[w][s.earlier(at, w).Unix()]; h.value != nil && h.sound {
+				weeks = append(weeks, *h.value)
 			}
 		}
 		usual, low, high := Middle(weeks), (*float64)(nil), (*float64)(nil)
 		if usual != nil {
 			low, high = new(slices.Min(weeks)), new(slices.Max(weeks))
 		}
-		out.Value, out.Usual, out.Low, out.High = append(out.Value, now), append(out.Usual, usual), append(out.Low, low), append(out.High, high)
+		out.Value, out.Sound = append(out.Value, now.value), append(out.Sound, now.sound)
+		out.Usual, out.Low, out.High = append(out.Usual, usual), append(out.Low, low), append(out.High, high)
 		out.Weeks = max(out.Weeks, int64(len(weeks)))
 	}
 	if out.Weeks < Fewest {
 		notes = append(notes, "Nothing is usual yet: flo needs the same hour of "+format.Plural(Fewest, "earlier week")+", and knows "+format.Count(float64(out.Weeks))+".")
+	}
+	if poor > 0 {
+		notes = append(notes, format.Plural(poor, "hour")+" cannot be compared, because not all routers reported. The traffic can have been more.")
 	}
 	out.Info.Coverage.Notes = append(notes, out.Info.Coverage.Notes...)
 	return out, nil
@@ -131,9 +136,15 @@ func (s *Service) hours(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 		View: model.ViewFor(apitypes.QueryViewCounted, in.Selection), Kind: apitypes.QueryKindSeries, Step: 3600})
 }
 
-// values gives the known hours of a series. sound: only those that nearly all of the routers reported in.
-func values(a *model.Answer, direction apitypes.UsualQueryDirection, sound bool) map[int64]float64 {
-	out := map[int64]float64{}
+// hour is what is known of one hour. sound: nearly all of the routers reported in it, so it can be compared.
+type hour struct {
+	value *float64
+	sound bool
+}
+
+// values gives the hours of a series by their time.
+func values(a *model.Answer, direction apitypes.UsualQueryDirection) map[int64]hour {
+	out := map[int64]hour{}
 	at := func(list []*float64, i int) *float64 {
 		if i < len(list) {
 			return list[i]
@@ -142,17 +153,16 @@ func values(a *model.Answer, direction apitypes.UsualQueryDirection, sound bool)
 	}
 	for i := range int(a.Points) {
 		in, other := at(a.Total.PointsIn, i), at(a.Total.PointsOut, i)
-		if covered := at(a.Covered, i); sound && (covered == nil || *covered < Sound) {
-			continue
-		}
+		h := hour{sound: value(at(a.Covered, i)) >= Sound}
 		switch {
-		case direction == apitypes.UsualQueryDirectionIn && in != nil:
-			out[a.PointAt(i).Unix()] = *in
-		case direction == apitypes.UsualQueryDirectionOut && other != nil:
-			out[a.PointAt(i).Unix()] = *other
-		case direction != apitypes.UsualQueryDirectionIn && direction != apitypes.UsualQueryDirectionOut && in != nil && other != nil:
-			out[a.PointAt(i).Unix()] = *in + *other
+		case direction == apitypes.UsualQueryDirectionIn:
+			h.value = in
+		case direction == apitypes.UsualQueryDirectionOut:
+			h.value = other
+		case in != nil && other != nil:
+			h.value = new(*in + *other)
 		}
+		out[a.PointAt(i).Unix()] = h
 	}
 	return out
 }

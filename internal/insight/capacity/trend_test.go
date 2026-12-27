@@ -81,6 +81,31 @@ func TestGrowth(t *testing.T) {
 	}
 }
 
+// TestAnIdleLine has nothing in both ways on all of its days, as a backup often has. That is known: it does not grow.
+func TestAnIdleLine(t *testing.T) {
+	w := newWindow(time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC), time.UTC)
+	m := grown(w, gigabit, func(int) float64 { return 0 })
+	m.way[model.Out] = m.way[model.In]
+	var u apitypes.CircuitUse
+	if w.grow(m, &u); known(u.Grows) != 0 || !u.Steady || u.Fills == "" || u.FullOn != nil {
+		t.Errorf("it grows by %v, steady %v, fills %q, full on %v", known(u.Grows), u.Steady, u.Fills, u.FullOn)
+	}
+}
+
+// TestFullOnAWeekend: a line that is full already is so since the last working day, because the page holds the date against that day.
+func TestFullOnAWeekend(t *testing.T) {
+	w := newWindow(time.Date(2026, 12, 27, 14, 0, 0, 0, time.UTC), time.UTC) // a Sunday
+	var u apitypes.CircuitUse
+	in, _ := w.grow(grown(w, gigabit, func(int) float64 { return 1.2e9 }), &u)
+	if last := w.days[len(w.days)-1]; last != "2026-12-25" || in.FullOn == nil || *in.FullOn != last || *in.Over80On != last || *u.FullOn != last {
+		t.Errorf("the last working day is %s. Over 80%% on %v, full on %v", last, in.Over80On, in.FullOn)
+	}
+	in, _ = w.grow(grown(w, gigabit, func(d int) float64 { return 790e6 + 5e6*float64(d-60) }), &u)
+	if in.Over80On == nil || *in.Over80On != "2026-12-29" { // counted from today, and not from Friday
+		t.Errorf("10 Mbps below 80%%, and 5 Mbps more each day: over 80%% on %v", in.Over80On)
+	}
+}
+
 // TestNoiseGivesNoDate: the line goes up a little, by less than the days differ.
 func TestNoiseGivesNoDate(t *testing.T) {
 	var after []float64

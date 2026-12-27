@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -41,7 +42,7 @@ func newCapacity(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.Print(answer, capacityTable(answer, in, order, limit))
+			return a.Print(answer, capacityTable(answer, in, order, limit, a.people()))
 		},
 	}
 	for i, x := range selectors {
@@ -69,22 +70,23 @@ func showLoad(v any) string {
 	return format.Percent(share)
 }
 
-func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit int) Table {
+func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit int, people bool) Table {
 	rate := showAs(apitypes.MeasureBitsPerSecond)
 	t := Table{Columns: []Column{{Name: "circuit"}, {Name: "site"}, {Name: "backup", Show: showYesNo}, {Name: "rate_in", Title: "RATE", Show: rate}, {Name: "rate_out", Data: true}, {Name: "in", Show: showLoad}, {Name: "out", Show: showLoad},
 		{Name: "business_in", Show: showLoad}, {Name: "business_out", Show: showLoad}, {Name: "peak_in", Show: showLoad}, {Name: "peak_out", Show: showLoad}, {Name: "minutes_over_80_in", Title: "OVER 80% IN", Show: showMinutes}, {Name: "minutes_over_80_out", Title: "OUT", Show: showMinutes},
-		{Name: "grows", Title: "IN 30 DAYS", Show: showChange}, {Name: "full_on"}, {Name: "covered", Show: showCovered}, {Name: "from_counters", Data: true}, {Name: "id", Data: true}}}
+		{Name: "grows", Title: "IN 30 DAYS", Show: showChange}, {Name: "full_on"}, {Name: "covered", Show: showCovered}, {Name: "steady", Data: true}, {Name: "assumptions", Data: true}, {Name: "from_counters", Data: true}, {Name: "id", Data: true}}}
 	list := slices.Clone(answer.Items)
 	slices.SortStableFunc(list, func(a, b apitypes.CircuitUse) int {
 		switch order {
 		case "soonest":
 			return cmp.Compare(orLast(a.FullOn), orLast(b.FullOn))
 		case "grows":
-			return cmp.Compare(orLowest(b.Grows), orLowest(a.Grows))
+			return cmp.Compare(growth(&b), growth(&a))
 		}
 		return 0 // flo-api gives the fullest first
 	})
-	for _, u := range list[:min(limit, len(list))] {
+	shown := list[:min(limit, len(list))]
+	for _, u := range shown {
 		share := func(v *float64, w apitypes.UseOneWay) any {
 			if v == nil || w.Rate == 0 {
 				return nil
@@ -92,14 +94,23 @@ func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit in
 			return *v / float64(w.Rate)
 		}
 		var grows any
-		if u.Grows != nil {
+		switch {
+		case people && u.Steady:
+			grows = "about the same"
+		case u.Grows != nil:
 			grows = *u.Grows * 100
 		}
 		t.Rows = append(t.Rows, []any{u.Circuit.Name, u.Site.Name, u.Circuit.Backup, u.In.Rate, u.Out.Rate, share(u.In.P95, u.In), share(u.Out.P95, u.Out), share(u.In.BusinessP95, u.In), share(u.Out.BusinessP95, u.Out), share(u.In.Peak, u.In), share(u.Out.Peak, u.Out),
-			known(u.In.MinutesOver80), known(u.Out.MinutesOver80), grows, known(u.FullOn), known(u.Coverage.Share), u.FromCounters, u.Circuit.Id})
+			known(u.In.MinutesOver80), known(u.Out.MinutesOver80), grows, known(u.FullOn), known(u.Coverage.Share), u.Steady, strings.Join(u.Assumptions, " "), u.FromCounters, u.Circuit.Id})
 	}
 	in.view = "" // the note about records of routers says nothing about a counter
 	t.Notes = in.notes(answer.Info)
+	switch {
+	case len(shown) == 1:
+		t.Notes = append(t.Notes, shown[0].Assumptions...)
+	case len(shown) > 1:
+		t.Notes = append(t.Notes, "IN 30 DAYS and FULL ON hold if the busy hours go on along a straight line. For what flo assumes about one circuit: flo capacity --circuit NAME")
+	}
 	switch {
 	case len(list) == 0:
 		t.Notes = append(t.Notes, "No circuit fits. To see all of them: flo capacity")
@@ -116,11 +127,15 @@ func orLast(day *string) string {
 	return *day
 }
 
-func orLowest(v *float64) float64 {
-	if v == nil {
+// growth is what the circuits are sorted by. No more than the usual ups and downs is none, and what is not known comes last.
+func growth(u *apitypes.CircuitUse) float64 {
+	switch {
+	case u.Grows == nil:
 		return math.Inf(-1)
+	case u.Steady:
+		return 0
 	}
-	return *v
+	return *u.Grows
 }
 
 func showMinutes(v any) string { return span(time.Duration(number(v)) * time.Minute) }
@@ -160,7 +175,7 @@ func newUsual(a *App) *cobra.Command {
 
 func usualTable(answer apitypes.Usual, in asked, measure apitypes.Measure) Table {
 	show := showAs(measure)
-	t := Table{Columns: []Column{{Name: "time", Title: "HOUR", Show: showTime(in.zone)}, {Name: "value", Title: "NOW", Show: show}, {Name: "usual", Show: show}, {Name: "low", Show: show}, {Name: "high", Show: show}, {Name: "change_percent", Title: "CHANGE %", Show: showChange}}}
+	t := Table{Columns: []Column{{Name: "time", Title: "HOUR", Show: showTime(in.zone)}, {Name: "value", Title: "NOW", Show: show}, {Name: "usual", Show: show}, {Name: "low", Show: show}, {Name: "high", Show: show}, {Name: "change_percent", Title: "CHANGE %", Show: showChange}, {Name: "sound", Data: true}}}
 	at := func(list []*float64, i int) *float64 {
 		if i < len(list) {
 			return list[i]
@@ -168,12 +183,12 @@ func usualTable(answer apitypes.Usual, in asked, measure apitypes.Measure) Table
 		return nil
 	}
 	for i, v := range answer.Value {
-		usual := at(answer.Usual, i)
+		usual, sound := at(answer.Usual, i), i < len(answer.Sound) && answer.Sound[i]
 		var change any
-		if v != nil && usual != nil && *usual > 0 {
+		if sound && v != nil && usual != nil && *usual > 0 {
 			change = (*v - *usual) / *usual * 100
 		}
-		t.Rows = append(t.Rows, []any{answer.Start.Add(time.Duration(i) * time.Duration(answer.Step) * time.Second), known(v), known(usual), known(at(answer.Low, i)), known(at(answer.High, i)), change})
+		t.Rows = append(t.Rows, []any{answer.Start.Add(time.Duration(i) * time.Duration(answer.Step) * time.Second), known(v), known(usual), known(at(answer.Low, i)), known(at(answer.High, i)), change, sound})
 	}
 	t.Notes = append(in.notes(answer.Info), fmt.Sprintf("Usual is the median of up to 4 earlier weeks. flo knows %s of them. LOW and HIGH are the lowest and the highest of these weeks.", format.Count(float64(answer.Weeks))))
 	return t

@@ -225,6 +225,7 @@ export function usualOf(direction: string | undefined): Schema['Usual'] {
 		usual: shape.map((v, i) => known(i, v)),
 		low: shape.map((v, i) => known(i, v * 0.85)),
 		high: shape.map((v, i) => known(i, v * 1.15)),
+		sound: shape.map(() => true),
 		weeks: 4,
 		info: { ...INFO, step: 3600 }
 	};

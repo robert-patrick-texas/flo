@@ -14,10 +14,8 @@ const (
 	enough = 2.0 / 3
 	// jitter is what two readings can lie apart, in seconds, because their times are whole seconds.
 	jitter = 5
-	// late is how long the newest reading of a counter can take to arrive, in seconds.
-	late = 600
-	// whole is how long a reading must be, in seconds, to be a mean of 5 minutes. Two readings are never exactly that far apart.
-	whole = 240
+	// moment is how long the means are that the peak and the time over 80% go by, in seconds.
+	moment = 300
 )
 
 // way is what is known of one direction of a line in a period. A cell is a quarter of an hour, or an hour.
@@ -25,36 +23,31 @@ type way struct {
 	rate     float64 // bit/s. 0: nobody has said it
 	from, to int64   // seconds since 1970
 	cell     int64   // seconds
-	bytes    []float32
+	cells    int
+	bytes    []float32 // of each cell. nil until something is known, so that a question that waits in line holds little
 	seconds  []float32 // of each cell, those that are known
 
 	known, total   float64 // seconds, and bytes
 	end, missed    float64 // the end of the newest step, and the seconds between two steps that nobody knows
 	peak           float64 // bit/s. Below 0: none
 	peakAt         int64
-	over80, over95 float64 // seconds
+	over80, over95 float64            // seconds
+	open           query.CapacityStep // readings that together are no mean of 5 minutes yet
 }
 
 func newWay(rate uint64, from, to time.Time, cell time.Duration) *way {
 	w := &way{rate: float64(rate), from: from.Unix(), to: to.Unix(), cell: int64(cell.Seconds()), peak: -1, end: float64(from.Unix())}
-	n := int((w.to - w.from + w.cell - 1) / w.cell)
-	w.bytes, w.seconds = make([]float32, n), make([]float32, n)
+	w.cells = int((w.to - w.from + w.cell - 1) / w.cell)
 	return w
 }
 
 // add takes one step. A reading of a counter can lie over two cells: then each one gets its part.
 func (w *way) add(s query.CapacityStep) {
-	mean := s.Bytes * 8 / s.Seconds
-	if s.Seconds >= whole && s.From >= w.from {
-		if mean > w.peak {
-			w.peak, w.peakAt = mean, s.From
-		}
-		if w.rate > 0 && mean > 0.8*w.rate {
-			w.over80 += s.Seconds
-		}
-		if w.rate > 0 && mean > 0.95*w.rate {
-			w.over95 += s.Seconds
-		}
+	if w.bytes == nil {
+		w.bytes, w.seconds = make([]float32, w.cells), make([]float32, w.cells)
+	}
+	if s.From >= w.from {
+		w.join(s)
 	}
 	begin, end := max(float64(s.From), float64(w.from)), min(float64(s.From)+s.Seconds, float64(w.to))
 	if begin-w.end > jitter {
@@ -73,10 +66,37 @@ func (w *way) add(s query.CapacityStep) {
 	}
 }
 
-// read is the part of the period that the readings of a counter cover. 1: nothing is missing, but for a reading that is on its way.
-func (w *way) read() float64 {
+// join puts readings together until they are as near to 5 minutes as they can be, and holds that mean against the peak and the rate.
+// Readings with a gap between them have no mean together.
+func (w *way) join(s query.CapacityStep) {
+	if float64(s.From-w.open.From)-w.open.Seconds > jitter {
+		w.open = query.CapacityStep{From: s.From}
+	}
+	w.open.Seconds, w.open.Bytes = w.open.Seconds+s.Seconds, w.open.Bytes+s.Bytes
+	if w.open.Seconds+s.Seconds/2 < moment {
+		return
+	}
+	mean := w.open.Bytes * 8 / w.open.Seconds
+	if mean > w.peak {
+		w.peak, w.peakAt = mean, w.open.From
+	}
+	if w.rate > 0 && mean > 0.8*w.rate {
+		w.over80 += w.open.Seconds
+	}
+	if w.rate > 0 && mean > 0.95*w.rate {
+		w.over95 += w.open.Seconds
+	}
+	w.open = query.CapacityStep{}
+}
+
+// read is the part of the period that the readings of a counter cover. 1: nothing is missing, but for a reading that is on its way,
+// which can take as long as late.
+func (w *way) read(late time.Duration) float64 {
+	if w.known == 0 {
+		return 0 // of a short period, all could be on its way
+	}
 	missed := w.missed
-	if rest := float64(w.to) - w.end; rest > late {
+	if rest := float64(w.to) - w.end; rest > late.Seconds() {
 		missed += rest
 	}
 	return 1 - missed/float64(w.to-w.from)
@@ -84,7 +104,7 @@ func (w *way) read() float64 {
 
 // mean gives bit/s in a cell, or nil where too little of it is known.
 func (w *way) mean(cell int) *float64 {
-	if float64(w.seconds[cell]) < enough*float64(w.cell) {
+	if w.known == 0 || float64(w.seconds[cell]) < enough*float64(w.cell) {
 		return nil
 	}
 	return new(float64(w.bytes[cell]) * 8 / float64(w.seconds[cell]))
@@ -93,7 +113,7 @@ func (w *way) mean(cell int) *float64 {
 // percentile95 is the 95th percentile of the known cells that count. nil: none is known.
 func (w *way) percentile95(counts func(cell int) bool) *float64 {
 	var list []float64
-	for i := range w.bytes {
+	for i := range w.cells {
 		if m := w.mean(i); m != nil && counts(i) {
 			list = append(list, *m)
 		}
@@ -112,8 +132,8 @@ func rank95(list []float64) *float64 {
 
 // points gives the mean of every so many cells together.
 func (w *way) points(cells int) []*float64 {
-	out := make([]*float64, 0, len(w.bytes)/cells+1)
-	for i := 0; i < len(w.bytes); i += cells {
+	out := make([]*float64, 0, w.cells/cells+1)
+	for i := 0; i < w.cells; i += cells {
 		bytes, seconds := 0.0, 0.0
 		for j := i; j < min(i+cells, len(w.bytes)); j++ {
 			bytes, seconds = bytes+float64(w.bytes[j]), seconds+float64(w.seconds[j])

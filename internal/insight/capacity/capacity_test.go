@@ -62,7 +62,7 @@ func play(t *testing.T) *played {
 func service(pool *chpool.Pool, now *model.Settings) *capacity.Service {
 	clock := new(model.TestClock)
 	clock.Set(end.Add(2*time.Minute + 5*time.Second)) // Settled gives end
-	return &capacity.Service{Settings: fake.Settings{S: now},
+	return &capacity.Service{Settings: fake.Settings{S: now}, Step: func() time.Duration { return 5 * time.Minute },
 		Questions: query.New(query.Options{Pool: pool, Settings: fake.Settings{S: now}, Directory: fake.Directory{}, Clock: clock, Limits: func() query.Limits {
 			return query.Limits{Timeout: time.Minute, Memory: 8 << 30, ReadRecords: 5e9, AtOnce: 16, PerAccount: 6, Cores: 8}
 		}}),
@@ -106,7 +106,7 @@ func TestCapacity(t *testing.T) {
 	for _, x := range []struct {
 		name string
 		run  func(*testing.T)
-	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}} {
+	}{{"against the truth", p.againstTheTruth}, {"selections", p.selections}, {"a short period", p.aShortPeriod}, {"the names of fields", p.theNamesOfFields}, {"limits", p.limits}, {"usual", p.usual}, {"a poor week", p.aPoorWeek}, {"a poor hour", p.aPoorHour}, {"an idle line", p.anIdleLine}, {"counters first", p.countersFirst}, {"a silent router", p.aSilentRouter}, {"the one that knows more", p.theOneThatKnowsMore}, {"other steps", p.otherSteps}, {"minutes that are gone", p.minutesThatAreGone}} {
 		t.Run(x.name, x.run)
 	}
 }
@@ -170,12 +170,14 @@ func (p *played) sameAsASeries(t *testing.T, u *apitypes.CircuitUse) {
 	}
 }
 
-// counters writes readings of a circuit's interface, one each 5 minutes, that say more than the flows do.
-func (p *played) counters(t *testing.T, c *model.Circuit, from, to time.Time, bits float64) {
+// counters writes readings of a circuit's interface that say more than the flows do. The newest one is on its way.
+func (p *played) counters(t *testing.T, c *model.Circuit, from, to time.Time, every time.Duration, bits float64) {
 	t.Helper()
 	_, x := p.line(c)
-	err := chdb.Exec(t.Context(), p.pool, "INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, source) SELECT toDateTime(77 + "+strconv.FormatInt(from.Unix(), 10)+" + 300 * number, 'UTC'), "+
-		strconv.Itoa(int(x.Router))+", "+strconv.Itoa(int(x.Indexes[len(x.Indexes)-1].Index))+", 300, "+strconv.Itoa(int(bits/8*300))+", "+strconv.Itoa(int(bits/80*300))+", 'snmp' FROM numbers("+strconv.Itoa(int(to.Sub(from)/(5*time.Minute))-1)+")")
+	seconds := int(every.Seconds())
+	long := strconv.Itoa(seconds)
+	err := chdb.Exec(t.Context(), p.pool, "INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, source) SELECT toDateTime(77 + "+strconv.FormatInt(from.Unix(), 10)+" + "+long+" * number, 'UTC'), "+
+		strconv.Itoa(int(x.Router))+", "+strconv.Itoa(int(x.Indexes[len(x.Indexes)-1].Index))+", "+long+", "+strconv.Itoa(int(bits/8)*seconds)+", "+strconv.Itoa(int(bits/80)*seconds)+", 'snmp' FROM numbers("+strconv.Itoa(int(to.Sub(from)/every)-1)+")")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +191,7 @@ func circuit(s *model.Settings, name string) *model.Circuit {
 // comes from the flows.
 func (p *played) countersFirst(t *testing.T) {
 	main := circuit(p.now, "S01 main")
-	p.counters(t, main, end.Add(-26*time.Hour), end, 0.9*float64(main.RateIn))
+	p.counters(t, main, end.Add(-26*time.Hour), end, 5*time.Minute, 0.9*float64(main.RateIn))
 	day := p.circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}, Search: "circuit:\"S01 main\""})
 	u := find(t, day.Items, "S01 main")
 	if !u.FromCounters || math.Abs(*u.In.P95/float64(main.RateIn)-0.9) > 1e-4 || *u.In.MinutesOver80 != 24*60-5 && *u.In.MinutesOver80 != 24*60 || *u.In.MinutesOver95 != 0 || *u.Out.MinutesOver80 != 0 {
@@ -230,6 +232,24 @@ func (p *played) aPoorWeek(t *testing.T) {
 	}
 	if u.Usual[0] == nil || u.Usual[1] != nil || u.Usual[2] == nil {
 		t.Errorf("the hours around the poor one: %v", u.Usual)
+	}
+}
+
+// aPoorHour: S01 was silent for the last 2 hours. The traffic falls, and that says nothing about what is usual.
+func (p *played) aPoorHour(t *testing.T) {
+	site, since := strconv.Itoa(int(p.now.Sites[siteAt(p.now, "S01")].ID)), "toDateTime("+strconv.FormatInt(end.Add(-2*time.Hour).Unix(), 10)+", 'UTC')"
+	for _, sql := range []string{"INSERT INTO coverage_1m (time, site, direction, collector, expected, reporting, share) SELECT time, site, direction, collector, expected, 0, 0 FROM coverage_1m WHERE site = " + site + " AND time >= " + since,
+		"DELETE FROM site_pair_1m WHERE (src_site = " + site + " OR dst_site = " + site + ") AND time >= " + since, "DELETE FROM site_pair_1h WHERE (src_site = " + site + " OR dst_site = " + site + ") AND time >= " + since} {
+		if err := chdb.Exec(t.Context(), p.pool, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, err := p.Usual(t.Context(), read, apitypes.UsualQuery{Measure: "bits_per_second", Direction: "in", Time: model.TimeRange{From: end.Add(-4 * time.Hour), To: end}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(u.Sound, []bool{true, true, false, false}) || *u.Value[3] >= *u.Low[3] || !strings.Contains(strings.Join(u.Info.Coverage.Notes, " "), "2 hours cannot be compared") {
+		t.Errorf("sound %v, now %v, the lowest %v, %q", u.Sound, *u.Value[3], *u.Low[3], u.Info.Coverage.Notes)
 	}
 }
 
@@ -282,7 +302,7 @@ func (p *played) aSilentRouter(t *testing.T) {
 // theOneThatKnowsMore: neither knows nine tenths of the day. The counters know 20 hours, and the flows of the silent router 12.
 func (p *played) theOneThatKnowsMore(t *testing.T) {
 	main := circuit(p.now, "S02 main")
-	p.counters(t, main, end.Add(-20*time.Hour), end, 0.5*float64(main.RateIn))
+	p.counters(t, main, end.Add(-20*time.Hour), end, 5*time.Minute, 0.5*float64(main.RateIn))
 	u := find(t, p.circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}}).Items, "S02 main")
 	if !u.FromCounters || math.Abs(*u.Coverage.Share-20.0/24) > 0.01 || u.Coverage.Status != apitypes.CoverageStatusIncomplete {
 		t.Errorf("from counters %v, %+v", u.FromCounters, u.Coverage)

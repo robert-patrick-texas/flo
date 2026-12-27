@@ -221,7 +221,7 @@ export interface paths {
         put?: never;
         /**
          * One circuit over time, when it will be full, and the other circuits of its site
-         * @description The selection is not read. The path names the circuit.
+         * @description The selection is not read. The path names the circuit. info is about this circuit, and each circuit beside it has its own coverage.
          */
         post: operations["getCircuitForecast"];
         delete?: never;
@@ -3222,13 +3222,13 @@ export interface components {
             from_counters: boolean;
             /**
              * Format: date
-             * @description When a busy hour reaches the rate, if it goes on like this. null: it does not clearly grow, it takes more than 2 years, or too few days are known. assumptions says which
+             * @description When a busy hour reaches the rate, if it goes on like this. The last working day of the period: it is there already. null: it does not clearly grow, it takes more than 2 years, or too few days are known. assumptions says which
              * @example 2027-08-01
              */
             full_on: string | null;
             /**
              * Format: double
-             * @description Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is the 95th percentile of its hours. null: too few days are known
+             * @description Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is the 95th percentile of its hours. null: no line could be drawn, and fills is not there, or it grows from nothing
              * @example 0.04
              */
             grows: number | null;
@@ -7699,7 +7699,7 @@ export interface components {
             p95: number | null;
             /**
              * Format: double
-             * @description Highest mean of 5 minutes
+             * @description Highest mean of 5 minutes, or of one reading of the counters where that is longer
              * @example 940000000
              */
             peak: number | null;
@@ -7733,6 +7733,14 @@ export interface components {
              *     ]
              */
             low: (number | null)[];
+            /**
+             * @description false: under 95% of the routers reported in this hour, so its traffic can have been more. Do not hold it against the usual value
+             * @example [
+             *       true,
+             *       true
+             *     ]
+             */
+            sound: boolean[];
             /**
              * Format: date-time
              * @example 2026-12-26T00:00:00Z

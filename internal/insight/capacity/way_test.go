@@ -56,8 +56,8 @@ func TestReadingsOfACounter(t *testing.T) {
 		w.add(s)
 		total += s.Bytes
 	}
-	if w.known != 3600 || w.read() != 1 {
-		t.Errorf("%v seconds are known, and the counters cover %v", w.known, w.read())
+	if w.known != 3600 || w.read(late) != 1 {
+		t.Errorf("%v seconds are known, and the counters cover %v", w.known, w.read(late))
 	}
 	if want := total - 100.0/8*180 - 100.0/8*120; !close(w.total, want) {
 		t.Errorf("the hour has %v bytes, want %v", w.total, want)
@@ -74,9 +74,44 @@ func TestReadingsOfACounter(t *testing.T) {
 	}
 }
 
+// TestShortReadings: the option snmp.counters_every goes from 1 to 15 minutes. The peak and the time over 80% are known with each step,
+// and a single full minute is no peak.
+func TestShortReadings(t *testing.T) {
+	for _, seconds := range []int{60, 90, 120, 180, 240, 300, 900} {
+		w := newWay(1000, noon, noon.Add(6*time.Hour), quarter)
+		for i, at := 0, 0; at < 6*3600; i++ {
+			long := seconds + i%3 - 1 // the answers of a router do not come at even times
+			bits := 850.0
+			if seconds == 60 && i == 60 {
+				bits = 5000
+			}
+			w.add(step(noon.Add(time.Duration(at)*time.Second), float64(long), bits))
+			at += long
+		}
+		u := w.answer(make([]bool, 24))
+		want := 850.0
+		if seconds == 60 {
+			want = (4*850.0 + 5000) / 5
+		}
+		if u.MinutesOver80 == nil || *u.MinutesOver80 < 350 || *u.MinutesOver80 > 361 || math.Abs(known(u.Peak)-want) > 20 {
+			t.Errorf("readings of %d seconds: peak %v, want %v, and over 80%%: %v", seconds, known(u.Peak), want, u.MinutesOver80)
+		}
+	}
+	w := newWay(1000, noon, noon.Add(time.Hour), quarter)
+	for i := range 20 { // each second minute is not known
+		w.add(step(noon.Add(time.Duration(2*i)*time.Minute), 60, 900))
+	}
+	if u := w.answer(make([]bool, 4)); u.Peak != nil {
+		t.Errorf("minutes with gaps between them give a mean of 5 minutes: %v", *u.Peak)
+	}
+}
+
 // TestWhatNobodyMeasured is not known, and never 0.
 func TestWhatNobodyMeasured(t *testing.T) {
 	w := newWay(1000, noon, noon.Add(time.Hour), quarter)
+	if w.bytes != nil || w.read(late) != 0 || newWay(1000, noon, noon.Add(5*time.Minute), quarter).read(late) != 0 {
+		t.Errorf("without a reading it holds %d cells, and covers %v of the hour", len(w.bytes), w.read(late))
+	}
 	u := w.answer(make([]bool, 4))
 	if u.P95 != nil || u.Peak != nil || u.Average != nil || u.MinutesOver80 != nil || u.MinutesOver95 != nil || w.points(1)[0] != nil {
 		t.Errorf("of nothing it says %+v", u)
@@ -85,7 +120,7 @@ func TestWhatNobodyMeasured(t *testing.T) {
 	if u = w.answer(make([]bool, 4)); u.P95 != nil || known(u.Peak) != 500 || known(u.Average) != 500 {
 		t.Errorf("of 5 minutes it says p95 %v, peak %v, mean %v", known(u.P95), known(u.Peak), known(u.Average))
 	}
-	if got := w.read(); !close(got, 1-(900.0+2400)/3600) {
+	if got := w.read(late); !close(got, 1-(900.0+2400)/3600) {
 		t.Errorf("the counters cover %v of the hour", got)
 	}
 	free := newWay(0, noon, noon.Add(time.Hour), quarter)
@@ -108,9 +143,16 @@ func TestTheNewestReading(t *testing.T) {
 				w.add(step(noon.Add(time.Duration(i)*5*time.Minute), 299, 100)) // whole seconds: one is lost here and there
 			}
 		}
-		if got := w.read(); math.Abs(got-c.want) > 0.01 || (got == 1) != (c.want == 1) {
+		if got := w.read(late); math.Abs(got-c.want) > 0.01 || (got == 1) != (c.want == 1) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
+	}
+	w := newWay(1000, noon, noon.Add(time.Hour), quarter)
+	for i := range 3 {
+		w.add(step(noon.Add(time.Duration(i)*quarter), 900, 100))
+	}
+	if soon, never := w.read(2*quarter), w.read(late); soon != 1 || never == 1 {
+		t.Errorf("a reading of 15 minutes that is on its way: %v with a step of 15 minutes, %v with one of 5", soon, never)
 	}
 }
 

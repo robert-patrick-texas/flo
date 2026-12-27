@@ -152,10 +152,14 @@ func (c *calendar) answer(w *way, today float64) (apitypes.BusyDays, *line) {
 	return out, l
 }
 
+// date is the day on which a line comes to a level. A line that is there already gives the last working day, also on a weekend.
 func (c *calendar) date(l *line, level, today float64) *string {
 	days, ok := l.reaches(level, today)
-	if !ok {
+	switch {
+	case !ok:
 		return nil
+	case days == 0:
+		return new(c.days[len(c.days)-1])
 	}
 	return new(c.last.Add(time.Duration(days) * day).Format(dateOnly))
 }

@@ -4,15 +4,17 @@ S01 main  S01   no      1.00 Gbps  62%  62%          71%           71%    ● 94
 
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.
+Straight line through the busy hour of 42 working days.
 
 (exit 0)
 
 $ flo capacity --last 24h --order soonest --limit 1 -o csv
-circuit,site,backup,rate_in,rate_out,in,out,business_in,business_out,peak_in,peak_out,minutes_over_80_in,minutes_over_80_out,grows,full_on,covered,from_counters,id
-S01 main,S01,false,1000000000,1000000000,0.62,0.62,0.71,0.71,0.94,0.94,42,42,4,2027-08-01,1,true,101
+circuit,site,backup,rate_in,rate_out,in,out,business_in,business_out,peak_in,peak_out,minutes_over_80_in,minutes_over_80_out,grows,full_on,covered,steady,assumptions,from_counters,id
+S01 main,S01,false,1000000000,1000000000,0.62,0.62,0.71,0.71,0.94,0.94,42,42,4,2027-08-01,1,false,Straight line through the busy hour of 42 working days.,true,101
 (standard error)
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.
+Straight line through the busy hour of 42 working days.
 
 (exit 0)
 
@@ -33,6 +35,7 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 90.0% covered.
 s14-wan-r01 (S14) was silent from 2026-12-25 19:36:00 to 2026-12-25 22:00:00.
 The averages leave the gap out.
+Straight line through the busy hour of 42 working days.
 
 (exit 0)
 
@@ -55,9 +58,9 @@ Usual is the median of up to 4 earlier weeks. flo knows 4 of them. LOW and HIGH 
 (exit 0)
 
 $ flo usual --last 2h --measure flows -o csv
-time,value,usual,low,high,change_percent
-2026-12-26T00:00:00Z,1200,1100,900,1400,9.090909090909092
-2026-12-26T01:00:00Z,1300,1250,1000,1500,4
+time,value,usual,low,high,change_percent,sound
+2026-12-26T00:00:00Z,1200,1100,900,1400,9.090909090909092,true
+2026-12-26T01:00:00Z,1300,1250,1000,1500,4,true
 (standard error)
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.

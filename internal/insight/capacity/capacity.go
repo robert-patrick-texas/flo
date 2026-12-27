@@ -22,6 +22,8 @@ import (
 type Service struct {
 	Questions *query.Querier
 	Settings  model.SettingsSource
+	// Step is the time between two readings of a counter.
+	Step func() time.Duration
 	// Stored gives the circuits as people see them, by ID.
 	Stored func(context.Context, model.Viewer) (map[int64]apitypes.Circuit, error)
 }
@@ -32,6 +34,8 @@ const (
 	maxBeside  = 50
 	maxPoints  = 800
 	goodEnough = 0.9 // of the period: with that much of its counters, nobody asks the flows
+	// late is how long the newest reading can take to arrive, at least. vakr gives those of its routers every 5 minutes.
+	late = 10 * time.Minute
 )
 
 // measured is what is known of one circuit in a period.
@@ -83,8 +87,9 @@ func (s *Service) measure(ctx context.Context, v model.Viewer, circuits []model.
 	}
 	place := map[uint32]int{}
 	var open []model.Circuit
+	wait := max(late, 2*s.Step())
 	for i, m := range all {
-		m.counters, m.since, m.share = m.known() > 0, from, min(m.way[model.In].read(), m.way[model.Out].read())
+		m.counters, m.since, m.share = m.known() > 0, from, min(m.way[model.In].read(wait), m.way[model.Out].read(wait))
 		if m.share < goodEnough {
 			place[m.circuit.ID] = i
 			open = append(open, m.circuit)
@@ -119,24 +124,16 @@ func (s *Service) Circuits(ctx context.Context, v model.Viewer, in model.Focus) 
 		return nil, err
 	}
 	if len(unused) > 0 {
-		r.info.Coverage.Notes = append([]string{"The use of a circuit is that of all its traffic. " + named(unused) + " in the selection changes nothing here."}, r.info.Coverage.Notes...)
+		r.notes = append(r.notes, "The use of a circuit is that of all its traffic. "+strings.Join(unused, ", ")+" in the selection changes nothing here.")
+	}
+	if err := s.cover(ctx, v, r); err != nil {
+		return nil, err
 	}
 	return &apitypes.CircuitUses{Items: r.items, Info: r.info}, nil
 }
 
-// fieldWords are the names of the fields that a reader would not know.
-var fieldWords = map[string]string{"app": "application", "as": "AS number", "dscp": "DSCP", "initiator": "who started it", "vrf": "VRF", "router_app": "application of the router"}
-
-func named(fields []string) string {
-	words := make([]string, len(fields))
-	for i, f := range fields {
-		words[i] = cmp.Or(fieldWords[f], f)
-	}
-	text := strings.Join(words, ", ")
-	return strings.ToUpper(text[:1]) + text[1:]
-}
-
-// Forecast says how one circuit does over time, and gives the other circuits of its site.
+// Forecast says how one circuit does over time, and gives the other circuits of its site. Its info is about the one circuit: each of
+// the others has its own coverage.
 func (s *Service) Forecast(ctx context.Context, v model.Viewer, id int64, in model.Focus) (*apitypes.CircuitForecast, error) {
 	now := s.Settings.Current()
 	i := slices.IndexFunc(now.Circuits, func(c model.Circuit) bool { return int64(c.ID) == id })
@@ -155,7 +152,7 @@ func (s *Service) Forecast(ctx context.Context, v model.Viewer, id int64, in mod
 	if err != nil {
 		return nil, err
 	}
-	out := &apitypes.CircuitForecast{Beside: []apitypes.CircuitUse{}, Info: r.info, Days: r.days, InDays: r.in[uint32(id)], OutDays: r.out[uint32(id)]}
+	out := &apitypes.CircuitForecast{Beside: []apitypes.CircuitUse{}, Days: r.days, InDays: r.in[uint32(id)], OutDays: r.out[uint32(id)]}
 	found := false
 	for _, u := range r.items {
 		if u.Circuit.Id == id {
@@ -168,8 +165,13 @@ func (s *Service) Forecast(ctx context.Context, v model.Viewer, id int64, in mod
 		return nil, apitypes.NotFound("circuit") // deleted a moment ago
 	}
 	m := r.measured[slices.IndexFunc(r.measured, func(m *measured) bool { return int64(m.circuit.ID) == id })]
-	cells := (len(m.way[model.In].bytes) + maxPoints - 1) / maxPoints
+	r.measured = []*measured{m}
+	if err := s.cover(ctx, v, r); err != nil {
+		return nil, err
+	}
+	cells := (m.way[model.In].cells + maxPoints - 1) / maxPoints
 	out.Start, out.Step = r.info.From, int64(cells)*int64(quarter.Seconds())
+	out.Info, out.Info.Step = r.info, out.Step
 	out.In, out.Out = m.way[model.In].points(cells), m.way[model.Out].points(cells)
 	return out, nil
 }
@@ -191,6 +193,7 @@ func (s *Service) siteOf(c *model.Circuit) uint32 {
 type report struct {
 	items    []apitypes.CircuitUse
 	info     model.Info
+	notes    []string
 	measured []*measured
 	days     []string
 	in, out  map[uint32]apitypes.BusyDays
@@ -201,13 +204,13 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 	if err != nil {
 		return nil, err
 	}
-	var notes []string
+	r := &report{items: []apitypes.CircuitUse{}, in: map[uint32]apitypes.BusyDays{}, out: map[uint32]apitypes.BusyDays{}}
 	if to.Sub(from) > longest {
 		from = to.Add(-longest)
-		notes = append(notes, "Circuits are measured over 31 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
+		r.notes = append(r.notes, "Circuits are measured over 31 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
 	}
 	if len(list) > maxItems {
-		notes = append(notes, "The list has the first "+format.Count(maxItems)+" of "+format.Plural(len(list), "circuit")+". Select a region or a site.")
+		r.notes = append(r.notes, "The list has the first "+format.Count(maxItems)+" of "+format.Plural(len(list), "circuit")+". Select a region or a site.")
 		list = list[:maxItems]
 	}
 	stored, err := s.Stored(ctx, v)
@@ -215,7 +218,6 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 		return nil, err
 	}
 	list = slices.DeleteFunc(slices.Clone(list), func(c model.Circuit) bool { _, there := stored[int64(c.ID)]; return !there })
-	r := &report{items: []apitypes.CircuitUse{}, in: map[uint32]apitypes.BusyDays{}, out: map[uint32]apitypes.BusyDays{}}
 	w := newWindow(to, s.Questions.Zone())
 	var past []*measured
 	var both sync.WaitGroup
@@ -237,10 +239,8 @@ func (s *Service) report(ctx context.Context, v model.Viewer, list []model.Circu
 	slices.SortStableFunc(r.items, func(a, b apitypes.CircuitUse) int {
 		return cmp.Or(cmp.Compare(fullness(&b), fullness(&a)), strings.Compare(a.Circuit.Name, b.Circuit.Name))
 	})
-	if r.info, err = s.Questions.CapacityInfo(ctx, from, to); err != nil {
-		return nil, err
-	}
-	return r, s.cover(ctx, v, r, notes)
+	r.info, err = s.Questions.CapacityInfo(ctx, from, to)
+	return r, err
 }
 
 // fullness is the 95th percentile of the fuller way as a share of its rate. -1: not known, so it comes last.

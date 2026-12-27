@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -13,7 +14,7 @@ import (
 func init() { add((*Server).capacityRoutes) }
 
 func (s *Server) capacityRoutes() handlers {
-	p := &capacity.Service{Questions: s.Questions, Settings: s.Settings, Stored: s.storedCircuits}
+	p := &capacity.Service{Questions: s.Questions, Settings: s.Settings, Stored: s.storedCircuits, Step: func() time.Duration { return s.Config().Duration("snmp.counters_every") }}
 	return handlers{
 		"listCircuitUse": asked(s, func(in *model.Focus) apitypes.Focus { return *in }, p.Circuits),
 		"getUsual":       asked(s, func(in *apitypes.UsualQuery) apitypes.Focus { return focusOf(in.Selection, in.Search) }, p.Usual),

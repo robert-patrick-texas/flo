@@ -40,8 +40,11 @@ func (w *span) grow(m *measured, u *apitypes.CircuitUse) (in, out apitypes.BusyD
 		return in, out
 	}
 	u.FullOn, u.Steady = days.FullOn, !l.clear
-	if now := l.on(w.today); now > 0 {
+	switch now := l.on(w.today); {
+	case now > 0:
 		u.Grows = new(l.slope * month / now)
+	case l.slope <= 0:
+		u.Grows = new(0.0) // an idle line stays idle. From nothing upward, no share says how much
 	}
 	u.Assumptions = []string{
 		fmt.Sprintf("Straight line through the busy hour of %d working days, %s: the way that fills first.", l.days, word),

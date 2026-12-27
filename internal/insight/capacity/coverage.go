@@ -10,6 +10,9 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+// shortest is the period from which on a 95th percentile can be known.
+const shortest = time.Duration(enough * float64(quarter))
+
 // coverage says how complete the figures of one circuit are.
 func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Coverage {
 	c := apitypes.Coverage{Status: apitypes.CoverageStatusNone, Silent: []apitypes.Silence{}, Notes: []string{}}
@@ -34,8 +37,8 @@ func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Covera
 	return c
 }
 
-// cover puts together how complete the circuits of an answer are.
-func (s *Service) cover(ctx context.Context, v model.Viewer, r *report, notes []string) error {
+// cover puts together how complete the measured circuits of a report are.
+func (s *Service) cover(ctx context.Context, v model.Viewer, r *report) error {
 	var routers []uint32
 	share, lost, records := 0.0, 0.0, 0.0
 	counted := map[string]int{} // circuits by what is special about them
@@ -57,24 +60,12 @@ func (s *Service) cover(ctx context.Context, v model.Viewer, r *report, notes []
 		routers = append(routers, x.Router)
 		lost, records = lost+m.seen.Lost, records+m.seen.Records
 	}
-	note := func(what, one, many string) {
-		switch n := counted[what]; n {
-		case 0:
-		case 1:
-			notes = append(notes, "1 circuit "+one)
-		default:
-			notes = append(notes, format.Plural(n, "circuit")+" "+many)
-		}
-	}
-	note(string(apitypes.CoverageStatusNone), "was not measured. Look at its interface, and at Data quality.", "were not measured. Look at their interfaces, and at Data quality.")
-	note("no rate", "has no rate, so nobody can say how full it is.", "have no rate, so nobody can say how full they are.")
-	note("flows", "is measured by its flows, because its counters are not known. The line carries a little more.", "are measured by their flows, because their counters are not known. The lines carry a little more.")
 	c := &r.info.Coverage
 	silent, err := s.Questions.CapacitySilences(ctx, v, routers, r.info.From, r.info.To)
 	if err != nil {
 		return err
 	}
-	*c = apitypes.Coverage{Status: apitypes.CoverageStatusIncomplete, Silent: append([]apitypes.Silence{}, silent...), Notes: append([]string{}, notes...)}
+	*c = apitypes.Coverage{Status: apitypes.CoverageStatusIncomplete, Silent: append([]apitypes.Silence{}, silent...), Notes: r.remarks(counted)}
 	if lost > 0 {
 		c.Lost = lost / (lost + records)
 	}
@@ -90,6 +81,27 @@ func (s *Service) cover(ctx context.Context, v model.Viewer, r *report, notes []
 		r.info.SecondsIn, r.info.SecondsOut = known, known
 	}
 	return nil
+}
+
+// remarks says in words what is special about the circuits, after what the report has noted already.
+func (r *report) remarks(counted map[string]int) []string {
+	notes := append([]string{}, r.notes...)
+	note := func(what, one, many string) {
+		switch n := counted[what]; n {
+		case 0:
+		case 1:
+			notes = append(notes, "1 circuit "+one)
+		default:
+			notes = append(notes, format.Plural(n, "circuit")+" "+many)
+		}
+	}
+	note(string(apitypes.CoverageStatusNone), "was not measured. Look at its interface, and at Data quality.", "were not measured. Look at their interfaces, and at Data quality.")
+	note("no rate", "has no rate, so nobody can say how full it is.", "have no rate, so nobody can say how full they are.")
+	note("flows", "is measured by its flows, because its counters are not known. The line carries a little more.", "are measured by their flows, because their counters are not known. The lines carry a little more.")
+	if r.info.To.Sub(r.info.From) < shortest && counted[string(apitypes.CoverageStatusNone)] < len(r.measured) {
+		notes = append(notes, "The 95th percentile goes by means of 15 minutes, and needs 10 known minutes for one. This period is shorter.")
+	}
+	return notes
 }
 
 func value(p *float64) float64 {

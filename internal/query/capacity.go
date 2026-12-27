@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -64,7 +65,7 @@ func (q *Querier) CapacityInfo(ctx context.Context, from, to time.Time) (model.I
 // placeFields name where a circuit is. The other parts of a selection say nothing about a line as a whole.
 var placeFields = []string{"site", "region", "site_kind", "router", "interface", "role", "circuit", "carrier"}
 
-// CapacityCircuits gives the circuits that a selection names, and the fields of it that say nothing about a circuit.
+// CapacityCircuits gives the circuits that a selection names, and in words the parts of it that say nothing about a circuit.
 func (q *Querier) CapacityCircuits(ctx context.Context, v model.Viewer, selection []model.Term, search string) (list []model.Circuit, unused []string, err error) {
 	qu, err := q.question(ctx, v, model.Question{View: apitypes.QueryViewCounted}, selection, search)
 	if err != nil {
@@ -75,8 +76,14 @@ func (q *Querier) CapacityCircuits(ctx context.Context, v model.Viewer, selectio
 		switch {
 		case slices.Contains(placeFields, t.field) && (t.end == "" || t.end == "near"):
 			places = append(places, t)
-		case !slices.Contains(unused, t.field):
-			unused = append(unused, t.field)
+		default:
+			part := cmp.Or(titles[t.field], spoken(t.field))
+			if t.end != "" {
+				part = atEnd(t.end, spoken(t.field))
+			}
+			if !slices.Contains(unused, part) {
+				unused = append(unused, part)
+			}
 		}
 	}
 	for _, c := range qu.ix.s.Circuits {
@@ -119,8 +126,9 @@ func (q *Querier) lineReader(interfaces []uint32, from, to time.Time, t *table) 
 	return &builder{q: qu, a: &args{}, t: t, p: &period{from: from.UnixMilli(), to: to.UnixMilli()}}
 }
 
-// longestReading is how much time one reading of the counters covers at most: the package discover gives up after three steps.
-const longestReading = 20 * time.Minute
+// longestReading is how much time one reading of the counters covers at most: the package discover gives up after three steps, and
+// snmp.counters_every is 15 minutes at most.
+const longestReading = 45 * time.Minute
 
 // CapacityCounters gives what the counters of some interfaces say, those of one interface together, and the earliest first. step 0
 // gives each reading as it is, also one that began before the period and ends in it. A longer step adds up the readings that begin
@@ -156,7 +164,7 @@ func (q *Querier) CapacityCounters(ctx context.Context, v model.Viewer, interfac
 
 // CapacityFlows gives what the flows say that some interfaces carried, those of one interface together, in steps of CapacityMinutes or
 // of an hour. A step in which the router reported and sent no flow has 0 bytes, and one in which it was silent is not there. seen
-// has the routers. Its shares are over the whole period, also where the summary is kept only since a later time.
+// has the routers. Its shares are parts of the whole period, and the time before the summary was kept is missing in them.
 func (q *Querier) CapacityFlows(ctx context.Context, v model.Viewer, interfaces []uint32, from, to time.Time, step time.Duration, each func(CapacityStep)) (seen map[uint32]CapacitySeen, since time.Time, err error) {
 	t := lines[1]
 	if step == time.Hour {
@@ -174,7 +182,7 @@ func (q *Querier) CapacityFlows(ctx context.Context, v model.Viewer, interfaces 
 		f := &filler{step: int64(step.Seconds()), from: max(from.Unix(), ceil(k.since[t.name]/1000, int64(step.Seconds()))), ix: b.q.ix, each: each}
 		since = time.Unix(f.from, 0).UTC()
 		f.cells = max(0, int((to.Unix()-f.from)/f.step))
-		if seen, err = q.reported(ctx, sorted(b.q.chosen.routers), from, to, f); err != nil || f.cells == 0 {
+		if seen, err = q.reported(ctx, sorted(b.q.chosen.routers), to.Sub(from), to, f); err != nil || f.cells == 0 {
 			return err
 		}
 		return q.carried(ctx, b, to, f)
@@ -217,36 +225,37 @@ func (f *filler) next(id uint32) {
 	}
 }
 
-// reported reads in which minutes each router reported. A minute that it sent nothing about is not a minute without traffic.
-func (q *Querier) reported(ctx context.Context, routers []uint32, from, to time.Time, f *filler) (map[uint32]CapacitySeen, error) {
+// reported reads in which minutes each router reported, from where the summary begins. A minute that it sent nothing about is not a
+// minute without traffic. The shares are parts of all of the period.
+func (q *Querier) reported(ctx context.Context, routers []uint32, all time.Duration, to time.Time, f *filler) (map[uint32]CapacitySeen, error) {
 	a := &args{}
 	sql := "SELECT router, intDiv(t, " + a.number(f.step) + ") * " + a.number(f.step) + " AS c, toFloat32(60 * countIf(share > 0)) AS known, sum(share) AS shares, toFloat64(sumIf(l, up)) AS lost, toFloat64(sumIf(r, up)) AS got FROM (" +
-		"SELECT router, toInt64(toUnixTimestamp(time)) AS t, " + routerShare + " AS share, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l FROM router_1m FINAL WHERE time >= " + a.seconds(from.Unix()) + " AND time < " + a.seconds(to.Unix()) + " AND router IN " + a.ids(routers) +
+		"SELECT router, toInt64(toUnixTimestamp(time)) AS t, " + routerShare + " AS share, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l FROM router_1m FINAL WHERE time >= " + a.seconds(f.from) + " AND time < " + a.seconds(to.Unix()) + " AND router IN " + a.ids(routers) +
 		" GROUP BY router, time) GROUP BY router, c"
 	var router proto.ColUInt32
 	var at proto.ColInt64
 	var known proto.ColFloat32
 	var shares, lost, got proto.ColFloat64
 	type sums struct{ share, lost, got float64 }
-	all := map[uint32]*sums{}
+	sum := map[uint32]*sums{}
 	f.known = map[uint32][]float32{}
 	err := q.ask(ctx, sql, a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &at}, {Name: "known", Data: &known}, {Name: "shares", Data: &shares}, {Name: "lost", Data: &lost}, {Name: "got", Data: &got}}, func(rows int) error {
 		for i := range rows {
 			id := router.Row(i)
-			if all[id] == nil {
-				all[id], f.known[id] = &sums{}, make([]float32, f.cells)
+			if sum[id] == nil {
+				sum[id], f.known[id] = &sums{}, make([]float32, f.cells)
 			}
-			x := all[id]
+			x := sum[id]
 			x.share, x.lost, x.got = x.share+shares.Row(i), x.lost+lost.Row(i), x.got+got.Row(i)
-			if cell := (at.Row(i) - f.from) / f.step; at.Row(i) >= f.from && cell < int64(f.cells) {
+			if cell := (at.Row(i) - f.from) / f.step; cell < int64(f.cells) {
 				f.known[id][cell] = known.Row(i)
 			}
 		}
 		return nil
 	})
 	seen := map[uint32]CapacitySeen{}
-	for id, x := range all {
-		seen[id] = CapacitySeen{Share: x.share / to.Sub(from).Minutes(), Lost: x.lost, Records: x.got}
+	for id, x := range sum {
+		seen[id] = CapacitySeen{Share: x.share / all.Minutes(), Lost: x.lost, Records: x.got}
 	}
 	return seen, err
 }
