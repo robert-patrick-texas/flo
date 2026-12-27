@@ -53,8 +53,7 @@ const way = (share: number | undefined, rate: number, over: number): Schema['Use
 				peak: null,
 				business_p95: null,
 				average: null,
-				minutes_over_80: null,
-				minutes_over_95: null
+				minutes_over_80: null
 			}
 		: {
 				rate,
@@ -63,8 +62,7 @@ const way = (share: number | undefined, rate: number, over: number): Schema['Use
 				peak_at: '2026-12-26T14:10:00Z',
 				business_p95: Math.min(1, share * 1.1) * (rate || 1e9),
 				average: share * 0.5 * (rate || 1e9),
-				minutes_over_80: rate > 0 ? over : null,
-				minutes_over_95: rate > 0 ? 0 : null
+				minutes_over_80: rate > 0 ? over : null
 			};
 
 function use(g: Given): Use {

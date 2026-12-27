@@ -22,7 +22,11 @@
 		{ name: 'Speed of the port', value: said(f.port_speed) },
 		{ name: 'Measured', value: said(f.measured), note: `mean, by its counters${part}` },
 		{ name: 'Explained by flows', value: explained(f), note: 'with framing added' },
-		{ name: '95th percentile', value: said(f.p95), note: `of ${means(page.p95_step)}${page.from_counters ? part : ''}` }
+		{
+			name: '95th percentile',
+			value: said(f.p95),
+			note: `of ${means(page.p95_step)}${page.from_counters ? part : ''}`
+		}
 	];
 </script>
 
