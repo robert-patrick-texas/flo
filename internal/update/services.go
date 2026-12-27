@@ -173,15 +173,20 @@ func (u *Updater) health(ctx context.Context) int {
 // healthy compares the health with that from before. A warning is no reason to go back, and neither is what was so before.
 func (u *Updater) healthy(ctx context.Context, before int) error {
 	now := u.health(ctx)
-	says := healthText[now]
 	if now >= healthCritical && now != before {
-		return errors.New("the new version runs, but: " + says)
+		return errors.New("the new version runs, but: " + healthText[now])
 	}
-	if now >= healthCritical {
-		says += " It was so before the update too."
-	}
-	if says != "" {
-		u.remark(says)
-	}
+	u.remarkHealth(now, before)
 	return nil
+}
+
+func (u *Updater) remarkHealth(now, before int) {
+	if now == healthGood {
+		return
+	}
+	says := healthText[now]
+	if now == before {
+		says += " It was so before too."
+	}
+	u.remark(says)
 }

@@ -182,11 +182,10 @@ func (a *App) ask(ctx context.Context, question string) (bool, error) {
 	}()
 	select {
 	case <-ctx.Done():
-		fmt.Fprintln(a.Err)
-		return false, nil
 	case <-answered:
 	}
 	if ctx.Err() != nil {
+		fmt.Fprintln(a.Err)
 		return false, nil
 	}
 	if errors.Is(err, io.EOF) && line == "" {

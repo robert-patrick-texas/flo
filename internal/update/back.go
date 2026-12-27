@@ -193,6 +193,8 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 	step(putBack(state.Backup, a))
 	step(u.apt(ctx, back.Package))
 	if step(u.database.restore(ctx, filepath.Join(state.Backup, dumpFile))) {
+		// The script of the package has published what the newer database said, and the old flod may not read that.
+		step(putBack(state.Backup, about{Folders: map[string]string{"published": a.Folders["published"]}}))
 		step(u.asWorker(ctx, "upgrade-database", databaseLimit)) // when the package did not go back
 		// The numbers are right already. This also takes in what stored flows and the published settings know.
 		if err := u.asWorker(ctx, "raise-numbers", 2*time.Minute); err != nil {
@@ -203,22 +205,20 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 	}
 	step(u.startAgain(ctx, state, before))
 	step(u.steady(ctx, state))
-	if says := healthText[u.health(ctx)]; says != "" {
-		u.remark(says)
-	}
+	u.remarkHealth(u.health(ctx), state.Health)
 	return lost, errors.Join(failed...)
 }
 
 // wentBack writes down how a way back ended.
 func (u *Updater) wentBack(out Outcome, state State, lost []string, to Version, err error) (Outcome, error) {
 	message := []string{fmt.Sprintf("flo %s runs again, with the settings from before the update.", to)}
+	if len(lost) > 0 {
+		message = append(message, "What changed since then is gone. The list: "+filepath.Join(state.Backup, lostFile))
+		out.Lost = lost
+	}
 	if err != nil {
 		out.Status = Failed
 		message = []string{fmt.Sprintf("flo could not go back to %s: %v\nCorrect that, and then run: flo self-update --rollback", to, err)}
-	}
-	if len(lost) > 0 {
-		message = append(message, "What changed since then goes. The list: "+filepath.Join(state.Backup, lostFile))
-		out.Lost = lost
 	}
 	if state.ByHand {
 		if left, err := ParseVersion(state.From); err == nil {

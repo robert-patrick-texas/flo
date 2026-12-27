@@ -75,6 +75,9 @@ func TestAServiceThatEndsAgainAndAgain(t *testing.T) {
 	}
 	h.wantIn(out.Message, worker+" does not run")
 	h.wantVersion("1.0.0")
+	h.health = healthCritical
+	h.release("1.2.0", "", "apt")
+	h.wantIn(h.update(Request{}).Message, "1.0.0 runs again", "is critical: flo check health says why. It was so before too")
 
 	// A service that ran well before must also run well after.
 	h = newHost(t, "1.0.0")

@@ -277,6 +277,9 @@ func (h *host) apt(file string) error {
 		h.state[collector] = unit{}
 	}
 	if c.Version == "1.0.0" {
+		if strings.Contains(h.data, "tables of 1.1") { // its script publishes what the settings database says
+			h.write("published/settings.json", "version 61, from the newer database")
+		}
 		return nil
 	}
 	// The new release writes what the older one cannot read.

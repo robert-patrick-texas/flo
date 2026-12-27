@@ -83,9 +83,11 @@ func TestCtrlCAtAQuestion(t *testing.T) {
 	if yes, err := a.ask(ctx, "Go on?"); yes || err != nil {
 		t.Errorf("Ctrl-C gives %v, %v", yes, err)
 	}
-	a = &App{In: strings.NewReader("y\n"), Err: new(bytes.Buffer)}
-	if yes, err := a.ask(ctx, "Go on?"); yes || err != nil {
-		t.Errorf("a yes after Ctrl-C gives %v, %v", yes, err)
+	for range 50 { // the yes and Ctrl-C come at the same time
+		a = &App{In: strings.NewReader("y\n"), Err: new(bytes.Buffer)}
+		if yes, err := a.ask(ctx, "Go on?"); yes || err != nil {
+			t.Fatalf("a yes after Ctrl-C gives %v, %v", yes, err)
+		}
 	}
 }
 
