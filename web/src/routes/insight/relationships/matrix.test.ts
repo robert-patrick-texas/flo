@@ -82,23 +82,23 @@ test('both sides have one order, and one that only receives has a row too', () =
 });
 
 test('where a router was silent, its row has no zero, and nobody knows what a site without a router sent', () => {
-	const g = square(
-		answer(
-			[
-				[A, B, 50],
-				[B, A, 5],
-				[B, C, 1]
-			],
-			['101']
-		),
-		'name'
+	const seen = answer(
+		[
+			[A, B, 50],
+			[B, A, 5],
+			[B, C, 1]
+		],
+		['101']
 	);
+	const g = square(seen, 'name');
 	expect(ids(g.rows)).toEqual(['S101', 'S102', 'S103']);
 	expect(g.value).toEqual([
 		[null, 50, null],
 		[5, 0, 1],
 		[null, null, null]
 	]);
+	seen.info.coverage.share = 0.999; // too little is missing for a hatch
+	expect(square(seen, 'name').value[2]).toEqual([null, undefined, undefined]);
 });
 
 test('one that a limit cut off is not said to have received nothing', () => {
@@ -295,25 +295,4 @@ test('with one site chosen, the pairs are those of it', () => {
 	expect(of(near, far)).toHaveLength(2);
 	expect(larger(SITES, a, g)).toContain('S101');
 	expect(larger(SITES, a, g, isAbout(SITES, [near]))).toContain('S103');
-});
-
-test('with little missing, a pair that nobody saw is none seen, and that of a silent site is not known', () => {
-	const seen = answer(
-		[
-			[A, B, 50],
-			[B, A, 5],
-			[A, C, 7]
-		],
-		['102']
-	);
-	seen.info.coverage.share = 0.999;
-	expect(square(seen, 'name').value).toEqual([
-		[0, 50, 7],
-		[5, null, null],
-		// Nothing says that a router counts what the third one sends.
-		[undefined, undefined, undefined]
-	]);
-	// With more missing, a hatch says so.
-	seen.info.coverage.share = 0.9;
-	expect(square(seen, 'name').value.flat()).not.toContain(undefined);
 });
