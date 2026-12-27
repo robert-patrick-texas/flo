@@ -101,3 +101,18 @@ test('a switch turns a rule off, and an admin deletes it in two steps', async ({
 	await form.getByRole('button', { name: 'Yes, delete it for good' }).click();
 	await expect.poll(() => sent.at(-1)).toBe('deleted');
 });
+
+test('the menu of every chart has "Make an alert"', async ({ page }) => {
+	await network(page);
+	await open(page, '/parts');
+	await page
+		.getByRole('button', { name: /^Menu: / })
+		.first()
+		.click();
+	await page.getByRole('button', { name: 'Make an alert' }).click();
+	await expect(page).toHaveURL(/\/alerts\?.*new=traffic/);
+	// Nothing is selected, and the rule is about traffic all the same.
+	await expect(page.getByRole('dialog', { name: 'Add a rule' }).getByLabel('Kind')).toHaveValue(
+		'traffic'
+	);
+});

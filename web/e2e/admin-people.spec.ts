@@ -116,10 +116,12 @@ test('delete all shows the list first, and asks for a reason', async ({ page }) 
 	await form.getByLabel('Reason').fill('Yearly cleanup');
 	await form.getByRole('button', { name: /^Delete \d+$/ }).click();
 	await expect(form).toHaveCount(0);
-	expect(bodies[1]).toEqual({
+	// It names what the list showed, so that nothing goes that someone disabled since.
+	expect(bodies[1]).toMatchObject({
 		dry: false,
 		body: { action: 'delete', kind: 'tag', older_than_days: 30, reason: 'Yearly cleanup' }
 	});
+	expect(bodies[1]?.body).toHaveProperty('things.0.kind');
 });
 
 test('CSV stays first in the ranking, and the others move by keyboard', async ({ page }) => {

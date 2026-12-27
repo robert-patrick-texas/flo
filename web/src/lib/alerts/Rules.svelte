@@ -36,15 +36,15 @@
 	let busy = $state<string | number | null>(null);
 
 	/** Another page can send people here with a selection: "tell me when this traffic changes". */
-	const begin = (): Form => ({
-		...fresh(focus.empty ? 'router' : 'traffic', focus.terms),
+	const begin = (chart = false): Form => ({
+		...fresh(focus.empty && !chart ? 'router' : 'traffic', focus.terms),
 		direction: focus.view.direction === 'total' ? 'both' : focus.view.direction
 	});
 	/** "Make an alert" of a chart opens the form at once, and only once: add.ts. */
 	let opened = false;
 	$effect(() => {
 		const asked = may && focus.option('new') !== null;
-		if (asked && !opened) form = { start: begin() };
+		if (asked && !opened) form = { start: begin(true) };
 		opened = asked;
 	});
 	function close(): void {
