@@ -124,7 +124,8 @@ func (m *Model) chosen(w int) string {
 			words = m.selection.words() + " does not narrow this list"
 		}
 	}
-	if !m.Demo {
+	infos := m.infos()
+	if demo := m.Demo || len(infos) > 0 && infos[0].Demo; !demo {
 		return strong(left(words, w))
 	}
 	return strong(ends(words, "DEMO NETWORK", w))

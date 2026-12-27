@@ -25,9 +25,10 @@ func TestNarrowPivotAndBack(t *testing.T) {
 
 func TestChoicesAreTakenOut(t *testing.T) {
 	r := newRig(t, "", 80, 24)
-	r.press("enter", "enter").wants("Voice and video + Voice and video")
+	r.press("enter", "enter", "tab", "enter").wants("Voice and video + S01\n") // the second enter chose the same again
 	r.press("x").wants("Voice and video\n")
 	r.press("X").wants("All traffic")
+	r.press("esc", "esc", "esc").wants("Voice and video\n")
 	r.press("3", "o", "tab", "enter").wants("s01-ws-010.example.com + Voice and video")
 	r.press("X").wants("s01-ws-010.example.com\n") // the page of a host stays about that host
 	r.press("x").wants("Host s01-ws-010.example.com")

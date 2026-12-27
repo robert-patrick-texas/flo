@@ -127,6 +127,9 @@ func (m *Model) show(s screen, sel selection) tea.Cmd {
 // change keeps the screen and takes other choices. That can be undone with a step back.
 func (m *Model) change(choices []choice) tea.Cmd {
 	s := m.selection
+	if len(choices) == len(s.choices) {
+		return nil // it was chosen before
+	}
 	s.choices = choices
 	return m.show(m.screen.clone(), s)
 }

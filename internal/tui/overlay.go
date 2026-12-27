@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -256,19 +255,19 @@ func (s *search) read(m *Model, msg parsedMsg) tea.Cmd {
 	if s.parsed, s.err = msg.parsed, msg.err; msg.err != nil || len(msg.parsed.Mistakes) > 0 {
 		return nil
 	}
-	choices := slices.Clone(m.selection.choices)
+	wider := m.selection
 	for i, t := range msg.parsed.Terms {
 		words := termWords(t, nil)
 		if i < len(msg.parsed.Chips) {
 			words = msg.parsed.Chips[i].Label
 		}
-		choices = append(choices, choice{t, words})
+		wider = wider.with(choice{t, words})
 	}
-	if len(choices) > maxTerms {
+	if len(wider.choices) > maxTerms {
 		s.err = apitypes.NotPossible("The selection has too many parts.", "Take some out with x first.")
 		return nil
 	}
 	m.over = nil
-	return m.change(choices)
+	return m.change(wider.choices)
 }
 func (*search) keys() string { return "Enter search  Tab suggest  Esc close" }

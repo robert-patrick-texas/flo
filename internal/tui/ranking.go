@@ -89,6 +89,9 @@ func (r *ranking) press(m *Model, key string) (tea.Cmd, bool) {
 	switch key {
 	case "enter":
 		s, below := m.selection.with(r.by.chosen(k)), *r
+		if len(s.choices) == len(m.selection.choices) {
+			return nil, true // it was chosen before
+		}
 		below.by, below.cursor = r.next(s), 0
 		return m.show(&below, s), true
 	case "o":

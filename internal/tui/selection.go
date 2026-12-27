@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -30,9 +31,14 @@ func usual() selection {
 	return selection{time: apitypes.TimeRange{Last: "1h"}, direction: apitypes.QueryDirectionBoth, measure: apitypes.MeasureBitsPerSecond}
 }
 
-// with adds a choice. The selection of the screen before keeps its own list.
-func (s selection) with(c ...choice) selection {
-	s.choices = append(slices.Clone(s.choices), c...)
+// with adds choices, but none twice. The selection of the screen before keeps its own list.
+func (s selection) with(more ...choice) selection {
+	s.choices = slices.Clone(s.choices)
+	for _, c := range more {
+		if !slices.ContainsFunc(s.choices, func(had choice) bool { return reflect.DeepEqual(had.term, c.term) }) {
+			s.choices = append(s.choices, c)
+		}
+	}
 	return s
 }
 

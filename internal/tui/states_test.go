@@ -4,9 +4,13 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/mockapi"
 )
 
 // Every screen, in every state of the API, on the smallest window and on usual ones. text() holds each to its size.
@@ -18,6 +22,9 @@ func TestEveryScreenInEveryState(t *testing.T) {
 				t.Parallel()
 				r := newRig(t, "", leastWidth, leastHeight)
 				r.press(keys...)
+				cmd := r.begin()
+				r.wants("Loading")
+				r.run(cmd)
 				r.scene = "state=" + state
 				r.run(r.begin())
 				for _, size := range append([][2]int{{leastWidth, leastHeight}}, sizes...) {
@@ -44,6 +51,28 @@ func TestAnEmptyList(t *testing.T) {
 	r.press("2").wants("No traffic", "0 bps")
 	r.press("5").wants("No router")
 	r.press("6").wants("None")
+}
+
+func TestRoutersWithTroubleComeFirst(t *testing.T) {
+	r := newRig(t, "", 120, 40)
+	r.press("5")
+	list, _ := got[apitypes.RouterList](r.Model, "rows")
+	for name, h := range map[string]apitypes.RouterHealth{
+		"s50-wan-r01": {State: apitypes.RouterHealthStateSilent, Last: &mockapi.Now},
+		"s60-wan-r01": {State: apitypes.RouterHealthStateReporting, Lost: 0.021, Faults: []string{"It loses records."}, Last: &mockapi.Now},
+		"s70-wan-r01": {State: apitypes.RouterHealthStateNever},
+	} {
+		i := slices.IndexFunc(list.Items, func(x apitypes.Router) bool { return x.Name == name })
+		list.Items[i].Health = h
+	}
+	text := r.text()
+	at := []int{strings.Index(text, "> ! s50-wan-r01"), strings.Index(text, "! s60-wan-r01"), strings.Index(text, "! s70-wan-r01"), strings.Index(text, "dc1-wan-r01")}
+	if at[0] < 0 || !slices.IsSorted(at) {
+		t.Errorf("%v:\n%s", at, text)
+	}
+	r.wants("! Nothing comes from it.", "2.1%")
+	r.press("s").wants("Routers by name", ">   dc1-wan-r01")
+	r.press("f", "s14", "enter").wants("Routers by name, with s14", ">   s14-wan-r01").lacks("dc1-wan-r01")
 }
 
 func TestAWindowThatIsTooSmall(t *testing.T) {

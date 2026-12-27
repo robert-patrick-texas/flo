@@ -103,11 +103,14 @@ func (r *routers) draw(m *Model, w, h int) []string {
 	items := r.sorted(a.Items)
 	var rows [][]string
 	for _, x := range items {
-		sign, wrong := "", strings.Join(x.Health.Faults, " ")
+		sign, lost, wrong := "", "-", strings.Join(x.Health.Faults, " ")
 		if trouble(x) > 0 {
 			sign = "!"
 		}
-		rows = append(rows, []string{sign, x.Name, x.Site.Name, string(x.Health.State), count(x.Health.RecordsPerSecond), percent(x.Health.Lost), small(x.Health.Trend, columns[6].width), wrong})
+		if x.Health.State == apitypes.RouterHealthStateReporting {
+			lost = percent(x.Health.Lost) // of a silent router nobody knows what it would have sent
+		}
+		rows = append(rows, []string{sign, x.Name, x.Site.Name, string(x.Health.State), count(x.Health.RecordsPerSecond), lost, small(x.Health.Trend, columns[6].width), wrong})
 	}
 	room := h - len(out) - 5
 	out = append(out, r.heading(title, len(rows), room, w))
@@ -126,8 +129,12 @@ func (m *Model) health(r apitypes.Router, w, lines int) []string {
 	for _, f := range h.Faults {
 		out = append(out, alarm(left("! "+f, w)))
 	}
-	if len(h.Faults) == 0 {
+	switch {
+	case len(h.Faults) > 0:
+	case h.State == apitypes.RouterHealthStateReporting:
 		out = append(out, "Nothing is wrong that flo knows of.")
+	default:
+		out = append(out, alarm("! Nothing comes from it. Look at the router and at the way to flo."))
 	}
 	return out[:min(len(out), lines)]
 }

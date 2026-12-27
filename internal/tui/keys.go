@@ -54,6 +54,8 @@ func (m *Model) common(key string) tea.Cmd {
 	switch key {
 	case "q":
 		return tea.Quit
+	case "ctrl+z":
+		return tea.Suspend
 	case "esc":
 		return m.goBack()
 	case "/":
