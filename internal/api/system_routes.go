@@ -47,7 +47,7 @@ func (s *Server) systemRoutes() handlers {
 			if c.reader() {
 				st.AlertsOpen = open[0]
 			}
-			return st, nil
+			return st.Status, nil
 		},
 		"getMetrics": s.metrics,
 	}
@@ -89,8 +89,14 @@ func (s *Server) health(ctx context.Context) (bool, error) {
 	return err == nil && len(c) > 0 && s.Now().Sub(c[0].Newest) < silentAfter+time.Minute, nil
 }
 
-// status gives a copy of what the header shows, without the alerts.
-func (s *Server) status(ctx context.Context) (*apitypes.Status, error) {
+// state is what the header shows, without the alerts.
+type state struct {
+	apitypes.Status
+	silent []string // the routers that send nothing
+}
+
+// status gives a copy of the state.
+func (s *Server) status(ctx context.Context) (*state, error) {
 	st, err := s.state.try(ctx, s.Now(), s.readStatus)
 	if err != nil {
 		return nil, err
@@ -99,12 +105,12 @@ func (s *Server) status(ctx context.Context) (*apitypes.Status, error) {
 	return &out, nil
 }
 
-func (s *Server) readStatus(ctx context.Context) (*apitypes.Status, error) {
+func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	newest, err := s.Questions.Newest(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, st := s.Now(), &apitypes.Status{Newest: newest, Faults: []string{}}
+	now, st := s.Now(), &state{Status: apitypes.Status{Newest: newest, Faults: []string{}}}
 	fault := func(format string, args ...any) { st.Faults = append(st.Faults, fmt.Sprintf(format, args...)) }
 	if newest.IsZero() {
 		fault("No flow has arrived yet.")
@@ -134,7 +140,6 @@ func (s *Server) readStatus(ctx context.Context) (*apitypes.Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	var silent []string
 	for _, r := range s.Settings.Current().Routers {
 		if r.Retired {
 			continue
@@ -143,11 +148,11 @@ func (s *Server) readStatus(ctx context.Context) (*apitypes.Status, error) {
 		if h := health[r.ID]; h != nil && h.State == "reporting" {
 			st.RoutersReporting++
 		} else {
-			silent = append(silent, r.Name)
+			st.silent = append(st.silent, r.Name)
 		}
 	}
-	if len(silent) > 0 {
-		fault("%s", silentWords(silent))
+	if len(st.silent) > 0 {
+		fault("%s", silentWords(st.silent))
 	}
 	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {
 		return nil, err
@@ -185,11 +190,13 @@ func (s *Server) coverageHour(ctx context.Context) (*float64, error) {
 // metrics writes the figures in the text form of Prometheus. What is not known is left out, and never 0.
 func (s *Server) metrics(c *call) (any, error) {
 	f := healthcheck.Figures{Version: flo.Version(), Commit: commit()}
-	var err error
-	if f.Status, err = s.status(c.ctx()); err != nil {
+	if st, err := s.status(c.ctx()); err != nil {
 		s.Log.Warn("the figures for Prometheus lack those of the flow database", "error", err)
-	} else if f.Collector, err = s.lastMinute(c.ctx()); err != nil {
-		s.Log.Warn("the figures for Prometheus lack those of the collector", "error", err)
+	} else {
+		f.Status = &st.Status
+		if f.Collector, err = s.lastMinute(c.ctx()); err != nil {
+			s.Log.Warn("the figures for Prometheus lack those of the collector", "error", err)
+		}
 	}
 	if open, err := alerts.CountOpen(c.ctx(), s.DB); err == nil {
 		f.Alerts = &open[0]

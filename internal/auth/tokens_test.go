@@ -30,8 +30,11 @@ func TestServiceTokens(t *testing.T) {
 	b.wantToken(made.Secret+"x", "not_signed_in", "another text")
 	b.wantToken("", "not_signed_in", "no text")
 	b.wantCookie(made.Secret, "not_signed_in", "a token as a cookie")
-	if _, _, err := b.SignInDisplay(t.Context(), apitypes.DisplaySignIn{Token: made.Secret}, desk); word(err) != "not_signed_in" {
+	if _, _, err := b.SignInDisplay(t.Context(), apitypes.DisplaySignIn{Token: made.Secret}, desk); word(err) != "wrong_token" {
 		t.Errorf("a service token opens a wall screen: %v", err)
+	}
+	if _, _, err := b.SignInDisplay(t.Context(), apitypes.DisplaySignIn{Token: "hello"}, desk); err == nil || !strings.Contains(err.Error(), "wrong") {
+		t.Errorf("a wrong token is answered with: %v", err)
 	}
 	list, err := b.Tokens(t.Context(), root)
 	must(t, err)
