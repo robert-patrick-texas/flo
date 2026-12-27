@@ -5347,10 +5347,10 @@ type Investigation struct {
 	// DisabledBy Who did it
 	DisabledBy string `json:"disabled_by,omitempty,omitzero"`
 
-	// ExpiredPins Pins whose detail is gone. Their kept answer still shows
+	// ExpiredPins Pins whose detail is gone. Their kept answer still shows. null: not known
 	//
 	// Example: 0
-	ExpiredPins int64 `json:"expired_pins"`
+	ExpiredPins *int64 `json:"expired_pins"`
 
 	// Id Never used again
 	//
@@ -6142,7 +6142,9 @@ type PeakDirection string
 
 // Pin A chart as it was: its question with fixed times, and its answer then.
 type Pin struct {
-	// Answer What the route answered then. At most 100 rows, and 300 points for each: the rest is in rest. Missing in a list of investigations
+	// Answer What the route answered then, 500 KB at most. Missing in a list of investigations
+	//
+	// Example: {"columns":["app"],"info":{"age_seconds":42,"coverage":{"lost":0,"notes":[],"share":1,"silent":[],"status":"complete"},"demo":false,"from":"2026-12-26T14:00:00Z","newest":"2026-12-26T14:59:00Z","resolution":"minute","seconds_in":3600,"seconds_out":3600,"settings_version":57,"to":"2026-12-26T15:00:00Z","took_ms":38},"measure":"bits_per_second","rest":{"count":6,"row":{"in":22000000,"key":[],"out":28000000}},"rows":[{"in":310000000,"key":[{"id":"106","name":"Backup","slot":1}],"out":40000000},{"in":80000000,"key":[{"id":"103","name":"Web browsing","slot":2}],"out":30000000}],"total":{"in":412000000,"key":[],"out":98000000}}
 	Answer map[string]any `json:"answer,omitempty,omitzero"`
 
 	// Ask What the route takes: the fields of its body, and those of its path and query by their names. flo turns a moving time into fixed ones
@@ -6156,10 +6158,18 @@ type Pin struct {
 	// By Example: Example Operator
 	By string `json:"by"`
 
-	// Cut The answer had more rows or points
+	// Cut The page showed more rows, or there were more
 	//
 	// Example: false
 	Cut bool `json:"cut"`
+
+	// Expired The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer
+	//
+	// Example: false
+	Expired *bool `json:"expired"`
+
+	// Focus What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get it
+	Focus Focus `json:"focus,omitempty,omitzero"`
 
 	// Id Example: n1
 	Id string `json:"id"`
@@ -6167,7 +6177,9 @@ type Pin struct {
 	// Note Example: Backup began at 10:00.
 	Note string `json:"note,omitempty,omitzero"`
 
-	// Page Example: /explore
+	// Page The page of flo that showed it, with its choices of how to draw. Never its selection: that is in focus
+	//
+	// Example: /explore
 	Page string `json:"page"`
 
 	// Source The route that answers, by its operationId
@@ -6178,7 +6190,9 @@ type Pin struct {
 	// Title Example: Traffic of S14 by application
 	Title string `json:"title"`
 
-	// Visual Example: area
+	// Visual How it was drawn
+	//
+	// Example: area
 	Visual string `json:"visual"`
 }
 
@@ -6206,10 +6220,15 @@ type PinInput struct {
 	// Example: {"group_by":["app"],"kind":"ranking","time":{"last":"1h"},"view":"counted"}
 	Ask map[string]any `json:"ask"`
 
+	// Focus What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get it
+	Focus Focus `json:"focus,omitempty,omitzero"`
+
 	// Note Example: Backup began at 10:00.
 	Note string `json:"note,omitempty,omitzero"`
 
-	// Page Example: /explore
+	// Page The page of flo that showed it, with its choices of how to draw. Never its selection: that is in focus
+	//
+	// Example: /explore
 	Page string `json:"page"`
 
 	// Source The route that answers, by its operationId
@@ -6220,7 +6239,9 @@ type PinInput struct {
 	// Title Example: Traffic of S14 by application
 	Title string `json:"title"`
 
-	// Visual Example: area
+	// Visual How it was drawn
+	//
+	// Example: area
 	Visual string `json:"visual"`
 }
 
@@ -9455,11 +9476,14 @@ type UpdateInterfaceParams struct {
 type ListInvestigationsParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
+	// Open true: those that are open. false: those that are closed. Without it: all
+	Open bool `form:"open,omitempty" json:"open,omitempty,omitzero"`
+
 	// Cursor From next of the page before
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
-	// Limit 200, unless said otherwise
-	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+	// Limit 50, unless said otherwise
+	Limit int64 `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
 }
 
 // CreateInvestigationParams defines parameters for CreateInvestigation.

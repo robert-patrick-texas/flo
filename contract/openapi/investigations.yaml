@@ -4,12 +4,20 @@ paths:
     get:
       operationId: listInvestigations
       summary: List investigations
+      description: The open ones first, and among them the last one that changed. The pins come without their answers.
       tags: [investigations]
       x-role: read-only
       parameters:
         - {$ref: '#/components/parameters/Find'}
+        - name: open
+          in: query
+          description: 'true: those that are open. false: those that are closed. Without it: all'
+          schema: {type: boolean}
         - {$ref: '#/components/parameters/Cursor'}
-        - {$ref: '#/components/parameters/Limit'}
+        - name: limit
+          in: query
+          description: 50, unless said otherwise
+          schema: {type: integer, format: int64, minimum: 1, maximum: 100}
       responses:
         '200':
           description: Done
@@ -108,10 +116,12 @@ paths:
     post:
       operationId: addPin
       summary: Pin a chart
-      description: flo asks the question with your rights, and keeps the answer.
+      description: >-
+        flo asks the question with your rights, and keeps the answer. A chart that is too large is asked again for fewer rows, so
+        that its rest stays true. When that does not help, it is refused.
       tags: [investigations]
       x-role: operator
-      x-limits: {pins: 100, answer: 500 KB, seconds: query.timeout, running_per_account: query.at_once_per_account}
+      x-limits: {pins: 100, answer: 500 KB, answers: 5 MB, seconds: query.timeout, running_per_account: query.at_once_per_account}
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {$ref: '#/components/parameters/Revision'}
@@ -136,8 +146,17 @@ components:
       description: A question to keep with its answer. flo asks it itself, so nobody can store numbers that it never gave.
       properties:
         title: {type: string, maxLength: 200, example: Traffic of S14 by application}
-        page: {type: string, maxLength: 200, example: /explore}
-        visual: {type: string, maxLength: 20, example: area}
+        page:
+          type: string
+          maxLength: 200
+          description: 'The page of flo that showed it, with its choices of how to draw. Never its selection: that is in focus'
+          example: /explore
+        visual: {type: string, maxLength: 20, description: How it was drawn, example: area}
+        focus:
+          allOf: [{$ref: '#/components/schemas/Focus'}]
+          description: >-
+            What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own
+            question. A read-only account does not get it
         source:
           type: string
           enum:
@@ -181,12 +200,38 @@ components:
               type: object
               additionalProperties: true
               description: >-
-                What the route answered then. At most 100 rows, and 300 points for each: the rest is in
-                rest. Missing in a list of investigations
-            cut: {type: boolean, description: The answer had more rows or points, example: false}
+                What the route answered then, 500 KB at most. Missing in a list of investigations
+              example:
+                measure: bits_per_second
+                columns: [app]
+                total: {key: [], in: 412000000, out: 98000000}
+                rows:
+                  - {key: [{id: '106', name: Backup, slot: 1}], in: 310000000, out: 40000000}
+                  - {key: [{id: '103', name: Web browsing, slot: 2}], in: 80000000, out: 30000000}
+                rest: {count: 6, row: {key: [], in: 22000000, out: 28000000}}
+                info:
+                  from: '2026-12-26T14:00:00Z'
+                  to: '2026-12-26T15:00:00Z'
+                  seconds_in: 3600
+                  seconds_out: 3600
+                  resolution: minute
+                  newest: '2026-12-26T14:59:00Z'
+                  age_seconds: 42
+                  settings_version: 57
+                  coverage: {status: complete, share: 1, lost: 0, silent: [], notes: []}
+                  demo: false
+                  took_ms: 38
+            cut: {type: boolean, description: 'The page showed more rows, or there were more', example: false}
+            expired:
+              type: boolean
+              nullable: true
+              description: >-
+                The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known,
+                because the flow database does not answer
+              example: false
             at: {type: string, format: date-time, example: '2026-12-26T15:00:00Z'}
             by: {type: string, maxLength: 120, example: Example Operator}
-          required: [id, cut, at, by]
+          required: [id, cut, expired, at, by]
 
     PinChange:
       type: object
@@ -230,7 +275,8 @@ components:
             expired_pins:
               type: integer
               format: int64
-              description: Pins whose detail is gone. Their kept answer still shows
+              nullable: true
+              description: 'Pins whose detail is gone. Their kept answer still shows. null: not known'
               example: 0
           required: [title, open, pins, revision, owner, expired_pins]
 
