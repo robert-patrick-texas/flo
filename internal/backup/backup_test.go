@@ -141,8 +141,15 @@ func TestABackupIsNeverReplaced(t *testing.T) {
 		})
 	}
 	wait.Wait()
-	if slices.Sort(paths); len(slices.Compact(paths)) != 8 {
-		t.Errorf("8 backups at once are %q", paths)
+	for range 2 { // in the same second as one that is ready
+		path, err := p.save()
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, path)
+	}
+	if slices.Sort(paths); len(slices.Compact(slices.Clone(paths))) != 10 {
+		t.Errorf("10 backups in a second are %q", paths)
 	}
 	host, err := os.Hostname()
 	if err != nil || !strings.HasPrefix(filepath.Base(paths[7]), "flo-"+host+"-") {
