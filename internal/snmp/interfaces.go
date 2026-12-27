@@ -115,7 +115,8 @@ func number(v gosnmp.SnmpPDU) (uint64, bool) {
 
 func text(v gosnmp.SnmpPDU) string {
 	b, _ := v.Value.([]byte)
-	return strings.TrimSpace(string(b))
+	s, _, _ := strings.Cut(string(b), "\x00") // some routers fill up with it
+	return strings.TrimSpace(s)
 }
 
 func (s *session) names(t table) error {
