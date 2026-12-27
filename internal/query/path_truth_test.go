@@ -60,11 +60,7 @@ func TestPathAgainstTheTruth(t *testing.T) {
 	}
 	var listed []string
 	for _, x := range d.Items {
-		name := func(r apitypes.Ref) string { return strings.ToLower(r.Name[:1]) + r.Name[1:] }
-		a, b := x.Near.Name, x.Far.Name
-		if x.Far.Id == "1" {
-			b = name(x.Far)
-		}
+		a, b := x.Near.Name, strings.Replace(x.Far.Name, "Outside", "outside", 1)
 		listed = append(listed, pairOf(a, b))
 		if want := truth.SitePairs[a+">"+b].Bytes + truth.SitePairs[b+">"+a].Bytes; uint64(x.Bytes) != want {
 			t.Errorf("%s and %s: %.0f bytes, want %d", a, b, x.Bytes, want)
