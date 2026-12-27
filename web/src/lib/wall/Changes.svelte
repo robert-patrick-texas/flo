@@ -23,7 +23,8 @@
 {#if changes.error}<p class="doubt">▲ Not known. {troubleOf(changes.error).title}</p>
 {:else if !changes.data}<p>Reading both days</p>
 {:else}
-	{#each ranked(changes.data) as r (r.id)}
+	{const rows = $derived(ranked(changes.data))}
+	{#each rows as r (r.id)}
 		{const c = $derived(changeOf(r))}
 		<p class="change">
 			<i style:background={colorOf(r)}></i>
@@ -35,10 +36,12 @@
 				<small class="share">{shareWords(c)}</small>
 			{/if}
 		</p>
-	{:else}<p>Nothing changed</p>{/each}
+	{/each}
 	{#if doubt}
-		<p class={{ doubt: !slight(changes.data.info, changes.data.before) }}>▲ Not sure: {doubt}</p>
-	{/if}
+		<p class={{ doubt: !slight(changes.data.info, changes.data.before) }}>
+			▲ {rows.length > 0 ? 'Not sure' : 'Not known'}: {doubt}
+		</p>
+	{:else if rows.length === 0}<p>Nothing changed</p>{/if}
 {/if}
 
 <style>

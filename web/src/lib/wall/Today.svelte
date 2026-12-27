@@ -6,7 +6,7 @@
 	import { headlineOf } from '../explore/headline.ts';
 	import { percent, words } from '../format.ts';
 	import Said from '../frame/Said.svelte';
-	import { gapWords, troubleOf } from '../frame/states.ts';
+	import { gapWords, hasFlows, nothing, troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { clock } from '../time.ts';
@@ -25,6 +25,9 @@
 	);
 	const said = $derived(apps.data ? headlineOf(apps.data, []) : null);
 	const series = $derived(apps.data ? seriesOf(apps.data) : null);
+	const info = $derived(apps.data?.info);
+	/** Nothing at all is known: no headline about a part of it, and no chart with a scale. */
+	const none = $derived(info?.coverage.status === 'none');
 	/** Two exact times can end long ago, and their last point is not now. */
 	const when = $derived(
 		!series || (apps.data && moves([apps.data.asked]))
@@ -49,7 +52,9 @@
 					{said.lead.name}
 				</mark>
 			{:else if said?.kind === 'nothing'}
-				{apps.data?.info.coverage.status === 'complete' ? 'No traffic' : 'No traffic seen'}
+				{info?.coverage.status === 'complete' ? 'No traffic' : 'No traffic seen'}
+			{:else if info && none}
+				{hasFlows(info.newest) ? 'No data in this period' : 'No flow has arrived yet'}
 			{:else if said}Not all of the traffic is known
 			{:else}Network today{/if}
 		</h2>
@@ -66,6 +71,7 @@
 	<section class="chart" aria-label="Traffic by application" bind:clientHeight={high}>
 		{#if apps.error}<Said trouble={troubleOf(apps.error)} height={high} />
 		{:else if !series}<Waiting height={high} />
+		{:else if none}<Said nothing={nothing([], info)} height={high} />
 		{:else if high > 0}
 			<FlowChart
 				{series}
@@ -74,7 +80,7 @@
 				size={1.08}
 				most={34}
 				live
-				gap={gapWords(apps.data?.info)}
+				gap={gapWords(info)}
 				label="Traffic by application"
 			/>
 		{/if}

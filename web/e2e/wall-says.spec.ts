@@ -1,7 +1,7 @@
 /** What a wall screen says of itself: it stands alone, so nobody can look up what is missing. */
 import { expect, test } from '@playwright/test';
 import { board, remember } from './boards.ts';
-import { accessible } from './open.ts';
+import { accessible, answers } from './open.ts';
 import { cut, network, quiet, shown, start } from './wall.ts';
 
 test('without the circuits the page of all sites does not say that all is well', async ({
@@ -56,6 +56,28 @@ test('before the first flow the last line says so, and gives no age', async ({ p
 	await expect(page.locator('footer')).toContainText('No flow has arrived yet');
 	await expect(page.locator('footer')).not.toContainText('Newest data');
 });
+
+for (const [newest, says] of [
+	['0001-01-01T00:00:00Z', 'No flow has arrived yet'],
+	['2026-12-20T00:00:00Z', 'No data in this period']
+] as const)
+	test(`a wall without any data says "${says}", and calls nothing unchanged`, async ({ page }) => {
+		await answers(page, (a) => {
+			for (const info of [a.info, a.before]) {
+				if (!info) continue;
+				info.newest = newest;
+				info.coverage = { status: 'none', share: 0, lost: 0, silent: [], notes: [] };
+			}
+			a.rows = [];
+			a.total = { ...a.total, in: null, out: null };
+		});
+		await start(page, '/wall/100');
+		await expect(shown(page).getByRole('heading', { level: 2 })).toHaveText(says);
+		await expect(shown(page).getByText('▲ Not known: this period has no data')).toBeVisible();
+		await expect(shown(page).getByText('Nothing changed')).toHaveCount(0);
+		await expect(shown(page).getByRole('slider')).toHaveCount(0);
+		await accessible(page);
+	});
 
 test('numbers have a page of their own beside a map, and the map names what it is narrowed to', async ({
 	page

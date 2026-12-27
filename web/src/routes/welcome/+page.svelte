@@ -29,6 +29,17 @@
 		{ page: 'quality', name: 'Can I trust the numbers?', about: 'Gaps, roles and coverage' },
 		{ page: 'command-line', name: 'Command line', about: 'flo top, flo explain and flo tui' }
 	];
+	/** What the demo has to show (docs/guide/start.md has the whole list). */
+	const DEMO = [
+		{ href: '/explore', name: 'Explore', about: 'A person at S03 sends too much every third day' },
+		{ href: '/wall', name: 'Wall screen', about: 'Network today, for a large screen' },
+		{ href: '/alerts', name: 'Alerts', about: 'A full circuit, and calls to a threat address' },
+		{
+			href: '/insight/security?view=patterns',
+			name: 'Security',
+			about: 'A host at S12 that tries hundreds of others'
+		}
+	];
 
 	const client = useQueryClient();
 	const admin = $derived(session.may('admin'));
@@ -98,8 +109,10 @@
 			</div>
 			{#if next && !welcome.data?.demo}
 				<a class="t-primary go" href={next.page}>{next.title}<Icon name="right" size={16} /></a>
-			{:else if welcome.data && !welcome.data.demo}
-				<a class="t-primary go" href="/explore">Explore<Icon name="right" size={16} /></a>
+			{:else if welcome.data}
+				<a class="t-primary go" href="/explore">
+					{welcome.data.demo ? 'Explore the demo' : 'Explore'}<Icon name="right" size={16} />
+				</a>
 			{/if}
 		</div>
 		<div class="grid">
@@ -116,8 +129,13 @@
 			<section class="t-panel demo" aria-labelledby="demo-title">
 				<h2 id="demo-title">Demo network</h2>
 				{#if welcome.data?.demo}
-					<p>Everybody sees the demo network now, and the header says so.</p>
-					<button class="t-primary" disabled={wrong.busy} onclick={() => show(false)}>
+					<p>Everybody sees the demo network now, and the header says so. Look at these first:</p>
+					<ul class="links">
+						{#each DEMO as d (d.href)}
+							<li><a href={d.href}>{d.name}</a><small>{d.about}</small></li>
+						{/each}
+					</ul>
+					<button class="control" disabled={wrong.busy} onclick={() => show(false)}>
 						Show my own network
 					</button>
 				{:else}
@@ -125,6 +143,7 @@
 						A made-up company with 40 sites and ten days of traffic. Everybody who uses flo sees it
 						until you turn it off. Your own flows are stored all the time.
 					</p>
+					<p>First make it on the server, once: <code>sudo flo demo</code></p>
 					<button class="control" disabled={wrong.busy} onclick={() => show(true)}>
 						Show the demo
 					</button>
@@ -133,7 +152,7 @@
 			</section>
 			<section class="t-panel guide" aria-labelledby="guide-title">
 				<h2 id="guide-title">Guide</h2>
-				<ul>
+				<ul class="links">
 					{#each GUIDE as g (g.page)}
 						<li>
 							<a href={guideHref(g.page)} target="_blank" rel="noreferrer">{g.name}</a>
@@ -158,7 +177,7 @@
 		text-decoration: none;
 	}
 	.steps,
-	.guide ul {
+	.links {
 		list-style: none;
 		margin: 0;
 		padding: 0;
@@ -241,20 +260,20 @@
 		margin: 6px 0 12px;
 		color: var(--ink-secondary);
 	}
+	.demo .links {
+		margin-bottom: 16px;
+	}
 	.demo button {
 		height: max(36px, var(--touch));
 		padding: 0 16px;
 		border-radius: var(--corner);
 		font-weight: 600;
 	}
-	.demo button.t-primary {
-		border: 0;
-	}
 	.demo .error {
 		margin: 12px 0 0;
 		color: var(--ink-error);
 	}
-	.guide ul {
+	.links {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 		gap: 10px 16px;
