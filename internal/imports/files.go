@@ -53,7 +53,7 @@ func (i *Imports) Create(ctx context.Context, who audit.Actor, in apitypes.Impor
 	}
 	var id int64
 	err = pgx.BeginFunc(ctx, i.o.DB, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "INSERT INTO import (kind, source_id, name, content, replace, account_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", kind, source, in.Name, []byte(in.Content), in.Replace, who.ID()).Scan(&id)
+		err := tx.QueryRow(ctx, "INSERT INTO import (kind, source_id, name, content, replace, account_id, actor) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id", kind, source, in.Name, []byte(in.Content), in.Replace, who.ID(), who.Shown()).Scan(&id)
 		if err == nil {
 			_, err = tx.Exec(ctx, jobs.TrimImports)
 		}
@@ -83,7 +83,7 @@ func (i *Imports) sourceOf(ctx context.Context, who audit.Actor, kind string, is
 }
 
 const importFields = `SELECT to_jsonb(q) FROM (SELECT i.id, i.kind, i.name, jsonb_build_object('kind', 'source', 'id', s.id::text, 'name', s.name, 'detail', s.kind) AS source, i.state, i.needs_approval,
-	i.plan, i.at, coalesce(a.name, CASE WHEN i.kind = 'source' THEN 'flo' ELSE 'root' END) AS by, i.applied_at, i.settings_version FROM import i JOIN source s ON s.id = i.source_id LEFT JOIN account a ON a.id = i.account_id WHERE `
+	i.plan, i.at, coalesce(a.name, i.actor, CASE WHEN i.kind = 'source' THEN 'flo' ELSE 'root' END) AS by, i.applied_at, i.settings_version FROM import i JOIN source s ON s.id = i.source_id LEFT JOIN account a ON a.id = i.account_id WHERE `
 
 func (i *Imports) read(ctx context.Context, id int64) (*apitypes.Import, error) {
 	rows, err := i.o.DB.Query(ctx, importFields+"i.id = $1) q", id)
@@ -301,7 +301,7 @@ func (i *Imports) Apply(ctx context.Context, who audit.Actor, id int64, ch apity
 	}
 	plan, _, err := i.run(ctx, who, w.from, choice{replace: w.replace, edits: ch.ReplaceEdits}, d, false, func(ctx context.Context, tx *settings.Tx) error {
 		made(tx, &id)
-		tag, err := tx.Exec(ctx, "UPDATE import SET state = 'applied', applied_at = now(), applied_by = $2 WHERE id = $1 AND state = 'planned'", id, who.ID())
+		tag, err := tx.Exec(ctx, "UPDATE import SET state = 'applied', applied_at = now() WHERE id = $1 AND state = 'planned'", id)
 		if err == nil && tag.RowsAffected() == 0 {
 			return notPlanned("applied")
 		}
@@ -381,7 +381,7 @@ func (i *Imports) RollBack(ctx context.Context, who audit.Actor, id int64) (*api
 	}
 	if later != nil {
 		return nil, apitypes.Problem{Code: "changed_since", Status: http.StatusConflict, Title: fmt.Sprintf("Something else has changed since then, with version %d of the settings, and would go too.", *later),
-			Next: "Correct single things on their pages. Or go back to an older version on the page Settings versions: that takes everything since then back."}
+			Next: "Correct single things on their pages. Or go back to an older version in the list Versions of the page Settings, under Admin: that takes everything since then back."}
 	}
 	if before == nil {
 		return nil, apitypes.Problem{Code: "not_possible", Status: http.StatusConflict, Title: "The version before this import is not stored any more.", Next: "Correct what it changed on the page of each thing."}
