@@ -132,7 +132,8 @@ func makeCapture(t *testing.T, path string) (sum amount) {
 			for range records {
 				flow := wire.Flow{Src: netip.AddrFrom4([4]byte{198, 18, byte(random.Uint32()), byte(random.Uint32())}), Dst: netip.AddrFrom4([4]byte{203, 0, 113, byte(random.Uint32())}),
 					NextHop: netip.MustParseAddr("192.0.2.1"), SrcPort: uint16(random.Uint32()), DstPort: 443, Protocol: 6, Flags: 0x1b, In: 1, Out: 2,
-					Bytes: random.Uint64N(10_000_000), Packets: 1 + random.Uint64N(9000), Start: at.UnixMilli() - 30_000, End: at.UnixMilli() - 1000}
+					Packets: 1 + random.Uint64N(9000), Start: at.UnixMilli() - 30_000, End: at.UnixMilli() - 1000}
+				flow.Bytes = flow.Packets * (40 + random.Uint64N(1461)) // as a packet can have: flod lets data wait that says what cannot be
 				sum.Flows, sum.Packets, sum.Bytes = sum.Flows+1, sum.Packets+flow.Packets, sum.Bytes+flow.Bytes
 				boot := at.UnixMilli() - 1_000_000
 				if ipfix {
