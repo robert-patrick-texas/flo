@@ -7731,7 +7731,7 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description 0: nothing measures it
+             * @description Those that count its traffic. 0: nothing measures it
              * @example 2
              */
             routers: number;

@@ -2,7 +2,7 @@ package api
 
 import (
 	"cmp"
-	"net/http"
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,7 +14,11 @@ import (
 func init() { add((*Server).wallRoutes) }
 
 func (s *Server) wallRoutes() handlers {
-	return handlers{"getWallToday": s.wallToday, "getWallSites": s.wallSites, "getWallNames": s.wallNames}
+	h := handlers{"getWallSites": s.wallSites, "getWallNames": s.wallNames}
+	if s.Alerts.List != nil {
+		h["getWallToday"] = s.wallToday
+	}
+	return h
 }
 
 // mostNotes is what a person reads in passing.
@@ -23,27 +27,28 @@ const mostNotes = 3
 // wallToday gives the open alerts that need a look first. Everybody in the room sees the screen, so nobody's role shows more
 // here than a read-only account sees.
 func (s *Server) wallToday(c *call) (any, error) {
-	if s.Alerts.List == nil {
-		return nil, apitypes.Problem{Code: "not_built", Status: http.StatusNotImplemented, Title: "This flo has no alerts.", Next: "Look for them in a later release."}
-	}
 	who := c.who.Viewer
 	who.Role = model.ReadOnly
-	var open []apitypes.Alert
+	out := &apitypes.WallToday{NeedsALook: []apitypes.WallNote{}}
+	var first []apitypes.Alert
 	for in := (apitypes.ListAlertsParams{Limit: 1000}); ; {
 		page, err := s.Alerts.List(c.ctx(), s.DB, who, in)
 		if err != nil {
 			return nil, err
 		}
-		if open = append(open, page.Items...); page.Next == "" {
+		out.Open = page.Total
+		some := append(first, page.Items...)
+		slices.SortStableFunc(some, func(a, b apitypes.Alert) int { // the list has the newest first
+			return cmp.Compare(urgency(b), urgency(a))
+		})
+		first = slices.Clone(some[:min(len(some), mostNotes)]) // and not the whole page with them
+		// No older alert comes before a critical one.
+		if page.Next == "" || len(first) == mostNotes && urgency(first[mostNotes-1]) == 1 {
 			break
 		}
 		in.Cursor = page.Next
 	}
-	slices.SortStableFunc(open, func(a, b apitypes.Alert) int { // the list has the newest first
-		return cmp.Compare(urgency(b), urgency(a))
-	})
-	out := &apitypes.WallToday{Open: int64(len(open)), NeedsALook: []apitypes.WallNote{}}
-	for _, a := range open[:min(len(open), mostNotes)] {
+	for _, a := range first {
 		out.NeedsALook = append(out.NeedsALook, apitypes.WallNote{Severity: apitypes.WallNoteSeverity(a.Severity), Title: a.Title, Why: a.Why, OpenedAt: a.OpenedAt})
 	}
 	return out, nil
@@ -61,9 +66,10 @@ func (s *Server) wallSites(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	routers := s.Questions.RoutersThatCount()
 	out := &apitypes.WallSites{Sites: make([]apitypes.WallSite, len(sites))}
 	for i, x := range sites {
-		out.Sites[i] = apitypes.WallSite{Id: x.Id, Code: x.Code, Name: x.Name, Kind: apitypes.WallSiteKind(x.Kind), Latitude: x.Latitude, Longitude: x.Longitude, Routers: x.Routers}
+		out.Sites[i] = apitypes.WallSite{Id: x.Id, Code: x.Code, Name: x.Name, Kind: apitypes.WallSiteKind(x.Kind), Latitude: x.Latitude, Longitude: x.Longitude, Routers: routers[uint32(x.Id)]}
 	}
 	return out, nil
 }
@@ -86,7 +92,7 @@ func (s *Server) wallNames(c *call) (any, error) {
 	}
 	terms := slices.Clone(d.Content.Focus.Selection)
 	for _, p := range d.Content.Panels {
-		terms = append(terms, p.Query.Selection...)
+		terms = append(append(terms, p.Query.Selection...), askedOf(p)...)
 	}
 	if text := d.Content.Focus.Search; text != "" {
 		if p, err := s.Questions.Parse(c.ctx(), c.who.Viewer, text); err == nil { // the page asks the same, and says what is wrong with it
@@ -107,4 +113,14 @@ func (s *Server) wallNames(c *call) (any, error) {
 		}
 	}
 	return out, nil
+}
+
+// askedOf gives the selection of a panel that asks another route than the one for flows, such as that of the circuits.
+func askedOf(p apitypes.Panel) []apitypes.Term {
+	var ask struct{ Selection []apitypes.Term }
+	raw, err := json.Marshal(p.Ask)
+	if err != nil || json.Unmarshal(raw, &ask) != nil {
+		return nil // flo keeps what it cannot read, and the panel shows the number
+	}
+	return ask.Selection
 }

@@ -8813,7 +8813,7 @@ type WallSite struct {
 	// Name Example: Example City
 	Name string `json:"name"`
 
-	// Routers 0: nothing measures it
+	// Routers Those that count its traffic. 0: nothing measures it
 	//
 	// Example: 2
 	Routers int64 `json:"routers"`
