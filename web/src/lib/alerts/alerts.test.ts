@@ -45,21 +45,33 @@ test('a time is never longer than it was', () => {
 test('the headline is an answer', () => {
 	const bad = some({ severity: 'critical' });
 	const all = { on: 3, blind: 0 };
-	expect(alerts.headline([], 0, all)).toBe('Nothing is wrong now');
-	expect(alerts.headline([some({})], 1, all)).toBe('One thing is wrong now');
-	expect(alerts.headline([bad], 1, all)).toBe('One thing is wrong now, and it is critical');
-	expect(alerts.headline([bad, some({})], 2, all)).toBe('2 things are wrong now, 1 critical');
-	expect(alerts.headline([bad, bad], 2, undefined)).toBe('2 things are wrong now, all critical');
+	expect(alerts.headline([], 0, all, true)).toBe('Nothing is wrong now');
+	expect(alerts.headline([some({})], 1, all, true)).toBe('One thing is wrong now');
+	expect(alerts.headline([bad], 1, all, true)).toBe('One thing is wrong now, and it is critical');
+	expect(alerts.headline([bad, some({})], 2, all, true)).toBe('2 things are wrong now, 1 critical');
+	expect(alerts.headline([bad, bad], 2, undefined, false)).toBe(
+		'2 things are wrong now, all critical'
+	);
 });
 
 test('no alert is good news only when somebody looks at everything', () => {
 	for (const rules of [undefined, { on: 0, blind: 0 }, { on: 3, blind: 1 }, { on: 3, blind: 3 }]) {
-		expect(alerts.headline([], 0, rules)).toBe('No alert is open');
-		expect(alerts.calm(rules)).not.toMatch(/Every rule was looked at/);
+		expect(alerts.headline([], 0, rules, true)).toBe('No alert is open');
+		expect(alerts.calm(rules, true)).not.toMatch(/Every rule was looked at/);
 	}
-	expect(alerts.calm({ on: 3, blind: 1 })).toMatch(/^flo cannot judge 1 of 3 rules now/);
-	expect(alerts.calm({ on: 3, blind: 3 })).toMatch(/does not know whether something is wrong/);
-	expect(alerts.calm({ on: 3, blind: 0 })).toMatch(/^Every rule was looked at/);
+	expect(alerts.calm({ on: 3, blind: 1 }, true)).toMatch(/^flo cannot judge 1 of 3 rules now/);
+	expect(alerts.calm({ on: 3, blind: 3 }, true)).toMatch(
+		/does not know whether something is wrong/
+	);
+	expect(alerts.calm({ on: 3, blind: 0 }, true)).toMatch(/^Every rule was looked at/);
+});
+
+test('who does not see every alert is never told that none is open', () => {
+	for (const rules of [undefined, { on: 0, blind: 0 }, { on: 3, blind: 1 }, { on: 3, blind: 0 }]) {
+		expect(alerts.headline([], 0, rules, false)).toBe('No open alert to show here');
+		expect(alerts.calm(rules, false)).not.toMatch(/none has a cause|have no cause/);
+	}
+	expect(alerts.calm({ on: 3, blind: 0 }, false)).toMatch(/for operators and admins only/);
 });
 
 test('an alert from a chart has its traffic, and what was chosen in it', async () => {
