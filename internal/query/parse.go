@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/category"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -37,7 +39,7 @@ func split(text string) []word {
 	start, quoted, open := 0, false, false
 	flush := func(end int) {
 		if open {
-			out = append(out, word{b.String(), start, end})
+			out = append(out, word{norm.NFC.String(b.String()), start, end}) // the form in which names are stored
 		}
 		b.Reset()
 		open = false
@@ -215,9 +217,13 @@ func (p *parser) restricted(t model.Term) bool {
 		case "group":
 			g := p.ix.groups[uint32(n)]
 			return g != nil && p.ix.restricted(g, 0)
-		case "address":
-			return slices.ContainsFunc(p.ix.s.Ranges, func(r model.Range) bool {
-				return r.Ended == nil && r.Class.Restricted() && r.Prefix.String() == v
+		case "address", "host":
+			x, err := netip.ParsePrefix(v)
+			if a, not := netip.ParseAddr(v); not == nil { // a range can be one address
+				x, err = netip.PrefixFrom(a, a.BitLen()), nil
+			}
+			return err == nil && slices.ContainsFunc(p.ix.s.Ranges, func(r model.Range) bool {
+				return r.Ended == nil && r.Class.Restricted() && r.Prefix == x
 			})
 		}
 		return false

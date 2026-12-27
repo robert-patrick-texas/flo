@@ -1,9 +1,6 @@
 package settings
 
 import (
-	"net/netip"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -61,21 +58,6 @@ func TestPrivateAddressesInAThreat(t *testing.T) {
 	}
 	_, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.0/24"), false)
 	b.wants(err, "")
-	// The list here is that of the package ranges, and only its text has all of it.
-	source, err := os.ReadFile("../ranges/doc.go")
-	must(t, err)
-	_, list, _ := strings.Cut(string(source), "privateSpace = prefixes(")
-	list, _, found := strings.Cut(list, "\n\n")
-	var theirs []netip.Prefix
-	for _, m := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(list, -1) {
-		theirs = append(theirs, netip.MustParsePrefix(m[1]))
-	}
-	ours := slices.Clone(private)
-	slices.SortFunc(ours, netip.Prefix.Compare)
-	slices.SortFunc(theirs, netip.Prefix.Compare)
-	if !found || !slices.Equal(ours, theirs) {
-		t.Errorf("private is %v, and for the collector %v", ours, theirs)
-	}
 }
 
 func TestAnExpiredThreatIsOutOfForce(t *testing.T) {

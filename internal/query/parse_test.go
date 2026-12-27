@@ -145,6 +145,22 @@ func TestMistakes(t *testing.T) {
 	}
 }
 
+// TestTwoFormsOfALetter: an e with an accent after it is the letter of the name, and a mistake keeps its place in what was typed.
+func TestTwoFormsOfALetter(t *testing.T) {
+	q := offline(func(s *model.Settings) { s.Labels[0].Name = "Caf\u00e9" })
+	p, err := q.Parse(t.Context(), operator, "label:Cafe\u0301 nosuch")
+	if err != nil || len(p.Terms) != 1 || len(p.Mistakes) != 1 || p.Mistakes[0].Start != 12 {
+		t.Errorf("%+v %v", p, err)
+	}
+}
+
+// TestAnInterfaceWithoutAName is called as in the settings, and never like a real one.
+func TestAnInterfaceWithoutAName(t *testing.T) {
+	if x := newIndex(settings()).port(r01, 99, 0); x.Name != "ifIndex99" {
+		t.Errorf("%+v", x)
+	}
+}
+
 func TestSuggest(t *testing.T) {
 	q := offline()
 	for text, want := range map[string]string{"S0": "site:S01", "S01 app:back": "app:backup", `circuit:"S01 m`: `circuit:"S01 main"`, "far.site:dc": "far.site:DC1", "org:op": "org:ops", "main": `circuit:"S01 main"`, "s01-ws-010": "198.18.1.10",

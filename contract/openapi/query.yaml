@@ -683,7 +683,7 @@ components:
       type: object
       description: ''
       properties:
-        start: {type: integer, format: int64, description: 'Place in the text, from 0', example: 4}
+        start: {type: integer, format: int64, description: 'Place in the text, from 0, in characters (Unicode code points)', example: 4}
         end: {type: integer, format: int64, example: 8}
         message: {type: string, example: 'There is no site S1O. Did you mean S10?'}
       required: [start, end, message]

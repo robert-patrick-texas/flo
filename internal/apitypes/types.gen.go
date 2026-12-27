@@ -7445,7 +7445,7 @@ type SearchMistake struct {
 	// Message Example: There is no site S1O. Did you mean S10?
 	Message string `json:"message"`
 
-	// Start Place in the text, from 0
+	// Start Place in the text, from 0, in characters (Unicode code points)
 	//
 	// Example: 4
 	Start int64 `json:"start"`

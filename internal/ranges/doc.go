@@ -35,6 +35,9 @@ func within(space []netip.Prefix, p netip.Prefix) bool {
 // Private says that an address is nobody's on the Internet, whatever the settings say.
 func Private(a netip.Addr) bool { return within(privateSpace, netip.PrefixFrom(a, a.BitLen())) }
 
+// OverlapsPrivate says that a prefix, however large, holds such addresses.
+func OverlapsPrivate(p netip.Prefix) bool { return slices.ContainsFunc(privateSpace, p.Overlaps) }
+
 // Last gives the highest address of a prefix.
 func Last(p netip.Prefix) netip.Addr {
 	b := p.Addr().AsSlice()

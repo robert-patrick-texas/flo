@@ -6491,7 +6491,7 @@ export interface components {
             message: string;
             /**
              * Format: int64
-             * @description Place in the text, from 0
+             * @description Place in the text, from 0, in characters (Unicode code points)
              * @example 4
              */
             start: number;

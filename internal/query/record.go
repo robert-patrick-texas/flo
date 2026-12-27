@@ -110,7 +110,7 @@ func (ix *index) port(router, index uint32, at int64) apitypes.Ref {
 	if x := ix.interfaceAt(router, index, at); x != nil {
 		return apitypes.Ref{Kind: "interface", Id: itoa(x.ID), Name: x.Name, Detail: x.Description}
 	}
-	name := "if" + itoa(index)
+	name := "ifIndex" + itoa(index) // as in the settings: a router can have a real if3 with another index
 	if index == 0 {
 		name = "The router itself"
 	}

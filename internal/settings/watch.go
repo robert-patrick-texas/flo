@@ -3,13 +3,13 @@ package settings
 import (
 	"context"
 	"net/netip"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // SearchBackward is the kind of the job that looks for earlier contact when a watched or threat range comes into force.
@@ -78,12 +78,9 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 // searchKey is the key of the job that searches for the range x.
 const searchKey = "concat_ws(' ', x.id, x.prefix)"
 
-// private holds the addresses that are nobody's on the Internet: the same as ranges.Private, for a range that may be larger.
-var private = prefixes([]string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "198.18.0.0/15", "fc00::/7"})
-
 // enterprise says why a range belongs to the enterprise, or "".
 func enterprise(now *model.Settings, p netip.Prefix) string {
-	if slices.ContainsFunc(private, p.Overlaps) {
+	if ranges.OverlapsPrivate(p) {
 		return p.String() + " holds private addresses."
 	}
 	for _, r := range now.Ranges {

@@ -329,7 +329,7 @@ keeps the last good one on disk. Whoever publishes holds one lock from the new v
 database to the file in its place. Each minute `flo-worker` compares the two, and writes the file
 again when it differs.
 
-**An interface that nothing names still gets a row,** called `if3` for index 3, when flows name
+**An interface that nothing names still gets a row,** called `ifIndex3` for index 3, when flows name
 it. Else nobody could give it a role, and its traffic would stay out of the totals unseen.
 
 ## Organizations

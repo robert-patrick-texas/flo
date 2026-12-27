@@ -2,6 +2,7 @@ package query
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -170,9 +171,10 @@ func TestShown(t *testing.T) {
 func TestRestrictedChips(t *testing.T) {
 	q := offline(func(s *model.Settings) {
 		s.Ranges[1].Class |= model.ClassThreat
+		s.Ranges = append(s.Ranges, model.Range{Number: 1700, Prefix: netip.MustParsePrefix("203.0.113.9/32"), Class: model.ClassWatched})
 		s.Groups = append(s.Groups, model.Group{ID: 170, Name: "Bad places", Slug: "bad", Includes: model.Members{Classes: model.ClassThreat}})
 	})
-	for text, want := range map[string]bool{"threat": true, "range:198.18.1.128/25": true, "198.18.1.128/25": true, "group:bad": true, "198.18.1.0/24": false, "198.18.1.200": false, "group:internet": false, "extranet": false} {
+	for text, want := range map[string]bool{"threat": true, "range:198.18.1.128/25": true, "198.18.1.128/25": true, "group:bad": true, "198.18.1.0/24": false, "198.18.1.200": false, "203.0.113.9": true, "host:203.0.113.9": true, "far.address:203.0.113.9": true, "203.0.113.8": false, "group:internet": false, "extranet": false} {
 		p, err := q.Parse(t.Context(), operator, text)
 		if err != nil || len(p.Chips) != 1 || p.Chips[0].Restricted != want {
 			t.Errorf("%s: %+v %v", text, p, err)
