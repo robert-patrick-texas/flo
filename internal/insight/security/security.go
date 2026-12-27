@@ -40,12 +40,8 @@ func (p *Page) Contacts(ctx context.Context, who audit.Actor, in apitypes.Focus)
 		}
 	}
 	entries := indexOf(prefixes)
-	seen, err := p.Questions.Touches(ctx, who.Viewer, in, prefixes, threats)
+	seen, j, err := seenBy(ctx, p.Questions, p.Settings.Current(), p.Now(), who.Viewer, in, prefixes, threats)
 	if err != nil {
-		return nil, err
-	}
-	j := newJudge(p.Settings.Current(), seen.Part, p.Now())
-	if j.whole, err = p.Questions.Whole(ctx, who.Viewer, j.needs(seen.List), seen.Info.From, seen.Info.To.Add(settle)); err != nil {
 		return nil, err
 	}
 	out := &apitypes.Contacts{Items: []apitypes.Contact{}, Ranges: int64(len(list)), Info: seen.Info}
@@ -72,6 +68,44 @@ func (p *Page) Contacts(ctx context.Context, who audit.Actor, in apitypes.Focus)
 		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), "There are more contacts than these. Choose a shorter period, or select less.")
 	}
 	return out, nil
+}
+
+// seenBy gives the contacts with some ranges, and who judges them.
+func seenBy(ctx context.Context, q *query.Querier, s *model.Settings, now time.Time, v model.Viewer, in apitypes.Focus, prefixes, threats []netip.Prefix) (*query.Touches, *judge, error) {
+	seen, err := q.Touches(ctx, v, in, prefixes, threats)
+	if err != nil {
+		return nil, nil, err
+	}
+	j := newJudge(s, seen.Part, now)
+	j.whole, err = q.Whole(ctx, v, j.needs(seen.List), seen.Info.From, seen.Info.To.Add(settle))
+	return seen, j, err
+}
+
+// Passed is the verdict about all contacts with one range together, for an alert: through as soon as one got through, and stopped
+// (tried or blocked) only when that is known of each.
+func Passed(ctx context.Context, q *query.Querier, s *model.Settings, now time.Time, v model.Viewer, prefix netip.Prefix, during apitypes.TimeRange) (apitypes.ContactVerdict, error) {
+	seen, j, err := seenBy(ctx, q, s, now, v, apitypes.Focus{Time: during}, []netip.Prefix{prefix}, nil)
+	if err != nil {
+		return notKnown, err
+	}
+	all := map[apitypes.ContactVerdict]bool{}
+	for i := range seen.List {
+		t := &seen.List[i]
+		if t.Out.Flows > 0 {
+			verdict, _ := j.out(t)
+			all[verdict] = true
+		}
+		if t.In.Flows > 0 {
+			verdict, _ := j.in(t)
+			all[verdict] = true
+		}
+	}
+	for _, verdict := range []apitypes.ContactVerdict{through, notKnown, tried, blocked} {
+		if all[verdict] {
+			return verdict, nil
+		}
+	}
+	return notKnown, nil
 }
 
 // rank puts first what needs a person.

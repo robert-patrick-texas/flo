@@ -8,6 +8,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/insight/capacity"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -115,14 +116,6 @@ func (e *Engine) largest(ctx context.Context, r *rule, view apitypes.QueryView, 
 	return a.Rows[0].Key[0].Name + " is the largest part, with " + words.Percent(sum(&a.Rows[0])/sum(&a.Total)) + ".", nil
 }
 
-// weeks is how many earlier weeks say what is usual, and fewest how many of them must be known.
-const (
-	weeks  = 4
-	fewest = 2
-	// sound is the coverage from which on an hour of the past counts.
-	sound = 0.95
-)
-
 // usualKey names one hour of one rule, as it was written then.
 type usualKey struct {
 	rule, revision int64
@@ -200,7 +193,7 @@ func (e *Engine) usually(ctx context.Context, r *rule, view apitypes.QueryView, 
 		return out, nil
 	}
 	seen := map[int64][]float64{}
-	for w := 1; w <= weeks; w++ {
+	for w := 1; w <= capacity.Weeks; w++ {
 		a, err := e.series(ctx, r, view, e.earlier(first, w), e.earlier(last, w).Add(time.Hour), 3600)
 		if err != nil {
 			return nil, err
@@ -211,30 +204,19 @@ func (e *Engine) usually(ctx context.Context, r *rule, view apitypes.QueryView, 
 		}
 		for h := range out {
 			p, there := past[e.earlier(time.Unix(h, 0), w).Unix()]
-			if there && p.minutes == 60 && p.value != nil && value(p.covered) >= sound {
+			if there && p.minutes == 60 && p.value != nil && value(p.covered) >= capacity.Sound {
 				seen[h] = append(seen[h], *p.value)
 			}
 		}
 	}
 	for h := range out {
-		out[h] = middle(seen[h])
+		out[h] = capacity.Middle(seen[h])
 		key.hour = h
 		e.usual[key] = out[h]
 	}
 	return out, nil
 }
 
-// earlier is the same hour of the clock some weeks before.
 func (e *Engine) earlier(t time.Time, weeks int) time.Time {
-	t = t.In(e.o.Zone())
-	return time.Date(t.Year(), t.Month(), t.Day()-7*weeks, t.Hour(), t.Minute(), 0, 0, t.Location())
-}
-
-func middle(list []float64) *float64 {
-	if len(list) < fewest {
-		return nil
-	}
-	slices.Sort(list)
-	n := len(list)
-	return new((list[(n-1)/2] + list[n/2]) / 2)
+	return capacity.Earlier(t, weeks, e.o.Zone())
 }

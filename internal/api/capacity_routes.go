@@ -14,7 +14,7 @@ import (
 func init() { add((*Server).capacityRoutes) }
 
 func (s *Server) capacityRoutes() handlers {
-	p := &capacity.Service{Questions: s.Questions, Settings: s.Settings, Stored: s.storedCircuits, Step: func() time.Duration { return s.Config().Duration("snmp.counters_every") }}
+	p := s.capacity()
 	return handlers{
 		"listCircuitUse": asked(s, func(in *model.Focus) apitypes.Focus { return *in }, p.Circuits),
 		"getUsual":       asked(s, func(in *apitypes.UsualQuery) apitypes.Focus { return focusOf(in.Selection, in.Search) }, p.Usual),
@@ -26,6 +26,10 @@ func (s *Server) capacityRoutes() handlers {
 			return p.Forecast(c.ctx(), c.who.Viewer, c.id(), in)
 		},
 	}
+}
+
+func (s *Server) capacity() *capacity.Service {
+	return &capacity.Service{Questions: s.Questions, Settings: s.Settings, Stored: s.storedCircuits, Step: func() time.Duration { return s.Config().Duration("snmp.counters_every") }}
 }
 
 // storedCircuits gives each enabled circuit as the settings database has it.

@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 
@@ -234,75 +233,34 @@ func (s *Server) busyInterfaces(c *call) (*listOf[apitypes.Interface], error) {
 
 const maxSorted = 5000
 
-// busiest finds the circuit of each site that is nearest to its rate: the 95th percentile of the past day, by 15 minutes.
+// busiest finds the circuit of each site that is nearest to its rate, by what the page Capacity says of the past day.
 func (s *Server) busiest(c *call, items []*apitypes.Site) {
 	if !s.figures.ready(c.ctx()) {
 		return
 	}
-	now := s.Settings.Current()
-	site, line := map[uint32]uint32{}, map[string]*model.Circuit{}
-	for _, r := range now.Routers {
-		site[r.ID] = r.Site
+	uses, err := s.capacity().Circuits(c.ctx(), c.who.Viewer, model.Focus{Time: yesterday})
+	if err != nil {
+		s.figures.failed(err)
+		return
 	}
-	of := map[uint32]uint32{}
-	for _, x := range now.Interfaces {
-		of[x.ID] = site[x.Router]
-	}
-	ids := []string{}
-	for i := range now.Circuits {
-		x := &now.Circuits[i]
-		ids = append(ids, strconv.FormatUint(uint64(x.ID), 10))
-		line[ids[len(ids)-1]] = x
-	}
-	best := map[uint32]*apitypes.SiteBusy{}
-	for some := range slices.Chunk(ids, 500) {
-		a, err := s.Questions.Query(c.ctx(), c.who.Viewer, model.Query{View: apitypes.QueryViewInterface, Kind: apitypes.QueryKindSeries, Measure: apitypes.MeasureBitsPerSecond, GroupBy: []string{"circuit"}, Step: 900, Limit: 500,
-			Time: yesterday, Selection: []model.Term{{Field: "circuit", Values: some}}})
-		if err != nil {
-			s.figures.failed(err)
-			return
-		}
-		for _, r := range a.Rows {
-			x := line[r.Key[0].Id]
-			if x == nil {
+	best := map[string]apitypes.SiteBusy{}
+	for _, u := range uses.Items {
+		for _, way := range []struct {
+			word apitypes.SiteBusyDirection
+			apitypes.UseOneWay
+		}{{"in", u.In}, {"out", u.Out}} {
+			if way.P95 == nil || way.Rate == 0 {
 				continue
 			}
-			for _, way := range []struct {
-				word   apitypes.SiteBusyDirection
-				points []*float64
-				rate   uint64
-			}{{"in", r.PointsIn, x.RateIn}, {"out", r.PointsOut, x.RateOut}} {
-				p := percentile95(way.points)
-				if p == nil || way.rate == 0 {
-					continue
-				}
-				part := *p / float64(way.rate)
-				if at := of[x.Interface]; best[at] == nil || part > best[at].Share {
-					best[at] = &apitypes.SiteBusy{Circuit: s.Questions.Ref("circuit", x.ID), Direction: way.word, Share: part}
-				}
+			share := *way.P95 / float64(way.Rate)
+			if b, there := best[u.Site.Id]; !there || share > b.Share {
+				best[u.Site.Id] = apitypes.SiteBusy{Circuit: apitypes.Ref{Kind: "circuit", Id: strconv.FormatInt(u.Circuit.Id, 10), Name: u.Circuit.Name}, Direction: way.word, Share: share}
 			}
 		}
 	}
 	for _, x := range items {
-		if b := best[uint32(x.Id)]; b != nil {
-			x.Busiest = *b
-		}
+		x.Busiest = best[strconv.FormatInt(x.Id, 10)]
 	}
-}
-
-// percentile95 leaves out the points that are not known. nil: none is.
-func percentile95(points []*float64) *float64 {
-	var have []float64
-	for _, p := range points {
-		if p != nil {
-			have = append(have, *p)
-		}
-	}
-	if len(have) == 0 {
-		return nil
-	}
-	slices.Sort(have)
-	return &have[max(0, int(math.Ceil(0.95*float64(len(have))))-1)]
 }
 
 // enqueue starts work of flo-worker. A job with the same key that waits is enough.

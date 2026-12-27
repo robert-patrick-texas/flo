@@ -73,6 +73,7 @@ func network() *model.Settings {
 	for i := range uint32(2) {
 		s.Interfaces = append(s.Interfaces, model.Interface{ID: 9001 + i, Router: edge, Name: "Te0/0/" + string('0'+rune(i)), Role: model.RoleOutside, Indexes: []model.IndexPeriod{{Index: i + 1, From: old}}})
 	}
+	s.Interfaces = append(s.Interfaces, model.Interface{ID: 9003, Router: hub, Name: "Te0/0/3", Role: model.RoleFirewall, Indexes: []model.IndexPeriod{{Index: 3, From: old}}})
 	return s
 }
 

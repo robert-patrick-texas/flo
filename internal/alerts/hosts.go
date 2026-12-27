@@ -12,6 +12,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/insight/capacity"
+	"github.com/robert-patrick-texas/flo/internal/insight/security"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
@@ -65,7 +67,7 @@ func (e *Engine) contacts(ctx context.Context, r *rule, f *found) error {
 		if err != nil {
 			return err
 		}
-		enough, all = enough && value(a.Info.Coverage.Share) >= sound, all && a.Rest.Count == 0
+		enough, all = enough && value(a.Info.Coverage.Share) >= capacity.Sound, all && a.Rest.Count == 0
 		e.touch(list, a.Rows, end == "src")
 	}
 	if !enough {
@@ -160,7 +162,7 @@ func (e *Engine) contact(r *rule, w *watched, from, to time.Time) cause {
 		if err != nil || w.class != "threat" {
 			return who, err
 		}
-		passed, err := e.passed(ctx, r, w, about, from, to)
+		passed, err := e.passed(ctx, r, w, from, to)
 		return sentences(who, passed), err
 	}
 	c.outdated = func(more string) bool { return w.out > 0 && strings.Contains(more, blocked) }
@@ -194,21 +196,18 @@ func hostName(k apitypes.Key) string {
 
 const blocked = "No router outside the firewall saw it, so the firewall seems to have stopped it. Look at the host."
 
-// passed says whether the firewall let the traffic with an address outside through: docs/design/addresses.md, "Did the block
-// work?". What answers got through, also when it took a way out that has no router outside in flo. There is no verdict when a
-// router outside the firewall is missing: that looks the same as a block.
-func (e *Engine) passed(ctx context.Context, r *rule, w *watched, about apitypes.Focus, from, to time.Time) (string, error) {
+// passed says whether the firewall let the traffic with an address outside through, by the same rule as the page Security. There is no
+// word about it when nobody can tell.
+func (e *Engine) passed(ctx context.Context, r *rule, w *watched, from, to time.Time) (string, error) {
 	if w.out > 0 {
 		return "Traffic came from it too, so the firewall did not stop it.", nil
 	}
-	a, err := e.ask(ctx, r, model.Query{Selection: about.Selection, Time: apitypes.TimeRange{From: from, To: to}, View: apitypes.QueryViewOutside, Kind: apitypes.QueryKindTotal})
+	verdict, err := security.Passed(ctx, e.o.Query, e.o.Settings.Current(), e.o.Clock.Now(), r.viewer(), w.prefix, apitypes.TimeRange{From: from, To: to})
 	switch {
-	case err != nil || a.Info.Coverage.Status == apitypes.CoverageStatusNone:
+	case err != nil || verdict == apitypes.ContactVerdictNotKnown:
 		return "", err
-	case sum(&a.Total) > 0:
+	case verdict == apitypes.ContactVerdictThrough:
 		return "Routers on both sides of the firewall saw it: it was not blocked.", nil
-	case a.Info.Coverage.Status != apitypes.CoverageStatusComplete:
-		return "", nil
 	}
 	return blocked, nil
 }
@@ -264,7 +263,7 @@ func (e *Engine) scanners(ctx context.Context, r *rule, f *found, view apitypes.
 		if err != nil {
 			return nil, err
 		}
-		gap := value(a.Info.Coverage.Share) < sound
+		gap := value(a.Info.Coverage.Share) < capacity.Sound
 		if gap {
 			f.cannot(noHour)
 		}

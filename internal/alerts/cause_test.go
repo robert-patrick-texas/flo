@@ -31,13 +31,38 @@ func inside(list []model.Flow) []model.Flow {
 	return slices.DeleteFunc(list, func(f model.Flow) bool { return f.Router == edge })
 }
 
+// toFirewall is the same traffic at the hub, which sends it on to the firewall.
+func toFirewall(list []model.Flow) (out []model.Flow) {
+	for _, f := range list {
+		if f.Router == r01 {
+			f.Router, f.InIf, f.OutIf, f.InRole, f.Mark = hub, 1, 3, model.RoleWAN, model.Kept
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// TestNobodySawTheFirewall: a site can have a line of its own to the Internet. Where no router saw the traffic at a firewall, nobody says
+// that one stopped it, and the page Security says the same.
+func TestNobodySawTheFirewall(t *testing.T) {
+	b := newBench(t)
+	b.threat()
+	b.rule("contact", apitypes.RuleContent{})
+	b.put(b.healthy(noon.Add(-time.Hour), last), inside(b.talk(user, threat, 1e6, minutes(10), minutes(12))))
+	b.check(minutes(15))
+	if a := one(t, b.list(operator, "open")); strings.Contains(a.Why, "stopped it") || strings.Contains(a.Why, "blocked") {
+		t.Errorf("nobody knows where it went: %q", a.Why)
+	}
+}
+
 // TestDidTheBlockWork: only silence from a threat looks like a block (docs/design/addresses.md).
 func TestDidTheBlockWork(t *testing.T) {
 	const stopped = "seems to have stopped it"
 	b := newBench(t)
 	b.threat()
 	b.rule("contact", apitypes.RuleContent{})
-	b.put(b.healthy(noon.Add(-time.Hour), last), inside(b.talk(user, threat, 1e6, minutes(10), minutes(12))), inside(b.talk(threat, user, 9e6, minutes(20), minutes(22))))
+	sent := inside(b.talk(user, threat, 1e6, minutes(10), minutes(12)))
+	b.put(b.healthy(noon.Add(-time.Hour), last), sent, toFirewall(sent), inside(b.talk(threat, user, 9e6, minutes(20), minutes(22))))
 	b.check(minutes(15))
 	if a := one(t, b.list(operator, "open")); !strings.Contains(a.Why, stopped) {
 		t.Errorf("nothing came back, and no router outside saw it: %q", a.Why)
