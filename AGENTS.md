@@ -15,6 +15,7 @@ vakr, sunstone and karvi, and covers what those tools don't. The work now is the
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | The decisions, with their dates, and the open questions |
 | [`docs/BUILD-PLAN.md`](docs/BUILD-PLAN.md) | The phases, and the test that ends each one |
 | [`docs/PILOT.md`](docs/PILOT.md) | The scope of the work now, its tests, and what it leaves out |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | What comes after the pilot, and its known limits |
 | [`docs/PHASE-0.md`](docs/PHASE-0.md) | The first use of the installed pilot: measure real routers |
 | [`docs/design/`](docs/design/README.md) | The design, one file for each subject. Read only the file that the task needs |
 | [`contract/`](contract/README.md) | What the parts agree on: routes, tables, the meaning of a query. Read it before you add one |
