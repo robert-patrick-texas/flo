@@ -209,7 +209,7 @@ func (r *Runner) end(ctx context.Context, j *job, result any, err error, stopped
 	default:
 		state, text = "failed", words(err)
 	}
-	if r.news(j.id, state, text) {
+	if r.news(j.id, state, text) && state != "cancelled" {
 		r.o.Log.Warn("a job did not end well", "kind", j.kind, "job", j.id, "state", state, "error", err)
 	}
 	if err != nil {
