@@ -108,7 +108,7 @@ func (u *Updater) Update(ctx context.Context, q Request) (Outcome, error) {
 	if err != nil || out.Status != "" {
 		return out, err
 	}
-	if err := u.ready(); err != nil {
+	if err := u.ready(ctx); err != nil {
 		return u.outcome(Refused, r, err.Error()), nil
 	}
 	files, err := u.download(ctx, r)
@@ -136,7 +136,7 @@ func (u *Updater) InstallFiles(ctx context.Context, q Request, given Files) (Out
 	if status, why := q.skip(v, u.Current, true, state.Failed, nil); status != "" {
 		return u.outcome(status, r, why), nil
 	}
-	if err := u.ready(); err != nil {
+	if err := u.ready(ctx); err != nil {
 		return u.outcome(Refused, r, err.Error()), nil
 	}
 	files, err := u.copyIn(ctx, v, given)
@@ -194,9 +194,13 @@ func (u *Updater) begin() (State, func(), error) {
 const unfinished = "the last update did not end. First run: sudo flo self-update --rollback"
 
 // ready says why no update can begin.
-func (u *Updater) ready() (err error) {
+func (u *Updater) ready(ctx context.Context) error {
 	if _, err := config.Load(u.ConfigFolder); err != nil {
 		return fmt.Errorf("a service would not start again with these settings. Correct them first, with flo config edit:\n%w", err)
+	}
+	broken, err := u.Run(ctx, Command{Args: []string{"dpkg", "--audit"}, Limit: time.Minute})
+	if err != nil || broken != "" {
+		return fmt.Errorf("apt cannot install anything now: a package is half installed. First run: sudo dpkg --configure -a\n%s", broken)
 	}
 	u.database, err = openDatabase(u.Config.Text("postgres.connection"), u.Run)
 	return err

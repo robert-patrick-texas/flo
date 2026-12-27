@@ -117,6 +117,20 @@ check "the timer's service runs" systemctl start flo-update.service
 check "it leaves 90.3.0 alone" bash -c 'journalctl -u flo-update.service --no-pager -o cat | grep -q "90.3.0 failed before"'
 check "flo is 90.1.0 still" installed 90.1.0
 
+section "the power goes while dpkg works"
+systemd-run --quiet --unit cut flo self-update --yes --version 90.2.0
+for _ in $(seq 6000); do pgrep -f 'dpkg .*--configure' >/dev/null && break; sleep 0.01; done
+systemctl kill -s KILL cut
+note "dpkg says: $(dpkg --audit | head -1)"
+refused "no other update begins" update --yes --version 90.2.0
+check "and it says what to do" grep -q 'flo self-update --rollback' /root/update.log
+update --rollback --yes; code=$?
+check "the way back ends well" is "$code" 0
+check "flo is 90.1.0" installed 90.1.0
+check "dpkg has no open work" is "$(dpkg --audit)" ''
+check "every service runs" running
+check "S04 is there" is "$(pg "SELECT code FROM site WHERE id = $fourth")" S04
+
 section "90.2.0 again, from files"
 systemctl stop github
 cp /pt14/github/v90.2.0/flo_90.2.0_amd64.deb /pt14/github/v90.2.0/SHA256SUMS /pt14/github/v90.2.0/SHA256SUMS.sig /root/

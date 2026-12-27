@@ -33,6 +33,7 @@ type host struct {
 	asked   []string
 	before  func(program string, args []string) error // to break a command
 	broken  string                                    // what the installed version does wrong
+	half    bool                                      // dpkg was stopped in the middle
 
 	key, signers string
 	releases     []map[string]any
@@ -199,7 +200,12 @@ func (h *host) run(ctx context.Context, c Command) (string, error) {
 	case "systemctl":
 		return h.systemctl(args[1:])
 	case "apt-get":
+		if h.half {
+			return "", exit(100)
+		}
 		return "", h.apt(args[len(args)-1])
+	case "dpkg":
+		return h.dpkg(args[1])
 	case "pg_dump":
 		_, err := io.WriteString(c.Out, h.data)
 		return "", err
@@ -271,6 +277,19 @@ func (h *host) apt(file string) error {
 	h.write("collector/settings.json", "copy of 61, by "+c.Version)
 	h.write("etc/conf.d/new.toml", "# by "+c.Version)
 	return nil
+}
+
+// dpkg says that a package is half installed, or ends that work with the script of the newer package.
+func (h *host) dpkg(do string) (string, error) {
+	if !h.half {
+		return "", nil
+	}
+	if do == "--configure" {
+		h.half = false
+		h.write("etc/conf.d/new.toml", "# by the script of the newer package")
+		return "", nil
+	}
+	return "flo is half installed", nil
 }
 
 func (h *host) flo(command string) (string, error) {

@@ -198,7 +198,7 @@ func (u *Updater) Rollback(ctx context.Context) (Outcome, error) {
 func (u *Updater) askBack(ctx context.Context, a about, to Version, began bool) string {
 	question := fmt.Sprintf("Go back from flo %s to %s, with the settings of %s?", u.Current, to, a.At.In(u.Config.Zone()).Format("2006-01-02 15:04 MST"))
 	if began {
-		return "The last update did not end.\n" + question
+		question = "The last update did not end. " + question
 	}
 	lost, err := u.database.changes(ctx, a.At)
 	switch {
@@ -229,7 +229,11 @@ func (u *Updater) goBack(ctx context.Context, state State, back Files) (lost []s
 		}
 		return err == nil
 	}
-	step(func() error { _, err := u.systemctl(ctx, append([]string{"stop"}, settling...)...); return err }())
+	_, err = u.systemctl(ctx, append([]string{"stop"}, settling...)...)
+	step(err)
+	// After a loss of power apt refuses all work until dpkg has ended its own. It can run the script of the newer package, so
+	// it goes before the older settings come back. When it cannot, apt says why.
+	_, _ = u.Run(ctx, Command{Args: []string{"dpkg", "--configure", "-a"}, Limit: 30 * time.Minute})
 	if lost, err = u.database.changes(ctx, a.At); err != nil {
 		u.Say(fmt.Sprintf("Which changes of the settings are gone cannot be told: %v", err))
 	}

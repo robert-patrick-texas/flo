@@ -190,6 +190,7 @@ func TestAnUpdateThatStoppedHalfWay(t *testing.T) {
 			h.release("1.1.0", "", "health")
 			h.before = func(program string, args []string) error {
 				if strings.HasPrefix(strings.Join(append([]string{program}, args...), " "), step) {
+					h.half = program == "apt-get"
 					panic("the power is gone")
 				}
 				return nil
@@ -214,6 +215,9 @@ func TestAnUpdateThatStoppedHalfWay(t *testing.T) {
 			h.wantVersion("1.0.0")
 			if h.data != "sites: S01, tables of 1.0.0" || h.read("published/settings.json") != "version 60" {
 				t.Errorf("the settings database has %q, and the published settings %q", h.data, h.read("published/settings.json"))
+			}
+			if _, err := os.Stat(filepath.Join(h.dir, "etc/conf.d")); !os.IsNotExist(err) {
+				t.Errorf("the settings have a file of the newer release: %v", err)
 			}
 		})
 	}
@@ -283,6 +287,16 @@ func TestOneUpdateAtATime(t *testing.T) {
 	if _, err := h.updater().Update(t.Context(), Request{Channel: "prerelease"}); err == nil || !strings.Contains(err.Error(), "only root") {
 		t.Errorf("a folder that everybody can write to: %v", err)
 	}
+}
+
+func TestAHalfInstalledPackageStopsTheUpdate(t *testing.T) {
+	h := newHost(t, "1.0.0")
+	h.release("1.1.0", "", "")
+	h.half = true
+	if out := h.update(Request{}); out.Status != Refused || !strings.Contains(out.Message, "dpkg --configure -a") {
+		t.Errorf("%+v", out)
+	}
+	h.wantVersion("1.0.0")
 }
 
 func TestAMistakeInTheSettingsStopsTheUpdate(t *testing.T) {
