@@ -7,9 +7,9 @@
 
 	let { box }: { box: Box } = $props();
 	const panel = $derived(widened(box));
-	const look = $derived(lookOf(panel)?.id);
+	const look = $derived(lookOf(panel));
 	/** The words beside a circuit can take three lines, and CircuitPanel counts with two. */
-	const high = $derived(look === 'circuits' ? box.h * 0.93 : box.h);
+	const high = $derived(look?.id === 'circuits' ? box.h * 0.93 : box.h);
 	/** The key of a time chart then takes a second line. */
 	const NARROW = 700;
 </script>
@@ -23,7 +23,7 @@
 	style:width="{box.w}px"
 	style:height="{box.h}px"
 >
-	{#if look === 'map'}<MapPanel {box} />
+	{#if look?.id === 'map'}<MapPanel {box} {look} />
 	{:else}<PanelView {panel} height={high} />{/if}
 </div>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-	/** A panel that asks about flows. */
+	/** A panel that asks about flows. `draw` is for a place that draws the answer in its own way, such as the map of a wall. */
+	import type { Snippet } from 'svelte';
 	import { chart, useAnswer, type Answered, type Asked } from '../ask/ask.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
@@ -16,8 +17,9 @@
 		height: number;
 		finger?: boolean;
 		full?: string;
+		draw?: Snippet<[Answered]>;
 	}
-	let { panel, look, height, finger = false, full }: Props = $props();
+	let { panel, look, height, finger = false, full, draw }: Props = $props();
 	let zoom = $state(1);
 	/** Text can name a router, and then the panel is about what that router saw. */
 	const typed = useTyped(() => panel.query?.search ?? '');
@@ -71,5 +73,7 @@
 	{...question ? { question } : {}}
 	{...full ? { full } : {}}
 >
-	{#snippet children(a)}<Visual {panel} {look} answer={a} {gap} bind:zoom />{/snippet}
+	{#snippet children(a)}
+		{#if draw}{@render draw(a)}{:else}<Visual {panel} {look} answer={a} {gap} bind:zoom />{/if}
+	{/snippet}
 </Panel>

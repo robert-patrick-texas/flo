@@ -1,0 +1,114 @@
+/** What a wall screen says of itself: it stands alone, so nobody can look up what is missing. */
+import { expect, test } from '@playwright/test';
+import { board, remember } from './boards.ts';
+import { accessible } from './open.ts';
+import { cut, network, quiet, shown, start } from './wall.ts';
+
+test('without the circuits the page of all sites does not say that all is well', async ({
+	page
+}) => {
+	await network(page);
+	await page.route('**/api/v1/capacity/circuits', (route) =>
+		route.fulfill({
+			status: 501,
+			contentType: 'application/problem+json',
+			json: {
+				code: 'not_built',
+				status: 501,
+				title: 'This part of flo is not built yet.',
+				next: ''
+			}
+		})
+	);
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await expect(
+		page.getByRole('heading', { level: 2, name: 'The circuits are not known' })
+	).toBeVisible();
+	await expect(page.getByText('▲ The circuits are not known.')).toBeVisible();
+	// flo could not ask, and that says nothing of whether they were measured.
+	await expect(shown(page).getByText('Not fully measured')).toHaveCount(0);
+});
+
+test('a circuit that nobody measured keeps the page of all sites from calling its site well', async ({
+	page
+}) => {
+	await network(page, { backup: true });
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await expect(
+		page.getByRole('heading', { level: 2, name: '105 sites not fully measured' })
+	).toBeVisible();
+	await expect(page.locator('.every ul .unknown')).toHaveText(/105\s*Not fully measured/);
+	await accessible(page);
+});
+
+test('before the first flow the last line says so, and gives no age', async ({ page }) => {
+	await page.route('**/api/v1/status', async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as object;
+		await route.fulfill({
+			response,
+			json: { ...json, age_seconds: 0, newest: '0001-01-01T00:00:00Z' }
+		});
+	});
+	await start(page, '/wall/101', 'state=empty');
+	await expect(page.locator('footer')).toContainText('No flow has arrived yet');
+	await expect(page.locator('footer')).not.toContainText('Newest data');
+});
+
+test('numbers have a page of their own beside a map, and the map names what it is narrowed to', async ({
+	page
+}) => {
+	await network(page);
+	const query = {
+		view: 'counted' as const,
+		measure: 'bits_per_second' as const,
+		time: { last: '6h' }
+	};
+	await remember(
+		page,
+		board({
+			content: {
+				focus: { time: { last: '6h' } },
+				panels: [
+					{
+						id: 'm1',
+						title: 'The map',
+						visual: 'map',
+						width: 12,
+						height: 7,
+						query: {
+							...query,
+							kind: 'ranking',
+							group_by: ['near.site'],
+							selection: [{ field: 'far.organization', values: ['401'] }]
+						}
+					},
+					{
+						id: 'n1',
+						title: 'Average rate',
+						visual: 'number',
+						width: 3,
+						height: 2,
+						query: { ...query, kind: 'total' }
+					}
+				]
+			}
+		})
+	);
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/200');
+	await expect(page.getByRole('list', { name: 'Pages of this screen' }).locator('li')).toHaveText([
+		'Average rate',
+		'The map'
+	]);
+	await page.keyboard.press('ArrowRight');
+	const map = shown(page).getByRole('region', { name: 'The map' });
+	await expect(map.locator('.note')).toHaveText(/\w/);
+	await expect(map.locator('.note')).not.toContainText('number 401');
+	await expect(map.getByRole('group', { name: /^Map of sites/ })).toBeVisible();
+	await quiet(page);
+	await expect(shown(page)).toHaveCount(1);
+	expect(await cut(page)).toEqual([]);
+});
