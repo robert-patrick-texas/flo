@@ -1,9 +1,12 @@
 <script lang="ts">
 	/** The graph begins with one host. Without one the page offers the busiest, and never draws the whole network. */
+	import type { Snippet } from 'svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import HostsPanel from './HostsPanel.svelte';
 
+	/** They stand under the headline. */
+	let { views }: { views: Snippet } = $props();
 	const MOST = 20;
 	const chosen = $derived(focus.picked('host'));
 	const roots = $derived(chosen.slice(0, MOST));
@@ -22,13 +25,14 @@
 			as neighbors.
 		</p>
 	{/if}
-	{#key roots.join()}<HostsPanel {roots} />{/key}
+	{#key roots.join()}<HostsPanel {roots} {views} />{/key}
 {:else}
 	<h1>Choose a host to begin with</h1>
 	<p class="lead">
 		Click one of these, or type an address or a name in the search box. The graph then opens one
 		host at a time.
 	</p>
+	{@render views()}
 	<div class="grid">
 		<RankPanel title="Busiest hosts" field="near.host" name="Host" span={6} start={12} />
 		<RankPanel

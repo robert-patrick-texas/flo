@@ -95,11 +95,11 @@ func (c *Chores) searchBack(ctx context.Context, input []byte, progress func(flo
 	if len(days) > 0 {
 		out.Since = time.Date(int(days[len(days)-1]/10_000), time.Month(days[len(days)-1]/100%100), int(days[len(days)-1]%100), 0, 0, 0, 0, time.UTC)
 	}
-	out.finish(hosts)
+	out.finish(hosts, c.o.Zone())
 	return out, nil
 }
 
-func (o *Contacts) finish(hosts map[netip.Addr]*Contact) {
+func (o *Contacts) finish(hosts map[netip.Addr]*Contact, zone *time.Location) {
 	for _, h := range hosts {
 		o.Hosts = append(o.Hosts, *h)
 	}
@@ -107,7 +107,7 @@ func (o *Contacts) finish(hosts map[netip.Addr]*Contact) {
 	if o.More = max(0, len(o.Hosts)-mostContacts); o.More > 0 {
 		o.Hosts = o.Hosts[:mostContacts]
 	}
-	const day, minute = "2006-01-02", "2006-01-02 15:04"
+	const day, minute = "2006-01-02", "2006-01-02 15:04 MST"
 	switch {
 	case o.Since.IsZero():
 		o.Summary = "There are no stored flows to search yet."
@@ -118,7 +118,7 @@ func (o *Contacts) finish(hosts map[netip.Addr]*Contact) {
 		if o.AtLeast {
 			few = "at least "
 		}
-		o.Summary = fmt.Sprintf("Records that show contact with %s: %s, of %s%s, from %s to %s UTC. The records go back to %s.", o.Prefix, format.Count(float64(o.Records)), few, format.Plural(len(o.Hosts)+o.More, "host"), o.First.Format(minute), o.Last.Format(minute), o.Since.Format(day))
+		o.Summary = fmt.Sprintf("Records that show contact with %s: %s, of %s%s, from %s to %s. The records go back to %s.", o.Prefix, format.Count(float64(o.Records)), few, format.Plural(len(o.Hosts)+o.More, "host"), o.First.In(zone).Format(minute), o.Last.In(zone).Format(minute), o.Since.Format(day))
 	}
 }
 

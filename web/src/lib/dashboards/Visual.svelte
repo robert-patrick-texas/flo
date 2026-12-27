@@ -1,10 +1,10 @@
 <script lang="ts">
 	/** Draws the answer of a panel in its look. A click narrows the page, so every other panel follows. */
 	import type { Answer } from '../ask/ask.ts';
+	import { hostOnly } from '../charts/brief.ts';
 	import Changed from '../charts/Changed.svelte';
 	import HeatTable from '../charts/HeatTable.svelte';
 	import RankBars from '../charts/RankBars.svelte';
-	import type { Item } from '../charts/sankey.ts';
 	import Sankey from '../charts/Sankey.svelte';
 	import { grid, ranked, restWords } from '../charts/series.ts';
 	import Waffle from '../charts/Waffle.svelte';
@@ -16,7 +16,6 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import NumbersTable from '../table/NumbersTable.svelte';
 	import AreaView from './AreaView.svelte';
-	import { brief, hostOnly } from './brief.ts';
 	import { DENSE, headsOf, NARROW, sharesOf, streamsOf } from './draw.ts';
 	import { fieldName, isClock, pickField, type Look, type Panel } from './looks.ts';
 	import MapView from './MapView.svelte';
@@ -59,29 +58,12 @@
 			? a
 			: { ...a, rows: a.rows.filter((r) => only.includes(r.key[0]?.id ?? '')) };
 	});
-	/** The names at both ends have a fixed room, the left one less. The table has them whole. */
-	const ROOM = [8, 12] as const;
-	/** The left end of a small screen, which shows the short names. */
-	const SMALL = 6;
-	function shorten(column: Item[], end: 0 | 1): Item[] {
-		if (small && end === 0) {
-			const cut = brief(
-				column.map((i) => i.short),
-				SMALL
-			);
-			return column.map((i, n) => ({ ...i, short: cut[n] ?? i.short }));
-		}
-		if (small || fields.length < 3) return column;
-		const isHost = fields.at(end === 0 ? 0 : -1)?.endsWith('host');
-		const names = column.map((i) => (isHost ? hostOnly(i.name) : i.name));
-		const cut = brief(names, ROOM[end]);
-		return column.map((i, n) => ({ ...i, name: cut[n] ?? i.name }));
-	}
 	const flows = $derived.by(() => {
 		if (look.id !== 'sankey') return null;
 		const f = streamsOf(seen, from);
-		const last = f.cols.length - 1;
-		const cols = f.cols.map((c, i) => (i > 0 && i < last ? c : shorten(c, i === 0 ? 0 : 1)));
+		const cols = f.cols.map((c, i) =>
+			fields[from + i]?.endsWith('host') ? c.map((x) => ({ ...x, name: hostOnly(x.name) })) : c
+		);
 		return { ...f, cols };
 	});
 	const items = $derived(

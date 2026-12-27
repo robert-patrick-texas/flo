@@ -5,6 +5,7 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import Thing from '#lib/entity/Thing.svelte';
+	import ThingPage from '#lib/entity/ThingPage.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import { some } from '#lib/explore/fields.ts';
@@ -61,7 +62,7 @@
 {#snippet server(r: Use)}<EndCell end={r.server} page="/servers" />{/snippet}
 
 <svelte:head><title>{nameOf('app', String(id))} · flo</title></svelte:head>
-<main>
+<ThingPage error={app.error}>
 	<Thing
 		kind="Application"
 		facts={[
@@ -80,13 +81,7 @@
 		<TrafficPanel by={bySite} span={8} full={explore('/time', { by: 'near.site' })} />
 		<div class="stack">
 			<OtherEndPanel />
-			<RankPanel
-				title="Hosts that use it most"
-				field="near.host"
-				name="Host"
-				height={260}
-				full={explore('/rankings', { by: 'near.host' })}
-			/>
+			<RankPanel title="By service" field="service" name="Service" />
 		</div>
 		<Panel title="Its servers" note="Who answers" span={6} height={380} ask={app}>
 			{#snippet children(x)}
@@ -115,10 +110,19 @@
 			full={explore('/rankings', { by: 'near.site' })}
 		/>
 		<MapPanel full={explore('/map')} />
-		<RankPanel title="By service" field="service" name="Service" span={5} start={12} height={380} />
+		<RankPanel
+			title="Hosts that use it most"
+			field="near.host"
+			name="Host"
+			span={5}
+			steps={[5, 10, 14, 30, 50]}
+			start={14}
+			height={380}
+			full={explore('/rankings', { by: 'near.host' })}
+		/>
 		<ConversationsPanel height={480} />
 	</div>
-</main>
+</ThingPage>
 
 <style>
 	p {

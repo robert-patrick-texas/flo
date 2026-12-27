@@ -53,6 +53,72 @@ test('1080p and 4K show the same, twice as large', async ({ page }) => {
 	for (const [i, v] of small.entries()) expect(Math.abs(v - (large[i] ?? 0))).toBeLessThan(2);
 });
 
+test('the key of a chart has the full names, for nobody can point at a short one', async ({
+	page
+}) => {
+	await network(page);
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	const names = shown(page).locator('.readout .t');
+	await expect(names.filter({ hasText: 'Voice and video' })).toBeVisible();
+	expect(await names.allInnerTexts()).toEqual(
+		expect.arrayContaining(['Microsoft 365', 'Voice and video', 'File services'])
+	);
+});
+
+test('on an upright screen the key has a line for each name, below one head', async ({ page }) => {
+	await network(page);
+	await page.setViewportSize({ width: 1080, height: 1920 });
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	const columns = shown(page).locator('.readout > *');
+	await expect(columns.last()).toContainText('Total');
+	const at = await columns.evaluateAll((all) =>
+		all.map((c) => [...c.children].map((x) => x.getBoundingClientRect()))
+	);
+	// What stands below "In" is in, for every name.
+	for (const [i, row] of at.entries()) {
+		expect(row[1]?.right).toBeCloseTo(at[0]?.[1]?.right ?? 0, 0);
+		expect(row[0]?.top).toBeGreaterThan(at[i - 1]?.[0]?.top ?? 0);
+	}
+});
+
+test('as many circuits as have room', async ({ page }) => {
+	await network(page, { full: FULL });
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/100');
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+	const panel = shown(page).getByRole('region', { name: 'Fullest circuits' });
+	await expect(panel.getByText('101 circuits more, 1 of them not measured')).toBeVisible();
+	await expect(panel.locator('.circuit:visible')).toHaveCount(4);
+	await expect(shown(page)).toHaveCount(1);
+	expect(await cut(page)).toEqual([]);
+});
+
+for (const [width, height] of [
+	[1920, 1080],
+	[3840, 2160]
+] as const)
+	test(`at ${width} the mark of the demo is as large as the last line`, async ({ page }) => {
+		await page.route('**/api/v1/version', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), demo: true } });
+		});
+		await page.setViewportSize({ width, height });
+		await start(page, '/wall/100');
+		const mark = page.getByText('Demo network', { exact: true });
+		const [note, last, first] = await Promise.all(
+			[mark, page.locator('footer span').first(), page.getByRole('heading', { level: 1 })].map(
+				(l) => l.boundingBox()
+			)
+		);
+		expect(note?.height).toBeGreaterThanOrEqual(last?.height ?? Infinity);
+		expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(first?.y ?? 0);
+	});
+
 test('the pages turn every 20 seconds, stay when they are told to, and answer to the keys', async ({
 	page
 }) => {

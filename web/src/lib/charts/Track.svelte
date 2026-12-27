@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** A line against its rate, which is the end of the track: a bar, and a mark for its peak or its mean. */
+	/** A line against its rate, which is the end of the track: a bar, and a mark for its peak. */
 	import { load } from './circuit.ts';
 
 	interface Props {

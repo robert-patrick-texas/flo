@@ -85,6 +85,8 @@ func rates(n *model.Settings) {
 			continue
 		case line == "backup":
 			c.RateIn = 50 * mega
+		case site == narrowSite:
+			c.RateIn = 25 * mega
 		case site[len(site)-1] == '0' && site != growingSite:
 			c.RateIn = 200 * mega
 		default:

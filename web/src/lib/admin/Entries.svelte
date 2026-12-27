@@ -103,7 +103,6 @@
 				{ value: '1', name: 'Those that win over smaller ranges' }
 			]}
 		/>
-		<a class="quiet" href="/admin/imports?kind=ranges">Import a file</a>
 		<a class="quiet" href="/api/v1/csv/ranges" download="ranges.csv">Save as CSV</a>
 	{/snippet}
 </Listing>

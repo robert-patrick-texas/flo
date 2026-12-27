@@ -67,7 +67,7 @@ type Server struct {
 	exports  *exports
 	figures  *figures
 	pages    *pages
-	state    kept[*apitypes.Status]
+	state    kept[*state]
 	healthy  kept[bool]
 	large    chan struct{} // holds one: see oneLarge
 	screens  http.Handler  // answers a wall screen in the place of this server. nil: this one does

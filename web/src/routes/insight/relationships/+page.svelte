@@ -27,25 +27,28 @@
 	const apps = useAnswer(() => (sized ? null : byApp()));
 </script>
 
-<svelte:head>
-	<title>{VIEWS.find((v) => v.id === view)?.name} · Relationships · flo</title>
-</svelte:head>
-<main>
+{#snippet views()}
 	<nav aria-label="Views of Relationships">
 		{#each VIEWS as v (v.id)}
 			<a href={to(v.id)} aria-current={v.id === view ? 'page' : undefined}>{v.name}</a>
 		{/each}
 	</nav>
+	<Partial info={apps.data?.info} />
+{/snippet}
+
+<svelte:head>
+	<title>{VIEWS.find((v) => v.id === view)?.name} · Relationships · flo</title>
+</svelte:head>
+<main>
 	{#if sized}
 		<h1>Relationships</h1>
 		<p class="lead">
 			A size or a duration belongs to one conversation, so no matrix can show it. Take it out of the
 			selection, or open <a href={focus.href('/explore/conversations')}>Conversations</a>.
 		</p>
-	{:else}
-		<Partial info={apps.data?.info} />
-		{#if kind}{#key kind.id}<MatrixPanel {kind} />{/key}{:else}<HostsView />{/if}
-	{/if}
+		{@render views()}
+	{:else if kind}{#key kind.id}<MatrixPanel {kind} {views} />{/key}
+	{:else}<HostsView {views} />{/if}
 </main>
 
 <style>

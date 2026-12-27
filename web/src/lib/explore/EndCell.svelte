@@ -32,10 +32,11 @@
 	}
 	.quiet {
 		min-height: max(20px, var(--touch));
-		max-width: 100%;
 		margin-left: -6px;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		/* A name that is cut is the name of another host. */
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-align: left;
 	}
 	small {
 		color: var(--ink-muted);

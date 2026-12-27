@@ -1,7 +1,7 @@
 /** What the page Security says about its answers. */
 import type { Schema } from '#lib/api/client.ts';
 import type { Tone } from '#lib/admin/words.ts';
-import { count, plural } from '#lib/format.ts';
+import { count, plural, words } from '#lib/format.ts';
 
 export type Contact = Schema['Contact'];
 export type Verdict = Contact['verdict'];
@@ -40,8 +40,12 @@ export const KINDS: readonly Kind[] = [
 		has: (c) => !threat(c)
 	}
 ];
-/** The words for the verdict of a contact, of a watched range too. */
-export const of = (c: Contact): Kind => KINDS.find((k) => k.id === c.verdict) as Kind;
+/** The words for the verdict of a contact. "Got through" is for threats: with a watched range, what passes is allowed. */
+export function of(c: Contact): Pick<Kind, 'name' | 'tone'> {
+	const { name, tone } = KINDS.find((k) => k.id === c.verdict) as Kind;
+	if (threat(c)) return { name, tone };
+	return { name: c.verdict === 'through' ? 'Allowed' : name, tone: 'neutral' };
+}
 
 /** The contacts of one kind, or all of them. A pin keeps the kind that the page showed. */
 export function contactsOf(all: readonly Contact[], kind: string | undefined): readonly Contact[] {
@@ -118,10 +122,28 @@ export function times(now: number, usual: number | null): string {
 	return n >= 10 ? `${count(n)} times` : `${n.toFixed(1)} times`;
 }
 
-/** The sentence over the patterns. */
-export function patterns({ items, info }: Schema['FanOuts']): string {
-	const first = items[0];
-	if (first) return `${nameOf(first.host)} contacted ${plural(first.hosts, 'host')} in one hour`;
+/** From this many times its usual value on, a host is unusual. A handful of hosts more is not. */
+const UNUSUAL = 2;
+const HANDFUL = 10;
+
+/**
+ * The sentence over the patterns: what is the most unusual. `sent` are the hosts by what they sent, the one that is the most above its
+ * usual amount first. Where nobody is unusual, it names the host that contacted the most.
+ */
+export function patterns({ items, info }: Schema['FanOuts'], sent?: Schema['FanOuts']): string {
+	const far = (f: Fan): number => f.hosts / Math.max(HANDFUL, f.usual ?? Infinity);
+	const reach = items.toSorted((a, b) => far(b) - far(a))[0];
+	const wide = reach && far(reach) >= UNUSUAL ? reach : undefined;
+	const load = sent?.items[0];
+	const usually = (value: number | null, say: (v: number) => string): string =>
+		value === null ? '' : `, and usually ${say(value)}`;
+	if (load && load.bytes / (load.usual_bytes ?? Infinity) >= (wide ? far(wide) : UNUSUAL)) {
+		const say = (v: number): string => words(v, 'bytes');
+		return `${nameOf(load.host)} sent ${say(load.bytes)} in one hour${usually(load.usual_bytes, say)}`;
+	}
+	const first = wide ?? items[0];
+	if (first)
+		return `${nameOf(first.host)} contacted ${plural(first.hosts, 'host')} in one hour${usually(first.usual, count)}`;
 	return info.coverage.status === 'complete'
 		? 'No host began a conversation'
 		: 'No conversation is known, and data is missing';

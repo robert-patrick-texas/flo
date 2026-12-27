@@ -325,7 +325,7 @@ func (p *played) aNewFlo(t *testing.T) {
 	if u := find(t, all.Items, "S01 main"); !u.FromCounters || math.Abs(*u.In.P95/float64(main.RateIn)-0.9) > 1e-4 {
 		t.Errorf("from counters %v, p95 %v", u.FromCounters, *u.In.P95)
 	}
-	const why = "For 11 days of this period no collector ran"
+	const why = "Before the first record of flo: 11 days of this period."
 	if notes := strings.Join(all.Info.Coverage.Notes, " "); !strings.Contains(notes, why) {
 		t.Errorf("%q", notes)
 	}
@@ -333,8 +333,8 @@ func (p *played) aNewFlo(t *testing.T) {
 		t.Errorf("S02 main: %q", notes)
 	}
 	all = later.circuits(t, model.Focus{Time: model.TimeRange{From: end.AddDate(0, 0, -9), To: end.AddDate(0, 0, -8)}})
-	if notes := all.Info.Coverage.Notes; all.Info.Coverage.Status != apitypes.CoverageStatusNone || len(notes) != 1 || !strings.HasPrefix(notes[0], "For 1 day") && !strings.HasPrefix(notes[0], "For 24 hours") {
-		t.Errorf("while no collector ran: %+v", all.Info.Coverage)
+	if notes := all.Info.Coverage.Notes; all.Info.Coverage.Status != apitypes.CoverageStatusNone || len(notes) != 1 || !strings.HasPrefix(notes[0], "Before the first record of flo: ") {
+		t.Errorf("before the first record: %+v", all.Info.Coverage)
 	}
 }
 

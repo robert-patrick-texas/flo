@@ -12,6 +12,7 @@
 	/** Less than this has no room for two directions and an axis. */
 	const LEAST = 140;
 	let at = $state<number | null>(null);
+	let over = $state<string | null>(null);
 	let room = $state(0);
 	const series = $derived(seriesOf(answer));
 	/** A panel with its own selection has its own direction and time too. */
@@ -27,7 +28,7 @@
 	);
 </script>
 
-<Readout {series} {at} {mode} {picked} {...pick ? { onpick: pick } : {}} />
+<Readout {series} {at} {mode} bind:over {picked} {...pick ? { onpick: pick } : {}} />
 <div class="room" bind:clientHeight={room}>
 	{#if room > 0}
 		<FlowChart
@@ -35,6 +36,7 @@
 			{mode}
 			split={panel.options?.['split'] === true}
 			bind:at
+			bind:over
 			label={panel.title}
 			height={Math.max(LEAST, room)}
 			gap={gapWords(answer.info)}

@@ -55,7 +55,7 @@ func (s *story) hour(from time.Time) *flogen.Scenario {
 			x.Traffic.Bursts = append(x.Traffic.Bursts, flogen.Burst{From: int64(i * step), To: int64((i + 1) * step), RecordsPerSecond: r})
 		}
 	}
-	x.Flows = slices.Concat(s.backups(from), s.busyHost(from), s.growing(from), s.newServer(from), s.asksEverybody(from), s.threat(), s.oddPort(from))
+	x.Flows = slices.Concat(s.backups(from), s.busyHost(from), s.growing(from), s.copying(), s.newServer(from), s.asksEverybody(from), s.threat(), s.oddPort(from))
 	return x
 }
 
@@ -93,6 +93,14 @@ func (s *story) growing(from time.Time) []flogen.Spec {
 		return nil
 	}
 	return []flogen.Spec{bulk("DC1 servers 12", growingSite+" servers 2", "files", 20, 3500, 14+3*days)}
+}
+
+const narrowSite = "S27"
+
+// copying never ends, and nearly fills the narrow circuit of one site. So there is always an open alert that everybody may see: a wall and
+// a read-only account show none about the ranges of alertRules.
+func (s *story) copying() []flogen.Spec {
+	return []flogen.Spec{bulk("DC1 servers 5", narrowSite+" servers 3", "files", 0, 3599, 21)}
 }
 
 // hasNew says that the new server is there.

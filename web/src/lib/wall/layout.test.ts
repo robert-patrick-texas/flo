@@ -109,6 +109,12 @@ describe('Network today at 1080p', () => {
 		expect((p5?.w ?? 0) / (p5?.h ?? 1)).toBeGreaterThan(1.6);
 		expect((p5?.w ?? 0) / (p5?.h ?? 1)).toBeLessThan(2.6);
 	});
+	it('gives a number room for its words, also on an upright screen', () => {
+		for (const { content } of boards)
+			for (const room of [ROOMS['1080p and 4K'], ROOMS['upright']] as Size[])
+				for (const b of pagesOf(content.panels, room).flatMap((p) => p.boxes))
+					if (b.panel.visual === 'number') expect(b.w).toBeGreaterThanOrEqual(264);
+	});
 	it('shares every page on an upright screen', () => {
 		const tall = pagesOf(today, ROOMS['upright'] as Size);
 		expect(tall.length).toBeLessThan(pages.length + 1);
@@ -198,7 +204,8 @@ it('draws squares and numbers larger in a large place, and nothing else', () => 
 	const at = (p: Panel, w: number, h: number): number => magnified({ panel: p, x: 0, y: 0, w, h });
 	const waffle = today.find((p) => p.visual === 'waffle') as Panel;
 	const area = today.find((p) => p.visual === 'area') as Panel;
-	expect(at(waffle, 649, 400)).toBeCloseTo(1.97, 1);
+	expect(at(waffle, 649, 800)).toBeCloseTo(1.97, 1);
+	expect(at(waffle, 619, 421)).toBeCloseTo(1.52, 1);
 	expect(at(waffle, 340, 400)).toBeCloseTo(1.03, 1);
 	expect(at(waffle, 3000, 3000)).toBe(3);
 	expect(at(today[0] as Panel, 280, 146)).toBe(1);

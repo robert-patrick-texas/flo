@@ -11,6 +11,7 @@ const { compareOf, readStart, usual, wayFor, writeStart } = await import('./comp
 const { hasSize } = await import('../state/terms.ts');
 const { FIELDS, limitOf, oneOf, worded } = await import('./fields.ts');
 const { headlineOf } = await import('./headline.ts');
+const { isNew } = await import('./choices.ts');
 const { levelOf } = await import('./level.ts');
 const { lineOf } = await import('./line.ts');
 const { narrow } = await import('./pick.ts');
@@ -104,9 +105,37 @@ test('the headline is a share of a total that is known, and never made up', () =
 	expect(headlineOf(answer(100, 20, 30), ['101'])).toMatchObject({
 		lead: { name: 'app 0', share: 0.2, chosen: true }
 	});
-	expect(headlineOf(answer(null, 20), []).kind).toBe('unknown');
-	expect(headlineOf(answer(0), []).kind).toBe('nothing');
-	expect(headlineOf(answer(100, null), []).kind).toBe('unknown');
+	expect(headlineOf(answer(null, 20), [])?.kind).toBe('unknown');
+	expect(headlineOf(answer(0), [])?.kind).toBe('nothing');
+	expect(headlineOf(answer(100, null), [])?.kind).toBe('unknown');
+});
+
+test('the headline never names an application that was not chosen', () => {
+	const all = answer(100, 20, 30, 40);
+	const own = (up: number | null) => ({ key: [], in: up, out: 0 });
+	// One without a row, and several: what they have together is a question of its own.
+	for (const picked of [['999'], ['101', '102']]) {
+		expect(headlineOf(all, picked)).toBeNull();
+		expect(headlineOf(all, picked, own(0))).toEqual({ kind: 'none' });
+		expect(headlineOf(all, picked, own(null))).toEqual({ kind: 'unknown' });
+		expect(headlineOf(all, picked, own(50))).toMatchObject({
+			lead: { name: '', share: 0.5, chosen: true, in: 50 }
+		});
+	}
+});
+
+test('a flo is new while all that it knows lies in the last hours', () => {
+	const two = (covered: (number | null)[]): Answer =>
+		({
+			covered,
+			start: '2026-12-25T05:00:00Z',
+			info: { step: 3600, to: '2026-12-26T15:00:00Z' }
+		}) as unknown as Answer;
+	const hours = (known: number) => Array.from({ length: 34 }, (_, i) => (i >= 34 - known ? 1 : 0));
+	expect(isNew(two(hours(1)))).toBe(true);
+	expect(isNew(two(hours(7)))).toBe(false);
+	expect(isNew(two(hours(0)))).toBe(false);
+	expect(isNew(two([null, null]))).toBe(false);
 });
 
 const ranked = (now: number | null, was: number | null): Ranked => ({
@@ -225,6 +254,22 @@ test('a size has no chart, an old link with a field that is gone has the usual o
 	expect(oneOf(FIELDS, 'gone', 'near.site').id).toBe('near.site');
 	const a = { columns: ['initiator'], rows: [{ key: [{ id: 'near', name: 'near' }] }] };
 	expect(worded(a as unknown as Answer).rows[0]?.key[0]?.name).toBe('Started here');
+});
+
+test('a network on the Internet begins with its number, because a long name is cut at its end', () => {
+	const keys = [
+		{ id: '65537', name: 'Example network', detail: 'AS65537' },
+		{ id: '65538', name: 'AS65538' },
+		{ id: '0', name: 'No AS number' },
+		{ id: '', name: 'All others', detail: '12', rest: true }
+	];
+	const a = { columns: ['far.as'], rows: keys.map((k) => ({ key: [k] })) };
+	expect(worded(a as unknown as Answer).rows.map((r) => r.key[0]?.name)).toEqual([
+		'AS65537 Example network',
+		'AS65538',
+		'No AS number',
+		'All others'
+	]);
 });
 
 test('a chart by circuit needs a chosen router, and one by router says what it counts', () => {

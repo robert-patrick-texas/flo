@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Who sends how much to whom, and the pairs that share the most. A click on either chooses both ends. */
+	import type { Snippet } from 'svelte';
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
 	import type { Seen } from '#lib/charts/known.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
@@ -17,6 +18,7 @@
 	import Headline from './Headline.svelte';
 	import {
 		inOrder,
+		isAbout,
 		isCut,
 		isLargest,
 		isLit,
@@ -34,7 +36,8 @@
 	import Matrix from './Matrix.svelte';
 	import PairCard from './PairCard.svelte';
 
-	let { kind }: { kind: Kind } = $props();
+	/** `views` stand under the headline. */
+	let { kind, views }: { kind: Kind; views: Snippet } = $props();
 	/** Beside a larger matrix there is no room for the pairs. */
 	const HALF = 60;
 	/** `start` is only the number of rows to begin with: another kind makes another panel. */
@@ -95,13 +98,23 @@
 	const title = $derived(`From ${kind.one} to ${kind.one}`);
 	const wide = $derived(most > HALF);
 	const answer = $derived(cross.data);
-	const top = $derived(answer ? pairsOf(kind, gridOf(answer)) : []);
-	const more = $derived(answer ? larger(kind, answer, gridOf(answer)) : '');
+	const about = $derived(isAbout(kind, focus.terms));
+	const top = $derived(answer ? pairsOf(kind, gridOf(answer)).filter(about) : []);
+	const more = $derived(answer ? larger(kind, answer, gridOf(answer), about) : '');
 	const cut = $derived(answer !== undefined && isCut(gridOf(answer)));
 	const sure = $derived(answer === undefined || isLargest(gridOf(answer), top));
 </script>
 
-<Headline {kind} ask={cross} pair={top[0]} {sure} larger={more} />
+<Headline
+	{kind}
+	ask={cross}
+	pair={top[0]}
+	{sure}
+	larger={more}
+	one={!chosen && near.length + far.length > 0}
+	{cut}
+/>
+{@render views()}
 <Choices>
 	<Choice
 		label="Show"

@@ -56,7 +56,7 @@ const hrefOf = (v: unknown): string | undefined =>
 /** Lists whose pages have numbers of their own: a pin has the same ones. */
 function asOnItsPage(p: Pin, answer: Fields): Numbers | undefined {
 	if (p.source === 'getBothSides') return ofSides(answer as Schema['InsideOutside']);
-	if (p.source === 'query') return pairsIn(answer as Schema['Answer']);
+	if (p.source === 'query') return pairsIn(answer as Schema['Answer'], p.focus?.selection ?? []);
 	const items = answer['items'];
 	if (!Array.isArray(items)) return undefined;
 	switch (p.source) {
@@ -85,9 +85,10 @@ function asOnItsPage(p: Pin, answer: Fields): Numbers | undefined {
 }
 
 /** The list "Busiest pairs" beside a matrix. No other question of a chart comes here. */
-function pairsIn(a: Schema['Answer']): Numbers | undefined {
+function pairsIn(a: Schema['Answer'], terms: Schema['Term'][]): Numbers | undefined {
 	const kind = matrix.KINDS.find((k) => `src.${k.field}` === a.columns[0]);
-	return kind && matrix.ofPairs(matrix.pairsOf(kind, matrix.square(a, 'volume')), a.measure);
+	const pairs = kind && matrix.pairsOf(kind, matrix.square(a, 'volume'));
+	return pairs && matrix.ofPairs(pairs.filter(matrix.isAbout(kind, terms)), a.measure);
 }
 
 /** What these lists show on their own pages. Their rows have more fields. */

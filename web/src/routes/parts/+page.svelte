@@ -23,6 +23,7 @@
 	/** A finger reads the time chart, and does not zoom it. */
 	const finger = new MediaQuery('(pointer: coarse)');
 	let at = $state<number | null>(null);
+	let over = $state<string | null>(null);
 	let wide = $state(1440);
 	let sites = $state(18);
 	const phone = $derived(wide < 760);
@@ -97,7 +98,7 @@
 	<div class="grid">
 		<Panel
 			title="Traffic by application"
-			note={finger.current ? 'Touch it to read a moment' : 'Drag across to zoom in'}
+			hint={finger.current ? 'Touch it to read a moment' : 'Drag across to zoom in'}
 			span={9}
 			height={460}
 			ask={apps}
@@ -118,12 +119,13 @@
 			{/snippet}
 			{#snippet children(a)}
 				{const series = $derived(seriesOf(a))}
-				<Readout {series} {at} {mode} picked={focus.picked('app')} onpick={pick('app')} />
+				<Readout {series} {at} {mode} bind:over picked={focus.picked('app')} onpick={pick('app')} />
 				<FlowChart
 					{series}
 					{mode}
 					{split}
 					bind:at
+					bind:over
 					label="Traffic by application"
 					height={phone ? 300 : 392}
 					gap={gapWords(a.info)}

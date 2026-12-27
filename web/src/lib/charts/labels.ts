@@ -30,6 +30,8 @@ const LETTERS: readonly (readonly [RegExp, number])[] = [
 ];
 const widthOf = (word: string, px: number): number =>
 	Array.from(word).reduce((sum, c) => sum + (LETTERS.find(([r]) => r.test(c))?.[1] ?? 0.6), 0) * px;
+/** About the same for text that is not bold. */
+export const textWidth = (word: string, px: number): number => widthOf(word, px) * 0.87;
 
 export interface Name {
 	key: string;
@@ -80,6 +82,9 @@ export interface Peak {
 	box: Box;
 }
 
+/** Half the dot of the peak, with its edge. */
+const DOT = 5;
+
 /** The highest point of the period, as the API gives it. Without its words when they would leave the chart. */
 export function peakSpot(series: Series, all: readonly Side[], f: Frame): Peak | null {
 	const p = series.peak;
@@ -103,19 +108,30 @@ export function peakSpot(series: Series, all: readonly Side[], f: Frame): Peak |
 	const y = yOf(side, drawn);
 	const left = x + wide > f.x1;
 	const box = {
-		x0: left ? x - wide : x,
-		x1: left ? x : x + wide,
+		x0: left ? x - wide : x - DOT,
+		x1: left ? x + DOT : x + wide,
 		y0: y - 18 * f.size,
 		y1: y + 4 * f.size
 	};
 	return { x, y, text, left, box };
 }
 
-export interface GapWords {
+export interface Words {
 	x: number;
 	y: number;
 	anchor: 'start' | 'end';
 	box: Box;
+}
+/** The name of a direction: at the left, or at the right when the peak stands there. */
+export function headSpot(side: Side, text: string, f: Frame, keep: Box | null): Words {
+	const wide = text.length * 12 * f.size * LETTER;
+	const y = side.up ? side.top + 12 * f.size : side.bottom - 8 * f.size;
+	const at = (anchor: Words['anchor'], x: number): Words => {
+		const x0 = anchor === 'end' ? x - wide : x;
+		return { x, y, anchor, box: { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size } };
+	};
+	const left = at('start', f.x0 + 8);
+	return keep && meet(keep, left.box) ? at('end', f.x1 - 8) : left;
 }
 /** How much of a box the bands of a side cover, as a number of points. */
 function covered(side: Side, box: Box, x: (i: number) => number): number {
@@ -130,18 +146,17 @@ function covered(side: Side, box: Box, x: (i: number) => number): number {
 }
 
 /** Beside the first gap, on the side where the words cover the least of the bands. */
-export function gapSpot(side: Side, text: string, f: Frame, keep: Box | null): GapWords | null {
+export function gapSpot(side: Side, text: string, f: Frame, keep: readonly Box[]): Words | null {
 	const gap = side.gaps[0];
 	if (!gap || text === '') return null;
 	const wide = text.length * 12 * f.size * LETTER;
 	const y = side.up ? side.top + 12 * f.size : side.bottom - 8 * f.size;
-	const head = f.x0 + 90 * f.size;
-	let best: (GapWords & { cost: number }) | null = null;
+	let best: (Words & { cost: number }) | null = null;
 	for (const anchor of ['end', 'start'] as const) {
 		const x = anchor === 'end' ? f.x(Math.max(0, gap[0] - 1)) - 6 : f.x(gap[1] + 1) + 6;
 		const x0 = anchor === 'end' ? x - wide : x;
 		const box = { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size };
-		if (box.x0 < head || box.x1 > f.x1 || (keep && meet(keep, box))) continue;
+		if (box.x0 < f.x0 || box.x1 > f.x1 || keep.some((k) => meet(k, box))) continue;
 		const cost = covered(side, box, f.x);
 		if (!best || cost < best.cost) best = { x, y, anchor, box, cost };
 	}

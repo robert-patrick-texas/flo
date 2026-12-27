@@ -4,7 +4,7 @@
 	import { changeOf, shareWords } from '../charts/change.ts';
 	import { colorOf, ranked } from '../charts/series.ts';
 	import { signed } from '../format.ts';
-	import { troubleOf, unsure } from '../frame/states.ts';
+	import { slight, troubleOf, unsure } from '../frame/states.ts';
 
 	const MOST = 3;
 	const changes = useAnswer(() =>
@@ -23,7 +23,8 @@
 {#if changes.error}<p class="doubt">▲ Not known. {troubleOf(changes.error).title}</p>
 {:else if !changes.data}<p>Reading both days</p>
 {:else}
-	{#each ranked(changes.data) as r (r.id)}
+	{const rows = $derived(ranked(changes.data))}
+	{#each rows as r (r.id)}
 		{const c = $derived(changeOf(r))}
 		<p class="change">
 			<i style:background={colorOf(r)}></i>
@@ -35,8 +36,12 @@
 				<small class="share">{shareWords(c)}</small>
 			{/if}
 		</p>
-	{:else}<p>Nothing changed</p>{/each}
-	{#if doubt}<p class="doubt">▲ Not sure: {doubt}</p>{/if}
+	{/each}
+	{#if doubt}
+		<p class={{ doubt: !slight(changes.data.info, changes.data.before) }}>
+			▲ {rows.length > 0 ? 'Not sure' : 'Not known'}: {doubt}
+		</p>
+	{:else if rows.length === 0}<p>Nothing changed</p>{/if}
 {/if}
 
 <style>
@@ -54,13 +59,10 @@
 		border-radius: 2px;
 	}
 	b {
-		overflow: hidden;
 		color: var(--ink);
 		font-size: 16px;
 		font-weight: 600;
 		line-height: 21px;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	strong {
 		color: var(--ink);

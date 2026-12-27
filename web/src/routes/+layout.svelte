@@ -14,6 +14,7 @@
 	import { api } from '#lib/api/client.ts';
 	import { newClient } from '#lib/ask/ask.ts';
 	import { listen } from '#lib/ask/live.ts';
+	import UntilFlows from '#lib/explore/UntilFlows.svelte';
 	import Header from '#lib/frame/Header.svelte';
 	import Notices from '#lib/frame/Notices.svelte';
 	import Said from '#lib/frame/Said.svelte';
@@ -67,7 +68,7 @@
 			{#if page.data.selection}<SelectionBar />{/if}
 		{/if}
 		{#if signedIn}<DemoNote {framed} />{/if}
-		<div id="content" tabindex="-1">{@render children()}</div>
+		<div id="content" tabindex="-1"><UntilFlows>{@render children()}</UntilFlows></div>
 	{/if}
 	<Notices />
 </QueryClientProvider>

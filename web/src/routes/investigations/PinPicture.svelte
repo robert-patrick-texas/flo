@@ -34,6 +34,7 @@
 	let { pin, look }: { pin: Pin; look: Look } = $props();
 	const MOST_SITES = 1000;
 	let at = $state<number | null>(null);
+	let over = $state<string | null>(null);
 	const direction = $derived((pin.ask as { direction?: 'both' | 'in' | 'out' }).direction);
 	const a = $derived(onlyAsked(answerOf(pin), direction));
 	const page = $derived(partsOf(pin.page));
@@ -75,12 +76,13 @@
 {#if look.kind === 'ranking' && look.id !== 'count' && a.rows.length === 0}
 	<Said {nothing} height={120} />
 {:else if series}
-	<Readout {series} {at} {mode} />
+	<Readout {series} {at} {mode} bind:over />
 	<FlowChart
 		{series}
 		{mode}
 		split={'split' in page.options}
 		bind:at
+		bind:over
 		label={pin.title}
 		height={320}
 		gap={gapWords(a.info)}

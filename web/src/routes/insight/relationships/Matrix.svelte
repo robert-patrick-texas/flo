@@ -164,7 +164,7 @@
 				width="5"
 				height="5"
 				patternUnits="userSpaceOnUse"
-				patternTransform="rotate(45)"
+				patternTransform="rotate(-45)"
 			>
 				<rect width="1.4" height="5" />
 			</pattern>
@@ -225,7 +225,7 @@
 		{/if}
 	</svg>
 </div>
-<HeatKey high={byRow ? undefined : words(heat.heat.high, measure)} hatch />
+<HeatKey heat={byRow ? undefined : heat.heat} {measure} hatch plain />
 
 <style>
 	.read {
@@ -253,7 +253,7 @@
 		outline-offset: -1px;
 	}
 	pattern rect {
-		fill: var(--chart-axis);
+		fill: var(--hatch);
 	}
 	text {
 		fill: var(--ink-secondary);

@@ -8,6 +8,7 @@ import type { Choice } from '#lib/state/terms.ts';
 
 const {
 	inOrder,
+	isAbout,
 	isLargest,
 	isLit,
 	isOther,
@@ -270,4 +271,28 @@ test('a hundred sites with everyone are worked out in time', () => {
 	expect(g.value.flat()).toHaveLength(10_000);
 	expect(pairsOf(SITES, g)).toHaveLength(4950);
 	expect(performance.now() - begin).toBeLessThan(1000);
+});
+
+test('with one site chosen, the pairs are those of it', () => {
+	const a = answer([
+		[A, B, 50],
+		[C, B, 20],
+		[A, OUT, 90],
+		[C, OUT, 60]
+	]);
+	const g = square(a, 'volume');
+	const of = (...terms: { field: string; values: string[] }[]) =>
+		pairsOf(SITES, g)
+			.filter(isAbout(SITES, terms))
+			.map((p) => p.name);
+	const [near, far] = [
+		{ field: 'site', values: ['103'] },
+		{ field: 'far.site', values: ['102'] }
+	];
+	expect(of()).toHaveLength(2);
+	expect(of(near)).toEqual([expect.stringMatching(/S103/)]);
+	expect(of(far)).toHaveLength(2);
+	expect(of(near, far)).toHaveLength(2);
+	expect(larger(SITES, a, g)).toContain('S101');
+	expect(larger(SITES, a, g, isAbout(SITES, [near]))).toContain('S103');
 });

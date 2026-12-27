@@ -65,7 +65,7 @@ func (s *Server) steps(ctx context.Context) ([]apitypes.WelcomeStep, error) {
 		counted("organizations", "Organizations", "/organizations", int64(len(now.Organizations)), "organization", "organizations", "None yet. With them, flo says which part of the company uses the network.", false),
 		counted("circuits", "Circuits", "/admin/circuits", int64(len(now.Circuits)), "circuit with its rate", "circuits with their rates", "None yet. With their rates, flo says how full each line is.", false),
 		counted("sources", "Other systems", "/admin/sources", sources, "system is connected", "systems are connected", "None is connected. hirdir, vakr and Infoblox can keep places, interfaces and addresses up to date.", false),
-		counted("alerts", "Alert rules", "/alerts", rules, "rule", "rules", "None yet. A rule tells you when a router is silent or a circuit is full.", false),
+		counted("alerts", "Alert rules", "/alerts?view=rules", rules, "rule", "rules", "None yet. A rule tells you when a router is silent or a circuit is full.", false),
 		linkStep(links))
 	// flo says little without the needed ones. So the first of them that is not done is the next one, and it is the only one.
 	if i := slices.IndexFunc(out, func(x apitypes.WelcomeStep) bool { return x.Needed && x.State == stepLater }); i >= 0 {
@@ -123,6 +123,7 @@ func networkSteps(now *model.Settings) []apitypes.WelcomeStep {
 // flowStep says whether flows arrive. A database that is away is a problem of this step, and the page still opens.
 func (s *Server) flowStep(ctx context.Context) apitypes.WelcomeStep {
 	x := apitypes.WelcomeStep{Key: "flows", Title: "Flows", Page: "/quality", Needed: true, State: stepDone}
+	ports := "to this server, " + udpPorts(s.Config().List("collector.listen")) + "."
 	st, err := s.status(ctx)
 	switch {
 	case err != nil:
@@ -131,11 +132,13 @@ func (s *Server) flowStep(ctx context.Context) apitypes.WelcomeStep {
 	case st.Newest.IsZero() && st.SendersWaiting > 0:
 		x.State, x.Page, x.Count, x.Detail = stepLater, "/admin/routers", st.SendersWaiting, format.Plural(st.SendersWaiting, "sender")+" waiting to be accepted. flo keeps none of their flows yet."
 	case st.Newest.IsZero():
-		x.State, x.Page, x.Detail = stepLater, "/admin/routers", "No flow has arrived. Let a router send NetFlow v9 or IPFIX to this server, "+udpPorts(s.Config().List("collector.listen"))+"."
+		x.State, x.Page, x.Detail = stepLater, "/admin/routers", "No flow has arrived. Let a router send NetFlow v9 or IPFIX "+ports
 	case st.AgeSeconds > int64(silentAfter.Seconds()):
 		x.State, x.Detail = stepProblem, "No flow for "+format.Plural(st.AgeSeconds/60, "minute")+". On the server: sudo flo doctor."
+	case st.RoutersReporting == 0 && st.RoutersExpected > 0: // flo measures a router by whole minutes, and the first one is not over
+		x.State, x.Detail = stepLater, "The first flows are here. In a minute or two flo knows which routers send them."
 	case st.RoutersReporting < st.RoutersExpected:
-		x.State, x.Count, x.Detail = stepProblem, st.RoutersReporting, fmt.Sprintf("%d of %d routers send flows.", st.RoutersReporting, st.RoutersExpected)
+		x.State, x.Count, x.Detail = stepProblem, st.RoutersReporting, fmt.Sprintf("%d of %d routers send flows. %s Flows go %s", st.RoutersReporting, st.RoutersExpected, silentWords(st.silent), ports)
 	default:
 		x.Count, x.Detail = st.RoutersReporting, format.Plural(st.RoutersReporting, "router")+" sending flows."
 	}
@@ -160,5 +163,5 @@ func linkStep(l *apitypes.ToolLinks) apitypes.WelcomeStep {
 			n++
 		}
 	}
-	return counted("links", "Links to your other tools", "/admin/settings", n, "link", "links", "None yet. flo can lead from a router or a site to vakr, hirdir and sunstone.", false)
+	return counted("links", "Links to your other tools", "/admin/settings?show=links", n, "link", "links", "None yet. flo can lead from a router or a site to vakr, hirdir and sunstone.", false)
 }

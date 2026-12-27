@@ -7,6 +7,7 @@
 	import Needs from '#lib/entity/Needs.svelte';
 	import Routers from '#lib/entity/Routers.svelte';
 	import Thing from '#lib/entity/Thing.svelte';
+	import ThingPage from '#lib/entity/ThingPage.svelte';
 	import ChangePanel from '#lib/explore/ChangePanel.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
@@ -41,13 +42,13 @@
 		title: 'Its circuits against their rate',
 		visual: 'bars',
 		source: 'listCircuitUse',
-		width: 6,
+		width: 12,
 		height: 5
 	};
 </script>
 
 <svelte:head><title>{scopeOf(focus.terms)} · flo</title></svelte:head>
-<main>
+<ThingPage error={site.error}>
 	<Thing
 		kind={s ? KINDS[s.kind] : 'Site'}
 		facts={[{ text: s?.region?.name ?? '' }, ...(site.data?.facts ?? []).map((text) => ({ text }))]}
@@ -60,13 +61,12 @@
 	<Hero />
 	<Partial info={site.data?.info} />
 	<div class="grid">
-		<TrafficPanel full={explore('/time')} />
+		<TrafficPanel height={450} full={explore('/time')} />
 		<ChangePanel />
-		<div class="half"><CircuitPanel panel={circuits} height={360} /></div>
+		<CircuitPanel panel={circuits} height={360} />
 		<Panel
 			title="Servers at other sites that it uses most"
 			note="Conversations that began here"
-			span={6}
 			height={300}
 			ask={site}
 		>
@@ -99,20 +99,4 @@
 		</Panel>
 		<ConversationsPanel height={480} />
 	</div>
-</main>
-
-<style>
-	.half {
-		grid-column: span 6;
-		display: grid;
-		min-width: 0;
-	}
-	.half > :global(.panel) {
-		grid-column: 1;
-	}
-	@media (max-width: 1080px) {
-		.half {
-			grid-column: span 12;
-		}
-	}
-</style>
+</ThingPage>

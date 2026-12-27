@@ -183,12 +183,26 @@ const isPair = (k: Kind, p: Pair): boolean => isOne(k, p.near) && isOne(k, p.far
 /** The pairs of two sites, two regions and so on. */
 export const pairsOf = (k: Kind, g: Grid): Pair[] => pairsIn(g).filter((p) => isPair(k, p));
 
+/** Which pairs the page is about: those of what is chosen at one end alone. Two chosen ends are a pair, with a panel of its own. */
+export function isAbout(k: Kind, terms: readonly Term[]): (p: Pair) => boolean {
+	const [near = [], far = []] = [k.near, k.far].map((f) =>
+		terms.filter((t) => isChosen(t, f)).flatMap((t) => t.values)
+	);
+	const lit = isLit(near, far);
+	return (p) => (near.length > 0 && far.length > 0) || lit(p.near.id, p.far.id);
+}
+
 /** The name of this list in a pin: its question is that of the matrix. */
 export const PAIRS = 'pairs';
 
 /** "Larger, but not between two sites: S03 and Outside, with 20%." Nothing where the largest pair of all is one of those. */
-export function larger(k: Kind, answer: Seen, g: Grid): string {
-	const [p] = pairsIn(g);
+export function larger(
+	k: Kind,
+	answer: Seen,
+	g: Grid,
+	about: (p: Pair) => boolean = () => true
+): string {
+	const p = pairsIn(g).find(about);
 	if (!p || isPair(k, p)) return '';
 	const share = shareOf(p, answer);
 	return `Larger, but not between two ${k.many}: ${p.near.name} and ${p.far.name}, with ${share === null ? figure(p, answer.measure) : percent(share)}.`;

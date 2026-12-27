@@ -38,11 +38,7 @@
 	const picture = (): Promise<void> =>
 		attempt(async () => {
 			if (!node) return;
-			const how = await copyPicture(
-				node,
-				fileName(title),
-				asked && info ? captionOf(asked, info) : ''
-			);
+			const how = await copyPicture(node, fileName(title), captionOf(asked ?? pin?.ask(), info));
 			notices.say(
 				how === 'copied' ? 'The picture is on the clipboard.' : 'The picture is in your downloads.'
 			);

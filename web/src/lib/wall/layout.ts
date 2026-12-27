@@ -32,15 +32,17 @@ export function unitOf({ w, h }: Size): number {
 }
 export const upright = ({ w, h }: Size): boolean => h > w;
 
+/** The longest line below a number is "Not counted: those only at the other end". */
+const NUMBER: Size = { w: 270, h: 146 };
 /** What a panel needs to be read. */
 const LEAST: Record<LookId | 'other', Size> = {
 	area: { w: 420, h: 300 },
 	bars: { w: 330, h: 230 },
 	changed: { w: 330, h: 230 },
 	table: { w: 400, h: 220 },
-	now: { w: 200, h: 146 },
-	whole: { w: 200, h: 146 },
-	count: { w: 200, h: 146 },
+	now: NUMBER,
+	whole: NUMBER,
+	count: NUMBER,
 	waffle: { w: 300, h: 190 },
 	heatmap: { w: 440, h: 280 },
 	sankey: { w: 560, h: 320 },
@@ -70,10 +72,9 @@ export function placeOf(p: Panel, tall: boolean): 'hide' | 'strip' | 'own-page' 
 	return 'shared';
 }
 
-/** Numbers stand in one row, or in several when it is too short for them. */
-const NUMBER: Size = { w: 170, h: 146 };
 /** A strip that takes more of the height than this is none: the numbers then stand among the other panels. */
 const LOW = 0.35;
+/** Numbers stand in one row, or in several when it is too short for them. */
 function stripOf(panels: readonly Panel[], w: number): { boxes: Box[]; h: number } {
 	const most = Math.max(1, Math.min(panels.length, Math.floor((w + GAP) / (NUMBER.w + GAP))));
 	const rows = Math.ceil(panels.length / most);
@@ -252,7 +253,7 @@ export function widened({ panel, h }: Box): Panel {
 
 /** Squares and numbers have a size of their own, and do not fill a large place by themselves. They are drawn larger there. */
 const DRAWN: Partial<Record<LookId, Size>> = {
-	waffle: { w: 330, h: 220 },
+	waffle: { w: 330, h: 290 }, // four names of two lines each
 	now: NUMBER,
 	whole: NUMBER,
 	count: NUMBER

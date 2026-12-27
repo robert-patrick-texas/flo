@@ -1,9 +1,11 @@
 <script lang="ts">
 	/** The key that is also the table: the average at rest, and one moment under the pointer. */
+	import { MediaQuery } from 'svelte/reactivity';
 	import { amount, isRate } from '../format.ts';
 	import { when } from '../time.ts';
+	import { textWidth } from './labels.ts';
 	import { adds, isOff } from './pick.ts';
-	import { fill, type Band, type Series } from './series.ts';
+	import { fill, inTurn, shorts, type Band, type Series } from './series.ts';
 	import { modeOf, valuesOf, type Dir, type Mode } from './stack.ts';
 
 	interface Props {
@@ -11,9 +13,18 @@
 		at?: number | null;
 		mode?: Mode;
 		picked?: readonly string[];
+		/** The band under the pointer, here or in the chart. */
+		over?: string | null;
 		onpick?: (key: string, name: string, add: boolean) => void;
 	}
-	let { series, at = null, mode = 'both', picked = [], onpick }: Props = $props();
+	let {
+		series,
+		at = null,
+		mode = 'both',
+		picked = [],
+		over = $bindable(null),
+		onpick
+	}: Props = $props();
 
 	const HEADS: Record<Dir, string> = { in: '↑ In', out: '↓ Out', sum: 'In and out' };
 	const drawn = $derived(modeOf(series, mode));
@@ -25,6 +36,33 @@
 		if (dir !== 'sum') return b.mean[dir];
 		return b.mean.in === null || b.mean.out === null ? null : b.mean.in + b.mean.out;
 	}
+	/** A phone has a row for each name. */
+	const phone = new MediaQuery('max-width: 760px');
+	/** A column of amounts, the square of a name, the sides of a column, and the head. All in pixels. */
+	const [AMOUNTS, SQUARE, SIDES, HEAD] = [67, 15, 10, 114];
+	let wide = $state(1200);
+	const needs = $derived(
+		series.bands.reduce(
+			(sum, b) => sum + SIDES + Math.max(AMOUNTS, SQUARE + textWidth(b.name, 12.5)),
+			HEAD + SIDES + AMOUNTS
+		)
+	);
+	/** Without room for all of them the names are cut, each so that it still says which one it is. */
+	const names = $derived.by(() => {
+		const all = series.bands.map((b) => b.name);
+		if (phone.current || needs <= wide) return all;
+		const each = (wide - HEAD - SIDES - AMOUNTS) / all.length - SIDES - SQUARE;
+		let cut = all;
+		for (let most = 40; most >= 7 && cut.some((n) => textWidth(n, 12.5) > each); most--)
+			cut = shorts(all, most);
+		return cut;
+	});
+	const point = (b: Band) => ({
+		onpointerenter: () => void (over = b.key),
+		onpointerleave: () => void (over = null),
+		onfocus: () => void (over = b.key),
+		onblur: () => void (over = null)
+	});
 	const can = (b: Band): boolean => onpick !== undefined && b.key !== 'other' && b.key !== 'total';
 </script>
 
@@ -36,35 +74,52 @@
 		</span>{/if}
 {/snippet}
 
-{#snippet cells(b: Band)}
-	<span class="t">
-		{#if b.key !== 'total'}<i style:background={fill(b.slot)}></i>{/if}{b.name}
+{#snippet cells(b: Band, name: string)}
+	<span class="t" title={b.name}>
+		{#if b.key !== 'total' && !inTurn(b.slot)}<i style:background={fill(b.slot)}
+			></i>{/if}{#if name !== b.name}<span aria-hidden="true">{name}</span><span class="sr-only">
+				{b.name}
+			</span>{:else}{b.name}{/if}
 	</span>
 	{#each dirs as d (d)}<span class="v">{@render number(value(b, d))}</span>{/each}
 {/snippet}
 
-<div class="readout" role="group" aria-label="Values" style:--rows={dirs.length}>
+<div
+	class="readout"
+	role="group"
+	aria-label="Values"
+	style:--rows={dirs.length}
+	bind:clientWidth={wide}
+>
 	<div class="col head">
-		<span class="t">
+		<span class="t" data-widest={when(series.time(0))}>
 			{at !== null ? when(series.time(at)) : isRate(series.measure) ? 'Average' : 'Whole period'}
 		</span>
 		{#each dirs as d (d)}<span>{HEADS[d]}</span>{/each}
 	</div>
-	{#each series.bands as b (b.key)}
+	{#each series.bands as b, i (b.key)}
+		{const name = $derived(names[i] ?? b.name)}
 		{#if can(b)}
 			<button
-				class={['col', { off: isOff(picked, b.key) }]}
+				class={['col', { off: isOff(picked, b.key), over: over === b.key }]}
+				{...point(b)}
 				aria-pressed={picked.includes(b.key)}
 				onclick={(e) => onpick?.(b.key, b.name, adds(e))}
 			>
-				{@render cells(b)}
+				{@render cells(b, name)}
 			</button>
 		{:else}
-			<div class={['col', { off: picked.length > 0 }]}>{@render cells(b)}</div>
+			<div
+				class={['col', { off: picked.length > 0, over: over === b.key }]}
+				role="presentation"
+				{...point(b)}
+			>
+				{@render cells(b, name)}
+			</div>
 		{/if}
 	{/each}
 	{#if series.bands.length > 1}
-		<div class="col total">{@render cells(series.total)}</div>
+		<div class="col total">{@render cells(series.total, series.total.name)}</div>
 	{/if}
 </div>
 
@@ -81,7 +136,7 @@
 		display: grid;
 		grid-template-rows: 20px repeat(var(--rows), 19px);
 		justify-items: start;
-		padding: 4px 9px 3px;
+		padding: 4px 3px 3px;
 		border: 1px solid transparent;
 		border-radius: var(--radius-small);
 		background: none;
@@ -90,22 +145,31 @@
 		/* Beside long names a short one keeps room for its amounts. */
 		min-width: min(72px, 8%);
 	}
-	button.col:hover {
+	.over {
 		background: var(--surface-alt);
+		box-shadow: inset 0 2px var(--ink-muted);
 	}
 	button.col[aria-pressed='true'] {
 		border-color: var(--edge-control);
 		background: var(--surface-alt);
 	}
 	.head {
-		flex: 0 0 82px;
+		flex: none;
 		color: var(--ink-secondary);
 		padding-left: 0;
 	}
 	.head .t {
 		font-weight: 600;
 		color: var(--ink);
-		overflow: visible;
+		font-variant-numeric: tabular-nums;
+	}
+	/* Room for a time before the pointer comes, so that no column moves when it does. */
+	.head .t::before {
+		content: attr(data-widest);
+		display: block;
+		height: 0;
+		padding-right: 5px;
+		visibility: hidden;
 	}
 	.t {
 		white-space: nowrap;

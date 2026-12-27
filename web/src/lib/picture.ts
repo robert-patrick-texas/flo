@@ -23,21 +23,75 @@ const FOOT = 14;
 /** Twice the size, so that the words stay sharp on a slide. */
 const SCALE = 2;
 const MOST_NODES = 20_000;
+const TOO_LARGE = 'This chart is too large for a picture.';
+/** A larger canvas than this is empty in some browsers. */
+const MOST_PIXELS = 32_767;
+
+function dress(own: CSSStyleDeclaration, style: CSSStyleDeclaration): void {
+	for (const name of STYLES) {
+		// A path in here points into the page, and the picture has no page.
+		const value = style.getPropertyValue(name);
+		if (value !== '') own.setProperty(name, value);
+	}
+}
+
+/** What the styles draw before or after the content, such as an arrow: a copy has no such part, so it gets an element. */
+function drawn(el: Element, which: '::before' | '::after'): HTMLElement | null {
+	const style = getComputedStyle(el, which);
+	if (style.content === 'none' || style.content === 'normal' || style.display === 'none')
+		return null;
+	const span = document.createElement('span');
+	dress(span.style, style);
+	span.textContent = /^"(.*)"$/.exec(style.content)?.[1] ?? '';
+	return span;
+}
+
+/** A part that scrolls shows all it holds, and what is around it grows with it. */
+function unroll(from: Element, el: Element, copyFor: ReadonlyMap<Element, HTMLElement>): void {
+	const { overflowX, overflowY } = getComputedStyle(el);
+	const down = overflowY === 'hidden' ? 0 : el.scrollHeight - el.clientHeight;
+	const right = overflowX === 'hidden' ? 0 : el.scrollWidth - el.clientWidth;
+	copyFor.get(el)?.style.setProperty('overflow', 'hidden');
+	for (let at: Element | null = el; at && (down > 0 || right > 0); at = at.parentElement) {
+		const style = copyFor.get(at)?.style;
+		if (!style) return;
+		for (const [side, by, tracks] of [
+			['height', down, 'grid-template-rows'],
+			['width', right, 'grid-template-columns']
+		] as const) {
+			if (by <= 0) continue;
+			style.setProperty(side, `${parseFloat(style.getPropertyValue(side)) + by}px`);
+			style.setProperty(`max-${side}`, 'none');
+			// The sizes of the tracks are those of the small one.
+			if (at !== el) style.setProperty(tracks, 'none');
+		}
+		if (at === from) return;
+	}
+}
 
 function copyOf(from: Element): HTMLElement {
 	const to = from.cloneNode(true) as HTMLElement;
 	const originals = [from, ...from.querySelectorAll('*')];
-	const copies = [to, ...to.querySelectorAll('*')];
-	if (originals.length > MOST_NODES) throw new Error('This chart is too large for a picture.');
-	originals.forEach((el, i) => {
+	const copies = [to, ...to.querySelectorAll<HTMLElement>('*')];
+	if (originals.length > MOST_NODES) throw new Error(TOO_LARGE);
+	const copyFor = new Map(originals.map((el, i) => [el, copies[i] as HTMLElement]));
+	const scrolls: Element[] = [];
+	for (const [el, copy] of copyFor) {
 		const style = getComputedStyle(el);
-		const own = (copies[i] as HTMLElement).style;
-		for (const name of STYLES) {
-			// A path in here points into the page, and the picture has no page.
-			const value = style.getPropertyValue(name);
-			if (value !== '') own.setProperty(name, value);
+		dress(copy.style, style);
+		if (/auto|scroll/.test(style.overflowX + style.overflowY)) scrolls.push(el);
+		if (el instanceof HTMLCanvasElement) {
+			// A copy of a canvas is empty.
+			const image = document.createElement('img');
+			image.src = el.toDataURL();
+			image.style.cssText = copy.style.cssText;
+			copy.replaceWith(image);
 		}
-	});
+		const [before, after] = [drawn(el, '::before'), drawn(el, '::after')];
+		if (before) copy.prepend(before);
+		if (after) copy.append(after);
+	}
+	for (const el of scrolls) unroll(from, el, copyFor);
 	to.querySelectorAll('[data-not-in-picture]').forEach((el) => el.remove());
 	to.style.margin = '0';
 	return to;
@@ -70,11 +124,13 @@ async function fontRule(): Promise<string> {
 
 /** `caption` stands below it: a picture in a ticket has no page around it that says the period. */
 export async function pictureOf(node: HTMLElement, caption = ''): Promise<Blob> {
-	const { width, height } = node.getBoundingClientRect();
-	const w = Math.ceil(width) + 2 * PAD;
-	const h = Math.ceil(height) + 2 * PAD;
+	const copy = copyOf(node);
+	const [w, h] = [copy.style.width, copy.style.height].map(
+		(size) => Math.ceil(parseFloat(size)) + 2 * PAD
+	) as [number, number];
+	if (Math.max(w, h) * SCALE > MOST_PIXELS) throw new Error(TOO_LARGE);
 	const foot = caption === '' ? 0 : FOOT;
-	const body = new XMLSerializer().serializeToString(copyOf(node));
+	const body = new XMLSerializer().serializeToString(copy);
 	const style = `<style>${await fontRule()}</style>`;
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${style}<foreignObject x="${PAD}" y="${PAD}" width="${w - PAD}" height="${h - PAD}">${body}</foreignObject></svg>`;
 	const image = new Image();

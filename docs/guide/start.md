@@ -23,11 +23,12 @@ Things to find in it:
 
 | Look for | Where |
 |---|---|
-| A person at S03 who sends far too much to a cloud every third day | Explore |
+| A person at S03 who sends far too much to a cloud every third day | Explore, with `S03` over 7 days |
 | Backups that run at night, one site after the other | Explore, with `app:backup` |
 | A router that was silent, and the gap that it left | Data quality |
-| A host at S12 that tries hundreds of others | Explore, with the address of that host |
-| A site, S20, that gets more traffic each working day | Explore, with `S20` over 10 days |
+| A host at S12 that tries hundreds of others | Insight, Security, Unusual traffic. Then Explore, with `198.18.12.18` |
+| A copy to S27 that never ends, and nearly fills its circuit | The wall Network today, and Alerts |
+| A site, S20, that gets more traffic each working day | Explore, with `S20` over 7 days |
 | Two computers at S17 and S31 that talk by a port that nobody else uses | Insight, Security, on a working day |
 | A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
 | A new place on the Internet, which only a server at S05 asks, from the ninth day on | Explore, with `203.0.113.248` |
@@ -46,8 +47,9 @@ come last. It never makes more than ten days.
 **The page Capacity gives no forecast at first.** It needs ten working days of traffic, and the demo begins with
 eight at most. After some more days the forecast is there.
 
-What you change in the demo stays in the demo, and counts for the traffic after it. It takes no imports, asks no
-other system, and makes no export files.
+**What you change in the demo stays in the demo,** and counts for the traffic after it. It goes when you remove the
+demo. So turn the demo off before you add your own sites and routers. The demo takes no imports, asks no other
+system, and makes no export files.
 
 ## Set up your own network
 

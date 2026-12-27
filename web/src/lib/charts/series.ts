@@ -11,6 +11,7 @@ import {
 } from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
+import { brief } from './brief.ts';
 import { BY_NUMBER, isNothing, type Seen } from './known.ts';
 
 export type Values = readonly (number | null)[];
@@ -62,14 +63,24 @@ export interface Series {
 export const slotOf = (key: Pick<Key, 'id' | 'slot' | 'rest'>): number =>
 	key.slot ? key.slot : key.id === '1' && !key.rest ? UNCLASSIFIED : OTHER;
 
-/** For a narrow band and a small screen. */
+/** The first word, for a narrow band and a small screen. Beside others that begin alike, `shorts` tells them apart. */
 export function short(name: string): string {
 	if (name === 'Microsoft 365') return 'M365';
 	// "09:00" and "Monday", where 24 hours stand beside each other.
 	if (/^\d\d:00$/.test(name)) return name.slice(0, 2);
 	if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(name)) return name.slice(0, 3);
 	const word = name.length <= 8 ? name : (name.split(' ')[0] ?? name);
-	return word.length <= 9 ? word : word.slice(0, 7) + '.';
+	return word.length <= 9 ? word : word.slice(0, 7) + '…';
+}
+/** Each name whole where it has at most `most` letters, else its first word, and where that says too little, a part of it. */
+export function shorts(names: readonly string[], most = 7): string[] {
+	const words = names.map(short);
+	const parts = brief(names, most);
+	return names.map((name, i) => {
+		const word = words[i] ?? name;
+		const clear = !word.endsWith('…') && names.every((n, k) => n === name || words[k] !== word);
+		return (name.length > most + 1 && clear ? word : parts[i]) ?? name;
+	});
 }
 
 export function fill(slot: number, dir: 'in' | 'out' | 'sum' = 'in'): string {
@@ -78,6 +89,8 @@ export function fill(slot: number, dir: 'in' | 'out' | 'sum' = 'in'): string {
 		? 'var(--flow-out)'
 		: 'var(--flow-in)';
 }
+/** Whether a band has one of two colors in turn: then its color says nothing of what it is. */
+export const inTurn = (slot: number): boolean => slot < PLAIN;
 /** The color of words that stand on a band. */
 export const ink = (slot: number): string => fill(slot).replace(')', '-on)');
 
@@ -138,6 +151,8 @@ export function seriesOf(answer: Answer): Series {
 	}
 	if (isApp) own.sort((a, b) => place(a.slot) - place(b.slot));
 	if (rest.length > 0) own.push(band('other', 'Other', OTHER, rest, n));
+	const names = shorts(own.map((b) => b.name));
+	own.forEach((b, i) => (b.short = names[i] ?? b.short));
 	const total = band('total', 'Total', PLAIN, [answer.total], n);
 	return {
 		time,

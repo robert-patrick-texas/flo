@@ -42,6 +42,10 @@ test('names do not lie on each other or outside the frame', () => {
 	expect(labels.length).toBeLessThanOrEqual(8);
 	expect(labelsOf(on, 8, 1, ['S3'], [22, 4, 960, 596]).map((l) => l.id)).toEqual(['S3']);
 	expect(labelsOf(on, 8, 1, [], [0, 0, 1, 1])).toEqual([]);
+	// The site that the keyboard is on has its name first, however small it is.
+	const [here, ...others] = labelsOf(on, 8, 1, [], [22, 4, 960, 596], 'S29');
+	expect(here).toMatchObject({ id: 'S29', strong: true });
+	expect(others.map((l) => l.id)).not.toContain('S29');
 });
 
 test('a site without data can be told from one without traffic', () => {

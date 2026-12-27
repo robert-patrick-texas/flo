@@ -4,7 +4,9 @@
 	 * arrows follow the streams of a name, and Enter narrows to it or to the stream.
 	 */
 	import { amount, words, type Measure } from '../format.ts';
-	import { fill, REST } from './series.ts';
+	import { clamp } from '../state/window.ts';
+	import { brief } from './brief.ts';
+	import { fill, REST, shorts } from './series.ts';
 	import { layout, type Flows, type Link, type Node } from './sankey.ts';
 
 	interface Props {
@@ -35,8 +37,9 @@
 	let stream = $state<Link | null>(null);
 	const small = $derived(width < 560);
 	const last = $derived(flows.cols.length - 1);
-	const left = $derived(last === 1 ? (small ? 92 : 186) : 134);
-	const right = $derived(small ? 106 : 172);
+	/** A wide picture has room for longer names. */
+	const left = $derived(last === 1 ? (small ? 92 : 186) : clamp(width * 0.15, 134, 240));
+	const right = $derived(small ? 106 : clamp(width * 0.2, 172, 260));
 	const xs = $derived(
 		flows.cols.map((_, k) => {
 			const room = width - left - right - BAR;
@@ -88,15 +91,27 @@
 				? right - 19 + EDGE + BAR
 				: (xs[n.col + 1] ?? 0) - n.x - 19 - EDGE
 	);
-	/** Writes a name and its amount, and cuts the name until both fit. Only the browser knows how wide its letters are. */
-	const written = (name: string, value: string, wide: number) => (el: SVGTextElement) => {
+	/** The fewest letters of a name that still say which one it is. */
+	const LEAST = 5;
+	/**
+	 * Writes a name and its amount, and cuts the name until both fit: never to that of another one in its column. Only the browser
+	 * knows how wide its letters are.
+	 */
+	const written = (n: Node, value: string) => (el: SVGTextElement) => {
 		const [first, second] = el.children;
 		if (!first || !second) return;
-		first.textContent = name;
+		first.textContent = n.name;
 		second.textContent = value;
-		const letters = Array.from(name);
-		for (let n = letters.length - 1; n > 0 && el.getComputedTextLength() > wide; n--)
-			first.textContent = `${letters.slice(0, n).join('').trimEnd()}…`;
+		const long = (): boolean => el.getComputedTextLength() > room(n);
+		if (!long()) return;
+		const column = flows.cols[n.col] ?? [];
+		const all = column.map((i) => i.name);
+		const names = small ? shorts(all) : all;
+		const at = column.findIndex((i) => i.id === n.id);
+		const name = names[at] ?? n.name;
+		first.textContent = name;
+		for (let most = name.length - 2; most >= LEAST && long(); most--)
+			first.textContent = brief(names, most)[at] ?? name;
 	};
 </script>
 
@@ -141,6 +156,8 @@
 				onclick={() => pick(n.id)}
 				onkeydown={(e) => key(e, n)}
 			>
+				<!-- The whole name, for the pointer and for a screen reader: the one on show can be cut. -->
+				<title>{n.name} {words(n.value, measure)}</title>
 				<rect
 					class="bar"
 					x={n.x}
@@ -151,7 +168,8 @@
 					style:fill={n.slot === undefined ? 'var(--ink)' : fill(n.slot)}
 				/>
 				<text
-					{@attach written(small ? n.short : n.name, value, room(n))}
+					{@attach written(n, value)}
+					aria-hidden="true"
 					x={end(n.col) ? n.x - 9 : n.x + 19}
 					y={middle}
 					dy=".35em"
@@ -169,7 +187,7 @@
 			</g>
 		{/each}
 	</svg>
-	<p class="sr-only" role="status">{say}</p>
+	<p role="status">{say}</p>
 </div>
 
 <style>
@@ -181,6 +199,23 @@
 		inset: 0;
 		display: block;
 		overflow: visible;
+	}
+	/* What the arrow keys are on, over the heads of the columns. */
+	p {
+		position: absolute;
+		top: -6px;
+		left: 50%;
+		width: max-content;
+		max-width: 100%;
+		margin: 0;
+		translate: -50%;
+		background: var(--surface);
+		font-size: 12.5px;
+	}
+	p:not(:empty) {
+		padding: 2px 8px;
+		border: 1px solid var(--edge-control);
+		border-radius: var(--corner);
 	}
 	text {
 		fill: var(--ink);

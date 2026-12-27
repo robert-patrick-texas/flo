@@ -51,8 +51,8 @@ func TestCoverage(t *testing.T) {
 		"sent by a healthy one":  {terms: []model.Term{is("src.site", "101")}, when: hour, status: "complete", share: 1, in: 3600, out: 3600},
 		"sent to a site":         {terms: []model.Term{is("dst.site", "101")}, when: hour, status: "incomplete", share: 290. / 300, in: 3600, out: 3600, note: "What S02 sent", silent: 1},
 		"a host of the site":     {terms: []model.Term{is("host", "198.18.2.10")}, dir: "out", when: hour, status: "incomplete", share: 50. / 60, out: 3000, note: "What S02 sent", silent: 1},
-		"no collector yet":       {terms: []model.Term{is("site", "101")}, dir: "out", when: model.TimeRange{From: at(7, 0), To: at(9, 0)}, status: "incomplete", share: .5, out: 3600, note: "For 1 hour of this period no collector ran, or what it measured still waits in its spool."},
-		"nothing at all":         {when: model.TimeRange{From: at(5, 0), To: at(6, 0)}, status: "none", note: "For 1 hour of this period no collector ran, or"},
+		"no collector yet":       {terms: []model.Term{is("site", "101")}, dir: "out", when: model.TimeRange{From: at(7, 0), To: at(9, 0)}, status: "incomplete", share: .5, out: 3600, note: "Before the first record of flo: 1 hour of this period."},
+		"nothing at all":         {when: model.TimeRange{From: at(5, 0), To: at(6, 0)}, status: "none", note: "Before the first record of flo: 1 hour of this period."},
 		"the router's own view":  {terms: []model.Term{is("router", "302")}, when: hour, status: "incomplete", share: 50. / 60, in: 3000, out: 3000, silent: 1},
 	} {
 		t.Run(name, func(t *testing.T) {

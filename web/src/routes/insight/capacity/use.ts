@@ -53,11 +53,11 @@ export function growthWords(u: Pick<Use, 'grows' | 'steady'>): string {
 	return `${u.grows < 0 ? '−' : '+'}${percent(Math.abs(u.grows))}`;
 }
 
-/** "42 minutes in". "none" only where all of the period was seen. */
+/** "24 hours in, 5 minutes out". "none" only where all of the period was seen. */
 export function overWords(u: Use): string {
-	const most = longest(u);
-	if (!most) return 'not known';
-	if (most !== 'none') return `${length(most.minutes * 60)} ${most.dir}`;
+	const over = over80(u);
+	if (!over) return 'not known';
+	if (over.length > 0) return over.map((w) => `${length(w.minutes * 60)} ${w.dir}`).join(', ');
 	return u.coverage.status === 'complete' ? 'none' : 'none seen';
 }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** One direction of the time chart: its grid, gaps, bands and names. */
 	import { axis } from '../format.ts';
-	import { cutWords, gapSpot, namesOf } from './labels.ts';
+	import { cutWords, gapSpot, headSpot, namesOf } from './labels.ts';
 	import { isOff } from './pick.ts';
 	import { fill, ink, isCut, type Band, type Series } from './series.ts';
 	import { area, lines, stretches, yOf, type Box, type Side } from './stack.ts';
@@ -9,6 +9,9 @@
 	interface Props {
 		series: Series;
 		side: Side;
+		/** The same when the bands are at rest, and whether they still move. */
+		rest?: Side;
+		moves?: boolean;
 		bands: readonly Band[];
 		x: (i: number) => number;
 		x0: number;
@@ -20,13 +23,29 @@
 		gap: string;
 		most: number;
 		slide: number;
-		/** Where the words of the peak stand: a name goes elsewhere. */
+		/** Where the words of the peak stand: all others go elsewhere. */
 		keep: Box | null;
 		/** It says the unit and the 0. */
 		first: boolean;
 	}
-	let { series, side, bands, x, x0, x1, size, picked, id, gap, most, slide, keep, first }: Props =
-		$props();
+	let {
+		series,
+		side,
+		rest = side,
+		moves = false,
+		bands,
+		x,
+		x0,
+		x1,
+		size,
+		picked,
+		id,
+		gap,
+		most,
+		slide,
+		keep,
+		first
+	}: Props = $props();
 
 	/** Below this share of the routers a part of the picture is missing, and the chart says so. So it does for a cut point. */
 	const ENOUGH = 0.95;
@@ -44,15 +63,12 @@
 			return (c != null && c < ENOUGH && c > 0) || isCut(series, i);
 		})
 	);
-	const head = $derived(side.up ? side.top + 12 * size : side.bottom - 8 * size);
-	const missing = $derived(gapSpot(side, gap, { x, x0, x1, size }, keep));
+	const frame = $derived({ x, x0, x1, size });
+	const head = $derived(headSpot(side, HEADS[side.dir], frame, keep));
+	const taken = $derived(keep ? [keep, head.box] : [head.box]);
+	const missing = $derived(gapSpot(side, gap, frame, taken));
 	const names = $derived(
-		namesOf(
-			bands,
-			side,
-			{ x, x0, x1, n, size, most },
-			[keep, missing?.box].filter((b) => b != null)
-		)
+		namesOf(series.bands, rest, { ...frame, n, most }, missing ? [...taken, missing.box] : taken)
 	);
 </script>
 
@@ -93,7 +109,8 @@
 	{/each}
 	<g clip-path="url(#{id}-clip)">
 		<g transform={slide ? `translate(${slide.toFixed(2)})` : undefined}>
-			{#each bands as b, k (b.key)}
+			<!-- The outer band first: the line around a band covers the next one, and never its own tip. -->
+			{#each [...bands.entries()].reverse() as [k, b] (b.key)}
 				<path
 					class={['band', { off: isOff(picked, b.key) }]}
 					style:fill={fill(b.slot, side.dir)}
@@ -106,7 +123,7 @@
 	<line class="zero" x1={x0} x2={x1} y1={side.zero} y2={side.zero} />
 	{#each names as p (p.key)}
 		<text
-			class={['name', { off: isOff(picked, p.key) }]}
+			class={['name', { off: isOff(picked, p.key), moves }]}
 			x={p.x}
 			y={p.y}
 			dy=".35em"
@@ -117,7 +134,7 @@
 			{p.word}
 		</text>
 	{/each}
-	<text class="side" x={x0 + 8} y={head}>{HEADS[side.dir]}</text>
+	<text class="side" x={head.x} y={head.y} text-anchor={head.anchor}>{HEADS[side.dir]}</text>
 	{#if missing}
 		<text class="side" x={missing.x} y={missing.y} text-anchor={missing.anchor}>{gap}</text>
 	{/if}
@@ -135,6 +152,7 @@
 		stroke: var(--surface);
 		stroke-width: var(--edge-line);
 		stroke-linejoin: round;
+		paint-order: stroke;
 	}
 	:global(svg.can) .band {
 		cursor: pointer;
@@ -153,6 +171,10 @@
 	}
 	.name.off {
 		opacity: 0;
+	}
+	.name.moves {
+		opacity: 0;
+		transition: none;
 	}
 	.part {
 		opacity: 0.34;

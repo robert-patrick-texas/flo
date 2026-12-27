@@ -28,3 +28,24 @@ export function keyUnder(e: PointerEvent): string | undefined {
 /** With Shift, Ctrl or Cmd a click, or Enter, adds to what is chosen. */
 export const adds = (e: MouseEvent | KeyboardEvent): boolean =>
 	e.shiftKey || e.ctrlKey || e.metaKey;
+
+const STEPS: Record<string, readonly [number, number]> = {
+	ArrowLeft: [0, -1],
+	ArrowRight: [0, 1],
+	ArrowUp: [-1, 0],
+	ArrowDown: [1, 0]
+};
+/** The next link or button of a table in the direction of an arrow key. Cells without one are passed over. */
+export function nextCell(from: Element, key: string): HTMLElement | null {
+	const [down, right] = STEPS[key] ?? [0, 0];
+	let cell = from.closest<HTMLTableCellElement>('td, th');
+	while (cell && (down || right)) {
+		const line = cell.parentElement;
+		const row =
+			down > 0 ? line?.nextElementSibling : down < 0 ? line?.previousElementSibling : line;
+		cell = (row as HTMLTableRowElement | null | undefined)?.cells[cell.cellIndex + right] ?? null;
+		const goal = cell?.querySelector<HTMLElement>('a, button');
+		if (goal) return goal;
+	}
+	return null;
+}

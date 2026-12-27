@@ -72,6 +72,8 @@ test('words for growth and for the time over 80%', () => {
 	expect(overWords(use('S01 main', way(1), way(1, { minutes_over_80: 42 })))).toBe(
 		'42 minutes out'
 	);
+	const [day, moment] = [way(1, { minutes_over_80: 1440 }), way(1, { minutes_over_80: 5 })];
+	expect(overWords(use('S01 main', day, moment))).toBe('24 hours in, 5 minutes out');
 });
 
 test('the figures say "not known" where nothing is', () => {

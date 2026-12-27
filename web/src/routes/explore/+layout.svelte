@@ -1,16 +1,21 @@
+<script module lang="ts">
+	/** Once for each visit: a person can choose the two days again. */
+	let looked = false;
+</script>
+
 <script lang="ts">
 	/** Around each view of Explore: the answer first, then the views, then what is missing. */
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import { useAnswer } from '#lib/ask/ask.ts';
-	import { byApp, explore } from '#lib/explore/choices.ts';
+	import { byApp, explore, isNew } from '#lib/explore/choices.ts';
 	import Hero from '#lib/explore/Hero.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import { titleOf } from '#lib/explore/tabs.ts';
 	import Tabs from '#lib/explore/Tabs.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
-	import { hasSize } from '#lib/state/terms.ts';
+	import { hasSize, sameTime, USUAL } from '#lib/state/terms.ts';
 
 	let { children }: { children: Snippet } = $props();
 	const LISTS = ['/explore/conversations', '/explore/records'];
@@ -18,6 +23,12 @@
 	const sized = $derived(hasSize(focus.terms));
 	const lost = $derived(sized && !LISTS.includes(page.url.pathname));
 	const apps = useAnswer(() => (sized ? null : byApp()));
+	/** A flo that has just begun: its first minutes would be a dot at the end of two days. */
+	$effect(() => {
+		if (looked || !apps.data || apps.data.info.coverage.status === 'none') return;
+		looked = true;
+		if (sameTime(focus.time, USUAL) && isNew(apps.data)) focus.set({ whole: { last: '1h' } }, true);
+	});
 </script>
 
 <svelte:head><title>{titleOf(focus.terms, page.url.pathname)}</title></svelte:head>

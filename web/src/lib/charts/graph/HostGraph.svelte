@@ -24,6 +24,10 @@
 	let chart = $state.raw<ECharts>();
 	let failed = $state(false);
 	let said = $state('');
+	let width = $state(900);
+	/** A phone has no room beside the picture, and a finger no wheel. */
+	const narrow = $derived(width < 560);
+	const finger = new MediaQuery('pointer: coarse');
 	/** Counts the changes of the theme: the canvas has its colors in it. */
 	let painted = $state(0);
 	let spots: ReadonlyMap<string, Spot> = new Map();
@@ -72,7 +76,8 @@
 				graph,
 				spots,
 				(name) => style.getPropertyValue(name).trim(),
-				prefersReducedMotion.current
+				prefersReducedMotion.current,
+				narrow
 			)
 		);
 	});
@@ -89,9 +94,19 @@
 	</p>
 {:else}
 	<p class="said" aria-hidden="true">
-		{said || 'A click opens a host. Drag to move the picture, and turn the wheel to zoom.'}
+		{said ||
+			(finger.current
+				? 'A tap opens a host.'
+				: 'A click opens a host. Drag to move the picture, and turn the wheel to zoom.')}
 	</p>
-	<div class="canvas" role="img" aria-label={label} style:height="{height}px" bind:this={el}></div>
+	<div
+		class="canvas"
+		role="img"
+		aria-label={label}
+		style:height="{narrow ? Math.min(height, width * 1.25) : height}px"
+		bind:clientWidth={width}
+		bind:this={el}
+	></div>
 	<p class="key">
 		{#each roles as r (r)}<span>
 				<i aria-hidden="true">{SHAPES[r].sign}</i>

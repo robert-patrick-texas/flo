@@ -84,6 +84,12 @@ test('a name stands where its band has the most room, and never in a gap', () =>
 	expect(place(e, 4, y, [[0, 2]]).i).toBe(-1);
 });
 
+test('a name does not stand across a band that is thin at one point', () => {
+	const thin = Array.from({ length: 101 }, (_, i) => (i % 10 === 7 ? 1 : 100));
+	const y = (v: number): number => 100 - v;
+	expect(place(edges([thin], 101)[0]!, 20, y, [[0, 100]]).room).toBe(1);
+});
+
 test('boxes that touch', () => {
 	const box = { x0: 0, x1: 10, y0: 0, y1: 10 };
 	expect(meet(box, { x0: 9, x1: 20, y0: 9, y1: 20 })).toBe(true);

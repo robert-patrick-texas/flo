@@ -101,7 +101,7 @@ func (k *Keeper) step(ctx context.Context) error {
 	if err := k.world.Store.Refresh(ctx); err != nil {
 		return err
 	}
-	if err := work(ctx, k.world.DB, k.world.Flows); err != nil {
+	if err := work(ctx, k.world.DB, k.world.Flows, k.config().Zone()); err != nil {
 		return err
 	}
 	now, state := k.now(), &k.world.State
@@ -145,8 +145,8 @@ func (k *Keeper) renew(p Place) error {
 }
 
 // work does the jobs that the changes in the demo have made: flo-worker looks at those of the real network only.
-func work(ctx context.Context, db *pgxpool.Pool, flows *chpool.Pool) error {
-	small := chores.New(chores.Options{DB: db, Flows: func(context.Context) (*chpool.Pool, error) { return flows, nil }, Clock: model.SystemClock{}})
+func work(ctx context.Context, db *pgxpool.Pool, flows *chpool.Pool, zone *time.Location) error {
+	small := chores.New(chores.Options{DB: db, Flows: func(context.Context) (*chpool.Pool, error) { return flows, nil }, Clock: model.SystemClock{}, Zone: func() *time.Location { return zone }})
 	return jobs.New(jobs.Options{DB: db, Log: slog.With("network", "demo"), Kinds: map[string]model.JobFunc{
 		settings.SearchBackward: small.Kinds()[settings.SearchBackward],
 		rebuild.Kind: func(context.Context, []byte, func(float64)) (any, error) {
