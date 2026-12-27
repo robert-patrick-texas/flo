@@ -39,7 +39,7 @@ func TestLimitsOfARouter(t *testing.T) {
 		"events":            {len(x.events), 200},
 		"senders inside":    {len(d.Streams), 16},
 		"missing packets":   {len(s.Holes), 64},
-		"fields of no name": {len(x.state(d).Unknown), 200},
+		"fields of no name": {len(x.state(d, 0).Unknown), 200},
 	} {
 		if n[0] != n[1] {
 			t.Errorf("%s: %d are kept, want %d", name, n[0], n[1])

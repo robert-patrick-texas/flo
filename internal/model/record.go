@@ -37,6 +37,15 @@ type Record struct {
 // Exported has the full second, and Clock leaves out its part: so this is the last moment at which the router can have sent it.
 func (r *Record) Sent() int64 { return min(r.Exported+999+r.Clock, r.Received) }
 
+// mostInPacket is above the bytes of any packet: its length has 16 bits, and that of IPv6 leaves out the header.
+const mostInPacket = 1 << 17
+
+// Impossible says that no router can have seen such an amount, as when a counter ran below zero. Such a record is stored and gets the mark
+// Extra: in a sum its bytes could run over.
+func (r *Record) Impossible() bool {
+	return r.Bytes > 0 && r.Packets > 0 && (r.Bytes < r.Packets || r.Bytes/r.Packets > mostInPacket)
+}
+
 // Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse table
 // flow have the same names (contract/clickhouse). src_as and dst_as are Facts.AS, not what the router sent:
 // many routers send a private number, or none.

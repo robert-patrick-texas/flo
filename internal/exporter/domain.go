@@ -33,7 +33,10 @@ type counts struct {
 	NotStored   uint64    `json:"not_stored,omitempty"`
 	NotSet      uint64    `json:"not_set,omitempty"`
 	Extra       uint64    `json:"extra,omitempty"`
-	Tens        [6]uint32 `json:"tens"` // records in each 10 seconds
+	NoInput     uint64    `json:"no_input,omitempty"` // records with the input interface 0
+	Boots       int       `json:"boots,omitempty"`    // how often the start time before the last one came back
+	Sampler     bool      `json:"sampler,omitempty"`  // a record named a sampler, and not its rate
+	Tens        [6]uint32 `json:"tens"`               // records in each 10 seconds
 	Clock       int64     `json:"clock,omitempty"`
 	Sampling    uint32    `json:"sampling,omitempty"`
 }
@@ -55,10 +58,11 @@ type domain struct {
 	Sampling uint32             `json:"sampling"`
 	Egress   bool               `json:"egress"`
 	ClockOff bool               `json:"clock_off"`
-	Clocks   []int64            `json:"clocks"`  // of the last packets
-	Lows     map[int64]int64    `json:"lows"`    // the smallest measure of the clock in each of the last minutes
-	Behind   int64              `json:"behind"`  // how far its clock is behind, in ms
-	OneWay   bool               `json:"one_way"` // its records also have the way back, which flo does not read
+	Clocks   []int64            `json:"clocks"` // of the last packets
+	Lows     map[int64]int64    `json:"lows"`   // the smallest measure of the clock in each of the last minutes
+	Behind   int64              `json:"behind"` // how far its clock is behind, in ms
+	Lacks    uint32             `json:"lacks"`  // a bit for each decode.Lack that was reported
+	Boots    [2]int64           `json:"boots"`  // the last two times at which it started, by NetFlow v9
 	Options  []string           `json:"options"`
 	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
 	Away     bool               `json:"away"`     // it was silent before flod began to measure
@@ -269,7 +273,7 @@ func (d *domain) reporting(m, closed, begin int64) bool {
 }
 
 // row gives the measures of one minute.
-func (d *domain) row(m, closed, begin int64) model.RouterMinute {
+func (d *domain) row(m, closed, begin int64) (model.RouterMinute, *counts) {
 	c := d.Minutes[m]
 	if c == nil {
 		c = &counts{Clock: d.Behind, Sampling: d.Sampling}
@@ -280,5 +284,5 @@ func (d *domain) row(m, closed, begin int64) model.RouterMinute {
 	}
 	return model.RouterMinute{Time: m * 60, Domain: d.ID, Reporting: d.reporting(m, closed, begin), Packets: c.Packets, Records: c.Records,
 		LostPackets: c.LostPackets, LostRecords: c.LostRecords, Copies: c.Copies, Late: c.Late, NoTemplate: c.NoTemplate, BadTime: c.BadTime,
-		Broken: c.Broken, NotStored: c.NotStored, NotSet: c.NotSet, Extra: c.Extra, Peak10s: slices.Max(c.Tens[:]), ClockMs: c.Clock, Sampling: sampling}
+		Broken: c.Broken, NotStored: c.NotStored, NotSet: c.NotSet, Extra: c.Extra, Peak10s: slices.Max(c.Tens[:]), ClockMs: c.Clock, Sampling: sampling}, c
 }

@@ -173,6 +173,7 @@ func (r *Router) read(q *queued) {
 		d.Pause += (float64(idle) - d.Pause) / 16
 	}
 	c.Packets++
+	d.boots(c, &h)
 	c.Clock = d.measureClock(at-p.Exported, at/minute)
 	r.checkClock(d, at)
 	if n := len(p.Flows); n > 0 {
@@ -182,8 +183,9 @@ func (r *Router) read(q *queued) {
 	c.Broken += broken
 	w, bytes := r.hold(d, s, at)
 	if w == nil {
-		d.count(len(p.Flows))
+		d.count(len(p.Flows) + p.Lacks[decode.LackAddress])
 	}
+	c.Sampler = c.Sampler || p.Sampler
 	if p.Version == decode.IPFIX && (broken > 0 || w != nil) {
 		if order != late {
 			s.note(w, broken, bytes)
@@ -275,9 +277,6 @@ func (r *Router) restart(d *domain, s *stream, h *decode.Header) {
 // take gives the records of the packet just read what they lack, and puts them in the batch.
 func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	flows := r.packet.Flows
-	if len(flows) == 0 {
-		return
-	}
 	clock, before := d.Behind, len(r.batch)
 	for i := range flows {
 		rec := &flows[i]
@@ -301,12 +300,9 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	if n < len(flows) {
 		c.Copies++
 	}
-	lacking := min(n, r.packet.Lacking)
-	c.Records += uint64(n - lacking)
-	c.Broken += uint64(lacking + min(n, r.packet.OneWay))
-	if r.packet.OneWay > 0 && !d.OneWay {
-		d.OneWay = true
-		r.event(d, at, model.EventTemplate, "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.")
+	r.records(d, c, n, at)
+	if n == 0 {
+		return
 	}
 	c.Tens[at%minute/10_000] += uint32(n)
 	r.tally = append(r.tally, tally{c, n})
@@ -337,6 +333,9 @@ func (r *Router) look(d *domain, c *counts, f *model.Flow, at int64) {
 	} else {
 		if f.InRole == model.RoleNotSet {
 			c.NotSet++
+		}
+		if f.InIf == 0 {
+			c.NoInput++
 		}
 		r.ports.arrive(f.InIf, at)
 	}

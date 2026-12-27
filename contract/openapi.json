@@ -8323,7 +8323,7 @@
       "type": "string"
      },
      "kind": {
-      "description": "domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once",
+      "description": "domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once. wrong-setting: flo cannot count what the router sends, and the detail says what to change",
       "enum": [
        "template-changed",
        "restarted",
@@ -8334,7 +8334,8 @@
        "clock",
        "unknown-interface",
        "domain-gone",
-       "sent-twice"
+       "sent-twice",
+       "wrong-setting"
       ],
       "example": "restarted",
       "type": "string"

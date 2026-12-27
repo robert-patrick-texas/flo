@@ -113,7 +113,7 @@ func (c *Rules) Input(r *model.Record) (*model.Interface, model.Role) {
 // Mark says how a record counts. role is that of its input interface, and src the scope of its source.
 func (c *Rules) Mark(r *model.Record, role model.Role, src model.Scope) model.Mark {
 	switch {
-	case r.Leaving:
+	case r.Leaving || r.Impossible():
 		return model.Extra
 	case role == model.RoleOutside:
 		return model.Outside

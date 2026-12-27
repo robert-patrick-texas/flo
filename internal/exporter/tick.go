@@ -155,8 +155,10 @@ func (r *Router) collect(t *round) {
 			}
 		}
 		if there && decode.Reads(d.Version) && (d.News || t.minute-d.Told >= stateEvery) {
-			t.health.States = append(t.health.States, r.state(d))
-			d.times.next()
+			s := r.state(d, now)
+			t.health.States = append(t.health.States, s)
+			r.slow(d, s.ActiveMs, now)
+			d.times.next(now)
 			d.News, d.Told = false, t.minute
 		}
 	}
@@ -177,7 +179,7 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 	reporting := slices.ContainsFunc(ids, func(id uint32) bool { return r.domains[id].reporting(w, t.minute, t.begin) })
 	for _, id := range ids {
 		d := r.domains[id]
-		row := d.row(w, t.minute, t.begin)
+		row, c := d.row(w, t.minute, t.begin)
 		if reporting && (d.Mean == 0 || d.Twice) {
 			row.Reporting = true // nothing is missing without it
 		} else if reporting && w == t.minute && row.Reporting == d.Silent {
@@ -187,6 +189,8 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 		if row.Sampling == 0 {
 			row.Sampling = sampling // some routers say it in one domain for all of them
 		}
+		lacking := r.uncounted(d, c, row.Sampling, w*minute, w <= t.minute-silent)
+		row.Records, row.Broken = row.Records-lacking, row.Broken+lacking
 		t.add(&mine, row, &d.sent)
 	}
 	if len(mine.Rows) == 0 { // accepted, and it never sent
@@ -268,13 +272,13 @@ func drop[V any](m map[int64]V, oldest int64) {
 	}
 }
 
-// state says what flo learned about one domain.
-func (r *Router) state(d *domain) model.RouterState {
+// state says what flo learned about one domain until a time.
+func (r *Router) state(d *domain, at int64) model.RouterState {
 	s := model.RouterState{Router: r.id, Domain: d.ID, Format: decode.FormatName(d.Version), First: time.UnixMilli(d.First).UTC(), Last: time.UnixMilli(d.Last).UTC(),
 		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, Options: append([]string{}, d.Options...)}
 	s.ActiveMs, s.IdleMs = d.times.seen()
-	if d.times.rounds < 2 { // flod has just started, and has not seen enough yet: the values from before hold
-		s.ActiveMs, s.IdleMs = cmp.Or(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])
+	if d.times.young(at, d.Timeouts[0]) { // the values from before hold
+		s.ActiveMs, s.IdleMs = max(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])
 	}
 	d.Timeouts = [2]int64{s.ActiveMs, s.IdleMs}
 	var mine []*decode.Template

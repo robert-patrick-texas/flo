@@ -33,12 +33,14 @@ type Template struct {
 	Last    int64      `json:"last"`
 	Every   int64      `json:"every"` // ms between the last two times it came. 0: it came once
 
-	least   int  // bytes of its shortest record
-	flow    bool // it has both addresses
-	leaving bool // it counts only what leaves the router
-	lacking bool // it has no input interface or no bytes, and nothing counts without them
-	refused bool
-	doubted bool // data came that does not fit it: the router may have changed it unseen
+	least    int    // bytes of its shortest record
+	flow     bool   // it has both addresses
+	bytes    bool   // it counts bytes. With no flow, it is no other table, but one that flo cannot use
+	leaving  bool   // it counts only what leaves the router
+	lacking  bool   // it has no input interface or no bytes, and nothing counts without them
+	runsOver uint64 // so many usual packets make its byte counter run over. 0: none do
+	refused  bool
+	doubted  bool // data came that does not fit it: the router may have changed it unseen
 }
 
 // prepare works out what every record needs. It says whether the template is one that flo accepts.
@@ -59,8 +61,15 @@ func (t *Template) prepare() bool {
 		}
 	}
 	t.flow = !t.Options && t.address(srcV4, srcV6) && t.address(dstV4, dstV6)
+	t.bytes = !t.Options && t.has(inBytes, outBytes)
 	t.leaving = t.has(outBytes) && !t.has(inBytes)
-	t.lacking = !t.has(ifIndex) || !t.has(inBytes, outBytes)
+	t.lacking = !t.has(ifIndex) || !t.bytes
+	t.runsOver = 0
+	for _, f := range t.Fields {
+		if f.Pen == 0 && f.Length <= 4 && (f.Type == inBytes || t.leaving && f.Type == outBytes) {
+			t.runsOver = 1 << (8 * f.Length) / usualPacket
+		}
+	}
 	return t.Options || t.least >= minRecord
 }
 

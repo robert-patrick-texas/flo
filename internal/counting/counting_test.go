@@ -55,6 +55,9 @@ func TestRoles(t *testing.T) {
 		if got := c.Mark(&leaving, role, model.ScopeInternet); got != model.Extra {
 			t.Errorf("%s, metered on leaving: %s", role, got)
 		}
+		if got := c.Mark(&model.Record{Bytes: 1<<64 - 1500, Packets: 3}, role, model.ScopeInternet); got != model.Extra {
+			t.Errorf("%s, with more bytes than its packets can have: %s", role, got)
+		}
 	}
 }
 

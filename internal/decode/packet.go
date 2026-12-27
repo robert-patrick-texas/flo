@@ -95,14 +95,14 @@ type Packet struct {
 	Header
 	Flows   []model.Record
 	Records int // data records of every kind that could be read: what the sequence of IPFIX counts
-	Lacking int // of Flows: arrived, and without the input interface or the bytes. So flo cannot count them
-	OneWay  int // of Flows: the record also has bytes of the way back, and flo reads only the way out (RFC 5103)
+	Lacks   Lacks
 	Missing []Set
 	Broken  int // bytes that could not be read
 	News    bool
 	Changes []Change
 	Learned Learned
 	Rate    uint32 // the highest sampling rate that a flow record named. 0: none did
+	Sampler bool   // a flow record named a sampler, and not its rate
 	Refused []Refusal
 	Booted  bool // option data said when the router started
 	ByBoot  bool // IPFIX: times of flow records rest on what option data said of that
