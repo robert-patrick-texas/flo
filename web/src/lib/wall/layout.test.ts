@@ -136,6 +136,36 @@ describe('where a panel goes', () => {
 		expect(pagesOf([panel('a', { wall: 'hide' })], room)).toEqual([]);
 		expect(pagesOf([], room)).toEqual([]);
 	});
+	it('makes a page of the numbers when every other panel has a page of its own', () => {
+		const n = (id: string): Panel => panel(id, { visual: 'number', width: 3, height: 2 });
+		const map = panel('m', { visual: 'map', width: 12, height: 7 });
+		const room = ROOMS['1080p and 4K'] as Size;
+		expect(ids(pagesOf([n('n1'), n('n2'), map, n('n3'), sankey(20)], room))).toEqual([
+			['n1', 'n2', 'n3'],
+			['m'],
+			['s']
+		]);
+		expect(ids(pagesOf([panel('t', { wall: 'strip' }), map], room))).toEqual([['t'], ['m']]);
+	});
+	it('loses no panel, whatever a dashboard has', () => {
+		const looks = ['number', 'map', 'sankey', 'area', 'bars', 'waffle', 'text'] as const;
+		const walls = ['auto', 'auto', 'auto', 'own-page', 'strip', 'hide'] as const;
+		let seed = 7;
+		const any = (n: number): number => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+		for (let i = 0; i < 300; i++) {
+			const some = Array.from({ length: 1 + any(9) }, (_, k) =>
+				panel(`p${k}`, {
+					visual: looks[any(looks.length)] ?? 'text',
+					width: 2 + any(11),
+					height: 2 + any(11),
+					wall: walls[any(walls.length)] ?? 'auto'
+				})
+			);
+			const wanted = some.filter((p) => p.wall !== 'hide').map((p) => p.id);
+			for (const room of Object.values(ROOMS))
+				expect(new Set(ids(pagesOf(some, room)).flat())).toEqual(new Set(wanted));
+		}
+	});
 	it('makes a page of numbers alone, and none of too many of them in a strip', () => {
 		const room = ROOMS['1080p and 4K'] as Size;
 		const numbers = Array.from({ length: 4 }, (_, i) =>

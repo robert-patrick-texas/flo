@@ -200,10 +200,14 @@ const nameOf = (panels: readonly Panel[]): string =>
 /** All pages in the order of their first panels. `room` is the part of the screen that the panels fill. */
 export function pagesOf(panels: readonly Panel[], room: Size): Page[] {
 	const tall = upright(room);
-	const seen = panels.filter((p) => placeOf(p, tall) !== 'hide');
-	let numbers = seen.filter((p) => placeOf(p, tall) === 'strip');
-	// Nothing but numbers: then they are the page.
-	if (numbers.length === seen.length || stripOf(numbers, room.w).h > room.h * LOW) numbers = [];
+	const at = (place: string) => panels.filter((p) => placeOf(p, tall) === place);
+	let seen = panels.filter((p) => placeOf(p, tall) !== 'hide');
+	let numbers = at('strip');
+	if (at('shared').length === 0) {
+		// No page has a strip: then the numbers are a page, and it comes first.
+		seen = [...numbers, ...at('own-page')];
+		numbers = [];
+	} else if (stripOf(numbers, room.w).h > room.h * LOW) numbers = [];
 	const strip = stripOf(numbers, room.w);
 	const below = { w: room.w, h: room.h - strip.h };
 	const pages: Page[] = [];
