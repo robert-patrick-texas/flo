@@ -111,7 +111,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: 'Days until the flow disk is full. null: it does not grow'
+          description: 'Days until the flow disk is full. null: it does not grow, or there is less than a day of measures'
           example: 41
         alerts_open: {type: integer, format: int64, description: Only those that your role may see, example: 2}
         senders_waiting: {type: integer, format: int64, example: 1}

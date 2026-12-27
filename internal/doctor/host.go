@@ -2,14 +2,10 @@ package doctor
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
-	"net/url"
-	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +17,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/setup"
+	"github.com/robert-patrick-texas/flo/internal/update"
 )
 
 func system(ctx context.Context, s *Server) []Finding {
@@ -128,28 +125,17 @@ func github(ctx context.Context, s *Server) []Finding {
 }
 
 func reach(ctx context.Context, c *config.Config, address string) error {
-	t := &http.Transport{Proxy: func(r *http.Request) (*url.URL, error) { return proxy(c, r.URL.Hostname()) }}
-	if file := c.Text("network.ca_file"); file != "" {
-		pem, err := os.ReadFile(file)
-		if err != nil {
-			return err
-		}
-		roots, err := x509.SystemCertPool()
-		if err != nil {
-			return err
-		}
-		if !roots.AppendCertsFromPEM(pem) {
-			return fmt.Errorf("%s holds no certificate (network.ca_file)", file)
-		}
-		t.TLSClientConfig = &tls.Config{RootCAs: roots}
+	web, err := update.Client(c)
+	if err != nil {
+		return err
 	}
-	defer t.CloseIdleConnections()
+	defer web.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", "flo") // no version and no name of the server: flo says nothing about itself
-	resp, err := (&http.Client{Transport: t}).Do(req)
+	resp, err := web.Do(req)
 	if err != nil {
 		return err
 	}
@@ -160,21 +146,21 @@ func reach(ctx context.Context, c *config.Config, address string) error {
 	return nil
 }
 
-// proxy gives the proxy of the options, with its password.
-func proxy(c *config.Config, host string) (*url.URL, error) {
-	if c.Text("network.https_proxy") == "" || slices.Contains(c.List("network.no_proxy"), host) {
-		return nil, nil
+// lastUpdate says when the last update did not end well. A failed night shows nowhere else. It is never a fault: an update asks for the
+// health before it is finished, and would go back each time.
+func lastUpdate(_ context.Context, _ *Server) []Finding {
+	const name = "last update"
+	last, err := update.ReadState(update.Folder)
+	why, _, _ := strings.Cut(last.Message, "\n")
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return nil // only root can read it
+	case err != nil:
+		return one(name, Unknown, err.Error(), "")
+	case last.Unfinished:
+		return one(name, Warning, "An update to flo "+last.To+" began and did not end.", "When none runs now: sudo flo self-update --rollback")
+	case last.Result == update.Failed || last.Result == update.Refused:
+		return one(name, Warning, "The update to flo "+last.To+" did not work. "+why, "journalctl -u flo-update, or sudo flo self-update --check")
 	}
-	u, err := url.Parse(c.Text("network.https_proxy"))
-	if err != nil {
-		return nil, err
-	}
-	if file := c.Text("network.proxy_password_file"); file != "" {
-		password, err := os.ReadFile(file)
-		if err != nil {
-			return nil, err
-		}
-		u.User = url.UserPassword(u.User.Username(), strings.TrimSpace(string(password)))
-	}
-	return u, nil
+	return one(name, OK, "Nothing is left of an update.", "")
 }

@@ -95,8 +95,11 @@ func Percent(share float64) string {
 // Lasts is how many minutes a rule waits. One that says nothing opens after the first.
 func Lasts(c *apitypes.RuleContent) int64 { return max(1, c.ForMinutes) }
 
+// LeastLosing is the shortest time, in minutes, over which flo measures the loss of a router.
+const LeastLosing = 5
+
 // Losing is how many minutes a rule about lost records looks at: one bad minute says little.
-func Losing(c *apitypes.RuleContent) int64 { return max(5, c.ForMinutes) }
+func Losing(c *apitypes.RuleContent) int64 { return max(LeastLosing, c.ForMinutes) }
 
 // MeasureOf is what a rule measures. Without a word it is the rate in bits.
 func MeasureOf(c *apitypes.RuleContent) apitypes.Measure {

@@ -110,7 +110,7 @@ func TestShares(t *testing.T) {
 	focus := apitypes.Focus{Search: "group:enterprise app:backup", Selection: []apitypes.Term{{Field: "near.label", Values: []string{"100"}}, {Field: "far.class", Values: []string{"threat"}}}, Time: apitypes.TimeRange{Last: "1h"}}
 	made, err := b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: "/explore", Focus: focus, Exact: false})
 	must(t, err)
-	if len(made.Code) != shareCode || made.Url != "/s/"+made.Code || len(made.Changed) != 0 || made.Hidden || made.By != b.operator.Name {
+	if len(made.Code) != shareCode || made.Url != "/s/"+made.Code || len(made.Changed) != 0 || made.By != b.operator.Name {
 		t.Errorf("the link is %+v", made)
 	}
 	_, _, err = b.Labels.Update(b.ctx, b.operator, l.Id, 1, apitypes.LabelInput{Name: "Contractors", Enabled: true}, false)

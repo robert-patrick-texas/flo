@@ -31,6 +31,7 @@ The first one that matches wins.
 $ flo category rebuild --from 2026-12-14 --to 2026-12-15 --dry-run -o json
 {
   "bytes_day": 81234567890,
+  "records_changed": 0,
   "share_day": 0.012,
   "summary": "12 ranges move to S01. 1.2% of the traffic of the past day is affected.",
   "used_by": [

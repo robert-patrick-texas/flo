@@ -30,7 +30,7 @@ func main() {
 func work(ctx context.Context, env *service.Env, socket string) error {
 	c := env.Config()
 	env.Ready() // it waits for its databases, and nobody waits for it
-	db := connect(ctx, env)
+	db := settingsDatabase(ctx, env)
 	if db == nil {
 		return nil
 	}
@@ -42,16 +42,17 @@ func work(ctx context.Context, env *service.Env, socket string) error {
 	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return longestKept(env.Config()) }})
 	w := &worker{env: env, db: db, store: store, opener: opener, keyless: keyless, collector: control.Dial(socket), flows: &flows{env: env}}
 	defer w.flows.close()
-	o, done := w.parts()
+	o, routers, done := w.parts()
 	defer done()
 	var all sync.WaitGroup
 	defer all.Wait()
 	all.Go(func() { store.Run(ctx, env.Log) })
+	all.Go(func() { routers.Run(ctx) })
 	return jobs.New(o).Run(ctx)
 }
 
-// connect opens the settings database, and tries until it answers. nil: ctx ended before.
-func connect(ctx context.Context, env *service.Env) *pgxpool.Pool {
+// settingsDatabase opens the settings database, and tries until it answers. nil: ctx ended before.
+func settingsDatabase(ctx context.Context, env *service.Env) *pgxpool.Pool {
 	for said := false; ; said = true {
 		db, err := settings.Open(ctx, env.Config().Text("postgres.connection"), "flo-worker")
 		if err == nil {

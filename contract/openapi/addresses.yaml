@@ -556,7 +556,7 @@ components:
         scope:
           type: string
           maxLength: 32
-          description: private, registered-internal, registered-no-nat, firewall-nat, none, or ""
+          description: private, registered-internal, registered-no-nat, firewall-nat, internet, none, or ""
           example: private
         class:
           type: string
@@ -583,7 +583,10 @@ components:
         - type: object
           properties:
             revision: {type: integer, format: int64, example: 3}
-            source: {$ref: '#/components/schemas/Ref'}
+            source:
+              allOf: [{$ref: '#/components/schemas/Ref'}]
+              description: The source, with its kind in detail. A person can change only entries of the kind csv
+              example: {kind: source, id: '1', name: CSV files, detail: csv}
             origin: {type: string, description: 'Where the value began, such as Infoblox by way of hirdir'}
           required: [revision, source]
 
@@ -782,7 +785,9 @@ components:
           type: string
           description: Why it did not publish by itself
           example: It would remove 8% of the ranges.
-        plan: {$ref: '#/components/schemas/ImportPlan'}
+        plan:
+          allOf: [{$ref: '#/components/schemas/ImportPlan'}]
+          description: What it changes. It is there from the state planned or refused on, and not in a list
         at: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}
         by: {type: string, example: Example Admin}
         applied_at: {type: string, format: date-time}

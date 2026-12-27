@@ -65,7 +65,7 @@ An area belongs to the part of flo that serves it. That part may add to its file
 
 A number in a flow record is never given to another thing. An older copy of the settings database does not know the newest
 numbers, and would give them out again. So **`flo restore`, and the rollback of `flo self-update`, call `numbers.Raise`
-(`internal/numbers`) before any service starts.** It moves each sequence above what the flow database and the last published
+(`internal/numbers`) before any service starts.** The rollback takes the numbers of the newer settings database first. It moves each sequence above what the flow database and the last published
 settings use. It raises the version of the settings too: `flod` takes only a newer one.
 
 An update saves `settings.json` and the collector's last good copy beside the copy of the settings database, and a rollback puts
@@ -83,6 +83,8 @@ Each service has a system user, so that a fault in the one that reads packets fr
 | `flo-worker` | `flo-worker` | writes, for rebuilds and counters | member of the role `flo` | `worker.secret_key_file` |
 
 - The role `flo` owns the tables of the settings database. Nobody signs in as `flo`.
+- **Who brings the tables to a new release:** the package does it for the settings database (`flo setup database`, as `flo-worker`, at the end of
+  its installation), and `flod` for the flow database, at its start.
 - All three are in the group `flo`, which can read `/etc/flo` and the published settings. `flo-api` and `flo-worker` write those,
   and the unit of `flod` allows it only to read them.
 - `flod` serves `control.Socket`. root and `flo-worker` may open it, and `flo-api` may not: it could stop the collection. The socket

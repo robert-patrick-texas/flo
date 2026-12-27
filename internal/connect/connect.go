@@ -4,6 +4,7 @@
 package connect
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -19,6 +20,16 @@ import (
 type Source struct {
 	Kind, Name, Address, User, Secret string
 	Options                           map[string]any
+}
+
+// Kinds are the sources that New reads.
+var Kinds = []string{"infoblox", "provider", "as-data"}
+
+// Files reads the files that are no CSV, by the kind of the import.
+var Files = map[string]func(context.Context, []byte) (*model.Import, error){
+	"palo-alto": func(ctx context.Context, content []byte) (*model.Import, error) {
+		return ReadFirewall(ctx, bytes.NewReader(content), time.Now())
+	},
 }
 
 // longest is the time that one read of a source may take, all pages together.

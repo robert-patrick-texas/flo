@@ -248,7 +248,7 @@ components:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 600
-          description: bit/s, from the counters
+          description: bit/s, from the counters. Empty when nobody reads them. null for a step without a reading
           example: [512000000]
         counter_out:
           type: array

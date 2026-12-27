@@ -174,30 +174,24 @@ func disabledThings(names ...string) string {
 	return `{"done":[` + strings.Join(items, ",") + `],"kept":[]}`
 }
 
-// flo-api takes a filter and no names. What came in between is not deleted when a person looked, and is named when it was.
-func TestADeleteOfMoreThanItShowed(t *testing.T) {
-	one, two := disabledThings("Old name"), disabledThings("Old name", "Needed next week")
-	deleted := false
-	answer := func(looks ...string) routes {
-		look := says(200, looks...)
-		return routes{"POST /disabled": func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Query().Get("dry_run") == "true" {
-				look(w, r)
-				return
+// What came to the list after the person looked is not deleted with the rest: the command names what it showed.
+func TestADeleteOfWhatItShowed(t *testing.T) {
+	for _, in := range []string{"y\n", ""} {
+		var asked apitypes.DisabledAction
+		own := routes{"POST /disabled": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("dry_run") != "true" {
+				if err := json.NewDecoder(r.Body).Decode(&asked); err != nil {
+					t.Error(err)
+				}
 			}
-			deleted = true
-			says(200, two)(w, r)
+			says(200, disabledThings("Old name"))(w, r)
 		}}
-	}
-	args := []string{"disabled", "delete", "--all", "--reason", "x"}
-	_, errOut, code := runOver(t, answer(one, two), "", "y\n", args...)
-	if code != ExitFailed || deleted || !strings.Contains(errOut, "nothing is changed: tag Needed next week came to the list while you looked") {
-		t.Errorf("it ended with %d, deleted: %v: %s", code, deleted, errOut)
-	}
-	if out, _, code := runOver(t, answer(one), "", "y\n", args...); code != ExitOK || !deleted || !strings.Contains(out, "This was not in the list above, and is in what flo did: tag Needed next week.") {
-		t.Errorf("it ended with %d, deleted: %v:\n%s", code, deleted, out)
-	}
-	if out, _, _ := runOver(t, answer(one), "", "", append(args, "--yes", "-o", "csv")...); !strings.Contains(out, "Needed next week") {
-		t.Errorf("a program does not learn what is deleted:\n%s", out)
+		args := []string{"disabled", "delete", "--all", "--reason", "x"}
+		if in == "" {
+			args = append(args, "--yes")
+		}
+		if _, errOut, code := runOver(t, own, "", in, args...); code != ExitOK || len(asked.Things) != 1 || asked.Things[0].Kind != "tag" || asked.Things[0].Id != 1 {
+			t.Errorf("%v ended with %d and asked %+v: %s", args, code, asked, errOut)
+		}
 	}
 }

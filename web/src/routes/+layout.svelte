@@ -2,6 +2,10 @@
 	/** Around every page: who is signed in, the header, the selection where a page has one, and the messages. */
 	import '#lib/charts.css';
 	import '#lib/look.css';
+	// The menu of every chart: each of these files adds its own entry to it.
+	import '#lib/alerts/add.ts';
+	import '#lib/dashboards/add.ts';
+	import '#lib/explore/records.ts';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { QueryClientProvider } from '@tanstack/svelte-query';

@@ -148,6 +148,13 @@ func (s *Store) ChangeDisabled(ctx context.Context, who audit.Actor, in apitypes
 	if err != nil {
 		return nil, err
 	}
+	if in.Things != nil { // what a person saw, and nothing that came since
+		seen := map[string]bool{}
+		for _, x := range in.Things {
+			seen[fmt.Sprint(x.Kind, " ", x.Id)] = true
+		}
+		things = slices.DeleteFunc(things, func(d apitypes.Disabled) bool { return !seen[fmt.Sprint(d.Kind, " ", d.Id)] })
+	}
 	sets := map[string]switchable{}
 	for _, k := range s.kinds() {
 		sets[k.kind] = k.set

@@ -1,6 +1,5 @@
 <script lang="ts">
 	/** Begins a dashboard: empty, from a template, as a copy, or from a file. */
-	import '#lib/dashboards/add.ts';
 	import { api } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import {

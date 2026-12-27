@@ -12,3 +12,16 @@ sites = 100
 [traffic]
 records_per_second = 500
 ipv6 = 0.25
+
+# The busy host that a test must find: a PC that backs up 200 GB in half an hour, to a server in DC1.
+[[flow]]
+from = "S14 users 3"
+to = "DC1 servers 2"
+family = 4
+app = "backup"
+start = 900
+length = 1800
+bytes = 200000000000
+packets = 140000000
+reply_bytes = 2000000000
+reply_packets = 30000000

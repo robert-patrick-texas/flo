@@ -20,7 +20,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
-// Options say what Imports works with. flo-api needs only the first four: it never opens a secret, and reads no source.
+// Options say what Imports works with. flo-api needs only the first four and Files: it never opens a secret, and reads no source.
 type Options struct {
 	DB     *pgxpool.Pool
 	Store  *settings.Store
@@ -28,10 +28,10 @@ type Options struct {
 	Stop   func() int // worker.stop_percent
 
 	Opener  *secret.Opener
-	OpenErr error                                                  // why there is no Opener
-	Files   map[string]func(content []byte) (*model.Import, error) // of files that are no CSV, by the kind of the import
-	Sources map[string]func(Source) (model.Importer, error)        // of other systems, by the kind of the source
-	CAFile  string                                                 // network.ca_file
+	OpenErr error                                                                       // why there is no Opener
+	Files   map[string]func(ctx context.Context, content []byte) (*model.Import, error) // of files that are no CSV, by the kind of the import
+	Sources map[string]func(Source) (model.Importer, error)                             // of other systems, by the kind of the source
+	CAFile  string                                                                      // network.ca_file
 }
 
 // Source is a connected system, with its secret open. It never goes into a log.

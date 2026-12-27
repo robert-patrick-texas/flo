@@ -1514,6 +1514,7 @@
       "type": "integer"
      },
      "disk_days_left": {
+      "description": "Days until the flow disk is full. null: it does not grow, or there is less than a day of measures",
       "example": 41,
       "format": "double",
       "nullable": true,
@@ -2531,6 +2532,30 @@
       "example": "Yearly cleanup",
       "maxLength": 500,
       "type": "string"
+     },
+     "things": {
+      "description": "Only these of what the filter gives, and none that came since a person looked. Without it, all",
+      "items": {
+       "properties": {
+        "id": {
+         "example": 12,
+         "format": "int64",
+         "type": "integer"
+        },
+        "kind": {
+         "example": "tag",
+         "maxLength": 20,
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "id"
+       ],
+       "type": "object"
+      },
+      "maxItems": 1000,
+      "type": "array"
      }
     },
     "required": [
@@ -2640,9 +2665,10 @@
       "type": "string"
      },
      "records_changed": {
-      "description": "Stored records that a rebuild would count or label in another way",
+      "description": "Stored records that a rebuild would count or label in another way. null, or missing: nobody counted them",
       "example": 0,
       "format": "int64",
+      "nullable": true,
       "type": "integer"
      },
      "share_day": {
@@ -2673,7 +2699,7 @@
       "items": {
        "type": "string"
       },
-      "maxItems": 50,
+      "maxItems": 100,
       "type": "array"
      }
     },
@@ -3820,7 +3846,12 @@
       "type": "string"
      },
      "plan": {
-      "$ref": "#/components/schemas/ImportPlan"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/ImportPlan"
+       }
+      ],
+      "description": "What it changes. It is there from the state planned or refused on, and not in a list"
      },
      "settings_version": {
       "example": 57,
@@ -4487,7 +4518,7 @@
       "$ref": "#/components/schemas/Circuit"
      },
      "counter_in": {
-      "description": "bit/s, from the counters",
+      "description": "bit/s, from the counters. Empty when nobody reads them. null for a step without a reading",
       "example": [
        512000000
       ],
@@ -4625,12 +4656,6 @@
         "format": "int64",
         "type": "integer"
        },
-       "hidden_pins": {
-        "description": "Pins that your role may not see",
-        "example": 0,
-        "format": "int64",
-        "type": "integer"
-       },
        "note": {
         "example": "What happened",
         "type": "string"
@@ -4670,7 +4695,6 @@
        "pins",
        "revision",
        "owner",
-       "hidden_pins",
        "expired_pins"
       ],
       "type": "object"
@@ -4679,7 +4703,7 @@
     "description": ""
    },
    "InvestigationInput": {
-    "description": "All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts.",
+    "description": "All of them are seen by everyone who signs in. A read-only account sees a pin about a watched or threat range as if nothing were watched, or not at all, and without a word about it.",
     "properties": {
      "keep_pins": {
       "description": "The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST",
@@ -6647,7 +6671,18 @@
         "type": "integer"
        },
        "source": {
-        "$ref": "#/components/schemas/Ref"
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/Ref"
+         }
+        ],
+        "description": "The source, with its kind in detail. A person can change only entries of the kind csv",
+        "example": {
+         "detail": "csv",
+         "id": "1",
+         "kind": "source",
+         "name": "CSV files"
+        }
        }
       },
       "required": [
@@ -6704,7 +6739,7 @@
       "type": "string"
      },
      "scope": {
-      "description": "private, registered-internal, registered-no-nat, firewall-nat, none, or \"\"",
+      "description": "private, registered-internal, registered-no-nat, firewall-nat, internet, none, or \"\"",
       "example": "private",
       "maxLength": 32,
       "type": "string"
@@ -7116,7 +7151,7 @@
      {
       "properties": {
        "discover_error": {
-        "description": "Why the last discovery failed, and what to do",
+        "description": "Why the last discovery failed, or what it left out, and what to do",
         "type": "string"
        },
        "discovered_at": {
@@ -7494,10 +7529,12 @@
       "type": "number"
      },
      "state": {
+      "description": "never: nothing in the past day. unknown: the flow database does not answer",
       "enum": [
        "reporting",
        "silent",
-       "never"
+       "never",
+       "unknown"
       ],
       "example": "reporting",
       "type": "string"
@@ -7815,7 +7852,7 @@
       "description": "traffic, unusual: a rate, or flows"
      },
      "minimum": {
-      "description": "unusual, fan-out: below this it says nothing",
+      "description": "unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing",
       "example": 1000000,
       "format": "double",
       "type": "number"
@@ -8606,11 +8643,6 @@
      "focus": {
       "$ref": "#/components/schemas/Focus"
      },
-     "hidden": {
-      "description": "Always false. A link to a view that your role may not see is not there: 404",
-      "example": false,
-      "type": "boolean"
-     },
      "options": {
       "additionalProperties": true,
       "type": "object"
@@ -8632,8 +8664,7 @@
      "exact",
      "by",
      "at",
-     "changed",
-     "hidden"
+     "changed"
     ],
     "type": "object"
    },
@@ -9403,7 +9434,7 @@
       "type": "number"
      },
      "disk_days_left": {
-      "description": "Days until the flow disk is full. null: it does not grow",
+      "description": "Days until the flow disk is full. null: it does not grow, or there is less than a day of measures",
       "example": 41,
       "format": "double",
       "nullable": true,

@@ -7,6 +7,6 @@
 		"noFallthroughCasesInSwitch": true,
 		"types": ["$app/types", "node"]
 	},
-	"include": ["src", "e2e", "scripts/*.ts", "*.ts", "static/themes/theme.d.ts"],
+	"include": ["src", "e2e", "e2e-server", "scripts/*.ts", "*.ts", "static/themes/theme.d.ts"],
 	"exclude": ["build", "node_modules"]
 }

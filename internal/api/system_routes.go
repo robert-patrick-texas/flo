@@ -9,7 +9,9 @@ import (
 
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/healthcheck"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 func init() { add((*Server).systemRoutes) }
@@ -183,44 +185,33 @@ func (s *Server) coverageHour(ctx context.Context) (*float64, error) {
 
 // metrics writes the figures in the text form of Prometheus. What is not known is left out, and never 0.
 func (s *Server) metrics(c *call) (any, error) {
-	var b strings.Builder
-	put := func(name, help string, value float64, labels string) {
-		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s gauge\n%s%s %g\n", name, help, name, name, labels, value)
-	}
-	put("flo_info", "The version of flo", 1, fmt.Sprintf("{version=%q,commit=%q}", flo.Version(), commit()))
-	up := 1.0
-	st, err := s.status(c.ctx())
-	if err != nil {
+	f := healthcheck.Figures{Version: flo.Version(), Commit: commit()}
+	var err error
+	if f.Status, err = s.status(c.ctx()); err != nil {
 		s.Log.Warn("the figures for Prometheus lack those of the flow database", "error", err)
-		up = 0
+	} else if f.Collector, err = s.lastMinute(c.ctx()); err != nil {
+		s.Log.Warn("the figures for Prometheus lack those of the collector", "error", err)
 	}
-	put("flo_flow_database_up", "1 when the flow database answers", up, "")
 	if alerts, err := s.openAlerts(c.ctx()); err == nil {
-		n := alerts[0]
+		f.Alerts = &alerts[0]
 		if c.who != nil && !c.reader() {
-			n = alerts[1]
-		}
-		put("flo_alerts_open", "Open alerts that this reader may see", float64(n), "")
-	}
-	if st != nil {
-		if !st.Newest.IsZero() {
-			put("flo_newest_age_seconds", "Age of the newest data that can be searched", float64(st.AgeSeconds), "")
-		}
-		put("flo_records_per_second", "Mean of the last full minute. 0 also when no collector reports", st.RecordsPerSecond, "")
-		put("flo_routers_reporting", "Routers that sent something in the last 3 minutes", float64(st.RoutersReporting), "")
-		put("flo_routers_expected", "Routers that are registered", float64(st.RoutersExpected), "")
-		put("flo_senders_waiting", "Senders that are not registered", float64(st.SendersWaiting), "")
-		put("flo_spool_records", "Records that wait for the flow database", float64(st.SpoolRecords), "")
-		put("flo_spool_ratio", "Used part of the spool, 0 to 1", st.SpoolShare, "")
-		if st.CoverageHour != nil {
-			put("flo_coverage_ratio", "Coverage of the past hour, 0 to 1", *st.CoverageHour, "")
-		}
-		if st.DiskDaysLeft != nil {
-			put("flo_disk_days_left", "Days until the flow disk is full", *st.DiskDaysLeft, "")
+			f.Alerts = &alerts[1]
 		}
 	}
-	c.w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	c.w.Header().Set("Content-Type", healthcheck.ContentType)
 	c.w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprint(c.w, b.String()) // the reader went away
+	_ = healthcheck.Metrics(c.w, f) // the reader went away
 	return sent{}, nil
+}
+
+// lastMinute is what the collector of this server measured last, and nil when that is long ago.
+func (s *Server) lastMinute(ctx context.Context) (*model.CollectorMinute, error) {
+	a := &query.Args{}
+	rows, err := rowsOf[model.CollectorMinute](ctx, s, own, `SELECT toInt64(toUnixTimestamp(time)) AS Time, packets AS Packets, records AS Records, peak_10s AS Peak10s, kernel_drops AS KernelDrops, unknown AS Unknown, broken AS Broken,
+		not_stored AS NotStored, oldest_ms AS OldestMs, write_ms AS WriteMs, searchable_ms AS SearchableMs, cpu_percent AS CPUPercent, memory_used AS MemoryUsed, memory_all AS MemoryAll, disk_used AS DiskUsed, disk_all AS DiskAll
+		FROM collector_1m FINAL WHERE collector = `+a.Number(int64(s.Config().Int("node.collector")))+` AND time >= `+a.Moment(s.Now().Add(-silentAfter-time.Minute))+` ORDER BY collector_1m.time DESC LIMIT 1`, a)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0], nil
 }

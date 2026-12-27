@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/contract"
+	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -132,7 +133,7 @@ func (s *Store) RenewDashboards(ctx context.Context) error {
 
 func (s *Store) investigations() *Set[apitypes.InvestigationInput, apitypes.Investigation] {
 	return &Set[apitypes.InvestigationInput, apitypes.Investigation]{s: s, brings: func(in *apitypes.InvestigationInput) bool { return in.KeepPins != nil }, kind: "investigation", op: "Investigation", table: "investigation", history: true, owned: true,
-		fields: storedFields + ", x.title, x.ticket, x.content->'open' AS open, x.content->'note' AS note, coalesce(x.content->'pins', '[]') AS pins, 0 AS expired_pins, 0 AS hidden_pins, " + ownerOfX + " AS owner",
+		fields: storedFields + ", x.title, x.ticket, x.content->'open' AS open, x.content->'note' AS note, coalesce(x.content->'pins', '[]') AS pins, 0 AS expired_pins, " + ownerOfX + " AS owner",
 		order:  "to_char(extract(epoch FROM x.created_at)::bigint, 'FM000000000000')", find: "concat_ws(' ', x.title, x.ticket, x.content->>'note')", fix: s.hidePins,
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Investigation, in *apitypes.InvestigationInput) error {
 			var m mistakes
@@ -259,6 +260,12 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 	case "contact":
 	default:
 		m.add("kind", "is not one that flo knows")
+	}
+	if (in.Kind == "traffic" || in.Kind == "unusual") && c.Measure != "" && !words.Judges(apitypes.Measure(c.Measure)) {
+		m.add("content.measure", "is a rate, or flows: how large an amount is depends on how long flo counts")
+	}
+	if in.Kind == "router" && c.Percent > 0 && c.ForMinutes > 0 && c.ForMinutes < words.LeastLosing {
+		m.add("content.for_minutes", "is %d at least: flo measures the loss of a router over that time", words.LeastLosing)
 	}
 	if in.Kind != "contact" && len(c.Ranges) > 0 { // everyone sees the other kinds (D-26)
 		m.add("content.ranges", "belongs to a rule of the kind contact")

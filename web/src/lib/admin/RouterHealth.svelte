@@ -5,11 +5,11 @@
 	import { percent } from '../format.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import Badge from './Badge.svelte';
-	import { at, perSecond, STATES } from './words.ts';
+	import { at, measured, perSecond, STATES } from './words.ts';
 
 	let { routers }: { routers: readonly Schema['Router'][] } = $props();
 	type Row = Schema['Router'];
-	const RANK = { silent: 0, never: 1, reporting: 3 };
+	const RANK = { silent: 0, never: 1, unknown: 1, reporting: 3 };
 	const rank = (r: Row): number =>
 		r.health.state === 'reporting' && r.health.faults.length > 0 ? 2 : RANK[r.health.state];
 	const rows = $derived(
@@ -18,7 +18,6 @@
 		)
 	);
 	const bare = (n: number | null): string => perSecond(n).replace(' a second', '');
-	/** A router that never sent has no rate: nobody measured one. */
 	const rate = (
 		id: string,
 		name: string,
@@ -27,8 +26,8 @@
 	): Col<Row> => ({
 		id,
 		name,
-		text: (r) => bare(r.health.state === 'never' ? null : of(r.health)),
-		sort: (r) => (r.health.state === 'never' ? null : of(r.health)),
+		text: (r) => bare(measured(r.health) ? of(r.health) : null),
+		sort: (r) => (measured(r.health) ? of(r.health) : null),
 		right: true,
 		minor
 	});
@@ -73,7 +72,7 @@
 	{#if fault}<small>{fault}</small>{/if}
 {/snippet}
 {#snippet peak(r: Row)}
-	{bare(r.health.state === 'never' ? null : r.health.peak)}
+	{bare(measured(r.health) ? r.health.peak : null)}
 	<small>{at(r.health.peak_at, '')}</small>
 {/snippet}
 {#snippet trend(r: Row)}<SmallLine values={r.health.trend} width={90} />{/snippet}

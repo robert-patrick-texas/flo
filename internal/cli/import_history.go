@@ -161,8 +161,8 @@ func planTable(x apitypes.Import, last bool) Table {
 		t.Notes = append(t.Notes, fmt.Sprintf("These are %s of %s changes.", count(float64(len(p.Rows))), count(float64(all))))
 	}
 	t.Notes = append(t.Notes, fmt.Sprintf("Import %d (%s): %s added, %s changed, %s removed, %s the same.", x.Id, x.State, count(float64(p.Added)), count(float64(p.Changed)), count(float64(p.Removed)), count(float64(p.Same))))
-	if p.Effect.RecordsChanged > 0 {
-		t.Notes = append(t.Notes, plural(p.Effect.RecordsChanged, "stored record")+" would count or show in another way.")
+	if n := p.Effect.RecordsChanged; n != nil && *n > 0 {
+		t.Notes = append(t.Notes, plural(*n, "stored record")+" would count or show in another way.")
 	}
 	t.Notes = append(t.Notes, effectNotes(p.Effect)...)
 	for _, q := range p.Questions {

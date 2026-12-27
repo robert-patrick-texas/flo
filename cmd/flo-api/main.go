@@ -13,10 +13,13 @@ import (
 
 	"github.com/ClickHouse/ch-go/chpool"
 
+	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/api"
 	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/connect"
+	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/secret"
 	"github.com/robert-patrick-texas/flo/internal/service"
@@ -60,7 +63,9 @@ func run(ctx context.Context, env *service.Env) error {
 	questions := query.New(query.Options{Pool: flows, Settings: store, Directory: store, Limits: func() query.Limits { return query.LimitsFrom(env.Config()) },
 		Zone: func() *time.Location { return env.Config().Zone() }})
 	server, err := api.New(api.Options{DB: db, Flows: flows, Settings: store, Questions: questions, Config: env.Config, Log: env.Log,
-		Auth: auth.New(db, func() auth.Limits { return auth.LimitsFrom(env.Config()) })})
+		Auth:    auth.New(db, func() auth.Limits { return auth.LimitsFrom(env.Config()) }),
+		Imports: imports.New(imports.Options{DB: db, Store: store, Folder: c.Text("settings.directory"), Stop: func() int { return env.Config().Int("worker.stop_percent") }, Files: connect.Files}),
+		Alerts:  api.Alerts{List: alerts.List, Seen: alerts.Seen, Dress: alerts.Dress, Test: alerts.RequestTest}})
 	if err != nil {
 		return err
 	}

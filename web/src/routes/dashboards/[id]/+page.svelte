@@ -5,7 +5,6 @@
 	import { ApiProblem } from '#lib/api/client.ts';
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
 	import Actions from '#lib/dashboards/Actions.svelte';
-	import '#lib/dashboards/add.ts';
 	import Board from '#lib/dashboards/Board.svelte';
 	import {
 		Changes,

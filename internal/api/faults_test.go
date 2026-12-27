@@ -194,7 +194,7 @@ func TestACollectorThatStopped(t *testing.T) {
 	if c := made[listOf[apitypes.Collector]](w.bench, w.admin, "GET", "/collectors", nil).Items[0]; c.RecordsPerSecond != 0 || len(c.Warnings) != 1 {
 		t.Errorf("%+v", c)
 	}
-	if r := w.send(w.admin, "GET", "/metrics", nil); !strings.Contains(string(r.body), "\nflo_records_per_second 0\n") {
+	if r := w.send(w.admin, "GET", "/metrics", nil); !strings.Contains(string(r.body), "\nflo_records_per_second 0\n") || strings.Contains(string(r.body), "flo_collector_") {
 		t.Errorf("%s", r.body)
 	}
 	got := w.faultsOf("6h")

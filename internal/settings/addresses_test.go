@@ -285,6 +285,18 @@ func TestDirectory(t *testing.T) {
 	}
 }
 
+// A CSV file has a semicolon between two tags, and an equals sign after the key: such a tag would come back as two.
+func TestATagThatACSVCannotHold(t *testing.T) {
+	b := newBench(t)
+	for _, tags := range []map[string]string{{"owner": "it;hr"}, {"a;b": "x"}, {"a=b": "x"}} {
+		_, _, err := b.Entries.Create(b.ctx, b.admin, apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Tags: tags}, false)
+		if codeOf(err) != "invalid" {
+			t.Errorf("%v: %v", tags, err)
+		}
+	}
+	b.entry(apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Tags: map[string]string{"owner": "a=b"}})
+}
+
 // A conflict about an address tag has the name that internal/ranges gives it.
 func TestTheOtherTagIsTaken(t *testing.T) {
 	b := newBench(t)

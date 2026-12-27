@@ -63,6 +63,7 @@ func EmptyPostgres(t testing.TB) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	config.ConnConfig.Database = db
+	config.MaxConns = 20 // by default one for each processor, and the server allows 100 for everybody
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		t.Fatal(err)

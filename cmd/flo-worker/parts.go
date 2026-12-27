@@ -7,9 +7,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
+	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/discover"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/jobs/chores"
@@ -36,7 +39,7 @@ const day = 24 * time.Hour
 
 // parts joins the packages that do the work. Each one gives its kinds of jobs. A new one goes into this list, and nowhere else. done ends
 // what they opened.
-func (w *worker) parts() (o jobs.Options, done func()) {
+func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()) {
 	c := w.env.Config
 	clock := model.SystemClock{}
 	where, err := chdb.OptionsFrom(c(), false)
@@ -46,15 +49,18 @@ func (w *worker) parts() (o jobs.Options, done func()) {
 	counters := chstore.New(chstore.Options{Options: where, Name: "counters", Keep: func() chstore.Keep { return chstore.KeepFrom(c()) }, Clock: clock, WithoutTables: true})
 
 	files := imports.New(imports.Options{DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Stop: func() int { return c().Int("worker.stop_percent") },
-		Opener: w.opener, OpenErr: w.keyless, CAFile: c().Text("network.ca_file")})
+		Opener: w.opener, OpenErr: w.keyless, CAFile: c().Text("network.ca_file"), Files: connect.Files, Sources: w.connectors()})
 	flows := rebuild.New(rebuild.Options{Flows: w.flows.open, DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Collector: w.collector,
 		Search: query.New(query.Options{Settings: w.store, Directory: w.store})}) // it reads a search text, and asks no question
 	small := chores.New(chores.Options{DB: w.db, Flows: w.flows.open, Store: w.store, Imports: files, Clock: clock,
 		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }})
 	old := &jobs.Clean{DB: w.db, Audit: func() time.Duration { return time.Duration(c().Int("retention.audit_days")) * day }}
 
+	judge := &alerting{w: w}
+	routers = w.discovery(counters)
+
 	kinds := map[string]model.JobFunc{}
-	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds()} {
+	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), alerts.New(judge.options()).Jobs(), routers.Jobs()} {
 		maps.Copy(kinds, part)
 	}
 	return jobs.Options{DB: w.db, Log: w.env.Log, Kinds: kinds,
@@ -64,8 +70,9 @@ func (w *worker) parts() (o jobs.Options, done func()) {
 			jobs.Tick{Name: "the published settings", Every: time.Minute, Do: w.finish},
 			jobs.Tick{Name: "ranges that expire", Every: time.Hour, Do: func(ctx context.Context) error { _, err := w.store.Republish(ctx); return err }},
 			jobs.Tick{Name: "files and sources to import", Every: imports.BeginEvery, Do: files.Begin},
+			jobs.Tick{Name: "the alert rules", Every: alerts.Every, Do: judge.check},
 			jobs.Tick{Name: "counters from vakr", Every: imports.CounterStep, Do: files.Counters(counters, clock)},
-		)}, counters.Close
+		)}, routers, counters.Close
 }
 
 // finish makes the published file and the newest version agree, and says what was wrong.

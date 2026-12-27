@@ -235,6 +235,7 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 		d.unlose(v.filled, v.minute, v9)
 	case v.order == restarted:
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
+		clear(r.interfaces) // what it names from now on is news, also a number that it had once before
 		r.forgetBoot(d)
 	case v.lost > 0:
 		d.lose(s.Last, at, v.lost, v9, func(m int64) int64 {

@@ -69,7 +69,7 @@ func (s *Server) Quick(ctx context.Context) []Finding {
 	if s.Config == nil { // the others need the options
 		return out
 	}
-	return append(out, s.run(ctx, api, disks, lines, restartWaits, clock)...)
+	return append(out, s.run(ctx, api, disks, lines, restartWaits, clock, lastUpdate)...)
 }
 
 // All are the quick checks, and those that take longer.

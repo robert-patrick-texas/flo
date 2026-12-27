@@ -202,7 +202,7 @@ components:
         minimum:
           type: number
           format: double
-          description: 'unusual, fan-out: below this it says nothing'
+          description: 'unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing'
           example: 1000000
         percent:
           type: number

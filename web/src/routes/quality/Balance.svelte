@@ -22,10 +22,10 @@
 			: balance.gap === null
 				? 'Nothing was seen to enter in this period.'
 				: balance.gap === 0
-				? 'As much left as entered.'
-				: balance.gap > 0
-					? `${percent(balance.gap)} of what entered was not seen leaving.`
-					: `More left than entered, by ${percent(-balance.gap)}.`
+					? 'As much left as entered.'
+					: balance.gap > 0
+						? `${percent(balance.gap)} of what entered was not seen leaving.`
+						: `More left than entered, by ${percent(-balance.gap)}.`
 	);
 	const cols: Col<Row>[] = [
 		{

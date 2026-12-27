@@ -302,7 +302,7 @@ flo keeps flows only from registered routers. An admin adds a router before it s
 
 ### Interface discovery
 
-flo asks every router for its interfaces once a day, spread over 30 minutes, except routers whose interfaces come from vakr. Admins can also discover one router, or any selection, at once.
+flo asks each router whose interfaces come from SNMP once a day, spread over 30 minutes. Admins can also discover one router, or any selection, at once.
 
 - **Once a day is not enough alone.** A router can renumber its interfaces when it restarts, and flows would carry the wrong names until the next day. flo also asks again when the router’s uptime resets or a flow names an unknown interface. Turn on persistent interface numbering on the routers where it is available.
 - **Keep the history.** Store each name with the dates it was valid, so old flows keep the name they had.

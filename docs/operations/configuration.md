@@ -98,13 +98,14 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `export_rows` | `10000000` | 1000 to 1000000000 | An export stops at this many rows, and the file says so. |
 | `export_size` | `"2 GB"` | 1 MB to 1 TB | An export stops at this size. |
 | `export_total` | `"20 GB"` | 10 MB to 10 TB | Most disk space for the files of all exports. When it is used up, flo refuses a new export and says when the next file goes. Each file goes after a day. |
-| `export_directory` | `"/var/lib/flo/export"` | a path | Where flo-worker writes the files of exports, for flo-api to read. They hold real addresses. *Needs a restart.* |
+| `export_directory` | `"/var/lib/flo/export"` | a path | Where flo-api writes the files of exports. Its user needs the right to write there. They hold real addresses. *Needs a restart.* |
 
 ## [api]
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
 | `listen` | `"127.0.0.1:8480"` | address:port | Where the web pages and the API answer, without TLS. Put nginx or another proxy with TLS before it. *Needs a restart.* |
+| `address` | `""` | http:// or https:// | The address at which people open flo, such as https://flo.example.com. A message about an alert has a link with it. Empty: no link. *Needs a restart.* |
 | `socket` | `"/run/flo/api.sock"` | a path | The API for commands on this server. root is an admin there. *Needs a restart.* |
 | `trusted_proxies` | `["127.0.0.1/32", "::1/128"]` | a prefix | Proxies whose X-Forwarded-For and X-Forwarded-Proto flo believes. *Needs a restart.* |
 | `metrics_from` | `["127.0.0.1/32", "::1/128"]` | a prefix | Who may read /api/v1/metrics without a token. |

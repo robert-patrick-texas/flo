@@ -31,12 +31,12 @@ vakr does not send alerts itself. flo does, because a traffic threshold cannot b
 2. Find the newest release allowed by the channel and by `hold_version`.
 3. Check the current settings. Stop here if a service would refuse them.
 4. Download the package, its checksums and their signature, and verify both.
-5. Back up settings, the PostgreSQL database, the published settings file and the collector's last good copy of it, and keep the current package.
+5. Stop `flo-api` and `flo-worker`, so that nothing changes any more. Back up settings, the PostgreSQL database, the published settings file and the collector's last good copy of it, and keep the current package.
 6. Keep the package of the running version, for the way back.
 7. Install, check the settings again with the new program, then upgrade settings and databases.
 8. Check health and that each service runs again. If not, put the old version back.
 
-The daily timer is off until someone turns it on. `--check` only reports, `--rollback` goes back, and a version that failed is not tried again by the timer. The maintainer signs each release; an agent never does.
+The daily timer is off until someone turns it on. `--check` only reports, `--rollback` goes back. It also ends an update that stopped half way: back to the older package, or forward when there is none yet. The timer leaves alone a version that failed, and one that a person went back from. The way back starts the old collector first, and lists what is lost: changes in the database, and files of `/etc/flo`. The maintainer signs each release; an agent never does.
 
 ## Where flo must differ
 

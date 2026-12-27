@@ -1530,6 +1530,7 @@ const (
 	RouterHealthStateNever     RouterHealthState = "never"
 	RouterHealthStateReporting RouterHealthState = "reporting"
 	RouterHealthStateSilent    RouterHealthState = "silent"
+	RouterHealthStateUnknown   RouterHealthState = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the RouterHealthState enum.
@@ -1540,6 +1541,8 @@ func (e RouterHealthState) Valid() bool {
 	case RouterHealthStateReporting:
 		return true
 	case RouterHealthStateSilent:
+		return true
+	case RouterHealthStateUnknown:
 		return true
 	default:
 		return false
@@ -3500,7 +3503,9 @@ type Collector struct {
 	// BufferGot Example: 268435456
 	BufferGot int64 `json:"buffer_got"`
 
-	// DiskDaysLeft Example: 41
+	// DiskDaysLeft Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
+	//
+	// Example: 41
 	DiskDaysLeft *float64 `json:"disk_days_left"`
 
 	// Id Example: 1
@@ -4077,6 +4082,15 @@ type DisabledAction struct {
 
 	// Reason Example: Yearly cleanup
 	Reason string `json:"reason,omitempty,omitzero"`
+
+	// Things Only these of what the filter gives, and none that came since a person looked. Without it, all
+	Things []struct {
+		// Id Example: 12
+		Id int64 `json:"id"`
+
+		// Kind Example: tag
+		Kind string `json:"kind"`
+	} `json:"things,omitempty,omitzero"`
 }
 
 // DisabledActionAction Example: delete
@@ -4130,10 +4144,10 @@ type Effect struct {
 	// NeedsApproval Why a second yes is needed, or missing
 	NeedsApproval string `json:"needs_approval,omitempty,omitzero"`
 
-	// RecordsChanged Stored records that a rebuild would count or label in another way
+	// RecordsChanged Stored records that a rebuild would count or label in another way. null, or missing: nobody counted them
 	//
 	// Example: 0
-	RecordsChanged int64 `json:"records_changed,omitempty,omitzero"`
+	RecordsChanged *int64 `json:"records_changed"`
 
 	// ShareDay The same as a share of all counted traffic, 0 to 1
 	//
@@ -4873,7 +4887,7 @@ type Import struct {
 	// Example: It would remove 8% of the ranges.
 	NeedsApproval string `json:"needs_approval,omitempty,omitzero"`
 
-	// Plan What an import would change. Nothing is half imported: one mistake stops all of it.
+	// Plan What it changes. It is there from the state planned or refused on, and not in a list
 	Plan ImportPlan `json:"plan,omitempty,omitzero"`
 
 	// SettingsVersion Example: 57
@@ -5272,7 +5286,7 @@ type InterfacePage struct {
 	// Circuit CircuitInput as stored.
 	Circuit Circuit `json:"circuit,omitempty,omitzero"`
 
-	// CounterIn bit/s, from the counters
+	// CounterIn bit/s, from the counters. Empty when nobody reads them. null for a step without a reading
 	//
 	// Example: [512000000]
 	CounterIn []*float64 `json:"counter_in"`
@@ -5338,11 +5352,6 @@ type Investigation struct {
 	// Example: 0
 	ExpiredPins int64 `json:"expired_pins"`
 
-	// HiddenPins Pins that your role may not see
-	//
-	// Example: 0
-	HiddenPins int64 `json:"hidden_pins"`
-
 	// Id Never used again
 	//
 	// Example: 101
@@ -5378,7 +5387,7 @@ type Investigation struct {
 	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
 }
 
-// InvestigationInput All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts.
+// InvestigationInput All of them are seen by everyone who signs in. A read-only account sees a pin about a watched or threat range as if nothing were watched, or not at all, and without a word about it.
 type InvestigationInput struct {
 	// KeepPins The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST
 	KeepPins []PinChange `json:"keep_pins,omitempty,omitzero"`
@@ -6627,7 +6636,7 @@ type RangeEntry struct {
 	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
-	// Scope private, registered-internal, registered-no-nat, firewall-nat, none, or ""
+	// Scope private, registered-internal, registered-no-nat, firewall-nat, internet, none, or ""
 	//
 	// Example: private
 	Scope string `json:"scope,omitempty,omitzero"`
@@ -6637,7 +6646,9 @@ type RangeEntry struct {
 	// Example: S01
 	Site string `json:"site,omitempty,omitzero"`
 
-	// Source A thing with its name, so that a page can link to it.
+	// Source The source, with its kind in detail. A person can change only entries of the kind csv
+	//
+	// Example: {"detail":"csv","id":"1","kind":"source","name":"CSV files"}
 	Source Ref `json:"source"`
 
 	// Tags Example: {"region":"west"}
@@ -6686,7 +6697,7 @@ type RangeEntryInput struct {
 	Prefix string `json:"prefix"`
 	Reason string `json:"reason,omitempty,omitzero"`
 
-	// Scope private, registered-internal, registered-no-nat, firewall-nat, none, or ""
+	// Scope private, registered-internal, registered-no-nat, firewall-nat, internet, none, or ""
 	//
 	// Example: private
 	Scope string `json:"scope,omitempty,omitzero"`
@@ -6938,7 +6949,7 @@ type Router struct {
 	// DisabledBy Who did it
 	DisabledBy string `json:"disabled_by,omitempty,omitzero"`
 
-	// DiscoverError Why the last discovery failed, and what to do
+	// DiscoverError Why the last discovery failed, or what it left out, and what to do
 	DiscoverError string `json:"discover_error,omitempty,omitzero"`
 
 	// DiscoveredAt Example: 2026-12-26T02:10:00Z
@@ -7198,7 +7209,9 @@ type RouterHealth struct {
 	// Example: 82
 	RecordsPerSecond float64 `json:"records_per_second"`
 
-	// State Example: reporting
+	// State never: nothing in the past day. unknown: the flow database does not answer
+	//
+	// Example: reporting
 	State RouterHealthState `json:"state"`
 
 	// Trend Records a second over the past day
@@ -7207,7 +7220,9 @@ type RouterHealth struct {
 	Trend []*float64 `json:"trend"`
 }
 
-// RouterHealthState Example: reporting
+// RouterHealthState never: nothing in the past day. unknown: the flow database does not answer
+//
+// Example: reporting
 type RouterHealthState string
 
 // RouterInput A router that may send flows. Its sending address belongs to it alone.
@@ -7344,7 +7359,7 @@ type RuleContent struct {
 	// Measure traffic, unusual: a rate, or flows
 	Measure Measure `json:"measure,omitempty,omitzero"`
 
-	// Minimum unusual, fan-out: below this it says nothing
+	// Minimum unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing
 	//
 	// Example: 1000000
 	Minimum float64 `json:"minimum,omitempty,omitzero"`
@@ -7733,12 +7748,7 @@ type Share struct {
 	Exact bool `json:"exact"`
 
 	// Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
-	Focus Focus `json:"focus"`
-
-	// Hidden Always false. A link to a view that your role may not see is not there: 404
-	//
-	// Example: false
-	Hidden  bool           `json:"hidden"`
+	Focus   Focus          `json:"focus"`
 	Options map[string]any `json:"options,omitempty,omitzero"`
 
 	// Page Example: /explore
@@ -8287,7 +8297,7 @@ type Status struct {
 	// Example: 0.998
 	CoverageHour *float64 `json:"coverage_hour"`
 
-	// DiskDaysLeft Days until the flow disk is full. null: it does not grow
+	// DiskDaysLeft Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
 	//
 	// Example: 41
 	DiskDaysLeft *float64 `json:"disk_days_left"`

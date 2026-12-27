@@ -435,7 +435,7 @@ components:
         spool_records: {type: integer, format: int64, example: 0}
         write_ms: {type: number, format: double, example: 210}
         searchable_ms: {type: number, format: double, description: From arrival to searchable, example: 4100}
-        disk_days_left: {type: number, format: double, nullable: true, example: 41}
+        disk_days_left: {type: number, format: double, nullable: true, description: 'Days until the flow disk is full. null: it does not grow, or there is less than a day of measures', example: 41}
         buffer_asked: {type: integer, format: int64, example: 134217728}
         buffer_got: {type: integer, format: int64, example: 268435456}
         warnings: {type: array, items: {type: string}, maxItems: 20, example: []}

@@ -136,7 +136,18 @@ func TestDeleteAllTakesUsersFirst(t *testing.T) {
 	must(t, err)
 	_, _, err = b.Sites.Update(b.ctx, b.admin, s.Id, 1, apitypes.SiteInput{Code: "S09", Name: "Example", Kind: "field", RegionId: &r.Id}, false)
 	must(t, err)
-	got, err := b.ChangeDisabled(b.ctx, b.admin, apitypes.DisabledAction{Action: "delete"}, false)
+	// Whoever saw only the region gets only the region: the site came since.
+	seen := apitypes.DisabledAction{Action: "delete"}
+	seen.Things = append(seen.Things, struct {
+		Id   int64  `json:"id"`
+		Kind string `json:"kind"`
+	}{r.Id, "region"})
+	got, err := b.ChangeDisabled(b.ctx, b.admin, seen, true)
+	must(t, err)
+	if len(got.Done) != 0 || len(got.Kept) != 1 || got.Kept[0].Kind != "region" {
+		t.Errorf("only the region was named: %+v", got)
+	}
+	got, err = b.ChangeDisabled(b.ctx, b.admin, apitypes.DisabledAction{Action: "delete"}, false)
 	must(t, err)
 	if len(got.Done) != 2 || len(got.Kept) != 0 {
 		t.Errorf("%+v", got)

@@ -294,14 +294,14 @@ GET /disabled?kind=tag&older_than_days=30
 
 $ flo disabled enable --all --kind tag --older-than 30d --reason Why --yes
 POST /disabled?dry_run=true {"action":"enable","kind":"tag","older_than_days":30,"reason":"Why"}
-POST /disabled {"action":"enable","kind":"tag","older_than_days":30,"reason":"Why"}
+POST /disabled {"action":"enable","kind":"tag","older_than_days":30,"reason":"Why","things":[{"id":101,"kind":"tag"},{"id":101,"kind":"tag"}]}
 
 $ flo disabled enable --all --dry-run
 POST /disabled?dry_run=true {"action":"enable"}
 
 $ flo disabled delete --all --kind tag --older-than 30d --reason Why --yes
 POST /disabled?dry_run=true {"action":"delete","kind":"tag","older_than_days":30,"reason":"Why"}
-POST /disabled {"action":"delete","kind":"tag","older_than_days":30,"reason":"Why"}
+POST /disabled {"action":"delete","kind":"tag","older_than_days":30,"reason":"Why","things":[{"id":101,"kind":"tag"},{"id":101,"kind":"tag"}]}
 
 $ flo disabled delete --all --kind tag --older-than 30d --dry-run
 POST /disabled?dry_run=true {"action":"delete","kind":"tag","older_than_days":30}

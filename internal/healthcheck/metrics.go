@@ -13,10 +13,18 @@ import (
 // ContentType is that of the figures for Prometheus.
 const ContentType = "text/plain; version=0.0.4; charset=utf-8"
 
-// Metrics writes the figures of GET /metrics: the state that the pages show, and the last minute of the collector. c is nil
-// when it is not known. Then its figures are not there: a 0 would look like a quiet network. No figure names a router, a
-// site or an address, so the number of lines never grows.
-func Metrics(w io.Writer, version string, s *apitypes.Status, c *model.CollectorMinute) error {
+// Figures are what GET /metrics gives. What is nil is not known.
+type Figures struct {
+	Version, Commit string
+	Status          *apitypes.Status // the state that the pages show. nil: the flow database does not answer
+	Collector       *model.CollectorMinute
+	Alerts          *int64 // the open ones that the reader may see
+}
+
+// Metrics writes the figures. One that is not known is not there: a 0 would look like a quiet network. No figure names a router,
+// a site or an address, so the number of lines never grows.
+func Metrics(w io.Writer, f Figures) error {
+	s, c := f.Status, f.Collector
 	var b strings.Builder
 	add := func(name, help string, value float64) {
 		fmt.Fprintf(&b, "# HELP flo_%s %s\n# TYPE flo_%s gauge\nflo_%s %s\n", name, help, name, name, strconv.FormatFloat(value, 'g', -1, 64))
@@ -26,8 +34,14 @@ func Metrics(w io.Writer, version string, s *apitypes.Status, c *model.Collector
 			add(name, help, *value)
 		}
 	}
-	fmt.Fprintf(&b, "# HELP flo_info The version of flo.\n# TYPE flo_info gauge\nflo_info{version=%q} 1\n", version)
-	if s != nil {
+	fmt.Fprintf(&b, "# HELP flo_info The version of flo.\n# TYPE flo_info gauge\nflo_info{version=%q,commit=%q} 1\n", f.Version, f.Commit)
+	if f.Alerts != nil {
+		add("alerts_open", "Open alerts that this reader may see.", float64(*f.Alerts))
+	}
+	if s == nil {
+		add("flow_database_up", "1 when the flow database answers.", 0)
+	} else {
+		add("flow_database_up", "1 when the flow database answers.", 1)
 		if !s.Newest.IsZero() {
 			add("newest_age_seconds", "Age of the newest flow that can be searched.", float64(s.AgeSeconds))
 		}

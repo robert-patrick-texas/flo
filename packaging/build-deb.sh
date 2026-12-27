@@ -2,14 +2,14 @@
 # Makes the package: build-deb.sh [FOLDER], by default dist. It needs Go, Node.js and git, and the Internet once, for the
 # modules. The programs are static, so the host that builds them does not matter.
 #
-#   FLO_BUILD_VERSION=1.2.3   another version than VERSION. For tests of an update only: tools/release refuses it
+#   VERSION_OVERRIDE=1.2.3    another version than VERSION. For tests of an update only: tools/release refuses it
 #   FLO_SKIP_WEB=1            without building the web pages again
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 nfpm=github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 out=$(realpath -m "${1:-dist}")
-version=${FLO_BUILD_VERSION:-$(cat VERSION)}
+version=${VERSION_OVERRIDE:-$(cat VERSION)}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "build-deb: \"$version\" is not a version such as 1.2.3 or 1.2.3-rc.1" >&2; exit 2; }
 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
 FLO_DEB_VERSION=${version/-rc./\~rc.}

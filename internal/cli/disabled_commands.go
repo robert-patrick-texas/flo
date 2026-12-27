@@ -1,12 +1,10 @@
 package cli
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -149,14 +147,11 @@ func (a *App) changeDisabled(c *cobra.Command, q apitypes.DisabledAction, o disa
 	if err := a.agree(c.Context(), o.yes, map[apitypes.DisabledActionAction]string{"enable": "Enable ", "delete": "Delete for good: "}[q.Action]+plural(int64(len(would.Done)), "thing")+"?"); err != nil {
 		return err
 	}
-	if !o.yes { // flo-api takes the filter and no names, so what it does must still be what the person saw
-		now, err := ask(look)
-		if err != nil {
-			return err
-		}
-		if more := newIn(now.Done, would.Done); len(more) > 0 {
-			return fmt.Errorf("nothing is changed: %s came to the list while you looked. Give the command again", strings.Join(more, ", "))
-		}
+	for _, d := range slices.Concat(would.Done, would.Kept) { // what the person saw, and nothing that came since
+		q.Things = append(q.Things, struct {
+			Id   int64  `json:"id"`
+			Kind string `json:"kind"`
+		}{d.Id, d.Kind})
 	}
 	done, err := ask("/disabled")
 	if err != nil {
@@ -166,19 +161,5 @@ func (a *App) changeDisabled(c *cobra.Command, q apitypes.DisabledAction, o disa
 		return a.Print(done, a.disabledTable(done.Done, done.Kept))
 	}
 	result := Table{Columns: []Column{{Name: "action"}, {Name: "done"}, {Name: "kept"}}, Rows: [][]any{{string(q.Action), len(done.Done), len(done.Kept)}}}
-	if more := newIn(done.Done, would.Done); len(more) > 0 {
-		result.Notes = []string{"This was not in the list above, and is in what flo did: " + strings.Join(more, ", ") + "."}
-	}
 	return a.Print(done, result)
-}
-
-// newIn names what is in a list, and was not in the one before.
-func newIn(now, before []apitypes.Disabled) []string {
-	var out []string
-	for _, x := range now {
-		if !slices.ContainsFunc(before, func(y apitypes.Disabled) bool { return x.Kind == y.Kind && x.Id == y.Id }) {
-			out = append(out, x.Kind+" "+x.Name)
-		}
-	}
-	return out
 }

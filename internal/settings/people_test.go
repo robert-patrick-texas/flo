@@ -213,6 +213,10 @@ func TestAChangeWaitsForItsTurnAndNotForEver(t *testing.T) {
 		if err != nil || again != id {
 			t.Errorf("the same work is there twice: %d and %d", id, again)
 		}
+		var actor string
+		if err := tx.QueryRow(ctx, "SELECT actor FROM job WHERE id = $1", id).Scan(&actor); err != nil || actor != b.admin.Shown() {
+			t.Errorf("the job says that %q began it (%v)", actor, err)
+		}
 		_, err = tx.Exec(ctx, "SET LOCAL lock_timeout = '1ms'")
 		return err
 	})

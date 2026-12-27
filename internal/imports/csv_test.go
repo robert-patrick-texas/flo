@@ -56,6 +56,9 @@ func TestAMistakeNamesItsLine(t *testing.T) {
 		{"ranges", "prefix,expires\n192.0.2.0/25,30.06.2027\n", "expires", "2027-06-30", 2},
 		{"ranges", "prefix\n192.0.2.0/25\n192.0.2.0-192.0.2.127\n", "prefix", "line 2 too", 3},
 		{"labels", "label,range\nA,192.0.2.0/25\nB,192.0.2.0/25\n", "range", "line 2 too", 3},
+		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tcp,198.51.100.80,0,192.0.2.5,8443\n", "public_port", "both ports are 0", 2},
+		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,1,198.51.100.80,8,192.0.2.5,8\n", "public_port", "has no ports", 2},
+		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tcp,198.51.100.80,443,2001:db8::5,443\n", "server_address", "another IP version", 2},
 		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tls,198.51.100.80,443,192.0.2.5,8443\n", "protocol", "tcp, udp", 2},
 	} {
 		d := readCSV(x.kind, []byte(x.file))

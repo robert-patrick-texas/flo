@@ -15,10 +15,11 @@ func Cell(s string) string {
 	return s
 }
 
-// Terminal is for a screen. It replaces control characters, which could change the screen of the reader.
+// Terminal is for a screen. It replaces control characters, which could change the screen of the reader, and those that turn the
+// direction of text, which could show a name in another order.
 func Terminal(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) && r != '\n' {
+		if unicode.IsControl(r) && r != '\n' || unicode.Is(unicode.Bidi_Control, r) {
 			return unicode.ReplacementChar
 		}
 		return r

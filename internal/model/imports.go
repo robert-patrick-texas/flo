@@ -22,6 +22,7 @@ type Import struct {
 	Providers     []ImportedProvider
 	AS            []ASRange
 	Mistakes      []apitypes.FieldProblem // one is enough to stop the import
+	Notes         []string                // what the source has and flo left out, with the reason. They stop nothing
 }
 
 // Every row has the line of the file that it came from, or 0. A field that is "" or nil was not said, and

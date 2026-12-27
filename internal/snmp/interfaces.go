@@ -1,19 +1,15 @@
 package snmp
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"net/netip"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/gosnmp/gosnmp"
-	"golang.org/x/text/unicode/norm"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -138,14 +134,7 @@ const (
 // fill the memory with its texts.
 func text(v gosnmp.SnmpPDU, most int) string {
 	b, _ := v.Value.([]byte)
-	b, _, _ = bytes.Cut(b, []byte{0}) // some routers fill up with it
-	s := strings.ToValidUTF8(string(b[:min(len(b), most)]), string(unicode.ReplacementChar))
-	return norm.NFC.String(strings.TrimSpace(strings.Map(func(r rune) rune {
-		if settings.OneLine(string(r)) {
-			return r
-		}
-		return unicode.ReplacementChar
-	}, s)))
+	return settings.Heard(string(b), most)
 }
 
 func (s *session) names(t table) error {

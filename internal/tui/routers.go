@@ -113,10 +113,14 @@ func (r *routers) draw(m *Model, w, h int) []string {
 		if trouble(x) > 0 {
 			sign = "!"
 		}
+		now := rate(x.Health.RecordsPerSecond)
+		if x.Health.State == apitypes.RouterHealthStateUnknown { // the API gives 0 for what it does not know
+			now = "-"
+		}
 		if x.Health.State == apitypes.RouterHealthStateReporting {
 			lost = narrow(x.Health.Lost) // of a silent router nobody knows what it would have sent
 		}
-		rows = append(rows, []string{sign, x.Name, x.Site.Name, string(x.Health.State), rate(x.Health.RecordsPerSecond), lost, small(x.Health.Trend, columns[6].width), wrong})
+		rows = append(rows, []string{sign, x.Name, x.Site.Name, string(x.Health.State), now, lost, small(x.Health.Trend, columns[6].width), wrong})
 	}
 	foot := m.health(items[r.at(idsOf(items, idOfRouter))], w, 1)
 	room := h - len(out) - len(foot) - 3

@@ -202,6 +202,10 @@ func (tx *Tx) Enqueue(ctx context.Context, kind string, input any, key string) (
 		}
 	}
 	var id int64
-	err = tx.QueryRow(ctx, "INSERT INTO job (kind, input, unique_key, created_by) VALUES ($1, $2, $3, $4) RETURNING id", kind, raw, unique, tx.Who.ID()).Scan(&id)
+	var actor *string // the one who began it, also root and a token, which have no account
+	if tx.Who.Key != audit.System.Key {
+		actor = new(tx.Who.Shown())
+	}
+	err = tx.QueryRow(ctx, "INSERT INTO job (kind, input, unique_key, created_by, actor) VALUES ($1, $2, $3, $4, $5) RETURNING id", kind, raw, unique, tx.Who.ID(), actor).Scan(&id)
 	return id, err
 }

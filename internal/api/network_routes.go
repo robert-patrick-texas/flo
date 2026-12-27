@@ -123,17 +123,17 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	if err == nil && len(health) > 0 {
 		err = s.trends(c.ctx(), c.who.Viewer, health)
 	}
-	why := "It has sent nothing in the past day."
+	state, why := apitypes.RouterHealthStateNever, "It has sent nothing in the past day."
 	if err != nil {
 		s.figures.failed(err)
-		health, why = nil, "What it sends is not known now."
+		health, state, why = nil, apitypes.RouterHealthStateUnknown, "What it sends is not known now."
 	}
 	for _, r := range items {
 		if h := health[uint32(r.Id)]; h != nil {
 			r.Health = *h
 			continue
 		}
-		r.Health = apitypes.RouterHealth{State: "never", Faults: []string{why}, Trend: []*float64{}}
+		r.Health = apitypes.RouterHealth{State: state, Faults: []string{why}, Trend: []*float64{}}
 		if !r.Enabled {
 			r.Health.Faults = []string{}
 		}
@@ -309,10 +309,7 @@ func percentile95(points []*float64) *float64 {
 func (s *Server) enqueue(c *call, kind string, in any, key string) (any, error) {
 	var id int64
 	_, err := s.Settings.Change(c.ctx(), c.actor(), false, func(ctx context.Context, tx *settings.Tx) (err error) {
-		if id, err = tx.Enqueue(ctx, kind, in, key); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, "UPDATE job SET actor = $2 WHERE id = $1 AND created_at = now()", id, c.actor().Shown()) // now() is the start of this change: not a job that waited already
+		id, err = tx.Enqueue(ctx, kind, in, key)
 		return err
 	})
 	return apitypes.JobRef{JobId: id}, err

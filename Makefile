@@ -105,12 +105,19 @@ web-e2e: web-build build ## Browser tests in a container without a network
 mock: ## The mock API on 127.0.0.1:8480. Then: npm --prefix web run dev
 	go run ./tools/mockapi
 
-.PHONY: deb package-test
+.PHONY: deb package-test pilot-test release-test
 deb: ## The package, in dist/
 	packaging/build-deb.sh dist
 
-package-test: ## Install, update, back up and remove in clean containers: PT-08, PT-14
+package-test: ## Install, update, back up and remove in clean containers, and the pilot as a whole: PT-08, PT-14
 	packaging/tests/run.sh
+	internal/update/pt14/run.sh
+
+pilot-test: ## The pilot as a whole: a network, an hour of its flows, the command line and the pages in a browser
+	packaging/tests/run.sh pilot
+
+release-test: ## The release tool
+	uv run --no-project --python 3.15 --with pytest pytest -q -p no:cacheprovider --import-mode=importlib tools/release
 
 .PHONY: outdated upgrade
 outdated: ## What has a newer release

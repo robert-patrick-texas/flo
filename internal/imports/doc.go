@@ -36,7 +36,7 @@ type watched struct {
 
 // dataOf wraps what a reader of another package gives.
 func dataOf(in *model.Import) *data {
-	d := &data{Import: *in}
+	d := &data{Import: *in, notes: in.Notes}
 	if in.Ranges != nil {
 		d.entries = []entry{}
 	}

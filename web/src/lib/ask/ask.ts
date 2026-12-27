@@ -39,7 +39,10 @@ export function newClient(onSignedOut: () => void): QueryClient {
 				staleTime: 30_000,
 				gcTime: 300_000,
 				refetchOnWindowFocus: false,
-				placeholderData: keepPreviousData
+				placeholderData: keepPreviousData,
+				// Else the library is silent about a property that nobody has read yet. A page that reads one answer only after
+				// another one is there would then never show it.
+				notifyOnChangeProps: 'all'
 			},
 			mutations: { retry: false }
 		}

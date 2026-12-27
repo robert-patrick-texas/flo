@@ -3148,6 +3148,7 @@ export interface components {
             buffer_got: number;
             /**
              * Format: double
+             * @description Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
              * @example 41
              */
             disk_days_left: number | null;
@@ -3683,6 +3684,16 @@ export interface components {
             older_than_days?: number;
             /** @example Yearly cleanup */
             reason?: string;
+            /** @description Only these of what the filter gives, and none that came since a person looked. Without it, all */
+            things?: {
+                /**
+                 * Format: int64
+                 * @example 12
+                 */
+                id: number;
+                /** @example tag */
+                kind: string;
+            }[];
         };
         /** @description A page of disabled things. */
         DisabledList: {
@@ -3731,10 +3742,10 @@ export interface components {
             needs_approval?: string;
             /**
              * Format: int64
-             * @description Stored records that a rebuild would count or label in another way
+             * @description Stored records that a rebuild would count or label in another way. null, or missing: nobody counted them
              * @example 0
              */
-            records_changed?: number;
+            records_changed?: number | null;
             /**
              * Format: double
              * @description The same as a share of all counted traffic, 0 to 1
@@ -4329,6 +4340,7 @@ export interface components {
              * @example It would remove 8% of the ranges.
              */
             needs_approval?: string;
+            /** @description What it changes. It is there from the state planned or refused on, and not in a list */
             plan?: components["schemas"]["ImportPlan"];
             /**
              * Format: int64
@@ -4698,7 +4710,7 @@ export interface components {
         InterfacePage: {
             circuit?: components["schemas"]["Circuit"];
             /**
-             * @description bit/s, from the counters
+             * @description bit/s, from the counters. Empty when nobody reads them. null for a step without a reading
              * @example [
              *       512000000
              *     ]
@@ -4767,12 +4779,6 @@ export interface components {
              * @example 0
              */
             expired_pins: number;
-            /**
-             * Format: int64
-             * @description Pins that your role may not see
-             * @example 0
-             */
-            hidden_pins: number;
             /** @example What happened */
             note?: string;
             /** @example true */
@@ -4790,7 +4796,7 @@ export interface components {
             /** @example S14 slow on Friday */
             title: string;
         };
-        /** @description All of them are seen by everyone who signs in. A pin about a watched or threat range is hidden from read-only accounts. */
+        /** @description All of them are seen by everyone who signs in. A read-only account sees a pin about a watched or threat range as if nothing were watched, or not at all, and without a word about it. */
         InvestigationInput: {
             /** @description The pins that stay, in their new order. Without it, all stay as they are. New ones come by POST */
             keep_pins?: components["schemas"]["PinChange"][];
@@ -5740,6 +5746,15 @@ export interface components {
              * @example 3
              */
             revision: number;
+            /**
+             * @description The source, with its kind in detail. A person can change only entries of the kind csv
+             * @example {
+             *       "detail": "csv",
+             *       "id": "1",
+             *       "kind": "source",
+             *       "name": "CSV files"
+             *     }
+             */
             source: components["schemas"]["Ref"];
         };
         /** @description What a person or a CSV says of one prefix. Entries of other sources are read-only. */
@@ -5771,7 +5786,7 @@ export interface components {
             prefix: string;
             reason?: string;
             /**
-             * @description private, registered-internal, registered-no-nat, firewall-nat, none, or ""
+             * @description private, registered-internal, registered-no-nat, firewall-nat, internet, none, or ""
              * @example private
              */
             scope?: string;
@@ -5991,7 +6006,7 @@ export interface components {
         };
         /** @description RouterInput as stored. */
         Router: components["schemas"]["RouterInput"] & components["schemas"]["Stored"] & {
-            /** @description Why the last discovery failed, and what to do */
+            /** @description Why the last discovery failed, or what it left out, and what to do */
             discover_error?: string;
             /**
              * Format: date-time
@@ -6213,10 +6228,11 @@ export interface components {
              */
             records_per_second: number;
             /**
+             * @description never: nothing in the past day. unknown: the flow database does not answer
              * @example reporting
              * @enum {string}
              */
-            state: "reporting" | "silent" | "never";
+            state: "reporting" | "silent" | "never" | "unknown";
             /**
              * @description Records a second over the past day
              * @example [
@@ -6369,7 +6385,7 @@ export interface components {
             measure?: components["schemas"]["Measure"];
             /**
              * Format: double
-             * @description unusual, fan-out: below this it says nothing
+             * @description unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing
              * @example 1000000
              */
             minimum?: number;
@@ -6771,11 +6787,6 @@ export interface components {
             /** @example true */
             exact: boolean;
             focus: components["schemas"]["Focus"];
-            /**
-             * @description Always false. A link to a view that your role may not see is not there: 404
-             * @example false
-             */
-            hidden: boolean;
             options?: {
                 [key: string]: unknown;
             };
@@ -7190,7 +7201,7 @@ export interface components {
             coverage_hour: number | null;
             /**
              * Format: double
-             * @description Days until the flow disk is full. null: it does not grow
+             * @description Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
              * @example 41
              */
             disk_days_left: number | null;

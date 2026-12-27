@@ -12,7 +12,9 @@ changed.
 | `make e2e` | The whole of flo with generated flows | PostgreSQL, Docker |
 | `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter | the same |
 | `make load` | Load. Hours, alone on the host | the same |
-| `make package-test` | Install, update and remove in clean containers | Docker |
+| `make package-test` | Install, update and remove in clean containers, and the pilot as a whole | Docker |
+| `make pilot-test` | The pilot as a whole: install it, import a network, take an hour of its flows, and look at its pages in a browser (`web/e2e-server`) | Docker |
+| `make release-test` | The release tool | uv |
 
 A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fails instead.
 
@@ -29,13 +31,13 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | PT-05 Database away | `tests/e2e/outage_test.go`, and `internal/chstore/outage_test.go`. An empty spool folder after a restart: `TestNumbersNeverBeginAgain` in `internal/spool` | `make e2e`, `make outage`, `make check` |
 | PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
 | PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
-| PT-08 Install to remove | `packaging/tests/`, and the numbers after a restore in `internal/numbers` | `make package-test` |
+| PT-08 Install to remove | `packaging/tests/`: `install`, `trouble`, `backup`, `databases` and `update`. They run the marked blocks of the guides word for word. And the numbers after a restore in `internal/numbers` | `make package-test` |
 | PT-09 Security | `internal/api` (each route with each role, from the contract), fuzz tests of `internal/decode`, `internal/exporter`, `internal/capture` and `internal/imports` | `make check` |
 | PT-10 Web pages | `web/e2e/`: nine themes, keyboard, three widths, five states | `make web-e2e` |
 | PT-11 Against nfdump | `tests/e2e/nfdump_test.go` | `make e2e` |
 | PT-12 The questions | `tests/e2e/questions_test.go` | `make e2e` |
 | PT-13 Alerts | `internal/alerts`, one planted cause for each kind of rule | `make test-db` |
-| PT-14 Self-update | `packaging/tests/`, and `internal/update` against a local server | `make package-test`, `make check` |
+| PT-14 Self-update | `internal/update/pt14` in a clean container, and `internal/update` against a local server | `make package-test`, `make check` |
 
 ## Rules
 

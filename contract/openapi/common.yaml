@@ -92,7 +92,7 @@ components:
         warnings:
           type: array
           items: {type: string}
-          maxItems: 50
+          maxItems: 100
           description: What a person should look at
           example: [The range 192.0.2.64/26 leaves Internet business.]
         bytes_day:
@@ -110,7 +110,8 @@ components:
         records_changed:
           type: integer
           format: int64
-          description: Stored records that a rebuild would count or label in another way
+          nullable: true
+          description: 'Stored records that a rebuild would count or label in another way. null, or missing: nobody counted them'
           example: 0
         needs_approval: {type: string, description: 'Why a second yes is needed, or missing'}
         used_by:

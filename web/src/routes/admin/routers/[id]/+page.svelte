@@ -13,7 +13,7 @@
 	import RouterReport from '#lib/admin/RouterReport.svelte';
 	import Tiles, { type Tile } from '#lib/admin/Tiles.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { at, perSecond, STATES } from '#lib/admin/words.ts';
+	import { at, measured, perSecond, STATES } from '#lib/admin/words.ts';
 	import { percent } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Said from '#lib/frame/Said.svelte';
@@ -43,8 +43,8 @@
 	const h = $derived(r?.health);
 	const tiles = $derived.by((): Tile[] => {
 		if (!h) return [];
-		// The API gives 0 for what nobody measured. A router that never sent has no rate and no clock.
-		const heard = h.state !== 'never';
+		// The API gives 0 for what nobody measured.
+		const heard = measured(h);
 		const sends = h.state === 'reporting';
 		const rate = (n: number): string => (heard ? perSecond(n) : 'Not known');
 		const off = Math.abs(h.clock_ms);
@@ -57,7 +57,14 @@
 				value: sends ? percent(h.lost) : 'Not known',
 				tone: sends && h.lost > 0 ? 'error' : undefined
 			},
-			{ name: 'Last packet', value: h.last ? at(h.last).replace(/^\w+, /, '') : 'Never' },
+			{
+				name: 'Last packet',
+				value: h.last
+					? at(h.last).replace(/^\w+, /, '')
+					: h.state === 'unknown'
+						? 'Not known'
+						: 'Never'
+			},
 			{
 				name: 'Clock',
 				value: !heard

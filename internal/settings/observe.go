@@ -37,9 +37,9 @@ const (
 	maxSaidText = 500 // bytes, as the contract allows a description
 )
 
-// heard makes a text of a router harmless: nobody can correct it here. What no name should hold stays visible, so two names
+// Heard makes a text of a router harmless: nobody can correct it here. What no name should hold stays visible, so two names
 // that differ do not become one.
-func heard(text string, most int) string {
+func Heard(text string, most int) string {
 	text, _, _ = strings.Cut(text, "\x00")
 	text = strings.ToValidUTF8(text[:min(len(text), most)], string(unicode.ReplacementChar))
 	return norm.NFC.String(strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -62,13 +62,13 @@ func (tx *Tx) Observe(ctx context.Context, router int64, source string, seen []m
 	}
 	seen = slices.Clone(seen)
 	for i := range seen {
-		seen[i].Name, seen[i].Description = heard(seen[i].Name, maxSaidName), heard(seen[i].Description, maxSaidText)
+		seen[i].Name, seen[i].Description = Heard(seen[i].Name, maxSaidName), Heard(seen[i].Description, maxSaidText)
 	}
 	seen = slices.DeleteFunc(seen, func(i model.ImportedInterface) bool { return i.Name == "" }) // flows still name its index
 	if err := tx.fewInterfaces(ctx, router, name, seen); err != nil {
 		return nil, err
 	}
-	o := &observer{Tx: tx, router: router, registered: since, source: source, now: time.Now()}
+	o := &observer{Tx: tx, router: router, registered: since, source: source, now: time.Now().Truncate(time.Microsecond)} // as PostgreSQL gives times back
 	for _, i := range seen {
 		if err := o.one(ctx, i); err != nil {
 			return nil, fmt.Errorf("interface %s of %s: %w", i.Name, name, err)
@@ -126,13 +126,14 @@ type known struct {
 	speed       *int64
 	addresses   []netip.Addr
 	source      string
+	counts      bool // it has a role or a class, so its index decides how flows count
 }
 
-const knownFields = "SELECT x.id, x.name, x.description, x.speed, x.addresses, x.source FROM interface x"
+const knownFields = "SELECT x.id, x.name, x.description, x.speed, x.addresses, x.source, x.role <> 'not-set' OR coalesce(x.class, '') <> '' FROM interface x"
 
 func (o *observer) find(ctx context.Context, sql string, args ...any) (*known, error) {
 	k := new(known)
-	err := o.QueryRow(ctx, knownFields+sql, args...).Scan(&k.id, &k.name, &k.description, &k.speed, &k.addresses, &k.source)
+	err := o.QueryRow(ctx, knownFields+sql, args...).Scan(&k.id, &k.name, &k.description, &k.speed, &k.addresses, &k.source, &k.counts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -167,7 +168,7 @@ func (o *observer) one(ctx context.Context, i model.ImportedInterface) error {
 	if err != nil {
 		return err
 	}
-	moved, err := o.index(ctx, have.id, i, added)
+	moved, err := o.index(ctx, have, i, added)
 	if err != nil {
 		return err
 	}
@@ -220,7 +221,8 @@ func (o *observer) facts(ctx context.Context, have *known, i model.ImportedInter
 }
 
 // index says from when on the index means this interface, and ends what it meant before.
-func (o *observer) index(ctx context.Context, id int64, i model.ImportedInterface, added bool) (bool, error) {
+func (o *observer) index(ctx context.Context, have *known, i model.ImportedInterface, added bool) (bool, error) {
+	id := have.id
 	if i.Index == 0 {
 		return false, nil
 	}
@@ -262,8 +264,8 @@ func (o *observer) index(ctx context.Context, id int64, i model.ImportedInterfac
 		AND NOT EXISTS (SELECT FROM circuit c WHERE c.interface_id = x.id AND c.deleted_at IS NULL)`, o.router, placeholder(i.Index), id); err != nil {
 		return false, err
 	}
-	// Flows since then had another role only when the index was that of another interface, or when this one comes with a role.
-	if marks := used > 0 || i.Role != 0 || i.Class != 0; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
+	// Flows since then had another role only when the index was that of another interface, or when this one has a role or gets one.
+	if marks := used > 0 || i.Role != 0 || i.Class != 0 || have.counts; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
 		o.found.RebuildFrom = from
 	}
 	return true, nil

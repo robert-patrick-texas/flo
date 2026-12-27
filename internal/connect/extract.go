@@ -76,8 +76,12 @@ func ReadFirewall(ctx context.Context, in io.Reader, now time.Time) (*model.Impo
 	case x.Made.After(now):
 		x.Made = now
 	}
-	out, _, err := x.Suggest(ctx)
-	return out, err
+	out, notes, err := x.Suggest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.Notes = notes
+	return out, nil
 }
 
 func readExtract(ctx context.Context, in io.Reader) (*Extract, error) {

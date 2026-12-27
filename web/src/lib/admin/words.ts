@@ -89,8 +89,13 @@ export const IMPORTS: Record<Schema['ImportHealth']['state'], { name: string; to
 export const STATES: Record<Schema['RouterHealth']['state'], { name: string; tone: Tone }> = {
 	silent: { name: 'Silent', tone: 'error' },
 	never: { name: 'Never sent', tone: 'attention' },
+	unknown: { name: 'Not known', tone: 'attention' },
 	reporting: { name: 'Sending', tone: 'good' }
 };
+
+/** Whether anybody measured what a router sends. One that never sent has no rate, and flo may not know. */
+export const measured = ({ state }: Schema['RouterHealth']): boolean =>
+	state === 'reporting' || state === 'silent';
 
 type Role = Schema['InterfaceRole'];
 /** The far side, and what flo does with the traffic that arrives (docs/design/data-model.md). */

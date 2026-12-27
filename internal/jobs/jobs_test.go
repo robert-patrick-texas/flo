@@ -194,7 +194,7 @@ func TestOldRowsGo(t *testing.T) {
 	}
 	for _, age := range []string{"800 days", "3 days", "1 hour"} {
 		run("INSERT INTO audit (at, actor, action, kind) VALUES (now() - $1::interval, 'flo', 'changed', 'site')", age)
-		run("INSERT INTO search_log (at, text) VALUES (now() - $1::interval, 'x')", age)
+		run("INSERT INTO search_log (at, actor, text) VALUES (now() - $1::interval, 'flo', 'x')", age)
 		run("INSERT INTO sign_in_failure (sign_in, address, last_at) VALUES ($1::text, '::', now() - $1::interval)", strings.ReplaceAll(age, " ", ""))
 		run("INSERT INTO host_name (address, looked_up_at) VALUES ('198.18.0.1'::inet + (random() * 60000)::int, now() - $1::interval)", age)
 		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('often', 'done', 'repeat', now() - $1::interval)", age)

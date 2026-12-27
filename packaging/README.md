@@ -26,6 +26,7 @@ who run flo are in [`docs/operations`](../docs/operations/install.md).
 | `backup` | `flo backup` and `flo restore` on the same server, while flows arrive, and on a new one. Numbers after a restore. A server with other ports, a restore that stops half way, and the way back. A replay counts nothing twice. Files that are no backup |
 | `databases` | A night: both databases take a patch and start again, and no flow is lost |
 | `update` | A later package while flows arrive, and an update with a mistake in the settings |
+| `pilot` | The whole of flo: import a made-up network, take an hour of its flows, the same totals on the command line and on the pages, and every page in a browser for each role (`web/e2e-server`) |
 
 - **A block of a guide with the line `<!-- test: NAME -->` before it is run word for word.** Change the guide, and the test changes.
 - `packaging/tests/run.sh backup` runs one test. `KEEP=1` leaves its container.

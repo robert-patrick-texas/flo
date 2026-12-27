@@ -538,7 +538,7 @@ components:
             interfaces: {type: integer, format: int64, example: 6}
             without_role: {type: integer, format: int64, description: Interfaces whose role nobody set, example: 1}
             discovered_at: {type: string, format: date-time, example: '2026-12-26T02:10:00Z'}
-            discover_error: {type: string, description: 'Why the last discovery failed, and what to do'}
+            discover_error: {type: string, description: 'Why the last discovery failed, or what it left out, and what to do'}
           required: [revision, site, source, health, interfaces, without_role]
 
     RouterList:
@@ -554,7 +554,7 @@ components:
       type: object
       description: ''
       properties:
-        state: {type: string, enum: [reporting, silent, never], example: reporting}
+        state: {type: string, enum: [reporting, silent, never, unknown], description: 'never: nothing in the past day. unknown: the flow database does not answer', example: reporting}
         last:
           type: string
           format: date-time

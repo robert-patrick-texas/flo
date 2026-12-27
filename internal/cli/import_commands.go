@@ -31,7 +31,7 @@ var importKinds = []struct {
 	{"labels", "Labels and their ranges", true, false},
 	{"published-servers", "Servers that the Internet can reach", true, false},
 	{"hirdir", "The exchange file of hirdir, or hirdir itself", true, true},
-	{"palo-alto", "What flo firewall extract wrote, or the source of it", true, true},
+	{"palo-alto", "What flo firewall extract wrote", true, false},
 	{"infoblox", "Networks of Infoblox", false, true},
 	{"vakr", "Interfaces of vakr", false, true},
 	{"provider", "The address lists of providers", false, true},

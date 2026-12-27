@@ -228,6 +228,7 @@ Anything a person can create can also be disabled and deleted: labels, groups, c
 | Label | Hidden, and its ranges stay reserved. A larger label around them applies | Works for past and new flows |
 | Category | New flows go to the next category that matches, or to Unclassified if none does | New flows only. An admin can rebuild the gap |
 | Dashboard | Hidden from readers. People who can edit it still see it | Unchanged |
+| Organization | Not offered as a filter. Its ranges and what was counted stay | Unchanged |
 | Source of addresses | It is not read any more. What it said last stays in use | It is read again |
 | SNMP credentials | flo does not ask the routers that use them | flo asks them again. The gap stays |
 
@@ -285,7 +286,7 @@ If hirdir becomes the place that merges Infoblox, network discovery and team ass
 
 ## Published servers and NAT
 
-This optional input lets flo join inbound server traffic across the firewall. It accepts a Palo Alto configuration in XML or [`set` format](https://docs.paloaltonetworks.com/pan-os/11-1/pan-os-cli-quick-start/get-started-with-the-cli/customize-the-cli), or a CSV:
+This optional input lets flo join inbound server traffic across the firewall. It accepts what `flo firewall extract` takes from a Palo Alto configuration in XML, or a CSV. The first version reads no `set` commands:
 
 ```csv
 application,protocol,public_address,public_port,server_address,server_port,site
@@ -293,7 +294,7 @@ Partner portal,tcp,198.51.100.80,443,192.0.2.215,8443,DC1
 Public DNS,udp,198.51.100.53,53,192.0.2.210,53,DC1
 ```
 
-Prefer XML over `set` text, because its structure is easier to read reliably. The configuration supplies more than published servers:
+The configuration supplies more than published servers:
 
 | [NAT rule type](https://docs.paloaltonetworks.com/ngfw/help/12-1/policies/policies-nat/nat-translated-packet-tab) | What flo learns |
 | --- | --- |

@@ -167,11 +167,14 @@ func (r *Rebuilder) log(ctx context.Context, in settings.RoleRebuild, out Result
 	if id := jobs.ID(ctx); id != 0 {
 		var account *int64
 		var name *string
-		if err := r.o.DB.QueryRow(ctx, "SELECT j.created_by, a.name FROM job j LEFT JOIN account a ON a.id = j.created_by WHERE j.id = $1", id).Scan(&account, &name); err != nil {
+		if err := r.o.DB.QueryRow(ctx, "SELECT j.created_by, coalesce(a.name, j.actor) FROM job j LEFT JOIN account a ON a.id = j.created_by WHERE j.id = $1", id).Scan(&account, &name); err != nil {
 			return err
 		}
-		if account != nil && name != nil {
+		switch {
+		case account != nil && name != nil:
 			who.Viewer = model.Viewer{Key: "account:" + strconv.FormatInt(*account, 10), Account: *account, Name: *name}
+		case name != nil: // root, or a token: its name says so already
+			who.Viewer = model.Viewer{Name: *name}
 		}
 	}
 	return audit.Write(ctx, r.o.DB, audit.Entry{Who: who, Action: audit.Corrected, Kind: "flows", Name: string(in.Kind),

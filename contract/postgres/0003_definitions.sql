@@ -161,7 +161,7 @@ CREATE TABLE share (
     content jsonb NOT NULL
 );
 
--- A file that the worker makes in the folder query.export_directory. Row and file are kept a day. All files together have
+-- A file that flo-api makes in the folder query.export_directory. Row and file are kept a day. All files together have
 -- the limit query.export_total. actor is who asked, as in audit: only the same account, token or root gets the file.
 CREATE TABLE export (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

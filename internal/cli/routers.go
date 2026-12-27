@@ -141,13 +141,23 @@ func healthTable(routers []apitypes.Router, zone *time.Location, trouble bool) T
 	for _, r := range routers {
 		h := r.Health
 		states[h.State]++
-		t.Rows = append(t.Rows, []any{r.Name, r.Site.Name, string(h.State), known(h.Last), h.RecordsPerSecond, h.Average, h.Peak, h.Low, moment(h.PeakAt), h.Lost, h.ClockMs, strings.Join(h.Faults, "; ")})
+		row := []any{r.Name, r.Site.Name, string(h.State), known(h.Last), h.RecordsPerSecond, h.Average, h.Peak, h.Low, moment(h.PeakAt), h.Lost, h.ClockMs, strings.Join(h.Faults, "; ")}
+		if h.State == apitypes.RouterHealthStateUnknown { // the API gives 0 for what it does not know
+			for i := 4; i < len(row)-1; i++ {
+				row[i] = nil
+			}
+		}
+		t.Rows = append(t.Rows, row)
 	}
 	if trouble && len(routers) == 0 {
 		t.Notes = []string{"No router has a fault."}
 		return t
 	}
+	unknown := ""
+	if n := states[apitypes.RouterHealthStateUnknown]; n > 0 {
+		unknown = " What " + plural(n, "router") + " sent is not known now."
+	}
 	t.Notes = []string{plural(int64(len(routers)), "router") + ": " + count(float64(states[apitypes.RouterHealthStateReporting])) + " reporting, " + count(float64(states[apitypes.RouterHealthStateSilent])) + " silent, " +
-		count(float64(states[apitypes.RouterHealthStateNever])) + " never heard.", "RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour."}
+		count(float64(states[apitypes.RouterHealthStateNever])) + " never heard." + unknown, "RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour."}
 	return t
 }

@@ -193,6 +193,7 @@ func TestTheLimitsInsideADashboardARuleAndATag(t *testing.T) {
 		content apitypes.RuleContent
 		want    string
 	}{"as allowed": {apitypes.RuleContent{ForMinutes: 1440, Focus: apitypes.Focus{Search: long(500)}}, ""}, "a long search": {apitypes.RuleContent{Focus: apitypes.Focus{Search: long(501)}}, "invalid"}, "negative": {apitypes.RuleContent{ForMinutes: -5}, "invalid"},
+		"an amount": {apitypes.RuleContent{Measure: apitypes.MeasureBytes}, "invalid"}, "a rate of packets": {apitypes.RuleContent{Measure: apitypes.MeasurePacketsPerSecond}, ""},
 		"many values": {apitypes.RuleContent{Focus: apitypes.Focus{Selection: []apitypes.Term{{Field: "port", Values: slices.Repeat([]string{"443"}, 501)}}}}, "invalid"}} {
 		x.content.Over = 1
 		_, _, err := b.AlertRules.Create(b.ctx, b.operator, apitypes.AlertRuleInput{Name: name, Kind: "traffic", Severity: "warning", Enabled: true, Content: x.content}, true)

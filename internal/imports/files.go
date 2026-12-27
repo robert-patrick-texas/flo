@@ -167,7 +167,7 @@ func load(ctx context.Context, db interface {
 }
 
 // parse reads the content of an import: a CSV, a file of another tool, or what a source said when it was read.
-func (i *Imports) parse(w *waiting) (*data, error) {
+func (i *Imports) parse(ctx context.Context, w *waiting) (*data, error) {
 	if w.from.file {
 		return readCSV(w.kind, w.content), nil
 	}
@@ -181,7 +181,7 @@ func (i *Imports) parse(w *waiting) (*data, error) {
 		}
 		return in.data(), nil
 	}
-	in, err := i.o.Files[w.kind](w.content)
+	in, err := i.o.Files[w.kind](ctx, w.content)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 	if err != nil {
 		return nil, err
 	}
-	d, err := i.parse(w)
+	d, err := i.parse(ctx, w)
 	var plan *apitypes.ImportPlan
 	if err == nil {
 		plan, _, err = i.run(ctx, who, w.from, choice{replace: w.replace}, d, true, nil)
@@ -284,7 +284,7 @@ func (i *Imports) Apply(ctx context.Context, who audit.Actor, id int64, ch apity
 	if w.state != "planned" {
 		return nil, notPlanned(w.state)
 	}
-	d, err := i.parse(w)
+	d, err := i.parse(ctx, w)
 	if err != nil {
 		return nil, err
 	}

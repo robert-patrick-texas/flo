@@ -138,12 +138,12 @@ func TestWhatADryRunSays(t *testing.T) {
 	}
 	port := w.ports["S01 hosts"]
 	e := made[apitypes.Effect](w.bench, w.admin, "POST", "/interfaces/roles?dry_run=true", apitypes.RoleChange{Interfaces: []int64{port}, Role: "wan", RebuildFrom: w.end.AddDate(0, 0, -1)})
-	if e.RecordsChanged != 3 {
-		t.Errorf("%d records would count in another way, want 3", e.RecordsChanged)
+	if e.RecordsChanged == nil || *e.RecordsChanged != 3 {
+		t.Errorf("%v records would count in another way, want 3", e.RecordsChanged)
 	}
 	rebuild := apitypes.Rebuild{Kind: "role", Id: port, From: w.end.AddDate(0, 0, -1), To: w.end, Reason: "A test"}
-	if e := made[apitypes.Effect](w.bench, w.admin, "POST", "/rebuilds?dry_run=true", rebuild); e.RecordsChanged != 0 {
-		t.Errorf("%d records differ from a role that did not change", e.RecordsChanged)
+	if e := made[apitypes.Effect](w.bench, w.admin, "POST", "/rebuilds?dry_run=true", rebuild); e.RecordsChanged == nil || *e.RecordsChanged != 0 {
+		t.Errorf("%v records differ from a role that did not change", e.RecordsChanged)
 	}
 	made[apitypes.JobRef](w.bench, w.admin, "POST", "/rebuilds", rebuild)
 	w.wants(w.admin, "POST", "/rebuilds", rebuild, 409, "busy")

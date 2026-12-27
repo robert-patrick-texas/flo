@@ -100,7 +100,10 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 		m.add("tags", "has %d keys: %d at most", len(in.Tags), maxTags)
 	}
 	for _, k := range slices.Sorted(maps.Keys(in.Tags)) {
-		if v := in.Tags[k]; strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 || !plain(k+v) {
+		if v := in.Tags[k]; strings.ContainsAny(k, ";=") || strings.Contains(v, ";") {
+			m.add("tags", "has %q: a key holds no \";\" and no \"=\", and a value no \";\". In a CSV file they stand between the tags", k)
+			break
+		} else if strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 || !plain(k+v) {
 			m.add("tags", "%q=%q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)
 		}
 	}

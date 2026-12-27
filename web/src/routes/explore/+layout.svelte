@@ -5,7 +5,6 @@
 	import { useAnswer } from '#lib/ask/ask.ts';
 	import { byApp, explore, hasSize } from '#lib/explore/choices.ts';
 	import Hero from '#lib/explore/Hero.svelte';
-	import '#lib/explore/records.ts';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import { titleOf } from '#lib/explore/tabs.ts';
 	import Tabs from '#lib/explore/Tabs.svelte';

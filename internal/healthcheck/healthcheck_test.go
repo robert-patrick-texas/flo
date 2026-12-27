@@ -40,10 +40,10 @@ func TestMetrics(t *testing.T) {
 	var b strings.Builder
 	left := 41.5
 	s := &apitypes.Status{Newest: time.Unix(1, 0), AgeSeconds: 42, RecordsPerSecond: 8120, DiskDaysLeft: &left}
-	if err := Metrics(&b, "1.2.3", s, &model.CollectorMinute{Records: 1 << 40, CPUPercent: 25}); err != nil {
+	if err := Metrics(&b, Figures{Version: "1.2.3", Commit: "abc1234", Status: s, Collector: &model.CollectorMinute{Records: 1 << 40, CPUPercent: 25}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"flo_info{version=\"1.2.3\"} 1\n", "\nflo_newest_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
+	for _, want := range []string{"flo_info{version=\"1.2.3\",commit=\"abc1234\"} 1\n", "\nflo_flow_database_up 1\n", "\nflo_newest_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("%q is not in\n%s", want, b.String())
 		}
@@ -57,7 +57,7 @@ func TestMetrics(t *testing.T) {
 		}
 	}
 	b.Reset()
-	if err := Metrics(&b, "1.2.3", nil, nil); err != nil || strings.Count(b.String(), "\n") != 3 {
+	if err := Metrics(&b, Figures{Version: "1.2.3"}); err != nil || strings.Count(b.String(), "\n") != 6 || !strings.Contains(b.String(), "\nflo_flow_database_up 0\n") {
 		t.Errorf("nothing is known, and it says (%v)\n%s", err, b.String())
 	}
 }

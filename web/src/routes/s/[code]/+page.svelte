@@ -49,7 +49,6 @@
 		}
 	}
 	function say(share: Schema['Share']): void {
-		if (share.hidden) notices.say('Your role hides a part of this view.', { bad: true });
 		const names = share.changed.map((c) => c.name);
 		if (names.length > 0)
 			notices.say(`${names.join(', ')} changed since this link was made. You see what holds now.`);

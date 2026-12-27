@@ -38,9 +38,11 @@
 	async function go(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
 		if (!would) return void (await look());
+		// What the list above shows, and nothing that someone disabled since.
+		const things = [...would.done, ...would.kept].map(({ kind, id }) => ({ kind, id }));
 		let did: Schema['DisabledResult'] | undefined;
 		const done = await wrong.during(async () => {
-			did = await answer(api.POST('/disabled', { body }));
+			did = await answer(api.POST('/disabled', { body: { ...body, things } }));
 		});
 		if (!done || !did) return;
 		void client.invalidateQueries();

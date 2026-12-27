@@ -223,6 +223,11 @@ func TestANewInterfaceNeedsNoRebuild(t *testing.T) {
 	if o := b.observe(r.Id, "csv", model.ImportedInterface{Name: "Gi0/1", Index: 1, Role: model.RoleHosts}); o.RebuildFrom.IsZero() {
 		t.Error("an interface that comes with a role changes the marks since the router is known")
 	}
+	// It moves to an index that nothing had before, and whoever says so knows no role: flows since then have none.
+	moved := time.Now().Add(-time.Hour).Truncate(time.Microsecond).UTC()
+	if o := b.observe(r.Id, "snmp", model.ImportedInterface{Name: "Gi0/1", Index: 9, Since: moved}); !o.RebuildFrom.Equal(moved) {
+		t.Errorf("an interface with a role moved at %v, and the rebuild begins at %v", moved, o.RebuildFrom)
+	}
 	b.observe(r.Id, "router", model.ImportedInterface{Name: "Tu50", Index: 50})
 	if b.count("SELECT count(*) FROM interface WHERE seen_at IS NOT NULL") != 2 {
 		t.Error("flo does not say when it saw an interface")

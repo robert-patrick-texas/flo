@@ -36,7 +36,7 @@ func TestAReaderSeesNoNameOfAWatchedRange(t *testing.T) {
 	} {
 		s, err := b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: "/hosts/203.0.113.8", Focus: x.focus, Options: map[string]any{"pick": "203.0.113.8"}})
 		must(t, err)
-		if s.Hidden || s.Options == nil {
+		if s.Options == nil {
 			t.Errorf("%s: an operator sees %+v", name, s)
 		}
 		if _, err = b.OpenShare(b.ctx, b.readOnly, s.Code); (codeOf(err) == "not_found") != x.hidden {
@@ -172,7 +172,7 @@ func TestAReaderCannotAskWhatIsWatched(t *testing.T) {
 	for _, prefix := range []string{"203.0.113.9/32", "203.0.113.8/32"} {
 		s, err := b.CreateShare(b.ctx, b.readOnly, 0, apitypes.ShareInput{Page: "/explore", Focus: apitypes.Focus{Search: prefix}})
 		must(t, err)
-		if s.Hidden || s.Focus.Search != prefix {
+		if s.Focus.Search != prefix {
 			t.Errorf("%s: %+v", prefix, s)
 		}
 	}

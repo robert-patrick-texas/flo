@@ -551,6 +551,16 @@ components:
         kind: {type: string, maxLength: 20, example: tag}
         older_than_days: {type: integer, format: int64, minimum: 0, maximum: 3650, example: 30}
         reason: {type: string, maxLength: 500, example: Yearly cleanup}
+        things:
+          type: array
+          maxItems: 1000
+          description: Only these of what the filter gives, and none that came since a person looked. Without it, all
+          items:
+            type: object
+            required: [kind, id]
+            properties:
+              kind: {type: string, maxLength: 20, example: tag}
+              id: {type: integer, format: int64, example: 12}
       required: [action]
 
     DisabledResult:

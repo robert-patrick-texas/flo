@@ -89,7 +89,7 @@ func TestALinkAndADisabledLabel(t *testing.T) {
 	l := made[apitypes.Label](b, b.operator, "POST", "/labels", apitypes.LabelInput{Name: "Old", Ranges: []string{"192.0.2.0/24"}, Enabled: true})
 	focus := apitypes.Focus{Time: model.TimeRange{Last: "1h"}, Selection: []model.Term{{Field: "label", Values: []string{text(l.Id)}}}}
 	share := made[apitypes.Share](b, b.operator, "POST", "/shares", apitypes.ShareInput{Page: "/explore", Focus: focus})
-	if got := made[apitypes.Share](b, b.reader, "GET", "/shares/"+share.Code, nil); got.Page != "/explore" || len(got.Changed) != 0 || got.Hidden {
+	if got := made[apitypes.Share](b, b.reader, "GET", "/shares/"+share.Code, nil); got.Page != "/explore" || len(got.Changed) != 0 {
 		t.Errorf("%+v", got)
 	}
 	threat := made[apitypes.Share](b, b.operator, "POST", "/shares", apitypes.ShareInput{Page: "/explore", Focus: apitypes.Focus{Search: "threat", Time: focus.Time}})

@@ -216,5 +216,5 @@ func (s *Server) otherwise(c *call, e *apitypes.Effect, interfaces []int64, role
 		e.Warnings = append(e.Warnings, "How many stored records change is not known now.")
 		return
 	}
-	e.RecordsChanged = rows[0].N
+	e.RecordsChanged = &rows[0].N
 }

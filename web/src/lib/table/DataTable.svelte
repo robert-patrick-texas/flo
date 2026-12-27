@@ -105,7 +105,10 @@
 </div>
 
 <style>
+	/* Words for the screen reader stand absolute in a cell. Without a position here they leave the box that scrolls, and the
+	   page grows as long as the whole list. */
 	.scroll {
+		position: relative;
 		overflow: auto;
 	}
 	.scroll:focus-visible {

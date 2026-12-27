@@ -200,8 +200,8 @@ components:
     InvestigationInput:
       type: object
       description: >-
-        All of them are seen by everyone who signs in. A pin about a watched or threat range is
-        hidden from read-only accounts.
+        All of them are seen by everyone who signs in. A read-only account sees a pin about a watched or threat range as if
+        nothing were watched, or not at all, and without a word about it.
       properties:
         title: {type: string, maxLength: 200, example: S14 slow on Friday}
         ticket: {type: string, maxLength: 100, example: INC-1234}
@@ -227,13 +227,12 @@ components:
             pins: {type: array, items: {$ref: '#/components/schemas/Pin'}, maxItems: 100}
             revision: {type: integer, format: int64, example: 3}
             owner: {type: string, example: Example Operator}
-            hidden_pins: {type: integer, format: int64, description: Pins that your role may not see, example: 0}
             expired_pins:
               type: integer
               format: int64
               description: Pins whose detail is gone. Their kept answer still shows
               example: 0
-          required: [title, open, pins, revision, owner, hidden_pins, expired_pins]
+          required: [title, open, pins, revision, owner, expired_pins]
 
     InvestigationList:
       type: object

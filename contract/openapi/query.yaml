@@ -834,8 +834,7 @@ components:
           description: >-
             Groups and labels that changed since the link was made. The page shows the current ones,
             says so, and leads to their history
-        hidden: {type: boolean, description: 'Always false. A link to a view that your role may not see is not there: 404', example: false}
-      required: [code, url, page, focus, exact, by, at, changed, hidden]
+      required: [code, url, page, focus, exact, by, at, changed]
 
     PageView:
       type: object

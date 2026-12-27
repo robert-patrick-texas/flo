@@ -1,7 +1,6 @@
 <script lang="ts">
 	/** Changes a stored dashboard. */
 	import { page } from '$app/state';
-	import '#lib/dashboards/add.ts';
 	import { idIn, useDashboard } from '#lib/dashboards/boards.svelte.ts';
 	import Editor from '#lib/dashboards/Editor.svelte';
 	import { useOpening } from '#lib/dashboards/open.svelte.ts';

@@ -9,7 +9,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
-all=(install trouble backup databases update)
+all=(install trouble backup databases update pilot)
 tests=("$@")
 [ $# -gt 0 ] || tests=("${all[@]}")
 for t in "${tests[@]}"; do [ -f "$here/$t.sh" ] || { echo "run.sh: there is no test $t: ${all[*]}" >&2; exit 2; }; done
@@ -30,7 +30,7 @@ mkdir -p "$work"
 # The release of now, and a later one that is the same but for its number.
 "$root/packaging/build-deb.sh" "$work" >/dev/null
 mv "$work"/flo_*_amd64.deb "$work/flo.deb"
-FLO_SKIP_WEB=1 FLO_BUILD_VERSION=99.0.0 "$root/packaging/build-deb.sh" "$work" >/dev/null
+FLO_SKIP_WEB=1 VERSION_OVERRIDE=99.0.0 "$root/packaging/build-deb.sh" "$work" >/dev/null
 mv "$work/flo_99.0.0_amd64.deb" "$work/flo-later.deb"
 # The shared tag is the cache of the next build. This run uses a tag of its own, which no other run moves.
 docker build --quiet --network host -t "$image:cache" -t "$image:run-$run" "$root/packaging/container" >/dev/null
@@ -38,13 +38,23 @@ docker build --quiet --network host -t "$image:cache" -t "$image:run-$run" "$roo
 one() {
     local name=flo-pt-$1-$run state
     docker run --detach --name "$name" --privileged --cgroupns=private --network none --tmpfs /run --tmpfs /run/lock \
-        -v "$here:/test:ro" -v "$root/docs/operations:/guides:ro" -v "$work:/dist:ro" "$image:run-$run" >/dev/null
+        -v "$here:/test:ro" -v "$root/testdata/scenarios:/scenarios:ro" -v "$root/docs/operations:/guides:ro" -v "$work:/dist:ro" "$image:run-$run" >/dev/null
     for _ in $(seq 60); do
         state=$(docker exec "$name" systemctl is-system-running 2>/dev/null || true)
         case $state in running | degraded) break ;; esac
         sleep 1
     done
     docker exec "$name" bash "/test/$1.sh"
+    [ "$1" != pilot ] || browser "$name"
+}
+
+# The pages of that server, in a browser that shares its network: web/e2e-server.
+browser() {
+    mkdir -p "$work/pilot"
+    docker cp "$1:/root/flows/truth.json" "$work/pilot/" && docker cp "$1:/root/flows/pilot.json" "$work/pilot/"
+    version=$(node -p "require('$root/web/package-lock.json').packages['node_modules/playwright-core'].version")
+    docker run --rm --init --network "container:$1" --shm-size 1g --user "$(id -u):$(id -g)" --env HOME=/tmp --env "FLO_PILOT=/work${work#"$root"}/pilot" \
+        --volume "$root:/work" --workdir /work/web "mcr.microsoft.com/playwright:v$version" ./node_modules/.bin/playwright test --config playwright.server.config.ts
 }
 
 for t in "${tests[@]}"; do names+=("flo-pt-$t-$run"); done

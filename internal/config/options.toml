@@ -410,7 +410,7 @@ form = "path"
 default = "/var/lib/flo/export"
 since = "0.1.0"
 reload = "restart"
-description = "Where flo-worker writes the files of exports, for flo-api to read. They hold real addresses."
+description = "Where flo-api writes the files of exports. Its user needs the right to write there. They hold real addresses."
 
 [[options]]
 key = "api.listen"
@@ -420,6 +420,15 @@ default = "127.0.0.1:8480"
 since = "0.1.0"
 reload = "restart"
 description = "Where the web pages and the API answer, without TLS. Put nginx or another proxy with TLS before it."
+
+[[options]]
+key = "api.address"
+type = "text"
+form = "url"
+default = ""
+since = "0.1.0"
+reload = "restart"
+description = "The address at which people open flo, such as https://flo.example.com. A message about an alert has a link with it. Empty: no link."
 
 [[options]]
 key = "api.socket"

@@ -159,12 +159,8 @@ func (a *App) correct(c *cobra.Command, q apitypes.Rebuild, o correction) error 
 		return err
 	}
 	at := showTime(a.tz)
-	records := any(effect.RecordsChanged)
-	if effect.RecordsChanged == 0 && effect.BytesDay == nil { // the flow database is away, so nobody counted
-		records = nil
-	}
 	t := Table{Upright: true, Columns: []Column{{Name: "from", Show: at}, {Name: "to", Show: at}, {Name: "records_changed", Title: "FLOWS THAT CHANGE", Show: showCount}, {Name: "bytes_day", Title: "BYTES OF THE PAST DAY", Show: showAs(apitypes.MeasureBytes)}},
-		Rows: [][]any{{q.From, q.To, records, known(effect.BytesDay)}}, Notes: effectNotes(effect)}
+		Rows: [][]any{{q.From, q.To, known(effect.RecordsChanged), known(effect.BytesDay)}}, Notes: effectNotes(effect)}
 	if o.dry {
 		t.Notes = append(t.Notes, "Nothing is changed.")
 		return a.Print(effect, t)
