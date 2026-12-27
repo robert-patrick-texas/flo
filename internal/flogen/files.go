@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"math"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -75,7 +76,7 @@ func (n *Network) tables() map[string][][]string {
 	add := func(kind string, row ...string) { t[kind] = append(t[kind], row) }
 	router := map[uint32]string{}
 	for i, x := range s.Sites {
-		add("sites", x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String(), fmt.Sprintf("%.2f", 30+float64(i*7%17)), fmt.Sprintf("%.2f", -120+float64(i*11%47)))
+		add("sites", append([]string{x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String()}, place(i)...)...)
 	}
 	for _, r := range s.Routers {
 		router[r.ID] = r.Name
@@ -129,6 +130,22 @@ func (n *Network) tables() map[string][][]string {
 		}
 	}
 	return t
+}
+
+// dry are parts of the United States without a coast, a large lake or a border in them: south, north, west and east, in degrees. The data
+// centers and the clouds come first, so they stand far apart.
+var dry = [][4]float64{
+	{38.6, 41.2, -88, -77.5}, {33, 35, -116, -107}, {45, 48, -121, -109}, {31, 32.7, -93, -82}, {42, 45, -106, -97}, {38.6, 41.2, -122, -110},
+	{33, 35, -99, -81}, {45, 48, -109, -97}, {35.3, 38.3, -90, -78}, {31, 32.7, -103, -93}, {42.2, 44.2, -75.8, -72}, {35.3, 38.3, -119, -107},
+	{42, 45, -97, -89}, {38.6, 41.2, -110, -99}, {28.2, 30, -99, -97}, {42, 45, -123, -106}, {35.3, 38.3, -107, -90}, {27.5, 29.5, -82, -81.2}, {38.6, 41.2, -99, -88},
+}
+
+// place gives a site a made-up latitude and longitude on land. The factors keep the sites of one part away from each other.
+func place(i int) []string {
+	_, y := math.Modf(float64(i) * .697)
+	_, x := math.Modf(float64(i) * .176)
+	d := dry[i%len(dry)]
+	return []string{fmt.Sprintf("%.2f", d[0]+y*(d[1]-d[0])), fmt.Sprintf("%.2f", d[2]+x*(d[3]-d[2]))}
 }
 
 func join(a []netip.Addr) string {
