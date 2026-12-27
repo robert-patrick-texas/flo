@@ -24,7 +24,7 @@ func newDemo(a *App) *cobra.Command {
 		Short: "Show a made-up network with ten days of traffic",
 		Long: "Fills two databases of their own with a made-up network, and shows it on every page. Each page says that it is the demo, and new\n" +
 			"traffic comes each minute. Your own network stays as it is, and its flows are stored all the time.\n\n" +
-			"The first time takes some minutes and 2 GB of disk.",
+			"The first time takes some minutes and 1 GB of disk.",
 		Example: "  sudo flo demo\n  sudo flo demo off", Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if err := a.root("flo demo"); err != nil {
