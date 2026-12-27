@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -140,7 +141,10 @@ var causes = map[string]struct {
 }{
 	"a mistake in the settings": {func(p *patient) { p.options("[spool]\nmax_size = 1\n") }, Fault, "config.toml:2: spool.max_size"},
 	"a proxy that is trusted":   {func(p *patient) { p.options("[auth]\ntrusted_sources = [\"127.0.0.1/32\"]\n") }, Fault, "auth.trusted_sources holds"},
-	"the clock of tests":        {func(p *patient) { p.options("[collector]\nclock = \"traffic\"\nlisten = [\"[::]:2055\"]\n") }, Fault, "collector.clock"},
+	"the clock of tests": {func(p *patient) {
+		p.options("[collector]\nclock = \"traffic\"\n")
+		p.flod.status.Clock = "traffic"
+	}, Fault, "collector.clock"},
 	"a service that fails": {func(p *patient) {
 		p.answers["systemctl show -p ActiveState,SubState,Result,UnitFileState flod.service"] = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code"
 	}, Fault, "flod.service is failing"},
@@ -158,7 +162,7 @@ var causes = map[string]struct {
 	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "5 flows wait"},
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
-	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 2 }, Warning, "2 alerts are open"},
+	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
 	"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = new(6.0) }, Warning, "full in 6 days"},
 	"the end of the line": {func(p *patient) {
 		p.Now = time.Date(2027, 7, 15, 0, 0, 0, 0, time.UTC)
@@ -214,6 +218,16 @@ func TestEachThingThatBreaks(t *testing.T) {
 		} else if found > 103 {
 			t.Errorf("%s: %d findings for one cause", name, found-100)
 		}
+	}
+}
+
+// One thing that is wrong stands in the line once.
+func TestTheClockOfTestsIsOneFinding(t *testing.T) {
+	p := newPatient(t)
+	p.options("[collector]\nclock = \"traffic\"\n")
+	p.flod.status.Clock = "traffic"
+	if n := strings.Count(fmt.Sprint(p.look()), "is \"traffic\""); n != 1 {
+		t.Errorf("%d findings: %+v", n, p.look())
 	}
 }
 

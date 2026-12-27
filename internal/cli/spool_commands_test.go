@@ -34,7 +34,7 @@ func TestSpoolStatus(t *testing.T) {
 		Oldest: time.Now().Add(-10 * time.Minute), Batch: 120, Databases: []control.Feed{{Name: "main", Stored: 100, Error: "it does not answer"}}}}}
 	socket := serveCollector(t, flod)
 	out, errOut, code := runMock(t, "", "spool", "status", "--socket", socket)
-	for _, want := range []string{"main", "100", "120", "it does not answer", "30000000 flows wait (2.5 GB), the oldest for 10m", "place for 100.0 GB", "Flows wait in the spool."} {
+	for _, want := range []string{"main", "100", "120", "it does not answer", "30000000 flows wait (2.5 GB), the oldest for 10m", "The option spool.max_size lets the spool take 100.0 GB.", "Flows wait in the spool."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q is not in\n%s%s", want, out, errOut)
 		}

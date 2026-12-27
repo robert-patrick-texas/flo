@@ -12,7 +12,6 @@ import (
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/capture"
 	"github.com/robert-patrick-texas/flo/internal/control"
-	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 var _ control.Collector = (*collector)(nil)
@@ -25,10 +24,16 @@ func (f *collector) Status(context.Context) (*control.Status, error) {
 	if last := f.last.Load(); last != nil {
 		s.Last = *last
 	}
-	if r := f.recorder.Status(); r != nil && r.Running {
-		s.Capture = &control.CaptureStatus{File: r.File, Bytes: r.Bytes, Packets: r.Packets, Started: r.Started.UTC()}
-	}
+	s.Capture = captured(f.recorder.Status())
 	return s, nil
+}
+
+// captured is the capture that runs, or the last one when its file is not whole.
+func captured(r *capture.Status) *control.CaptureStatus {
+	if r == nil || !r.Running && captureFault(r) == "" {
+		return nil
+	}
+	return &control.CaptureStatus{File: r.File, Bytes: r.Bytes, Packets: r.Packets, Started: r.Started.UTC(), Running: r.Running, Fault: captureFault(r)}
 }
 
 // faults are what a person should look at, worst first.
@@ -53,10 +58,7 @@ func (f *collector) faults() []string {
 	if want := f.env.Config().List("collector.listen"); !samePorts(want, f.sockets.Addresses()) {
 		out = append(out, fmt.Sprintf("flod listens on %v, and collector.listen names %v: change flo-listen.socket too", f.sockets.Addresses(), want))
 	}
-	if _, traffic := f.clock.(*model.TrafficClock); traffic {
-		out = append(out, `collector.clock is "traffic": that is for tests, and one router with a wrong clock moves the time of all of them`)
-	}
-	if r := f.recorder.Status(); r != nil && (r.Missed > 0 || r.Err != nil) {
+	if r := f.recorder.Status(); r != nil && captureFault(r) != "" {
 		out = append(out, captureFault(r))
 	}
 	return slices.Clip(out)
@@ -77,11 +79,15 @@ func samePorts(want, have []string) bool {
 	return len(want) == len(have) && (slices.Contains(w, "0") || slices.Equal(w, ports(have)))
 }
 
+// captureFault says why the file of a capture is not whole, or "".
 func captureFault(r *capture.Status) string {
-	if r.Err != nil {
+	switch {
+	case r.Err != nil:
 		return fmt.Sprintf("the capture %s is not whole: %v", r.File, r.Err)
+	case r.Missed > 0:
+		return fmt.Sprintf("the capture %s lacks %d packets: the disk was too slow", r.File, r.Missed)
 	}
-	return fmt.Sprintf("the capture %s lacks %d packets: the disk was too slow", r.File, r.Missed)
+	return ""
 }
 
 func (f *collector) Hold(ctx context.Context, limit time.Duration) (*control.Hold, error) {

@@ -74,7 +74,7 @@ func spoolTable(s control.SpoolStatus, faults []string, now time.Time) Table {
 	if s.Records == 0 {
 		t.Notes = append(t.Notes, "No flow waits.")
 	} else { // for all databases together: a batch stays until the last one has it
-		t.Notes = append(t.Notes, fmt.Sprintf("%d flows wait (%s), the oldest for %s. The spool has place for %s.", s.Records, spoolSize(s.Bytes), now.Sub(s.Oldest).Round(time.Second), spoolSize(s.Limit)))
+		t.Notes = append(t.Notes, fmt.Sprintf("%d flows wait (%s), the oldest for %s. The option spool.max_size lets the spool take %s.", s.Records, spoolSize(s.Bytes), now.Sub(s.Oldest).Round(time.Second), spoolSize(s.Limit)))
 	}
 	if s.Hold != nil {
 		t.Notes = append(t.Notes, fmt.Sprintf("A job of flo-worker holds the delivery. It ends at %s at the latest.", s.Hold.Ends.UTC().Format(time.RFC3339)))

@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"testing/iotest"
@@ -223,8 +224,8 @@ func TestAFailedCaptureIsNoErrorAtTheEnd(t *testing.T) {
 	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &all); err != nil || back != nil {
 		t.Fatal(err, back)
 	}
-	if stopped == nil || r.Status().Err == nil {
-		t.Error("nobody hears that the capture failed")
+	if stopped == nil || r.Status().Err == nil || strings.Count(stopped.Error(), "too large") != 1 {
+		t.Errorf("nobody hears once that the capture failed: %v", stopped)
 	}
 	if err := r.Close(); err != nil {
 		t.Errorf("flod ends with %v", err)

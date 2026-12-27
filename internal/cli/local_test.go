@@ -68,11 +68,17 @@ func TestCapture(t *testing.T) {
 	if out, _, code := run("start", "s01.pcap", "--router", "s01-wan-r01", "--for", "90s"); code != ExitOK || !strings.Contains(out, "It ends in 1m30s at the latest") {
 		t.Errorf("start gave %q and %d", out, code)
 	}
-	flod.S.Capture = &control.CaptureStatus{File: "s01.pcap", Bytes: 3 << 20, Packets: 12_000, Started: time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)}
+	flod.S.Capture = &control.CaptureStatus{File: "s01.pcap", Bytes: 3 << 20, Packets: 12_000, Started: time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC), Running: true, Fault: "the capture s01.pcap lacks 5 packets"}
 	out, _, _ := run("status")
-	holds(t, "status", out, "s01.pcap", "12,000", "3.0 MB")
+	holds(t, "status", out, "s01.pcap", "12,000", "3.0 MB", "Fault: the capture s01.pcap lacks 5 packets")
 	if out, _, code := run("stop"); code != ExitOK || out != "The capture s01.pcap has ended.\n" {
 		t.Errorf("stop gave %q and %d", out, code)
+	}
+	flod.S.Capture.Running = false // the disk was full, and it ended by itself
+	for _, command := range []string{"status", "stop"} {
+		if out, errOut, code := run(command); code != ExitFailed || out != "" || errOut != "flo: no capture runs, and the capture s01.pcap lacks 5 packets\n" {
+			t.Errorf("%s of a capture that broke gave %q, %q and %d", command, out, errOut, code)
+		}
 	}
 	if n := len(flod.Calls()); n != 2 {
 		t.Errorf("flod was asked %v", flod.Calls())
