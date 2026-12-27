@@ -14,11 +14,7 @@ import (
 func init() { add((*Server).wallRoutes) }
 
 func (s *Server) wallRoutes() handlers {
-	h := handlers{"getWallSites": s.wallSites, "getWallNames": s.wallNames}
-	if s.Alerts.List != nil {
-		h["getWallToday"] = s.wallToday
-	}
-	return h
+	return handlers{"getWallSites": s.wallSites, "getWallNames": s.wallNames, "getWallToday": s.wallToday}
 }
 
 // mostNotes is what a person reads in passing.

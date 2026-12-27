@@ -49,7 +49,7 @@ func showDemo(t *testing.T) *demoFlo {
 	if where == "" {
 		where = "host=/var/run/postgresql"
 	}
-	place := demo.Place{Postgres: where + " dbname=" + db.Config().ConnConfig.Database, Folder: filepath.Join(f.dir, "demo"), Zone: zone,
+	place := demo.Place{Postgres: where + " dbname=" + db.Config().ConnConfig.Database, Folder: filepath.Join(f.dir, "demo"), Zone: zone, Fullest: 99,
 		Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: databaseName(t, flows), User: "default"}}
 	if err := demo.Fill(t.Context(), place, demo.Usual(func(line string) { t.Log(line) })); err != nil {
 		t.Fatal(err)
