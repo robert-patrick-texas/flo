@@ -49,10 +49,9 @@ type Options struct {
 
 // Querier implements model.Querier.
 type Querier struct {
-	o      Options
-	gate   gate
-	memory memory
-	index  atomic.Pointer[index]
+	o     Options
+	gate  gate
+	index atomic.Pointer[index]
 
 	turn  chan struct{} // holds one: who asks what the tables keep
 	kept  *kept

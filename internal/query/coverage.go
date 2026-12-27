@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClickHouse/ch-go/proto"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -31,10 +33,6 @@ const maxNotes = 20
 // coverage reads how complete a period is. now is the end of the newest full minute, in ms.
 func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells, now int64) (*coverage, error) {
 	r := qu.covRows()
-	var err error
-	if r.version, err = q.version(ctx); err != nil {
-		return nil, err
-	}
 	cov := &coverage{}
 	cov.cells = make([]covCell, c.count(p.to))
 	seen, err := q.shares(ctx, qu, r, p, c, cov)
@@ -113,13 +111,14 @@ func (s seen) notes() (out []string) {
 }
 
 // ran gives the seconds of a period in which a collector ran and what it measured has arrived.
-func (q *Querier) ran(ctx context.Context, v version, p *period) (int64, error) {
+func (q *Querier) ran(ctx context.Context, p *period) (int64, error) {
 	a := &args{}
-	rows, err := remembered[struct{ S int64 }](ctx, q, v, "SELECT toInt64(sum("+p.inside(a)+")) AS S FROM (SELECT DISTINCT toInt64(toUnixTimestamp(time)) AS t FROM collector_1m WHERE "+p.minutes(a)+")", a)
-	if err != nil || len(rows) == 0 {
+	var sum proto.ColInt64
+	err := q.ask(ctx, "SELECT toInt64(sum("+p.inside(a)+")) AS s FROM (SELECT DISTINCT toInt64(toUnixTimestamp(time)) AS t FROM collector_1m WHERE "+p.minutes(a)+")", a, proto.Results{{Name: "s", Data: &sum}}, func(int) error { return nil })
+	if err != nil || sum.Rows() == 0 {
 		return 0, err
 	}
-	return rows[0].S, nil
+	return sum.Row(0), nil
 }
 
 func duration(seconds int64) string { return format.Length(time.Duration(seconds) * time.Second) }
@@ -209,34 +208,27 @@ func (q *Querier) clocked(ctx context.Context, qu *question, r covRows, p *perio
 		keys = append(keys, "toString("+b.fact(c.field)+")")
 	}
 	at := "arrayStringConcat([" + strings.Join(keys, ", ") + "], ' ')"
-	rows, err := remembered[struct {
-		D    uint8
-		K    string
-		Good int64
-	}](ctx, q, r.version, "SELECT toUInt8(side) AS D, "+at+" AS K, sumIf(len, best > 0) AS Good FROM (SELECT *, t AS c_t FROM ("+qu.minuteRows(a, r, p)+")) GROUP BY D, K", a)
+	var side proto.ColUInt8
+	var key proto.ColStr
+	var good proto.ColInt64
+	out := map[string][3]int64{}
+	sql := "SELECT toUInt8(side) AS d, " + at + " AS k, sumIf(len, best > 0) AS good FROM (SELECT *, t AS c_t FROM (" + qu.minuteRows(a, r, p) + ")) GROUP BY d, k"
+	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "k", Data: &key}, {Name: "good", Data: &good}}, func(rows int) error {
+		for i := range rows {
+			s := out[key.Row(i)]
+			s[side.Row(i)] = good.Row(i)
+			out[strings.Clone(key.Row(i))] = s
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	out := map[string][3]int64{}
-	for _, x := range rows {
-		s := out[x.K]
-		s[x.D] = x.Good
-		out[x.K] = s
 	}
 	more, err := q.bare(ctx, qu, r, p, a, at)
 	for k, s := range more {
 		out[k] = longer(out[k], s)
 	}
 	return out, err
-}
-
-// shareRow is what the rows of one direction say of one step of a series, or of all of a period.
-type shareRow struct {
-	Side              uint8
-	Cell              uint32
-	Have, Good, Clear int64
-	Sum, Worst        float64
-	Rows              uint64
 }
 
 // shares reads the rows and fills the seconds, the share and the cells of cov.
@@ -246,26 +238,34 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	if c.step > 0 {
 		cell = c.number(a, "t")
 	}
-	rows, err := remembered[shareRow](ctx, q, r.version, "SELECT toUInt8(side) AS Side, "+cell+" AS Cell, sum(len) AS Have, sumIf(len, best > 0) AS Good, sumIf(len, clear) AS Clear, sum(total) AS Sum, toUInt64(sum(rows)) AS Rows, min(worst) AS Worst FROM ("+qu.minuteRows(a, r, p)+") GROUP BY Side, Cell", a)
-	s := seen{perfect: true}
-	if err != nil {
-		return s, err
-	}
+	sql := "SELECT toUInt8(side) AS d, " + cell + " AS c, sum(len) AS have, sumIf(len, best > 0) AS good, sumIf(len, clear) AS clear, sum(total) AS s, toUInt64(sum(rows)) AS n, min(worst) AS w FROM (" + qu.minuteRows(a, r, p) + ") GROUP BY d, c"
+	var side proto.ColUInt8
+	var at proto.ColUInt32
+	var have, good, clear proto.ColInt64
+	var sum, worst proto.ColFloat64
+	var n proto.ColUInt64
 	var all mean
 	had := [3]int64{}
+	s := seen{perfect: true}
 	means := make([]mean, len(cov.cells))
-	for _, x := range rows {
-		d := x.Side
-		cov.seconds[d] += x.Good
-		had[d] += x.Have
-		m := mean{x.Sum, float64(x.Rows), float64(x.Have)}
-		all.add(m)
-		s.any = s.any || x.Good > 0
-		s.perfect = s.perfect && x.Worst == 1
-		if j := int(x.Cell); j < len(cov.cells) {
-			cov.cells[j].seconds[d], cov.cells[j].clear[d] = x.Good, x.Clear
-			means[j].add(m)
+	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "c", Data: &at}, {Name: "have", Data: &have}, {Name: "good", Data: &good}, {Name: "clear", Data: &clear}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}, {Name: "w", Data: &worst}}, func(count int) error {
+		for i := range count {
+			d := side.Row(i)
+			cov.seconds[d] += good.Row(i)
+			had[d] += have.Row(i)
+			m := mean{sum.Row(i), float64(n.Row(i)), float64(have.Row(i))}
+			all.add(m)
+			s.any = s.any || good.Row(i) > 0
+			s.perfect = s.perfect && worst.Row(i) == 1
+			if j := int(at.Row(i)); j < len(cov.cells) {
+				cov.cells[j].seconds[d], cov.cells[j].clear[d] = good.Row(i), clear.Row(i)
+				means[j].add(m)
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return s, err
 	}
 	sides := int64(len(qu.directions()))
 	for i, m := range means {
@@ -277,7 +277,7 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 		missing = max(missing, long-had[d])
 	}
 	if missing > 0 {
-		ran, err := q.ran(ctx, r.version, p)
+		ran, err := q.ran(ctx, p)
 		if err != nil {
 			return s, err
 		}
