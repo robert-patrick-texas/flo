@@ -53,6 +53,27 @@ test('1080p and 4K show the same, twice as large', async ({ page }) => {
 	for (const [i, v] of small.entries()) expect(Math.abs(v - (large[i] ?? 0))).toBeLessThan(2);
 });
 
+for (const [width, height] of [
+	[1920, 1080],
+	[3840, 2160]
+] as const)
+	test(`at ${width} the mark of the demo is as large as the last line`, async ({ page }) => {
+		await page.route('**/api/v1/version', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), demo: true } });
+		});
+		await page.setViewportSize({ width, height });
+		await start(page, '/wall/100');
+		const mark = page.getByText('Demo network', { exact: true });
+		const [note, last, first] = await Promise.all(
+			[mark, page.locator('footer span').first(), page.getByRole('heading', { level: 1 })].map(
+				(l) => l.boundingBox()
+			)
+		);
+		expect(note?.height).toBeGreaterThanOrEqual(last?.height ?? Infinity);
+		expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(first?.y ?? 0);
+	});
+
 test('the pages turn every 20 seconds, stay when they are told to, and answer to the keys', async ({
 	page
 }) => {

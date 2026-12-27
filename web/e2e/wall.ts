@@ -91,12 +91,17 @@ export async function start(page: Page, path: string, scene?: string): Promise<v
 export const quiet = (page: Page) =>
 	expect(shown(page).locator('[aria-busy="true"]')).toHaveCount(0);
 
-/** What a panel has below its lower edge: nobody can scroll a wall. */
+/** What a panel has below its lower edge, and a name in its key that is cut or takes three lines. Nobody can scroll a wall or point at it. */
 export const cut = (page: Page): Promise<string[]> =>
 	shown(page).evaluate((all) =>
-		[...all.querySelectorAll<HTMLElement>('.place .body, .today > .side')]
+		[...all.querySelectorAll<HTMLElement>('.place .body, .today > .side, .readout .t')]
 			// The rows of a list are 6 wider at each side than their panel, for the color of a chosen one.
-			.filter((b) => b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 7)
+			.filter(
+				(b) =>
+					b.scrollHeight > b.clientHeight + 1 ||
+					b.scrollWidth > b.clientWidth + 7 ||
+					(b.matches('.t') && b.clientHeight > 40)
+			)
 			.map(
 				(b) =>
 					`${b.closest('[aria-label]')?.getAttribute('aria-label')}: ${b.scrollWidth}x${b.scrollHeight} in ${b.clientWidth}x${b.clientHeight}`

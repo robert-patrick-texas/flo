@@ -10,8 +10,8 @@
 	const look = $derived(lookOf(panel));
 	/** The words beside a circuit can take three lines, and CircuitPanel counts with two. */
 	const high = $derived(look?.id === 'circuits' ? box.h * 0.93 : box.h);
-	/** The key of a time chart then takes a second line. */
-	const NARROW = 700;
+	/** Many names in the key of a time chart then take two lines each. */
+	const NARROW = 900;
 </script>
 
 <div
@@ -51,8 +51,31 @@
 		overflow: hidden;
 		zoom: var(--larger);
 	}
-	.narrow :global(.readout) {
+	/* Nobody can point at a wall to read the rest of a name, so none is cut. */
+	.place :global(.readout) {
 		flex-wrap: wrap;
+	}
+	/* Six names and more take two lines each, so that the key stays one row. */
+	.narrow :global(.readout:has(> :nth-child(8))) {
+		& :global(.col) {
+			grid-template: 1fr repeat(var(--rows), 19px) / fit-content(74px);
+			padding-inline: 5px;
+		}
+		& :global(.head) {
+			flex-basis: auto;
+			padding-left: 0;
+		}
+		& :global(.t) {
+			align-self: end;
+			overflow: visible; /* a column is as wide as its longest word */
+			overflow-wrap: break-word;
+			white-space: normal;
+		}
+		/* The second line begins under the first one, and not under the color. */
+		& :global(.t:has(i)) {
+			padding-left: 15px;
+			text-indent: -15px;
+		}
 	}
 	/* Nobody clicks it either: no table, no menu, no link, and no "Try again", for the wall tries again by itself. */
 	.place :global(:is(.tools, .open, .said .control)) {
