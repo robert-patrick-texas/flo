@@ -8,7 +8,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 
 | Limit | Until then |
 |---|---|
-| Panels that count hosts are slow at a billion stored records (O-15) | Enough for about 100 million records. Choose shorter periods |
+| Panels that count hosts or list conversations are slow at a billion stored records (O-15) | Enough for about 100 million records. Choose shorter periods |
 | One server. A restart can lose flows when the buffer is too small | `flo doctor` checks the buffer. What was lost is counted and shown |
 | VPN users and servers behind the firewall count nowhere (O-12) | Data quality lists them |
 | Both legs of a proxied connection count (O-13) | |
