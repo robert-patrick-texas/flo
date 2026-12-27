@@ -965,7 +965,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Which sites would gain from their own exit? */
+        /**
+         * Which sites would gain from their own exit?
+         * @description The selection takes a site, a region or a kind of site. Any other part would leave out some of the traffic of a site, so it is refused with 422
+         */
         post: operations["getSiteExits"];
         delete?: never;
         options?: never;
@@ -4719,10 +4722,568 @@ export interface components {
              */
             took_ms: number;
         };
-        /** @description The same traffic seen on both sides of the firewall. The two never add up. */
+        /** @description The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, such as a site, a private address or a partner outside. Then the page says why */
         InsideOutside: {
-            inside: components["schemas"]["Answer"];
-            outside: components["schemas"]["Answer"];
+            /**
+             * @example {
+             *       "columns": [
+             *         "far.provider"
+             *       ],
+             *       "covered": [
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1
+             *       ],
+             *       "info": {
+             *         "age_seconds": 42,
+             *         "coverage": {
+             *           "lost": 0,
+             *           "notes": [],
+             *           "share": 1,
+             *           "silent": [],
+             *           "status": "complete"
+             *         },
+             *         "demo": false,
+             *         "from": "2026-12-26T14:00:00Z",
+             *         "newest": "2026-12-26T14:59:18Z",
+             *         "resolution": "5-minutes",
+             *         "seconds_in": 3600,
+             *         "seconds_out": 3600,
+             *         "settings_version": 57,
+             *         "step": 300,
+             *         "to": "2026-12-26T15:00:00Z",
+             *         "took_ms": 38
+             *       },
+             *       "measure": "bits_per_second",
+             *       "points": 12,
+             *       "rest": {
+             *         "count": 0,
+             *         "row": {
+             *           "in": 0,
+             *           "key": [],
+             *           "out": 0
+             *         }
+             *       },
+             *       "rows": [
+             *         {
+             *           "in": 625416666,
+             *           "key": [
+             *             {
+             *               "id": "1301",
+             *               "name": "Microsoft 365"
+             *             }
+             *           ],
+             *           "out": 98666666,
+             *           "points_in": [
+             *             620000000,
+             *             671000000,
+             *             711000000,
+             *             730000000,
+             *             725000000,
+             *             697000000,
+             *             651000000,
+             *             599000000,
+             *             551000000,
+             *             518000000,
+             *             509000000,
+             *             523000000
+             *           ],
+             *           "points_out": [
+             *             94000000,
+             *             100000000,
+             *             106000000,
+             *             109000000,
+             *             111000000,
+             *             110000000,
+             *             107000000,
+             *             101000000,
+             *             95000000,
+             *             89000000,
+             *             83000000,
+             *             79000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 208583333,
+             *           "key": [
+             *             {
+             *               "id": "1302",
+             *               "name": "AWS"
+             *             }
+             *           ],
+             *           "out": 152333333,
+             *           "points_in": [
+             *             241000000,
+             *             247000000,
+             *             246000000,
+             *             236000000,
+             *             221000000,
+             *             203000000,
+             *             187000000,
+             *             176000000,
+             *             172000000,
+             *             177000000,
+             *             190000000,
+             *             207000000
+             *           ],
+             *           "points_out": [
+             *             169000000,
+             *             175000000,
+             *             177000000,
+             *             175000000,
+             *             170000000,
+             *             162000000,
+             *             152000000,
+             *             142000000,
+             *             133000000,
+             *             126000000,
+             *             123000000,
+             *             124000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 157166666,
+             *           "key": [
+             *             {
+             *               "id": "1303",
+             *               "name": "Google"
+             *             }
+             *           ],
+             *           "out": 29083333,
+             *           "points_in": [
+             *             187000000,
+             *             180000000,
+             *             168000000,
+             *             155000000,
+             *             142000000,
+             *             134000000,
+             *             131000000,
+             *             135000000,
+             *             144000000,
+             *             157000000,
+             *             171000000,
+             *             182000000
+             *           ],
+             *           "points_out": [
+             *             35000000,
+             *             35000000,
+             *             34000000,
+             *             32000000,
+             *             30000000,
+             *             28000000,
+             *             27000000,
+             *             25000000,
+             *             25000000,
+             *             25000000,
+             *             26000000,
+             *             27000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 88916666,
+             *           "key": [
+             *             {
+             *               "id": "1304",
+             *               "name": "Cloudflare"
+             *             }
+             *           ],
+             *           "out": 11416666,
+             *           "points_in": [
+             *             95000000,
+             *             87000000,
+             *             80000000,
+             *             75000000,
+             *             74000000,
+             *             76000000,
+             *             81000000,
+             *             89000000,
+             *             96000000,
+             *             102000000,
+             *             106000000,
+             *             106000000
+             *           ],
+             *           "points_out": [
+             *             14000000,
+             *             13000000,
+             *             12000000,
+             *             11000000,
+             *             11000000,
+             *             10000000,
+             *             10000000,
+             *             10000000,
+             *             10000000,
+             *             11000000,
+             *             12000000,
+             *             13000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 240750000,
+             *           "key": [
+             *             {
+             *               "id": "0",
+             *               "name": "No provider"
+             *             }
+             *           ],
+             *           "out": 57916666,
+             *           "points_in": [
+             *             213000000,
+             *             201000000,
+             *             197000000,
+             *             203000000,
+             *             217000000,
+             *             236000000,
+             *             256000000,
+             *             273000000,
+             *             282000000,
+             *             282000000,
+             *             273000000,
+             *             256000000
+             *           ],
+             *           "points_out": [
+             *             62000000,
+             *             58000000,
+             *             54000000,
+             *             51000000,
+             *             50000000,
+             *             50000000,
+             *             52000000,
+             *             56000000,
+             *             60000000,
+             *             64000000,
+             *             68000000,
+             *             70000000
+             *           ]
+             *         }
+             *       ],
+             *       "start": "2026-12-26T14:00:00Z",
+             *       "total": {
+             *         "in": 1320833333,
+             *         "key": [],
+             *         "out": 349416666,
+             *         "points_in": [
+             *           1356000000,
+             *           1386000000,
+             *           1402000000,
+             *           1399000000,
+             *           1379000000,
+             *           1346000000,
+             *           1306000000,
+             *           1272000000,
+             *           1245000000,
+             *           1236000000,
+             *           1249000000,
+             *           1274000000
+             *         ],
+             *         "points_out": [
+             *           374000000,
+             *           381000000,
+             *           383000000,
+             *           378000000,
+             *           372000000,
+             *           360000000,
+             *           348000000,
+             *           334000000,
+             *           323000000,
+             *           315000000,
+             *           312000000,
+             *           313000000
+             *         ]
+             *       }
+             *     }
+             */
+            inside?: components["schemas"]["Answer"];
+            /** @description Why inside is missing */
+            no_inside?: string;
+            /** @description Why outside is missing, such as: The firewall translates the addresses of a site */
+            no_outside?: string;
+            /**
+             * @example {
+             *       "columns": [
+             *         "far.provider"
+             *       ],
+             *       "covered": [
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1,
+             *         1
+             *       ],
+             *       "info": {
+             *         "age_seconds": 42,
+             *         "coverage": {
+             *           "lost": 0,
+             *           "notes": [],
+             *           "share": 1,
+             *           "silent": [],
+             *           "status": "complete"
+             *         },
+             *         "demo": false,
+             *         "from": "2026-12-26T14:00:00Z",
+             *         "newest": "2026-12-26T14:59:18Z",
+             *         "resolution": "5-minutes",
+             *         "seconds_in": 3600,
+             *         "seconds_out": 3600,
+             *         "settings_version": 57,
+             *         "step": 300,
+             *         "to": "2026-12-26T15:00:00Z",
+             *         "took_ms": 38
+             *       },
+             *       "measure": "bits_per_second",
+             *       "points": 12,
+             *       "rest": {
+             *         "count": 0,
+             *         "row": {
+             *           "in": 0,
+             *           "key": [],
+             *           "out": 0
+             *         }
+             *       },
+             *       "rows": [
+             *         {
+             *           "in": 628000000,
+             *           "key": [
+             *             {
+             *               "id": "1301",
+             *               "name": "Microsoft 365"
+             *             }
+             *           ],
+             *           "out": 98916666,
+             *           "points_in": [
+             *             622000000,
+             *             674000000,
+             *             714000000,
+             *             733000000,
+             *             728000000,
+             *             700000000,
+             *             654000000,
+             *             601000000,
+             *             553000000,
+             *             520000000,
+             *             511000000,
+             *             526000000
+             *           ],
+             *           "points_out": [
+             *             94000000,
+             *             101000000,
+             *             106000000,
+             *             110000000,
+             *             111000000,
+             *             110000000,
+             *             107000000,
+             *             102000000,
+             *             95000000,
+             *             89000000,
+             *             83000000,
+             *             79000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 209166666,
+             *           "key": [
+             *             {
+             *               "id": "1302",
+             *               "name": "AWS"
+             *             }
+             *           ],
+             *           "out": 152416666,
+             *           "points_in": [
+             *             242000000,
+             *             248000000,
+             *             247000000,
+             *             237000000,
+             *             221000000,
+             *             204000000,
+             *             187000000,
+             *             176000000,
+             *             173000000,
+             *             178000000,
+             *             190000000,
+             *             207000000
+             *           ],
+             *           "points_out": [
+             *             169000000,
+             *             175000000,
+             *             177000000,
+             *             176000000,
+             *             170000000,
+             *             162000000,
+             *             152000000,
+             *             142000000,
+             *             133000000,
+             *             126000000,
+             *             123000000,
+             *             124000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 157916666,
+             *           "key": [
+             *             {
+             *               "id": "1303",
+             *               "name": "Google"
+             *             }
+             *           ],
+             *           "out": 29083333,
+             *           "points_in": [
+             *             188000000,
+             *             181000000,
+             *             169000000,
+             *             155000000,
+             *             143000000,
+             *             134000000,
+             *             132000000,
+             *             136000000,
+             *             145000000,
+             *             158000000,
+             *             171000000,
+             *             183000000
+             *           ],
+             *           "points_out": [
+             *             35000000,
+             *             35000000,
+             *             34000000,
+             *             32000000,
+             *             30000000,
+             *             28000000,
+             *             27000000,
+             *             25000000,
+             *             25000000,
+             *             25000000,
+             *             26000000,
+             *             27000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 89166666,
+             *           "key": [
+             *             {
+             *               "id": "1304",
+             *               "name": "Cloudflare"
+             *             }
+             *           ],
+             *           "out": 11416666,
+             *           "points_in": [
+             *             95000000,
+             *             87000000,
+             *             80000000,
+             *             76000000,
+             *             74000000,
+             *             76000000,
+             *             82000000,
+             *             89000000,
+             *             96000000,
+             *             103000000,
+             *             106000000,
+             *             106000000
+             *           ],
+             *           "points_out": [
+             *             14000000,
+             *             13000000,
+             *             12000000,
+             *             11000000,
+             *             11000000,
+             *             10000000,
+             *             10000000,
+             *             10000000,
+             *             10000000,
+             *             11000000,
+             *             12000000,
+             *             13000000
+             *           ]
+             *         },
+             *         {
+             *           "in": 253583333,
+             *           "key": [
+             *             {
+             *               "id": "0",
+             *               "name": "No provider"
+             *             }
+             *           ],
+             *           "out": 59166666,
+             *           "points_in": [
+             *             225000000,
+             *             212000000,
+             *             207000000,
+             *             214000000,
+             *             228000000,
+             *             249000000,
+             *             270000000,
+             *             287000000,
+             *             297000000,
+             *             297000000,
+             *             287000000,
+             *             270000000
+             *           ],
+             *           "points_out": [
+             *             63000000,
+             *             59000000,
+             *             55000000,
+             *             52000000,
+             *             51000000,
+             *             52000000,
+             *             54000000,
+             *             57000000,
+             *             61000000,
+             *             65000000,
+             *             69000000,
+             *             72000000
+             *           ]
+             *         }
+             *       ],
+             *       "start": "2026-12-26T14:00:00Z",
+             *       "total": {
+             *         "in": 1337833333,
+             *         "key": [],
+             *         "out": 351000000,
+             *         "points_in": [
+             *           1372000000,
+             *           1402000000,
+             *           1417000000,
+             *           1415000000,
+             *           1394000000,
+             *           1363000000,
+             *           1325000000,
+             *           1289000000,
+             *           1264000000,
+             *           1256000000,
+             *           1265000000,
+             *           1292000000
+             *         ],
+             *         "points_out": [
+             *           375000000,
+             *           383000000,
+             *           384000000,
+             *           381000000,
+             *           373000000,
+             *           362000000,
+             *           350000000,
+             *           336000000,
+             *           324000000,
+             *           316000000,
+             *           313000000,
+             *           315000000
+             *         ]
+             *       }
+             *     }
+             */
+            outside?: components["schemas"]["Answer"];
         };
         /** @description An interface keeps its ID when its index changes. */
         Interface: components["schemas"]["Stored"] & {
@@ -5703,6 +6264,15 @@ export interface components {
              * @example 1
              */
             total: number;
+        };
+        ProviderShare: {
+            provider: components["schemas"]["Ref"];
+            /**
+             * Format: double
+             * @description Of the Internet traffic of the site, 0 to 1
+             * @example 0.48
+             */
+            share: number;
         };
         /** @description PublishedServerInput as stored. */
         PublishedServer: components["schemas"]["PublishedServerInput"] & components["schemas"]["Stored"] & {
@@ -6785,16 +7355,11 @@ export interface components {
              */
             total: number;
         };
+        /** @description One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only */
         ServerJoined: {
             /**
-             * Format: int64
-             * @description Far addresses
-             * @example 312
-             */
-            clients: number;
-            /**
              * @description In words
-             * @example The firewall let 312 of 340 clients through.
+             * @example 312 of 340 clients reached the server.
              */
             detail: string;
             /**
@@ -6802,19 +7367,32 @@ export interface components {
              * @description Seen at the server
              * @example 9023456
              */
-            inside_bytes: number;
+            inside_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Far addresses at the server. They need not be the ones that came to this public address: the server can have another one
+             * @example 312
+             */
+            inside_clients: number | null;
             /**
              * Format: double
-             * @description Seen at the public address
+             * @description Seen at the public address. null: not known, because a router was silent
              * @example 9123456
              */
-            outside_bytes: number;
+            outside_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Far addresses at the public address
+             * @example 340
+             */
+            outside_clients: number | null;
             server: components["schemas"]["PublishedServer"];
             /**
+             * @description both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
              * @example both
              * @enum {string}
              */
-            state: "both" | "outside-only" | "inside-only" | "none";
+            state: "both" | "outside-only" | "inside-only" | "none" | "unknown";
         };
         /** @description A client is the end that started a conversation, and the server is the other one. */
         ServerPage: {
@@ -6905,9 +7483,165 @@ export interface components {
              */
             sites: number;
         };
+        /** @description The busiest first */
         ServersJoined: {
             info: components["schemas"]["Info"];
+            /**
+             * @example [
+             *       {
+             *         "detail": "312 of 340 clients reached the server. The firewall stopped or answered the others.",
+             *         "inside_bytes": 9023456000,
+             *         "inside_clients": 312,
+             *         "outside_bytes": 9123456000,
+             *         "outside_clients": 340,
+             *         "server": {
+             *           "created_at": "2026-12-01T14:00:00Z",
+             *           "from": "2026-12-01T00:00:00Z",
+             *           "id": 101,
+             *           "name": "Partner portal",
+             *           "protocol": 6,
+             *           "public_address": "198.51.100.80",
+             *           "public_port": 443,
+             *           "revision": 1,
+             *           "server_address": "192.0.2.215",
+             *           "server_port": 8443,
+             *           "site": {
+             *             "detail": "Data center 1",
+             *             "id": "201",
+             *             "kind": "site",
+             *             "name": "DC1"
+             *           },
+             *           "site_id": 201,
+             *           "source": "csv",
+             *           "updated_at": "2026-12-01T14:00:00Z"
+             *         },
+             *         "state": "both"
+             *       },
+             *       {
+             *         "detail": "All clients reached the server: 58.",
+             *         "inside_bytes": 412000000,
+             *         "inside_clients": 58,
+             *         "outside_bytes": 412000000,
+             *         "outside_clients": 58,
+             *         "server": {
+             *           "created_at": "2026-12-01T14:00:00Z",
+             *           "from": "2026-12-01T00:00:00Z",
+             *           "id": 102,
+             *           "name": "Mail gateway",
+             *           "protocol": 6,
+             *           "public_address": "198.51.100.25",
+             *           "public_port": 25,
+             *           "revision": 1,
+             *           "server_address": "192.0.2.216",
+             *           "server_port": 25,
+             *           "site": {
+             *             "detail": "Data center 1",
+             *             "id": "201",
+             *             "kind": "site",
+             *             "name": "DC1"
+             *           },
+             *           "site_id": 201,
+             *           "source": "csv",
+             *           "updated_at": "2026-12-01T14:00:00Z"
+             *         },
+             *         "state": "both"
+             *       },
+             *       {
+             *         "detail": "96 clients came to the public address, and none reached the server. The firewall stopped or answered them, or this entry is wrong.",
+             *         "inside_bytes": 0,
+             *         "inside_clients": 0,
+             *         "outside_bytes": 7300000,
+             *         "outside_clients": 96,
+             *         "server": {
+             *           "created_at": "2026-12-01T14:00:00Z",
+             *           "from": "2026-12-01T00:00:00Z",
+             *           "id": 103,
+             *           "name": "Old web shop",
+             *           "protocol": 6,
+             *           "public_address": "198.51.100.81",
+             *           "public_port": 443,
+             *           "revision": 1,
+             *           "server_address": "192.0.2.217",
+             *           "server_port": 443,
+             *           "site": {
+             *             "detail": "Data center 1",
+             *             "id": "201",
+             *             "kind": "site",
+             *             "name": "DC1"
+             *           },
+             *           "site_id": 201,
+             *           "source": "csv",
+             *           "updated_at": "2026-12-01T14:00:00Z"
+             *         },
+             *         "state": "outside-only"
+             *       },
+             *       {
+             *         "detail": "3 clients reached the server. The routers outside did not report all the time, so nobody knows how they came.",
+             *         "inside_bytes": 2100000,
+             *         "inside_clients": 3,
+             *         "outside_bytes": null,
+             *         "outside_clients": null,
+             *         "server": {
+             *           "created_at": "2026-12-01T14:00:00Z",
+             *           "from": "2026-12-01T00:00:00Z",
+             *           "id": 104,
+             *           "name": "File exchange",
+             *           "protocol": 6,
+             *           "public_address": "198.51.100.82",
+             *           "public_port": 22,
+             *           "revision": 1,
+             *           "server_address": "192.0.2.218",
+             *           "server_port": 22,
+             *           "site": {
+             *             "detail": "Data center 1",
+             *             "id": "201",
+             *             "kind": "site",
+             *             "name": "DC1"
+             *           },
+             *           "site_id": 201,
+             *           "source": "csv",
+             *           "updated_at": "2026-12-01T14:00:00Z"
+             *         },
+             *         "state": "unknown"
+             *       },
+             *       {
+             *         "detail": "No traffic with the Internet.",
+             *         "inside_bytes": 0,
+             *         "inside_clients": 0,
+             *         "outside_bytes": 0,
+             *         "outside_clients": 0,
+             *         "server": {
+             *           "created_at": "2026-12-01T14:00:00Z",
+             *           "from": "2026-12-01T00:00:00Z",
+             *           "id": 105,
+             *           "name": "Test server",
+             *           "protocol": 6,
+             *           "public_address": "198.51.100.83",
+             *           "public_port": 443,
+             *           "revision": 1,
+             *           "server_address": "192.0.2.219",
+             *           "server_port": 443,
+             *           "site": {
+             *             "detail": "Data center 1",
+             *             "id": "201",
+             *             "kind": "site",
+             *             "name": "DC1"
+             *           },
+             *           "site_id": 201,
+             *           "source": "csv",
+             *           "updated_at": "2026-12-01T14:00:00Z"
+             *         },
+             *         "state": "none"
+             *       }
+             *     ]
+             */
             items: components["schemas"]["ServerJoined"][];
+            /**
+             * Format: int64
+             * @description All that match, not only those in items
+             * @example 1
+             */
+            total: number;
         };
         ServiceNeed: {
             /**
@@ -7114,36 +7848,284 @@ export interface components {
              */
             share: number;
         };
-        /** @description A site that might gain from an Internet exit of its own. */
+        /** @description A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit. Traffic with partners (class extranet) is no Internet traffic here: it goes to the firewall of the data center anyway. Where the summary of ranges does not reach back to the period, nobody can tell it apart. Then it is in, and a note says so */
         SiteExit: {
             /**
              * Format: double
-             * @description Of its circuit that this fills, 0 to 1
+             * @description internet_p95 of rate, 0 to 1. null: not known
              * @example 0.44
              */
-            circuit_share: number;
+            circuit_share: number | null;
             /**
              * Format: double
-             * @description bit/s
+             * @description In and out together
+             * @example 812000000000
+             */
+            internet_bytes: number;
+            /**
+             * Format: double
+             * @description bit/s: the 95th percentile of its Internet traffic in the direction of way. null: not one of its means was measured from end to end inside the period
              * @example 210000000
              */
-            internet_p95: number;
+            internet_p95: number | null;
             /**
              * Format: double
-             * @description Of its traffic that goes to the Internet through a data center, 0 to 1
+             * @description Of all that enters and leaves the site, 0 to 1. Traffic inside the site is not in it. null: one direction was not measured
              * @example 0.71
              */
-            internet_share: number;
+            internet_share: number | null;
+            /**
+             * Format: double
+             * @description The part of the period in which flo measured the site, 0 to 1. Below 1 the amounts are too low
+             * @example 1
+             */
+            measured: number;
             /** @description The largest */
-            providers: components["schemas"]["Ref"][];
+            providers: components["schemas"]["ProviderShare"][];
+            /**
+             * Format: int64
+             * @description bit/s of its main circuits in that direction. null: not known
+             * @example 477000000
+             */
+            rate: number | null;
             site: components["schemas"]["Ref"];
-            through: components["schemas"]["Ref"];
+            /** @description The data center on the way, by the records of the last hour of the period. Missing: not known */
+            through?: components["schemas"]["Ref"];
+            /**
+             * @description The direction that fills the circuit more. internet_p95 and circuit_share are about it
+             * @example in
+             * @enum {string}
+             */
+            way: "in" | "out";
             /** @example 71% of its traffic crosses DC1 only to leave again. */
             why: string;
         };
+        /** @description Those whose circuit would gain the most come first */
         SiteExits: {
             info: components["schemas"]["Info"];
+            /**
+             * @example [
+             *       {
+             *         "circuit_share": 0.44,
+             *         "internet_bytes": 812000000000,
+             *         "internet_p95": 210000000,
+             *         "internet_share": 0.71,
+             *         "measured": 1,
+             *         "providers": [
+             *           {
+             *             "provider": {
+             *               "id": "1301",
+             *               "kind": "provider",
+             *               "name": "Microsoft 365"
+             *             },
+             *             "share": 0.48
+             *           },
+             *           {
+             *             "provider": {
+             *               "id": "1302",
+             *               "kind": "provider",
+             *               "name": "AWS"
+             *             },
+             *             "share": 0.17
+             *           }
+             *         ],
+             *         "rate": 477000000,
+             *         "site": {
+             *           "detail": "Montana",
+             *           "id": "114",
+             *           "kind": "site",
+             *           "name": "S14"
+             *         },
+             *         "through": {
+             *           "detail": "Data center 1",
+             *           "id": "201",
+             *           "kind": "site",
+             *           "name": "DC1"
+             *         },
+             *         "way": "in",
+             *         "why": "71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."
+             *       },
+             *       {
+             *         "circuit_share": 0.31,
+             *         "internet_bytes": 120000000000,
+             *         "internet_p95": 31000000,
+             *         "internet_share": 0.64,
+             *         "measured": 1,
+             *         "providers": [
+             *           {
+             *             "provider": {
+             *               "id": "1301",
+             *               "kind": "provider",
+             *               "name": "Microsoft 365"
+             *             },
+             *             "share": 0.52
+             *           },
+             *           {
+             *             "provider": {
+             *               "id": "1302",
+             *               "kind": "provider",
+             *               "name": "AWS"
+             *             },
+             *             "share": 0.17
+             *           }
+             *         ],
+             *         "rate": 100000000,
+             *         "site": {
+             *           "detail": "Idaho",
+             *           "id": "107",
+             *           "kind": "site",
+             *           "name": "S07"
+             *         },
+             *         "through": {
+             *           "detail": "Data center 1",
+             *           "id": "201",
+             *           "kind": "site",
+             *           "name": "DC1"
+             *         },
+             *         "way": "in",
+             *         "why": "64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."
+             *       },
+             *       {
+             *         "circuit_share": 0.24,
+             *         "internet_bytes": 910000000000,
+             *         "internet_p95": 240000000,
+             *         "internet_share": 0.58,
+             *         "measured": 1,
+             *         "providers": [
+             *           {
+             *             "provider": {
+             *               "id": "1301",
+             *               "kind": "provider",
+             *               "name": "Microsoft 365"
+             *             },
+             *             "share": 0.31
+             *           },
+             *           {
+             *             "provider": {
+             *               "id": "1302",
+             *               "kind": "provider",
+             *               "name": "AWS"
+             *             },
+             *             "share": 0.17
+             *           }
+             *         ],
+             *         "rate": 1000000000,
+             *         "site": {
+             *           "detail": "Arizona",
+             *           "id": "122",
+             *           "kind": "site",
+             *           "name": "S22"
+             *         },
+             *         "through": {
+             *           "detail": "Data center 1",
+             *           "id": "201",
+             *           "kind": "site",
+             *           "name": "DC1"
+             *         },
+             *         "way": "in",
+             *         "why": "58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."
+             *       },
+             *       {
+             *         "circuit_share": 0.088,
+             *         "internet_bytes": 301000000000,
+             *         "internet_p95": 88000000,
+             *         "internet_share": 0.33,
+             *         "measured": 1,
+             *         "providers": [
+             *           {
+             *             "provider": {
+             *               "id": "1301",
+             *               "kind": "provider",
+             *               "name": "Microsoft 365"
+             *             },
+             *             "share": 0.44
+             *           },
+             *           {
+             *             "provider": {
+             *               "id": "1302",
+             *               "kind": "provider",
+             *               "name": "AWS"
+             *             },
+             *             "share": 0.17
+             *           }
+             *         ],
+             *         "rate": 1000000000,
+             *         "site": {
+             *           "detail": "Arkansas",
+             *           "id": "103",
+             *           "kind": "site",
+             *           "name": "S03"
+             *         },
+             *         "through": {
+             *           "detail": "Data center 1",
+             *           "id": "201",
+             *           "kind": "site",
+             *           "name": "DC1"
+             *         },
+             *         "way": "in",
+             *         "why": "33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."
+             *       },
+             *       {
+             *         "circuit_share": null,
+             *         "internet_bytes": 71000000000,
+             *         "internet_p95": 19000000,
+             *         "internet_share": 0.82,
+             *         "measured": 1,
+             *         "providers": [
+             *           {
+             *             "provider": {
+             *               "id": "1301",
+             *               "kind": "provider",
+             *               "name": "Microsoft 365"
+             *             },
+             *             "share": 0.61
+             *           },
+             *           {
+             *             "provider": {
+             *               "id": "1302",
+             *               "kind": "provider",
+             *               "name": "AWS"
+             *             },
+             *             "share": 0.17
+             *           }
+             *         ],
+             *         "rate": null,
+             *         "site": {
+             *           "detail": "Kentucky",
+             *           "id": "131",
+             *           "kind": "site",
+             *           "name": "S31"
+             *         },
+             *         "through": {
+             *           "detail": "Data center 1",
+             *           "id": "201",
+             *           "kind": "site",
+             *           "name": "DC1"
+             *         },
+             *         "way": "in",
+             *         "why": "82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known."
+             *       }
+             *     ]
+             */
             items: components["schemas"]["SiteExit"][];
+            /**
+             * Format: int64
+             * @description The 95th percentile is over means of so many seconds: 15 minutes, and longer for a long period
+             * @example 900
+             */
+            mean_seconds: number;
+            /**
+             * @description Field sites that use a line of their own to the Internet. They are not in items. A line for a tunnel only does not count
+             * @example [
+             *       {
+             *         "detail": "Florida",
+             *         "id": "105",
+             *         "kind": "site",
+             *         "name": "S05"
+             *       }
+             *     ]
+             */
+            own: components["schemas"]["Ref"][];
         };
         SiteInput: {
             /**
