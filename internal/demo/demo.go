@@ -128,6 +128,32 @@ func (w *World) open(ctx context.Context, p Place) (err error) {
 	return err
 }
 
+// Know copies the people of the real settings database, so that the demo can say who changed something. Their passwords stay where they are.
+// It fails when somebody has made another demo since Open.
+func (w *World) Know(ctx context.Context, real *pgxpool.Pool) error {
+	s, err := readState(ctx, w.DB)
+	if err != nil {
+		return err
+	}
+	if !s.Full || !s.Begin.Equal(w.State.Begin) {
+		return errors.New("another demo network was made")
+	}
+	rows, err := real.Query(ctx, "SELECT jsonb_agg(jsonb_build_object('id', id, 'sign_in', sign_in, 'name', name, 'role', role, 'deleted_at', deleted_at)) FROM account")
+	if err != nil {
+		return err
+	}
+	people, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[[]byte])
+	if err != nil || people == nil {
+		return err
+	}
+	// Those who are gone first: a new person may have the name of one.
+	_, err = w.DB.Exec(ctx, `INSERT INTO account (id, sign_in, name, role, password_hash, deleted_at) OVERRIDING SYSTEM VALUE
+		SELECT id, sign_in, name, role, $2, deleted_at FROM jsonb_to_recordset($1) AS q (id bigint, sign_in text, name text, role text, deleted_at timestamptz) ORDER BY deleted_at NULLS LAST, id
+		ON CONFLICT (id) DO UPDATE SET sign_in = EXCLUDED.sign_in, name = EXCLUDED.name, role = EXCLUDED.role, deleted_at = EXCLUDED.deleted_at
+		WHERE (account.sign_in, account.name, account.role, account.deleted_at) IS DISTINCT FROM (EXCLUDED.sign_in, EXCLUDED.name, EXCLUDED.role, EXCLUDED.deleted_at)`, people, settings.NoPassword)
+	return err
+}
+
 // Close ends the connections.
 func (w *World) Close() {
 	w.DB.Close()
