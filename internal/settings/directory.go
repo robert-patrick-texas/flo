@@ -69,3 +69,9 @@ func (s *Store) ASNames(ctx context.Context, numbers []uint32) (map[uint32]strin
 func (s *Store) Covering(ctx context.Context, a netip.Addr) ([]model.SourceRange, error) {
 	return said(ctx, s.db, " AND prefix >>= $1", a.Unmap().WithZone(""))
 }
+
+// Around gives what each source, and the watch list, say of the ranges that hold any one of a list: for a page of the merged
+// ranges. As for Covering, a viewer may not see all of it.
+func (s *Store) Around(ctx context.Context, list []netip.Prefix) ([]model.SourceRange, error) {
+	return said(ctx, s.db, " AND prefix >>= ANY($1::inet[])", list)
+}

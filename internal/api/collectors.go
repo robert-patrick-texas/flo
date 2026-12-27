@@ -1,0 +1,151 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
+)
+
+// growthDays is how far back the growth of the disk is measured. Less than a day says nothing: flo tidies up once in a while.
+const growthDays = 7
+
+// collectors gives each collector as it was in its last minute, the newest one first.
+func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Collector, error) {
+	now, a := s.Now(), &query.Args{}
+	hour, today := a.Moment(now.Add(-time.Hour)), a.Moment(now.Add(-day))
+	rows, err := rowsOf[struct {
+		apitypes.Collector
+		Last, First, PeakTime     int64
+		DiskUsed, DiskAll, DiskIn float64
+	}](ctx, s, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last, toUnixTimestamp(min(time)) AS First,
+		argMax(records, time) / 60 AS records_per_second, coalesce(avgIf(records, time >= `+today+`), 0) / 60 AS average, maxIf(peak_10s, time >= `+today+`) / 10 AS peak, toUnixTimestamp(argMaxIf(time, peak_10s, time >= `+today+`)) AS PeakTime,
+		sumIf(kernel_drops, time >= `+hour+`) AS kernel_drops_hour, sumIf(unknown, time >= `+hour+`) AS unknown_hour, sumIf(not_stored, time >= `+hour+`) AS not_stored_hour,
+		argMax(spool_bytes, time) AS spool_bytes, argMax(spool_limit, time) AS spool_limit, argMax(spool_records, time) AS spool_records, argMax(write_ms, time) AS write_ms, argMax(searchable_ms, time) AS searchable_ms,
+		argMax(buffer_asked, time) AS buffer_asked, argMax(buffer_got, time) AS buffer_got, argMax(disk_used, time) AS DiskUsed, argMax(disk_all, time) AS DiskAll, argMin(disk_used, time) AS DiskIn
+		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` GROUP BY collector ORDER BY Last DESC, collector`, a)
+	if err != nil {
+		return nil, err
+	}
+	out := []apitypes.Collector{}
+	for _, r := range rows {
+		c := r.Collector
+		c.Newest, c.PeakAt, c.Role, c.Warnings = unix(r.Last), unix(r.PeakTime), apitypes.CollectorRole("backup"), []string{}
+		if c.Id == int64(s.Config().Int("node.collector")) {
+			c.Role = apitypes.CollectorRole(s.Config().Text("node.role"))
+		}
+		if long := float64(r.Last-r.First) / 86400; long >= 1 && r.DiskUsed > r.DiskIn {
+			left := (r.DiskAll - r.DiskUsed) / ((r.DiskUsed - r.DiskIn) / long)
+			c.DiskDaysLeft = &left
+		}
+		warn := func(is bool, format string, args ...any) {
+			if is {
+				c.Warnings = append(c.Warnings, fmt.Sprintf(format, args...))
+			}
+		}
+		age := now.Sub(c.Newest)
+		warn(age > silentAfter+time.Minute, "The collector %s has not reported for %s.", c.Name, spoken(age))
+		warn(c.NotStoredHour > 0, "The spool of %s was full: %d records of the past hour are lost.", c.Name, c.NotStoredHour)
+		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %d packets in the past hour.", c.Name, c.KernelDropsHour)
+		warn(c.SpoolLimit > 0 && c.SpoolBytes*2 > c.SpoolLimit, "The spool of %s is more than half full: the flow database is away or too slow.", c.Name)
+		warn(c.BufferGot > 0 && c.BufferGot < c.BufferAsked, "The kernel gave %s a smaller receive buffer than it asked for. Raise net.core.rmem_max.", c.Name)
+		warn(c.DiskDaysLeft != nil && *c.DiskDaysLeft < growthDays, "The flow disk of %s is full in less than a week.", c.Name)
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// spoken gives a time in words, such as 12 minutes.
+func spoken(d time.Duration) string {
+	for _, u := range []struct {
+		long time.Duration
+		word string
+	}{{day, "day"}, {time.Hour, "hour"}, {time.Minute, "minute"}} {
+		if n := int(d / u.long); n > 1 || n == 1 && u.long != day {
+			if n == 1 {
+				return "1 " + u.word
+			}
+			return fmt.Sprintf("%d %ss", n, u.word)
+		}
+	}
+	return "less than a minute"
+}
+
+// maxPoints is the most points of a chart, as in the contract.
+const maxPoints = 600
+
+// stepOf gives the shortest step of whole minutes that divides a period in most points or fewer.
+func stepOf(from, to time.Time, most int, least time.Duration) time.Duration {
+	for _, step := range []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour, 4 * time.Hour, 6 * time.Hour, 12 * time.Hour, day, 7 * day} {
+		if step >= least && to.Sub(from) <= time.Duration(most)*step {
+			return step
+		}
+	}
+	return 30 * day
+}
+
+func (s *Server) collectorSeries(c *call) (any, error) {
+	from, to, err := s.period(c)
+	if err != nil {
+		return nil, err
+	}
+	step := stepOf(from, to, maxPoints-1, time.Minute)
+	from = from.Truncate(step)
+	a := &query.Args{}
+	rows, err := rowsOf[struct {
+		Cell                                    int
+		Records, Peak, CPU, Memory, Disk, Spool *float64
+	}](c.ctx(), s, c.who.Viewer, "SELECT toUInt32(intDiv(toUnixTimestamp(time) - "+a.Number(from.Unix())+", "+a.Number(int64(step.Seconds()))+`)) AS Cell, avg(records) / 60 AS Records, max(peak_10s) / 10 AS Peak, avg(cpu_percent) AS CPU,
+		avg(if(memory_all = 0, NULL, 100 * memory_used / memory_all)) AS Memory, avg(if(disk_all = 0, NULL, 100 * disk_used / disk_all)) AS Disk, avg(if(spool_limit = 0, NULL, 100 * spool_bytes / spool_limit)) AS Spool
+		FROM collector_1m FINAL WHERE collector = `+a.Number(c.id())+" AND time >= "+a.Moment(from)+" AND time < "+a.Moment(to)+" GROUP BY Cell", a)
+	if err != nil {
+		return nil, err
+	}
+	n := int((to.Sub(from) + step - 1) / step)
+	line := func() []*float64 { return make([]*float64, n) }
+	out := &apitypes.CollectorSeries{Start: from.UTC(), Step: int64(step.Seconds()), Records: line(), Peak: line(), Cpu: line(), Memory: line(), Disk: line(), Spool: line()}
+	for _, r := range rows {
+		if r.Cell < n {
+			out.Records[r.Cell], out.Peak[r.Cell], out.Cpu[r.Cell], out.Memory[r.Cell], out.Disk[r.Cell], out.Spool[r.Cell] = r.Records, r.Peak, r.CPU, r.Memory, r.Disk, r.Spool
+		}
+	}
+	return out, nil
+}
+
+// period reads last, from and to of a page of Data quality. It ends with the newest minute that has arrived.
+func (s *Server) period(c *call) (from, to time.Time, err error) {
+	in := model.TimeRange{Last: c.text("last"), From: c.moment("from"), To: c.moment("to")}
+	if in.Last == "" && in.From.IsZero() {
+		in.Last = "24h"
+	}
+	from, to, err = model.Resolve(in, model.Settled(s.Now()), s.Config().Zone())
+	return from.Truncate(time.Minute), to, err
+}
+
+// page cuts a list that is made in memory. The cursor is the place in it.
+func page[T any](c *call, all []T) *listOf[T] {
+	from := min(max(0, int(c.number("cursor"))), len(all))
+	limit := int(c.number("limit"))
+	if limit < 1 {
+		limit = usualPage
+	}
+	to := min(from+limit, len(all))
+	out := &listOf[T]{Items: slices.Clip(all[from:to]), Total: int64(len(all))}
+	if to < len(all) {
+		out.Next = fmt.Sprint(to)
+	}
+	return out
+}
+
+const usualPage = 200
+
+// listOf is the form of every list of the contract.
+type listOf[T any] struct {
+	Items []T    `json:"items"`
+	Next  string `json:"next,omitempty"`
+	Total int64  `json:"total"`
+}

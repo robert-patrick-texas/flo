@@ -1,0 +1,249 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// exports makes the files in the background. Each one is a row of the table job, so the page Jobs shows it and an admin can
+// stop it. flo-worker leaves this kind alone: only flo-api has the question layer with the rights of the person.
+type exports struct {
+	s    *Server
+	wake chan struct{}
+	all  sync.WaitGroup
+	busy atomic.Int32
+}
+
+const (
+	filePrefix     = "export-" // of every file in query.export_directory. Nothing else there is ever removed
+	exportBeat     = 5 * time.Second
+	exportLook     = 15 * time.Second
+	exportAttempts = 3
+)
+
+func (x *exports) path(id int64) string {
+	return filepath.Join(x.s.Config().Text("query.export_directory"), filePrefix+strconv.FormatInt(id, 10))
+}
+
+// look begins what waits, at once and not only at the next look.
+func (x *exports) look() {
+	select {
+	case x.wake <- struct{}{}:
+	default: // it looks already
+	}
+}
+
+// run takes the exports that wait, until ctx ends. Those that a stop of flo-api broke off begin again.
+func (x *exports) run(ctx context.Context) {
+	defer x.all.Wait()
+	_, err := x.s.DB.Exec(ctx, `UPDATE job SET state = CASE WHEN attempts >= $2 THEN 'failed' ELSE 'waiting' END, ended_at = CASE WHEN attempts >= $2 THEN now() END,
+		error = 'flo-api stopped while it made this file.' WHERE kind = $1 AND state = 'running'`, exportKind, exportAttempts)
+	if err != nil && ctx.Err() == nil {
+		x.s.Log.Warn("the exports of before cannot be read", "error", err)
+	}
+	tick := time.NewTicker(exportLook)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		for x.busy.Load() < exportsAtOnce {
+			more, err := x.next(ctx)
+			if err != nil && ctx.Err() == nil {
+				x.s.Log.Warn("the exports that wait cannot be read", "error", err)
+			}
+			if !more {
+				break
+			}
+		}
+		if err := x.tidy(ctx); err != nil && ctx.Err() == nil {
+			x.s.Log.Warn("old exports cannot be removed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-tick.C:
+		case <-x.wake:
+		}
+	}
+}
+
+type exportJob struct {
+	id, job int64
+	order   exportOrder
+	viewer  model.Viewer
+}
+
+func (x *exports) next(ctx context.Context) (bool, error) {
+	var e exportJob
+	var raw []byte
+	var account, token *int64
+	err := x.s.DB.QueryRow(ctx, `WITH j AS (UPDATE job SET state = 'running', attempts = attempts + 1, error = NULL, started_at = now(), beat_at = now()
+		WHERE id = (SELECT id FROM job WHERE kind = $1 AND state = 'waiting' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id)
+		SELECT x.id, j.id, x.request, x.account_id, x.token_id, x.actor FROM j JOIN export x ON x.job_id = j.id`, exportKind).Scan(&e.id, &e.job, &raw, &account, &token, &e.viewer.Name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal(raw, &e.order); err != nil {
+		return true, x.end(ctx, &e, 0, 0, fmt.Errorf("the request cannot be read: %w", err))
+	}
+	e.viewer.Role, e.viewer.Key = e.order.Role, "root"
+	if account != nil {
+		e.viewer.Account, e.viewer.Key = *account, fmt.Sprintf("account:%d", *account)
+	} else if token != nil {
+		e.viewer.Key = fmt.Sprintf("token:%d", *token)
+	}
+	x.busy.Add(1)
+	x.all.Go(func() {
+		defer x.look()
+		defer x.busy.Add(-1)
+		rows, size, err := x.make(ctx, &e)
+		if ctx.Err() != nil {
+			return // flo-api stops: the export begins again at the next start
+		}
+		if err := x.end(ctx, &e, rows, size, err); err != nil {
+			x.s.Log.Error("the end of an export cannot be stored", "export", e.id, "error", err)
+		}
+	})
+	return true, nil
+}
+
+var errSpace = apitypes.NotPossible("The space for exports is used up.", "Export less, or wait until older files go. Each one goes after a day.")
+
+// room stops a file that would take more than all exports together may have.
+type room struct {
+	f    *os.File
+	size int64
+	left int64
+}
+
+func (r *room) Write(p []byte) (int, error) {
+	if r.left -= int64(len(p)); r.left < 0 {
+		return 0, errSpace
+	}
+	n, err := r.f.Write(p)
+	r.size += int64(n)
+	return n, err
+}
+
+// make writes the file. A job that somebody stopped ends it.
+func (x *exports) make(ctx context.Context, e *exportJob) (rows, size int64, err error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	go x.beat(ctx, e.job, stop)
+	var used int64
+	if err := x.s.DB.QueryRow(ctx, "SELECT coalesce(sum(bytes), 0) FROM export").Scan(&used); err != nil {
+		return 0, 0, err
+	}
+	path := x.path(e.id)
+	if err := remove(path); err != nil {
+		return 0, 0, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, 0, err
+	}
+	to := &room{f: f, left: x.s.Config().Size("query.export_total") - used}
+	rows, err = x.s.Questions.Export(ctx, e.viewer, e.order.Request, to)
+	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+		return 0, 0, errors.Join(err, remove(path))
+	}
+	return rows, to.size, nil
+}
+
+func remove(path string) error {
+	if !strings.HasPrefix(filepath.Base(path), filePrefix) {
+		return fmt.Errorf("%s is no file of an export", path)
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// beat shows that the job is alive, and stops it when an admin cancelled it.
+func (x *exports) beat(ctx context.Context, job int64, stop func()) {
+	tick := time.NewTicker(exportBeat)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		tag, err := x.s.DB.Exec(ctx, "UPDATE job SET beat_at = now() WHERE id = $1 AND state = 'running'", job)
+		if err == nil && tag.RowsAffected() == 0 {
+			stop()
+			return
+		}
+	}
+}
+
+// end stores how it went. A job that was stopped stays so, and its file goes.
+func (x *exports) end(ctx context.Context, e *exportJob, rows, size int64, failed error) error {
+	state, words := "done", ""
+	if failed != nil {
+		state = "failed"
+		if p, ok := errors.AsType[apitypes.Problem](failed); ok {
+			words = p.Text()
+		} else if words = "flo could not write the file. Look at journalctl -u flo-api."; !errors.Is(failed, context.Canceled) {
+			x.s.Log.Error("an export failed", "export", e.id, "error", failed)
+		}
+	}
+	return pgx.BeginFunc(ctx, x.s.DB, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, "UPDATE job SET state = $2, progress = CASE $2 WHEN 'done' THEN 1 ELSE progress END, error = nullif($3, ''), ended_at = now(), result = jsonb_build_object('summary', $4::text) WHERE id = $1 AND state = 'running'",
+			e.job, state, words, fmt.Sprintf("%d rows for %s", rows, e.viewer.Name))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return remove(x.path(e.id))
+		}
+		_, err = tx.Exec(ctx, "UPDATE export SET rows = $2, bytes = $3 WHERE id = $1", e.id, rows, size)
+		return err
+	})
+}
+
+// tidy removes what is older than a day, and files that no row knows.
+func (x *exports) tidy(ctx context.Context) error {
+	if _, err := x.s.DB.Exec(ctx, "DELETE FROM export x USING job j WHERE j.id = x.job_id AND x.at < now() - $1::interval AND j.state NOT IN ('waiting', 'running')", exportKept); err != nil {
+		return err
+	}
+	// The files first: a new export has its row before its file.
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(x.path(0)), filePrefix+"*"))
+	if err != nil {
+		return err
+	}
+	rows, err := x.s.DB.Query(ctx, "SELECT id FROM export")
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, id := range ids {
+		known[filepath.Base(x.path(id))] = true
+	}
+	for _, f := range files {
+		if !known[filepath.Base(f)] {
+			err = errors.Join(err, remove(f))
+		}
+	}
+	return err
+}
