@@ -81,9 +81,12 @@ function overall(a: Answer): BigNumber {
 	return { ...out, change: { text, ...(doubt ? { unsure: doubt } : {}) } };
 }
 
-/** How many hosts are the near end of some traffic (contract/query.md): the rows, and those that the limit cut off. */
-function howMany(a: Answer): BigNumber {
+/** The terms that say which end is near (contract/query.md). Only then the hosts at the other end are not counted. */
+const ENDS = /^((near|far)\..*|site|region|site_kind|host|address|label|organization|range)$/;
+/** How many hosts have some traffic: the rows, and those that the limit cut off. */
+function howMany(a: Asked): BigNumber {
 	const { status } = a.info.coverage;
+	const oneEnd = a.asked?.selection?.some((t) => t.op !== 'not' && ENDS.test(t.field));
 	const n = a.rows.length + a.rest.count;
 	if (status === 'none') return { text: 'no data', known: false, below: [] };
 	return {
@@ -92,7 +95,11 @@ function howMany(a: Answer): BigNumber {
 		// Hosts of a router that was silent are missing.
 		below: [
 			status === 'complete' ? 'in the whole period' : 'at least: a part of the data is missing',
-			'Not counted: those only at the other end'
+			...(oneEnd
+				? ['Not counted: those only at the other end']
+				: a.asked?.search
+					? ['Those only at the other end can be missing']
+					: [])
 		]
 	};
 }
