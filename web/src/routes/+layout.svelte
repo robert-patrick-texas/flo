@@ -25,7 +25,7 @@
 
 	let { children }: { children: Snippet } = $props();
 	const client = newClient(() => session.leave());
-	void session.start();
+	if (!session.ready) void session.start();
 
 	const open = $derived(page.data.open === true);
 	const framed = $derived(page.data.frame !== false);
