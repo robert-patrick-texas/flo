@@ -40,6 +40,7 @@
 	const settled = $derived(focus.option(OPEN) !== null);
 	$effect(() => {
 		if (!d || settled || d.id !== id) return;
+		failed = null;
 		firstAddress(path, d.content.focus).then(
 			(to) => (to === null ? undefined : goto(to, { replace: true })),
 			(e: Error) => (failed = e)

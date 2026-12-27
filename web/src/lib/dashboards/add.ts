@@ -2,7 +2,6 @@
 import { mount, unmount } from 'svelte';
 import { ACTIONS } from '../frame/actions.ts';
 import { focus } from '../state/focus.svelte.ts';
-import AddPanel from './AddPanel.svelte';
 
 const NAME = 'Add to dashboard';
 
@@ -11,7 +10,9 @@ if (!ACTIONS.some((a) => a.name === NAME))
 	ACTIONS.push({
 		name: NAME,
 		role: 'operator',
-		run: ({ title, question }) => {
+		// The window loads when someone opens it: each page has this file, and few people need the rest.
+		run: async ({ title, question }) => {
+			const { default: AddPanel } = await import('./AddPanel.svelte');
 			const box = mount(AddPanel, {
 				target: document.body,
 				props: { title, question, page: focus.terms, onclose: () => void unmount(box) }
