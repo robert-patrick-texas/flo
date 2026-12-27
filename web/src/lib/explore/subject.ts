@@ -1,0 +1,68 @@
+/** What the selection is about: one address, two, one line, or none of these. Then Explore has a tab for it. */
+import type { Schema } from '../api/client.ts';
+import { chipText } from '../state/names.svelte.ts';
+import { plain } from '../state/terms.ts';
+
+type Term = Schema['Term'];
+export type Subject =
+	| { kind: 'none' }
+	| { kind: 'address'; address: string }
+	| { kind: 'pair'; near: string; far: string }
+	| { kind: 'interface' | 'circuit'; id: string };
+
+/** One address. A range has a slash, and a host name has a letter that no address has. */
+const isAddress = (text: string): boolean =>
+	/^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:.]*:[0-9a-f:.]*)$/i.test(text);
+
+/** The only value of a term that says what is chosen. */
+const only = (t: Term): string | undefined =>
+	(t.op ?? 'is') === 'is' && t.values.length === 1 ? t.values[0] : undefined;
+
+function addresses(terms: readonly Term[]): { end: string; address: string }[] {
+	return terms.flatMap((t) => {
+		const value = only(t);
+		if (!['host', 'address'].includes(plain(t.field)) || !value || !isAddress(value)) return [];
+		return [{ end: t.field.includes('.') ? (t.field.split('.')[0] ?? '') : '', address: value }];
+	});
+}
+
+export function subjectOf(terms: readonly Term[]): Subject {
+	const hosts = addresses(terms);
+	const at = (...ends: string[]): string | undefined =>
+		hosts.find((h) => ends.includes(h.end))?.address;
+	const [near, far] = [at('near', 'src'), at('far', 'dst')];
+	if (near && far) return { kind: 'pair', near, far };
+	if (hosts.length === 1 && hosts[0]) return { kind: 'address', address: hosts[0].address };
+	const lines = terms.filter((t) => ['interface', 'circuit'].includes(t.field));
+	const line = lines.length === 1 && lines[0] ? only(lines[0]) : undefined;
+	if (line) return { kind: lines[0]?.field === 'circuit' ? 'circuit' : 'interface', id: line };
+	return { kind: 'none' };
+}
+
+/** What names a place or a thing, the closest first. The words before the headline come from the first one there is. */
+const PLACES = [
+	'host',
+	'address',
+	'interface',
+	'circuit',
+	'router',
+	'site',
+	'range',
+	'region',
+	'label',
+	'organization',
+	'group',
+	'provider',
+	'site_kind'
+];
+
+/** "S14 Georgia", "192.0.2.77 and 198.51.100.14", or "All sites". */
+export function scopeOf(terms: readonly Term[]): string {
+	const subject = subjectOf(terms);
+	if (subject.kind === 'pair') return `${subject.near} and ${subject.far}`;
+	for (const field of PLACES) {
+		const term = terms.find((t) => plain(t.field) === field && (t.op ?? 'is') === 'is');
+		if (term) return chipText(term).value;
+	}
+	return 'All sites';
+}
