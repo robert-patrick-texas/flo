@@ -9,6 +9,7 @@
 	import Choice from './Choice.svelte';
 	import EndCell from './EndCell.svelte';
 	import { oneOf } from './fields.ts';
+	import PinButton from '../frame/PinButton.svelte';
 	import ListPanel from './ListPanel.svelte';
 	import { usePages } from './pages.svelte.ts';
 	import RecordDetail from './RecordDetail.svelte';
@@ -85,6 +86,14 @@
 	stays={view !== usual}
 	nothing="No such flow record in this period."
 >
+	{#snippet tools()}
+		<PinButton
+			title="Flow records"
+			source="listFlows"
+			ask={() => ({ ...body })}
+			info={flows.data?.pages[0]?.info}
+		/>
+	{/snippet}
 	{#snippet above()}
 		<div class="choices">
 			<Choice

@@ -11,6 +11,7 @@
 	import { diskFull, shareIn } from '#lib/admin/words.ts';
 	import { count, percent, plural } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
+	import PinButton from '#lib/frame/PinButton.svelte';
 	import PeriodPicker from '#lib/frame/PeriodPicker.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { missing, troubleOf } from '#lib/frame/states.ts';
@@ -186,6 +187,11 @@
 			bind:step={rows}
 			stepNames={['Fewer sites', 'More sites']}
 		>
+			{#snippet tools()}<PinButton
+					title="Coverage"
+					source="getCoverage"
+					ask={() => ({ ...query() })}
+				/>{/snippet}
 			{#snippet children(grid)}
 				{#if sites.length === 0}<Said
 						nothing="No site yet. An admin adds them under Admin, Places."
@@ -219,6 +225,11 @@
 			{#snippet children(list)}<NoRole rows={list.items} total={list.total} />{/snippet}
 		</Panel>
 		<Panel title="Records lost on the way" span={6} ask={loss}>
+			{#snippet tools()}<PinButton
+					title="Records lost"
+					source="getLoss"
+					ask={() => ({ ...query() })}
+				/>{/snippet}
 			{#snippet children(grid)}<Loss loss={grid} {info} />{/snippet}
 		</Panel>
 		<Panel

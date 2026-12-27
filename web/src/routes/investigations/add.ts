@@ -2,7 +2,7 @@
 import { page } from '$app/state';
 import { mount, unmount } from 'svelte';
 import type { Schema } from '#lib/api/client.ts';
-import { ACTIONS } from '#lib/frame/actions.ts';
+import { ACTIONS, OTHER } from '#lib/frame/actions.ts';
 import { focus } from '#lib/state/focus.svelte.ts';
 import { exact, looksOf, pageOf, pinOf } from './pins.ts';
 
@@ -42,6 +42,7 @@ async function ask(
 	});
 }
 
+OTHER.pin = pinChart;
 // While someone works on this file, the page loads it again.
 if (!ACTIONS.some((a) => a.name === NAME))
 	ACTIONS.push({

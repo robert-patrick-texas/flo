@@ -129,3 +129,22 @@ test('what a picture cannot show is said, and never drawn as nothing', async ({ 
 	await expect(sites.and(page.locator('[aria-label$=", 0 bps"]'))).toHaveCount(1);
 	expect(await sites.and(page.locator('[aria-label$="no data"]')).count()).toBeGreaterThan(5);
 });
+
+test('the lists and the grids of other routes are pinned too', async ({ page }) => {
+	const store = await remember(page, investigation());
+	for (const [path, title, source] of [
+		['/explore/conversations', 'Conversations', 'listConversations'],
+		['/explore/records', 'Flow records', 'listFlows'],
+		['/quality', 'Coverage', 'getCoverage'],
+		['/quality', 'Records lost', 'getLoss']
+	] as const) {
+		await open(page, `${path}?t=6h`);
+		await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+		await page.getByRole('button', { name: `Pin to an investigation: ${title}` }).click();
+		await page.getByRole('button', { name: 'Pin it' }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		expect(pinned(store).at(-1)).toMatchObject({ title, source, page: path });
+	}
+	const [talks, records] = pinned(store).map((p) => p.ask as { time: object });
+	for (const ask of [talks, records]) expect(Object.keys(ask?.time ?? {})).toEqual(['from', 'to']);
+});
