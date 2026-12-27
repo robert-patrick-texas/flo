@@ -148,13 +148,21 @@ func (q *Querier) passing(ctx context.Context, qu *question, p *period) (*kept, 
 // passed is SQL that gives the records of a question, cut to the period, or to each cell of s. s.more names the columns. Left out
 // is what a router metered on leaving: it has the same packets twice.
 //
-// translated also leaves out what the firewall sent to the Internet under its own address, and got back. It belongs to the site of
-// the firewall by its address, and nobody can tell whose traffic it is.
-func (qu *question) passed(a *args, p *period, s shape, translated bool) string {
+// inside also leaves out what was seen outside the firewall on its way from or to the Internet. Most of it has the address of the
+// firewall there, so it belongs to the site of the firewall and nobody can tell whose traffic it is. The rest alone would show the
+// routers there with a part of the traffic, and with more of one direction than of the other.
+func (qu *question) passed(a *args, p *period, s shape, inside bool) string {
 	ok := "mark != " + itoa(model.Extra)
-	if translated {
-		nat, net := itoa(model.ScopeFirewallNAT), itoa(model.ScopeInternet)
-		ok += " AND NOT (src_scope = " + nat + " AND dst_scope = " + net + " OR src_scope = " + net + " AND dst_scope = " + nat + ")"
+	if inside {
+		var ports []uint32
+		for i := range qu.ix.s.Interfaces {
+			if x := &qu.ix.s.Interfaces[i]; x.Role == model.RoleOutside {
+				ports = append(ports, x.ID)
+			}
+		}
+		b := &builder{q: qu, a: a, t: flow, p: p}
+		ends := " IN (src_scope, dst_scope)"
+		ok += " AND NOT (" + itoa(model.ScopeInternet) + ends + " AND (" + itoa(model.ScopeFirewallNAT) + ends + " OR mark = " + itoa(model.Outside) + " OR " + in("("+b.lineAt("out_if")+")", a.ids(ports)) + "))"
 	}
 	s.more = append(s.more, "router", "("+ok+") AS ok")
 	return "(" + strings.Join(qu.selects(a, p, s), " UNION ALL ") + ") WHERE ok"
@@ -278,7 +286,7 @@ func (t *trail) way(d model.Direction) apitypes.PathWay {
 		}
 	}
 	if firewall && (len(t.from) == 0 || len(t.to) == 0) {
-		out.Inferred += " Outside the firewall the addresses are other ones, so flo cannot follow the traffic there."
+		out.Inferred += " Outside the firewall addresses are translated, so a router there can be missing."
 	}
 	return out
 }

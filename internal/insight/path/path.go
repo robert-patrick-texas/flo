@@ -194,20 +194,20 @@ func carriers(nodes []*node) []uint32 {
 	for _, x := range nodes {
 		sum[x.Router] += x.Bytes
 	}
-	return worth(sum)
+	return worth(sum, Part)
 }
 
 // Part is the smallest share of the busiest router with which a router belongs to a way: one of so many.
 const Part = 20
 
-func worth(sum map[uint32]uint64) []uint32 {
+func worth(sum map[uint32]uint64, part uint64) []uint32 {
 	most := uint64(0)
 	for _, b := range sum {
 		most = max(most, b)
 	}
 	var out []uint32
 	for id, b := range sum {
-		if b > 0 && b >= most/Part {
+		if b > 0 && b >= most/part {
 			out = append(out, id)
 		}
 	}

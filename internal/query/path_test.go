@@ -314,6 +314,55 @@ func TestPathOutside(t *testing.T) {
 	}
 }
 
+// TestServersWithoutTranslation: some servers of DC1 have public addresses, and the Internet edge sees those as they are. The other ones
+// are translated. So the edge shows in the way in and hardly in the way out, and both ways are the same.
+func TestServersWithoutTranslation(t *testing.T) {
+	p, s := database(t), linked()
+	s.Ranges = append(s.Ranges, model.Range{Number: 1700, Prefix: prefix("198.51.100.64/28"), Parent: model.RangeInternet, Since: begin.AddDate(-1, 0, 0), Site: dc1, Scope: model.ScopeRegisteredRaw, Class: model.ClassInternal})
+	const public, client = "198.51.100.70", "203.0.113.200"
+	seen := func(x talk, places ...[3]uint32) (out []model.Flow) {
+		for _, at := range places {
+			f := x.flows()[0]
+			f.Router, f.InIf, f.OutIf, f.Mark, f.InRole = at[0], at[1], at[2], model.Kept, model.RoleRouter
+			switch {
+			case at[0] == edge:
+				f.Mark, f.InRole = model.Outside, model.RoleOutside
+			case at[0] == inside && at[1] == 2, at[0] == hub && at[1] == 2:
+				f.Mark = model.Counted
+			}
+			out = append(out, f)
+		}
+		return out
+	}
+	out := [][3]uint32{{hub, 2, 3}, {inside, 1, 2}, {edge, 2, 1}}
+	flows := seen(between(s, public, client, at(10, 0), 100), out...)
+	flows = append(flows, seen(between(s, "198.18.200.5", client, at(10, 0), 9000), out[:2]...)...)
+	back := between(s, "198.18.200.5", client, at(10, 0), 9000)
+	back.src, back.dst = hostOf(s, ip(client)), hostOf(s, ip(public))
+	for _, f := range []([3]uint32){{edge, 1, 2}, {inside, 2, 1}, {hub, 3, 2}} {
+		x := talk{src: hostOf(s, ip("198.18.1.10")), dst: back.dst, sport: 443, dport: 40000, proto: 6, app: web, bytes: 9000, packets: 9, from: back.from, to: back.to}
+		one := seen(x, f)[0]
+		one.Src, one.SrcFacts = back.src.addr, back.src.Facts
+		flows = append(flows, one)
+	}
+	store(t, p, flows)
+	healthy(t, p, at(9, 0), at(15, 0), nil)
+	q := querier(p, s)
+	when := model.TimeRange{From: at(10, 0), To: at(11, 0)}
+	a := trace(t, q, apitypes.PathQuery{Near: "site/201", Far: "site/1", Time: when})
+	if len(a.Out.Hops) != 2 || len(a.In.Hops) != 2 || a.Differ == nil || *a.Differ {
+		t.Errorf("%q and %q, differ %v", hops(a.Out), hops(a.In), a.Differ)
+	}
+	if d, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: when}); err != nil || len(d.Items) != 0 {
+		t.Errorf("%+v, %v", d, err)
+	}
+	// The server itself can be followed all the way.
+	b := trace(t, q, apitypes.PathQuery{Near: public, Far: client, Time: when})
+	if want := []string{"dc1-hub-r01 Te0/0/1>Te0/0/2 100", "dc1-inside-r01 Te0/0/0>Te0/0/1 100", "dc1-inet-r01 Te0/0/1>Te0/0/0 100"}; !slices.Equal(hops(b.Out), want) || b.In.Hops[0].Router.Name != "dc1-inet-r01" || b.Differ == nil || *b.Differ {
+		t.Errorf("%q and %q, want %q", hops(b.Out), hops(b.In), want)
+	}
+}
+
 func TestPathRefusals(t *testing.T) {
 	q := offline()
 	hour := model.TimeRange{Last: "1h"}

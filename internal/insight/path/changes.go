@@ -56,10 +56,14 @@ type Change struct {
 // turns are no change of a route.
 const Settled = 3
 
+// main is the share of the busiest router with which a router is on the route in one step: one of so many. Below Part it is not on it.
+// Between the two nobody can say: one long conversation more or less by a second router is no change of a route.
+const main = 4
+
 // route is what stayed the same for some steps.
 type route struct {
 	routers     []uint32
-	silent      []uint32 // silent in every step, and seen in none
+	silent      []uint32 // not known in every step, and on the route in none: silent, or with little traffic
 	first, last int      // steps
 	steps       int      // those with traffic
 }
@@ -89,11 +93,11 @@ func Changes(steps []Step) []Change {
 		for id, x := range s.Seen {
 			sum[id] = x.Bytes
 		}
-		routers := worth(sum)
+		routers := worth(sum, main)
 		if len(routers) == 0 {
 			continue
 		}
-		next := &route{routers: routers, silent: without(s.Silent, routers), first: i, last: i, steps: 1}
+		next := &route{routers: routers, silent: without(slices.Concat(s.Silent, worth(sum, Part)), routers), first: i, last: i, steps: 1}
 		if now != nil && !now.other(next) {
 			now.join(next)
 			continue

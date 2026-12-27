@@ -40,7 +40,7 @@ func play(t *testing.T, name string) (map[ends][]Sight, *model.Settings) {
 	out := map[ends][]Sight{}
 	r.OnFlow = func(f *model.Flow) error {
 		if nat, net := model.ScopeFirewallNAT, model.ScopeInternet; f.SrcFacts.Scope == nat && f.DstFacts.Scope == net || f.SrcFacts.Scope == net && f.DstFacts.Scope == nat {
-			return nil // as in the query layer: nobody can tell whose traffic it is
+			return nil // nobody can tell whose traffic it is. The query layer leaves out more
 		}
 		k := ends{f.SrcFacts.Site, f.DstFacts.Site}
 		out[k] = append(out[k], Sight{Router: f.Router, In: port(f, f.InIf), Out: port(f, f.OutIf), Next: f.NextHop, Bytes: f.Bytes, Counted: f.Mark == model.Counted})
@@ -233,8 +233,8 @@ func TestDiffer(t *testing.T) {
 	}
 }
 
-// TestChanges writes each step as the routers that saw the traffic. "-" is a step without traffic, and "!" a silent router. A step
-// lasts 100 ms, and each router sees its first byte at 10 and its last at 90.
+// TestChanges writes each step as the routers that saw the traffic. "-" is a step without traffic, "!" a silent router, and "'" one that saw
+// a tenth of the others. A step lasts 100 ms, and each router sees its first byte at 10 and its last at 90.
 func TestChanges(t *testing.T) {
 	for _, c := range []struct{ name, steps, want string }{
 		{"no change", "13 13 13 13", ""},
@@ -250,14 +250,21 @@ func TestChanges(t *testing.T) {
 		{"silent from the start", "1!3 1!3 1!3 13 13 13", ""},
 		{"a hub that failed", "13 13 13 14!3 14!3 14!3", "310: 13 > 14"},
 		{"it came back, and is not used", "13 13 13 1!3 1!3 1!3 1 1 1", "290: 13 > 1"},
+		{"a little by another hub", "13 13 13 134' 134' 134' 13 13 13", ""},
+		{"a hub with a little gets more", "134' 134' 134' 134 134 134", ""},
+		{"a hub that is left with a little", "134 134 134 134' 134' 134'", ""},
 		{"nothing", "- - -", ""},
 	} {
 		var steps []Step
 		for i, text := range strings.Fields(c.steps) {
 			s := Step{Seen: map[uint32]Seen{}}
 			seen, silent, _ := strings.Cut(text, "!")
-			for _, r := range strings.Trim(seen, "-") {
-				s.Seen[uint32(r-'0')] = Seen{Bytes: 100, First: int64(100*i + 10), Last: int64(100*i + 90)}
+			for j, r := range strings.Trim(seen, "-'") {
+				bytes := uint64(100)
+				if strings.HasPrefix(seen[j+1:], "'") {
+					bytes = 10
+				}
+				s.Seen[uint32(r-'0')] = Seen{Bytes: bytes, First: int64(100*i + 10), Last: int64(100*i + 90)}
 			}
 			for _, r := range silent {
 				s.Silent = append(s.Silent, uint32(r-'0'))

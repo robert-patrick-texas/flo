@@ -6025,7 +6025,7 @@ type PasswordChange struct {
 
 // PathAnswer defines model for PathAnswer.
 type PathAnswer struct {
-	// Changes When a route changed, in order. A new route counts when it lasts three steps with traffic, so the newest change shows a few minutes late. Of more than 50, the last ones
+	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts three steps with traffic, so the newest change shows a few minutes late. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
 	// Differ The two ways use different routers. null: not known, because one way has no traffic, or because a router that is in one way only does not report all that arrives
