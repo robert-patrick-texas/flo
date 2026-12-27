@@ -1,0 +1,6 @@
+# flo installs under /opt/flo, as the other tools of this family do: its files never mix with those of Ubuntu.
+flo: dir-or-file-in-opt [opt/flo/*]
+# Go programs are static, so that a server needs no particular library.
+flo: statically-linked-binary [opt/flo/bin/*]
+# One target starts and stops the services of flo together.
+flo: systemd-service-file-refers-to-unusual-wantedby-target flo.target [usr/lib/systemd/system/*]

@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: flo
+Upstream-Contact: https://github.com/robert-patrick-texas/flo/issues
+Source: https://github.com/robert-patrick-texas/flo
+Comment:
+ The programs contain Go modules, and the web pages contain npm packages. The license and notice files of each one are
+ in /opt/flo/share/licenses.
+
+Files: *
+Copyright: 2026 Robert Patrick
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License, Version 2.0 is in /usr/share/common-licenses/Apache-2.0.

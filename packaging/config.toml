@@ -1,0 +1,19 @@
+# The settings of flo on this server. Only what differs from the default must stand here.
+#
+#   sudo flo config edit             opens this file, and saves it only without a mistake
+#   sudo flo config new-options      lists every option with its default
+#   sudo flo config show-effective   shows what is in force, and where it comes from
+#
+# The most usual ones, with their defaults:
+
+# [time]
+# zone = "America/New_York"
+
+# [node]
+# name = ""                                  # empty: the host name
+
+# [collector]
+# listen = ["[::]:2055", "[::]:4739"]        # give the service address here when the server has one
+
+# [auth]
+# trusted_sources = []                       # the networks of your operators, in IPv4 and IPv6

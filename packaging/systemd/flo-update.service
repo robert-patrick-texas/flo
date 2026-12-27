@@ -1,0 +1,14 @@
+# Installs a newer signed release of flo, when there is one. flo-update.timer starts it.
+[Unit]
+Description=flo self-update from signed releases
+Documentation=https://github.com/robert-patrick-texas/flo
+Wants=network-online.target
+After=network-online.target
+# Not PartOf=flo.target: the update restarts the services, and must not end itself.
+
+[Service]
+Type=oneshot
+ExecStart=/opt/flo/bin/flo self-update --yes --unattended
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=idle

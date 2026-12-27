@@ -1,0 +1,24 @@
+#!/bin/sh
+# "apt remove" keeps the settings and all data. "apt purge" removes the settings, with the keys and passwords in
+# /etc/flo, and keeps the flows, the spool, the backups and both databases.
+set -e
+case "$1" in
+    purge)
+        rm -rf /etc/flo
+        rm -rf /etc/systemd/system/flo-listen.socket.d
+        for unit in flo.target flo-update.timer; do
+            rm -f "/etc/systemd/system/multi-user.target.wants/${unit:?}" "/etc/systemd/system/timers.target.wants/${unit:?}"
+        done
+        rm -rf /etc/systemd/system/flo.target.wants
+        echo "flo: removed the settings in /etc/flo."
+        echo "flo: kept /var/lib/flo, /var/backups/flo and the databases flo of ClickHouse and PostgreSQL."
+        echo "flo: the sources and the pin of the two databases stay too: they go on to get their updates."
+        ;;
+    remove | upgrade | failed-upgrade | abort-install | abort-upgrade | disappear) ;;
+    *)
+        echo "postrm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+[ -d /run/systemd/system ] && systemctl daemon-reload || true
+exit 0

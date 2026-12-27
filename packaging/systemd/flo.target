@@ -1,0 +1,9 @@
+# Starts and stops all of flo: systemctl stop flo.target. flo setup turns it on.
+[Unit]
+Description=flo, network flow monitoring
+Documentation=https://github.com/robert-patrick-texas/flo
+Wants=network-online.target
+After=network-online.target
+
+[Install]
+WantedBy=multi-user.target

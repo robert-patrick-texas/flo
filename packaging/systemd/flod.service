@@ -1,0 +1,54 @@
+# The collector. It goes before everything else on the server: a flow that nobody reads in time is gone.
+[Unit]
+Description=flo collector
+Documentation=https://github.com/robert-patrick-texas/flo
+Requires=flo-listen.socket
+After=flo-listen.socket network-online.target clickhouse-server.service
+PartOf=flo.target
+# It tries for ever: the flow database may be away for hours, and flows wait in the spool.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/opt/flo/bin/flod
+ExecReload=/bin/kill -HUP $MAINPID
+User=flo-collector
+Group=flo-collector
+SupplementaryGroups=flo
+RuntimeDirectory=flo-collector
+RuntimeDirectoryMode=0750
+Restart=always
+RestartSec=2s
+TimeoutStartSec=5min
+TimeoutStopSec=60s
+Nice=-10
+CPUWeight=1000
+IOWeight=1000
+OOMScoreAdjust=-800
+LimitNOFILE=65536
+ReadWritePaths=/var/lib/flo/collector /var/lib/flo/spool /var/lib/flo/capture
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Read-only but for its own folders, and no more rights than it needs.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=flo.target

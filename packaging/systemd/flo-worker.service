@@ -1,0 +1,50 @@
+# Imports, discovery, alerts and rebuilds: work that nobody waits for.
+[Unit]
+Description=flo worker
+Documentation=https://github.com/robert-patrick-texas/flo
+After=network-online.target postgresql.service clickhouse-server.service flod.service
+PartOf=flo.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/opt/flo/bin/flo-worker
+ExecReload=/bin/kill -HUP $MAINPID
+User=flo-worker
+Group=flo-worker
+SupplementaryGroups=flo flo-collector
+Restart=always
+RestartSec=5s
+TimeoutStartSec=2min
+TimeoutStopSec=60s
+Nice=5
+CPUWeight=50
+IOWeight=50
+MemoryMax=8G
+LimitNOFILE=65536
+ReadWritePaths=/var/lib/flo/published /var/lib/flo/export
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Read-only but for its own folders, and no more rights than it needs.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=flo.target

@@ -1,0 +1,49 @@
+#!/bin/sh
+# Makes the users and the folders, brings the settings to the form of this release, and restarts what ran before.
+# On a first installation nothing starts: flo setup does that.
+#
+# A service would not start on settings with a mistake. So then nothing is restarted, the release before runs on, and the
+# last lines say what to do.
+set -e
+
+SERVICES="flod.service flo-api.service flo-worker.service"
+FLO=/opt/flo/bin/flo
+
+refused() {
+    echo "flo: NOT FINISHED: this release refuses the settings in /etc/flo:"
+    "$FLO" config validate 2>&1 | sed 's/^/  /' || true
+    echo "flo: No service was restarted. What ran before runs on, and would not start again."
+    echo "flo: Correct the settings with: flo config edit"
+    echo "flo: Then run: dpkg-reconfigure flo"
+}
+
+restart_what_ran() {
+    for unit in $SERVICES; do
+        # The sockets of flo-listen.socket stay open: the kernel keeps the flows that come while flod restarts.
+        state=$(systemctl is-active "$unit" 2>/dev/null) || true
+        case $state in active | activating | reloading) systemctl restart "$unit" || echo "flo: $unit does not start: journalctl -u $unit says why" ;; esac
+    done
+}
+
+case "$1" in
+    configure)
+        systemd-sysusers flo.conf
+        systemd-tmpfiles --create flo.conf
+        if [ ! -e /etc/flo/config.toml ]; then
+            install -m 0640 -g flo /opt/flo/share/config.toml /etc/flo/config.toml
+        fi
+        [ -d /run/systemd/system ] && systemctl daemon-reload
+        if "$FLO" config upgrade >/dev/null 2>&1 && "$FLO" config validate >/dev/null 2>&1; then
+            [ -d /run/systemd/system ] && restart_what_ran
+        else
+            refused >&2
+        fi
+        [ -n "$2" ] || echo "flo: installed. To begin: sudo flo setup"
+        ;;
+    abort-upgrade | abort-remove | abort-deconfigure) ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+exit 0
