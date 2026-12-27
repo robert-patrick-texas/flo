@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -391,5 +392,39 @@ func TestTheHighestBatchStays(t *testing.T) {
 		if n := a.count("SELECT toUInt64(max(batch)) AS n FROM " + table); n != a.number {
 			t.Errorf("the highest batch of %s is %d, and flod has stored %d", table, n, a.number)
 		}
+	}
+}
+
+// The role of one router changes what another one of its site counts: the packet that R1 hands to R2 over the LAN counts at R2 alone.
+func TestARoleReachesTheOtherRouter(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	lan := func(id, router uint32, address string) model.Interface {
+		return model.Interface{ID: id, Router: router, Name: "LAN", Role: model.RoleHosts, Addresses: []netip.Addr{netip.MustParseAddr(address)}, Indexes: []model.IndexPeriod{{Index: 1}}}
+	}
+	s := &model.Settings{Format: model.SettingsFormat, Version: 3, Sites: []model.Site{{ID: 101, Code: "S01"}, {ID: 102, Code: "S02"}},
+		Routers:    []model.Router{{ID: 301, Name: "r1", Site: 101}, {ID: 302, Name: "r2", Site: 101}, {ID: 303, Name: "elsewhere", Site: 102}},
+		Interfaces: []model.Interface{lan(501, 301, "198.18.0.1"), lan(502, 302, "198.18.0.2"), lan(503, 303, "198.18.1.1")}}
+	w := empty(t, model.SystemClock{})
+	flow := func(router uint32) model.Flow {
+		return model.Flow{Record: model.Record{Router: router, Start: at.UnixMilli(), End: at.UnixMilli() + 1000, Exported: at.UnixMilli() + 1000, Received: at.UnixMilli() + 1000, Src: netip.MustParseAddr("198.18.0.9"), Dst: netip.MustParseAddr("198.18.1.9"),
+			Protocol: 6, NextHop: netip.MustParseAddr("198.18.0.2"), Bytes: 1000, Packets: 1, InIf: 1, OutIf: 1}, SrcFacts: model.Facts{Range: 2, Site: 101, Scope: model.ScopePrivate, Class: model.ClassInternal},
+			DstFacts: model.Facts{Range: 2, Site: 102, Scope: model.ScopePrivate, Class: model.ClassInternal}, InRole: model.RoleHosts, Mark: model.Counted, Category: 1, Rule: 1, Initiator: 1, Settings: 2}
+	}
+	w.waiting, w.number = []*spool.Batch{{Number: 1, Collector: 1, Flows: []model.Flow{flow(301), flow(302), flow(303)}}}, 1
+	w.deliver(0)
+	// The record of R2 stays counted. R1 counted the same packet too, while the LAN of R2 had no role. The router elsewhere is not looked at.
+	out := w.rebuild(w.rebuilder(testdb.Postgres(t), s, &flod{world: w, version: 3}), settings.RoleRebuild{Interfaces: []int64{502}, Rebuild: apitypes.Rebuild{Kind: "role", From: at.Add(-time.Hour), To: at.Add(time.Hour)}})
+	if got := w.text("SELECT toString(groupArray((router, mark))) AS n FROM (SELECT router, mark FROM flow ORDER BY router)"); got != "[(301,2),(302,1),(303,1)]" || out.Changed != 1 || out.Read != 2 {
+		t.Errorf("%s: %+v", got, out)
+	}
+	w.agrees()
+	// Without any role nothing counts, and the summaries are empty.
+	for i := range s.Interfaces {
+		s.Interfaces[i].Role = model.RoleNotSet
+	}
+	out = w.rebuild(w.rebuilder(testdb.Postgres(t), s, &flod{world: w, version: 3}), settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "role", From: at.Add(-time.Hour), To: at.Add(time.Hour)}})
+	if n := w.count("SELECT count() AS n FROM site_pair_1h"); n != 0 || out.Changed != 3 || w.records("mark = 1") != 0 {
+		t.Errorf("%d rows count what no router counts: %+v", n, out)
 	}
 }

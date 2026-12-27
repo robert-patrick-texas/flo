@@ -74,17 +74,24 @@ type world struct {
 	only    []string       // the tables that same compares. nil: all
 }
 
-// collected plays the packets of a scenario to the collector with some settings, and stores what comes out.
-func collected(t *testing.T, r *flogen.Run, s *model.Settings) *world {
+// empty makes a world without flows.
+func empty(t *testing.T, clock model.Clock) *world {
 	t.Helper()
 	w := &world{t: t, db: testdb.ClickHouse(t)}
 	w.name = w.text("SELECT currentDatabase() AS n")
-	clock := new(model.TestClock)
 	w.store = chstore.New(chstore.Options{Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: w.name, User: "default"}, Name: "main", Clock: clock, WithoutTables: true,
 		Keep: func() chstore.Keep {
 			return chstore.Keep{Flows: 10, Minutes: 30, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 		}})
 	t.Cleanup(w.store.Close)
+	return w
+}
+
+// collected plays the packets of a scenario to the collector with some settings, and stores what comes out.
+func collected(t *testing.T, r *flogen.Run, s *model.Settings) *world {
+	t.Helper()
+	clock := new(model.TestClock)
+	w := empty(t, clock)
 	rules, err := enrich.New(s, slog.New(slog.DiscardHandler))
 	must(t, err)
 	sink := new(fake.Sink)

@@ -57,7 +57,17 @@ func (w *work) empty(ctx context.Context, t string) error {
 }
 
 // swap puts a partition in place. It asks right before whether flod still holds its delivery, and leaves time for the swap itself.
+//
+// ClickHouse refuses to replace a partition by nothing. Nothing is right where no record counts any more: then the partition goes.
 func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) error {
+	rows, err := chdb.Number(ctx, w.flows, "SELECT count() AS n FROM "+aside+t)
+	if err != nil {
+		return err
+	}
+	sql := fmt.Sprintf("ALTER TABLE %s REPLACE PARTITION %d FROM %s%s", t, partition, aside, t)
+	if rows == 0 {
+		sql = fmt.Sprintf("ALTER TABLE %s DROP PARTITION %d", t, partition)
+	}
 	now, err := h.by.Held(ctx, h.id)
 	if err != nil {
 		return err
@@ -67,7 +77,7 @@ func (h *held) swap(ctx context.Context, w *work, t string, partition uint32) er
 	}
 	ctx, stop := context.WithTimeout(ctx, swapTime/2)
 	defer stop()
-	if err := w.flows.Do(ctx, ch.Query{Body: fmt.Sprintf("ALTER TABLE %s REPLACE PARTITION %d FROM %s%s", t, partition, aside, t), Settings: noLimit}); err != nil {
+	if err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: noLimit}); err != nil {
 		return fmt.Errorf("the partition %d of %s cannot be replaced: %w", partition, t, err)
 	}
 	return nil
