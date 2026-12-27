@@ -1,0 +1,83 @@
+package rebuild
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
+)
+
+// A stop never leaves a day whose records are corrected and whose totals are not.
+func TestAStopLeavesNoDayHalf(t *testing.T) {
+	for name, x := range map[string]struct {
+		at      string // the question about the hold at which a person stops the job
+		nth     int
+		state   string
+		says    string
+		changes bool
+	}{
+		"before the records change":            {"hold", 1, "cancelled", "someone stopped this job. Corrected: 0 of 1 day", false},
+		"between the records and their totals": {"held", 2, "done", " changed, in 1 day.", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := scenario(t, "case-not-set")
+			right := run.Network.Settings
+			wrong := clone(t, right)
+			ids := without("s03-wan-r01", model.RoleNotSet)(wrong)
+			a := collected(t, run, wrong)
+			a.deliver(0)
+			const counted = "SELECT toString(sum(bytes)) AS n FROM flow WHERE mark = 1"
+			before := a.text(counted)
+
+			db, from := testdb.Postgres(t), run.Scenario.From
+			raw, err := json.Marshal(settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: from, To: from.Add(time.Hour)}})
+			must(t, err)
+			var id int64
+			must(t, db.QueryRow(t.Context(), "INSERT INTO job (kind, input) VALUES ($1, $2) RETURNING id", Kind, raw).Scan(&id))
+			var job context.Context
+			asked := 0
+			f := &flod{world: a, version: right.Version, asked: func(what string) {
+				if what != x.at {
+					return
+				}
+				if asked++; asked == x.nth {
+					_, err := db.Exec(t.Context(), "UPDATE job SET state = 'cancelled', ended_at = now() WHERE id = $1", id)
+					must(t, err)
+					<-job.Done()
+				}
+			}}
+			r := a.rebuilder(db, right, f)
+			ctx, stop := context.WithCancel(t.Context())
+			ended := make(chan struct{})
+			work := jobs.New(jobs.Options{DB: db, Log: slog.New(slog.DiscardHandler), Poll: 10 * time.Millisecond, Beat: 10 * time.Millisecond, Kinds: map[string]model.JobFunc{Kind: func(ctx context.Context, in []byte, p func(float64)) (any, error) {
+				job = ctx
+				defer close(ended)
+				return r.run(ctx, in, p)
+			}}})
+			done := make(chan struct{})
+			go func() { _ = work.Run(ctx); close(done) }()
+			select {
+			case <-ended:
+			case <-time.After(time.Minute):
+				t.Error("the job goes on")
+			}
+			stop()
+			<-done // the end of the job is written down
+			var state, says string
+			must(t, db.QueryRow(context.WithoutCancel(t.Context()), "SELECT state, coalesce(result->>'summary', error, '') FROM job WHERE id = $1", id).Scan(&state, &says))
+			if state != x.state || !strings.Contains(says, x.says) || (a.text(counted) != before) != x.changes || f.holding {
+				t.Errorf("the job is %s and says %q. Counted before: %s, and now: %s", state, says, before, a.text(counted))
+			}
+			a.agrees()
+		})
+	}
+}

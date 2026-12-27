@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -140,6 +141,36 @@ func TestAJobIsStopped(t *testing.T) {
 	}
 	if most.Load() != 1 || text(t, db, "SELECT string_agg(state, ' ') FROM job") != "cancelled cancelled" {
 		t.Errorf("%d ran at once, and the states are %s", most.Load(), text(t, db, "SELECT string_agg(state, ' ') FROM job"))
+	}
+}
+
+// A stop waits for a part that must be whole. A job that did all of its work by then is done, and one that did not says how far it came.
+func TestAStopThatComesLate(t *testing.T) {
+	db := testdb.Postgres(t)
+	part := func(gives error, then func(context.Context) (any, error)) model.JobFunc {
+		return func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
+			if err := Finish(ctx, func(part context.Context) error {
+				<-ctx.Done()
+				return cmp.Or(part.Err(), gives)
+			}); err != nil {
+				return nil, fmt.Errorf("day one: %w", Why(ctx, err))
+			}
+			return then(ctx)
+		}
+	}
+	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{
+		"all": part(nil, func(context.Context) (any, error) { return Result{Summary: "3 days"}, nil }),
+		"some": part(nil, func(ctx context.Context) (any, error) {
+			return nil, fmt.Errorf("%w. Corrected: 1 of 3 days", Why(ctx, ctx.Err()))
+		}),
+		"half": part(Again(errors.New("the disk is full"), 0), nil),
+	}})
+	for kind, want := range map[string]string{"all": `done {"summary": "3 days"}`, "some": "cancelled someone stopped this job. Corrected: 1 of 3 days", "half": "failed day one: the disk is full"} {
+		id := add(t, db, kind)
+		wants(t, db, "running", "SELECT state FROM job WHERE id = $1", id)
+		_, err := db.Exec(t.Context(), "UPDATE job SET state = 'cancelled', ended_at = now() WHERE id = $1", id)
+		must(t, err)
+		wants(t, db, want, "SELECT concat_ws(' ', state, result, error) FROM job WHERE id = $1", id)
 	}
 }
 

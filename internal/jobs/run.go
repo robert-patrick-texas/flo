@@ -104,12 +104,46 @@ func (r *Runner) run(ctx context.Context, j *job) {
 		result, err = r.o.Kinds[j.kind](work, j.input, func(p float64) { progress.Store(math.Float64bits(min(max(p, 0), 1))) })
 		return err
 	})
-	if cause := context.Cause(work); err != nil && cause != nil && ctx.Err() == nil {
-		err = cause // it says more than "context canceled"
+	stopped := errors.Is(context.Cause(work), errCancelled)
+	if ctx.Err() == nil {
+		err = Why(work, err)
 	}
 	cancel(nil)
 	<-ended
-	r.end(ctx, j, result, err)
+	r.end(ctx, j, result, err, stopped)
+}
+
+// unfinished is an error of Finish.
+type unfinished struct{ error }
+
+func (u unfinished) Unwrap() error { return u.error }
+
+// Finish does a part of a job that must not end half way. A person who stops the job stops it behind this part.
+func Finish(ctx context.Context, do func(context.Context) error) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	part, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer cancel(nil)
+	forget := context.AfterFunc(ctx, func() {
+		if cause := context.Cause(ctx); !errors.Is(cause, errCancelled) {
+			cancel(cause)
+		}
+	})
+	defer forget()
+	if err := do(part); err != nil {
+		return unfinished{err}
+	}
+	return nil
+}
+
+// Why gives the cause of an error in a job that was ended from outside: it says more than "context canceled". An error of Finish stays.
+func Why(ctx context.Context, err error) error {
+	cause := context.Cause(ctx)
+	if _, own := errors.AsType[unfinished](err); err == nil || cause == nil || own || errors.Is(err, cause) {
+		return err
+	}
+	return cause
 }
 
 // guard turns a panic into an error: a fault in one job must not end the others. The log gets the place.
@@ -150,8 +184,8 @@ func (r *Runner) beat(ctx context.Context, j *job, progress *atomic.Uint64, canc
 	}
 }
 
-// end writes down how a job ended. A job that was stopped from outside stays as it is.
-func (r *Runner) end(ctx context.Context, j *job, result any, err error) {
+// end writes down how a job ended. One that was stopped too late did all of its work, so it is done.
+func (r *Runner) end(ctx context.Context, j *job, result any, err error, stopped bool) {
 	state, text, wait := "done", "", time.Duration(0)
 	raw, bad := json.Marshal(result)
 	err = cmp.Or(err, bad)
@@ -160,7 +194,12 @@ func (r *Runner) end(ctx context.Context, j *job, result any, err error) {
 	case err == nil:
 	case errors.Is(err, errCancelled):
 		r.o.Log.Info("a job was stopped", "kind", j.kind, "job", j.id)
-		return
+		if err == errCancelled {
+			return
+		}
+		state, text = "cancelled", words(err) // it says how far it came
+	case stopped: // a part that had to be whole is not, and nobody wants another try
+		state, text = "failed", words(err)
 	case ctx.Err() != nil: // flo-worker ends: that is no fault of the job
 		state, j.attempts = "waiting", j.attempts-1
 	case temporary && again.away && j.age < patience:
@@ -180,7 +219,7 @@ func (r *Runner) end(ctx context.Context, j *job, result any, err error) {
 	defer stop()
 	for {
 		_, err := r.o.DB.Exec(ctx, `UPDATE job SET state = $2, result = $3, error = nullif($4, ''), attempts = $5, run_at = now() + $6::interval,
-			progress = CASE WHEN $2 = 'done' THEN 1 ELSE progress END, ended_at = CASE WHEN $2 <> 'waiting' THEN now() END WHERE id = $1 AND state = 'running'`,
+			progress = CASE WHEN $2 = 'done' THEN 1 ELSE progress END, ended_at = CASE WHEN $2 <> 'waiting' THEN now() END WHERE id = $1 AND (state = 'running' OR state = 'cancelled' AND $2 <> 'waiting')`,
 			j.id, state, raw, text, j.attempts, wait)
 		if err == nil {
 			return
