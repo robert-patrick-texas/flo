@@ -158,10 +158,10 @@ func (b *builder) number(side string) string {
 		n := bits6(r.Prefix)
 		nets[n], numbers[n] = append(nets[n], r.Prefix.Masked().Addr()), append(numbers[n], r.Number)
 	}
-	out := "multiIf("
+	size, out := b.lead(stored, known), "multiIf("
 	for _, n := range slices.Backward(slices.Sorted(maps.Keys(nets))) {
 		network, list := "tupleElement(IPv6CIDRToRange("+side+"_addr, "+itoa(n)+"), 1)", b.a.addresses(nets[n])
-		out += b.lead(stored, known) + " < " + itoa(n) + " AND " + in(network, list) + ", transform(" + network + ", " + list + ", " + b.a.ids(numbers[n]) + ", toUInt32(0)), "
+		out += size + " < " + itoa(n) + " AND " + in(network, list) + ", transform(" + network + ", " + list + ", " + b.a.ids(numbers[n]) + ", toUInt32(0)), "
 	}
 	return out + stored + ")"
 }

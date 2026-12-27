@@ -11,8 +11,8 @@ import (
 
 // Open connects to the settings database, for flo-api and flo-worker alike. connection is the option postgres.connection,
 // and program shows in the list of the database's connections. A statement that runs for longer than a minute is stopped. A server that
-// hangs, as on a disk that does not answer, cannot stop one: so a connection must answer before each use. On the socket of the server that
-// takes a few hundredths of a millisecond.
+// hangs, as on a disk that does not answer, cannot stop one: so a connection must answer before each use, also
+// right after the last one. That is one short round trip.
 func Open(ctx context.Context, connection, program string) (*pgxpool.Pool, error) {
 	c, err := pgxpool.ParseConfig(connection)
 	if err != nil {

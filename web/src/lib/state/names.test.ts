@@ -27,7 +27,7 @@ test('a chip says its field, its end and its values in words', () => {
 });
 
 test('a protocol has the name that the search box of the API knows', () => {
-	const file = new URL('../../../../internal/query/terms.go', import.meta.url);
+	const file = new URL('../../../../internal/query/wellknown.go', import.meta.url);
 	const list = /var protocols = map\[uint8\]string\{(.*)\}/.exec(readFileSync(file, 'utf8'))?.[1];
 	const names = [...(list ?? '').matchAll(/(\d+): "([^"]+)"/g)];
 	expect(names.length).toBeGreaterThan(10);
