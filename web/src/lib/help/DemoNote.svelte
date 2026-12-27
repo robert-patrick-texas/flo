@@ -3,7 +3,7 @@
 	 * Keeps every open page honest about the demo. When an admin turns it on or off, the page is loaded again: what stands on it belongs to
 	 * the other network. The API then sends "settings" (ask/live.ts), so the page asks all its questions again, and this one too.
 	 *
-	 * The header says that the network is made up. A page without a header, such as a wall display, says it in a corner.
+	 * The header says that the network is made up. A page without a header, such as a wall display, says it at the top: its corners are full.
 	 */
 	import { api } from '../api/client.ts';
 	import { useGet } from '../ask/ask.ts';
@@ -26,8 +26,9 @@
 	p {
 		position: fixed;
 		z-index: 40;
-		right: 12px;
-		bottom: 12px;
+		top: 8px;
+		left: 50%;
+		translate: -50% 0;
 		margin: 0;
 		padding: 3px 10px;
 		border-radius: 4px;

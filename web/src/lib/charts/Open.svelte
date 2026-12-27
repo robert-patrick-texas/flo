@@ -23,7 +23,7 @@
 		display: grid;
 		place-items: center;
 		width: 24px;
-		height: 24px;
+		height: max(24px, var(--touch));
 		padding: 0;
 		border: 0;
 		border-radius: 4px;

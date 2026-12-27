@@ -101,6 +101,11 @@
 		align-items: center;
 		padding: 5px 0;
 	}
+	/* Four of them still fit in the panel of a dashboard. */
+	li:first-child:nth-last-child(4),
+	li:first-child:nth-last-child(4) ~ li {
+		padding: 1px 0;
+	}
 	li.off :is(b, span, button) {
 		color: var(--ink-muted);
 	}
