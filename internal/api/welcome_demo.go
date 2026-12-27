@@ -20,7 +20,7 @@ import (
 type demoSide struct {
 	real    *Server
 	next    http.Handler // the real network
-	handler http.Handler // what New gives out in its place
+	handler http.Handler // what stands in its place
 	open    func(context.Context) (*demo.World, error)
 
 	mu    sync.Mutex
@@ -54,8 +54,20 @@ func (s *Server) openDemo(ctx context.Context) (*demo.World, error) {
 	return demo.Open(ctx, p)
 }
 
-// demoFirst puts the demo before the real network. New calls it last, and Run ends what it opened.
-func (s *Server) demoFirst(next http.Handler, routes []contract.Route) *demoSide {
+// WithDemo puts the demo before the real network, until ctx ends. flo-api calls it once, before it answers anybody.
+func (s *Server) WithDemo(ctx context.Context) error {
+	routes, err := contract.Routes()
+	if err != nil {
+		return err
+	}
+	d := s.demoFirst(routes)
+	s.handler = d.handler
+	context.AfterFunc(ctx, d.close)
+	return nil
+}
+
+func (s *Server) demoFirst(routes []contract.Route) *demoSide {
+	next := s.handler
 	d := &demoSide{real: s, next: next, open: s.openDemo}
 	mux := http.NewServeMux()
 	mux.Handle("/", next)
@@ -173,9 +185,7 @@ func (d *demoSide) leave() {
 	d.world, d.made, d.stop = nil, nil, nil
 }
 
-// run waits for the end of flo-api, and closes the demo.
-func (d *demoSide) run(ctx context.Context) {
-	<-ctx.Done()
+func (d *demoSide) close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.leave()

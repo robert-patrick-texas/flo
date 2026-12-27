@@ -67,7 +67,7 @@ func TestTheFirstPageOfANetwork(t *testing.T) {
 	}
 }
 
-// withDemo puts the demo before the routes of the bench, as New does, with two databases that go with the test.
+// withDemo puts the demo before the routes of the bench, as WithDemo does, with two databases that go with the test.
 func (b *bench) withDemo() (demo.Place, *demoSide) {
 	b.t.Helper()
 	db, flows := testdb.EmptyPostgres(b.t), testdb.EmptyClickHouse(b.t)
@@ -81,13 +81,10 @@ func (b *bench) withDemo() (demo.Place, *demoSide) {
 	must(b.t, err)
 	p.Postgres, p.Folder = where+" dbname="+name, b.t.TempDir()+"/demo"
 	p.Flows.Address, p.Flows.Database, p.Flows.User, p.Flows.Password = os.Getenv("FLO_TEST_CLICKHOUSE"), databaseOf(b, flows), "default", ""
-	d := b.s.demoFirst(b.s.handler, b.routes)
+	d := b.s.demoFirst(b.routes)
 	d.open = func(ctx context.Context) (*demo.World, error) { return demo.Open(ctx, p) }
 	b.s.handler = d.handler
-	ctx, stop := context.WithCancel(context.Background())
-	ended := make(chan struct{})
-	go func() { d.run(ctx); close(ended) }()
-	b.t.Cleanup(func() { stop(); <-ended })
+	b.t.Cleanup(d.close)
 	return p, d
 }
 
