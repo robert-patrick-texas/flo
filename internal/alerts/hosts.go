@@ -175,9 +175,8 @@ const fanEvery = 5 * time.Minute
 
 // scanner is a host with the other ends of the conversations that it began.
 type scanner struct {
-	key  apitypes.Key
-	n    int64
-	sent float64
+	key apitypes.Key
+	n   int64
 }
 
 // fanOut is the rule: a host that begins conversations with unusually many others.
@@ -194,9 +193,11 @@ func (e *Engine) fanOut(ctx context.Context, r *rule, f *found) error {
 	for _, h := range hosts {
 		id := h.key.Id
 		if r.c.Minimum > 0 {
-			if h.sent, err = e.sent(ctx, r, id, from, f.to); err != nil {
+			sent, err := e.sent(ctx, r, id, from, f.to)
+			if err != nil {
 				return err
-			} else if h.sent < r.c.Minimum {
+			}
+			if sent < r.c.Minimum {
 				continue
 			}
 		}
@@ -213,33 +214,30 @@ func (e *Engine) fanOut(ctx context.Context, r *rule, f *found) error {
 	return nil
 }
 
-// scanners gives the hosts with enough contacts, the most first. The far end can have begun a conversation too: a server in a
-// data center that looks at every site is far for all of them. No other end stands on both sides, so the two numbers add up.
+// ends are the hosts that can begin conversations: those of field sites, those of data centers, and those outside or at a place
+// that nobody knows. Each question has only one of them as its near end: a server in a data center that looks at every site is the
+// far end for all of them, unless the question says otherwise.
+var ends = []apitypes.Term{
+	{Field: "near.site_kind", Values: []string{"field"}},
+	{Field: "near.site_kind", Values: []string{"data-center", "gateway"}},
+	{Field: "near.site", Values: []string{refOf("", model.SiteOutside, "").Id, refOf("", model.SiteUnknown, "").Id}},
+}
+
+// scanners gives the hosts with enough contacts, the most first.
 func (e *Engine) scanners(ctx context.Context, r *rule, view apitypes.QueryView, from, to time.Time) (list []*scanner, enough bool, err error) {
-	hosts := map[string]*scanner{}
 	enough = true
-	for _, side := range []struct {
-		by, began string
-		dir       apitypes.QueryDirection
-	}{{"near.host", "near", apitypes.QueryDirectionOut}, {"far.host", "far", apitypes.QueryDirectionIn}} {
+	for _, near := range ends {
 		q := r.between(from, to)
-		a, err := e.ask(ctx, r, model.Query{Selection: slices.Concat(q.Selection, []model.Term{{Field: "initiator", Values: []string{side.began}}}), Search: q.Search, Time: q.Time, Direction: side.dir,
-			View: view, Kind: apitypes.QueryKindRanking, Measure: apitypes.MeasureHosts, GroupBy: []string{side.by}, Limit: perQuestion})
+		a, err := e.ask(ctx, r, model.Query{Selection: slices.Concat(q.Selection, []model.Term{near, {Field: "initiator", Values: []string{"near"}}}), Search: q.Search, Time: q.Time, Direction: apitypes.QueryDirectionOut,
+			View: view, Kind: apitypes.QueryKindRanking, Measure: apitypes.MeasureHosts, GroupBy: []string{"near.host"}, Limit: perQuestion})
 		if err != nil {
 			return nil, false, err
 		}
 		enough = enough && value(a.Info.Coverage.Share) >= sound
 		for i := range a.Rows {
-			k := a.Rows[i].Key[0]
-			if hosts[k.Id] == nil {
-				hosts[k.Id] = &scanner{key: k}
+			if n := int64(value(a.Rows[i].Out)); n >= r.c.Contacts {
+				list = append(list, &scanner{key: a.Rows[i].Key[0], n: n})
 			}
-			hosts[k.Id].n += int64(sum(&a.Rows[i]))
-		}
-	}
-	for _, h := range hosts {
-		if h.n >= r.c.Contacts {
-			list = append(list, h)
 		}
 	}
 	slices.SortFunc(list, func(a, b *scanner) int { return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.key.Id, b.key.Id)) })

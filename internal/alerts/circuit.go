@@ -22,7 +22,9 @@ type lane struct {
 	rate float64
 }
 
-func (l lane) key() string { return "circuit:" + strconv.FormatUint(uint64(l.ID), 10) + ":" + string(l.dir) }
+func (l lane) key() string {
+	return "circuit:" + strconv.FormatUint(uint64(l.ID), 10) + ":" + string(l.dir)
+}
 
 func (l lane) focus() apitypes.Focus {
 	return apitypes.Focus{Selection: []apitypes.Term{{Field: "circuit", Values: []string{strconv.FormatUint(uint64(l.ID), 10)}}}, Direction: l.dir}

@@ -27,6 +27,7 @@ type rule struct {
 
 type openAlert struct {
 	id     int64
+	title  string
 	detail detail
 }
 
@@ -88,7 +89,7 @@ func (e *Engine) rules(ctx context.Context) ([]*rule, error) {
 	if err != nil {
 		return nil, away(err)
 	}
-	rows, err = e.o.DB.Query(ctx, "SELECT rule_id, id, cause_key, detail FROM alert WHERE closed_at IS NULL")
+	rows, err = e.o.DB.Query(ctx, "SELECT rule_id, id, cause_key, title, detail FROM alert WHERE closed_at IS NULL")
 	if err != nil {
 		return nil, away(err)
 	}
@@ -96,9 +97,9 @@ func (e *Engine) rules(ctx context.Context) ([]*rule, error) {
 	var key string
 	var raw []byte
 	a := openAlert{}
-	_, err = pgx.ForEachRow(rows, []any{&id, &a.id, &key, &raw}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &a.id, &key, &a.title, &raw}, func() error {
 		if r := byID[id]; r != nil {
-			one := &openAlert{id: a.id}
+			one := &openAlert{id: a.id, title: a.title}
 			r.open[key] = one
 			return json.Unmarshal(raw, &one.detail)
 		}

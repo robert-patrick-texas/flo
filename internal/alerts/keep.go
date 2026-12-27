@@ -90,13 +90,17 @@ func (e *Engine) room(r *rule, f *found) []cause {
 func (e *Engine) details(ctx context.Context, r *rule, f *found, causes []cause) []detail {
 	var out []detail
 	asked := 0
-	for _, c := range causes {
+	for i, c := range causes {
 		d := detail{Why: c.why, About: c.about, Focus: c.focus, Page: c.page, Value: c.value, Limit: c.limit, Since: f.to}
 		if d.About == nil {
 			d.About = []apitypes.Ref{}
 		}
 		if a := r.open[c.key]; a != nil {
 			d.More, d.Since, d.Focus = a.detail.More, a.detail.Since, a.detail.Focus
+			// These two look at an hour, and it moves on. What the alert says stays that of the worst hour.
+			if (r.kind == "contact" || r.kind == "fan-out") && c.value <= a.detail.Value {
+				causes[i].title, d.Why, d.Value = a.title, a.detail.Why, a.detail.Value
+			}
 		} else {
 			d.Since = e.began(r, c, f.to)
 			d.Focus.Time = apitypes.TimeRange{From: d.Since.Add(-before)}

@@ -123,7 +123,9 @@ func (e *Engine) measured(ctx context.Context, from, to time.Time) (map[uint32]h
 			sum(records) AS records, sum(lost_records + no_template + broken) AS lost
 		FROM router_1m FINAL WHERE time >= {from:DateTime} AND time < {to:DateTime} GROUP BY router`, period(from, to),
 		proto.Results{{Name: "router", Data: &router}, {Name: "minutes", Data: &minutes}, {Name: "reported", Data: &reported}, {Name: "last", Data: &last}, {Name: "records", Data: &records}, {Name: "lost", Data: &lost}},
-		func(i int) { out[router[i]] = health{minutes[i], reported[i], minuteAfter(last[i]), records[i], lost[i]} })
+		func(i int) {
+			out[router[i]] = health{minutes[i], reported[i], minuteAfter(last[i]), records[i], lost[i]}
+		})
 	return out, err
 }
 

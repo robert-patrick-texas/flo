@@ -66,8 +66,10 @@ func (e *Engine) traffic(ctx context.Context, r *rule, f *found) error {
 		amount := words.Amount(mean(points), m)
 		since := r.since(theTraffic, points[0].at)
 		f.causes = []cause{{key: theTraffic, title: r.name + ": " + amount, value: mean(points), limit: limit, page: explore, focus: r.c.Focus,
-			why:  amount + ", " + word + " the limit of " + words.Amount(limit, m) + " for " + lasted(since, f.to) + ".",
-			more: func(ctx context.Context) (string, error) { return e.largest(ctx, r, view, terms, r.between(points[0].at, f.to)) }}}
+			why: amount + ", " + word + " the limit of " + words.Amount(limit, m) + " for " + lasted(since, f.to) + ".",
+			more: func(ctx context.Context) (string, error) {
+				return e.largest(ctx, r, view, terms, r.between(points[0].at, f.to))
+			}}}
 		return nil
 	}
 	f.settle(theTraffic, v, missing)
@@ -157,7 +159,9 @@ func (e *Engine) unusual(ctx context.Context, r *rule, f *found) error {
 		if u == 0 {
 			c.why = amount + " for " + lasted(since, f.to) + ". At this hour and weekday there is usually nothing."
 		}
-		c.more = func(ctx context.Context) (string, error) { return e.largest(ctx, r, view, terms, r.between(points[0].at, f.to)) }
+		c.more = func(ctx context.Context) (string, error) {
+			return e.largest(ctx, r, view, terms, r.between(points[0].at, f.to))
+		}
 		f.causes = []cause{c}
 		return nil
 	}
