@@ -243,3 +243,41 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+// TestWhatToTypeInstead: usual ways to write a thing that flo reads otherwise get the right one.
+func TestWhatToTypeInstead(t *testing.T) {
+	q := offline()
+	for text, want := range map[string]string{"192.0.2.5:443": "Write the port as a word of its own: 192.0.2.5 port:443", "[2001:db8::1]:443": "Write the port as a word of its own: 2001:db8::1 port:443",
+		"443": "flo does not know 443. For a port, write port:443.", "AS64500": "flo does not know AS64500. For an AS number, write as:64500.",
+		"scope:inside":  `"inside" is not a value of scope. Use one of private, registered-internal, registered-no-nat, firewall-nat, internet, none.`,
+		"role:edge":     `"edge" is not a value of role. Use one of not-set, hosts, cloud, firewall, wan, router, outside, unused, tunnel.`,
+		"site_kind:hub": `"hub" is not a value of kind of site. Use one of field, data-center, gateway.`} {
+		if p, err := q.Parse(t.Context(), operator, text); err != nil || len(p.Mistakes) != 1 || p.Mistakes[0].Message != want {
+			t.Errorf("%s: %+v %v", text, p, err)
+		}
+	}
+	for text, want := range map[string]string{">1 GB": "1000000000", "> 1 GB": "1000000000", "<5 m S01": "300", "> 1GB": "1000000000"} {
+		if p, err := q.Parse(t.Context(), operator, text); err != nil || len(p.Mistakes) != 0 || p.Terms[0].Values[0] != want {
+			t.Errorf("%s: %+v %v", text, p, err)
+		}
+	}
+	if p, err := q.Parse(t.Context(), operator, ">1 S01"); err != nil || len(p.Mistakes) != 1 || len(p.Terms) != 1 {
+		t.Errorf("a size without a unit: %+v %v", p, err)
+	}
+}
+
+// TestASuggestionTakesTheWholeName: the words of a name that stand before the last one go with it, and no other ones.
+func TestASuggestionTakesTheWholeName(t *testing.T) {
+	q := offline()
+	for text, want := range map[string]string{"field ops": "org:ops-field", "Field operations": "org:ops-field", "Microsoft 365": "provider:microsoft-365", "S02  Teams unm": "S02  tag:teams-unmarked", "S01 field ops": "S01 org:ops-field",
+		"S01 main": `circuit:"S01 main"`, "S01 back": "S01 app:backup", "\U0001f600 Microsoft 365": "\U0001f600 provider:microsoft-365", "S01 app:back": "S01 app:backup", "S0": "site:S01", "S01 s01-ws-010": "S01 198.18.1.10"} {
+		s, err := q.Suggest(t.Context(), operator, text)
+		if err != nil || len(s.Items) == 0 {
+			t.Errorf("%q suggests nothing: %v", text, err)
+			continue
+		}
+		if got := string([]rune(text)[:s.Items[0].Start]) + s.Items[0].Text; got != want {
+			t.Errorf("%q becomes %q, want %q", text, got, want)
+		}
+	}
+}

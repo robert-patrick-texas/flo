@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -261,6 +262,7 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 		}
 	}
 	err := p.suggestHosts(ctx, begin, given, int64(utf8.RuneCountInString(text[:at])), out)
+	slices.SortStableFunc(out.Items, func(a, b apitypes.Suggestion) int { return cmp.Compare(a.Start, b.Start) }) // the most words first
 	for i := range out.Items {
 		if minus {
 			out.Items[i].Text = "-" + out.Items[i].Text // the page puts it in the place of the whole word

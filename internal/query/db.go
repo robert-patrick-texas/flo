@@ -45,7 +45,7 @@ func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Res
 	begin := time.Now()
 	for tries := q.o.Pool.Stat().MaxResources(); ; tries-- {
 		heard := false // the database said something: it works on the question
-		err := q.o.Pool.Do(ctx, ch.Query{Body: sql, Parameters: a.list, Settings: q.Settings(ctx), Result: result,
+		err := q.o.Pool.Do(ctx, ch.Query{Body: a.sql(sql), Parameters: a.list, Settings: q.Settings(ctx), Result: result,
 			OnProgress: func(context.Context, proto.Progress) error { heard = true; return nil },
 			OnResult: func(_ context.Context, b proto.Block) error {
 				heard = true

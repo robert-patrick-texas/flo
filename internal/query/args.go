@@ -14,6 +14,22 @@ import (
 type args struct {
 	list []proto.Parameter
 	seen map[string]string
+	long []string // the names of the long lists: see sql
+}
+
+// longList is from how many characters on a list stands in the SQL only once.
+const longList = 1 << 14
+
+// sql puts the long lists before the statement, each once with a name. Such as the numbers of all ranges with their labels:
+// written out at each of many places, 200,000 of them would fill the memory of a question.
+func (a *args) sql(statement string) string {
+	if len(a.long) == 0 {
+		return statement
+	}
+	if rest, with := strings.CutPrefix(statement, "WITH "); with {
+		return "WITH " + strings.Join(a.long, ", ") + ", " + rest
+	}
+	return "WITH " + strings.Join(a.long, ", ") + " " + statement
 }
 
 // add takes a value in the text form of ClickHouse, as in a TSV file.
@@ -25,6 +41,10 @@ func (a *args) add(kind, value string) string {
 	name := "p" + strconv.Itoa(len(a.list))
 	a.list = append(a.list, proto.Parameter{Key: name, Value: quote(value)})
 	p := "{" + name + ":" + kind + "}"
+	if len(value) > longList {
+		a.long = append(a.long, "(SELECT "+p+") AS c_"+name)
+		p = "c_" + name
+	}
 	if a.seen == nil {
 		a.seen = map[string]string{}
 	}
