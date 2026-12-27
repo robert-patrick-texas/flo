@@ -321,6 +321,11 @@ func TestChanges(t *testing.T) {
 		{"a short visit before", "13 13 13 14 13 13 13 14 14 14", "710: 13 > 14"},
 		{"a hub with a little gets all", "134' 134' 134' 14 14 14", "310: 13 > 14"},
 		{"it began in the last step of the old route", "13 13 134' 14 14 14", "210: 13 > 14"},
+		{"two share the load", "13 13 13 14 13 14 14 14 134 13 14 13 13 13 14 13 14 14 14 13 14 13", ""},
+		{"they share it, and one fails", "13 14 13 13 14 14 13 14 13 14 14 14 14 14 14 14", "890: 134 > 14"},
+		{"they share it, and both leave", "13 14 13 14 14 14 13 14 13 14 15 15 15", "1010: 134 > 15"},
+		{"a second one comes to share it", "13 13 13 13 13 13 13 14 13 14 14 14 13 14 13", "710: 13 > 134"},
+		{"three changes that last", "13 13 13 14 14 14 13 13 13 14 14 14", "310: 13 > 14, 610: 14 > 13, 910: 13 > 14"},
 		{"nothing", "- - -", ""},
 	} {
 		var got []string

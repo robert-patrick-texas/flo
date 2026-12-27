@@ -76,7 +76,7 @@ func (b *builder) ends(with []string) (names []string, keep string) {
 }
 
 func (b *builder) direction() string {
-	if b.q.view != apitypes.QueryViewInterface || b.q.centers {
+	if b.q.view != apitypes.QueryViewInterface || b.q.centers || b.q.ranksEnds() {
 		if b.q.pairs {
 			return "if(if(c_tie, src_addr <= dst_addr, c_o), 2, 1)"
 		}
@@ -131,8 +131,12 @@ func (b *builder) records(x span, s shape) string {
 	if b.q.joined {
 		where = append(where, b.best())
 	}
-	if b.q.family[0] == hosts5m[0] && !b.q.hostTerm() {
-		where = append(where, "if(c_o, src_scope, dst_scope) BETWEEN 1 AND 3") // as host_5m, which has enterprise hosts only
+	switch near := "if(c_o, src_scope, dst_scope)"; {
+	case b.q.hostTerm():
+	case b.q.family[0] == hosts5m[0]:
+		where = append(where, near+" BETWEEN 1 AND 3") // as host_5m, which has enterprise hosts only
+	case b.q.view == apitypes.QueryViewCounted && b.q.ranksEnds() && b.q.has("host"):
+		where = append(where, near+" != "+itoa(model.ScopeFirewallNAT)) // the firewall is no host, and the server behind has a row
 	}
 	step, origin := s.cells.step, int64(0)
 	if b.q.parts > 0 && (step == 0 || step > b.q.parts) {
