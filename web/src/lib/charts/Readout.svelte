@@ -1,7 +1,9 @@
 <script lang="ts">
 	/** The key that is also the table: the average at rest, and one moment under the pointer. */
+	import { MediaQuery } from 'svelte/reactivity';
 	import { amount, isRate } from '../format.ts';
 	import { when } from '../time.ts';
+	import { textWidth } from './labels.ts';
 	import { adds, isOff } from './pick.ts';
 	import { fill, type Band, type Series } from './series.ts';
 	import { modeOf, valuesOf, type Dir, type Mode } from './stack.ts';
@@ -25,6 +27,19 @@
 		if (dir !== 'sum') return b.mean[dir];
 		return b.mean.in === null || b.mean.out === null ? null : b.mean.in + b.mean.out;
 	}
+	/** A phone has a row for each name. */
+	const phone = new MediaQuery('max-width: 760px');
+	/** A column of amounts, the square of a name, the sides of a column, and the head. All in pixels. */
+	const [AMOUNTS, SQUARE, SIDES, HEAD] = [67, 15, 10, 114];
+	let wide = $state(1200);
+	const needs = $derived(
+		series.bands.reduce(
+			(sum, b) => sum + SIDES + Math.max(AMOUNTS, SQUARE + textWidth(b.name, 12.5)),
+			HEAD + SIDES + AMOUNTS
+		)
+	);
+	/** The short names, when the full ones would be cut: the key is the only place that names a thin band. */
+	const tight = $derived(!phone.current && needs > wide);
 	const can = (b: Band): boolean => onpick !== undefined && b.key !== 'other' && b.key !== 'total';
 </script>
 
@@ -37,15 +52,26 @@
 {/snippet}
 
 {#snippet cells(b: Band)}
-	<span class="t">
-		{#if b.key !== 'total'}<i style:background={fill(b.slot)}></i>{/if}{b.name}
+	<span class="t" title={b.name}>
+		{#if b.key !== 'total'}<i style:background={fill(b.slot)}
+			></i>{/if}{#if tight && b.short !== b.name}<span aria-hidden="true">{b.short}</span><span
+				class="sr-only"
+			>
+				{b.name}
+			</span>{:else}{b.name}{/if}
 	</span>
 	{#each dirs as d (d)}<span class="v">{@render number(value(b, d))}</span>{/each}
 {/snippet}
 
-<div class="readout" role="group" aria-label="Values" style:--rows={dirs.length}>
+<div
+	class="readout"
+	role="group"
+	aria-label="Values"
+	style:--rows={dirs.length}
+	bind:clientWidth={wide}
+>
 	<div class="col head">
-		<span class="t">
+		<span class="t" data-widest={when(series.time(0))}>
 			{at !== null ? when(series.time(at)) : isRate(series.measure) ? 'Average' : 'Whole period'}
 		</span>
 		{#each dirs as d (d)}<span>{HEADS[d]}</span>{/each}
@@ -81,7 +107,7 @@
 		display: grid;
 		grid-template-rows: 20px repeat(var(--rows), 19px);
 		justify-items: start;
-		padding: 4px 9px 3px;
+		padding: 4px 3px 3px;
 		border: 1px solid transparent;
 		border-radius: var(--radius-small);
 		background: none;
@@ -98,14 +124,22 @@
 		background: var(--surface-alt);
 	}
 	.head {
-		flex: 0 0 82px;
+		flex: none;
 		color: var(--ink-secondary);
 		padding-left: 0;
 	}
 	.head .t {
 		font-weight: 600;
 		color: var(--ink);
-		overflow: visible;
+		font-variant-numeric: tabular-nums;
+	}
+	/* Room for a time before the pointer comes, so that no column moves when it does. */
+	.head .t::before {
+		content: attr(data-widest);
+		display: block;
+		height: 0;
+		padding-right: 5px;
+		visibility: hidden;
 	}
 	.t {
 		white-space: nowrap;

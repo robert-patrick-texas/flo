@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** One direction of the time chart: its grid, gaps, bands and names. */
 	import { axis } from '../format.ts';
-	import { cutWords, gapSpot, namesOf } from './labels.ts';
+	import { cutWords, gapSpot, headSpot, namesOf } from './labels.ts';
 	import { isOff } from './pick.ts';
 	import { fill, ink, isCut, type Band, type Series } from './series.ts';
 	import { area, lines, stretches, yOf, type Box, type Side } from './stack.ts';
@@ -20,7 +20,7 @@
 		gap: string;
 		most: number;
 		slide: number;
-		/** Where the words of the peak stand: a name goes elsewhere. */
+		/** Where the words of the peak stand: all others go elsewhere. */
 		keep: Box | null;
 		/** It says the unit and the 0. */
 		first: boolean;
@@ -44,15 +44,12 @@
 			return (c != null && c < ENOUGH && c > 0) || isCut(series, i);
 		})
 	);
-	const head = $derived(side.up ? side.top + 12 * size : side.bottom - 8 * size);
-	const missing = $derived(gapSpot(side, gap, { x, x0, x1, size }, keep));
+	const frame = $derived({ x, x0, x1, size });
+	const head = $derived(headSpot(side, HEADS[side.dir], frame, keep));
+	const taken = $derived(keep ? [keep, head.box] : [head.box]);
+	const missing = $derived(gapSpot(side, gap, frame, taken));
 	const names = $derived(
-		namesOf(
-			bands,
-			side,
-			{ x, x0, x1, n, size, most },
-			[keep, missing?.box].filter((b) => b != null)
-		)
+		namesOf(bands, side, { ...frame, n, most }, missing ? [...taken, missing.box] : taken)
 	);
 </script>
 
@@ -117,7 +114,7 @@
 			{p.word}
 		</text>
 	{/each}
-	<text class="side" x={x0 + 8} y={head}>{HEADS[side.dir]}</text>
+	<text class="side" x={head.x} y={head.y} text-anchor={head.anchor}>{HEADS[side.dir]}</text>
 	{#if missing}
 		<text class="side" x={missing.x} y={missing.y} text-anchor={missing.anchor}>{gap}</text>
 	{/if}

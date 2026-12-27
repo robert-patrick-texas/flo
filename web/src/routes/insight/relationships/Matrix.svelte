@@ -225,7 +225,7 @@
 		{/if}
 	</svg>
 </div>
-<HeatKey high={byRow ? undefined : words(heat.heat.high, measure)} hatch />
+<HeatKey heat={byRow ? undefined : heat.heat} {measure} hatch />
 
 <style>
 	.read {

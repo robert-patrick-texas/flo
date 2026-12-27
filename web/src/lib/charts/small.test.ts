@@ -23,7 +23,7 @@ test('a point without data is gone at once, and never moves through zero', () =>
 });
 
 test('a heatmap without one known cell has no highest', () => {
-	expect(heatOf([[null, null]], true).high).toBeNull();
+	expect(heatOf([[null, null]], true)).toMatchObject({ high: null, low: null });
 	expect(heatOf([[null, 0]], true).high).toBe(0);
 	expect(heatOf([[null, 5]], true).high).toBe(5);
 });

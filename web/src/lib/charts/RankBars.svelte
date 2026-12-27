@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** A ranking. The length of the whole bar is the figure beside it: solid is inbound, striped is outbound. */
 	import { amount, both, inAndOut, type Measure, type Value } from '../format.ts';
+	import { textWidth } from './labels.ts';
 	import Open from './Open.svelte';
 	import { adds, isOff } from './pick.ts';
 	import { colorOf, type Ranked } from './series.ts';
@@ -38,11 +39,16 @@
 		r.in === null ? (r.out == null ? '' : 'out only') : r.out === null ? 'in only' : '';
 	/** One host can stand on both sides, so the two figures stay apart. */
 	const apart = (r: Ranked): boolean => measure === 'hosts' && r.in != null && r.out != null;
+	const nameOf = (r: Ranked): string => (r.detail ? `${r.name} ${r.detail}` : r.name);
+	/** The room of the longest name, with its square. */
+	const long = $derived(
+		Math.max(0, ...rows.map((r) => textWidth(nameOf(r), 13 * size))) + 20 * size
+	);
 	const wide = $derived((v: Value) => `${((v ?? 0) / top) * 100}%`);
 </script>
 
 {#snippet inside(r: Ranked)}
-	<span class="name">
+	<span class="name" title={nameOf(r)}>
 		{#if r.slot !== undefined}<i class="dot" style:background={colorOf(r)}
 			></i>{/if}{r.name}{#if r.detail}&nbsp;<small>{r.detail}</small>{/if}
 	</span>
@@ -64,7 +70,7 @@
 	</span>
 {/snippet}
 
-<ol style:--s={size} style:--rows={rows.length}>
+<ol style:--s={size} style:--rows={rows.length} style:--name="{long}px">
 	{#each rows as r (r.id)}
 		<li>
 			{#if onpick}
@@ -105,7 +111,8 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: minmax(96px, 34%) minmax(0, 1fr) auto auto;
+		/* A long name takes room from the bars: its end can be all that tells two rows apart. */
+		grid-template-columns: minmax(96px, max(34%, min(60%, var(--name)))) minmax(0, 1fr) auto auto;
 		gap: 12px;
 		align-items: center;
 		width: calc(100% + 12px);

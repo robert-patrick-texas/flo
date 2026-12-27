@@ -199,7 +199,7 @@
 				gap={gap ?? ''}
 				most={width < 520 ? 14 : most}
 				slide={moving.slide}
-				keep={at === null && peak ? peak.box : null}
+				keep={peak?.box ?? null}
 			/>
 		{/each}
 		{#if peak && at === null}
