@@ -241,7 +241,7 @@ export interface paths {
         put?: never;
         /**
          * Is this usual?
-         * @description Each hour of the period beside the same hour of the same weekday in the 4 weeks before. Alerts of the kind unusual go by the same rule. The period is read in whole hours, 25 days at most.
+         * @description Each hour of the period beside the same hour of the same weekday in the 4 weeks before. Alerts of the kind unusual go by the same rule. The period is read in whole hours, 24 days at most.
          */
         post: operations["getUsual"];
         delete?: never;

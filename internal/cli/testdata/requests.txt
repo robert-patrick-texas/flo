@@ -73,6 +73,33 @@ GET /exports/7/file
 $ flo flows --order oldest --from 08:00 --to 09:00 --limit 1
 POST /flows {"direction":"both","limit":1,"order":"oldest","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"},"view":"counted"}
 
+$ flo capacity --site S01 --region west --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --search role:wan --order grows --limit 5
+POST /search/parse {"text":"site:S01 region:west router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801 role:wan"}
+POST /capacity/circuits {"direction":"both","selection":[{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]},{"field":"role","values":["wan"]}],"time":{"last":"7d"}}
+
+$ flo capacity --period yesterday
+POST /capacity/circuits {"direction":"both","time":{"preset":"yesterday"}}
+
+$ flo capacity --last 30d
+POST /capacity/circuits {"direction":"both","time":{"last":"30d"}}
+
+$ flo capacity --from 2026-12-14 --to 2026-12-15
+POST /capacity/circuits {"direction":"both","time":{"from":"2026-12-14T05:00:00Z","to":"2026-12-15T05:00:00Z"}}
+
+$ flo usual --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:443 --direction in --measure flows
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked port:443"}
+POST /capacity/usual {"direction":"in","measure":"flows","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"port","values":["443"]}],"time":{"last":"24h"}}
+
+$ flo usual --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --last 6h
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /capacity/usual {"direction":"both","measure":"bits_per_second","selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"6h"}}
+
+$ flo usual --period today
+POST /capacity/usual {"direction":"both","measure":"bits_per_second","time":{"preset":"today"}}
+
+$ flo usual --from 08:00 --to 09:00
+POST /capacity/usual {"direction":"both","measure":"bits_per_second","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
 $ flo conversations --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search bytes:>1GB --limit 3
 POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked bytes:>1GB"}
 POST /conversations {"direction":"both","limit":3,"order":"largest","selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"bytes","values":[">1GB"]}],"time":{"last":"1h"},"view":"counted"}

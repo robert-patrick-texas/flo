@@ -41,19 +41,9 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 	if in.Measure == apitypes.MeasureHosts && in.Direction != apitypes.UsualQueryDirectionIn && in.Direction != apitypes.UsualQueryDirectionOut {
 		return nil, apitypes.NotPossible("Hosts of both ways are never added: a host can be on both sides.", "Choose in or out.")
 	}
-	from, to, err := s.Questions.CapacityPeriod(in.Time, time.Hour)
+	from, to, notes, err := s.wholeHours(in)
 	if err != nil {
 		return nil, err
-	}
-	if in.Measure == apitypes.MeasureBitsPerSecond || in.Measure == apitypes.MeasurePacketsPerSecond { // a rate of an hour that goes on is a rate too
-		if _, end, _ := s.Questions.CapacityPeriod(in.Time, query.CapacityMinutes); end.After(to) {
-			to = end
-		}
-	}
-	var notes []string
-	if to.Sub(from) > longestUsual {
-		from = to.Add(-longestUsual).Truncate(time.Hour).Add(time.Hour)
-		notes = append(notes, "This compares 24 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
 	}
 	if in.Selection, err = s.terms(ctx, v, in.Selection, in.Search); err != nil {
 		return nil, err
@@ -98,6 +88,23 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 	}
 	out.Info.Coverage.Notes = append(notes, out.Info.Coverage.Notes...)
 	return out, nil
+}
+
+// wholeHours is the period that Usual compares.
+func (s *Service) wholeHours(in apitypes.UsualQuery) (from, to time.Time, notes []string, err error) {
+	if from, to, err = s.Questions.CapacityPeriod(in.Time, time.Hour); err != nil {
+		return from, to, nil, err
+	}
+	if in.Measure == apitypes.MeasureBitsPerSecond || in.Measure == apitypes.MeasurePacketsPerSecond { // a rate of an hour that goes on is a rate too
+		if _, end, _ := s.Questions.CapacityPeriod(in.Time, query.CapacityMinutes); end.After(to) {
+			to = end
+		}
+	}
+	if to.Sub(from) > longestUsual {
+		from = to.Add(-longestUsual).Truncate(time.Hour).Add(time.Hour)
+		notes = append(notes, "This compares 24 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
+	}
+	return from, to, notes, nil
 }
 
 func (s *Service) earlier(t time.Time, weeks int) time.Time {

@@ -60,7 +60,7 @@ paths:
       summary: Is this usual?
       description: >-
         Each hour of the period beside the same hour of the same weekday in the 4 weeks before. Alerts of the kind unusual go by
-        the same rule. The period is read in whole hours, 25 days at most.
+        the same rule. The period is read in whole hours, 24 days at most.
       tags: [capacity]
       x-role: read-only
       x-limits:
