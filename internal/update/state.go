@@ -13,7 +13,9 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// State is what the last update left, in the file state.json of the folder. flo check health and flo doctor read it.
+// State is what the last update left, in the file state.json of the folder. flo check health and flo doctor can read it. For
+// the health it is a warning at most, and never critical: an update asks the new version for its health before it is
+// finished, and would go back each time.
 type State struct {
 	Result  string    `json:"result"` // a word of Outcome.Status, or "" before the first update
 	At      time.Time `json:"at"`
