@@ -123,6 +123,7 @@ test('short names', () => {
 	expect(short('Voice and video')).toBe('Voice');
 	expect(short('Unclassified')).toBe('Unclass.');
 	expect(short('Backup')).toBe('Backup');
+	expect([short('09:00'), short('Wednesday'), short('Holiday')]).toEqual(['09', 'Wed', 'Holiday']);
 });
 
 test('a cell that is not known stays not known, and one that is not there is nothing', () => {

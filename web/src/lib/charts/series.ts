@@ -65,6 +65,9 @@ export const slotOf = (key: Pick<Key, 'id' | 'slot' | 'rest'>): number =>
 /** For a narrow band and a small screen. */
 export function short(name: string): string {
 	if (name === 'Microsoft 365') return 'M365';
+	// "09:00" and "Monday", where 24 hours stand beside each other.
+	if (/^\d\d:00$/.test(name)) return name.slice(0, 2);
+	if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(name)) return name.slice(0, 3);
 	const word = name.length <= 8 ? name : (name.split(' ')[0] ?? name);
 	return word.length <= 9 ? word : word.slice(0, 7) + '.';
 }
