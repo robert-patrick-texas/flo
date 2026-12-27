@@ -1,5 +1,8 @@
 <script lang="ts">
-	/** One dashboard on a wall. It opens with the period of the address, or else with that of the dashboard. */
+	/**
+	 * One dashboard on a wall. It shows the selection and the period that a person brought here, or else those of the dashboard,
+	 * also after an operator changed them.
+	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { idIn, useDashboard } from '#lib/dashboards/boards.svelte.ts';
@@ -20,7 +23,17 @@
 	});
 	const board = useDashboard(() => (elsewhere ? null : id));
 	const d = $derived(board.data?.id === id ? board.data : undefined);
-	const opening = useOpening(() => d?.content.focus);
+	const opening = useOpening(
+		() => d?.content.focus,
+		() => d?.revision
+	);
+	/** Nobody is there to try again. */
+	const AGAIN = 30_000;
+	$effect(() => {
+		if (!opening.failed) return;
+		const timer = setTimeout(opening.again, AGAIN);
+		return () => clearTimeout(timer);
+	});
 	const back = $derived(
 		session.me?.display
 			? undefined

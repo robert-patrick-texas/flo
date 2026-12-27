@@ -1,7 +1,7 @@
 /** Who opens a wall screen: a token, which shows one dashboard, or a person. */
 import { expect, test } from '@playwright/test';
-import { board, text } from './boards.ts';
-import { accessible, open } from './open.ts';
+import { board, remember, text } from './boards.ts';
+import { accessible, live, open } from './open.ts';
 import { network, pageNow, quiet, start } from './wall.ts';
 
 test('a screen connects with its token, and shows its own dashboard and nothing else', async ({
@@ -99,4 +99,63 @@ test('a screen with a token names what its dashboard is about', async ({ page })
 	await start(page, '/wall', 'display=200');
 	await expect(page.getByRole('main')).toContainText('Site S01 Example City, Last 6 hours');
 	expect(refused).toEqual([]);
+});
+
+test('a screen follows its dashboard, and keeps what was typed at its address', async ({
+	page
+}) => {
+	await network(page);
+	const send = await live(page);
+	const bars = {
+		id: 'p3',
+		title: 'Applications',
+		visual: 'bars' as const,
+		width: 12,
+		height: 6,
+		query: {
+			view: 'counted' as const,
+			kind: 'ranking' as const,
+			measure: 'bits_per_second' as const,
+			group_by: ['app'],
+			time: { last: '24h' }
+		}
+	};
+	const about = (last: string, ...sites: string[]) => ({
+		focus: { time: { last }, selection: sites.map((id) => ({ field: 'site', values: [id] })) },
+		panels: [bars]
+	});
+	const store = await remember(page, board({ name: 'All sites', content: about('6h') }));
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (!r.url().endsWith('/query')) return;
+		const q = r.postDataJSON() as { kind: string; time: unknown; selection: unknown[] };
+		const [says, last] = [`${JSON.stringify(q.time)} ${q.selection.length}`, asked.at(-1)];
+		// After a change of the settings each question is asked again.
+		if (q.kind === 'ranking' && says !== last) asked.push(says);
+	});
+	const head = page.getByRole('main').locator('header').first();
+	await start(page, '/wall', 'display=200');
+	await expect(head).toContainText('Last 6 hours');
+	await quiet(page);
+
+	store.boards[0] = board({ revision: 4, name: 'Site S01', content: about('1h', '101') });
+	await send('settings');
+	await expect(head).toContainText('Last hour');
+	await expect(head).toContainText('Site S01');
+	await quiet(page);
+	expect(asked).toEqual(['{"last":"6h"} 0', '{"last":"1h"} 1']);
+
+	// It loads itself again after an update of flo. The dashboard can have changed while it was off.
+	store.boards[0] = board({ revision: 5, name: 'All sites', content: about('7d') });
+	await page.reload();
+	await expect(head).toContainText('Last 7 days');
+	await quiet(page);
+	expect(asked.slice(2)).toEqual(['{"last":"7d"} 0']);
+
+	await page.goto('/wall/200?t=1h&open=1');
+	await expect(head).toContainText('Last hour');
+	store.boards[0] = board({ revision: 6, name: 'Every site', content: about('6h') });
+	await send('settings');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Every site');
+	await expect(head).toContainText('Last hour');
 });
