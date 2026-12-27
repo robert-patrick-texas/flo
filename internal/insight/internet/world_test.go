@@ -45,12 +45,7 @@ type world struct {
 
 var reader = model.Viewer{Key: "account:101", Account: 101, Name: "Example Reader", Role: model.ReadOnly}
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func newWorld(t *testing.T, minutes int64, rate int, faults ...flogen.Fault) *world {
 	t.Helper()

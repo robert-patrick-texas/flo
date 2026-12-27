@@ -33,12 +33,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 var ten = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
 

@@ -15,7 +15,7 @@ import (
 
 // While flo-api is away, the collector of the server answers, and the exit code still says what is wrong.
 func TestStatusWithoutTheAPI(t *testing.T) {
-	socket := serveCollector(t, &fake.Collector{S: control.Status{Version: "1.2.3", Last: model.CollectorMinute{Time: 1798297140, Name: "flo01", Records: 487_200}, Spool: control.SpoolStatus{Records: 5000, Bytes: 3 << 20, Limit: 100 << 30},
+	socket := fake.Serve(t, &fake.Collector{S: control.Status{Version: "1.2.3", Last: model.CollectorMinute{Time: 1798297140, Name: "flo01", Records: 487_200}, Spool: control.SpoolStatus{Records: 5000, Bytes: 3 << 20, Limit: 100 << 30},
 		Faults: []string{"the flow database does not answer"}}})
 	nowhere := filepath.Join(t.TempDir(), "none")
 	status := func(server string, args ...string) (string, string, int) {
@@ -42,7 +42,7 @@ func TestStatusWithoutTheAPI(t *testing.T) {
 
 // The usual outage: flo-api answers, and its flow database does not. A person must see that flows still arrive.
 func TestStatusWithoutADatabase(t *testing.T) {
-	socket := serveCollector(t, &fake.Collector{S: control.Status{Version: "1.2.3", Last: model.CollectorMinute{Time: 1798297140, Name: "flo01", Records: 487_200}, Spool: control.SpoolStatus{Records: 5000, Bytes: 3 << 20, Limit: 100 << 30}}})
+	socket := fake.Serve(t, &fake.Collector{S: control.Status{Version: "1.2.3", Last: model.CollectorMinute{Time: 1798297140, Name: "flo01", Records: 487_200}, Spool: control.SpoolStatus{Records: 5000, Bytes: 3 << 20, Limit: 100 << 30}}})
 	out, errOut, code := runMock(t, "state=failed", "status", "--socket", socket)
 	if code != ExitFailed || !strings.Contains(errOut, "The flow database does not answer.") {
 		t.Errorf("it ended with %d: %s", code, errOut)
@@ -55,7 +55,7 @@ func TestStatusWithoutADatabase(t *testing.T) {
 
 func TestCapture(t *testing.T) {
 	flod := &fake.Collector{}
-	socket := serveCollector(t, flod)
+	socket := fake.Serve(t, flod)
 	run := func(args ...string) (string, string, int) {
 		return runMock(t, "", append([]string{"capture", "--socket", socket}, args...)...)
 	}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
-	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,23 +15,9 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
-func serve(t *testing.T, c control.Collector) control.Collector {
-	t.Helper()
-	socket := filepath.Join(t.TempDir(), "flod.sock")
-	l, err := net.Listen("unix", socket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := httptest.NewUnstartedServer(control.Handler(c))
-	s.Listener = l
-	s.Start()
-	t.Cleanup(s.Close)
-	return control.Dial(socket)
-}
-
 func TestEachCallArrives(t *testing.T) {
 	flod := &fake.Collector{S: control.Status{Version: "1.2.3", Spool: control.SpoolStatus{Records: 5}}}
-	c := serve(t, flod)
+	c := control.Dial(fake.Serve(t, flod))
 	ctx := t.Context()
 	s, err := c.Status(ctx)
 	if err != nil || s.Version != "1.2.3" || s.Spool.Records != 5 {
@@ -54,7 +39,7 @@ func TestEachCallArrives(t *testing.T) {
 
 func TestAHoldHasALimit(t *testing.T) {
 	flod := &fake.Collector{}
-	c := serve(t, flod)
+	c := control.Dial(fake.Serve(t, flod))
 	for _, limit := range []time.Duration{0, -time.Minute, control.MaxHold + time.Second} {
 		if h, err := c.Hold(t.Context(), limit); err == nil {
 			t.Errorf("a hold of %s was given: %+v", limit, h)
@@ -66,7 +51,7 @@ func TestAHoldHasALimit(t *testing.T) {
 }
 
 func TestARefusalKeepsItsWords(t *testing.T) {
-	c := serve(t, &fake.Collector{Err: errors.New("a capture runs already")})
+	c := control.Dial(fake.Serve(t, &fake.Collector{Err: errors.New("a capture runs already")}))
 	if err := c.Capture(t.Context(), control.CaptureRequest{}); err == nil || !strings.Contains(err.Error(), "a capture runs already") {
 		t.Errorf("got %v", err)
 	}

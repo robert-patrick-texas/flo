@@ -21,12 +21,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func text(t testing.TB, db *pgxpool.Pool, sql string, args ...any) (s string) {
 	t.Helper()

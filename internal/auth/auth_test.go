@@ -62,12 +62,7 @@ func (b *bench) account(name string, role apitypes.AccountRole) int64 {
 	return a.Id
 }
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func word(err error) string {
 	if p, ok := errors.AsType[apitypes.Problem](err); ok {

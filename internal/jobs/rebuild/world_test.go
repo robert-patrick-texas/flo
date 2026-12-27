@@ -33,12 +33,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 // scenario loads a case of flogen and prepares its network.
 func scenario(t *testing.T, name string) *flogen.Run {

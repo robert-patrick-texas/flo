@@ -62,12 +62,7 @@ type bench struct {
 // benches is how many tests work at the same time: the server allows 100 connections to all projects.
 var benches = make(chan struct{}, 4)
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func newBench(t *testing.T, options ...string) *bench {
 	t.Helper()

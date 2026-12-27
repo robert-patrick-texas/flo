@@ -118,12 +118,7 @@ func databaseOf(t *testing.T, p *chpool.Pool) string {
 	return textOf(t, p, "SELECT currentDatabase() AS n")
 }
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func addr(s string) netip.Addr { return netip.MustParseAddr(s) }
 

@@ -63,12 +63,7 @@ func newBench(t *testing.T) *bench {
 	return b
 }
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func codeOf(err error) string {
 	if err == nil {

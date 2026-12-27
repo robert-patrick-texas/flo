@@ -60,12 +60,7 @@ type bench struct {
 	site  int64
 }
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func options(t testing.TB, text string) func() *config.Config {
 	t.Helper()

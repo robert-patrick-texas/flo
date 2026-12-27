@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // host is a made-up server: its packages, its services and its settings database. The folders, the web server with the
@@ -74,12 +75,7 @@ func newHost(t *testing.T, version string) *host {
 	return h
 }
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func (h *host) write(name, text string) {
 	h.t.Helper()

@@ -5,8 +5,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"log/slog"
-	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,12 +28,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 func wants(t *testing.T, db *pgxpool.Pool, want, sql string, args ...any) {
 	t.Helper()
@@ -70,12 +63,7 @@ func options(t *testing.T, folder string) (*config.Config, *pgxpool.Pool) {
 func TestTheWorkerAtWork(t *testing.T) {
 	folder := t.TempDir()
 	c, db := options(t, folder)
-	socket := filepath.Join(t.TempDir(), "control.sock")
-	at, err := net.Listen("unix", socket)
-	must(t, err)
-	flod := &http.Server{Handler: control.Handler(&fake.Collector{S: control.Status{Settings: 1 << 30}})}
-	go func() { _ = flod.Serve(at) }()
-	t.Cleanup(func() { _ = flod.Close() })
+	socket := fake.Serve(t, &fake.Collector{S: control.Status{Settings: 1 << 30}})
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	ended := make(chan error, 1)

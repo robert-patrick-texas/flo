@@ -25,12 +25,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 // freePort asks the system for one. Another program could take it before flo-api does, and then the test says so.
 func freePort(t *testing.T) string {

@@ -31,12 +31,7 @@ func textOf(t testing.TB, p *chpool.Pool, sql string) (out string) {
 
 type flogenSpec = flogen.Spec
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 // place gives a demo two databases of its own that go with the test.
 func place(t testing.TB) Place {

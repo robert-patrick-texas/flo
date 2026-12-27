@@ -57,12 +57,7 @@ func newBench(t *testing.T) *bench {
 // benches is how many tests work at the same time. Each has a few connections, and the server allows 100 to all projects.
 var benches = make(chan struct{}, 8)
 
-func must(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = testdb.Must
 
 // code gives the word of a Problem, "" for no error, and the text of any other error.
 func codeOf(err error) string {

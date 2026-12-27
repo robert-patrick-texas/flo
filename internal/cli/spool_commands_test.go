@@ -3,8 +3,6 @@ package cli
 import (
 	"encoding/json"
 	"errors"
-	"net"
-	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,24 +13,10 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
-func serveCollector(t *testing.T, c control.Collector) (socket string) {
-	t.Helper()
-	socket = filepath.Join(t.TempDir(), "flod.sock")
-	l, err := net.Listen("unix", socket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := httptest.NewUnstartedServer(control.Handler(c))
-	s.Listener = l
-	s.Start()
-	t.Cleanup(s.Close)
-	return socket
-}
-
 func TestSpoolStatus(t *testing.T) {
 	flod := &fake.Collector{S: control.Status{Faults: []string{"Flows wait in the spool."}, Spool: control.SpoolStatus{Bytes: 5 << 29, Limit: 100 << 30, Records: 30_000_000,
 		Oldest: time.Now().Add(-10 * time.Minute), Batch: 120, Databases: []control.Feed{{Name: "main", Stored: 100, Error: "it does not answer"}}}}}
-	socket := serveCollector(t, flod)
+	socket := fake.Serve(t, flod)
 	out, errOut, code := runMock(t, "", "spool", "status", "--socket", socket)
 	for _, want := range []string{"main", "100", "120", "it does not answer", "30000000 flows wait (2.5 GB), the oldest for 10m", "place for 100.0 GB", "Flows wait in the spool."} {
 		if !strings.Contains(out, want) {
@@ -61,7 +45,7 @@ func TestSpoolStatus(t *testing.T) {
 
 func TestSpoolDrainAndReplay(t *testing.T) {
 	flod := &fake.Collector{}
-	socket := serveCollector(t, flod)
+	socket := fake.Serve(t, flod)
 	if out, _, code := runMock(t, "", "spool", "drain", "--limit", "1m", "--socket", socket); code != ExitOK || !strings.Contains(out, "systemctl restart flod") {
 		t.Errorf("drain gave %q and %d", out, code)
 	}

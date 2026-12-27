@@ -41,6 +41,14 @@ func need(t testing.TB) context.Context {
 	return ctx
 }
 
+// Must ends the test where a step before the question fails.
+func Must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // EmptyPostgres makes a settings database without tables.
 func EmptyPostgres(t testing.TB) *pgxpool.Pool {
 	t.Helper()
