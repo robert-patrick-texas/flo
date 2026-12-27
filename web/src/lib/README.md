@@ -55,6 +55,7 @@ those that are not chosen. What was excluded, such as `-app:backup`, is out of e
 | `frame/`                                                   | `Panel` with its five states and its menu, `Partial`, `Pop` (a button with a small panel), `Said`, `Waiting`. `pages.ts` lists the pages of the header |
 | `charts/`                                                  | `FlowChart` with `Readout`, `RankBars`, `Changed`, `Started`, `Circuit`, `HeatTable`, `Waffle`, `Sankey`, `SiteMap`, `SmallLine`, `TimeSlider`         |
 | `explore/`                                                 | The panels of Explore: `RankPanel`, `ConversationsPanel`, `RecordsPanel` and others, and `narrow`, which a click uses                                  |
+| `charts/graph/`                                            | The graph of hosts, the only chart that loads ECharts (P-03). `place.ts` keeps each host where it was                                                  |
 | `charts/series.ts`                                         | From an answer to what a chart draws: `seriesOf`, `ranked`, `grid`. `sankey.ts` has `flowsOf`, `map.ts` `mapSites`, `change.ts` `changeOf`             |
 | `table/`                                                   | `DataTable` for every list. `numbers.ts` makes the numbers behind a chart: `ofRanking`, `ofSeries`, `ofGrid`                                           |
 | `forms/`                                                   | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field. `file.ts` reads a chosen file                 |
@@ -73,6 +74,8 @@ A panel with a list or a form has no `table`, and then no button for it.
   time chart then has the total and no bands, and `whole(row, measure)` gives null for two directions.
 - **A point of a series begins at `series.time(i)`.** Never add up steps: when the clocks change, a day has 23 or 25 hours.
 - **An hour or a weekday without a row is not 0.** `grid` gives null, unless the period has that hour and is complete.
+- **A cell that a silent router could have filled is not 0.** `grid` gives null there (`charts/known.ts`). Give it the answer of
+  `useAnswer` as it is: its `asked` says the view, and so which router counted.
 - **A change is sure only when both periods are complete.** Give `Changed` both: `info={a.info} before={a.before}`.
 - **An old answer stays while the next one loads,** so the question of now is not that of the numbers. `answer.asked` is.
 - **No address of a host stands in the address of a page.** `state/own.ts` keeps it in the tab, and Share sends it. **One place breaks this

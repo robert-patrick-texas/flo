@@ -3482,17 +3482,19 @@
       "$ref": "#/components/schemas/Info"
      },
      "links": {
+      "description": "Each one has an opened host at its end. What two neighbors do with each other is not here",
       "items": {
        "$ref": "#/components/schemas/GraphLink"
       },
-      "maxItems": 2000,
+      "maxItems": 1100,
       "type": "array"
      },
      "nodes": {
+      "description": "The opened hosts in the order of the question, then their neighbors, the largest first",
       "items": {
        "$ref": "#/components/schemas/GraphNode"
       },
-      "maxItems": 1000,
+      "maxItems": 1100,
       "type": "array"
      }
     },
@@ -3507,18 +3509,26 @@
     "description": "",
     "properties": {
      "bytes": {
+      "description": "Both ways together, as far as they are known",
       "example": 91234567,
       "format": "double",
       "type": "number"
      },
      "category": {
-      "$ref": "#/components/schemas/Ref"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       }
+      ],
+      "description": "The application with most of the bytes. Missing for rest"
      },
      "from": {
+      "description": "An opened host",
       "example": "192.0.2.25",
       "type": "string"
      },
      "initiator": {
+      "description": "Who started more than half of the bytes",
       "enum": [
        "from",
        "to",
@@ -3526,6 +3536,26 @@
       ],
       "example": "from",
       "type": "string"
+     },
+     "received": {
+      "description": "to sent it. null: no data",
+      "example": 80000000,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "sent": {
+      "description": "from sent it, also where a router is selected. null: no data",
+      "example": 11234567,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "slot": {
+      "description": "Color of the category, 1 to 8. 0: none",
+      "example": 4,
+      "format": "int64",
+      "type": "integer"
      },
      "to": {
       "example": "198.51.100.14",
@@ -3536,7 +3566,8 @@
      "from",
      "to",
      "bytes",
-     "category",
+     "sent",
+     "received",
      "initiator"
     ],
     "type": "object"
@@ -3545,6 +3576,7 @@
     "description": "",
     "properties": {
      "bytes": {
+      "description": "Of an opened host: all of its traffic in the selection. Its links add up to it. Of a neighbor: only what it shares with the opened hosts that show it",
       "example": 912345678,
       "format": "double",
       "type": "number"
@@ -3561,6 +3593,7 @@
       "type": "integer"
      },
      "name": {
+      "description": "Its address when it has no name",
       "example": "s01-ws-025",
       "type": "string"
      },
@@ -3569,23 +3602,29 @@
       "type": "boolean"
      },
      "role": {
+      "description": "client: it started nine tenths or more of its bytes here. server: the others did. both: neither. unknown: nobody knows who started the rest, and that could make it a client or a server",
       "enum": [
        "client",
        "server",
        "both",
+       "unknown",
        "rest"
       ],
       "example": "client",
       "type": "string"
      },
      "site": {
-      "$ref": "#/components/schemas/Ref"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       }
+      ],
+      "description": "Where most of its traffic was. Missing for rest, and for an opened host without traffic"
      }
     },
     "required": [
      "id",
      "name",
-     "site",
      "role",
      "open",
      "more",
@@ -3627,7 +3666,7 @@
       "type": "object"
      }
     ],
-    "description": "Opens one host at a time. It never draws the whole network."
+    "description": "Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both ways, each by itself. Nor do near and far: what two hosts share is the same, whichever of them the selection is about. One graph is one question, however many hosts are open"
    },
    "Group": {
     "allOf": [
