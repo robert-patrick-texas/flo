@@ -15,7 +15,6 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
-	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/snmp/snmptest"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
@@ -42,6 +41,7 @@ func TestDue(t *testing.T) {
 		"failed often, a new day":   {target{Asked: ago(9 * time.Hour), Failures: 4, Problem: "x"}, time.Time{}, true},
 		"failed, and was corrected": {target{Asked: ago(2 * time.Minute), Failures: 4, Problem: "x", Edited: ago(time.Minute)}, time.Time{}, true},
 		"edited, and nothing wrong": {target{Asked: ago(2 * time.Minute), Edited: ago(time.Minute)}, time.Time{}, false},
+		"some are left out":         {target{Asked: ago(20 * time.Minute), Problem: noteLeftOut(2)}, time.Time{}, false},
 		"nothing in the way now":    {target{Asked: ago(2 * time.Minute), Problem: "x"}, time.Time{}, true},
 	} {
 		if got := x.t.due(now, slot, x.news); got != x.want {
@@ -125,16 +125,6 @@ func TestOneJobAtATime(t *testing.T) {
 	if n := one[int](b, "SELECT count(*) FROM job"); n != 1 {
 		t.Errorf("%d jobs", n)
 	}
-	for _, routers := range [][]int64{{7, 8}, {8, 7, 7}} {
-		_, err := b.store.Change(b.ctx, root, false, func(ctx context.Context, tx *settings.Tx) error {
-			_, err := Enqueue(ctx, tx, routers)
-			return err
-		})
-		must(t, err)
-	}
-	if n := one[int](b, "SELECT count(*) FROM job"); n != 2 {
-		t.Errorf("%d jobs, want 1 more for the same two routers", n)
-	}
 }
 
 func TestFlowsShowNewNumbers(t *testing.T) {
@@ -166,8 +156,11 @@ func TestFlowsShowNewNumbers(t *testing.T) {
 	if due := b.due(now); due != nil {
 		t.Errorf("nothing is new, and due is %v", due)
 	}
+	now = time.Now().Add(23 * time.Hour) // flo-worker was away for most of a day
+	b.o.Config = quick(t, `discover_at = "`+now.UTC().Add(time.Hour).Format("15:04")+`"`)
+	b.exec("UPDATE router_asked SET at = $1", now.Add(-22*time.Hour))
 	for _, kind := range []string{"restarted", "unknown-interface"} {
-		event(kind, id, now.Add(-time.Minute))
+		event(kind, id, now.Add(-21*time.Hour))
 		if due := b.due(now); !slices.Equal(due, []int64{id}) {
 			t.Errorf("after the event %s, due is %v", kind, due)
 		}
@@ -212,3 +205,38 @@ func TestEveryStep(t *testing.T) {
 }
 
 func number(n int64) string { return strconv.FormatInt(n, 10) }
+
+// A router that is dead is asked again three times, and then once a day: the count of the failures goes on.
+func TestADeadRouterIsNotAskedForEver(t *testing.T) {
+	b := newBench(t)
+	b.v2c()
+	var id int64
+	t.Run("start", func(t *testing.T) { id = b.router("s01-wan-r01", "snmp", snmptest.Start(t, snmptest.Options{})) }) // it stops here
+	asked := 0
+	for now := time.Now(); b.due(now) != nil && asked < 10; now = time.Now().Add(pause + time.Second) {
+		b.ask(id)
+		asked++
+	}
+	if asked != 1+retries || one[int](b, "SELECT failures FROM router_asked") != asked {
+		t.Errorf("flo asked a dead router %d times, want %d", asked, 1+retries)
+	}
+	again := snmptest.Start(t, snmptest.Options{Community: community}, snmptest.Interface{Index: 1, Name: "Gi0/1"})
+	b.ports[again.Address().Addr()] = again.Address().Port()
+	b.ask(id)
+	if n := one[int](b, "SELECT failures FROM router_asked"); n != 0 {
+		t.Errorf("after a good answer, %d failures", n)
+	}
+}
+
+// The problem of SNMP goes with SNMP.
+func TestAnOldProblemGoes(t *testing.T) {
+	b := newBench(t)
+	id := b.router("s01-wan-r01", "snmp", snmptest.Start(t, snmptest.Options{}))
+	must(t, b.tick(b.ctx, time.Now()))
+	has(t, b.find(id).DiscoverError, "no SNMP credential yet")
+	b.exec("UPDATE router SET interfaces_from = 'router' WHERE id = $1", id)
+	must(t, b.tick(b.ctx, time.Now()))
+	if text := b.find(id).DiscoverError; text != "" {
+		t.Errorf("the source is no longer SNMP, and the page says %q", text)
+	}
+}

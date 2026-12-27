@@ -3,13 +3,9 @@ package discover
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -36,7 +32,10 @@ type Result struct {
 	Found    int      `json:"interfaces"`
 	Added    int      `json:"added"`
 	Changed  int      `json:"changed"`
-	Failed   []Failed `json:"failed"` // the first 100
+	Gone     int      `json:"gone"`      // flo had them, and the router has them no more
+	LeftOut  int      `json:"left_out"`  // they have no name of their own
+	Failed   []Failed `json:"failed"`    // the first 100
+	NotAsked int      `json:"not_asked"` // of the failed ones: something was in the way, or they have another source
 }
 
 // Failed is a router without a good answer.
@@ -68,17 +67,14 @@ func (s *Service) discover(ctx context.Context, input []byte, progress func(floa
 	}
 	r := &Result{Failed: []Failed{}}
 	var batch []answer
-	found, done := 0, 0
-	for a := range s.answers(ctx, list) {
+	done := 0
+	for a := range each(ctx, list, askers, s.ask) {
 		done++
-		if a.said != nil {
-			found += len(a.said.Interfaces)
-		}
-		if batch = append(batch, a); len(batch) == batchRouters || found >= batchInterfaces {
+		if batch = append(batch, a); enough(batch) {
 			if err := s.save(ctx, batch, r); err != nil {
 				return nil, err
 			}
-			batch, found = nil, 0
+			batch = nil
 		}
 		progress(float64(done) / float64(len(list)))
 	}
@@ -94,46 +90,18 @@ func (s *Service) discover(ctx context.Context, input []byte, progress func(floa
 	return r, nil
 }
 
-// answers asks several routers at once. Its reader takes every answer, or ends ctx.
-func (s *Service) answers(ctx context.Context, list []target) func(yield func(answer) bool) {
-	return func(yield func(answer) bool) {
-		ctx, stop := context.WithCancel(ctx)
-		todo, out := make(chan target), make(chan answer)
-		var all sync.WaitGroup
-		for range min(askers, len(list)) {
-			all.Go(func() {
-				for t := range todo {
-					a := s.ask(ctx, t)
-					select {
-					case out <- a:
-					case <-ctx.Done():
-					}
-				}
-			})
-		}
-		go func() {
-			defer close(todo)
-			for _, t := range list {
-				select {
-				case todo <- t:
-				case <-ctx.Done():
-					return
-				}
-			}
-		}()
-		go func() { all.Wait(); close(out) }()
-		defer all.Wait()
-		defer stop()
-		for a := range out {
-			if ctx.Err() != nil || !yield(a) {
-				return
-			}
+func enough(batch []answer) bool {
+	found := 0
+	for _, a := range batch {
+		if a.said != nil {
+			found += len(a.said.Interfaces)
 		}
 	}
+	return len(batch) >= batchRouters || found >= batchInterfaces
 }
 
 func (s *Service) ask(ctx context.Context, t target) answer {
-	a := answer{target: t, at: time.Now()}
+	a := answer{target: t, at: time.Now().Truncate(time.Microsecond)} // as PostgreSQL keeps it
 	if t.Source != "snmp" {
 		a.problem = fmt.Sprintf("its interfaces come from the source %s, so flo does not ask it. Choose SNMP as the source first", t.Source)
 		return a
@@ -159,15 +127,14 @@ func (s *Service) save(ctx context.Context, batch []answer, r *Result) error {
 				return err
 			}
 		}
-		if part.Added+part.Changed > 0 {
-			tx.Say("flo asked %s over SNMP: %d interfaces are new, and %d changed.", count(part.Answered, "router"), part.Added, part.Changed)
+		if part.Added+part.Changed+part.Gone > 0 {
+			tx.Say("flo asked %s over SNMP: %d interfaces are new, %d changed, and %d are gone.", count(part.Answered, "router"), part.Added, part.Changed, part.Gone)
 		}
 		return nil
 	})
 	switch {
 	case err == nil:
-		r.Asked, r.Answered, r.Found, r.Added, r.Changed = r.Asked+part.Asked, r.Answered+part.Answered, r.Found+part.Found, r.Added+part.Added, r.Changed+part.Changed
-		r.Failed = append(r.Failed, part.Failed...)
+		r.add(part)
 		return nil
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -185,94 +152,17 @@ func (s *Service) save(ctx context.Context, batch []answer, r *Result) error {
 	return s.save(ctx, batch, r)
 }
 
-// store writes one answer, and starts the rebuild that a new number of an interface needs.
-func store(ctx context.Context, tx *settings.Tx, a *answer, r *Result) error {
-	var still bool
-	err := tx.QueryRow(ctx, "SELECT interfaces_from = $2 FROM router WHERE id = $1 AND deleted_at IS NULL AND state = 'accepted'", a.ID, a.Source).Scan(&still)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && !still {
-		return nil // it was changed or removed while flo asked it
-	}
-	if err != nil {
-		return err
-	}
-	if a.asked {
-		r.Asked++
-		_, err := tx.Exec(ctx, `INSERT INTO router_asked AS a (router_id, at, failures) VALUES ($1, $2, $3)
-			ON CONFLICT (router_id) DO UPDATE SET at = greatest(a.at, $2), failures = CASE WHEN $3 = 0 THEN 0 ELSE a.failures + 1 END`, a.ID, a.at, map[bool]int{true: 0, false: 1}[a.said != nil])
-		if err != nil {
-			return err
-		}
-	}
-	if a.said == nil {
-		r.Failed = append(r.Failed, Failed{a.Name, a.problem})
-		if a.Source != "snmp" {
-			return nil // whoever reads its source writes what is wrong there
-		}
-		return tx.Discovered(ctx, a.ID, a.problem)
-	}
-	r.Answered++
-	r.Found += len(a.said.Interfaces)
-	seen, since := a.said.Interfaces, a.since()
-	for i := range seen {
-		seen[i].Since = since
-	}
-	found, err := tx.Observe(ctx, a.ID, "snmp", seen)
-	if err != nil {
-		return err
-	}
-	r.Added, r.Changed = r.Added+found.Added, r.Changed+found.Changed
-	if !found.RebuildFrom.IsZero() {
-		if err := rebuild(ctx, tx, a, found.RebuildFrom); err != nil {
-			return err
-		}
-	}
-	return tx.Discovered(ctx, a.ID, "")
-}
-
-// since is the restart of the router when flo has not asked it since then: new numbers began there. Zero: it did not restart,
-// so nobody knows when a number changed.
-func (a *answer) since() time.Time {
-	known := a.Good
-	switch {
-	case known.IsZero():
-		known = a.Created
-	case a.Failures == 0 && !a.Asked.IsZero():
-		known = a.Asked // before the answer, and Good is after it
-	}
-	if up := a.said.At.Add(-a.said.Up); up.After(known) {
-		return up
-	}
-	return time.Time{}
-}
-
-// late is when flod has the new settings for sure. Flows until then may carry the old marks.
-const late = time.Minute
-
-// rebuild counts the flows since a moment again: they came in under the old numbers.
-func rebuild(ctx context.Context, tx *settings.Tx, a *answer, from time.Time) error {
-	rows, err := tx.Query(ctx, "SELECT DISTINCT interface_id::bigint FROM interface_index WHERE router_id = $1 AND (upper_inf(valid) OR upper(valid) >= $2) ORDER BY 1", a.ID, from)
-	if err != nil {
-		return err
-	}
-	interfaces, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return err
-	}
-	to := time.Now().UTC().Add(late)
-	id, err := tx.Enqueue(ctx, "rebuild", settings.RoleRebuild{Interfaces: interfaces,
-		Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: from.UTC(), To: to, Reason: "New interface numbers on " + a.Name}}, "")
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, "UPDATE job SET run_at = $2 WHERE id = $1", id, to)
-	return err
-}
-
 func count(n int, what string) string {
 	if n == 1 {
 		return "1 " + what
 	}
 	return fmt.Sprintf("%d %ss", n, what)
+}
+
+func (r *Result) add(part *Result) {
+	r.Asked, r.Answered, r.NotAsked = r.Asked+part.Asked, r.Answered+part.Answered, r.NotAsked+part.NotAsked
+	r.Found, r.Added, r.Changed, r.Gone, r.LeftOut = r.Found+part.Found, r.Added+part.Added, r.Changed+part.Changed, r.Gone+part.Gone, r.LeftOut+part.LeftOut
+	r.Failed = append(r.Failed, part.Failed...)
 }
 
 // sum says in words what the job did with the routers that it was given.
@@ -282,16 +172,28 @@ func (r *Result) sum(list []target, given int) {
 		what = list[0].Name
 	}
 	var words []string
+	say := func(format string, args ...any) { words = append(words, fmt.Sprintf(format, args...)) }
 	if r.Answered > 0 {
-		words = append(words, fmt.Sprintf("%s found on %s: %d new, %d changed.", count(r.Found, "interface"), what, r.Added, r.Changed))
+		say("%s found on %s: %d new, %d changed.", count(r.Found, "interface"), what, r.Added, r.Changed)
 	}
-	if len(r.Failed) == 1 {
-		words = append(words, r.Failed[0].Router+": "+r.Failed[0].Problem+".")
-	} else if len(r.Failed) > 1 {
-		words = append(words, fmt.Sprintf("%d routers gave no answer that flo can use.", len(r.Failed)))
+	if r.Gone > 0 {
+		say("No longer there: %s.", count(r.Gone, "interface"))
+	}
+	if r.LeftOut > 0 {
+		say("Left out: %s without a name of their own.", count(r.LeftOut, "interface"))
+	}
+	silent := len(r.Failed) - r.NotAsked
+	switch {
+	case len(r.Failed) == 1:
+		say("%s: %s.", r.Failed[0].Router, r.Failed[0].Problem)
+	case silent > 0:
+		say("%s gave no answer that flo can use.", count(silent, "router"))
+	}
+	if r.NotAsked > 0 && len(r.Failed) > 1 {
+		say("Not asked: %s. The list of failures says why.", count(r.NotAsked, "router"))
 	}
 	if gone := given - len(list); gone > 0 {
-		words = append(words, fmt.Sprintf("Not asked, because disabled or deleted: %s.", count(gone, "router")))
+		say("Not asked, because disabled or deleted: %s.", count(gone, "router"))
 	}
 	r.Failed = r.Failed[:min(len(r.Failed), maxFailed)]
 	r.Summary = strings.Join(words, " ")

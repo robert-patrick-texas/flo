@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,12 +43,16 @@ type meter struct {
 	at    time.Time
 }
 
-func newMeter(t *testing.T) *meter {
+func newMeter(t *testing.T, before ...func(*snmptest.Agent, int)) *meter {
 	b := newBench(t)
 	b.v2c()
 	m := &meter{bench: b, sink: &full{CounterSink: b.sink}, wan: snmptest.Interface{Index: 7, Name: "Te0/0/0", In: 1 << 40, Out: 100}, at: time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)}
 	b.o.Counters = m.sink
-	m.agent = snmptest.Start(t, snmptest.Options{Community: community}, m.wan)
+	o := snmptest.Options{Community: community}
+	if len(before) > 0 {
+		o.Before = before[0]
+	}
+	m.agent = snmptest.Start(t, o, m.wan)
 	m.id = b.router("s01-wan-r01", "snmp", m.agent)
 	b.ask(m.id)
 	b.circuit("S01 main", b.interfaces(m.id)["Te0/0/0"])
@@ -74,7 +79,8 @@ func (m *meter) last(n int, start time.Time, seconds uint32, in, out uint64) {
 		return
 	}
 	r := rows[n-1]
-	if r.Router != uint32(m.id) || r.Index != m.wan.Index || r.Time != start.Unix() || r.Seconds != seconds || r.InBytes == nil || *r.InBytes != in || *r.OutBytes != out || r.Source != "snmp" {
+	if r.Router != uint32(m.id) || r.Index != m.wan.Index || r.Time < start.Unix() || r.Time > start.Unix()+60 || // a busy host answers late
+		r.Seconds != seconds || r.InBytes == nil || *r.InBytes != in || *r.OutBytes != out || r.Source != "snmp" {
 		m.t.Errorf("got %+v, in %d, out %d; want %d and %d in %d seconds from %v", r, *r.InBytes, *r.OutBytes, in, out, seconds, start)
 	}
 }
@@ -121,7 +127,8 @@ func TestPollARouterOfACSV(t *testing.T) {
 		}
 	}
 	steps()
-	if a.Asked() != 0 {
+	if a.Asked() != 0 || b.log.String() != "" { // SNMP is off for it, and nothing is wrong
+		t.Errorf("the log says %q", b.log)
 		t.Error("the default credential is for routers whose source is SNMP, and flo asked another one with it")
 	}
 	b.exec("UPDATE router SET snmp_credential_id = $1 WHERE id = $2", c.Id, id)
@@ -196,6 +203,9 @@ func TestPollAfterNewNumbers(t *testing.T) {
 		t.Fatalf("the numbers changed, and due is %v", due)
 	}
 	b.ask(id)
+	if names, err := b.measured(b.ctx); err != nil || len(names[id]) != 1 || names[id][8] != "Te0/0/0" {
+		t.Errorf("flo reads the counters of %v, %v; want only the new number", names, err)
+	}
 	step()
 	step()
 	if rows := b.sink.Counters(); len(rows) != 1 || rows[0].Index != 8 {
@@ -214,5 +224,88 @@ func TestPollAfterNewNumbers(t *testing.T) {
 	}
 	if rows := b.sink.Counters(); len(rows) != 1 {
 		t.Errorf("counters over a restart: %+v", rows)
+	}
+}
+
+// The router restarts twice, or another one answers at its address: its clock went on by another time than that of flo.
+func TestPollWithAnotherClock(t *testing.T) {
+	for name, up := range map[string][2]time.Duration{"two restarts": {2 * time.Minute, 4 * time.Minute}, "another router": {time.Hour, 300 * 24 * time.Hour}} {
+		t.Run(name, func(t *testing.T) {
+			m := newMeter(t)
+			for n, d := range up {
+				m.wan.In, m.wan.Out = uint64(n+1)*1000, uint64(n+1)*1000
+				m.agent.Restart(d, m.wan)
+				m.at = m.at.Add(5 * time.Minute)
+				must(t, m.poll(m.ctx, m.at))
+			}
+			m.last(0, m.at, 0, 0, 0)
+			last := m.at
+			must(t, m.step(10, 20))
+			m.last(1, last, 300, 10, 20)
+		})
+	}
+}
+
+// A row begins when the router gave the reading before, and not at the step: others can hold flo up for minutes.
+func TestTheTimeOfARow(t *testing.T) {
+	var lose atomic.Bool
+	m := newMeter(t, func(a *snmptest.Agent, _ int) { a.Silence(lose.CompareAndSwap(true, false)) })
+	lose.Store(true) // the first question is lost, and flo asks again after the timeout of 1 second
+	must(t, m.step(1, 1))
+	p := port{m.id, m.wan.Index}
+	if late := m.readings[p].at.Sub(m.at); late < time.Second || late > time.Minute {
+		t.Errorf("the answer came a second after the step, and flo says %v", late)
+	}
+	first := m.at.Add(3 * time.Minute)
+	m.readings[p] = reading{first, m.readings[p].Count}
+	m.agent.Pass(-3 * time.Minute) // 2 minutes between the two
+	must(t, m.step(7, 8))
+	m.last(1, first, 120, 7, 8)
+}
+
+// Package settings stores a name in a clean form. The router still says it as it is.
+func TestPollANameThatWasCleaned(t *testing.T) {
+	for _, name := range []string{"a\tb", "u\u0308plink", "Gi0/1 " + strings.Repeat("x", 210), "B\xfcro"} {
+		t.Run(strings.ToValidUTF8(name[:3], ""), func(t *testing.T) {
+			m := newMeter(t)
+			m.wan.Name = name
+			m.agent.Set(m.wan)
+			m.ask(m.id)
+			for stored, i := range m.interfaces(m.id) {
+				if stored != "Te0/0/0" { // the one that is gone now
+					m.circuit("S01 other", i)
+				}
+			}
+			must(t, m.step(1, 1))
+			first := m.at
+			must(t, m.step(3, 4))
+			m.last(1, first, 300, 3, 4)
+		})
+	}
+}
+
+// A circuit that is deleted costs no question.
+func TestPollWithoutCircuits(t *testing.T) {
+	m := newMeter(t)
+	m.exec("UPDATE circuit SET deleted_at = now()")
+	asked := m.agent.Asked()
+	must(t, m.step(1, 1))
+	if m.agent.Asked() != asked {
+		t.Error("flo asked for the counters of a circuit that is gone")
+	}
+}
+
+// Each of the two reasons for no answer in time is true: one router was asked, and the other one was not.
+func TestPollOutOfTime(t *testing.T) {
+	m := newMeter(t)
+	m.agent.Silence(true)
+	list, err := m.targets(m.ctx, "r.id = $1", m.id)
+	must(t, err)
+	ctx, stop := context.WithTimeoutCause(m.ctx, 100*time.Millisecond, errLate)
+	defer stop()
+	for _, want := range []error{errCut, errLate} {
+		if got := m.Service.count(ctx, list[0], map[uint32]string{7: "Te0/0/0"}); !errors.Is(got.err, want) {
+			t.Errorf("got %v, want %v", got.err, want)
+		}
 	}
 }

@@ -79,8 +79,10 @@ func connect(ctx context.Context, r Router) (*session, error) {
 	if err := r.apply(c); err != nil {
 		return nil, err
 	}
-	if err := c.Connect(); err != nil {
-		return nil, fmt.Errorf("flo cannot send to %s. Look at the network of this server: %w", r.Address, plain(err))
+	if err := c.Connect(); errors.As(err, new(*net.OpError)) {
+		return nil, r.refused(0, err)
+	} else if err != nil {
+		return nil, fmt.Errorf("flo cannot use the credential of %s. Save it again, with its secrets", r.Address)
 	}
 	e := &ear{Conn: c.Conn}
 	c.Conn = e
@@ -185,6 +187,8 @@ func numbers(text string) ([]uint32, error) {
 	return out, nil
 }
 
+var errTooBig = errors.New("raise the largest size of an SNMP packet on the router")
+
 // check says in plain words why there is no answer to use.
 func (s *session) check(p *gosnmp.SnmpPacket, err error) error {
 	who, ctx := s.router.Address, s.client.Context
@@ -193,7 +197,7 @@ func (s *session) check(p *gosnmp.SnmpPacket, err error) error {
 	}
 	switch {
 	case ctx.Err() != nil && errors.Is(context.Cause(ctx), errSlow):
-		return fmt.Errorf("%s answers too slowly: flo stopped after %v", who, longest)
+		return fmt.Errorf("%s answers too slowly: flo stopped after %v", who, s.router.longest())
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, syscall.ECONNREFUSED):
@@ -202,6 +206,8 @@ func (s *session) check(p *gosnmp.SnmpPacket, err error) error {
 		return s.router.refused(s.ear.reason(), err)
 	case p.Error == gosnmp.NoAccess || p.Error == gosnmp.AuthorizationError:
 		return fmt.Errorf("%s does not let this credential read its interfaces. Check its level, and give it a view with the tables ifTable, ifXTable and ipAddressTable", who)
+	case p.Error == gosnmp.TooBig:
+		return fmt.Errorf("%s has no room for its answer in one packet: %w", who, errTooBig)
 	case p.Error != gosnmp.NoError:
 		return fmt.Errorf("%s answers with the error %s", who, p.Error)
 	case len(p.Variables) == 0:
@@ -210,13 +216,16 @@ func (s *session) check(p *gosnmp.SnmpPacket, err error) error {
 	return nil
 }
 
-// refused says why a router gave no answer, by the counter that it reported.
+// refused says why a router gave no answer, by the counter that it reported. Every account can read this, and only an admin the
+// credential: so it names no user. Nor does it pass on what gosnmp says of a packet, because that holds the packet, with the
+// community in it.
 func (r Router) refused(reason byte, err error) error {
+	var network *net.OpError
 	switch {
 	case reason == 1:
-		return fmt.Errorf("%s does not allow the level %s for the user %q. Choose the level that the router has for it", r.Address, r.Level, r.User)
+		return fmt.Errorf("%s does not allow the level of its credential for the user in it. Choose the level that the router has for that user", r.Address)
 	case reason == 3:
-		return fmt.Errorf("%s does not know the SNMP user %q. Add the user on the router, or correct the credential", r.Address, r.User)
+		return fmt.Errorf("%s does not know the SNMP user of its credential. Add the user on the router, or correct the credential", r.Address)
 	case reason == 5:
 		return fmt.Errorf("%s refuses the authentication secret, or its protocol. Correct the credential", r.Address)
 	case reason == 6:
@@ -225,8 +234,10 @@ func (r Router) refused(reason byte, err error) error {
 		return fmt.Errorf("%s did not answer: flo asked %d times and waited %v each time. Check that SNMP is on, that the router lets this server ask, and %s", r.Address, retries+1, r.Timeout, r.suspect())
 	case err == nil || reason == 2 || reason == 4:
 		return fmt.Errorf("%s does not take the time or the name that it gave for itself. Restart SNMP on the router", r.Address)
+	case errors.As(err, &network):
+		return fmt.Errorf("flo cannot send to %s. Look at the network of this server: %w", r.Address, network)
 	default:
-		return fmt.Errorf("flo cannot read the answer of %s: %w", r.Address, plain(err))
+		return fmt.Errorf("%s sends an answer that flo cannot read. Check that SNMP itself answers at this address, or look for a newer software version of the router", r.Address)
 	}
 }
 
@@ -237,19 +248,12 @@ func (c Credential) suspect() string {
 	return "the secrets of the credential: a router can be silent when one is wrong"
 }
 
-// plain cuts an error of gosnmp, which can hold the stack of the program after its first line.
-func plain(err error) error {
-	const most = 200
-	text, _, _ := strings.Cut(err.Error(), "\n")
-	text, _, _ = strings.Cut(text, " Stack:")
-	return errors.New(text[:min(len(text), most)])
-}
-
-// longest is how long the talk with one router may take.
-const longest = 2 * time.Minute
-
 var errSlow = errors.New("too slow")
 
-func limited(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeoutCause(ctx, longest, errSlow)
+// longest is how long the talk with one router may take. A silent router must have the time for all questions: only then flo knows
+// that it is silent.
+func (r Router) longest() time.Duration { return max(2*time.Minute, (retries+2)*r.Timeout) }
+
+func (r Router) limited(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, r.longest(), errSlow)
 }

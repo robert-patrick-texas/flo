@@ -38,9 +38,12 @@ func (a *Agent) build() {
 		if i.Descr == "" {
 			i.Descr = i.Name
 		}
+		if i.Bps == 0 {
+			i.Bps = uint32(min(uint64(i.Mbps)*1e6, 1<<32-1))
+		}
 		add("1.3.6.1.2.1.2.2.1.1", integer(tInteger, uint64(n)), n)
 		add("1.3.6.1.2.1.2.2.1.2", word(i.Descr), n)
-		add("1.3.6.1.2.1.2.2.1.5", integer(tGauge32, min(uint64(i.Mbps)*1e6, 1<<32-1)), n)
+		add("1.3.6.1.2.1.2.2.1.5", integer(tGauge32, uint64(i.Bps)), n)
 		add("1.3.6.1.2.1.2.2.1.13", integer(tCounter32, uint64(i.InDrops)), n)
 		add("1.3.6.1.2.1.2.2.1.14", integer(tCounter32, uint64(i.InErrors)), n)
 		add("1.3.6.1.2.1.2.2.1.19", integer(tCounter32, uint64(i.OutDrops)), n)
@@ -51,7 +54,9 @@ func (a *Agent) build() {
 			add("1.3.6.1.2.1.31.1.1.1.10", integer(tCounter64, i.Out), n)
 		}
 		add("1.3.6.1.2.1.31.1.1.1.15", integer(tGauge32, uint64(i.Mbps)), n)
-		add("1.3.6.1.2.1.31.1.1.1.18", word(i.Alias), n)
+		if !i.NoAlias {
+			add("1.3.6.1.2.1.31.1.1.1.18", word(i.Alias), n)
+		}
 		add("1.3.6.1.2.1.31.1.1.1.19", integer(tTicks, uint64(i.BrokenAt)), n)
 		a.shared(i, add)
 		for _, x := range i.Addresses {

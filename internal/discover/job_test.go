@@ -120,7 +120,7 @@ func TestManyRouters(t *testing.T) {
 		t.Errorf("got %+v", r)
 	}
 	has(t, r.Summary, fmt.Sprintf("%d interfaces found on %d routers", 2*good, good))
-	has(t, r.Summary, "3 routers gave no answer")
+	has(t, r.Summary, "2 routers gave no answer that flo can use. Not asked: 1 router.")
 	for n, want := range map[int]string{good: "a router is silent when it is wrong", good + 1: "", good + 2: "would have 5001 interfaces"} {
 		has(t, b.find(ids[n]).DiscoverError, want)
 	}

@@ -2,6 +2,7 @@ package snmp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ const (
 
 // Count is what the counters of an interface say at one moment. A nil value is one that the router does not have.
 type Count struct {
+	At          time.Time     // when the answer came
 	Name, Descr string        // whom the index means now
 	Up          time.Duration // the clock of the router
 	brokenAt    uint64        // when its counters last began again
@@ -35,20 +37,24 @@ const together = 3
 // Counters asks for the 64-bit byte counters of some interfaces, and for their errors and drops. An index that the router does
 // not have is missing from the map. There is no way around by the 32-bit byte counters: they begin again every 34 seconds at 1 Gbit/s.
 func Counters(ctx context.Context, r Router, indexes []uint32) (map[uint32]Count, error) {
-	ctx, stop := limited(ctx)
+	ctx, stop := r.limited(ctx)
 	defer stop()
 	s, err := connect(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 	defer s.close()
-	out := map[uint32]Count{}
+	out, most := map[uint32]Count{}, together
 	for len(indexes) > 0 {
-		n := min(together, len(indexes))
-		if err := s.count(indexes[:n], out); err != nil {
+		n := min(most, len(indexes))
+		switch err := s.count(indexes[:n], out); {
+		case errors.Is(err, errTooBig) && n > 1:
+			most = 1
+		case err != nil:
 			return nil, err
+		default:
+			indexes = indexes[n:]
 		}
-		indexes = indexes[n:]
 	}
 	return out, nil
 }
@@ -65,9 +71,10 @@ func (s *session) count(indexes []uint32, out map[uint32]Count) error {
 	if err != nil {
 		return err
 	}
-	ticks, ok := number(got[upTime])
-	if !ok {
-		return fmt.Errorf("%s does not say how long it has been up. Let the credential read the group system", s.router.Address)
+	at := time.Now()
+	up, err := s.since(got)
+	if err != nil {
+		return err
 	}
 	for _, i := range indexes {
 		value := func(column string) *uint64 {
@@ -76,7 +83,7 @@ func (s *session) count(indexes []uint32, out map[uint32]Count) error {
 			}
 			return nil
 		}
-		c := Count{Name: text(got[of(ifName, i)]), Descr: text(got[of(ifDescr, i)]), Up: time.Duration(ticks) * tick,
+		c := Count{At: at, Name: text(got[of(ifName, i)], maxName), Descr: text(got[of(ifDescr, i)], maxName), Up: up,
 			inBytes: value(hcInOctets), outBytes: value(hcOutOctets), inErrors: value(inErrors), outErrors: value(outErrors), inDrops: value(inDiscards), outDrops: value(outDiscards)}
 		if c.Name == "" && c.Descr == "" {
 			continue
@@ -94,11 +101,17 @@ func (c Count) Is(name string) bool {
 	return strings.EqualFold(name, c.Name) || strings.EqualFold(name, c.Descr)
 }
 
-// After gives what an interface counted since before. There is nothing to give when its counters began again in between, or
-// when another interface has its index now. A single counter that went down is not known: nobody can tell a restart from an overflow.
-func (c Count) After(before Count) (model.InterfaceCounters, bool) {
-	seconds := (c.Up - before.Up).Round(time.Second) / time.Second
-	if seconds <= 0 || c.brokenAt != before.brokenAt || c.Name != before.Name || c.Descr != before.Descr {
+// slack is how much the clock of a router may differ from that of flo over a time: the way of the answers, and a clock that runs wrong.
+func slack(passed time.Duration) time.Duration { return 10*time.Second + passed/50 }
+
+// After gives what an interface counted since before, when passed went by on the clock of flo. There is nothing to give when its
+// counters began again in between, or when another interface has its index now. The clock of the router then went on by another
+// time: it restarted, or another router answers. A single counter that went down is not known: nobody can tell a restart from an
+// overflow.
+func (c Count) After(before Count, passed time.Duration) (model.InterfaceCounters, bool) {
+	went := c.Up - before.Up
+	seconds := went.Round(time.Second) / time.Second
+	if seconds <= 0 || (went-passed).Abs() > slack(passed) || c.brokenAt != before.brokenAt || c.Name != before.Name || c.Descr != before.Descr {
 		return model.InterfaceCounters{}, false
 	}
 	m := model.InterfaceCounters{Seconds: uint32(seconds), Source: "snmp",

@@ -18,12 +18,14 @@ type Interface struct {
 	Index                                  uint32
 	Name, Descr, Alias                     string // Descr "": like Name
 	Mbps                                   uint32
+	Bps                                    uint32 // ifSpeed, where Mbps is a rounded one
 	Addresses                              []netip.Addr
 	HSRP, VRRP, VRRP3                      []netip.Addr
 	In, Out                                uint64
 	InErrors, OutErrors, InDrops, OutDrops uint32
 	BrokenAt                               uint32
 	Only32                                 bool // it has no 64-bit counters
+	NoAlias                                bool // it has no ifAlias
 }
 
 // Options of an agent.
@@ -34,6 +36,7 @@ type Options struct {
 	Largest   int                        // bytes of an answer: 1472 without it
 	Broken    string                     // the column whose rows end in an error
 	Circle    string                     // the column that begins again after its last row
+	Spoil     bool                       // the length of the community in an answer is wrong
 	Before    func(a *Agent, packet int) // runs before the answer to each packet, counted from 1
 }
 
@@ -159,7 +162,11 @@ func (a *Agent) answer(packet []byte) []byte {
 			return nil
 		}
 		room := a.o.Largest - 20 - len(community)
-		return tlv(tSequence, integer(tInteger, 1), tlv(tString, []byte(community)), a.pdu(m, room))
+		out := tlv(tSequence, integer(tInteger, 1), tlv(tString, []byte(community)), a.pdu(m, room))
+		if a.o.Spoil {
+			out[bytes.Index(out, []byte(community))-1] = 0x7f
+		}
+		return out
 	case 3:
 		return a.v3(packet, m)
 	}

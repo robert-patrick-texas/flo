@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -26,18 +25,20 @@ type port struct {
 }
 
 type reading struct {
-	at time.Time // the full step at which flo asked
+	at time.Time // when the answer came, by the clock of the steps
 	snmp.Count
 }
 
 // poll reads the counters of each interface with a circuit, and stores what they counted since the last reading. vakr gives
-// those of its own routers. A reading that could not be stored stays the last one, so the next step holds both.
+// those of its own routers, and SNMP is off for the others until they have a credential. A reading that could not be stored
+// stays the last one, so the next step holds both.
 func (s *Service) poll(ctx context.Context, at time.Time) error {
-	list, err := s.targets(ctx, "r.interfaces_from <> 'vakr' AND EXISTS (SELECT FROM circuit x JOIN interface i ON i.id = x.interface_id WHERE i.router_id = r.id AND x.deleted_at IS NULL AND i.deleted_at IS NULL)")
+	began := time.Now()
+	names, err := s.measured(ctx)
 	if err != nil {
 		return err
 	}
-	names, err := s.measured(ctx)
+	list, err := s.targets(ctx, "r.id = ANY($1) AND (r.interfaces_from = 'snmp' OR r.interfaces_from <> 'vakr' AND r.snmp_credential_id IS NOT NULL)", slices.Collect(maps.Keys(names)))
 	if err != nil {
 		return err
 	}
@@ -46,13 +47,14 @@ func (s *Service) poll(ctx context.Context, at time.Time) error {
 	defer stop()
 	var rows []model.InterfaceCounters
 	next, stored := map[port]reading{}, map[port]reading{}
-	for a := range s.counts(asking, list, names) {
+	for a := range each(asking, list, readers, func(ctx context.Context, t target) counted { return s.count(ctx, t, names[t.ID]) }) {
 		s.say(&a.target, a.err)
 		for index, name := range names[a.ID] {
 			p := port{a.ID, index}
 			before, had := s.readings[p]
 			had = had && at.Sub(before.at) <= longest*step
 			now, there := a.counts[index]
+			came := at.Add(now.At.Sub(began))
 			switch {
 			case a.err != nil: // the router is away, and its counters go on
 				if had {
@@ -60,15 +62,15 @@ func (s *Service) poll(ctx context.Context, at time.Time) error {
 				}
 			case s.other(&a.target, p, name, now, there):
 			case !had:
-				next[p] = reading{at, now}
+				next[p] = reading{came, now}
 			default:
-				row, ok := now.After(before.Count)
+				row, ok := now.After(before.Count, came.Sub(before.at))
 				if !ok {
-					next[p] = reading{at, now}
+					next[p] = reading{came, now}
 					continue
 				}
 				row.Time, row.Router, row.Index = before.at.Unix(), uint32(p.router), p.index
-				rows, next[p], stored[p] = append(rows, row), before, reading{at, now}
+				rows, next[p], stored[p] = append(rows, row), before, reading{came, now}
 			}
 		}
 	}
@@ -87,7 +89,10 @@ func (s *Service) poll(ctx context.Context, at time.Time) error {
 	return err
 }
 
-var errLate = errors.New("flo had no time left to ask it, because other routers did not answer")
+var (
+	errLate = errors.New("flo had no time left to ask it, because other routers did not answer")
+	errCut  = errors.New("it gave no answer in the time that was left before the next reading. Check that SNMP is on, that the router lets this server ask, and the credential. Or make snmp.timeout shorter")
+)
 
 // measured gives the interfaces with a circuit: the names by router and number.
 func (s *Service) measured(ctx context.Context) (map[int64]map[uint32]string, error) {
@@ -118,28 +123,24 @@ type counted struct {
 	err    error
 }
 
-// counts asks several routers at once, and gives all answers when the last one is there.
-func (s *Service) counts(ctx context.Context, list []target, names map[int64]map[uint32]string) func(func(counted) bool) {
-	out := make([]counted, len(list))
-	room := make(chan struct{}, readers)
-	var all sync.WaitGroup
-	for i := range list {
-		room <- struct{}{}
-		all.Go(func() {
-			defer func() { <-room }()
-			out[i] = counted{target: list[i]}
-			how, err := s.how(&list[i])
-			if err == nil {
-				out[i].counts, err = snmp.Counters(ctx, how, slices.Sorted(maps.Keys(names[list[i].ID])))
-			}
-			if ctx.Err() != nil {
-				err = context.Cause(ctx)
-			}
-			out[i].err = err
-		})
+// count asks one router for the counters of its circuits.
+func (s *Service) count(ctx context.Context, t target, names map[uint32]string) counted {
+	c := counted{target: t}
+	if ctx.Err() != nil {
+		c.err = context.Cause(ctx)
+		return c
 	}
-	all.Wait()
-	return slices.Values(out)
+	how, err := s.how(&t)
+	if err == nil {
+		c.counts, err = snmp.Counters(ctx, how, slices.Sorted(maps.Keys(names)))
+	}
+	if ctx.Err() != nil {
+		if err = context.Cause(ctx); errors.Is(err, errLate) {
+			err = errCut
+		}
+	}
+	c.err = err
+	return c
 }
 
 // other says whether the number belongs to another interface than flo thinks, or to none. Then its counters are not those of

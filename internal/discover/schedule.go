@@ -2,6 +2,7 @@ package discover
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -19,6 +20,10 @@ const (
 // tick starts one job for all routers that are due. Those of a job that still waits or runs stay due, so the next tick finds
 // them again, and jobs never pile up.
 func (s *Service) tick(ctx context.Context, now time.Time) error {
+	// Nothing but SNMP writes a problem there, so on a router with another source it is an old one.
+	if _, err := s.o.DB.Exec(ctx, "UPDATE router SET discover_error = NULL WHERE interfaces_from <> 'snmp' AND discover_error IS NOT NULL"); err != nil {
+		return err
+	}
 	list, err := s.targets(ctx, "r.interfaces_from = 'snmp'")
 	if err != nil {
 		return err
@@ -75,7 +80,7 @@ func (t *target) due(now, slot, news time.Time) bool {
 	switch {
 	case t.Asked.IsZero():
 		return true
-	case t.Problem != "" && (t.Failures == 0 || t.Edited.After(t.Asked)): // what was in the way is gone, or someone corrected something
+	case t.Problem != "" && !strings.HasPrefix(t.Problem, leftOut) && (t.Failures == 0 || t.Edited.After(t.Asked)): // what was in the way is gone, or someone corrected something
 		return true
 	case now.Sub(t.Asked) < pause:
 		return false

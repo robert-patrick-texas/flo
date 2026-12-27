@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -9,10 +10,13 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gosnmp/gosnmp"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 // The columns that flo reads. IF-MIB (RFC 2863) and IP-MIB (RFC 4293, and the older table of RFC 1213).
@@ -37,18 +41,27 @@ const (
 	maxAddresses  = 20000
 )
 
-// Answer is what a router says of its interfaces.
+// Answer is what a router says of its interfaces: all of them, or there is no Answer.
 type Answer struct {
 	At         time.Time     // when it said how long it has been up
 	Up         time.Duration // since its restart. It begins at 0 again after 497 days
-	Interfaces []model.ImportedInterface
-	// Unclear is how many interfaces have no name, or one that another interface has too. flo leaves them out: a role would go to
-	// the wrong one.
-	Unclear int
+	Interfaces []Interface
+	// Unclear are the interfaces without a name, or with one that another interface has too. A role would go to the wrong one.
+	Unclear []Interface
+	// Addressed says that the router told addresses. Without it nobody knows whether it has none, or does not show them.
+	Addressed bool
+}
+
+// Interface is one of them. Its texts are as package settings stores them.
+type Interface struct {
+	model.ImportedInterface
+	Descr         string // ifDescr. Often the long form of the name, and another source may know it by that
+	NoDescription bool   // the router says that it has none
 }
 
 type row struct {
 	name, descr, alias string
+	aliased            bool // the router has the column ifAlias
 	speed              uint64
 	addresses          []netip.Addr
 }
@@ -57,7 +70,7 @@ type table map[uint32]*row
 
 // Interfaces asks a router for all its interfaces.
 func Interfaces(ctx context.Context, r Router) (*Answer, error) {
-	ctx, stop := limited(ctx)
+	ctx, stop := r.limited(ctx)
 	defer stop()
 	s, err := connect(ctx, r)
 	if err != nil {
@@ -76,8 +89,7 @@ func Interfaces(ctx context.Context, r Router) (*Answer, error) {
 	if len(t) == 0 {
 		return nil, fmt.Errorf("%s answers, and shows no interface. Let the credential read the tables ifTable, ifXTable and ipAddressTable", r.Address)
 	}
-	addressed, err := s.addresses(t)
-	if err != nil {
+	if a.Addressed, err = s.addresses(t); err != nil {
 		return nil, err
 	}
 	if again, err := s.up(); err != nil {
@@ -85,8 +97,7 @@ func Interfaces(ctx context.Context, r Router) (*Answer, error) {
 	} else if again < up {
 		return nil, fmt.Errorf("%s restarted while flo asked it. flo asks again soon", r.Address)
 	}
-	a.Interfaces = t.list(addressed)
-	a.Unclear = len(t) - len(a.Interfaces)
+	a.Interfaces, a.Unclear = t.list(a.Addressed)
 	return a, nil
 }
 
@@ -95,6 +106,11 @@ func (s *session) up() (time.Duration, error) {
 	if err != nil {
 		return 0, err
 	}
+	return s.since(got)
+}
+
+// since reads how long the router has been up from an answer.
+func (s *session) since(got map[string]gosnmp.SnmpPDU) (time.Duration, error) {
 	ticks, ok := number(got[upTime])
 	if !ok {
 		return 0, fmt.Errorf("%s does not say how long it has been up. Let the credential read the group system", s.router.Address)
@@ -113,17 +129,30 @@ func number(v gosnmp.SnmpPDU) (uint64, bool) {
 	return n.Uint64(), n.IsUint64()
 }
 
-func text(v gosnmp.SnmpPDU) string {
+const (
+	maxName = 200 // bytes, and the next one too: as package settings keeps them
+	maxText = 500
+)
+
+// text gives a text as package settings stores it. So a name from the counters is equal to the stored one, and a router cannot
+// fill the memory with its texts.
+func text(v gosnmp.SnmpPDU, most int) string {
 	b, _ := v.Value.([]byte)
-	s, _, _ := strings.Cut(string(b), "\x00") // some routers fill up with it
-	return strings.TrimSpace(s)
+	b, _, _ = bytes.Cut(b, []byte{0}) // some routers fill up with it
+	s := strings.ToValidUTF8(string(b[:min(len(b), most)]), string(unicode.ReplacementChar))
+	return norm.NFC.String(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if settings.OneLine(string(r)) {
+			return r
+		}
+		return unicode.ReplacementChar
+	}, s)))
 }
 
 func (s *session) names(t table) error {
 	// Only ifTable adds rows. The other columns fill them.
 	err := s.walk(ifDescr, maxInterfaces, func(index []uint32, v gosnmp.SnmpPDU) {
 		if len(index) == 1 && index[0] > 0 {
-			t[index[0]] = &row{descr: text(v)}
+			t[index[0]] = &row{descr: text(v, maxName)}
 		}
 	})
 	if err != nil {
@@ -133,15 +162,15 @@ func (s *session) names(t table) error {
 		column string
 		put    func(*row, gosnmp.SnmpPDU)
 	}{
-		{ifName, func(r *row, v gosnmp.SnmpPDU) { r.name = text(v) }},
-		{ifAlias, func(r *row, v gosnmp.SnmpPDU) { r.alias = text(v) }},
+		{ifName, func(r *row, v gosnmp.SnmpPDU) { r.name = text(v, maxName) }},
+		{ifAlias, func(r *row, v gosnmp.SnmpPDU) { r.alias, r.aliased = text(v, maxText), true }},
 		{ifSpeed, func(r *row, v gosnmp.SnmpPDU) {
 			if n, ok := number(v); ok && n < math.MaxUint32 { // the highest number stands for all that are higher
 				r.speed = n
 			}
 		}},
-		{ifHighSpeed, func(r *row, v gosnmp.SnmpPDU) { // in Mbit/s
-			if n, ok := number(v); ok && n > 0 && n < 1e9 {
+		{ifHighSpeed, func(r *row, v gosnmp.SnmpPDU) { // in Mbit/s, rounded: only for what ifSpeed cannot say
+			if n, ok := number(v); ok && n < 1e9 && (r.speed == 0 || n*1e6 > math.MaxUint32) {
 				r.speed = n * 1e6
 			}
 		}},
@@ -225,29 +254,30 @@ func address(numbers []uint32) netip.Addr {
 	return a
 }
 
-// list gives the interfaces with a name of their own, by index. Without addressed, nothing is said of addresses: the ones that
-// flo has stay.
-func (t table) list(addressed bool) []model.ImportedInterface {
+// list gives the interfaces with a name of their own, by index, and those without. Without addressed, nothing is said of
+// addresses: the ones that flo has stay.
+func (t table) list(addressed bool) (clear, unclear []Interface) {
 	name, descr := map[string]int{}, map[string]int{}
 	for _, r := range t {
 		name[r.name]++
 		descr[r.descr]++
 	}
-	var out []model.ImportedInterface
 	for _, index := range slices.Sorted(maps.Keys(t)) {
 		r := t[index]
-		n := r.name
-		if n == "" || name[n] > 1 {
-			if n = r.descr; n == "" || descr[n] > 1 || name[n] > 0 {
-				continue
-			}
-		}
-		i := model.ImportedInterface{Index: index, Name: n, Description: r.alias, Speed: r.speed}
+		i := Interface{ImportedInterface: model.ImportedInterface{Index: index, Name: r.name, Description: r.alias, Speed: r.speed},
+			Descr: r.descr, NoDescription: r.aliased && r.alias == ""}
 		if addressed {
 			i.Addresses = append([]netip.Addr{}, r.addresses...)
 			slices.SortFunc(i.Addresses, netip.Addr.Compare)
 		}
-		out = append(out, i)
+		if r.name == "" || name[r.name] > 1 {
+			if r.descr == "" || descr[r.descr] > 1 || name[r.descr] > 0 {
+				unclear = append(unclear, i)
+				continue
+			}
+			i.Name = r.descr
+		}
+		clear = append(clear, i)
 	}
-	return out
+	return clear, unclear
 }

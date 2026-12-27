@@ -9,22 +9,18 @@
 //	maps.Copy(kinds, d.Jobs()) // for the package jobs
 //	go d.Run(ctx)              // the schedule and the counters
 //
-// flo-api asks for a job with Enqueue.
+// flo-api starts a job when a person says so.
 package discover
 
 import (
 	"context"
-	"crypto/sha256"
-	"fmt"
 	"log/slog"
 	"net/netip"
-	"slices"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -109,12 +105,6 @@ func (s *Service) every(ctx context.Context, trouble string, step func() time.Du
 			s.o.Log.Info("That works again", "it was", trouble)
 		}
 	}
-}
-
-// Enqueue adds a job that asks some routers, and gives its ID. The same routers twice are one job while it waits or runs.
-func Enqueue(ctx context.Context, tx *settings.Tx, routers []int64) (int64, error) {
-	routers = slices.Compact(slices.Sorted(slices.Values(routers)))
-	return tx.Enqueue(ctx, Kind, apitypes.Discover{Routers: routers}, fmt.Sprintf("%x", sha256.Sum256(fmt.Append(nil, routers))))
 }
 
 // learned notes that a router may have other interface numbers since a moment.

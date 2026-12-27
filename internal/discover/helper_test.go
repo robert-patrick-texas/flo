@@ -76,6 +76,11 @@ func options(t testing.TB, text string) func() *config.Config {
 	return func() *config.Config { return c }
 }
 
+// quick has the shortest timeout that the option allows, and more lines for the group snmp.
+func quick(t testing.TB, more ...string) func() *config.Config {
+	return options(t, "[time]\nzone = \"Etc/UTC\"\n[snmp]\ntimeout = \"1s\"\n"+strings.Join(more, "\n"))
+}
+
 // benches is how many tests with a database work at the same time: the server allows 100 connections to all projects.
 var benches = make(chan struct{}, 4)
 
@@ -98,7 +103,7 @@ func newBench(t *testing.T) *bench {
 	// The daily turn is half a day away, whenever the tests run: only a test of the turn itself may meet it.
 	turn := time.Now().UTC().Add(12 * time.Hour).Format("15:04")
 	b.Service = New(Options{DB: b.db, Settings: b.store, Opener: opener, Counters: b.sink, Log: slog.New(slog.NewTextHandler(b.log, nil)),
-		Config: options(t, "[time]\nzone = \"Etc/UTC\"\n[snmp]\ntimeout = \"1s\"\ndiscover_at = \""+turn+"\"\n"), Port: func(a netip.Addr) uint16 { return b.ports[a] }})
+		Config: quick(t, `discover_at = "`+turn+`"`), Port: func(a netip.Addr) uint16 { return b.ports[a] }})
 	s, _, err := b.store.Sites.Create(b.ctx, root, apitypes.SiteInput{Code: "S01", Name: "Example S01", Kind: "field", Enabled: true}, false)
 	must(t, err)
 	b.site = s.Id

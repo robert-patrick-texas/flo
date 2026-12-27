@@ -25,6 +25,8 @@ type target struct {
 	Asked    time.Time // zero: never
 	Failures int
 	Problem  string
+	// Addressed says that it told addresses at some time: an answer without any then means that it has none.
+	Addressed bool
 
 	Credential                          int64 // 0: none
 	Disabled                            bool
@@ -34,7 +36,7 @@ type target struct {
 
 // The default credential is for routers that name SNMP as their source, as in package settings.
 const targetSQL = `SELECT r.id, r.name, coalesce(r.snmp_address, r.address), r.interfaces_from, r.created_at, greatest(r.updated_at, c.updated_at),
-	coalesce(r.discovered_at, 'epoch'), coalesce(a.at, 'epoch'), coalesce(a.failures, 0), coalesce(r.discover_error, ''),
+	coalesce(r.discovered_at, 'epoch'), coalesce(a.at, 'epoch'), coalesce(a.failures, 0), coalesce(r.discover_error, ''), coalesce(a.addressed, false),
 	coalesce(c.id, 0), c.disabled_at IS NOT NULL, coalesce(c.version, ''), coalesce(c.user_name, ''), coalesce(c.level, ''), coalesce(c.auth_protocol, ''), coalesce(c.priv_protocol, ''), c.secrets
 	FROM router r LEFT JOIN router_asked a ON a.router_id = r.id
 	LEFT JOIN snmp_credential c ON c.deleted_at IS NULL AND c.id = coalesce(r.snmp_credential_id,
