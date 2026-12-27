@@ -1,4 +1,5 @@
-/** How full a line was, from the points of one direction. Each way has the whole rate for itself (components.md). */
+/** How full a line was. A circuit has the figures of the page Capacity, and a port those from the points of one direction. Each way has the whole rate for itself (components.md). */
+import type { Schema } from '../api/client.ts';
 import type { Series } from '../charts/series.ts';
 import { load } from '../charts/circuit.ts';
 import { length, points } from '../time.ts';
@@ -16,6 +17,20 @@ export interface Use {
 	/** Some points have no data. */
 	gaps: boolean;
 }
+
+type OfCircuit = Schema['CircuitUse'];
+/** One way of a circuit, as the page Capacity has it. */
+export const wayOf = (u: OfCircuit, dir: 'in' | 'out'): Use => ({
+	p95: u[dir].p95,
+	peak: u[dir].peak,
+	over: u[dir].minutes_over_80 === null ? null : u[dir].minutes_over_80 * 60,
+	gaps: u.coverage.status !== 'complete'
+});
+export const rateOf = (u: OfCircuit): { in: number; out: number } | null =>
+	u.in.rate > 0 && u.out.rate > 0 ? { in: u.in.rate, out: u.out.rate } : null;
+/** What the bars of a circuit are (contract/openapi/capacity.yaml). */
+export const MEANS =
+	'The bar is the 95th percentile of means over 15 minutes, and the mark is the highest mean of 5 minutes.';
 
 /** "15-minute" */
 export const meanWords = (ms: number): string => points(ms / 1000).replace(' points', '');

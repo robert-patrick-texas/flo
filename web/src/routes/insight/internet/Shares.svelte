@@ -20,7 +20,9 @@
 
 <ChartPanel
 	title="Each provider’s share by site"
-	note="Of the Internet traffic of the site"
+	note={answer.data && answer.data.info.coverage.status !== 'complete'
+		? 'Of what was seen of the site with the Internet'
+		: 'Of the Internet traffic of the site'}
 	span={8}
 	height={380}
 	ask={answer}

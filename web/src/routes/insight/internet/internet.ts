@@ -1,11 +1,9 @@
 /** What the page Internet and cloud asks, and what it says of the answers. */
 import type { Schema } from '#lib/api/client.ts';
 import { chart, type Answer, type Question } from '#lib/ask/ask.ts';
-import { grid, REST, seriesOf } from '#lib/charts/series.ts';
-import { useOf, type Use } from '#lib/explore/use.ts';
-import { both, percent, sum, whole, type Value } from '#lib/format.ts';
+import { grid, REST } from '#lib/charts/series.ts';
+import { percent, sum, whole, type Value } from '#lib/format.ts';
 import { missing } from '#lib/frame/states.ts';
-import { focus } from '#lib/state/focus.svelte.ts';
 import { plain } from '#lib/state/terms.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
 
@@ -50,10 +48,15 @@ export interface Shares {
 	value: (number | null)[][];
 }
 
-/** Each provider's part of what each site has with the Internet, the busiest site first. */
+/**
+ * Each provider's part of what was seen of each site with the Internet, the busiest site first. A provider without a row is not
+ * known when a router was silent, and the parts of the others are.
+ */
 export function sharesOf(answer: Answer, most: number): Shares {
 	const g = grid(answer);
-	const all = g.value.map((row) => (row.some((v) => v === null) ? null : sum(row)));
+	const all = g.rows.map((r) =>
+		sum(answer.rows.flatMap((row) => (row.key[0]?.id === r.id ? [whole(row)] : [])))
+	);
 	const kept = g.rows.map((_, i) => i).filter((i) => g.rows[i]?.rest !== true);
 	const rows = kept.slice(0, most);
 	return {
@@ -80,14 +83,6 @@ export const ofShares = (s: Shares): Numbers => ({
 });
 
 export type Circuit = Schema['Circuit'];
-export interface Line {
-	circuit: Circuit;
-	in: Use;
-	out: Use;
-	/** null: nobody has said how fast it is. */
-	rate: { in: number; out: number } | null;
-}
-
 /** The circuits to the Internet, at the chosen sites when there are some. */
 export function internetLines(all: readonly Circuit[], terms: readonly Term[]): Circuit[] {
 	const sites = terms
@@ -101,44 +96,6 @@ export function internetLines(all: readonly Circuit[], terms: readonly Term[]): 
 			(sites.length === 0 || sites.includes(c.site?.id ?? ''))
 	);
 }
-
-/** All of each line, whatever else is chosen: a part of it would make a full line look empty. */
-export const ofLines = (circuits: readonly Circuit[]): Question => ({
-	view: 'interface',
-	kind: 'series',
-	measure: 'bits_per_second',
-	group_by: ['circuit'],
-	limit: Math.min(500, Math.max(1, circuits.length)),
-	time: focus.time,
-	selection: [{ field: 'circuit', op: 'is', values: circuits.map((c) => String(c.id)) }]
-});
-
-/** As on the page of a circuit. The fullest first. A circuit without a row had no traffic, or nobody measured it: the coverage says which. */
-export function linesOf(answer: Answer, circuits: readonly Circuit[]): Line[] {
-	const quiet = answer.info.coverage.status === 'complete' ? 0 : null;
-	const blank = new Array<number | null>(answer.points ?? 0).fill(quiet);
-	const lines = circuits.map((circuit): Line => {
-		const row = answer.rows.find((r) => r.key[0]?.id === String(circuit.id));
-		const all = seriesOf({
-			...answer,
-			total: { ...(row ?? answer.total), ...(row ? {} : { points_in: blank, points_out: blank }) }
-		});
-		const rate =
-			circuit.rate_in > 0 && circuit.rate_out > 0
-				? { in: circuit.rate_in, out: circuit.rate_out }
-				: null;
-		return {
-			circuit,
-			rate,
-			in: useOf(all, 'in', rate?.in ?? null),
-			out: useOf(all, 'out', rate?.out ?? null)
-		};
-	});
-	const load = (l: Line): number =>
-		l.rate ? Math.max((l.in.p95 ?? 0) / l.rate.in, (l.out.p95 ?? 0) / l.rate.out) : 0;
-	return lines.sort((a, b) => load(b) - load(a) || both(p95(b)) - both(p95(a)));
-}
-const p95 = (l: Line): { in: Value; out: Value } => ({ in: l.in.p95, out: l.out.p95 });
 
 /** The parts of the selection about these fields, at the near end. left: there were others. */
 function about(

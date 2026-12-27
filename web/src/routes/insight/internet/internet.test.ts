@@ -6,7 +6,6 @@ import {
 	forServers,
 	internetLines,
 	largest,
-	linesOf,
 	notesOf,
 	partOfAll,
 	sharesOf,
@@ -85,6 +84,16 @@ describe('the shares by site', () => {
 			[0.6, 0.4, 0]
 		]);
 	});
+	it('stay where a router was silent and one provider has no row', () => {
+		const at = { kind: 'router', id: '9', name: 'a-router' };
+		const coverage = { status: 'incomplete', notes: [], silent: [{ router: at, site: at }] };
+		const s = sharesOf({ ...a, info: { ...a.info, coverage } } as unknown as Answer, 10);
+		expect(s.rows.map((r) => r.all)).toEqual([1000, 100]);
+		expect(s.value).toEqual([
+			[0.5, null, 0.5],
+			[0.6, 0.4, null]
+		]);
+	});
 	it('are not known where a part of the site is not', () => {
 		const gap = {
 			...a,
@@ -116,57 +125,6 @@ describe('the circuits to the Internet', () => {
 		expect(internetLines(all, []).map((c) => c.id)).toEqual([1, 2]);
 		expect(internetLines(all, [{ field: 'site', values: ['105'] }]).map((c) => c.id)).toEqual([2]);
 		expect(internetLines(all, [{ field: 'far.site', values: ['105'] }])).toHaveLength(2);
-	});
-	it('stand by how full they are, and one without a rate comes last', () => {
-		const points = (v: number) => ({ points_in: [v, v], points_out: [0, 0] });
-		const a = answer(
-			['circuit'],
-			[
-				row([key('1')], 1, 0, points(100)),
-				row([key('2')], 1, 0, points(900)),
-				row([key('3')], 1, 0, points(5000))
-			],
-			row([], 1, 1),
-			{ points: 2 }
-		);
-		const all = [
-			circuit(1, 'x'),
-			circuit(2, 'x'),
-			circuit(3, 'x', { rate_in: 0 }),
-			circuit(4, 'x')
-		];
-		const lines = linesOf(a, all);
-		expect(lines.map((l) => l.circuit.id)).toEqual([2, 1, 3, 4]);
-		expect(lines[3]?.in.p95).toBe(0);
-		const partly = {
-			...a,
-			info: { ...a.info, coverage: { ...a.info.coverage, status: 'incomplete' } }
-		};
-		expect(linesOf(partly as Answer, all)[3]?.in.p95).toBeNull();
-	});
-	it('give a mean that the period cuts no more weight than its minutes', () => {
-		const first = Date.parse('2026-12-26T14:00:00Z');
-		const day = 24 * 4 + 1;
-		const points = Array.from({ length: day }, (_, i): number =>
-			i === 0 || i === day - 1 ? 9000 : 300
-		);
-		points[5] = 500;
-		const a = answer(
-			['circuit'],
-			[row([key('1')], 1, 0, { points_in: points, points_out: points.map(() => 0) })],
-			row([], 1, 1),
-			{
-				points: day,
-				start: '2026-12-26T14:00:00Z',
-				info: {
-					step: 900,
-					from: new Date(first + 14 * 60_000).toISOString(),
-					to: new Date(first + 14 * 60_000 + 86_400_000).toISOString(),
-					coverage: { status: 'complete' }
-				}
-			}
-		);
-		expect(linesOf(a, [circuit(1, 'x')])[0]?.in).toMatchObject({ p95: 300, peak: 9000 });
 	});
 });
 

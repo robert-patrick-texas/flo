@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Answer } from '../ask/ask.ts';
 import { seriesOf } from '../charts/series.ts';
-import { overWords, useOf } from './use.ts';
+import { overWords, rateOf, useOf, wayOf } from './use.ts';
 
 /** One direction of a line, by points of a step from 14:00 on. The period can cut the first and the last one. */
 const line = (points: (number | null)[], minutes: number, from = 0, to = points.length * minutes) =>
@@ -58,4 +58,16 @@ test('how long a line was nearly full, in words', () => {
 	expect(useOf(line([79.7], 15), 'in', 100).over).toBe(900);
 	const bare = useOf(line([1], 15), 'in', null);
 	expect(overWords(bare, bare)).toBe('');
+});
+
+test('a circuit has the figures of the page Capacity', () => {
+	const u = {
+		in: { rate: 1000, p95: 790, peak: 900, minutes_over_80: 42 },
+		out: { rate: 0, p95: 5, peak: null, minutes_over_80: null },
+		coverage: { status: 'incomplete' }
+	} as unknown as Parameters<typeof wayOf>[0];
+	expect(wayOf(u, 'in')).toEqual({ p95: 790, peak: 900, over: 2520, gaps: true });
+	expect(wayOf(u, 'out')).toMatchObject({ p95: 5, over: null });
+	expect(rateOf(u)).toBeNull();
+	expect(rateOf({ ...u, out: { ...u.out, rate: 500 } })).toEqual({ in: 1000, out: 500 });
 });

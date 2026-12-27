@@ -1,6 +1,6 @@
 /** Capacity: how full each circuit is, when it will be full, main beside backup, and what is usual. */
 import { expect, test, type Page } from '@playwright/test';
-import { capacity, CIRCUITS } from './capacity.ts';
+import { capacity, CIRCUITS, type Use } from './capacity.ts';
 import { accessible, noSidewaysScroll, open } from './open.ts';
 
 const block = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
@@ -181,3 +181,27 @@ for (const theme of ['light', 'dark', 'light-cb'])
 			await accessible(page);
 			await page.screenshot({ path: info.outputPath('page.png'), fullPage: true });
 		});
+
+test('Explore and Internet have the figures of Capacity for a circuit', async ({ page }) => {
+	const main = CIRCUITS[1] as Use;
+	await capacity(page, { items: [main] });
+	await page.route('**/api/v1/interfaces/501', async (route) => {
+		const response = await route.fetch();
+		const circuit = { kind: 'circuit', id: '2', name: 'S02 main' };
+		await route.fulfill({ response, json: { ...(await response.json()), circuit } });
+	});
+	await page.route('**/api/v1/circuits/2', (route) => route.fulfill({ json: main.circuit }));
+	await page.route('**/api/v1/circuits?*', (route) =>
+		route.fulfill({ json: { items: [{ ...main.circuit, internet: true }], total: 1 } })
+	);
+	for (const [path, name] of [
+		['/explore/line?is=circuit:2', 'How full it was'],
+		['/explore/line?is=interface:501', 'How full it was'],
+		['/insight/internet', 'Circuits to the Internet']
+	] as const) {
+		await open(page, path);
+		const full = page.getByRole('region', { name, exact: true });
+		await expect(full, path).toContainText('310 Mbps of 1.00 Gbps');
+		await expect(full, path).toContainText('830 Mbps of 1.00 Gbps');
+	}
+});
