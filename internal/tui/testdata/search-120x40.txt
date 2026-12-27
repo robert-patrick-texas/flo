@@ -1,0 +1,40 @@
+flo>1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Last hour: Dec 26, 08:58 to 09:58 EST  in and out  bits a second                                        waiting for news
+All traffic
+100% covered                                                                             by the minute, data to 09:59:20
+Search
+> S01 fooo
+      ^^^^
+! flo does not know "fooo".
+
+  S01                      a site, a router or a host by name
+  192.0.2.0/24             an address or a range
+  port 445   tcp/443       a port
+  app:backup  -app:mail    an application, or not this one
+  far.site:DC1             the other end is there
+  label:contractors  org:ops-field  group:internet-business
+  >1GB  >1h                size or duration of a conversation
+
+Several words narrow it together.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Enter search  Tab suggest  Esc close

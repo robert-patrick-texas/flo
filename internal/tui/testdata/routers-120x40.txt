@@ -1,0 +1,40 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows>5 Routers 6 Alerts 7 Disabled
+As it is now                                                                                            waiting for news
+
+
+143 of 144 routers report  8,120 records/s  2 open alerts  1 new sender to accept  disk full in 41 days
+
+Routers, those with trouble first                                                                               1 of 105
+    Router                   Site   State       Rec/s   Lost Past day                       Wrong
+>   dc1-wan-r01              DC1    reporting      82     0% ███████████████××××××××███████
+    dc2-wan-r01              DC2    reporting      82     0% ███████████████××××××××███████
+    dc3-wan-r01              DC3    reporting      82     0% ███████████████××××××××███████
+    dc4-wan-r01              DC4    reporting      82     0% ███████████████××××××××███████
+    dc5-wan-r01              DC5    reporting      82     0% ███████████████××××××××███████
+    s01-wan-r01              S01    reporting      82     0% ███████████████××××××××███████
+    s02-wan-r01              S02    reporting      82     0% ███████████████××××××××███████
+    s03-wan-r01              S03    reporting      82     0% ███████████████××××××××███████
+    s04-wan-r01              S04    reporting      82     0% ███████████████××××××××███████
+    s05-wan-r01              S05    reporting      82     0% ███████████████××××××××███████
+    s06-wan-r01              S06    reporting      82     0% ███████████████××××××××███████
+    s07-wan-r01              S07    reporting      82     0% ███████████████××××××××███████
+    s08-wan-r01              S08    reporting      82     0% ███████████████××××××××███████
+    s09-wan-r01              S09    reporting      82     0% ███████████████××××××××███████
+    s10-wan-r01              S10    reporting      82     0% ███████████████××××××××███████
+    s100-wan-r01             S100   reporting      82     0% ███████████████××××××××███████
+    s11-wan-r01              S11    reporting      82     0% ███████████████××××××××███████
+    s12-wan-r01              S12    reporting      82     0% ███████████████××××××××███████
+    s13-wan-r01              S13    reporting      82     0% ███████████████××××××××███████
+    s14-wan-r01              S14    reporting      82     0% ███████████████××××××××███████
+    s15-wan-r01              S15    reporting      82     0% ███████████████××××××××███████
+    s16-wan-r01              S16    reporting      82     0% ███████████████××××××××███████
+    s17-wan-r01              S17    reporting      82     0% ███████████████××××××××███████
+    s18-wan-r01              S18    reporting      82     0% ███████████████××××××××███████
+    s19-wan-r01              S19    reporting      82     0% ███████████████××××××××███████
+    s20-wan-r01              S20    reporting      82     0% ███████████████××××××××███████
+    s21-wan-r01              S21    reporting      82     0% ███████████████××××××××███████
+    s22-wan-r01              S22    reporting      82     0% ███████████████××××××××███████
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Last packet Dec 26, 09:59 EST from 198.18.100.1. Past day: 61 records/s, 410 at most. Clock right
+Nothing is wrong that flo knows of.
+Enter open  f find  s order  / search  t period  Esc back  ? all keys  q quit

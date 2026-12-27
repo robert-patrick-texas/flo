@@ -1,0 +1,24 @@
+flo>1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Dec 26, 08:58 to 09:58 EST  in and out  bits a second           waiting for news
+All traffic
+100% covered                                     by the minute, data to 09:59:20
+Keys on every screen
+  1 to 7          open a screen
+  ↑ ↓ PgUp PgDn   move the mark
+  Enter           narrow to the marked row, or open it
+  o               open the page of a host, a router or an interface
+  Esc             one step back
+  /               search: a site, a host, an address, port 445, app:backup
+  x  X            take out the last choice, or all of them
+  t               choose the period
+  d               in and out, in only, out only
+  m               bits a second, bytes, packets, flows
+  i               about these numbers: what is missing, and why
+  Space           stop and start live updates
+  r               ask again now
+  q               leave
+
+Keys of one screen
+  Tab             Overview, host, interface: go to the next list
+  ← →             Rankings: show by the next thing
+↑↓ read on  Esc close

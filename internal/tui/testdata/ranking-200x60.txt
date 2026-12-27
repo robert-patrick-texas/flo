@@ -1,0 +1,60 @@
+flo 1 Overview>2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Last hour: Dec 26, 08:58 to 09:58 EST  in and out  bits a second                                                                                                                        waiting for news
+All traffic
+100% covered                                                                                                                                                             by the minute, data to 09:59:20
+Applications, largest first
+  Applications                            Total  Share         In        Out                                                                                              Over time
+  All of it                           19.0 Gbps   100%  13.3 Gbps  5.70 Gbps                                                                                              ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+> Voice and video                     4.92 Gbps    26%  3.45 Gbps  1.48 Gbps ████████████████████████████████████████████████████████████████████████████████████████████ ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Microsoft 365                       3.28 Gbps    17%  2.30 Gbps   985 Mbps █████████████████████████████████████████████████████████████▍                               ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Software updates                    2.46 Gbps    13%  1.72 Gbps   739 Mbps ██████████████████████████████████████████████                                               ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Backup                              1.97 Gbps    10%  1.38 Gbps   591 Mbps ████████████████████████████████████▊                                                        ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  File services                       1.64 Gbps   8.6%  1.15 Gbps   492 Mbps ██████████████████████████████▋                                                              ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Web browsing                        1.41 Gbps   7.4%   985 Mbps   422 Mbps ██████████████████████████▎                                                                  ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Databases                           1.23 Gbps   6.5%   862 Mbps   369 Mbps ███████████████████████                                                                      ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Mail                                1.09 Gbps   5.8%   766 Mbps   328 Mbps ████████████████████▌                                                                        ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+  Unclassified                         985 Mbps   5.2%   689 Mbps   295 Mbps ██████████████████▍                                                                          ▅▅▆▇▇█████▇▇▆▆▅▄▄▃▂▂▂▂▂▂▂▃▃▄▄▅
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Enter narrow  ←→ g show by  c compare  / search  t period  Esc back  ? all keys  q quit

@@ -1,0 +1,24 @@
+flo 1 Overview 2 Rankings 3 Conversations>4 Flows 5 Routers 6 Alerts 7 Disabled
+Last hour: Dec 26, 09:00 to 10:00 EST  in and out               waiting for news
+All traffic
+100% covered                                  from the records, data to 09:59:20
+Flow records, newest first, n next page                                 1 of 100
+  End      From             To                  Application        Bytes Mark
+> 09:59:59 s01-ws-010:49152 203.0.113.1:443     Voice and vid…    900 kB counted
+  09:59:58 s02-ws-011:49153 203.0.113.2:443     Microsoft 365     450 kB counted
+  09:59:57 s03-ws-012:49154 203.0.113.3:443     Software upda…    300 kB counted
+  09:59:56 s04-ws-013:49155 203.0.113.4:443     Backup            225 kB counted
+  09:59:55 s05-ws-014:49156 203.0.113.5:443     File services     180 kB counted
+  09:59:54 s06-ws-015:49157 203.0.113.6:443     Web browsing      150 kB counted
+  09:59:53 s07-ws-016:49158 203.0.113.7:443     Databases         129 kB counted
+  09:59:52 s08-ws-017:49159 203.0.113.8:443     Mail              112 kB counted
+  09:59:51 s09-ws-018:49160 203.0.113.9:443     Voice and vid…    100 kB counted
+  09:59:50 s10-ws-019:49161 203.0.113.10:443    Microsoft 365    90.0 kB counted
+  09:59:49 s11-ws-020:49162 203.0.113.11:443    Software upda…   81.8 kB counted
+────────────────────────────────────────────────────────────────────────────────
+TCP SAF, 901 packets, DSCP 0, lasted 40 s
+From 198.18.0.10 port 49152 to 203.0.113.1 port 443
+s01-wan-r01, in by Te0/0/1 (hosts), out by Te0/0/0
+Count: counted. It arrived on an interface that faces hosts.
+Application: Port 443 in the category Web browsing
+o O host  s order  n b page  / search  t period  Esc back  ? all keys  q quit

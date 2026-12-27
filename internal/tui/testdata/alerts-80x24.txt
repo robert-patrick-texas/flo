@@ -1,0 +1,24 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers>6 Alerts 7 Disabled
+As it is now                                                    waiting for news
+
+
+Open alerts
+    Severity  Since                   What
+> ! warning   Dec 26, 09:50 EST       S14 main is 96% full, inbound
+────────────────────────────────────────────────────────────────────────────────
+963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.
+
+Example Operator looks at it, since not known
+Rule: Circuit nearly full
+
+
+
+
+
+
+
+
+
+
+
+Enter open what it is about  a open or all  ? all keys  q quit

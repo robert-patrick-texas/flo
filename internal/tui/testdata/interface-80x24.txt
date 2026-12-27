@@ -1,0 +1,24 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Dec 26, 09:00 to 10:00 EST  in and out  bits a second           waiting for news
+s01-wan-r01 Te0/0/0
+100% covered                                     by the minute, data to 09:59:00
+Interface s01-wan-r01 Te0/0/0 at S01
+Role not set, To the WAN
+          Circuit       Port   Measured  By flows 95th perc. Of circuit
+  In    1.00 Gbps  10.0 Gbps   512 Mbps       97%   620 Mbps        62%
+  Out   1.00 Gbps  10.0 Gbps   512 Mbps       97%   620 Mbps        62%
+Flows explain 97% of what the interface counted. 0 errors, 12 drops.
+In by counters, 512 Mbps at most   █████████████████████████████████████████████
+Out by counters, 112 Mbps at most  ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂
+
+>Applications               Hosts             1 of 20  At the other end  1 of 20
+> Voice and vi…   591 Mbps    s01-ws-010.…   308 Mbps    s01-ws-010.…   308 Mbps
+  Microsoft 365   394 Mbps    s02-ws-011.…   206 Mbps    s02-ws-011.…   206 Mbps
+  Software upd…   295 Mbps    s03-ws-012.…   154 Mbps    s03-ws-012.…   154 Mbps
+  Backup          236 Mbps    s04-ws-013.…   123 Mbps    s04-ws-013.…   123 Mbps
+  File services   197 Mbps    s05-ws-014.…   103 Mbps    s05-ws-014.…   103 Mbps
+  Web browsing    169 Mbps    s06-ws-015.…  88.1 Mbps    s06-ws-015.…  88.1 Mbps
+  Databases       148 Mbps    s07-ws-016.…  77.1 Mbps    s07-ws-016.…  77.1 Mbps
+  Mail            131 Mbps    s08-ws-017.…  68.5 Mbps    s08-ws-017.…  68.5 Mbps
+  Unclassified    118 Mbps    40 more, 648 Mbps          40 more, 648 Mbps
+Tab next list  Enter narrow  o open host  / search  Esc back  ? all keys  q quit

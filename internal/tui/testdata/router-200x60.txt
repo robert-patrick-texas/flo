@@ -1,0 +1,60 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Last hour: Dec 26, 09:00 to 10:00 EST  in and out  bits a second                                                                                                                        waiting for news
+dc1-wan-r01
+100% covered                                                                                                                                                             by the minute, data to 09:59:00
+Router s01-wan-r01 at S01, reporting
+Last packet Dec 26, 09:59 EST from 192.0.2.1. Past day: 61 records/s, 410 at most. Clock right
+Nothing is wrong that flo knows of.
+Sends netflow-v9, 82 records/s, active timeout 60 s, not sampled
+In   1.60 Gbps  peak 1.60 Gbps at 09:13
+          ▁▁▁▁▂▂▂▃▃▃▄▄▄▄▅▅▅▆▆▆▆▆▆▆▇▇▇▇▇▇████████████████████████▇▇▇▇▇▇▆▆▆▆▆▆▆▅▅▅▄▄▄▄▃▃▃▂▂▂▁▁▁▁
+▆▆▆▆▇▇▇██████████████████████████████████████████████████████████████████████████████████████████▇▇▇▆▆▆▆▅▅▅▄▄▄▃▃▃▃▂▂▂▂▂▂▁▁▁▁                                                        ▁▁▁▁▂▂▂▂▂▂▃▃▃▃▄▄▄▅▅▅
+███████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████▇▇▇▇▇▇▇▆▆▆▆▆▆▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇███████████████████████
+Out  684 Mbps
+
+                    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▆▆▆▆▇▇▇▇▇▇▇▇▇▇████████████████████████████████████████████████████████████████████████████▇▇▇▇▇▇▇▇▇▇▆▆▆▆▆▆▆▅▅▅▅▅▅▅▄▄▄▄▄▄▄▄▄▄▃▃▃▃▃▃▃▃▃▃▃▃▃▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▃▃▃▃▃▃▃▃▃▃▃▃▃▄▄▄▄▄▄▄▄▄▄▅▅▅▅▅▅▅▆▆▆
+
+Interfaces
+  Interface      Role       Circuit        In, past day Counted Description
+> Te0/0/0        not set                        91.2 GB      0% To the WAN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Enter open interface  e events  / search  t period  Esc back  ? all keys  q quit
