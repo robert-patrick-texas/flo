@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** The chosen pair: how much goes each way, and where to go from here with the two of them. */
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
+	import { UNSEEN } from '#lib/charts/known.ts';
 	import type { Grid } from '#lib/charts/series.ts';
 	import { explore } from '#lib/explore/choices.ts';
 	import { isRate, sum, whole, words, type Measure } from '#lib/format.ts';
@@ -30,7 +31,8 @@
 		return (a.id === b.id ? all.slice(0, 1) : all).map(([from, to]) => ({
 			from,
 			to,
-			value: cell(from.id, to.id)
+			value: cell(from.id, to.id),
+			shown: grid.rows.includes(from) && grid.cols.some((k) => k.id === to.id)
 		}));
 	});
 	/** The charts below ask with one of the two at each end, and that can be other traffic than the two cells have. */
@@ -64,7 +66,11 @@
 				<div>
 					<dt><Name of={w.from} field={kind.field} /> to <Name of={w.to} field={kind.field} /></dt>
 					<dd>
-						{w.value === undefined ? `not among the ${kind.many} shown` : words(w.value, measure)}
+						{!w.shown
+							? `not among the ${kind.many} shown`
+							: w.value === undefined
+								? UNSEEN
+								: words(w.value, measure)}
 					</dd>
 				</div>
 			{/each}

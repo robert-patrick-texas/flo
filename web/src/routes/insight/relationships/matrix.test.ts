@@ -296,3 +296,24 @@ test('with one site chosen, the pairs are those of it', () => {
 	expect(larger(SITES, a, g)).toContain('S101');
 	expect(larger(SITES, a, g, isAbout(SITES, [near]))).toContain('S103');
 });
+
+test('with little missing, a pair that nobody saw is none seen, and that of a silent site is not known', () => {
+	const seen = answer(
+		[
+			[A, B, 50],
+			[B, A, 5],
+			[A, C, 7]
+		],
+		['102']
+	);
+	seen.info.coverage.share = 0.999;
+	expect(square(seen, 'name').value).toEqual([
+		[0, 50, 7],
+		[5, null, null],
+		// Nothing says that a router counts what the third one sends.
+		[undefined, undefined, undefined]
+	]);
+	// With more missing, a hatch says so.
+	seen.info.coverage.share = 0.9;
+	expect(square(seen, 'name').value.flat()).not.toContain(undefined);
+});
