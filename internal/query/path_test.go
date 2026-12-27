@@ -284,7 +284,8 @@ func TestABlindRouter(t *testing.T) {
 // TestPathOutside: what the firewall sent under its own address stands in no path of its site, but where that address was asked for.
 func TestPathOutside(t *testing.T) {
 	p, s := database(t), linked()
-	list := []talk{between(s, "198.18.1.10", "203.0.113.200", at(10, 0), 5000), between(s, "198.18.200.5", "203.0.113.200", at(10, 0), 300)}
+	list := []talk{between(s, "198.18.1.10", "203.0.113.200", at(10, 0), 5000), between(s, "198.18.200.5", "203.0.113.200", at(10, 0), 300), between(s, "203.0.113.200", "198.18.2.10", at(10, 0), 70),
+		between(s, "198.18.1.10", "203.0.113.200", at(15, 0).Add(30*time.Second), 1)}
 	store(t, p, counted(list))
 	healthy(t, p, at(9, 0), at(15, 0), nil)
 	q := querier(p, s)
@@ -294,6 +295,15 @@ func TestPathOutside(t *testing.T) {
 	}
 	if a := trace(t, q, apitypes.PathQuery{Near: "198.51.100.1", Far: "203.0.113.200", Time: when}); len(a.Out.Hops) != 1 || a.Out.Hops[0].Router.Name != "dc1-inet-r01" {
 		t.Errorf("%q", hops(a.Out))
+	}
+	// No next hop is there. The sites and the roles alone give the way in.
+	back := trace(t, q, apitypes.PathQuery{Near: "site/102", Far: "site/1", Time: when})
+	if want := []string{"dc1-inside-r01 Te0/0/1>Te0/0/0 70", "dc1-hub-r01 Te0/0/2>Te0/0/0 70", "s02-wan-r01 Te0/0/0>Te0/0/1 70"}; !slices.Equal(hops(back.In), want) || back.Differ != nil {
+		t.Errorf("%q, want %q", hops(back.In), want)
+	}
+	// The newest two minutes are never full, so the period ends before them.
+	if a := trace(t, q, apitypes.PathQuery{Near: "site/101", Far: "site/1", Time: model.TimeRange{From: at(14, 0), To: at(16, 0)}}); len(a.Out.Hops) != 0 || !a.Info.To.Equal(at(15, 0)) {
+		t.Errorf("%q up to %s", hops(a.Out), a.Info.To)
 	}
 	nobody := trace(t, q, apitypes.PathQuery{Near: "site/105", Far: "site/102", Time: when})
 	if len(nobody.Out.Hops)+len(nobody.In.Hops)+len(nobody.Changes) != 0 || nobody.Differ != nil || nobody.Info.Coverage.Status != "complete" {
