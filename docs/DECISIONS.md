@@ -50,7 +50,6 @@ The pilot is planned on these. They need the maintainer's yes before they count 
 | P-08 | **Generated test networks use `198.18.0.0/15` and `2001:db8::/32`.** The three IPv4 documentation ranges hold 768 addresses, too few for 100 sites. `198.18.0.0/15` is [reserved for tests](https://www.rfc-editor.org/rfc/rfc2544.html). |
 | P-09 | **Host names come from reverse DNS, for enterprise addresses only.** A lookup of an outside address could tell its owner that someone is looking. |
 | P-10 | **The pilot has the three roles, with the rights of D-11, D-22 and D-26, and no other limits.** There is no named role, no account limited to one site, and no team. |
-
 | P-11 | **The collector writes the summaries itself, and asks before it sends a batch again.** ClickHouse's deduplication lost batches when the server was killed. No materialized views, no deduplication window. ([data model](design/data-model.md#written-once)) |
 | P-12 | **GoFlow2 reads headers, templates and option data. flo's own reader takes the flow records.** It is five times as fast and sees records that are cut short. This narrows D-07. ([components](design/components.md#1-flow-collector)) |
 | P-13 | **Summaries by the hour stand beside those by the minute.** Minutes are kept 30 days and hours 400, range pairs by the hour 90. |

@@ -16,7 +16,8 @@ Three things to know:
   never adds the two.
 - **Only operators and admins see threat and watched ranges.** For everybody else, such an address looks
   like any other.
-- **A forecast says what it assumes.** With ten days of flows it is a first guess.
+- **A forecast says what it assumes.** It needs ten working days of
+  flows, so two weeks at least, and more flows make it better.
 
 A name on any page opens the page of that thing: a site, a router, an interface, an application, a
 server or a host.

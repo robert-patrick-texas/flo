@@ -47,7 +47,7 @@ func newCrew(s *model.Settings, e *enrich.Enricher, routers map[uint32]uint32, p
 }
 
 // health makes the measures of the minutes in a time, in ms, from the flows that arrive in it.
-func (s *story) health(c *crew, flows []model.Flow, gone []lost, from, to int64) []model.Health {
+func (s *story) health(c *crew, flows []model.Flow, missed []model.Flow, from, to int64) []model.Health {
 	first, minutes := from/60_000, (to-from)/60_000
 	records, missing, sent := make([]map[uint32]uint64, minutes), make([]map[uint32]uint64, minutes), make([]map[uint32]bool, minutes)
 	for i := range records {
@@ -58,12 +58,12 @@ func (s *story) health(c *crew, flows []model.Flow, gone []lost, from, to int64)
 		records[m][flows[i].Router]++
 		sent[m][flows[i].SrcFacts.Site] = true
 	}
-	for _, l := range gone {
-		if m := l.received/60_000 - first; l.received >= from && m < minutes {
-			missing[m][l.router]++
+	trouble := s.trouble(c.names)
+	for i := range missed { // nobody knows of those of a silent router
+		if f := &missed[i]; from <= f.Received && f.Received < to && trouble(f.Router, f.Received) == losing {
+			missing[f.Received/60_000-first][f.Router]++
 		}
 	}
-	trouble := s.trouble(c.names)
 	out := make([]model.Health, 0, minutes)
 	for i := range minutes {
 		at := (first + i) * 60_000
@@ -96,7 +96,7 @@ func (s *story) collector(at int64, records uint64, version uint32) model.Collec
 	load := s.load(time.UnixMilli(at))
 	return model.CollectorMinute{Time: at / 1000, Name: collectorName, Version: "demo", Settings: version, Packets: records/20 + 60, Records: records, Peak10s: uint32(records/5 + 1),
 		SpoolBytes: 40 << 20, SpoolLimit: 100 * gigabyte, OldestMs: 900, WriteMs: 40, SearchableMs: 1400, CPUPercent: float32(3 + 14*load), MemoryUsed: uint64((18 + 6*load) * gigabyte), MemoryAll: 64 * gigabyte,
-		DiskUsed: 412 * gigabyte, DiskAll: 1800 * gigabyte, BufferAsked: 128 << 20, BufferGot: 128 << 20}
+		DiskUsed: 412 * gigabyte, DiskAll: 1800 * gigabyte, BufferAsked: 128 << 20, BufferGot: 256 << 20} // the kernel tells twice what it gives
 }
 
 // waiting are two senders that nobody has registered: an admin accepts or ignores them on the page Routers.

@@ -26,8 +26,8 @@ Type in the box at the top:
 | `app:backup` | One application |
 | `-app:backup` | All but that one |
 
-Terms of one kind add up, and terms of different kinds narrow each other: `S03 S05 app:web` is web
-traffic of both sites.
+**Each further term narrows.** `S03 S05` is only the traffic between the two sites. **A comma adds up:**
+`site:S03,S05 app:web-browsing` is the web traffic of both.
 
 ## Read the charts
 

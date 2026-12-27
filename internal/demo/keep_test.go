@@ -2,10 +2,14 @@ package demo
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -70,5 +74,81 @@ func TestTheDemoComesBackAfterAMonth(t *testing.T) {
 	from := clock.Truncate(time.Hour).AddDate(0, 0, -small.Days)
 	if got, want := textOf(t, k.world.Flows, fmt.Sprintf("SELECT toString((min(time), uniqExact(time))) AS n FROM collector_1m WHERE time >= toDateTime(%d)", now.Unix())), fmt.Sprintf("('%s',%d)", from.Format(time.DateTime), int(clock.Sub(from).Minutes())); got != want {
 		t.Errorf("after the pause the collector measured %s, want %s", got, want)
+	}
+}
+
+// TestNoJobOfTheDemoWaits: the searches for earlier contacts have ended when people see the demo, and what a change asks for is done with the
+// traffic of the next minute.
+func TestNoJobOfTheDemoWaits(t *testing.T) {
+	p := place(t)
+	small := oneDay(t)
+	small.Rate = 1
+	must(t, Fill(t.Context(), p, small))
+	clock := now
+	k := keeper(t, p, &clock)
+	must(t, k.Tick(t.Context()))
+	jobs := func() (out string) {
+		t.Helper()
+		must(t, k.world.DB.QueryRow(t.Context(), "SELECT concat_ws(' ', count(*) FILTER (WHERE kind = 'backward-search'), count(*) FILTER (WHERE kind = 'rebuild'), count(*) FILTER (WHERE state <> 'done')) FROM job").Scan(&out))
+		return out
+	}
+	if got := jobs(); got != "4 1 1" { // a rebuild begins 10 seconds after the change, and this demo was made in less
+		t.Errorf("searches, rebuilds, and jobs that are not done: %s", got)
+	}
+	var found bool
+	must(t, k.world.DB.QueryRow(t.Context(), "SELECT max((result->>'records')::int) > 0 FROM job WHERE kind = 'backward-search'").Scan(&found))
+	if !found {
+		t.Error("no search found the host that calls the threat list")
+	}
+	_, err := k.world.DB.Exec(t.Context(), "UPDATE job SET run_at = now()")
+	must(t, err)
+	_, _, err = k.world.Store.Watched.Create(t.Context(), audit.System, apitypes.WatchRangeInput{Prefix: "203.0.113.9/32", Class: "watched", Owner: "Example owner", Reason: "Example", Enabled: true}, false)
+	must(t, err)
+	must(t, k.Tick(t.Context()))
+	if got := jobs(); got != "5 1 0" {
+		t.Errorf("after a new range: %s", got)
+	}
+	// The disk is full now, so the demo stands still.
+	k.place = func() (Place, error) { p.Fullest = 1; return p, nil }
+	k.leave()
+	clock = clock.Add(time.Minute)
+	noSpace(t, k.Tick(t.Context()))
+}
+
+// noSpace checks the error of a demo that finds no space.
+func noSpace(t *testing.T, err error) {
+	t.Helper()
+	if x, ok := errors.AsType[apitypes.Problem](err); !ok || !strings.Contains(x.Title, "disk") || !strings.Contains(x.Next, "flo demo remove") {
+		t.Errorf("on a full disk: %v", err)
+	}
+}
+
+// TestTheDemoLeavesTheDiskToRealFlows: it begins only where there is space, and a demo that could not be made leaves nothing.
+func TestTheDemoLeavesTheDiskToRealFlows(t *testing.T) {
+	p := place(t)
+	full, small := p, oneDay(t)
+	full.Fullest, small.Rate = 1, 1
+	left := func() string {
+		pool, err := chdb.Open(t.Context(), p.Flows)
+		must(t, err)
+		defer pool.Close()
+		return textOf(t, pool, "SELECT toString(count()) AS n FROM system.tables WHERE database = '"+p.Flows.Database+"'")
+	}
+	noSpace(t, Fill(t.Context(), full, small))
+	if got := left(); got != "0" {
+		t.Errorf("a demo that was refused left %s tables", got)
+	}
+	p.Postgres = place(t).Postgres
+	ctx, stop := context.WithCancel(t.Context())
+	small.Report = func(line string) {
+		if strings.Contains(line, "up to") {
+			stop()
+		}
+	}
+	if err := Fill(ctx, p, small); err == nil {
+		t.Error("a demo that was stopped is there")
+	}
+	if got := left(); got != "0" {
+		t.Errorf("a demo that was stopped left %s tables", got)
 	}
 }

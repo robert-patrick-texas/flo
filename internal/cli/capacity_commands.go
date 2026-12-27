@@ -75,7 +75,7 @@ func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit in
 	rate := showAs(apitypes.MeasureBitsPerSecond)
 	t := Table{Columns: []Column{{Name: "circuit"}, {Name: "site"}, {Name: "backup", Show: showYesNo}, {Name: "rate_in", Title: "RATE", Show: rate}, {Name: "rate_out", Data: true}, {Name: "in", Show: showLoad}, {Name: "out", Show: showLoad},
 		{Name: "business_in", Show: showLoad}, {Name: "business_out", Show: showLoad}, {Name: "peak_in", Show: showLoad}, {Name: "peak_out", Show: showLoad}, {Name: "minutes_over_80_in", Title: "OVER 80% IN", Show: showMinutes}, {Name: "minutes_over_80_out", Title: "OUT", Show: showMinutes},
-		{Name: "grows", Title: "IN 30 DAYS", Show: showChange}, {Name: "full_on"}, {Name: "covered", Show: showCovered}, {Name: "steady", Data: true}, {Name: "assumptions", Data: true}, {Name: "from_counters", Data: true}, {Name: "id", Data: true}}}
+		{Name: "grows", Title: "IN 30 DAYS", Show: showChange}, {Name: "full_on"}, {Name: "covered", Show: showShare}, {Name: "steady", Data: true}, {Name: "assumptions", Data: true}, {Name: "from_counters", Data: true}, {Name: "id", Data: true}}}
 	list := slices.Clone(answer.Items)
 	slices.SortStableFunc(list, func(a, b apitypes.CircuitUse) int {
 		switch order {
@@ -140,8 +140,6 @@ func growth(u *apitypes.CircuitUse) float64 {
 }
 
 func showMinutes(v any) string { return span(time.Duration(number(v)) * time.Minute) }
-
-func showCovered(v any) string { return format.Partly(number(v)) }
 
 func newUsual(a *App) *cobra.Command {
 	s, measure := new(scope), "bits_per_second"

@@ -13,7 +13,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/setup"
 )
 
-// TestTheDemoNeverDropsTheRealSettings: when the options give the real settings the name of the demo, no command runs. Else each of the two
+// TestTheDemoNeverDropsTheRealSettings, and it drops nothing that another command fills now: when the options give the real settings the name of the demo, no command runs. Else each of the two
 // steps drops the database of the demo, and no other.
 func TestTheDemoNeverDropsTheRealSettings(t *testing.T) {
 	for _, x := range []struct {
@@ -25,8 +25,16 @@ func TestTheDemoNeverDropsTheRealSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		var ran, sql []string
+		a := &App{ConfigDir: dir, Err: new(bytes.Buffer)}
 		h := &setup.Host{Out: func(string) {}, Do: func(_ context.Context, c *exec.Cmd) error {
 			ran = append(ran, strings.Join(c.Args, " "))
+			if slices.Contains(c.Args, "runuser") { // the first one still works
+				for _, second := range []func(context.Context, *setup.Host) error{a.fillDemo, a.dropDemo} {
+					if err := second(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "wait until") {
+						t.Errorf("a second command at the same time: %v", err)
+					}
+				}
+			}
 			if slices.Contains(c.Args, "pg_lsclusters") {
 				_, err := c.Stdout.Write([]byte(setup.Postgres + " main 5432 online postgres /data /log\n"))
 				return err
@@ -39,7 +47,6 @@ func TestTheDemoNeverDropsTheRealSettings(t *testing.T) {
 			}
 			return nil
 		}}
-		a := &App{ConfigDir: dir, Err: new(bytes.Buffer)}
 		for step, do := range map[string]func(context.Context, *setup.Host) error{"filling": a.fillDemo, "removing": a.dropDemo} {
 			ran, sql = nil, nil
 			err := do(t.Context(), h)

@@ -39,7 +39,7 @@ func filled(t *testing.T) (Place, *World) {
 // again plays the hours of a demo once more, and adds up what counts of what arrives before a time.
 func again(t *testing.T, p Place, w *World, upTo time.Time) (counted model.Amount) {
 	t.Helper()
-	wr, err := newWriter(w.DB, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: w.State.Rate, plan: network})
+	wr, err := newWriter(w.DB, w.Flows, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: w.State.Rate, plan: network})
 	must(t, err)
 	defer wr.store.Close()
 	for at := w.State.Begin; at.Before(upTo); at = at.Add(time.Hour) {
@@ -91,13 +91,38 @@ func TestADemoOfOneDay(t *testing.T) {
 	if a.Info.Coverage.Share == nil || *a.Info.Coverage.Share >= 1 {
 		t.Errorf("a router was silent for half an hour, and the coverage is %v", a.Info.Coverage.Share)
 	}
+	if got := textOf(t, w.Flows, "SELECT toString(countIf(intDiv(buffer_got, 2) < buffer_asked)) AS n FROM collector_1m"); got != "0" { // the kernel tells twice what it gives
+		t.Errorf("in %s minutes the collector says that its receive buffer is too small", got)
+	}
 	if got := textOf(t, w.Flows, "SELECT toString(countIf(records > 0 AND packets = 0)) AS n FROM router_1m"); got != "0" {
 		t.Errorf("%s minutes have records that came in no packet", got)
 	}
+	w.whole(t, now)
 	// The night of day 350: one of the two routers of S31.
 	where := fmt.Sprintf("FROM coverage_1m FINAL WHERE site = %d AND direction = 2 AND share < 1", site(w, "S31"))
 	if got := textOf(t, w.Flows, "SELECT toString((count(), min(share), min(time), max(time))) AS n "+where); got != "(32,0.5,'2026-12-16 07:08:00','2026-12-16 07:39:00')" {
 		t.Errorf("the gap of S31 is %s", got)
+	}
+}
+
+// whole checks the counters: each interface of a router has one for each step up to a time, and they fit the flows wherever no record is
+// missing.
+func (w *World) whole(t *testing.T, upTo time.Time) {
+	t.Helper()
+	steps := upTo.Add(-settling*time.Millisecond).Sub(w.State.Begin) / (5 * time.Minute)
+	ports := 0
+	for _, x := range w.Store.Current().Interfaces {
+		if w.State.Names[x.Router] != "" {
+			ports++
+		}
+	}
+	if got := textOf(t, w.Flows, "SELECT toString((count(), uniqExact(router, interface))) AS n FROM interface_counter FINAL"); got != fmt.Sprintf("(%d,%d)", ports*int(steps), ports) {
+		t.Errorf("%d interfaces have counted in %d steps, and there are (rows, interfaces) %s", ports, steps, got)
+	}
+	const flows = "(SELECT toStartOfFiveMinutes(time) AS time, router, interface, sumIf(bytes + 18 * packets, direction = 1) AS i, sumIf(bytes + 18 * packets, direction = 2) AS o FROM interface_1m GROUP BY ALL) AS f"
+	const missing = "router IN (SELECT router FROM router_1m WHERE NOT reporting OR lost_records > 0)"
+	if got := textOf(t, w.Flows, "SELECT toString((countIf(NOT "+missing+" AND (in_bytes != i OR out_bytes != o)), countIf("+missing+" AND (in_bytes < i OR out_bytes < o)), countIf("+missing+" AND in_bytes > i) > 0)) AS n FROM interface_counter AS c FINAL LEFT JOIN "+flows+" USING (time, router, interface)"); got != "(0,0,1)" {
+		t.Errorf("counters that do not fit the flows, counters below the flows where records are missing, and whether any is above: %s", got)
 	}
 }
 
@@ -158,6 +183,7 @@ func TestTheDemoGoesOn(t *testing.T) {
 			t.Errorf("at %s there are %s flows, want %s", clock.Format(time.TimeOnly), stored(), want)
 		}
 	}
+	w.whole(t, clock)
 	// The batch is stored, and flo-worker stops before it can say so.
 	end := clock.Add(7 * time.Minute)
 	state := k.world.State
@@ -237,7 +263,7 @@ func TestTheStory(t *testing.T) {
 // range, and nothing comes back. Else the lists of new and of dangerous places would show the traffic that is made at random.
 func TestThePlacesOfTheStory(t *testing.T) {
 	p, w := filled(t)
-	wr, err := newWriter(w.DB, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: busiest, plan: network})
+	wr, err := newWriter(w.DB, w.Flows, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: busiest, plan: network})
 	must(t, err)
 	defer wr.store.Close()
 	newServer := netip.MustParseAddr("203.0.113.248")
