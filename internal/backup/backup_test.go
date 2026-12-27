@@ -365,12 +365,20 @@ func TestPruneKeepsTheNewest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	removed, err := Prune(dir, Asked, 2)
+	removed, err := Prune(filepath.Join(dir, mine+"20260103T000000Z"+ending), Asked, 2)
 	if err != nil || len(removed) != 1 || filepath.Base(removed[0]) != mine+"20260101T000000Z"+ending {
 		t.Errorf("removed %q, %v", removed, err)
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 6 {
 		t.Errorf("%d files stay, want 6", len(left))
+	}
+	// The clock was ahead when the other two were made: the one of now stays all the same.
+	now := filepath.Join(dir, mine+"20251227T030000Z"+ending)
+	if err := os.WriteFile(now, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err = Prune(now, Asked, 1); err != nil || len(removed) != 2 || slices.Contains(removed, now) {
+		t.Errorf("removed %q, %v, and %s was made now", removed, err, now)
 	}
 }
 

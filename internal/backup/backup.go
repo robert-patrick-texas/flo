@@ -321,14 +321,16 @@ func add(w *tar.Writer, f one, at time.Time) error {
 	return err
 }
 
-// Prune removes the oldest backups of a kind that this server made, and keeps some.
-func Prune(into, kind string, keep int) (removed []string, err error) {
-	found, err := filepath.Glob(filepath.Join(into, kind+"-"+server()+"-????????T??????Z"+ending))
+// Prune removes the oldest backups of a kind that this server made, and keeps some. The one that was made now is one of them,
+// also when an older one has a later date in its name: the clock was wrong once.
+func Prune(made, kind string, keep int) (removed []string, err error) {
+	found, err := filepath.Glob(filepath.Join(filepath.Dir(made), kind+"-"+server()+"-????????T??????Z"+ending))
 	if err != nil {
 		return nil, err
 	}
+	found = slices.DeleteFunc(found, func(path string) bool { return path == made })
 	slices.Sort(found) // the time is in the name
-	for _, path := range found[:max(0, len(found)-keep)] {
+	for _, path := range found[:max(0, len(found)-keep+1)] {
 		if err := os.Remove(path); err != nil {
 			return removed, err
 		}

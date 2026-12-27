@@ -38,7 +38,6 @@ type Option struct {
 }
 
 type catalog struct {
-	Version int      `toml:"config_version"`
 	Options []Option `toml:"options"`
 }
 

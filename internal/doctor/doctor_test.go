@@ -162,7 +162,7 @@ var causes = map[string]struct {
 	"an older flod that runs on":  {func(p *patient) { p.flod.status.Version = "0.0.1" }, Warning, "flod 0.0.1 runs"},
 	"a fault that flod names":     {func(p *patient) { p.flod.status.Faults = []string{"the kernel dropped 5 packets"} }, Warning, "dropped 5"},
 	"no packets":                  {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1} }, Warning, "No packet came"},
-	"only unknown senders":        {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
+	"only unknown senders":        {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1, Unknown: 60} }, Warning, "not registered"},
 	"a spool that fills":          {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
 	"a spool that is nearly full": {func(p *patient) { p.flod.status.Spool.Bytes = 95 }, Fault, "new flows are lost"},
 	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "holds 5 flows"},
@@ -225,6 +225,15 @@ func TestEachThingThatBreaks(t *testing.T) {
 		} else if found > 103 {
 			t.Errorf("%s: %d findings for one cause", name, found-100)
 		}
+	}
+}
+
+// A registered router and an unknown sender can send the same number of packets: the flows of the router are kept.
+func TestAnUnknownSenderBesideARouter(t *testing.T) {
+	p := newPatient(t)
+	p.flod.status.Last.Unknown = p.flod.status.Last.Packets
+	if f := collector(t.Context(), p.Server); f[0].State != OK || !strings.Contains(f[0].Text, "2,000 flow records came") {
+		t.Errorf("%+v", f)
 	}
 }
 
