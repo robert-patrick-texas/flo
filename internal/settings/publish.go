@@ -55,7 +55,7 @@ func same(a, b *model.Settings) (bool, error) {
 }
 
 // make adds the version that the change gives, when it differs from what is there. Its file is written beside the published one: so
-// a disk without space stops the change. It gets into its place only when the change is saved (put): the collector must never count flows
+// a disk without space stops the change. It gets into its place only when the change is saved (putFile): the collector must never count flows
 // by settings that nobody has, or give them numbers that go to another thing later.
 func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	n, conflicts, err := tx.build(ctx)
@@ -116,8 +116,8 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	return nil
 }
 
-// put publishes a version that is saved. A newer one is published by its own change.
-func (s *Store) put(ctx context.Context, version uint32, raw []byte) error {
+// putFile publishes a version that is saved. A newer one is published by its own change.
+func (s *Store) putFile(ctx context.Context, version uint32, raw []byte) error {
 	return pgx.BeginFunc(ctx, s.db, func(db pgx.Tx) error {
 		if _, err := lock(ctx, db); err != nil {
 			return err

@@ -136,7 +136,7 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 	}
 	if p.Version > 0 {
 		s.use(p.After)
-		if s.put(ctx, p.Version, tx.raw) != nil {
+		if s.putFile(ctx, p.Version, tx.raw) != nil {
 			p.Warnings = append(p.Warnings, "The change is saved, and the collector gets it a little later: flo-worker publishes it within a minute, when the settings database answers.")
 		}
 	}

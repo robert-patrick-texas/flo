@@ -115,7 +115,7 @@ func TestPublishersNeverCross(t *testing.T) {
 	if len(s.Sites) != people || int(s.Version) != b.count("SELECT max(version) FROM settings_version") || b.Current().Version != s.Version {
 		t.Errorf("version %d with %d sites, and this program uses %d", s.Version, len(s.Sites), b.Current().Version)
 	}
-	must(t, b.put(b.ctx, s.Version-1, []byte("{}"))) // the program that saved it was slow
+	must(t, b.putFile(b.ctx, s.Version-1, []byte("{}"))) // the program that saved it was slow
 	if b.published().Version != s.Version {
 		t.Error("an older version took the place of a newer one")
 	}
