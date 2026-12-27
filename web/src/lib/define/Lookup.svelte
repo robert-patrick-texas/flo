@@ -147,7 +147,7 @@
 					ranges in it.
 				</p>
 				<DataTable
-					caption="Known ranges in {typed}"
+					caption="Ranges"
 					{cols}
 					rows={all.items}
 					key={(r) => String(r.number)}

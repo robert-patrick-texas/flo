@@ -92,7 +92,7 @@
 <Panel title="Provider lists" note="Rules and groups use them by name" ask={list}>
 	{#snippet children(all)}
 		<DataTable
-			caption="Provider lists"
+			caption="All provider lists"
 			{cols}
 			rows={all.items}
 			key={(p) => String(p.id)}

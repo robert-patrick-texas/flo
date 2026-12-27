@@ -88,6 +88,9 @@
 </Define>
 
 <style>
+	section {
+		min-width: 0;
+	}
 	h2 {
 		margin: 0 0 4px;
 		font: 600 15px/20px var(--font-body);

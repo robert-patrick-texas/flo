@@ -11,7 +11,7 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import DataTable from '../table/DataTable.svelte';
 	import Effect from './Effect.svelte';
-	import { planned, read, rowWords, send, type Import } from './import.ts';
+	import { noPlan, planned, read, rowWords, send, type Import } from './import.ts';
 
 	interface Props {
 		kind: Schema['ImportInput']['kind'];
@@ -44,7 +44,9 @@
 		const file = files?.[0];
 		if (file)
 			void wrong.during(async () => {
-				got = await planned(await send(kind, file, replace), (id) => read(id, gone.signal));
+				const at = await planned(await send(kind, file, replace), (id) => read(id, gone.signal));
+				if (at.state !== 'refused' && (at.state !== 'planned' || !at.plan)) throw noPlan(at);
+				got = at;
 			});
 	};
 	async function apply(e: SubmitEvent): Promise<void> {

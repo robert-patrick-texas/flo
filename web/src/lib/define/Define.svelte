@@ -101,8 +101,9 @@
 	beforeNavigate(({ to, cancel, willUnload }) => {
 		if (!dirty || to?.url.pathname === page.url.pathname) return;
 		cancel();
+		// Without a page to go to, the tab closes, and the browser asks by itself.
 		const url = to?.url;
-		if (!willUnload && url) leave = { go: () => void goto(url) };
+		if (url) leave = { go: () => (willUnload ? location.assign(url) : void goto(url)) };
 	});
 	function stay(): void {
 		leave = null;
@@ -124,8 +125,9 @@
 	}
 	/** A definition reaches names, shares and charts on every page. */
 	async function done(): Promise<void> {
-		void client.invalidateQueries();
+		// The form goes first, or it would check again what it has just saved.
 		await close();
+		void client.invalidateQueries();
 	}
 </script>
 
@@ -168,7 +170,7 @@
 			<Panel {title} ask={list} note={list.data && `${count(list.data.total)} in all`}>
 				{#snippet children(all)}
 					<DataTable
-						caption={title}
+						caption="All {title.toLowerCase()}"
 						{cols}
 						rows={shown(all.items)}
 						key={(t) => String(t.id)}

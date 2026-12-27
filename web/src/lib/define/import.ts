@@ -59,6 +59,13 @@ export async function planned(
 	return at;
 }
 
+/** flo ended the check in another way, such as when somebody else applied or dropped the file meanwhile. */
+export const noPlan = (at: Import): ApiProblem =>
+	problem(
+		`flo has no plan for ${at.name}: it is ${at.state}.`,
+		'Look at the list, then try again.'
+	);
+
 /** "code: ops, name: Operations" */
 export const rowWords = (row: Record<string, string> | undefined): string =>
 	Object.entries(row ?? {})
