@@ -17,11 +17,18 @@
 			(a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'en', { numeric: true })
 		)
 	);
-	const rate = (id: string, name: string, of: (r: Row) => number, minor = false): Col<Row> => ({
+	const bare = (n: number | null): string => perSecond(n).replace(' a second', '');
+	/** A router that never sent has no rate: nobody measured one. */
+	const rate = (
+		id: string,
+		name: string,
+		of: (h: Row['health']) => number,
+		minor = false
+	): Col<Row> => ({
 		id,
 		name,
-		text: (r) => perSecond(of(r)).replace(' a second', ''),
-		sort: of,
+		text: (r) => bare(r.health.state === 'never' ? null : of(r.health)),
+		sort: (r) => (r.health.state === 'never' ? null : of(r.health)),
 		right: true,
 		minor
 	});
@@ -35,9 +42,9 @@
 		},
 		{ id: 'state', name: 'State', cell: state, sort: rank },
 		{ id: 'site', name: 'Site', text: (r) => r.site.name, sort: (r) => r.site.name, minor: true },
-		rate('now', 'Now', (r) => r.health.records_per_second),
-		rate('average', 'Average', (r) => r.health.average, true),
-		rate('low', 'Low', (r) => r.health.low, true),
+		rate('now', 'Now', (h) => h.records_per_second),
+		rate('average', 'Average', (h) => h.average, true),
+		rate('low', 'Low', (h) => h.low, true),
 		{ id: 'peak', name: 'Peak', cell: peak, sort: (r) => r.health.peak, right: true, minor: true },
 		{
 			id: 'lost',
@@ -66,7 +73,7 @@
 	{#if fault}<small>{fault}</small>{/if}
 {/snippet}
 {#snippet peak(r: Row)}
-	{perSecond(r.health.peak).replace(' a second', '')}
+	{bare(r.health.state === 'never' ? null : r.health.peak)}
 	<small>{at(r.health.peak_at, '')}</small>
 {/snippet}
 {#snippet trend(r: Row)}<SmallLine values={r.health.trend} width={90} />{/snippet}

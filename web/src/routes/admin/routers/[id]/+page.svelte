@@ -11,7 +11,7 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import RouterReport from '#lib/admin/RouterReport.svelte';
-	import Tiles from '#lib/admin/Tiles.svelte';
+	import Tiles, { type Tile } from '#lib/admin/Tiles.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import { at, perSecond, STATES } from '#lib/admin/words.ts';
 	import { percent } from '#lib/format.ts';
@@ -21,6 +21,7 @@
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import DataTable from '#lib/table/DataTable.svelte';
+	import { length } from '#lib/time.ts';
 
 	const id = $derived(Number(page.params.id));
 	const path = $derived({ path: { id } });
@@ -40,29 +41,35 @@
 	const change = new Change();
 	const r = $derived(router.data);
 	const h = $derived(r?.health);
-	const tiles = $derived(
-		h
-			? [
-					{ name: 'Records now', value: perSecond(h.records_per_second) },
-					{ name: 'Average, past day', value: perSecond(h.average) },
-					{ name: 'Highest 10 seconds', value: perSecond(h.peak), note: at(h.peak_at, '') },
-					{
-						name: 'Lost in the past hour',
-						value: h.state === 'reporting' ? percent(h.lost) : 'Not known',
-						tone: h.lost > 0 ? ('error' as const) : undefined
-					},
-					{ name: 'Last packet', value: h.last ? at(h.last).replace(/^\w+, /, '') : 'Never' },
-					{
-						name: 'Clock',
-						value:
-							Math.abs(h.clock_ms) < 1000
-								? 'Right'
-								: `${Math.round(Math.abs(h.clock_ms) / 1000)} s ${h.clock_ms > 0 ? 'behind' : 'ahead'}`,
-						tone: Math.abs(h.clock_ms) > 60_000 ? ('attention' as const) : undefined
-					}
-				]
-			: []
-	);
+	const tiles = $derived.by((): Tile[] => {
+		if (!h) return [];
+		// The API gives 0 for what nobody measured. A router that never sent has no rate and no clock.
+		const heard = h.state !== 'never';
+		const sends = h.state === 'reporting';
+		const rate = (n: number): string => (heard ? perSecond(n) : 'Not known');
+		const off = Math.abs(h.clock_ms);
+		return [
+			{ name: 'Records now', value: rate(h.records_per_second) },
+			{ name: 'Average, past day', value: rate(h.average) },
+			{ name: 'Highest 10 seconds', value: rate(h.peak), note: at(h.peak_at, '') },
+			{
+				name: 'Lost in the past hour',
+				value: sends ? percent(h.lost) : 'Not known',
+				tone: sends && h.lost > 0 ? 'error' : undefined
+			},
+			{ name: 'Last packet', value: h.last ? at(h.last).replace(/^\w+, /, '') : 'Never' },
+			{
+				name: 'Clock',
+				value: !heard
+					? 'Not known'
+					: off < 1000
+						? 'Right'
+						: `${length(off / 1000)} ${h.clock_ms > 0 ? 'behind' : 'ahead'}`,
+				note: heard && !sends ? 'when it last sent' : undefined,
+				tone: heard && off > 60_000 ? 'attention' : undefined
+			}
+		];
+	});
 	const EVENT: Record<string, string> = {
 		'template-changed': 'Template changed',
 		restarted: 'Restarted',

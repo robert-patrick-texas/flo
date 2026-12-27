@@ -3,9 +3,12 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { api } from '#lib/api/client.ts';
 	import { useGet, useStatus } from '#lib/ask/ask.ts';
+	import { onChange } from '#lib/admin/follow.svelte.ts';
+	import { useNoRole } from '#lib/admin/lists.ts';
 	import { periodQuery } from '#lib/admin/period.ts';
 	import { gaps, worstFirst } from '#lib/admin/runs.ts';
 	import Tiles from '#lib/admin/Tiles.svelte';
+	import { diskFull, shareIn } from '#lib/admin/words.ts';
 	import { count, percent, plural } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import PeriodPicker from '#lib/frame/PeriodPicker.svelte';
@@ -55,14 +58,7 @@
 		() => ['quality', 'imports'],
 		(signal) => api.GET('/quality/imports', { signal })
 	);
-	const noRole = useGet(
-		() => ['quality', 'no-role'],
-		(signal) =>
-			api.GET('/interfaces', {
-				params: { query: { role: 'not-set', order: 'traffic', limit: 50 } },
-				signal
-			})
-	);
+	const noRole = useNoRole();
 	const collectors = useGet(
 		() => ['collectors'],
 		(signal) => api.GET('/collectors', { signal }),
@@ -72,15 +68,13 @@
 
 	/** Only the headline knows when a new minute is here. The blocks below it follow, so that the page is about one moment. */
 	const client = useQueryClient();
-	let before: string | undefined;
-	$effect(() => {
-		const to = quality.data?.info.to;
-		if (to && before && to !== before)
+	onChange(
+		() => quality.data?.info.to,
+		() =>
 			void client.invalidateQueries({
 				predicate: ({ queryKey }) => queryKey[0] === 'quality' && queryKey[1] !== 'headline'
-			});
-		before = to;
-	});
+			})
+	);
 
 	let rows = $state(20);
 	const info = $derived(quality.data?.info);
@@ -114,17 +108,17 @@
 				? [
 						{
 							name: 'In no known range',
-							value: percent(q.unknown_enterprise),
+							value: shareIn(q, q.unknown_enterprise),
 							note: 'of the traffic of the enterprise'
 						},
 						{
 							name: 'Without an application',
-							value: percent(q.unclassified),
+							value: shareIn(q, q.unclassified),
 							href: focus.href('/applications')
 						},
 						{
 							name: 'Without an organization',
-							value: percent(q.no_organization),
+							value: shareIn(q, q.no_organization),
 							href: focus.href('/organizations')
 						},
 						{
@@ -142,13 +136,7 @@
 							note: `records, ${percent(s.spool_share)} of the spool`,
 							tone: s.spool_share >= 0.5 ? ('error' as const) : undefined
 						},
-						{
-							name: 'Disk full in',
-							value: s.disk_days_left === null ? 'Never' : plural(s.disk_days_left, 'day'),
-							note: s.disk_days_left === null ? 'It does not grow' : undefined,
-							tone:
-								s.disk_days_left !== null && s.disk_days_left < 14 ? ('error' as const) : undefined
-						}
+						diskFull(s.disk_days_left)
 					]
 				: [])
 		];
@@ -191,7 +179,7 @@
 				: undefined}
 			ask={coverage}
 			height={320}
-			table={gapsOf}
+			table={(g) => gapsOf(g, info)}
 			steps={[10, 20, 50, 100, 250, 1000].filter(
 				(s, i, all) => s < sites.length || (all[i - 1] ?? 0) < sites.length
 			)}
@@ -203,7 +191,7 @@
 						nothing="No site yet. An admin adds them under Admin, Places."
 					/>
 				{:else}
-					<Coverage {grid} rows={sites.slice(0, rows)} />
+					<Coverage {grid} {info} rows={sites.slice(0, rows)} />
 					{#if sites.length > rows}<p class="rest">
 							{plural(sites.length - rows, 'more site')}{broken <= rows ? ', all complete' : ''}
 						</p>{/if}
@@ -231,7 +219,7 @@
 			{#snippet children(list)}<NoRole rows={list.items} total={list.total} />{/snippet}
 		</Panel>
 		<Panel title="Records lost on the way" span={6} ask={loss}>
-			{#snippet children(grid)}<Loss loss={grid} />{/snippet}
+			{#snippet children(grid)}<Loss loss={grid} {info} />{/snippet}
 		</Panel>
 		<Panel
 			title="Unknown traffic"
@@ -239,7 +227,7 @@
 			span={7}
 			ask={unknown}
 		>
-			{#snippet children(list)}<Unknown rows={list.items} />{/snippet}
+			{#snippet children(list)}<Unknown rows={list.items} total={list.total} />{/snippet}
 		</Panel>
 		<Panel title="In against out" span={5} ask={balance}>
 			{#snippet children(b)}<Balance balance={b} />{/snippet}

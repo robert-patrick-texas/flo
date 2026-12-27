@@ -8,16 +8,20 @@
 	import { gaps, shareOf, stretchesOf } from '#lib/admin/runs.ts';
 	import { linkTo } from '#lib/links.ts';
 	import { period, ticks } from '#lib/time.ts';
+	import { cellsOf, edgesOf } from './coverage.ts';
 
 	interface Props {
 		grid: Schema['CoverageGrid'];
 		rows: readonly Schema['CoverageRow'][];
+		/** The period of the page. The first and the last cell can reach over its ends. */
+		info: Schema['Info'] | undefined;
 	}
-	let { grid, rows }: Props = $props();
+	let { grid, rows, info }: Props = $props();
 	const LANES = ['in', 'out'] as const;
 	const start = $derived(Date.parse(grid.start));
 	const step = $derived(grid.step * 1000);
-	const n = $derived(Math.max(1, ...grid.sites.map((s) => Math.max(s.in.length, s.out.length))));
+	const n = $derived(cellsOf(grid));
+	const edge = $derived(edgesOf(grid, info));
 	let width = $state(600);
 	const marks = $derived(ticks(start, start + n * step, Math.max(2, Math.floor(width / 90))));
 	const pct = $derived((cell: number) => `${(cell / n) * 100}%`);
@@ -35,7 +39,7 @@
 	const said = $derived.by(() => {
 		if (!over) return 'Point at a cell to read it. The table has each gap with its times.';
 		const { row, i } = over;
-		const when = period(start + i * step, start + (i + 1) * step);
+		const when = period(edge(i), edge(i + 1));
 		return `${row.site.name}, ${when}: in ${cell(row.in[i])}, out ${cell(row.out[i])}`;
 	});
 </script>

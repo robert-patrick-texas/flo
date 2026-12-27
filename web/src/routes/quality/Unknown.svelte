@@ -8,7 +8,7 @@
 	import { numbered } from '#lib/admin/lists.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
-	let { rows }: { rows: readonly Schema['UnknownTraffic'][] } = $props();
+	let { rows, total }: { rows: readonly Schema['UnknownTraffic'][]; total: number } = $props();
 	type Row = Schema['UnknownTraffic'] & { n: number };
 	const cols: Col<Row>[] = $derived([
 		{ id: 'prefix', name: 'Addresses', text: (r) => r.prefix, sort: (r) => r.prefix },
@@ -61,12 +61,16 @@
 		order="-bytes"
 		nothing="Every enterprise address stands in a known range, at its own site."
 	/>
+	{#if total > rows.length}<p>The {count(rows.length)} largest of {count(total)}.</p>{/if}
 </div>
 
 <style>
 	/* As in Listing.svelte: hidden words must not leave the box that scrolls. */
 	div :global(.scroll) {
 		position: relative;
+	}
+	p {
+		margin: 10px 0 0;
 	}
 	small {
 		display: block;

@@ -10,7 +10,7 @@
 	import Badge from './Badge.svelte';
 	import LineChart from './LineChart.svelte';
 	import Tiles, { type Tile } from './Tiles.svelte';
-	import { at, milliseconds, perSecond, size } from './words.ts';
+	import { at, diskFull, milliseconds, perSecond, size } from './words.ts';
 
 	let { collector: c }: { collector: Schema['Collector'] } = $props();
 	/** From here on a machine needs a look (docs/design/components.md). */
@@ -57,12 +57,7 @@
 		},
 		{ name: 'To write to the database', value: milliseconds(c.write_ms) },
 		{ name: 'Arrival to searchable', value: milliseconds(c.searchable_ms) },
-		{
-			name: 'Disk full in',
-			value: c.disk_days_left === null ? 'Never' : plural(c.disk_days_left, 'day'),
-			note: c.disk_days_left === null ? 'It does not grow' : undefined,
-			tone: c.disk_days_left !== null && c.disk_days_left < 14 ? 'error' : undefined
-		},
+		diskFull(c.disk_days_left),
 		{
 			name: 'Buffer for packets',
 			value: size(c.buffer_got),

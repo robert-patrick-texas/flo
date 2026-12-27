@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** Bytes that entered the network against bytes that left it. A large gap means that something counts twice, or not at all. */
 	import type { Schema } from '#lib/api/client.ts';
-	import { percent, words } from '#lib/format.ts';
+	import { covered, percent, words } from '#lib/format.ts';
+	import { missing } from '#lib/frame/states.ts';
 	import { linkTo } from '#lib/links.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
@@ -12,9 +13,14 @@
 		{ name: 'Entered', value: balance.entered, out: false },
 		{ name: 'Left', value: balance.left, out: true }
 	]);
+	const covers = $derived(balance.info.coverage);
+	/** A router that was silent makes a gap that is no lost traffic. */
+	const why = $derived(missing(balance.info));
 	const verdict = $derived(
 		balance.entered === 0 && balance.left === 0
-			? 'Nothing entered or left in this period.'
+			? covers.status === 'none'
+				? 'No data'
+				: 'Nothing was seen to enter or leave in this period.'
 			: balance.gap === 0
 				? 'As much left as entered.'
 				: balance.gap > 0
@@ -54,27 +60,41 @@
 </script>
 
 <p class="verdict">{verdict}</p>
-<div class="bars">
-	{#each ways as w (w.name)}
-		<span>{w.name}</span>
-		<i class={{ stripe: w.out }} style:width="{(w.value / most) * 100}%"></i>
-		<b>{words(w.value, 'bytes')}</b>
-	{/each}
-</div>
-<DataTable
-	caption="Routers by gap"
-	{cols}
-	rows={balance.routers}
-	key={(r) => r.router.id}
-	height={260}
-	order="-gap"
-	nothing="No router with a gap."
-/>
+{#if covers.status !== 'complete'}
+	<p class="why">
+		{#if covers.status !== 'none'}{covered(covers)}, so a part of the gap can be missing data.{/if}
+		{why.slice(0, 2).join(' ')}
+		{#if why.length > 2}And {why.length - 2} more, above.{/if}
+	</p>
+{/if}
+{#if covers.status !== 'none'}
+	<div class="bars">
+		{#each ways as w (w.name)}
+			<span>{w.name}</span>
+			<i class={{ stripe: w.out }} style:width="{(w.value / most) * 100}%"></i>
+			<b>{words(w.value, 'bytes')}</b>
+		{/each}
+	</div>
+	<DataTable
+		caption="Routers by gap"
+		{cols}
+		rows={balance.routers}
+		key={(r) => r.router.id}
+		height={260}
+		order="-gap"
+		nothing="No router with a gap."
+	/>
+{/if}
 
 <style>
 	.verdict {
 		margin: 0 0 8px;
 		font-weight: 600;
+	}
+	.why {
+		margin: 0 0 8px;
+		color: var(--ink-attention);
+		font-size: 13px;
 	}
 	.bars {
 		display: grid;

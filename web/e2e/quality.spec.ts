@@ -162,6 +162,60 @@ test('In against out does not hide that more left than entered', async ({ page }
 	await expect(block(page, 'In against out')).toContainText('More left than entered, by 80%.');
 });
 
+test('nothing measured is no zero', async ({ page }) => {
+	const none = (info: Schema['Info']): void => {
+		info.coverage = { ...info.coverage, status: 'none', share: null, silent: [], notes: [] };
+	};
+	await changes<Schema['Quality']>(page, '/quality?*', (q) => {
+		Object.assign(q, {
+			coverage: null,
+			unclassified: 0,
+			no_organization: 0,
+			unknown_enterprise: 0
+		});
+		none(q.info);
+	});
+	await changes<Schema['Balance']>(page, '/quality/balance*', (b) => {
+		Object.assign(b, { entered: 0, left: 0, gap: 0, routers: [] });
+		none(b.info);
+	});
+	await changes<Schema['LossGrid']>(page, '/quality/loss*', (l) => (l.routers = []));
+	await open(page, '/quality');
+	for (const name of ['In no known range', 'Without an application', 'Without an organization'])
+		await expect(
+			page.locator('dl > div', { has: page.locator('dt', { hasText: name }) })
+		).toContainText('Not known');
+	await expect(block(page, 'In against out')).toContainText('No data');
+	await expect(block(page, 'In against out')).not.toContainText('0 bytes');
+	await expect(block(page, 'Records lost on the way')).toContainText('No data.');
+});
+
+test('a gap beside a silent router says so', async ({ page }) => {
+	await open(page, '/quality', { scene: 'state=partial' });
+	await expect(block(page, 'In against out')).toContainText('s14-wan-r01 at S14 was silent');
+});
+
+test('a list that is cut says so, and the last cell ends with the period', async ({ page }) => {
+	await changes<Schema['UnknownTrafficList']>(page, '/quality/unknown*', (l) => (l.total = 3400));
+	await changes<Schema['Quality']>(page, '/quality?*', (q) => {
+		q.info.from = '2026-12-25T15:00:00Z';
+		q.info.to = '2026-12-26T15:02:00Z';
+	});
+	const grid = coverage();
+	for (const s of grid.sites) {
+		s.in.push(1);
+		s.out.push(s.site.name === 'S14' ? 0 : 1);
+	}
+	await says(page, '/quality/coverage*', grid);
+	await open(page, '/quality');
+	await expect(block(page, 'Unknown traffic')).toContainText('largest of 3,400.');
+	const strip = block(page, 'Coverage').getByRole('img', { name: /^S14/ });
+	const box = await strip.boundingBox();
+	await page.mouse.move((box?.x ?? 0) + ((box?.width ?? 0) * 24.5) / 25, (box?.y ?? 0) + 12);
+	await expect(block(page, 'Coverage')).not.toContainText('11:00 EST');
+	await expect(block(page, 'Coverage')).toContainText('10:00 to 10:02 EST: in 100%, out silent');
+});
+
 test('two faults that are the same in every field are two rows', async ({ page }) => {
 	const twice = <T>(list: { items: T[]; total: number }): void => {
 		list.items = [...list.items, ...list.items];

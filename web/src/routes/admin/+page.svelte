@@ -1,18 +1,22 @@
 <script lang="ts">
 	/** Collector health. It answers one question first: is every router still sending? */
+	import { useQueryClient } from '@tanstack/svelte-query';
 	import { api } from '#lib/api/client.ts';
 	import { useGet, useStatus } from '#lib/ask/ask.ts';
 	import CollectorPanel from '#lib/admin/CollectorPanel.svelte';
 	import Filter from '#lib/admin/Filter.svelte';
-	import { usePages } from '#lib/admin/lists.ts';
+	import { onChange } from '#lib/admin/follow.svelte.ts';
+	import { MOST, useNoRole, usePages } from '#lib/admin/lists.ts';
 	import RouterHealth from '#lib/admin/RouterHealth.svelte';
 	import Tiles from '#lib/admin/Tiles.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { count, percent, words } from '#lib/format.ts';
+	import { shareIn } from '#lib/admin/words.ts';
+	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { MINUTE } from '#lib/time.ts';
 
 	const status = useStatus();
 	const collectors = useGet(
@@ -23,18 +27,42 @@
 		() => ['routers', 'health'],
 		(page, signal) => api.GET('/routers', { params: { query: page }, signal })
 	);
+	/** When the routers do not fit in the first page, those with a fault are asked for by themselves: they stand on top. */
+	const troubled = useGet(
+		() => ['routers', 'trouble'],
+		(signal) => api.GET('/routers', { params: { query: { trouble: true, limit: MOST } }, signal }),
+		() => routers.hasNextPage
+	);
+	const rows = $derived.by(() => {
+		const all = routers.data?.items ?? [];
+		if (!routers.hasNextPage) return all;
+		const first = troubled.data?.items ?? [];
+		const ids = new Set(first.map((r) => r.id));
+		return [...first, ...all.filter((r) => !ids.has(r.id))];
+	});
 	const quality = useGet(
 		() => ['quality', 'day'],
 		(signal) => api.GET('/quality', { params: { query: { last: '24h' } }, signal })
 	);
-	const noRole = useGet(
-		() => ['quality', 'no-role'],
-		(signal) =>
-			api.GET('/interfaces', {
-				params: { query: { role: 'not-set', order: 'traffic', limit: 50 } },
-				signal
-			})
+	const noRole = useNoRole();
+
+	/** No event of the server says that a router went silent, and none comes at all when the collector stopped. */
+	const client = useQueryClient();
+	const BLOCKS = ['collectors', 'routers', 'quality'];
+	const again = (...names: string[]): void => {
+		if (document.hidden) return;
+		for (const name of names) void client.invalidateQueries({ queryKey: [name] });
+	};
+	$effect(() => {
+		const timer = setInterval(() => again('status', ...BLOCKS), MINUTE);
+		return () => clearInterval(timer);
+	});
+	// The title follows each new data. The table must not go on with the opposite until the minute is over.
+	onChange(
+		() => status.data && `${status.data.routers_reporting} of ${status.data.routers_expected}`,
+		() => again(...BLOCKS)
 	);
+
 	const says = $derived.by(() => {
 		const s = status.data;
 		if (!s) return undefined;
@@ -49,7 +77,7 @@
 			? [
 					{
 						name: 'From addresses in no known range',
-						value: percent(quality.data.unknown_enterprise),
+						value: shareIn(quality.data, quality.data.unknown_enterprise),
 						note: 'of the traffic of the enterprise',
 						href: '/quality'
 					}
@@ -112,9 +140,14 @@
 <div class="unknown"><Tiles tiles={unknown} /></div>
 <Panel title="Routers" note="records a second, silent ones first" ask={routers} height={320}>
 	{#snippet children(list)}
-		<RouterHealth routers={list.items} />
+		<RouterHealth routers={rows} />
 		{#if routers.hasNextPage}<p>
-				Only {count(list.items.length)} of {count(list.total)} are here.
+				{#if troubled.error}<span class="bad">
+						▲ Silent ones may be missing here. {troubleOf(troubled.error).title}
+					</span>
+				{:else if !troubled.data}Looking for silent ones among the others.
+				{:else if !troubled.data.next}Each router with a fault is here.{/if}
+				Only {count(rows.length)} of {count(list.total)} are here.
 				<button class="control" onclick={() => void routers.fetchNextPage()}>Show more</button>
 			</p>{/if}
 	{/snippet}
@@ -129,5 +162,8 @@
 	}
 	.unknown {
 		margin-bottom: 16px;
+	}
+	.bad {
+		color: var(--ink-error);
 	}
 </style>
