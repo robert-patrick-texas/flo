@@ -44,8 +44,12 @@ func define(ctx context.Context, db *pgxpool.Pool, store *settings.Store, folder
 		return nil, err
 	}
 	in := imports.New(imports.Options{DB: db, Store: store, Folder: folder, Stop: func() int { return 100 }, Files: map[string]func(context.Context, []byte) (*model.Import, error){
-		"provider": func(context.Context, []byte) (*model.Import, error) { return &model.Import{Providers: providers(n)}, nil },
-		"as-data":  func(_ context.Context, text []byte) (*model.Import, error) { return connect.ReadAS(bytes.NewReader(text)) },
+		"provider": func(context.Context, []byte) (*model.Import, error) {
+			return &model.Import{Providers: providers(n)}, nil
+		},
+		"as-data": func(_ context.Context, text []byte) (*model.Import, error) {
+			return connect.ReadAS(bytes.NewReader(text))
+		},
 	}})
 	for _, kind := range append(files, "provider", "as-data") {
 		text := []byte("made up by flogen")

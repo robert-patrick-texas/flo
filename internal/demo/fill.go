@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo"
@@ -42,8 +44,8 @@ func Usual(report func(string)) How {
 
 // Fill makes the demo in an empty settings database. What an earlier demo left in the flow database goes.
 func Fill(ctx context.Context, p Place, h How) error {
-	if err := os.MkdirAll(p.Folder, 0o770); err != nil {
-		return fmt.Errorf("the folder of the demo cannot be made: %w", err)
+	if err := folder(p.Folder); err != nil {
+		return err
 	}
 	db, err := settings.Open(ctx, p.Postgres, "flo demo")
 	if err != nil {
@@ -59,7 +61,7 @@ func Fill(ctx context.Context, p Place, h How) error {
 	if s, err := readState(ctx, db); err != nil || !s.Begin.IsZero() {
 		return errors.Join(err, errors.New("the settings database of the demo is not empty: run sudo flo demo, which makes it new"))
 	}
-	if err := empty(ctx, p.Flows); err != nil {
+	if err := tablesOf(ctx, p); err != nil {
 		return err
 	}
 	store := settings.New(db, settings.Options{Directory: p.Folder})
@@ -94,39 +96,64 @@ func Fill(ctx context.Context, p Place, h How) error {
 	return state.write(ctx, db)
 }
 
+// folder makes the folder of the published settings. flo-api and flo-worker both write there: the folder around it gives it their group.
+func folder(path string) error {
+	err := os.MkdirAll(path, 0o770)
+	if err == nil {
+		err = os.Chmod(path, 0o770|fs.ModeSetgid) // whatever the umask says
+	}
+	if err != nil {
+		return fmt.Errorf("the folder of the demo cannot be made: %w", err)
+	}
+	return nil
+}
+
 // mark is a table that only a flow database of the demo has.
 const mark = "demo_mark"
 
-// empty removes the flow database of an earlier demo, and makes a new one. It refuses one that holds other flows.
-func empty(ctx context.Context, o chdb.Options) error {
-	pool, err := chdb.Open(ctx, o)
+// Clear removes the flows of a demo, and its published settings. The settings database goes with the rights of its owner: see
+// internal/cli/demo.go.
+func Clear(ctx context.Context, p Place) error {
+	pool, err := chdb.Open(ctx, p.Flows)
 	if err != nil {
 		return err
 	}
-	defer func() { pool.Close() }()
-	tables := func(where string) (uint64, error) {
-		return chdb.Number(ctx, pool, "SELECT count() AS n FROM system.tables WHERE database = currentDatabase()"+where)
-	}
-	all, err := tables("")
+	defer pool.Close()
+	all, err := tables(ctx, pool, "")
 	if err != nil {
 		return err
 	}
-	ours, err := tables(" AND name = '" + mark + "'")
+	ours, err := tables(ctx, pool, " AND name = '"+mark+"'")
 	if err != nil {
 		return err
 	}
 	if all > 0 && ours == 0 {
-		return fmt.Errorf("the flow database %s holds something that flo demo did not write, so nothing was changed: name another one in clickhouse.demo_database", o.Database)
+		return fmt.Errorf("the flow database %s holds something that flo demo did not write, so nothing was changed: name another one in clickhouse.demo_database", p.Flows.Database)
 	}
-	if all > 0 {
-		if err := chdb.Exec(ctx, pool, "DROP DATABASE "+o.Database+" SYNC"); err != nil {
-			return err
-		}
-		pool.Close()
-		if pool, err = chdb.Open(ctx, o); err != nil {
-			return err
-		}
+	if err := chdb.Exec(ctx, pool, "DROP DATABASE "+p.Flows.Database+" SYNC"); err != nil {
+		return err
 	}
+	files, err := filepath.Glob(filepath.Join(p.Folder, "*"))
+	for _, f := range files {
+		err = errors.Join(err, os.Remove(f))
+	}
+	return err
+}
+
+func tables(ctx context.Context, pool *chpool.Pool, where string) (uint64, error) {
+	return chdb.Number(ctx, pool, "SELECT count() AS n FROM system.tables WHERE database = currentDatabase()"+where)
+}
+
+// tablesOf makes the flow database of a new demo.
+func tablesOf(ctx context.Context, p Place) error {
+	if err := Clear(ctx, p); err != nil {
+		return err
+	}
+	pool, err := chdb.Open(ctx, p.Flows)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
 	if err := chdb.Exec(ctx, pool, "CREATE TABLE "+mark+" (at DateTime) ENGINE = MergeTree ORDER BY at"); err != nil {
 		return err
 	}
@@ -264,4 +291,3 @@ func (w *writer) batch(ctx context.Context, parts []*hour, end time.Time) error 
 
 // keep is how long the demo keeps its flows and its summaries. It needs no more than it begins with.
 var keep = chstore.Keep{Flows: Days + 1, Minutes: Days + 1, Hours: 60, RangeHours: 60, Health: 60, DiskPercent: 95}
-
