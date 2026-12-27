@@ -17,7 +17,7 @@ const answer = <T>(page: Page, path: string, change: (a: T) => void) =>
 	});
 
 const PAGES = [
-	{ path: '/sites/101', says: 'Servers elsewhere that it uses most', of: 'getSitePage' },
+	{ path: '/sites/101', says: 'Servers at other sites that it uses most', of: 'getSitePage' },
 	{ path: '/hosts/192.0.2.77', says: 'What it serves', of: 'getHost' },
 	{ path: '/servers/192.0.2.77', says: 'Who uses it, by site', of: 'getServer' },
 	{ path: '/apps/104', says: 'Its servers', of: 'getApplicationPage' },

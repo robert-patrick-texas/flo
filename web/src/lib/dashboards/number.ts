@@ -81,7 +81,7 @@ function overall(a: Answer): BigNumber {
 	return { ...out, change: { text, ...(doubt ? { unsure: doubt } : {}) } };
 }
 
-/** How many different values the field has: the rows, and those that the limit cut off. */
+/** How many hosts are the near end of some traffic (contract/query.md): the rows, and those that the limit cut off. */
 function howMany(a: Answer): BigNumber {
 	const { status } = a.info.coverage;
 	const n = a.rows.length + a.rest.count;
@@ -91,7 +91,8 @@ function howMany(a: Answer): BigNumber {
 		known: true,
 		// Hosts of a router that was silent are missing.
 		below: [
-			status === 'complete' ? 'in the whole period' : 'at least: a part of the data is missing'
+			status === 'complete' ? 'in the whole period' : 'at least: a part of the data is missing',
+			'Not counted: those only at the other end'
 		]
 	};
 }

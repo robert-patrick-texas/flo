@@ -86,7 +86,7 @@ test('a count adds what the limit cut off, and says when hosts can be missing', 
 	};
 	expect(numberOf('count', answer({}, hosts))).toMatchObject({
 		text: '2,412',
-		below: ['in the whole period']
+		below: ['in the whole period', expect.stringMatching(/^Not counted: .*other end$/)]
 	});
 	const part = answer({}, { ...hosts, info: info('incomplete', 0.9) });
 	expect(numberOf('count', part).below[0]).toContain('at least');

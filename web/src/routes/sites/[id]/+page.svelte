@@ -64,7 +64,7 @@
 		<ChangePanel />
 		<div class="half"><CircuitPanel panel={circuits} height={360} /></div>
 		<Panel
-			title="Servers elsewhere that it uses most"
+			title="Servers at other sites that it uses most"
 			note="Conversations that began here"
 			span={6}
 			height={300}
@@ -72,7 +72,7 @@
 		>
 			{#snippet children(a)}
 				<Needs
-					caption="Servers elsewhere"
+					caption="Servers at other sites"
 					rows={a.depends_on}
 					clients
 					nothing="Nobody here was seen to use a server at another site."

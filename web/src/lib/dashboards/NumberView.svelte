@@ -29,7 +29,7 @@
 				</span>{/if}
 		</p>
 	{/if}
-	{#each n.below as line (line)}<p>{line}</p>{/each}
+	{#each n.below as line (line)}<p title={line}>{line}</p>{/each}
 </div>
 
 <style>
@@ -57,7 +57,7 @@
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 		letter-spacing: -0.02em;
-		line-height: 38px;
+		line-height: 36px;
 	}
 	.big small {
 		color: var(--ink-muted);
