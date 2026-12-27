@@ -173,8 +173,10 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 	if r.sockets != nil {
 		return nil, saved, fmt.Errorf("the backup is in place and flo runs, but not on the addresses for flows that are in it: %w", r.sockets)
 	}
-	_, err = Prune(Directory, BeforeRestore, keptBefore)
-	return r.m, saved, err
+	if _, err := Prune(Directory, BeforeRestore, keptBefore); err != nil {
+		h.Out("NOTE: the older states before a restore cannot be removed: " + err.Error())
+	}
+	return r.m, saved, nil
 }
 
 // stopped are the services that stand still during a restore.
