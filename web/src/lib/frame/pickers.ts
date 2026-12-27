@@ -22,14 +22,17 @@ const plain = (page: { items: Named[]; total: number }) => ({
 	total: page.total
 });
 
-async function sites(
+/** Without a kind it gives them all. */
+export async function sites(
 	find: string,
 	signal: AbortSignal,
-	kinds: readonly ('field' | 'data-center' | 'gateway')[]
+	kinds: readonly ('field' | 'data-center' | 'gateway' | undefined)[] = [undefined]
 ) {
 	const pages = await Promise.all(
 		kinds.map((kind) =>
-			answer(api.GET('/sites', { params: { query: { ...query(find), kind } }, signal }))
+			answer(
+				api.GET('/sites', { params: { query: { ...query(find), ...(kind && { kind }) } }, signal })
+			)
 		)
 	);
 	return {

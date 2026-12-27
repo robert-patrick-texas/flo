@@ -6,6 +6,7 @@
 	import { percent, words, type Value } from '../format.ts';
 	import { load } from './circuit.ts';
 	import Load from './Load.svelte';
+	import Track from './Track.svelte';
 
 	interface Props {
 		name: string;
@@ -26,7 +27,6 @@
 	]);
 	const share = $derived((v: Value): number | null => (rate && v != null ? v / rate : null));
 	const worst = $derived(load(Math.max(share(up.p95) ?? 0, share(down.p95) ?? 0)));
-	const wide = (s: number): string => `${Math.min(100, s * 100)}%`;
 </script>
 
 {#snippet figure(s: number | null)}
@@ -44,15 +44,15 @@
 				{const p95 = $derived(share(r.p95))}
 				{const peak = $derived(share(r.peak))}
 				<span class="dir">{r.name}</span>
-				<span
-					class="track"
-					role="img"
-					aria-label="{r.name.slice(2)}: 95th percentile {p95 === null
-						? 'not known'
-						: percent(p95)}, peak {peak === null ? 'not known' : percent(peak)} of {words(rate)}"
-				>
-					{#if p95 !== null}<i class={{ stripe: r.stripe }} style:width={wide(p95)}></i>{/if}
-					{#if peak !== null}<em class={load(peak)} style:left={wide(peak)}></em>{/if}
+				<span class="track">
+					<Track
+						bar={p95}
+						mark={peak}
+						stripe={r.stripe}
+						label="{r.name.slice(2)}: 95th percentile {p95 === null
+							? 'not known'
+							: percent(p95)}, peak {peak === null ? 'not known' : percent(peak)} of {words(rate)}"
+					/>
 				</span>
 				<span class="p95">{@render figure(p95)}</span>
 				<span class="peak">{@render figure(peak)}</span>
@@ -121,9 +121,6 @@
 	}
 	.track {
 		position: relative;
-		height: 9px;
-		background: color-mix(in srgb, var(--ink) 8%, transparent);
-		border-radius: 2px;
 	}
 	.track::after {
 		content: '';
@@ -132,24 +129,6 @@
 		top: -3px;
 		bottom: -3px;
 		border-left: 2px solid var(--ink-muted);
-	}
-	em {
-		position: absolute;
-		top: -3px;
-		bottom: -3px;
-		width: 2px;
-		background: var(--ink);
-	}
-	em.full {
-		width: 3px;
-		background: var(--status-critical);
-	}
-	i {
-		display: block;
-		height: 100%;
-		--c: var(--flow-in);
-		background: var(--c);
-		border-radius: 0 2px 2px 0;
 	}
 	.full-for,
 	.norate {

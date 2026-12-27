@@ -3,6 +3,7 @@
 	 * Two periods on one time axis: this one as an area, the other one as a line over it. Both begin at the left edge, so the
 	 * same hour of two days stands at the same place.
 	 */
+	import { linesOf } from '../charts/lines.ts';
 	import { fill, PLAIN, type Series } from '../charts/series.ts';
 	import { modeOf, stretches, valuesOf, type Mode } from '../charts/stack.ts';
 	import { axis, step, words } from '../format.ts';
@@ -48,24 +49,6 @@
 		});
 	});
 	const unit = $derived(axis(Math.max(...sides.map((s) => s.max)), now.measure));
-	const path = (
-		values: readonly (number | null)[],
-		x: (i: number) => number,
-		y: (v: number) => number,
-		closed: boolean
-	) =>
-		stretches(values.length, (i) => values[i] != null)
-			.map(([a, b]) => {
-				const line = Array.from(
-					{ length: b - a + 1 },
-					(_, k) => `${x(a + k).toFixed(1)},${y(values[a + k] ?? 0).toFixed(1)}`
-				).join('L');
-				const base = y(0).toFixed(1);
-				return closed
-					? `M${x(a).toFixed(1)},${base}L${line}L${x(b).toFixed(1)},${base}Z`
-					: `M${line}`;
-			})
-			.join('');
 	const gaps = $derived((values: readonly (number | null)[]) =>
 		stretches(n, (i) => values[i] == null)
 	);
@@ -108,8 +91,10 @@
 					data-gap={s.dir}
 				/>
 			{/each}
-			<path style:fill={fill(PLAIN, s.dir)} d={path(s.own, x, s.y, true)} />
-			<path class="was" d={path(s.was, x, s.y, false)} />
+			{const area = $derived(linesOf(s.own, x, s.y).map((l) => l.area))}
+			<path style:fill={fill(PLAIN, s.dir)} d={area.join('')} />
+			{const was = $derived(linesOf(s.was, x, s.y).map((l) => l.line))}
+			<path class="was" d={was.join('')} />
 			<text class="side" x={x0 + 8} y={k === 0 ? TOP - 4 : bottom - 4}>{HEADS[s.dir]}</text>
 		{/each}
 		<line class="zero" x1={x0} x2={x1} y1={sides[0]?.zero} y2={sides[0]?.zero} />

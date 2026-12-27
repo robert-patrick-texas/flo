@@ -11,16 +11,16 @@
 	import { mapSites } from '#lib/charts/map.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
 	import Readout from '#lib/charts/Readout.svelte';
-	import { flowsOf } from '#lib/charts/sankey.ts';
 	import Sankey from '#lib/charts/Sankey.svelte';
-	import { grid, idOf, PLAIN, restOf, restWords, seriesOf, short } from '#lib/charts/series.ts';
+	import { grid, restWords, seriesOf } from '#lib/charts/series.ts';
 	import SiteMap from '#lib/charts/SiteMap.svelte';
 	import Waffle from '#lib/charts/Waffle.svelte';
+	import { DENSE, headsOf, NARROW, sharesOf, streamsOf, trafficOf } from '#lib/dashboards/draw.ts';
 	import { fieldName, type Look } from '#lib/dashboards/looks.ts';
 	import NumberView from '#lib/dashboards/NumberView.svelte';
 	import { numbersOf } from '#lib/dashboards/numbers.ts';
 	import { rowsOf } from '#lib/dashboards/panels.ts';
-	import { plural, whole, words } from '#lib/format.ts';
+	import { plural, words } from '#lib/format.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { gapWords, troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
@@ -29,8 +29,6 @@
 	import { answerOf, partsOf, type Pin } from './pins.ts';
 
 	let { pin, look }: { pin: Pin; look: Look } = $props();
-	/** More columns than this have no room for figures. */
-	const DENSE = 12;
 	const MOST_SITES = 1000;
 	let at = $state<number | null>(null);
 	const direction = $derived((pin.ask as { direction?: 'both' | 'in' | 'out' }).direction);
@@ -43,44 +41,16 @@
 	const href = $derived(
 		fields.length === 1 ? (id: string) => linkOf(fields[0] ?? '', id) : undefined
 	);
-	const parts = $derived.by(() => {
-		const rest = restOf(a);
-		return [...rows, ...(rest ? [rest] : [])].map((r) => ({
-			id: r.id,
-			name: r.name,
-			value: whole(r, a.measure)
-		}));
-	});
 	const cells = $derived(look.id === 'heatmap' ? grid(a) : null);
-	const heads = (keys: readonly { id: string; name: string; rest?: boolean }[], field: string) =>
-		keys.map((k) => ({
-			id: idOf(k),
-			name: k.name,
-			short: short(k.name),
-			href: k.rest ? undefined : linkOf(field, k.id)
-		}));
-	/** A small screen has room for two columns of streams: the last ones, as on a dashboard. The table has them all. */
-	const NARROW = 560;
+	const link = (field: string | undefined) => (id: string) => linkOf(field ?? '', id);
 	let width = $state(900);
 	const from = $derived(width < NARROW && fields.length > 2 ? 1 : 0);
-	const flows = $derived.by(() => {
-		if (look.id !== 'sankey') return null;
-		const app = fields.slice(from).indexOf('app');
-		const f = flowsOf(
-			fields.slice(from + 1).map((_, i) => grid(a, from + i, from + i + 1)),
-			app
-		);
-		// Without an application nothing has a color of its own.
-		return app < 0 ? { ...f, links: f.links.map((l) => ({ ...l, slot: PLAIN })) } : f;
-	});
+	const flows = $derived(look.id === 'sankey' ? streamsOf(a, from) : null);
 	const places = useGet(
 		() => ['sites', 'all'],
 		(signal) => api.GET('/sites', { params: { query: { limit: MOST_SITES } }, signal }),
 		() => look.id === 'map'
 	);
-	/** A site without a row sent nothing. That is only known when no row was cut and no data is missing. */
-	const without = $derived(a.rest.count === 0 && a.info.coverage.status === 'complete' ? 0 : null);
-	const values = $derived(new Map(a.rows.map((r) => [r.key[0]?.id ?? '', whole(r, a.measure)])));
 	/** Nobody knew these sites when the chart was pinned, so nothing is known of their traffic then. */
 	const later = $derived(
 		new Set(
@@ -89,10 +59,6 @@
 				.map((s) => s.id)
 		)
 	);
-	const value = (id: number): number | null => {
-		const v = values.get(String(id));
-		return v !== undefined ? v : later.has(id) ? null : without;
-	};
 	/** Why a ranking has no rows. What is missing is not nothing. */
 	const nothing = $derived(
 		a.rest.count > 0
@@ -132,19 +98,22 @@
 		{...href ? { href } : {}}
 	/>
 {:else if look.id === 'waffle'}
-	<Waffle {parts} measure={a.measure} />
+	<Waffle parts={sharesOf(a, rows)} measure={a.measure} />
 {:else if look.id === 'map'}
 	{#if places.error}
 		<Said trouble={troubleOf(places.error)} again={() => void places.refetch()} />
 	{:else if !places.data}<Waiting height={420} />
-	{:else}<SiteMap sites={mapSites(places.data.items, value)} measure={a.measure} />{/if}
+	{:else}<SiteMap
+			sites={mapSites(places.data.items, trafficOf(a, later))}
+			measure={a.measure}
+		/>{/if}
 {:else if cells}
 	<HeatTable
 		caption={pin.title}
 		rowHead={cells.cols.length > DENSE ? '' : fieldName(fields[0] ?? '')}
 		dense={cells.cols.length > DENSE}
-		rows={heads(cells.rows, fields[0] ?? '')}
-		cols={heads(cells.cols, fields[1] ?? '')}
+		rows={headsOf(cells.rows, link(fields[0]))}
+		cols={headsOf(cells.cols, link(fields[1]))}
 		value={cells.value}
 		measure={a.measure}
 	/>

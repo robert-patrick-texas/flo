@@ -4,20 +4,11 @@
 	import Changed from '../charts/Changed.svelte';
 	import HeatTable from '../charts/HeatTable.svelte';
 	import RankBars from '../charts/RankBars.svelte';
-	import { flowsOf, type Item } from '../charts/sankey.ts';
+	import type { Item } from '../charts/sankey.ts';
 	import Sankey from '../charts/Sankey.svelte';
-	import {
-		grid,
-		idOf,
-		PLAIN,
-		ranked,
-		restOf,
-		restWords,
-		short,
-		type Grid
-	} from '../charts/series.ts';
+	import { grid, ranked, restWords } from '../charts/series.ts';
 	import Waffle from '../charts/Waffle.svelte';
-	import { covered, plural, whole, words } from '../format.ts';
+	import { covered, plural, words } from '../format.ts';
 	import Said from '../frame/Said.svelte';
 	import { pageAt } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
@@ -26,6 +17,7 @@
 	import NumbersTable from '../table/NumbersTable.svelte';
 	import AreaView from './AreaView.svelte';
 	import { brief, hostOnly } from './brief.ts';
+	import { DENSE, headsOf, NARROW, sharesOf, streamsOf } from './draw.ts';
 	import { fieldName, pickField, type Look, type Panel } from './looks.ts';
 	import MapView from './MapView.svelte';
 	import NumberView from './NumberView.svelte';
@@ -41,11 +33,9 @@
 		zoom?: number;
 	}
 	let { panel, look, answer: a, gap = false, zoom = $bindable(1) }: Props = $props();
-	/** More columns than this have no room for figures. */
-	const DENSE = 12;
 	let width = $state(900);
 	let room = $state(0);
-	const small = $derived(width < 560);
+	const small = $derived(width < NARROW);
 	const fields = $derived(a.columns);
 	const rows = $derived(look.kind === 'ranking' ? rowsOf(a) : []);
 	const chosen = $derived((f: string): string[] => (f === '' ? [] : focus.picked(f)));
@@ -61,22 +51,6 @@
 	const picked = $derived(pickedRows(rows, a, chosen));
 	const href = $derived(one ? (id: string) => pageAt(one, id) : undefined);
 
-	const heads = (keys: Grid['rows'], field = '') =>
-		keys.map((k) => ({
-			id: idOf(k),
-			name: k.name,
-			short: short(k.name),
-			href: k.rest ? undefined : pageAt(field, k.id)
-		}));
-	const parts = $derived.by(() => {
-		const rest = restOf(a);
-		return [...ranked(a), ...(rest ? [rest] : [])].map((r) => ({
-			id: r.id,
-			name: r.name,
-			value: whole(r, a.measure)
-		}));
-	});
-	/** A small screen has room for two columns: the last ones. */
 	const from = $derived(small && fields.length > 2 ? 1 : 0);
 	/** A choice in the column that is left out cannot dim the others, so only its streams stay. */
 	const seen = $derived.by((): Answer => {
@@ -105,13 +79,10 @@
 	}
 	const flows = $derived.by(() => {
 		if (look.id !== 'sankey') return null;
-		const tables = fields.slice(from + 1).map((_, i) => grid(seen, from + i, from + i + 1));
-		const app = fields.slice(from).indexOf('app');
-		const f = flowsOf(tables, app);
+		const f = streamsOf(seen, from);
 		const last = f.cols.length - 1;
-		f.cols = f.cols.map((c, i) => (i > 0 && i < last ? c : shorten(c, i === 0 ? 0 : 1)));
-		// Without an application nothing has a color of its own.
-		return app < 0 ? { ...f, links: f.links.map((l) => ({ ...l, slot: PLAIN })) } : f;
+		const cols = f.cols.map((c, i) => (i > 0 && i < last ? c : shorten(c, i === 0 ? 0 : 1)));
+		return { ...f, cols };
 	});
 	const items = $derived(
 		fields.slice(from).flatMap((f, i) => chosen(pickField(f) ?? '').map((id) => `${i}:${id}`))
@@ -166,7 +137,7 @@
 	<NumbersTable numbers={ofRows(a)} caption={panel.title} />
 {:else if look.id === 'waffle'}
 	<Waffle
-		{parts}
+		parts={sharesOf(a, ranked(a))}
 		measure={a.measure}
 		{picked}
 		onpick={(id, name) =>
@@ -182,8 +153,8 @@
 		caption={panel.title}
 		rowHead={g.cols.length > DENSE ? '' : fieldName(fields[0] ?? '')}
 		dense={g.cols.length > DENSE}
-		rows={heads(g.rows, fields[0])}
-		cols={heads(g.cols)}
+		rows={headsOf(g.rows, (id) => pageAt(fields[0] ?? '', id))}
+		cols={headsOf(g.cols, () => undefined)}
 		value={g.value}
 		measure={a.measure}
 		picked={chosen(pickField(fields[1] ?? '') ?? '')}

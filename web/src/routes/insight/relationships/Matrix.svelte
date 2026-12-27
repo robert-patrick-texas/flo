@@ -8,7 +8,7 @@
 	import { idOf, REST, type Grid } from '#lib/charts/series.ts';
 	import Figures from './Figures.svelte';
 	import { isLit, stepsOf } from './matrix.ts';
-	import MatrixKey from './MatrixKey.svelte';
+	import HeatKey from '#lib/charts/HeatKey.svelte';
 	import Name from './Name.svelte';
 
 	interface Props {
@@ -225,7 +225,7 @@
 		{/if}
 	</svg>
 </div>
-<MatrixKey high={byRow ? undefined : words(heat.heat.high, measure)} />
+<HeatKey high={byRow ? undefined : words(heat.heat.high, measure)} hatch />
 
 <style>
 	.read {

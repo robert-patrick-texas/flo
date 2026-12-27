@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** One row for each circuit. The bar is the 95th percentile, the mark the highest mean of 5 minutes, the end of the track the rate. */
 	import Load from '#lib/charts/Load.svelte';
-	import { load } from '#lib/charts/circuit.ts';
+	import Track from '#lib/charts/Track.svelte';
 	import { rateOf } from '#lib/dashboards/circuits.ts';
 	import { words } from '#lib/format.ts';
 	import { pageAt, pageOf } from '#lib/entity/open.ts';
@@ -25,7 +25,6 @@
 		chosen: readonly string[];
 	}
 	let { rows, order = $bindable(), chosen }: Props = $props();
-	const wide = (s: number): string => `${Math.min(100, s * 100)}%`;
 	const idOf = (u: Use): string => String(u.circuit.id);
 	/** A click on the only chosen one takes the choice back. */
 	const pick = (u: Use) => (e: MouseEvent) =>
@@ -89,10 +88,7 @@
 	{const p95 = $derived(shareOf(u[dir].p95, u[dir]))}
 	{const peak = $derived(shareOf(u[dir].peak, u[dir]))}
 	<div class="way">
-		<span class="track" aria-hidden="true">
-			{#if p95 !== null}<i class={{ stripe: dir === 'out' }} style:width={wide(p95)}></i>{/if}
-			{#if peak !== null}<em class={load(peak)} style:left={wide(peak)}></em>{/if}
-		</span>
+		<Track bar={p95} mark={peak} stripe={dir === 'out'} />
 		<b>
 			{#if p95 !== null}<Load share={p95} />{:else if u[dir].p95 !== null}{words(
 					u[dir].p95
@@ -168,30 +164,6 @@
 	.none {
 		color: var(--ink-muted);
 		font-weight: 400;
-	}
-	.track {
-		position: relative;
-		height: 9px;
-		border-radius: 2px;
-		background: color-mix(in srgb, var(--ink) 8%, transparent);
-	}
-	i {
-		--c: var(--flow-in);
-		display: block;
-		height: 100%;
-		border-radius: 0 2px 2px 0;
-		background: var(--c);
-	}
-	em {
-		position: absolute;
-		top: -3px;
-		bottom: -3px;
-		width: 2px;
-		background: var(--ink);
-	}
-	em.full {
-		width: 3px;
-		background: var(--status-critical);
 	}
 	@media (max-width: 760px) {
 		.way {

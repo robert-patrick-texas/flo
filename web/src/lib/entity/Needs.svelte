@@ -5,7 +5,7 @@
 	import { nameOf } from '../state/names.svelte.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { at } from '../time.ts';
-	import HostCell from './HostCell.svelte';
+	import EndCell from '../explore/EndCell.svelte';
 	import { pageOf } from './open.ts';
 	import { serviceOf } from './thing.ts';
 
@@ -66,7 +66,7 @@
 	]);
 </script>
 
-{#snippet server(r: Need)}<HostCell end={r.server} page="/servers" />{/snippet}
+{#snippet server(r: Need)}<EndCell end={r.server} page="/servers" />{/snippet}
 
 <DataTable
 	{caption}

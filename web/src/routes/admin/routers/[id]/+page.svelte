@@ -11,17 +11,17 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import RouterReport from '#lib/admin/RouterReport.svelte';
-	import Tiles, { type Tile } from '#lib/admin/Tiles.svelte';
+	import Tiles from '#lib/admin/Tiles.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { measured, perSecond, STATES } from '#lib/admin/words.ts';
-	import { percent } from '#lib/format.ts';
+	import { STATES } from '#lib/admin/words.ts';
+	import { eventCols, tilesOf } from '#lib/entity/router.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import DataTable from '#lib/table/DataTable.svelte';
-	import { at, length } from '#lib/time.ts';
+	import { at } from '#lib/time.ts';
 
 	const id = $derived(Number(page.params.id));
 	const path = $derived({ path: { id } });
@@ -41,53 +41,13 @@
 	const change = new Change();
 	const r = $derived(router.data);
 	const h = $derived(r?.health);
-	const tiles = $derived.by((): Tile[] => {
+	const tiles = $derived.by(() => {
 		if (!h) return [];
-		// The API gives 0 for what nobody measured.
-		const heard = measured(h);
-		const sends = h.state === 'reporting';
-		const rate = (n: number): string => (heard ? perSecond(n) : 'Not known');
-		const off = Math.abs(h.clock_ms);
-		return [
-			{ name: 'Records now', value: rate(h.records_per_second) },
-			{ name: 'Average, past day', value: rate(h.average) },
-			{ name: 'Highest 10 seconds', value: rate(h.peak), note: at(h.peak_at, '') },
-			{
-				name: 'Lost in the past hour',
-				value: sends ? percent(h.lost) : 'Not known',
-				tone: sends && h.lost > 0 ? 'error' : undefined
-			},
-			{
-				name: 'Last packet',
-				value: h.last
-					? at(h.last).replace(/^\w+, /, '')
-					: h.state === 'unknown'
-						? 'Not known'
-						: 'Never'
-			},
-			{
-				name: 'Clock',
-				value: !heard
-					? 'Not known'
-					: off < 1000
-						? 'Right'
-						: `${length(off / 1000)} ${h.clock_ms > 0 ? 'behind' : 'ahead'}`,
-				note: heard && !sends ? 'when it last sent' : undefined,
-				tone: heard && off > 60_000 ? 'attention' : undefined
-			}
-		];
+		const [, ...rest] = tilesOf(h); // the badges above say its state
+		const last = h.last ? at(h.last).replace(/^\w+, /, '') : undefined;
+		const none = h.state === 'unknown' ? 'Not known' : 'Never';
+		return rest.toSpliced(-1, 0, { name: 'Last packet', value: last ?? none });
 	});
-	const EVENT: Record<string, string> = {
-		'template-changed': 'Template changed',
-		restarted: 'Restarted',
-		silent: 'Went silent',
-		back: 'Sends again',
-		sampled: 'Began to sample',
-		'egress-metering': 'Metered when leaving too',
-		clock: 'Clock changed',
-		'unknown-interface': 'Unknown interface',
-		'domain-gone': 'A part of it is silent'
-	};
 	async function ask(): Promise<void> {
 		const done = await change.during(async () => {
 			await answer(api.POST('/routers/discover', { body: { routers: [id] } }));
@@ -129,11 +89,7 @@
 					rows={numbered(list.items)}
 					height={420}
 					key={(e) => String(e.n)}
-					cols={[
-						{ id: 'at', name: 'When', text: (e) => at(e.at), sort: (e) => e.at },
-						{ id: 'kind', name: 'What', text: (e) => EVENT[e.kind] ?? e.kind },
-						{ id: 'detail', name: 'Detail', text: (e) => e.detail }
-					]}
+					cols={eventCols}
 					nothing="Nothing happened yet."
 				/>{/snippet}
 		</Panel>

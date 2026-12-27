@@ -3,7 +3,7 @@
 	import type { Schema } from '../api/client.ts';
 	import { toHost } from '../entity/open.ts';
 
-	let { end }: { end: Schema['FlowEnd'] } = $props();
+	let { end, page = '/hosts' }: { end: Schema['FlowEnd']; page?: '/hosts' | '/servers' } = $props();
 	const colon = $derived(end.address.includes(':'));
 	/** A name says the machine: the rest of its domain is in the title. */
 	const short = $derived(end.name.split('.')[0] ?? '');
@@ -14,7 +14,7 @@
 	<button
 		class="quiet"
 		title="{end.name ? `${end.name}, ` : ''}{end.address}. Open its page"
-		onclick={() => toHost(end.address)}
+		onclick={() => toHost(end.address, page)}
 	>
 		{short || end.address}
 	</button>

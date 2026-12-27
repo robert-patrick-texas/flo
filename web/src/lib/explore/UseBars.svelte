@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** How full a line was, each way: the bar is the 95th percentile, the mark is the highest mean. */
 	import Load from '../charts/Load.svelte';
+	import Track from '../charts/Track.svelte';
 	import { words } from '../format.ts';
 	import type { Use } from './use.ts';
 
@@ -17,7 +18,6 @@
 	]);
 	const share = (v: number | null, of: number | undefined): number | null =>
 		v === null || !of ? null : v / of;
-	const wide = (s: number): string => `${Math.min(100, s * 100)}%`;
 </script>
 
 <ul>
@@ -29,10 +29,7 @@
 			<b>
 				{#if p95 !== null}<Load share={p95} />{:else}{words(w.use.p95)}{/if}
 			</b>
-			<span class="track" aria-hidden="true">
-				{#if p95 !== null}<i class={{ stripe: w.stripe }} style:width={wide(p95)}></i>{/if}
-				{#if peak !== null}<em style:left={wide(peak)}></em>{/if}
-			</span>
+			<span class="track"><Track bar={p95} mark={peak} stripe={w.stripe} /></span>
 			<small>
 				{#if w.rate}<span>{words(w.use.p95)} of {words(w.rate)}.</span>{/if}
 				<span>
@@ -72,26 +69,6 @@
 	.track,
 	small {
 		grid-column: 1 / -1;
-	}
-	.track {
-		position: relative;
-		height: 9px;
-		border-radius: 2px;
-		background: color-mix(in srgb, var(--ink) 8%, transparent);
-	}
-	i {
-		--c: var(--flow-in);
-		display: block;
-		height: 100%;
-		border-radius: 0 2px 2px 0;
-		background: var(--c);
-	}
-	em {
-		position: absolute;
-		top: -3px;
-		bottom: -3px;
-		width: 2px;
-		background: var(--ink);
 	}
 	small {
 		display: flex;

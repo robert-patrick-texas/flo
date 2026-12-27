@@ -2,6 +2,7 @@
 	/** The five figures of each way side by side, and what the gap between the counters and the flows means. */
 	import type { Schema } from '../api/client.ts';
 	import Load from '../charts/Load.svelte';
+	import Track from '../charts/Track.svelte';
 	import { count, percent } from '../format.ts';
 	import { explained, means, rateOf, said, share, type Five } from './five.ts';
 
@@ -10,7 +11,6 @@
 		{ name: '↑ In', of: page.in, stripe: false },
 		{ name: '↓ Out', of: page.out, stripe: true }
 	]);
-	const wide = (n: number | null): string => `${Math.min(100, (n ?? 0) * 100)}%`;
 	/** The counters can cover less than the period, and then the figures are of that part. */
 	const part = $derived(
 		page.counter_share !== null && page.counter_share < 0.995
@@ -44,10 +44,7 @@
 			{const p95 = $derived(share(w.of.p95, w.of))}
 			{const mean = $derived(share(w.of.measured, w.of))}
 			<div class="against">
-				<span class="track" aria-hidden="true">
-					<i class={{ stripe: w.stripe }} style:width={wide(p95)}></i>
-					{#if mean !== null}<em style:left={wide(mean)}></em>{/if}
-				</span>
+				<Track bar={p95} mark={mean} stripe={w.stripe} />
 				<span>
 					{#if p95 === null}not known{:else}<Load share={p95} />{/if} of the {w.of.circuit_rate
 						? 'circuit'
@@ -118,26 +115,6 @@
 		gap: 12px;
 		margin-top: 8px;
 		font-size: 12.5px;
-	}
-	.track {
-		position: relative;
-		height: 10px;
-		background: color-mix(in srgb, var(--ink) 8%, transparent);
-		border-radius: 2px;
-	}
-	i {
-		display: block;
-		height: 100%;
-		--c: var(--flow-in);
-		background: var(--c);
-		border-radius: 0 2px 2px 0;
-	}
-	em {
-		position: absolute;
-		top: -3px;
-		bottom: -3px;
-		width: 2px;
-		background: var(--ink);
 	}
 	p {
 		margin: 12px 0 0;

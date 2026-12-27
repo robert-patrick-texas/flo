@@ -2,6 +2,7 @@
 	/** A heatmap that is a real table. 1 to 5 mark the highest cells. A dot is nothing, and a hatch is no data. */
 	import { amount, words, type Measure } from '../format.ts';
 	import { heatOf } from './heat.ts';
+	import HeatKey from './HeatKey.svelte';
 	import { isOff } from './pick.ts';
 	import { REST } from './series.ts';
 
@@ -101,12 +102,7 @@
 		</tbody>
 	</table>
 </div>
-<p class="key">
-	<span>Low</span><span class="ramp">
-		{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}<i style:background="var(--heat-{n})"></i>{/each}
-	</span><span>High, {words(heat.high, measure)}</span>
-	<span class="rank"><b>1</b> to <b>5</b> mark the highest</span>
-</p>
+<HeatKey high={words(heat.high, measure)} />
 
 <style>
 	.scroll {
@@ -217,26 +213,6 @@
 	.dense thead th {
 		font-size: 11px;
 		overflow: visible;
-	}
-	.key {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 10px;
-		align-items: center;
-		margin: 8px 0 0;
-		font-size: 12px;
-		color: var(--ink-secondary);
-		font-variant-numeric: tabular-nums;
-	}
-	.ramp {
-		display: flex;
-	}
-	.ramp i {
-		width: 14px;
-		height: 9px;
-	}
-	.rank {
-		margin-left: auto;
 	}
 	.short {
 		display: none;

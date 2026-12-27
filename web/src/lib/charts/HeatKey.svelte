@@ -1,10 +1,12 @@
 <script lang="ts">
-	/** What the colors and the signs of the matrix mean. */
+	/** What the colors and the signs of a heatmap mean. */
 	interface Props {
 		/** The amount of the highest color. Missing: each row has a scale of its own. */
 		high?: string | undefined;
+		/** Says what a hatch is. */
+		hatch?: boolean;
 	}
-	let { high }: Props = $props();
+	let { high, hatch = false }: Props = $props();
 </script>
 
 <p>
@@ -12,7 +14,7 @@
 		{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}<i style:background="var(--heat-{n})"></i>{/each}
 	</span>
 	<span>{high === undefined ? 'High in its row' : `High, ${high}`}</span>
-	<span><i class="hatched"></i> no data</span>
+	{#if hatch}<span><i class="hatched"></i> no data</span>{/if}
 	<span class="rank"><b>1</b> to <b>5</b> mark the highest</span>
 </p>
 
@@ -25,6 +27,7 @@
 		margin: 8px 0 0;
 		font-size: 12px;
 		color: var(--ink-secondary);
+		font-variant-numeric: tabular-nums;
 	}
 	.ramp {
 		display: flex;

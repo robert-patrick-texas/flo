@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
-	import HostCell from '#lib/entity/HostCell.svelte';
+	import EndCell from '#lib/explore/EndCell.svelte';
 	import Thing from '#lib/entity/Thing.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
@@ -58,7 +58,7 @@
 		n == null ? '' : before + plural(n, one);
 </script>
 
-{#snippet server(r: Use)}<HostCell end={r.server} page="/servers" />{/snippet}
+{#snippet server(r: Use)}<EndCell end={r.server} page="/servers" />{/snippet}
 
 <svelte:head><title>{nameOf('app', String(id))} · flo</title></svelte:head>
 <main>
