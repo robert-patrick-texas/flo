@@ -134,9 +134,10 @@ func durationOf(d *time.Duration) func(string) error {
 // New makes the whole command line.
 func New(a *App) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "flo",
-		Short:         "See what uses the network",
-		Long:          "flo shows which hosts, sites and applications use the network.\n\nOn the server of flo, run it as root. From elsewhere, give --server and --token-file.",
+		Use:   "flo",
+		Short: "See what uses the network",
+		Long: "flo shows which hosts, sites and applications use the network.\n\nOn the server of flo, run it as root. From elsewhere, give --server and --token-file.\n\n" +
+			"It ends with 0 when all went well, 1 when something failed, 2 when the command was typed wrong, 3 when your role is not enough, and 4 when flo-api does not answer.",
 		Example:       "  flo status\n  flo top apps --site S01 --last 1h",
 		Version:       flo.VersionLine("flo"),
 		SilenceErrors: true,

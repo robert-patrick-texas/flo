@@ -97,6 +97,19 @@ func TestEachRankingIsAQuestionThatFloAnswers(t *testing.T) {
 	}
 }
 
+// A rate by the hour has no rest: without a word, ten hours would look like all.
+func TestARateByTheHourSaysThatRowsAreCut(t *testing.T) {
+	row := `{"key":[{"id":"9","name":"09:00"}],"in":1,"out":1}`
+	own := routes{"POST /query": says(200, `{"measure":"bits_per_second","columns":["hour"],"total":{"key":[],"in":1,"out":1},"rest":null,"rows":[`+row+","+row+`],"info":{"coverage":{"status":"complete","share":1}}}`)}
+	const said = "There can be more rows"
+	if out, _, _ := runOver(t, own, "", "", "top", "hours", "--measure", "bits_per_second", "--limit", "2"); !strings.Contains(out, said) {
+		t.Errorf("rows are cut, and it says nothing:\n%s", out)
+	}
+	if out, _, _ := runOver(t, own, "", "", "top", "hours", "--measure", "bits_per_second"); strings.Contains(out, said) {
+		t.Errorf("nothing is cut, and it says so:\n%s", out)
+	}
+}
+
 func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
 	answer := `{"measure":"bytes","columns":["app"],"total":{"key":[],"in":null,"out":5},"rest":{"count":0,"row":{"key":[],"in":null,"out":null}},
 		"rows":[{"key":[{"id":"1","name":"One"}],"in":null,"out":5,"before_in":3,"before_out":0},{"key":[{"id":"2","name":"Two"}],"in":1,"out":1,"before_in":0,"before_out":0},{"key":[{"id":"3","name":"Three"}],"in":0,"out":0,"before_in":2,"before_out":2}],

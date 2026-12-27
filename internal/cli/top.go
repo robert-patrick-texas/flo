@@ -135,6 +135,9 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 	if err != nil {
 		return err
 	}
+	if slices.Contains(columns, "hour") && !c.Flags().Changed("limit") {
+		r.limit = 24 * 7 // a day has more hours than a usual list has rows
+	}
 	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: columns, Limit: int64(r.limit), Order: apitypes.QueryOrder(r.order), Measure: apitypes.Measure(r.measure), Minimum: r.minimum}
 	if q.Compare, err = r.other(c, a); err != nil {
 		return err
@@ -301,6 +304,9 @@ func rankTable(answer apitypes.Answer, q apitypes.Query, in asked, people bool) 
 
 func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	out := in.notes(answer.Info)
+	if answer.Rest.Count == 0 && int64(len(answer.Rows)) >= q.Limit && slices.ContainsFunc(q.GroupBy, func(f string) bool { return f == "hour" || f == "weekday" }) {
+		out = append(out, "There can be more rows, and flo-api cannot add them up. Give a larger --limit.") // a rate has no rest here
+	}
 	if slices.Contains(q.GroupBy, centers) {
 		out = append(out, "Traffic that crosses two data centers stands in both rows, so the total is that of the rows.")
 	}

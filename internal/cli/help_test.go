@@ -17,7 +17,7 @@ func leaves(c *cobra.Command) []*cobra.Command {
 	}
 	var out []*cobra.Command
 	for _, sub := range c.Commands() {
-		if sub.Name() != "completion" && sub.Name() != "help" {
+		if sub.Name() != "completion" && sub.Name() != "help" && !sub.Hidden {
 			out = append(out, leaves(sub)...)
 		}
 	}
@@ -31,7 +31,7 @@ func TestTheExamplesAreRight(t *testing.T) {
 			t.Errorf("%s needs a short text and an example", leaf.CommandPath())
 		}
 		for line := range strings.Lines(leaf.Example) {
-			line, _, _ = strings.Cut(strings.TrimSpace(line), " > ")
+			line, _, _ = strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "sudo "), " > ")
 			root := New(&App{}) // the options of a command keep what they were given
 			c, rest, err := root.Find(words(t, line)[1:])
 			if err != nil || c.HasSubCommands() {

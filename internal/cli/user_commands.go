@@ -69,7 +69,7 @@ func userAdd(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.newPassword(c, x); err != nil {
+			if err := a.passwordFor(c, x); err != nil {
 				return fmt.Errorf("the account %s is there, but nobody can sign in with it yet. Try again: flo user password %s\n%w", x.SignIn, x.SignIn, err)
 			}
 			return nil
@@ -89,13 +89,13 @@ func userPassword(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.newPassword(c, x)
+			return a.passwordFor(c, x)
 		},
 	}
 }
 
-// newPassword makes a password, stores it and prints it. It is on no command line and in no log.
-func (a *App) newPassword(c *cobra.Command, x apitypes.Account) error {
+// passwordFor makes a password, stores it and prints it. It is on no command line and in no log.
+func (a *App) passwordFor(c *cobra.Command, x apitypes.Account) error {
 	password := rand.Text()
 	if err := send(c.Context(), a, http.MethodPut, accountPath(x.Id)+"/password", apitypes.NewPassword{Password: password, MustChange: true}); err != nil {
 		return err
@@ -160,7 +160,7 @@ func userDelete(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.confirm(yes, fmt.Sprintf("Delete the account %s (%s) for good?", x.SignIn, x.Name)); err != nil {
+			if err := a.agree(yes, fmt.Sprintf("Delete the account %s (%s) for good?", x.SignIn, x.Name)); err != nil {
 				return err
 			}
 			if err := send(c.Context(), a, http.MethodDelete, accountPath(x.Id)+"?revision="+strconv.FormatInt(x.Revision, 10), nil); err != nil {

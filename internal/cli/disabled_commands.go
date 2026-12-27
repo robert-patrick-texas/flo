@@ -128,7 +128,7 @@ func disabledChange(a *App, action apitypes.DisabledActionAction, short, example
 				return err
 			}
 		}
-		if err := a.confirm(yes, map[apitypes.DisabledActionAction]string{"enable": "Enable ", "delete": "Delete for good: "}[action]+plural(int64(len(would.Done)), "thing")+"?"); err != nil {
+		if err := a.agree(yes, map[apitypes.DisabledActionAction]string{"enable": "Enable ", "delete": "Delete for good: "}[action]+plural(int64(len(would.Done)), "thing")+"?"); err != nil {
 			return err
 		}
 		done, err := do[apitypes.DisabledResult](c.Context(), a, http.MethodPost, "/disabled", q)

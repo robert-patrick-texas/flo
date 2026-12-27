@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "write testdata again. Read the difference before you keep it")
+var rewrite = flag.Bool("update", false, "write testdata again. Read the difference before you keep it")
 
 // one is a command as a person types it. in is the answer to its question.
 type one struct {
@@ -24,7 +24,7 @@ var kept = map[string][]one{
 		{args: "top circuits --router 301 --measure bits_per_second --limit 2"}, {args: "top circuits"}, {args: "top hosts --measure hosts --limit 2"}, {args: "top hosts --measure hosts --compare yesterday"},
 		{args: "top apps --direction in --limit 2 --compare last-week -o jsonl"}, {scene: "state=partial", args: "top apps --limit 2"}, {scene: "state=empty", args: "top apps"},
 		{args: "top apps --from 08:00 --to 09:00 --limit 1"}, {args: "top"}, {args: "top nothing"}, {args: "top apps --site S0X"}, {args: "top apps --order grew"}, {args: "top apps --limit 501"}, {args: "top apps --view outside --limit 1"},
-		{scene: "state=failed,only=query", args: "top apps"}, {scene: "role=read-only", args: "top tags --limit 2"}, {args: "top routers --limit 1"}, {args: "top sites,data-centers --limit 1"}},
+		{scene: "state=failed,only=query", args: "top apps"}, {scene: "role=read-only", args: "top tags --limit 2"}, {args: "top routers --limit 1"}, {args: "top sites,data-centers --limit 1"}, {args: "top hours -o csv"}},
 	"compare": {{args: "compare apps --site S01 --last 1h --with yesterday --limit 3"}, {scene: "state=partial", args: "compare sites --with previous --direction in --limit 2"},
 		{args: "compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08 --limit 2"}, {args: "compare sites --with yesterday --with-from 2026-12-07"}, {args: "compare sites --with-from 2026-12-07"}},
 	"flows": {{args: "flows --host 192.0.2.25 --last 15m --limit 2"}, {args: "flows --limit 1 -o csv"}, {args: "flows --limit 1 -o jsonl"}, {args: "flows --limit 1 -o json"}, {scene: "state=empty", args: "flows"},
@@ -72,7 +72,7 @@ func TestTheOutputOfEachCommand(t *testing.T) {
 				fmt.Fprintf(&b, "\n(exit %d)\n\n", code)
 			}
 			file := filepath.Join("testdata", name+".txt")
-			if *update {
+			if *rewrite {
 				if err := os.WriteFile(file, []byte(b.String()), 0o644); err != nil {
 					t.Fatal(err)
 				}

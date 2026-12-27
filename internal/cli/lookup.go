@@ -193,8 +193,8 @@ func (a *App) job(ctx context.Context, id int64) (apitypes.Job, error) {
 	return job, nil
 }
 
-// confirm asks before a change. Without a person at the other end nothing is read, and that is a no.
-func (a *App) confirm(yes bool, question string) error {
+// agree asks before a change. Without a person at the other end nothing is read, and that is a no.
+func (a *App) agree(yes bool, question string) error {
 	if yes {
 		return nil
 	}

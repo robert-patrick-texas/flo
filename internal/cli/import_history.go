@@ -106,7 +106,7 @@ func importRollback(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.confirm(yes, fmt.Sprintf("Take import %d back?", id)); err != nil {
+			if err := a.agree(yes, fmt.Sprintf("Take import %d back?", id)); err != nil {
 				return err
 			}
 			x, err := do[apitypes.Import](c.Context(), a, http.MethodPost, importPath(id)+"/rollback", nil)

@@ -139,7 +139,7 @@ func (a *App) importFile(c *cobra.Command, kind, file string, o importing) error
 	if a.people() {
 		fmt.Fprintln(a.Err)
 	}
-	if err := a.confirm(o.yes, fmt.Sprintf("Apply import %d?", x.Id)); err != nil {
+	if err := a.agree(o.yes, fmt.Sprintf("Apply import %d?", x.Id)); err != nil {
 		return fmt.Errorf("%w. The plan stays: flo import apply %d", err, x.Id)
 	}
 	return a.applyImport(c, x.Id, o.edits)

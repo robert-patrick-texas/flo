@@ -175,7 +175,7 @@ func (a *App) correct(c *cobra.Command, q apitypes.Rebuild, o correction) error 
 		}
 		fmt.Fprintln(a.Err)
 	}
-	if err := a.confirm(o.yes, "Change these stored flows?"); err != nil {
+	if err := a.agree(o.yes, "Change these stored flows?"); err != nil {
 		return err
 	}
 	ref, err := do[apitypes.JobRef](c.Context(), a, http.MethodPost, "/rebuilds", q)
