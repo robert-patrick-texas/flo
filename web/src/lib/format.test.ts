@@ -64,9 +64,16 @@ test('small words', () => {
 	expect(percent(0.029)).toBe('2.9%');
 	expect(percent(0.0004)).toBe('under 0.1%');
 	expect(percent(3.26)).toBe('326%');
+	expect(percent(1)).toBe('100%');
 	expect(signed(-36.5e6)).toBe('−36.5 Mbps');
 	expect(plural(1, 'router')).toBe('1 router');
 	expect(plural(3, 'router')).toBe('3 routers');
+});
+
+test('a part never reads as all, and a little never as nothing', () => {
+	expect([0.994, 0.9951, 0.99949, 0.9996].map(percent)).toEqual(['99%', '99.5%', '99.9%', '99.9%']);
+	expect(words(0.004)).toBe('<0.01 bps');
+	expect(words(0.006)).toBe('0.01 bps');
 });
 
 test('an axis has round lines', () => {
