@@ -130,7 +130,9 @@ func TestTheMinimumOfAScan(t *testing.T) {
 func TestMoreRangesThanOneQuestion(t *testing.T) {
 	b := newBench(t)
 	threatID := b.threat()
-	id := b.rule("contact", apitypes.RuleContent{Ranges: []int64{threatID}})
+	var other int64
+	must(t, b.pg.QueryRow(t.Context(), "INSERT INTO watch_range (prefix, class, owner, reason, source) VALUES ('192.0.2.0/24', 'watched', 'example', '', 'flo') RETURNING id").Scan(&other))
+	all, chosen := b.rule("contact", apitypes.RuleContent{}), b.rule("contact", apitypes.RuleContent{Ranges: []int64{threatID, other}})
 	var flows []model.Flow
 	for i := range uint32(perQuestion + 20) {
 		p := netip.PrefixFrom(netip.AddrFrom4([4]byte{198, 51, byte(100 + i/256), byte(i)}), 32)
@@ -143,17 +145,20 @@ func TestMoreRangesThanOneQuestion(t *testing.T) {
 		flows = append(flows, flow...)
 	}
 	b.put(b.healthy(noon.Add(-time.Hour), last), b.talk(user, threat, 1e4, noon, minutes(30)), flows)
-	if r := b.check(minutes(5)); r.Opened != 1 {
+	if r := b.check(minutes(5)); r.Opened != 2 {
 		t.Fatalf("%+v", r)
 	}
 	if r := b.check(minutes(14)); r.Closed != 0 || r.Problems != 1 {
 		t.Errorf("the contact goes on: %+v", r)
 	}
-	if p := b.problem(id); !strings.Contains(p, "500") {
-		t.Errorf("the rule says %q", p)
+	if p := b.problem(all); !strings.Contains(p, "500") {
+		t.Errorf("the rule about all ranges says %q", p)
+	}
+	if p := b.problem(chosen); p != "" {
+		t.Errorf("the rule about two ranges says %q", p)
 	}
 	b.check(minutes(94)) // it looks back to the last run, where there was contact
-	if r := b.check(minutes(95)); r.Closed != 1 || r.Problems != 0 {
+	if r := b.check(minutes(95)); r.Closed != 2 || r.Problems != 0 {
 		t.Errorf("there was no contact for an hour: %+v", r)
 	}
 }

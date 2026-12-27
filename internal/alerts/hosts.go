@@ -46,9 +46,20 @@ func (e *Engine) contacts(ctx context.Context, r *rule, f *found) error {
 	if first := f.to.Add(-farBack); from.Before(first) {
 		from = first
 	}
+	if len(list) == 0 { // nothing is watched, or no more
+		return nil
+	}
+	var chosen []string
+	for _, w := range list {
+		chosen = append(chosen, w.prefix.String())
+	}
 	enough, all := true, true
 	for _, end := range []string{"src", "dst"} {
-		a, err := e.ask(ctx, r, model.Query{Selection: []model.Term{{Field: end + ".class", Values: []string{"threat", "watched"}}}, Time: apitypes.TimeRange{From: from, To: f.to},
+		about := []model.Term{{Field: end + ".class", Values: []string{"threat", "watched"}}}
+		if len(r.c.Ranges) > 0 { // the other ranges must not take the place of these
+			about = append(about, model.Term{Field: end + ".address", Values: chosen})
+		}
+		a, err := e.ask(ctx, r, model.Query{Selection: about, Time: apitypes.TimeRange{From: from, To: f.to},
 			View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindRanking, GroupBy: []string{end + ".range"}, Limit: perQuestion})
 		if err != nil {
 			return err
