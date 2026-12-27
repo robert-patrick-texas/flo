@@ -20,7 +20,7 @@ func investigated(t *testing.T) (*Querier, *model.Settings) {
 		class  model.Class
 		own    uint32
 	}{{"203.0.113.64/27", model.ClassThreat, 150}, {"203.0.113.96/27", model.ClassThreat, 0}, {"203.0.113.128/27", 0, 151}} {
-		s.Ranges = append(s.Ranges, model.Range{Number: uint32(1777 + i), Prefix: prefix(x.prefix), Parent: model.RangeInternet, Since: begin.AddDate(-1, 0, 0), Site: model.SiteOutside, Scope: model.ScopeInternet, Class: x.class | model.ClassInternet, Organization: x.own, Label: x.own})
+		s.Ranges = append(s.Ranges, model.Range{Number: uint32(1777 + i), Prefix: prefix(x.prefix), Parent: model.RangeInternet, Since: begin.AddDate(-1, 0, 0), Site: model.SiteOutside, Scope: model.ScopeInternet, Class: x.class | model.ClassInternet, Organization: x.own, Label: x.own, WatchOnly: x.class != 0 && x.own == 0})
 	}
 	s.Labels = append(s.Labels, model.Label{ID: 150, Name: "Case 7", Slug: "case-7"}, model.Label{ID: 151, Name: "Shop", Slug: "shop"})
 	s.Organizations = append(s.Organizations, model.Organization{ID: 150, Code: "case7", Name: "Case 7"}, model.Organization{ID: 151, Code: "shop", Name: "Shop"})
@@ -95,8 +95,10 @@ func TestAWatchThatEnded(t *testing.T) {
 	q, s := investigated(t)
 	ended := *s
 	ended.Ranges = slices.Clone(s.Ranges)
-	r := &ended.Ranges[len(ended.Ranges)-2]
-	r.Ended, r.Class = new(at(14, 0)), model.ClassInternet // as internal/ranges.Finish leaves it
+	for i := range 2 {
+		r := &ended.Ranges[len(ended.Ranges)-3+i]
+		r.Ended, r.Class = new(at(14, 0)), model.ClassInternet // as internal/ranges.Finish leaves it
+	}
 	q = querier(q.o.Pool, &ended)
 	in := model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"far.range"}, Time: lastHours(6)}
 	a, err := q.Query(t.Context(), reader, in)
@@ -109,6 +111,9 @@ func TestAWatchThatEnded(t *testing.T) {
 	}
 	if _, err := q.Query(t.Context(), reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("range", "1778")}, Time: in.Time}); problem(err).Code != "unknown_name" {
 		t.Errorf("a reader asks for it by its number: %v", err)
+	}
+	if a, err := q.Query(t.Context(), reader, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("range", "1777")}, Time: in.Time}); err != nil || number(a.Total.In)+number(a.Total.Out) != 5000 {
+		t.Errorf("a range of another source has ended: %+v %v", a, err)
 	}
 	if a := ask(t, q, in); a.Rows[1].Key[0].Name != "203.0.113.96/27" || a.Rows[1].Key[0].Detail != "(ended)" {
 		t.Errorf("an operator sees %+v", a.Rows)
@@ -149,7 +154,7 @@ func TestShown(t *testing.T) {
 		if parent == model.RangeUnassigned {
 			r = model.Range{Site: model.SiteUnknown, Scope: model.ScopePrivate, Class: model.ClassInternal}
 		}
-		r.Number, r.Prefix, r.Parent, r.Since, r.Class = n, prefix(p), parent, begin, r.Class|model.ClassWatched
+		r.Number, r.Prefix, r.Parent, r.Since, r.Class, r.WatchOnly = n, prefix(p), parent, begin, r.Class|model.ClassWatched, true
 		s.Ranges = append(s.Ranges, r)
 	}
 	watched(1700, model.RangeInternet, "203.0.113.8/29")
@@ -158,7 +163,7 @@ func TestShown(t *testing.T) {
 	watched(1703, rangeS01, "198.18.1.8/29")
 	watched(1704, model.RangeUnassigned, "10.1.1.0/24")
 	watched(1705, rangeS01, "198.18.1.16/29")
-	s.Ranges[len(s.Ranges)-1].Function = "printers" // so another source names it
+	s.Ranges[len(s.Ranges)-1].WatchOnly = false // another source names it
 	ix := newIndex(s)
 	for n, want := range map[uint32]uint32{1700: microsoft, 1701: model.RangeInternet, 1702: model.RangeInternet, 1703: rangeS01, 1704: model.RangeUnassigned, 1705: 1705, rangeS01: rangeS01, microsoft: microsoft, model.RangeInternet: model.RangeInternet} {
 		if got := ix.shown(n); got != want {

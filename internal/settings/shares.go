@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -101,10 +102,8 @@ func (s *Store) OpenShare(ctx context.Context, who audit.Actor, code string) (*a
 		return nil, err
 	}
 	out.At, out.Page, out.Focus, out.Options, out.Exact = out.At.UTC(), was.Page, was.Focus, was.Options, was.Exact
-	out.Hidden = !who.Role.Allows(model.Operator) && !was.Reader && s.views.restricted(was.Focus.Search, was.Focus.Selection)
-	if out.Hidden { // the selection itself says what is watched, and so may the rest: /hosts/203.0.113.9
-		kind, _, _ := strings.Cut(was.Page[1:], "/")
-		out.Page, out.Focus, out.Options = "/"+kind, apitypes.Focus{Time: was.Focus.Time}, nil
+	if !who.Role.Allows(model.Operator) && !was.Reader && (s.views.restricted(was.Focus.Search, was.Focus.Selection) || s.views.watchOnly(path.Base(was.Page)) || s.views.tells(was.Options)) {
+		return nil, apitypes.NotFound("link") // the selection itself says what is watched, and so may the rest: /hosts/203.0.113.9
 	}
 	for key, revision := range was.Versions {
 		kind, id, _ := strings.Cut(key, ":")

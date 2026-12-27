@@ -118,7 +118,7 @@ func (n *Network) zone(at *Site, z Zone, prefix netip.Prefix) *Zone {
 	}
 	p := &z
 	n.Settings.Ranges = append(n.Settings.Ranges, model.Range{Number: z.Range, Prefix: prefix, Since: published, Site: z.Site, Scope: z.Scope, Class: z.Class,
-		Organization: z.org, Label: labelID(n.Settings, z.label), Function: z.function})
+		Organization: z.org, Label: labelID(n.Settings, z.label), Function: z.function, WatchOnly: z.Class.Restricted()})
 	return p
 }
 

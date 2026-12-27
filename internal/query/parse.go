@@ -363,7 +363,7 @@ func (p *parser) value(field, v string) (id, label string, err error) {
 func (p *parser) rangeValue(v string) (id, label string, err error) {
 	x, err := netip.ParsePrefix(v)
 	for i := range p.ix.s.Ranges {
-		if r := &p.ix.s.Ranges[i]; err == nil && r.Prefix == x.Masked() && r.Ended == nil && (p.v.Role.Allows(model.Operator) || !p.ix.hides(r)) {
+		if r := &p.ix.s.Ranges[i]; err == nil && r.Prefix == x.Masked() && r.Ended == nil && (p.v.Role.Allows(model.Operator) || !r.WatchOnly) {
 			return itoa(r.Number), r.Prefix.String(), nil
 		}
 	}

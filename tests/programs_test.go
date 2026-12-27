@@ -12,26 +12,40 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-func TestTheProgramsStartAndStop(t *testing.T) {
-	bin := t.TempDir()
+func build(t *testing.T) (bin string) {
+	t.Helper()
+	bin = t.TempDir()
 	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "../cmd/...").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
+	return bin
+}
+
+func TestTheProgramsStartAndStop(t *testing.T) {
+	bin := build(t)
 	for _, name := range []string{"flo", "flod", "flo-api", "flo-worker", "flogen"} {
 		out, err := exec.CommandContext(t.Context(), filepath.Join(bin, name), "--version").Output()
 		if err != nil || !strings.HasPrefix(string(out), name+" "+flo.Version()+" ") {
 			t.Errorf("%s --version: %q, %v", name, out, err)
 		}
 	}
-	for _, name := range []string{"flod", "flo-api", "flo-worker"} {
-		stopCleanly(t, filepath.Join(bin, name))
+	stopCleanly(t, filepath.Join(bin, "flod"), "")
+}
+
+// TestTheServicesWithSettings starts the two services that need the settings database. No flow database answers them either.
+func TestTheServicesWithSettings(t *testing.T) {
+	db := testdb.Postgres(t).Config().ConnConfig
+	bin := build(t)
+	for _, name := range []string{"flo-api", "flo-worker"} {
+		stopCleanly(t, filepath.Join(bin, name), fmt.Sprintf("[postgres]\nconnection = \"host=%s dbname=%s\"\n[api]\nlisten = \"127.0.0.1:0\"\nsocket = %q\n", db.Host, db.Database, filepath.Join(t.TempDir(), "api.sock")))
 	}
 }
 
 // stopCleanly starts a service, waits until it tells systemd that it is ready, reloads it and stops it.
-func stopCleanly(t *testing.T, program string) {
+func stopCleanly(t *testing.T, program, more string) {
 	t.Helper()
 	dir := t.TempDir()
 	socket := filepath.Join(dir, "notify")
@@ -41,7 +55,7 @@ func stopCleanly(t *testing.T, program string) {
 	}
 	defer ready.Close()
 	// Ports and folders of its own: the usual ones are for a server. No flow database answers: flod collects without one.
-	options := fmt.Sprintf("[collector]\nlisten = [\"127.0.0.1:0\"]\ndirectory = %q\n[settings]\ndirectory = %q\n[spool]\ndirectory = %q\n[clickhouse]\naddress = \"127.0.0.1:1\"\n", filepath.Join(dir, "collector"), dir, filepath.Join(dir, "spool"))
+	options := fmt.Sprintf("[collector]\nlisten = [\"127.0.0.1:0\"]\ndirectory = %q\n[settings]\ndirectory = %q\n[spool]\ndirectory = %q\n[clickhouse]\naddress = \"127.0.0.1:1\"\n", filepath.Join(dir, "collector"), dir, filepath.Join(dir, "spool")) + more
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(options), 0o600); err != nil {
 		t.Fatal(err)
 	}

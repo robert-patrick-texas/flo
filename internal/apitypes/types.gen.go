@@ -3161,15 +3161,15 @@ type BackwardSearchState string
 
 // Balance defines model for Balance.
 type Balance struct {
-	// Entered Bytes that entered the network
+	// Entered Bytes that entered the network. null, as in left: nothing was measured
 	//
 	// Example: 812345678901
-	Entered float64 `json:"entered"`
+	Entered *float64 `json:"entered"`
 
-	// Gap Entered less left, as a share of entered. Below 0: more left than entered
+	// Gap Entered less left, as a share of entered. Below 0: more left than entered. null: nothing entered
 	//
 	// Example: 0.007
-	Gap float64 `json:"gap"`
+	Gap *float64 `json:"gap"`
 
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
@@ -3177,7 +3177,7 @@ type Balance struct {
 	// Left Bytes that left it, by an interface with an entry role. Without those to a router of the same site, and those to a NAT address of the firewall, which come back
 	//
 	// Example: 806345678901
-	Left float64 `json:"left"`
+	Left *float64 `json:"left"`
 
 	// Routers Largest gap first
 	Routers []BalanceRow `json:"routers"`
@@ -3525,7 +3525,9 @@ type Collector struct {
 	// PeakAt Example: 2026-12-26T14:10:00Z
 	PeakAt time.Time `json:"peak_at"`
 
-	// RecordsPerSecond Example: 8120
+	// RecordsPerSecond Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so
+	//
+	// Example: 8120
 	RecordsPerSecond float64 `json:"records_per_second"`
 
 	// Role Example: primary
@@ -3993,7 +3995,7 @@ type DashboardContent struct {
 	Panels []Panel `json:"panels"`
 }
 
-// DashboardInput A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share.
+// DashboardInput A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account does not get a panel, or a dashboard, that selects the class watched or threat, or a range that only the watch list names. Nothing tells it.
 type DashboardInput struct {
 	Content DashboardContent `json:"content"`
 
@@ -6425,17 +6427,17 @@ type Quality struct {
 	Info Info `json:"info"`
 
 	// NoOrganization Example: 0.18
-	NoOrganization float64 `json:"no_organization"`
+	NoOrganization *float64 `json:"no_organization"`
 
-	// Unclassified Share of counted bytes without a category
+	// Unclassified Share of counted bytes without a category. null, here and in the next two: nothing was counted
 	//
 	// Example: 0.06
-	Unclassified float64 `json:"unclassified"`
+	Unclassified *float64 `json:"unclassified"`
 
 	// UnknownEnterprise Share from enterprise addresses in no range
 	//
 	// Example: 0.02
-	UnknownEnterprise float64 `json:"unknown_enterprise"`
+	UnknownEnterprise *float64 `json:"unknown_enterprise"`
 }
 
 // Query One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix.
@@ -7730,7 +7732,7 @@ type Share struct {
 	// Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
 	Focus Focus `json:"focus"`
 
-	// Hidden Your role hides a part of this view
+	// Hidden Always false. A link to a view that your role may not see is not there: 404
 	//
 	// Example: false
 	Hidden  bool           `json:"hidden"`

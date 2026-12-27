@@ -94,8 +94,10 @@ web-check: web/node_modules/.package-lock.json ## All checks of the web pages bu
 	$(WEB) build
 	$(WEB) licenses
 
-web-build: web/node_modules/.package-lock.json ## The web pages, in web/build
+web-build: web/node_modules/.package-lock.json ## The web pages, in web/build and inside flo-api
 	$(WEB) build
+	rm -rf internal/api/web/build
+	cp -r web/build internal/api/web/build
 
 web-e2e: web-build build ## Browser tests in a container without a network
 	web/e2e/run.sh $(E2E)

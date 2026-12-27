@@ -2001,7 +2001,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in
-         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures each try waits twice as long, up to 30 seconds: for the name from one address, and after 50 for the address over all names. A password check costs memory and time, so only 4 run at once: 429 for more.
+         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses, and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at once: 429 for more. While must_change is true, every other route answers 403 with the code must_change.
          */
         post: operations["signIn"];
         /** Sign out */
@@ -2922,23 +2922,23 @@ export interface components {
         Balance: {
             /**
              * Format: double
-             * @description Bytes that entered the network
+             * @description Bytes that entered the network. null, as in left: nothing was measured
              * @example 812345678901
              */
-            entered: number;
+            entered: number | null;
             /**
              * Format: double
-             * @description Entered less left, as a share of entered. Below 0: more left than entered
+             * @description Entered less left, as a share of entered. Below 0: more left than entered. null: nothing entered
              * @example 0.007
              */
-            gap: number;
+            gap: number | null;
             info: components["schemas"]["Info"];
             /**
              * Format: double
              * @description Bytes that left it, by an interface with an entry role. Without those to a router of the same site, and those to a NAT address of the firewall, which come back
              * @example 806345678901
              */
-            left: number;
+            left: number | null;
             /** @description Largest gap first */
             routers: components["schemas"]["BalanceRow"][];
         };
@@ -3185,6 +3185,7 @@ export interface components {
             peak_at: string;
             /**
              * Format: double
+             * @description Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so
              * @example 8120
              */
             records_per_second: number;
@@ -3603,7 +3604,7 @@ export interface components {
             /** @description In reading order. The page fills rows from it, so nobody stores a place */
             panels: components["schemas"]["Panel"][];
         };
-        /** @description A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share. */
+        /** @description A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account does not get a panel, or a dashboard, that selects the class watched or threat, or a range that only the watch list names. Nothing tells it. */
         DashboardInput: {
             content: components["schemas"]["DashboardContent"];
             /**
@@ -5606,19 +5607,19 @@ export interface components {
              * Format: double
              * @example 0.18
              */
-            no_organization: number;
+            no_organization: number | null;
             /**
              * Format: double
-             * @description Share of counted bytes without a category
+             * @description Share of counted bytes without a category. null, here and in the next two: nothing was counted
              * @example 0.06
              */
-            unclassified: number;
+            unclassified: number | null;
             /**
              * Format: double
              * @description Share from enterprise addresses in no range
              * @example 0.02
              */
-            unknown_enterprise: number;
+            unknown_enterprise: number | null;
         };
         /** @description One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix. */
         Query: components["schemas"]["Focus"] & {
@@ -6769,7 +6770,7 @@ export interface components {
             exact: boolean;
             focus: components["schemas"]["Focus"];
             /**
-             * @description Your role hides a part of this view
+             * @description Always false. A link to a view that your role may not see is not there: 404
              * @example false
              */
             hidden: boolean;

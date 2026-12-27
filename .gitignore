@@ -15,5 +15,6 @@
 /web/node_modules/
 /web/.svelte-kit/
 /web/build/
+/internal/api/web/build/
 /web/test-results/
 /web/playwright-report/

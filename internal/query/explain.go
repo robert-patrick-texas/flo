@@ -45,7 +45,7 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 		}
 	}
 	for i := range ix.s.Ranges {
-		if r := &ix.s.Ranges[i]; r.Ended == nil && r.Prefix.Contains(a) && !(reader && ix.hides(r)) {
+		if r := &ix.s.Ranges[i]; r.Ended == nil && r.Prefix.Contains(a) && !(reader && r.WatchOnly) {
 			out.Ranges = append(out.Ranges, r.Prefix.String())
 		}
 	}

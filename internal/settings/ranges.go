@@ -134,6 +134,13 @@ func (tx *Tx) mergeAll(ctx context.Context, n *model.Settings, since time.Time) 
 	if err != nil {
 		return nil, err
 	}
+	known := map[netip.Prefix]bool{} // from elsewhere than the watch list
+	for _, r := range rows {
+		known[r.Prefix.Masked()] = known[r.Prefix.Masked()] || r.Source != WatchList || r.Class == nil || !r.Class.Restricted()
+	}
+	for i := range merged {
+		merged[i].WatchOnly = !known[merged[i].Prefix]
+	}
 	if n.Ranges, err = tx.number(ctx, merged, since); err != nil {
 		return nil, err
 	}
@@ -184,9 +191,9 @@ const ahead = 10 * time.Second
 
 // number gives each range its number, and adds those that have ended and whose number stored flows still carry.
 func (tx *Tx) number(ctx context.Context, merged []model.Range, since time.Time) ([]model.Range, error) {
-	all := make([]netip.Prefix, len(merged))
+	all, watched := make([]netip.Prefix, len(merged)), make([]bool, len(merged))
 	for i, r := range merged {
-		all[i] = r.Prefix
+		all[i], watched[i] = r.Prefix, r.WatchOnly
 	}
 	if _, err := tx.Exec(ctx, "UPDATE range_number SET ended_at = clock_timestamp() WHERE ended_at IS NULL AND prefix IS NOT NULL AND NOT EXISTS (SELECT FROM unnest($1::cidr[]) p WHERE p = prefix)", all); err != nil {
 		return nil, err
@@ -195,13 +202,17 @@ func (tx *Tx) number(ctx context.Context, merged []model.Range, since time.Time)
 		WHERE NOT EXISTS (SELECT FROM range_number n WHERE n.prefix = p AND n.ended_at IS NULL) ORDER BY p`, all, ahead.Seconds()); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "SELECT number, prefix, since, ended_at FROM range_number WHERE prefix IS NOT NULL AND (ended_at IS NULL OR ended_at > $1)", since)
+	// A range that has ended keeps what it was then.
+	if _, err := tx.Exec(ctx, "UPDATE range_number n SET watch_only = m.w FROM unnest($1::cidr[], $2::boolean[]) m (p, w) WHERE n.prefix = m.p AND n.ended_at IS NULL AND n.watch_only <> m.w", all, watched); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, "SELECT number, prefix, since, ended_at, watch_only FROM range_number WHERE prefix IS NOT NULL AND (ended_at IS NULL OR ended_at > $1)", since)
 	if err != nil {
 		return nil, err
 	}
 	active, ended := map[netip.Prefix]model.Range{}, []model.Range{}
 	_, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (r model.Range, err error) {
-		if err = row.Scan(&r.Number, &r.Prefix, &r.Since, &r.Ended); err != nil {
+		if err = row.Scan(&r.Number, &r.Prefix, &r.Since, &r.Ended, &r.WatchOnly); err != nil {
 			return r, err
 		}
 		if r.Since = r.Since.UTC(); r.Ended != nil {

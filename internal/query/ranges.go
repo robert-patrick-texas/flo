@@ -2,7 +2,6 @@ package query
 
 import (
 	"cmp"
-	"maps"
 	"net/netip"
 	"slices"
 
@@ -22,7 +21,7 @@ func (q *question) renumber(from int64) {
 	}
 	for i := range q.ix.s.Ranges {
 		r := &q.ix.s.Ranges[i]
-		if r.Since.UnixMilli() <= from || r.Ended != nil || q.reader && q.ix.hides(r) || !q.matters(r) {
+		if r.Since.UnixMilli() <= from || r.Ended != nil || q.reader && r.WatchOnly || !q.matters(r) {
 			continue
 		}
 		q.fresh = append(q.fresh, r)
@@ -166,31 +165,12 @@ func (b *builder) number(side string) string {
 	return out + stored + ")"
 }
 
-// nothing has the facts of address space that no range holds.
-var nothing = ranges.TableOf(new(model.Settings))
-
-// hides says that a read-only account sees the range around this one in its place (P-17). That is so for a range that only the
-// list of watched and threat ranges names: it has every fact of the one around it. One with a fact of its own is known from
-// elsewhere, such as the page of its label. It shows as any other range, without that class: to hide it would tell. A
-// range that has ended may have been watched, and the settings do not say so.
-func (ix *index) hides(r *model.Range) bool {
-	if r.Ended != nil || !r.Class.Restricted() {
-		return r.Ended != nil
-	}
-	around := ix.ranges[r.Parent]
-	if around == nil {
-		f := nothing.Find(r.Prefix.Addr())
-		around = &model.Range{Site: f.Site, Scope: f.Scope, Class: f.Class}
-	}
-	return r.Site == around.Site && r.Scope == around.Scope && r.Class.ForReader() == around.Class.ForReader() && r.ClassGiven == around.ClassGiven &&
-		r.Organization == around.Organization && r.Label == around.Label && r.Function == around.Function && maps.Equal(r.Tags, around.Tags)
-}
-
-// visible gives for each range that a reader does not see the one that shows in its place.
+// visible gives for each range that a reader does not see (Range.WatchOnly) the one that shows in its place. Every other one
+// shows to it as any range does, without the class watched or threat: to hide it would tell (P-17).
 func (ix *index) visible() pairs {
 	var p pairs
 	for i := range ix.s.Ranges {
-		if r := &ix.s.Ranges[i]; ix.hides(r) {
+		if r := &ix.s.Ranges[i]; r.WatchOnly {
 			p.add(r.Number, ix.shown(r.Number))
 		}
 	}
@@ -202,7 +182,7 @@ func (ix *index) shown(number uint32) uint32 {
 	inside := ix.ranges[number]
 	for range 128 {
 		r := ix.ranges[number]
-		if r == nil || !ix.hides(r) {
+		if r == nil || !r.WatchOnly {
 			break
 		}
 		number = cmp.Or(r.Parent, model.RangeUnassigned)

@@ -116,7 +116,7 @@ func (qu *question) sitesOf(names ...string) []uint32 {
 // organization. For a reader, a range that he does not see names no site: it would tell that there is one.
 func (qu *question) sitesNamed(t term) map[uint32]bool {
 	ix, out := qu.ix, map[uint32]bool{}
-	hidden := func(r *model.Range) bool { return r.Ended != nil || qu.reader && ix.hides(r) }
+	hidden := func(r *model.Range) bool { return r.Ended != nil || qu.reader && r.WatchOnly }
 	add := func(id uint32) {
 		if ix.sites[id] != nil {
 			out[id] = true
