@@ -195,12 +195,13 @@ export function place(
 	parts: readonly Run[]
 ): Spot {
 	let best: Spot = { i: -1, y: 0, room: 0 };
+	// Not every place is tried, but at each one the whole word is: a band can be thin at one point alone.
 	const by = Math.max(1, Math.floor(half / 4));
 	for (const [a, b] of parts)
 		for (let i = a + half; i <= b - half; i += by) {
 			let low = Infinity;
 			let high = -Infinity;
-			for (let k = i - half; k <= i + half; k += by) {
+			for (let k = i - half; k <= i + half && low - high > best.room; k++) {
 				const p = y(e.lo[k] ?? 0);
 				const q = y(e.hi[k] ?? 0);
 				low = Math.min(low, Math.max(p, q));

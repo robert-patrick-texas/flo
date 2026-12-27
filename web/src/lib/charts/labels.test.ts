@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { setZone } from '../time.ts';
-import { chosen, gapSpot, namesOf, peakSpot, saying } from './labels.ts';
+import { chosen, gapSpot, headSpot, namesOf, peakSpot, saying } from './labels.ts';
 import { seriesOf, type Band, type Series } from './series.ts';
 import { meet, sides } from './stack.ts';
 
@@ -59,14 +59,30 @@ test('a name gives way to the peak', () => {
 	expect(namesOf(bands, all[0]!, frame, [keep])).toEqual([]);
 });
 
+test('the name of a direction stands at the right when the peak is at its left', () => {
+	const [up, down] = all;
+	expect(headSpot(up!, '↑ Inbound', frame, null)).toMatchObject({
+		anchor: 'start',
+		x: frame.x0 + 8
+	});
+	const peak = headSpot(up!, '↑ Inbound', frame, null).box;
+	const moved = headSpot(up!, '↑ Inbound', frame, peak);
+	expect(moved).toMatchObject({ anchor: 'end', x: frame.x1 - 8 });
+	expect(meet(moved.box, peak)).toBe(false);
+	expect(headSpot(down!, '↓ Outbound', frame, peak).anchor).toBe('start');
+	// The dot is wider than its point.
+	const { x, box } = peakSpot(series(10), all, frame)!;
+	expect(box.x0).toBeLessThan(x - 3);
+});
+
 test('the words of a gap stand beside it, and not on the peak', () => {
 	const gap = { ...all[0]!, gaps: [[100, 110]] as const };
-	const left = gapSpot(gap as never, 'no data', frame, null)!;
+	const left = gapSpot(gap as never, 'no data', frame, [])!;
 	expect(left.anchor).toBe('end');
 	const keep = { x0: left.x - 40, x1: left.x, y0: 0, y1: 60 };
 	expect(meet(keep, { x0: left.x - 50, x1: left.x, y0: 24, y1: 40 })).toBe(true);
-	expect(gapSpot(gap as never, 'no data', frame, keep)!.anchor).toBe('start');
-	expect(gapSpot({ ...all[0]!, gaps: [] }, 'no data', frame, null)).toBeNull();
+	expect(gapSpot(gap as never, 'no data', frame, [keep])!.anchor).toBe('start');
+	expect(gapSpot({ ...all[0]!, gaps: [] }, 'no data', frame, [])).toBeNull();
 });
 
 test('the words of a gap go where they cover no band', () => {
@@ -76,9 +92,9 @@ test('the words of a gap go where they cover no band', () => {
 		in: rise.map((v, i) => (i > 99 && i < 111 ? null : v))
 	};
 	const [up] = sides([one], n, 'both', true, 24, 350, 8);
-	expect(gapSpot(up!, 'no data', frame, null)!.anchor).toBe('start');
+	expect(gapSpot(up!, 'no data', frame, [])!.anchor).toBe('start');
 	const [down] = sides([{ ...one, in: one.in.toReversed() }], n, 'both', true, 24, 350, 8);
-	expect(gapSpot(down!, 'no data', frame, null)!.anchor).toBe('end');
+	expect(gapSpot(down!, 'no data', frame, [])!.anchor).toBe('end');
 });
 
 test('a point is said in words, and a gap is no number', () => {

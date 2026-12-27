@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest';
 import { ApiProblem, type Schema } from '../api/client.ts';
-import { ageOf, captionOf, gapWords, missing, nothing, troubleOf, unsure } from './states.ts';
+import {
+	ageOf,
+	captionOf,
+	gapWords,
+	missing,
+	nothing,
+	slight,
+	troubleOf,
+	unsure
+} from './states.ts';
 
 const info = (status: string, more = {}) =>
 	({
@@ -61,6 +70,18 @@ test('a change is sure only when both periods are complete', () => {
 	expect(unsure(info('none'), info('incomplete'))).toBe(
 		'this period has no data, and the period before is 90.0% covered.'
 	);
+});
+
+test('only a gap that is known to be small needs no amber', () => {
+	const whole = info('complete', { share: 1 });
+	expect(slight(whole, info('incomplete', { share: 0.999 }))).toBe(true);
+	expect(slight(whole, info('incomplete', { share: 0.98 }))).toBe(false);
+	expect(slight(info('incomplete', { share: 0.999, lost: 0.02 }))).toBe(false);
+	// Another site was silent, or nobody knows: it can be much.
+	expect(slight(info('incomplete', { share: 1 }))).toBe(false);
+	expect(slight(info('incomplete', { share: undefined }))).toBe(false);
+	expect(slight(info('none', { share: 0.999 }))).toBe(false);
+	expect(slight(whole, undefined)).toBe(false);
 });
 
 test('a refusal says who may, and a failure what to do', () => {

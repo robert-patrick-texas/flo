@@ -5,7 +5,7 @@
 	 */
 	import type { Schema } from '../api/client.ts';
 	import { signed, words, type Measure } from '../format.ts';
-	import { unsure } from '../frame/states.ts';
+	import { slight, unsure } from '../frame/states.ts';
 	import { changeOf, shareWords } from './change.ts';
 	import Open from './Open.svelte';
 	import { adds, isOff } from './pick.ts';
@@ -46,7 +46,7 @@
 	const top = $derived(Math.max(1e-9, ...list.map((x) => Math.abs(x.c.by ?? 0))));
 </script>
 
-<p class={{ unsure: doubt }}>
+<p class={{ unsure: doubt && !slight(info, before) }}>
 	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else}Both periods are complete.{/if}
 </p>
 <ol style:--s={size}>

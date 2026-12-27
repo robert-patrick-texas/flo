@@ -63,6 +63,10 @@ test('heat goes from 1 to 9, and the five highest have a place', () => {
 		false
 	);
 	expect([1, 10, 100, 1000].map(h.step)).toEqual([1, 4, 6, 9]);
+	// Each color is the same number of times the one before, and the key says how many.
+	expect([h.low, h.high]).toEqual([1, 1000]);
+	expect(h.times! ** 8).toBeCloseTo(1000);
+	expect(heatOf([[1, 1000]], true).times).toBeNull();
 	expect(h.rank(1, 1)).toBe(1);
 	expect(h.rank(0, 2)).toBe(0);
 	expect(heatOf([[5, 5]], true).step(5)).toBe(9);

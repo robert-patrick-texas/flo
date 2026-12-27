@@ -5,6 +5,10 @@ export interface Heat {
 	rank: (row: number, col: number) => number;
 	/** null: no cell is known. */
 	high: number | null;
+	/** The smallest cell that is not 0. */
+	low: number | null;
+	/** How many times the one before each color is. null: the steps are equal. */
+	times: number | null;
 }
 
 /** `even`: equal steps, for one thing over time. Else each step is a multiple, for things of very different size. */
@@ -21,6 +25,8 @@ export function heatOf(value: readonly (readonly (number | null)[])[], even: boo
 	const ranks = new Map(cells.slice(0, 5).map((x, i) => [`${x.r}/${x.c}`, i + 1]));
 	return {
 		high: known ? high : null,
+		low: known ? low : null,
+		times: even || span === 0 ? null : Math.exp(span / 8),
 		step: (v) => (span === 0 ? 9 : 1 + Math.round(((f(v) - f(low)) / span) * 8)),
 		rank: (r, c) => ranks.get(`${r}/${c}`) ?? 0
 	};
