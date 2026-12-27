@@ -115,11 +115,11 @@ func TestACorrectionHoldsUpNewData(t *testing.T) {
 // TestFlowsThatCountNowhere: flo works, and every total is empty.
 func TestFlowsThatCountNowhere(t *testing.T) {
 	w := newWorld(t)
-	w.well()
-	w.sql("ALTER TABLE coverage_1m UPDATE share = 0 WHERE true")
+	w.carry(flow{"198.18.3.10", "198.18.1.10", "S01 wan", 443, 1000}) // as it arrives from the WAN
+	w.sql("ALTER TABLE coverage_1m UPDATE share = 0, reporting = 0 WHERE true")
 	w.later(0)
 	if st, faults, _ := w.state(); !strings.Contains(faults, "Flows come, and none of the past hour counts in a total.") {
-		t.Errorf("%+v, coverage %v", st, *st.CoverageHour)
+		t.Errorf("%+v", st)
 	}
 }
 
