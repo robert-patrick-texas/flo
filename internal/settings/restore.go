@@ -149,13 +149,18 @@ func (tx *Tx) warnNewer(names []string, word string) {
 
 // warnGone names all that came later than the version, what matters most first. noteWatched does it for the watch list.
 func (tx *Tx) warnGone(ctx context.Context, old map[string]json.RawMessage) error {
-	for _, x := range []struct{ table, name, word string }{{"router", "name", "router"}, {"site", "code", "site"}, {"circuit", "name", "circuit"}, {"organization", "code", "organization"}, {"label", "name", "label"},
+	// A sender that somebody hid is a row of the table router, without a name.
+	for _, x := range []struct{ table, name, word string }{{"router", "name", "router"}, {"router", "address", "hidden sender"}, {"site", "code", "site"}, {"circuit", "name", "circuit"}, {"organization", "code", "organization"}, {"label", "name", "label"},
 		{"tag", "name", "tag"}, {"category", "name", "application"}, {"traffic_group", "name", "group"}, {"region", "name", "region"}} {
-		names, err := list[string](ctx, tx, "SELECT to_jsonb("+x.name+") FROM "+x.table+" t WHERE deleted_at IS NULL AND NOT EXISTS (SELECT FROM jsonb_populate_recordset(NULL::"+x.table+", $1) o WHERE o.id = t.id)", old[x.table])
+		where := ""
+		if x.table == "router" {
+			where = fmt.Sprintf(" AND (name IS NULL) = %t", x.name != "name")
+		}
+		names, err := list[string](ctx, tx, "SELECT to_jsonb("+x.name+") FROM "+x.table+" t WHERE deleted_at IS NULL"+where+" AND NOT EXISTS (SELECT FROM jsonb_populate_recordset(NULL::"+x.table+", $1) o WHERE o.id = t.id)", old[x.table])
 		if err != nil {
 			return err
 		}
-		if tx.warnNewer(names, x.word); x.table == "router" && len(names) > 0 {
+		if tx.warnNewer(names, x.word); x.word == "router" && len(names) > 0 {
 			tx.Warn("flo then takes no flows from %s any more.", many(len(names), "router", "routers"))
 		}
 	}
@@ -339,6 +344,9 @@ func (t *Set[In, Out]) remember(ctx context.Context, tx *Tx, id int64) error {
 // settleInterfaces makes the interfaces fit the routers that are there now, and then writes the history. returned are the
 // interfaces that came back with their router.
 func (tx *Tx) settleInterfaces(ctx context.Context, returned []int64, old json.RawMessage) error {
+	if err := tx.warnRoles(ctx, old); err != nil {
+		return err
+	}
 	// The role and the class are what a person says. The rest is a person's only where no router and no other tool says it.
 	_, err := tx.Exec(ctx, `UPDATE interface i SET (`+interfaceFields+`) = ROW(`+prefixed("n", interfaceFields)+`), revision = i.revision + 1, updated_at = now(), updated_by = $2 FROM (
 			SELECT x.id AS known, o.role, o.class, CASE WHEN c.csv THEN o.description ELSE x.description END AS description, CASE WHEN c.csv THEN o.speed ELSE x.speed END AS speed,
@@ -372,6 +380,24 @@ func (tx *Tx) settleInterfaces(ctx context.Context, returned []int64, old json.R
 	for _, do := range tx.later {
 		if err := do(ctx); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// warnRoles names the interfaces that get another role: without one, their traffic is in no total.
+func (tx *Tx) warnRoles(ctx context.Context, old json.RawMessage) error {
+	for _, x := range []struct{ role, one, more, then string }{
+		{"= 'not-set'", "interface loses its role", "interfaces lose their roles", " New flows that come in there are in no total until someone sets a role again."},
+		{"<> 'not-set'", "interface gets its older role back", "interfaces get their older roles back", ""},
+	} {
+		names, err := list[string](ctx, tx, `SELECT to_jsonb(r.name || ' ' || i.name) FROM interface i JOIN router r ON r.id = i.router_id AND r.deleted_at IS NULL
+			JOIN jsonb_populate_recordset(NULL::interface, $1) o ON o.id = i.id AND o.role <> i.role AND o.role `+x.role+" WHERE i.deleted_at IS NULL", old)
+		if err != nil {
+			return err
+		}
+		if len(names) > 0 {
+			tx.Warn("%s: %s.%s", many(len(names), x.one, x.more), refsOf(names), x.then)
 		}
 	}
 	return nil

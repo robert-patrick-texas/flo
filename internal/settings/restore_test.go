@@ -138,6 +138,48 @@ func TestADeletedRouterComesBack(t *testing.T) {
 	}
 }
 
+// The way back takes roles away, and what comes in on an interface without one is in no total. The check says so.
+func TestTheWayBackSaysWhichRolesGo(t *testing.T) {
+	b := newBench(t)
+	r := b.router("s01-wan-r01", "192.0.2.1", b.site("S01"))
+	b.observe(r.Id, "router", model.ImportedInterface{Name: "Te0/0/0", Index: 1}, model.ImportedInterface{Name: "Te0/0/1", Index: 2}, model.ImportedInterface{Name: "Te0/0/2", Index: 3})
+	b.setRole("Te0/0/2", "wan")
+	old := b.published().Version
+	b.setRole("Te0/0/0", "hosts")
+	b.setRole("Te0/0/1", "hosts")
+	b.setRole("Te0/0/2", "outside")
+	want := []string{"2 interfaces lose their roles: s01-wan-r01 Te0/0/0, s01-wan-r01 Te0/0/1. New flows that come in there are in no total until someone sets a role again.",
+		"1 interface gets its older role back: s01-wan-r01 Te0/0/2."}
+	p, err := b.Restore(b.ctx, b.admin, old, true)
+	must(t, err)
+	if !slices.Equal(p.Warnings, want) {
+		t.Errorf("the check says %q, want %q", p.Warnings, want)
+	}
+	_, err = b.Restore(b.ctx, b.admin, old, false)
+	must(t, err)
+	if b.roleOf("Te0/0/0") != model.RoleNotSet || b.roleOf("Te0/0/2") != model.RoleWAN {
+		t.Error("the check was wrong")
+	}
+}
+
+// A sender that somebody hid has no name. It must not close the way back to every version before that.
+func TestTheWayBackWithAHiddenSender(t *testing.T) {
+	b := newBench(t)
+	b.site("S01")
+	old := b.published().Version
+	must(t, b.IgnoreSender(b.ctx, b.admin, apitypes.SenderAddress{Address: "192.0.2.99", Ignored: true}))
+	p, err := b.Restore(b.ctx, b.admin, old, true)
+	must(t, err)
+	if want := []string{"1 hidden sender goes, because it is newer than this version: 192.0.2.99."}; !slices.Equal(p.Warnings, want) {
+		t.Errorf("the check says %q, want %q", p.Warnings, want)
+	}
+	_, err = b.Restore(b.ctx, b.admin, old, false)
+	must(t, err)
+	if n := b.count("SELECT count(*) FROM router WHERE deleted_at IS NULL"); n != 0 {
+		t.Errorf("%d senders are hidden", n)
+	}
+}
+
 // The check before the way back names all that goes, and the routers first: without them flo collects nothing.
 func TestTheWayBackSaysWhatGoes(t *testing.T) {
 	b := newBench(t)
