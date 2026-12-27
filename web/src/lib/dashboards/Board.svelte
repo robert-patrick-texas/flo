@@ -128,6 +128,8 @@
 		.slot {
 			grid-column: span 12;
 			grid-row: auto;
+			/* The form covers the lower part of a small screen. */
+			scroll-margin-bottom: 56vh;
 		}
 		.slot.low {
 			grid-column: span 6;

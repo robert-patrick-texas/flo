@@ -135,3 +135,9 @@ test('a field that the form does not offer stays in the question', () => {
 	expect(p.query?.group_by).toEqual(['far.port']);
 	expect(withLook(of({ group_by: ['hour'] }), look('area')).query?.group_by).toBeUndefined();
 });
+
+test('tags overlap, so they are never drawn as parts of a whole', () => {
+	expect(lookOf(of({ group_by: ['tag'] }, { visual: 'waffle' }))).toBeUndefined();
+	expect(lookOf(of({ kind: 'series', group_by: ['tag'] }, { visual: 'area' }))).toBeUndefined();
+	expect(lookOf(of({ group_by: ['tag'] }))?.id).toBe('bars');
+});

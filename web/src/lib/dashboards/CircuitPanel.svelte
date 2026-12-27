@@ -21,7 +21,7 @@
 		(signal) => api.POST('/capacity/circuits', { body, signal })
 	);
 	const fits = $derived(Math.max(1, Math.floor((height - AROUND) / ROW)));
-	const note = $derived(noteOf(panel));
+	const note = $derived(noteOf(panel, uses.data?.info));
 	type Use = Schema['CircuitUse'];
 	const link = (u: Use): { href: string } | Record<string, never> => {
 		const href = linkOf('interface', String(u.circuit.interface_id));

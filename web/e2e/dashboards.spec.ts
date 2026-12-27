@@ -1,8 +1,8 @@
-/** Dashboards: opening, narrowing, the states and the roles. dashboards-edit.spec.ts changes them. */
+/** Dashboards: opening, narrowing, the states and the roles. dashboards-edit.spec.ts and dashboards-keep.spec.ts change them. */
 import { expect, test, type Page } from '@playwright/test';
+import { panel } from './boards.ts';
 import { accessible, noSidewaysScroll, open } from './open.ts';
 
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 /** Every question that the page asks. */
 function questions(page: Page): Record<string, unknown>[] {
 	const all: Record<string, unknown>[] = [];

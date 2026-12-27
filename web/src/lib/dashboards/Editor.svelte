@@ -46,6 +46,17 @@
 	const chosen = $derived(draft.panels.find((p) => p.id === draft.chosen));
 	const opens = $derived(draft.content.focus);
 	$effect(() => need(opens.selection ?? []));
+	const slot = (id: string): HTMLElement | null | undefined =>
+		board?.querySelector<HTMLElement>(`[data-panel="${id}"]`);
+	/** The panel that the form is about has to be seen. */
+	$effect(() => {
+		if (chosen) slot(chosen.id)?.scrollIntoView({ block: 'nearest' });
+	});
+	function close(): void {
+		const id = draft.chosen;
+		draft.chosen = null;
+		if (id) slot(id)?.querySelector<HTMLElement>('[data-part="change"]')?.focus();
+	}
 	const own = $derived(sameFocus(opens, focus.ask()));
 	const back = $derived(of ? `/dashboards/${of.id}` : '/dashboards');
 
@@ -135,7 +146,7 @@
 	</div>
 	{#if chosen}
 		<div class="side">
-			{#key chosen.id}<Inspector {draft} panel={chosen} />{/key}
+			{#key chosen.id}<Inspector {draft} panel={chosen} onclose={close} />{/key}
 		</div>
 	{/if}
 </div>

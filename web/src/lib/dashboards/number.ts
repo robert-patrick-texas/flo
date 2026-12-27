@@ -3,7 +3,7 @@ import type { Answer } from '../ask/ask.ts';
 import { seriesOf, type Values } from '../charts/series.ts';
 import { figure, inAndOut, percent, sum, whole, words } from '../format.ts';
 import { unsure } from '../frame/states.ts';
-import { clock } from '../time.ts';
+import { clock, DAY, day } from '../time.ts';
 import type { LookId } from './looks.ts';
 
 export interface BigNumber {
@@ -28,14 +28,15 @@ function newest(a: Answer): BigNumber {
 	const at = s.n - 1;
 	const last = { in: a.total.points_in?.[at], out: a.total.points_out?.[at] };
 	const line = Array.from({ length: s.n }, (_, i) => sum(s.dirs.map((d) => s.total[d][i])));
+	const from = s.step < DAY ? clock : day;
 	const known = at >= 0 && s.dirs.some((d) => last[d] != null);
 	return {
 		text: known ? figure(last, a.measure) : 'no data',
 		known,
 		below: known
 			? [
-					`${inAndOut(last, a.measure)}, at ${clock(s.time(at))}`,
-					`${figure(a.total, a.measure)} on average`
+					inAndOut(last, a.measure),
+					`${from(s.time(at))} to ${from(s.time(at + 1))}, on average ${figure(a.total, a.measure)}`
 				]
 			: ['The newest point has no data'],
 		line

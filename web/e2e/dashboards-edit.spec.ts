@@ -1,111 +1,7 @@
-/** Making and changing dashboards, by mouse and by keyboard. The API of these tests remembers what it was sent. */
-import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import type { components } from '../src/lib/api/schema.d.ts';
+/** Making and changing the panels of a dashboard, by mouse and by keyboard. */
+import { expect, test } from '@playwright/test';
+import { order, panel, remember } from './boards.ts';
 import { accessible, noSidewaysScroll, open } from './open.ts';
-
-type Dashboard = components['schemas']['Dashboard'];
-type Input = components['schemas']['DashboardInput'];
-interface Store {
-	boards: Dashboard[];
-	saved: { method: string; revision: string | null; body: Input }[];
-	history: components['schemas']['Saved'][];
-	/** The list waits for this. */
-	slow?: Promise<void>;
-}
-const text = (id: string, title: string, width = 6): Input['content']['panels'][number] => ({
-	id,
-	title,
-	visual: 'text',
-	text: `About ${title}`,
-	width,
-	height: 2
-});
-const ranking: Input['content']['panels'][number] = {
-	id: 'p3',
-	title: 'Sites',
-	visual: 'bars',
-	width: 6,
-	height: 4,
-	query: {
-		view: 'counted',
-		kind: 'ranking',
-		measure: 'bits_per_second',
-		group_by: ['near.site'],
-		time: { last: '24h' }
-	}
-};
-const board = (more: Partial<Dashboard> = {}): Dashboard => ({
-	id: 200,
-	name: 'Night shift',
-	shared: true,
-	enabled: true,
-	content: {
-		focus: { time: { last: '6h' } },
-		panels: [text('p1', 'First'), text('p2', 'Second'), ranking]
-	},
-	created_at: '2026-12-01T14:00:00Z',
-	updated_at: '2026-12-20T14:00:00Z',
-	updated_by: 'Example Operator',
-	revision: 3,
-	owner: 'Example Admin',
-	mine: true,
-	builtin: false,
-	...more
-});
-
-/** Answers for one dashboard as flo-api does: with a revision that grows, and 409 for an old one. */
-async function remember(page: Page, first = board()): Promise<Store> {
-	const store: Store = { boards: [first], saved: [], history: [] };
-	await page.route(/\/api\/v1\/(dashboards|history\/dashboard)(\/\d+)?(\?.*)?$/, async (route) => {
-		const r = route.request();
-		const url = new URL(r.url());
-		const id = Number(/\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
-		const at = store.boards.findIndex((b) => b.id === id);
-		const old = store.boards[at];
-		if (url.pathname.includes('/history/'))
-			return route.fulfill({ json: { items: store.history, total: store.history.length } });
-		if (r.method() === 'GET' && id === 0) {
-			await store.slow;
-			const response = await route.fetch();
-			const list = (await response.json()) as { items: Dashboard[]; total: number };
-			return route.fulfill({
-				json: { items: [...store.boards, ...list.items], total: list.total + 1 }
-			});
-		}
-		if (!old && id !== 0) return route.fallback();
-		if (r.method() === 'GET') return route.fulfill({ json: old });
-		const revision = url.searchParams.get('revision');
-		if (old && revision !== String(old.revision))
-			return route.fulfill({
-				status: 409,
-				contentType: 'application/problem+json',
-				json: {
-					code: 'conflict',
-					status: 409,
-					title: 'Someone changed this dashboard.',
-					next: 'Open it again.'
-				}
-			});
-		if (r.method() === 'DELETE') {
-			store.boards.splice(at, 1);
-			return route.fulfill({ status: 204 });
-		}
-		const body = r.postDataJSON() as Input;
-		store.saved.push({ method: r.method(), revision, body });
-		const now = { ...(old ?? board({ id: 201, revision: 0 })), ...body };
-		now.revision++;
-		if (old) store.boards[at] = now;
-		else store.boards.push(now);
-		return route.fulfill({ status: old ? 200 : 201, json: now });
-	});
-	return store;
-}
-const order = (page: Page): Promise<string[]> =>
-	page
-		.locator('[data-panel]')
-		.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset['panel'] ?? ''));
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 test('panels move, grow and go by keyboard, and the focus stays', async ({ page }) => {
 	const store = await remember(page);
@@ -221,6 +117,17 @@ test('a panel goes through every look, and each one draws', async ({ page }) => 
 	}
 });
 
+test('the form takes the keyboard, and gives it back to the panel', async ({ page }) => {
+	await remember(page);
+	await open(page, '/dashboards/200/edit');
+	const change = page.getByRole('button', { name: 'Change Sites' });
+	await change.press('Enter');
+	await expect(page.getByRole('complementary').getByLabel('Title')).toBeFocused();
+	await page.getByRole('button', { name: 'Close the form' }).press('Enter');
+	await expect(change).toBeFocused();
+	await expect(page.getByRole('complementary')).toHaveCount(0);
+});
+
 test('a panel can keep the selection of now, and the page does not change it', async ({ page }) => {
 	const store = await remember(page);
 	await open(page, '/dashboards/200/edit?is=app:106&t=7d');
@@ -236,203 +143,11 @@ test('a panel can keep the selection of now, and the page does not change it', a
 		own_focus: true,
 		query: { selection: [{ field: 'app', values: ['106'] }], time: { last: '7d' } }
 	});
-});
-
-test('when someone was faster, nothing is lost', async ({ page }) => {
-	const store = await remember(page);
-	await open(page, '/dashboards/200/edit');
-	const save = page.getByRole('button', { name: 'Save', exact: true });
-	const mine = async (): Promise<void> => {
-		await expect(page.locator('[data-panel]')).toHaveCount(3);
-		await expect(save).toBeVisible();
-		store.boards[0] = board({ revision: 7, name: 'Theirs', updated_by: 'Example Two' });
-		await page.getByLabel('Name').fill('Mine');
-		await save.click();
-		await expect(page.getByRole('dialog')).toContainText('Example Two saved it on');
-	};
-	await mine();
-	await accessible(page);
-	await page.keyboard.press('Escape');
-	await expect(page.getByLabel('Name')).toHaveValue('Mine');
-	expect(store.saved).toHaveLength(0);
-	await save.click();
-	await page.getByRole('button', { name: 'Save mine over it' }).click();
-	await expect(page.getByRole('heading', { name: 'Mine' })).toBeVisible();
-	expect(store.saved[0]?.revision).toBe('7');
-
-	await page.getByRole('link', { name: 'Change' }).click();
-	await mine();
-	await page.getByRole('button', { name: 'Save mine as a copy' }).click();
-	await expect(page).toHaveURL(/\/dashboards\/201\?/);
-	expect(store.boards.map((b) => b.name)).toEqual(['Theirs', 'Mine (copy)']);
-});
-
-test('leaving without saving asks first', async ({ page }) => {
-	await remember(page);
-	await open(page, '/dashboards/200/edit');
-	await page.getByRole('link', { name: 'Cancel' }).click();
-	await expect(page).toHaveURL(/\/dashboards\/200(\?|$)/);
-	await page.getByRole('link', { name: 'Change' }).click();
-	await page.getByRole('button', { name: 'Remove First' }).click();
-	// A change of the selection is no leaving.
-	await page.getByRole('button', { name: 'Inbound', exact: true }).click();
-	await expect(page).toHaveURL(/dir=in/);
-	await page
-		.getByRole('navigation', { name: 'Pages' })
-		.getByRole('link', { name: 'Dashboards' })
-		.click();
-	await expect(page.getByRole('dialog')).toContainText(
-		'Your changes to Night shift are lost then.'
-	);
-	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-	await expect(page.locator('[data-panel]')).toHaveCount(2);
-	await page.getByRole('link', { name: 'Cancel' }).click();
-	await page.getByRole('button', { name: 'Leave' }).click();
-	await expect(page.getByRole('heading', { name: 'Night shift' })).toBeVisible();
-	await expect(page.locator('[data-panel]')).toHaveCount(3);
-});
-
-test('an earlier version is looked at first, and then put back', async ({ page }) => {
-	const store = await remember(page);
-	const { content } = board();
-	store.history = [
-		{
-			revision: 3,
-			at: '2026-12-20T14:00:00Z',
-			by: 'Example Operator',
-			content: { name: 'Night shift', shared: true, enabled: true, content }
-		},
-		{
-			revision: 2,
-			at: '2026-12-19T14:00:00Z',
-			by: 'Example Two',
-			content: {
-				name: 'Night',
-				shared: false,
-				enabled: true,
-				content: { ...content, panels: [text('p1', 'Only one')] }
-			}
-		},
-		{
-			revision: 1,
-			at: '2026-12-18T14:00:00Z',
-			by: 'Example Two',
-			content: { name: 'Contractors', ranges: [] }
-		}
-	];
-	await open(page, '/dashboards/200');
-	await page.getByRole('button', { name: 'Menu: Night shift' }).click();
-	await page.getByRole('button', { name: 'Earlier versions' }).click();
-	const list = page.getByRole('dialog', { name: 'Versions' });
-	await expect(list).toContainText('Version 3, in use now');
-	await expect(list).toContainText('This page cannot read it');
-	await accessible(page);
-	await list.getByRole('button', { name: /^Look at it ?: version 2/ }).click();
-	await expect(panel(page, 'Only one')).toBeVisible();
-	await expect(page.getByRole('status').filter({ hasText: 'It is not in use.' })).toBeVisible();
-	await page.getByRole('button', { name: 'Put it back' }).click();
-	await expect(page.getByText('Version 2 is in use again.')).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Night', exact: true })).toBeVisible();
-	// It was personal then. Putting it back takes it from nobody.
-	expect(store.saved[0]?.body).toMatchObject({ name: 'Night', shared: true, enabled: true });
-});
-
-test('sharing, disabling and deleting from the menu', async ({ page }) => {
-	const store = await remember(page);
-	await open(page, '/dashboards');
-	const menu = page.getByRole('button', { name: 'Menu: Night shift' });
-	const choose = async (name: string): Promise<void> => {
-		await menu.click();
-		await page.getByRole('button', { name, exact: true }).click();
-	};
-	await expect(menu).toBeVisible();
-	// The next change does not wait for the list, which still has the revision before.
-	let go = (): void => undefined;
-	store.slow = new Promise((done) => (go = done));
-	await choose('Stop sharing');
-	await expect(page.getByText('Night shift is personal now.')).toBeVisible();
-	await choose('Disable');
-	await expect(page.getByText('Night shift is disabled.')).toBeVisible();
-	expect(store.saved.map((s) => [s.revision, s.body.shared, s.body.enabled])).toEqual([
-		['3', false, true],
-		['4', false, false]
-	]);
-	go();
-	await page.goto('/dashboards/200');
-	await expect(page.getByText('Read-only accounts do not see it.')).toBeVisible();
-	await page.getByRole('button', { name: 'Enable' }).click();
-	await expect(page.getByText('Night shift is enabled again.')).toBeVisible();
-	await choose('Delete');
-	await expect(page.getByRole('dialog')).toContainText('Disable it instead');
-	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-	await expect(page).toHaveURL(/\/dashboards(\?|$)/);
-	await expect(page.getByRole('link', { name: 'Night shift' })).toHaveCount(0);
-});
-
-test('an operator deletes nothing, and does not stop the sharing of another person', async ({
-	page
-}) => {
-	await remember(page, board({ mine: false, owner: 'Example Two' }));
-	await open(page, '/dashboards', { scene: 'role=operator' });
-	await page.getByRole('button', { name: 'Menu: Night shift' }).click();
-	await expect(page.getByRole('link', { name: 'Change' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Disable', exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
-	await expect(page.getByRole('button', { name: 'Stop sharing' })).toHaveCount(0);
-	// One that comes with flo is copied, and not changed.
-	await page.goto('/dashboards/100/edit');
-	await expect(page.getByText(/comes with flo and stays as it is/)).toBeVisible();
-});
-
-test('a dashboard goes into a file and comes back', async ({ page }) => {
-	const store = await remember(page);
-	await open(page, '/dashboards');
-	await page.getByRole('button', { name: 'Menu: Night shift' }).click();
-	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Save as a file' }).click();
-	const file = await download;
-	expect(file.suggestedFilename()).toBe('flo-night-shift.json');
-	const path = await file.path();
-	const choose = page.getByLabel('File of a dashboard');
-	await choose.setInputFiles({
-		name: 'other.json',
-		mimeType: 'application/json',
-		buffer: Buffer.from('{}')
-	});
-	await expect(page.getByText(/other.json is no dashboard of flo\./)).toBeVisible();
-	await choose.setInputFiles({
-		name: 'mine.json',
-		mimeType: 'application/json',
-		buffer: readFileSync(path)
-	});
-	await expect(page.getByLabel('Name')).toHaveValue('Night shift');
-	await expect(page.locator('[data-panel]')).toHaveCount(3);
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page).toHaveURL(/\/dashboards\/201\?/);
-	expect(store.saved[0]?.body.content).toEqual(board().content);
-});
-
-test('a chart joins another dashboard from its menu', async ({ page }) => {
-	const store = await remember(page);
-	await open(page, '/dashboards/100?is=site:102');
-	await panel(page, 'Largest changes').getByRole('button', { name: /^Menu/ }).click();
-	await page.getByRole('button', { name: 'Add to dashboard' }).click();
-	const form = page.getByRole('dialog', { name: 'Add to dashboard' });
-	await expect(form.getByLabel('Dashboard')).toHaveValue('200');
-	await expect(form.getByLabel('Look')).toHaveValue('changed');
-	await accessible(page);
-	await form.getByRole('button', { name: 'Add' }).click();
-	await page.getByRole('link', { name: 'Open it' }).click();
-	await expect(panel(page, 'Largest changes')).toBeVisible();
-	const added = store.saved[0]?.body.content.panels[3];
-	expect(added).toMatchObject({
-		id: 'p4',
-		title: 'Largest changes',
-		visual: 'table',
-		query: { order: 'change' }
-	});
-	// It follows the new dashboard, so the site of the page stays behind.
-	expect(added?.query?.selection).toEqual([]);
+	// The page has another period now, so the panel says its own.
+	await page.getByRole('button', { name: 'Last 7 days' }).click();
+	await page.getByRole('button', { name: 'Last hour' }).click();
+	await expect(page).toHaveURL(/t=1h/);
+	await expect(panel(page, 'Sites')).toContainText(/last 7 days/);
 });
 
 for (const [theme, width] of [

@@ -81,7 +81,12 @@
 		<Icon name="right" size={15} /><span class="sr-only">Move {p.title} back</span>
 	</button>
 	<span class="end">
-		<button class="quiet" aria-pressed={open} onclick={() => (draft.chosen = open ? null : p.id)}>
+		<button
+			class="quiet"
+			data-part="change"
+			aria-pressed={open}
+			onclick={() => (draft.chosen = open ? null : p.id)}
+		>
 			Change<span class="sr-only">{p.title}</span>
 		</button>
 		<button class="quiet" aria-disabled={draft.full} onclick={() => draft.copy(p.id)}>

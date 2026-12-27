@@ -22,7 +22,12 @@
 	} from './looks.ts';
 	import { COLUMNS, MOST_HEIGHT } from './panels.ts';
 
-	let { draft, panel: p }: { draft: Draft; panel: Panel } = $props();
+	interface Props {
+		draft: Draft;
+		panel: Panel;
+		onclose: () => void;
+	}
+	let { draft, panel: p, onclose }: Props = $props();
 	const WITH = [
 		{ value: 'day-before', name: 'The same hours the day before' },
 		{ value: 'week-before', name: 'The same hours a week before' },
@@ -80,6 +85,9 @@
 			]
 		}));
 	});
+	/** The keyboard goes to the form, which stands behind all panels. */
+	const begin = (form: HTMLElement): void =>
+		form.querySelector('input')?.focus({ preventScroll: true });
 	const own = (selection: Term[]): void => ask({ selection });
 	function take(): void {
 		const f = focus.ask();
@@ -97,10 +105,10 @@
 	}
 </script>
 
-<aside class="t-panel" aria-label="Change {p.title}">
+<aside class="t-panel" aria-label="Change {p.title}" {@attach begin}>
 	<header>
 		<h2>Change the panel</h2>
-		<button class="icon-button" onclick={() => (draft.chosen = null)}>
+		<button class="icon-button" onclick={onclose}>
 			<Icon name="close" /><span class="sr-only">Close the form</span>
 		</button>
 	</header>

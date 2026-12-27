@@ -2,6 +2,9 @@
 import type { Schema } from '../api/client.ts';
 import type { Answer, Question } from '../ask/ask.ts';
 import { viewFor } from '../api/view.ts';
+import { covered } from '../format.ts';
+import { periodName } from '../frame/periods.ts';
+import { period } from '../time.ts';
 import { ranked, slotOf, type Ranked } from '../charts/series.ts';
 import { isChosen, plain, sameTerm, type Choice, type Term } from '../state/terms.ts';
 import { chipText } from '../state/names.svelte.ts';
@@ -107,13 +110,20 @@ export function questionOf(
 	};
 }
 
-/** Beside the title: what the panel is narrowed to by itself. */
-export function noteOf(p: Panel): string | undefined {
-	const terms = p.query?.selection ?? (p.ask as Partial<Focus> | undefined)?.selection ?? [];
+const spanOf = (t: Focus['time']): string =>
+	t.from && t.to ? period(Date.parse(t.from), Date.parse(t.to)) : periodName(t).toLowerCase();
+/**
+ * Beside the title: what the panel is narrowed to by itself, and its period where that is not the one of the page. `info` is that
+ * of its answer: another selection can miss data that the note of the page does not know of.
+ */
+export function noteOf(p: Panel, info?: Schema['Info']): string | undefined {
+	const own = p.query ?? (p.ask as Partial<Focus> | undefined);
 	const parts = [
-		...terms.map((t) => chipText(t).value),
-		...(p.query?.search ? [p.query.search] : [])
-	];
+		...(own?.selection ?? []).map((t) => chipText(t).value),
+		own?.search ?? '',
+		p.own_focus && own?.time ? spanOf(own.time) : '',
+		info && info.coverage.status !== 'complete' ? covered(info.coverage) : ''
+	].filter(Boolean);
 	return parts.length > 0 ? parts.join(', ') : undefined;
 }
 

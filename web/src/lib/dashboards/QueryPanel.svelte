@@ -4,6 +4,7 @@
 	import { useAnswer, useGet } from '../ask/ask.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
+	import { need } from '../state/names.svelte.ts';
 	import type { Look, Panel as Stored } from './looks.ts';
 	import { numbersOf } from './numbers.ts';
 	import { noteOf, questionOf } from './panels.ts';
@@ -31,7 +32,8 @@
 			: questionOf(panel, focus.ask(), { height, finger, typed: parsed.data?.terms ?? [] })
 	);
 	const answer = useAnswer(() => question);
-	const note = $derived(noteOf(panel));
+	const note = $derived(noteOf(panel, answer.data?.info));
+	$effect(() => need(panel.query?.selection ?? []));
 	const map = $derived(look.id === 'map' ? [1, 1.5, 2.25, 3.4, 5] : undefined);
 	const lists = $derived(look.kind === 'ranking' || look.kind === 'cross');
 </script>

@@ -62,10 +62,6 @@ export const LOOKS: readonly Look[] = [
 
 export const look = (id: LookId): Look => LOOKS.find((l) => l.id === id) as Look;
 
-/** Without an end a field is about the near one. */
-const isAbout = (l: Look, q: Query): boolean =>
-	!l.only || l.only === q.group_by?.[0] || l.only === `near.${q.group_by?.[0] ?? ''}`;
-
 const BY_CHANGE = new Set<Query['order']>(['change', 'grew', 'change_percent']);
 
 /** How a panel is drawn. undefined: flo cannot draw it. */
@@ -80,7 +76,7 @@ export function lookOf(p: Panel): Look | undefined {
 	return LOOKS.filter(
 		(l) => l.visual === visual && l.kind === q.kind && n >= l.least && n <= l.most
 	)
-		.filter((l) => isAbout(l, q))
+		.filter((l) => (q.group_by ?? []).every((f) => takes(l, f)))
 		.find((l) => l.id !== 'changed' || (BY_CHANGE.has(q.order) && q.compare !== undefined));
 }
 
@@ -122,8 +118,12 @@ export const MEASURES: readonly (readonly [Measure, string])[] = [
 /** An hour of the day comes several times in a period, so a point in time has no rate for it. */
 const isClock = (field: string): boolean => field === 'hour' || field === 'weekday';
 
+/** A flow can have several tags, so they add up to more than there is: they are no shares and no bands. */
 const takes = (l: Look, field: string): boolean =>
-	l.only ? field === l.only : l.kind !== 'series' || !isClock(field);
+	l.only
+		? field === l.only || `near.${field}` === l.only
+		: (l.kind !== 'series' || !isClock(field)) &&
+			(field !== 'tag' || (l.kind !== 'series' && l.id !== 'waffle'));
 export const fieldsFor = (l: Look): readonly (readonly [string, string])[] =>
 	FIELDS.filter(([f]) => takes(l, f));
 export const measuresFor = (l: Look): readonly (readonly [Measure, string])[] =>
@@ -133,7 +133,13 @@ export const measuresFor = (l: Look): readonly (readonly [Measure, string])[] =>
 export function looksFor(q: Query): Look[] {
 	const n = q.group_by?.length ?? 0;
 	return (
-		LOOKS.filter((l) => l.kind === q.kind && n >= l.least && n <= l.most && isAbout(l, q))
+		LOOKS.filter(
+			(l) =>
+				l.kind === q.kind &&
+				n >= l.least &&
+				n <= l.most &&
+				(q.group_by ?? []).every((f) => takes(l, f))
+		)
 			// Over time, in and out of different hosts stand apart. Shares and streams would add them up.
 			.filter((l) => q.measure !== 'hosts' || l.hosts || l.kind === 'series' || l.id === 'count')
 			.filter((l) => l.id !== 'changed' || q.compare !== undefined)

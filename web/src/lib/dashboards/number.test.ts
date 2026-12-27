@@ -24,7 +24,7 @@ const answer = (total: object, more: object = {}): Answer =>
 test('now is the newest point, and not the average', () => {
 	const n = numberOf('now', answer({ points_in: [1e9, 2e9, 5e9], points_out: [1e9, 1e9, 1e9] }));
 	expect(n.text).toBe('6.00 Gbps');
-	expect(n.below).toEqual(['5.00 Gbps in, 1.00 Gbps out, at 14:02', '4.00 Gbps on average']);
+	expect(n.below).toEqual(['5.00 Gbps in, 1.00 Gbps out', '14:02 to 14:03, on average 4.00 Gbps']);
 	expect(n.line).toEqual([2e9, 3e9, 6e9]);
 });
 

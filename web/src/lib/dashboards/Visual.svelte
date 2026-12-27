@@ -17,7 +17,7 @@
 		type Grid
 	} from '../charts/series.ts';
 	import Waffle from '../charts/Waffle.svelte';
-	import { whole } from '../format.ts';
+	import { covered, whole } from '../format.ts';
 	import { linkOf } from '../links.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { learn } from '../state/names.svelte.ts';
@@ -70,7 +70,7 @@
 			id: idOf(k),
 			name: k.name,
 			short: short(k.name),
-			href: linkOf(field, idOf(k))
+			href: k.rest ? undefined : linkOf(field, k.id)
 		}));
 	const parts = $derived.by(() => {
 		const rest = restOf(a);
@@ -117,8 +117,12 @@
 	}
 </script>
 
+{#if a.info.coverage.status !== 'complete'}
+	<!-- A small screen has no room for it beside the title. -->
+	<p class="covered">{covered(a.info.coverage)}</p>
+{/if}
 {#if look.id === 'area'}
-	<AreaView answer={a} title={panel.title} split={panel.options?.['split'] === true} />
+	<AreaView answer={a} {panel} />
 {:else if look.visual === 'number'}
 	<NumberView answer={a} look={look.id} />
 {:else if look.id === 'bars'}
@@ -185,6 +189,17 @@
 {/if}
 
 <style>
+	.covered {
+		display: none;
+		margin: 0 0 8px;
+		color: var(--ink-warning);
+		font-size: 12.5px;
+	}
+	@media (max-width: 760px) {
+		.covered {
+			display: block;
+		}
+	}
 	.room {
 		flex: 1 1 0;
 		min-height: 200px;

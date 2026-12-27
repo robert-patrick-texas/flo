@@ -148,3 +148,11 @@ test('two selections are the same whatever their order, and another end is anoth
 	});
 	expect(panels.sameFocus(exact('Z'), exact('.000Z'))).toBe(true);
 });
+
+test('a panel says what it is narrowed to, its own period, and what is missing in it', () => {
+	expect(panels.noteOf(panel({}))).toBeUndefined();
+	expect(panels.noteOf(panel({ selection: [internet] }))).toBe('internet');
+	expect(panels.noteOf(panel({}, { own_focus: true }))).toBe('last 24 hours');
+	const info = { coverage: { status: 'incomplete', share: 0.9 } } as unknown as Answer['info'];
+	expect(panels.noteOf(panel({ selection: [internet] }), info)).toBe('internet, 90.0% covered');
+});

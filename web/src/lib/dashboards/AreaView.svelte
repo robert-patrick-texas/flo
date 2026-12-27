@@ -6,19 +6,19 @@
 	import { seriesOf } from '../charts/series.ts';
 	import { gapWords } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
+	import type { Panel } from './looks.ts';
 	import { pickField } from './panels.ts';
 
-	let {
-		answer,
-		title,
-		split = false
-	}: { answer: Answer; title: string; split?: boolean } = $props();
+	let { answer, panel }: { answer: Answer; panel: Panel } = $props();
 	/** Less than this has no room for two directions and an axis. */
 	const LEAST = 140;
 	let at = $state<number | null>(null);
 	let room = $state(0);
 	const series = $derived(seriesOf(answer));
-	const mode = $derived(focus.view.direction);
+	/** A panel with its own selection has its own direction and time too. */
+	const own = $derived(panel.own_focus === true);
+	const mode = $derived(own ? (panel.query?.direction ?? 'both') : focus.view.direction);
+	const zoom = (from: number, to: number): void => focus.zoom({ from, to });
 	const field = $derived(pickField(answer.columns[0] ?? 'conversation'));
 	const picked = $derived(field ? focus.picked(field) : []);
 	const pick = $derived(
@@ -34,14 +34,14 @@
 		<FlowChart
 			{series}
 			{mode}
-			{split}
+			split={panel.options?.['split'] === true}
 			bind:at
-			label={title}
+			label={panel.title}
 			height={Math.max(LEAST, room)}
 			gap={gapWords(answer.info)}
 			{picked}
 			{...pick ? { onpick: pick } : {}}
-			onrange={(from, to) => focus.zoom({ from, to })}
+			{...own ? {} : { onrange: zoom }}
 		/>
 	{/if}
 </div>
