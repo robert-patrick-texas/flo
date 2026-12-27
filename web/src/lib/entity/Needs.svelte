@@ -45,7 +45,8 @@
 						name: 'Hosts',
 						text: (r: Need) => count(r.clients),
 						sort: (r: Need) => r.clients,
-						right: true
+						right: true,
+						minor: true
 					}
 				]
 			: []),

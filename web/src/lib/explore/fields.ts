@@ -70,18 +70,21 @@ export const oneOf = <T extends { id: string }>(
 	return found;
 };
 
-const WORDS: Record<string, Record<string, string>> = { initiator: STARTED };
+type Key = Schema['Key'];
+const STARTER: Readonly<Record<string, string>> = STARTED;
+/** Some values come as the word of the field. A network is told by its number, and a name can be cut at its end: so the number is first. */
+const WORDS: Record<string, (k: Key) => Key> = {
+	initiator: (k) => ({ ...k, name: STARTER[k.id] ?? k.name }),
+	'far.as': ({ detail, ...k }) => (detail ? { ...k, name: `${detail} ${k.name}` } : k)
+};
 
-/** Some values come as the word or the number of the field. A page says them as people do. */
+/** The answer with each value as people say it. */
 export function worded<A extends Answer>(answer: A): A {
 	const words = answer.columns.map((c) => WORDS[c]);
 	if (!words.some(Boolean)) return answer;
 	const rows = answer.rows.map((r) => ({
 		...r,
-		key: r.key.map((k, i) => {
-			const name = k.rest ? undefined : words[i]?.[k.id];
-			return name ? { ...k, name } : k;
-		})
+		key: r.key.map((k, i) => (k.rest ? k : (words[i]?.(k) ?? k)))
 	}));
 	return { ...answer, rows };
 }

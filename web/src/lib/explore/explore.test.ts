@@ -227,6 +227,22 @@ test('a size has no chart, an old link with a field that is gone has the usual o
 	expect(worded(a as unknown as Answer).rows[0]?.key[0]?.name).toBe('Started here');
 });
 
+test('a network on the Internet begins with its number, because a long name is cut at its end', () => {
+	const keys = [
+		{ id: '65537', name: 'Example network', detail: 'AS65537' },
+		{ id: '65538', name: 'AS65538' },
+		{ id: '0', name: 'No AS number' },
+		{ id: '', name: 'All others', detail: '12', rest: true }
+	];
+	const a = { columns: ['far.as'], rows: keys.map((k) => ({ key: [k] })) };
+	expect(worded(a as unknown as Answer).rows.map((r) => r.key[0]?.name)).toEqual([
+		'AS65537 Example network',
+		'AS65538',
+		'No AS number',
+		'All others'
+	]);
+});
+
 test('a chart by circuit needs a chosen router, and one by router says what it counts', () => {
 	const role = { field: 'role', values: ['wan'] };
 	for (const f of ['interface', 'circuit', 'carrier']) {
