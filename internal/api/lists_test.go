@@ -112,7 +112,7 @@ func TestALineIsWhatItsPageShows(t *testing.T) {
 	made[apitypes.Label](w.bench, w.operator, "POST", "/labels", apitypes.LabelInput{Name: "Servers", Ranges: []string{"198.18.3.0/28", "198.18.2.64/26", "203.0.113.0/28"}, Enabled: true})
 	made[apitypes.RangeEntry](w.bench, w.admin, "POST", "/range-entries", apitypes.RangeEntryInput{Prefix: "198.18.2.64/26", Organization: "ops"})
 	w.old()
-	hosts := []string{"198.18.1.10", "198.18.1.200", "198.18.2.5", "198.18.2.70", "198.18.3.5", "198.18.3.200", "203.0.113.9", "10.9.9.9", "198.51.100.7"}
+	hosts := []string{"198.18.1.10", "198.18.1.200", "198.18.2.5", "198.18.2.70", "198.18.3.5", "198.18.3.200", "203.0.113.9", "198.18.200.9", "198.51.100.7"}
 	var flows []flow
 	for i, src := range hosts {
 		for j, dst := range hosts {

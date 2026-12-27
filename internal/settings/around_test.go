@@ -3,6 +3,7 @@ package settings
 import (
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,14 +19,14 @@ func TestAround(t *testing.T) {
 	}
 	_, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.9/32"), false)
 	must(t, err)
-	_, err = b.db.Exec(b.ctx, "INSERT INTO range_entry (source_id, prefix) SELECT (SELECT min(id) FROM source), ('10.' || i / 65536 || '.' || i / 256 % 256 || '.' || i % 256)::inet::cidr FROM generate_series(0, 99999) i")
+	_, err = b.db.Exec(b.ctx, "INSERT INTO range_entry (source_id, prefix) SELECT (SELECT min(id) FROM source), ('198.19.' || i / 256 || '.' || i % 256)::inet::cidr FROM generate_series(0, 65535) i")
 	must(t, err)
 	list := []netip.Prefix{}
 	for _, p := range []string{"198.18.1.64/26", "198.18.2.0/24", "2001:db8:42::/48", "203.0.113.9/32"} {
 		list = append(list, netip.MustParsePrefix(p))
 	}
 	for i := range 996 {
-		list = append(list, netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, byte(i / 256), byte(i)}), 32))
+		list = append(list, netip.PrefixFrom(netip.AddrFrom4([4]byte{198, 19, byte(i / 256), byte(i)}), 32))
 	}
 	begin := time.Now()
 	got, err := b.Around(b.ctx, list)
@@ -35,7 +36,7 @@ func TestAround(t *testing.T) {
 	}
 	names := []string{}
 	for _, r := range got {
-		if r.Prefix.Addr().As16()[12] != 10 || r.Prefix.Addr().Is6() {
+		if !strings.HasPrefix(r.Prefix.String(), "198.19.") {
 			names = append(names, r.Prefix.String())
 		}
 	}

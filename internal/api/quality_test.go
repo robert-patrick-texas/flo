@@ -10,7 +10,7 @@ import (
 // TestTheQualityOfTheNetwork: S02 lost a fifth of its records in the last half hour, and the rest is well.
 func TestTheQualityOfTheNetwork(t *testing.T) {
 	w := newWorld(t)
-	w.carry(append([]flow{{"10.9.9.9", "198.18.3.5", "S01 hosts", 53, 40}, {"198.18.2.77", "198.18.3.5", "S01 hosts", 53, 30}, {"203.0.113.50", "198.18.3.5", "S01 hosts", 53, 20}}, usual...)...)
+	w.carry(append([]flow{{"198.18.200.9", "198.18.3.5", "S01 hosts", 53, 40}, {"198.18.2.77", "198.18.3.5", "S01 hosts", 53, 30}, {"203.0.113.50", "198.18.3.5", "S01 hosts", 53, 20}}, usual...)...)
 	const all = 1790.0
 	q := made[apitypes.Quality](w.bench, w.reader, "GET", "/quality?last=2h", nil)
 	is(t, "traffic without a known range", &q.UnknownEnterprise, 40/all)
@@ -44,7 +44,7 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 	for _, x := range made[listOf[apitypes.UnknownTraffic]](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
 		unknown[string(x.Kind)+" "+x.Prefix+" "+x.SiteOfRouter.Name] = x.Bytes
 	}
-	if len(unknown) != 3 || unknown["no-range 10.9.9.0/24 S01"] != 40 || unknown["wrong-site 198.18.2.0/24 S01"] != 30 || unknown["spoofed 203.0.113.0/24 S01"] != 20 {
+	if len(unknown) != 3 || unknown["no-range 198.18.200.0/24 S01"] != 40 || unknown["wrong-site 198.18.2.0/24 S01"] != 30 || unknown["spoofed 203.0.113.0/24 S01"] != 20 {
 		t.Errorf("the unknown traffic is %v", unknown)
 	}
 	b := made[apitypes.Balance](w.bench, w.reader, "GET", "/quality/balance?last=2h", nil)
