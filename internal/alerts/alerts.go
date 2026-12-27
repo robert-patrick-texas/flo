@@ -10,7 +10,6 @@ package alerts
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -26,12 +25,11 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
-// The kinds of the jobs. flo-worker adds a CheckJob each minute (Every), with one key, so that no two run at once. TestJob
-// is what RequestTest adds.
 const (
-	CheckJob = "alerts"
-	TestJob  = "alerts-test"
-	Every    = time.Minute
+	// Every is how often flo-worker runs Check. It is too often for a row in the table of jobs each time.
+	Every = time.Minute
+	// TestJob is the kind of the job that RequestTest adds.
+	TestJob = "alerts-test"
 )
 
 // Options is what an Engine works with.
@@ -67,19 +65,13 @@ func New(o Options) *Engine {
 
 // Jobs gives the work of this package for the runner of jobs.
 func (e *Engine) Jobs() map[string]model.JobFunc {
-	return map[string]model.JobFunc{
-		CheckJob: func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return e.Check(ctx) },
-		TestJob:  func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return nil, e.sendTest(ctx) },
-	}
+	return map[string]model.JobFunc{TestJob: func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return nil, e.sendTest(ctx) }}
 }
 
-// Result says what one run did.
+// Result says what one run did, for the log and the tests.
 type Result struct {
-	Rules    int `json:"rules"`
-	Opened   int `json:"opened"`
-	Closed   int `json:"closed"`
-	Sent     int `json:"sent"`
-	Problems int `json:"problems"` // rules that could not be judged. Each one says why on the page of the rules
+	Rules, Opened, Closed, Sent int
+	Problems                    int // rules that could not be judged. Each one says why on the page of the rules
 }
 
 // longest is how long one run may take, so that the next one begins on time. A rule that got no turn comes first then.
@@ -127,12 +119,12 @@ func (e *Engine) one(run, ctx context.Context, r *rule, now time.Time) (opened, 
 		return 0, 0, "", ctx.Err()
 	case run.Err() != nil:
 		problem = "There was no time left for this rule in the last minute. flo tries it first in the next one."
-		return 0, 0, problem, e.note(ctx, r, now, time.Time{}, problem)
+		return 0, 0, problem, e.note(ctx, r, later(r.checked, time.Unix(0, 0)), time.Time{}, problem) // it keeps its place in the line
 	case err != nil:
 		problem = problemWords(err)
 		return 0, 0, problem, e.note(ctx, r, now, time.Time{}, problem)
 	}
-	if opened, closed, err = e.keep(ctx, r, f, now); err != nil {
+	if opened, closed, err = e.keep(run, ctx, r, f, now); err != nil {
 		return 0, 0, "", err
 	}
 	return opened, closed, f.problem, e.note(ctx, r, now, f.to, f.problem)
@@ -168,8 +160,8 @@ type found struct {
 // judge gives what is wrong by one rule.
 func (e *Engine) judge(ctx context.Context, r *rule, now time.Time) (*found, error) {
 	f := &found{to: model.Settled(now), hold: map[string]bool{}}
-	if f.to.IsZero() {
-		return nil, fmt.Errorf("the clock says %s", now)
+	if e.o.Settings.Current().Version == 0 { // without them no router is there, and every alert would seem to have ended
+		return nil, apitypes.NotPossible("flo has no settings yet.", "Add a router first.")
 	}
 	var err error
 	switch r.kind {
@@ -192,6 +184,13 @@ func (e *Engine) judge(ctx context.Context, r *rule, now time.Time) (*found, err
 		return nil, err
 	}
 	return f, nil
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
 }
 
 func sentences(parts ...string) string {

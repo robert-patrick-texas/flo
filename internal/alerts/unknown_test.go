@@ -1,12 +1,14 @@
 package alerts
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
 func silentFrom(from, to int, routers ...uint32) func(*model.RouterMinute) {
@@ -143,6 +145,55 @@ func TestTheFlowDatabaseIsAway(t *testing.T) {
 	}
 	b.o.Flows = flows
 	if r := b.check(minutes(22)); r.Closed != 0 || r.Problems != 0 || len(b.list(operator, "open")) != 1 {
+		t.Errorf("%+v", r)
+	}
+}
+
+// TestLessAtACenterWhileOneSiteIsSilent: DC1 gets most of its traffic from S01. When only S01 is silent, a part of the coverage
+// is gone and much more of the traffic.
+func TestLessAtACenterWhileOneSiteIsSilent(t *testing.T) {
+	b := newBench(t)
+	id := b.rule("traffic", apitypes.RuleContent{Under: 10e6, ForMinutes: 5, Focus: apitypes.Focus{Selection: site("201"), Direction: "in"}})
+	b.put(b.healthy(noon, last, silentFrom(10, 40, r01)), b.talk(user, server, 50e6, noon, minutes(10)), b.talk(user, server, 50e6, minutes(40), last), b.talk("198.18.1.10", server, 1e6, noon, last))
+	if opened, _ := b.watch(minutes(5), minutes(50), time.Minute); len(opened) != 0 {
+		t.Errorf("it opened at %v", opened)
+	}
+	b.check(minutes(20))
+	if b.problem(id) == "" {
+		t.Error("the rule does not say that it cannot be judged")
+	}
+}
+
+// TestARuleWithoutATurn keeps its place in the line: a slow rule must not keep the others from ever being judged.
+func TestARuleWithoutATurn(t *testing.T) {
+	b := newBench(t)
+	first, second := b.rule("router", apitypes.RuleContent{SilentMinutes: 5}), b.rule("router", apitypes.RuleContent{SilentMinutes: 5})
+	b.put(b.healthy(noon.Add(-10*time.Minute), last))
+	b.check(noon)
+	rules, err := b.rules(t.Context())
+	must(t, err)
+	over, stop := context.WithCancel(t.Context())
+	stop()
+	for i, run := range []context.Context{t.Context(), over} {
+		if _, _, _, err := b.one(run, t.Context(), rules[i], minutes(1).Add(late)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b.problem(first) != "" || !strings.Contains(b.problem(second), "no time left") {
+		t.Errorf("%q, %q", b.problem(first), b.problem(second))
+	}
+	if rules, err = b.rules(t.Context()); err != nil || rules[0].id != second {
+		t.Errorf("the rule without a turn is not the first one now: %v", err)
+	}
+}
+
+// TestWithoutSettings: right after a start nobody knows a router yet. That ends no alert.
+func TestWithoutSettings(t *testing.T) {
+	b := newBench(t)
+	id := b.rule("router", apitypes.RuleContent{SilentMinutes: 5})
+	b.open(id, noon, cause{key: "silent:301", title: "s01-wan-r01 is silent"})
+	b.o.Settings = fake.Settings{S: new(model.Settings)}
+	if r := b.check(minutes(1)); r.Closed != 0 || r.Problems != 1 {
 		t.Errorf("%+v", r)
 	}
 }

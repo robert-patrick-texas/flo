@@ -32,7 +32,7 @@ func (b *bench) open(rule int64, at time.Time, causes ...cause) (opened, closed 
 	must(b.t, err)
 	for _, r := range rules {
 		if r.id == rule {
-			opened, closed, err = b.keep(b.t.Context(), r, &found{to: at, causes: causes, hold: map[string]bool{}}, at)
+			opened, closed, err = b.keep(b.t.Context(), b.t.Context(), r, &found{to: at, causes: causes, hold: map[string]bool{}}, at)
 			must(b.t, err)
 			return opened, closed
 		}
@@ -120,7 +120,7 @@ func TestARuleThatChangesMeanwhile(t *testing.T) {
 	must(t, err)
 	_, err = b.pg.Exec(t.Context(), "UPDATE alert_rule SET revision = 2 WHERE id = $1", id)
 	must(t, err)
-	if n, _, err := b.keep(t.Context(), rules[0], &found{to: noon, causes: []cause{{key: "a", title: "x"}}}, noon); err != nil || n != 0 {
+	if n, _, err := b.keep(t.Context(), t.Context(), rules[0], &found{to: noon, causes: []cause{{key: "a", title: "x"}}}, noon); err != nil || n != 0 {
 		t.Errorf("it opened %d: %v", n, err)
 	}
 }

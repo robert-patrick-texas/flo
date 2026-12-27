@@ -21,10 +21,10 @@ const (
 	before = time.Hour
 )
 
-// keep opens, renews and closes the alerts of a rule by what it found.
-func (e *Engine) keep(ctx context.Context, r *rule, f *found, now time.Time) (opened, closed int, err error) {
+// keep opens, renews and closes the alerts of a rule by what it found. The questions of new alerts end with run.
+func (e *Engine) keep(run, ctx context.Context, r *rule, f *found, now time.Time) (opened, closed int, err error) {
 	causes := e.room(r, f)
-	details := e.details(ctx, r, f, causes)
+	details := e.details(run, r, f, causes)
 	channels, err := e.channels(ctx)
 	if err != nil {
 		return 0, 0, err

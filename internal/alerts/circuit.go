@@ -50,15 +50,15 @@ func (e *Engine) circuits(ctx context.Context, r *rule, f *found) error {
 		limit := l.rate * r.c.Percent / 100
 		full := func(p point) verdict { return over(p, limit) }
 		list := points[l.key()]
-		v, missing := steady(list, full)
+		v, _ := steady(list, full)
 		if v != yes && r.open[l.key()] != nil {
 			// The coverage of the answer above is that of all circuits together. Whether this one is really calm needs its own.
 			a, err := e.lines(ctx, r, []string{strconv.FormatUint(uint64(l.ID), 10)}, l.dir, from, f.to)
 			if err != nil {
 				return err
 			}
-			v, missing = steady(pointsOf(a, &a.Total, l.dir), full)
-			f.settle(l.key(), v, missing)
+			alone, missing := steady(pointsOf(a, &a.Total, l.dir), full)
+			f.settle(l.key(), alone, missing)
 			continue
 		}
 		if v == yes {

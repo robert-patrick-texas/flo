@@ -90,6 +90,7 @@
 					label="Address"
 					type="url"
 					autocomplete="off"
+					required={f.webhook && !w.webhook_host}
 					placeholder={w.webhook_host
 						? `Stored, at ${w.webhook_host}`
 						: 'https://chat.example.com/hook'}
@@ -114,6 +115,7 @@
 				<Check label="Send to syslog" bind:checked={() => f.syslog, (syslog) => set({ syslog })} />
 				<Field
 					label="Address"
+					required={f.syslog}
 					placeholder="udp://syslog.example.com:514"
 					bind:value={() => f.address, (address) => set({ address })}
 					error={wrong.of('syslog_address')}
