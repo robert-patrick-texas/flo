@@ -251,7 +251,7 @@ max = 90
 default = 10
 since = "0.1.0"
 reload = "live"
-description = "Days that each flow record is kept. 10, 15 and 30 are the planned choices. Single hosts, ports and tags reach back only this far."
+description = "Days that each flow record is kept. 10, 15 and 30 are the planned choices. Single hosts, ports and tags reach back only this far. This and the other options of days need flows that come in: when the two days before today have none, flo removes no old data, because the clock of the server may be wrong."
 
 [[options]]
 key = "retention.minute_days"

@@ -161,6 +161,22 @@ func TestAClockThatIsAheadRemovesNothing(t *testing.T) {
 	}
 }
 
+// The routers have moved away, and the clock is right. Old data stays, so flo must not blame the clock alone.
+func TestNoFlowsRemoveNothing(t *testing.T) {
+	db, o := database(t)
+	s := newStore(t, o)
+	for i := range 3 {
+		if err := s.Prepare(batch(uint64(i+1), 100, ten.AddDate(0, 0, i-2)))(t.Context(), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o.Clock.(*model.TestClock).Set(ten.AddDate(0, 0, 40))
+	disk, err := s.Tidy(t.Context())
+	if got := partitionsOf(t, db, "flow"); err != nil || got != "20261224 20261225 20261226" || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "no router sent any, or the clock") {
+		t.Errorf("without new flows %s stays, and flo says %q (%v)", got, disk.Notes, err)
+	}
+}
+
 // ClickHouse cannot even remove data while its disk is full. So flo keeps some space, gives it up then, and takes it again.
 func TestTheReserveGoesFirst(t *testing.T) {
 	db, o := database(t)

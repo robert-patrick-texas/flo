@@ -112,6 +112,11 @@ Each has its own table for each step, such as `site_pair_1h`, written from the s
 | Steps of 1 and 5 minutes | 30 |
 | Steps of an hour | 400, and 90 for `range_pair` |
 
+**Old data goes only while flows come in.** By a clock that is far ahead, all data would be too old. So
+flo removes nothing by its age unless the table `flow` has records of both days before today, or had them
+until the disk was too full. When the routers stop sending for good, the last records stay, past the
+limit that the options set, and `flo spool status` says so.
+
 **Why hours have tables of their own.** With 25 questions at once over 10 days, 95 of 100 took
 under 14.2 seconds from the minutes, and under 4.4 from the hours.
 
