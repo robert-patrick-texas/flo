@@ -39,6 +39,9 @@ func TestFanOut(t *testing.T) {
 	p, s := database(t), settings()
 	flows := scan(s, "198.18.1.10", 60, at(13, 0))
 	flows = append(flows, conversed(s, "198.18.1.10", "198.18.200.7", 445, at(13, 10), 40, 40)...)
+	ping := conversed(s, "198.18.1.10", "198.18.200.8", 2048, at(13, 5), 40, 0) // its type and code stand in the place of a port
+	ping[0].sport, ping[0].proto = 0, 1
+	flows = append(flows, ping...)
 	flows = append(flows, conversed(s, "198.18.2.10", "198.18.200.5", 443, at(13, 30), 9_000_000, 100)...)
 	flows = append(flows, conversed(s, "198.18.5.10", "198.18.200.5", 443, at(13, 30), 10_000_000, 100)...)
 	for day := 1; day <= 4; day++ {
@@ -55,7 +58,7 @@ func TestFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := got.Items[0]
-	if first.Host.Address != "198.18.1.10" || first.Host.Name != "s01-ws-010.example.com" || first.Hosts != 60 || first.Ports != 1 || !first.At.Equal(at(13, 0)) || first.Usual == nil || *first.Usual != 2 || first.Bytes != 61*40 {
+	if first.Host.Address != "198.18.1.10" || first.Host.Name != "s01-ws-010.example.com" || first.Hosts != 60 || first.Ports != 1 || !first.At.Equal(at(13, 0)) || first.Usual == nil || *first.Usual != 2 || first.Bytes != 62*40 {
 		t.Errorf("the scanner: %+v, usual %v", first, first.Usual)
 	}
 	if first.Answered == nil || *first.Answered != 1/60.0 {

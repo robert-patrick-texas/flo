@@ -100,9 +100,9 @@ func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr) string {
 		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: "src", addrs: hosts})
 	}
 	b := s.builder(a, &qu, from, to)
-	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
+	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", in("protocol", a.ids(portProtocols())) + " AS ported", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
 	inner := b.records(span{from, to}, shape{cells: hourly(from), more: more})
-	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + inner + ") WHERE mine GROUP BY x, c"
+	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks AND ported)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + inner + ") WHERE mine GROUP BY x, c"
 }
 
 // fans finds the hosts, each in its busiest hour. heavy: in its hours with the most bytes, of which its usual values say later which one
