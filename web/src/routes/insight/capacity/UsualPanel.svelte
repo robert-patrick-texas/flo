@@ -3,7 +3,7 @@
 	import { api } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { missing } from '#lib/frame/states.ts';
+	import { missing, slight } from '#lib/frame/states.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { when } from '#lib/time.ts';
 	import { hourWords, hoursOf, ofUsual, verdict, type Usual } from './usual.ts';
@@ -44,7 +44,11 @@
 		<p><b>{verdict(u)}.</b></p>
 		<p class="reading">{saying(u)}</p>
 		<UsualChart usual={u} measure={MEASURE} bind:at {dir} />
-		{#each missing(u.info).slice(0, 2) as line, i (i)}<p class="less">{line}</p>{/each}
+		{#each missing(u.info).slice(0, 2) as line, i (i)}<p
+				class={['less', { quiet: slight(u.info) }]}
+			>
+				{line}
+			</p>{/each}
 	{/snippet}
 </Panel>
 
@@ -63,5 +67,8 @@
 	.less {
 		color: var(--ink-attention);
 		font-size: 12.5px;
+	}
+	.quiet {
+		color: var(--ink-secondary);
 	}
 </style>
