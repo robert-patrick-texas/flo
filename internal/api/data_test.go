@@ -30,7 +30,8 @@ type world struct {
 }
 
 func newWorld(t *testing.T, options ...string) *world {
-	w := &world{bench: newBench(t, options...), site: map[string]int64{}, router: map[string]int64{}, ports: map[string]int64{}, end: model.Settled(time.Now())}
+	w := &world{bench: newBench(t, options...), site: map[string]int64{}, router: map[string]int64{}, ports: map[string]int64{}}
+	w.end = model.Settled(w.clock.Now())
 	region := made[apitypes.Region](w.bench, w.admin, "POST", "/regions", apitypes.RegionInput{Name: "West", Enabled: true})
 	org := made[apitypes.Organization](w.bench, w.admin, "POST", "/organizations", apitypes.OrganizationInput{Code: "ops", Name: "Operations", Enabled: true})
 	made[apitypes.Organization](w.bench, w.admin, "POST", "/organizations", apitypes.OrganizationInput{Code: "ops-field", Name: "Field operations", ParentId: &org.Id, Enabled: true})

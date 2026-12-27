@@ -54,6 +54,7 @@ type bench struct {
 	socket string
 	routes []contract.Route
 	config *config.Config
+	clock  *model.TestClock // it stands still, so that no minute begins between two questions
 
 	nobody, reader, operator, admin person
 }
@@ -85,7 +86,8 @@ func newBench(t *testing.T, options ...string) *bench {
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)
 	must(t, err)
-	b := &bench{t: t, db: testdb.Postgres(t), flows: testdb.ClickHouse(t)}
+	b := &bench{t: t, db: testdb.Postgres(t), flows: testdb.ClickHouse(t), clock: new(model.TestClock)}
+	b.clock.Set(time.Now())
 	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
 	must(t, err)
 	b.store = settings.New(b.db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer})
@@ -105,9 +107,9 @@ func newBench(t *testing.T, options ...string) *bench {
 func (b *bench) server(flows *chpool.Pool) *Server {
 	b.t.Helper()
 	c := b.config
-	s, err := New(Options{DB: b.db, Flows: flows, Settings: b.store, Log: slog.New(slog.NewTextHandler(b.t.Output(), nil)), Config: func() *config.Config { return c }, RootID: uint32(os.Getuid()),
+	s, err := New(Options{DB: b.db, Flows: flows, Settings: b.store, Log: slog.New(slog.NewTextHandler(b.t.Output(), nil)), Config: func() *config.Config { return c }, RootID: uint32(os.Getuid()), Now: b.clock.Now,
 		Auth:      auth.New(b.db, func() auth.Limits { return auth.LimitsFrom(c) }),
-		Questions: query.New(query.Options{Pool: flows, Settings: b.store, Directory: b.store, Limits: func() query.Limits { return query.LimitsFrom(c) }, Zone: c.Zone}),
+		Questions: query.New(query.Options{Pool: flows, Settings: b.store, Directory: b.store, Clock: b.clock, Limits: func() query.Limits { return query.LimitsFrom(c) }, Zone: c.Zone}),
 		Pages: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>flo</title>")}, "index.html.br": {Data: []byte("made-up brotli")}, "_app/immutable/a.js": {Data: []byte("let a")},
 			"csp.json": {Data: []byte(`{"script_hashes": ["sha256-made-up"]}`)}},
 		Imports: madeUpImports{}, Alerts: madeUpAlerts()})
