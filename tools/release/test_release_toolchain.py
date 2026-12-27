@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 """Tests for the build-host toolchain preflight: Node and npm present, Node on its pin (ADR-035).
 

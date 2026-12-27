@@ -1,7 +1,7 @@
 # Making a release
 
 `release.py` builds, signs, tags and publishes a release of flo on GitHub. **Only the maintainer runs it.** It is the tool
-of [vakr](https://github.com/robert-patrick-texas/vakr/tree/main/tools/release), word for word, and its page there explains
+of [vakr](https://github.com/robert-patrick-texas/vakr/tree/main/tools/release) with the same code, and its page there explains
 each key and step. The names in its comments, such as QG-011, are those of vakr. What is special to flo is in
 [`release.toml`](release.toml).
 

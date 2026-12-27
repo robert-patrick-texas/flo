@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 """Tests for loading ``release.toml`` (section 29 portability, ADR-026 settings).
 

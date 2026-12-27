@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 """End-to-end tests of ``release.py`` in a throwaway repository (28.7, ADR-026).
 

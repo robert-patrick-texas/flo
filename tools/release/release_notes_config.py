@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 """Validate the ``[notes]`` table of ``release.toml``: release-note layout and facts.
 

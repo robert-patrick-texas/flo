@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 """Tests of the release contents check (QG-011, SEC-017).
 

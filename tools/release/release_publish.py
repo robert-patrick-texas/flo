@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 r"""Turn a verified release into an annotated tag, a pushed tag, and a GitHub release.
 

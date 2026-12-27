@@ -1,4 +1,4 @@
-# The settings of the release tool for flo. The tool is the one of vakr, word for word: all that is special to flo stands
+# The settings of the release tool for flo. The tool is the one of vakr, with the same code: all that is special to flo stands
 # in this file. A path begins at the root of the repository.
 
 repo = "robert-patrick-texas/flo"

@@ -1,4 +1,4 @@
-# Copyright 2026 Robert Patrick
+# Copyright 2026 the authors of vakr
 # SPDX-License-Identifier: Apache-2.0
 """Tests for artifact collection, ``SHA256SUMS``, and SSH signing (ADR-026, UPD-001).
 
