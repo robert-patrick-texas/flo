@@ -334,7 +334,7 @@ func (q *Querier) carried(ctx context.Context, b *builder, to time.Time, f *fill
 // CapacityGaps says in words for how long of a period no collector ran. all: for the whole of it.
 func (q *Querier) CapacityGaps(ctx context.Context, v model.Viewer, from, to time.Time) (notes []string, all bool, err error) {
 	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
-		ran, err := q.ran(ctx, &period{from: from.UnixMilli(), to: to.UnixMilli()})
+		ran, err := q.ran(ctx, "", &period{from: from.UnixMilli(), to: to.UnixMilli()})
 		notes, all = seen{off: to.Unix() - from.Unix() - ran}.notes(), ran == 0
 		return err
 	})

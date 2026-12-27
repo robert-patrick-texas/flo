@@ -13,6 +13,7 @@ type covRows struct {
 	sites   [3]ends  // by model.Direction
 	centers bool     // a data center or gateway is selected
 	routers []uint32 // of the views interface and outside. nil: the view is counted
+	version version  // of the tables, as the question read it
 }
 
 // ends are the sites at both ends of the traffic. nil: no term names one, so it can be any.
