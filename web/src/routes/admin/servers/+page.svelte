@@ -1,0 +1,102 @@
+<script lang="ts">
+	/** Servers behind the firewall that the Internet reaches by a public address. */
+	import { api, type Schema } from '#lib/api/client.ts';
+	import Acts from '#lib/admin/Acts.svelte';
+	import Find from '#lib/admin/Find.svelte';
+	import Listing from '#lib/admin/Listing.svelte';
+	import { usePages } from '#lib/admin/lists.ts';
+	import Remove from '#lib/admin/Remove.svelte';
+	import ServerForm from '#lib/admin/ServerForm.svelte';
+	import Title from '#lib/admin/Title.svelte';
+	import { at, PROTOCOL } from '#lib/admin/words.ts';
+	import type { Col } from '#lib/table/DataTable.svelte';
+
+	type Row = Schema['PublishedServer'];
+	let find = $state('');
+	let editing = $state.raw<Row | 'new' | null>(null);
+	let removing = $state.raw<Row | null>(null);
+	const servers = usePages(
+		() => ['published-servers', find],
+		(page, signal) =>
+			api.GET('/published-servers', { params: { query: { ...page, find } }, signal })
+	);
+	const end = (address: string, port: number): string =>
+		`${address.includes(':') ? `[${address}]` : address} ${port === 0 ? 'all ports' : port}`;
+	const cols: Col<Row>[] = [
+		{ id: 'name', name: 'Application', text: (r) => r.name, sort: (r) => r.name },
+		{ id: 'public', name: 'Public', cell: outside, sort: (r) => r.public_address },
+		{
+			id: 'inside',
+			name: 'Server',
+			text: (r) => end(r.server_address, r.server_port),
+			sort: (r) => r.server_address
+		},
+		{
+			id: 'site',
+			name: 'Site',
+			text: (r) => r.site?.name ?? 'Not said',
+			sort: (r) => r.site?.name,
+			minor: true
+		},
+		{
+			id: 'since',
+			name: 'Since',
+			text: (r) => at(r.from, 'Always'),
+			sort: (r) => r.from,
+			minor: true
+		},
+		{ id: 'source', name: 'From', text: (r) => r.source, sort: (r) => r.source, minor: true },
+		{ id: 'do', name: 'Do', cell: act }
+	];
+</script>
+
+{#snippet outside(r: Row)}{end(r.public_address, r.public_port)}
+	<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>{/snippet}
+{#snippet act(r: Row)}<Acts
+		name={r.name}
+		onchange={() => (editing = r)}
+		ondelete={() => (removing = r)}
+	/>{/snippet}
+
+<Title
+	title="Published servers"
+	lead="With this list flo joins the traffic outside the firewall to the server inside that answered it."
+>
+	<button class="control" onclick={() => (editing = 'new')}>Add a server</button>
+</Title>
+<Listing
+	title="Published servers"
+	ask={servers}
+	{cols}
+	key={(r) => String(r.id)}
+	order="name"
+	nothing={find
+		? `No server has "${find}" in it.`
+		: 'No published server yet. Add one, or import a file.'}
+>
+	{#snippet filters()}
+		<Find label="Find a server" bind:value={find} />
+		<a class="quiet" href="/admin/imports?kind=published-servers">Import a file</a>
+	{/snippet}
+</Listing>
+{#if editing}<ServerForm
+		server={editing === 'new' ? undefined : editing}
+		onclose={() => (editing = null)}
+	/>{/if}
+{#if removing}
+	{const r = $derived(removing)}
+	<Remove
+		name={r.name}
+		onclose={() => (removing = null)}
+		send={() =>
+			api.DELETE('/published-servers/{id}', {
+				params: { path: { id: r.id }, query: { revision: r.revision } }
+			})}
+	/>
+{/if}
+
+<style>
+	small {
+		color: var(--ink-muted);
+	}
+</style>
