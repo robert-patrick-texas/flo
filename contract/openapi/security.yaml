@@ -103,7 +103,11 @@ paths:
     post:
       operationId: listContacts
       summary: Contacts with watched and threat ranges
-      description: Did the block work? An inference, never a proof.
+      description: >-
+        One row for each host, address in the range and direction. Where both ends are in a range, each of them is the address of a
+        row. Did the block work? An inference from which routers saw
+        it, never a proof. The records of all routers are read, so a contact that nothing counted is here too. What only
+        routers outside the firewall saw has one row for each address in the range.
       tags: [security]
       x-role: operator
       x-limits:
@@ -222,8 +226,15 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             number: {type: integer, format: int64, example: 1401}
-            contacts_week: {type: integer, format: int64, nullable: true, description: Records with it in the past 7 days, example: 4}
-            last_contact: {type: string, format: date-time}
+            contacts_week:
+              type: integer
+              format: int64
+              nullable: true
+              description: >-
+                Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. Where no router
+                counts it, those of the router that saw the most. null: not known
+              example: 4
+            last_contact: {type: string, format: date-time, description: In the past 7 days. Missing without one}
             source:
               type: string
               enum: [flo, csv]
@@ -238,6 +249,7 @@ components:
       properties:
         state: {type: string, enum: [waiting, running, done, failed], example: running}
         progress: {type: number, format: double, description: 0 to 1, example: 0.4}
+        summary: {type: string, description: 'What it found, or why it failed. Missing until it ends', example: 'No stored flow has contact with 203.0.113.200/32. The records go back to 2026-12-16.'}
       required: [state, progress]
 
     WatchRangeList:
@@ -251,12 +263,16 @@ components:
 
     Contact:
       type: object
-      description: ''
+      description: One host and one address in a watched or threat range.
       properties:
         watch: {$ref: '#/components/schemas/WatchRange'}
-        host: {$ref: '#/components/schemas/FlowEnd'}
-        far: {$ref: '#/components/schemas/FlowEnd'}
-        direction: {type: string, enum: [in, out], example: out}
+        host:
+          description: The other end. For what only routers outside the firewall saw, the public address that it went to most
+          allOf: [{$ref: '#/components/schemas/FlowEnd'}]
+        far:
+          description: The address in the range
+          allOf: [{$ref: '#/components/schemas/FlowEnd'}]
+        direction: {type: string, enum: [in, out], description: 'out: the host sent. in: the range sent', example: out}
         first: {type: string, format: date-time, example: '2026-12-26T09:00:00Z'}
         last: {type: string, format: date-time, example: '2026-12-26T14:00:00Z'}
         flows: {type: integer, format: int64, example: 12}
@@ -264,7 +280,9 @@ components:
         verdict:
           type: string
           enum: [blocked, tried, through, not-known]
-          description: From where it was seen. not-known while coverage is short
+          description: >-
+            blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it
+            passed. not-known: a router that would have seen it is missing, silent or lost records at that time
           example: blocked
         why: {type: string, example: Only the Internet edge saw it.}
       required: [watch, host, far, direction, first, last, flows, bytes, verdict, why]
@@ -273,9 +291,14 @@ components:
       type: object
       description: ''
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/Contact'}, maxItems: 1000}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Contact'}
+          maxItems: 1000
+          description: Threats first, then by what needs a person most
+        ranges: {type: integer, format: int64, description: 'How many ranges flo looked for. 0: none is watched, so there can be no contact', example: 12}
         info: {$ref: '#/components/schemas/Info'}
-      required: [items, info]
+      required: [items, ranges, info]
 
     FanOutQuery:
       description: ''
@@ -293,7 +316,9 @@ components:
 
     HostFanOut:
       type: object
-      description: ''
+      description: >-
+        One host in one hour of the period: its busiest one, or by bytes the one with the most above its usual value. The
+        first hour begins on the hour, before the period. Only conversations that it began count as contacts.
       properties:
         host: {$ref: '#/components/schemas/FlowEnd'}
         hosts: {type: integer, format: int64, description: Different far hosts in the busiest hour, example: 812}
@@ -301,10 +326,16 @@ components:
           type: number
           format: double
           nullable: true
-          description: Its median for that hour of the day
+          description: >-
+            Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured, as for each host outside
           example: 14
         ports: {type: integer, format: int64, description: Different ports, example: 1}
-        answered: {type: number, format: double, description: 'Share of them that answered, 0 to 1', example: 0.02}
+        answered:
+          type: number
+          format: double
+          nullable: true
+          description: 'Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured, as for each host outside'
+          example: 0.02
         at: {type: string, format: date-time, example: '2026-12-26T13:00:00Z'}
         bytes: {type: number, format: double, description: What it sent in that hour, example: 91234}
         usual_bytes:
@@ -325,15 +356,20 @@ components:
 
     NewContact:
       type: object
-      description: ''
+      description: One enterprise host and one network that it had not begun a conversation with before.
       properties:
         host: {$ref: '#/components/schemas/FlowEnd'}
-        far: {$ref: '#/components/schemas/FlowEnd'}
-        network: {$ref: '#/components/schemas/Ref'}
+        far:
+          description: The address in the network that got the most bytes
+          allOf: [{$ref: '#/components/schemas/FlowEnd'}]
+        network:
+          description: A provider's list, an AS number, a known range, or else the /24 or /48 of the address (kind prefix)
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+        new_host: {type: boolean, description: 'The host itself was not there before, so everything is new to it', example: false}
         first: {type: string, format: date-time, example: '2026-12-26T13:12:00Z'}
         bytes: {type: number, format: double, example: 812345}
         category: {$ref: '#/components/schemas/Ref'}
-      required: [host, far, network, first, bytes, category]
+      required: [host, far, network, new_host, first, bytes, category]
 
     NewContacts:
       type: object
@@ -343,22 +379,29 @@ components:
         compared_from:
           type: string
           format: date-time
-          description: How far back flo looked
+          description: >-
+            How far back flo looked. Equal to the start of the period: there is nothing older to compare with, and no items
           example: '2026-12-16T00:00:00Z'
         info: {$ref: '#/components/schemas/Info'}
       required: [items, compared_from, info]
 
     RarePort:
       type: object
-      description: ''
+      description: A port that somebody answers on, and that 5 hosts or fewer began a conversation with.
       properties:
         protocol: {type: integer, format: int64, example: 6}
+        protocol_name: {type: string, example: TCP}
         port: {type: integer, format: int64, example: 4444}
-        hosts: {type: integer, format: int64, example: 2}
+        hosts: {type: integer, format: int64, description: Different hosts that began a conversation with it, example: 2}
         bytes: {type: number, format: double, example: 91234}
         first: {type: string, format: date-time, example: '2026-12-26T13:12:00Z'}
-        example: {$ref: '#/components/schemas/Conversation'}
-      required: [protocol, port, hosts, bytes, first, example]
+        client:
+          description: The host that sent and got the most by it
+          allOf: [{$ref: '#/components/schemas/FlowEnd'}]
+        server:
+          description: And the one that answered it
+          allOf: [{$ref: '#/components/schemas/FlowEnd'}]
+      required: [protocol, protocol_name, port, hosts, bytes, first, client, server]
 
     RarePorts:
       type: object

@@ -66,6 +66,7 @@ type Filter struct {
 	Cursor string
 	Limit  int
 	By     map[string]any // further conditions of the kind, by the names of the contract's parameters
+	Logged bool           // this look at a list that is watched is in the audit already
 }
 
 // Page is a part of a list.
@@ -162,7 +163,7 @@ func (t *Set[In, Out]) List(ctx context.Context, who audit.Actor, f Filter) (*Pa
 	if p.Next != "" {
 		p.Next = last
 	}
-	if err == nil && t.watched {
+	if err == nil && t.watched && !f.Logged {
 		err = audit.Write(ctx, t.s.db, audit.Entry{Who: who, Action: audit.Viewed, Kind: t.kind, Name: f.Find})
 	}
 	return p, err

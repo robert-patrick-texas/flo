@@ -1,0 +1,70 @@
+import { expect, test } from 'vitest';
+import type { Schema } from '#lib/api/client.ts';
+import { ending, headline, notesOf, pairs, times, type Contact, type Verdict } from './security.ts';
+
+const contact = (n: number, verdict: Verdict, kind = 'threat', direction = 'out'): Contact =>
+	({
+		host: { address: `198.18.1.${n}` },
+		far: { address: '203.0.113.9' },
+		watch: { class: kind },
+		verdict,
+		direction
+	}) as Contact;
+const info = (status = 'complete', notes: string[] = []): Schema['Info'] =>
+	({ coverage: { status, notes, silent: [], lost: 0, share: 1 } }) as unknown as Schema['Info'];
+const say = (items: Contact[], status?: string, ranges = 2): string =>
+	headline({ items, ranges, info: info(status) });
+
+test('the headline has the worst that happened with a threat', () => {
+	const allowed = [contact(1, 'through', 'watched'), contact(2, 'not-known', 'watched')];
+	expect(say(allowed)).toBe('2 contacts with a watched range');
+	expect(say([...allowed, contact(3, 'tried')])).toBe(
+		'1 contact with a threat from inside, stopped at the firewall'
+	);
+	expect(
+		say([contact(3, 'through'), contact(3, 'through', 'threat', 'in'), contact(4, 'tried')])
+	).toBe('1 contact with a threat got through the firewall');
+	expect(say([contact(3, 'blocked'), contact(4, 'not-known')])).toContain('flo cannot tell');
+	expect(say(Array.from({ length: 1000 }, (_, n) => contact(n, 'tried')))).toMatch(
+		/^At least 1,000 /
+	);
+});
+
+test('no contact is said only when flo looked, and missed nothing', () => {
+	expect(say([], 'complete', 0)).toBe('No range is watched yet');
+	expect(say([])).toBe('No contact with a watched or threat range');
+	expect(say([], 'incomplete')).toBe('No contact is known, and data is missing');
+	expect(say([], 'none')).toBe('Nothing is known of this period');
+});
+
+test('a list that is cut says so, also when the data is complete', () => {
+	const cut = info('complete', ['There are more than 1000 contacts.']);
+	expect(notesOf([cut])).toEqual(['There are more than 1000 contacts.']);
+	expect(
+		notesOf([
+			info('incomplete', ['S99 has no router.']),
+			info('incomplete', ['S99 has no router.', 'More.'])
+		])
+	).toEqual(['More.']);
+	expect(notesOf([undefined, cut])).toHaveLength(1);
+});
+
+test('a contact both ways is one, and the words of a range and of an amount', () => {
+	expect(
+		pairs([contact(1, 'through'), contact(1, 'through', 'threat', 'in'), contact(2, 'tried')])
+	).toBe(2);
+	expect([times(5, null), times(5, 0), times(0, 0), times(15, 10), times(1200, 100)]).toEqual([
+		'not known',
+		'usually none',
+		'as usual',
+		'1.5 times',
+		'12 times'
+	]);
+	const now = Date.parse('2026-12-27T10:00:00Z');
+	expect(ending('2026-12-26', now)).toEqual({ text: 'Ended 2026-12-26', tone: 'attention' });
+	expect(ending('2026-12-27', now).text).toBe('2026-12-27, soon');
+	expect([ending('2027-03-31', now), ending(null, now)]).toEqual([
+		{ text: '2027-03-31' },
+		{ text: 'No end' }
+	]);
+});

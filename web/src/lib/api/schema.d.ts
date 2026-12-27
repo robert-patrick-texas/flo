@@ -1884,7 +1884,7 @@ export interface paths {
         put?: never;
         /**
          * Contacts with watched and threat ranges
-         * @description Did the block work? An inference, never a proof.
+         * @description One row for each host, address in the range and direction. Where both ends are in a range, each of them is the address of a row. Did the block work? An inference from which routers saw it, never a proof. The records of all routers are read, so a contact that nothing counted is here too. What only routers outside the firewall saw has one row for each address in the range.
          */
         post: operations["listContacts"];
         delete?: never;
@@ -2960,6 +2960,11 @@ export interface components {
              * @enum {string}
              */
             state: "waiting" | "running" | "done" | "failed";
+            /**
+             * @description What it found, or why it failed. Missing until it ends
+             * @example No stored flow has contact with 203.0.113.200/32. The records go back to 2026-12-16.
+             */
+            summary?: string;
         };
         Balance: {
             /**
@@ -3503,6 +3508,7 @@ export interface components {
              */
             total: number;
         };
+        /** @description One host and one address in a watched or threat range. */
         Contact: {
             /**
              * Format: double
@@ -3510,10 +3516,12 @@ export interface components {
              */
             bytes: number;
             /**
+             * @description out: the host sent. in: the range sent
              * @example out
              * @enum {string}
              */
             direction: "in" | "out";
+            /** @description The address in the range */
             far: components["schemas"]["FlowEnd"];
             /**
              * Format: date-time
@@ -3525,6 +3533,7 @@ export interface components {
              * @example 12
              */
             flows: number;
+            /** @description The other end. For what only routers outside the firewall saw, the public address that it went to most */
             host: components["schemas"]["FlowEnd"];
             /**
              * Format: date-time
@@ -3532,7 +3541,7 @@ export interface components {
              */
             last: string;
             /**
-             * @description From where it was seen. not-known while coverage is short
+             * @description blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time
              * @example blocked
              * @enum {string}
              */
@@ -3543,7 +3552,14 @@ export interface components {
         };
         Contacts: {
             info: components["schemas"]["Info"];
+            /** @description Threats first, then by what needs a person most */
             items: components["schemas"]["Contact"][];
+            /**
+             * Format: int64
+             * @description How many ranges flo looked for. 0: none is watched, so there can be no contact
+             * @example 12
+             */
+            ranges: number;
         };
         Conversation: {
             /**
@@ -4402,13 +4418,14 @@ export interface components {
              */
             sure: boolean;
         };
+        /** @description One host in one hour of the period: its busiest one, or by bytes the one with the most above its usual value. The first hour begins on the hour, before the period. Only conversations that it began count as contacts. */
         HostFanOut: {
             /**
              * Format: double
-             * @description Share of them that answered, 0 to 1
+             * @description Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured, as for each host outside
              * @example 0.02
              */
-            answered: number;
+            answered: number | null;
             /**
              * Format: date-time
              * @example 2026-12-26T13:00:00Z
@@ -4435,7 +4452,7 @@ export interface components {
             ports: number;
             /**
              * Format: double
-             * @description Its median for that hour of the day
+             * @description Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured, as for each host outside
              * @example 14
              */
             usual: number | null;
@@ -5824,6 +5841,7 @@ export interface components {
          * @enum {string}
          */
         Measure: "bytes" | "bits_per_second" | "packets" | "packets_per_second" | "flows" | "hosts";
+        /** @description One enterprise host and one network that it had not begun a conversation with before. */
         NewContact: {
             /**
              * Format: double
@@ -5831,6 +5849,7 @@ export interface components {
              */
             bytes: number;
             category: components["schemas"]["Ref"];
+            /** @description The address in the network that got the most bytes */
             far: components["schemas"]["FlowEnd"];
             /**
              * Format: date-time
@@ -5838,12 +5857,18 @@ export interface components {
              */
             first: string;
             host: components["schemas"]["FlowEnd"];
+            /** @description A provider's list, an AS number, a known range, or else the /24 or /48 of the address (kind prefix) */
             network: components["schemas"]["Ref"];
+            /**
+             * @description The host itself was not there before, so everything is new to it
+             * @example false
+             */
+            new_host: boolean;
         };
         NewContacts: {
             /**
              * Format: date-time
-             * @description How far back flo looked
+             * @description How far back flo looked. Equal to the start of the period: there is nothing older to compare with, and no items
              * @example 2026-12-16T00:00:00Z
              */
             compared_from: string;
@@ -6629,13 +6654,15 @@ export interface components {
              */
             routers: string[];
         };
+        /** @description A port that somebody answers on, and that 5 hosts or fewer began a conversation with. */
         RarePort: {
             /**
              * Format: double
              * @example 91234
              */
             bytes: number;
-            example: components["schemas"]["Conversation"];
+            /** @description The host that sent and got the most by it */
+            client: components["schemas"]["FlowEnd"];
             /**
              * Format: date-time
              * @example 2026-12-26T13:12:00Z
@@ -6643,6 +6670,7 @@ export interface components {
             first: string;
             /**
              * Format: int64
+             * @description Different hosts that began a conversation with it
              * @example 2
              */
             hosts: number;
@@ -6656,6 +6684,10 @@ export interface components {
              * @example 6
              */
             protocol: number;
+            /** @example TCP */
+            protocol_name: string;
+            /** @description And the one that answered it */
+            server: components["schemas"]["FlowEnd"];
         };
         RarePorts: {
             info: components["schemas"]["Info"];
@@ -8994,11 +9026,14 @@ export interface components {
         WatchRange: components["schemas"]["WatchRangeInput"] & components["schemas"]["Stored"] & {
             /**
              * Format: int64
-             * @description Records with it in the past 7 days
+             * @description Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. Where no router counts it, those of the router that saw the most. null: not known
              * @example 4
              */
             contacts_week: number | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description In the past 7 days. Missing without one
+             */
             last_contact?: string;
             /**
              * Format: int64

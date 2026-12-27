@@ -1,0 +1,105 @@
+<script lang="ts">
+	/** Networks that a host began a conversation with for the first time. */
+	import type { Schema } from '#lib/api/client.ts';
+	import type { Asked } from '#lib/ask/ask.ts';
+	import EndCell from '#lib/explore/EndCell.svelte';
+	import { count, words } from '#lib/format.ts';
+	import Panel from '#lib/frame/Panel.svelte';
+	import { linkTo } from '#lib/links.ts';
+	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
+	import { when } from '#lib/time.ts';
+
+	let { ask }: { ask: Asked<Schema['NewContacts']> } = $props();
+	type Row = Schema['NewContact'];
+	/** A host that is new itself has only new networks: they would hide the others. */
+	let fresh = $state(false);
+	const all = $derived(ask.data?.items ?? []);
+	const ofNew = $derived(all.filter((r) => r.new_host).length);
+	const rows = $derived(fresh ? all : all.filter((r) => !r.new_host));
+	const KINDS: Record<string, string> = {
+		provider: 'Provider',
+		as: 'AS number',
+		range: 'Known range',
+		prefix: 'Network'
+	};
+	const cols: Col<Row>[] = [
+		{ id: 'host', name: 'Host', cell: host, sort: (r) => r.host.name || r.host.address },
+		{ id: 'net', name: 'New to it', cell: net, sort: (r) => r.network.name },
+		{ id: 'far', name: 'Most with', cell: far, sort: (r) => r.far.address, minor: true },
+		{
+			id: 'app',
+			name: 'Application',
+			text: (r) => r.category.name,
+			href: (r) => linkTo(r.category),
+			sort: (r) => r.category.name,
+			minor: true
+		},
+		{
+			id: 'bytes',
+			name: 'Sent',
+			text: (r) => words(r.bytes, 'bytes'),
+			sort: (r) => r.bytes,
+			right: true
+		},
+		{
+			id: 'first',
+			name: 'First',
+			text: (r) => when(Date.parse(r.first)),
+			sort: (r) => r.first,
+			right: true
+		}
+	];
+	const since = $derived(
+		ask.data && ask.data.compared_from !== ask.data.info.from
+			? `Compared with everything since ${when(Date.parse(ask.data.compared_from))}`
+			: 'There is nothing older to compare with'
+	);
+</script>
+
+{#snippet host(r: Row)}<EndCell end={r.host} />{#if r.new_host}<small>
+			New host
+		</small>{/if}{/snippet}
+{#snippet far(r: Row)}<EndCell end={r.far} />{/snippet}
+{#snippet net(r: Row)}{r.network.name}<small>
+		{KINDS[r.network.kind] ?? ''}{r.network.detail ? `, ${r.network.detail}` : ''}
+	</small>{/snippet}
+{#snippet tools()}
+	{#if ofNew > 0}<button class="quiet" aria-pressed={fresh} onclick={() => (fresh = !fresh)}>
+			{fresh ? 'Leave new hosts out' : `Show ${count(ofNew)} of new hosts`}
+		</button>{/if}
+{/snippet}
+
+<Panel
+	title="New destinations"
+	note={ask.data ? since : undefined}
+	{ask}
+	{tools}
+	height={300}
+	empty={(a) =>
+		a.items.length === 0 &&
+		a.info.coverage.status === 'complete' &&
+		a.compared_from !== a.info.from}
+>
+	<DataTable
+		caption="New destinations"
+		{cols}
+		{rows}
+		key={(r) => `${r.host.address} ${r.network.kind} ${r.network.id}`}
+		height={420}
+		nothing={since.startsWith('There')
+			? 'flo has no older flows to compare with. Choose a period that begins later.'
+			: 'No host contacted a network for the first time.'}
+	/>
+</Panel>
+
+<style>
+	small {
+		display: block;
+		color: var(--ink-muted);
+		font-size: 12px;
+		line-height: 16px;
+	}
+	.quiet {
+		white-space: nowrap;
+	}
+</style>
