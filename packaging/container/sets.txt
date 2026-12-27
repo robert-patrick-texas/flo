@@ -1,0 +1,10 @@
+# One apt-get command line for each set that a test may install from a clean Ubuntu 26.04.
+dist-upgrade
+install systemd systemd-sysv dbus needrestart unattended-upgrades ca-certificates python3 curl openssl
+install postgresql-19
+install --no-install-recommends postgresql-19 logrotate
+install postgresql-19=OLDPG postgresql-client-19=OLDPG
+install clickhouse-server=NEWCH clickhouse-client=NEWCH clickhouse-common-static=NEWCH
+install clickhouse-server=OLDCH clickhouse-client=OLDCH clickhouse-common-static=OLDCH
+install openssh-client
+install nginx

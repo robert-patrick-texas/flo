@@ -1,0 +1,50 @@
+# The web pages and the API, on 127.0.0.1 and on a socket for root. nginx or another proxy brings TLS.
+[Unit]
+Description=flo web pages and API
+Documentation=https://github.com/robert-patrick-texas/flo
+After=network-online.target postgresql.service clickhouse-server.service
+PartOf=flo.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/opt/flo/bin/flo-api
+ExecReload=/bin/kill -HUP $MAINPID
+User=flo-api
+Group=flo-api
+SupplementaryGroups=flo
+RuntimeDirectory=flo
+RuntimeDirectoryMode=0755
+Restart=always
+RestartSec=5s
+TimeoutStartSec=2min
+TimeoutStopSec=30s
+MemoryMax=8G
+LimitNOFILE=65536
+# Other folders in settings.directory and query.export_directory: flo writes them to flo-api.service.d/flo.conf.
+ReadWritePaths=/var/lib/flo/published /var/lib/flo/export
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Read-only but for its own folders, and no more rights than it needs.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=flo.target

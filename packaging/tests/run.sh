@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Tests the package in clean Ubuntu 26.04 containers: run.sh [TEST...], by default all of them. A test is a file beside
+# this one, such as install. Each has a container of its own with no network, so nothing leaves it and none is in the way of
+# another. The first run fetches the packages of the databases, about 1 GB.
+#
+#   KEEP=1   leaves the containers, to look into them. "docker rm -f" removes one by its name
+#   FLO_SKIP_WEB=1   builds the packages without building the web pages again
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(cd "$here/../.." && pwd)
+all=(install trouble backup databases update)
+tests=("$@")
+[ $# -gt 0 ] || tests=("${all[@]}")
+for t in "${tests[@]}"; do [ -f "$here/$t.sh" ] || { echo "run.sh: there is no test $t: ${all[*]}" >&2; exit 2; }; done
+run=$$
+image=flo-package-test
+work=$root/dist/package-test.$run
+names=()
+
+# shellcheck disable=SC2329 # the trap calls it
+clean() {
+    [ -n "${KEEP:-}" ] || for n in "${names[@]}"; do docker rm -f "flo-pt-${n#flo-pt-}" >/dev/null 2>&1 || true; done
+    docker rmi "$image:run-$run" >/dev/null 2>&1 || true
+    rm -rf "$root/dist/package-test.${run:?}"
+}
+trap clean EXIT
+mkdir -p "$work"
+
+# The release of now, and a later one that is the same but for its number.
+"$root/packaging/build-deb.sh" "$work" >/dev/null
+mv "$work"/flo_*_amd64.deb "$work/flo.deb"
+FLO_SKIP_WEB=1 FLO_BUILD_VERSION=99.0.0 "$root/packaging/build-deb.sh" "$work" >/dev/null
+mv "$work/flo_99.0.0_amd64.deb" "$work/flo-later.deb"
+# The shared tag is the cache of the next build. This run uses a tag of its own, which no other run moves.
+docker build --quiet --network host -t "$image:cache" -t "$image:run-$run" "$root/packaging/container" >/dev/null
+
+one() {
+    local name=flo-pt-$1-$run state
+    docker run --detach --name "$name" --privileged --cgroupns=private --network none --tmpfs /run --tmpfs /run/lock \
+        -v "$here:/test:ro" -v "$root/docs/operations:/guides:ro" -v "$work:/dist:ro" "$image:run-$run" >/dev/null
+    for _ in $(seq 60); do
+        state=$(docker exec "$name" systemctl is-system-running 2>/dev/null || true)
+        case $state in running | degraded) break ;; esac
+        sleep 1
+    done
+    docker exec "$name" bash "/test/$1.sh"
+}
+
+for t in "${tests[@]}"; do names+=("flo-pt-$t-$run"); done
+pids=()
+for t in "${tests[@]}"; do
+    one "$t" >"$work/$t.log" 2>&1 &
+    pids+=($!)
+done
+failed=0
+for i in "${!tests[@]}"; do
+    status=ok
+    wait "${pids[$i]}" || { status=FAILED; failed=1; }
+    printf '\n######## %s: %s\n' "${tests[$i]}" "$status"
+    cat "$work/${tests[$i]}.log"
+done
+exit "$failed"

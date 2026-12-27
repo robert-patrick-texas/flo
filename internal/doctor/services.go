@@ -1,0 +1,177 @@
+package doctor
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/client"
+	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/setup"
+)
+
+// what each unit does, for the words when it does not run.
+var units = []struct{ name, lost string }{
+	{"flo-listen.socket", "No flow is received."},
+	{"flod.service", "No flow is received."},
+	{"flo-api.service", "There are no web pages, and no answers on the command line."},
+	{"flo-worker.service", "Imports, discovery and alerts stand still."},
+	{"clickhouse-server.service", "Flows wait in the spool, and no page has numbers."},
+	{"postgresql@" + setup.Postgres + "-main.service", "Nobody can sign in or change anything."},
+}
+
+func services(ctx context.Context, s *Server) (out []Finding) {
+	for _, u := range units {
+		text, err := s.Host.Run(ctx, "systemctl", "show", "-p", "ActiveState,SubState,Result,UnitFileState", u.name)
+		if err != nil {
+			return append(out, Finding{"services", Unknown, fmt.Sprintf("systemd does not say how %s is: %v", u.name, err), ""}) // nor the others
+		}
+		p := properties(text)
+		if p["ActiveState"] == "active" {
+			continue
+		}
+		state := p["ActiveState"]
+		if p["SubState"] == "auto-restart" {
+			state = "failing, and systemd tries it again (" + p["Result"] + ")"
+		}
+		next := "sudo systemctl start " + u.name
+		if p["ActiveState"] != "inactive" {
+			next = "sudo journalctl -n 50 -u " + u.name
+		}
+		out = append(out, Finding{"services", Fault, fmt.Sprintf("%s is %s. %s", u.name, state, u.lost), next})
+	}
+	if len(out) == 0 {
+		return one("services", OK, "flo and both databases run.", "")
+	}
+	return out
+}
+
+func properties(text string) map[string]string {
+	p := map[string]string{}
+	for line := range strings.Lines(text) {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+		p[key] = value
+	}
+	return p
+}
+
+// collector asks flod itself. It works while everything else is down.
+func collector(ctx context.Context, s *Server) (out []Finding) {
+	const name = "collector"
+	st, err := s.Collector.Status(ctx)
+	if err != nil {
+		return one(name, Fault, err.Error(), "sudo journalctl -n 50 -u flod")
+	}
+	for _, f := range st.Faults {
+		out = append(out, Finding{name, Warning, f, ""})
+	}
+	if st.Version != flo.Version() {
+		out = append(out, Finding{name, Warning, fmt.Sprintf("flod %s runs, and %s is installed.", st.Version, flo.Version()), "sudo systemctl restart flod"})
+	}
+	if want := s.Config; want != nil && !sameAddresses(st.Listen, want.List("collector.listen")) {
+		out = append(out, Finding{name, Fault, fmt.Sprintf("flod receives flows on %s, and collector.listen says %s.", strings.Join(st.Listen, " and "), strings.Join(want.List("collector.listen"), " and ")),
+			"sudo flo setup opens the addresses of the options."})
+	}
+	switch {
+	case st.Last.Time == 0:
+		out = append(out, Finding{name, OK, "flod has started less than a minute ago.", ""})
+	case st.Last.Packets == 0:
+		out = append(out, Finding{name, Warning, fmt.Sprintf("No packet came in the last minute on %s.", strings.Join(st.Listen, " and ")),
+			"Look at the export of a router, and at every firewall on the way (UDP). sudo tcpdump -ni any udp port 2055 or udp port 4739 shows what reaches this server."})
+	case st.Last.Unknown == st.Last.Packets:
+		out = append(out, Finding{name, Warning, "Packets come, but only from senders that are not registered: their flows are not kept.", "Accept them on the page Routers."})
+	default:
+		out = append(out, Finding{name, OK, fmt.Sprintf("%d packets with %d flow records came in the last minute.", st.Last.Packets, st.Last.Records), ""})
+	}
+	return append(out, spool(st.Spool, s.Now)...)
+}
+
+// sameAddresses compares two lists, whatever their order is and however an address is written.
+func sameAddresses(a, b []string) bool {
+	plain := func(list []string) []string {
+		out := slices.Clone(list)
+		for i, x := range out {
+			if at, err := netip.ParseAddrPort(x); err == nil {
+				out[i] = netip.AddrPortFrom(at.Addr().Unmap(), at.Port()).String()
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	return slices.Equal(plain(a), plain(b))
+}
+
+func spool(sp control.SpoolStatus, now time.Time) []Finding {
+	share := 0.0
+	if sp.Limit > 0 {
+		share = float64(sp.Bytes) / float64(sp.Limit)
+	}
+	text := fmt.Sprintf("%d flows wait, and the spool is %.0f%% full.", sp.Records, share*100)
+	const next = "sudo flo spool status, and sudo systemctl status clickhouse-server"
+	switch {
+	case share >= 0.9:
+		return one("spool", Fault, text+" When it is full, new flows are lost.", next)
+	case share >= 0.5, sp.Records > 0 && !sp.Oldest.IsZero() && now.Sub(sp.Oldest) > 10*time.Minute:
+		return one("spool", Warning, text+" The flow database does not keep up, or does not answer.", next)
+	}
+	return one("spool", OK, text, "")
+}
+
+// api asks for the state that the pages show.
+func api(ctx context.Context, s *Server) (out []Finding) {
+	const name = "flo-api"
+	ctx, stop := context.WithTimeout(ctx, client.Quick)
+	defer stop()
+	var st apitypes.Status
+	if err := s.API.Do(ctx, "GET", "/status", nil, &st); err != nil {
+		state := Unknown
+		if errors.Is(err, client.ErrAway) {
+			state = Fault
+		}
+		return one(name, state, err.Error(), "sudo journalctl -n 50 -u flo-api")
+	}
+	for _, f := range st.Faults {
+		out = append(out, Finding{name, Warning, f, ""})
+	}
+	if st.AlertsOpen > 0 {
+		out = append(out, Finding{"alerts", Warning, fmt.Sprintf("%d alerts are open.", st.AlertsOpen), "flo alerts"})
+	}
+	if left := st.DiskDaysLeft; left != nil && *left < 7 {
+		out = append(out, Finding{"disk", Warning, fmt.Sprintf("The disk of the flow database is full in %.0f days.", *left), "Keep fewer days (retention.flow_days), or give it more space."})
+	}
+	if len(out) == 0 {
+		return one(name, OK, fmt.Sprintf("%d of %d routers report.", st.RoutersReporting, st.RoutersExpected), "")
+	}
+	return out
+}
+
+// disks looks at the space where flo and the databases write.
+func disks(_ context.Context, s *Server) (out []Finding) {
+	for _, path := range []string{s.Config.Text("spool.directory"), s.Config.Text("settings.directory"), "/var/lib/clickhouse", "/var/lib/postgresql", s.Config.Text("query.export_directory")} {
+		var d syscall.Statfs_t
+		if err := syscall.Statfs(filepath.Join(s.Host.Root, path), &d); err != nil || d.Blocks == 0 {
+			continue // it is not there: another check says so
+		}
+		used := 100 - 100*d.Bavail/d.Blocks
+		state := Warning
+		switch {
+		case used >= 97:
+			state = Fault
+		case used < 90:
+			continue
+		}
+		out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", path, used), "Make space on it, or give it more."})
+	}
+	if len(out) == 0 {
+		return one("disk", OK, "There is space on each disk.", "")
+	}
+	return out
+}

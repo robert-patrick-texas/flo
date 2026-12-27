@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy of the apt repositories, for tests with no network
+Before=multi-user.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /srv/mirror.py
+
+[Install]
+WantedBy=multi-user.target

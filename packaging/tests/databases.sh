@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# A night: both databases take a newer patch and start again, and no flow is lost (D-17).
+# shellcheck source=packaging/tests/lib.sh
+source /test/lib.sh
+
+section "flo on databases that are one patch behind"
+install_flo >/dev/null 2>&1
+# The versions of the image: packaging/container/Dockerfile.
+{ setup_flo && apt-get install -y -q --allow-downgrades clickhouse-server=26.8.66.20 clickhouse-client=26.8.66.20 clickhouse-common-static=26.8.66.20 \
+    postgresql-19=19.0-1.pgdg26.04+1 postgresql-client-19=19.0-1.pgdg26.04+1 </dev/null; } >/root/setup.log 2>&1 || { tail -20 /root/setup.log; fail "the older versions do not install"; finish; }
+systemctl restart clickhouse-server
+await 30 ch -q 'SELECT 1'
+check "the older ClickHouse runs" is "$(ch -q 'SELECT version()')" 26.8.66.20
+flo doctor >/root/doctor 2>&1
+check "doctor is content with it" bash -c "! grep -E '^ *fault' /root/doctor | grep -v 'flo-api'"
+check "the timers run at 02:00 and 03:00 in the zone of flo" bash -c 'systemctl cat apt-daily-upgrade.timer | grep -q "03:00 America/New_York" && systemctl cat apt-daily.timer | grep -q "02:00 America/New_York"'
+
+section "a night, while flows arrive"
+flows_begin 2 2000
+sleep 10
+flod=$(systemctl show -p MainPID --value flod)
+nightly
+await 60 ch -q 'SELECT 1'
+check "the newer ClickHouse is installed and runs" is "$(version clickhouse-server) $(ch -q 'SELECT version()')" "26.8.77.10 26.8.77.10"
+check "the newer PostgreSQL is installed and runs" is "$(version postgresql-19) $(pg 'SHOW server_version' | grep -o '19.0-2.pgdg26.04+1')" "19.0-2.pgdg26.04+1 19.0-2.pgdg26.04+1"
+check "flod is the same process: needrestart leaves flo alone" is "$(systemctl show -p MainPID --value flod)" "$flod"
+check "every flow is stored once: $(flows_truth)" flows_end 200
+flo doctor >/root/doctor 2>&1
+check "doctor finds no fault" bash -c "! grep -E '^ *fault' /root/doctor | grep -v 'flo-api'"
+section "a night with the suite stable, as a site may have it"
+sed -i 's/^Suites: lts$/Suites: stable/' /etc/apt/sources.list.d/flo-clickhouse.sources
+{ apt-get update && apt-get install -y -q --allow-downgrades clickhouse-server=26.8.66.20 clickhouse-client=26.8.66.20 clickhouse-common-static=26.8.66.20 </dev/null; } >/root/stable.log 2>&1 || tail -5 /root/stable.log
+check "the older ClickHouse is installed" is "$(version clickhouse-server)" 26.8.66.20
+nightly
+check "it takes the fix, and stays in its line" is "$(version clickhouse-server)" 26.8.77.10
+await 60 ch -q 'SELECT 1'
+check "both databases start with flo's settings" bash -c "[ \$(stat -c %U /etc/clickhouse-server/config.d/flo.xml) = clickhouse ]"
+finish

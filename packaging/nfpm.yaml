@@ -1,0 +1,53 @@
+# The package flo, made by build-deb.sh with nfpm. Everything of flo lives under /opt/flo. Only what Ubuntu must find
+# at a fixed place is elsewhere: units, users, folders, and the link /usr/bin/flo.
+#
+# build-deb.sh sets FLO_STAGE (the built files), FLO_DEB_VERSION and SOURCE_DATE_EPOCH.
+name: flo
+arch: amd64
+platform: linux
+version: ${FLO_DEB_VERSION}
+version_schema: none
+section: net
+priority: optional
+maintainer: Robert Patrick <193846785+robert-patrick-texas@users.noreply.github.com>
+vendor: flo
+homepage: https://github.com/robert-patrick-texas/flo
+license: Apache-2.0
+description: |-
+  network flow monitoring and analysis
+  flo receives NetFlow v9 and IPFIX from routers, counts each flow once, and
+  shows which hosts, sites and applications use the network, in a web
+  interface and on the command line.
+  .
+  After the installation, run "flo setup": it adds the two databases that flo
+  needs, ClickHouse and PostgreSQL, from the repositories of their makers.
+umask: 0o022
+
+contents:
+  - {src: "${FLO_STAGE}/bin", dst: /opt/flo/bin, type: tree, expand: true}
+  - {src: "${FLO_STAGE}/share", dst: /opt/flo/share, type: tree, expand: true}
+  - {src: /opt/flo/bin/flo, dst: /usr/bin/flo, type: symlink}
+  - {src: "packaging/systemd/*", dst: /usr/lib/systemd/system/, file_info: {mode: 0o644}}
+  - {src: packaging/etc/sysusers.conf, dst: /usr/lib/sysusers.d/flo.conf, file_info: {mode: 0o644}}
+  - {src: packaging/etc/tmpfiles.conf, dst: /usr/lib/tmpfiles.d/flo.conf, file_info: {mode: 0o644}}
+  - {src: packaging/etc/needrestart.conf, dst: /etc/needrestart/conf.d/flo.conf, type: config, file_info: {mode: 0o644}}
+  - {src: "${FLO_STAGE}/copyright", dst: /usr/share/doc/flo/copyright, expand: true, file_info: {mode: 0o644}}
+  - {src: "${FLO_STAGE}/changelog.gz", dst: /usr/share/doc/flo/changelog.gz, expand: true, file_info: {mode: 0o644}}
+  - {src: packaging/etc/lintian, dst: /usr/share/lintian/overrides/flo, file_info: {mode: 0o644}}
+
+depends:
+  - ca-certificates
+  - systemd
+  # A new ClickHouse runs only after needrestart has restarted it, and unattended-upgrades brings it.
+  - needrestart
+  - unattended-upgrades
+  # ssh-keygen checks the signature of a release for flo self-update.
+  - openssh-client
+recommends:
+  - nginx
+scripts:
+  postinstall: packaging/scripts/postinst
+  preremove: packaging/scripts/prerm
+  postremove: packaging/scripts/postrm
+deb:
+  compression: zstd

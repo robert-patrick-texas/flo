@@ -1,0 +1,69 @@
+#!/bin/sh
+# Makes the users and the folders, brings the settings to the form of this release, and restarts what ran before.
+# On a first installation nothing starts: flo setup does that. After "apt remove", what ran then starts again.
+#
+# A service would not start on settings with a mistake, or on tables of another release. So then nothing is restarted, the
+# release before runs on, and the last lines say what to do. apt gets a success all the same: a package that is half
+# configured would stop every other update on this server.
+set -e
+
+SERVICES="flod.service flo-api.service flo-worker.service"
+FLO=/opt/flo/bin/flo
+
+# Brings the settings files and the settings database to this release. flod does it for the flow database, at its start.
+upgrade() {
+    "$FLO" config upgrade && "$FLO" config validate || return 1
+    [ -s /etc/flo/worker.key ] || return 0 # flo setup has not run yet
+    echo '{}' | runuser -u flo-worker -- "$FLO" setup database
+}
+
+not_finished() {
+    echo "flo: NOT FINISHED: this release cannot use what is on this server:"
+    printf '%s\n' "$1" | tail -n 20 | sed 's/^/  /'
+    echo "flo: No service was restarted. What ran before runs on, and would not start again. Do not restart it."
+    echo "flo: Correct the cause. For the settings: flo config edit. For the database: systemctl status postgresql"
+    echo "flo: Then run: dpkg-reconfigure flo"
+}
+
+restart_what_ran() {
+    for unit in $SERVICES; do
+        # The sockets of flo-listen.socket stay open: the kernel keeps the flows that come while flod restarts.
+        state=$(systemctl is-active "$unit" 2>/dev/null) || true
+        case $state in active | activating | reloading) systemctl restart "$unit" || echo "flo: $unit does not start: journalctl -u $unit says why" ;; esac
+    done
+}
+
+# After "apt remove", which keeps the settings and all data: what ran then runs again.
+start_what_was_removed() {
+    [ -e /etc/flo/.ran-before-removal ] || return 0
+    while read -r unit; do
+        systemctl start "$unit" || echo "flo: $unit does not start: journalctl -u $unit says why"
+    done </etc/flo/.ran-before-removal
+    rm -f /etc/flo/.ran-before-removal
+}
+
+case "$1" in
+    configure)
+        systemd-sysusers flo.conf
+        systemd-tmpfiles --create flo.conf
+        if [ ! -e /etc/flo/config.toml ]; then
+            install -m 0640 -g flo /opt/flo/share/config.toml /etc/flo/config.toml
+        fi
+        [ -d /run/systemd/system ] && systemctl daemon-reload
+        if said=$(upgrade 2>&1); then
+            if [ -d /run/systemd/system ]; then
+                restart_what_ran
+                start_what_was_removed
+            fi
+        else
+            not_finished "$said" >&2
+        fi
+        [ -n "$2" ] || echo "flo: installed. To begin: sudo flo setup"
+        ;;
+    abort-upgrade | abort-remove | abort-deconfigure) ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+exit 0

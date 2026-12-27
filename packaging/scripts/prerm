@@ -1,0 +1,20 @@
+#!/bin/sh
+# Stops flo before its files go. An update stops nothing: the services run on until postinst restarts them.
+set -e
+case "$1" in
+    remove)
+        if [ -d /run/systemd/system ]; then
+            # For postinst, when flo is installed again. "apt purge" takes this file with the settings.
+            for unit in flo.target flo-listen.socket flod.service flo-api.service flo-worker.service flo-update.timer; do
+                if systemctl is-active --quiet "$unit"; then echo "$unit"; fi
+            done >/etc/flo/.ran-before-removal || true
+            systemctl stop flo-update.timer flo-listen.socket flod.service flo-api.service flo-worker.service flo.target || true
+        fi
+        ;;
+    upgrade | deconfigure | failed-upgrade) ;;
+    *)
+        echo "prerm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+exit 0

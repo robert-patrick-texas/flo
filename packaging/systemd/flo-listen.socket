@@ -1,0 +1,28 @@
+# systemd holds the sockets that flows arrive on. So the kernel keeps what comes while flod restarts, and the next flod
+# reads it. An update restarts flod.service and never this unit.
+#
+# "flo config edit" writes the addresses and the buffer of config.toml to a file beside this one, in
+# flo-listen.socket.d/. Change them there, and not here.
+[Unit]
+Description=flo, where flows arrive (NetFlow and IPFIX)
+Documentation=https://github.com/robert-patrick-texas/flo
+PartOf=flo.target
+# By default the sixth start in 10 seconds fails, and nothing receives flows. A person who tries addresses comes there.
+StartLimitIntervalSec=0
+
+[Socket]
+ListenDatagram=[::]:2055
+ListenDatagram=[::]:4739
+BindIPv6Only=both
+# A service address may come to this server later, with a route or a second address.
+FreeBind=yes
+# 22 seconds at 100,000 records a second. systemd may go over net.core.rmem_max, but not inside most containers.
+ReceiveBuffer=128M
+# The time when a packet arrived, also for one that waited.
+Timestamping=us
+# By default five failed starts of flod close the sockets for good.
+TriggerLimitIntervalSec=0
+Service=flod.service
+
+[Install]
+WantedBy=flo.target

@@ -1,0 +1,13 @@
+# Off until somebody turns it on: systemctl enable --now flo-update.timer
+[Unit]
+Description=Daily update of flo
+Documentation=https://github.com/robert-patrick-texas/flo
+
+[Timer]
+# After the nightly updates of the databases, at 03:00. flo setup writes both in the zone of time.zone.
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
