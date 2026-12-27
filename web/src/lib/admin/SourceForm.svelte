@@ -125,7 +125,7 @@
 				bind:value={options.list}
 				options={LISTS}
 				error={wrong.of('options.list')}
-				help="Without an address flo reads it where the provider publishes it."
+				help="Without an address flo reads it where the provider publishes it. Microsoft Azure and a plain list need one."
 			/>
 		{/if}
 		<Check

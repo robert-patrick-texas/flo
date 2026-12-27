@@ -120,12 +120,16 @@ func spool(sp control.SpoolStatus, now time.Time) []Finding {
 		share = float64(sp.Bytes) / float64(sp.Limit)
 	}
 	text := fmt.Sprintf("The spool holds %s, and is %.0f%% full.", format.Plural(int64(sp.Records), "flow"), share*100)
+	why := " The flow database does not keep up, or does not answer."
+	if sp.Hold != nil {
+		why = fmt.Sprintf(" A correction of stored flows holds the delivery until %s UTC at the latest.", sp.Hold.Ends.UTC().Format("15:04"))
+	}
 	const next = "sudo flo spool status, and sudo systemctl status clickhouse-server"
 	switch {
 	case share >= 0.9:
 		return one("spool", Fault, text+" When it is full, new flows are lost.", next)
 	case share >= 0.5, sp.Records > 0 && !sp.Oldest.IsZero() && now.Sub(sp.Oldest) > 10*time.Minute:
-		return one("spool", Warning, text+" The flow database does not keep up, or does not answer.", next)
+		return one("spool", Warning, text+why, next)
 	}
 	return one("spool", OK, text, "")
 }

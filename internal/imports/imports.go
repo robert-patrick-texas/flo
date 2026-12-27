@@ -69,11 +69,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 	for _, m := range d.Mistakes { // the rest of the file is tried all the same: a person sees all mistakes at once
 		plan.Mistakes, unread[m.Line], dry = append(plan.Mistakes, m), true, true
 	}
-	order, err := i.o.Store.Ranking(ctx, audit.System)
-	if err != nil {
-		return nil, nil, err
-	}
-	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), order: order.Routers, plan: plan, unread: unread, noted: map[string][]string{}}
+	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), plan: plan, unread: unread, noted: map[string][]string{}}
 	p, err := i.o.Store.Change(ctx, who, dry, func(ctx context.Context, tx *settings.Tx) error {
 		c.tx, tx.Source = tx, from.kind
 		tx.Say("Import of %s.", from.name)
@@ -214,7 +210,8 @@ const (
 )
 
 // Begin adds a job for each file that waits for its check, and for each source whose time has come. flo-worker calls it again and
-// again. A source without an address is only for files.
+// again. A source without an address is only for files, but for a list that its provider publishes. A run from the future does not count:
+// the clock was ahead then.
 func (i *Imports) Begin(ctx context.Context) error {
 	if err := i.refuse(ctx); err != nil {
 		return err
@@ -227,7 +224,7 @@ func (i *Imports) Begin(ctx context.Context) error {
 		kinds = append(kinds, kind)
 	}
 	_, err := i.o.DB.Exec(ctx, `INSERT INTO job (kind, input, unique_key) SELECT $1, jsonb_build_object('source', id), id::text FROM source
-		WHERE deleted_at IS NULL AND disabled_at IS NULL AND kind = ANY($2) AND address <> '' AND (last_run_at IS NULL OR last_run_at + make_interval(mins => every_minutes) <= now()) ON CONFLICT DO NOTHING`, readJob, kinds)
+		WHERE deleted_at IS NULL AND disabled_at IS NULL AND kind = ANY($2) AND (address <> '' OR kind = 'provider') AND (last_run_at IS NULL OR last_run_at NOT BETWEEN now() - make_interval(mins => every_minutes) AND now()) ON CONFLICT DO NOTHING`, readJob, kinds)
 	return err
 }
 

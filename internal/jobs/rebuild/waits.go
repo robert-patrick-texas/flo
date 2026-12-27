@@ -18,6 +18,9 @@ const longestWait = 10 * time.Minute
 // loaded makes sure that the collector stores only flows by the settings of this rebuild from now on. It has them, and no flow from before
 // waits in its spool any more: that one would be stored behind the rebuild as it was marked.
 func (r *Rebuilder) loaded(ctx context.Context, version uint32) error {
+	if err := Free(ctx, r.o.Collector); err != nil {
+		return jobs.Away(fmt.Errorf("flod does not answer, and a rebuild must hold its delivery: %w", err), time.Minute)
+	}
 	var last uint64 // the newest batch that can have such flows
 	for look, end := 0, time.Now().Add(longestWait); ; look++ {
 		s, err := r.o.Collector.Status(ctx)

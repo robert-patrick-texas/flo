@@ -1,75 +1,56 @@
 <script lang="ts">
-	/** Which source wins where several say something else. CSV files and edits always come first (D-08). */
-	import { api, type Schema } from '../api/client.ts';
+	/** Which source wins where several say something else of an address range. CSV files and edits always come first (D-08). */
+	import { api } from '../api/client.ts';
 	import { useGet } from '../ask/ask.ts';
 	import Icon from '../frame/Icon.svelte';
 	import Panel from '../frame/Panel.svelte';
 	import Editor from './Editor.svelte';
 	import { sourceName } from './sources.ts';
 
-	type Lists = Pick<Schema['Ranking'], 'addresses' | 'routers' | 'published_servers'>;
-	const LISTS: readonly [keyof Lists, string][] = [
-		['addresses', 'Addresses, tags and classes'],
-		['routers', 'Routers and sites'],
-		['published_servers', 'Published servers']
-	];
 	const ranking = useGet(
 		() => ['source-ranking'],
 		(signal) => api.GET('/source-ranking', { signal })
 	);
-	/** The lists as a person moved them. null: as they are stored. */
-	let moved = $state.raw<Lists | null>(null);
+	/** The list as a person moved it. null: as it is stored. */
+	let moved = $state.raw<string[] | null>(null);
 	/** The one that the moves began with: someone else can change the order in the meantime. */
 	let revision = 0;
 	let saving = $state(false);
-	const now = $derived(moved ?? ranking.data);
+	const now = $derived(moved ?? ranking.data?.addresses ?? []);
 	/** The first one never moves, and nothing moves above it. */
-	const can = (i: number, by: -1 | 1, n: number): boolean => i > 0 && i + by > 0 && i + by < n;
+	const can = (i: number, by: -1 | 1): boolean => i > 0 && i + by > 0 && i + by < now.length;
 
-	function move(list: keyof Lists, i: number, by: -1 | 1): void {
-		if (!now || !can(i, by, now[list].length)) return;
+	function move(i: number, by: -1 | 1): void {
+		if (!can(i, by)) return;
 		if (!moved) revision = ranking.data?.revision ?? 0;
-		const all = [...now[list]];
+		const all = [...now];
 		const [one] = all.splice(i, 1);
 		if (one !== undefined) all.splice(i + by, 0, one);
-		moved = {
-			addresses: now.addresses,
-			routers: now.routers,
-			published_servers: now.published_servers,
-			[list]: all
-		};
+		moved = all;
 	}
 </script>
 
 <Panel title="Which source wins" ask={ranking}>
-	<div class="lists">
-		{#each LISTS as [key, name] (key)}
-			<section aria-label={name}>
-				<h3>{name}</h3>
-				<ol>
-					{#each now?.[key] ?? [] as kind, i (kind)}
-						{const n = $derived(now?.[key].length ?? 0)}
-						<li>
-							<span>{sourceName(kind)}</span>
-							{#if i === 0}<small>always first</small>{:else}
-								{#each [-1, 1] as const as by (by)}
-									<button
-										class={['icon-button', { up: by < 0 }]}
-										aria-disabled={!can(i, by, n)}
-										onclick={() => move(key, i, by)}
-									>
-										<Icon name="down" size={15} /><span class="sr-only">
-											{by < 0 ? 'Up' : 'Down'}: {sourceName(kind)}
-										</span>
-									</button>
-								{/each}
-							{/if}
-						</li>
+	<ol aria-label="Sources of address ranges">
+		{#each now as kind, i (kind)}
+			<li>
+				<span>{sourceName(kind)}</span>
+				{#if i === 0}<small>always first</small>{:else}
+					{#each [-1, 1] as const as by (by)}
+						<button
+							class={['icon-button', { up: by < 0 }]}
+							aria-disabled={!can(i, by)}
+							onclick={() => move(i, by)}
+						>
+							<Icon name="down" size={15} /><span class="sr-only">
+								{by < 0 ? 'Up' : 'Down'}: {sourceName(kind)}
+							</span>
+						</button>
 					{/each}
-				</ol>
-			</section>
+				{/if}
+			</li>
 		{/each}
-	</div>
+	</ol>
 	<p>
 		{#if moved}
 			<button class="control" onclick={() => (saving = true)}>See what it changes</button>
@@ -78,7 +59,7 @@
 	</p>
 </Panel>
 {#if saving && moved}
-	{const body = $derived(moved)}
+	{const addresses = $derived(moved)}
 	<Editor
 		title="Change which source wins"
 		said="The new order is in force."
@@ -87,7 +68,7 @@
 		send={(dry_run) =>
 			api.PUT('/source-ranking', {
 				params: { query: { revision, dry_run } },
-				body
+				body: { addresses }
 			})}
 	>
 		<p>
@@ -98,18 +79,8 @@
 {/if}
 
 <style>
-	.lists {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-		gap: 16px 32px;
-	}
-	h3 {
-		margin: 0 0 4px;
-		color: var(--ink-secondary);
-		font: 400 13px/20px var(--font-body);
-		letter-spacing: 0;
-	}
 	ol {
+		max-width: 420px;
 		margin: 0;
 		padding: 0;
 		counter-reset: place;

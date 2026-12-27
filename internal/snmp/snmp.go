@@ -80,7 +80,7 @@ func connect(ctx context.Context, r Router) (*session, error) {
 		return nil, err
 	}
 	if err := c.Connect(); errors.As(err, new(*net.OpError)) {
-		return nil, r.refused(0, err)
+		return nil, (&session{c, r, &ear{}}).check(nil, err)
 	} else if err != nil {
 		return nil, fmt.Errorf("flo cannot use the credential of %s. Save it again, with its secrets", r.Address)
 	}

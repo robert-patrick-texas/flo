@@ -7814,21 +7814,9 @@
     "type": "object"
    },
    "Ranking": {
-    "description": "Highest first. CSV is always first.",
+    "description": "The sources of address ranges, highest first. CSV is always first.",
     "properties": {
      "addresses": {
-      "example": [
-       "csv",
-       "infoblox",
-       "hirdir"
-      ],
-      "items": {
-       "type": "string"
-      },
-      "maxItems": 20,
-      "type": "array"
-     },
-     "published_servers": {
       "example": [
        "csv",
        "palo-alto",
@@ -7845,24 +7833,10 @@
       "example": 3,
       "format": "int64",
       "type": "integer"
-     },
-     "routers": {
-      "example": [
-       "csv",
-       "hirdir",
-       "vakr"
-      ],
-      "items": {
-       "type": "string"
-      },
-      "maxItems": 20,
-      "type": "array"
      }
     },
     "required": [
-     "addresses",
-     "routers",
-     "published_servers"
+     "addresses"
     ],
     "type": "object"
    },

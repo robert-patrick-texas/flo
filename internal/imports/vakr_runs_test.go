@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
@@ -184,12 +186,46 @@ func TestOneInterfaceWithTwoNames(t *testing.T) {
 	}
 }
 
+// When a source is read: its time has come, or its last run is in the future because the clock was ahead. A provider list needs no address.
+func TestWhenASourceIsRead(t *testing.T) {
+	b := newBench(t)
+	b.o.Sources["provider"], b.o.Sources["infoblox"] = nil, nil
+	for name, x := range map[string]struct {
+		kind, address, last string
+		want                int
+	}{
+		"new":                    {"infoblox", "https://infoblox.example.com", "", 1},
+		"read just now":          {"infoblox", "https://infoblox.example.com", "5 minutes", 0},
+		"read two hours ago":     {"infoblox", "https://infoblox.example.com", "2 hours", 1},
+		"read by a clock ahead":  {"infoblox", "https://infoblox.example.com", "-30 days", 1},
+		"only files":             {"infoblox", "", "", 0},
+		"a list at its provider": {"provider", "", "", 1},
+	} {
+		var id int64
+		must(t, b.db.QueryRow(b.ctx, "INSERT INTO source (kind, name, address, every_minutes, last_run_at) VALUES ($1, $2, $3, 60, now() - nullif($4, '')::interval) RETURNING id", x.kind, name, x.address, x.last).Scan(&id))
+		must(t, b.Begin(b.ctx))
+		must(t, b.Begin(b.ctx))
+		if n := b.count("SELECT count(*) FROM job WHERE kind = 'read-source' AND unique_key = $1::bigint::text", id); n != x.want {
+			t.Errorf("%s: %d jobs", name, n)
+		}
+	}
+}
+
 // A bundle that root brings is not one that flo read by itself.
 func TestWhoBroughtAFile(t *testing.T) {
 	b := newBench(t)
 	i, err := b.Create(b.ctx, b.admin, inputOf("hirdir", example(t, "01")))
 	must(t, err)
-	must(t, second(b.db.Exec(b.ctx, "UPDATE import SET account_id = NULL")))
+	if i.By != b.admin.Name {
+		t.Errorf("a person brought it, and the list says %q", i.By)
+	}
+	for _, who := range []model.Viewer{{Key: "root", Name: "root", Role: model.Admin}, {Key: "token:7", Name: "Report script", Role: model.Admin}} {
+		by := audit.Actor{Viewer: who}
+		if i, err = b.Create(b.ctx, by, inputOf("labels", "name,range\nPrinters,198.18.9.0/24\n")); err != nil || i.By != by.Shown() {
+			t.Errorf("%v: %s brought it, and the list says %q", err, by.Shown(), i.By)
+		}
+	}
+	must(t, second(b.db.Exec(b.ctx, "UPDATE import SET account_id = NULL, actor = NULL"))) // from before flo kept the name
 	if i, err = b.Get(b.ctx, b.admin, i.Id); err != nil || i.By != "root" {
 		t.Errorf("%v %q", err, i.By)
 	}

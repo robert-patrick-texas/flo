@@ -68,7 +68,8 @@ and the import names both. To take the values of the CSV, import it with `--repl
 
 ## Other sources
 
-hirdir, Infoblox, vakr and address lists of cloud providers can bring the same data. CSV comes first, and an admin sets the order of the others.
+hirdir, Infoblox, vakr, the file of a Palo Alto firewall and address lists of cloud providers bring data too. CSV comes first. Where Infoblox and
+the firewall disagree on a range, the firewall wins. An admin can turn that around under Admin, Sources.
 [Addresses](../design/addresses.md) says how flo chooses.
 
 ## Watched and threat ranges

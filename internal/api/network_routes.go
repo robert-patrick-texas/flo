@@ -9,6 +9,8 @@ import (
 	"strconv"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -74,7 +76,7 @@ func (s *Server) networkActions(h handlers) {
 			return nil, apitypes.Invalid("The request names no router.", "Choose one or more.")
 		}
 		// The key is that of internal/discover: the same routers twice are one job.
-		return s.enqueue(c, "discover", in, fmt.Sprintf("%x", sha256.Sum256(fmt.Append(nil, in.Routers))))
+		return s.enqueue(c, "discover", "Ask "+format.Plural(len(in.Routers), "router")+" for interfaces", in, fmt.Sprintf("%x", sha256.Sum256(fmt.Append(nil, in.Routers))))
 	}
 	h["listSenders"] = func(c *call) (any, error) {
 		items, err := s.senders(c.ctx(), c.who.Viewer, c.yes("ignored"))
@@ -264,11 +266,13 @@ func (s *Server) busiest(c *call, items []*apitypes.Site) {
 }
 
 // enqueue starts work of flo-worker. A job with the same key that waits is enough.
-func (s *Server) enqueue(c *call, kind string, in any, key string) (any, error) {
+func (s *Server) enqueue(c *call, kind, name string, in any, key string) (any, error) {
 	var id int64
 	_, err := s.Settings.Change(c.ctx(), c.actor(), false, func(ctx context.Context, tx *settings.Tx) (err error) {
-		id, err = tx.Enqueue(ctx, kind, in, key)
-		return err
+		if id, err = tx.Enqueue(ctx, kind, in, key); err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, audit.Entry{Who: c.actor(), Action: audit.Created, Kind: "job", ObjectID: strconv.FormatInt(id, 10), Name: name, After: map[string]any{"kind": kind, "input": in}})
 	})
 	return apitypes.JobRef{JobId: id}, err
 }

@@ -26,11 +26,11 @@ func noteLeftOut(n int) string {
 	return fmt.Sprintf(leftOut+"%s of this router, because another one has the same name, or it has none. Its traffic has no role. Give each interface a name of its own on the router", format.Plural(n, "interface"))
 }
 
-// store writes one answer into the settings. An answer older than the stored one is no news.
+// store writes one answer into the settings. An answer older than the stored one is no news, unless that one is from a clock that was ahead.
 func store(ctx context.Context, tx *settings.Tx, a *answer, r *Result) error {
 	var still, older bool
-	err := tx.QueryRow(ctx, `SELECT r.interfaces_from = $2, coalesce(a.at > $3, false) FROM router r LEFT JOIN router_asked a ON a.router_id = r.id
-		WHERE r.id = $1 AND r.deleted_at IS NULL AND r.state = 'accepted'`, a.ID, a.Source, a.at).Scan(&still, &older)
+	err := tx.QueryRow(ctx, `SELECT r.interfaces_from = $2, coalesce(a.at > $3 AND a.at <= $4, false) FROM router r LEFT JOIN router_asked a ON a.router_id = r.id
+		WHERE r.id = $1 AND r.deleted_at IS NULL AND r.state = 'accepted'`, a.ID, a.Source, a.at, time.Now().Add(pause)).Scan(&still, &older)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (!still || older) {
 		return nil // it was changed, removed or asked again while flo asked it
 	}

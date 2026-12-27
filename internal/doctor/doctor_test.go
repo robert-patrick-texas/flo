@@ -157,13 +157,16 @@ var causes = map[string]struct {
 	"a service that was stopped": {func(p *patient) {
 		p.answers["systemctl show -p ActiveState,SubState,Result,UnitFileState flo-api.service"] = "ActiveState=inactive"
 	}, Fault, "flo-api.service is inactive"},
-	"systemd that says nothing":   {func(p *patient) { p.answers["systemctl show"] = "fails" }, Unknown, "systemd does not say"},
-	"flod that does not answer":   {func(p *patient) { p.flod.err = errors.New("the collector does not answer") }, Fault, "does not answer"},
-	"an older flod that runs on":  {func(p *patient) { p.flod.status.Version = "0.0.1" }, Warning, "flod 0.0.1 runs"},
-	"a fault that flod names":     {func(p *patient) { p.flod.status.Faults = []string{"the kernel dropped 5 packets"} }, Warning, "dropped 5"},
-	"no packets":                  {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1} }, Warning, "No packet came"},
-	"only unknown senders":        {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
-	"a spool that fills":          {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
+	"systemd that says nothing":  {func(p *patient) { p.answers["systemctl show"] = "fails" }, Unknown, "systemd does not say"},
+	"flod that does not answer":  {func(p *patient) { p.flod.err = errors.New("the collector does not answer") }, Fault, "does not answer"},
+	"an older flod that runs on": {func(p *patient) { p.flod.status.Version = "0.0.1" }, Warning, "flod 0.0.1 runs"},
+	"a fault that flod names":    {func(p *patient) { p.flod.status.Faults = []string{"the kernel dropped 5 packets"} }, Warning, "dropped 5"},
+	"no packets":                 {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1} }, Warning, "No packet came"},
+	"only unknown senders":       {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
+	"a spool that fills":         {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
+	"a spool behind a rebuild": {func(p *patient) {
+		p.flod.status.Spool.Bytes, p.flod.status.Spool.Hold = 60, &control.Hold{Ends: time.Date(2026, 12, 26, 15, 4, 0, 0, time.UTC)}
+	}, Warning, "A correction of stored flows holds the delivery until 15:04 UTC"},
 	"a spool that is nearly full": {func(p *patient) { p.flod.status.Spool.Bytes = 95 }, Fault, "new flows are lost"},
 	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "holds 5 flows"},
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
