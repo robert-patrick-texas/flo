@@ -9,6 +9,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import { measure } from './choices.ts';
+	import { worded } from './fields.ts';
 	import { pickOf } from './pick.ts';
 
 	interface Props {
@@ -69,7 +70,7 @@
 		isHost && /[a-z]/i.test(name) && !name.includes(':') ? (name.split('.')[0] ?? name) : name;
 	/** A number of hosts has one bar: it takes the place of in, which way it was asked for. */
 	const rowsOf = (a: Answer): Ranked[] =>
-		ranked(a).map((r) => ({
+		ranked(worded(a)).map((r) => ({
 			...r,
 			name: shorter(r.name),
 			...(a.measure === 'hosts' ? { in: r.in === undefined ? r.out : r.in, out: undefined } : {})
@@ -88,7 +89,7 @@
 	empty={(a) => a.rows.length === 0}
 	{steps}
 	bind:step={rows}
-	table={(a) => ofRanking(a, name)}
+	table={(a) => ofRanking(worded(a), name)}
 	{...full ? { full } : {}}
 >
 	{#snippet children(a)}

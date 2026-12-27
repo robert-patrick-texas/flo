@@ -9,7 +9,7 @@
 	import type { Numbers } from '../table/numbers.ts';
 	import { linkOf } from '../links.ts';
 	import { measure } from './choices.ts';
-	import { together } from './pages.svelte.ts';
+	import { together, watch } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 
 	let {
@@ -72,6 +72,7 @@
 		};
 	});
 	const ask = together(places, traffic);
+	watch(hubs);
 </script>
 
 <Panel

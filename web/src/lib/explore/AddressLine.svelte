@@ -5,12 +5,16 @@
 	import { useAddress } from './address.ts';
 
 	let { address }: { address: string } = $props();
+	/** A site that is not known says nothing (contract/query.md). */
+	const UNKNOWN = '2';
 	const known = useAddress(() => address);
 	const words = $derived.by(() => {
 		const a = known.data;
 		if (!a) return '';
 		const owner = a.organization?.name ?? a.label?.name ?? a.provider?.name ?? a.as_name;
-		return [a.name, a.site.name, a.range.name, owner].filter((w) => w).join(', ');
+		return [a.name, a.site.id === UNKNOWN ? '' : a.site.name, a.range.name, owner]
+			.filter((w) => w)
+			.join(', ');
 	});
 </script>
 

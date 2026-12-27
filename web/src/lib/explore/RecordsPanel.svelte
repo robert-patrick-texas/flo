@@ -98,7 +98,13 @@
 			<p>One flow can stand here several times, once for each router. Never add these rows up.</p>
 		{/if}
 	</div>
-	<DataTable caption="Flow records" {cols} {rows} key={(f) => keys.get(f) ?? ''} height={680} />
+	<DataTable
+		caption="List of flow records"
+		{cols}
+		{rows}
+		key={(f) => keys.get(f) ?? ''}
+		height={680}
+	/>
 	<p>
 		{count(rows.length)} shown{#if first}, of {period(
 				Date.parse(first.info.from),

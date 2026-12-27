@@ -7,14 +7,15 @@
 		onchoose: (id: Id) => void;
 	}
 	let { label, options, value, onchoose }: Props = $props();
+	const id = $props.id();
 </script>
 
-<label class="choice">
-	<span>{label}</span>
-	<select class="control" {value} onchange={(e) => onchoose(e.currentTarget.value as Id)}>
+<span class="choice">
+	<label for={id}>{label}</label>
+	<select {id} class="control" {value} onchange={(e) => onchoose(e.currentTarget.value as Id)}>
 		{#each options as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
 	</select>
-</label>
+</span>
 
 <style>
 	.choice {

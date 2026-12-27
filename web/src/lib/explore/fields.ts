@@ -1,4 +1,7 @@
 /** What a chart of Explore can be about. A person regroups any full-size chart by one of these. */
+import type { Answer } from '../ask/ask.ts';
+import { STARTED } from '../state/names.svelte.ts';
+
 export interface FieldOf {
 	/** The field of group_by (contract/query.md). */
 	id: string;
@@ -51,3 +54,15 @@ export const oneOf = <T extends { id: string }>(
 	if (!found) throw new Error('a choice of nothing');
 	return found;
 };
+
+const isStarter = (id: string): id is keyof typeof STARTED => id in STARTED;
+/** The API names who started a conversation by the word of the field. A page says it as its menu does. */
+export function worded<A extends Answer>(answer: A): A {
+	const at = answer.columns.indexOf('initiator');
+	if (at < 0) return answer;
+	const rows = answer.rows.map((r) => ({
+		...r,
+		key: r.key.map((k, i) => (i === at && isStarter(k.id) ? { ...k, name: STARTED[k.id] } : k))
+	}));
+	return { ...answer, rows };
+}

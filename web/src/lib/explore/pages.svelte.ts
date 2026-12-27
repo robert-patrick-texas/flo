@@ -28,8 +28,17 @@ export const useNetworks = (question: () => Question, splits: () => boolean = ()
 		};
 	});
 
+/**
+ * For a question whose answer is drawn only once another one is here. The library reports no change of what nobody has read
+ * yet, so an answer that came first would never show. Call it while the component starts.
+ */
+export function watch(...questions: Asked<unknown>[]): void {
+	for (const q of questions) void [q.data, q.error, q.isPlaceholderData];
+}
+
 /** One panel on two questions: it has an answer when both have one, and it fails when one of them does. */
 export function together<A, B>(main: Asked<A>, other: Asked<B>): Asked<A> {
+	watch(main, other);
 	return {
 		get data() {
 			return other.data === undefined ? undefined : main.data;

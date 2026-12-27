@@ -41,10 +41,11 @@
 				{#if peak !== null}<em style:left={wide(peak)}></em>{/if}
 			</span>
 			<small>
-				{#if w.rate}{words(w.use.p95)} of {words(w.rate)}.
-				{/if}Highest
-				{#if peak !== null}{@render part(peak)},{/if}
-				{words(w.use.peak)}
+				{#if w.rate}<span>{words(w.use.p95)} of {words(w.rate)}.</span>{/if}
+				<span>
+					Highest: {#if peak !== null}{@render part(peak)},{/if}
+					{words(w.use.peak)}
+				</span>
 			</small>
 		</li>
 	{/each}
@@ -100,6 +101,9 @@
 		background: var(--ink);
 	}
 	small {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 6px;
 		color: var(--ink-secondary);
 		font-size: 12.5px;
 		font-variant-numeric: tabular-nums;

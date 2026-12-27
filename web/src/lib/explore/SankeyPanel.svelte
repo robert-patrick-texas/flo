@@ -11,7 +11,7 @@
 	import { measure } from './choices.ts';
 	import type { FieldOf } from './fields.ts';
 	import { byNetwork, cut, endOf, NETWORK, pickedEnds, SITE } from './networks.ts';
-	import { useNetworks } from './pages.svelte.ts';
+	import { useNetworks, watch } from './pages.svelte.ts';
 	import { narrow, termField } from './pick.ts';
 	import { phone } from './screen.ts';
 	import { levelOf } from './level.ts';
@@ -56,6 +56,7 @@
 			: null
 	);
 	const one = useAnswer(() => nearQuestion);
+	watch(one);
 	const splits = $derived(far.id === NETWORK.id);
 	const question = $derived.by(() => {
 		const part = { kind: 'cross', limit: LIMIT, measure: measure() } as const;

@@ -153,7 +153,7 @@
 		</div>
 	{/if}
 	<DataTable
-		caption="Conversations"
+		caption="List of conversations"
 		{cols}
 		{rows}
 		key={keyOf}

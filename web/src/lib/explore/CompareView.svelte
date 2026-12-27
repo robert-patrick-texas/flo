@@ -15,7 +15,8 @@
 	import Choice from './Choice.svelte';
 	import { measure } from './choices.ts';
 	import { compareOf, LEAST, readStart, wayFor, WAYS, writeStart } from './compare.ts';
-	import { FIELDS, oneOf } from './fields.ts';
+	import { FIELDS, oneOf, worded } from './fields.ts';
+	import { watch } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 	import { phone } from './screen.ts';
 	import TwoPeriods from './TwoPeriods.svelte';
@@ -64,6 +65,7 @@
 		const step = now.data?.info.step;
 		return other ? { ...shape, time: exact(other), ...(step ? { step } : {}) } : null;
 	});
+	watch(was);
 	const times = (i: { from: string; to: string }): string =>
 		period(Date.parse(i.from), Date.parse(i.to));
 	/** Each way by itself: a rise of one can hide a fall of the other. */
@@ -155,7 +157,7 @@
 		ask={amounts}
 		{...ranking ? { question: ranking } : {}}
 		empty={(a) => a.rows.length === 0}
-		table={(a) => ofRanking(a, by.name)}
+		table={(a) => ofRanking(worded(a), by.name)}
 	>
 		{#snippet tools()}
 			<Choice
@@ -167,7 +169,7 @@
 		{/snippet}
 		{#snippet children(a)}
 			<Changed
-				rows={ranked(a)}
+				rows={ranked(worded(a))}
 				measure={a.measure}
 				info={a.info}
 				before={a.before}
@@ -195,7 +197,7 @@
 		{/snippet}
 		{#snippet children(a)}
 			<ChangeTable
-				rows={ranked(a)}
+				rows={ranked(worded(a))}
 				measure={a.measure}
 				name={by.name}
 				doubt={unsure(a.info, a.before)}

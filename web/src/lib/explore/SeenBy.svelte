@@ -47,7 +47,7 @@
 	{#snippet foot()}
 		<button
 			class="control"
-			onclick={() => (onclose(), toAddress(talk.near.address, talk.far.address))}
+			onclick={() => (toAddress(talk.near.address, talk.far.address), onclose())}
 		>
 			Show only these two
 		</button>

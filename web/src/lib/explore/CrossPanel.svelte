@@ -10,7 +10,7 @@
 	import { isChosen } from '../state/terms.ts';
 	import { ofGrid } from '../table/numbers.ts';
 	import { measure } from './choices.ts';
-	import type { FieldOf } from './fields.ts';
+	import { worded, type FieldOf } from './fields.ts';
 	import { narrow } from './pick.ts';
 
 	interface Props {
@@ -49,10 +49,10 @@
 	empty={(a) => a.rows.length === 0}
 	{...dense ? {} : { steps: [6, 12, 20, 40] }}
 	bind:step={most}
-	table={(a) => ofGrid(grid(a), rows.name, a.measure)}
+	table={(a) => ofGrid(grid(worded(a)), rows.name, a.measure)}
 >
 	{#snippet children(a)}
-		{const g = $derived(grid(a))}
+		{const g = $derived(grid(worded(a)))}
 		<HeatTable
 			{dense}
 			caption={dense && isRate(a.measure) ? 'Average rate by hour and weekday' : name}

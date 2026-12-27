@@ -9,7 +9,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import { explore, measure } from './choices.ts';
-	import type { FieldOf } from './fields.ts';
+	import { worded, type FieldOf } from './fields.ts';
 	import { pickOf } from './pick.ts';
 
 	let { by }: { by: FieldOf } = $props();
@@ -30,13 +30,13 @@
 	ask={answer}
 	{question}
 	empty={(a) => a.rows.length === 0}
-	table={(a) => ofRanking(a, by.name)}
+	table={(a) => ofRanking(worded(a), by.name)}
 	full={all}
 >
 	{#snippet children(a)}
 		{const rest = $derived(restOf(a))}
 		<Waffle
-			parts={[...ranked(a), ...(rest ? [rest] : [])].map((r) => ({
+			parts={[...ranked(worded(a)), ...(rest ? [rest] : [])].map((r) => ({
 				id: r.id || REST,
 				name: r.name,
 				value: whole(r, a.measure)

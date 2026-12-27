@@ -9,7 +9,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofSeries } from '../table/numbers.ts';
 	import { byApp, measure } from './choices.ts';
-	import type { FieldOf } from './fields.ts';
+	import { worded, type FieldOf } from './fields.ts';
 	import { pickOf } from './pick.ts';
 	import { finger, phone } from './screen.ts';
 
@@ -43,7 +43,7 @@
 	ask={traffic}
 	{question}
 	empty={(a) => a.rows.length === 0}
-	table={(a) => ofSeries(seriesOf(a))}
+	table={(a) => ofSeries(seriesOf(worded(a)))}
 	{...full ? { full } : {}}
 >
 	{#snippet tools()}
@@ -59,7 +59,7 @@
 		{/if}
 	{/snippet}
 	{#snippet children(a)}
-		{const series = $derived(seriesOf(a))}
+		{const series = $derived(seriesOf(worded(a)))}
 		<Readout {series} {at} {mode} picked={focus.picked(field)} onpick={pick} />
 		<FlowChart
 			{series}

@@ -4,7 +4,7 @@
 	import Dialog from '../forms/Dialog.svelte';
 	import { count, words } from '../format.ts';
 	import { linkTo } from '../links.ts';
-	import { full } from '../time.ts';
+	import { clock, full } from '../time.ts';
 	import { MARKS, toAddress } from './records.ts';
 
 	let { flow, onclose }: { flow: Schema['FlowRecord']; onclose: () => void } = $props();
@@ -21,7 +21,7 @@
 	const at = (text: string): string => {
 		const t = Date.parse(text);
 		const seconds = new Date(t).toISOString().slice(17, 23);
-		return `${full(t)}, second ${seconds}`;
+		return full(t).replace(clock(t), `${clock(t)}:${seconds}`);
 	};
 	const STARTED = { source: 'The sender', destination: 'The receiver', unknown: 'Not known' };
 	const groups = $derived<[string, [string, string, (string | undefined)?][]][]>([
@@ -93,7 +93,7 @@
 	{#snippet foot()}
 		<button
 			class="control"
-			onclick={() => (onclose(), toAddress(flow.src.address, flow.dst.address))}
+			onclick={() => (toAddress(flow.src.address, flow.dst.address), onclose())}
 		>
 			Show only these two
 		</button>

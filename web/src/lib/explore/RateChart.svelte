@@ -34,6 +34,8 @@
 	const TOP = 26;
 	const BETWEEN = 34;
 	const X0 = 46;
+	/** Above the rate: its words, and which way this is. */
+	const HEAD = 26;
 	let width = $state(900);
 	const x1 = $derived(Math.max(X0 + 1, width - 4));
 	const x = $derived((i: number) => X0 + (i / Math.max(1, series.n - 1)) * (x1 - X0));
@@ -48,8 +50,8 @@
 				const top = TOP + k * (each + BETWEEN);
 				const one = sides(series.bands, series.n, dir, false, top, top + each, 4)[0];
 				if (!one) return [];
-				const most = Math.max(rate[dir], one.max) * 1.06;
-				const per = each / most;
+				const most = Math.max(rate[dir], one.max);
+				const per = (each - HEAD) / most;
 				const zero = top + each;
 				return [{ ...one, up: true, zero, per, most, tick: step(most, 4), rate: rate[dir] }];
 			})
