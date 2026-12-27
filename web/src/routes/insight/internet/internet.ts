@@ -1,8 +1,8 @@
 /** What the page Internet and cloud asks, and what it says of the answers. */
 import type { Schema } from '#lib/api/client.ts';
 import { chart, type Answer, type Question } from '#lib/ask/ask.ts';
-import { grid, REST, type Values } from '#lib/charts/series.ts';
-import { MEAN, stepFor, useOf, type Use } from '#lib/explore/use.ts';
+import { grid, REST, seriesOf } from '#lib/charts/series.ts';
+import { useOf, type Use } from '#lib/explore/use.ts';
 import { both, percent, sum, whole, type Value } from '#lib/format.ts';
 import { missing } from '#lib/frame/states.ts';
 import { focus } from '#lib/state/focus.svelte.ts';
@@ -102,43 +102,27 @@ export function internetLines(all: readonly Circuit[], terms: readonly Term[]): 
 	);
 }
 
-/** Under two quarters of an hour, a mean of a quarter would leave nothing to compare. */
-const MINUTE = 60;
-export const lineStep = (length: number | null): number =>
-	length !== null && length < 2 * MEAN * 1000 ? MINUTE : stepFor(length);
-
 /** All of each line, whatever else is chosen: a part of it would make a full line look empty. */
-export const ofLines = (circuits: readonly Circuit[], length: number | null): Question => ({
+export const ofLines = (circuits: readonly Circuit[]): Question => ({
 	view: 'interface',
 	kind: 'series',
 	measure: 'bits_per_second',
 	group_by: ['circuit'],
 	limit: Math.min(500, Math.max(1, circuits.length)),
-	step: lineStep(length),
 	time: focus.time,
 	selection: [{ field: 'circuit', op: 'is', values: circuits.map((c) => String(c.id)) }]
 });
 
-/** The points that lie whole in the period. The first and the last can be the mean of one minute, and that is no mean of 15. */
-function uncut(answer: Answer, step: number): (points: Values) => (number | null)[] {
-	const [start, from, to] = [answer.start ?? '', answer.info.from, answer.info.to].map(
-		Date.parse
-	) as [number, number, number];
-	return (points) =>
-		points.filter((_, i) => {
-			const at = start + i * step * 1000;
-			return !(at < from) && !(at + step * 1000 > to);
-		});
-}
-
-/** The fullest first. A circuit without a row had no traffic, or nobody measured it: the coverage says which. */
+/** As on the page of a circuit. The fullest first. A circuit without a row had no traffic, or nobody measured it: the coverage says which. */
 export function linesOf(answer: Answer, circuits: readonly Circuit[]): Line[] {
-	const step = answer.info.step ?? 60;
 	const quiet = answer.info.coverage.status === 'complete' ? 0 : null;
-	const whole = uncut(answer, step);
 	const blank = new Array<number | null>(answer.points ?? 0).fill(quiet);
 	const lines = circuits.map((circuit): Line => {
 		const row = answer.rows.find((r) => r.key[0]?.id === String(circuit.id));
+		const all = seriesOf({
+			...answer,
+			total: { ...(row ?? answer.total), ...(row ? {} : { points_in: blank, points_out: blank }) }
+		});
 		const rate =
 			circuit.rate_in > 0 && circuit.rate_out > 0
 				? { in: circuit.rate_in, out: circuit.rate_out }
@@ -146,8 +130,8 @@ export function linesOf(answer: Answer, circuits: readonly Circuit[]): Line[] {
 		return {
 			circuit,
 			rate,
-			in: useOf(whole(row?.points_in ?? blank), step, rate?.in ?? null),
-			out: useOf(whole(row?.points_out ?? blank), step, rate?.out ?? null)
+			in: useOf(all, 'in', rate?.in ?? null),
+			out: useOf(all, 'out', rate?.out ?? null)
 		};
 	});
 	const load = (l: Line): number =>

@@ -93,6 +93,7 @@
 		flex: 1;
 		font-size: 13px;
 		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	li {
 		display: grid;

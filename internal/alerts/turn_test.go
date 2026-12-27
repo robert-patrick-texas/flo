@@ -117,7 +117,7 @@ func TestTheWorkerStopped(t *testing.T) {
 		t.Errorf("a rule that is judged each 5 minutes says %q", p)
 	}
 	b.clock.Set(minutes(60).Add(10 * time.Hour))
-	if p := b.problem(scan); !strings.Contains(p, "9 hours ago") {
+	if p := b.problem(scan); !strings.Contains(p, "10 hours ago") {
 		t.Errorf("10 hours after the last run, the rule says %q", p)
 	}
 	written(b.clock.Now()) // someone turns it on again

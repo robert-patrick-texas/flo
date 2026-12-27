@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
@@ -136,6 +137,13 @@ func TestSilence(t *testing.T) {
 	}
 	if got := r.events(r02); len(got) != 0 {
 		t.Errorf("events of a router that is well: %v", got)
+	}
+	for _, h := range r.sink.Health() {
+		for _, e := range h.Events { // each reader writes the time in the zone of flo, so the text has none
+			if e.Kind == model.EventSilent && (e.Time != start/1000+4*60 || strings.ContainsAny(e.Detail, "0123456789")) {
+				t.Errorf("%+v", e)
+			}
+		}
 	}
 }
 

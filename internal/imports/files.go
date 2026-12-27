@@ -14,6 +14,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
@@ -51,7 +52,13 @@ func (i *Imports) Create(ctx context.Context, who audit.Actor, in apitypes.Impor
 		return nil, err
 	}
 	var id int64
-	err = i.o.DB.QueryRow(ctx, "INSERT INTO import (kind, source_id, name, content, replace, account_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", kind, source, in.Name, []byte(in.Content), in.Replace, who.ID()).Scan(&id)
+	err = pgx.BeginFunc(ctx, i.o.DB, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, "INSERT INTO import (kind, source_id, name, content, replace, account_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", kind, source, in.Name, []byte(in.Content), in.Replace, who.ID()).Scan(&id)
+		if err == nil {
+			_, err = tx.Exec(ctx, jobs.TrimImports)
+		}
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +170,7 @@ func load(ctx context.Context, db interface {
 	if w.from.file = w.from.kind == "csv"; !w.from.file {
 		w.from.name = source
 	}
+	w.from.csv = w.kind
 	return w, err
 }
 
@@ -219,7 +227,10 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 	d, err := i.parse(ctx, w)
 	var plan *apitypes.ImportPlan
 	if err == nil {
-		plan, _, err = i.run(ctx, who, w.from, choice{replace: w.replace}, d, true, nil)
+		var p *settings.Preview
+		if plan, p, err = i.run(ctx, who, w.from, choice{replace: w.replace}, d, true, nil); p != nil {
+			i.measure(ctx, p, &plan.Effect)
+		}
 	}
 	if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status < 500 { // the whole file is wrong, and not one line
 		plan, err = wrongFile(p.Text()), nil
@@ -234,7 +245,7 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 	if err := i.save(ctx, w.id, state, plan); err != nil {
 		return nil, err
 	}
-	return jobs.Result{Summary: fmt.Sprintf("%s: %d to add, %d to change, %d to remove, %d mistakes.", w.from.name, plan.Added, plan.Changed, plan.Removed, len(plan.Mistakes))}, nil
+	return jobs.Result{Summary: fmt.Sprintf("%s: %d to add, %d to change, %d to remove, %s.", w.from.name, plan.Added, plan.Changed, plan.Removed, format.Plural(len(plan.Mistakes), "mistake"))}, nil
 }
 
 // wrongFile is the plan of a file that cannot be read at all.
@@ -288,10 +299,14 @@ func (i *Imports) Apply(ctx context.Context, who audit.Actor, id int64, ch apity
 	if err != nil {
 		return nil, err
 	}
-	plan, p, err := i.run(ctx, who, w.from, choice{replace: w.replace, edits: ch.ReplaceEdits}, d, false, func(ctx context.Context, tx *settings.Tx) error {
+	plan, _, err := i.run(ctx, who, w.from, choice{replace: w.replace, edits: ch.ReplaceEdits}, d, false, func(ctx context.Context, tx *settings.Tx) error {
+		made(tx, &id)
 		tag, err := tx.Exec(ctx, "UPDATE import SET state = 'applied', applied_at = now(), applied_by = $2 WHERE id = $1 AND state = 'planned'", id, who.ID())
 		if err == nil && tag.RowsAffected() == 0 {
 			return notPlanned("applied")
+		}
+		if err == nil { // a source without an address has no other runs than its files
+			_, err = tx.Exec(ctx, "UPDATE source SET last_run_at = now(), last_good_at = now() WHERE id = $1 AND address = ''", w.from.source)
 		}
 		return err
 	})
@@ -302,19 +317,33 @@ func (i *Imports) Apply(ctx context.Context, who audit.Actor, id int64, ch apity
 		return nil, apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: "The data in flo has changed since the check, and the import does not fit it any more.", Next: "Check the file again.",
 			Fields: slices.Clone(plan.Mistakes[:min(len(plan.Mistakes), 100)])}
 	}
-	if err := i.done(ctx, id, plan, p.Version); err != nil {
+	ctx = context.WithoutCancel(ctx) // it is applied, also when the browser has gone away
+	was, err := i.read(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	plan.Effect.BytesDay, plan.Effect.ShareDay, plan.Effect.RecordsChanged = was.Plan.Effect.BytesDay, was.Plan.Effect.ShareDay, was.Plan.Effect.RecordsChanged // the check measured them
+	if err := i.done(ctx, id, plan); err != nil {
 		return nil, err
 	}
 	return i.read(ctx, id)
 }
 
-// done writes down what was done, and with which version of the settings.
-func (i *Imports) done(ctx context.Context, id int64, plan *apitypes.ImportPlan, version uint32) error {
+// made keeps the version of the settings that an import makes, in the same transaction: RollBack needs it.
+func made(tx *settings.Tx, id *int64) {
+	tx.AtEnd(func(ctx context.Context, version uint32) error {
+		_, err := tx.Exec(ctx, "UPDATE import SET settings_version = nullif($2, 0) WHERE id = $1", *id, int64(version))
+		return err
+	})
+}
+
+// done writes down what was done.
+func (i *Imports) done(ctx context.Context, id int64, plan *apitypes.ImportPlan) error {
 	raw, err := json.Marshal(plan)
 	if err != nil {
 		return err
 	}
-	_, err = i.o.DB.Exec(context.WithoutCancel(ctx), "UPDATE import SET plan = $2, settings_version = nullif($3, 0) WHERE id = $1", id, raw, int64(version))
+	_, err = i.o.DB.Exec(context.WithoutCancel(ctx), "UPDATE import SET plan = $2 WHERE id = $1", id, raw)
 	return err
 }
 

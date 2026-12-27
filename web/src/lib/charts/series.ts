@@ -1,5 +1,14 @@
 /** From an answer of the API to what the charts draw. A point without data stays null all the way. */
-import { both, figure, sum, whole, type Measure, type Value } from '../format.ts';
+import {
+	both,
+	count as number,
+	figure,
+	isRate,
+	sum,
+	whole,
+	type Measure,
+	type Value
+} from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
 import { BY_NUMBER, isNothing, type Seen } from './known.ts';
@@ -36,6 +45,8 @@ export interface Series {
 	time: (i: number) => number;
 	/** The length of a point. When the clocks change, one can be an hour longer or shorter: add no steps up, ask `time`. */
 	step: number;
+	/** How much of a point is inside the period, in milliseconds: the period can cut the first and the last one. */
+	inside: (i: number) => number;
 	n: number;
 	measure: Measure;
 	/** The directions that were asked for. */
@@ -85,12 +96,20 @@ function band(key: string, name: string, slot: number, rows: readonly Row[], n: 
 	};
 }
 
+/** How much of each point lies inside the period. */
+export const insideOf =
+	(time: (i: number) => number, from: number, to: number) =>
+	(i: number): number =>
+		Math.max(0, Math.min(time(i + 1), to) - Math.max(time(i), from));
+
 /** A series by application, by anything else, or of the whole. */
 export function seriesOf(answer: Answer): Series {
 	const n = answer.points ?? answer.total.points_in?.length ?? 0;
 	const step = (answer.info.step ?? 60) * 1000;
 	const start = Date.parse(answer.start ?? answer.info.from);
 	const starts = answer.starts && [...answer.starts, answer.info.to].map((t) => Date.parse(t));
+	const time = (i: number): number => starts?.[i] ?? start + i * step;
+	const [from, to] = [Date.parse(answer.info.from), Date.parse(answer.info.to)];
 	const isApp = answer.columns[0] === 'app';
 	// Bands that stand on each other are a sum, and different hosts have none.
 	const hosts = answer.measure === 'hosts';
@@ -107,8 +126,9 @@ export function seriesOf(answer: Answer): Series {
 	if (rest.length > 0) own.push(band('other', 'Other', OTHER, rest, n));
 	const total = band('total', 'Total', PLAIN, [answer.total], n);
 	return {
-		time: (i) => starts?.[i] ?? start + i * step,
+		time,
 		step,
+		inside: insideOf(time, from, to),
 		n,
 		measure: answer.measure,
 		dirs: (['in', 'out'] as const).filter((d) => answer.total[d] !== undefined),
@@ -121,6 +141,9 @@ export function seriesOf(answer: Answer): Series {
 				: null
 	};
 }
+/** An amount of a cut point is smaller, and that is no fall of the traffic. A rate is not: it is over the part inside. */
+export const isCut = (s: Series, i: number): boolean =>
+	!isRate(s.measure) && (i === 0 || i === s.n - 1) && s.inside(i) < s.step;
 /** Where a moment stands among the points: 2.5 is half way through the third. */
 export function placeOf({ time, step, n }: Series, at: number): number {
 	let i = Math.max(0, Math.min(n - 1, Math.floor((at - time(0)) / step)));
@@ -167,7 +190,7 @@ export const colorOf = (r: Ranked): string => fill(r.slot ?? PLAIN);
 export function restOf(answer: Answer): Ranked | null {
 	const { count, row } = answer.rest;
 	if (count === 0 && both(row) === 0) return null;
-	const name = count > 0 ? `${count} more` : 'Other';
+	const name = count > 0 ? `${number(count)} more` : 'Other';
 	const rest: Ranked = { id: '', name, in: row.in, out: row.out };
 	if (answer.before) rest.before = { in: row.before_in, out: row.before_out };
 	return rest;

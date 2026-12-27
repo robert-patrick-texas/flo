@@ -31,6 +31,9 @@ server in it, so several servers can use one share. flo keeps the newest 14 of t
 
 `flo self-update` makes its own copy before each update.
 
+A backup or a restore that is killed leaves a hidden folder with the passwords and keys, such as `.making-...` or `.restore-...`. Only root can read it. The
+next backup into the same folder removes it, when it is a day old.
+
 ## Put one back
 
 ```sh
@@ -46,6 +49,8 @@ sudo flo restore /var/backups/flo/flo-SERVER-20260102T030405Z.tar.gz
 4. It raises the numbers of sites, ranges and all other things above those that stored flows have. So no new site ever takes the past of
    another one. This needs the flow database: when it does not answer, nothing is changed.
 5. It puts the settings, the accounts and the keys back. A settings file in `conf.d` that the backup does not have goes out of force: it gets the ending `.old`.
+   **Everybody must sign in again,** also on wall screens. A token that somebody ended after the backup stays ended. An account that was disabled or deleted
+   after the backup can sign in again, with its password of then: flo names each one. The audit gets a line for the restore.
 6. It publishes the settings again, and starts what ran before.
 
 When the backup has other addresses in `collector.listen`, flo opens them, and flows of one or two seconds are lost.

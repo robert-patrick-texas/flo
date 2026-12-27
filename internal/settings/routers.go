@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -63,7 +64,7 @@ func (s *Store) routers() *Set[apitypes.RouterInput, apitypes.Router] {
 
 func checkRouter(ctx context.Context, tx *Tx, old *apitypes.Router, in *apitypes.RouterInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1)
+	m.line("name", &in.Name, 1)
 	m.text("note", &in.Note, 0)
 	m.address("address", &in.Address)
 	if in.SnmpAddress != "" {
@@ -173,8 +174,8 @@ func (s *Store) circuits() *Set[apitypes.CircuitInput, apitypes.Circuit] {
 		taken:   map[string]string{"circuit_name_key": "name"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Circuit, in *apitypes.CircuitInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1)
-			m.text("carrier", &in.Carrier, 0)
+			m.line("name", &in.Name, 1)
+			m.line("carrier", &in.Carrier, 0)
 			if in.RateIn < 1 {
 				m.add("rate_in", "is missing: the rate that the carrier sells, in bit/s")
 			}
@@ -189,11 +190,28 @@ func (s *Store) circuits() *Set[apitypes.CircuitInput, apitypes.Circuit] {
 			if err := m.exists(ctx, tx, "interface_id", "interface", "interface", in.InterfaceId); err != nil {
 				return err
 			}
-			return m.problem()
+			if err := m.problem(); err != nil || in.InterfaceId == nil || !in.Enabled || tx.Source != "" { // an import looks when all circuits have their places
+				return err
+			}
+			return tx.oneCircuit(ctx, old, *in.InterfaceId)
 		},
 		columns: func(in *apitypes.CircuitInput) map[string]any {
 			return map[string]any{"name": in.Name, "carrier": in.Carrier, "interface_id": in.InterfaceId, "rate_in": in.RateIn, "rate_out": in.RateOut, "backup": in.Backup, "internet": in.Internet}
 		}}
+}
+
+// oneCircuit refuses a second circuit on an interface: the traffic of the interface is that of one circuit.
+func (tx *Tx) oneCircuit(ctx context.Context, old *apitypes.Circuit, port int64) error {
+	var self int64
+	if old != nil {
+		self = old.Id
+	}
+	names, err := list[string](ctx, tx, "SELECT to_jsonb(name) FROM circuit WHERE interface_id = $1 AND id <> $2 AND deleted_at IS NULL AND disabled_at IS NULL ORDER BY id LIMIT 1", port, self)
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	return apitypes.Problem{Code: "taken", Status: http.StatusConflict, Title: "This interface has the circuit " + names[0] + " already.", Next: "Choose another interface, or disable that circuit first.",
+		Fields: []apitypes.FieldProblem{{Field: "interface_id", Message: "has the circuit " + names[0] + " already"}}}
 }
 
 // refID turns the ID of a Ref back into a number. 0: there is none.

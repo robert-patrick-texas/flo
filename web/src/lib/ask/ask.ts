@@ -17,6 +17,8 @@ export type Answer = Schema['Answer'];
  * traffic and which period the numbers are about.
  */
 export type Answered = Answer & { asked: Question };
+/** When an answer came, by the clock of the browser: its age grows from there. */
+export type Dated = Answered & { came: number };
 /** What a panel needs to know about a question. Every result of createQuery fits. */
 export interface Asked<T> {
 	readonly data: T | undefined;
@@ -92,11 +94,12 @@ export const useAnswer = (question: () => Question | null) =>
 		return {
 			queryKey: ['query', body],
 			enabled: body !== null,
-			queryFn: ({ signal }: { signal: AbortSignal }): Promise<Answered> =>
+			queryFn: ({ signal }: { signal: AbortSignal }): Promise<Dated> =>
 				body
 					? answer(api.POST('/query', { body, signal })).then((a) => ({
 							...onlyAsked(a, body.direction),
-							asked: body
+							asked: body,
+							came: Date.now()
 						}))
 					: Promise.reject(new Error('no question'))
 		};

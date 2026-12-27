@@ -80,7 +80,7 @@ To see how: flo server --help
 
 $ flo server 192.0.2.77
 (state=failed)
-flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+flo: The flow database does not answer. New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong.
 
 (exit 1)
 

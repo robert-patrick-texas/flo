@@ -47,7 +47,10 @@ func TestStatusWithoutADatabase(t *testing.T) {
 	if code != ExitFailed || !strings.Contains(errOut, "The flow database does not answer.") {
 		t.Errorf("it ended with %d: %s", code, errOut)
 	}
-	holds(t, "output", out, "487,200", "5,000", "flo-api has no figures now. This is what the collector says of itself.")
+	holds(t, "output", out, "487,200", "5,000", "flo-api has no figures now. This is what the collector says of itself.", "The collector knows of no fault of its own.")
+	if strings.Contains(out+errOut, "flo knows of no fault") || strings.Contains(errOut, "flo status") {
+		t.Errorf("it denies the outage, or sends the person to itself:\n%s%s", out, errOut)
+	}
 	if out, _, code = runMock(t, "state=signed-out", "status", "--socket", socket); code != ExitRefused || out != "" {
 		t.Errorf("without a right it gave %q and %d", out, code)
 	}
@@ -68,11 +71,17 @@ func TestCapture(t *testing.T) {
 	if out, _, code := run("start", "s01.pcap", "--router", "s01-wan-r01", "--for", "90s"); code != ExitOK || !strings.Contains(out, "It ends in 1m30s at the latest") {
 		t.Errorf("start gave %q and %d", out, code)
 	}
-	flod.S.Capture = &control.CaptureStatus{File: "s01.pcap", Bytes: 3 << 20, Packets: 12_000, Started: time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)}
+	flod.S.Capture = &control.CaptureStatus{File: "s01.pcap", Bytes: 3 << 20, Packets: 12_000, Started: time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC), Running: true, Fault: "the capture s01.pcap lacks 5 packets"}
 	out, _, _ := run("status")
-	holds(t, "status", out, "s01.pcap", "12,000", "3.0 MB")
+	holds(t, "status", out, "s01.pcap", "12,000", "3.0 MB", "Fault: the capture s01.pcap lacks 5 packets")
 	if out, _, code := run("stop"); code != ExitOK || out != "The capture s01.pcap has ended.\n" {
 		t.Errorf("stop gave %q and %d", out, code)
+	}
+	flod.S.Capture.Running = false // the disk was full, and it ended by itself
+	for _, command := range []string{"status", "stop"} {
+		if out, errOut, code := run(command); code != ExitFailed || out != "" || errOut != "flo: no capture runs, and the capture s01.pcap lacks 5 packets\n" {
+			t.Errorf("%s of a capture that broke gave %q, %q and %d", command, out, errOut, code)
+		}
 	}
 	if n := len(flod.Calls()); n != 2 {
 		t.Errorf("flod was asked %v", flod.Calls())

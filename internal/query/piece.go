@@ -77,6 +77,9 @@ func (b *builder) ends(with []string) (names []string, keep string) {
 
 func (b *builder) direction() string {
 	if b.q.view != apitypes.QueryViewInterface || b.q.centers {
+		if b.q.pairs {
+			return "if(if(c_tie, src_addr <= dst_addr, c_o), 2, 1)"
+		}
 		return "if(c_o, 2, 1)"
 	}
 	if b.t == flow {

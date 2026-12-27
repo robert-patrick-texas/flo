@@ -13,8 +13,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/setup"
@@ -125,6 +127,9 @@ const leaving = setup.Database + "_before"
 // keptBefore is how many states before a restore stay. Each one holds all passwords and keys.
 const keptBefore = 5
 
+// unpacked begins the name of the folder in which a restore reads its backup.
+const unpacked = ".restore-"
+
 // restoring is one restore on its way.
 type restoring struct {
 	h    *setup.Host
@@ -133,6 +138,7 @@ type restoring struct {
 	m    *Manifest
 	c    *config.Config // of the backup, right for this server
 	ran  []string       // the services to start again
+	back []string       // accounts that cannot sign in now, and can with the backup
 
 	sockets error // why flows do not arrive on the addresses of the backup
 }
@@ -143,7 +149,7 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 	if err := os.MkdirAll(Directory, 0o700); err != nil {
 		return nil, "", err
 	}
-	work, err := os.MkdirTemp(Directory, ".restore-")
+	work, err := os.MkdirTemp(Directory, unpacked)
 	if err != nil {
 		return nil, "", err
 	}
@@ -169,6 +175,9 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 	ctx = context.WithoutCancel(ctx) // half of it is worse than a minute more
 	if err := r.replace(ctx); err != nil {
 		return nil, saved, fmt.Errorf("the restore stopped half way. %s stand still until a restore ends well: %w", strings.Join(stopped, " and "), err)
+	}
+	if len(r.back) > 0 {
+		h.Out("NOTE: these accounts could not sign in before the restore, and can again: " + strings.Join(r.back, ", ") + ". To stop one: flo user disable NAME")
 	}
 	if r.sockets != nil {
 		return nil, saved, fmt.Errorf("the backup is in place and flo runs, but not on the addresses for flows that are in it: %w", r.sockets)
@@ -220,8 +229,23 @@ func (r *restoring) prepare(ctx context.Context) (err error) {
 	if _, err := h.Run(ctx, "systemctl", append([]string{"stop"}, stopped...)...); err != nil {
 		return err
 	}
+	h.Out("ends all sessions, and the tokens that ended since the backup")
+	if err := r.keepEnded(ctx); err != nil {
+		return err
+	}
 	h.Out("raises the numbers above those of the stored flows")
 	_, err = h.Database(ctx, r.dir, setup.Task{Raise: true, Copy: setup.Arriving})
+	return err
+}
+
+// keepEnded ends in the copy what has ended in the database of now: sessions and tokens.
+func (r *restoring) keepEnded(ctx context.Context) error {
+	statements, err := r.h.SQL(ctx, setup.Database, auth.AfterOlder("flo restore of the backup of "+r.m.At.Format(time.RFC3339)))
+	if err != nil {
+		return err
+	}
+	back, err := r.h.SQL(ctx, setup.Arriving, statements)
+	r.back = strings.Fields(back)
 	return err
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // Set is one kind of thing: how to list, read, create, change, disable and delete it. In is what a person sends, and Out
@@ -34,6 +35,7 @@ type Set[In, Out any] struct {
 	from    string            // joins after "table x"
 	order   string            // a text: lists are sorted by it
 	find    string            // a text: where Filter.Find looks
+	around  string            // a condition with @range: a search for an address or a range finds what is around it, or inside, too
 	filters map[string]string // name of Filter.By to a condition with @name
 	visible string            // a condition: what @viewer and @viewer_role may see. "" means all
 	uses    string            // queries with one jsonb Ref each: what uses the thing {id}
@@ -184,7 +186,12 @@ func (t *Set[In, Out]) conditions(v model.Viewer, f Filter) (string, pgx.NamedAr
 	}
 	if f.Find != "" {
 		args["find"] = norm.NFC.String(f.Find) // as mistakes.text stores it
-		where += ` AND position(lower(@find::text COLLATE "pg_c_utf8") IN lower((` + t.find + `) COLLATE "pg_c_utf8")) > 0`
+		found := `position(lower(@find::text COLLATE "pg_c_utf8") IN lower((` + t.find + `) COLLATE "pg_c_utf8")) > 0`
+		if p, ok := ranges.Typed(f.Find); ok && t.around != "" {
+			args["range"] = p
+			found = "(" + found + " OR " + t.around + ")"
+		}
+		where += " AND " + found
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.By)) {
 		condition, ok := t.filters[name]

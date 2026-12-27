@@ -100,7 +100,7 @@ flo: site:S0X: flo does not know "site:S0X".
 (exit 2)
 
 $ flo internet sides
-flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+flo: The flow database does not answer. New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong.
 
 (exit 1)
 

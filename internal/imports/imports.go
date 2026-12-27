@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,11 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -32,6 +35,7 @@ type Options struct {
 	Files   map[string]func(ctx context.Context, content []byte) (*model.Import, error) // of files that are no CSV, by the kind of the import
 	Sources map[string]func(Source) (model.Importer, error)                             // of other systems, by the kind of the source
 	CAFile  string                                                                      // network.ca_file
+	Flows   func(context.Context) (*chpool.Pool, error)                                 // the flow database, for the figures of a plan
 }
 
 // Source is a connected system, with its secret open. It never goes into a log.
@@ -61,16 +65,15 @@ var errMistakes = errors.New("the import has mistakes")
 
 // run does what an import says, and gives the plan of it. dry takes it all back. more goes into the same transaction.
 func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choice, d *data, dry bool, more func(context.Context, *settings.Tx) error) (*apitypes.ImportPlan, *settings.Preview, error) {
-	plan := newPlan()
-	if plan.Mistakes = append(plan.Mistakes, d.Mistakes...); len(d.Mistakes) > 0 {
-		plan.Effect.Summary = "Nothing changes: the file has mistakes."
-		return plan, nil, nil
+	plan, unread := newPlan(), map[int64]bool{}
+	for _, m := range d.Mistakes { // the rest of the file is tried all the same: a person sees all mistakes at once
+		plan.Mistakes, unread[m.Line], dry = append(plan.Mistakes, m), true, true
 	}
 	order, err := i.o.Store.Ranking(ctx, audit.System)
 	if err != nil {
 		return nil, nil, err
 	}
-	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), order: order.Routers, plan: plan, noted: map[string][]string{}}
+	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), order: order.Routers, plan: plan, unread: unread, noted: map[string][]string{}}
 	p, err := i.o.Store.Change(ctx, who, dry, func(ctx context.Context, tx *settings.Tx) error {
 		c.tx, tx.Source = tx, from.kind
 		tx.Say("Import of %s.", from.name)
@@ -80,7 +83,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 		if len(plan.Mistakes) > 0 {
 			return errMistakes
 		}
-		tx.Say("%d added, %d changed, %d removed.", plan.Added, plan.Changed, plan.Removed)
+		tx.Say("%s.", format.Changes(plan.Added, plan.Changed, plan.Removed))
 		if !dry {
 			if err := c.keepConflicts(ctx); err != nil {
 				return err
@@ -92,6 +95,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 		return nil
 	})
 	if errors.Is(err, errMistakes) {
+		slices.SortStableFunc(plan.Mistakes, func(a, b apitypes.FieldProblem) int { return cmp.Compare(a.Line, b.Line) })
 		plan.Effect.Summary = "Nothing changes: the file has mistakes."
 		return plan, nil, nil
 	}

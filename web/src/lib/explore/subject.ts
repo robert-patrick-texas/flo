@@ -1,7 +1,7 @@
 /** What the selection is about: one address, two, one line, or none of these. Then Explore has a tab for it. */
 import type { Schema } from '../api/client.ts';
 import { chipText } from '../state/names.svelte.ts';
-import { plain } from '../state/terms.ts';
+import { endOf, plain } from '../state/terms.ts';
 
 type Term = Schema['Term'];
 export type Subject =
@@ -59,18 +59,28 @@ const PLACES = [
 	'organization',
 	'group',
 	'provider',
-	'site_kind'
+	'site_kind',
+	'role',
+	'carrier'
 ];
 
-/** "S14 Georgia", "192.0.2.77 and 198.51.100.14", or "All sites". */
+/** What the traffic is about while no place is chosen. */
+export const ALL = 'All sites';
+/**
+ * "S14 Georgia", "192.0.2.77 and 198.51.100.14", or "All sites". In and out are those of the near end, so what stands at the
+ * other one does not own them: "All sites with DC1".
+ */
 export function scopeOf(terms: readonly Term[]): string {
 	const subject = subjectOf(terms);
 	if (subject.kind === 'pair') return `${subject.near} and ${subject.far}`;
+	const named = (field: string): Term[] =>
+		terms.filter((t) => plain(t.field) === field && (t.op ?? 'is') === 'is');
 	for (const field of PLACES) {
-		const term = terms.find((t) => plain(t.field) === field && (t.op ?? 'is') === 'is');
-		if (term) return chipText(term).value;
+		const term = named(field).find((t) => endOf(t.field) === 'near');
+		if (term) return field === 'role' ? `${chipText(term).value} interfaces` : chipText(term).value;
 	}
-	return 'All sites';
+	const other = PLACES.flatMap(named)[0];
+	return other ? `${ALL} with ${chipText(other).value}` : ALL;
 }
 
 const SITES = ['site', 'region', 'site_kind'];

@@ -77,7 +77,7 @@ flo: flo usual takes no --view: it counts the traffic, or takes what a router sa
 $ flo usual
 (state=failed)
 (standard error)
-flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+flo: The flow database does not answer. New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong.
 
 (exit 1)
 

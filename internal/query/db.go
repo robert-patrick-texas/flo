@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"runtime"
@@ -80,7 +81,7 @@ func (q *Querier) do(ctx context.Context, x ch.Query) error {
 	return err
 }
 
-var away = apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "Flows are safe in the spool. Try again in a minute."}
+var away = apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong."}
 
 // lost says that a connection ended which was there before. One that cannot be made is another matter.
 func lost(err error) bool {
@@ -92,7 +93,8 @@ func lost(err error) bool {
 // by leaving stays too.
 func problemOf(ctx context.Context, err error) error {
 	var p apitypes.Problem
-	if err == nil || errors.As(err, &p) || errors.Is(err, context.Canceled) {
+	var file *fs.PathError // of an export. Its cause, such as a full disk, would pass for a fault of the network
+	if err == nil || errors.As(err, &p) || errors.Is(err, context.Canceled) || errors.As(err, &file) {
 		return err
 	}
 	smaller := "Choose a shorter period, or select less."
@@ -113,7 +115,7 @@ func problemOf(ctx context.Context, err error) error {
 	}
 	var network net.Error
 	if errors.As(err, &e) || !(errors.As(err, &network) || lost(err)) {
-		return err // a fault in the SQL of this package, or of the file that an export writes
+		return err // a fault in the SQL of this package
 	}
 	return away
 }

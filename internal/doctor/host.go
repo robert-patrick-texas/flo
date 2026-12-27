@@ -71,8 +71,11 @@ func flowDatabase(ctx context.Context, s *Server) []Finding {
 	return one(name, OK, "ClickHouse "+running+" runs, and both users can sign in.", "")
 }
 
+// patience is how long a database may take to answer: people ask the doctor when one hangs.
+const patience = 10 * time.Second
+
 func versionOf(ctx context.Context, o chdb.Options) (version string, err error) {
-	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
+	ctx, stop := context.WithTimeout(ctx, patience)
 	defer stop()
 	o.Conns = 1
 	pool, err := chdb.Open(ctx, o)
@@ -92,8 +95,13 @@ func versionOf(ctx context.Context, o chdb.Options) (version string, err error) 
 
 func settingsDatabase(ctx context.Context, s *Server) []Finding {
 	const name = "settings database"
+	ctx, stop := context.WithTimeout(ctx, patience)
+	defer stop()
 	// The version has the one of the package in it: 19.1 (Ubuntu 19.1-1.pgdg26.04+1).
 	text, err := s.Host.SQL(ctx, setup.Database, "SHOW server_version; SELECT count(*) FROM migration; SELECT count(*) FROM account WHERE role = 'admin' AND disabled_at IS NULL AND deleted_at IS NULL")
+	if ctx.Err() != nil {
+		return one(name, Fault, fmt.Sprintf("The settings database runs and hangs: it gave no answer in %.0f seconds.", patience.Seconds()), "sudo journalctl -n 50 -u postgresql@"+setup.Postgres+"-main. When nothing there helps: sudo systemctl restart postgresql")
+	}
 	if err != nil {
 		return one(name, Fault, "The settings database does not answer: "+err.Error(), "sudo flo setup")
 	}

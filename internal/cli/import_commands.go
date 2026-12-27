@@ -74,7 +74,7 @@ func importKind(a *App, kind, about string, file, source bool) *cobra.Command {
 	f := c.Flags()
 	f.BoolVar(&o.plan, "plan", false, "only show what would change")
 	if file {
-		f.BoolVar(&o.yes, "yes", false, "do not ask")
+		yesFlag(c, &o.yes)
 		f.BoolVar(&o.replace, "replace", false, "remove what the file does not name")
 		f.BoolVar(&o.edits, "replace-edits", false, "also replace what somebody changed in flo")
 	}
@@ -119,7 +119,7 @@ func (a *App) importFile(c *cobra.Command, kind, file string, o importing) error
 	if x.State == apitypes.ImportStatePlanned && !hasPlan(x) {
 		return fmt.Errorf("flo-api did not say what import %d changes, so it is not applied. To look again: flo import show %d", x.Id, x.Id)
 	}
-	stop := o.plan || x.State != apitypes.ImportStatePlanned || p.Added+p.Changed+p.Removed == 0
+	stop := o.plan || x.State != apitypes.ImportStatePlanned || p.Added+p.Changed+p.Removed == 0 && !(o.edits && len(p.Questions) > 0)
 	if a.people() || stop {
 		if err := a.Print(x, planTable(x, stop)); err != nil {
 			return err
@@ -181,7 +181,12 @@ func (a *App) applyImport(c *cobra.Command, id int64, edits bool) error {
 	if x.State != apitypes.ImportStateApplied {
 		return fmt.Errorf("import %d is %s, and not applied. To look at it: flo import show %d", id, x.State, id)
 	}
-	return a.Print(x, importRows([]apitypes.Import{x}, a.tz, "It is applied. To take it back: flo import rollback "+strconv.FormatInt(id, 10)))
+	t := importRows([]apitypes.Import{x}, a.tz)
+	if hasPlan(x) {
+		t.Notes = append(t.Notes, counts(x))
+	}
+	t.Notes = append(t.Notes, "It is applied. To take it back: flo import rollback "+strconv.FormatInt(id, 10))
+	return a.Print(x, t)
 }
 
 // sourceRun is what one run of a source did. It can make several imports: vakr gives interfaces, and new pairs of routers.

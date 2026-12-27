@@ -197,7 +197,7 @@ components:
       type: object
       description: A range to watch or to block.
       properties:
-        prefix: {type: string, maxLength: 50, example: 203.0.113.200/32}
+        prefix: {type: string, maxLength: 100, example: 203.0.113.200/32}
         class: {type: string, enum: [watched, threat], example: threat}
         owner: {type: string, maxLength: 120, example: Security desk}
         reason: {type: string, maxLength: 500, example: Ticket 1234}

@@ -51,7 +51,7 @@ func newSelfUpdate(a *App) *cobra.Command {
 	l.StringVar(&f.files.List, "sums", "", "the `file` SHA256SUMS of that release")
 	l.StringVar(&f.files.Signature, "sig", "", "the `file` SHA256SUMS.sig of that release")
 	l.StringVar(&f.channel, "channel", "", "stable or prerelease, in place of the option update.channel")
-	l.BoolVar(&f.yes, "yes", false, "do not ask")
+	yesFlag(c, &f.yes)
 	l.BoolVar(&f.ifNewer, "if-newer", false, "with --version or --file: only when it is newer")
 	l.BoolVar(&f.unattended, "unattended", false, "for the daily timer: ask nothing, and leave what needs a person")
 	c.AddCommand(upgradeDatabase(a), raiseNumbers(a))

@@ -24,6 +24,11 @@ for (const [role, name, pages] of [
 		}
 	});
 
+test('the page for tests and builders is not in the package', async ({ page }) => {
+	await signIn(page, '/parts', 'reader');
+	await expect(page.getByRole('heading', { name: 'There is no such page' })).toBeVisible();
+});
+
 test('every built-in dashboard draws each of its panels', async ({ page }) => {
 	test.setTimeout(240_000);
 	const { wrong, quiet } = watch(page);

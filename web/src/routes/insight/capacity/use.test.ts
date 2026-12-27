@@ -104,7 +104,7 @@ test('minutes that nobody knows are never said to be none', () => {
 	expect(long(calm, use('S01 main', way(1), way(1), { coverage: { status: 'incomplete' } }))).toBe(
 		'none seen'
 	);
-	expect(long(calm, use('S01 main', lost, way(1, { minutes_over_80: 60 })))).toBe('60 minutes');
+	expect(long(calm, use('S01 main', lost, way(1, { minutes_over_80: 60 })))).toBe('1 hour');
 });
 
 test('noise does not stand above a circuit that grows, and an idle one has its days', () => {
@@ -132,6 +132,7 @@ test('main and backup are held side by side, and an unknown part gives no share'
 const forecast = (days: Partial<Forecast['in_days']>, rate = 1e9): Forecast =>
 	({
 		use: use('S01 main', way(5e8, { rate }), way(1e8)),
+		info: { from: '2026-12-25T15:00:00Z', to: '2026-12-25T15:45:00Z' },
 		start: '2026-12-25T15:00:00Z',
 		step: 900,
 		in: [1, null, 0],

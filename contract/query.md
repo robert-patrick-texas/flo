@@ -8,13 +8,13 @@ answers is `internal/query`.
 
 - **`view: counted`** reads the records that count (`mark` 1). Totals of the enterprise come from here only.
 - **`view: interface`** reads every record that the chosen routers or interfaces sent, counted or not, but *extra*
-  ones. It needs a term for `router`, `interface`, `circuit` or `role`.
+  ones. It needs a term for `router`, `interface`, `circuit`, `carrier` or `role`.
 - **`view: outside`** reads the records seen outside the firewall (`mark` 3). Addresses are translated there.
 
 An answer never mixes two views. The records and conversations behind a chart are asked with the view of the chart.
 
 **A page or a command that asks for `counted` asks for `interface` as soon as the selection names a router, an interface, a
-circuit or a role.** The router that counted the inbound traffic of a site stands in a data center, so the router of the site
+circuit, a carrier or a role.** The router that counted the inbound traffic of a site stands in a data center, so the router of the site
 would show almost none. A panel with `counted` is asked in the same way. `model.ViewFor` and `web/src/lib/api/view.ts` hold
 this rule, and nobody writes it a third time. It looks at the terms that `POST /search/parse` gave, too.
 
@@ -34,9 +34,11 @@ source is near. **In** means that the destination is near.
   `near.` and `far.` fit both ways, the end with the higher rank is near, and the source when the ranks are equal.
 - So with nothing selected, every counted flow has a direction, and in and out add up to the true total.
 - **A row of a ranking can be lower than the page of the same thing.** Traffic from S01 to S02 stands in the row of S01 only.
-  Select S02, and it is there too, as in.
+  Select S02, and it is there too, as in. So by what came in, a data center stands low. The rankings say so where nothing is selected.
 - **Beside a term for a site or a region, `site` and `near.site` differ.** With the region West, `site:S02` and `far.site:S02` also
   match the traffic from S01 to S02. For the traffic inside S02 alone, ask for `near.site:S02` and `far.site:S02`.
+- **In a ranking by `conversation`** the left end of the row is near where both could be, as in the search `a <-> b`. So both
+  directions show. In and out of `total` then differ from those of the same question without it, and their sum does not.
 - The other kinds of terms then only narrow: a label beside a site keeps the flows with that label at either end.
 - **`group` alone describes the far end,** in a term and in `group_by`. It never chooses which end that is: traffic from S01 to
   the Internet is not in the group of the enterprise. So a row of a ranking by group and the page of that group are the same
@@ -65,7 +67,7 @@ comes from the flow records, and reaches back only as far as they are kept. *Par
 |---|---|---|---|---|
 | `site` | ID | yes | | Site as it was when the flow arrived. 1 is outside, 2 not known, 3 none |
 | `region` | ID | yes | | Region of the site now |
-| `site_kind` | `field`, `data-center`, `gateway` | yes | | |
+| `site_kind` | `field`, `data-center`, `gateway`, `outside`, `none` | yes | | Empty: the site is not known |
 | `label` | ID | yes | | Label of the range now. 0: none |
 | `organization` | ID | yes | | Organization of the range now. A term includes its children. 0: none |
 | `range` | Number | yes | | The smallest known range, or a provider's list |
@@ -145,7 +147,8 @@ rule of [the data model](../docs/design/data-model.md#bytes-are-spread-over-time
 on. Then it equals the total of `site_pair` to the byte.
 
 **A period that ends now ends two minutes ago** (`model.Settled`): routers report a long transfer once a minute, so the newest
-two minutes are never full. `info.to` says so. Lists of records and conversations go up to now.
+two minutes are never full. `info.to` says so. Lists of records and conversations go up to now. How complete the newest two
+minutes are is not known yet: `coverage` leaves them out, and a list of them alone is `incomplete` without a share.
 
 **An hour in which the index of an interface changed** is read from the minutes: `interface_1h` has the index, and one index then
 stood for two interfaces. When the minutes are gone, a note says that the hour mixes two interfaces.
@@ -176,20 +179,23 @@ comes from the range around it, and a note says so.
 - **Two periods compare over the same length.** Where one of them has only whole hours or minutes left, both are cut to the whole
   steps in them, and a note says so. Where that is not possible, the answer is incomplete. A rate compares anyhow.
 - A rate of in is over `info.seconds_in`, and one of out over `info.seconds_out`: the minutes whose coverage in that direction is
-  above 0. So a gap in all that the question reads never lowers a rate. A gap in a part of it does: when one site is silent, its
+  above 0, and those without coverage in which traffic is stored all the same, such as a long transfer that came after a silence.
+  Its bytes are in the rate, so its time is too. The view `outside`, and a time whose minutes are gone, have the first kind only. So a gap in all that the question reads never lowers a rate. A gap in a part of it does: when one site is silent, its
   row in a ranking of several sites is too low, and when one of two routers that count the traffic from the Internet is silent,
   that rate is too low. The answer is incomplete then. A rate of both is the sum of the two rates.
 - **A rate by `hour` or `weekday`** is over the minutes of that hour of the day or that day of the week, and `total` is over the
   whole period. The rows are ranked by that rate. When the limit cuts rows off, `rest` is null. Their points have no rate: a series or a trend is refused with 422.
-- A point is null by the same rule. `covered` gives the coverage of each point. In it, a minute without any row counts as 0, as it
+- A point is null when the coverage in that direction is 0 for all of it. `covered` gives the coverage of each point. In it, a minute without any row counts as 0, as it
   does in `share`. A point of `trend` is in and out together, so it is null when one of the two is not known.
 - **A field site with a line of its own to the Internet:** a point of in is null too when the router of that line was silent for all
   of it. `silent` and a note name that router. The rate of the whole period is too low then, and the answer is incomplete.
 - `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
-  `rest.count` plus 1 is the number of active hosts.
+  `rest.count` plus 1 is the number of active hosts: those that are the near end of some traffic. A host that is only ever the
+  other end, such as one that a field site alone talks to, is not in it.
 - `change` is by the amount of in and out together against the other period, up or down. `grew` is by growth only. A row that
-  had nothing before is new: it comes first in `change_percent`, which leaves out rows that were below `minimum` in both
-  periods.
+  had nothing before is new. `change_percent` goes by how many times larger or smaller a row is now: a fall to a tenth stands
+  beside a growth to ten times. What is new, and what is gone, comes first, the largest of it at the top. It leaves out rows that
+  were below `minimum` in both periods.
 - **`before` says of the other period what `info` says of the first.** A page never shows a change as sure when either one is
   incomplete.
 - **Questions over a limit wait in line,** up to `query.timeout`. A page sends all of its questions at once, and never tries
@@ -208,7 +214,7 @@ comes from the range around it, and a note says so.
 - **The near sites** come from any term: the site itself, those of the region, the site of the range of a host, or the sites of all
   ranges of a label or an organization. With nothing selected they are all sites that have a row.
 - **A row with `expected` 0** is a site that sends and that no router counts, such as one that is not connected yet. Notes give the
-  number of such sites and name the first few.
+  number of such sites and name the first few. One that has a router for a part of the period has a gap for the rest.
 - **`complete` means that nothing is known to be missing:** each share is exactly 1, no router that the rows stand for was silent,
   and, for traffic in without far sites, no field site has an `out` row below 1. Such a site changes only the status and the
   notes ("What S77 sent here from 10:10 to 10:20 is missing"), and not `share`. So a small gap in a long period shows as
@@ -238,7 +244,7 @@ Words are joined by "and". Upper and lower case are the same.
 | `far.site:DC1` | The far end is there |
 | `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces. Two quote signs inside quotes are one that belongs to the name |
 | `label:contractors` `org:ops-field` `group:internet-business` `app:voice-and-video` `tag:teams-unmarked` `provider:microsoft-365` | By slug: small letters, and a dash for all else |
-| `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `as:64500` | |
+| `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `dscp:EF`, `as:64500` | |
 | `threat`, `watched`, `extranet`, `internal`, `internet` | A class. The first two need an operator |
 | `started:here`, `started:there` | Who started it, seen from the near end |
 | `>1GB`, `<10KB`, `>1h`, `<5s`, `> 1 GB` | Size or duration of a conversation. 1 GB is 1,000,000,000 bytes |

@@ -2,6 +2,7 @@ package query
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,10 @@ func at(hour, minute int) time.Time { return time.Date(2026, 12, 26, hour, minut
 // TestCoverage plants a silence of S02 from 12:10 to 12:20, and asks what each selection says about it.
 func TestCoverage(t *testing.T) {
 	p, s := database(t), settings()
-	store(t, p, counted(talks(s, 200, 5*time.Hour, 6)))
+	heard := slices.DeleteFunc(talks(s, 200, 5*time.Hour, 6), func(x talk) bool {
+		return (x.src.Site == s02 || x.dst.Site == s02) && x.from < at(12, 20).UnixMilli() && x.to >= at(12, 10).UnixMilli()
+	})
+	store(t, p, counted(heard))
 	healthy(t, p, at(8, 0), at(15, 0), func(site uint32, d model.Direction, when time.Time) float64 {
 		if site == s02 && d == model.Out && !when.Before(at(12, 10)) && when.Before(at(12, 20)) {
 			return 0
@@ -47,8 +51,8 @@ func TestCoverage(t *testing.T) {
 		"sent by a healthy one":  {terms: []model.Term{is("src.site", "101")}, when: hour, status: "complete", share: 1, in: 3600, out: 3600},
 		"sent to a site":         {terms: []model.Term{is("dst.site", "101")}, when: hour, status: "incomplete", share: 290. / 300, in: 3600, out: 3600, note: "What S02 sent", silent: 1},
 		"a host of the site":     {terms: []model.Term{is("host", "198.18.2.10")}, dir: "out", when: hour, status: "incomplete", share: 50. / 60, out: 3000, note: "What S02 sent", silent: 1},
-		"no collector yet":       {terms: []model.Term{is("site", "101")}, dir: "out", when: model.TimeRange{From: at(7, 0), To: at(9, 0)}, status: "incomplete", share: .5, out: 3600, note: "For 60 minutes of this period no collector ran, or what it measured still waits in its spool."},
-		"nothing at all":         {when: model.TimeRange{From: at(5, 0), To: at(6, 0)}, status: "none", note: "For 60 minutes of this period no collector ran, or"},
+		"no collector yet":       {terms: []model.Term{is("site", "101")}, dir: "out", when: model.TimeRange{From: at(7, 0), To: at(9, 0)}, status: "incomplete", share: .5, out: 3600, note: "For 1 hour of this period no collector ran, or what it measured still waits in its spool."},
+		"nothing at all":         {when: model.TimeRange{From: at(5, 0), To: at(6, 0)}, status: "none", note: "For 1 hour of this period no collector ran, or"},
 		"the router's own view":  {terms: []model.Term{is("router", "302")}, when: hour, status: "incomplete", share: 50. / 60, in: 3000, out: 3000, silent: 1},
 	} {
 		t.Run(name, func(t *testing.T) {

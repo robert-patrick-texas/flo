@@ -3012,7 +3012,7 @@ export interface components {
              * @example 806345678901
              */
             left: number | null;
-            /** @description Largest gap first */
+            /** @description Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router alone is no fault */
             routers: components["schemas"]["BalanceRow"][];
         };
         BalanceRow: {
@@ -3307,7 +3307,8 @@ export interface components {
             buffer_asked: number;
             /**
              * Format: int64
-             * @example 268435456
+             * @description What the kernel gave for packets. It says twice as much, and keeps the other half for its own use
+             * @example 134217728
              */
             buffer_got: number;
             /**
@@ -6575,7 +6576,7 @@ export interface components {
              */
             minimum?: number;
             /**
-             * @description What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
+             * @description What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first
              * @example both
              * @enum {string}
              */
@@ -7330,7 +7331,7 @@ export interface components {
             over?: number;
             /**
              * Format: double
-             * @description circuit: of its rate; router: of records lost
+             * @description circuit: of its rate, which a line can exceed; router: of records lost, below 100
              * @example 90
              */
             percent?: number;
@@ -7352,7 +7353,7 @@ export interface components {
             times?: number;
             /**
              * Format: double
-             * @description traffic: less than this
+             * @description traffic: less than this. With over: below over
              */
             under?: number;
         };
@@ -9410,7 +9411,7 @@ export interface components {
                 /**
                  * @example {
                  *       "code": "database_away",
-                 *       "next": "Flows are safe in the spool. Try again in a minute.",
+                 *       "next": "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute.",
                  *       "status": 503,
                  *       "title": "The flow database does not answer."
                  *     }

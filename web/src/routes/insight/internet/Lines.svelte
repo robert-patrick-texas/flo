@@ -5,15 +5,13 @@
 	import { everyPage, PAGE } from '#lib/define/all.ts';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { together } from '#lib/explore/pages.svelte.ts';
+	import { MEAN, meanWords } from '#lib/explore/use.ts';
 	import UseBars from '#lib/explore/UseBars.svelte';
 	import { count, words } from '#lib/format.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
-	import { points } from '#lib/time.ts';
 	import { internetLines, linesOf, ofLines, type Line } from './internet.ts';
 
-	/** `length` is how long the period of the page is, in ms: it decides how long a mean is. */
-	let { length }: { length: number | null } = $props();
 	const SHOWN = 4;
 	const list = useGet(
 		() => ['circuits', 'all'],
@@ -23,8 +21,8 @@
 			)
 	);
 	const circuits = $derived(internetLines(list.data?.items ?? [], focus.terms));
-	const question = $derived(ofLines(circuits, length));
-	const traffic = useAnswer(() => (circuits.length > 0 && length !== null ? question : null));
+	const question = $derived(ofLines(circuits));
+	const traffic = useAnswer(() => (circuits.length > 0 ? question : null));
 	const ask = together(traffic, list);
 	const detail = (l: Line): string =>
 		[
@@ -79,6 +77,7 @@
 	>
 		{#snippet children(a)}
 			{const lines = $derived(linesOf(a, circuits))}
+			{const step = $derived((a.info.step ?? 60) * 1000)}
 			<ul>
 				{#each lines.slice(0, SHOWN) as l (l.circuit.id)}
 					<li>
@@ -96,7 +95,8 @@
 				{/each}
 			</ul>
 			<p class="foot">
-				The bar is the 95th percentile of {points(a.info.step ?? 60)}, and the mark the highest one.
+				The bar is the 95th percentile of {meanWords(Math.max(step, MEAN))} means, and the mark the highest
+				of the {meanWords(step)} means.
 				{#if lines.length > SHOWN}{lines.length - SHOWN} more in the table, none of them as full{lines.some(
 						(l) => !l.rate
 					)

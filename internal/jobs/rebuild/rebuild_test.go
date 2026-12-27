@@ -242,7 +242,7 @@ func TestARebuildPastMidnight(t *testing.T) {
 	before := c.text(total)
 	must(t, chdb.Exec(t.Context(), c.db, "ALTER TABLE flow DROP PARTITION 20261231"))
 	out := c.rebuild(c.rebuilder(db, right, &flod{world: c, version: right.Version}), in)
-	if after := c.text(total); after != before || !strings.Contains(out.Summary, "The records of 1 days are gone") {
+	if after := c.text(total); after != before || !strings.Contains(out.Summary, "The records of 1 day are gone") {
 		t.Errorf("%s, and before %s: %+v", after, before, out)
 	}
 }

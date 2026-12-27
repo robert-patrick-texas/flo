@@ -46,7 +46,7 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 				return apitypes.NotPossible("Only "+old.Owner+" or an admin can stop sharing this dashboard: you would not see it any more.", "Ask one of them, or make a copy of your own.")
 			}
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			ids := map[string]bool{}
 			for i, p := range in.Content.Panels {
 				if p.Id == "" || ids[p.Id] {
@@ -231,7 +231,7 @@ func (s *Store) alertRules() *Set[apitypes.AlertRuleInput, apitypes.AlertRule] {
 
 func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *apitypes.AlertRuleInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1)
+	m.line("name", &in.Name, 1)
 	c := &in.Content
 	if old != nil && string(old.Kind) != string(in.Kind) {
 		m.add("kind", "cannot change: make another rule")
@@ -240,6 +240,9 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 	case "traffic":
 		if c.Over <= 0 && c.Under <= 0 {
 			m.add("content.over", "is missing: give over, or under")
+		}
+		if c.Over > 0 && c.Under >= c.Over {
+			m.add("content.under", "is not below over: then the alert would never close")
 		}
 	case "unusual":
 		if c.Times <= 1 {
@@ -252,6 +255,9 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 	case "router":
 		if c.SilentMinutes <= 0 && c.Percent <= 0 {
 			m.add("content.silent_minutes", "is missing: give silent_minutes, or percent of records lost")
+		}
+		if c.Percent >= 100 {
+			m.add("content.percent", "is below 100: a router cannot lose more than all of its records")
 		}
 	case "fan-out":
 		if c.Contacts <= 0 {
@@ -287,6 +293,11 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 func shorten(fields map[string]any) {
 	const most = 4096
 	for k, v := range fields {
+		if text, ok := v.(string); ok && k == "address" { // of a source: a token can stand behind the question mark
+			if at, _, has := strings.Cut(text, "?"); has {
+				fields[k] = at + "?..."
+			}
+		}
 		if raw, err := json.Marshal(v); err == nil && len(raw) > most {
 			if list := reflect.ValueOf(v); list.Kind() == reflect.Slice {
 				fields[k] = strconv.Itoa(list.Len()) + " of them. The history has them"

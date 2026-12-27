@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/safetext"
 )
@@ -105,6 +107,9 @@ func (a *App) finish(ctx context.Context, ref apitypes.JobRef) error {
 	}
 	return a.Print(job, Table{Columns: []Column{{Name: "job"}, {Name: "state"}, {Name: "summary"}}, Rows: [][]any{{job.Id, string(job.State), job.Summary}}})
 }
+
+// yesFlag is --yes, and -y, of each command that asks.
+func yesFlag(c *cobra.Command, to *bool) { c.Flags().BoolVarP(to, "yes", "y", false, "do not ask") }
 
 // canAsk refuses a question that nobody would see: with --output for a program. look is what shows the change alone, such as
 // "--plan or ".

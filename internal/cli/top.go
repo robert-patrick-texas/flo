@@ -61,11 +61,11 @@ func columnsOf(typed string) ([]string, error) {
 		}
 		out = append(out, field)
 	}
-	switch {
-	case len(out) > 4:
+	if slices.Contains(out, centers) && !slices.Contains(out, "near.site") {
+		out = append([]string{"near.site"}, out...)
+	}
+	if len(out) > 4 {
 		return nil, usage("a ranking has 4 columns at most")
-	case slices.Contains(out, centers) && !slices.Contains(out, "near.site"):
-		return nil, usage("flo knows the data center on the way for each site: ask for sites,data-centers")
 	}
 	return out, nil
 }
@@ -80,15 +80,15 @@ type ranking struct {
 	file                    string
 }
 
-const thingsHelp = "WHAT is one of: "
+var thingsHelp = "WHAT is one of: " + strings.Join(thingWords(), ", ") + ".\ndata-centers shows each site with the data center on its way."
 
 func newTop(a *App) *cobra.Command {
 	r := new(ranking)
 	c := &cobra.Command{
 		Use:   "top WHAT",
 		Short: "Rank what uses the network",
-		Long: "Show the hosts, applications, sites or other things with the most traffic. Join two with a comma to rank pairs.\n\n" + thingsHelp + strings.Join(thingWords(), ", ") +
-			".\nA field of the API works too, such as far.site.",
+		Long: "Show the hosts, applications, sites or other things with the most traffic. Join two with a comma to rank pairs.\n\n" + thingsHelp +
+			"\nA field of the API works too, such as far.site.",
 		Example: "  flo top hosts --site S01 --last 1h\n  flo top apps --site S01 --last 1h --compare yesterday\n  flo top sites,apps --period today --limit 20\n" +
 			"  flo top circuits --router s01-wan-r01 --measure bits_per_second\n  flo top hosts --app backup --last 7d --export hosts.csv",
 		Args:              cobra.ExactArgs(1),
@@ -104,7 +104,7 @@ func newCompare(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "compare WHAT",
 		Short: "Show what changed between two periods",
-		Long:  "Compare a period with another one of the same length, and rank by the largest change.\n\n" + thingsHelp + strings.Join(thingWords(), ", ") + ".",
+		Long:  "Compare a period with another one of the same length, and rank by the largest change.\n\n" + thingsHelp,
 		Example: "  flo compare apps --site S01 --last 1h --with yesterday\n  flo compare hosts --circuit \"S01 main\" --from 10:00 --to 11:00 --with previous\n" +
 			"  flo compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08",
 		Args:              cobra.ExactArgs(1),
@@ -295,7 +295,7 @@ func rankTable(answer apitypes.Answer, q apitypes.Query, in asked, people bool) 
 	for _, r := range answer.Rows {
 		var row []any
 		for i, field := range q.GroupBy {
-			row = append(row, keyCells(field, r.Key[i])...)
+			row = append(row, keyCells(field, r.Key[i], people)...)
 		}
 		t.Rows = append(t.Rows, append(row, f.cells(r, people)...))
 	}
@@ -332,6 +332,9 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	if slices.Contains(q.GroupBy, centers) {
 		out = append(out, "Traffic that crosses two data centers stands in both rows, so the total is that of the rows.")
 	}
+	if len(in.Selection) == 0 && in.view == "counted" && slices.ContainsFunc(q.GroupBy, func(f string) bool { return strings.HasPrefix(f, "near.") }) {
+		out = append(out, "Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.")
+	}
 	if slices.Contains(q.GroupBy, "tag") {
 		out = append(out, "A flow can have several tags, so the rows can add up to more than the total.")
 	}
@@ -354,15 +357,15 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	return out
 }
 
-// keyColumns are the columns of one field. A host has its address and then its name; anything else has its name, and its ID
-// for programs.
+// keyColumns are the columns of one field, with the names that a file of --export gives them. A host has its address and then its
+// name; anything else has its name, and its ID for programs.
 func keyColumns(field string, place int, rows []apitypes.Row) []Column {
-	name := columnName(field)
+	title := Column{Name: columnName(field)}.title()
 	if byAddress(field) {
-		return []Column{{Name: name}, {Name: name + "_name"}}
+		return []Column{{Name: field + "_id", Title: title}, {Name: field, Title: title + " NAME"}}
 	}
 	detail := slices.ContainsFunc(rows, func(r apitypes.Row) bool { return r.Key[place].Detail != "" })
-	return []Column{{Name: name}, {Name: name + "_detail", Data: !detail}, {Name: name + "_id", Data: true}}
+	return []Column{{Name: field, Title: title}, {Name: field + "_detail", Title: title + " DETAIL", Data: !detail}, {Name: field + "_id", Data: true}}
 }
 
 func columnName(field string) string {
@@ -374,11 +377,11 @@ func byAddress(field string) bool {
 	return f.Name == "host" || f.Name == "conversation"
 }
 
-func keyCells(field string, k apitypes.Key) []any {
+func keyCells(field string, k apitypes.Key, people bool) []any {
 	if !byAddress(field) {
 		return []any{k.Name, k.Detail, k.Id}
 	}
-	if k.Name == k.Id {
+	if k.Name == k.Id && people { // it has no name
 		return []any{k.Id, ""}
 	}
 	return []any{k.Id, k.Name}

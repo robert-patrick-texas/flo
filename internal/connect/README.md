@@ -15,7 +15,10 @@ Palo Alto wait for the first use in a network.
 | `provider` | Empty: the address where the provider publishes the list. Else a URL, or a file on this server | `list`: `microsoft-365`, `azure`, `aws`, `google`, `cloudflare` or `plain` |
 | `as-data` | A URL, or a file on this server | None |
 
-A file may be packed with gzip. AS data has 512 MB at most, unpacked, and an address list 32 MB and 100,000 ranges. A read ends after
+A list or AS data behind a sign-in: with a user, flo sends the secret as a password (HTTP Basic), and without one as a token (Bearer). It
+goes over https only, and to no other address. A token in the address works too, but every admin can read it there.
+
+A path names a file of its own: flo refuses a pipe, a folder, and all of `/etc/flo`. A file may be packed with gzip. AS data has 512 MB at most, unpacked, and an address list 32 MB and 100,000 ranges. A read ends after
 10 minutes. Infoblox stands inside the enterprise, so flo asks it without the proxy of `network.https_proxy`.
 
 **A firewall is no source that runs on a schedule.** A person approves what its rules suggest, so `New` refuses the kind `palo-alto`.

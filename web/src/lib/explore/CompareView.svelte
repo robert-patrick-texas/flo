@@ -17,6 +17,7 @@
 	import { measure } from './choices.ts';
 	import { compareOf, LEAST, overlap, readStart, wayFor, WAYS, writeStart } from './compare.ts';
 	import { FIELDS, oneOf, worded } from './fields.ts';
+	import OfRouters from './OfRouters.svelte';
 	import { pickOf } from './pick.ts';
 
 	const by = $derived(oneOf(FIELDS, focus.option('by'), 'app'));
@@ -69,6 +70,14 @@
 		});
 </script>
 
+{#snippet fields()}
+	<Choice
+		label="By"
+		options={FIELDS}
+		value={by.id}
+		onchoose={(f) => focus.setOption('by', f === 'app' ? null : f)}
+	/>
+{/snippet}
 <div class="grid">
 	<Panel
 		title="Two periods"
@@ -136,62 +145,59 @@
 			<BothPeriods amounts={a} />
 		{/snippet}
 	</Panel>
-	<Panel
-		title="Changed most, by amount"
-		span={6}
-		height={420}
-		ask={amounts}
-		{...ranking ? { question: ranking } : {}}
-		empty={(a) => a.rows.length === 0}
-		table={(a) => ofRanking(worded(a), by.name)}
-	>
-		{#snippet tools()}
-			<Choice
-				label="By"
-				options={FIELDS}
-				value={by.id}
-				onchoose={(f) => focus.setOption('by', f === 'app' ? null : f)}
-			/>
-		{/snippet}
-		{#snippet children(a)}
-			<Changed
-				rows={ranked(worded(a))}
-				measure={a.measure}
-				info={a.info}
-				before={a.before}
-				most={12}
-				picked={focus.picked(by.id)}
-				onpick={pickOf(by.id)}
-			/>
-		{/snippet}
-	</Panel>
-	<Panel
-		title="Changed most, by percent"
-		span={6}
-		height={420}
-		ask={percents}
-		{...relative ? { question: relative } : {}}
-		empty={(a) => a.rows.length === 0}
-	>
-		{#snippet tools()}
-			<Choice
-				label="Leave out"
-				options={LEAST}
-				value={least}
-				onchoose={(l) => focus.setOption('least', l === '1000000' ? null : l)}
-			/>
-		{/snippet}
-		{#snippet children(a)}
-			<ChangeTable
-				rows={ranked(worded(a))}
-				measure={a.measure}
-				name={by.name}
-				doubt={unsure(a.info, a.before)}
-				picked={focus.picked(by.id)}
-				onpick={pickOf(by.id)}
-			/>
-		{/snippet}
-	</Panel>
+	<OfRouters fields={[by.id]} choice={fields}>
+		<Panel
+			title="Changed most, by amount"
+			span={6}
+			height={420}
+			ask={amounts}
+			{...ranking ? { question: ranking } : {}}
+			empty={(a) => a.rows.length === 0}
+			table={(a) => ofRanking(worded(a), by.name)}
+		>
+			{#snippet tools()}
+				{@render fields()}
+			{/snippet}
+			{#snippet children(a)}
+				<Changed
+					rows={ranked(worded(a))}
+					measure={a.measure}
+					info={a.info}
+					before={a.before}
+					most={12}
+					picked={focus.picked(by.id)}
+					onpick={pickOf(by.id)}
+				/>
+			{/snippet}
+		</Panel>
+		<Panel
+			title="Changed most, by percent"
+			span={6}
+			height={420}
+			ask={percents}
+			{...relative ? { question: relative } : {}}
+			empty={(a) => a.rows.length === 0}
+		>
+			{#snippet tools()}
+				<Choice
+					label="Leave out"
+					options={LEAST}
+					value={least}
+					onchoose={(l) => focus.setOption('least', l === '1000000' ? null : l)}
+				/>
+			{/snippet}
+			{#snippet children(a)}
+				<ChangeTable
+					rows={ranked(worded(a))}
+					measure={a.measure}
+					name={by.name}
+					doubt={unsure(a.info, a.before)}
+					picked={focus.picked(by.id)}
+					onpick={pickOf(by.id)}
+				/>
+			{/snippet}
+		</Panel>
+	</OfRouters>
 </div>
 
 <style>

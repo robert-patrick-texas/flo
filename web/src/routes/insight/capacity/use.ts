@@ -2,7 +2,7 @@
 import type { Schema } from '#lib/api/client.ts';
 import { FULL, load, NEARLY } from '#lib/charts/circuit.ts';
 import type { Band, Series, Values } from '#lib/charts/series.ts';
-import { PLAIN } from '#lib/charts/series.ts';
+import { insideOf, PLAIN } from '#lib/charts/series.ts';
 import { over80 } from '#lib/dashboards/circuits.ts';
 import { percent, plural } from '#lib/format.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
@@ -218,9 +218,11 @@ export function seriesFrom(f: Forecast): Series {
 		out: f.out,
 		mean: { in: f.use.in.average, out: f.use.out.average }
 	};
+	const time = (i: number): number => start + i * f.step * 1000;
 	return {
-		time: (i) => start + i * f.step * 1000,
+		time,
 		step: f.step * 1000,
+		inside: insideOf(time, Date.parse(f.info.from), Date.parse(f.info.to)),
 		n: f.in.length,
 		measure: 'bits_per_second',
 		dirs: DIRS,

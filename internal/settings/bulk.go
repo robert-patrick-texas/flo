@@ -10,6 +10,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -71,7 +72,7 @@ func (tx *Tx) PutEntries(ctx context.Context, source int64, rows []Entry, remove
 		return 0, 0, 0, nil
 	}
 	tx.publish = true
-	tx.sayFirst("Ranges of %s: %d added, %d changed, %d removed.", name, added, changed, removed)
+	tx.sayFirst("Ranges of %s: %s.", name, format.Changes(added, changed, removed))
 	return added, changed, removed, audit.Write(ctx, tx, audit.Entry{Who: tx.Who, Action: audit.Changed, Kind: "source", ObjectID: strconv.FormatInt(source, 10), Name: name,
 		After: map[string]any{"ranges_added": added, "ranges_changed": changed, "ranges_removed": removed}})
 }

@@ -4,13 +4,15 @@
 	import { milliseconds } from '#lib/admin/words.ts';
 	import { at } from '#lib/time.ts';
 	interface Props {
-		newest: string;
-		/** Age of the newest data in seconds, from the server. */
+		/** null: no flow has come yet. */
+		newest: string | null;
+		/** "40 s old", from the server, or that there is none. */
 		age: string;
 		clocks: number;
 		collector?: Schema['Collector'] | undefined;
 	}
 	let { newest, age, clocks, collector }: Props = $props();
+	/** The collector gives 0 for a minute in which it stored nothing: then nobody measured a time. */
 	const steps = $derived([
 		{
 			name: 'The traffic passed',
@@ -25,15 +27,16 @@
 		},
 		{
 			name: 'flo received it',
-			text: collector
+			text: collector?.write_ms
 				? `flo writes down when each packet came, and stores it within ${milliseconds(collector.write_ms)}.`
 				: 'flo writes down when each packet came.'
 		},
 		{
 			name: 'A search finds it',
-			text: collector
-				? `${milliseconds(collector.searchable_ms)} after it came. The newest is ${age} old.`
-				: `The newest is ${age} old.`
+			text:
+				(collector?.searchable_ms
+					? `${milliseconds(collector.searchable_ms)} after it came. `
+					: '') + (newest ? `The newest is ${age}.` : `${age}.`)
 		}
 	]);
 </script>
@@ -43,7 +46,7 @@
 		<li><b>{s.name}</b><span>{s.text}</span></li>
 	{/each}
 </ol>
-<p>Newest data: {at(newest)}. No page can be fresher than about a minute.</p>
+<p>Newest data: {at(newest, 'none yet')}. No page can be fresher than about a minute.</p>
 
 <style>
 	ol {

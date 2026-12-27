@@ -2,7 +2,7 @@
 	/** Files and sources that changed flo, and those that wait for a yes. */
 	import { api, type Schema } from '#lib/api/client.ts';
 	import Badge from '#lib/admin/Badge.svelte';
-	import { kindName, STATE } from '#lib/admin/imports.ts';
+	import { kindName, stateOf, waits } from '#lib/admin/imports.ts';
 	import Listing from '#lib/admin/Listing.svelte';
 	import { usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
@@ -15,10 +15,10 @@
 		() => ['imports'],
 		(page, signal) => api.GET('/imports', { params: { query: page }, signal })
 	);
-	const waiting = $derived((imports.data?.items ?? []).filter((r) => r.state === 'planned').length);
+	const waiting = $derived((imports.data?.items ?? []).filter(waits).length);
 	const cols: Col<Row>[] = [
 		{ id: 'name', name: 'Import', cell: name, sort: (r) => r.name },
-		{ id: 'state', name: 'State', cell: state, sort: (r) => STATE[r.state].name },
+		{ id: 'state', name: 'State', cell: state, sort: (r) => stateOf(r).name },
 		{ id: 'at', name: 'When', text: (r) => at(r.at), sort: (r) => r.at },
 		{ id: 'by', name: 'By', text: (r) => r.by, sort: (r) => r.by, minor: true }
 	];
@@ -28,7 +28,7 @@
 	<a href="/admin/imports/{r.id}">{r.name}</a>
 	<small class="second">{kindName(r.kind)}{r.needs_approval ? `. ${r.needs_approval}` : ''}</small>
 {/snippet}
-{#snippet state(r: Row)}<Badge tone={STATE[r.state].tone} text={STATE[r.state].name} />{/snippet}
+{#snippet state(r: Row)}<Badge tone={stateOf(r).tone} text={stateOf(r).name} />{/snippet}
 
 <Title
 	title="Imports"

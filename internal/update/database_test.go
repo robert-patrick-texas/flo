@@ -132,3 +132,30 @@ func TestADatabaseElsewhereIsRefused(t *testing.T) {
 		t.Errorf("%+v, %v", d, err)
 	}
 }
+
+// Who signed out is not signed in again by an older database, and a token that an admin ended does not work again.
+func TestWhatEndedStaysEndedInTheOlderDatabase(t *testing.T) {
+	d, pool := testDatabase(t)
+	do := func(sql string) {
+		t.Helper()
+		pool.Reset()
+		_, err := pool.Exec(t.Context(), sql)
+		must(t, err)
+	}
+	do(`INSERT INTO account (sign_in, name, role, password_hash) VALUES ('jsmith', 'Jo Smith', 'admin', 'x');
+		INSERT INTO session (token_hash, account_id, expires_at) SELECT 'cookie', id, now() + interval '1 day' FROM account;
+		INSERT INTO token (kind, name, role, token_hash, expires_at) VALUES ('service', 'ended', 'admin', '\x01ff', now() + interval '1 day'), ('service', 'in use', 'admin', '\x02', now() + interval '1 day')`)
+	dump := filepath.Join(t.TempDir(), "dump")
+	must(t, d.dump(t.Context(), dump))
+	do(`DELETE FROM session; UPDATE token SET deleted_at = now() WHERE name = 'ended'`)
+	must(t, d.restore(t.Context(), dump))
+	if n := one[int](t, pool, "SELECT count(*) FROM session"); n != 0 {
+		t.Errorf("%d people are signed in again", n)
+	}
+	if got := one[string](t, pool, "SELECT string_agg(name, ', ') FROM token WHERE deleted_at IS NULL"); got != "in use" {
+		t.Errorf("these tokens work: %s", got)
+	}
+	if got := one[string](t, pool, "SELECT concat_ws(' ', actor, action, kind, name, reason) FROM audit ORDER BY id DESC LIMIT 1"); !strings.HasPrefix(got, "root changed settings back to an older copy flo self-update") {
+		t.Errorf("the audit ends with %q", got)
+	}
+}

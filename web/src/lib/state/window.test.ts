@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { canIn, canLater, LEAST, roomy, shift, zoomIn, zoomOut } from './window.ts';
+import { canIn, canLater, canOut, LEAST, MOST, roomy, shift, zoomIn, zoomOut } from './window.ts';
 
 const H = 3_600_000;
 const at = (h: number): number => Date.parse('2026-12-26T00:00:00Z') + h * H;
@@ -20,6 +20,21 @@ test('zooming out ends at the whole period, and only then widens it', () => {
 	expect(zoomOut(part(3, 9), w)).toEqual({ part: null });
 	expect(zoomOut(part(4, 6), w)).toEqual({ part: part(3, 7) });
 	expect(zoomOut(part(0, 12), w)).toEqual({ whole: range(-12, 12), part: null });
+});
+
+test('zooming out ends at the longest period that flo takes, and earlier ends at 1970', () => {
+	let now = part(0, 12);
+	for (let i = 0; i < 30; i++) {
+		const { whole } = zoomOut(now, { whole: now, newest: at(12) });
+		now = whole ? { from: Date.parse(whole.from!), to: Date.parse(whole.to!) } : now;
+	}
+	expect(now).toEqual({ from: at(12) - MOST, to: at(12) });
+	expect(canOut(now)).toBe(false);
+	expect(canOut(part(0, 12))).toBe(true);
+	const first = { from: MOST / 2, to: MOST * 1.5 };
+	expect(shift(first, -1, { whole: first, newest: at(12) }).whole?.from).toBe(
+		'1970-01-01T00:00:00.000Z'
+	);
 });
 
 test('a window moves by its own length, and never past the newest data', () => {

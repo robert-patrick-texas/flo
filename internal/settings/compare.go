@@ -24,6 +24,7 @@ func (p *Preview) compare() []string {
 		if !there {
 			counts["added"]++
 			before = was.around(prefix)
+			p.Fresh = append(p.Fresh, Fresh{prefix, before.Number})
 		}
 		moves := false
 		if before.Site != now.Site {
@@ -39,6 +40,9 @@ func (p *Preview) compare() []string {
 		}
 		if moves {
 			touched[before.Number] = true
+			if there {
+				p.Own = append(p.Own, before.Number)
+			}
 			for _, g := range p.After.Groups {
 				if !g.Rest && !g.Disabled && was.holds(g.ID, prefix, before, 0) && !is.holds(g.ID, prefix, now, 0) {
 					left[g.Name] = append(left[g.Name], prefix.String())
@@ -50,6 +54,7 @@ func (p *Preview) compare() []string {
 		if _, there := is.active[prefix]; !there {
 			counts["removed"]++
 			touched[r.Number] = true
+			p.Own = append(p.Own, r.Number)
 		}
 	}
 	p.Ranges = slices.Sorted(maps.Keys(touched))

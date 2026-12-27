@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
@@ -33,6 +34,34 @@ func Amount(v float64, m apitypes.Measure) string {
 		k++
 	}
 	return strings.TrimSpace(threeFigures(v, k == 0) + " " + names[k])
+}
+
+// Figure writes a number of 0 or more that has no unit of its own.
+func Figure(v float64) string { return threeFigures(v, true) }
+
+// DaysLeft writes how long a disk still lasts. It is rounded down, so nobody waits a day too long.
+func DaysLeft(days float64) string {
+	if days < 1 {
+		return "<1 day"
+	}
+	return Plural(int64(days), "day")
+}
+
+// CannotJudge says how many alert rules flo cannot judge, or "". While there is one, no alert is no good news.
+func CannotJudge(rules []apitypes.AlertRule) string {
+	on, blind := 0, 0
+	for _, r := range rules {
+		if r.Enabled {
+			on++
+			if r.Problem != "" {
+				blind++
+			}
+		}
+	}
+	if blind == 0 {
+		return ""
+	}
+	return "flo cannot judge " + Count(float64(blind)) + " of " + Plural(on, "rule") + " now, so it does not know whether something is wrong. The reason: flo alerts rules"
 }
 
 func threeFigures(v float64, whole bool) string {
@@ -88,6 +117,27 @@ func SomeOf(names []string, all int) string {
 		said += " and " + strconv.Itoa(more) + " more"
 	}
 	return said
+}
+
+// Changes says what an import did: "1,108 added, 3 changed, 0 removed".
+func Changes[N int | int64](added, changed, removed N) string {
+	return Count(float64(added)) + " added, " + Count(float64(changed)) + " changed, " + Count(float64(removed)) + " removed"
+}
+
+// Length writes a length of time in the largest unit that has two or more of it: 90 seconds, 119 minutes, 3 hours, 14 days. It is
+// rounded, as on the pages. A single minute or hour is one.
+func Length(d time.Duration) string {
+	in := func(unit time.Duration) int64 { return int64(d.Round(unit) / unit) }
+	switch s := in(time.Second); {
+	case s < 120 && s != 60:
+		return Plural(s, "second")
+	case s < 7200 && s != 3600:
+		return Plural(in(time.Minute), "minute")
+	case s < 2*86400:
+		return Plural(in(time.Hour), "hour")
+	default:
+		return Plural(in(24*time.Hour), "day")
+	}
 }
 
 // Partly writes a share that is not all: it is rounded down, so 0.9999 is never 100%.

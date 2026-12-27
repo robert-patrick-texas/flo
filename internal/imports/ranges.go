@@ -171,6 +171,9 @@ func (c *change) ranges(ctx context.Context, list []entry) error {
 		if old == nil || len(after) > 0 {
 			e.Origin = text(e.Origin, c.from.name)
 			rows = append(rows, e.Entry)
+			if settings.Expired(e.Expires) {
+				c.note("The last day of these ranges is over in UTC, so they have no effect: %s.", object)
+			}
 		}
 	}
 	var remove []netip.Prefix
@@ -281,9 +284,9 @@ type watch struct {
 	Enabled                               bool
 }
 
-// watchList writes the watched and threat ranges of a file to their own list. Its owner there is the name of the file.
+// watchList writes the watched and threat ranges of a file of ranges to their own list. Its owner there is the name of the file.
 func (c *change) watchList(ctx context.Context, list []watched) error {
-	if !c.from.file || len(list) == 0 && !c.choice.replace {
+	if !c.from.file || list == nil {
 		return nil
 	}
 	have, err := all(ctx, c.tx, func(w *watch) string { return w.Class + " " + w.Prefix }, `SELECT id, prefix::text, class, owner, reason, coalesce(expires::text, ''), source, disabled_at IS NULL FROM watch_range WHERE deleted_at IS NULL`)
@@ -300,7 +303,7 @@ func (c *change) watchList(ctx context.Context, list []watched) error {
 	}
 	return c.leftOut(ctx, len(have), "watched and threat ranges", func(yield func(gone) bool) {
 		for key, w := range have {
-			if w.Source == "csv" && !named[key] && !yield(gone{w.Class + " range", w.Prefix, w.ID, c.store.Watched.DeleteIn}) {
+			if w.Source == "csv" && !named[key] && !yield(gone{"the", w.Class + " range " + w.Prefix, w.ID, c.store.Watched.DeleteIn}) {
 				return
 			}
 		}

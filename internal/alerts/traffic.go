@@ -8,6 +8,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/insight/capacity"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -74,7 +75,7 @@ func (e *Engine) traffic(ctx context.Context, r *rule, f *found) error {
 			return
 		}
 		c, m := e.cause(r, key, t, limit, f.to), words.MeasureOf(&r.c)
-		c.why = words.Amount(c.value, m) + ", " + word + " the limit of " + words.Amount(limit, m) + " for " + lasted(r.since(key, c.since), f.to) + "."
+		c.why = words.Amount(c.value, m) + ", " + word + " the limit of " + words.Limit(limit, m) + " for " + lasted(r.since(key, c.since), f.to) + "."
 		f.causes = append(f.causes, c)
 	}
 	side("over", r.c.Over, func(p point) verdict { return over(p, r.c.Over) })
@@ -113,7 +114,7 @@ func (e *Engine) largest(ctx context.Context, r *rule, view apitypes.QueryView, 
 	if err != nil || len(a.Rows) == 0 || sum(&a.Total) <= 0 {
 		return "", err
 	}
-	return a.Rows[0].Key[0].Name + " is the largest part, with " + words.Percent(sum(&a.Rows[0])/sum(&a.Total)) + ".", nil
+	return a.Rows[0].Key[0].Name + " is the largest part, with " + format.Percent(sum(&a.Rows[0])/sum(&a.Total)) + ".", nil
 }
 
 // usualKey names one hour of one rule, as it was written then.

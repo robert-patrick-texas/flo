@@ -30,7 +30,8 @@ func (a *alerts) state() string {
 }
 
 func (a *alerts) asks(selection) []question {
-	return []question{get("alerts", "/alerts?limit=500&state="+a.state(), new(apitypes.AlertList), time.Minute)}
+	return []question{get("alerts", "/alerts?limit=500&state="+a.state(), new(apitypes.AlertList), time.Minute),
+		get("rules", "/alert-rules?limit=1000&state=all", new(apitypes.AlertRuleList), time.Minute)}
 }
 
 func (a *alerts) press(m *Model, key string) (tea.Cmd, bool) {
@@ -102,6 +103,18 @@ func termWords(t apitypes.Term, known []apitypes.Ref) string {
 	return words
 }
 
+// blind says why the list of open alerts can lack one: flo cannot judge a rule, or the rules are not there yet.
+func (a *alerts) blind(m *Model) string {
+	rules, words := got[apitypes.AlertRuleList](m, "rules")
+	switch {
+	case a.all:
+		return ""
+	case rules == nil:
+		return "Whether flo can judge its rules is not known: " + words
+	}
+	return format.CannotJudge(rules.Items)
+}
+
 func (a *alerts) draw(m *Model, w, h int) []string {
 	a.active = true
 	title := map[bool]string{false: "Open alerts", true: "All alerts, open ones first"}[a.all]
@@ -109,8 +122,9 @@ func (a *alerts) draw(m *Model, w, h int) []string {
 	if list == nil {
 		return append([]string{strong(left(title, w)), ""}, wrap(words, w)...)
 	}
+	blind := a.blind(m)
 	if len(list.Items) == 0 {
-		return []string{strong(left(title, w)), "", "  None"}
+		return append([]string{strong(left(title, w)), "", "  None", ""}, wrap(blind, w)...)
 	}
 	if int(list.Total) > len(list.Items) {
 		title += fmt.Sprintf(", %d of %d", len(list.Items), list.Total)
@@ -131,6 +145,9 @@ func (a *alerts) draw(m *Model, w, h int) []string {
 		foot = append(foot, "Nobody looks at it yet.")
 	}
 	foot = append(foot, cut("Rule: "+x.Rule.Name, w))
+	if blind != "" {
+		foot = append(foot, wrap(blind, w)...)
+	}
 	return m.listAndFoot(&a.table, title, []column{{width: 1, look: alarm}, {title: "Severity", width: 9}, {title: "Since", width: 23}, {title: "What"}}, rows, ids, foot, w, h)
 }
 

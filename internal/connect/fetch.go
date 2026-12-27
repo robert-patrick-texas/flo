@@ -11,9 +11,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 const (
@@ -33,7 +35,7 @@ func newFile(s Source, web *http.Client, read func(io.Reader) (*model.Import, er
 		return nil, errors.New("the source has no address: give the path of a file on this server, or a URL")
 	}
 	return func(ctx context.Context) (*model.Import, error) {
-		f, err := open(ctx, web, s.Address, maxFile)
+		f, err := open(ctx, web, s, s.Address, maxFile)
 		if err != nil {
 			return nil, err
 		}
@@ -48,14 +50,32 @@ type file struct {
 	io.Closer
 }
 
-// open opens a path or a URL. A file that gzip packed is unpacked, whatever its name is.
-func open(ctx context.Context, web *http.Client, address string, most int64) (io.ReadCloser, error) {
+// signIn gives the secret of a source to its server: a password where there is a user, and else a token.
+func (s Source) signIn(r *http.Request) {
+	switch {
+	case s.Secret == "":
+	case s.User != "":
+		r.SetBasicAuth(s.User, s.Secret)
+	default:
+		r.Header.Set("Authorization", "Bearer "+s.Secret)
+	}
+}
+
+// Exposed says that everybody on the way to an address could read a secret.
+func Exposed(u *url.URL) bool {
+	return u.Scheme != "https" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1" && u.Hostname() != "localhost"
+}
+
+// open opens a path or a URL of a source. A file that gzip packed is unpacked, whatever its name is.
+func open(ctx context.Context, web *http.Client, s Source, address string, most int64) (io.ReadCloser, error) {
 	var in io.ReadCloser
 	var err error
 	if strings.HasPrefix(address, "/") {
-		in, err = openPath(address)
+		in, err = OpenFile(address)
+	} else if u, bad := url.Parse(address); bad == nil && s.Secret != "" && Exposed(u) {
+		err = errors.New("the address of the source begins with http, so everybody on the way could read its secret: give an https address")
 	} else {
-		in, err = get(ctx, careful(web, false), address, nil)
+		in, err = get(ctx, careful(web, s.Secret != ""), address, s.signIn)
 	}
 	if err != nil {
 		return nil, err
@@ -68,7 +88,11 @@ func open(ctx context.Context, web *http.Client, address string, most int64) (io
 	return file{out, in}, nil
 }
 
-func openPath(path string) (io.ReadCloser, error) {
+// OpenFile opens a file that an admin named as a source: never one of flo's own keys, and nothing that has no end.
+func OpenFile(path string) (io.ReadCloser, error) {
+	if real, err := filepath.EvalSymlinks(path); settings.OwnFile(path) || err == nil && settings.OwnFile(real) {
+		return nil, fmt.Errorf("%s belongs to flo itself: a source has a file of its own", path)
+	}
 	about, err := os.Stat(path) // before the open, which waits for ever at a pipe
 	if err != nil {
 		return nil, fmt.Errorf("the file cannot be read: %w", err)
@@ -155,21 +179,24 @@ func get(ctx context.Context, web *http.Client, address string, prepare func(*ht
 	host := ask.URL.Host
 	answer, err := web.Do(ask)
 	if err != nil {
-		var wrap *url.Error
-		if errors.As(err, &wrap) {
-			err = wrap.Err
-		}
-		var untrusted *tls.CertificateVerificationError
-		if errors.As(err, &untrusted) {
-			return nil, fmt.Errorf("flo does not trust the certificate of %s: put the certificate of your company in the option network.ca_file. %w", host, err)
-		}
-		return nil, fmt.Errorf("%s does not answer: %w", host, err)
+		return nil, NoAnswer(host, err)
 	}
 	if answer.StatusCode == http.StatusOK {
 		return answer.Body, nil
 	}
 	defer answer.Body.Close()
 	return nil, refusal(host, answer)
+}
+
+// NoAnswer says why a server gave no answer, without the address that url.Error has.
+func NoAnswer(host string, err error) error {
+	if wrap, ok := errors.AsType[*url.Error](err); ok {
+		err = wrap.Err
+	}
+	if _, untrusted := errors.AsType[*tls.CertificateVerificationError](err); untrusted {
+		return fmt.Errorf("flo does not trust the certificate of %s: put the certificate of your company in the option network.ca_file. %w", host, err)
+	}
+	return fmt.Errorf("%s does not answer: %w", host, err)
 }
 
 // refusal says why a server did not give what flo asked for, and what to do.

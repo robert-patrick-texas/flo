@@ -58,6 +58,7 @@ const FIXED: Record<string, string> = {
 	'organization:0': 'none',
 	'group:0': 'not grouped',
 	'provider:0': 'none',
+	'role:wan': 'WAN',
 	'initiator:near': 'here',
 	'initiator:far': 'at the other end',
 	'initiator:unknown': 'not known',
@@ -102,6 +103,14 @@ export function learn(field: string, id: string, name: string): void {
 	const oldest = known.keys().next();
 	if (known.size >= MOST && !oldest.done) known.delete(oldest.value);
 	known.set(key, name);
+}
+
+/** The API answers a search with a label such as "Label Contractors": then nobody has to ask for the name. */
+export function learnFrom(term: Term, label = ''): void {
+	const title = `${FIELDS[term.field] ?? ''} `;
+	const [id, ...more] = term.values;
+	if (id && more.length === 0 && GET[term.field] && label.startsWith(title))
+		learn(term.field, id, label.slice(title.length));
 }
 
 type Get = (id: number) => Promise<string | undefined>;

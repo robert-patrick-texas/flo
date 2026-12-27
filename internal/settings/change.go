@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,8 +33,8 @@ type Tx struct {
 	publish   bool // the published file may differ
 	force     bool // publish again, also when nothing differs
 	restores  *uint32
-	later     []func(context.Context) error // the history of what a restore changed
-	published func(context.Context) error   // work that begins after the new version is out
+	later     []func(context.Context) error                   // the history of what a restore changed
+	published func(ctx context.Context, version uint32) error // see AtEnd
 	said      []string
 	warnings  []string
 	approval  string
@@ -46,8 +48,8 @@ func (tx *Tx) Say(format string, args ...any) {
 
 // Warn adds to what a person should look at before saving.
 func (tx *Tx) Warn(format string, args ...any) {
-	if len(tx.warnings) < maxWarnings {
-		tx.warnings = append(tx.warnings, fmt.Sprintf(format, args...))
+	if text := fmt.Sprintf(format, args...); len(tx.warnings) < maxWarnings && !slices.Contains(tx.warnings, text) {
+		tx.warnings = append(tx.warnings, text)
 	}
 }
 
@@ -66,12 +68,23 @@ func (tx *Tx) source() string {
 // Publish asks for a new version, for a change that the importer wrote itself.
 func (tx *Tx) Publish() { tx.publish = true }
 
+// AtEnd does work at the end of this change, still in its transaction, with the new version of the settings. 0: there is none.
+func (tx *Tx) AtEnd(do func(ctx context.Context, version uint32) error) { tx.published = do }
+
 // Preview is what a change does. Effect has no figures of traffic: the API asks the query layer for them, with Ranges.
 type Preview struct {
 	apitypes.Effect
 	Before, After *model.Settings
 	Ranges        []uint32 // the numbers in Before whose stored flows the change touches
+	Own           []uint32 // those of them that change or go, and are not only around a new range
+	Fresh         []Fresh  // the new ranges
 	Version       uint32   // 0: nothing was published
+}
+
+// Fresh is a new range. The stored flows of its addresses have the number of the range around it.
+type Fresh struct {
+	Prefix netip.Prefix
+	Around uint32
 }
 
 // Change does the work in one transaction, and publishes the settings when they differ. With dry, nothing is kept.
@@ -105,7 +118,7 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 		defer stop()
 	}
 	if tx.published != nil {
-		if err := tx.published(ctx); err != nil {
+		if err := tx.published(ctx, p.Version); err != nil {
 			return nil, err
 		}
 	}

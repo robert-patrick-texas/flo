@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -19,6 +20,7 @@ import (
 type searches struct {
 	s *Server
 	*recent[searchKey]
+	seen *recent[searchKey] // looks at watched and threat ranges
 }
 
 // searchKey stands for whom the limits count, and the text. The text itself can be long.
@@ -31,7 +33,7 @@ const (
 )
 
 func newSearches(s *Server) *searches {
-	return &searches{s, newRecent[searchKey](s.Now, sameSearch, maxSearches)}
+	return &searches{s, newRecent[searchKey](s.Now, sameSearch, maxSearches), newRecent[searchKey](s.Now, time.Hour, maxSearches)}
 }
 
 // focus logs the typed text of a question, and the hosts and addresses that its selection names.
@@ -61,6 +63,75 @@ func (x *searches) note(c *call, text string) {
 		x.s.Log.Warn("a search was not logged", "error", err)
 		x.forget(key) // the next try is a new one
 	}
+}
+
+// saw notes in the audit which watched and threat ranges a person saw: one line for each person, range and hour. The parts of a
+// question name some, and the rows of a list others.
+func (x *searches) saw(c *call, ranges ...string) {
+	for _, name := range ranges {
+		key := searchKey(sha256.Sum256([]byte(c.who.Key + " saw " + name)))
+		if !x.seen.fresh(key) {
+			continue
+		}
+		if err := audit.Write(context.WithoutCancel(c.ctx()), x.s.DB, audit.Entry{Who: c.actor(), Action: audit.Viewed, Kind: "watch", Name: name}); err != nil {
+			x.s.Log.Warn("a look at a watched range is not in the audit", "error", err)
+			x.seen.forget(key)
+		}
+	}
+}
+
+// listed gives the watched and threat ranges in the rows of an answer. A reader gets no such class.
+func listed(answer any) (out []string) {
+	add := func(ends ...apitypes.FlowEnd) {
+		for _, e := range ends {
+			if e.Class == "threat" || e.Class == "watched" {
+				out = append(out, e.Range.Name)
+			}
+		}
+	}
+	switch list := answer.(type) {
+	case *model.FlowPage:
+		for i := range list.Items {
+			add(list.Items[i].Src, list.Items[i].Dst)
+		}
+	case *model.ConversationPage:
+		for i := range list.Items {
+			add(list.Items[i].Near, list.Items[i].Far)
+		}
+	case *apitypes.Contacts:
+		for i := range list.Items {
+			add(list.Items[i].Host, list.Items[i].Far)
+		}
+	case *apitypes.FanOuts:
+		for i := range list.Items {
+			add(list.Items[i].Host)
+		}
+	case *apitypes.NewContacts:
+		for i := range list.Items {
+			add(list.Items[i].Host, list.Items[i].Far)
+		}
+	case *apitypes.RarePorts:
+		for i := range list.Items {
+			add(list.Items[i].Client, list.Items[i].Server)
+		}
+	case *apitypes.ServerPage:
+		add(serversOf(list.Needs)...)
+	case *apitypes.SitePage:
+		add(serversOf(list.DependsOn)...)
+	case *apitypes.ApplicationPage:
+		for i := range list.Servers {
+			add(list.Servers[i].Server)
+		}
+	}
+	return out
+}
+
+func serversOf(needs []apitypes.ServiceNeed) []apitypes.FlowEnd {
+	out := make([]apitypes.FlowEnd, len(needs))
+	for i := range needs {
+		out[i] = needs[i].Server
+	}
+	return out
 }
 
 // taken says that flo understood a question, whatever came of it.

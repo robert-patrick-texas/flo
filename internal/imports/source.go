@@ -18,6 +18,8 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/connect"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/network"
@@ -226,7 +228,7 @@ func (i *Imports) apart(ctx context.Context, s *Source, said *stored, hold bool)
 func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) (text string, good bool, err error) {
 	from := origin{source: s.ID, kind: s.Kind, name: s.Name}
 	d := said.data()
-	plan, _, err := i.run(ctx, audit.System, from, choice{}, d, true, nil)
+	plan, p, err := i.run(ctx, audit.System, from, choice{}, d, true, nil)
 	if err != nil {
 		return "", false, err
 	}
@@ -246,6 +248,7 @@ func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) 
 		if hold && plan.Effect.NeedsApproval == "" {
 			plan.Effect.NeedsApproval = "A person asked to look first."
 		}
+		i.measure(ctx, p, &plan.Effect)
 		if content, err = json.Marshal(said, plainNumbers); err != nil {
 			return "", false, err
 		}
@@ -266,7 +269,8 @@ func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) 
 // publish applies a routine run.
 func (i *Imports) publish(ctx context.Context, s *Source, from origin, d *data) (string, bool, error) {
 	var id int64
-	plan, p, err := i.run(ctx, audit.System, from, choice{}, d, false, func(ctx context.Context, tx *settings.Tx) error {
+	plan, _, err := i.run(ctx, audit.System, from, choice{}, d, false, func(ctx context.Context, tx *settings.Tx) error {
+		made(tx, &id)
 		return tx.QueryRow(ctx, "INSERT INTO import (kind, source_id, name, state, applied_at) VALUES ($1, $2, $3, 'applied', now()) RETURNING id", sourceRun, s.ID, s.Name).Scan(&id)
 	})
 	if err != nil {
@@ -275,7 +279,7 @@ func (i *Imports) publish(ctx context.Context, s *Source, from origin, d *data) 
 	if len(plan.Mistakes) > 0 {
 		return "", false, jobs.Again(errors.New("the settings changed while "+s.Name+" was read"), time.Minute)
 	}
-	return fmt.Sprintf("%s: %d added, %d changed, %d removed.", s.Name, plan.Added, plan.Changed, plan.Removed), true, i.done(ctx, id, plan, p.Version)
+	return s.Name + ": " + format.Changes(plan.Added, plan.Changed, plan.Removed) + ".", true, i.done(ctx, id, plan)
 }
 
 // wait keeps a plan for an admin. The one of an earlier run is out of date then. The same plan again is no news.
@@ -309,7 +313,7 @@ func (i *Imports) caller(s Source) (*caller, error) {
 	if err != nil || base.Host == "" {
 		return nil, apitypes.NotPossible("The address of "+s.Name+" is not a URL.", "Give one such as https://tool.example.com.")
 	}
-	if s.Secret != "" && base.Scheme != "https" && base.Hostname() != "127.0.0.1" && base.Hostname() != "::1" && base.Hostname() != "localhost" {
+	if s.Secret != "" && connect.Exposed(base) {
 		return nil, apitypes.NotPossible("The address of "+s.Name+" begins with http, so everybody on the way could read its token.", "Give an https address.")
 	}
 	t := http.DefaultTransport.(*http.Transport).Clone()
@@ -349,7 +353,7 @@ func (c *caller) get(ctx context.Context, path string, query url.Values) ([]byte
 	}
 	answer, err := c.http.Do(r)
 	if err != nil {
-		return nil, fmt.Errorf("%s does not answer: %w", c.base.Host, err)
+		return nil, connect.NoAnswer(c.base.Host, err)
 	}
 	defer answer.Body.Close()
 	switch answer.StatusCode {

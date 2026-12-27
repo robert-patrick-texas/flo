@@ -37,6 +37,11 @@ func (s *Server) investigateRoutes() handlers {
 	list := func(c *call) (*listOf[apitypes.Investigation], error) { return s.investigations(c, seen) }
 	crud(h, "Investigation", "Investigations", s.Settings.Investigations, kind[apitypes.Investigation]{list: list, fill: func(c *call, list []*apitypes.Investigation) error {
 		s.dressPins(c, list...)
+		for _, x := range list {
+			for i := range x.Pins {
+				s.searches.saw(c, s.Questions.Watched(c.ctx(), c.who.Viewer, x.Pins[i].Focus)...)
+			}
+		}
 		return nil
 	}})
 	return h

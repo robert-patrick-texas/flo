@@ -9,7 +9,7 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { Schema } from '../api/client.ts';
-import { learn } from './names.svelte.ts';
+import { learn, learnFrom } from './names.svelte.ts';
 import { notices } from './notices.svelte.ts';
 import * as own from './own.ts';
 import * as move from './window.ts';
@@ -138,6 +138,7 @@ class Focus {
 
 	/** Adds what the search box understood. False: there is no room. */
 	add(choices: Choice[]): boolean {
+		for (const { term, label } of choices) learnFrom(term, label);
 		const fresh = choices.filter((c) => !this.terms.some((t) => sameTerm(t, c.term)));
 		return this.set({ choices: [...this.view.choices, ...fresh] });
 	}

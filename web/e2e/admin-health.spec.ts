@@ -73,7 +73,7 @@ test('what a collector dropped or gave up stands out', async ({ page }) => {
 	await expect(tile('Dropped by the kernel')).toContainText('▲ 1,200');
 	await expect(tile('Given up')).not.toContainText('▲');
 	await expect(tile('Disk full in')).toContainText('Not known');
-	await expect(tile('Buffer for packets')).toContainText('◆ 4 MiB');
+	await expect(tile('Buffer for packets')).toContainText('◆ 4 MB');
 	await expect(
 		page.getByText('The kernel gave a smaller buffer than flo asked for.')
 	).toBeVisible();

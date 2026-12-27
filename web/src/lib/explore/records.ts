@@ -6,6 +6,7 @@ import { ACTIONS, type PanelFacts } from '../frame/actions.ts';
 import { focus } from '../state/focus.svelte.ts';
 import { notices } from '../state/notices.svelte.ts';
 import { isChosen, sameTerm } from '../state/terms.ts';
+import { length } from '../time.ts';
 import { rivals } from './pick.ts';
 
 export type RecordView = Schema['FlowQuery']['view'];
@@ -27,6 +28,16 @@ export const MARKS: Record<Schema['FlowRecord']['mark'], string> = {
 	kept: 'Kept, not counted',
 	outside: 'Outside the firewall',
 	extra: 'Extra, not counted'
+};
+
+type Talk = Schema['Conversation'];
+/** What a conversation is, in the wide table, on a phone and in its window. */
+export const appOf = (c: Talk): string => `${c.category.name}, ${c.protocol_name}`;
+export const lasted = (c: Talk): string => length((Date.parse(c.end) - Date.parse(c.start)) / 1000);
+export const STARTED: Record<Talk['initiator'], string> = {
+	near: 'here',
+	far: 'other end',
+	unknown: 'not known'
 };
 
 /**

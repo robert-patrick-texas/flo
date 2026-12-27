@@ -76,7 +76,7 @@ test('what was wrong, with its end', async ({ page }) => {
 	await open(page, '/alerts?view=earlier', { width: 390 });
 	const row = page.getByRole('row', { name: /s02-wan-r01 is silent/ });
 	await expect(row).toContainText('Ended');
-	await expect(row).toContainText('60 minutes');
+	await expect(row.getByRole('cell', { name: '1 hour', exact: true })).toBeVisible();
 	await expect(page.getByRole('row', { name: /S14 main/ })).toContainText('still open');
 	await noSidewaysScroll(page);
 	await accessible(page);

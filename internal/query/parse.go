@@ -230,7 +230,8 @@ func (p *parser) restricted(t model.Term) bool {
 	})
 }
 
-func (p *parser) meaning(ctx context.Context, w string) (model.Term, string, error) {
+func (p *parser) meaning(ctx context.Context, marked string) (model.Term, string, error) {
+	w := unmarked(marked)
 	lower := strings.ToLower(w)
 	switch {
 	case w[0] == '>' || w[0] == '<':
@@ -254,8 +255,8 @@ func (p *parser) meaning(ctx context.Context, w string) (model.Term, string, err
 	} else if n, ok := protocolNumber(lower); ok && protocols[n] != "" && !strings.ContainsAny(lower[:1], "0123456789") {
 		return p.values("protocol", []string{lower})
 	}
-	if field, rest, found := strings.Cut(w, ":"); found {
-		return p.values(strings.ToLower(field), splitValues(rest))
+	if field, rest, found := strings.Cut(marked, ":"); found { // only here does a comma part two values
+		return p.values(strings.ToLower(unmarked(field)), splitValues(rest))
 	}
 	return p.bare(ctx, w)
 }
@@ -263,10 +264,12 @@ func (p *parser) meaning(ctx context.Context, w string) (model.Term, string, err
 func splitValues(s string) []string {
 	list := slices.DeleteFunc(strings.Split(s, ","), func(v string) bool { return v == "" })
 	for i := range list {
-		list[i] = strings.ReplaceAll(list[i], string(comma), ",")
+		list[i] = unmarked(list[i])
 	}
 	return list
 }
+
+func unmarked(s string) string { return strings.ReplaceAll(s, string(comma), ",") }
 
 // names of fields that are shorter than the ones in the API.
 var short = map[string]string{"org": "organization", "started": "initiator", "ip": "address", "addr": "address", "proto": "protocol", "application": "app"}
@@ -354,8 +357,11 @@ func (p *parser) value(field, v string) (id, label string, err error) {
 		}
 		return "", "", err
 	}
-	if field == "service" {
+	switch field {
+	case "service":
 		return serviceName(n), serviceName(n), nil
+	case "dscp":
+		return itoa(n), dscpName(n), nil
 	}
 	return lower, lower, nil
 }

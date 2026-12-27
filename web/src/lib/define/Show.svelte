@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** The way from a definition to its traffic, in Explore. */
 	import { focus } from '../state/focus.svelte.ts';
+	import { learn } from '../state/names.svelte.ts';
 	interface Props {
 		field: string;
 		id: string;
@@ -16,7 +17,9 @@
 	);
 </script>
 
-<a class="quiet" {href}>{text}<span class="sr-only">&nbsp;of {name}</span></a>
+<a class="quiet" {href} onclick={() => learn(field, id, name)}>
+	{text}<span class="sr-only">&nbsp;of {name}</span>
+</a>
 
 <style>
 	a {

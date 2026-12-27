@@ -136,7 +136,6 @@ test('a silent site has no 0 on the map, and lines that are left out are said', 
 test('how full a line was is about all of it, and a click on a host keeps the page', async ({
 	page
 }) => {
-	const all = asked<Schema['Query']>(page, 'query');
 	await open(page, '/explore/line?is=interface:501&m=packets');
 	const full = panel(page, 'How full it was');
 	await expect(full).toContainText('95th percentile');
@@ -149,8 +148,8 @@ test('how full a line was is about all of it, and a click on a host keeps the pa
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 	expect(await full.innerText()).toBe(before);
 	// The page has no choice of a measure, so its rankings are rates as its charts are.
-	await expect(panel(page, 'Hosts here')).toContainText('bps');
-	await panel(page, 'Hosts here')
+	await expect(panel(page, 'Hosts at S01')).toContainText('bps');
+	await panel(page, 'Hosts at S01')
 		.getByRole('button', { name: /^s01-ws-010/ })
 		.click();
 	await expect(page.getByRole('link', { name: 'This address', exact: true })).toBeVisible();
@@ -160,9 +159,6 @@ test('how full a line was is about all of it, and a click on a host keeps the pa
 	);
 	await expect(panel(page, 'Against its rate')).toContainText('Only what is chosen');
 	await expect(full).toContainText('This is all of the line');
-	const means = all.filter((q) => q.step === 900);
-	expect(means.length).toBeGreaterThan(0);
-	for (const q of means) expect(q.selection).toMatchObject([{ field: 'interface' }]);
 });
 
 test('flow records that are gone are not traffic that does not match', async ({ page }) => {

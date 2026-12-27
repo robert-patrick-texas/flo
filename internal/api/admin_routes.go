@@ -210,7 +210,8 @@ func (s *Server) createRebuild(c *call) (any, error) {
 }
 
 func (s *Server) rebuildEffect(c *call, in apitypes.Rebuild) (any, error) {
-	e := &apitypes.Effect{Summary: fmt.Sprintf("Stored flows from %s to %s are looked at again.", in.From.UTC().Format("2006-01-02 15:04"), in.To.UTC().Format("2006-01-02 15:04 MST")), Warnings: []string{}, UsedBy: []apitypes.Ref{}}
+	zone := s.Config().Zone()
+	e := &apitypes.Effect{Summary: fmt.Sprintf("Stored flows from %s to %s are looked at again.", in.From.In(zone).Format("2006-01-02 15:04"), in.To.In(zone).Format("2006-01-02 15:04 MST")), Warnings: []string{}, UsedBy: []apitypes.Ref{}}
 	if in.Kind != "role" {
 		e.Warnings = append(e.Warnings, "How many records change is known only when the job is done.")
 		return e, nil

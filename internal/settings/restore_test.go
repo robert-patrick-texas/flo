@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -134,5 +135,34 @@ func TestADeletedRouterComesBack(t *testing.T) {
 	b.wants(err, "")
 	if s = b.published(); meant(s, r.Id, 1, now.Add(time.Second)) != "Te0/0/0" {
 		t.Errorf("the second time: %+v", s.Interfaces)
+	}
+}
+
+// The check before the way back names all that goes, and the routers first: without them flo collects nothing.
+func TestTheWayBackSaysWhatGoes(t *testing.T) {
+	b := newBench(t)
+	first := b.site("S01")
+	old := b.published().Version
+	for _, r := range []string{"1", "2"} {
+		b.router("s01-wan-r0"+r, "192.0.2."+r, first)
+	}
+	b.site("S02")
+	b.label("Printers", "198.18.9.0/24")
+	_, p, err := b.Tags.Create(b.ctx, b.operator, apitypes.TagInput{Name: "Case 17", Enabled: true, Rules: []apitypes.RuleTests{{Dscp: []int64{8}}}}, true)
+	must(t, err)
+	if p.Summary != "The tag Case 17 will be created." {
+		t.Errorf("nothing is saved yet, and flo says %q", p.Summary)
+	}
+	_, p, err = b.Tags.Create(b.ctx, b.operator, apitypes.TagInput{Name: "Case 17", Enabled: true, Rules: []apitypes.RuleTests{{Dscp: []int64{8}}}}, false)
+	must(t, err)
+	if p.Summary != "The tag Case 17 was created." {
+		t.Errorf("it is saved, and flo says %q", p.Summary)
+	}
+	p, err = b.Restore(b.ctx, b.admin, old, true)
+	must(t, err)
+	want := []string{"2 routers go, because they are newer than this version: s01-wan-r01, s01-wan-r02.", "flo then takes no flows from 2 routers any more.", "1 site goes, because it is newer than this version: S02.",
+		"1 label goes, because it is newer than this version: Printers.", "1 tag goes, because it is newer than this version: Case 17."}
+	if !slices.Equal(p.Warnings, want) {
+		t.Errorf("the check says %q, want %q", p.Warnings, want)
 	}
 }

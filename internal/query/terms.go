@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
-	"github.com/robert-patrick-texas/flo/internal/category"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -145,8 +144,19 @@ func (q *Querier) hostsNamed(ctx context.Context, name string) ([]netip.Addr, er
 // starters are the words of initiator, seen from the near end: 1 to 3.
 var starters = []string{"near", "far", "unknown"}
 
+// The kinds of what is no site, beside those of model.SiteKind: the Internet is known, and no gap in the data.
+const kindOutside, kindNone = 254, 255
+
+var otherKinds = map[string]uint32{"outside": kindOutside, "none": kindNone}
+
 // wordOf gives the word of a number, or "".
 func wordOf(field string, n uint8) string {
+	switch {
+	case field == "site_kind" && n == kindOutside:
+		return "outside"
+	case field == "site_kind" && n == kindNone:
+		return "none"
+	}
 	var t encoding.TextMarshaler
 	switch field {
 	case "site_kind":
@@ -181,6 +191,9 @@ func valueOf(field, w string) (uint32, error) {
 		}
 		return uint32(i + 1), nil
 	case "site_kind":
+		if n, ok := otherKinds[w]; ok {
+			return n, nil
+		}
 		var k model.SiteKind
 		if err := k.UnmarshalText([]byte(w)); err != nil {
 			return 0, badValue(field, w, oneOf(err))
@@ -204,6 +217,10 @@ func valueOf(field, w string) (uint32, error) {
 			return 0, badValue(field, w, "Use threat, watched, extranet, internal or internet.")
 		}
 		return uint32(c), nil
+	case "dscp":
+		if n, ok := markings[strings.ToUpper(w)]; ok {
+			return n, nil
+		}
 	case "service":
 		n, ok := parseService(w)
 		if !ok {
@@ -217,7 +234,11 @@ func valueOf(field, w string) (uint32, error) {
 		low = 1
 	}
 	if err != nil || n < low || n > high {
-		return 0, badValue(field, w, "Write a number from "+itoa(low)+" to "+itoa(high)+".")
+		next := "Write a number from " + itoa(low) + " to " + itoa(high)
+		if field == "dscp" {
+			next += ", or a name such as EF or AF41"
+		}
+		return 0, badValue(field, w, next+".")
 	}
 	return uint32(n), nil
 }
@@ -307,55 +328,4 @@ func spoken(field string) string {
 		return title
 	}
 	return strings.ToLower(title)
-}
-
-// A service is one number: the protocol and the port. Protocols without ports have port 0.
-func parseService(w string) (uint32, bool) {
-	name, port, both := strings.Cut(strings.ToLower(w), "/")
-	p, ok := protocolNumber(name)
-	if !ok || both != category.HasPorts(p) {
-		return 0, false
-	}
-	if !both {
-		return uint32(p) << 16, true
-	}
-	n, err := strconv.ParseUint(port, 10, 16)
-	return uint32(p)<<16 | uint32(n), err == nil
-}
-
-func serviceName(n uint32) string {
-	p := uint8(n >> 16)
-	if !category.HasPorts(p) {
-		return strings.ToLower(protocolName(p))
-	}
-	return strings.ToLower(protocolName(p)) + "/" + strconv.Itoa(int(n&0xffff))
-}
-
-var protocols = map[uint8]string{1: "ICMP", 2: "IGMP", 4: "IPIP", 6: "TCP", 17: "UDP", 33: "DCCP", 41: "IPv6", 46: "RSVP", 47: "GRE", 50: "ESP", 51: "AH", 58: "ICMPv6", 88: "EIGRP", 89: "OSPF", 103: "PIM", 112: "VRRP", 115: "L2TP", 132: "SCTP", 136: "UDP-Lite"}
-
-func protocolName(p uint8) string {
-	if n, ok := protocols[p]; ok {
-		return n
-	}
-	return "protocol-" + strconv.Itoa(int(p))
-}
-
-func protocolNumber(name string) (uint8, bool) {
-	for p, n := range protocols {
-		if strings.EqualFold(n, name) {
-			return p, true
-		}
-	}
-	n, err := strconv.ParseUint(strings.TrimPrefix(name, "protocol-"), 10, 8)
-	return uint8(n), err == nil
-}
-
-// portProtocols are those whose packets have ports.
-func portProtocols() (out []uint32) {
-	for p := range uint32(256) {
-		if category.HasPorts(uint8(p)) {
-			out = append(out, p)
-		}
-	}
-	return out
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 )
 
@@ -73,6 +74,9 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 	for _, f := range st.Faults {
 		out = append(out, Finding{name, Warning, f, ""})
 	}
+	if st.Clock == "traffic" {
+		out = append(out, Finding{name, Fault, `collector.clock is "traffic", which is for tests: one router with a wrong clock moves the time of all of them.`, "Take the option out with sudo flo config edit, and then: sudo systemctl restart flod"})
+	}
 	if st.Version != flo.Version() {
 		out = append(out, Finding{name, Warning, fmt.Sprintf("flod %s runs, and %s is installed.", st.Version, flo.Version()), "sudo systemctl restart flod"})
 	}
@@ -89,7 +93,7 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 	case st.Last.Unknown == st.Last.Packets:
 		out = append(out, Finding{name, Warning, "Packets come, but only from senders that are not registered: their flows are not kept.", "Accept them on the page Routers."})
 	default:
-		out = append(out, Finding{name, OK, fmt.Sprintf("%d packets with %d flow records came in the last minute.", st.Last.Packets, st.Last.Records), ""})
+		out = append(out, Finding{name, OK, format.Plural(int64(st.Last.Packets), "packet") + " with " + format.Plural(int64(st.Last.Records), "flow record") + " came in the last minute.", ""})
 	}
 	return append(out, spool(st.Spool, s.Now)...)
 }
@@ -114,7 +118,7 @@ func spool(sp control.SpoolStatus, now time.Time) []Finding {
 	if sp.Limit > 0 {
 		share = float64(sp.Bytes) / float64(sp.Limit)
 	}
-	text := fmt.Sprintf("%d flows wait, and the spool is %.0f%% full.", sp.Records, share*100)
+	text := fmt.Sprintf("The spool holds %s, and is %.0f%% full.", format.Plural(int64(sp.Records), "flow"), share*100)
 	const next = "sudo flo spool status, and sudo systemctl status clickhouse-server"
 	switch {
 	case share >= 0.9:
@@ -142,10 +146,10 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{name, Warning, f, ""})
 	}
 	if st.AlertsOpen > 0 {
-		out = append(out, Finding{"alerts", Warning, fmt.Sprintf("%d alerts are open.", st.AlertsOpen), "flo alerts"})
+		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
 	}
 	if left := st.DiskDaysLeft; left != nil && *left < 7 {
-		out = append(out, Finding{"disk", Warning, fmt.Sprintf("The disk of the flow database is full in %.0f days.", *left), "Keep fewer days (retention.flow_days), or give it more space."})
+		out = append(out, Finding{"disk", Warning, "The disk of the flow database is full in " + format.DaysLeft(*left) + ".", "Keep fewer days (retention.flow_days), or give it more space."})
 	}
 	if len(out) == 0 {
 		return one(name, OK, fmt.Sprintf("%d of %d routers report.", st.RoutersReporting, st.RoutersExpected), "")
@@ -161,17 +165,23 @@ func disks(_ context.Context, s *Server) (out []Finding) {
 			continue // it is not there: another check says so
 		}
 		used := 100 - 100*d.Bavail/d.Blocks
-		state := Warning
-		switch {
-		case used >= 97:
-			state = Fault
-		case used < 90:
-			continue
+		if state := diskState(used); state != OK {
+			out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", path, used), "Make space on it, or give it more."})
 		}
-		out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", path, used), "Make space on it, or give it more."})
 	}
 	if len(out) == 0 {
 		return one("disk", OK, "There is space on each disk.", "")
 	}
 	return out
+}
+
+// diskState warns from the share on that the page Admin marks too.
+func diskState(percent uint64) State {
+	switch {
+	case percent >= 97:
+		return Fault
+	case percent >= 85:
+		return Warning
+	}
+	return OK
 }

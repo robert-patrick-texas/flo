@@ -186,7 +186,8 @@ func (o order) sql(a *args, keys []column) (first, show string) {
 	case apitypes.QueryOrderGrew:
 		return now + " - " + was + " DESC", show + " AND " + now + " > " + was
 	case apitypes.QueryOrderChangePercent:
-		return "if(" + was + " = 0, if(" + now + " > 0, inf, -1.), " + now + " / " + was + " - 1) DESC, " + now + " DESC", show
+		// A fall ends at 100%, and a growth has no end. So a percentage would put every fall behind what only doubled.
+		return "if(" + now + " = " + was + ", 0., abs(log(" + now + " / " + was + "))) DESC, greatest(" + now + ", " + was + ") DESC", show
 	}
 	return now + " DESC", show
 }

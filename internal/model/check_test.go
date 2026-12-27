@@ -59,6 +59,7 @@ func TestViewFor(t *testing.T) {
 		{apitypes.QueryViewCounted, router[:1], apitypes.QueryViewCounted},
 		{apitypes.QueryViewCounted, without, apitypes.QueryViewCounted},
 		{apitypes.QueryViewOutside, router, apitypes.QueryViewOutside},
+		{apitypes.QueryViewCounted, []Term{{Field: "carrier", Values: []string{"Example Carrier"}}}, apitypes.QueryViewInterface},
 	} {
 		if got := ViewFor(c.view, c.terms); got != c.want {
 			t.Errorf("%s with %v: %s, want %s", c.view, c.terms, got, c.want)

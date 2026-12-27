@@ -31,7 +31,8 @@ function newest(a: Asked): BigNumber {
 	const last = { in: a.total.points_in?.[at], out: a.total.points_out?.[at] };
 	const line = Array.from({ length: s.n }, (_, i) => sum(s.dirs.map((d) => s.total[d][i])));
 	const known = at >= 0 && s.dirs.some((d) => last[d] != null);
-	const [from, to] = [s.time(at), s.time(at + 1)];
+	/** The data can end inside the last point. */
+	const [from, to] = [s.time(at), Math.min(s.time(at + 1), Date.parse(a.info.to))];
 	const today = day(from) === day(Date.now());
 	const when =
 		s.step >= DAY

@@ -184,6 +184,11 @@
 		.panel {
 			padding: 10px 12px 12px;
 		}
+		.tools {
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			min-width: 0;
+		}
 		.note,
 		.tools :global(.seg) {
 			display: none;

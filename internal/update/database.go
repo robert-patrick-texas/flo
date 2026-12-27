@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/robert-patrick-texas/flo/internal/auth"
 )
 
 // database is the settings database on this server. Its own programs save it and put it back, as the user postgres.
@@ -88,6 +90,9 @@ func (d database) restore(ctx context.Context, file string) error {
 	if err == nil {
 		err = d.keepNumbers(ctx)
 	}
+	if err == nil {
+		err = d.keepEnded(ctx)
+	}
 	if err != nil {
 		_, back := d.sql(ctx, "postgres", d.drop(d.name)+d.rename(d.newer(), d.name))
 		return errors.Join(fmt.Errorf("the settings database cannot be put back, and the newer one stays: %w", err), back)
@@ -125,6 +130,16 @@ func (d database) setAside(ctx context.Context) error {
 func (d database) keepNumbers(ctx context.Context) error {
 	statements, err := d.sql(ctx, d.newer(), `SELECT format('SELECT setval(s, greatest(%s, coalesce(pg_sequence_last_value(s), 0))) FROM (SELECT to_regclass(%L) AS s) q WHERE s IS NOT NULL;', last_value, format('%I.%I', schemaname, sequencename))
 		FROM pg_sequences WHERE last_value IS NOT NULL;`)
+	if err != nil {
+		return err
+	}
+	_, err = d.sql(ctx, d.name, strings.Join(statements, "\n"))
+	return err
+}
+
+// keepEnded ends in the older database what has ended in the newer one: sessions and tokens.
+func (d database) keepEnded(ctx context.Context) error {
+	statements, err := d.sql(ctx, d.newer(), auth.AfterOlder("flo self-update, back to the version before"))
 	if err != nil {
 		return err
 	}

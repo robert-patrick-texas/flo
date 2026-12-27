@@ -1,7 +1,7 @@
 /** The words of the states of a page: what is wrong, and what to do next. */
 import { ApiProblem, type Schema } from '../api/client.ts';
 import { covered, percent } from '../format.ts';
-import { clock, day, DAY, period } from '../time.ts';
+import { clock, day, DAY, length, period } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
 import { WHO } from '../state/session.svelte.ts';
@@ -31,6 +31,10 @@ export function nothing(terms: readonly Term[]): string {
 	return `No traffic matches. Remove ${kind} ${value}, or choose a longer period.`;
 }
 
+/** Where traffic between two sites stands while no place is chosen (contract/query.md, "Near, far, in and out"). */
+export const BETWEEN =
+	'Traffic between two sites stands at the field site, or at its sender where both are of one kind.';
+
 type Silence = Schema['Silence'];
 const time = (at: number, long: boolean): string => (long ? `${day(at)}, ${clock(at)}` : clock(at));
 
@@ -44,9 +48,9 @@ function silence(s: Silence, span: { from: number; to: number }): string {
 		: `${s.router.name}${where} has been silent since ${from}.`;
 }
 
-/** What is missing in an answer, a sentence each. Empty: nothing is known to be missing. */
+/** What is missing in an answer and what else flo says of it, a sentence each. A complete answer can have notes too. */
 export function missing(info: Schema['Info'] | undefined): string[] {
-	if (!info || info.coverage.status === 'complete') return [];
+	if (!info) return [];
 	const c = info.coverage;
 	const span = { from: Date.parse(info.from), to: Date.parse(info.to) };
 	const out = c.silent.map((s) => silence(s, span));
@@ -62,6 +66,11 @@ export function gapWords(info: Schema['Info'] | undefined): string {
 	const more = info.coverage.silent.length - 1;
 	return `No data from ${s.router.name}${more > 0 ? ` and ${more} more` : ''}`;
 }
+
+/** "40 s old". A flo without any flow gives the year 1 and the age 0: that is no fresh data. */
+export const hasFlows = (newest: string): boolean => Date.parse(newest) > 0;
+export const ageOf = (info: Schema['Info'], seconds = info.age_seconds): string =>
+	hasFlows(info.newest) ? `${length(seconds)} old` : 'No flow has come yet';
 
 /** Why a change is not sure, or nothing: both periods must be complete. */
 export function unsure(

@@ -21,6 +21,9 @@ func newRanking(field string) *ranking {
 func (r ranking) clone() screen { return &r }
 
 func (r *ranking) asks(s selection) []question {
+	if r.by.needsRouter(s) {
+		return nil
+	}
 	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{r.by.field}, Limit: 40, Order: r.order, Trend: true}
 	if r.compare != "" {
 		q.Compare.With = r.compare
@@ -116,8 +119,15 @@ func (r *ranking) draw(m *Model, w, h int) []string {
 		title += ", " + compareWords[r.compare]
 	}
 	a, words := got[apitypes.Answer](m, "rows")
+	if r.by.needsRouter(m.selection) {
+		a, words = nil, "Name a router first: press / and type router:s01-wan-r01, or role:wan for all of them. Without one, most of the traffic into the sites would be missing."
+	}
 	if a == nil {
 		return append([]string{strong(left(title, w)), ""}, wrap(words, w)...)
+	}
+	var note []string
+	if r.by.field == "router" && m.selection.counted() {
+		note = wrap("Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.", w)
 	}
 	r.table.at(idsOf(a.Rows, idOfRow)) // the mark goes with its row
 	columns, cells := r.usual(m, a, w)
@@ -128,7 +138,7 @@ func (r *ranking) draw(m *Model, w, h int) []string {
 	for _, row := range a.Rows {
 		rows = append(rows, cells(nameOf(row.Key[0]), row))
 	}
-	room := h - 4
+	room := h - 4 - len(note)
 	out := []string{r.heading(title, len(rows), room-1, w)}
 	list := r.table.draw(columns, rows, w, room)
 	total := strong(line(fitted(columns, w), cells("All of it", a.Total), "  ", false))
@@ -140,7 +150,7 @@ func (r *ranking) draw(m *Model, w, h int) []string {
 	if rest := restWords(m, a); rest != "" {
 		out = append(out, faint(cut("  "+rest, w)))
 	}
-	return out
+	return append(out, note...)
 }
 
 const (

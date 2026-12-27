@@ -14,11 +14,11 @@
 	import PinButton from '#lib/frame/PinButton.svelte';
 	import PeriodPicker from '#lib/frame/PeriodPicker.svelte';
 	import Said from '#lib/frame/Said.svelte';
-	import { missing, troubleOf } from '#lib/frame/states.ts';
+	import { ageOf, hasFlows, missing, troubleOf } from '#lib/frame/states.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { partOf } from '#lib/state/terms.ts';
-	import { clock, length, period } from '#lib/time.ts';
+	import { clock, period } from '#lib/time.ts';
 	import Balance from './Balance.svelte';
 	import Coverage from './Coverage.svelte';
 	import { gapsOf } from './coverage.ts';
@@ -31,6 +31,7 @@
 
 	/** Worked out at each request: "today" is another day after midnight. */
 	const query = () => periodQuery(focus.time, Date.now());
+	const ask = () => ({ ...query() });
 	const quality = useGet(
 		() => ['quality', 'headline', { time: focus.time }],
 		(signal) => api.GET('/quality', { params: { query: query() }, signal })
@@ -66,6 +67,12 @@
 		() => session.may('admin')
 	);
 	const status = useStatus();
+	/** Nothing is wrong with what is not there yet. */
+	const nothing = $derived(
+		status.data?.routers_expected === 0
+			? 'No router yet. An admin adds them under Admin, Routers.'
+			: undefined
+	);
 
 	/** Only the headline knows when a new minute is here. The blocks below it follow, so that the page is about one moment. */
 	const client = useQueryClient();
@@ -79,7 +86,9 @@
 
 	let rows = $state(20);
 	const info = $derived(quality.data?.info);
-	const age = $derived(info ? length(info.age_seconds) : 'not known');
+	const flows = $derived(info !== undefined && hasFlows(info.newest));
+	/** "40 s old", or that there is none. */
+	const age = $derived(info ? ageOf(info) : 'not known');
 	const silent = $derived(missing(info));
 	const sites = $derived(coverage.data ? worstFirst(coverage.data.sites) : []);
 	const broken = $derived(sites.filter((s) => gaps(s) > 0).length);
@@ -94,13 +103,20 @@
 		const admin = session.may('admin');
 		return [
 			...(info
-				? [{ name: 'Newest data', value: clock(Date.parse(info.newest)), note: `${age} old` }]
+				? [
+						{
+							name: 'Newest data',
+							value: flows ? clock(Date.parse(info.newest)) : 'None',
+							note: age
+						}
+					]
 				: []),
 			...(s
 				? [
 						{
 							name: 'Routers sending',
 							value: `${count(s.routers_reporting)} of ${count(s.routers_expected)}`,
+							note: 'now, and not in the period',
 							tone: s.routers_reporting < s.routers_expected ? ('attention' as const) : undefined
 						}
 					]
@@ -152,7 +168,7 @@
 			<p class="lead">
 				{#if info}{period(Date.parse(info.from), Date.parse(info.to))}{focus.view.part
 						? ', a part of the chosen period'
-						: ''}. The newest data is {age} old.
+						: ''}. {flows ? `The newest data is ${age}` : age}.
 				{:else}Can you trust these numbers?{/if}
 			</p>
 		</div>
@@ -187,11 +203,7 @@
 			bind:step={rows}
 			stepNames={['Fewer sites', 'More sites']}
 		>
-			{#snippet tools()}<PinButton
-					title="Coverage"
-					source="getCoverage"
-					ask={() => ({ ...query() })}
-				/>{/snippet}
+			{#snippet tools()}<PinButton title="Coverage" source="getCoverage" {ask} />{/snippet}
 			{#snippet children(grid)}
 				{#if sites.length === 0}<Said
 						nothing="No site yet. An admin adds them under Admin, Places."
@@ -214,7 +226,7 @@
 			note={faults.data ? count(faults.data.total) : undefined}
 			ask={faults}
 		>
-			{#snippet children(list)}<Faults rows={list.items} />{/snippet}
+			{#snippet children(list)}<Faults rows={list.items} {nothing} />{/snippet}
 		</Panel>
 		<Panel
 			title="Interfaces with no role"
@@ -222,14 +234,10 @@
 			span={6}
 			ask={noRole}
 		>
-			{#snippet children(list)}<NoRole rows={list.items} total={list.total} />{/snippet}
+			{#snippet children(list)}<NoRole rows={list.items} total={list.total} {nothing} />{/snippet}
 		</Panel>
 		<Panel title="Records lost on the way" span={6} ask={loss}>
-			{#snippet tools()}<PinButton
-					title="Records lost"
-					source="getLoss"
-					ask={() => ({ ...query() })}
-				/>{/snippet}
+			{#snippet tools()}<PinButton title="Records lost" source="getLoss" {ask} />{/snippet}
 			{#snippet children(grid)}<Loss loss={grid} {info} />{/snippet}
 		</Panel>
 		<Panel
@@ -238,14 +246,19 @@
 			span={7}
 			ask={unknown}
 		>
-			{#snippet children(list)}<Unknown rows={list.items} total={list.total} />{/snippet}
+			{#snippet children(list)}<Unknown rows={list.items} total={list.total} {nothing} />{/snippet}
 		</Panel>
 		<Panel title="In against out" span={5} ask={balance}>
 			{#snippet children(b)}<Balance balance={b} />{/snippet}
 		</Panel>
 		<Panel title="Four times of a flow" span={7} ask={quality}>
 			{#snippet children(q)}
-				<Times newest={q.info.newest} {age} {clocks} collector={collectors.data?.items[0]} />
+				<Times
+					newest={flows ? q.info.newest : null}
+					{age}
+					{clocks}
+					collector={collectors.data?.items[0]}
+				/>
 			{/snippet}
 		</Panel>
 		<Panel title="Imports" span={5} ask={imports}>

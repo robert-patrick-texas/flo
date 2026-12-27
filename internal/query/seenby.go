@@ -34,12 +34,13 @@ func (q *Querier) seenBy(ctx context.Context, qu *question, p *period, rows []jo
 	a := &args{}
 	all := &question{ix: qu.ix, view: apitypes.QueryViewCounted, every: true, zone: qu.zone}
 	b := &builder{q: all, a: a, t: flow, p: p}
-	key := "(if(c_sf, src_addr, dst_addr), if(c_sf, src_port, dst_port), if(c_sf, dst_addr, src_addr), if(c_sf, dst_port, src_port), protocol)"
+	q1, q2 := b.portOf("src_port", "dst_port"), b.portOf("dst_port", "src_port")
+	key := "(" + firstAddr + ", " + q1 + ", " + secondAddr + ", " + q2 + ", protocol)"
 	list := a.addresses(addrs)
 	with, where := b.whole()
 	where = and(in("src_addr", list), in("dst_addr", list), where, in(key, a.array("Tuple(IPv6, UInt16, IPv6, UInt16, UInt8)", keys)))
 	sql := "SELECT a1, q1, a2, q2, protocol, toUInt8(sf) AS sf, router, toUInt8(mark) AS mark, in_if, out_if, sum(b) AS bytes_all, sum(p) AS packets_all, count() AS n, max(sent) AS at FROM (" +
-		b.frame(with, "if(c_sf, src_addr, dst_addr) AS a1, if(c_sf, src_port, dst_port) AS q1, if(c_sf, dst_addr, src_addr) AS a2, if(c_sf, dst_port, src_port) AS q2, protocol, c_sf AS sf, router, mark, in_if, out_if, "+
+		b.frame(with, firstAddr+" AS a1, "+q1+" AS q1, "+secondAddr+" AS a2, "+q2+" AS q2, protocol, c_sf AS sf, router, mark, in_if, out_if, "+
 			part("bytes")+" AS b, "+part("packets")+" AS p, toInt64("+sent+") AS sent", where) +
 		") GROUP BY a1, q1, a2, q2, protocol, sf, router, mark, in_if, out_if ORDER BY bytes_all DESC, router, in_if, out_if LIMIT " + itoa(maxSeenBy) + " BY a1, q1, a2, q2, protocol"
 	ips := make([]proto.ColIPv6, 2)

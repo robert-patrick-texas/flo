@@ -7,7 +7,7 @@
 	import { inAndOut, percent, whole } from '#lib/format.ts';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
-	import { hasSize, partOf } from '#lib/state/terms.ts';
+	import { hasSize } from '#lib/state/terms.ts';
 	import Exits from './Exits.svelte';
 	import { largest, online, partOfAll, PROVIDER, withPartners } from './internet.ts';
 	import Lines from './Lines.svelte';
@@ -36,7 +36,6 @@
 			: null
 	);
 	const first = $derived(net.data ? largest(net.data) : null);
-	const span = $derived(net.data ? partOf(net.data.info) : null);
 	const scope = $derived(scopeOf(focus.terms));
 </script>
 
@@ -72,7 +71,7 @@
 				height={400}
 			/>
 			<Shares />
-			<Lines length={span ? span.to - span.from : null} />
+			<Lines />
 			<Exits />
 			<Sides />
 			<Rank title="Networks by AS number" field="far.as" name="Network" height={360} />

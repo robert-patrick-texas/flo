@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -34,7 +35,7 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 		fields: `x.id, x.revision, x.created_at, x.updated_at, (SELECT a.name FROM account a WHERE a.id = x.updated_by) AS updated_by, x.prefix, x.site, x.scope, x.class, x.organization,
 			x.function, x.tags, x.overrule, x.expires, x.reason, x.origin, ` + ref("source", "o.id", "o.name", "o.kind") + " AS source",
 		from: "JOIN source o ON o.id = x.source_id", order: byAddress("x.prefix"),
-		find: "concat_ws(' ', x.prefix::text, x.site, x.organization, x.function, x.reason, x.tags::text)",
+		find: "concat_ws(' ', x.prefix::text, x.site, x.organization, x.function, x.reason, x.tags::text)", around: "x.prefix && @range",
 		filters: map[string]string{"source": "x.source_id = @source", "overrule": "(x.overrule IS NOT NULL) = @overrule",
 			"site": "upper(x.site) = upper(@site)", "organization": "lower(x.organization) = lower(@organization)"},
 		taken:   map[string]string{"range_entry_source_id_prefix_key": "prefix"},
@@ -50,6 +51,8 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 			if old != nil {
 				return apitypes.NotPossible("This range becomes several prefixes.", "Give one prefix, and add the others.")
 			}
+			pieces := strings.Fields(in.Prefix)
+			tx.sayFirst("%d ranges %s created, from %s to %s.", len(pieces), tx.tense("were"), pieces[0], pieces[len(pieces)-1])
 			more := *in
 			more.Prefix = rest
 			_, _, err := s.Entries.add(ctx, tx, more, nil)
@@ -91,12 +94,25 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 		m.add("scope", "%q is not one of %s", in.Scope, strings.Join(scopes[1:], ", "))
 	}
 	in.Class = m.class(in.Class)
-	m.text("function", &in.Function, 0)
-	m.text("reason", &in.Reason, 0)
-	m.date("expires", in.Expires)
+	m.said(in)
 	if in.Overrule == "no" {
 		in.Overrule = ""
 	}
+	tx.warnExpired(in.Expires)
+	if err := m.codes(ctx, tx, in); err != nil {
+		return err
+	}
+	if err := m.problem(); err != nil || old != nil || !strings.Contains(in.Prefix, " ") {
+		return err
+	}
+	return tx.freePieces(ctx, strings.Fields(in.Prefix))
+}
+
+// said checks what an entry says in words of its own.
+func (m *mistakes) said(in *apitypes.RangeEntryInput) {
+	m.line("function", &in.Function, 0)
+	m.text("reason", &in.Reason, 0)
+	m.date("expires", in.Expires)
 	if len(in.Tags) > maxTags {
 		m.add("tags", "has %d keys: %d at most", len(in.Tags), maxTags)
 	}
@@ -105,16 +121,33 @@ func checkEntry(ctx context.Context, tx *Tx, old *apitypes.RangeEntry, in *apity
 			m.add("tags", "has %q: a key holds no \";\" and no \"=\", and a value no \";\". In a CSV file they stand between the tags", k)
 			break
 		} else if strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 || !plain(k+v) {
-			m.add("tags", "%q=%q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)
+			m.add("tags", "%.80q=%.80q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)
 		}
 	}
-	if err := m.codes(ctx, tx, in); err != nil {
-		return err
+}
+
+// WrongWords gives the mistakes in the words of an entry, for an import: PutEntries does not look at them.
+func WrongWords(in apitypes.RangeEntryInput) ([]apitypes.FieldProblem, error) {
+	var m mistakes
+	if err := m.within(&in); err != nil && len(m) == 0 {
+		return nil, err
 	}
-	if err := m.problem(); err != nil || old != nil || !strings.Contains(in.Prefix, " ") {
-		return err
+	if len(m) == 0 {
+		m.said(&in)
 	}
-	return tx.freePieces(ctx, strings.Fields(in.Prefix))
+	return m, nil
+}
+
+// Expired says that a last day is over, as notExpired does.
+func Expired(day time.Time) bool {
+	return !day.IsZero() && day.Before(time.Now().UTC().Truncate(24*time.Hour))
+}
+
+// warnExpired says that a range has no effect any more.
+func (tx *Tx) warnExpired(expires string) {
+	if day, err := time.Parse(time.DateOnly, expires); err == nil && Expired(day) {
+		tx.Warn("A range whose last day is over has no effect. Look at the day in expires: it ends at midnight UTC.")
+	}
 }
 
 // freePieces refuses a range of addresses when one of its prefixes has an entry already, and says which one.

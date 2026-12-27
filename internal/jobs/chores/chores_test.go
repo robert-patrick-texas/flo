@@ -258,7 +258,7 @@ func TestEarlierContact(t *testing.T) {
 		return string(text)
 	}
 	got := search(id, "203.0.113.8/31")
-	if !strings.Contains(got, `"summary":"3 records show contact with 203.0.113.8/31, of 2 hosts, from 2026-12-24 08:00 to 2026-12-26 09:00 UTC. The records go back to 2026-12-24."`) ||
+	if !strings.Contains(got, `"summary":"Records that show contact with 203.0.113.8/31: 3, of 2 hosts, from 2026-12-24 08:00 to 2026-12-26 09:00 UTC. The records go back to 2026-12-24."`) ||
 		!strings.Contains(got, `{"host":"198.18.0.1","records":2,"first":"2026-12-24T08:00:00Z","last":"2026-12-26T08:00:00Z"}`) {
 		t.Error(got)
 	}
@@ -268,7 +268,7 @@ func TestEarlierContact(t *testing.T) {
 	// A day can have more hosts than flo looks at by name. Their records count all the same.
 	must(t, chdb.Exec(t.Context(), b.flows, fmt.Sprintf(`INSERT INTO flow (time, start, end, received, exported, router, src_addr, dst_addr, ip_version, protocol, in_if, out_if, in_role, mark, bytes, packets, batch, collector, settings)
 		SELECT toDateTime(%[1]d), toDateTime64(%[1]d, 3), toDateTime64(%[1]d, 3), toDateTime64(%[1]d, 3), toDateTime64(%[1]d, 3), 1, toIPv6(IPv4NumToString(toUInt32(3323068416 + number))), toIPv6('203.0.113.60'), 4, 6, 1, 2, 1, 1, 1, 1, 9, 1, 1 FROM numbers(%[2]d)`, ten.Add(-time.Hour).Unix(), mostADay+1000)))
-	if got := search(add("203.0.113.60/32"), "203.0.113.60/32"); !strings.Contains(got, `"summary":"101000 records show contact with 203.0.113.60/32, of at least 100000 hosts, from`) || !strings.Contains(got, `"at_least":true`) {
+	if got := search(add("203.0.113.60/32"), "203.0.113.60/32"); !strings.Contains(got, `"summary":"Records that show contact with 203.0.113.60/32: 101,000, of at least 100,000 hosts, from`) || !strings.Contains(got, `"at_least":true`) {
 		t.Errorf("%.400s", got)
 	}
 	flows := b.o.Flows

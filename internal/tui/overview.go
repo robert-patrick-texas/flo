@@ -53,13 +53,6 @@ func whole(facts []string, w int) string {
 	return out
 }
 
-func days(n float64) string {
-	if n < 1 {
-		return "<1 day"
-	}
-	return format.Plural(int64(n), "day")
-}
-
 // state says in a line how flo is, and then what is wrong now, in most lines at most. The key i has all of it.
 func (m *Model) state(w, most int) []string {
 	s, words := got[apitypes.Status](m, "status")
@@ -75,7 +68,7 @@ func (m *Model) state(w, most int) []string {
 		facts = append(facts, format.Plural(s.SendersWaiting, "new sender")+" to accept")
 	}
 	if s.DiskDaysLeft != nil {
-		facts = append(facts, "disk full in "+days(*s.DiskDaysLeft))
+		facts = append(facts, "disk full in "+format.DaysLeft(*s.DiskDaysLeft))
 	}
 	out := []string{whole(facts, w)}
 	for i, fault := range s.Faults {

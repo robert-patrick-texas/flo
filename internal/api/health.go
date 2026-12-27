@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -15,8 +16,8 @@ import (
 const (
 	silentAfter = 3 * time.Minute // as flod says it
 	trendCells  = 48
-	clockOff    = 10 * time.Second // a clock that is further off is a fault
-	lossFault   = 0.001            // so much loss is one
+	clockOff    = time.Minute // a clock that is further off is a fault. From there on flo corrects its times: model.ClockIsOff
+	lossFault   = 0.001       // so much loss is one
 )
 
 // measured is what the collector measured of a router in a period. Data quality and the lists of routers show the same faults.
@@ -32,6 +33,7 @@ type measured struct {
 	ClockMs                 int64
 	Sampling                uint32
 	Extra, Unmetered        bool
+	Quiet, QuietFrom        int64 // the minutes in which it sent nothing, and the first of them
 	BadTime                 float64
 	// When each fault was seen first in the period. 0: not at all.
 	LostFrom, SampledFrom, ExtraFrom, UnmeteredFrom, ClockFrom, BadFrom int64
@@ -49,7 +51,7 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	rows, err := query.Rows[measured](ctx, s.Questions, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
 		coalesce(avgIf(records, time >= `+five+`), 0) / 60 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
 		coalesce(sumIf(lost, time >= `+hour+`) / nullIf(sumIf(records + lost, time >= `+hour+`), 0), 0) AS Lost, coalesce(sum(lost) / nullIf(sum(records + lost), 0), 0) AS LostAll,
-		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime,
+		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime, countIf(NOT reporting) AS Quiet, toUnixTimestamp(minIf(time, NOT reporting)) AS QuietFrom,
 		toUnixTimestamp(minIf(time, lost > 0)) AS LostFrom, toUnixTimestamp(minIf(time, sampling > 1)) AS SampledFrom, toUnixTimestamp(minIf(time, extra > 0)) AS ExtraFrom, toUnixTimestamp(minIf(time, unmetered)) AS UnmeteredFrom,
 		toUnixTimestamp(minIf(time, abs(clock) > `+a.Number(clockOff.Milliseconds())+`)) AS ClockFrom, toUnixTimestamp(minIf(time, bad_time > 0)) AS BadFrom
 		FROM (SELECT router, time, max(reporting) AS reporting, sum(packets) AS packets, sum(records) AS records, sum(`+lost+`) AS lost, sum(peak_10s) AS peak, argMax(clock_ms, abs(clock_ms)) AS clock,
@@ -78,8 +80,8 @@ type fault struct {
 	since        time.Time // the zero time: not known
 }
 
-// faults says what is wrong with a router, the worst first.
-func (m *measured) faults(now time.Time) []fault {
+// faults says what is wrong with a router at the end of a period, the worst first. now is from when a silence is measured.
+func (m *measured) faults(to, now time.Time) []fault {
 	var out []fault
 	put := func(is bool, f fault) {
 		if is {
@@ -88,9 +90,9 @@ func (m *measured) faults(now time.Time) []fault {
 	}
 	silent := "Nothing came in this period."
 	if m.Last > 0 {
-		silent = "Nothing came for " + spoken(now.Sub(unix(m.Last))) + "."
+		silent = "Nothing came for " + format.Length(now.Sub(unix(m.Last))) + "."
 	}
-	put(!m.reports(now), fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
+	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
 	put(m.Unmetered, fault{"arrival-not-metered", "Traffic leaves the router that came in by an interface without metering. It counts nowhere.", "Turn on metering for arriving traffic on that interface.", unix(m.UnmeteredFrom)})
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
@@ -106,10 +108,7 @@ func offWords(d time.Duration) string {
 	if d < 0 {
 		d, word = -d, "ahead"
 	}
-	if d < time.Minute {
-		return fmt.Sprintf("%d seconds %s", int(d.Seconds()), word)
-	}
-	return spoken(d) + " " + word
+	return format.Length(d) + " " + word
 }
 
 // routerHealth gives the health of the past day, for the routers of a page or for all.
@@ -128,7 +127,7 @@ func (s *Server) routerHealth(ctx context.Context, v model.Viewer, routers []uin
 		if m.reports(to) {
 			h.State = "reporting"
 		}
-		for _, f := range m.faults(to) {
+		for _, f := range m.faults(to, to) {
 			h.Faults = append(h.Faults, f.detail)
 		}
 		out[id] = h

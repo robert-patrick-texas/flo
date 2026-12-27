@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/mockapi"
@@ -80,9 +81,6 @@ func TestTheViewFollowsTheSelection(t *testing.T) {
 func TestEachRankingIsAQuestionThatFloAnswers(t *testing.T) {
 	for _, x := range things {
 		args := []string{"top", x.word, "--limit", "1", "-o", "csv"}
-		if x.field == centers {
-			args[1] = "sites," + x.word
-		}
 		if slices.Contains(ofRouters, x.field) {
 			args = append(args, "--search", "role:wan")
 		}
@@ -90,8 +88,8 @@ func TestEachRankingIsAQuestionThatFloAnswers(t *testing.T) {
 			t.Errorf("%v gave %q, %q and %d", args, out, errOut, code)
 		}
 	}
-	if _, errOut, code := runMock(t, "", "top", "data-centers"); code != ExitUsage || !strings.Contains(errOut, "sites,data-centers") {
-		t.Errorf("data centers alone gave %q and %d", errOut, code)
+	if got, err := columnsOf("data-centers,apps"); err != nil || !slices.Equal(got, []string{"near.site", centers, "app"}) {
+		t.Errorf("data centers without their sites are %q, %v", got, err)
 	}
 }
 
@@ -129,6 +127,17 @@ func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
 	out, _, _ = runOver(t, own, "", "", "compare", "apps", "-o", "csv")
 	if rows := strings.Split(out, "\n"); !slices.Contains(rows, "One,,1,,5,,3,,") || !slices.Contains(rows, "Two,,2,1,1,2,0,2,") {
 		t.Errorf("as CSV:\n%s", out)
+	}
+}
+
+// A router can be silent several times, so the number of silences is not that of routers.
+func TestTheSilencesThatAreNotNamed(t *testing.T) {
+	twice := []apitypes.Silence{{Router: apitypes.Ref{Name: "r1"}}, {Router: apitypes.Ref{Name: "r1"}}}
+	for times, want := range map[int]string{6: "More silences that are not named here: 2.", mostSilent / 2: "More silences that are not named here: 190 or more."} {
+		notes := coverageNotes(apitypes.Coverage{Silent: slices.Repeat(twice, times)}, time.UTC)
+		if len(notes) != 1+maxSilent+1 || notes[len(notes)-1] != want {
+			t.Errorf("%d silences of one router give %q, want %q at the end", 2*times, notes, want)
+		}
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"testing/iotest"
@@ -215,16 +216,18 @@ func TestAFailedCaptureIsNoErrorAtTheEnd(t *testing.T) {
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 100, Max: all.Max}); err != nil { // in place of a full disk
 		t.Fatal(err)
 	}
-	err := r.Start(Request{File: "a.pcap", Bytes: 1 << 20})
-	for range 10 {
-		r.See(v4)
+	err := r.Start(Request{File: "a.pcap", Bytes: 1 << 30})
+	large := v4
+	large.Data = make([]byte, 60_000)
+	for range 40 { // more than waits in memory: it fails while the capture runs
+		r.See(large)
 	}
 	stopped := r.Stop()
 	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &all); err != nil || back != nil {
 		t.Fatal(err, back)
 	}
-	if stopped == nil || r.Status().Err == nil {
-		t.Error("nobody hears that the capture failed")
+	if stopped == nil || r.Status().Err == nil || strings.Count(stopped.Error(), "too large") != 1 {
+		t.Errorf("nobody hears once that the capture failed: %v", stopped)
 	}
 	if err := r.Close(); err != nil {
 		t.Errorf("flod ends with %v", err)

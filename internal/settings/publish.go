@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -103,7 +105,12 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 		return err
 	}
 	if err := model.WriteFile(tx.s.file(), raw, 0o640); err != nil {
-		return fmt.Errorf("the settings cannot be published, so nothing was changed: %w", err)
+		why := "the file cannot be written"
+		if n, ok := errors.AsType[syscall.Errno](err); ok {
+			why = n.Error() // without the path
+		}
+		return fmt.Errorf("%w (%w)", apitypes.Problem{Code: "not_published", Status: http.StatusServiceUnavailable, Title: "The settings cannot be published, so nothing was changed: " + why + ".",
+			Next: "Someone who runs the server must put that right. Then try again."}, err)
 	}
 	return nil
 }

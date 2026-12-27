@@ -207,7 +207,7 @@
      "application/problem+json": {
       "example": {
        "code": "database_away",
-       "next": "Flows are safe in the spool. Try again in a minute.",
+       "next": "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute.",
        "status": 503,
        "title": "The flow database does not answer."
       },
@@ -1118,7 +1118,7 @@
       "type": "number"
      },
      "routers": {
-      "description": "Largest gap first",
+      "description": "Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router alone is no fault",
       "items": {
        "$ref": "#/components/schemas/BalanceRow"
       },
@@ -1696,7 +1696,8 @@
       "type": "integer"
      },
      "buffer_got": {
-      "example": 268435456,
+      "description": "What the kernel gave for packets. It says twice as much, and keeps the other half for its own use",
+      "example": 134217728,
       "format": "int64",
       "type": "integer"
      },
@@ -5853,7 +5854,7 @@
        "2001:db8:42:7::/64"
       ],
       "items": {
-       "maxLength": 50,
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 5000,
@@ -7514,7 +7515,7 @@
         "type": "number"
        },
        "order": {
-        "description": "What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first",
+        "description": "What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first",
         "enum": [
          "both",
          "in",
@@ -8883,18 +8884,24 @@
       "description": "unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing",
       "example": 1000000,
       "format": "double",
+      "maximum": 1000000000000000,
+      "minimum": 0,
       "type": "number"
      },
      "over": {
       "description": "traffic: more than this",
       "example": 500000000,
       "format": "double",
+      "maximum": 1000000000000000,
+      "minimum": 0,
       "type": "number"
      },
      "percent": {
-      "description": "circuit: of its rate; router: of records lost",
+      "description": "circuit: of its rate, which a line can exceed; router: of records lost, below 100",
       "example": 90,
       "format": "double",
+      "maximum": 1000,
+      "minimum": 0,
       "type": "number"
      },
      "ranges": {
@@ -8927,11 +8934,15 @@
       "description": "unusual: this many times the usual value of the same hour and weekday",
       "example": 3,
       "format": "double",
+      "maximum": 1000,
+      "minimum": 0,
       "type": "number"
      },
      "under": {
-      "description": "traffic: less than this",
+      "description": "traffic: less than this. With over: below over",
       "format": "double",
+      "maximum": 1000000000000000,
+      "minimum": 0,
       "type": "number"
      }
     },
@@ -12084,7 +12095,7 @@
      },
      "prefix": {
       "example": "203.0.113.200/32",
-      "maxLength": 50,
+      "maxLength": 100,
       "type": "string"
      },
      "reason": {

@@ -4,22 +4,33 @@
 	import { fill, ink, ranked } from '../charts/series.ts';
 	import Started from '../charts/Started.svelte';
 	import { inAndOut, isRate, percent, whole, words } from '../format.ts';
+	import { BETWEEN } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import AddressLine from './AddressLine.svelte';
 	import { byApp, measure } from './choices.ts';
 	import { headlineOf } from './headline.ts';
 	import { narrow } from './pick.ts';
-	import { scopeOf, startsAt, subjectOf } from './subject.ts';
+	import { ALL, scopeOf, startsAt, subjectOf } from './subject.ts';
 
 	const apps = useAnswer(byApp);
 	const starters = useAnswer(() =>
 		chart({ kind: 'ranking', group_by: ['initiator'], measure: measure() }, 'initiator')
 	);
-	const scope = $derived(scopeOf(focus.terms));
-	const subject = $derived(subjectOf(focus.terms));
+	/** While the next answer is on its way the old one stays, and so does what it is about. */
+	const terms = $derived(apps.isPlaceholderData ? (apps.data?.asked.selection ?? []) : focus.terms);
+	const scope = $derived(scopeOf(terms));
+	const subject = $derived(subjectOf(terms));
+	/** Whose in and out these are, where the name before the headline does not say it. */
+	const owner = $derived(
+		apps.data?.asked.view === 'interface'
+			? 'This is what the routers saw. It is no total of the enterprise.'
+			: scope.startsWith(ALL)
+				? BETWEEN
+				: ''
+	);
 	const said = $derived(apps.data ? headlineOf(apps.data, focus.picked('app')) : null);
 	const complete = $derived(apps.data?.info.coverage.status === 'complete');
-	const where = $derived(startsAt(focus.terms));
+	const where = $derived(startsAt(starters.data?.asked.selection ?? focus.terms));
 </script>
 
 <div class="hero">
@@ -43,6 +54,7 @@
 				{inAndOut(own ?? apps.data.total, apps.data.measure)}{isRate(apps.data.measure)
 					? ' on average'
 					: ' in all'}{own ? `, of ${words(whole(apps.data.total), apps.data.measure)}` : ''}.
+				{owner}
 			{:else if said?.kind === 'nothing' && !complete}
 				A part of the period is not covered, so there can be more.
 			{/if}
@@ -52,13 +64,15 @@
 		</p>
 	</div>
 	{#if starters.data && starters.data.rows.length > 0}
-		<Started
-			rows={ranked(starters.data).map((r) => ({ id: r.id, in: r.in, out: r.out }))}
-			measure={starters.data.measure}
-			{where}
-			picked={focus.picked('initiator')}
-			onpick={(id) => narrow([{ field: 'initiator', id }])}
-		/>
+		<div class={{ old: starters.isPlaceholderData }}>
+			<Started
+				rows={ranked(starters.data).map((r) => ({ id: r.id, in: r.in, out: r.out }))}
+				measure={starters.data.measure}
+				{where}
+				picked={focus.picked('initiator')}
+				onpick={(id) => narrow([{ field: 'initiator', id }])}
+			/>
+		</div>
 	{/if}
 </div>
 

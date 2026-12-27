@@ -5,23 +5,26 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // coverage says how complete one period is: contract/query.md, "Coverage".
 type coverage struct {
 	out     model.Coverage
-	seconds [3]int64            // by model.Direction: the minutes with data
+	seconds [3]int64            // by model.Direction: the time that a rate is over
 	cells   []covCell           // one for each point of a series
 	clocks  map[string][3]int64 // the seconds of each hour of the day or weekday that the rows are about
 }
 
 type covCell struct {
 	seconds [3]int64
+	clear   [3]int64 // of these, those in which nothing is known to be silent. Without any, the point is not known
 	share   *float64
 }
 
@@ -35,6 +38,23 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	seen, err := q.shares(ctx, qu, r, p, c, cov)
 	if err != nil {
 		return nil, err
+	}
+	long := (p.to+999)/1000 - p.from/1000
+	if slices.ContainsFunc(cov.seconds[:], func(s int64) bool { return s > 0 && s < long }) {
+		a, cell := &args{}, "toUInt32(0)"
+		if c.step > 0 {
+			cell = c.number(a, "t")
+		}
+		more, err := q.bare(ctx, qu, r, p, a, cell)
+		if err != nil {
+			return nil, err
+		}
+		for at, s := range more {
+			cov.seconds = longer(cov.seconds, s)
+			if i := int(numbersIn(at)); i < len(cov.cells) {
+				cov.cells[i].seconds = longer(cov.cells[i].seconds, s)
+			}
+		}
 	}
 	if clocks := qu.clocks(); len(clocks) > 0 {
 		if cov.clocks, err = q.clocked(ctx, qu, r, p, clocks); err != nil {
@@ -101,17 +121,7 @@ func (q *Querier) ran(ctx context.Context, p *period) (int64, error) {
 	return sum.Row(0), nil
 }
 
-func duration(seconds int64) string {
-	switch {
-	case seconds < 120:
-		return itoa(seconds) + " seconds"
-	case seconds < 7200:
-		return itoa(seconds/60) + " minutes"
-	case seconds < 2*86400:
-		return itoa(seconds/3600) + " hours"
-	}
-	return itoa(seconds/86400) + " days"
-}
+func duration(seconds int64) string { return format.Length(time.Duration(seconds) * time.Second) }
 
 // sideRows gives the SELECT of the rows for one direction, with the columns side, t, share and known. A share above 0 is known,
 // but for what a site gets by a line of its own to the Internet while the router of that line is silent.
@@ -197,11 +207,12 @@ func (q *Querier) clocked(ctx context.Context, qu *question, r covRows, p *perio
 	for _, c := range clocks {
 		keys = append(keys, "toString("+b.fact(c.field)+")")
 	}
+	at := "arrayStringConcat([" + strings.Join(keys, ", ") + "], ' ')"
 	var side proto.ColUInt8
 	var key proto.ColStr
 	var good proto.ColInt64
 	out := map[string][3]int64{}
-	sql := "SELECT toUInt8(side) AS d, arrayStringConcat([" + strings.Join(keys, ", ") + "], ' ') AS k, sumIf(len, best > 0) AS good FROM (SELECT *, t AS c_t FROM (" + qu.minuteRows(a, r, p) + ")) GROUP BY d, k"
+	sql := "SELECT toUInt8(side) AS d, " + at + " AS k, sumIf(len, best > 0) AS good FROM (SELECT *, t AS c_t FROM (" + qu.minuteRows(a, r, p) + ")) GROUP BY d, k"
 	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "k", Data: &key}, {Name: "good", Data: &good}}, func(rows int) error {
 		for i := range rows {
 			s := out[key.Row(i)]
@@ -210,6 +221,13 @@ func (q *Querier) clocked(ctx context.Context, qu *question, r covRows, p *perio
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	more, err := q.bare(ctx, qu, r, p, a, at)
+	for k, s := range more {
+		out[k] = longer(out[k], s)
+	}
 	return out, err
 }
 
@@ -240,7 +258,7 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 			s.any = s.any || good.Row(i) > 0
 			s.perfect = s.perfect && worst.Row(i) == 1
 			if j := int(at.Row(i)); j < len(cov.cells) {
-				cov.cells[j].seconds[d] = clear.Row(i)
+				cov.cells[j].seconds[d], cov.cells[j].clear[d] = good.Row(i), clear.Row(i)
 				means[j].add(m)
 			}
 		}

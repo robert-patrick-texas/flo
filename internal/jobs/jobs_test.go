@@ -1,14 +1,17 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -136,6 +139,36 @@ func TestAJobIsStopped(t *testing.T) {
 	}
 }
 
+// A stop waits for a part that must be whole. A job that did all of its work by then is done, and one that did not says how far it came.
+func TestAStopThatComesLate(t *testing.T) {
+	db := testdb.Postgres(t)
+	part := func(gives error, then func(context.Context) (any, error)) model.JobFunc {
+		return func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
+			if err := Finish(ctx, func(part context.Context) error {
+				<-ctx.Done()
+				return cmp.Or(part.Err(), gives)
+			}); err != nil {
+				return nil, fmt.Errorf("day one: %w", Why(ctx, err))
+			}
+			return then(ctx)
+		}
+	}
+	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{
+		"all": part(nil, func(context.Context) (any, error) { return Result{Summary: "3 days"}, nil }),
+		"some": part(nil, func(ctx context.Context) (any, error) {
+			return nil, fmt.Errorf("%w. Corrected: 1 of 3 days", Why(ctx, ctx.Err()))
+		}),
+		"half": part(Again(errors.New("the disk is full"), 0), nil),
+	}})
+	for kind, want := range map[string]string{"all": `done {"summary": "3 days"}`, "some": "cancelled someone stopped this job. Corrected: 1 of 3 days", "half": "failed day one: the disk is full"} {
+		id := add(t, db, kind)
+		wants(t, db, "running", "SELECT state FROM job WHERE id = $1", id)
+		_, err := db.Exec(t.Context(), "UPDATE job SET state = 'cancelled', ended_at = now() WHERE id = $1", id)
+		must(t, err)
+		wants(t, db, want, "SELECT concat_ws(' ', state, result, error) FROM job WHERE id = $1", id)
+	}
+}
+
 // A worker that ends gives its job back, and a worker that died loses it after a minute: three times at most.
 func TestAJobOutlivesItsWorker(t *testing.T) {
 	db := testdb.Postgres(t)
@@ -214,7 +247,8 @@ func TestOldRowsGo(t *testing.T) {
 // An error of a connection is one that may be gone soon, and an answer that says no is not.
 func TestWhatIsAway(t *testing.T) {
 	refused := &net.OpError{Op: "dial", Err: errors.New("connection refused")}
-	for err, want := range map[error]bool{refused: true, fmt.Errorf("the flow database: %w", refused): true, io.ErrUnexpectedEOF: true, ch.ErrClosed: true, &pgconn.PgError{Code: "57P01"}: true, &pgconn.PgError{Code: "53300"}: true,
+	missing := &fs.PathError{Op: "open", Path: "as.csv", Err: syscall.ENOENT}
+	for err, want := range map[error]bool{missing: false, fmt.Errorf("the AS data: %w", missing): false, &fs.PathError{Op: "write", Err: syscall.ENOSPC}: false, &net.OpError{Op: "read", Err: syscall.ECONNRESET}: true, refused: true, fmt.Errorf("the flow database: %w", refused): true, io.ErrUnexpectedEOF: true, ch.ErrClosed: true, &pgconn.PgError{Code: "57P01"}: true, &pgconn.PgError{Code: "53300"}: true,
 		&ch.Exception{Code: proto.ErrAborted}: true, &ch.Exception{Code: proto.ErrSyntaxError}: false, &pgconn.PgError{Code: "42601"}: false, errors.New("no such thing"): false, Again(refused, 0): false} {
 		if again, _ := errors.AsType[retry](IfAway(err)); again.away != want {
 			t.Errorf("%v: %t", err, again.away)

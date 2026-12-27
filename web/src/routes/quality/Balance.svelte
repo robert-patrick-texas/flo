@@ -75,8 +75,11 @@
 			<b>{words(w.value, 'bytes')}</b>
 		{/each}
 	</div>
+	<p class="each">
+		Traffic enters at one router and leaves at another, so the gap of one router is no fault.
+	</p>
 	<DataTable
-		caption="Routers by gap"
+		caption="Entered and left by router"
 		{cols}
 		rows={balance.routers}
 		key={(r) => r.router.id}
@@ -94,6 +97,10 @@
 	.why {
 		margin: 0 0 8px;
 		color: var(--ink-attention);
+		font-size: 13px;
+	}
+	.each {
+		margin: 0 0 8px;
 		font-size: 13px;
 	}
 	.bars {

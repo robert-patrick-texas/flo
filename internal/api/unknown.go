@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -98,9 +99,9 @@ func (s *Server) importHealth(c *call) (any, error) {
 		if good != nil {
 			since = *good
 		}
-		x.State, x.Detail = "good", "It runs every "+spoken(turn)+"."
+		x.State, x.Detail = "good", "It runs every "+format.Length(turn)+"."
 		if turn == time.Minute || turn == time.Hour {
-			x.Detail = "It runs every " + spoken(turn)[2:] + "."
+			x.Detail = "It runs every " + format.Length(turn)[2:] + "."
 		}
 		switch {
 		case waits:
@@ -110,7 +111,7 @@ func (s *Server) importHealth(c *call) (any, error) {
 		case address == "":
 			x.Detail = "It is read only from files."
 		case s.Now().Sub(since) > 2*turn:
-			x.State, x.Detail = "late", "It should run every "+spoken(turn)+", and did not. Look at systemctl status flo-worker."
+			x.State, x.Detail = "late", "It should run every "+format.Length(turn)+", and did not. Look at systemctl status flo-worker."
 		}
 		out.Items = append(out.Items, x)
 	}

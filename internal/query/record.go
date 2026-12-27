@@ -2,6 +2,7 @@ package query
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,7 +126,7 @@ func (qu *question) record(s *stored, hosts map[netip.Addr]string, as map[uint32
 		Router: ix.ref("router", s.Router), Domain: int64(s.Domain), Src: qu.end(s.Src, s.SrcPort, s.SrcFacts, hosts, as), Dst: qu.end(s.Dst, s.DstPort, s.DstFacts, hosts, as),
 		Protocol: int64(s.Protocol), ProtocolName: protocolName(s.Protocol), TcpFlags: flags(s.TCPFlags), Dscp: int64(s.DSCP), Vrf: int64(s.VRF), Bytes: int64(s.Bytes), Packets: int64(s.Packets),
 		InInterface: ix.port(s.Router, s.InIf, sent), OutInterface: ix.port(s.Router, s.OutIf, sent), InRole: s.InRole.String(), Mark: apitypes.FlowRecordMark(s.Mark.String()), WhyMark: whyMark(&s.Flow),
-		Category: ix.ref("category", uint32(s.Category)), WhyCategory: ix.whyCategory(s.Rule), Initiator: apitypes.FlowRecordInitiator(s.Initiator.String()), RouterApp: s.App, SettingsVersion: int64(s.Settings), Tags: []apitypes.Ref{}}
+		Category: ix.ref("category", uint32(s.Category)), WhyCategory: ix.whyCategory(&s.Flow), Initiator: apitypes.FlowRecordInitiator(s.Initiator.String()), RouterApp: s.App, SettingsVersion: int64(s.Settings), Tags: []apitypes.Ref{}}
 	if !s.NextHop.IsUnspecified() {
 		r.NextHop = s.NextHop.String()
 	}
@@ -179,24 +180,27 @@ func whyMark(f *model.Flow) string {
 	return "It arrived on an interface that should carry no traffic, or it came from the router itself."
 }
 
-// whyCategory says which evidence the rule used.
-func (ix *index) whyCategory(number uint32) string {
-	if number == model.RuleNone {
+// whyCategory says which evidence the rule used: of a list of values, the one that this record has.
+func (ix *index) whyCategory(f *model.Flow) string {
+	if f.Rule == model.RuleNone {
 		return "No rule matches it."
 	}
-	x, ok := ix.rules[number]
+	x, ok := ix.rules[f.Rule]
 	if !ok {
 		return "By a rule that has changed since."
 	}
 	var parts []string
 	r := x.rule
-	if len(r.DSCP) > 0 {
-		parts = append(parts, "DSCP "+itoa(r.DSCP[0]))
+	if slices.Contains(r.DSCP, f.DSCP) {
+		parts = append(parts, "DSCP "+itoa(f.DSCP))
 	}
-	if len(r.Protocols) > 0 {
-		parts = append(parts, protocolName(r.Protocols[0]))
+	if slices.Contains(r.Protocols, f.Protocol) {
+		parts = append(parts, protocolName(f.Protocol))
 	}
 	for _, p := range r.Ports {
+		if holds := func(n uint16) bool { return n >= p.From && n <= p.To }; !holds(f.SrcPort) && !holds(f.DstPort) {
+			continue
+		}
 		text := "port " + itoa(p.From)
 		if p.To > p.From {
 			text = "ports " + itoa(p.From) + " to " + itoa(p.To)

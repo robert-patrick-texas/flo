@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -58,6 +59,14 @@ func TestScenarios(t *testing.T) {
 	}
 }
 
+// flo doctor reads the clock from the status, so it is no fault beside it.
+func namesItsClockOnce(t *testing.T, flod control.Collector) {
+	t.Helper()
+	if s, err := flod.Status(t.Context()); err != nil || s.Clock != "traffic" || strings.Contains(strings.Join(s.Faults, "\n"), "collector.clock") {
+		t.Errorf("%+v (%v)", s, err)
+	}
+}
+
 func play(t *testing.T, program, file string) {
 	p := newPlace(t, "127.0.0.1:0", 0, 32)
 	text, err := os.ReadFile(filepath.Join(p.dir, "config.toml"))
@@ -75,6 +84,7 @@ func play(t *testing.T, program, file string) {
 	}
 	flogen("files")
 	flod, stop := p.start(t)
+	namesItsClockOnce(t, flod)
 	to := address(t, flod)
 	flogen("send", "--to", to+","+to)
 	data, err := os.ReadFile(filepath.Join(out, "truth.json"))

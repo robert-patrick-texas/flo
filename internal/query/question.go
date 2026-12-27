@@ -20,6 +20,7 @@ type question struct {
 	by    []column
 	dir   model.Direction // 0: both
 	hosts bool            // the measure is the number of different hosts at the far end
+	pairs bool            // each row is a conversation: where both ends could be near, the left one is
 
 	zone  *time.Location
 	parts int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it
@@ -32,7 +33,7 @@ type question struct {
 	family    family
 	strangers bool           // traffic between two outside addresses is in the period: see eitherEnd
 	hidden    pairs          // for a reader: from each range that he does not see to the one that shows in its place
-	fresh     []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
+	fresh     []*model.Range // new ranges: older records carry the number of a larger one
 	until     int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
 	notes     []string
 }
@@ -100,6 +101,7 @@ func (q *question) prepare() error {
 		}
 		q.needs(c.field, ids)
 	}
+	q.pairs = q.has("conversation")
 	if q.centers = q.has("data_center"); q.centers {
 		q.need["router"] = true
 	}

@@ -108,9 +108,11 @@ function shortZone(at: number): string {
 	return parts.find((p) => p.type === 'timeZoneName')?.value ?? zone;
 }
 
-/** "40 s", "12 minutes", "3 hours", "14 days" */
+/** "40 s", "12 minutes", "3 hours", "14 days". `format.Length` of the API has the same rule. */
 export function length(seconds: number): string {
 	const s = Math.max(0, Math.round(seconds));
+	if (s === 60) return '1 minute';
+	if (s === 3600) return '1 hour';
 	if (s < 120) return `${s} s`;
 	if (s < 2 * 3600) return `${Math.round(s / 60)} minutes`;
 	if (s < 2 * 86_400) return `${Math.round(s / 3600)} hours`;
@@ -146,13 +148,17 @@ export function ticks(from: number, to: number, most: number): Tick[] {
 	const step = [...EVERY, ...DAYS].find((s) => span / s <= most) ?? 365 * DAY;
 	const first = Math.ceil(wall(from) / step) * step;
 	const out: Tick[] = [];
+	/** Over more than a year a day comes twice, so the first tick of each year says which one it is. */
+	let said = span > 366 * DAY ? '' : null;
 	for (let shown = first; out.length <= most + 1; shown += step) {
 		const at = fromWall(shown);
 		if (at > to) break;
 		// The hour that the clock skips has the ticks of the next one.
 		if (at < from || at <= (out.at(-1)?.at ?? -Infinity)) continue;
 		const midnight = shown % DAY === 0;
-		out.push({ at, text: midnight ? day(at) : clock(at), day: midnight });
+		const fresh = said !== null && said !== year(at);
+		if (fresh) said = year(at);
+		out.push({ at, text: midnight ? dated(at, fresh) : clock(at), day: midnight });
 	}
 	return out;
 }

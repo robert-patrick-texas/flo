@@ -104,9 +104,6 @@ func options(ctx context.Context, s *Server) []Finding {
 	if err := setup.TrustedProxies(s.Config); err != nil {
 		return one(name, Fault, err.Error(), "sudo flo config edit")
 	}
-	if s.Config.Text("collector.clock") == "traffic" {
-		return one(name, Fault, `collector.clock is "traffic", which is for tests: one router with a wrong clock moves the time of all of them.`, "Take the option out with flo config edit.")
-	}
 	return one(name, OK, "The settings in "+s.Dir+" are right.", "")
 }
 

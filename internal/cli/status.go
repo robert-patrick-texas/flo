@@ -54,9 +54,9 @@ func statusTable(s apitypes.Status, zone *time.Location) Table {
 		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showCount},
 		{Name: "routers_reporting"}, {Name: "routers_expected"}, {Name: "senders_waiting", Title: "SENDERS THAT WAIT"},
 		{Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount}, {Name: "spool_share", Title: "SPOOL IN USE", Show: showPercent},
-		{Name: "disk_days_left", Title: "DAYS UNTIL THE DISK IS FULL", Show: showCount}, {Name: "alerts_open", Title: "OPEN ALERTS"},
+		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "OPEN ALERTS"},
 	}, Rows: [][]any{{moment(s.Newest), old, known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), s.AlertsOpen}},
-		Notes: faultNotes(s.Faults)}
+		Notes: faultNotes(s.Faults, "flo knows of no fault.")}
 }
 
 // showShare never says 100% of a share that is less.
@@ -67,9 +67,10 @@ func showShare(v any) string {
 	return "100%"
 }
 
-func faultNotes(faults []string) []string {
+// faultNotes gives none when there is no fault.
+func faultNotes(faults []string, none string) []string {
 	if len(faults) == 0 {
-		return []string{"flo knows of no fault."}
+		return []string{none}
 	}
 	var out []string
 	for _, f := range faults {
@@ -94,7 +95,7 @@ func (a *App) collectorStatus(c *cobra.Command, socket string, fault error) erro
 		{Name: "unknown", Title: "PACKETS OF UNKNOWN SENDERS", Show: showCount}, {Name: "kernel_drops", Show: showCount}, {Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount},
 		{Name: "spool_bytes", Title: "SPOOL", Show: func(v any) string { return spoolSize(uint64(number(v))) }}, {Name: "spool_limit", Show: func(v any) string { return spoolSize(uint64(number(v))) }}},
 		Rows:  [][]any{{last.Name, s.Version, s.Started, moment(minuteOf(last.Time)), int64(last.Records), int64(last.Unknown), int64(last.KernelDrops), int64(s.Spool.Records), int64(s.Spool.Bytes), int64(s.Spool.Limit)}},
-		Notes: append([]string{why + " This is what the collector says of itself."}, faultNotes(s.Faults)...)}
+		Notes: append([]string{why + " This is what the collector says of itself."}, faultNotes(s.Faults, "The collector knows of no fault of its own.")...)}
 	if err := a.Print(s, t); err != nil {
 		return err
 	}

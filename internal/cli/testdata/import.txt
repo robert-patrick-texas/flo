@@ -36,16 +36,16 @@ Import 42 is planned. flo-api does not say what it changes.
 (exit 0)
 
 $ flo import history
-IMPORT  AT                   KIND    NAME        BY             STATE    ADDED  CHANGED  REMOVED  APPLIED
-    42  2026-12-26 09:00:00  ranges  ranges.csv  Example Admin  planned  -      -        -        -
+IMPORT  AT                   KIND    NAME        BY             STATE    APPLIED
+    42  2026-12-26 09:00:00  ranges  ranges.csv  Example Admin  planned  -
 
 Times are in America/New_York.
 
 (exit 0)
 
 $ flo import history --kind ranges -o csv
-import,at,kind,name,by,state,added,changed,removed,applied_at,settings_version
-42,2026-12-26T14:00:00Z,ranges,ranges.csv,Example Admin,planned,,,,,57
+import,at,kind,name,by,state,applied_at,settings_version
+42,2026-12-26T14:00:00Z,ranges,ranges.csv,Example Admin,planned,,57
 
 (exit 0)
 

@@ -24,7 +24,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			coalesce((SELECT n.number FROM range_number n WHERE n.prefix = x.prefix AND n.ended_at IS NULL), 0) AS number,
 			(SELECT jsonb_build_object('state', CASE j.state WHEN 'cancelled' THEN 'failed' ELSE j.state END, 'progress', j.progress) FROM job j
 				WHERE j.kind = '` + SearchBackward + `' AND j.unique_key = ` + searchKey + ` ORDER BY j.id DESC LIMIT 1) AS search`,
-		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)",
+		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)", around: "x.prefix && @range",
 		filters: map[string]string{"class": "x.class = @class"},
 		uses:    used("alert_rule", "alert_rule", "name", "o.content->'ranges' @> to_jsonb({id})"),
 		taken:   map[string]string{"watch_range_prefix_key": "prefix"},
@@ -37,6 +37,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			}
 			if in.Expires != nil {
 				m.date("expires", *in.Expires)
+				tx.warnExpired(*in.Expires)
 			}
 			p, err := ParseRange(in.Prefix)
 			switch {
@@ -97,9 +98,10 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 		from:   joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			m.address("public_address", &in.PublicAddress)
 			m.address("server_address", &in.ServerAddress)
+			m.mapping(in)
 			m.moment("from", in.From)
 			m.moment("to", in.To)
 			if in.From.IsZero() {
@@ -122,6 +124,29 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 			return map[string]any{"name": in.Name, "protocol": in.Protocol, "public_address": in.PublicAddress, "public_port": in.PublicPort,
 				"server_address": in.ServerAddress, "server_port": in.ServerPort, "site_id": in.SiteId, "valid": period(in.From, in.To)}
 		}}
+}
+
+// mapping refuses a server that no flow can reach. The addresses have their normal form already, where they have one.
+func (m *mistakes) mapping(in *apitypes.PublishedServerInput) {
+	switch ports := in.Protocol == 6 || in.Protocol == 17 || in.Protocol == 132; { // TCP, UDP and SCTP
+	case in.Protocol == 0:
+		m.add("protocol", "0 is no protocol of a server: 6 is TCP, and 17 is UDP")
+	case (in.PublicPort == 0) != (in.ServerPort == 0):
+		m.add("public_port", "0 means all ports, so both ports are 0, or none is")
+	case !ports && in.PublicPort != 0:
+		m.add("public_port", "protocol %d has no ports: give 0 for both", in.Protocol)
+	}
+	public, err := netip.ParseAddr(in.PublicAddress)
+	server, bad := netip.ParseAddr(in.ServerAddress)
+	if err != nil || bad != nil {
+		return
+	}
+	if public.IsUnspecified() {
+		m.add("public_address", "%s is no address that anybody can reach", public)
+	}
+	if public.Is4() != server.Is4() {
+		m.add("server_address", "is of another IP version than the public one")
+	}
 }
 
 func period(from, to time.Time) pgtype.Range[pgtype.Timestamptz] {

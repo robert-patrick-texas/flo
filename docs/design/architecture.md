@@ -80,7 +80,7 @@ Size the disk from the table above, on local NVMe.
 | 3 | ClickHouse off the shared VM | Its load stays above 50% at peak, or searches stay slow after tuning |
 | 4 | Split the data across several ClickHouse servers | One server cannot hold or search it. Avoid this as long as possible, because ClickHouse does not rebalance by itself |
 
-With one VM, every patch or restart loses the flows sent during it. A backup VM fixes that. The routers send to one shared address, and BGP moves it to the backup when the primary stops.
+With one VM, every restart of the VM loses the flows sent during it. A restart of the collector alone loses none while it is short enough for the [receive buffer](operations.md#where-flo-must-differ). A backup VM fixes the first. The routers send to one shared address, and BGP moves it to the backup when the primary stops.
 
 The collector should report the signs that it is time to move: dropped packets, a spool still growing after 5 minutes, slow searches and disk above 70%.
 

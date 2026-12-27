@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -330,6 +331,31 @@ func TestAFileThatIsNoBackup(t *testing.T) {
 	}
 }
 
+// A run that is killed leaves the dump and the keys. The folder can be a share: another server may be at work there.
+func TestABackupRemovesWhatAKilledRunLeft(t *testing.T) {
+	p := newPlace(t)
+	const at = "-20260101T000000Z"
+	old := time.Now().Add(-25 * time.Hour)
+	for name, stays := range map[string]bool{".making-flo-" + server() + at: false, ".making-before-restore-" + server() + at: false, ".restore-123": false,
+		".making-flo-another-" + server() + at: true, ".making-flo-another.example.com" + at: true, "flo-" + server() + at + ending: true, ".making-flo-" + server() + "-20260101T000001Z": true, ".restore-124": true} {
+		p.put("backups/"+name+"/worker.key", "the key")
+		folder := filepath.Join(p.dir, "backups", name)
+		if !strings.HasSuffix(name, "1Z") && name != ".restore-124" { // these two are at work
+			if err := os.Chtimes(folder, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+		defer func() {
+			if _, err := os.Stat(folder); (err == nil) != stays {
+				t.Errorf("%s stays: %v, want %v", name, err == nil, stays)
+			}
+		}()
+	}
+	if _, err := p.save(); err != nil || len(p.said) > 0 {
+		t.Errorf("%v, and it says %q", err, p.said)
+	}
+}
+
 func TestPruneKeepsTheNewest(t *testing.T) {
 	dir := t.TempDir()
 	mine := Asked + "-" + server() + "-"
@@ -345,5 +371,20 @@ func TestPruneKeepsTheNewest(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 6 {
 		t.Errorf("%d files stay, want 6", len(left))
+	}
+}
+
+// A service writes the folder of the published settings, and root reads it. A link there must not bring a file of root into a backup:
+// flo restore would give it to the group of the service.
+func TestALinkOfAServiceLeadsNowhere(t *testing.T) {
+	for _, folder := range []string{"published", "collector"} {
+		p := newPlace(t)
+		p.put("root-only/shadow", "made-up text of root")
+		if err := os.Symlink(filepath.Join(p.dir, "root-only/shadow"), filepath.Join(p.dir, folder, "as-data-link.csv")); err != nil {
+			t.Fatal(err)
+		}
+		if path, err := p.save(); err == nil || !strings.Contains(err.Error(), folder+"/as-data-link.csv cannot be saved") {
+			t.Errorf("%s: a backup took in what a link leads to: %q, %v", folder, path, err)
+		}
 	}
 }

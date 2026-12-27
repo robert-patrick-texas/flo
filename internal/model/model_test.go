@@ -148,7 +148,15 @@ func TestResolve(t *testing.T) {
 			t.Errorf("%+v: %v hours, want %v (%v)", c.in, to.Sub(from).Hours(), c.hours, err)
 		}
 	}
-	for _, bad := range []TimeRange{{}, {Last: "h"}, {Last: "0h"}, {Last: "-1h"}, {Last: "99999999999h"}, {Last: "4000d"}, {Last: "213504d"}, {Last: "5124096h"}, {Last: "1w"}, {From: now, To: now}} {
+	for _, long := range []string{"3661d", "9999d", "99999999999h", "213504d", "5124096h"} {
+		if _, _, err := Resolve(TimeRange{Last: long}, now, zone); err == nil || !strings.Contains(err.Error(), "Choose 3660 days at most") {
+			t.Errorf("last %s: %v", long, err)
+		}
+	}
+	if _, _, err := Resolve(TimeRange{Last: "3660d"}, now, zone); err != nil {
+		t.Error(err)
+	}
+	for _, bad := range []TimeRange{{}, {Last: "h"}, {Last: "0h"}, {Last: "-1h"}, {Last: "1w"}, {From: now, To: now}} {
 		if _, _, err := Resolve(bad, now, zone); err == nil {
 			t.Errorf("%+v is a period", bad)
 		}

@@ -91,9 +91,12 @@ func (c *change) sites(ctx context.Context, list []model.ImportedSite) error {
 	})
 }
 
-func (c *change) site(ctx context.Context, s model.ImportedSite, old *site, regions map[string]int64) error {
+func (c *change) site(ctx context.Context, s model.ImportedSite, old *site, regions map[string]*region) error {
 	if s.Ended {
 		return c.endSite(ctx, s, old)
+	}
+	if r := regions[strings.ToLower(s.Region)]; r != nil {
+		s.Region = r.Name
 	}
 	was := site{Kind: model.FieldSite.String(), Name: s.Code, Enabled: true}
 	if old != nil {
@@ -151,30 +154,28 @@ func (c *change) endSite(ctx context.Context, s model.ImportedSite, old *site) e
 	})
 }
 
-func (c *change) regions(ctx context.Context) (map[string]int64, error) {
-	type region struct {
-		ID   int64
-		Name string
-	}
-	have, err := all(ctx, c.tx, func(r *region) string { return r.Name }, "SELECT id, name FROM region WHERE deleted_at IS NULL")
-	out := map[string]int64{}
-	for name, r := range have {
-		out[name] = r.ID
-	}
-	return out, err
+type region struct {
+	ID   int64
+	Name string
+}
+
+func (c *change) regions(ctx context.Context) (map[string]*region, error) {
+	return all(ctx, c.tx, func(r *region) string { return strings.ToLower(r.Name) }, "SELECT id, name FROM region WHERE deleted_at IS NULL")
 }
 
 // region gives the ID of a region, and makes the region when it is new.
-func (c *change) region(ctx context.Context, known map[string]int64, name string) (*int64, error) {
-	id, there := known[name]
-	if !there {
-		var err error
-		if id, _, err = c.store.Regions.CreateIn(ctx, c.tx, apitypes.RegionInput{Name: name, Enabled: true}); err != nil {
+func (c *change) region(ctx context.Context, known map[string]*region, name string) (*int64, error) {
+	r := known[strings.ToLower(name)]
+	if r == nil {
+		id, _, err := c.store.Regions.CreateIn(ctx, c.tx, apitypes.RegionInput{Name: name, Enabled: true})
+		if err != nil {
 			return nil, err
 		}
-		known[name] = id
+		r = &region{id, name}
+		known[strings.ToLower(name)] = r
+		c.note("flo has no regions with these names yet, and makes them: %s.", name)
 	}
-	return &id, nil
+	return &r.ID, nil
 }
 
 // gone is a thing that a whole file does not name.

@@ -188,11 +188,11 @@ func (j *job) both(line [][2]uint64) (in, out []*float64) {
 		if i < len(line) {
 			a = line[i]
 		}
-		if s := c.seconds[model.In]; s > 0 {
-			in[i] = j.value(a[0], s, model.In)
+		if c.clear[model.In] > 0 {
+			in[i] = j.value(a[0], c.seconds[model.In], model.In)
 		}
-		if s := c.seconds[model.Out]; s > 0 {
-			out[i] = j.value(a[1], s, model.Out)
+		if c.clear[model.Out] > 0 {
+			out[i] = j.value(a[1], c.seconds[model.Out], model.Out)
 		}
 	}
 	return in, out
@@ -215,12 +215,15 @@ func (j *job) together(line [][2]uint64) []*float64 {
 
 // peak finds the highest point of the total.
 func (j *job) peak() {
-	best := -1.0
+	best, from := -1.0, j.a.Info.From // the first step can begin before the period
 	look := func(points []*float64, d apitypes.PeakDirection) {
 		for i, v := range points {
 			if v != nil && *v > best {
 				best = *v
 				j.a.Peak = apitypes.Peak{At: j.cells.begin(i), Direction: d, Value: *v}
+				if j.a.Peak.At.Before(from) {
+					j.a.Peak.At = from
+				}
 			}
 		}
 	}

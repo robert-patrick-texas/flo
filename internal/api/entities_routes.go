@@ -67,7 +67,8 @@ func focused[Out any](s *Server, page func(*call, model.Focus) (*Out, error)) ha
 	}
 }
 
-// searched logs what a page was asked for, once flo has taken the question, and gives its answer.
+// searched logs what a page was asked for, once flo has taken the question, and which watched and threat ranges its answer
+// shows. Then it gives the answer.
 func searched[Out any](s *Server, c *call, f model.Focus, out *Out, err error) (any, error) {
 	if taken(err) {
 		s.searches.focus(c, f)
@@ -76,6 +77,7 @@ func searched[Out any](s *Server, c *call, f model.Focus, out *Out, err error) (
 		s.countDisabled(c, f, err)
 		return nil, err
 	}
+	s.searches.saw(c, append(s.Questions.Watched(c.ctx(), c.who.Viewer, f), listed(out)...)...)
 	return out, nil
 }
 

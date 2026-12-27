@@ -6,7 +6,6 @@ import {
 	forServers,
 	internetLines,
 	largest,
-	lineStep,
 	linesOf,
 	notesOf,
 	partOfAll,
@@ -30,7 +29,12 @@ const answer = (columns: string[], rows: Row[], total: Row, more = {}): Answer =
 		rows,
 		total,
 		rest: { count: 0, row: row([], 0, 0) },
-		info: { step: 900, coverage: { status: 'complete' } },
+		info: {
+			step: 900,
+			from: '2026-12-26T14:00:00Z',
+			to: '2026-12-26T14:30:00Z',
+			coverage: { status: 'complete' }
+		},
 		...more
 	}) as unknown as Answer;
 
@@ -140,22 +144,29 @@ describe('the circuits to the Internet', () => {
 		};
 		expect(linesOf(partly as Answer, all)[3]?.in.p95).toBeNull();
 	});
-	it('take no mean that the period cuts', () => {
-		const points = { points_in: [9000, 100, 300, 9000], points_out: [0, 0, 0, 0] };
-		const a = answer(['circuit'], [row([key('1')], 1, 0, points)], row([], 1, 1), {
-			points: 4,
-			start: '2026-12-26T14:00:00Z',
-			info: {
-				step: 900,
-				from: '2026-12-26T14:14:00Z',
-				to: '2026-12-26T14:46:00Z',
-				coverage: { status: 'complete' }
+	it('give a mean that the period cuts no more weight than its minutes', () => {
+		const first = Date.parse('2026-12-26T14:00:00Z');
+		const day = 24 * 4 + 1;
+		const points = Array.from({ length: day }, (_, i): number =>
+			i === 0 || i === day - 1 ? 9000 : 300
+		);
+		points[5] = 500;
+		const a = answer(
+			['circuit'],
+			[row([key('1')], 1, 0, { points_in: points, points_out: points.map(() => 0) })],
+			row([], 1, 1),
+			{
+				points: day,
+				start: '2026-12-26T14:00:00Z',
+				info: {
+					step: 900,
+					from: new Date(first + 14 * 60_000).toISOString(),
+					to: new Date(first + 14 * 60_000 + 86_400_000).toISOString(),
+					coverage: { status: 'complete' }
+				}
 			}
-		});
-		expect(linesOf(a, [circuit(1, 'x')])[0]?.in).toMatchObject({ p95: 300, peak: 300 });
-	});
-	it('have shorter means in a short period', () => {
-		expect([null, 20 * 60_000, 30 * 60_000].map(lineStep)).toEqual([0, 60, 900]);
+		);
+		expect(linesOf(a, [circuit(1, 'x')])[0]?.in).toMatchObject({ p95: 300, peak: 9000 });
 	});
 });
 

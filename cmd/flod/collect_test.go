@@ -359,3 +359,21 @@ func TestACopyWithoutItsASData(t *testing.T) {
 		t.Errorf("from the copy: version %d with %d routers and the AS data %q", s.Version, len(s.Routers), s.ASFile)
 	}
 }
+
+// A capture that broke stays in the status, or a person takes the cut file for a whole one.
+func TestACaptureThatBrokeStaysInTheStatus(t *testing.T) {
+	for _, c := range []struct {
+		r     *capture.Status
+		there bool
+		fault string
+	}{
+		{nil, false, ""}, {&capture.Status{File: "a.pcap"}, false, ""}, {&capture.Status{File: "a.pcap", Running: true}, true, ""},
+		{&capture.Status{File: "a.pcap", Err: errors.New("no space left on device")}, true, "the capture a.pcap is not whole: no space left on device"},
+		{&capture.Status{File: "a.pcap", Missed: 5}, true, "the capture a.pcap lacks 5 packets: the disk was too slow"},
+	} {
+		got := captured(c.r)
+		if (got != nil) != c.there || got != nil && (got.Fault != c.fault || got.Running != c.r.Running) {
+			t.Errorf("%+v gives %+v", c.r, got)
+		}
+	}
+}

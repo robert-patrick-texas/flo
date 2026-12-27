@@ -198,10 +198,10 @@
        "group_by": [
         "far.site_kind"
        ],
-       "limit": 3
+       "limit": 6
       },
       "width": 5,
-      "height": 3
+      "height": 4
      },
      {
       "id": "p11",
@@ -220,7 +220,7 @@
        "trend": true
       },
       "width": 5,
-      "height": 4
+      "height": 3
      }
     ]
    }

@@ -25,6 +25,9 @@ func (s *Server) questionRoutes() handlers {
 			if taken(err) {
 				s.searches.note(c, in.Text)
 			}
+			if err == nil { // a chip says that a range is watched
+				s.searches.saw(c, q.Watched(c.ctx(), c.who.Viewer, focusOf(out.Terms, ""))...)
+			}
 			return out, err
 		},
 		"suggest": func(c *call) (any, error) {
@@ -40,7 +43,11 @@ func (s *Server) questionRoutes() handlers {
 				return nil, apitypes.Invalid("This is not an address.", "Write one such as 192.0.2.77.")
 			}
 			s.searches.note(c, a.String())
-			return q.ExplainAddress(c.ctx(), c.who.Viewer, a)
+			out, err := q.ExplainAddress(c.ctx(), c.who.Viewer, a)
+			if err == nil {
+				s.searches.saw(c, q.Watched(c.ctx(), c.who.Viewer, focusOf([]model.Term{{Field: "host", Values: []string{a.String()}}}, ""))...)
+			}
+			return out, err
 		},
 		"explainInterface": func(c *call) (any, error) {
 			return q.ExplainInterface(c.ctx(), c.who.Viewer, c.id(), c.moment("at"))

@@ -85,6 +85,12 @@ test('an exact time goes through a form and back', () => {
 test('lengths', () => {
 	expect(length(40)).toBe('40 s');
 	expect(length(720)).toBe('12 minutes');
+	expect([60, 173, 3600, 49_800].map(length)).toEqual([
+		'1 minute',
+		'3 minutes',
+		'1 hour',
+		'14 hours'
+	]);
 	expect(length(14 * 86_400)).toBe('14 days');
 	expect(points(600)).toBe('10-minute points');
 	expect(points(3600)).toBe('1-hour points');
@@ -128,4 +134,18 @@ test('a full time tells the hour that comes twice apart', () => {
 	expect(full(at('2025-12-26T15:00:00Z'))).toBe('Fri, Dec 26, 2025, 10:00 EST');
 	setZone('Asia/Kolkata');
 	expect(stamp(at('2026-12-26T00:00:00Z'))).toBe('2026-12-26T05:30:00+05:30');
+});
+
+test('the ticks of more than a year say which one it is', () => {
+	setZone('UTC');
+	const to = at('2026-12-27T00:00:00Z');
+	const names = (days: number, most = 8): string[] =>
+		ticks(to - days * 86_400_000, to, most).map((t) => t.text);
+	for (const days of [500, 800, 3000]) {
+		const all = names(days);
+		expect(new Set(all).size, all.join(' ')).toBe(all.length);
+		expect(all[0]).toMatch(/, 20\d\d$/);
+	}
+	expect(names(500).filter((t) => t.includes(', '))).toHaveLength(2);
+	expect(names(30).some((t) => t.includes(','))).toBe(false);
 });

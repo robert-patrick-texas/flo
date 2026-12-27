@@ -8,7 +8,7 @@ s01-wan-r01  S01   198.18.0.1  site-edge  reporting           6             1  r
 
 $ flo routers list --waiting
 ADDRESS     DOMAIN  FORMAT  PACKETS/S  FIRST                LAST                 KNOWN AS  PERHAPS
-192.0.2.77       0  ipfix         3.1  2026-12-26 08:00:00  2026-12-26 09:59:00
+192.0.2.77       0  ipfix        3.10  2026-12-26 08:00:00  2026-12-26 09:59:00
 
 flo drops their flows. To take one: flo routers accept ADDRESS --name NAME --site SITE
 PERHAPS names a router that went silent when this sender began.

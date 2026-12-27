@@ -10,7 +10,7 @@ From 2026-12-26 09:45:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo flows --limit 1 -o csv
-start,end,seconds,source,source_port,source_name,source_site,destination,destination_port,destination_name,destination_site,protocol,bytes,packets,app,router,mark,in_interface,out_interface,in_role,next_hop,tcp_flags,dscp,vrf,started_by,tags,router_app,why_mark,why_app
+start,end,seconds,src_address,src_port,src_name,src_site,dst_address,dst_port,dst_name,dst_site,protocol,bytes,packets,category,router,mark,in_interface,out_interface,in_role,next_hop,tcp_flags,dscp,vrf,initiator,tags,router_app,why_mark,why_category
 2026-12-26T14:59:19Z,2026-12-26T14:59:59Z,40,198.18.0.10,49152,s01-ws-010.example.com,S01,203.0.113.1,443,,Outside,TCP,900000,901,Voice and video,s01-wan-r01,counted,Te0/0/1,Te0/0/0,hosts,198.18.255.1,SAF,0,0,source,,,It arrived on an interface that faces hosts.,Port 443 in the category Web browsing
 (standard error)
 There are more. Give a larger --limit, or write all of them to a file with --export.
@@ -20,7 +20,7 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo flows --limit 1 -o jsonl
-{"start":"2026-12-26T14:59:19Z","end":"2026-12-26T14:59:59Z","seconds":40,"source":"198.18.0.10","source_port":49152,"source_name":"s01-ws-010.example.com","source_site":"S01","destination":"203.0.113.1","destination_port":443,"destination_name":"","destination_site":"Outside","protocol":"TCP","bytes":900000,"packets":901,"app":"Voice and video","router":"s01-wan-r01","mark":"counted","in_interface":"Te0/0/1","out_interface":"Te0/0/0","in_role":"hosts","next_hop":"198.18.255.1","tcp_flags":"SAF","dscp":0,"vrf":0,"started_by":"source","tags":"","router_app":"","why_mark":"It arrived on an interface that faces hosts.","why_app":"Port 443 in the category Web browsing"}
+{"start":"2026-12-26T14:59:19Z","end":"2026-12-26T14:59:59Z","seconds":40,"src_address":"198.18.0.10","src_port":49152,"src_name":"s01-ws-010.example.com","src_site":"S01","dst_address":"203.0.113.1","dst_port":443,"dst_name":"","dst_site":"Outside","protocol":"TCP","bytes":900000,"packets":901,"category":"Voice and video","router":"s01-wan-r01","mark":"counted","in_interface":"Te0/0/1","out_interface":"Te0/0/0","in_role":"hosts","next_hop":"198.18.255.1","tcp_flags":"SAF","dscp":0,"vrf":0,"initiator":"source","tags":"","router_app":"","why_mark":"It arrived on an interface that faces hosts.","why_category":"Port 443 in the category Web browsing"}
 (standard error)
 There are more. Give a larger --limit, or write all of them to a file with --export.
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.

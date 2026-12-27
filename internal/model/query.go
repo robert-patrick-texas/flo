@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -66,7 +67,7 @@ func ViewFor(view apitypes.QueryView, terms []Term) apitypes.QueryView {
 }
 
 func namesRouters(t Term) bool {
-	return t.Op != apitypes.TermOpNot && slices.Contains([]string{"router", "interface", "circuit", "role"}, t.Field)
+	return t.Op != apitypes.TermOpNot && slices.Contains([]string{"router", "interface", "circuit", "carrier", "role"}, t.Field)
 }
 
 // Resolve turns a TimeRange into two moments. zone is the time zone of flo: it says when a day begins. For amounts, now
@@ -74,17 +75,16 @@ func namesRouters(t Term) bool {
 func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Time, err error) {
 	day := func(back int) time.Time {
 		n := now.Add(-1).In(zone) // at midnight the newest moment is of the day before
-		at := time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, zone)
-		if at.Hour() == 23 { // the clocks skip this midnight: the day begins with the change
-			_, at = at.ZoneBounds()
-		}
-		return at
+		return onWall(time.Date(n.Year(), n.Month(), n.Day()-back, 0, 0, 0, 0, time.UTC), zone)
 	}
 	switch {
 	case t.Last != "":
 		d, ok := parseLast(t.Last)
 		if !ok {
 			return time.Time{}, time.Time{}, apitypes.Invalid("The period is not clear.", "Write a number and m, h or d, such as 90m, 24h or 7d.")
+		}
+		if d > maxLast {
+			return time.Time{}, time.Time{}, apitypes.Invalid("The period is too long.", "Choose "+strconv.Itoa(int(maxLast/(24*time.Hour)))+" days at most.")
 		}
 		return now.Add(-d), now, nil
 	case t.Preset == apitypes.TimeRangePresetToday:
@@ -108,17 +108,18 @@ func Resolve(t TimeRange, now time.Time, zone *time.Location) (from, to time.Tim
 
 const maxLast = 3660 * 24 * time.Hour
 
+// parseLast reads 90m, 24h or 7d. What is over maxLast gives a little more than that: the true length can run over.
 func parseLast(s string) (time.Duration, bool) {
 	unit := map[byte]time.Duration{'m': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour}[s[len(s)-1]]
 	n := time.Duration(0)
 	for _, c := range []byte(s[:len(s)-1]) {
-		if c < '0' || c > '9' || n > maxLast/time.Minute {
+		if c < '0' || c > '9' {
 			return 0, false
 		}
-		n = n*10 + time.Duration(c-'0')
+		n = min(n*10+time.Duration(c-'0'), maxLast)
 	}
-	if unit == 0 || n > maxLast/unit { // n * unit can run over
+	if unit == 0 {
 		return 0, false
 	}
-	return n * unit, n > 0
+	return min(n, maxLast/unit+1) * unit, n > 0
 }

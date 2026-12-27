@@ -300,6 +300,7 @@ POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","kind":"category","to
 
 $ flo alerts list
 GET /alerts?limit=100&state=open
+GET /alert-rules?limit=1000&state=all
 
 $ flo alerts list --state closed --kind circuit --limit 5 --last 7d
 GET /alerts?from=2026-12-19T15%3A00%3A00Z&kind=circuit&limit=5&state=closed&to=2026-12-26T15%3A00%3A00Z
@@ -309,6 +310,7 @@ GET /alerts?from=2026-12-25T05%3A00%3A00Z&limit=100&state=all&to=2026-12-26T05%3
 
 $ flo alerts list --from 08:00 --to 09:00
 GET /alerts?from=2026-12-26T13%3A00%3A00Z&limit=100&state=open&to=2026-12-26T14%3A00%3A00Z
+GET /alert-rules?limit=1000&state=all
 
 $ flo alerts seen 81
 POST /alerts/81/seen

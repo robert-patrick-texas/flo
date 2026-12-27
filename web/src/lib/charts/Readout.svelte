@@ -87,7 +87,8 @@
 		background: none;
 		text-align: left;
 		color: var(--ink);
-		min-width: 0;
+		/* Beside long names a short one keeps room for its amounts. */
+		min-width: min(72px, 8%);
 	}
 	button.col:hover {
 		background: var(--surface-alt);

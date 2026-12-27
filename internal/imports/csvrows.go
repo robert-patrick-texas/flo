@@ -5,7 +5,9 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
@@ -37,7 +39,9 @@ func routerRow(d *data, r *row) {
 func interfaceRow(d *data, r *row) {
 	x := model.ImportedInterface{Line: r.line, Router: r.needed("router"), Name: r.needed("name"), Index: uint32(r.number("index", math.MaxUint32)),
 		Description: r.text("description"), Speed: r.rate("speed")}
-	r.once("name", x.Router, nameKey(x.Name)) // Gi0/0/1 and GigabitEthernet0/0/1 are one interface
+	if r.once("name", x.Router, nameKey(x.Name)) && x.Index != 0 { // Gi0/0/1 and GigabitEthernet0/0/1 are one interface
+		r.once("index", x.Router, "index "+strconv.FormatUint(uint64(x.Index), 10))
+	}
 	if role := r.text("role"); role != "" {
 		if err := x.Role.UnmarshalText([]byte(role)); err != nil {
 			r.bad("role", "%s", err)
@@ -80,7 +84,7 @@ func organizationRow(d *data, r *row) {
 
 func labelRow(d *data, r *row) {
 	label, text := r.needed("label"), r.needed("range")
-	if text == "" {
+	if label == "" || text == "" {
 		return
 	}
 	list, err := settings.ParseRange(text)
@@ -88,8 +92,9 @@ func labelRow(d *data, r *row) {
 		r.bad("range", "%s", err)
 	}
 	for _, p := range list {
-		r.once("range", p.String())
-		d.Labels = append(d.Labels, model.ImportedLabel{Line: r.line, Label: label, Prefix: p})
+		if r.once("range", p.String()) {
+			d.Labels = append(d.Labels, model.ImportedLabel{Line: r.line, Label: label, Prefix: p})
+		}
 	}
 }
 
@@ -111,23 +116,10 @@ func serverRow(d *data, r *row) {
 		}
 		x.Protocol = uint8(n)
 	}
-	ports := x.Protocol == 6 || x.Protocol == 17 || x.Protocol == 132 // TCP, UDP and SCTP
-	switch {
-	case x.Protocol == 0 && r.text("protocol") != "":
-		r.bad("protocol", "0 is no protocol of a server: give tcp, udp or a number")
-	case (x.PublicPort == 0) != (x.ServerPort == 0):
-		r.bad("public_port", "0 means all ports, so both ports are 0, or none is")
-	case !ports && x.PublicPort != 0:
-		r.bad("public_port", "protocol %d has no ports: give 0 for both", x.Protocol)
-	}
-	if x.PublicAddress.IsValid() && x.PublicAddress.IsUnspecified() {
-		r.bad("public_address", "%s is no address that anybody can reach", x.PublicAddress)
-	}
-	if x.PublicAddress.IsValid() && x.ServerAddress.IsValid() && x.PublicAddress.Is4() != x.ServerAddress.Is4() {
-		r.bad("server_address", "is of another IP version than the public one")
-	}
 	r.once("public_address", strconv.Itoa(int(x.Protocol)), x.PublicAddress.String(), strconv.Itoa(int(x.PublicPort)))
-	d.Servers = append(d.Servers, x)
+	if x.PublicAddress.IsValid() && x.ServerAddress.IsValid() {
+		d.Servers = append(d.Servers, x)
+	}
 }
 
 // none is the word that clears a value on purpose, in a file of ranges.
@@ -169,8 +161,8 @@ func rangeRow(d *data, r *row) {
 	default:
 		r.bad("overrule", "%q is not fields or all", e.Overrule)
 	}
-	var day string
-	day, e.Expires = r.day("expires")
+	day := r.text("expires")
+	e.Expires, _ = time.Parse(time.DateOnly, day) // words says what is wrong with it
 	for _, s := range r.list("tags") {
 		key, value, ok := strings.Cut(s, "=")
 		if key = strings.TrimSpace(key); !ok || key == "" {
@@ -185,10 +177,14 @@ func rangeRow(d *data, r *row) {
 		}
 		e.Tags[key] = value
 	}
+	r.words(apitypes.RangeEntryInput{Function: or(e.Function), Reason: e.Reason, Expires: day, Tags: e.Tags})
 	reason := e.Reason
 	if len(list) > 0 { // everybody can read the ranges, and a reason or a tag can give an investigation away
 		reason = strings.Join(append([]string{e.Reason}, r.list("tags")...), " ")
 		e.Reason, e.Tags = "", nil
+	}
+	if d.watched == nil {
+		d.watched = []watched{} // a whole file of ranges can also say that there are none of these
 	}
 	says := len(list) == 0 || e.Site != nil || e.Scope != nil || e.Class != nil || e.Organization != nil || e.Function != nil
 	for _, p := range prefixes {
@@ -199,6 +195,17 @@ func rangeRow(d *data, r *row) {
 		for _, class := range list {
 			d.watched = append(d.watched, watched{line: r.line, prefix: p.String(), class: class, reason: strings.TrimSpace(reason), expires: day})
 		}
+	}
+}
+
+// words checks what a range says in words of its own, by the rules of the form.
+func (r *row) words(in apitypes.RangeEntryInput) {
+	wrong, err := settings.WrongWords(in)
+	if err != nil {
+		r.bad("", "%s", err)
+	}
+	for _, m := range wrong {
+		r.bad(m.Field, "%s", m.Message)
 	}
 }
 

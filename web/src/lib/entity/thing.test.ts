@@ -93,6 +93,7 @@ test('the numbers behind the five figures and the lines', () => {
 	const page = {
 		in: five({ circuit_rate: 1000, measured: 0 }),
 		out: five({ explained: 0.97 }),
+		info: { from: '2026-12-26T14:00:00Z', to: '2026-12-26T14:10:00Z' },
 		start: '2026-12-26T14:00:00Z',
 		step: 300,
 		counter_in: [1, null],

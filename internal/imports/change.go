@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -21,6 +23,7 @@ type origin struct {
 	kind   string // csv, hirdir, vakr, infoblox and so on: the word in the columns source
 	name   string // for people: the name of the file, or of the source
 	file   bool   // a person gave a file, so what it says is a wish of that person
+	csv    string // the kind of the file, such as labels
 }
 
 // choice is what a person decided.
@@ -39,6 +42,7 @@ type change struct {
 	stop   int      // worker.stop_percent
 	order  []string // the sources of routers and sites, highest first
 	plan   *apitypes.ImportPlan
+	unread map[int64]bool // lines with a mistake that the reader found
 
 	first     []string // pairs that a person must confirm
 	conflicts []clash
@@ -100,7 +104,11 @@ func (c *change) keep(r apitypes.ImportRow) {
 	}
 }
 
+// mistake notes one. What follows from a line that was not read is no mistake of its own.
 func (c *change) mistake(line int, field, format string, args ...any) {
+	if c.unread[int64(line)] || line == 0 && len(c.unread) > 0 {
+		return
+	}
 	if len(c.plan.Mistakes) < maxMistakes {
 		c.plan.Mistakes = append(c.plan.Mistakes, apitypes.FieldProblem{Line: int64(line), Field: field, Message: fmt.Sprintf(format, args...)})
 	}
@@ -198,9 +206,23 @@ func (c *change) try(ctx context.Context, line int, object string, do func() err
 		c.mistake(line, object, "%s %s", p.Title, p.Next)
 	}
 	for _, f := range p.Fields {
-		c.mistake(line, f.Field, "%s: %s", object, f.Message)
+		c.mistake(line, c.from.column(f.Field), "%s: %s", object, f.Message)
 	}
 	return nil
+}
+
+// column gives the column of a CSV file for a field of the API.
+func (o origin) column(field string) string {
+	switch {
+	case !o.file:
+	case field == "ranges":
+		return "range"
+	case field == "name" && (o.csv == "labels" || o.csv == "published-servers"):
+		return model.CSVColumns[o.csv][0]
+	default:
+		return strings.TrimSuffix(field, "_id") // parent_id, site_id
+	}
+	return field
 }
 
 // as does something in the name of a source, so that the thing keeps it as its owner.

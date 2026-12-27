@@ -85,7 +85,7 @@
 	<h2>
 		{c.name}
 		<Badge tone="neutral" text={c.role === 'primary' ? 'Primary' : 'Backup'} />
-		<small>flo {c.version}. Newest record {at(c.newest)}</small>
+		<small>flo {c.version}. Last report {at(c.newest)}</small>
 	</h2>
 	{#each [...c.warnings, ...full.map((f) => `${f} is over ${FULL}%.`)] as w, i (i)}
 		<p class="warning"><span aria-hidden="true">▲</span> {w}</p>

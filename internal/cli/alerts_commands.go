@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupAsk, newAlerts) }
@@ -55,6 +57,15 @@ func alertsList(a *App) *cobra.Command {
 			if len(found.Items) == 0 {
 				t.Notes = []string{map[string]string{"open": "No alert is open.", "closed": "There is no closed alert.", "all": "There is no alert."}[state]}
 			}
+			if state == "open" {
+				rules, err := alertRules(c.Context(), a)
+				if err != nil {
+					return err
+				}
+				if blind := format.CannotJudge(rules.Items); blind != "" {
+					t.Notes = append(t.Notes, blind)
+				}
+			}
 			return a.Print(found, t)
 		},
 	}
@@ -63,6 +74,10 @@ func alertsList(a *App) *cobra.Command {
 	p.flags(c, "")
 	atMost(c, &limit, "limit", "alerts", 100, maxListed)
 	return c
+}
+
+func alertRules(ctx context.Context, a *App) (list[apitypes.AlertRule], error) {
+	return pages[apitypes.AlertRule](ctx, a, "/alert-rules", url.Values{"state": {"all"}}, everything)
 }
 
 func alertsSeen(a *App) *cobra.Command {
@@ -85,13 +100,16 @@ func alertsRules(a *App) *cobra.Command {
 	return &cobra.Command{
 		Use: "rules", Short: "List the rules, and how often each one opens an alert", Example: "  flo alerts rules", Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			all, err := pages[apitypes.AlertRule](c.Context(), a, "/alert-rules", url.Values{"state": {"all"}}, everything)
+			all, err := alertRules(c.Context(), a)
 			if err != nil {
 				return err
 			}
-			t := Table{Columns: []Column{{Name: "rule"}, {Name: "kind"}, {Name: "severity"}, {Name: "enabled", Show: showYesNo}, {Name: "open"}, {Name: "opened_week", Title: "PAST WEEK"}, {Name: "in_words", Title: "WHAT IT WATCHES"}, {Name: "id", Data: true}}}
+			t := Table{Columns: []Column{{Name: "rule"}, {Name: "kind"}, {Name: "severity"}, {Name: "enabled", Show: showYesNo}, {Name: "open"}, {Name: "opened_week", Title: "PAST WEEK"}, {Name: "in_words", Title: "WHAT IT WATCHES"}, {Name: "problem", Data: true}, {Name: "id", Data: true}}}
 			for _, x := range all.Items {
-				t.Rows = append(t.Rows, []any{x.Name, string(x.Kind), string(x.Severity), x.Enabled, x.Open, x.OpenedWeek, x.InWords, x.Id})
+				t.Rows = append(t.Rows, []any{x.Name, string(x.Kind), string(x.Severity), x.Enabled, x.Open, x.OpenedWeek, x.InWords, x.Problem, x.Id})
+				if x.Problem != "" && a.people() {
+					t.Notes = append(t.Notes, x.Name+": "+x.Problem)
+				}
 			}
 			return a.Print(all, t)
 		},

@@ -66,12 +66,13 @@ func flowsOf(ctx context.Context, a *App, q apitypes.FlowQuery, limit int) (apit
 func flowTable(p apitypes.FlowPage, in asked) Table {
 	at := showTime(in.zone)
 	bytes, packets := showAs(apitypes.MeasureBytes), showAs(apitypes.MeasurePackets)
+	// The names are those of a file of --export (internal/query/exportlists.go): a script reads both.
 	t := Table{Columns: []Column{{Name: "start", Show: at}, {Name: "end", Show: at, Data: true}, {Name: "seconds"},
-		{Name: "source"}, {Name: "source_port", Title: "PORT"}, {Name: "source_name", Data: true}, {Name: "source_site", Title: "SITE"},
-		{Name: "destination"}, {Name: "destination_port", Title: "PORT"}, {Name: "destination_name", Data: true}, {Name: "destination_site", Title: "SITE"},
-		{Name: "protocol"}, {Name: "bytes", Show: bytes}, {Name: "packets", Show: packets}, {Name: "app"}, {Name: "router"}, {Name: "mark"},
+		{Name: "src_address", Title: "SOURCE"}, {Name: "src_port", Title: "PORT"}, {Name: "src_name", Data: true}, {Name: "src_site", Title: "SITE"},
+		{Name: "dst_address", Title: "DESTINATION"}, {Name: "dst_port", Title: "PORT"}, {Name: "dst_name", Data: true}, {Name: "dst_site", Title: "SITE"},
+		{Name: "protocol"}, {Name: "bytes", Show: bytes}, {Name: "packets", Show: packets}, {Name: "category", Title: "APP"}, {Name: "router"}, {Name: "mark"},
 		{Name: "in_interface", Data: true}, {Name: "out_interface", Data: true}, {Name: "in_role", Data: true}, {Name: "next_hop", Data: true}, {Name: "tcp_flags", Data: true},
-		{Name: "dscp", Data: true}, {Name: "vrf", Data: true}, {Name: "started_by", Data: true}, {Name: "tags", Data: true}, {Name: "router_app", Data: true}, {Name: "why_mark", Data: true}, {Name: "why_app", Data: true}},
+		{Name: "dscp", Data: true}, {Name: "vrf", Data: true}, {Name: "initiator", Data: true}, {Name: "tags", Data: true}, {Name: "router_app", Data: true}, {Name: "why_mark", Data: true}, {Name: "why_category", Data: true}},
 		Notes: append(more(len(p.Items), p.Next), in.notes(p.Info)...)}
 	for _, r := range p.Items {
 		t.Rows = append(t.Rows, []any{r.Start, r.End, seconds(r.Start, r.End), r.Src.Address, r.Src.Port, r.Src.Name, r.Src.Site.Name, r.Dst.Address, r.Dst.Port, r.Dst.Name, r.Dst.Site.Name,
@@ -101,4 +102,6 @@ func refNames(refs []apitypes.Ref) string {
 }
 
 // seconds is the length of a flow or a conversation.
-func seconds(from, to time.Time) float64 { return to.Sub(from).Round(time.Millisecond).Seconds() }
+func seconds(from, to time.Time) float64 {
+	return float64(to.Sub(from).Round(time.Millisecond).Milliseconds()) / 1000 // Seconds() adds two parts, and gives 1.7269999999999999
+}

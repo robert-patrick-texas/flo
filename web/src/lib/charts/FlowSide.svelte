@@ -1,9 +1,9 @@
 <script lang="ts">
 	/** One direction of the time chart: its grid, gaps, bands and names. */
 	import { axis } from '../format.ts';
-	import { gapSpot, namesOf } from './labels.ts';
+	import { cutWords, gapSpot, namesOf } from './labels.ts';
 	import { isOff } from './pick.ts';
-	import { fill, ink, type Band, type Series } from './series.ts';
+	import { fill, ink, isCut, type Band, type Series } from './series.ts';
 	import { area, lines, stretches, yOf, type Box, type Side } from './stack.ts';
 
 	interface Props {
@@ -28,7 +28,7 @@
 	let { series, side, bands, x, x0, x1, size, picked, id, gap, most, slide, keep, first }: Props =
 		$props();
 
-	/** Below this share of the routers a part of the picture is missing, and the chart says so. */
+	/** Below this share of the routers a part of the picture is missing, and the chart says so. So it does for a cut point. */
 	const ENOUGH = 0.95;
 	const HEADS = { in: '↑ Inbound', out: '↓ Outbound', sum: 'In and out' };
 	const n = $derived(series.n);
@@ -41,7 +41,7 @@
 	const thin = $derived(
 		stretches(n, (i) => {
 			const c = series.covered[i];
-			return c != null && c < ENOUGH && c > 0;
+			return (c != null && c < ENOUGH && c > 0) || isCut(series, i);
 		})
 	);
 	const head = $derived(side.up ? side.top + 12 * size : side.bottom - 8 * size);
@@ -69,6 +69,9 @@
 		<text class="tick" x={x0 - 7 * size} y={side.top - 15 * size} text-anchor="end">
 			{unit.unit}
 		</text>
+	{/if}
+	{#if first && cutWords(series)}
+		<text class="tick" x={x1} y={side.top - 15 * size} text-anchor="end">{cutWords(series)}</text>
 	{/if}
 	{#each side.gaps as [a, b] (a)}
 		<rect

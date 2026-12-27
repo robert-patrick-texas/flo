@@ -1,6 +1,6 @@
 /** The five figures of an interface, side by side (R-19), in words and as numbers. */
 import type { Schema } from '../api/client.ts';
-import { PLAIN, type Band, type Series } from '../charts/series.ts';
+import { insideOf, PLAIN, type Band, type Series } from '../charts/series.ts';
 import { percent, words, type Value } from '../format.ts';
 import type { Numbers } from '../table/numbers.ts';
 import { points } from '../time.ts';
@@ -58,9 +58,11 @@ export function timesOf(p: Page): Series {
 		out: p.flow_out,
 		mean: { in: null, out: null }
 	};
+	const time = (i: number): number => starts?.[i] ?? from + i * step;
 	return {
-		time: (i) => starts?.[i] ?? from + i * step,
+		time,
 		step,
+		inside: insideOf(time, Date.parse(p.info.from), Date.parse(p.info.to)),
 		n,
 		measure: 'bits_per_second',
 		dirs: ['in', 'out'],

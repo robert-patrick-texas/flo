@@ -1,15 +1,18 @@
 <script lang="ts">
 	/** A ranking by any field. It keeps its rows after a click, and offers more of them. */
-	import { chart, useAnswer, type Answer, type Question } from '../ask/ask.ts';
+	import { chart, type Answer, type Question } from '../ask/ask.ts';
 	import RankBars from '../charts/RankBars.svelte';
 	import { ranked, restWords, type Ranked } from '../charts/series.ts';
-	import type { Measure } from '../format.ts';
+	import { count, type Measure } from '../format.ts';
 	import { pageAt, toHost } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
+	import type { Term } from '../state/terms.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { worded } from './fields.ts';
+	import { byEnd } from './hosts.ts';
+	import { useEnds } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 
 	interface Props {
@@ -29,6 +32,8 @@
 		order?: NonNullable<Question['order']>;
 		direction?: 'in' | 'out';
 		full?: string;
+		/** One more term, beside the selection of the page. */
+		also?: Term | undefined;
 	}
 	let {
 		title,
@@ -43,13 +48,14 @@
 		of,
 		order,
 		direction,
-		full
+		full,
+		also
 	}: Props = $props();
 	/** `start` is only the number of rows to begin with. */
 	// svelte-ignore state_referenced_locally
 	let rows = $state(start);
 	const unit = $derived(of ?? measure());
-	const question = $derived(
+	const asked = $derived(
 		chart(
 			{
 				kind: 'ranking',
@@ -63,7 +69,12 @@
 			field
 		)
 	);
-	const answer = useAnswer(() => question);
+	const question = $derived(
+		also ? { ...asked, selection: [...(asked.selection ?? []), also] } : asked
+	);
+	const answer = useEnds(() => question);
+	/** Of several questions none has all the rows, so the menu offers only the numbers that are here. */
+	const single = $derived(byEnd(question).length === 1);
 	const isHost = $derived(field.endsWith('host'));
 	/** The first word of a host name says the machine, and its address follows. The table has the whole name. */
 	const shorter = (name: string): string =>
@@ -84,7 +95,7 @@
 	{span}
 	{...height ? { height } : {}}
 	ask={answer}
-	{question}
+	{...single ? { question } : {}}
 	empty={(a) => a.rows.length === 0}
 	{steps}
 	bind:step={rows}
@@ -97,7 +108,7 @@
 			measure={a.measure}
 			rest={a.measure === 'hosts'
 				? a.rest.count > 0
-					? `${a.rest.count} more`
+					? `${count(a.rest.count)} more`
 					: undefined
 				: restWords(a)}
 			single={a.measure === 'hosts'}

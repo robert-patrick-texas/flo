@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { changed, KINDS } from './imports.ts';
+import { changed, KINDS, stateOf, waits } from './imports.ts';
 import { choices } from './lists.ts';
 import { isHere, SECTIONS } from './sections.ts';
 
@@ -45,4 +45,12 @@ test('one entry of the menu is the open one', () => {
 	expect(at('/admin')).toEqual(['Collector health']);
 	expect(at('/admin/routers/301')).toEqual(['Routers']);
 	expect(at('/admin/imports/12')).toEqual(['Imports']);
+});
+
+test('only a plan that needs a yes waits for one', () => {
+	const plan = { kind: 'sites', state: 'planned' as const };
+	const large = { ...plan, needs_approval: 'It would remove 8% of the sites.' };
+	expect([plan, large, { ...plan, kind: 'source' }].map(waits)).toEqual([false, true, true]);
+	expect([plan, large].map((x) => stateOf(x).name)).toEqual(['Planned', 'Waits for a yes']);
+	expect(waits({ ...large, state: 'applied' })).toBe(false);
 });

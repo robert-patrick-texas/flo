@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -140,14 +139,15 @@ type row struct {
 
 func (r *row) bad(column, format string, args ...any) { r.d.mistake(r.line, column, format, args...) }
 
-// text gives a cell. "" is "not said". flo puts an apostrophe before a text that a spreadsheet would run, and takes it off here.
+// text gives a cell. "" is "not said". flo puts an apostrophe before a text that a spreadsheet would run, and before one that would
+// make the line a comment, and takes it off here.
 func (r *row) text(column string) string {
 	i, there := r.columns[column]
 	if !there {
 		return ""
 	}
 	s := strings.TrimSpace(r.cells[i])
-	if len(s) > 1 && s[0] == '\'' && strings.IndexByte("=+-@\t\r", s[1]) >= 0 {
+	if len(s) > 1 && s[0] == '\'' && strings.IndexByte("=+-@\t\r#", s[1]) >= 0 {
 		s = s[1:]
 	}
 	return strings.Clone(s) // the reader uses its memory again
@@ -161,14 +161,15 @@ func (r *row) needed(column string) string {
 	return s
 }
 
-// once refuses a second row about the same thing.
-func (r *row) once(column string, parts ...string) {
-	key := strings.ToLower(strings.Join(parts, "\x00"))
+// once refuses a second row about the same thing. It says whether this one is the first.
+func (r *row) once(column string, parts ...string) bool {
+	key := column + "\x00" + strings.ToLower(strings.Join(parts, "\x00")) // a router may have its address as its name
 	if first, twice := r.seen[key]; twice {
 		r.bad(column, "%s stands in line %d too: keep one of the two", strings.Join(parts, " "), first)
-		return
+		return false
 	}
 	r.seen[key] = r.line
+	return true
 }
 
 func (r *row) address(column string) netip.Addr {
@@ -197,18 +198,24 @@ func (r *row) number(column string, most uint64) uint64 {
 	return n
 }
 
-// rate reads bits a second: a number, or one with K, M, G or T.
+// rate reads bits a second as the form of a circuit does: 100M, 1.5 Gbps or a number.
 func (r *row) rate(column string) uint64 {
 	s := r.text(column)
 	if s == "" {
 		return 0
 	}
-	unit := 1.0
-	digits := s
-	if i := strings.IndexByte("KMGT", strings.ToUpper(s[len(s)-1:])[0]); i >= 0 {
-		unit, digits = math.Pow(1000, float64(i+1)), strings.TrimSpace(s[:len(s)-1])
+	digits := strings.ToLower(s)
+	for _, second := range []string{"bps", "bit/s", "b/s"} {
+		digits = strings.TrimSuffix(digits, second)
 	}
-	n, err := strconv.ParseFloat(digits, 64)
+	unit := 1.0
+	for i, letter := range []string{"k", "m", "g", "t"} {
+		if number, has := strings.CutSuffix(digits, letter); has {
+			unit, digits = math.Pow(1000, float64(i+1)), number
+			break
+		}
+	}
+	n, err := strconv.ParseFloat(strings.TrimSpace(digits), 64)
 	if err != nil || !(n*unit >= 1 && n*unit <= 1e15) {
 		r.bad(column, "%q is not a rate in bits a second, such as 100M or 1G", s)
 		return 0
@@ -242,18 +249,6 @@ func (r *row) degrees(column string, most float64) *float64 {
 		return nil
 	}
 	return &v
-}
-
-func (r *row) day(column string) (string, time.Time) {
-	s := r.text(column)
-	if s == "" {
-		return "", time.Time{}
-	}
-	t, err := time.Parse(time.DateOnly, s)
-	if err != nil {
-		r.bad(column, "%q is not a day such as 2027-06-30", s)
-	}
-	return s, t
 }
 
 // list gives the parts between semicolons.

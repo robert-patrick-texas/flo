@@ -89,30 +89,36 @@ func TestAnEndedRange(t *testing.T) {
 	}
 }
 
-// TestManyNewRanges has as many new ranges as one question looks up by address, and then one more.
+// TestManyNewRanges is the first day of flo: an import made thousands of ranges, all newer than the flows. A ranking by what
+// they say has the traffic of the one that is selected, as when it is the only new one.
 func TestManyNewRanges(t *testing.T) {
 	p, s := database(t), settings()
-	list := talks(s, 100, 2*time.Hour, 26)
-	store(t, p, counted(list))
+	list := talks(s, 400, 5*time.Hour, 26)
+	store(t, p, counted(list)) // each flow carries the number of a range from before
 	healthy(t, p, at(8, 0), at(15, 0), nil)
-	add := func(n int) {
-		a := prefix("198.19.0.0/16").Addr().As4()
-		a[2], a[3] = byte(n/256), byte(n%256)
-		s.Ranges = append(s.Ranges, model.Range{Number: uint32(2000 + n), Prefix: netip.PrefixFrom(netip.AddrFrom4(a), 32), Parent: model.RangeUnassigned, Since: at(14, 0), Site: s01, Scope: model.ScopePrivate, Class: model.ClassInternal, Label: contractors})
+	since := at(14, 0)
+	add := func(number uint32, at netip.Prefix, parent uint32) {
+		s.Labels = append(s.Labels, model.Label{ID: number, Name: "L" + itoa(number), Slug: "l" + itoa(number)})
+		s.Ranges = append(s.Ranges, model.Range{Number: number, Prefix: at, Parent: parent, Since: since, Site: s01, Scope: model.ScopePrivate, Class: model.ClassInternal, Organization: partner, Label: number})
 	}
-	for n := range maxFresh {
-		add(n)
+	add(1500, prefix("198.18.1.8/29"), rangeS01)
+	when := lastHours(4)
+	want := choice{anchor: inPrefix("198.18.1.8/29")}.truth(list, when.From.UnixMilli(), when.To.UnixMilli())
+	check := func(what string) {
+		for _, one := range []model.Term{is("address", "198.18.1.8/29"), is("label", "1500"), is("range", "1500")} {
+			for _, by := range []string{"app", "near.label", "near.organization", "near.range"} {
+				a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "ranking", GroupBy: []string{by}, Selection: []model.Term{one}, Time: when})
+				if both(a.Total) != [2]uint64{want.In.Bytes, want.Out.Bytes} || want.Out.Bytes == 0 || len(a.Rows) == 0 {
+					t.Errorf("%s, %s by %s: %v in %d rows, want %+v", what, one.Field, by, both(a.Total), len(a.Rows), want)
+				}
+			}
+		}
 	}
-	in := model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.label", "far.label"}, Selection: []model.Term{is("label", "101")}, Time: lastHours(6)}
-	few := ask(t, querier(p, s), in)
-	add(maxFresh)
-	many := ask(t, querier(p, s), in)
-	noted := func(a *model.Answer) bool {
-		return strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "are newer than the start of this period")
+	check("one new range")
+	for n := range uint32(3000) {
+		add(2000+n, netip.PrefixFrom(netip.AddrFrom4([4]byte{198, 19, byte(n / 256), byte(n)}), 32), model.RangeUnassigned)
 	}
-	if both(few.Total) != both(many.Total) || number(few.Total.Out) == 0 || noted(few) || !noted(many) {
-		t.Errorf("%v and %v, notes %q and %q", both(few.Total), both(many.Total), few.Info.Coverage.Notes, many.Info.Coverage.Notes)
-	}
+	check("many new ranges")
 }
 
 // TestNothingIsKept asks for a time whose records have expired, and for a kind of traffic that never was.

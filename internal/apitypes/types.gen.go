@@ -3230,7 +3230,7 @@ type Balance struct {
 	// Example: 806345678901
 	Left *float64 `json:"left"`
 
-	// Routers Largest gap first
+	// Routers Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router alone is no fault
 	Routers []BalanceRow `json:"routers"`
 }
 
@@ -3630,7 +3630,9 @@ type Collector struct {
 	// BufferAsked Example: 134217728
 	BufferAsked int64 `json:"buffer_asked"`
 
-	// BufferGot Example: 268435456
+	// BufferGot What the kernel gave for packets. It says twice as much, and keeps the other half for its own use
+	//
+	// Example: 134217728
 	BufferGot int64 `json:"buffer_got"`
 
 	// DiskDaysLeft Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
@@ -6770,7 +6772,7 @@ type Query struct {
 	// Example: 0
 	Minimum float64 `json:"minimum,omitempty,omitzero"`
 
-	// Order What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
+	// Order What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first
 	//
 	// Example: both
 	Order QueryOrder `json:"order,omitempty,omitzero"`
@@ -6812,7 +6814,7 @@ type QueryDirection string
 // Example: ranking
 type QueryKind string
 
-// QueryOrder What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
+// QueryOrder What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first
 //
 // Example: both
 type QueryOrder string
@@ -7675,7 +7677,7 @@ type RuleContent struct {
 	// Example: 500000000
 	Over float64 `json:"over,omitempty,omitzero"`
 
-	// Percent circuit: of its rate; router: of records lost
+	// Percent circuit: of its rate, which a line can exceed; router: of records lost, below 100
 	//
 	// Example: 90
 	Percent float64 `json:"percent,omitempty,omitzero"`
@@ -7696,7 +7698,7 @@ type RuleContent struct {
 	// Example: 3
 	Times float64 `json:"times,omitempty,omitzero"`
 
-	// Under traffic: less than this
+	// Under traffic: less than this. With over: below over
 	Under float64 `json:"under,omitempty,omitzero"`
 }
 

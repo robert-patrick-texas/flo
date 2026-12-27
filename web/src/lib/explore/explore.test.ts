@@ -9,7 +9,7 @@ import type { Ranked } from '../charts/series.ts';
 const { changeOf, shareWords } = await import('../charts/change.ts');
 const { compareOf, readStart, usual, wayFor, writeStart } = await import('./compare.ts');
 const { hasSize } = await import('../state/terms.ts');
-const { FIELDS, oneOf, worded } = await import('./fields.ts');
+const { FIELDS, limitOf, oneOf, worded } = await import('./fields.ts');
 const { headlineOf } = await import('./headline.ts');
 const { levelOf } = await import('./level.ts');
 const { lineOf } = await import('./line.ts');
@@ -17,7 +17,6 @@ const { narrow } = await import('./pick.ts');
 const { behind } = await import('./records.ts');
 const { lineIn, scopeOf, startsAt, subjectOf } = await import('./subject.ts');
 const { tabsFor, titleOf, viewOf } = await import('./tabs.ts');
-const { overWords, stepFor, useOf } = await import('./use.ts');
 const { page } = await import('$app/state');
 const { goto } = await import('$app/navigation');
 const { ACTIONS } = await import('../frame/actions.ts');
@@ -53,6 +52,11 @@ test('the words before the headline name the closest thing that is chosen', () =
 	expect(scopeOf([is('app', '106')])).toBe('All sites');
 	expect(scopeOf([is('site', '1'), is('host', '192.0.2.77')])).toBe('192.0.2.77');
 	expect(scopeOf([{ field: 'site', op: 'not', values: ['1'] }])).toBe('All sites');
+	// In and out are those of the near end. The thing at the other one does not own them.
+	expect(scopeOf([is('far.site', '1')])).toBe('All sites with outside');
+	expect(scopeOf([is('group', '0')])).toBe('All sites with not grouped');
+	expect(scopeOf([is('far.host', '192.0.2.77'), is('site', '1')])).toBe('outside');
+	expect(scopeOf([is('role', 'wan')])).toBe('WAN interfaces');
 	expect(startsAt([is('app', '106')])).toBe('at the site');
 	expect(startsAt([is('host', '192.0.2.77'), is('site', '1')])).toBe('at the site');
 	expect(startsAt([is('host', '192.0.2.77')])).toBe('here');
@@ -148,30 +152,6 @@ test('a time of your choice is as long as the first period', () => {
 	expect(compareOf('week-before', null, null)).toEqual({ with: 'week-before' });
 });
 
-test('how full a line was leaves gaps out, and says nothing without a rate', () => {
-	const points = [...Array.from({ length: 19 }, () => 100), 900, null];
-	expect(useOf(points, 900, 1000)).toEqual({
-		p95: 100,
-		peak: 900,
-		over: 900,
-		gaps: true
-	});
-	expect(useOf([null, null], 900, 1000)).toMatchObject({ p95: null, peak: null, over: null });
-	expect(useOf(points, 900, null).over).toBeNull();
-	const [up, down] = [useOf(points, 900, 1000), useOf([1], 900, 1000)];
-	expect(overWords(up, down)).toBe('80% or more for 15 minutes inbound, in what is known');
-	expect(overWords(down, down)).toBe('Never 80% or more');
-	// Three of four points are not known, so nobody can say "never".
-	expect(overWords(useOf([null, null, null, 10], 900, 100), down)).toBe(
-		'Under 80%, in what is known'
-	);
-	// The page writes 79.7% as 80%, with the mark of a line that is nearly full.
-	expect(useOf([79.7], 900, 100).over).toBe(900);
-	expect(overWords(useOf([1], 900, null), useOf([1], 900, null))).toBe('');
-	expect(stepFor(6 * 86_400_000)).toBe(900);
-	expect(stepFor(30 * 86_400_000)).toBe(0);
-});
-
 test('a line is measured against its circuit, and against its port only without one', () => {
 	const port = { router: { name: 'r1' }, name: 'Te0/0/0', speed: 10e9 } as Schema['Interface'];
 	const circuit = { name: 'S01 main', rate_in: 1e9, rate_out: 5e8 } as Schema['Circuit'];
@@ -245,9 +225,16 @@ test('a size has no chart, an old link with a field that is gone has the usual o
 	expect(oneOf(FIELDS, 'gone', 'near.site').id).toBe('near.site');
 	const a = { columns: ['initiator'], rows: [{ key: [{ id: 'near', name: 'near' }] }] };
 	expect(worded(a as unknown as Answer).rows[0]?.key[0]?.name).toBe('Started here');
-	const d = { columns: ['app', 'dscp'], rows: [{ key: [{ id: '46' }, { id: '46', name: '46' }] }] };
-	expect(worded(d as unknown as Answer).rows[0]?.key.map((k) => k.name)).toEqual([
-		undefined,
-		'46, EF'
-	]);
+});
+
+test('a chart by circuit needs a chosen router, and one by router says what it counts', () => {
+	const role = { field: 'role', values: ['wan'] };
+	for (const f of ['interface', 'circuit', 'carrier']) {
+		expect(limitOf([f], []), f).toBe('refused');
+		expect(limitOf(['app', f], [{ field: 'site', values: ['101'] }]), f).toBe('refused');
+		expect(limitOf([f], [role]), f).toBeNull();
+	}
+	expect(limitOf(['router'], [])).toBe('noted');
+	expect(limitOf(['router'], [role])).toBeNull();
+	expect(limitOf(['near.site', 'app'], [])).toBeNull();
 });

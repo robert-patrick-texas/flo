@@ -1,7 +1,7 @@
 /** The traffic of each hour beside what is usual at that hour of the week. */
 import type { Schema } from '#lib/api/client.ts';
 import type { Series, Values } from '#lib/charts/series.ts';
-import { PLAIN } from '#lib/charts/series.ts';
+import { insideOf, PLAIN } from '#lib/charts/series.ts';
 import { plural, words, type Measure } from '#lib/format.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
 
@@ -19,9 +19,11 @@ export function hoursOf(u: Usual, measure: Measure): Series {
 		out: u.value,
 		mean: { in: null, out: null }
 	};
+	const time = (i: number): number => start + i * u.step * 1000;
 	return {
-		time: (i) => start + i * u.step * 1000,
+		time,
 		step: u.step * 1000,
+		inside: insideOf(time, Date.parse(u.info.from), Date.parse(u.info.to)),
 		n: u.value.length,
 		measure,
 		dirs: ['in'],

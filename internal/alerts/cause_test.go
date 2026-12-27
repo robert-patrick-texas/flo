@@ -102,13 +102,13 @@ func TestARuleAboutOtherTraffic(t *testing.T) {
 	b.change(id, "Site two", apitypes.RuleContent{Over: 10e6, ForMinutes: 5, Focus: apitypes.Focus{Selection: site("102")}})
 	b.check(minutes(33))
 	a := one(t, b.list(operator, "open"))
-	if a.Id == first.Id || a.Focus.Selection[0].Values[0] != "102" || strings.Contains(a.Why, "Backup") || a.Title != "Site two: 70 Mbps" {
+	if a.Id == first.Id || a.Focus.Selection[0].Values[0] != "102" || strings.Contains(a.Why, "Backup") || a.Title != "Site two: 70.0 Mbps" {
 		t.Errorf("the alert is that of the old selection: %+v", a)
 	}
 	if a = one(t, b.list(operator, "closed")); !strings.Contains(a.Why, "its rule was changed") {
 		t.Errorf("the old alert says %q", a.Why)
 	}
-	if got := strings.Join(h.got(), "\n"); strings.Count(got, `"opened"`) != 2 || !strings.Contains(got, "Closed: Site two: 50 Mbps. It closed because its rule was changed, so its cause may still be there.") {
+	if got := strings.Join(h.got(), "\n"); strings.Count(got, `"opened"`) != 2 || !strings.Contains(got, "Closed: Site two: 50.0 Mbps. It closed because its rule was changed, so its cause may still be there.") {
 		t.Errorf("the messages: %s", got)
 	}
 }
@@ -122,7 +122,7 @@ func TestOverAndThenUnder(t *testing.T) {
 	if want := []time.Time{minutes(15), minutes(45)}; !slices.Equal(opened, want) || !slices.Equal(closed, want[1:]) {
 		t.Errorf("opened at %v, closed at %v", opened, closed)
 	}
-	if a := one(t, b.list(operator, "open")); !strings.Contains(a.Why, "1 Mbps, under the limit of 10 Mbps for 10 minutes.") {
+	if a := one(t, b.list(operator, "open")); !strings.Contains(a.Why, "1.00 Mbps, under the limit of 10 Mbps for 10 minutes.") {
 		t.Errorf("%q", a.Why)
 	}
 }

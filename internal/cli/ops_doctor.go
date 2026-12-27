@@ -30,6 +30,9 @@ func newDoctor(a *App) *cobra.Command {
 				return err
 			}
 			findings := doctor.Open(a.host(), a.ConfigDir).All(c.Context())
+			if err := c.Context().Err(); err != nil { // each check after Ctrl-C failed, and says nothing of the server
+				return err
+			}
 			if err := a.Print(findings, findingsTable(findings)); err != nil {
 				return err
 			}
@@ -73,7 +76,11 @@ func newCheck(a *App) *cobra.Command {
 		Example: "  sudo flo check health",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if err := a.root("flo check health"); err != nil {
+			err := a.root("flo check health")
+			if !a.people() {
+				err = errors.New("flo check health has one form: leave out --output. For JSON: flo doctor -o json")
+			}
+			if err != nil {
 				fmt.Fprintln(a.Out, "FLO UNKNOWN - "+safetext.Terminal(err.Error())) // the line is what the monitoring system shows
 				return ExitError{Code: healthcheck.Unknown}
 			}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/robert-patrick-texas/flo"
@@ -140,7 +142,10 @@ var causes = map[string]struct {
 }{
 	"a mistake in the settings": {func(p *patient) { p.options("[spool]\nmax_size = 1\n") }, Fault, "config.toml:2: spool.max_size"},
 	"a proxy that is trusted":   {func(p *patient) { p.options("[auth]\ntrusted_sources = [\"127.0.0.1/32\"]\n") }, Fault, "auth.trusted_sources holds"},
-	"the clock of tests":        {func(p *patient) { p.options("[collector]\nclock = \"traffic\"\nlisten = [\"[::]:2055\"]\n") }, Fault, "collector.clock"},
+	"the clock of tests": {func(p *patient) {
+		p.options("[collector]\nclock = \"traffic\"\n")
+		p.flod.status.Clock = "traffic"
+	}, Fault, "collector.clock"},
 	"a service that fails": {func(p *patient) {
 		p.answers["systemctl show -p ActiveState,SubState,Result,UnitFileState flod.service"] = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code"
 	}, Fault, "flod.service is failing"},
@@ -155,11 +160,12 @@ var causes = map[string]struct {
 	"only unknown senders":        {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
 	"a spool that fills":          {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
 	"a spool that is nearly full": {func(p *patient) { p.flod.status.Spool.Bytes = 95 }, Fault, "new flows are lost"},
-	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "5 flows wait"},
+	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "holds 5 flows"},
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
-	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 2 }, Warning, "2 alerts are open"},
+	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
 	"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = new(6.0) }, Warning, "full in 6 days"},
+	"a disk that is nearly full":  {func(p *patient) { p.api.DiskDaysLeft = new(0.4) }, Warning, "full in <1 day"},
 	"the end of the line": {func(p *patient) {
 		p.Now = time.Date(2027, 7, 15, 0, 0, 0, 0, time.UTC)
 		p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now)
@@ -217,6 +223,16 @@ func TestEachThingThatBreaks(t *testing.T) {
 	}
 }
 
+// One thing that is wrong stands in the line once.
+func TestTheClockOfTestsIsOneFinding(t *testing.T) {
+	p := newPatient(t)
+	p.options("[collector]\nclock = \"traffic\"\n")
+	p.flod.status.Clock = "traffic"
+	if n := strings.Count(fmt.Sprint(p.look()), "is \"traffic\""); n != 1 {
+		t.Errorf("%d findings: %+v", n, p.look())
+	}
+}
+
 func TestTheClockOfAContainer(t *testing.T) {
 	p := newPatient(t)
 	p.answers["systemd-detect-virt"], p.answers["timedatectl"] = "lxc", "no"
@@ -229,7 +245,7 @@ func TestTheOptionsAreWrongAndFlowsStillCome(t *testing.T) {
 	p := newPatient(t)
 	p.options("[spool]\nmax_size = 1\n")
 	text, err := json.Marshal(p.All(t.Context()))
-	if err != nil || !strings.Contains(string(text), "2000 flow records came") {
+	if err != nil || !strings.Contains(string(text), "2,000 flow records came") {
 		t.Errorf("nobody says whether flows still come: %s (%v)", text, err)
 	}
 }
@@ -242,5 +258,33 @@ func TestAdviceForALostKey(t *testing.T) {
 	}
 	if f := secrets(t.Context(), p.Server); len(f) != 1 || !strings.Contains(f[0].Next, "remove the other file of the pair") {
 		t.Errorf("%+v", f)
+	}
+}
+
+// PostgreSQL that hangs is what people ask the doctor about, so it must not hang too.
+func TestASettingsDatabaseThatHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &setup.Host{Do: func(ctx context.Context, c *exec.Cmd) error {
+			if c.Args[0] == "pg_lsclusters" {
+				_, err := io.WriteString(c.Stdout, "19 main 5432 online")
+				return err
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}}
+		begin := time.Now()
+		got := settingsDatabase(t.Context(), &Server{Host: h})
+		if took := time.Since(begin); took > 15*time.Second || got[0].State != Fault || !strings.Contains(got[0].Text, "hangs") || strings.Contains(got[0].Next, "setup") {
+			t.Errorf("after %s it says %+v", took, got)
+		}
+	})
+}
+
+// The page Admin marks a disk from 85% on.
+func TestAFullDisk(t *testing.T) {
+	for percent, want := range map[uint64]State{84: OK, 85: Warning, 96: Warning, 97: Fault} {
+		if got := diskState(percent); got != want {
+			t.Errorf("%d%% is %s, want %s", percent, got, want)
+		}
 	}
 }

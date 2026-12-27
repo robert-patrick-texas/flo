@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { planned, rowWords, type Import } from './import.ts';
+import { planned, type Import } from './import.ts';
 
 const at = (state: Import['state']): Import => ({
 	id: 42,
@@ -22,9 +22,4 @@ test('it asks until the plan is there, and gives up in the end', async () => {
 	await expect(planned(at('checking'), ask, quick, () => (clock += 60_000))).rejects.toThrow(
 		'still checking'
 	);
-});
-
-test('a row in words', () => {
-	expect(rowWords({ code: 'ops', parent: '' })).toBe('code: ops, parent: nothing');
-	expect(rowWords(undefined)).toBe('');
 });

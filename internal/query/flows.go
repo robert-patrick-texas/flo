@@ -158,8 +158,12 @@ func (q *Querier) cover(ctx context.Context, qu *question, p *period) error {
 	full.to = max(min(p.to, now), p.from)
 	cov := &coverage{out: model.Coverage{Status: apitypes.CoverageStatusNone, Notes: p.notes}}
 	var err error
-	if full.to > full.from {
+	switch {
+	case full.to > full.from:
 		cov, err = q.coverage(ctx, qu, &full, cells{}, now)
+	case p.to > p.from:
+		cov.out.Status = apitypes.CoverageStatusIncomplete
+		cov.out.Notes = append(cov.out.Notes, "The newest two minutes are not over yet for flo: how complete they are is not known.")
 	}
 	p.cov = cov
 	return err

@@ -193,8 +193,9 @@ func routersBalance(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "balance",
 		Short: "Compare what entered the network with what left it",
-		Long:  "Compare the bytes that entered the network with those that left it. A large gap points to a router that is missing, or to an interface with the wrong role.",
-		Args:  cobra.NoArgs, Example: "  flo routers balance --last 24h",
+		Long: "Compare the bytes that entered the network with those that left it. A large gap in all points to a router that is missing, or to an interface with the wrong role.\n" +
+			"The gap of one router alone is no fault: traffic enters at one router and leaves at another.",
+		Args: cobra.NoArgs, Example: "  flo routers balance --last 24h",
 		RunE: func(c *cobra.Command, _ []string) error {
 			q, err := p.query(c, a)
 			if err != nil {

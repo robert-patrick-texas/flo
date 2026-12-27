@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"math"
 	"net/netip"
@@ -113,11 +115,11 @@ const audience = "flo"
 func readBundle(content []byte) (*data, error) {
 	var b bundle
 	if err := json.UnmarshalRead(bytes.NewReader(content), &b); err != nil {
-		return nil, apitypes.NotPossible("The file is not a whole bundle of hirdir: "+err.Error()+".", "Export it again: one that was cut off is not JSON any more.")
+		return nil, apitypes.NotPossible("The file is not a whole bundle of hirdir"+placeOf(err)+".", "Export it again: one that was cut off is not JSON any more.")
 	}
 	switch {
 	case b.Contract != bundleFormat:
-		return nil, apitypes.NotPossible(fmt.Sprintf("The file has the format %q, and flo reads %s.", b.Contract, bundleFormat), "Export the bundle for other tools in hirdir.")
+		return nil, apitypes.NotPossible("The file has another format than "+bundleFormat+", the one that flo reads.", "Export the bundle for other tools in hirdir.")
 	case b.Mode != "full":
 		return nil, apitypes.NotPossible("The file has only changes, and flo reads a full bundle.", "Export a full one in hirdir.")
 	case b.Audience != "" && b.Audience != audience:
@@ -129,6 +131,17 @@ func readBundle(content []byte) (*data, error) {
 	r.circuits()
 	r.ended()
 	return r.d, nil
+}
+
+// placeOf says where a bundle is wrong. The error itself can quote the file, and a wrong path can name one that holds a secret.
+func placeOf(err error) string {
+	if wrong, ok := errors.AsType[*json.SemanticError](err); ok {
+		return ": " + string(wrong.JSONPointer) + " has a value of another form"
+	}
+	if wrong, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		return fmt.Sprintf(": it is not JSON from byte %d on", wrong.ByteOffset)
+	}
+	return ""
 }
 
 type bundleReader struct {

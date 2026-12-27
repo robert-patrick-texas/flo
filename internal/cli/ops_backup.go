@@ -48,7 +48,7 @@ func newBackup(a *App) *cobra.Command {
 			return a.Print(map[string]string{"file": path}, t)
 		},
 	}
-	c.Flags().IntVar(&keep, "keep", keep, "how many backups stay in the folder")
+	c.Flags().IntVar(&keep, "keep", keep, "`number` of backups that stay in the folder")
 	return c
 }
 
@@ -59,7 +59,8 @@ func newRestore(a *App) *cobra.Command {
 		Short: "Put a backup back",
 		Long: "Puts the settings database, the files of /etc/flo and the keys of a backup in place of those that are there.\n" +
 			"What people changed since the backup is lost, so flo saves the state of now first, for the way back.\n" +
-			"The collector goes on, and stored flows stay. On a new server, run flo setup first.",
+			"The collector goes on, and stored flows stay. All people must sign in again, and a token that was ended stays ended.\n" +
+			"On a new server, run flo setup first.",
 		Example: "  sudo flo restore " + backup.Directory + "/flo-SERVER-20260102T030405Z.tar.gz",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
@@ -81,9 +82,9 @@ func newRestore(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.Say(fmt.Sprintf("The settings of %s are back, from flo %s on %s.\nThe state before is in %s.", m.At.Format(time.RFC3339), m.Version, m.Server, saved))
+			return a.Say(fmt.Sprintf("The settings of %s are back, from flo %s on %s.\nEverybody must sign in again. The state before is in %s.", m.At.Format(time.RFC3339), m.Version, m.Server, saved))
 		},
 	}
-	c.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
+	yesFlag(c, &yes)
 	return c
 }

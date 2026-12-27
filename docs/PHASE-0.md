@@ -15,7 +15,7 @@ but do not trust its totals until this page is done.
 | 3 | Maintainer | Gives the list of 10 to 20 pilot routers: each model and each position, with the address each one sends from | The list is in the private notes |
 | 4 | Maintainer | Opens UDP 2055 and 4739 from those routers to the server | `flo doctor` sees packets |
 | 5 | Router team | Sets two routers, one Cisco and one Juniper, to the [settings below](#router-settings) | Both show in `flo routers list --waiting` |
-| 6 | Maintainer | Accepts both. Takes a five-minute capture of each, and keeps it out of the repository | `flod` and nfdump agree on both captures: `FLO_CAPTURE=FILE go test -tags e2e -run TestPT11 ./tests/e2e/`. `flod read FILE` also names the flows that came before their template. The comparison leaves those out |
+| 6 | Maintainer | Accepts both. Takes a five-minute capture of each, and keeps it out of the repository | `flod` and nfdump agree on both captures: `FLO_CAPTURE=FILE go test -tags e2e -run TestPT11 ./tests/e2e/`. `/opt/flo/bin/flod read FILE` also names the flows that came before their template. The comparison leaves those out |
 | 7 | Builder and maintainer | Look at what these two send: fields, interface table, timeouts, clock | O-08 has a first answer. Faults are fixed |
 | 8 | Router team | Adds the other routers, a few each day | Each one passes step 7 |
 | 9 | Everyone | Leaves it running for one business week or longer | The peak is known |

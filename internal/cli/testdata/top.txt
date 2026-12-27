@@ -26,7 +26,7 @@ Before: from 2026-12-25 08:58:00 to 2026-12-25 09:58:00. 100% covered.
 (exit 0)
 
 $ flo top sites,apps --period today --limit 2 -o csv
-site,site_detail,site_id,app,app_detail,app_id,in,out,both
+near.site,near.site_detail,near.site_id,app,app_detail,app_id,in,out,both
 S01,Alabama,101,Voice and video,,101,7025368785048,3010872336449,10036241121497
 S02,Arizona,102,Mail,,108,4683579190032,2007248224300,6690827414332
 (standard error)
@@ -34,6 +34,7 @@ All others (103): 47.9 TB in, 20.5 TB out, 68.5 TB both
 Total: 59.7 TB in, 25.6 TB out, 85.2 TB both
 From 2026-12-26 00:00:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
+Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 
 (exit 0)
 
@@ -65,6 +66,7 @@ Total                                    13,302  5,702
 
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
+Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 These are different hosts at the other end. Never add two of these numbers.
 
 (exit 0)
@@ -170,7 +172,7 @@ This was seen outside the firewall, with translated addresses. Never add it to a
 $ flo top apps
 (state=failed,only=query)
 (standard error)
-flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+flo: The flow database does not answer. New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong.
 
 (exit 1)
 

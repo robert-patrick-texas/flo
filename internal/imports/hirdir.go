@@ -2,10 +2,10 @@ package imports
 
 import (
 	"context"
-	"fmt"
 	"net/url"
-	"os"
 	"strings"
+
+	"github.com/robert-patrick-texas/flo/internal/connect"
 )
 
 // hirdirReader reads the bundle from a file on this server or from hirdir itself.
@@ -27,9 +27,9 @@ func (i *Imports) hirdir(s Source) (reader, error) {
 
 func (h hirdirReader) read(ctx context.Context) (*data, error) {
 	if h.path != "" {
-		f, err := os.Open(h.path)
+		f, err := connect.OpenFile(h.path)
 		if err != nil {
-			return nil, fmt.Errorf("the file of the source cannot be read: %w", err)
+			return nil, err
 		}
 		defer f.Close()
 		content, err := whole(f, "the file of the source")

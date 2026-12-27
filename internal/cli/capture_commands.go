@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -18,7 +19,7 @@ func newCapture(a *App) *cobra.Command {
 		Use:   "capture",
 		Short: "Write what the routers send to a file",
 		Long: "Write the packets that arrive to a pcap file, to look into a fault or to compare flo with another tool. Run these commands as root on the server of flo.\n" +
-			"A capture holds real addresses: treat it like the flows. To read one: flod read FILE",
+			"A capture holds real addresses: treat it like the flows. To read one: /opt/flo/bin/flod read FILE",
 	}
 	collector := a.collector(c, &socket)
 	c.AddCommand(captureStart(a, collector), captureStop(a, collector), captureStatus(a, collector))
@@ -63,6 +64,9 @@ func captureStop(a *App, collector func() control.Collector) *cobra.Command {
 			if s.Capture == nil {
 				return a.Say("No capture runs.")
 			}
+			if !s.Capture.Running {
+				return broken(s.Capture)
+			}
 			if err := collector().Capture(c.Context(), control.CaptureRequest{}); err != nil {
 				return err
 			}
@@ -70,6 +74,9 @@ func captureStop(a *App, collector func() control.Collector) *cobra.Command {
 		},
 	}
 }
+
+// broken says of a capture that ended by itself that its file is not whole. Else a person takes it for a whole one.
+func broken(x *control.CaptureStatus) error { return errors.New("no capture runs, and " + x.Fault) }
 
 func captureStatus(a *App, collector func() control.Collector) *cobra.Command {
 	return &cobra.Command{
@@ -90,6 +97,12 @@ func captureStatus(a *App, collector func() control.Collector) *cobra.Command {
 				}{}, t)
 			}
 			x := s.Capture
+			if !x.Running {
+				return broken(x)
+			}
+			if x.Fault != "" {
+				t.Notes = []string{"Fault: " + x.Fault}
+			}
 			t.Rows = [][]any{{x.File, x.Started, x.Packets, x.Bytes}}
 			return a.Print(struct {
 				Capture *control.CaptureStatus `json:"capture"`

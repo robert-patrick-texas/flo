@@ -56,9 +56,6 @@ func TestAMistakeNamesItsLine(t *testing.T) {
 		{"ranges", "prefix,expires\n192.0.2.0/25,30.06.2027\n", "expires", "2027-06-30", 2},
 		{"ranges", "prefix\n192.0.2.0/25\n192.0.2.0-192.0.2.127\n", "prefix", "line 2 too", 3},
 		{"labels", "label,range\nA,192.0.2.0/25\nB,192.0.2.0/25\n", "range", "line 2 too", 3},
-		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tcp,198.51.100.80,0,192.0.2.5,8443\n", "public_port", "both ports are 0", 2},
-		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,1,198.51.100.80,8,192.0.2.5,8\n", "public_port", "has no ports", 2},
-		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tcp,198.51.100.80,443,2001:db8::5,443\n", "server_address", "another IP version", 2},
 		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tls,198.51.100.80,443,192.0.2.5,8443\n", "protocol", "tcp, udp", 2},
 	} {
 		d := readCSV(x.kind, []byte(x.file))
@@ -81,9 +78,20 @@ func TestAFileHasLimits(t *testing.T) {
 }
 
 func TestValuesOfAFile(t *testing.T) {
-	d := readCSV("circuits", []byte("\ufeffname,router,interface,rate_in,rate_out,backup\r\n'=c1,r1,Te0,100M,1.5g,yes\r\nc2,r1,Te1,64000,10G,\r\n"))
-	if len(d.Mistakes) > 0 || d.Circuits[0].Name != "=c1" || d.Circuits[0].RateIn != 100_000_000 || d.Circuits[0].RateOut != 1_500_000_000 || !*d.Circuits[0].Backup || d.Circuits[1].Backup != nil || d.Circuits[1].RateIn != 64_000 {
+	d := readCSV("circuits", []byte("\ufeffname,router,interface,rate_in,rate_out,backup\r\n'=c1,r1,Te0,100M,1.5g,yes\r\nc2,r1,Te1,64000,10G,\r\nc3,r1,Te2,1.5 Gbps,100Mbps,\r\nc4,r1,Te3,10.0 Gbit/s,64000 b/s,\r\n'#c5,r1,Te4,1M,1M,\r\n"))
+	if len(d.Mistakes) > 0 || d.Circuits[0].Name != "=c1" || d.Circuits[0].RateIn != 100_000_000 || d.Circuits[0].RateOut != 1_500_000_000 || !*d.Circuits[0].Backup || d.Circuits[1].Backup != nil || d.Circuits[1].RateIn != 64_000 || d.Circuits[4].Name != "#c5" {
 		t.Errorf("%+v %+v", d.Circuits, d.Mistakes)
+	}
+	if a, b := d.Circuits[2], d.Circuits[3]; a.RateIn != 1_500_000_000 || a.RateOut != 100_000_000 || b.RateIn != 10_000_000_000 || b.RateOut != 64_000 {
+		t.Errorf("the rates of the form: %+v %+v", a, b)
+	}
+	for _, wrong := range []string{"bps", "G", "Gbps", "1 Xbps", "1 G G", "-1G"} {
+		if d := readCSV("circuits", []byte("name,router,interface,rate_in,rate_out\nc1,r1,Te0,"+wrong+",1G\n")); len(d.Mistakes) != 1 {
+			t.Errorf("%q is a rate: %+v", wrong, d.Circuits)
+		}
+	}
+	if d := readCSV("routers", []byte("name,address,site\n192.0.2.77,192.0.2.77,S01\nr2,192.0.2.78,S01\n192.0.2.78,192.0.2.79,S01\n")); len(d.Mistakes) > 0 {
+		t.Errorf("a router has an address as its name: %+v", d.Mistakes)
 	}
 	d = readCSV("ranges", []byte("prefix,site,scope,class,organization,tags,overrule,expires\n192.0.2.10-192.0.2.13,none,none,none,,region=west;owner=none,all,2027-06-30\n"))
 	if len(d.Mistakes) > 0 || len(d.entries) != 2 {

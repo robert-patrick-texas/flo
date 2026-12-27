@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
@@ -193,5 +195,51 @@ func TestADeleteOfWhatItShowed(t *testing.T) {
 		if _, errOut, code := runOver(t, own, "", in, args...); code != ExitOK || len(asked.Things) != 1 || asked.Things[0].Kind != "tag" || asked.Things[0].Id != 1 {
 			t.Errorf("%v ended with %d and asked %+v: %s", args, code, asked, errOut)
 		}
+	}
+}
+
+// A script reads the list on the screen, and later the file with all rows. The same thing has the same name in both.
+func TestTheColumnsOfAListAndOfAFile(t *testing.T) {
+	for command, want := range map[string]string{
+		"flows":         "start,end,src_address,src_port,src_name,src_site,dst_address,dst_port,dst_name,dst_site,protocol,bytes,packets,category,router,mark,in_interface,out_interface,in_role,next_hop,tcp_flags,dscp,vrf,initiator,tags,router_app",
+		"conversations": "start,end,near_address,near_port,near_name,near_site,far_address,far_port,far_name,far_site,protocol,category,initiator,bytes_in,bytes_out,packets_in,packets_out",
+		"top sites":     "near.site_id,near.site,in,out",
+		"top hosts":     "near.host_id,near.host,in,out",
+	} {
+		out, _, _ := runMock(t, "", append(strings.Fields(command), "--limit", "1", "-o", "csv")...)
+		head := strings.Split(strings.SplitN(out, "\n", 2)[0], ",")
+		for name := range strings.SplitSeq(want, ",") {
+			if !slices.Contains(head, name) {
+				t.Errorf("%s has no column %s: %q", command, name, head)
+			}
+		}
+	}
+}
+
+func TestALengthHasNoTailOfDigits(t *testing.T) {
+	begin := time.Date(2026, 12, 26, 14, 0, 0, 0, time.UTC)
+	for ms := range 5000 {
+		if got := plain(seconds(begin, begin.Add(time.Duration(ms)*time.Millisecond))); len(got) > len("1.727") {
+			t.Fatalf("%d ms are %s seconds", ms, got)
+		}
+	}
+}
+
+// What a silent router would have sent is not known, so its loss is not 0%.
+func TestTheLossOfASilentRouter(t *testing.T) {
+	own := routes{"GET /routers": says(200, `{"items":[{"id":1,"name":"s01-wan-r01","health":{"state":"silent","lost":0}},{"id":2,"name":"s02-wan-r01","health":{"state":"reporting","lost":0}}],"total":2}`)}
+	out, _, _ := runOver(t, own, "", "", "routers", "health", "-o", "csv")
+	rows := strings.Split(out, "\n")
+	if lost := slices.Index(strings.Split(rows[0], ","), "lost"); strings.Split(rows[1], ",")[lost] != "" || strings.Split(rows[2], ",")[lost] != "0" {
+		t.Errorf("the loss of a silent router and of one that reports:\n%s", out)
+	}
+}
+
+// 0.58 packets a second is not 0, and nobody needs 16 digits of it.
+func TestTheRateOfASender(t *testing.T) {
+	own := routes{"GET /senders": says(200, `{"items":[{"address":"192.0.2.77","format":"ipfix","packets_per_second":0.5833333333333334}]}`)}
+	out, _, _ := runOver(t, own, "", "", "routers", "list", "--waiting")
+	if fields := strings.Fields(strings.Split(out, "\n")[1]); !slices.Contains(fields, "0.58") {
+		t.Errorf("the rate:\n%s", out)
 	}
 }
