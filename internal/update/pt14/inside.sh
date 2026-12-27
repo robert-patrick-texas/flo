@@ -1,6 +1,5 @@
 # The part of PT-14 inside the container: run.sh starts it.
-# shellcheck shell=bash
-# shellcheck source=packaging/tests/lib.sh
+# shellcheck shell=bash disable=SC1091,SC2154 # lib.sh, with its count of failures, is packaging/tests/lib.sh
 source /test/lib.sh
 
 connection="host=/var/run/postgresql dbname=flo options='-c role=flo'"

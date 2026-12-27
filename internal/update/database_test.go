@@ -61,13 +61,9 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 	since := one[time.Time](t, pool, "SELECT now()")
 
 	last := add("S02")
-	for _, sql := range []string{
-		"CREATE TABLE later (n integer)", "ALTER TABLE site ADD COLUMN later text",
-		"INSERT INTO audit (actor, action, kind, name) VALUES ('Example Admin', 'created', 'site', E'S02\nx'), ('Example Admin', 'viewed', 'site', 'S01')",
-	} {
-		_, err := pool.Exec(t.Context(), sql)
-		must(t, err)
-	}
+	_, err := pool.Exec(t.Context(), `CREATE TABLE later (n integer); ALTER TABLE site ADD COLUMN later text;
+		INSERT INTO audit (actor, action, kind, name) VALUES ('Example Admin', 'created', 'site', E'S02\nx'), ('Example Admin', 'viewed', 'site', 'S01')`)
+	must(t, err)
 	lost, err := d.changes(t.Context(), since)
 	if err != nil || len(lost) != 1 || !strings.HasSuffix(lost[0], "UTC Example Admin created site S02 x") {
 		t.Errorf("the changes since then: %q, %v", lost, err)
