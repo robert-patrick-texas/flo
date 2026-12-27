@@ -1,8 +1,8 @@
 /** What a wall screen says of itself: it stands alone, so nobody can look up what is missing. */
 import { expect, test } from '@playwright/test';
 import { board, remember } from './boards.ts';
-import { accessible, answers } from './open.ts';
-import { cut, network, quiet, shown, start } from './wall.ts';
+import { accessible, answers, status } from './open.ts';
+import { cut, network, note, quiet, shown, start } from './wall.ts';
 
 test('without the circuits the page of all sites does not say that all is well', async ({
 	page
@@ -44,14 +44,7 @@ test('a circuit that nobody measured keeps the page of all sites from calling it
 });
 
 test('before the first flow the last line says so, and gives no age', async ({ page }) => {
-	await page.route('**/api/v1/status', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as object;
-		await route.fulfill({
-			response,
-			json: { ...json, age_seconds: 0, newest: '0001-01-01T00:00:00Z' }
-		});
-	});
+	await status(page, { age_seconds: 0, newest: '0001-01-01T00:00:00Z' });
 	await start(page, '/wall/101', 'state=empty');
 	await expect(page.locator('footer')).toContainText('No flow has arrived yet');
 	await expect(page.locator('footer')).not.toContainText('Newest data');
@@ -149,6 +142,23 @@ test('a wall never says that no alert is open: it does not show those about watc
 	await expect(page.getByText('No open alert to show here')).toBeVisible();
 	await expect(page.getByText('No open alert', { exact: true })).toHaveCount(0);
 });
+
+for (const notes of [[], [note(), note(), note()]])
+	test(`while nobody looks at the rules, the wall says so above ${notes.length} alerts`, async ({
+		page
+	}) => {
+		await status(page, { alerts_checked_seconds: 5 * 3600 });
+		await network(page, { notes });
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		await start(page, '/wall/100');
+		await expect(page.getByText('▲ Alerts are not checked')).toBeVisible();
+		await expect(page.getByText(note().title)).toHaveCount(notes.length);
+		await expect(page.getByText('No open alert to show here')).toHaveCount(0);
+		await quiet(page);
+		expect(await cut(page)).toEqual([]);
+		await accessible(page);
+		await page.screenshot({ path: `test-results/wall-unchecked-${notes.length}.png` });
+	});
 
 test('on a phone the wall shows as many rows as fit whole', async ({ page }) => {
 	await network(page, { backup: true });

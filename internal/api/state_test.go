@@ -80,6 +80,39 @@ func TestAWorkerThatStopped(t *testing.T) {
 	}
 }
 
+// TestWhenTheAlertsWereChecked: only a look at a rule that is on counts. A change of a rule is none.
+func TestWhenTheAlertsWereChecked(t *testing.T) {
+	b := newBench(t)
+	add := func(name string) int64 {
+		return made[apitypes.AlertRule](b, b.operator, "POST", "/alert-rules", map[string]any{"name": name, "kind": "router", "severity": "critical", "enabled": true, "content": map[string]any{"silent_minutes": 10}}).Id
+	}
+	expect := func(when string, want int64) { // -1: null
+		t.Helper()
+		b.s.state.forget()
+		got := int64(-1)
+		if n := made[apitypes.Status](b, b.reader, "GET", "/status", nil).AlertsCheckedSeconds; n != nil {
+			got = *n
+		}
+		if got < want || got > want+60 || (got < 0) != (want < 0) {
+			t.Errorf("%s: %d, not %d", when, got, want)
+		}
+	}
+	run := func(sql string, args ...any) {
+		t.Helper()
+		_, err := b.db.Exec(t.Context(), sql, args...)
+		must(t, err)
+	}
+	expect("no rule", -1)
+	one, two := add("Silent routers"), add("Silent for long")
+	expect("no rule was judged yet", -1)
+	run("INSERT INTO alert_check (rule_id, checked_at) VALUES ($1, now() - interval '5 hours'), ($2, now() - interval '2 minutes')", one, two)
+	expect("the newest look", 120)
+	run("UPDATE alert_rule SET disabled_at = now() WHERE id = $1", two)
+	expect("the other rule is off, and this one was written just now", 5*3600)
+	run("UPDATE alert_rule SET disabled_at = now()")
+	expect("no rule is on", -1)
+}
+
 // TestACorrectionHoldsUpNewData: what flod measured waits in its spool too. So the collector is not away, and no router is silent, until a hold
 // must have ended.
 func TestACorrectionHoldsUpNewData(t *testing.T) {

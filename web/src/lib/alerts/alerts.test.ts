@@ -1,4 +1,5 @@
 import { beforeAll, expect, test, vi } from 'vitest';
+import type { Schema } from '../api/client.ts';
 import type { Alert } from './alerts.ts';
 
 vi.mock('$app/state', () => ({
@@ -64,6 +65,19 @@ test('no alert is good news only when somebody looks at everything', () => {
 		/does not know whether something is wrong/
 	);
 	expect(alerts.calm({ on: 3, blind: 0 }, true)).toMatch(/^Every rule was looked at/);
+});
+
+test('after 10 minutes without a look at the rules, or without any look, nobody checks', () => {
+	const status = (alerts_checked_seconds: number | null) =>
+		({ alerts_checked_seconds }) as Schema['Status'];
+	// A rule about many contacts has its turn every 5 minutes.
+	expect([20, 6 * 60, 10 * 60, null].map((s) => alerts.unchecked(status(s)))).toEqual([
+		false,
+		false,
+		true,
+		true
+	]);
+	expect(alerts.unchecked(undefined)).toBe(false); // not known yet
 });
 
 test('who does not see every alert is never told that none is open', () => {

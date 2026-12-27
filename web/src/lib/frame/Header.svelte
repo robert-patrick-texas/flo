@@ -2,7 +2,7 @@
 	/** The one row above every page: the pages, open alerts, the theme, and who is signed in. */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { NONE_HERE } from '../alerts/alerts.ts';
+	import { NONE_HERE, UNCHECKED, unchecked } from '../alerts/alerts.ts';
 	import { useStatus } from '../ask/ask.ts';
 	import { plural } from '../format.ts';
 	import HelpButton from '../help/HelpButton.svelte';
@@ -17,6 +17,7 @@
 	const status = useStatus();
 	/** undefined: not known. The number from before a failure can be too low by now. */
 	const open = $derived(status.error ? undefined : status.data?.alerts_open);
+	const blind = $derived(unchecked(status.data));
 	const mine = (p: PageLink): boolean => session.may(p.role ?? 'read-only');
 	const pages = $derived(PAGES.filter((p) => isGroup(p) || mine(p)));
 	const at = $derived((href: string) => (isAt(page.url.pathname, href) ? 'page' : undefined));
@@ -82,14 +83,16 @@
 	{#if session.version?.demo && session.may('admin')}
 		<a class="demo" href="/welcome">Demo network</a>
 	{:else if session.version?.demo}<span class="demo">Demo network</span>{/if}
-	<a class="icon bell" href={focus.href('/alerts')} title="Alerts">
-		<Icon name="bell" />{#if open !== 0 && !status.isPending}<b aria-hidden="true">
-				{open === undefined ? '?' : open > 99 ? '99+' : open}
+	<a class="icon bell" href={focus.href('/alerts')} title={blind ? UNCHECKED : 'Alerts'}>
+		<Icon name="bell" />{#if (open !== 0 || blind) && !status.isPending}<b aria-hidden="true">
+				{!open ? '?' : open > 99 ? '99+' : open}
 			</b>{/if}<span class="sr-only">
 			{#if open === undefined}The number of open alerts is not known{:else if open > 0}{plural(
 					open,
 					'open alert'
-				)}{:else}{session.may('operator') ? 'No open alerts' : NONE_HERE}{/if}
+				)}{blind ? `. ${UNCHECKED}` : ''}{:else if blind}{UNCHECKED}{:else}{session.may('operator')
+					? 'No open alerts'
+					: NONE_HERE}{/if}
 		</span>
 	</a>
 	<HelpButton />

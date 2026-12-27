@@ -167,6 +167,9 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	if stopped != "" {
 		fault("%s", stopped)
 	}
+	if st.AlertsCheckedSeconds, err = alerts.LastLook(ctx, s.DB); err != nil {
+		return nil, err
+	}
 	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {
 		return nil, err
 	}

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/** What is wrong now, what was, the rules, and for admins where the messages go. The bell of the header leads here. */
 	import { api } from '#lib/api/client.ts';
-	import { useGet } from '#lib/ask/ask.ts';
-	import { at, headline, type Looks } from '#lib/alerts/alerts.ts';
+	import { useGet, useStatus } from '#lib/ask/ask.ts';
+	import { at, headline, UNCHECKED, unchecked, type Looks } from '#lib/alerts/alerts.ts';
 	import Earlier from '#lib/alerts/Earlier.svelte';
 	import Now from '#lib/alerts/Now.svelte';
 	import Rules from '#lib/alerts/Rules.svelte';
@@ -40,6 +40,7 @@
 		() => ['alerts', 'rules', 'on'],
 		(signal) => api.GET('/alert-rules', { params: { query: { state: 'on', limit: 1000 } }, signal })
 	);
+	const status = useStatus();
 	const oldest = $derived(open.data?.items.map((a) => a.opened_at).sort()[0]);
 	/** A rule that cannot be judged must not look like calm, and neither must an answer that did not come. */
 	const known = $derived<Looks>(
@@ -55,9 +56,11 @@
 	<div class="hero">
 		<div>
 			<h1>
-				{open.data
-					? headline(open.data.items, open.data.total, known, session.may('operator'))
-					: 'Alerts'}
+				{open.data?.total === 0 && unchecked(status.data)
+					? UNCHECKED
+					: open.data
+						? headline(open.data.items, open.data.total, known, session.may('operator'))
+						: 'Alerts'}
 			</h1>
 			<p class="lead">
 				{#if oldest}The oldest is from {at(oldest, now)}.{/if}

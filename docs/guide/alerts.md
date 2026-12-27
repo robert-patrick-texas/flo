@@ -19,5 +19,9 @@ Operators and admins make rules under **Alerts, Rules**.
 **What flo does not know opens no alert.** When a router is silent, its traffic is not low: it is not
 known.
 
+**"Alerts are not checked"** at the bell, on a wall or on the page Alerts: flo has judged no rule for 10 minutes, or no
+rule is on. Then that no alert is open says nothing. Look under **Alerts, Rules**, and on the server at
+`systemctl status flo-worker`.
+
 **Nothing leaves the server** until an admin turns on a webhook or syslog under **Alerts, Messages**. The
 demo network never sends anything.

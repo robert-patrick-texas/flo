@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** The open alerts that need a look first. */
-	import { NONE_HERE } from '../alerts/alerts.ts';
+	import { NONE_HERE, UNCHECKED, unchecked } from '../alerts/alerts.ts';
+	import { useStatus } from '../ask/ask.ts';
 	import { plural } from '../format.ts';
 	import Icon from '../frame/Icon.svelte';
 	import { troubleOf } from '../frame/states.ts';
@@ -9,6 +10,8 @@
 
 	let { now }: { now: number } = $props();
 	const look = useNeedsALook();
+	const status = useStatus();
+	const blind = $derived(unchecked(status.data));
 	const since = (t: string): string => length(Math.max(0, now - Date.parse(t)) / 1000);
 </script>
 
@@ -22,6 +25,7 @@
 {:else if !look.data}<p>Reading the alerts</p>
 {:else}
 	<ul>
+		{#if blind}<li><Icon name="bell" size={21} /><b>▲ {UNCHECKED}</b></li>{/if}
 		{#each look.data.needs_a_look as n, i (i)}
 			<li class={n.severity}>
 				<Icon name={n.severity === 'critical' ? 'shield' : 'bell'} size={21} />
@@ -35,7 +39,9 @@
 				</span>
 				<time>{since(n.opened_at)}</time>
 			</li>
-		{:else}<li class="none"><Icon name="bell" size={21} /><b>{NONE_HERE}</b></li>{/each}
+		{:else}
+			{#if !blind}<li class="none"><Icon name="bell" size={21} /><b>{NONE_HERE}</b></li>{/if}
+		{/each}
 	</ul>
 {/if}
 
