@@ -55,3 +55,16 @@ func (q *Querier) Watched(ctx context.Context, v model.Viewer, f apitypes.Focus)
 	}
 	return out
 }
+
+// Shown names in the same way what the rows of an answer are about.
+func (q *Querier) Shown(ctx context.Context, v model.Viewer, a *model.Answer) []string {
+	var f apitypes.Focus
+	for i, column := range a.Columns {
+		t := model.Term{Field: column}
+		for _, r := range a.Rows {
+			t.Values = append(t.Values, r.Key[i].Id)
+		}
+		f.Selection = append(f.Selection, t)
+	}
+	return q.Watched(ctx, v, f)
+}

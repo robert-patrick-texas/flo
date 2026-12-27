@@ -173,6 +173,30 @@ func TestRarePorts(t *testing.T) {
 	}
 }
 
+// TestRarePortsOfASelection: a port that six hosts use is not rare because one of them is selected. A rare one shows in full when only one
+// of its two hosts is.
+func TestRarePortsOfASelection(t *testing.T) {
+	p, s := database(t), settings()
+	flows := slices.Concat(conversed(s, "198.18.1.10", "203.0.113.200", 4444, at(13, 0), 800, 1200), conversed(s, "198.18.2.10", "203.0.113.200", 4444, at(12, 5), 80, 20))
+	for i := range 6 {
+		flows = append(flows, conversed(s, netip.AddrFrom4([4]byte{198, 18, byte(1 + i%2), byte(10 + i)}).String(), "198.18.200.5", 443, at(12, i), 100, 100)...)
+	}
+	store(t, p, counted(flows))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	q := querier(p, s)
+	for _, terms := range [][]model.Term{{is("host", "198.18.1.10")}, {is("site", "101")}} {
+		in := focusOn(6)
+		in.Selection = terms
+		got, err := q.RarePorts(t.Context(), reader, in)
+		if err != nil || len(got.Items) != 1 {
+			t.Fatalf("%+v: %+v %v", terms, got, err)
+		}
+		if x := got.Items[0]; x.Port != 4444 || x.Hosts != 2 || x.Bytes != 2000 || x.Client.Address != "198.18.1.10" || !x.First.Equal(at(13, 0)) {
+			t.Errorf("%+v: %+v", terms, x)
+		}
+	}
+}
+
 func sameSet(a, b []string) bool {
 	seen := map[string]int{}
 	for _, x := range a {

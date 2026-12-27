@@ -29,7 +29,7 @@ func TestNotThisHost(t *testing.T) {
 	if page, err := q.Flows(t.Context(), reader, flows); err != nil || len(page.Items) != 1 {
 		t.Errorf("flows: %+v %v", page, err)
 	}
-	if n, err := q.Export(t.Context(), reader, apitypes.ExportRequest{Format: "csv", Flows: flows}, io.Discard); err != nil || n != 1 {
+	if n, _, err := q.Export(t.Context(), reader, apitypes.ExportRequest{Format: "csv", Flows: flows}, io.Discard); err != nil || n != 1 {
 		t.Errorf("export: %d %v", n, err)
 	}
 }

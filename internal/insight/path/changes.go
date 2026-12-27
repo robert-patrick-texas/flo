@@ -182,7 +182,8 @@ func stays(steps []Step, id uint32) (out []stay) {
 const gone = 3
 
 // shared finds the routers that come and go all the time: each new conversation takes one of two. While such a router is away, it is
-// one of which nobody can say that it left the route, as a silent one. When most of its stays are long, the route did change.
+// one of which nobody can say that it left the route, as a silent one. When most of its stays are long, the route did change, and one or
+// two short visits are no sharing.
 func shared(steps []Step) []Step {
 	out, done := slices.Clone(steps), map[uint32]bool{}
 	for _, s := range steps {
@@ -201,7 +202,7 @@ func shared(steps []Step) []Step {
 					longest, second = max(longest, x.steps), max(second, min(longest, x.steps))
 				}
 			}
-			if short == 0 || 2*short < len(list)-1 {
+			if short < Settled || 2*short < len(list)-1 {
 				continue
 			}
 			for _, x := range list {

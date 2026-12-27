@@ -113,9 +113,9 @@ func (e *Engine) lines(ctx context.Context, r *rule, ids []string, dir apitypes.
 	return e.ask(ctx, r, q)
 }
 
-// lanes gives the circuits of a rule, and says which of them it cannot judge.
+// lanes gives the circuits of a rule, and says how many of them are gone.
 func (e *Engine) lanes(r *rule, f *found) (out []lane, ids []string) {
-	unrated, found := 0, 0
+	found := 0
 	circuits := e.o.Settings.Current().Circuits
 	for i := range circuits {
 		c := &circuits[i]
@@ -123,22 +123,11 @@ func (e *Engine) lanes(r *rule, f *found) (out []lane, ids []string) {
 			continue
 		}
 		found++
-		if c.RateIn == 0 && c.RateOut == 0 {
-			unrated++
-			continue
-		}
 		ids = append(ids, strconv.FormatUint(uint64(c.ID), 10))
-		if c.RateIn > 0 {
-			out = append(out, lane{c, apitypes.FocusDirectionIn, float64(c.RateIn)})
-		}
-		if c.RateOut > 0 {
-			out = append(out, lane{c, apitypes.FocusDirectionOut, float64(c.RateOut)})
-		}
+		out = append(out, lane{c, apitypes.FocusDirectionIn, float64(c.RateIn)}, lane{c, apitypes.FocusDirectionOut, float64(c.RateOut)})
 	}
 	if gone := len(r.c.Circuits) - found; len(r.c.Circuits) > 0 && gone > 0 {
 		f.cannot(format.Plural(gone, "chosen circuit") + " can no longer be found. Change the rule.")
-	} else if unrated > 0 {
-		f.cannot(format.Plural(unrated, "circuit") + " without a rate cannot be judged. Give each one its rate.")
 	}
 	return out, ids
 }

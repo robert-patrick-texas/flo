@@ -140,9 +140,7 @@ func (c *calendar) answer(w *way, today float64) (apitypes.BusyDays, *line) {
 		return out, nil
 	}
 	out.First, out.Last, out.Clear = new(l.on(c.after[0])), new(l.on(c.after[len(c.after)-1])), l.clear
-	if w.rate > 0 {
-		out.Over80On, out.FullOn = c.date(l, 0.8*w.rate, today), c.date(l, w.rate, today)
-	}
+	out.Over80On, out.FullOn = c.date(l, 0.8*w.rate, today), c.date(l, w.rate, today)
 	return out, l
 }
 

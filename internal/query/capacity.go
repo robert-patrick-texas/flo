@@ -34,8 +34,8 @@ const CapacityMinutes = 5 * time.Minute
 // Zone is the time zone of flo.
 func (q *Querier) Zone() *time.Location { return q.o.Zone() }
 
-// CapacityPeriod turns a time range into whole steps. It never ends after the newest full minute, and nothing is left of a period that
-// begins after it.
+// CapacityPeriod turns a time range into whole steps. It never ends after the newest full step, and nothing is left of a period of which
+// no step is over.
 func (q *Querier) CapacityPeriod(t model.TimeRange, step time.Duration) (from, to time.Time, err error) {
 	newest := model.Settled(q.o.Clock.Now())
 	if from, to, err = model.Resolve(t, newest, q.o.Zone()); err != nil {
@@ -47,9 +47,6 @@ func (q *Querier) CapacityPeriod(t model.TimeRange, step time.Duration) (from, t
 	from, to = from.Truncate(step), to.Add(step-1).Truncate(step)
 	if last := newest.Truncate(step); to.After(last) {
 		to = last
-	}
-	if !from.Before(to) {
-		from = to.Add(-step)
 	}
 	return from.UTC(), to.UTC(), nil
 }
@@ -332,6 +329,16 @@ func (q *Querier) carried(ctx context.Context, b *builder, to time.Time, f *fill
 	}
 	f.next(0)
 	return nil
+}
+
+// CapacityGaps says in words for how long of a period no collector ran. all: for the whole of it.
+func (q *Querier) CapacityGaps(ctx context.Context, v model.Viewer, from, to time.Time) (notes []string, all bool, err error) {
+	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
+		ran, err := q.ran(ctx, &period{from: from.UnixMilli(), to: to.UnixMilli()})
+		notes, all = seen{off: to.Unix() - from.Unix() - ran}.notes(), ran == 0
+		return err
+	})
+	return notes, all, err
 }
 
 // CapacitySilences names the routers among some that were silent in a period, the longest silence first.

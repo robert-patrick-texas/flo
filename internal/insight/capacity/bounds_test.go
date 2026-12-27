@@ -11,7 +11,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 const gigabit = 1_000_000_000
@@ -39,7 +38,7 @@ func (p *played) aPeriodToCome(t *testing.T) {
 			t.Fatalf("%+v", u)
 		}
 	}
-	if c := all.Info.Coverage; c.Status != apitypes.CoverageStatusNone || !slices.Equal(c.Notes, []string{query.NotYet}) || !all.Info.From.Equal(when.From) || !all.Info.To.Equal(when.From) {
+	if c := all.Info.Coverage; c.Status != apitypes.CoverageStatusNone || len(c.Notes) != 1 || !strings.Contains(c.Notes[0], "No full step") || !all.Info.From.Equal(when.From) || !all.Info.To.Equal(when.From) {
 		t.Errorf("%+v", all.Info)
 	}
 	u, err := p.Usual(t.Context(), read, apitypes.UsualQuery{Measure: apitypes.MeasureBitsPerSecond, Time: when})

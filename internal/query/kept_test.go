@@ -144,7 +144,7 @@ func TestWhatNoRowHas(t *testing.T) {
 	for site, note := range map[string]string{"1": "In no row of this file: 50 in and 700 out (bytes).", "101": ""} {
 		in.Selection = []model.Term{is("near.site", site)}
 		var file bytes.Buffer
-		if _, err := querier(p, s).Export(t.Context(), operator, apitypes.ExportRequest{Format: "csv", Query: in}, &file); err != nil {
+		if _, _, err := querier(p, s).Export(t.Context(), operator, apitypes.ExportRequest{Format: "csv", Query: in}, &file); err != nil {
 			t.Fatal(err)
 		}
 		if got := file.String(); !strings.Contains(got, note) || note == "" && strings.Contains(got, "In no row") {

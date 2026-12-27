@@ -116,7 +116,7 @@ func (q *Querier) listing(ctx context.Context, v model.Viewer, in model.FlowQuer
 	return l, err
 }
 
-// stretch gives the period of a list, from its cursor when it has one.
+// stretch gives the period of a list, from its cursor when it has one. It never ends after now.
 func (q *Querier) stretch(t model.TimeRange, cursor string) (*period, *mark, error) {
 	if cursor != "" {
 		m, err := readMark(cursor)
@@ -125,11 +125,12 @@ func (q *Querier) stretch(t model.TimeRange, cursor string) (*period, *mark, err
 		}
 		return &period{from: m.from, to: m.to}, m, nil
 	}
-	from, to, err := model.Resolve(t, q.o.Clock.Now(), q.o.Zone())
+	now := q.o.Clock.Now()
+	from, to, err := model.Resolve(t, now, q.o.Zone())
 	if err != nil {
 		return nil, nil, err
 	}
-	return &period{from: from.UnixMilli(), to: to.UnixMilli()}, nil, nil
+	return &period{from: from.UnixMilli(), to: max(from.UnixMilli(), min(to.UnixMilli(), now.UnixMilli()))}, nil, nil
 }
 
 // open fits a list to what the tables keep, and reads its coverage.

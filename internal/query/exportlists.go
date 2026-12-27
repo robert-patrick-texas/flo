@@ -38,6 +38,7 @@ func (q *Querier) exportFlows(ctx context.Context, v model.Viewer, in model.Flow
 				if err := s.add(recordCells(r), r); err != nil {
 					return err
 				}
+				s.saw(r.Src, r.Dst)
 			}
 			batch = batch[:0]
 			return nil
@@ -94,6 +95,7 @@ func (q *Querier) exportTalks(ctx context.Context, v model.Viewer, in model.Conv
 				if err := s.add(talkCells(c), c); err != nil {
 					return err
 				}
+				s.saw(c.Near, c.Far)
 			}
 		}
 		return nil

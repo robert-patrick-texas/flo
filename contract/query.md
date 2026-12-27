@@ -50,7 +50,8 @@ source is near. **In** means that the destination is near.
   A tunnel is there as its outer packets, which fill the line. Choose the interface of the tunnel (role `tunnel`) to see what is
   inside. Several routers in a row are
   joined from the records: each direction of a conversation once, from the router that saw the most of it. Only in and out follow
-  the interface: near and far follow the table above.
+  the interface: near and far follow the table above. In a ranking of ends by the number of `hosts`, in and out are those of the end,
+  and not of the interface: see Numbers.
 
 ## The selection
 
@@ -193,8 +194,12 @@ comes from the range around it, and a note says so.
 - `hosts` counts the different hosts at the other end of each row. **While nothing in the selection says which end is near, a flow
   stands at both of its ends in the enterprise:** as out of its source, and as in to its destination. So a server of a data
   center that sends to every field site has a row with all of their hosts, and what came in is whole too. A host outside has a
-  row only when the selection asks for it, with `near.site:1`. With `group_by: ["near.host"]` and `limit: 1`, `rest.count` plus 1
-  is the number of active hosts of the enterprise.
+  row only when the selection asks for it, with `near.site:1`. An address of the firewall for NAT is no host: the server behind it has a
+  row, and the address has one only when the selection names it with `host`. With `group_by: ["near.host"]` and `limit: 1`,
+  `rest.count` plus 1 is the number of active hosts of the enterprise.
+- **`hosts` in the view `interface`:** where each row is an end, such as `near.host`, the rows are as above: out is the number of hosts
+  that it sent to by the chosen interfaces, and in of those that sent to it. Any other row, and a total, counts the far ends of what came
+  in by the interface, and of what went out.
 - `change` is by the amount of in and out together against the other period, up or down. `grew` is by growth only. A row that
   had nothing before is new. `change_percent` goes by how many times larger or smaller a row is now: a fall to a tenth stands
   beside a growth to ten times. What is new, and what is gone, comes first, the largest of it at the top. It leaves out rows that

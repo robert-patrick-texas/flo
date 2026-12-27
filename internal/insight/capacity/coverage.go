@@ -8,14 +8,13 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
-// nothingYet is the coverage of a period that has not begun.
-var nothingYet = apitypes.Coverage{Status: apitypes.CoverageStatusNone, Silent: []apitypes.Silence{}, Notes: []string{query.NotYet}}
+// nothingYet is the coverage of a period that has not begun, or began a moment ago.
+var nothingYet = apitypes.Coverage{Status: apitypes.CoverageStatusNone, Silent: []apitypes.Silence{}, Notes: []string{"No full step of this period is over yet, so no amount of it is known."}}
 
-// coverage says how complete the figures of one circuit are.
-func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Coverage {
+// coverage says how complete the figures of one circuit are. gaps says when no collector ran.
+func (m *measured) coverage(from time.Time, zone *time.Location, gaps []string) apitypes.Coverage {
 	c := apitypes.Coverage{Status: apitypes.CoverageStatusNone, Silent: []apitypes.Silence{}, Notes: []string{}}
 	switch {
 	case m.circuit.Interface == 0:
@@ -23,6 +22,7 @@ func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Covera
 		return c
 	case m.known() == 0:
 		c.Notes = append(c.Notes, "Neither counters nor flows are known of this interface in this period.")
+		c.Notes = append(c.Notes, gaps...)
 		return c
 	}
 	c.Status, c.Share = apitypes.CoverageStatusIncomplete, &m.share
@@ -30,8 +30,9 @@ func (m *measured) coverage(from time.Time, zone *time.Location) apitypes.Covera
 		c.Lost = m.seen.Lost / (m.seen.Lost + m.seen.Records)
 	}
 	if m.share == 1 && c.Lost == 0 {
-		c.Status = apitypes.CoverageStatusComplete
+		c.Status, gaps = apitypes.CoverageStatusComplete, nil
 	}
+	c.Notes = append(c.Notes, gaps...)
 	if m.since.After(from) {
 		c.Notes = append(c.Notes, "The flows of each minute are kept only since "+m.since.In(zone).Format("January 2, 15:04")+".")
 	}
@@ -48,12 +49,9 @@ func (s *Service) cover(ctx context.Context, v model.Viewer, r *report) error {
 	share, lost, records := 0.0, 0.0, 0.0
 	counted := map[string]int{} // circuits by what is special about them
 	for _, m := range r.measured {
-		c := m.coverage(r.info.From, s.Questions.Zone())
+		c := m.coverage(r.info.From, s.Questions.Zone(), r.gaps)
 		counted[string(c.Status)]++
 		share += model.OrZero(c.Share)
-		if m.circuit.RateIn == 0 || m.circuit.RateOut == 0 {
-			counted["no rate"]++
-		}
 		if m.known() == 0 {
 			continue
 		}
@@ -106,9 +104,14 @@ func (r *report) remarks(counted map[string]int) []string {
 			notes = append(notes, format.Plural(n, "circuit")+" "+many)
 		}
 	}
+	if counted[string(apitypes.CoverageStatusComplete)] < len(r.measured) {
+		notes = append(notes, r.gaps...)
+	}
+	if r.dark {
+		return notes
+	}
 	note(string(apitypes.CoverageStatusNone), "was not measured. Look at its interface, and at Data quality.", "were not measured. Look at their interfaces, and at Data quality.")
-	note("no rate", "has no rate, so nobody can say how full it is.", "have no rate, so nobody can say how full they are.")
-	note("flows", "is measured by its flows, because its counters are not known. The line carries a little more.", "are measured by their flows, because their counters are not known. The lines carry a little more.")
+	note("flows", "is measured by its flows. Its counters are not known, or only for a part of this period. The line carries a little more.", "are measured by their flows. Their counters are not known, or only for a part of this period. The lines carry a little more.")
 	if n := counted["no mean"]; n > 0 && n+counted[string(apitypes.CoverageStatusNone)] == len(r.measured) {
 		notes = append(notes, "The 95th percentile goes by means of 15 minutes, from one quarter of an hour to the next, and needs 10 known minutes of one. This period has none.")
 	}
