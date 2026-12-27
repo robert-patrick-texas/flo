@@ -2866,7 +2866,7 @@ type AlertChannels struct {
 	HasWebhookSecret bool   `json:"has_webhook_secret,omitempty,omitzero"`
 	LastError        string `json:"last_error,omitempty,omitzero"`
 
-	// PerHour At most this many messages an hour
+	// PerHour At most this many messages an hour by each way. Each try counts
 	//
 	// Example: 60
 	PerHour int64 `json:"per_hour"`
@@ -2956,6 +2956,9 @@ type AlertRule struct {
 	//
 	// Example: 4
 	OpenedWeek int64 `json:"opened_week"`
+
+	// Problem Why flo cannot judge the rule now, in words. Missing while it can
+	Problem string `json:"problem,omitempty,omitzero"`
 
 	// Restricted Example: false
 	Restricted bool `json:"restricted"`

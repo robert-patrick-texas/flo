@@ -2698,7 +2698,7 @@ export interface components {
             last_error?: string;
             /**
              * Format: int64
-             * @description At most this many messages an hour
+             * @description At most this many messages an hour by each way. Each try counts
              * @example 60
              */
             per_hour: number;
@@ -2754,6 +2754,8 @@ export interface components {
              * @example 4
              */
             opened_week: number;
+            /** @description Why flo cannot judge the rule now, in words. Missing while it can */
+            problem?: string;
             /** @example false */
             restricted: boolean;
             /**
