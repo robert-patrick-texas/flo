@@ -18,9 +18,18 @@ func refNamesOf(refs []apitypes.Ref) []string {
 	return out
 }
 
-// TestAViewNamesWhatItSelects: an application, a tag, a group and a label say which alert rules and dashboards select them, and none of the
-// four goes while one does. Nobody reads of a view that he may not see.
-func TestAViewNamesWhatItSelects(t *testing.T) {
+// viewed is a world in which views select an application, a tag, a group and a label.
+type viewed struct {
+	*bench
+	tag, other *apitypes.Tag
+	label      *apitypes.Label
+	group      *apitypes.Group
+	app        *apitypes.Category
+	busy       *apitypes.AlertRule
+}
+
+func newViewed(t *testing.T) *viewed {
+	t.Helper()
 	b := newBench(t)
 	tag, _, err := b.Tags.Create(b.ctx, b.operator, apitypes.TagInput{Name: "Migration", Enabled: true, Rules: []apitypes.RuleTests{{Protocols: []int64{6}, Ports: []string{"443"}}}}, false)
 	must(t, err)
@@ -51,7 +60,14 @@ func TestAViewNamesWhatItSelects(t *testing.T) {
 	rule(b.operator, "Threat at the lab", both)
 	board(b.operator, "Mine", false, apitypes.Focus{}, selects("tag", tag.Id))
 	board(b.operator, "Everybody's", true, selects("group", group.Id), selects("app", app.Id))
+	return &viewed{b, tag, other, label, group, app, busy}
+}
 
+// TestAViewNamesWhatItSelects: an application, a tag, a group and a label say which alert rules and dashboards select them, and none of the
+// four goes while one does. Nobody reads of a view that he may not see.
+func TestAViewNamesWhatItSelects(t *testing.T) {
+	b := newViewed(t)
+	tag, other, label, group, app := b.tag, b.other, b.label, b.group, b.app
 	uses := func(who audit.Actor) map[string][]string {
 		x, err := b.Tags.Get(b.ctx, who, tag.Id)
 		must(t, err)
@@ -86,7 +102,7 @@ func TestAViewNamesWhatItSelects(t *testing.T) {
 		}
 	}
 	must(t, b.Tags.Delete(b.ctx, b.admin, other.Id, other.Revision))
-	must(t, b.AlertRules.Delete(b.ctx, b.admin, busy.Id, busy.Revision))
+	must(t, b.AlertRules.Delete(b.ctx, b.admin, b.busy.Id, b.busy.Revision))
 	if x, err := b.Tags.Get(b.ctx, b.admin, tag.Id); err != nil || !slices.Equal(refNamesOf(x.UsedBy), []string{"dashboard Mine"}) {
 		t.Errorf("without the rule the tag has %+v, %v", x, err)
 	}

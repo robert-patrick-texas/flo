@@ -17,6 +17,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/api"
 	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/query"
@@ -71,13 +72,9 @@ func run(ctx context.Context, env *service.Env) error {
 	if err := server.WithDemo(ctx); err != nil {
 		return err
 	}
-	web, err := net.Listen("tcp", c.Text("api.listen"))
+	web, socket, err := listen(c)
 	if err != nil {
-		return fmt.Errorf("flo-api cannot listen on %s (api.listen): %w", c.Text("api.listen"), err)
-	}
-	socket, err := listenSocket(c.Text("api.socket"))
-	if err != nil {
-		return errors.Join(err, web.Close())
+		return err
 	}
 	var work sync.WaitGroup
 	defer work.Wait()
@@ -87,6 +84,17 @@ func run(ctx context.Context, env *service.Env) error {
 	env.Log.Info("flo-api answers", "address", web.Addr().String(), "socket", socket.Addr().String())
 	env.Ready()
 	return server.Serve(ctx, web, socket)
+}
+
+// listen opens the port for browsers and the socket for commands.
+func listen(c *config.Config) (web, socket net.Listener, err error) {
+	if web, err = net.Listen("tcp", c.Text("api.listen")); err != nil {
+		return nil, nil, fmt.Errorf("flo-api cannot listen on %s (api.listen): %w", c.Text("api.listen"), err)
+	}
+	if socket, err = listenSocket(c.Text("api.socket")); err != nil {
+		return nil, nil, errors.Join(err, web.Close())
+	}
+	return web, socket, nil
 }
 
 // openFlows makes the connections to the flow database. The first question opens one, so a database that is away stops nothing.
