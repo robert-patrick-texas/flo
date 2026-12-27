@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Sites and data centers on the map, and which data center carries the traffic of each site. */
 	import { api } from '../api/client.ts';
+	import { viewFor } from '../api/view.ts';
 	import { chart, useAnswer, useGet } from '../ask/ask.ts';
 	import SiteMap from '../charts/SiteMap.svelte';
 	import { both, whole } from '../format.ts';
@@ -30,14 +31,18 @@
 		)
 	);
 	const traffic = useAnswer(() => question);
+	/** Which data center is on the way is seen by the hubs. A chosen router is another one, so then there are no lines. */
+	const routed = $derived(viewFor('counted', focus.terms) === 'interface');
 	const hubs = useAnswer(() =>
-		chart({
-			kind: 'ranking',
-			view: 'interface',
-			group_by: ['near.site', 'data_center'],
-			limit: MOST,
-			measure: measure()
-		})
+		routed
+			? null
+			: chart({
+					kind: 'ranking',
+					view: 'interface',
+					group_by: ['near.site', 'data_center'],
+					limit: MOST,
+					measure: measure()
+				})
 	);
 	const rows = $derived(new Map(traffic.data?.rows.map((r) => [r.key[0]?.id ?? '', r])));
 	/** A site that is not in a whole answer had no traffic. When rows were cut, or there is no answer, nobody knows. */
@@ -47,7 +52,7 @@
 		return row ? whole(row) : none;
 	});
 	const lines = $derived(
-		(hubs.data?.rows ?? []).map((r) => ({
+		(routed ? [] : (hubs.data?.rows ?? [])).map((r) => ({
 			from: r.key[0]?.id ?? '',
 			to: r.key[1]?.id ?? '',
 			value: both(r)

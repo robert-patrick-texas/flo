@@ -155,11 +155,9 @@ test('the Internet stands as its providers, and a click on one narrows to it', a
 	await expect(panel(page, 'Who talks to what')).toContainText('AWS');
 	const where = panel(page, 'Where the other end is');
 	await expect(where).not.toContainText('Cloud and SaaS 0%');
-	await networks
-		.getByRole('button', { name: /Microsoft 365.*Backup|Backup.*Microsoft 365/ })
-		.click();
+	await networks.getByTitle(/^Microsoft 365, Backup: /).click();
 	await expect(chip(page, /Provider, other end/)).toBeVisible();
-	expect(selection(page)).toBe('?is=far.provider:1301&is=app:102');
+	expect(selection(page)).toBe('?is=far.provider:1301&is=app:104');
 	await expect(networks.getByRole('rowheader', { name: 'AWS' })).toBeVisible();
 	await page.getByRole('button', { name: 'Back one step' }).click();
 	expect(selection(page)).toBe('');

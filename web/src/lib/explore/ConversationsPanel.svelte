@@ -12,6 +12,7 @@
 	import EndCell from './EndCell.svelte';
 	import { MOST_PAGES, usePages } from './pages.svelte.ts';
 	import { narrow } from './pick.ts';
+	import { phone } from './screen.ts';
 	import SeenBy from './SeenBy.svelte';
 
 	type Talk = Schema['Conversation'];
@@ -56,7 +57,7 @@
 		v == null ? 'not seen' : words(v, 'bytes');
 	const seconds = (c: Talk): number => (Date.parse(c.end) - Date.parse(c.start)) / 1000;
 	const STARTED = { near: 'here', far: 'other end', unknown: 'not known' };
-	const cols = $derived<Col<Talk>[]>([
+	const wide: Col<Talk>[] = [
 		{ id: 'near', name: 'Here', cell: near, sort: (c) => c.near.name || c.near.address },
 		{ id: 'far', name: 'Other end', cell: far, sort: (c) => c.far.name || c.far.address },
 		{
@@ -102,7 +103,13 @@
 			minor: true
 		},
 		{ id: 'seen', name: 'Seen by', cell: routers }
-	]);
+	];
+	/** A phone has room for both ends below each other, and the two amounts. */
+	const narrowed: Col<Talk>[] = [
+		{ id: 'ends', name: 'Here, and the other end', cell: ends },
+		...wide.filter((c) => ['in', 'out', 'seen'].includes(c.id))
+	];
+	const cols = $derived(phone.current ? narrowed : wide);
 	const keyOf = (c: Talk): string =>
 		[c.near.address, c.near.port, c.far.address, c.far.port, c.protocol].join(' ');
 	/** Another router adds to the chosen ones. Where none is chosen, one would take traffic away. */
@@ -111,6 +118,7 @@
 
 {#snippet near(c: Talk)}<EndCell end={c.near} />{/snippet}
 {#snippet far(c: Talk)}<EndCell end={c.far} />{/snippet}
+{#snippet ends(c: Talk)}<EndCell end={c.near} /><EndCell end={c.far} />{/snippet}
 {#snippet routers(c: Talk)}
 	<button class="quiet" onclick={() => (seen = c)}>
 		{plural(new Set(c.seen_by.map((s) => s.router.id)).size, 'router')}

@@ -10,6 +10,7 @@
 	import { sides, yOf, type Side } from '../charts/stack.ts';
 	import { percent, step, words } from '../format.ts';
 	import { when } from '../time.ts';
+	import { reached, under } from './reading.ts';
 
 	interface Props {
 		series: Series;
@@ -66,17 +67,10 @@
 		const i = at;
 		return `${when(series.time(i))}: ${series.dirs.map((d) => `${d} ${share(d, i)}`).join('; ')}`;
 	});
-	function move(e: PointerEvent): void {
-		const box = (e.currentTarget as Element).getBoundingClientRect();
-		const i = Math.round(((e.clientX - box.left - X0) / (x1 - X0)) * (series.n - 1));
-		at = Math.max(0, Math.min(series.n - 1, i));
-	}
+	const move = (e: PointerEvent): void => void (at = under(e, { x0: X0, x1, n: series.n }));
 	function key(e: KeyboardEvent): void {
-		const by = { ArrowLeft: -1, ArrowRight: 1, Home: -series.n, End: series.n }[e.key];
-		if (by !== undefined) at = Math.max(0, Math.min(series.n - 1, (at ?? series.n - 1) + by));
-		else if (e.key === 'Escape' && at !== null) at = null;
-		else return;
-		e.preventDefault();
+		const to = reached(e, at, series.n);
+		if (to !== undefined) at = to;
 	}
 	$effect(() => void (at !== null && at >= series.n && (at = null)));
 </script>

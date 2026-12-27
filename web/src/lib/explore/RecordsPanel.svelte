@@ -14,11 +14,14 @@
 	import { MOST_PAGES, usePages } from './pages.svelte.ts';
 	import RecordDetail from './RecordDetail.svelte';
 	import { MARKS, ORDERS, VIEWS } from './records.ts';
+	import { phone } from './screen.ts';
 
 	type Flow = Schema['FlowRecord'];
 	/** As the other pages: once a router is chosen, what it saw. */
 	const usual = $derived(viewFor('counted', focus.terms));
-	const view = $derived(oneOf(VIEWS, focus.option('view'), usual).id);
+	/** The view of interfaces needs to know which ones. */
+	const views = $derived(VIEWS.filter((v) => v.id !== 'interface' || usual === 'interface'));
+	const view = $derived(oneOf(views, focus.option('view'), usual).id);
 	const order = $derived(oneOf(ORDERS, focus.option('order'), 'newest').id);
 	const body = $derived.by((): Schema['FlowQuery'] => ({
 		...focus.ask(),
@@ -40,7 +43,7 @@
 		return `${day(t)}, ${clock(t)}:${text.slice(17, 19)}`;
 	};
 	/** The server orders the list. Sorting the rows that happen to be here would look like the order of all of them. */
-	const cols: Col<Flow>[] = [
+	const wide: Col<Flow>[] = [
 		{ id: 'start', name: 'Began', cell: began },
 		{ id: 'src', name: 'From', cell: source },
 		{ id: 'dst', name: 'To', cell: target },
@@ -55,6 +58,11 @@
 		{ id: 'router', name: 'Router', cell: router, minor: true },
 		{ id: 'mark', name: 'Counts', text: (f) => MARKS[f.mark], minor: true }
 	];
+	const narrowed: Col<Flow>[] = [
+		{ id: 'ends', name: 'Began, from, and to', cell: ends },
+		...wide.filter((c) => c.id === 'bytes')
+	];
+	const cols = $derived(phone.current ? narrowed : wide);
 	const keys = $derived(new Map(rows.map((r, i) => [r, String(i)])));
 </script>
 
@@ -65,6 +73,9 @@
 {/snippet}
 {#snippet source(f: Flow)}<EndCell end={f.src} />{/snippet}
 {#snippet target(f: Flow)}<EndCell end={f.dst} />{/snippet}
+{#snippet ends(f: Flow)}
+	{@render began(f)}<EndCell end={f.src} /><EndCell end={f.dst} />
+{/snippet}
 {#snippet router(f: Flow)}
 	{f.router.name}<small>{f.in_interface.name} to {f.out_interface.name}</small>
 {/snippet}
@@ -84,7 +95,7 @@
 	<div class="choices">
 		<Choice
 			label="Which"
-			options={VIEWS}
+			options={views}
 			value={view}
 			onchoose={(v) => focus.setOption('view', v === usual ? null : v)}
 		/>

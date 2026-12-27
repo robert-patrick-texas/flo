@@ -122,3 +122,19 @@ test('the records behind a chart: its menu, more of them, and why one counts', a
 	await page.keyboard.press('Escape');
 	await expect(list.getByRole('button', { name: /^Dec 26/ }).first()).toBeFocused();
 });
+
+test('a finger finds every control of Explore: it is 40 high', async ({ browser }) => {
+	const context = await browser.newContext({ hasTouch: true, isMobile: true });
+	const page = await context.newPage();
+	for (const view of ['', '/conversations', '/compare', '/line?is=interface:501', '/records']) {
+		await open(page, `/explore${view}`, { width: 390 });
+		await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+		const low = await page.evaluate(() =>
+			[...document.querySelectorAll('main :is(button, select, nav a, summary)')]
+				.filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 39.5)
+				.map((b) => `${b.className} ${b.textContent}`)
+		);
+		expect(low, view).toEqual([]);
+	}
+	await context.close();
+});

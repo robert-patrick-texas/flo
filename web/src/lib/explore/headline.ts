@@ -1,7 +1,7 @@
 /** The answer that Explore begins with: how much of the traffic is what. */
 import { ranked } from '../charts/series.ts';
 import type { Answer } from '../ask/ask.ts';
-import { whole } from '../format.ts';
+import { whole, type Value } from '../format.ts';
 
 export interface Lead {
 	name: string;
@@ -10,6 +10,8 @@ export interface Lead {
 	share: number;
 	/** It was chosen. Else it is the largest one. */
 	chosen: boolean;
+	in: Value;
+	out: Value;
 }
 export type Headline =
 	| { kind: 'lead'; lead: Lead }
@@ -36,7 +38,9 @@ export function headlineOf(answer: Answer, picked: readonly string[]): Headline 
 		name: row.name,
 		slot: row.slot ?? 9,
 		share: row.value / total,
-		chosen: chosen !== undefined
+		chosen: chosen !== undefined,
+		in: row.in,
+		out: row.out
 	};
 	return { kind: 'lead', lead };
 }

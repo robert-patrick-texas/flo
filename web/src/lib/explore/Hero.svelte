@@ -3,13 +3,13 @@
 	import { chart, useAnswer } from '../ask/ask.ts';
 	import { fill, ink, ranked } from '../charts/series.ts';
 	import Started from '../charts/Started.svelte';
-	import { inAndOut, isRate, percent } from '../format.ts';
+	import { inAndOut, isRate, percent, whole, words } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import AddressLine from './AddressLine.svelte';
 	import { byApp, measure } from './choices.ts';
 	import { headlineOf } from './headline.ts';
 	import { narrow } from './pick.ts';
-	import { scopeOf, subjectOf } from './subject.ts';
+	import { scopeOf, startsAt, subjectOf } from './subject.ts';
 
 	const apps = useAnswer(byApp);
 	const starters = useAnswer(() =>
@@ -19,12 +19,7 @@
 	const subject = $derived(subjectOf(focus.terms));
 	const said = $derived(apps.data ? headlineOf(apps.data, focus.picked('app')) : null);
 	const complete = $derived(apps.data?.info.coverage.status === 'complete');
-	/** Where the near end is no place, "at the site" would say something that nobody knows. */
-	const where = $derived(
-		focus.empty || focus.terms.some((t) => /^(near\.)?(site|region|site_kind)$/.test(t.field))
-			? 'at the site'
-			: 'here'
-	);
+	const where = $derived(startsAt(focus.terms));
 </script>
 
 <div class="hero">
@@ -44,9 +39,10 @@
 		</h1>
 		<p class="lead">
 			{#if apps.data && said?.kind !== 'nothing'}
-				{inAndOut(apps.data.total, apps.data.measure)}{isRate(apps.data.measure)
+				{const own = $derived(said?.kind === 'lead' && said.lead.chosen ? said.lead : null)}
+				{inAndOut(own ?? apps.data.total, apps.data.measure)}{isRate(apps.data.measure)
 					? ' on average'
-					: ' in all'}.
+					: ' in all'}{own ? `, of ${words(whole(apps.data.total), apps.data.measure)}` : ''}.
 			{:else if said?.kind === 'nothing' && !complete}
 				A part of the period is not covered, so there can be more.
 			{/if}

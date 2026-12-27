@@ -46,4 +46,9 @@
 	b {
 		font-weight: 400;
 	}
+	@media (max-width: 760px) {
+		.quiet {
+			min-height: max(24px, var(--touch));
+		}
+	}
 </style>

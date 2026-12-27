@@ -15,7 +15,7 @@ const { levelOf } = await import('./level.ts');
 const { lineOf } = await import('./line.ts');
 const { narrow } = await import('./pick.ts');
 const { behind } = await import('./records.ts');
-const { scopeOf, subjectOf } = await import('./subject.ts');
+const { scopeOf, startsAt, subjectOf } = await import('./subject.ts');
 const { overWords, stepFor, useOf } = await import('./use.ts');
 const { page } = await import('$app/state');
 const { goto } = await import('$app/navigation');
@@ -52,6 +52,10 @@ test('the words before the headline name the closest thing that is chosen', () =
 	expect(scopeOf([is('app', '106')])).toBe('All sites');
 	expect(scopeOf([is('site', '1'), is('host', '192.0.2.77')])).toBe('192.0.2.77');
 	expect(scopeOf([{ field: 'site', op: 'not', values: ['1'] }])).toBe('All sites');
+	expect(startsAt([is('app', '106')])).toBe('at the site');
+	expect(startsAt([is('host', '192.0.2.77'), is('site', '1')])).toBe('at the site');
+	expect(startsAt([is('host', '192.0.2.77')])).toBe('here');
+	expect(startsAt([is('far.host', '192.0.2.77')])).toBe('at the site');
 });
 
 const answer = (total: number | null, ...values: (number | null)[]): Answer =>
@@ -69,7 +73,7 @@ const answer = (total: number | null, ...values: (number | null)[]): Answer =>
 test('the headline is a share of a total that is known, and never made up', () => {
 	expect(headlineOf(answer(100, 20, 30), [])).toEqual({
 		kind: 'lead',
-		lead: { name: 'app 1', slot: 2, share: 0.3, chosen: false }
+		lead: { name: 'app 1', slot: 2, share: 0.3, chosen: false, in: 30, out: 0 }
 	});
 	expect(headlineOf(answer(100, 20, 30), ['101'])).toMatchObject({
 		lead: { name: 'app 0', share: 0.2, chosen: true }
@@ -195,4 +199,9 @@ test('a size has no chart, an old link with a field that is gone has the usual o
 	expect(oneOf(FIELDS, 'gone', 'near.site').id).toBe('near.site');
 	const a = { columns: ['initiator'], rows: [{ key: [{ id: 'near', name: 'near' }] }] };
 	expect(worded(a as unknown as Answer).rows[0]?.key[0]?.name).toBe('Started here');
+	const d = { columns: ['app', 'dscp'], rows: [{ key: [{ id: '46' }, { id: '46', name: '46' }] }] };
+	expect(worded(d as unknown as Answer).rows[0]?.key.map((k) => k.name)).toEqual([
+		undefined,
+		'46, EF'
+	]);
 });

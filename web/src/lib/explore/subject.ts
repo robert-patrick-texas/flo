@@ -66,3 +66,24 @@ export function scopeOf(terms: readonly Term[]): string {
 	}
 	return 'All sites';
 }
+
+const SITES = ['site', 'region', 'site_kind'];
+const OTHERS = [
+	'host',
+	'address',
+	'label',
+	'organization',
+	'range',
+	'router',
+	'interface',
+	'circuit'
+];
+/**
+ * Where the near end is, for "Started at the site". It is a site unless something else is chosen: then "at the site" would
+ * say more than anybody knows.
+ */
+export function startsAt(terms: readonly Term[]): 'at the site' | 'here' {
+	const has = (fields: string[]): boolean =>
+		terms.some((t) => !/^(far|dst)\./.test(t.field) && fields.includes(plain(t.field)));
+	return has(SITES) || !has(OTHERS) ? 'at the site' : 'here';
+}

@@ -10,7 +10,7 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 
 	/** Without a choice: networks by application. */
-	const chosen = $derived(focus.option('rows') ?? focus.option('cols'));
+	const chosen = $derived(focus.option('rows') !== null);
 	const rows = $derived(oneOf(FIELDS, focus.option('rows'), 'near.site'));
 	const cols = $derived(oneOf(FIELDS, focus.option('cols'), 'app'));
 	const ROWS = [NETWORK, ...FIELDS];

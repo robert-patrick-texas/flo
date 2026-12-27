@@ -55,14 +55,34 @@ export const oneOf = <T extends { id: string }>(
 	return found;
 };
 
-const isStarter = (id: string): id is keyof typeof STARTED => id in STARTED;
-/** The API names who started a conversation by the word of the field. A page says it as its menu does. */
+/** The usual names of the markings (RFC 2474, 2597 and 3246). */
+const DSCP: Record<string, string> = {
+	'0': '0, best effort',
+	'8': '8, CS1',
+	'10': '10, AF11',
+	'16': '16, CS2',
+	'18': '18, AF21',
+	'24': '24, CS3',
+	'26': '26, AF31',
+	'32': '32, CS4',
+	'34': '34, AF41',
+	'40': '40, CS5',
+	'46': '46, EF',
+	'48': '48, CS6',
+	'56': '56, CS7'
+};
+const WORDS: Record<string, Record<string, string>> = { initiator: STARTED, dscp: DSCP };
+
+/** Some values come as the word or the number of the field. A page says them as people do. */
 export function worded<A extends Answer>(answer: A): A {
-	const at = answer.columns.indexOf('initiator');
-	if (at < 0) return answer;
+	const words = answer.columns.map((c) => WORDS[c]);
+	if (!words.some(Boolean)) return answer;
 	const rows = answer.rows.map((r) => ({
 		...r,
-		key: r.key.map((k, i) => (i === at && isStarter(k.id) ? { ...k, name: STARTED[k.id] } : k))
+		key: r.key.map((k, i) => {
+			const name = k.rest ? undefined : words[i]?.[k.id];
+			return name ? { ...k, name } : k;
+		})
 	}));
 	return { ...answer, rows };
 }
