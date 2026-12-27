@@ -6296,7 +6296,7 @@ export interface components {
             /** @example Example Operator */
             by: string;
             /**
-             * @description The page showed more rows, or there were more
+             * @description The page showed more rows, or there were more. A list that takes no limit keeps its first rows, as many as have room
              * @example false
              */
             cut: boolean;
@@ -6352,7 +6352,7 @@ export interface components {
             /** @example Traffic of S14 by application */
             title: string;
             /**
-             * @description How it was drawn
+             * @description How it was drawn, or which part of the answer the panel showed, such as pairs or known-hosts
              * @example area
              */
             visual: string;

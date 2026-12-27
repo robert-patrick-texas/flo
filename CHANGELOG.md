@@ -10,13 +10,13 @@ The first version: a collector, the command line and the web pages on one server
 
 - **Collector.** `flod` takes NetFlow v9 and IPFIX from registered routers, over IPv4 and IPv6. It counts each flow once, by the role of the interface where it enters the network. Flows wait on disk while the database is away, and a restart loses none.
 - **Explore.** From the headline to one conversation, with the routers that saw it. Click anything in a chart to narrow it. Compare two periods, look up an address, and see how full a circuit is.
-- **Dashboards.** Built-in ones and templates. Make, copy, arrange, share, import and export your own, and go back to an earlier version. Every chart has "Add to dashboard".
+- **Dashboards.** Built-in ones and templates. Make, copy, arrange, share, import and export your own, and go back to an earlier version. Most charts have "Add to dashboard".
 - **Wall displays.** A dashboard fills a large screen and turns its pages, with a token in the place of a sign-in.
 - **Insight.** Internet and cloud, with published servers and both sides of the firewall. Relationships between sites, groups and organizations. Security, with threat contacts and unusual hosts. Capacity, with a forecast for each circuit. Path, with the routers that carried a conversation each way.
 - **Pages of single things.** Each site, router, interface, application, server and host has its own page. A name on any page leads there.
 - **Investigations.** Pin charts with notes and a ticket number, and open them again with the same selection and time.
 - **Demo and Welcome.** `sudo flo demo` shows a made-up network with ten days of traffic on every page. Welcome says what is set up and what comes next. The user guide is in `docs/guide`, and every page has short help.
-- **Alerts.** Rules for traffic, unusual traffic, circuits, routers, hosts with many contacts, and contact with watched or threat ranges. Messages go out by webhook and syslog. Both are off at first. Every chart has "Make an alert".
+- **Alerts.** Rules for traffic, unusual traffic, circuits, routers, hosts with many contacts, and contact with watched or threat ranges. Messages go out by webhook and syslog. Both are off at first. Most charts have "Make an alert".
 - **Definitions.** Labels, traffic groups, applications, tags and organizations, each with its effect before you save it.
 - **Data quality and Admin.** What is missing in the totals and why, the health of the collector, routers and their interfaces, address data, users, tokens, jobs and the audit.
 - **Imports.** CSV files, the bundle of hirdir, interfaces and counters from vakr, networks from Infoblox, address lists of cloud providers, AS data, and what `flo firewall extract` takes from a Palo Alto configuration. Each one shows its plan first.

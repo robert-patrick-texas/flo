@@ -363,7 +363,9 @@ components:
       type: apiKey
       in: cookie
       name: flo_session
-      description: A signed-in browser. A request that changes something also sends X-CSRF-Token.
+      description: >-
+        A signed-in browser. A request that changes something also sends X-CSRF-Token. A page that nobody has touched for two minutes
+        sends X-Flo-Unattended: 1 with what it asks by itself, and such a request does not keep the session alive.
     token: {type: http, scheme: bearer, description: A service token or a display token.}
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}

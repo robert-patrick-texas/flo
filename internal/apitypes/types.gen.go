@@ -6428,7 +6428,7 @@ type Pin struct {
 	// By Example: Example Operator
 	By string `json:"by"`
 
-	// Cut The page showed more rows, or there were more
+	// Cut The page showed more rows, or there were more. A list that takes no limit keeps its first rows, as many as have room
 	//
 	// Example: false
 	Cut bool `json:"cut"`
@@ -6460,7 +6460,7 @@ type Pin struct {
 	// Title Example: Traffic of S14 by application
 	Title string `json:"title"`
 
-	// Visual How it was drawn
+	// Visual How it was drawn, or which part of the answer the panel showed, such as pairs or known-hosts
 	//
 	// Example: area
 	Visual string `json:"visual"`
@@ -6509,7 +6509,7 @@ type PinInput struct {
 	// Title Example: Traffic of S14 by application
 	Title string `json:"title"`
 
-	// Visual How it was drawn
+	// Visual How it was drawn, or which part of the answer the panel showed, such as pairs or known-hosts
 	//
 	// Example: area
 	Visual string `json:"visual"`

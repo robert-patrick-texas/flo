@@ -152,7 +152,7 @@ components:
           maxLength: 200
           description: 'The page of flo that showed it, with its choices of how to draw. Never its selection: that is in focus'
           example: /explore
-        visual: {type: string, maxLength: 20, description: How it was drawn, example: area}
+        visual: {type: string, maxLength: 20, description: 'How it was drawn, or which part of the answer the panel showed, such as pairs or known-hosts', example: area}
         focus:
           allOf: [{$ref: '#/components/schemas/Focus'}]
           description: >-
@@ -224,7 +224,7 @@ components:
                   coverage: {status: complete, share: 1, lost: 0, silent: [], notes: []}
                   demo: false
                   took_ms: 38
-            cut: {type: boolean, description: 'The page showed more rows, or there were more', example: false}
+            cut: {type: boolean, description: 'The page showed more rows, or there were more. A list that takes no limit keeps its first rows, as many as have room', example: false}
             expired:
               type: boolean
               nullable: true

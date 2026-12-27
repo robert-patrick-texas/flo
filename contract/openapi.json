@@ -6942,7 +6942,7 @@
         "type": "string"
        },
        "cut": {
-        "description": "The page showed more rows, or there were more",
+        "description": "The page showed more rows, or there were more. A list that takes no limit keeps its first rows, as many as have room",
         "example": false,
         "type": "boolean"
        },
@@ -7063,7 +7063,7 @@
       "type": "string"
      },
      "visual": {
-      "description": "How it was drawn",
+      "description": "How it was drawn, or which part of the answer the panel showed, such as pairs or known-hosts",
       "example": "area",
       "maxLength": 20,
       "type": "string"
@@ -12199,7 +12199,7 @@
   },
   "securitySchemes": {
    "cookie": {
-    "description": "A signed-in browser. A request that changes something also sends X-CSRF-Token.",
+    "description": "A signed-in browser. A request that changes something also sends X-CSRF-Token. A page that nobody has touched for two minutes sends X-Flo-Unattended: 1 with what it asks by itself, and such a request does not keep the session alive.",
     "in": "cookie",
     "name": "flo_session",
     "type": "apiKey"
