@@ -18,7 +18,7 @@ import (
 func placeWith(t *testing.T, connection string) (Place, error) {
 	t.Helper()
 	dir := t.TempDir()
-	must(t, os.WriteFile(dir+"/config.toml", []byte("clickhouse.password_file = \"\"\npostgres.connection = '"+connection+"'\n"), 0o600))
+	must(t, os.WriteFile(dir+"/config.toml", []byte("clickhouse.password_file = \"\"\npostgres.connection = \""+connection+"\"\n"), 0o600))
 	c, err := config.Load(dir)
 	must(t, err)
 	return PlaceOf(c, false)
@@ -29,6 +29,7 @@ func TestTheDemoHasASettingsDatabaseOfItsOwn(t *testing.T) {
 	for _, connection := range []string{
 		"host=/var/run/postgresql dbname=flo",
 		"host=/var/run/postgresql database=flo",
+		"host=/var/run/postgresql dbname=flo options='-c role=flo'",
 		"postgres://flo@192.0.2.1:5433/flo?sslmode=require",
 		"postgresql:///?host=/var/run/postgresql&dbname=flo",
 		"postgresql:///flo?host=/var/run/postgresql&database=flo",

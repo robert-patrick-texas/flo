@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { HELP, helpFor, WITHOUT } from './texts.ts';
+import { HELP, helpFor } from './texts.ts';
 import { toolLinks } from './tools.ts';
 
 const here = new URL('../../routes', import.meta.url).pathname;
@@ -8,6 +8,8 @@ const guide = new URL('../../../../docs/guide/', import.meta.url).pathname;
 const routes = readdirSync(here, { recursive: true, encoding: 'utf8' })
 	.filter((f) => f.endsWith('+page.svelte'))
 	.map((f) => '/' + f.replace(/\/?\+page\.svelte$/, ''));
+/** Pages for one moment only: nobody needs help there. */
+const WITHOUT = ['/', '/login', '/parts', '/s'];
 
 describe('the help of a page', () => {
 	it('is there for every page', () => {

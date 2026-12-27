@@ -192,9 +192,6 @@ export const HELP: Readonly<Record<string, Help>> = {
 	)
 };
 
-/** Pages for one moment only: nobody needs help there. */
-export const WITHOUT = ['/', '/login', '/parts', '/s'];
-
 /** The text for a route such as "/sites/[id]": its own, or that of the nearest path above it. */
 export function helpFor(route: string | null | undefined): Help | undefined {
 	for (let at = route ?? ''; at.length > 1; at = at.slice(0, at.lastIndexOf('/')))
