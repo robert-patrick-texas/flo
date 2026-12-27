@@ -7053,11 +7053,11 @@ export interface components {
             /** @example Nothing came for 12 minutes. It usually sends every 15 seconds. */
             detail: string;
             /**
-             * @description arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice
+             * @description arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
              * @example silent
              * @enum {string}
              */
-            fault: "silent" | "losing" | "clock" | "sampled" | "egress-metering" | "arrival-not-metered" | "no-addresses" | "missing-field" | "bad-times";
+            fault: "silent" | "losing" | "clock" | "sampled" | "egress-metering" | "arrival-not-metered" | "no-addresses" | "missing-field" | "bad-times" | "copies";
             /** @example Look at the router and at the way to flo. */
             next: string;
             router: components["schemas"]["Ref"];

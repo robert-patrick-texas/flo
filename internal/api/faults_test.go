@@ -51,7 +51,7 @@ func TestEachFaultOfARouter(t *testing.T) {
 	w.measure(func(code string, ago int, m *model.RouterMinute) {
 		switch code {
 		case "S01":
-			m.Sampling, m.Unmetered, m.Extra, m.ClockMs, m.BadTime = 100, true, 5, 60_001, 3
+			m.Sampling, m.Unmetered, m.Extra, m.ClockMs, m.BadTime, m.Copies = 100, true, 5, 60_001, 3, 2
 		case "S02":
 			if ago < 20 {
 				m.Reporting, m.Packets, m.Records = false, 0, 0
@@ -64,7 +64,7 @@ func TestEachFaultOfARouter(t *testing.T) {
 		t.Error("a clock is wrong here from another moment on than for the collector")
 	}
 	got := w.faultsOf("1h")
-	if want := []string{"arrival-not-metered", "sampled", "egress-metering", "missing-field", "clock", "bad-times"}; !slices.Equal(got["S01-r01"], want) {
+	if want := []string{"arrival-not-metered", "sampled", "egress-metering", "copies", "missing-field", "clock", "bad-times"}; !slices.Equal(got["S01-r01"], want) {
 		t.Errorf("the faults of S01 are %v, want %v", got["S01-r01"], want)
 	}
 	if !slices.Equal(got["S02-r01"], []string{"silent"}) || got["DC1-r01"] != nil {

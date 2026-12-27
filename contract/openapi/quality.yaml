@@ -289,10 +289,12 @@ components:
             - no-addresses
             - missing-field
             - bad-times
+            - copies
           description: >-
             arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not
             metered. no-addresses: the site has two routers or more, and an interface with the role
-            hosts or cloud has no address, so traffic between the routers can count twice
+            hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came
+            twice, or two exporters of the router send the same flows. flo counts each flow once
           example: silent
         since: {type: string, format: date-time, example: '2026-12-26T14:47:00Z'}
         detail: {type: string, example: Nothing came for 12 minutes. It usually sends every 15 seconds.}

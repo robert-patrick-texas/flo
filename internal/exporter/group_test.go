@@ -78,6 +78,9 @@ func TestLossCopiesAndLatePackets(t *testing.T) {
 	r.packet(r01, packet(3)) // late
 	r.at(62.5)
 	got := r.row(r01, 0)
+	if f := r.group.Faults(); !slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "come twice") }) {
+		t.Errorf("nobody hears of the copy: %q", f)
+	}
 	if got.Packets != 4 || got.Records != 40 || got.Copies != 1 || got.Late != 1 || got.LostPackets != 2 || got.LostRecords != 20 {
 		t.Errorf("%+v", got)
 	}

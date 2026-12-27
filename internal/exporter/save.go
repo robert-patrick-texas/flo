@@ -45,7 +45,6 @@ type savedRouter struct {
 	Events  []model.RouterEvent        `json:"events"` // of the open minute
 	Uses    map[uint32]*use            `json:"uses"`   // ports.uses
 	Missed  map[int64]bool             `json:"unmetered"`
-	Packets []uint64                   `json:"packets,omitempty"` // copies.packets, after a clean stop
 }
 
 // savedTemplates is the file of one router.
@@ -112,7 +111,7 @@ func (g *Group) states() []routerState {
 	var out []routerState
 	for _, r := range g.routers {
 		if g.closed { // the workers have ended
-			out = append(out, r.marshal(true))
+			out = append(out, r.marshal())
 			continue
 		}
 		if r.in.put(&queued{save: answers}) {
@@ -140,14 +139,11 @@ type routerState struct {
 	err                 error
 }
 
-func (r *Router) marshal(last bool) (out routerState) {
+func (r *Router) marshal() (out routerState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out.Router = r
 	s := savedRouter{Since: r.since, Gone: r.gone, Parts: r.parts, Silent: r.silent, From: r.from, Events: r.events, Uses: r.ports.uses, Missed: r.unmetered}
-	if last { // each time it would be too much
-		s.Packets = r.copies.packets.hashes()
-	}
 	if m := r.group.plan.Load().routers[r.id]; m != nil {
 		s.Address = model.PlainAddress(m.Address)
 	}
@@ -243,9 +239,6 @@ func (g *Group) restore(r *Router, s *savedRouter) {
 	}
 	if s.Missed != nil {
 		r.unmetered = s.Missed
-	}
-	for _, h := range s.Packets {
-		r.copies.packets.keep(h, struct{}{})
 	}
 	for _, d := range s.Domains {
 		if d != nil {

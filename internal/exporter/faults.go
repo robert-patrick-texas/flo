@@ -18,6 +18,7 @@ const (
 	faultSenders
 	faultDomains
 	faultTwice
+	faultCopies
 	faultKinds
 )
 

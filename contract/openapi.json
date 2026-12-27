@@ -8385,7 +8385,7 @@
       "type": "string"
      },
      "fault": {
-      "description": "arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice",
+      "description": "arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once",
       "enum": [
        "silent",
        "losing",
@@ -8395,7 +8395,8 @@
        "arrival-not-metered",
        "no-addresses",
        "missing-field",
-       "bad-times"
+       "bad-times",
+       "copies"
       ],
       "example": "silent",
       "type": "string"

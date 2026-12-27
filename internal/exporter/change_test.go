@@ -73,26 +73,24 @@ func TestALatePacketFromBeforeARestart(t *testing.T) {
 	}
 }
 
-// flod stops well and starts again. It still knows the packets that it had, and those that it missed.
-func TestCopiesAndLatePacketsAfterARestartOfFlod(t *testing.T) {
+// flod stops well and starts again. It still knows the packets that it missed.
+func TestLatePacketsAfterARestartOfFlod(t *testing.T) {
 	r := newRig(t)
 	r.normal(r01, s01)
 	r.at(10)
 	late := wire.V9(r.head(r01), wire.Set(256, r.flows(10, s01, 1)))
 	r.seq[r01]++
 	r.at(11)
-	had := wire.V9(r.head(r01), wire.Set(256, r.flows(10, s01, 1)))
-	r.packet(r01, had)
+	r.packet(r01, wire.V9(r.head(r01), wire.Set(256, r.flows(10, s01, 1))))
 	r.seq[r01]++
 	r.restart()
-	r.packet(r01, had)
 	r.packet(r01, late)
 	r.at(62.5)
 	_ = r.group.Close()
 	if n := r.stored(); n != 30 {
 		t.Errorf("%d flows are stored, and 30 were sent", n)
 	}
-	if got := r.row(r01, 0); got.Records != 30 || got.Copies != 1 || got.Late != 1 || got.LostPackets+got.LostRecords != 0 {
+	if got := r.row(r01, 0); got.Records != 30 || got.Copies != 0 || got.Late != 1 || got.LostPackets+got.LostRecords != 0 {
 		t.Errorf("%+v", got)
 	}
 }

@@ -90,7 +90,7 @@ func (r *Router) handle(q *queued, timer *time.Timer) {
 	switch {
 	case q.save != nil:
 		r.store() // first: what the state counts as read must live through a kill
-		q.save <- r.marshal(false)
+		q.save <- r.marshal()
 		return
 	case q.renew != nil:
 		r.again(q.renew.templates)
@@ -154,6 +154,7 @@ func (r *Router) read(q *queued) {
 	}
 	if r.copies.seen(b) {
 		c.Copies++
+		r.group.fault(faultCopies, "packets of the router "+r.group.nameOf(r.id)+" come twice, and flo counts each one once. A router sends a packet once: look for a mirror port, a device that copies flow packets, or a loop")
 		return
 	}
 	s := new(stream)

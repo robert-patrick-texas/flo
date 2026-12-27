@@ -34,9 +34,9 @@ type measured struct {
 	Sampling                uint32
 	Extra, Unmetered        bool
 	Quiet, QuietFrom        int64 // the minutes in which it sent nothing, and the first of them
-	BadTime                 float64
+	BadTime, Copies         float64
 	// When each fault was seen first in the period. 0: not at all.
-	LostFrom, SampledFrom, ExtraFrom, UnmeteredFrom, ClockFrom, BadFrom int64
+	LostFrom, SampledFrom, ExtraFrom, UnmeteredFrom, ClockFrom, BadFrom, CopiesFrom int64
 }
 
 // measures reads router_1m. routers nil means all of them.
@@ -51,11 +51,11 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	rows, err := query.Rows[measured](ctx, s.Questions, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
 		coalesce(avgIf(records, time >= `+five+`), 0) / 60 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
 		coalesce(sumIf(lost, time >= `+hour+`) / nullIf(sumIf(records + lost, time >= `+hour+`), 0), 0) AS Lost, coalesce(sum(lost) / nullIf(sum(records + lost), 0), 0) AS LostAll,
-		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime, countIf(NOT reporting) AS Quiet, toUnixTimestamp(minIf(time, NOT reporting)) AS QuietFrom,
+		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime, sum(copies) AS Copies, countIf(NOT reporting) AS Quiet, toUnixTimestamp(minIf(time, NOT reporting)) AS QuietFrom,
 		toUnixTimestamp(minIf(time, lost > 0)) AS LostFrom, toUnixTimestamp(minIf(time, sampling > 1)) AS SampledFrom, toUnixTimestamp(minIf(time, extra > 0)) AS ExtraFrom, toUnixTimestamp(minIf(time, unmetered)) AS UnmeteredFrom,
-		toUnixTimestamp(minIf(time, abs(clock) > `+a.Number(clockOff.Milliseconds())+`)) AS ClockFrom, toUnixTimestamp(minIf(time, bad_time > 0)) AS BadFrom
+		toUnixTimestamp(minIf(time, abs(clock) > `+a.Number(clockOff.Milliseconds())+`)) AS ClockFrom, toUnixTimestamp(minIf(time, bad_time > 0)) AS BadFrom, toUnixTimestamp(minIf(time, copies > 0)) AS CopiesFrom
 		FROM (SELECT router, time, max(reporting) AS reporting, sum(packets) AS packets, sum(records) AS records, sum(`+lost+`) AS lost, sum(peak_10s) AS peak, argMax(clock_ms, abs(clock_ms)) AS clock,
-			max(sampling) AS sampling, sum(extra) AS extra, max(unmetered) AS unmetered, sum(bad_time) AS bad_time
+			max(sampling) AS sampling, sum(extra) AS extra, max(unmetered) AS unmetered, sum(bad_time) AS bad_time, sum(copies) AS copies
 			FROM router_1m FINAL WHERE time >= `+a.Moment(from)+" AND time < "+a.Moment(to)+only+" GROUP BY router, time) GROUP BY router", a)
 	if err != nil {
 		return nil, err
@@ -114,6 +114,8 @@ func (m *measured) faults(to, now time.Time) []fault {
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
 	put(m.Extra, fault{"egress-metering", "It also meters traffic that leaves. flo leaves those records out of totals.", "Turn off metering for leaving traffic.", unix(m.ExtraFrom)})
+	put(m.Copies > 0, fault{"copies", fmt.Sprintf("%.0f packets came twice, or held flows that another exporter of the router had sent. flo counted each flow once.", m.Copies),
+		"A router sends each packet once. Look for a second exporter in its settings, a mirror port, a device that copies flow packets, or a loop.", unix(m.CopiesFrom)})
 	off := time.Duration(m.ClockMs) * time.Millisecond
 	put(off.Abs() > clockOff, fault{"clock", "Its clock is " + offWords(off) + ".", "Set the time of the router by NTP.", unix(m.ClockFrom)})
 	put(m.BadTime > 0, fault{"bad-times", fmt.Sprintf("%.0f records had a time of no use. flo took the time when they arrived.", m.BadTime), "Look at the clock and the software of the router.", unix(m.BadFrom)})
@@ -226,6 +228,6 @@ const senderNow = 5 * time.Minute
 
 // worst sorts faults by how much they hurt a total.
 func worst(a, b apitypes.RouterFault) int {
-	order := []apitypes.RouterFaultFault{"silent", "arrival-not-metered", "sampled", "losing", "no-addresses", "egress-metering", "missing-field", "clock", "bad-times"}
+	order := []apitypes.RouterFaultFault{"silent", "arrival-not-metered", "sampled", "losing", "no-addresses", "egress-metering", "copies", "missing-field", "clock", "bad-times"}
 	return cmp.Or(slices.Index(order, a.Fault)-slices.Index(order, b.Fault), cmp.Compare(a.Router.Name, b.Router.Name))
 }

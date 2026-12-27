@@ -1509,6 +1509,7 @@ const (
 	RouterFaultFaultArrivalNotMetered RouterFaultFault = "arrival-not-metered"
 	RouterFaultFaultBadTimes          RouterFaultFault = "bad-times"
 	RouterFaultFaultClock             RouterFaultFault = "clock"
+	RouterFaultFaultCopies            RouterFaultFault = "copies"
 	RouterFaultFaultEgressMetering    RouterFaultFault = "egress-metering"
 	RouterFaultFaultLosing            RouterFaultFault = "losing"
 	RouterFaultFaultMissingField      RouterFaultFault = "missing-field"
@@ -1525,6 +1526,8 @@ func (e RouterFaultFault) Valid() bool {
 	case RouterFaultFaultBadTimes:
 		return true
 	case RouterFaultFaultClock:
+		return true
+	case RouterFaultFaultCopies:
 		return true
 	case RouterFaultFaultEgressMetering:
 		return true
@@ -7445,7 +7448,7 @@ type RouterFault struct {
 	// Detail Example: Nothing came for 12 minutes. It usually sends every 15 seconds.
 	Detail string `json:"detail"`
 
-	// Fault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice
+	// Fault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
 	//
 	// Example: silent
 	Fault RouterFaultFault `json:"fault"`
@@ -7463,7 +7466,7 @@ type RouterFault struct {
 	Site Ref `json:"site"`
 }
 
-// RouterFaultFault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice
+// RouterFaultFault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
 //
 // Example: silent
 type RouterFaultFault string

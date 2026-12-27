@@ -61,6 +61,7 @@ export const FAULTS: Record<Schema['RouterFault']['fault'], { name: string; tone
 	sampled: { name: 'Sampled', tone: 'error' },
 	'egress-metering': { name: 'Metered when leaving too', tone: 'error' },
 	'arrival-not-metered': { name: 'Not metered on arrival', tone: 'error' },
+	copies: { name: 'Packets came twice', tone: 'attention' },
 	'missing-field': { name: 'Needed field missing', tone: 'attention' },
 	clock: { name: 'Wrong clock', tone: 'attention' },
 	'bad-times': { name: 'Wrong flow times', tone: 'attention' },
