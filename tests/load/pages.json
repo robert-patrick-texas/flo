@@ -306,7 +306,15 @@
 				"path": "/query",
 				"body": {
 					"measure": "hosts",
-					"selection": [],
+					"selection": [
+						{
+							"field": "initiator",
+							"op": "is",
+							"values": [
+								"near"
+							]
+						}
+					],
 					"direction": "out",
 					"time": {
 						"preset": "today-and-yesterday"
@@ -629,7 +637,15 @@
 				"path": "/query",
 				"body": {
 					"measure": "hosts",
-					"selection": [],
+					"selection": [
+						{
+							"field": "initiator",
+							"op": "is",
+							"values": [
+								"near"
+							]
+						}
+					],
 					"direction": "out",
 					"time": {
 						"last": "7d"
@@ -1044,6 +1060,13 @@
 							"op": "is",
 							"values": [
 								"{site}"
+							]
+						},
+						{
+							"field": "initiator",
+							"op": "is",
+							"values": [
+								"near"
 							]
 						}
 					],
@@ -1488,6 +1511,13 @@
 							"values": [
 								"{group}"
 							]
+						},
+						{
+							"field": "initiator",
+							"op": "is",
+							"values": [
+								"near"
+							]
 						}
 					],
 					"direction": "out",
@@ -1931,6 +1961,13 @@
 							"values": [
 								"{label}"
 							]
+						},
+						{
+							"field": "initiator",
+							"op": "is",
+							"values": [
+								"near"
+							]
 						}
 					],
 					"direction": "out",
@@ -2091,11 +2128,6 @@
 			},
 			{
 				"step": 3,
-				"method": "GET",
-				"path": "/sites?limit=1000"
-			},
-			{
-				"step": 3,
 				"method": "POST",
 				"path": "/query",
 				"body": {
@@ -2120,6 +2152,11 @@
 					"limit": 500,
 					"view": "counted"
 				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
 			},
 			{
 				"step": 3,
@@ -2373,6 +2410,13 @@
 							"op": "is",
 							"values": [
 								"{organization}"
+							]
+						},
+						{
+							"field": "initiator",
+							"op": "is",
+							"values": [
+								"near"
 							]
 						}
 					],
@@ -2829,6 +2873,11 @@
 			},
 			{
 				"step": 3,
+				"method": "GET",
+				"path": "/sites?limit=1000"
+			},
+			{
+				"step": 3,
 				"method": "POST",
 				"path": "/conversations",
 				"body": {
@@ -2849,11 +2898,6 @@
 					"order": "largest",
 					"limit": 50
 				}
-			},
-			{
-				"step": 3,
-				"method": "GET",
-				"path": "/sites?limit=1000"
 			},
 			{
 				"step": 3,
@@ -3228,7 +3272,7 @@
 					"group_by": [
 						"far.provider"
 					],
-					"limit": 10,
+					"limit": 5,
 					"trend": true,
 					"view": "counted"
 				}
@@ -3309,6 +3353,34 @@
 					"time": {
 						"preset": "today-and-yesterday"
 					},
+					"kind": "ranking",
+					"group_by": [
+						"far.as"
+					],
+					"limit": 5,
+					"trend": true,
+					"view": "counted"
+				}
+			},
+			{
+				"step": 3,
+				"method": "POST",
+				"path": "/query",
+				"body": {
+					"measure": "bits_per_second",
+					"selection": [
+						{
+							"field": "far.scope",
+							"op": "is",
+							"values": [
+								"internet"
+							]
+						}
+					],
+					"direction": "both",
+					"time": {
+						"preset": "today-and-yesterday"
+					},
 					"kind": "cross",
 					"group_by": [
 						"near.site",
@@ -3317,6 +3389,11 @@
 					"limit": 50,
 					"view": "counted"
 				}
+			},
+			{
+				"step": 3,
+				"method": "GET",
+				"path": "/circuits?limit=1000"
 			},
 			{
 				"step": 3,
@@ -3340,39 +3417,6 @@
 					"time": {
 						"preset": "today-and-yesterday"
 					}
-				}
-			},
-			{
-				"step": 3,
-				"method": "GET",
-				"path": "/circuits?limit=1000"
-			},
-			{
-				"step": 3,
-				"method": "POST",
-				"path": "/query",
-				"body": {
-					"measure": "bits_per_second",
-					"selection": [
-						{
-							"field": "far.scope",
-							"op": "is",
-							"values": [
-								"internet"
-							]
-						}
-					],
-					"direction": "both",
-					"time": {
-						"preset": "today-and-yesterday"
-					},
-					"kind": "ranking",
-					"group_by": [
-						"far.as"
-					],
-					"limit": 10,
-					"trend": true,
-					"view": "counted"
 				}
 			},
 			{
@@ -3606,11 +3650,6 @@
 						"preset": "today-and-yesterday"
 					}
 				}
-			},
-			{
-				"step": 4,
-				"method": "GET",
-				"path": "/status"
 			}
 		]
 	},
@@ -3794,6 +3833,11 @@
 			},
 			{
 				"step": 4,
+				"method": "GET",
+				"path": "/status"
+			},
+			{
+				"step": 4,
 				"method": "POST",
 				"path": "/query",
 				"body": {
@@ -3812,7 +3856,6 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
-					"view": "counted",
 					"compare": {
 						"with": "day-before"
 					},
@@ -3821,6 +3864,7 @@
 					"time": {
 						"last": "24h"
 					},
+					"view": "counted",
 					"selection": [],
 					"direction": "both"
 				}
@@ -3830,10 +3874,6 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
-					"time": {
-						"last": "24h"
-					},
-					"view": "counted",
 					"kind": "series",
 					"measure": "bits_per_second",
 					"selection": [
@@ -3844,6 +3884,10 @@
 							]
 						}
 					],
+					"time": {
+						"last": "24h"
+					},
+					"view": "counted",
 					"direction": "both"
 				}
 			},
@@ -3871,6 +3915,7 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
+					"measure": "bits_per_second",
 					"time": {
 						"last": "24h"
 					},
@@ -3880,7 +3925,6 @@
 					],
 					"kind": "series",
 					"limit": 8,
-					"measure": "bits_per_second",
 					"selection": [],
 					"direction": "both"
 				}
@@ -3890,7 +3934,6 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
-					"view": "counted",
 					"compare": {
 						"with": "day-before"
 					},
@@ -3904,9 +3947,10 @@
 					"time": {
 						"last": "24h"
 					},
+					"view": "counted",
 					"selection": [],
 					"direction": "both",
-					"limit": 6
+					"limit": 5
 				}
 			},
 			{
@@ -3946,6 +3990,9 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
+					"group_by": [
+						"near.site"
+					],
 					"kind": "ranking",
 					"limit": 500,
 					"measure": "bits_per_second",
@@ -3953,9 +4000,6 @@
 						"last": "24h"
 					},
 					"view": "counted",
-					"group_by": [
-						"near.site"
-					],
 					"selection": [],
 					"direction": "both"
 				}
@@ -3965,7 +4009,6 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
-					"view": "counted",
 					"group_by": [
 						"far.site_kind"
 					],
@@ -3975,6 +4018,7 @@
 					"time": {
 						"last": "24h"
 					},
+					"view": "counted",
 					"selection": [],
 					"direction": "both"
 				}
@@ -3984,8 +4028,6 @@
 				"method": "POST",
 				"path": "/query",
 				"body": {
-					"kind": "ranking",
-					"measure": "bits_per_second",
 					"time": {
 						"last": "24h"
 					},
@@ -3994,6 +4036,8 @@
 					"group_by": [
 						"far.site"
 					],
+					"kind": "ranking",
+					"measure": "bits_per_second",
 					"selection": [],
 					"direction": "both",
 					"limit": 4
