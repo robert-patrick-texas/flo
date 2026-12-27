@@ -280,10 +280,12 @@ func TestStopEndsAtOnce(t *testing.T) {
 func TestTooSlow(t *testing.T) {
 	t.Parallel()
 	a := snmptest.Start(t, snmptest.Options{})
-	ctx, stop := context.WithTimeoutCause(t.Context(), 100*time.Millisecond, errSlow)
-	defer stop()
-	if _, err := Interfaces(ctx, at(a, v2c)); err == nil || !strings.Contains(err.Error(), "too slowly") {
-		t.Errorf("got %v", err)
+	for _, limit := range []time.Duration{100 * time.Millisecond, 0} { // the time can also end before the first packet
+		ctx, stop := context.WithTimeoutCause(t.Context(), limit, errSlow)
+		defer stop()
+		if _, err := Interfaces(ctx, at(a, v2c)); err == nil || !strings.Contains(err.Error(), "too slowly") {
+			t.Errorf("after %v: %v", limit, err)
+		}
 	}
 }
 
