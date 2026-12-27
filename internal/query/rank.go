@@ -3,6 +3,9 @@ package query
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -39,7 +42,8 @@ type totals struct {
 // order says how to rank: what a unit of in and of out is worth in each period, and what goes first.
 type order struct {
 	by      apitypes.QueryOrder
-	worth   [2][3]float64 // by period and model.Direction
+	worth   [2][3]float64            // by period and model.Direction
+	clocks  [2]map[string][3]float64 // the same for each hour of the day or weekday. nil: no rate, or no clock
 	minimum float64
 	limit   int
 }
@@ -111,7 +115,7 @@ func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, key
 	for i, c := range keys {
 		names, texts = append(names, "k"+itoa(i)), append(texts, textOf(i, c)+" AS t"+itoa(i))
 	}
-	first, show := o.sql(a)
+	first, show := o.sql(a, keys)
 	sql := "SELECT " + strings.Join(append(texts, "i0", "o0", "i1", "o1", "n", "ni0", "no0", "ni1", "no1", "toUInt8("+show+") AS show"), ", ") +
 		" FROM (SELECT *, count() OVER () AS n, sum(i0) OVER () AS ni0, sum(o0) OVER () AS no0, sum(i1) OVER () AS ni1, sum(o1) OVER () AS no1 FROM (" + inner + "))" +
 		" ORDER BY show DESC, " + strings.Join(append([]string{first}, names...), ", ") + " LIMIT " + itoa(max(o.limit, 1))
@@ -146,9 +150,25 @@ func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, key
 }
 
 // sql gives what to sort by, and the condition for a row to show at all.
-func (o order) sql(a *args) (first, show string) {
+func (o order) sql(a *args, keys []column) (first, show string) {
+	var clock []string
+	for i, c := range keys {
+		if isClock(c.field) {
+			clock = append(clock, textOf(i, c))
+		}
+	}
+	unit := func(w int, d model.Direction) string {
+		if len(clock) == 0 || o.clocks[w] == nil {
+			return a.float(o.worth[w][d])
+		}
+		var texts, worth []string
+		for _, k := range slices.Sorted(maps.Keys(o.clocks[w])) {
+			texts, worth = append(texts, quote(k)), append(worth, strconv.FormatFloat(o.clocks[w][k][d], 'g', -1, 64))
+		}
+		return "transform(arrayStringConcat([" + strings.Join(clock, ", ") + "], ' '), " + a.array("String", texts) + ", " + a.array("Float64", worth) + ", 0.)"
+	}
 	worth := func(w int, in, out string) string {
-		return "(" + in + " * " + a.float(o.worth[w][model.In]) + " + " + out + " * " + a.float(o.worth[w][model.Out]) + ")"
+		return "(" + in + " * " + unit(w, model.In) + " + " + out + " * " + unit(w, model.Out) + ")"
 	}
 	now, was := worth(0, "i0", "o0"), worth(1, "i1", "o1")
 	show = "1"
@@ -158,9 +178,9 @@ func (o order) sql(a *args) (first, show string) {
 	}
 	switch o.by {
 	case apitypes.QueryOrderIn:
-		return "i0 DESC", show
+		return "i0 * " + unit(0, model.In) + " DESC", show
 	case apitypes.QueryOrderOut:
-		return "o0 DESC", show
+		return "o0 * " + unit(0, model.Out) + " DESC", show
 	case apitypes.QueryOrderChange:
 		return "abs(" + now + " - " + was + ") DESC", show
 	case apitypes.QueryOrderGrew:

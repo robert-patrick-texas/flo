@@ -174,8 +174,9 @@ func store(t *testing.T, p *chpool.Pool, flows []model.Flow) {
 // no row; nil: 1 always.
 func healthy(t *testing.T, p *chpool.Pool, from, to time.Time, broken func(site uint32, d model.Direction, at time.Time) float64) {
 	t.Helper()
-	var cov, health []string
+	var cov, health, ran []string
 	for at := from; at.Before(to); at = at.Add(time.Minute) {
+		ran = append(ran, row(at.Unix(), 1))
 		for _, site := range []uint32{s01, s02, s05, dc1} {
 			for _, d := range []model.Direction{model.In, model.Out} {
 				share := 1.0
@@ -192,6 +193,7 @@ func healthy(t *testing.T, p *chpool.Pool, from, to time.Time, broken func(site 
 			health = append(health, row(at.Unix(), router, site, 1, on, 100, 1))
 		}
 	}
+	load(t, p, "collector_1m", "time UInt32, collector UInt16", ran)
 	load(t, p, "coverage_1m", "time UInt32, site UInt32, direction UInt8, collector UInt16, expected UInt16, reporting UInt16, share Float32", cov)
 	load(t, p, "router_1m", "time UInt32, router UInt32, site UInt32, collector UInt16, reporting Bool, records UInt64, sampling UInt32", health)
 }

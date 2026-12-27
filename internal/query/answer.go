@@ -110,6 +110,8 @@ func checkView(v apitypes.QueryView, next string) error {
 	return apitypes.Invalid("The question has no view.", next)
 }
 
+const maxStep = 86400 // contract/openapi/query.yaml
+
 // check looks at what belongs to a Query alone, and prepares the question.
 func (j *job) check() error {
 	in := &j.in
@@ -123,6 +125,8 @@ func (j *job) check() error {
 		return apitypes.Invalid("Too many columns.", "Group by 4 fields at most.")
 	case j.limit < 1 || j.limit > j.maxLimit:
 		return apitypes.Invalid("The limit is not possible.", "Use 1 to "+itoa(j.maxLimit)+".")
+	case in.Step < 0 || in.Step > maxStep:
+		return apitypes.Invalid("The step is not possible.", "Use 1 to "+itoa(maxStep)+" seconds, or 0 to let flo choose.")
 	case len(j.qu.sizes) > 0 && (in.Kind != apitypes.QueryKindRanking || len(in.GroupBy) != 1):
 		return apitypes.NotPossible("A size or a duration belongs to one conversation, so each row must be one.", "Ask for a ranking by conversation alone, or open Conversations.")
 	case in.Kind == apitypes.QueryKindTotal && j.qu.has("data_center"):
@@ -231,20 +235,14 @@ func (j *job) planAlone() {
 	}
 }
 
-// worth gives what a unit of an amount is worth in each period: 1, or 8 bits over the seconds that have data.
-func (j *job) worth() [2][3]float64 {
-	var w [2][3]float64
-	for i, p := range j.periods {
-		for _, d := range []model.Direction{model.In, model.Out} {
-			w[i][d] = 1
-			if j.qu.dir != 0 && j.qu.dir != d {
-				w[i][d] = 0 // not asked for
-			} else if j.perSec > 0 {
-				w[i][d] = 0
-				if s := p.cov.seconds[d]; s > 0 {
-					w[i][d] = j.perSec / float64(s)
-				}
-			}
+// worth gives what a unit of an amount is worth in each direction: 1, or 8 bits over the seconds that have data.
+func (j *job) worth(seconds [3]int64) (w [3]float64) {
+	for _, d := range j.qu.directions() { // 0 for one that is not asked for
+		switch s := seconds[d]; {
+		case j.perSec == 0:
+			w[d] = 1
+		case s > 0:
+			w[d] = j.perSec / float64(s)
 		}
 	}
 	return w

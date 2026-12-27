@@ -53,20 +53,13 @@ func TestANewRange(t *testing.T) {
 			t.Errorf("%+v", r.Key)
 		}
 	}
-	// The day before is gone from the records: their partition has expired.
+	// The day before is gone from the records: their partition has expired. The first hour of today lacks what began before midnight.
 	if err := chdb.Exec(t.Context(), p, "ALTER TABLE flow DROP PARTITION 20261225"); err != nil {
 		t.Fatal(err)
 	}
-	today := label.truth(list, at(0, 0).UnixMilli(), when.To.UnixMilli())
-	a = ask(t, querier(p, s), in)
-	lost := uint64(0) // records that began before midnight are gone too
-	for _, x := range list {
-		if out, shown := label.direction(x); shown && out && x.from < at(0, 0).UnixMilli() {
-			lost += x.within(at(0, 0).UnixMilli(), when.To.UnixMilli()).Bytes
-		}
-	}
-	if number(a.Total.Out) != today.Out.Bytes-lost || !strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "are counted in the range around each new range") {
-		t.Errorf("out is %v, want %d less %d. Notes %q", *a.Total.Out, today.Out.Bytes, lost, a.Info.Coverage.Notes)
+	today := label.truth(list, at(1, 0).UnixMilli(), when.To.UnixMilli())
+	if a = ask(t, querier(p, s), in); number(a.Total.Out) != today.Out.Bytes || !hasNote(a, "Flows from before December 26, 01:00 are counted in the range around each new range") {
+		t.Errorf("out is %v, want %d. Notes %q", *a.Total.Out, today.Out.Bytes, a.Info.Coverage.Notes)
 	}
 }
 

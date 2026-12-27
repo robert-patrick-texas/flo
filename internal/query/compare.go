@@ -22,12 +22,14 @@ func (j *job) settled(from, to time.Time) time.Time {
 
 // times gives the period, and the one to compare with.
 func (j *job) times(from, to time.Time) ([]stretch, error) {
+	const step = time.Millisecond // what the tables know: else a period and the one before it are not of one length
+	from, to = from.Truncate(step), to.Truncate(step)
 	times := []stretch{{from, to}}
 	if j.in.Compare.With == "" {
 		return times, nil
 	}
 	a, b, err := j.q.other(j.in.Compare, from, to)
-	return append(times, stretch{a, j.settled(a, b)}), err
+	return append(times, stretch{a.Truncate(step), j.settled(a, b).Truncate(step)}), err
 }
 
 type stretch struct{ from, to time.Time }

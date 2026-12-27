@@ -3,6 +3,8 @@ package query
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -37,10 +39,14 @@ func (q *Querier) silent(ctx context.Context, qu *question, r covRows, p *period
 	var id proto.ColUInt32
 	var from, to proto.ColInt64
 	var out []apitypes.Silence
+	before := map[uint32]int{} // the routers that were silent as the period began: their place in out
 	err = q.ask(ctx, "SELECT router, min(t) AS a, max(t) + 60 AS z FROM (SELECT router, t, t - 60 * row_number() OVER (PARTITION BY router ORDER BY t) AS g FROM ("+rows+
 		") WHERE NOT up) GROUP BY router, g ORDER BY z - a DESC, router, a LIMIT "+itoa(maxSilent), a, proto.Results{{Name: "router", Data: &id}, {Name: "a", Data: &from}, {Name: "z", Data: &to}}, func(n int) error {
 		for i := range n {
-			s := apitypes.Silence{Router: qu.ix.ref("router", id.Row(i)), Site: qu.ix.ref("site", qu.ix.siteOfRouter(id.Row(i))), From: time.UnixMilli(max(from.Row(i)*1000, p.from)).UTC()}
+			s := apitypes.Silence{Router: qu.ix.ref("router", id.Row(i)), Site: qu.ix.ref("site", qu.ix.siteOfRouter(id.Row(i))), From: time.UnixMilli(from.Row(i) * 1000).UTC()}
+			if from.Row(i)*1000 <= p.from {
+				before[id.Row(i)] = len(out)
+			}
 			if end := to.Row(i) * 1000; end < now {
 				s.To = time.UnixMilli(min(end, p.to)).UTC()
 			}
@@ -48,7 +54,28 @@ func (q *Querier) silent(ctx context.Context, qu *question, r covRows, p *period
 		}
 		return nil
 	})
-	return out, share, err
+	if err != nil || len(before) == 0 {
+		return out, share, err
+	}
+	return out, share, q.sinceWhen(ctx, p, before, out)
+}
+
+// farthest is how long before a period flo looks for the beginning of a silence.
+const farthest = 31 * day
+
+// sinceWhen sets the true beginning of each silence that began before the period.
+func (q *Querier) sinceWhen(ctx context.Context, p *period, place map[uint32]int, out []apitypes.Silence) error {
+	a := &args{}
+	var id proto.ColUInt32
+	var since proto.ColInt64
+	rows := "SELECT router, toInt64(toUnixTimestamp(time)) AS t, max(reporting) AS up FROM router_1m FINAL WHERE time >= " + a.seconds((p.from-farthest)/1000) + " AND time < " + a.seconds(p.from/1000) + " AND router IN " + a.ids(slices.Collect(maps.Keys(place))) + " GROUP BY router, time"
+	return q.ask(ctx, "SELECT router, if(max(up), maxIf(t, up) + 60, min(t)) AS since FROM ("+rows+") GROUP BY router", a, proto.Results{{Name: "router", Data: &id}, {Name: "since", Data: &since}}, func(n int) error {
+		for i := range n {
+			s := &out[place[id.Row(i)]]
+			s.From = time.UnixMilli(min(since.Row(i)*1000, s.From.UnixMilli())).UTC()
+		}
+		return nil
+	})
 }
 
 // countedBy gives the routers that the rows of coverage stand for.
@@ -56,7 +83,7 @@ func (qu *question) countedBy(r covRows) []uint32 {
 	if r.routers != nil {
 		return r.routers
 	}
-	sites := map[uint32]bool{}
+	sites, lines := map[uint32]bool{}, qu.ownLines(r)
 	for _, d := range qu.directions() {
 		list := r.senders(d)
 		switch {
@@ -70,7 +97,69 @@ func (qu *question) countedBy(r covRows) []uint32 {
 			sites[id] = true
 		}
 	}
-	return qu.ix.countingRouters(sites)
+	list := append(qu.ix.countingRouters(sites), lines...)
+	slices.Sort(list)
+	return slices.Compact(list)
+}
+
+// ownLines gives the routers of the lines that the near sites have to the Internet themselves: what they get comes in there too,
+// and not only by a data center.
+func (qu *question) ownLines(r covRows) []uint32 {
+	if r.routers != nil || !slices.Contains(qu.directions(), model.In) || r.senders(model.In) != nil {
+		return nil
+	}
+	found := map[uint32]bool{}
+	for i := range qu.ix.s.Interfaces {
+		x := &qu.ix.s.Interfaces[i]
+		if at := qu.ix.routers[x.Router]; x.Role == model.RoleFirewall && at != nil && !at.Retired && slices.Contains(r.sites[model.In].near, at.Site) && !slices.Contains(qu.ix.centers, at.Site) {
+			found[x.Router] = true
+		}
+	}
+	return sorted(found)
+}
+
+// lineGaps names what the near sites did not get counted while the router of a line of their own was silent.
+func (qu *question) lineGaps(r covRows, p *period, silent []apitypes.Silence) (notes []string) {
+	lines := qu.ownLines(r)
+	for _, s := range silent {
+		if id := numbersIn(s.Router.Id); slices.Contains(lines, id) && len(notes) < few {
+			to := p.to
+			if !s.To.IsZero() {
+				to = s.To.UnixMilli()
+			}
+			notes = append(notes, fmt.Sprintf("What %s got from the Internet by %s %s is missing.", s.Site.Name, s.Router.Name, qu.between(max(s.From.UnixMilli(), p.from), to)))
+		}
+	}
+	return notes
+}
+
+// onTime is the longest active timeout that model.Settled allows for: 60 seconds, which can show as a little more.
+const onTime = minute * 3 / 2
+
+// late notes the routers that report a long transfer so seldom that the end of the period still lacks a part of it.
+func (q *Querier) late(ctx context.Context, qu *question, r covRows, p *period, now int64) ([]string, error) {
+	routers := qu.countedBy(r)
+	if len(routers) == 0 || now-p.to > longest {
+		return nil, nil
+	}
+	a := &args{}
+	var id proto.ColUInt32
+	var ms proto.ColInt64
+	var names, notes []string
+	err := q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS ms FROM router_state FINAL WHERE router IN "+a.ids(routers)+" GROUP BY router HAVING ms > "+a.number(now-p.to+onTime)+" ORDER BY ms DESC, router",
+		a, proto.Results{{Name: "router", Data: &id}, {Name: "ms", Data: &ms}}, func(n int) error {
+			for i := range n {
+				names = append(names, qu.ix.ref("router", id.Row(i)).Name)
+			}
+			if notes == nil {
+				notes = []string{fmt.Sprintf("A long transfer shows up to %s late, because of the active timeout of ", duration(ms.Row(0)/1000))}
+			}
+			return nil
+		})
+	if len(notes) > 0 {
+		notes[0] += some(names, len(names)) + ". So the newest amounts are too low."
+	}
+	return notes, err
 }
 
 // gaps names the field sites whose own traffic is missing in part. What they sent to the near sites is missing too, and

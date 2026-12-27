@@ -55,7 +55,18 @@ func (j *job) run(ctx context.Context) error {
 }
 
 func (j *job) order() order {
-	return order{by: j.in.Order, worth: j.worth(), minimum: j.in.Minimum, limit: j.limit}
+	o := order{by: j.in.Order, minimum: j.in.Minimum, limit: j.limit}
+	for i, p := range j.periods {
+		o.worth[i] = j.worth(p.cov.seconds)
+		if p.cov.clocks == nil || j.perSec == 0 {
+			continue
+		}
+		o.clocks[i] = map[string][3]float64{}
+		for clock, seconds := range p.cov.clocks {
+			o.clocks[i][clock] = j.worth(seconds)
+		}
+	}
+	return o
 }
 
 // ranking gives the rows. By name, it reads them all and sorts them here.
@@ -187,20 +198,17 @@ func (j *job) both(line [][2]uint64) (in, out []*float64) {
 	return in, out
 }
 
+// together gives in and out as one line. A point is null when one of the two is not known: half of it would look like a fall.
 func (j *job) together(line [][2]uint64) []*float64 {
 	in, out := j.both(line)
+	if j.qu.dir != 0 {
+		return map[model.Direction][]*float64{model.In: in, model.Out: out}[j.qu.dir]
+	}
 	sum := make([]*float64, len(in))
 	for i := range in {
-		if in[i] == nil && out[i] == nil {
-			continue
+		if in[i] != nil && out[i] != nil {
+			sum[i] = new(*in[i] + *out[i])
 		}
-		v := 0.0
-		for _, x := range []*float64{in[i], out[i]} {
-			if x != nil {
-				v += *x
-			}
-		}
-		sum[i] = &v
 	}
 	return sum
 }

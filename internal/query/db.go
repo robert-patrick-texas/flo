@@ -85,6 +85,10 @@ func problemOf(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil, errors.As(err, &e) && e.IsCode(proto.ErrTimeoutExceeded):
 		return apitypes.Problem{Code: "too_slow", Status: http.StatusServiceUnavailable, Title: "The answer took too long, so flo stopped.", Next: smaller}
+	case errors.As(err, &e) && e.IsCode(proto.ErrQueryWasCancelled, proto.ErrAborted, proto.ErrTooManySimultaneousQueries):
+		return away // it stops, or is full: both pass
+	case errors.As(err, &e) && e.IsCode(proto.ErrTooBigAst, proto.ErrTooDeepAst):
+		return apitypes.NotPossible("The selection is too long for one question.", "Take out some of its parts.")
 	case errors.As(err, &e) && e.IsCode(proto.ErrMemoryLimitExceeded):
 		return apitypes.NotPossible("The answer needs more memory than one question may use.", smaller)
 	case errors.As(err, &e) && e.IsCode(proto.ErrTooManyRows):
