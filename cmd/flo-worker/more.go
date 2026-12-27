@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"net/http"
-	"sync"
+
+	"github.com/ClickHouse/ch-go/chpool"
 
 	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/connect"
@@ -29,40 +30,25 @@ func (w *worker) connectors() map[string]func(imports.Source) (model.Importer, e
 	return out
 }
 
-// alerting judges the rules each minute.
-type alerting struct {
-	w      *worker
-	mu     sync.Mutex
-	engine *alerts.Engine // since the flow database answered once
-}
-
-// options are those of an engine. The webhook leaves the server as everything else does: with the proxy and the certificate.
-func (a *alerting) options() alerts.Options {
-	c := a.w.env.Config
+// engine makes what judges the alert rules, and sends the messages. The webhook leaves the server as everything else does: with the proxy and
+// the certificate.
+func (w *worker) engine(flows *chpool.Pool) *alerts.Engine {
+	c := w.env.Config
 	web, err := network.Client(c())
 	if err != nil {
-		a.w.env.Log.Error("alerts go out without the proxy and the certificate of the options network.*", "error", err)
+		w.env.Log.Error("alerts go out without the proxy and the certificate of the options network.*", "error", err)
 		web = http.DefaultClient
 	}
-	return alerts.Options{DB: a.w.db, Settings: a.w.store, Channels: a.w.store.Channels, Opener: a.w.opener, HTTP: web, Address: c().Text("api.address"), Zone: c().Zone}
+	questions := query.New(query.Options{Pool: flows, Settings: w.store, Directory: w.store, Limits: func() query.Limits { return query.LimitsFrom(c()) }, Zone: c().Zone})
+	return alerts.New(alerts.Options{DB: w.db, Query: questions, Settings: w.store, Channels: w.store.Channels, Opener: w.opener, HTTP: web, Address: c().Text("api.address"), Zone: c().Zone})
 }
 
-func (a *alerting) check(ctx context.Context) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.engine == nil {
-		flows, err := a.w.flows.open(ctx)
-		if err != nil {
-			return err
-		}
-		o, c := a.options(), a.w.env.Config
-		o.Query = query.New(query.Options{Pool: flows, Settings: a.w.store, Directory: a.w.store, Limits: func() query.Limits { return query.LimitsFrom(c()) }, Zone: c().Zone})
-		a.engine = alerts.New(o)
-	}
-	if err := a.w.store.Refresh(ctx); err != nil {
+// judge judges the rules by the newest settings, and sends what waits.
+func (w *worker) judge(ctx context.Context, e *alerts.Engine) error {
+	if err := w.store.Refresh(ctx); err != nil {
 		return err
 	}
-	_, err := a.engine.Check(ctx)
+	_, err := e.Check(ctx)
 	return err
 }
 

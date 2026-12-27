@@ -41,7 +41,10 @@ func work(ctx context.Context, env *service.Env, socket string) error {
 	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return env.Config().LongestKept() }})
 	w := &worker{env: env, db: db, store: store, opener: opener, keyless: keyless, collector: control.Dial(socket), flows: &flows{env: env}}
 	defer w.flows.close()
-	o, routers, done := w.parts()
+	o, routers, done, err := w.parts(ctx)
+	if err != nil {
+		return err
+	}
 	defer done()
 	var all sync.WaitGroup
 	defer all.Wait()
