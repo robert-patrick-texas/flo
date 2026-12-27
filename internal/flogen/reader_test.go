@@ -17,6 +17,8 @@ type reader struct {
 	s         *model.Settings
 	routers   map[netip.Addr]*model.Router
 	templates map[string][]wire.Field
+	changed   map[string]change
+	sequence  uint32   // of the packet that is read
 	waiting   []Packet // their template has not come
 	last      map[string][]byte
 	next      map[string]uint32 // sequence
@@ -26,6 +28,12 @@ type reader struct {
 	seen      map[string]map[string]int64
 	blind     map[string]bool // a packet waits, so the next one says where the sequence stands
 	replay    bool            // the packets that waited are read
+}
+
+// change is what a template was before, and the packet that changed it. One that was sent before that still has the old one.
+type change struct {
+	old      []wire.Field
+	sequence uint32
 }
 
 // saw notes something about a router: how often, or its largest value.
@@ -43,7 +51,7 @@ func (r *reader) most(router, what string, value int64) {
 }
 
 func newReader(t *testing.T, s *model.Settings, flows func(*model.Router, int64, map[uint16][]byte)) *reader {
-	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}}
+	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, changed: map[string]change{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}}
 	for i := range s.Routers {
 		r.routers[s.Routers[i].Address] = &s.Routers[i]
 	}
@@ -59,6 +67,7 @@ func (r *reader) packet(p Packet) error {
 	b, format := p.Data, be.Uint16(p.Data)
 	head, sequence, domain := r.header(b)
 	key := fmt.Sprintf("%s/%d", from.Name, domain)
+	r.sequence = sequence
 	if bytes.Equal(r.last[key], b) {
 		r.count(from.Name, "copies")
 		return nil
@@ -178,6 +187,7 @@ func (r *reader) learn(router, key string, b []byte) (n int) {
 		name := fmt.Sprintf("%s/%d", key, id)
 		if old := r.templates[name]; old != nil && !slices.Equal(old, fields) {
 			r.count(router, "changes")
+			r.changed[name] = change{old, r.sequence}
 		}
 		r.templates[name] = fields
 		n++
@@ -204,6 +214,9 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 	fields := r.templates[key]
 	if fields == nil {
 		return 0, false
+	}
+	if c := r.changed[key]; r.sequence < c.sequence && c.sequence-r.sequence < 1000 { // else the router began again since
+		fields = c.old
 	}
 	least := 0
 	for _, f := range fields {

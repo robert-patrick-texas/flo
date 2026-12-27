@@ -277,7 +277,7 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	for i := range flows {
 		rec := &flows[i]
 		if other, twice := r.copies.record(rec, d.ID, s.Port); twice {
-			r.twice(d, r.domains[other])
+			r.twice(at, d, r.domains[other])
 			continue
 		}
 		rec.Router, rec.Received, rec.Clock = r.id, at, clock
@@ -308,7 +308,10 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 }
 
 // twice reports two exporters that send the same. When one of them ends, nothing is missing.
-func (r *Router) twice(domains ...*domain) {
+func (r *Router) twice(at int64, domains ...*domain) {
+	if d := domains[0]; !d.Twice {
+		r.event(d, at, model.EventTwice, "Two exporters of the router send the same flows. flo counts each flow once: remove one of the two from the settings of the router.")
+	}
 	for _, d := range domains {
 		if d != nil {
 			d.Twice = true

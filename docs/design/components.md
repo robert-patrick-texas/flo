@@ -49,6 +49,11 @@ GoFlow2 passes on without an error. Guards around GoFlow2, each found by a test:
   it, and drops unknown senders before decoding.
 - The store never answers GoFlow2 with an error, because GoFlow2 then drops the rest of the
   packet. It counts the refusal.
+- **A record is read with the template of its own time.** A packet that comes late, after a change of
+  its template or after a restart of the router, is read with the one from before. A set that does
+  not fit its template waits for the next one: the router may have changed it while nothing arrived.
+  It does not fit when it ends in more than padding, or when a record says what cannot be, such as
+  more bytes than its packets can hold.
 - A withdrawn data template leaves the store. A withdrawn options template, or a set number from 4
   to 255, stops GoFlow2 in the middle of a packet. flo walks the sets itself, so it reads the rest of
   such a packet, and counts only a set with a number from 4 to 255 as broken.
