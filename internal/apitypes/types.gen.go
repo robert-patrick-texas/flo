@@ -5027,10 +5027,10 @@ type HostPage struct {
 	// FirstSeen Example: 2026-12-16T08:00:00Z
 	FirstSeen time.Time `json:"first_seen,omitempty,omitzero"`
 
-	// Hosts How many different hosts it talks to
+	// Hosts How many different hosts it talks to. null: not known
 	//
 	// Example: 41
-	Hosts int64 `json:"hosts"`
+	Hosts *int64 `json:"hosts"`
 
 	// In Bytes of the period
 	//
@@ -5048,7 +5048,7 @@ type HostPage struct {
 	// Example: false
 	MoreServes bool `json:"more_serves"`
 
-	// New Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not
+	// New Networks with which it started a conversation in this period, and never before: a published list, a range, an AS number, or the /24 or /48 around an address that is in none of them. The page Security has the same. The selection narrows them, and the direction does not
 	New []Ref `json:"new"`
 
 	// NewNote Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo could not read that much. Missing: all of that time was seen, or flo has nothing from before the period

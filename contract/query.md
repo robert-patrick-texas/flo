@@ -35,6 +35,8 @@ source is near. **In** means that the destination is near.
 - So with nothing selected, every counted flow has a direction, and in and out add up to the true total.
 - **A row of a ranking can be lower than the page of the same thing.** Traffic from S01 to S02 stands in the row of S01 only.
   Select S02, and it is there too, as in.
+- **Beside a term for a site or a region, `site` and `near.site` differ.** With the region West, `site:S02` and `far.site:S02` also
+  match the traffic from S01 to S02. For the traffic inside S02 alone, ask for `near.site:S02` and `far.site:S02`.
 - The other kinds of terms then only narrow: a label beside a site keeps the flows with that label at either end.
 - **`group` alone describes the far end,** in a term and in `group_by`. It never chooses which end that is: traffic from S01 to
   the Internet is not in the group of the enterprise. So a row of a ranking by group and the page of that group are the same

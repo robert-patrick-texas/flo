@@ -12,7 +12,9 @@
 	}
 	let { list, since, note }: Props = $props();
 	const show = (r: Schema['Ref']): void =>
-		narrow([{ field: `far.${r.kind}`, id: r.id, name: r.name }]);
+		narrow([
+			{ field: r.kind === 'prefix' ? 'far.address' : `far.${r.kind}`, id: r.id, name: r.name }
+		]);
 </script>
 
 {#if !since}
@@ -31,7 +33,7 @@
 			</li>
 		{/each}
 	</ul>
-	<p>New in this period. The records go back to {at(since)}.</p>
+	<p>New in this period. flo looked back to {at(since)}.</p>
 	{#if note}<p>{note}</p>{/if}
 {/if}
 

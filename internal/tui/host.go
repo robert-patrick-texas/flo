@@ -55,7 +55,10 @@ func (m *Model) what(a *apitypes.HostPage, w int) []string {
 		}
 	}
 	first, last := cmp.Or(a.FirstSeen, x.FirstSeen), cmp.Or(a.LastSeen, x.LastSeen)
-	second := []string{x.Scope, x.Class, "talks to " + format.Plural(a.Hosts, "host")}
+	second := []string{x.Scope, x.Class}
+	if a.Hosts != nil {
+		second = append(second, "talks to "+format.Plural(*a.Hosts, "host"))
+	}
 	if !first.IsZero() {
 		second = append(second, "seen since "+m.moment(first))
 	}

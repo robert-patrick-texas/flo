@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
@@ -20,7 +23,7 @@ func (p *Pages) Host(ctx context.Context, v model.Viewer, a netip.Addr, f model.
 	var total, pairs *model.Answer
 	var serves *query.ServedPage
 	var unstarted *float64
-	var fresh *query.Contacts
+	var fresh *apitypes.NewContacts
 	out := &apitypes.HostPage{}
 	err := together(ctx,
 		func(ctx context.Context) (err error) { known, err = p.Questions.ExplainAddress(ctx, v, a); return err },
@@ -35,9 +38,10 @@ func (p *Pages) Host(ctx context.Context, v model.Viewer, a netip.Addr, f model.
 		func(ctx context.Context) (err error) { serves, err = p.offers(ctx, v, a, f); return err },
 		func(ctx context.Context) (err error) { unstarted, err = p.unstarted(ctx, v, f); return err },
 		func(ctx context.Context) (err error) {
-			fresh, err = p.Questions.FirstContacts(ctx, v, a, f, maxNew)
-			if bad, ok := errors.AsType[apitypes.Problem](err); ok { // it reads all that is kept, whatever the period: the rest is still right
-				fresh, err = &query.Contacts{Networks: []apitypes.Ref{}, Note: "What is new is not known now: " + bad.Title}, nil
+			fresh, err = p.Questions.NewDestinations(ctx, v, apitypes.Focus{Selection: f.Selection, Search: f.Search, Time: f.Time}) // whatever the direction of the page
+			if bad, ok := errors.AsType[apitypes.Problem](err); ok {                                                                 // it reads all that is kept, whatever the period: the rest is still right
+				fresh, err = &apitypes.NewContacts{}, nil
+				fresh.Info.Coverage.Notes = []string{"What is new is not known now: " + bad.Title}
 			}
 			return err
 		})
@@ -45,12 +49,24 @@ func (p *Pages) Host(ctx context.Context, v model.Viewer, a netip.Addr, f model.
 		return nil, err
 	}
 	out.About, out.FirstSeen, out.LastSeen = *known, known.FirstSeen, known.LastSeen
-	out.New, out.NewSince, out.NewNote = fresh.Networks, fresh.Since, fresh.Note
-	out.In, out.Out, out.Hosts = total.Total.In, total.Total.Out, int64(len(pairs.Rows))+pairs.Rest.Count
+	out.New, out.NewSince, out.NewNote = newTo(fresh, total.Info)
+	out.In, out.Out, out.Hosts = total.Total.In, total.Total.Out, ifKnown(pairs.Info, int64(len(pairs.Rows))+pairs.Rest.Count)
 	out.Serves, out.MoreServes, out.Unstarted = uses(serves), serves.More, unstarted
 	out.Info = total.Info
 	join(&out.Info, whoUses, pairs.Info, serves.Info)
 	return out, nil
+}
+
+// newTo gives the networks, how far back flo looked for them, and what the page does not say about its period anyway.
+func newTo(fresh *apitypes.NewContacts, page model.Info) (list []apitypes.Ref, since time.Time, note string) {
+	list = []apitypes.Ref{}
+	for _, x := range fresh.Items[:min(maxNew, len(fresh.Items))] {
+		list = append(list, x.Network)
+	}
+	if fresh.ComparedFrom.Before(fresh.Info.From) {
+		since = fresh.ComparedFrom
+	}
+	return list, since, strings.Join(slices.DeleteFunc(slices.Clone(fresh.Info.Coverage.Notes), func(n string) bool { return slices.Contains(page.Coverage.Notes, n) }), " ")
 }
 
 // offers lists the services on which a host answers.

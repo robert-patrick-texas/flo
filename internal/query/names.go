@@ -167,6 +167,9 @@ func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {
 	case "site_kind", "initiator", "scope", "role":
 		k.Id = wordOf(field, uint8(n)) // the database has it in 8 bits
 		k.Name = cmp.Or(k.Id, "Not known")
+		if field == "site_kind" && n == 0 {
+			k.Name = "Outside or not known" // the sites 1 to 3 are no places, and have no kind
+		}
 	case "class":
 		k.Id = model.Class(n).String()
 		k.Name = k.Id

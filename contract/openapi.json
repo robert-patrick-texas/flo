@@ -4015,9 +4015,10 @@
       "type": "string"
      },
      "hosts": {
-      "description": "How many different hosts it talks to",
+      "description": "How many different hosts it talks to. null: not known",
       "example": 41,
       "format": "int64",
+      "nullable": true,
       "type": "integer"
      },
      "in": {
@@ -4041,7 +4042,7 @@
       "type": "boolean"
      },
      "new": {
-      "description": "Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not",
+      "description": "Networks with which it started a conversation in this period, and never before: a published list, a range, an AS number, or the /24 or /48 around an address that is in none of them. The page Security has the same. The selection narrows them, and the direction does not",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },

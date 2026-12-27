@@ -4508,10 +4508,10 @@ export interface components {
             first_seen?: string;
             /**
              * Format: int64
-             * @description How many different hosts it talks to
+             * @description How many different hosts it talks to. null: not known
              * @example 41
              */
-            hosts: number;
+            hosts: number | null;
             /**
              * Format: double
              * @description Bytes of the period
@@ -4529,7 +4529,7 @@ export interface components {
              * @example false
              */
             more_serves: boolean;
-            /** @description Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not */
+            /** @description Networks with which it started a conversation in this period, and never before: a published list, a range, an AS number, or the /24 or /48 around an address that is in none of them. The page Security has the same. The selection narrows them, and the direction does not */
             new: components["schemas"]["Ref"][];
             /**
              * @description Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo could not read that much. Missing: all of that time was seen, or flo has nothing from before the period

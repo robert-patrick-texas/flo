@@ -49,7 +49,7 @@
 			kind="Host"
 			facts={[
 				{ text: h?.about.name ?? '' },
-				{ text: known && h ? `talks to ${plural(h.hosts, 'host')}` : '' },
+				{ text: known && h && h.hosts !== null ? `talks to ${plural(h.hosts, 'host')}` : '' },
 				{ text: known && h?.serves.length ? 'serves others' : '' }
 			]}
 			links={[

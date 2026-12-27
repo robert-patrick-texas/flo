@@ -166,7 +166,7 @@ components:
         last_seen: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
         in: {type: number, format: double, nullable: true, description: Bytes of the period, example: 9123456789}
         out: {type: number, format: double, nullable: true, example: 812345678}
-        hosts: {type: integer, format: int64, description: How many different hosts it talks to, example: 41}
+        hosts: {type: integer, format: int64, nullable: true, description: 'How many different hosts it talks to. null: not known', example: 41}
         serves:
           type: array
           items: {$ref: '#/components/schemas/ServiceUse'}
@@ -179,8 +179,9 @@ components:
           items: {$ref: '#/components/schemas/Ref'}
           maxItems: 50
           description: >-
-            Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or
-            a range. The selection narrows them, and the direction does not
+            Networks with which it started a conversation in this period, and never before: a published list, a range, an AS number, or
+            the /24 or /48 around an address that is in none of them. The page Security has the same. The selection narrows them, and the
+            direction does not
         new_since:
           type: string
           format: date-time

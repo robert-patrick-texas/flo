@@ -189,7 +189,7 @@ test('nothing is new where flo has nothing older', async ({ page }) => {
 		a.new = [{ kind: 'as', id: '64500', name: 'Example Cloud', detail: 'AS64500' }];
 	});
 	await open(page, '/hosts/192.0.2.77?t=1h');
-	await expect(first).toContainText(/New in this period\. The records go back to .*flo saw 62%/);
+	await expect(first).toContainText(/New in this period\. flo looked back to .*flo saw 62%/);
 	await first.getByRole('button', { name: 'Example Cloud' }).click();
 	await expect(page).toHaveURL(/is=far\.as%3A64500/);
 	await page.unrouteAll({ behavior: 'wait' });

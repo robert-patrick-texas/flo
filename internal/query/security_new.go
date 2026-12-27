@@ -12,6 +12,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -43,7 +44,8 @@ type arrival struct {
 	two
 }
 
-// NewDestinations finds the networks that a host began a conversation with for the first time.
+// NewDestinations finds the networks that a host began a conversation with for the first time. What it only answered is no contact of its
+// own. Where nobody knows who began, an older record still says that the network is not new.
 func (q *Querier) NewDestinations(ctx context.Context, v model.Viewer, in apitypes.Focus) (*apitypes.NewContacts, error) {
 	out := &apitypes.NewContacts{Items: []apitypes.NewContact{}}
 	var err error
@@ -59,8 +61,13 @@ func (q *Querier) NewDestinations(ctx context.Context, v model.Viewer, in apityp
 			return err
 		}
 		out.ComparedFrom = time.UnixMilli(start).UTC()
-		if err := s.gapBefore(ctx, start); err != nil {
+		known, err := s.knownBefore(ctx, start)
+		if err != nil {
 			return err
+		}
+		if !known {
+			out.ComparedFrom = time.UnixMilli(s.p.from).UTC()
+			return nil
 		}
 		if len(rows) > mostNew {
 			rows = rows[:mostNew]
@@ -103,28 +110,31 @@ func (s *sight) newSQL(a *args, start int64) string {
 	with := append(b.span(), known+" AS c_known", list+" AS c_list",
 		"multiIf(c_list != 0, "+itoa(netProvider)+", c_known >= "+itoa(model.FirstNumber)+", "+itoa(netRange)+", dst_as != 0, "+itoa(netAS)+", "+itoa(netPrefix)+") AS c_kind")
 	columns := append([]string{"src_addr AS x", "dst_addr AS y", "c_kind AS k", "multiIf(k = " + itoa(netProvider) + ", c_list, k = " + itoa(netRange) + ", c_known, k = " + itoa(netAS) + ", dst_as, 0) AS n",
-		"if(k = " + itoa(netPrefix) + ", tupleElement(IPv6CIDRToRange(dst_addr, toUInt8(if(ip_version = 4, 120, 48))), 1), toIPv6('::')) AS base", "ip_version AS ver", "from_ms AS s", part("bytes") + " AS b", "category AS c"},
+		"if(k = " + itoa(netPrefix) + ", tupleElement(IPv6CIDRToRange(dst_addr, toUInt8(if(ip_version = 4, 120, 48))), 1), toIPv6('::')) AS base", "ip_version AS ver", "from_ms AS s", "if(" + began + ", " + part("bytes") + ", 0) AS b", began + " AS own", "category AS c"},
 		slices.Concat(b.facts("1", source), b.facts("2", destination))...)
-	where := and(b.during(span{start, s.p.to}), b.marks(), began, "src_scope BETWEEN 1 AND 3", "dst_scope != "+itoa(uint8(model.ScopeNone)), b.mine())
-	groups := slices.Concat([]string{"x", "k", "n", "base", "argMax(y, b) AS far", "any(ver) AS v", "min(s) AS first", "sum(b) AS total", "argMax(c, b) AS cat"}, choose("1", "b"), choose("2", "b"))
+	where := and(b.during(span{start, s.p.to}), b.marks(), "initiator != 2", "src_scope BETWEEN 1 AND 3", "dst_scope != "+itoa(uint8(model.ScopeNone)), b.mine())
+	groups := slices.Concat([]string{"x", "k", "n", "base", "argMax(y, b) AS far", "any(ver) AS v", "min(s) AS first", "max(own) AS asks", "sum(b) AS total", "argMax(c, b) AS cat"}, choose("1", "b"), choose("2", "b"))
 	facts := "range1, site1, scope1, class1, as1, range2, site2, scope2, class2, as2"
 	from := a.number(s.p.from)
 	return "SELECT x, far AS y, toUInt8(k) AS kind, toUInt32(n) AS net, base, toUInt8(v) AS v, toInt64(first) AS s, toBool(begun >= " + from + ") AS fresh, toFloat64(total) AS bytes, toUInt32(cat) AS cat, " + facts +
-		" FROM (SELECT *, min(first) OVER (PARTITION BY x) AS begun FROM (SELECT " + strings.Join(groups, ", ") + " FROM (" + b.frame(with, strings.Join(columns, ", "), where) + ") GROUP BY x, k, n, base)) WHERE first >= " + from +
+		" FROM (SELECT *, min(first) OVER (PARTITION BY x) AS begun FROM (SELECT " + strings.Join(groups, ", ") + " FROM (" + b.frame(with, strings.Join(columns, ", "), where) + ") GROUP BY x, k, n, base)) WHERE asks AND first >= " + from +
 		" ORDER BY fresh, total DESC, first, x, k, n, base LIMIT " + itoa(mostNew+1)
 }
 
-// gapBefore says that flows are missing in the time before: what looks new can be old then.
-func (s *sight) gapBefore(ctx context.Context, start int64) error {
+// knownBefore says whether flo saw the time before. Where it missed a part, what looks new can be old.
+func (s *sight) knownBefore(ctx context.Context, start int64) (bool, error) {
 	before := &period{from: start, to: s.p.from}
 	cov, err := s.q.coverage(ctx, s.qu, before, cells{}, model.Settled(s.q.o.Clock.Now()).UnixMilli())
-	if err != nil {
-		return err
+	switch {
+	case err != nil:
+		return false, err
+	case cov.out.Status == apitypes.CoverageStatusNone:
+		s.note("No router that sees this traffic reported before this period, so nobody knows what is new.")
+		return false, nil
+	case cov.out.Share != nil && *cov.out.Share < 1:
+		s.note("flo saw " + format.Partly(*cov.out.Share) + " of the traffic before this period, so a network in this list need not be new.")
 	}
-	if cov.out.Status != apitypes.CoverageStatusComplete {
-		s.note("Flows are missing in the time before this period too, so some of these contacts may not be new.")
-	}
-	return nil
+	return true, nil
 }
 
 func (s *sight) newContacts(ctx context.Context, rows []arrival) []apitypes.NewContact {

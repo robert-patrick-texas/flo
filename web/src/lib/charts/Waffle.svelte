@@ -33,7 +33,7 @@
 		</div>
 	{/if}
 	<ul>
-		{#each parts as p, k (p.id)}
+		{#each parts as p, k (p.id || p.name)}
 			<li class={{ off: dim(k) }}>
 				<i class="k{k}"></i>
 				{#if onpick}<button

@@ -67,32 +67,32 @@ func TestAServer(t *testing.T) {
 func TestAHost(t *testing.T) {
 	w := used(t)
 	h := made[apitypes.HostPage](w.bench, w.reader, "POST", "/hosts/198.18.1.5", w.lately())
-	if *h.Out != 1_000_070 || *h.In != 0 || h.Hosts != 2 || len(h.Serves) != 0 || h.About.Site.Name != "S01" || h.FirstSeen.IsZero() || len(h.New) != 0 || !h.NewSince.IsZero() {
+	if *h.Out != 1_000_070 || *h.In != 0 || *h.Hosts != 2 || len(h.Serves) != 0 || h.About.Site.Name != "S01" || h.FirstSeen.IsZero() || len(h.New) != 0 || !h.NewSince.IsZero() {
 		t.Errorf("%+v", h)
 	}
 	h = made[apitypes.HostPage](w.bench, w.reader, "POST", "/hosts/198.18.3.10", w.lately())
-	if got := names(h.Serves, use); got != "6/443 3 clients 1002300; 6/445 1 clients 500" || *h.Out != 4000 || *h.In != 1_002_800 || h.Hosts != 4 {
+	if got := names(h.Serves, use); got != "6/443 3 clients 1002300; 6/445 1 clients 500" || *h.Out != 4000 || *h.In != 1_002_800 || *h.Hosts != 4 {
 		t.Errorf("it serves %s, %v in, %v out, %d hosts", got, *h.In, *h.Out, h.Hosts)
 	}
 	// The selection of the page narrows it, and the host is in that selection too.
 	f := w.lately()
 	f.Selection = []model.Term{{Field: "host", Values: []string{"198.18.3.10"}}, {Field: "site", Values: []string{text(w.site["S02"])}}}
 	h = made[apitypes.HostPage](w.bench, w.reader, "POST", "/hosts/198.18.3.10", f)
-	if got := names(h.Serves, use); got != "6/443 1 clients 300" || h.Hosts != 2 { // the two of S02: one that it serves, and one that it uses
+	if got := names(h.Serves, use); got != "6/443 1 clients 300" || *h.Hosts != 2 { // the two of S02: one that it serves, and one that it uses
 		t.Errorf("beside S02 it serves %s, %d hosts", got, h.Hosts)
 	}
 }
 
-// older stores a number of records of S01 to DC1 from three days ago.
-func (w *world) older(src, dst string, records int) {
+// older stores a number of records of S01 to DC1 from some days ago.
+func (w *world) older(src, dst string, days, records int) {
 	w.sql("INSERT INTO flow (time, router, start, end, exported, received, src_addr, dst_addr, src_site, dst_site, src_scope, dst_scope, bytes, packets, mark, initiator, protocol) SELECT s, %[2]d, fromUnixTimestamp64Milli(s * 1000), fromUnixTimestamp64Milli(s * 1000 + 1000), now64(), now64(), toIPv6('::ffff:%[5]s'), toIPv6('::ffff:%[6]s'), %[3]d, %[4]d, 1, 1, 10, 1, 1, 1, 6 FROM (SELECT toInt64(%[1]d - intDiv(number, 1000)) AS s FROM numbers(%[7]d))",
-		w.end.Add(-3*24*time.Hour).Unix(), w.router["S01"], w.site["S01"], w.site["DC1"], src, dst, records)
+		w.end.AddDate(0, 0, -days).Unix(), w.router["S01"], w.site["S01"], w.site["DC1"], src, dst, records)
 }
 
 // TestTheNewNetworksOfAHost: they are of the selection of the page. When that question reads too much, the page goes on without it.
 func TestTheNewNetworksOfAHost(t *testing.T) {
 	w := newWorld(t, "query.read_records = 1000000")
-	w.older("198.18.1.77", "198.18.3.77", 1)
+	w.older("198.18.1.77", "198.18.3.77", 3, 1)
 	w.sql("INSERT INTO coverage_1m (time, site, direction, collector, expected, reporting, share) SELECT %d, %d, 2, 1, 1, 1, 1", w.end.Add(-3*24*time.Hour).Unix()/60*60, w.site["S01"])
 	w.carry(flow{"198.18.1.5", "198.18.3.10", "S01 hosts", 443, 1_000_000})
 	host := func(site string) apitypes.HostPage {
@@ -106,7 +106,7 @@ func TestTheNewNetworksOfAHost(t *testing.T) {
 	if h := host("S02"); len(h.New) != 0 || h.NewSince.IsZero() {
 		t.Errorf("at S02: %+v since %s, %q", h.New, h.NewSince, h.NewNote)
 	}
-	w.older("198.18.1.5", "198.18.3.10", 1_100_000)
+	w.older("198.18.1.5", "198.18.3.10", 1, 1_100_000) // where there are too many further back, flo looks back less far
 	w.later(3 * time.Second)
 	if h := host("DC1"); len(h.New) != 0 || !h.NewSince.IsZero() || *h.Out != 1_000_000 || h.NewNote != "What is new is not known now: The answer would read too many flows." {
 		t.Errorf("with a million older records: %+v since %s, %q, out %v", h.New, h.NewSince, h.NewNote, *h.Out)
