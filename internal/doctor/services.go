@@ -15,6 +15,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 )
 
@@ -72,6 +73,9 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 	}
 	for _, f := range st.Faults {
 		out = append(out, Finding{name, Warning, f, ""})
+	}
+	if st.Clock == "traffic" {
+		out = append(out, Finding{name, Fault, `collector.clock is "traffic", which is for tests: one router with a wrong clock moves the time of all of them.`, "Take the option out with sudo flo config edit, and then: sudo systemctl restart flod"})
 	}
 	if st.Version != flo.Version() {
 		out = append(out, Finding{name, Warning, fmt.Sprintf("flod %s runs, and %s is installed.", st.Version, flo.Version()), "sudo systemctl restart flod"})
@@ -142,7 +146,7 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{name, Warning, f, ""})
 	}
 	if st.AlertsOpen > 0 {
-		out = append(out, Finding{"alerts", Warning, fmt.Sprintf("%d alerts are open.", st.AlertsOpen), "flo alerts"})
+		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
 	}
 	if left := st.DiskDaysLeft; left != nil && *left < 7 {
 		out = append(out, Finding{"disk", Warning, fmt.Sprintf("The disk of the flow database is full in %.0f days.", *left), "Keep fewer days (retention.flow_days), or give it more space."})

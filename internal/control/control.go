@@ -62,8 +62,8 @@ type Status struct {
 	Listen    []string              `json:"listen"`
 	Last      model.CollectorMinute `json:"last"` // the last full minute
 	Spool     SpoolStatus           `json:"spool"`
-	Capture   *CaptureStatus        `json:"capture"`
-	Faults    []string              `json:"faults"` // in plain words, worst first
+	Capture   *CaptureStatus        `json:"capture"` // that runs, or the last one when its file is not whole
+	Faults    []string              `json:"faults"`  // in plain words, worst first
 }
 
 type SpoolStatus struct {
@@ -95,6 +95,8 @@ type CaptureStatus struct {
 	Bytes   int64     `json:"bytes"`
 	Packets int64     `json:"packets"`
 	Started time.Time `json:"started"`
+	Running bool      `json:"running"`
+	Fault   string    `json:"fault"` // why the file is not whole, or ""
 }
 
 type seconds struct {

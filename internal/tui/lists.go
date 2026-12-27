@@ -18,6 +18,16 @@ type dimension struct {
 	chip  string // before the name of a value in the selection
 }
 
+// counted says that the numbers are those of the routers that count. The one that counts the traffic into a site stands in a data
+// center, so a list by circuit or interface would leave most of it out. flo top refuses that too.
+func (s selection) counted() bool {
+	return s.query(apitypes.Query{}).View == apitypes.QueryViewCounted
+}
+
+func (d dimension) needsRouter(s selection) bool {
+	return (d.field == "interface" || d.field == "circuit") && s.counted()
+}
+
 var dimensions = []dimension{
 	{"app", "Applications", ""},
 	{"near.site", "Sites", ""},

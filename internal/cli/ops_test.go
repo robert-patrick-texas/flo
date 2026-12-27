@@ -108,6 +108,11 @@ func TestOnlyRootRunsTheServer(t *testing.T) {
 	if code != 3 || !strings.HasPrefix(out, "FLO UNKNOWN - ") || errOut != "" {
 		t.Errorf("check health gives %d: %s%s", code, out, errOut)
 	}
+	for _, form := range []string{"json", "jsonl", "csv"} { // the line of Nagios is none of them
+		if out, _, code := runHere(t, "", "", "check", "health", "-o", form); code != 3 || !strings.HasPrefix(out, "FLO UNKNOWN - ") || !strings.Contains(out, "leave out --output") {
+			t.Errorf("check health as %s gives %d: %s", form, code, out)
+		}
+	}
 }
 
 func TestConfirm(t *testing.T) {

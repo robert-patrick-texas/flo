@@ -125,6 +125,9 @@ const leaving = setup.Database + "_before"
 // keptBefore is how many states before a restore stay. Each one holds all passwords and keys.
 const keptBefore = 5
 
+// unpacked begins the name of the folder in which a restore reads its backup.
+const unpacked = ".restore-"
+
 // restoring is one restore on its way.
 type restoring struct {
 	h    *setup.Host
@@ -143,7 +146,7 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 	if err := os.MkdirAll(Directory, 0o700); err != nil {
 		return nil, "", err
 	}
-	work, err := os.MkdirTemp(Directory, ".restore-")
+	work, err := os.MkdirTemp(Directory, unpacked)
 	if err != nil {
 		return nil, "", err
 	}

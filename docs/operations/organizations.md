@@ -63,7 +63,8 @@ flo import sites sites.csv
 - A file adds and changes. It removes what it does not name only with `--replace`.
 - An import that would remove more than 5% of what a source has waits for an admin. An empty file or half a file cannot clear your data.
 
-An admin can also type all of this on the web pages. When a CSV and a page disagree, **the CSV wins**, and the page Data quality shows the difference.
+An admin can also type all of this on the web pages. When a CSV disagrees with a value that a person typed there, **the typed value stays**,
+and the import names both. To take the values of the CSV, import it with `--replace-edits`.
 
 ## Other sources
 

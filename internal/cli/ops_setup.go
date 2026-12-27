@@ -35,7 +35,7 @@ func newSetup(a *App) *cobra.Command {
 			return a.setup(c, f)
 		},
 	}
-	c.Flags().BoolVarP(&f.yes, "yes", "y", false, "do not ask")
+	yesFlag(c, &f.yes)
 	c.Flags().StringVar(&f.admin.SignIn, "admin", "", "sign-in `name` of the first admin")
 	c.Flags().StringVar(&f.admin.Name, "name", "", "full `name` of the first admin (default: the sign-in name)")
 	c.Flags().StringVar(&f.passwordFile, "password-file", "", "`file` that holds only the password of the first admin")

@@ -75,6 +75,9 @@ func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, in
 		return "", err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(work)) }()
+	if err := tidy(into); err != nil {
+		h.Out("NOTE: what an earlier run left cannot be removed, and it holds passwords and keys: " + err.Error())
+	}
 	m.At = at
 	dump := filepath.Join(work, dumpName)
 	if err := dumpDatabase(ctx, h, dump); err != nil {
@@ -103,6 +106,21 @@ func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, in
 		return "", err
 	}
 	return path, pack(path, filepath.Join(work, "backup"), &m, append([]one{{dumpName, dump}}, files...))
+}
+
+// tidy removes the folders with the dump and the keys that a killed backup or restore left. One of the last day can be at work
+// still, and on a share each server removes only its own.
+func tidy(into string) (err error) {
+	for _, name := range []string{".making-" + Asked + "-" + server() + "-????????T??????Z", ".making-" + BeforeRestore + "-" + server() + "-????????T??????Z", unpacked + "*"} {
+		found, globErr := filepath.Glob(filepath.Join(into, name))
+		err = errors.Join(err, globErr)
+		for _, path := range found {
+			if info, statErr := os.Lstat(path); statErr == nil && time.Since(info.ModTime()) > 24*time.Hour {
+				err = errors.Join(err, os.RemoveAll(path))
+			}
+		}
+	}
+	return err
 }
 
 var notInName = regexp.MustCompile(`[^A-Za-z0-9.-]`)

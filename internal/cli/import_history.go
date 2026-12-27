@@ -44,13 +44,9 @@ func importHistory(a *App) *cobra.Command {
 
 func importRows(items []apitypes.Import, zone *time.Location, notes ...string) Table {
 	at := showTime(zone)
-	t := Table{Columns: []Column{{Name: "import"}, {Name: "at", Show: at}, {Name: "kind"}, {Name: "name"}, {Name: "by"}, {Name: "state"}, {Name: "added"}, {Name: "changed"}, {Name: "removed"}, {Name: "applied_at", Title: "APPLIED", Show: at}, {Name: "settings_version", Data: true}}, Notes: notes}
+	t := Table{Columns: []Column{{Name: "import"}, {Name: "at", Show: at}, {Name: "kind"}, {Name: "name"}, {Name: "by"}, {Name: "state"}, {Name: "applied_at", Title: "APPLIED", Show: at}, {Name: "settings_version", Data: true}}, Notes: notes}
 	for _, x := range items {
-		added, changed, removed := any(x.Plan.Added), any(x.Plan.Changed), any(x.Plan.Removed)
-		if !hasPlan(x) {
-			added, changed, removed = nil, nil, nil
-		}
-		t.Rows = append(t.Rows, []any{x.Id, x.At, x.Kind, x.Name, x.By, string(x.State), added, changed, removed, moment(x.AppliedAt), x.SettingsVersion})
+		t.Rows = append(t.Rows, []any{x.Id, x.At, x.Kind, x.Name, x.By, string(x.State), moment(x.AppliedAt), x.SettingsVersion})
 	}
 	return t
 }
@@ -123,7 +119,7 @@ func importRollback(a *App) *cobra.Command {
 			return a.Print(x, importRows([]apitypes.Import{x}, zone, "It is taken back."))
 		},
 	}
-	c.Flags().BoolVar(&yes, "yes", false, "do not ask")
+	yesFlag(c, &yes)
 	return c
 }
 
@@ -139,6 +135,7 @@ func numberOf(text, word, where string) (int64, error) {
 // planTable shows the changes of an import, or its mistakes. last: the command ends here, so it says how to go on.
 func planTable(x apitypes.Import, last bool) Table {
 	p := x.Plan
+	p.Effect.NeedsApproval = "" // the import says the same
 	if len(p.Mistakes) > 0 {
 		t := Table{Columns: []Column{{Name: "line"}, {Name: "field"}, {Name: "message", Title: "MISTAKE"}}}
 		for _, m := range p.Mistakes {
@@ -161,7 +158,7 @@ func planTable(x apitypes.Import, last bool) Table {
 	if all := p.Added + p.Changed + p.Removed; all > int64(len(p.Rows)) {
 		t.Notes = append(t.Notes, fmt.Sprintf("These are %s of %s changes.", format.Count(float64(len(p.Rows))), format.Count(float64(all))))
 	}
-	t.Notes = append(t.Notes, fmt.Sprintf("Import %d (%s): %s added, %s changed, %s removed, %s the same.", x.Id, x.State, format.Count(float64(p.Added)), format.Count(float64(p.Changed)), format.Count(float64(p.Removed)), format.Count(float64(p.Same))))
+	t.Notes = append(t.Notes, counts(x))
 	if n := p.Effect.RecordsChanged; n != nil && *n > 0 {
 		t.Notes = append(t.Notes, format.Plural(*n, "stored record")+" would count or show in another way.")
 	}
@@ -170,7 +167,7 @@ func planTable(x apitypes.Import, last bool) Table {
 		t.Notes = append(t.Notes, fmt.Sprintf("%s, %s: %s says %q, and %s says %q.", q.Object, q.Field, q.Winner, q.WinnerValue, q.Loser, q.LoserValue))
 	}
 	if len(p.Questions) > 0 {
-		t.Notes = append(t.Notes, "A person set these values in flo. They stay, unless you give --replace-edits.")
+		t.Notes = append(t.Notes, "A person set these values in flo. They stay, unless you apply the import with --replace-edits.")
 	}
 	if x.NeedsApproval != "" {
 		t.Notes = append(t.Notes, "It needs a look by a person. "+x.NeedsApproval)
@@ -179,6 +176,11 @@ func planTable(x apitypes.Import, last bool) Table {
 		t.Notes = append(t.Notes, fmt.Sprintf("Nothing is changed yet. To apply it: flo import apply %d", x.Id))
 	}
 	return t
+}
+
+func counts(x apitypes.Import) string {
+	n := func(v int64) string { return format.Count(float64(v)) }
+	return fmt.Sprintf("Import %d (%s): %s added, %s changed, %s removed, %s the same.", x.Id, x.State, n(x.Plan.Added), n(x.Plan.Changed), n(x.Plan.Removed), n(x.Plan.Same))
 }
 
 // runTable shows the changes of all imports of a run together, each with the number of its import.

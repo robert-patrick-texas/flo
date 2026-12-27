@@ -152,7 +152,10 @@ func (c *recording) write(f *os.File) error {
 			continue
 		default:
 		}
-		return errors.Join(err, out.Flush(), f.Sync(), f.Close())
+		if err == nil { // else Flush says the same once more
+			err = out.Flush()
+		}
+		return errors.Join(err, f.Sync(), f.Close())
 	}
 }
 

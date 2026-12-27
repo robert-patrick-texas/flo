@@ -103,7 +103,7 @@ func (a *App) rebuild(o correction) *cobra.Command {
 	f.StringVar(&o.to, "to", "", "end `time`, not included. A date is the start of that day")
 	f.StringVar(&o.reason, "reason", "", "`text` for the log: why you do it")
 	f.BoolVar(&o.dry, "dry-run", false, "only say how many flows would change")
-	f.BoolVar(&o.yes, "yes", false, "do not ask")
+	yesFlag(c, &o.yes)
 	f.BoolVar(&o.quick, "no-wait", false, "do not wait for the end of the work")
 	if o.kind == apitypes.RebuildKindTagAdd {
 		f.StringVar(&o.match, "match", "", "the flows: `text` as in the search box")

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -327,6 +328,31 @@ func TestAFileThatIsNoBackup(t *testing.T) {
 		if _, err := Open(path, t.TempDir()); err == nil {
 			t.Errorf("%s: taken as a backup", name)
 		}
+	}
+}
+
+// A run that is killed leaves the dump and the keys. The folder can be a share: another server may be at work there.
+func TestABackupRemovesWhatAKilledRunLeft(t *testing.T) {
+	p := newPlace(t)
+	const at = "-20260101T000000Z"
+	old := time.Now().Add(-25 * time.Hour)
+	for name, stays := range map[string]bool{".making-flo-" + server() + at: false, ".making-before-restore-" + server() + at: false, ".restore-123": false,
+		".making-flo-another-" + server() + at: true, ".making-flo-another.example.com" + at: true, "flo-" + server() + at + ending: true, ".making-flo-" + server() + "-20260101T000001Z": true, ".restore-124": true} {
+		p.put("backups/"+name+"/worker.key", "the key")
+		folder := filepath.Join(p.dir, "backups", name)
+		if !strings.HasSuffix(name, "1Z") && name != ".restore-124" { // these two are at work
+			if err := os.Chtimes(folder, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+		defer func() {
+			if _, err := os.Stat(folder); (err == nil) != stays {
+				t.Errorf("%s stays: %v, want %v", name, err == nil, stays)
+			}
+		}()
+	}
+	if _, err := p.save(); err != nil || len(p.said) > 0 {
+		t.Errorf("%v, and it says %q", err, p.said)
 	}
 }
 
