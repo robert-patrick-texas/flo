@@ -40,8 +40,15 @@ func TestTheEndThatWasNotStored(t *testing.T) {
 func TestExportsAtTheSameTime(t *testing.T) {
 	w := newWorld(t, `query.export_total = "10 MB"`)
 	w.carry(usual[0])
-	w.sql("INSERT INTO flow SELECT * EXCEPT (number) REPLACE (toUInt16(number) AS src_port) FROM flow CROSS JOIN numbers(30000) AS n")
+	w.sql("INSERT INTO flow SELECT * EXCEPT (number) REPLACE (toUInt16(number) AS src_port) FROM flow CROSS JOIN numbers(20000) AS n")
 	most := w.s.Config().Size("query.export_total")
+	alone := made[apitypes.Export](w.bench, w.reader, "POST", "/exports", flowsOfADay)
+	if alone = ended(w.bench, w.reader, alone.Id); alone.State != "done" || alone.Bytes <= most/2 {
+		t.Fatalf("an export alone: %+v", alone)
+	}
+	_, err := w.db.Exec(t.Context(), "UPDATE export SET at = now() - interval '25 hours'")
+	must(t, err)
+	must(t, w.s.exports.tidy(t.Context()))
 	w.s.exports.busy.Store(exportsAtOnce) // until all of them wait
 	type one struct {
 		who person

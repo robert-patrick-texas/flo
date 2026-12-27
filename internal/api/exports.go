@@ -177,6 +177,11 @@ func (x *exports) next(ctx context.Context) (bool, error) {
 			delete(x.mine, e.job)
 		}()
 		rows, size, err := x.make(ctx, &e)
+		if err != nil { // its file is gone, so the others may have the space at once
+			x.mu.Lock()
+			delete(x.writing, e.job)
+			x.mu.Unlock()
+		}
 		if ctx.Err() != nil {
 			return // flo-api stops: the export begins again at the next start
 		}
