@@ -246,7 +246,10 @@ func (s *suggestion) put(r reach, server model.ImportedServer, text string) {
 	now := &lead{ImportedServer: server, rule: r.rule}
 	near := []*lead{leads[0], leads[server.PublicPort]}
 	if server.PublicPort == 0 {
-		near = slices.Collect(maps.Values(leads))
+		near = nil
+		for _, port := range slices.Sorted(maps.Keys(leads)) { // the notes have one order
+			near = append(near, leads[port])
+		}
 	}
 	for _, have := range near {
 		switch {

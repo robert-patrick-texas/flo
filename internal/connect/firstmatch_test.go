@@ -54,6 +54,7 @@ func TestTheFirstRuleDecides(t *testing.T) {
 		{"no translation", inbound("exempt", "any", "service-https", "") + all, allPorts[1:], []string{ownRange}, `Rule "all" of vsys1: the rule "exempt" above it decides`},
 		{"no translation for a partner", inbound("exempt", "203.0.113.1", "any", "") + all, allPorts, []string{ownRange}, ""},
 		{"clients from inside", inbound("inside", "192.168.0.0/16", "any", "") + natRule("users", "in", "out", "any", "any", "any", pool) + all, allPorts, []string{poolRange, ownRange}, ""},
+		{"clients from inside get another server", inbound("inside", "192.168.0.0/16", "any", first) + all, allPorts, []string{ownRange}, `Rule "inside" of vsys1: it is for some clients only`},
 		{"another address", natRule("other", "out", "out", "any", "198.51.100.81", "any", spread) + all, allPorts, []string{"198.51.100.81/32 firewall-nat, other", ownRange}, "several servers"},
 		{"one part of a range of ports", inbound("web", "any", "tcp/81", spread) + inbound("b", "any", "tcp/80-82", second), []string{"b: 6 198.51.100.80:80 > 192.0.2.2:80", "b: 6 198.51.100.80:82 > 192.0.2.2:82"}, []string{"198.51.100.80/32 firewall-nat, web"}, `the rule "web" above it`},
 		{"only a part of its zones", inbound("a", "any", "service-https", first) + natRule("b", "any", "out", "any", "198.51.100.80", "service-https", second), nil, []string{ownRange}, `the rule "a" above it decides`},
@@ -64,7 +65,7 @@ func TestTheFirstRuleDecides(t *testing.T) {
 		{"two firewalls, two servers", systems("", inbound("web", "any", "service-https", first), all), allPorts[1:], []string{ownRange}, "flo takes neither"},
 		{"two firewalls, two servers, the other way", systems("", all, inbound("web", "any", "service-https", first)), allPorts[1:], []string{ownRange}, "flo takes neither"},
 		{"two firewalls, one server", systems("", inbound("web", "any", "service-https", second), all), allPorts, []string{ownRange}, ""},
-		{"three firewalls, two servers", systems("", inbound("a", "any", "service-https", first), inbound("b", "any", "service-https", second), inbound("c", "any", "service-https", second)), nil, []string{ownRange}, "flo takes neither"},
+		{"three firewalls, two servers", systems("", inbound("a", "any", "service-https", first), inbound("b", "any", "service-https", second), all), allPorts[1:], []string{ownRange}, "flo takes neither"},
 		{"a rule of another firewall", systems("", natRule("users", "in", "out", "any", "any", "any", pool), natRule("users", "guests", "out", "any", "any", "any", pool)+natRule("a", "in", "out", "203.0.113.0/26", "any", "any", "")), nil, []string{poolRange, registered}, ""},
 	})
 }
@@ -139,6 +140,46 @@ func TestPanoramaParents(t *testing.T) {
 	same(t, "rules from the top down", order, []string{"branch shared 192.0.2.224-192.0.2.231", "branch parent 192.0.2.1", "branch child 192.0.2.2", "branch child after 192.0.2.2", "branch parent after 192.0.2.1", "all shared 192.0.2.224-192.0.2.231"})
 	if _, err := ExtractPaloAlto(strings.NewReader(config), noon); err != nil { // a circle ends
 		t.Error(err)
+	}
+}
+
+// Each group has a parent of its own, and gets what all of them say.
+func TestPanoramaGrandparents(t *testing.T) {
+	groups, parents := "", ""
+	for i := range 3 {
+		groups += fmt.Sprintf(`<entry name="g%d"><pre-rulebase><nat><rules>%s</rules></nat></pre-rulebase></entry>`, i, inbound(fmt.Sprint("r", i), "any", "any", spread))
+		parents += fmt.Sprintf(`<entry name="g%d"><parent-dg>g%d</parent-dg></entry>`, i, i+1)
+	}
+	x, err := ExtractPaloAlto(strings.NewReader(`<config><devices><entry name="d"><device-group>`+groups+`</device-group></entry></devices><readonly><devices><entry name="d"><device-group>`+parents+`</device-group></entry></devices></readonly></config>`), noon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	for _, r := range x.Rules {
+		order = append(order, r.Firewall+" "+r.Name)
+	}
+	same(t, "rules", order, []string{"g0 r2", "g0 r1", "g0 r0", "g1 r2", "g1 r1", "g2 r2"})
+}
+
+func TestConfigurationLimits(t *testing.T) {
+	members := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "<member>192.0.2.%d/32</member><member>2001:db8::%x</member>", i%256, i)
+		}
+		return b.String()
+	}
+	ports := strings.TrimSuffix(strings.Repeat("443,", maxMembers+1), ",")
+	zones := strings.Repeat("</member><member>in", maxMembers)
+	checkSuggestions(t, []suggested{
+		{"a group of too many", systems(`<address-group><entry name="many"><static>`+members(maxMembers)+`</static></entry></address-group>`, natRule("a", "in", "out", "many", "any", "any", pool)), nil, nil, "it names more than 5000 objects"},
+		{"a service with too many ports", systems(`<service><entry name="many"><protocol><tcp><port>`+ports+`</port></tcp></protocol></entry></service>`, inbound("a", "any", "many", toServer("192.0.2.1", ""))), nil, nil, "it names more than 5000 addresses or services"},
+		{"too many zones", natRule("a", "in"+zones, "out", "any", "any", "any", pool), nil, nil, "it names more than 5000 zones"},
+	})
+	rule := inbound("a", "any", "any", spread)
+	shared := `<config><shared><pre-rulebase><nat><rules>` + strings.Repeat(rule, 250) + `</rules></nat></pre-rulebase></shared><devices><entry name="d"><device-group>` + strings.Repeat(`<entry name="g"/>`, 81) + `</device-group></entry></devices></config>`
+	if _, err := ExtractPaloAlto(strings.NewReader(shared), noon); err == nil || !strings.Contains(err.Error(), "20250 NAT rules") || !strings.Contains(err.Error(), "the effective configuration of one firewall") {
+		t.Errorf("too many rules: %v", err)
 	}
 }
 
