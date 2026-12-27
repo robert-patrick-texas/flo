@@ -4,6 +4,7 @@
 	import Choices from '#lib/explore/Choices.svelte';
 	import CrossPanel from '#lib/explore/CrossPanel.svelte';
 	import { explore } from '#lib/explore/choices.ts';
+	import ColorChoice from '#lib/explore/ColorChoice.svelte';
 	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
 	import NetworksPanel from '#lib/explore/NetworksPanel.svelte';
@@ -33,6 +34,7 @@
 		/>
 		<a href={explore('/heatmap')}>Networks by application</a>
 	{/if}
+	<ColorChoice />
 </Choices>
 <div class="grid">
 	{#if chosen}<OfRouters fields={[rows.id, cols.id]}>

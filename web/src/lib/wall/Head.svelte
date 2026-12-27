@@ -55,7 +55,9 @@
 		font-weight: 600;
 		letter-spacing: 0;
 		line-height: 24px;
+		overflow-wrap: normal;
 		text-overflow: ellipsis;
+		text-wrap: nowrap;
 	}
 	.about {
 		flex: 0 4 auto;
@@ -65,6 +67,11 @@
 	time {
 		margin-left: auto;
 		font-variant-numeric: tabular-nums;
+	}
+	@media (max-width: 760px) {
+		.about {
+			display: none;
+		}
 	}
 	time b {
 		margin-right: 9px;

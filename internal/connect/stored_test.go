@@ -83,15 +83,26 @@ func store(ctx context.Context, db *settings.Store, tx *settings.Tx, source int6
 func TestStored(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()
-	db := settings.New(testdb.Postgres(t), settings.Options{Directory: folder, Keep: func() time.Duration { return 24 * time.Hour }})
+	pool := testdb.Postgres(t)
+	db := settings.New(pool, settings.Options{Directory: folder, Keep: func() time.Duration { return 24 * time.Hour }})
 	root := audit.Actor{Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}}
 	all := connected(t)
 	for kind, got := range all {
+		var id int64
 		s, _, err := db.Sources.Create(t.Context(), root, apitypes.SourceInput{Kind: apitypes.SourceInputKind(kind), Name: kind, EveryMinutes: 60, Enabled: true}, false)
+		switch {
+		case kind == "palo-alto": // a person imports its file, so it is no source, and what it suggests stands beside the CSV files
+			if err == nil {
+				t.Error("a firewall was taken as a source that flo reads by itself")
+			}
+			err = pool.QueryRow(t.Context(), "SELECT id FROM source WHERE kind = 'csv'").Scan(&id)
+		case err == nil:
+			id = s.Id
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Change(t.Context(), root, false, func(ctx context.Context, tx *settings.Tx) error { return store(ctx, db, tx, s.Id, got) }); err != nil {
+		if _, err := db.Change(t.Context(), root, false, func(ctx context.Context, tx *settings.Tx) error { return store(ctx, db, tx, id, got) }); err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
 	}

@@ -808,7 +808,7 @@
         "$ref": "#/components/schemas/Info"
        }
       ],
-      "description": "The same about the other period, with compare. A change is sure only when both are complete"
+      "description": "The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered"
      },
      "columns": {
       "description": "group_by again",
@@ -10866,13 +10866,13 @@
       "type": "integer"
      },
      "kind": {
+      "description": "A firewall is none of them. A person approves what its rules suggest",
       "enum": [
        "infoblox",
        "hirdir",
        "vakr",
        "provider",
-       "as-data",
-       "palo-alto"
+       "as-data"
       ],
       "example": "infoblox",
       "type": "string"
@@ -11507,7 +11507,7 @@
     "type": "object"
    },
    "ToolLinks": {
-    "description": "Where the other tools are, for links. {name} and {code} stand for the router and the site.",
+    "description": "Where the other tools are, for links. {name} stands for the router, {interface} for the interface, and {code} for the site.",
     "properties": {
      "hirdir_router": {
       "example": "https://hirdir.example.com/devices?name={name}",
@@ -11529,6 +11529,7 @@
       "type": "string"
      },
      "vakr_interface": {
+      "example": "https://vakr.example.com/devices?name={name}\u0026interface={interface}",
       "maxLength": 500,
       "type": "string"
      },

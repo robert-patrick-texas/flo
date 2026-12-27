@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '../api/client.ts';
-import { isNothing, type Seen } from './known.ts';
+import { absent, absentSite, isNothing, type Seen } from './known.ts';
 import { grid } from './series.ts';
 
 const FROM = '2026-12-26T14:00:00Z';
@@ -23,6 +23,7 @@ interface Case {
 	view?: Schema['Query']['view'];
 	only?: 'in' | 'out';
 	seconds?: number;
+	share?: number;
 	notes?: string[];
 	selection?: Schema['Term'][];
 }
@@ -30,7 +31,7 @@ function seen({ columns, silent = [silence('301', '101')], ...more }: Case): See
 	const seconds = more.seconds ?? 3600;
 	const coverage = {
 		status: more.status ?? 'incomplete',
-		share: 0.9,
+		share: more.share ?? 0.9,
 		lost: 0,
 		silent,
 		notes: more.notes ?? []
@@ -175,4 +176,32 @@ test('a table has null in the row of the silent site, and 0 in the others', () =
 		[5, 0],
 		[0, 4]
 	]);
+});
+
+test('where little is missing, a cell without a row is none seen, but for what was silent', () => {
+	const cell = (c: Case, ...ids: string[]) => absent(seen(c), c.columns)(...ids.map((k) => key(k)));
+	const networks = { columns: ['app', 'far.site'], share: 0.999 };
+	expect(cell(networks, '106', 'far.site:102')).toBeUndefined();
+	expect(cell(networks, '106', 'far.provider:1301')).toBeUndefined();
+	expect(cell(networks, '106', 'far.site:101')).toBeNull();
+	// The number of an application can be that of the silent site.
+	expect(cell(networks, '101', 'far.site:102')).toBeUndefined();
+	expect(cell({ columns: ['router', 'app'], share: 0.999 }, '301', '106')).toBeNull();
+	expect(cell({ ...networks, share: 0.98 }, '106', 'far.site:102')).toBeNull();
+	expect(cell({ ...networks, status: 'complete', silent: [] }, '106', 'far.site:102')).toBe(0);
+	// An hour can be outside the period.
+	expect(cell({ columns: ['weekday', 'hour'], share: 0.999 }, '1', '9')).toBeNull();
+});
+
+test('a site without a row on the map', () => {
+	const site = (c: Partial<Case>, cut = 0) => {
+		const a = seen({ columns: ['near.site'], ...c });
+		a.rest.count = cut;
+		return absentSite(a);
+	};
+	expect(site({ share: 0.999 })('102')).toBeUndefined();
+	expect(site({ share: 0.999 })('101')).toBeNull();
+	expect(site({ share: 0.999 }, 3)('102')).toBeNull();
+	expect(site({ share: 0.9 })('102')).toBeNull();
+	expect(site({ status: 'complete', silent: [] })('102')).toBe(0);
 });

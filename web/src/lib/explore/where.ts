@@ -14,7 +14,7 @@ export interface PlaceOf {
 const NAMES: readonly [Place, string][] = [
 	['center', 'Data centers'],
 	['cloud', 'Cloud and SaaS'],
-	['internet', 'Internet'],
+	['internet', 'Other Internet'],
 	['site', 'Field sites'],
 	['nowhere', 'No known place']
 ];

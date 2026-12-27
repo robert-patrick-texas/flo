@@ -14,11 +14,6 @@ export const SOURCES = [
 		value: 'as-data',
 		name: 'AS numbers',
 		help: 'Which network an outside address belongs to. A CSV file.'
-	},
-	{
-		value: 'palo-alto',
-		name: 'Palo Alto firewall',
-		help: 'NAT rules, from the file of "flo firewall extract".'
 	}
 ] as const;
 /** As the ranking writes a source: csv, infoblox. */
@@ -27,6 +22,7 @@ export const sourceName = (kind: string): string =>
 		? 'CSV files and edits in flo'
 		: (SOURCES.find((s) => s.value === kind)?.name ??
 			{
+				'palo-alto': 'Palo Alto firewall',
 				netbox: 'NetBox',
 				nautobot: 'Nautobot',
 				snmp: 'SNMP, asked by flo',

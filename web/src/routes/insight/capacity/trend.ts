@@ -1,9 +1,7 @@
 /** Where the picture of a forecast has its points: the busy hours of the past days, the line through them, and where it leads. */
-import type { Schema } from '#lib/api/client.ts';
 import { DAY } from '#lib/time.ts';
 import { dateWords, moment, type Dir, type Forecast } from './use.ts';
 
-export type Days = Schema['BusyDays'];
 /** The line goes on for this long where it leads to no date, and for this long at most where it does. */
 const AHEAD = 30 * DAY;
 const FAR = 240 * DAY;

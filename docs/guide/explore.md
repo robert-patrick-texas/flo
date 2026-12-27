@@ -40,7 +40,8 @@ Type in the box at the top:
 ## Compare two periods
 
 **Compare** puts two periods side by side: the one before, the same hours yesterday or last week, or
-any other. A change is sure only when both periods are complete.
+any other. A change is not sure when less than 99% of one of the two periods is covered. The page then
+says so.
 
 ![What changed since the day before](pictures/compare.png)
 

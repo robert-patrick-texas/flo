@@ -28,7 +28,7 @@ func OpenSource(o *secret.Opener, sealed []byte) (string, error) {
 }
 
 var sourceKinds = []apitypes.SourceInputKind{apitypes.SourceInputKindInfoblox, apitypes.SourceInputKindHirdir, apitypes.SourceInputKindVakr,
-	apitypes.SourceInputKindProvider, apitypes.SourceInputKindAsData, apitypes.SourceInputKindPaloAlto}
+	apitypes.SourceInputKindProvider, apitypes.SourceInputKindAsData}
 
 // A disabled source is not read any more, and what it said last stays in use. To take that away, delete the source.
 func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {

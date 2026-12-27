@@ -5,7 +5,7 @@
 	 */
 	import type { Schema } from '../api/client.ts';
 	import { signed, words, type Measure } from '../format.ts';
-	import { slight, unsure } from '../frame/states.ts';
+	import { hasGap, sure, unsure } from '../frame/states.ts';
 	import { changeOf, shareWords } from './change.ts';
 	import Open from './Open.svelte';
 	import { adds, isOff } from './pick.ts';
@@ -16,7 +16,7 @@
 		rows: readonly Ranked[];
 		measure?: Measure;
 		picked?: readonly string[];
-		/** `info` and `before` of the answer. A change is sure only when nothing is missing in either period. */
+		/** `info` and `before` of the answer: they say whether enough is missing to matter. */
 		info: Schema['Info'] | undefined;
 		before: Schema['Info'] | undefined;
 		most?: number;
@@ -37,6 +37,7 @@
 	}: Props = $props();
 
 	const doubt = $derived(unsure(info, before));
+	const gap = $derived(hasGap(info, before));
 	const list = $derived(
 		rows
 			.map((r) => ({ r, c: changeOf(r, measure) }))
@@ -46,8 +47,11 @@
 	const top = $derived(Math.max(1e-9, ...list.map((x) => Math.abs(x.c.by ?? 0))));
 </script>
 
-<p class={{ unsure: doubt && !slight(info, before) }}>
-	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else}Both periods are complete.{/if}
+<p class={{ unsure: doubt }}>
+	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else if info && before}{sure(
+			info,
+			before
+		)}{/if}
 </p>
 <ol style:--s={size}>
 	{#each list as { r, c } (r.id)}
@@ -78,7 +82,11 @@
 					<span class="share">{shareWords(c)}</span>
 				{/if}
 				<span class="was">
-					{words(c.was, measure)} before, {words(c.now, measure)} now{doubt ? ', not sure' : ''}
+					{words(c.was, measure)} before, {words(c.now, measure)} now{doubt
+						? ', not sure'
+						: gap(r)
+							? ', with a gap in its data'
+							: ''}
 				</span>
 			</svelte:element>
 			<Open href={href?.(r.id)} name={r.name} />

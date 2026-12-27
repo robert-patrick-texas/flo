@@ -11,15 +11,16 @@ export interface MapSite {
 	internet?: boolean;
 	longitude?: number | null | undefined;
 	latitude?: number | null | undefined;
-	value: number | null;
+	/** null: not known. undefined: none seen (known.ts). */
+	value: number | null | undefined;
 }
-/** The sites of the API as the map draws them. value: null when it is not known. */
+/** The sites of the API as the map draws them. */
 export const mapSites = (
 	sites: readonly Pick<
 		Schema['Site'],
 		'id' | 'code' | 'name' | 'kind' | 'longitude' | 'latitude'
 	>[],
-	value: (id: number) => number | null
+	value: (id: number) => number | null | undefined
 ): MapSite[] =>
 	sites.map((s) => ({
 		id: String(s.id),
@@ -59,7 +60,7 @@ export function spotsOf(sites: readonly MapSite[], k: number): { on: Spot[]; off
 			off.push(s);
 			continue;
 		}
-		const field = s.value === null ? NO_DATA : 2.6 + 10.5 * Math.sqrt(s.value / top);
+		const field = s.value === null ? NO_DATA : 2.6 + 10.5 * Math.sqrt((s.value ?? 0) / top);
 		const r = s.kind === 'field' ? field : 9;
 		on.push({ ...s, ...at, r: r * (k > 1 ? 1.15 : k) });
 	}

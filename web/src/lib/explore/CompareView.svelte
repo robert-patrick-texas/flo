@@ -5,7 +5,7 @@
 	import { ranked } from '../charts/series.ts';
 	import { covered, inAndOut, signed } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
-	import { slight, unsure } from '../frame/states.ts';
+	import { unsure } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { partOf, sameTime } from '../state/terms.ts';
 	import { ofRanking } from '../table/numbers.ts';
@@ -135,9 +135,7 @@
 						<b>{c.amount}<small>{c.share}{c.way}</small></b>
 					{/each}
 					{#if unsure(a.info, a.before)}
-						<p class={{ unsure: !slight(a.info, a.before) }}>
-							▲ Not sure: {unsure(a.info, a.before)}
-						</p>
+						<p class="unsure">▲ Not sure: {unsure(a.info, a.before)}</p>
 					{/if}
 					{#if overlap(partOf(a.info), a.before ? partOf(a.before) : null)}
 						<p class="unsure">▲ The two periods share hours, so less seems to have changed.</p>
@@ -193,8 +191,8 @@
 					rows={ranked(worded(a))}
 					measure={a.measure}
 					name={by.name}
-					doubt={unsure(a.info, a.before)}
-					slight={slight(a.info, a.before)}
+					info={a.info}
+					before={a.before}
 					picked={focus.picked(by.id)}
 					onpick={pickOf(by.id)}
 				/>

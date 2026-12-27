@@ -3,6 +3,7 @@ import type { Schema } from '../api/client.ts';
 import { percent, signed, whole, words, type Measure } from '../format.ts';
 import { linkOf } from '../links.ts';
 import { changeOf, type Change } from '../charts/change.ts';
+import { UNSEEN } from '../charts/known.ts';
 import { ranked, restOf, type Grid, type Ranked, type Series } from '../charts/series.ts';
 import type { Cell } from '../csv.ts';
 import { full } from '../time.ts';
@@ -149,6 +150,8 @@ export function ofSeries(s: Series): Numbers {
 export function ofGrid(g: Grid, name: string, measure: Measure = 'bits_per_second'): Numbers {
 	return {
 		columns: [{ name }, ...g.cols.map((c) => ({ name: c.name, measure }))],
-		rows: g.rows.map((r, i) => ({ cells: [r.name, ...(g.value[i] ?? [])] }))
+		rows: g.rows.map((r, i) => ({
+			cells: [r.name, ...(g.value[i] ?? []).map((v) => (v === undefined ? UNSEEN : v))]
+		}))
 	};
 }

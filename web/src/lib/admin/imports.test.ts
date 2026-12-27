@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { changed, KINDS, stateOf, waits } from './imports.ts';
 import { choices } from './lists.ts';
-import { isHere, SECTIONS } from './sections.ts';
+import { isDemo, isHere, SECTIONS } from './sections.ts';
 
 test('a change names only the fields that differ', () => {
 	expect(changed({ site: 'S01', scope: 'private' }, { site: 'S02', scope: 'private' })).toEqual([
@@ -53,4 +53,11 @@ test('only a plan that needs a yes waits for one', () => {
 	expect([plan, large, { ...plan, kind: 'source' }].map(waits)).toEqual([false, true, true]);
 	expect([plan, large].map((x) => stateOf(x).name)).toEqual(['Planned', 'Waits for a yes']);
 	expect(waits({ ...large, state: 'applied' })).toBe(false);
+});
+
+test('during the demo the pages of Admin show the demo, but for the people of flo', () => {
+	expect(['/admin', '/admin/places', '/admin/routers/301', '/admin/settings'].every(isDemo)).toBe(
+		true
+	);
+	expect(['/admin/users', '/admin/tokens', '/admin/audit'].some(isDemo)).toBe(false);
 });

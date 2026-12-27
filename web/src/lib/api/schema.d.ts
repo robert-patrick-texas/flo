@@ -2850,7 +2850,7 @@ export interface components {
             total: number;
         };
         Answer: {
-            /** @description The same about the other period, with compare. A change is sure only when both are complete */
+            /** @description The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered */
             before?: components["schemas"]["Info"];
             /**
              * @description group_by again
@@ -8549,10 +8549,11 @@ export interface components {
              */
             every_minutes: number;
             /**
+             * @description A firewall is none of them. A person approves what its rules suggest
              * @example infoblox
              * @enum {string}
              */
-            kind: "infoblox" | "hirdir" | "vakr" | "provider" | "as-data" | "palo-alto";
+            kind: "infoblox" | "hirdir" | "vakr" | "provider" | "as-data";
             /** @example Infoblox */
             name: string;
             /**
@@ -8899,7 +8900,7 @@ export interface components {
              */
             total: number;
         };
-        /** @description Where the other tools are, for links. {name} and {code} stand for the router and the site. */
+        /** @description Where the other tools are, for links. {name} stands for the router, {interface} for the interface, and {code} for the site. */
         ToolLinks: {
             /** @example https://hirdir.example.com/devices?name={name} */
             hirdir_router?: string;
@@ -8911,6 +8912,7 @@ export interface components {
              */
             revision?: number;
             sunstone_site?: string;
+            /** @example https://vakr.example.com/devices?name={name}&interface={interface} */
             vakr_interface?: string;
             /** @example https://vakr.example.com/devices?name={name} */
             vakr_router?: string;

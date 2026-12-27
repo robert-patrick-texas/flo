@@ -4,7 +4,7 @@ import { covered, percent } from '../format.ts';
 import { clock, day, DAY, full, length, period } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
-import { WHO } from '../state/session.svelte.ts';
+import { session, WHO } from '../state/session.svelte.ts';
 
 export interface Trouble {
 	refused: boolean;
@@ -52,13 +52,15 @@ function silence(s: Silence, span: { from: number; to: number }): string {
 		: `${s.router.name}${where} has been silent since ${from}.`;
 }
 
+export const NONE = 'No router that counts traffic reported in this period.';
 /** What is missing in an answer and what else flo says of it, a sentence each. A complete answer can have notes too. */
 export function missing(info: Schema['Info'] | undefined): string[] {
 	if (!info) return [];
 	const c = info.coverage;
 	const span = { from: Date.parse(info.from), to: Date.parse(info.to) };
 	const out = c.silent.map((s) => silence(s, span));
-	if (c.status === 'none') out.unshift('No router reported in this period.');
+	// Routers can send all the time, and none of them counts before its interfaces have roles.
+	if (c.status === 'none') out.unshift(NONE);
 	if (c.lost > 0) out.push(`Lost on the way: ${percent(c.lost)} of the records.`);
 	return [...out, ...c.notes];
 }
@@ -81,25 +83,23 @@ export const briefAge = (info: Schema['Info'], seconds: number): string =>
 		.replace(/minutes?/, 'min')
 		.replace(/hours?/, 'h');
 
-/** Why a change is not sure, or nothing: both periods must be complete. */
-export function unsure(
-	now: Schema['Info'] | undefined,
-	before: Schema['Info'] | undefined
-): string | undefined {
-	const parts = [
+/** How complete two periods are that somebody compares: nothing where both are. */
+function gaps(now: Schema['Info'] | undefined, before: Schema['Info'] | undefined): string {
+	return [
 		['this period', now],
 		['the period before', before]
-	].flatMap(([name, info]) => {
-		const c = (info as Schema['Info'] | undefined)?.coverage;
-		if (c?.status === 'complete') return [];
-		if (c?.status === 'none') return [`${name as string} has no data`];
-		return [
-			c?.share == null
-				? `the coverage of ${name as string} is not known`
-				: `${name as string} is ${covered(c).toLowerCase()}`
-		];
-	});
-	return parts.length > 0 ? parts.join(', and ') + '.' : undefined;
+	]
+		.flatMap(([name, info]) => {
+			const c = (info as Schema['Info'] | undefined)?.coverage;
+			if (c?.status === 'complete') return [];
+			if (c?.status === 'none') return [`${name as string} has no data`];
+			return [
+				c?.share == null
+					? `the coverage of ${name as string} is not known`
+					: `${name as string} is ${covered(c).toLowerCase()}`
+			];
+		})
+		.join(', and ');
 }
 
 /** From this share on, what is missing changes little. A network with many routers is seldom complete, and amber all day says nothing. */
@@ -111,6 +111,24 @@ export const slight = (...all: readonly (Schema['Info'] | undefined)[]): boolean
 		if (c?.status !== 'incomplete') return c?.status === 'complete';
 		return c.share != null && c.share >= SLIGHT && c.share < 1 && c.lost <= 1 - SLIGHT;
 	});
+
+/** Why a change is not sure, or nothing: enough is missing in one of the two periods to matter (docs/DECISIONS.md, P-20). */
+export const unsure = (
+	now: Schema['Info'] | undefined,
+	before: Schema['Info'] | undefined
+): string | undefined => (slight(now, before) ? undefined : gaps(now, before) + '.');
+/** What stands above changes that are sure: "This period is 99.9% covered, and the period before is 99.8% covered." */
+export function sure(now: Schema['Info'], before: Schema['Info']): string {
+	const said = gaps(now, before);
+	return said ? said.charAt(0).toUpperCase() + said.slice(1) + '.' : 'Both periods are complete.';
+}
+/** Whether a row is a site with a gap in one of the periods: then its change says so. An ID alone can be that of another thing. */
+export const hasGap =
+	(...all: readonly (Schema['Info'] | undefined)[]) =>
+	(row: { id: string; name: string }): boolean =>
+		all.some((info) =>
+			info?.coverage.silent.some(({ site }) => site.id === row.id && site.name === row.name)
+		);
 
 /** The selection of a chart in words: "Site S14 Montana; Application Backup". */
 export const selected = (terms: readonly Term[] | undefined): string =>
@@ -127,6 +145,7 @@ export const captionOf = (
 	info: Schema['Info'] | undefined
 ): string =>
 	[
+		...(session.version?.demo ? ['Demo network'] : []),
 		...(ask ? [selected(ask.selection)] : []),
 		...(ask?.direction === 'in' ? ['Inbound'] : ask?.direction === 'out' ? ['Outbound'] : []),
 		...(info

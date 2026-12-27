@@ -603,7 +603,7 @@ components:
       type: object
       description: ''
       properties:
-        kind: {type: string, enum: [infoblox, hirdir, vakr, provider, as-data, palo-alto], example: infoblox}
+        kind: {type: string, enum: [infoblox, hirdir, vakr, provider, as-data], example: infoblox, description: A firewall is none of them. A person approves what its rules suggest}
         name: {type: string, maxLength: 120, example: Infoblox}
         address:
           type: string

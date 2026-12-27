@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, expect, test } from 'vitest';
 import { at, setZone } from '../time.ts';
 import {
@@ -6,6 +7,7 @@ import {
 	lines,
 	milliseconds,
 	pairs,
+	KINDS_AUDIT,
 	perSecond,
 	rateOf,
 	rateText,
@@ -64,6 +66,10 @@ test('figures of a machine', () => {
 	expect(milliseconds(4100)).toBe('4.1 s');
 	expect(perSecond(null)).toBe('no data');
 	expect(perSecond(0.4)).toBe('0.4 a second');
+	// A small router sends little, and that is not nothing.
+	expect(perSecond(0.12, 'packets ')).toBe('0.1 packets a second');
+	expect(perSecond(0.04, 'packets ')).toBe('under 0.1 packets a second');
+	expect(perSecond(0)).toBe('0 a second');
 	expect(at(null)).toBe('Never');
 	expect(listOf('192.0.2.1, fe80::1\n\n2001:db8::1')).toEqual([
 		'192.0.2.1',
@@ -95,4 +101,22 @@ test('a source is named once, and what another one says stands out, always in on
 		`${csv}; site, function: Infoblox`
 	);
 	expect(whoSays({})).toBe('');
+});
+
+test('the filter of the audit has every kind that the server writes', () => {
+	const root = new URL('../../../../internal/', import.meta.url);
+	const written = readdirSync(root, { recursive: true, encoding: 'utf8' })
+		.filter((f) => f.endsWith('.go') && !f.endsWith('_test.go'))
+		.flatMap((f) => {
+			const text = readFileSync(new URL(f, root), 'utf8');
+			// What is written by hand, and the lists of the settings with their kind.
+			return [
+				...text.matchAll(/audit\.Entry\{[^}]*\bKind: "([\w-]+)"/g),
+				...text.matchAll(/&Set\[.*\bkind: "([\w-]+)"/g)
+			].map((m) => m[1]);
+		});
+	expect(written).toContain('sender');
+	expect(written).toContain('label');
+	const known = KINDS_AUDIT.map((k) => k.value);
+	expect([...new Set(written)].filter((k) => !known.includes(k ?? ''))).toEqual([]);
 });

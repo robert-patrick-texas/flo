@@ -15,6 +15,9 @@ export const MEASURES: readonly { id: Measure; name: string }[] = [
 ];
 export const measure = (): Measure => oneOf(MEASURES, focus.option('m'), 'bits_per_second').id;
 
+/** A scale of colors for each row (ColorChoice.svelte). */
+export const byRow = (): boolean => focus.option('color') === 'row';
+
 /** Another page of Explore, with the same selection and measure. */
 export function explore(path = '', options: Record<string, string> = {}): string {
 	const m = focus.option('m');

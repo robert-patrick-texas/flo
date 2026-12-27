@@ -12,8 +12,8 @@
 
 {#if info && (all.length > 0 || info.coverage.status !== 'complete')}
 	{const whole = $derived(info.coverage.status === 'complete')}
-	{const quiet = $derived(slight(info))}
-	<div class={['partial', { 't-attention': !quiet, quiet }]} role="status">
+	{const little = $derived(slight(info))}
+	<div class={['partial', { 't-attention': !little, little }]} role="status">
 		<p>
 			{#if !whole}<b>
 					<span aria-hidden="true">●&nbsp;</span>
@@ -47,7 +47,7 @@
 		color: var(--ink-attention);
 		font-size: 13.5px;
 	}
-	.quiet {
+	.little {
 		border-color: var(--border);
 		background: none;
 		color: var(--ink-secondary);

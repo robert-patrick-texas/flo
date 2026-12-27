@@ -3,6 +3,7 @@
 	import { api } from '../api/client.ts';
 	import { viewFor } from '../api/view.ts';
 	import { chart, useAnswer, useGet } from '../ask/ask.ts';
+	import { absentSite, UNSEEN } from '../charts/known.ts';
 	import { mapSites } from '../charts/map.ts';
 	import SiteMap from '../charts/SiteMap.svelte';
 	import { both, plural, whole } from '../format.ts';
@@ -46,13 +47,10 @@
 				})
 	);
 	const rows = $derived(new Map(traffic.data?.rows.map((r) => [r.key[0]?.id ?? '', r])));
-	/** A site without a row had no traffic only where no row was cut and nothing is missing. Else nobody knows. */
-	const none = $derived(
-		traffic.data?.rest.count === 0 && traffic.data.info.coverage.status === 'complete' ? 0 : null
-	);
-	const value = $derived((id: number): number | null => {
+	const none = $derived(traffic.data ? absentSite(traffic.data) : () => null);
+	const value = $derived((id: number): number | null | undefined => {
 		const row = rows.get(String(id));
-		return row ? whole(row) : none;
+		return row ? whole(row) : none(String(id));
 	});
 	const lines = $derived(
 		(routed ? [] : (hubs.data?.rows ?? [])).map((r) => ({
@@ -80,9 +78,10 @@
 			],
 			rows: items.map((s) => {
 				const row = rows.get(String(s.id));
+				const other = none(String(s.id)) === undefined ? UNSEEN : none(String(s.id));
 				return {
 					href: pageAt('site', String(s.id)),
-					cells: [s.code, s.name, row ? row.in : none, row ? row.out : none]
+					cells: [s.code, s.name, row ? row.in : other, row ? row.out : other]
 				};
 			})
 		};

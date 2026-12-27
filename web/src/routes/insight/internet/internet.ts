@@ -1,6 +1,7 @@
 /** What the page Internet and cloud asks, and what it says of the answers. */
 import type { Schema } from '#lib/api/client.ts';
 import { chart, type Answer, type Question } from '#lib/ask/ask.ts';
+import { UNSEEN } from '#lib/charts/known.ts';
 import { grid, REST } from '#lib/charts/series.ts';
 import { percent, sum, whole, type Value } from '#lib/format.ts';
 import { missing } from '#lib/frame/states.ts';
@@ -45,8 +46,8 @@ export function largest(a: Answer): { name: string; share: number } | null {
 export interface Shares {
 	rows: { id: string; name: string; all: number | null }[];
 	cols: { id: string; name: string }[];
-	/** 0 to 1 of the Internet traffic of the site. null: not known. */
-	value: (number | null)[][];
+	/** 0 to 1 of the Internet traffic of the site. null: not known. undefined: none seen. */
+	value: (number | null | undefined)[][];
 }
 
 /**
@@ -68,7 +69,9 @@ export function sharesOf(answer: Answer, most: number): Shares {
 		})),
 		cols: g.cols.map((c) => ({ id: c.rest ? REST : c.id, name: c.rest ? 'All others' : c.name })),
 		value: rows.map((i) =>
-			(g.value[i] ?? []).map((v) => (v === null || !all[i] ? null : v / (all[i] ?? 1)))
+			(g.value[i] ?? []).map((v) =>
+				v === undefined ? v : v === null || !all[i] ? null : v / (all[i] ?? 1)
+			)
 		)
 	};
 }
@@ -79,7 +82,11 @@ export const ofShares = (s: Shares): Numbers => ({
 		...s.cols.map((c) => ({ name: c.name }))
 	],
 	rows: s.rows.map((r, i) => ({
-		cells: [r.name, r.all, ...(s.value[i] ?? []).map((v) => (v === null ? null : percent(v)))]
+		cells: [
+			r.name,
+			r.all,
+			...(s.value[i] ?? []).map((v) => (v === undefined ? UNSEEN : v === null ? null : percent(v)))
+		]
 	}))
 });
 

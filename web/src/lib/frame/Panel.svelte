@@ -130,7 +130,8 @@
 	{:else if ask.data === undefined || (blank && ask.isPlaceholderData)}
 		<Waiting {height} reading={recordsOf(question?.time)} />
 	{:else if blank}
-		<Said nothing={nothing(facts?.asked?.selection ?? focus.terms, info ?? facts?.info)} {height} />
+		<!-- What the chart itself adds to its question is nothing that a person can take away. -->
+		<Said nothing={nothing(focus.terms, info ?? facts?.info)} {height} />
 	{:else}
 		<div class={['body', { old: ask.isPlaceholderData }]}>
 			{#if asTable && table}<NumbersTable

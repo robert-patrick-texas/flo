@@ -6,10 +6,11 @@
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { STARTED } from '../state/names.svelte.ts';
-	import { hasSize, MOST_TERMS, partOf, sameTime, type Direction } from '../state/terms.ts';
+	import { hasSize, partOf, sameTime, type Direction } from '../state/terms.ts';
 	import { canIn, canLater, canOut } from '../state/window.ts';
 	import { period, points } from '../time.ts';
 	import Icon from './Icon.svelte';
+	import Lost from './Lost.svelte';
 	import PeriodPicker from './PeriodPicker.svelte';
 	import Picker from './Picker.svelte';
 	import { PICKERS } from './pickers.ts';
@@ -89,20 +90,7 @@
 			{#each PICKERS as p (p.name)}<Picker of={p} />{/each}
 		</div>
 	</div>
-	{#if focus.view.lost}
-		<p class="lost" role="alert">
-			<span aria-hidden="true">●</span> A part of this selection is not here: an address or a host
-			stays in the tab where it was chosen. Type it again, or ask for a shared link.
-			<button class="quiet" onclick={() => focus.forget()}>Go on without it</button>
-		</p>
-	{/if}
-	{#if focus.view.cut}
-		<p class="lost" role="alert">
-			<span aria-hidden="true">●</span> This address has more than {MOST_TERMS} terms. Only the first
-			{MOST_TERMS}
-			count.
-		</p>
-	{/if}
+	<Lost />
 	<div class="row two">
 		<div class="seg" role="group" aria-label="Direction">
 			{#each DIRECTIONS as [id, name] (id)}
@@ -141,7 +129,12 @@
 				<Icon name="right" size={15} /><span class="sr-only">Later</span>
 			</button>
 		</div>
-		<span class="time">{now ? period(now.from, now.to) : ''}</span>
+		<span class="time">
+			{now ? period(now.from, now.to) : ''}
+			{#if focus.view.part}<button class="quiet" onclick={() => focus.zoom(null)}>
+					Whole period
+				</button>{/if}
+		</span>
 		<p class={['note', { old: part.isPlaceholderData }]}>
 			{#if info}
 				{#if hasFlows(info.newest)}<span>{points(info.step ?? 60)}</span>{/if}
@@ -180,11 +173,6 @@
 	.two {
 		flex-wrap: wrap;
 		margin: 8px 0 12px;
-	}
-	.lost {
-		margin: 8px 0 0;
-		color: var(--ink-warning);
-		font-size: 13px;
 	}
 	.picks {
 		display: flex;
@@ -264,9 +252,14 @@
 			height: max(36px, var(--touch));
 			font-size: 14px;
 		}
-		.open .row:first-child,
+		/* The pickers open below the search, and the button stays where it was pressed. */
+		.open .row:first-child {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
 		.picks {
 			flex-wrap: wrap;
+			grid-column: 1 / -1;
 		}
 	}
 	@media (max-width: 760px) {

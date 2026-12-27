@@ -121,16 +121,30 @@ h1 mark {
 	margin-bottom: 20px;
 }
 
-/* In is solid. Out is striped, and the stripes lean right. Missing data is gray, and leans left. */
+/*
+ * In is solid. Out is striped, and the stripes lean right. Missing data is gray, and leans left. Each is a tile with two strokes:
+ * Firefox loses most strokes of a repeating gradient that are this thin.
+ */
 .stripe {
-	background: repeating-linear-gradient(
-		135deg,
-		var(--c) 0 2px,
-		color-mix(in srgb, var(--c) 26%, var(--surface)) 2px 4.5px
-	) !important;
+	--between: color-mix(in srgb, var(--c) 26%, var(--surface));
+	background: linear-gradient(
+			135deg,
+			var(--c) 0 22%,
+			var(--between) 22% 50%,
+			var(--c) 50% 72%,
+			var(--between) 72%
+		)
+		0 0 / 6px 6px !important;
 }
 .hatched {
-	background: repeating-linear-gradient(45deg, var(--hatch) 0 1.5px, transparent 1.5px 6px);
+	background: linear-gradient(
+			45deg,
+			var(--hatch) 0 12.5%,
+			transparent 12.5% 50%,
+			var(--hatch) 50% 62.5%,
+			transparent 62.5%
+		)
+		0 0 / 8px 8px;
 }
 
 /* Controls */
