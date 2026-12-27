@@ -36,6 +36,7 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 		order:  "x.name", find: "x.name",
 		visible: "(x.shared OR x.key IS NOT NULL OR " + mineAndViewer + " OR @viewer_role::text = 'admin') AND (x.disabled_at IS NULL AND NOT x.restricted OR " + canEdit + ")",
 		fix:     s.hidePanels,
+		listed:  s.sawPersonal,
 		filters: map[string]string{"of": "(CASE @of::text WHEN 'me' THEN " + mineAndViewer + " WHEN 'shared' THEN x.shared OR x.key IS NOT NULL ELSE true END)"},
 		uses:    "SELECT " + ref("token", "o.id", "o.name", "o.kind") + " FROM token o WHERE o.deleted_at IS NULL AND o.expires_at > now() AND o.dashboard_id = {id}",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Dashboard, in *apitypes.DashboardInput) error {
@@ -97,7 +98,33 @@ func (s *Store) OpenDashboard(ctx context.Context, who audit.Actor, id int64) (*
 	if d.Shared || d.Mine {
 		return d, nil
 	}
-	return d, audit.Write(ctx, s.db, audit.Entry{Who: who, Action: audit.Opened, Kind: "dashboard", ObjectID: strconv.FormatInt(id, 10), Name: d.Name + ", of " + d.Owner})
+	return d, s.openedPersonal(ctx, who, d)
+}
+
+func (s *Store) openedPersonal(ctx context.Context, who audit.Actor, d *apitypes.Dashboard) error {
+	return audit.Write(ctx, s.db, audit.Entry{Who: who, Action: audit.Opened, Kind: "dashboard", ObjectID: strconv.FormatInt(d.Id, 10), Name: d.Name + ", of " + d.Owner})
+}
+
+// sawPersonal puts a list in the audit that gave an admin the personal dashboards of other people: it holds all of their content.
+// The pages ask again and again, so the same ones are one line in an hour.
+func (s *Store) sawPersonal(ctx context.Context, who audit.Actor, list []apitypes.Dashboard) error {
+	var ids []int64
+	var names []string
+	for _, d := range list {
+		if !d.Shared && !d.Mine {
+			ids, names = append(ids, d.Id), append(names, d.Name+", of "+d.Owner)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	saw := map[string]any{"ids": ids}
+	var known bool
+	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT FROM audit WHERE kind = 'dashboard' AND action = $1 AND actor = $2 AND after @> $3
+		AND at > now() - interval '1 hour')`, audit.Viewed, who.Shown(), saw).Scan(&known); err != nil || known {
+		return err
+	}
+	return audit.Write(ctx, s.db, audit.Entry{Who: who, Action: audit.Viewed, Kind: "dashboard", Name: strings.Join(names, "; "), After: saw})
 }
 
 // RenewDashboards writes the dashboards that come with this release. flo-api calls it at its start. One that a later

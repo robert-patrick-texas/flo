@@ -59,6 +59,7 @@ type Set[In, Out any] struct {
 	seals   func(*In) (use string, plain []byte, err error)                     // that secret, for the column secrets
 	removes func(context.Context, *Tx, int64, *Out) error                       // refuses, or ends what belongs to it
 	fix     func(model.Viewer, *Out)                                            // what is easier in Go than in SQL, and what this viewer may not see
+	listed  func(context.Context, audit.Actor, []Out) error                     // what the audit says of a look at these
 }
 
 // Filter chooses things of a list. The zero value means the enabled ones.
@@ -167,6 +168,9 @@ func (t *Set[In, Out]) List(ctx context.Context, who audit.Actor, f Filter) (*Pa
 	}
 	if err == nil && t.watched && !f.Logged {
 		err = audit.Write(ctx, t.s.db, audit.Entry{Who: who, Action: audit.Viewed, Kind: t.kind, Name: f.Find})
+	}
+	if err == nil && t.listed != nil {
+		err = t.listed(ctx, who, p.Items)
 	}
 	return p, err
 }

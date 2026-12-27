@@ -205,16 +205,15 @@ func (s *Store) ResetCategory(ctx context.Context, who audit.Actor, id int64) (*
 // History gives the earlier contents of a thing, newest first. PUT one to restore it. kind is group, category, tag,
 // organization, dashboard, investigation or watch.
 func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id int64) ([]apitypes.Saved, error) {
-	own := who.Role == model.Admin
+	var board *apitypes.Dashboard
 	see := map[string]func() error{
 		"label":        func() error { _, err := s.Labels.Get(ctx, who, id); return err },
 		"group":        func() error { _, err := s.Groups.Get(ctx, who, id); return err },
 		"category":     func() error { _, err := s.Categories.Get(ctx, who, id); return err },
 		"tag":          func() error { _, err := s.Tags.Get(ctx, who, id); return err },
 		"organization": func() error { _, err := s.Organizations.Get(ctx, who, id); return err },
-		"dashboard": func() error {
-			d, err := s.Dashboards.Get(ctx, who, id)
-			own = own || err == nil && d.Mine
+		"dashboard": func() (err error) {
+			board, err = s.Dashboards.Get(ctx, who, id)
 			return err
 		},
 		"investigation": func() error { _, err := s.Investigations.Get(ctx, who, id); return err },
@@ -234,7 +233,7 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 	if err != nil || kind != "dashboard" {
 		return saved, err
 	}
-	seen := []apitypes.Saved{}
+	seen, opened := []apitypes.Saved{}, false
 	for _, v := range saved { // what the dashboard hides from this viewer, its history hides too
 		raw, err := json.Marshal(v.Content)
 		if err != nil {
@@ -244,15 +243,19 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 		if err != nil {
 			return nil, err
 		}
-		if f := d.Content.Focus; !d.Shared && !own || !who.Role.Allows(model.Operator) && s.views.restricted(f.Search, f.Selection) { // it was personal then, or about a watched range
+		personal := !d.Shared && !board.Mine
+		if f := d.Content.Focus; personal && who.Role != model.Admin || !who.Role.Allows(model.Operator) && s.views.restricted(f.Search, f.Selection) { // it was personal then, or about a watched range
 			continue
 		}
 		if v.Content, err = s.Dashboards.content(d); err != nil {
 			return nil, err
 		}
-		seen = append(seen, v)
+		seen, opened = append(seen, v), opened || personal
 	}
-	return seen, nil
+	if opened {
+		err = s.openedPersonal(ctx, who, board)
+	}
+	return seen, err
 }
 
 // Audit gives who did what, newest first.
