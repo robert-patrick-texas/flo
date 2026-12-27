@@ -43,7 +43,7 @@ func TestMetrics(t *testing.T) {
 	if err := Metrics(&b, "1.2.3", s, &model.CollectorMinute{Records: 1 << 40, CPUPercent: 25}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"flo_info{version=\"1.2.3\"} 1\n", "\nflo_newest_flow_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
+	for _, want := range []string{"flo_info{version=\"1.2.3\"} 1\n", "\nflo_newest_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("%q is not in\n%s", want, b.String())
 		}

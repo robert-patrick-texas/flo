@@ -168,10 +168,14 @@ s01-wan-r01,198.51.100.1,S01,site-edge,snmp
 | `outside` | The Internet, seen from outside the firewall | Only in the outside totals |
 | `unused` | Nothing | Is kept, and reported |
 
-Two mistakes make totals wrong without a word:
+Three mistakes make totals wrong:
 
 - **A site edge with a core behind it:** its interface to the core has the role `router`, and not `hosts`. Else all traffic of the site counts twice.
 - **An Internet edge router:** every interface has the role `outside`, also the one to the firewall.
+- **A site with two routers:** flo needs the addresses of their interfaces with the role `hosts` or `cloud`. Else traffic that one router passes to the other over the
+  same network counts twice. Give all of them: IPv4, IPv6, link-local (`fe80::1`), and those that both routers share (HSRP, VRRP). They come from vakr or from SNMP. **With
+  `interfaces_from` = `router` they do not come,** because a router does not send them: put them in the column `addresses` of `interfaces.csv`. Data quality says where they
+  are missing.
 
 [Counting](../design/counting.md) has the whole rule. The names of the interfaces come from vakr, from SNMP, from the router or from a CSV: `interfaces_from`
 says it for each router.

@@ -6,40 +6,36 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 )
 
-// saved makes a backup of a made-up server, whose PostgreSQL says "the dump".
-func saved(t *testing.T) (path string) {
+// place is a made-up server, whose PostgreSQL says "the dump".
+type place struct {
+	*setup.Host
+	t    *testing.T
+	dir  string // etc, published, collector and backups are in it
+	said []string
+	on   func(command string) // before each answer
+}
+
+func newPlace(t *testing.T) *place {
 	t.Helper()
-	dir := t.TempDir()
-	put := func(name, text string) {
-		to := filepath.Join(dir, name)
-		if err := errors.Join(os.MkdirAll(filepath.Dir(to), 0o700), os.WriteFile(to, []byte(text), 0o600)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	put("etc/config.toml", "[settings]\ndirectory = \""+dir+"/published\"\n[collector]\ndirectory = \""+dir+"/collector\"\n")
-	put("etc/conf.d/50-site.toml", "")
-	put("etc/worker.key", "the key")
-	put("published/settings.json", `{"format": 1, "version": 7}`)
-	put("published/.settings.json.new", "half of it")
-	put("collector/settings.json", `{"format": 1, "version": 7}`)
-	put("collector/templates.bin", "what the routers said")
-	c, err := config.Load(filepath.Join(dir, "etc"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := &setup.Host{Out: func(string) {}, Do: func(_ context.Context, cmd *exec.Cmd) error {
+	p := &place{t: t, dir: t.TempDir(), on: func(string) {}}
+	p.Host = &setup.Host{Out: func(s string) { p.said = append(p.said, s) }, Do: func(_ context.Context, cmd *exec.Cmd) error {
+		p.on(strings.Join(cmd.Args, " "))
 		answer := "the dump"
 		if cmd.Args[0] == "pg_lsclusters" {
 			answer = "19 main 5432 online"
@@ -47,12 +43,54 @@ func saved(t *testing.T) (path string) {
 		_, err := io.WriteString(cmd.Stdout, answer)
 		return err
 	}}
-	into := filepath.Join(dir, "backups")
-	path, err = Create(t.Context(), h, filepath.Join(dir, "etc"), c, into, "flo")
+	p.put("etc/config.toml", "[settings]\ndirectory = \""+p.dir+"/published\"\n[collector]\ndirectory = \""+p.dir+"/collector\"\n[worker]\nsecret_key_file = \""+p.dir+"/etc/worker.key\"\npublic_key_file = \""+p.dir+"/etc/worker.pub\"\n")
+	p.put("etc/conf.d/50-site.toml", "")
+	p.put("etc/worker.key", "the key")
+	p.put("etc/worker.pub", "the public key")
+	p.put("published/settings.json", `{"format": 1, "version": 7}`)
+	p.put("published/.settings.json.new", "half of it")
+	p.put("published/as-data-0a1b.csv", "prefix,as\n")
+	p.put("collector/settings.json", `{"format": 1, "version": 7}`)
+	p.put("collector/templates.bin", "what the routers said")
+	return p
+}
+
+func (p *place) put(name, text string) {
+	p.t.Helper()
+	to := filepath.Join(p.dir, name)
+	if err := errors.Join(os.MkdirAll(filepath.Dir(to), 0o700), os.WriteFile(to, []byte(text), 0o600)); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func (p *place) save() (string, error) {
+	p.t.Helper()
+	etc := filepath.Join(p.dir, "etc")
+	c, err := config.Load(etc)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return Create(p.t.Context(), p.Host, etc, c, filepath.Join(p.dir, "backups"), Asked)
+}
+
+// names gives what a backup holds, after Open has checked all of it.
+func names(t *testing.T, path string) []string {
+	t.Helper()
+	m, err := Open(path, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := os.ReadDir(into); len(left) != 1 {
+	return slices.Sorted(maps.Keys(m.Files))
+}
+
+func saved(t *testing.T) (path string) {
+	t.Helper()
+	p := newPlace(t)
+	path, err := p.save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(filepath.Join(p.dir, "backups")); len(left) != 1 {
 		t.Errorf("%d files are in the folder, and one is the backup", len(left))
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
@@ -61,19 +99,116 @@ func saved(t *testing.T) (path string) {
 	return path
 }
 
+// flo-worker publishes at any time, also between the checksum of a file and its way into the backup.
+func TestSettingsArePublishedMeanwhile(t *testing.T) {
+	p := newPlace(t)
+	file := filepath.Join(p.dir, "published/settings.json")
+	stop, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for i := 8; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+				_ = model.WriteFile(file, fmt.Appendf(nil, `{"format": 1, "version": %d, "x": %q}`, i, strings.Repeat("x", i%100)), 0o600)
+			}
+		}
+	}()
+	for range 20 {
+		path, err := p.save()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(path, t.TempDir()); err != nil {
+			t.Fatalf("a backup was saved, and cannot be opened: %v", err)
+		}
+	}
+	close(stop)
+	<-ended
+}
+
+func TestABackupIsNeverReplaced(t *testing.T) {
+	p := newPlace(t)
+	var wait sync.WaitGroup
+	paths := make([]string, 8)
+	for i := range paths {
+		wait.Go(func() {
+			var err error
+			if paths[i], err = p.save(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wait.Wait()
+	if slices.Sort(paths); len(slices.Compact(paths)) != 8 {
+		t.Errorf("8 backups at once are %q", paths)
+	}
+	host, err := os.Hostname()
+	if err != nil || !strings.HasPrefix(filepath.Base(paths[7]), "flo-"+host+"-") {
+		t.Errorf("the name %q does not say which server made it (%v)", paths[7], err)
+	}
+}
+
+func TestLinksAndFilesElsewhere(t *testing.T) {
+	p := newPlace(t)
+	link := func(to, name string) {
+		t.Helper()
+		if err := os.Symlink(filepath.Join(p.dir, to), filepath.Join(p.dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.put("elsewhere/site.toml", "[retention]\nflow_days = 30\n[worker]\nsecret_key_file = \""+p.dir+"/elsewhere/worker.key\"\n[network]\nca_file = \""+p.dir+"/elsewhere/ca.pem\"\n")
+	p.put("elsewhere/worker.key", "a key")
+	p.put("elsewhere/ca.pem", "a certificate")
+	link("elsewhere/site.toml", "etc/conf.d/60-link.toml")
+	path, err := p.save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, path); !slices.Contains(got, "config/conf.d/60-link.toml") || !slices.Contains(got, "keys/worker.secret_key_file") {
+		t.Errorf("the backup has only %q", got)
+	}
+	if said := strings.Join(p.said, "\n"); !strings.Contains(said, "network.ca_file") || strings.Contains(said, "worker") {
+		t.Errorf("it says %q", said)
+	}
+	link("elsewhere", "etc/more")
+	if _, err := p.save(); err == nil || !strings.Contains(err.Error(), "etc/more") {
+		t.Errorf("a link to a folder gives %v", err)
+	}
+	if err := os.Remove(filepath.Join(p.dir, "etc/more")); err != nil {
+		t.Fatal(err)
+	}
+	link("nowhere", "etc/gone.key")
+	if _, err := p.save(); err == nil || !strings.Contains(err.Error(), "etc/gone.key") {
+		t.Errorf("a link to nothing gives %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(p.dir, "backups/.making-*")); len(left) > 0 {
+		t.Errorf("a failed backup leaves %q", left)
+	}
+}
+
+func TestTheNamesInABackup(t *testing.T) {
+	for name, right := range map[string]bool{
+		"settings.dump": true, "config/config.toml": true, "config/conf.d/50-site.toml": true, "published/settings.json": true, "published/as-data-0a1b.csv": true,
+		"collector/as-data.csv": true, "keys/worker.secret_key_file": true, "config/../cron.d/evil": false, "config//x": false, "config/": false, "./config/x": false,
+		"/etc/x": false, "../x": false, "published/evil.sh": false, "collector/../x": false, "keys/log.level": false, "other/x": false, "x": false, "": false,
+	} {
+		if rightName(name) != right {
+			t.Errorf("%q is %v", name, !right)
+		}
+	}
+}
+
 func TestABackupComesBackWhole(t *testing.T) {
 	into := t.TempDir()
 	m, err := Open(saved(t), into)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var names []string
-	for name := range m.Files {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	if want := []string{"collector/settings.json", "config/conf.d/50-site.toml", "config/config.toml", "config/worker.key", "published/settings.json", "settings.dump"}; !slices.Equal(names, want) || m.Settings != 7 {
-		t.Errorf("version %d of the settings with %q, want %q", m.Settings, names, want)
+	got := slices.Sorted(maps.Keys(m.Files))
+	if want := []string{"collector/settings.json", "config/conf.d/50-site.toml", "config/config.toml", "config/worker.key", "config/worker.pub", "published/as-data-0a1b.csv", "published/settings.json", "settings.dump"}; !slices.Equal(got, want) || m.Settings != 7 {
+		t.Errorf("version %d of the settings with %q, want %q", m.Settings, got, want)
 	}
 	for name, want := range map[string]string{"settings.dump": "the dump", "config/worker.key": "the key"} {
 		if got, err := os.ReadFile(filepath.Join(into, name)); err != nil || string(got) != want {
@@ -159,6 +294,10 @@ func TestAFileThatIsNoBackup(t *testing.T) {
 			e[0].name = "../x"
 			return e
 		}, "../x"},
+		"out of folder later": {func(m *Manifest, e []entry) []entry {
+			m.Files["config/../cron.d/x"] = m.Files[e[0].name]
+			return append(e, entry{"config/../cron.d/x", e[0].text})
+		}, "do not trust"},
 	} {
 		into := t.TempDir()
 		_, err := Open(rewrite(t, good, c.change), into)
@@ -186,16 +325,18 @@ func TestAFileThatIsNoBackup(t *testing.T) {
 
 func TestPruneKeepsTheNewest(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"flo-20260101T000000Z.tar.gz", "flo-20260103T000000Z.tar.gz", "flo-20260102T000000Z.tar.gz", "before-restore-20250101T000000Z.tar.gz", "flo-notes.tar.gz"} {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+	mine := Asked + "-" + server() + "-"
+	for _, name := range []string{mine + "20260101T000000Z", mine + "20260103T000000Z", mine + "20260102T000000Z", BeforeRestore + "-" + server() + "-20250101T000000Z",
+		"flo-another.example.com-20250101T000000Z", mine + "2-20250101T000000Z", "flo-notes"} {
+		if err := os.WriteFile(filepath.Join(dir, name+ending), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	removed, err := Prune(dir, "flo", 2)
-	if err != nil || len(removed) != 1 || filepath.Base(removed[0]) != "flo-20260101T000000Z.tar.gz" {
+	removed, err := Prune(dir, Asked, 2)
+	if err != nil || len(removed) != 1 || filepath.Base(removed[0]) != mine+"20260101T000000Z"+ending {
 		t.Errorf("removed %q, %v", removed, err)
 	}
-	if left, _ := os.ReadDir(dir); len(left) != 4 {
-		t.Errorf("%d files stay, want 4", len(left))
+	if left, _ := os.ReadDir(dir); len(left) != 6 {
+		t.Errorf("%d files stay, want 6", len(left))
 	}
 }

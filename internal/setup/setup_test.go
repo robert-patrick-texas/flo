@@ -31,16 +31,17 @@ func newMachine(t *testing.T) *machine {
 	m.Host = &Host{Root: t.TempDir(), Out: func(s string) { m.said = append(m.said, s) }, Do: func(_ context.Context, c *exec.Cmd) error {
 		line := strings.Join(c.Args, " ")
 		m.ran, m.env = append(m.ran, line), c.Env
-		for words, answer := range m.answers {
-			if strings.HasPrefix(line, words) {
-				if answer == "fails" {
-					return errors.New("exit status 1")
-				}
-				_, err := io.WriteString(c.Stdout, answer)
-				return err
+		longest := ""
+		for words := range m.answers {
+			if strings.HasPrefix(line, words) && len(words) > len(longest) {
+				longest = words
 			}
 		}
-		return nil
+		if m.answers[longest] == "fails" {
+			return errors.New("exit status 1")
+		}
+		_, err := io.WriteString(c.Stdout, m.answers[longest])
+		return err
 	}}
 	for path, text := range map[string]string{Share + "/keys/postgresql.asc": "key P", Share + "/keys/clickhouse.asc": "key C", rmemMax: "134217728\n", "/etc/flo/config.toml": ""} {
 		m.put(path, text)
@@ -253,19 +254,35 @@ func TestAProxyAmongTheTrustedSources(t *testing.T) {
 	}
 }
 
-func TestTheSocketsFollowTheOptions(t *testing.T) {
-	m := newMachine(t)
-	c := options(t, "[collector]\nlisten = [\"192.0.2.10:2055\", \"[2001:db8::10]:4739\"]\nreceive_buffer = \"64 MB\"\n")
-	if changed, err := m.Sockets(t.Context(), c); !changed || err != nil {
-		t.Fatalf("%v, %v", changed, err)
+func TestSetupRepairsAServerWithALittleSpace(t *testing.T) {
+	old := smallestDisk
+	smallestDisk = 1 << 62
+	defer func() { smallestDisk = old }()
+	m, c := newMachine(t), options(t, "[clickhouse]\naddress = \"127.0.0.1:1\"\n")
+	m.put("/etc/os-release", "ID=ubuntu\nVERSION_ID=\"26.04\"\n")
+	m.put("/proc/cpuinfo", "flags\t: "+strings.Join(levelV3, " ")+"\n")
+	m.put("/var/lib/x", "")
+	if err := m.Check(t.Context(), c); err == nil || !strings.Contains(err.Error(), "to begin") {
+		t.Errorf("a new server with too little space gives %v", err)
 	}
-	text := m.text(dropIn)
-	for _, want := range []string{"ListenDatagram=\nListenDatagram=192.0.2.10:2055\n", "ListenDatagram=[2001:db8::10]:4739\n", "ReceiveBuffer=67108864\n"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("%q is not in\n%s", want, text)
+	m.installs()
+	if _, err := m.Run(t.Context(), "apt-get", "install"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Check(t.Context(), c); err != nil && strings.Contains(err.Error(), "to begin") {
+		t.Errorf("a server that runs is refused: %v", err)
+	}
+}
+
+func TestTheBufferIsNeverLowered(t *testing.T) {
+	for have, want := range map[string]string{"4194304\n": "134217728", "134217728\n": "134217728", "268435456\n": "268435456"} {
+		m := newMachine(t)
+		m.put(rmemMax, have)
+		if err := m.buffer(t.Context(), options(t, "")); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if changed, err := m.Sockets(t.Context(), c); changed || err != nil {
-		t.Errorf("a second time: %v, %v", changed, err)
+		if text := m.text("/etc/sysctl.d/60-flo.conf"); !strings.HasSuffix(text, "= "+want+"\n") {
+			t.Errorf("the kernel allows %s, and after the next start it allows\n%s", have, text)
+		}
 	}
 }

@@ -6,6 +6,10 @@ case "$1" in
     purge)
         rm -rf /etc/flo
         rm -rf /etc/systemd/system/flo-listen.socket.d
+        for unit in flod.service flo-api.service flo-worker.service flo-update.timer; do # a file of the site may be there too
+            rm -f "/etc/systemd/system/${unit:?}.d/flo.conf"
+            rmdir --ignore-fail-on-non-empty "/etc/systemd/system/${unit:?}.d" 2>/dev/null || true
+        done
         for unit in flo.target flo-update.timer; do
             rm -f "/etc/systemd/system/multi-user.target.wants/${unit:?}" "/etc/systemd/system/timers.target.wants/${unit:?}"
         done

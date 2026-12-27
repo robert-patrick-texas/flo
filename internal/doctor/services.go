@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -74,6 +76,10 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 	if st.Version != flo.Version() {
 		out = append(out, Finding{name, Warning, fmt.Sprintf("flod %s runs, and %s is installed.", st.Version, flo.Version()), "sudo systemctl restart flod"})
 	}
+	if want := s.Config; want != nil && !sameAddresses(st.Listen, want.List("collector.listen")) {
+		out = append(out, Finding{name, Fault, fmt.Sprintf("flod receives flows on %s, and collector.listen says %s.", strings.Join(st.Listen, " and "), strings.Join(want.List("collector.listen"), " and ")),
+			"sudo flo setup opens the addresses of the options."})
+	}
 	switch {
 	case st.Last.Time == 0:
 		out = append(out, Finding{name, OK, "flod has started less than a minute ago.", ""})
@@ -86,6 +92,21 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{name, OK, fmt.Sprintf("%d packets with %d flow records came in the last minute.", st.Last.Packets, st.Last.Records), ""})
 	}
 	return append(out, spool(st.Spool, s.Now)...)
+}
+
+// sameAddresses compares two lists, whatever their order is and however an address is written.
+func sameAddresses(a, b []string) bool {
+	plain := func(list []string) []string {
+		out := slices.Clone(list)
+		for i, x := range out {
+			if at, err := netip.ParseAddrPort(x); err == nil {
+				out[i] = netip.AddrPortFrom(at.Addr().Unmap(), at.Port()).String()
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	return slices.Equal(plain(a), plain(b))
 }
 
 func spool(sp control.SpoolStatus, now time.Time) []Finding {

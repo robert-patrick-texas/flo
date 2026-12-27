@@ -7,6 +7,7 @@ package backup
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -18,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -35,13 +37,17 @@ const (
 	format       = 1
 	manifestName = "manifest.json"
 	dumpName     = "settings.dump" // as pg_dump --format=custom writes it
-	configPart   = "config/"
-	sharedPart   = "published/"
-	keptPart     = "collector/"
 	ending       = ".tar.gz"
 
 	maxFiles = 1000
 	maxFile  = 64 << 30 // for the database. All others are held to model.MaxSettingsFile
+)
+
+// Kinds of backups: one that somebody asked for, and the state that flo restore saves before it changes anything. The kind
+// begins the name of the file.
+const (
+	Asked         = "flo"
+	BeforeRestore = "before-restore"
 )
 
 // Manifest says what a backup holds.
@@ -58,43 +64,100 @@ type Manifest struct {
 // one is a file on its way into a backup.
 type one struct{ name, path string }
 
-// Create writes a backup into a folder, and gives its path. kind begins the name of the file.
+// Create writes a backup into a folder, and gives its path.
 func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, into, kind string) (path string, err error) {
 	if err := os.MkdirAll(into, 0o700); err != nil {
 		return "", err
 	}
-	work, err := os.MkdirTemp(into, ".making-")
+	m := Manifest{Format: format, Version: flo.Version(), Server: server(), Files: map[string]string{}}
+	path, work, at, err := reserve(into, kind+"-"+m.Server)
 	if err != nil {
 		return "", err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(work)) }()
+	m.At = at
 	dump := filepath.Join(work, dumpName)
 	if err := dumpDatabase(ctx, h, dump); err != nil {
 		return "", fmt.Errorf("the settings database cannot be saved: %w", err)
 	}
-	files := []one{{dumpName, dump}}
-	for _, part := range []struct{ prefix, dir string }{{configPart, dir}, {sharedPart, c.Text("settings.directory")}, {keptPart, c.Text("collector.directory")}} {
-		found, err := filesOf(part.prefix, part.dir)
-		if err != nil {
-			return "", err
-		}
-		files = append(files, found...)
-	}
-	m := Manifest{Format: format, Version: flo.Version(), At: time.Now().UTC().Truncate(time.Second), Files: map[string]string{}}
-	m.Server, _ = os.Hostname()
 	if m.Postgres, err = h.SQL(ctx, setup.Database, "SHOW server_version"); err != nil {
 		return "", err
 	}
-	if s, err := model.ReadSettings(filepath.Join(c.Text("settings.directory"), model.SettingsFile)); err == nil {
-		m.Settings = s.Version
+	files, err := list(h, dir, c)
+	if err != nil {
+		return "", err
 	}
-	for _, f := range files {
-		if m.Files[f.name], err = sum(f.path); err != nil {
-			return "", err
+	// The services replace their files at any time. So flo copies each one first, and the checksum is that of the copy.
+	for i, f := range files {
+		files[i].path = filepath.Join(work, fmt.Sprintf("file-%d", i))
+		if m.Files[f.name], err = copyFile(f.path, files[i].path); err != nil {
+			return "", fmt.Errorf("%s cannot be saved: %w", f.path, err)
+		}
+		if f.name == setup.PublishedPart+"/"+model.SettingsFile {
+			if s, err := model.ReadSettings(files[i].path); err == nil {
+				m.Settings = s.Version
+			}
 		}
 	}
-	path = filepath.Join(into, kind+"-"+m.At.Format("20060102T150405Z")+ending)
-	return path, pack(path, filepath.Join(work, "backup"), &m, files)
+	if m.Files[dumpName], err = sum(dump); err != nil {
+		return "", err
+	}
+	return path, pack(path, filepath.Join(work, "backup"), &m, append([]one{{dumpName, dump}}, files...))
+}
+
+var notInName = regexp.MustCompile(`[^A-Za-z0-9.-]`)
+
+// server is the name of this server in the names of its backups: several servers may save to one share.
+func server() string {
+	name, _ := os.Hostname() // without one the name is a dash
+	return notInName.ReplaceAllString(cmp.Or(name, "-"), "-")
+}
+
+// reserve finds a name that no other backup has, also not one that is being made, and makes the folder for the work.
+func reserve(into, prefix string) (path, work string, at time.Time, err error) {
+	at = time.Now().UTC().Truncate(time.Second)
+	for range 60 {
+		name := prefix + "-" + at.Format("20060102T150405Z")
+		path, work = filepath.Join(into, name+ending), filepath.Join(into, ".making-"+name)
+		err = os.Mkdir(work, 0o700)
+		if err == nil {
+			if _, err = os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+				return path, work, at, nil
+			}
+			err = errors.Join(err, os.Remove(work))
+		}
+		if err != nil && !errors.Is(err, fs.ErrExist) {
+			return "", "", at, err
+		}
+		at = at.Add(time.Second)
+	}
+	return "", "", at, fmt.Errorf("%s has too many backups of this minute", into)
+}
+
+// list gives all files of a backup but the dump. What an option names outside the folder of the settings counts too.
+func list(h *setup.Host, dir string, c *config.Config) (files []one, err error) {
+	for _, part := range []struct{ name, dir string }{{setup.ConfigPart, dir}, {setup.PublishedPart, c.Text("settings.directory")}, {setup.KeptPart, c.Text("collector.directory")}} {
+		found, err := filesOf(part.name, part.dir)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, found...)
+	}
+	for _, option := range append([]string{"network.proxy_password_file", "network.ca_file"}, setup.KeyOptions...) {
+		path := c.Text(option)
+		if rest, inside := strings.CutPrefix(path, dir+"/"); path == "" || inside && slices.ContainsFunc(files, func(f one) bool { return f.name == setup.ConfigPart+"/"+rest }) {
+			continue
+		}
+		switch _, err := os.Stat(path); {
+		case err != nil:
+			h.Out(fmt.Sprintf("NOTE: %s (%s) is not in the backup, because it cannot be read: %v", path, option, err))
+		case slices.Contains(setup.KeyOptions, option):
+			files = append(files, one{setup.KeysPart + "/" + option, path})
+		default:
+			h.Out(fmt.Sprintf("NOTE: %s (%s) is not in the backup, because it is outside %s. Save it yourself", path, option, dir))
+		}
+	}
+	return files, nil
 }
 
 // dumpDatabase lets PostgreSQL write the dump to a file that only root opens. All of it is one moment of the database.
@@ -106,31 +169,68 @@ func dumpDatabase(ctx context.Context, h *setup.Host, path string) error {
 	return h.ToFile(ctx, path, "runuser", "-u", "postgres", "--", "pg_dump", "--format=custom", "-p", port, "-d", setup.Database)
 }
 
-// filesOf lists the files of a folder and of the folders in it. What the collector keeps for itself, such as templates, stays
-// out: another server has other ones.
-func filesOf(prefix, dir string) (out []one, err error) {
+// filesOf lists the files of a folder and of the folders in it. A link to a file counts as the file: tools that manage /etc
+// make them. What cannot be saved is an error, because a backup without it would look whole.
+func filesOf(part, dir string) (out []one, err error) {
+	dir, err = filepath.EvalSymlinks(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !d.Type().IsRegular() {
+		if err != nil || d.IsDir() {
 			return err
 		}
 		name := strings.TrimPrefix(path, dir+"/")
-		if strings.HasPrefix(filepath.Base(name), ".") || prefix == keptPart && !slices.Contains(keptFiles, name) {
+		if strings.HasPrefix(filepath.Base(name), ".") || part != setup.ConfigPart && !keptFile.MatchString(name) {
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			info, err := os.Stat(path)
+			if err != nil {
+				return fmt.Errorf("%s is a link that leads nowhere. Remove it, or put the file in place: %w", path, err)
+			}
+			if info.IsDir() {
+				return fmt.Errorf("%s is a link to a folder, and a backup cannot hold it. Put the folder itself there", path)
+			}
+			d = fs.FileInfoToDirEntry(info)
+		}
+		if !d.Type().IsRegular() {
 			return nil
 		}
 		if len(out) == maxFiles {
 			return fmt.Errorf("%s has more than %d files: something else is in it", dir, maxFiles)
 		}
-		out = append(out, one{prefix + name, path})
+		out = append(out, one{part + "/" + name, path})
 		return nil
 	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return out, nil
-	}
 	return out, err
 }
 
-// keptFiles are the last good settings of the collector.
-var keptFiles = []string{model.SettingsFile, "as-data.csv"}
+// keptFile is what a backup has of the published settings, and of the last good ones of the collector: the settings, and the AS
+// data that they name. What else the collector keeps, such as templates, stays out: another server has other ones.
+var keptFile = regexp.MustCompile(`^(settings\.json|as-data[A-Za-z0-9._-]*\.csv)$`)
+
+// copyFile copies a file and gives the checksum of the copy. A larger one could not be put back.
+func copyFile(from, to string) (string, error) {
+	in, err := os.Open(from)
+	if err != nil {
+		return "", err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.New()
+	n, err := io.Copy(io.MultiWriter(out, hash), io.LimitReader(in, model.MaxSettingsFile+1))
+	if n > model.MaxSettingsFile {
+		err = fmt.Errorf("it is larger than %d MB, and no settings file is", model.MaxSettingsFile>>20)
+	}
+	return hex.EncodeToString(hash.Sum(nil)), errors.Join(err, out.Close())
+}
 
 func sum(path string) (string, error) {
 	f, err := os.Open(path)
@@ -190,9 +290,9 @@ func add(w *tar.Writer, f one, at time.Time) error {
 	return err
 }
 
-// Prune removes the oldest backups of a kind, and keeps some.
+// Prune removes the oldest backups of a kind that this server made, and keeps some.
 func Prune(into, kind string, keep int) (removed []string, err error) {
-	found, err := filepath.Glob(filepath.Join(into, kind+"-????????T??????Z"+ending))
+	found, err := filepath.Glob(filepath.Join(into, kind+"-"+server()+"-????????T??????Z"+ending))
 	if err != nil {
 		return nil, err
 	}

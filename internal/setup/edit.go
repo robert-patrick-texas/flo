@@ -21,8 +21,9 @@ func ConfigFile(dir, name string) (string, error) {
 	return filepath.Join(dir, name), nil
 }
 
-// Try gives the options as they would be with another text in one file. The error names each mistake as it would stand.
-func Try(dir, name, text string) (*config.Config, error) {
+// try gives the options as they would be with another text in some files, by their names in the folder. The error names each
+// mistake as it would stand.
+func try(dir string, texts map[string]string) (*config.Config, error) {
 	beside, err := os.MkdirTemp("", "flo-config-") // only its owner opens it
 	if err != nil {
 		return nil, err
@@ -47,8 +48,10 @@ func Try(dir, name, text string) (*config.Config, error) {
 			return nil, err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(beside, name), []byte(text), 0o600); err != nil {
-		return nil, err
+	for name, text := range texts {
+		if err := os.WriteFile(filepath.Join(beside, name), []byte(text), 0o600); err != nil {
+			return nil, err
+		}
 	}
 	c, err := config.Load(beside)
 	if err != nil {
@@ -64,7 +67,7 @@ func (h *Host) Save(dir, name, before, text string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := Try(h.path(dir), name, text); err != nil {
+	if _, err := try(h.path(dir), map[string]string{name: text}); err != nil {
 		return err
 	}
 	now, err := h.Read(path)
@@ -74,12 +77,17 @@ func (h *Host) Save(dir, name, before, text string) error {
 	if now != before {
 		return fmt.Errorf("somebody else changed %s while you edited it. Theirs stays: make your change again", path)
 	}
-	if now != "" {
-		if _, err := h.write(file{path + ".old", now, "root:flo", 0o640}); err != nil {
+	return h.replace(path, now, text)
+}
+
+// replace keeps the old text beside the new one.
+func (h *Host) replace(path, old, text string) error {
+	if old != "" {
+		if _, err := h.write(file{path + ".old", old, "root:flo", 0o640}); err != nil {
 			return err
 		}
 	}
-	_, err = h.write(file{path, text, "root:flo", 0o640})
+	_, err := h.write(file{path, text, "root:flo", 0o640})
 	return err
 }
 
@@ -89,24 +97,34 @@ type Rename struct{ Old, New string }
 // Renames are all that there were. A new meaning of an option takes a new name too, so a file always says what it means.
 var Renames []Rename
 
-// Upgrade gives the options in the files the names of this release, and says what it did. Nothing is saved unless this
-// release takes the result.
+// Upgrade gives the options in the files the names of this release, and says what it did. All files change together or none
+// does: each one is right only beside the others.
 func (h *Host) Upgrade(dir string, renames []Rename) (did []string, err error) {
+	before, after := map[string]string{}, map[string]string{}
 	for _, path := range append(h.Glob(dir+"/conf.d/*.toml"), dir+"/config.toml") {
 		name := strings.TrimPrefix(path, dir+"/")
 		old, err := h.Read(path)
 		if err != nil {
-			return did, err
+			return nil, err
 		}
 		text, said := rename(old, renames)
 		if len(said) == 0 {
 			continue
 		}
-		if err := h.Save(dir, name, old, text); err != nil {
-			return did, fmt.Errorf("%s cannot be upgraded, and stays as it was: %w", path, err)
-		}
+		before[name], after[name] = old, text
 		for _, s := range said {
 			did = append(did, name+": "+s)
+		}
+	}
+	if len(did) == 0 {
+		return nil, nil
+	}
+	if _, err := try(h.path(dir), after); err != nil {
+		return nil, fmt.Errorf("the settings cannot be upgraded, and stay as they were: %w", err)
+	}
+	for name, text := range after {
+		if err := h.replace(dir+"/"+name, before[name], text); err != nil {
+			return nil, err
 		}
 	}
 	return did, nil

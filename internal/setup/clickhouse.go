@@ -23,21 +23,25 @@ var (
 		"zookeeper_connection_log", "background_schedule_pool_log", "s3queue_log", "blob_storage_log", "backup_log", "user_query_log", "delta_lake_metadata_log", "iceberg_metadata_log"}
 )
 
-// clickhouseServer is config.d/flo.xml. config.xml itself stays as shipped: an edit of it stops all updates of ClickHouse.
+const clickhouseFile = "/etc/clickhouse-server/config.d/flo.xml"
+
+func tcpPort(port uint16) string { return fmt.Sprintf("<tcp_port>%d</tcp_port>", port) }
+
+// clickhouseServer is clickhouseFile. config.xml itself stays as shipped: an edit of it stops all updates of ClickHouse.
 func clickhouseServer(port uint16) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<!-- Written by flo setup, which writes it again. Only the native port is open, and only on this server. -->
 <clickhouse>
     <listen_host remove="remove"/>
     <listen_host>127.0.0.1</listen_host>
-    <tcp_port>%d</tcp_port>
+    %s
     <http_port remove="remove"/>
     <mysql_port remove="remove"/>
     <postgresql_port remove="remove"/>
     <interserver_http_port remove="remove"/>
     <logger><level>warning</level><size>100M</size><count>5</count></logger>
     <max_server_memory_usage_to_ram_ratio>0.6</max_server_memory_usage_to_ram_ratio>
-`, port)
+`, tcpPort(port))
 	for _, t := range logsKept {
 		fmt.Fprintf(&b, "    <%s><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></%s>\n", t, t)
 	}
@@ -104,7 +108,7 @@ func (h *Host) flowDatabase(ctx context.Context, c *config.Config) error {
 	if err != nil {
 		return err
 	}
-	changed, err := h.write(file{"/etc/clickhouse-server/config.d/flo.xml", clickhouseServer(at.Port()), "clickhouse:clickhouse", 0o400})
+	changed, err := h.write(file{clickhouseFile, clickhouseServer(at.Port()), "clickhouse:clickhouse", 0o400})
 	if err != nil {
 		return err
 	}

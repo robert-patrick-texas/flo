@@ -54,12 +54,19 @@ func findingsTable(findings []doctor.Finding) Table {
 			t.Notes = append(t.Notes, "What to do about "+f.Check+": "+f.Next)
 		}
 	}
-	summary := fmt.Sprintf("%d faults, %d warnings.", count[doctor.Fault], count[doctor.Warning])
+	summary := several(count[doctor.Fault], "fault") + ", " + several(count[doctor.Warning], "warning")
 	if n := count[doctor.Unknown]; n > 0 {
-		summary = fmt.Sprintf("%d faults, %d warnings, and %d checks that failed.", count[doctor.Fault], count[doctor.Warning], n)
+		summary += ", and " + several(n, "check") + " that failed"
 	}
-	t.Notes = append(t.Notes, summary)
+	t.Notes = append(t.Notes, summary+".")
 	return t
+}
+
+func several(n int, what string) string {
+	if n == 1 {
+		return "1 " + what
+	}
+	return fmt.Sprintf("%d %ss", n, what)
 }
 
 func newCheck(a *App) *cobra.Command {

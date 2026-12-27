@@ -54,7 +54,7 @@ func (a *App) setup(c *cobra.Command, f setupFlags) error {
 	}
 	if !f.yes {
 		fmt.Fprint(a.Err, setup.Plan+"\n")
-		if !a.confirm("Go on?") {
+		if !a.confirm(ctx, "Go on?") {
 			return ExitError{ExitFailed, fmt.Errorf("nothing was changed")}
 		}
 	}
@@ -77,6 +77,9 @@ func (a *App) setup(c *cobra.Command, f setupFlags) error {
 	if err := h.Start(ctx); err != nil {
 		return err
 	}
+	if err := h.Nights(ctx, options); err != nil {
+		return fmt.Errorf("flo runs, but the nightly updates have no time yet. Run flo setup again: %w", err)
+	}
 	return a.Say("flo runs. Next:\n" +
 		"  1. sudo flo doctor           checks the whole server\n" +
 		"  2. put nginx with TLS before " + options.Text("api.listen") + ": an example is in " + setup.Share + "/flo.conf\n" +
@@ -92,13 +95,13 @@ func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, f *setupFlags) (err er
 			return usage("give --admin and --password-file with --yes: there is no admin yet")
 		}
 		fmt.Fprint(a.Err, "Sign-in name of the first admin: ")
-		if who.SignIn, err = a.line(); err != nil {
+		if who.SignIn, err = a.line(c.Context()); err != nil {
 			return err
 		}
 	}
 	if who.Name == "" && !f.yes {
 		fmt.Fprint(a.Err, "Full name: ")
-		if who.Name, err = a.line(); err != nil {
+		if who.Name, err = a.line(c.Context()); err != nil {
 			return err
 		}
 	}
@@ -106,7 +109,7 @@ func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, f *setupFlags) (err er
 	if f.passwordFile != "" {
 		who.Password, err = passwordFrom(f.passwordFile)
 	} else {
-		who.Password, err = a.newPassword(who.SignIn)
+		who.Password, err = a.newPassword(c.Context(), who.SignIn)
 	}
 	if err != nil {
 		return err

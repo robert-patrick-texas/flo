@@ -61,9 +61,12 @@ It may run again: it leaves out what is done.
 |---|---|
 | Two package repositories with their keys, unless the server has them | `/etc/apt/sources.list.d/flo-*.sources`, `/etc/apt/keyrings/` |
 | ClickHouse stays in the line 26.8 | `/etc/apt/preferences.d/flo-clickhouse` |
-| Ubuntu installs the fixes of both databases each night at 03:00 | `/etc/apt/apt.conf.d/52flo-unattended-upgrades`, and two files for the timers of apt |
+| Ubuntu installs the fixes of both databases each night at 03:00 | `/etc/apt/apt.conf.d/52flo-unattended-upgrades`, and a file for each timer of apt and for that of flo, in `/etc/systemd/system/*.timer.d/` |
 | ClickHouse listens on this server only, and asks for a password | `/etc/clickhouse-server/config.d/flo.xml` and `users.d/flo.xml` |
-| The kernel keeps up to 128 MB for each socket while flo restarts | `/etc/sysctl.d/60-flo.conf` |
+| The kernel keeps up to 128 MB for each socket while flo restarts. A larger limit stays | `/etc/sysctl.d/60-flo.conf` |
+| flo receives flows on the addresses of `collector.listen` | `/etc/systemd/system/flo-listen.socket.d/flo.conf` |
+| Only with other folders in the options: flo may write there | `/etc/systemd/system/flo*.service.d/flo.conf` |
+| Only with a proxy in the options: `apt` uses it | `/etc/apt/apt.conf.d/52flo-proxy` |
 
 **Never edit `/etc/clickhouse-server/config.xml` or `users.xml`.** An edit stops all updates of ClickHouse, and nothing says so. Put
 a file of your own in `config.d` or `users.d`.
@@ -96,6 +99,9 @@ Never put the address of your web proxy there. When the proxy does not say who a
 proxy, and then nobody ever waits. `flo doctor` finds this mistake.
 
 flo saves the file only without a mistake, and offers to put it in force. [All options](configuration.md).
+
+**A folder on a disk of its own,** such as `spool.directory`: mount the disk first. flo makes a folder that is not there. One that is there must belong to
+the service that writes in it, and `flo config edit` says to whom.
 
 ## 6. Put TLS before the web pages
 
@@ -150,7 +156,8 @@ flo downloads nothing by itself: only `apt` does.
 
 - **With a mirror.** Mirror the suite `resolute-pgdg` of `https://apt.postgresql.org/pub/repos/apt` and the suite `lts` of
   `https://packages.clickhouse.com/deb`, with their signed lists. Give the server your lines for them in `/etc/apt/sources.list.d` before `flo
-  setup`. It then uses yours and adds none. The keys are in `/opt/flo/share/keys`.
+  setup`. It then uses yours and adds none. The keys are in `/opt/flo/share/keys`. Ubuntu knows a repository by the name in its signed list, so a mirror that signs
+  a list of its own gets no nightly fixes: `flo doctor` says so.
 - **With a folder.** The same files in a folder work too: `URIs: file:/srv/mirror/...`. Each patch of ClickHouse is about 250 MB.
 - The server also needs its Ubuntu packages, from your mirror of Ubuntu.
 - Carry each release of flo with `SHA256SUMS` and `SHA256SUMS.sig`, and check it as in step 1.
@@ -159,7 +166,8 @@ flo downloads nothing by itself: only `apt` does.
 
 - **Proxy:** put it in `network.https_proxy` with `flo config edit` before `flo setup`. flo and `apt` then use it. When the proxy asks
   for a password, put that in a file and name it in `network.proxy_password_file`. `apt` does not read that file: give `apt` its proxy yourself, in
-  `/etc/apt/apt.conf.d`.
+  `/etc/apt/apt.conf.d`. `apt` goes to the hosts in `network.no_proxy` without the proxy, but only to names and addresses of IPv4: it knows no prefixes. After a change of
+  these options, run `flo setup` again.
 - **A certificate of the company,** where a firewall opens TLS: put it in the folder `/usr/local/share/ca-certificates` with the ending `.crt`, and run
   `sudo update-ca-certificates`. flo and `apt` both use it. `network.ca_file` is for a certificate that only flo should trust.
 
@@ -179,5 +187,5 @@ flo runs in a system container. Three things differ:
 sudo apt-get remove -y flo
 ```
 
-This keeps the settings, the flows and both databases: install flo again, and all is back. `apt-get purge flo` also removes `/etc/flo`, with the
+This keeps the settings, the flows and both databases: install flo again, and what ran runs again. `apt-get purge flo` also removes `/etc/flo`, with the
 passwords and keys: [make a backup](backup.md) first. **Never purge `postgresql-19`:** that deletes its data without a question.

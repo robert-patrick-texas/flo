@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,6 +78,7 @@ func nightlyUpdates(ctx context.Context, s *Server) (out []Finding) {
 			add(Fault, "Ubuntu does not install the fixes of "+x.who+": it is not on the list of Unattended-Upgrade::Origins-Pattern.", "sudo flo setup")
 		}
 	}
+	out = append(out, repositories(ctx, s)...)
 	if err == nil && (strings.Contains(list, `APT::Periodic::Unattended-Upgrade "0"`) || !strings.Contains(list, "APT::Periodic::Unattended-Upgrade ") || strings.Contains(list, `APT::Periodic::Enable "0"`)) {
 		add(Fault, "The nightly updates of Ubuntu are off.", "sudo dpkg-reconfigure -plow unattended-upgrades")
 	}
@@ -87,6 +89,29 @@ func nightlyUpdates(ctx context.Context, s *Server) (out []Finding) {
 	out = append(out, heldBack(ctx, s)...)
 	if len(out) == 0 {
 		add(OK, "Fixes of both databases install by themselves each night.", "")
+	}
+	return out
+}
+
+// repositories: Ubuntu knows a repository by what its signed list says of itself, and not by its address. A mirror that says
+// something else gives flo its databases, and never a fix.
+func repositories(ctx context.Context, s *Server) (out []Finding) {
+	const name = "database updates"
+	all, err := s.Host.Run(ctx, "apt-cache", "policy")
+	if err != nil {
+		return one(name, Unknown, "apt does not say which repositories it has: "+err.Error(), "")
+	}
+	for _, x := range []struct{ who, origin, codename string }{{"ClickHouse", "ClickHouse", ""}, {"PostgreSQL", "apt.postgresql.org", setup.Codename + "-pgdg"}} {
+		found := false
+		for line := range strings.Lines(all) {
+			_, fields, isRelease := strings.Cut(line, "release ")
+			has := strings.Split(strings.TrimSpace(fields), ",")
+			found = found || isRelease && slices.Contains(has, "o="+x.origin) && (x.codename == "" || slices.Contains(has, "n="+x.codename))
+		}
+		if !found {
+			out = append(out, Finding{name, Fault, fmt.Sprintf("No repository on this server calls itself %s, so Ubuntu installs no fix of %s.", strings.TrimSpace(x.origin+" "+x.codename), x.who),
+				"A mirror must keep the signed lists of the maker. Without a mirror: sudo flo setup"})
+		}
 	}
 	return out
 }

@@ -29,12 +29,12 @@ func Metrics(w io.Writer, version string, s *apitypes.Status, c *model.Collector
 	fmt.Fprintf(&b, "# HELP flo_info The version of flo.\n# TYPE flo_info gauge\nflo_info{version=%q} 1\n", version)
 	if s != nil {
 		if !s.Newest.IsZero() {
-			add("newest_flow_age_seconds", "Age of the newest flow that can be searched.", float64(s.AgeSeconds))
+			add("newest_age_seconds", "Age of the newest flow that can be searched.", float64(s.AgeSeconds))
 		}
 		add("records_per_second", "Flow records a second, mean of the last full minute.", s.RecordsPerSecond)
 		add("routers_reporting", "Routers that send.", float64(s.RoutersReporting))
 		add("routers_expected", "Routers that should send.", float64(s.RoutersExpected))
-		known("coverage_hour_ratio", "Share of the traffic of the past hour that the totals have.", s.CoverageHour)
+		known("coverage_ratio", "Share of the traffic of the past hour that the totals have.", s.CoverageHour)
 		add("spool_records", "Flow records that wait for the flow database.", float64(s.SpoolRecords))
 		add("spool_ratio", "How full the spool is.", s.SpoolShare)
 		known("disk_days_left", "Days until the disk of the flow database is full.", s.DiskDaysLeft)

@@ -4,6 +4,10 @@ set -e
 case "$1" in
     remove)
         if [ -d /run/systemd/system ]; then
+            # For postinst, when flo is installed again. "apt purge" takes this file with the settings.
+            for unit in flo.target flo-listen.socket flod.service flo-api.service flo-worker.service flo-update.timer; do
+                if systemctl is-active --quiet "$unit"; then echo "$unit"; fi
+            done >/etc/flo/.ran-before-removal || true
             systemctl stop flo-update.timer flo-listen.socket flod.service flo-api.service flo-worker.service flo.target || true
         fi
         ;;

@@ -43,19 +43,20 @@ type patient struct {
 
 func newPatient(t *testing.T) *patient {
 	t.Helper()
-	p := &patient{t: t, flod: &flod{status: control.Status{Version: flo.Version(), Listen: []string{"[::]:2055"},
+	p := &patient{t: t, flod: &flod{status: control.Status{Version: flo.Version(), Listen: []string{"[::]:4739", "[::]:2055"},
 		Last: model.CollectorMinute{Time: 1, Packets: 100, Records: 2000}, Spool: control.SpoolStatus{Bytes: 1, Limit: 100}}},
 		api: apitypes.Status{RoutersReporting: 3, RoutersExpected: 3, Faults: []string{}},
 		answers: map[string]string{
-			"systemctl show":      "ActiveState=active\nSubState=running\nResult=success\nUnitFileState=enabled",
-			"systemctl is-active": "active",
-			"systemd-detect-virt": "none",
-			"timedatectl":         "yes",
-			"dpkg-query":          "installed 26.8.77.10",
-			"apt-cache policy":    "clickhouse-server:\n  Installed: 26.8.77.10\n  Candidate: 26.8.77.10\n",
-			"apt-config dump":     "APT::Periodic::Unattended-Upgrade \"1\";\nUnattended-Upgrade::Origins-Pattern:: \"origin=apt.postgresql.org,codename=x-pgdg\";\nUnattended-Upgrade::Origins-Pattern:: \"origin=ClickHouse,codename=lts\";\n",
-			"dpkg --verify":       "",
-			"apt-mark showhold":   "",
+			"systemctl show":                     "ActiveState=active\nSubState=running\nResult=success\nUnitFileState=enabled",
+			"systemctl is-active":                "active",
+			"systemd-detect-virt":                "none",
+			"timedatectl":                        "yes",
+			"dpkg-query":                         "installed 26.8.77.10",
+			"apt-cache policy":                   "Package files:\n 500 https://packages.clickhouse.com/deb stable/main amd64 Packages\n     release o=ClickHouse,n=stable,c=main,b=amd64\n 500 https://apt.postgresql.org/pub/repos/apt resolute-pgdg/main amd64 Packages\n     release o=apt.postgresql.org,a=resolute-pgdg,n=resolute-pgdg,l=x,c=main,b=amd64\n",
+			"apt-cache policy clickhouse-server": "clickhouse-server:\n  Installed: 26.8.77.10\n  Candidate: 26.8.77.10\n",
+			"apt-config dump":                    "APT::Periodic::Unattended-Upgrade \"1\";\nUnattended-Upgrade::Origins-Pattern:: \"origin=apt.postgresql.org,codename=x-pgdg\";\nUnattended-Upgrade::Origins-Pattern:: \"origin=ClickHouse\";\n",
+			"dpkg --verify":                      "",
+			"apt-mark showhold":                  "",
 		}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -71,7 +72,7 @@ func newPatient(t *testing.T) *patient {
 	p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now.Add(-day))
 	p.put("/var/lib/apt/periodic/unattended-upgrades-stamp", p.Now.Add(-day))
 	p.put("/etc/apt/apt.conf.d/52flo-unattended-upgrades", p.Now.Add(-90*day))
-	for _, f := range []string{"clickhouse.password", "clickhouse-read.password", "worker.key"} {
+	for _, f := range []string{"clickhouse.password", "clickhouse-read.password", "worker.key", "worker.pub"} {
 		p.put("/etc/flo/"+f, p.Now)
 	}
 	return p
@@ -170,8 +171,21 @@ var causes = map[string]struct {
 	"a clock that nobody knows":  {func(p *patient) { p.answers["timedatectl"] = "fails" }, Unknown, "clock"},
 	"a key that everybody reads": {func(p *patient) { _ = os.Chmod(filepath.Join(p.Host.Root, "/etc/flo/worker.key"), 0o644) }, Fault, "Everybody"},
 	"a password that is gone":    {func(p *patient) { _ = os.Remove(filepath.Join(p.Host.Root, "/etc/flo/clickhouse.password")) }, Fault, "clickhouse.password_file"},
-	"a pin that is gone":         {func(p *patient) { p.answers["apt-cache policy"] = "  Candidate: 26.12.8.12\n" }, Fault, "would install ClickHouse 26.12.8.12"},
-	"a repository that is gone":  {func(p *patient) { p.answers["apt-cache policy"] = "" }, Fault, "(none)"},
+	"a pin that is gone":         {func(p *patient) { p.answers["apt-cache policy clickhouse-server"] = "  Candidate: 26.12.8.12\n" }, Fault, "would install ClickHouse 26.12.8.12"},
+	"a repository that is gone":  {func(p *patient) { p.answers["apt-cache policy clickhouse-server"] = "" }, Fault, "(none)"},
+	"a mirror with another name": {func(p *patient) {
+		p.answers["apt-cache policy"] = strings.ReplaceAll(p.answers["apt-cache policy"], "o=ClickHouse", "o=Mirror")
+	}, Fault, "calls itself ClickHouse"},
+	"a file that flod cannot read": {func(p *patient) {
+		p.put("/etc/flo/config.toml", p.Now)
+		p.answers["runuser -u flo-collector"] = "/etc/flo/config.toml"
+	}, Fault, "flod cannot read /etc/flo/config.toml"},
+	"other addresses than the options": {func(p *patient) { p.flod.status.Listen = []string{"[::]:2055"} }, Fault, "collector.listen says [::]:2055 and [::]:4739"},
+	"a proxy password that everybody reads": {func(p *patient) {
+		p.options("[network]\nproxy_password_file = \"/etc/flo/proxy.password\"\n")
+		p.put("/etc/flo/proxy.password", p.Now)
+		_ = os.Chmod(filepath.Join(p.Host.Root, "/etc/flo/proxy.password"), 0o644)
+	}, Fault, "can read /etc/flo/proxy.password"},
 	"a list without PostgreSQL": {func(p *patient) {
 		p.answers["apt-config dump"] = strings.ReplaceAll(p.answers["apt-config dump"], "-pgdg", "")
 	}, Fault, "fixes of PostgreSQL"},
@@ -217,5 +231,16 @@ func TestTheOptionsAreWrongAndFlowsStillCome(t *testing.T) {
 	text, err := json.Marshal(p.All(t.Context()))
 	if err != nil || !strings.Contains(string(text), "2000 flow records came") {
 		t.Errorf("nobody says whether flows still come: %s (%v)", text, err)
+	}
+}
+
+// flo setup makes no new key beside the other one of the pair, so doctor must not send anybody there.
+func TestAdviceForALostKey(t *testing.T) {
+	p := newPatient(t)
+	if err := os.Remove(filepath.Join(p.Host.Root, "/etc/flo/worker.key")); err != nil {
+		t.Fatal(err)
+	}
+	if f := secrets(t.Context(), p.Server); len(f) != 1 || !strings.Contains(f[0].Next, "remove the other file of the pair") {
+		t.Errorf("%+v", f)
 	}
 }

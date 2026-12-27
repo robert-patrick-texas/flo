@@ -44,7 +44,7 @@ check "flod, flo-api and flo-worker run" systemctl is-active flod flo-api flo-wo
 note "flod was process $pid, and is $(systemctl show -p MainPID --value flod)"
 check "the owner of the tables is flo, also of the extension" is "$(pg "SELECT string_agg(DISTINCT pg_get_userbyid(relowner), ',') FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")|$(pg "SELECT pg_get_userbyid(extowner) FROM pg_extension WHERE extname = 'btree_gist'")" 'flo|flo'
 check "no copy of the database stays" is "$(DB=postgres pg "SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE datname LIKE 'flo%'")" flo
-before=$(ls /var/backups/flo/before-restore-*)
+before=$(find /var/backups/flo -name 'before-restore-*')
 check "the state before was saved" test -s "$before"
 
 section "a spool that is read again counts nothing twice"
@@ -56,6 +56,73 @@ check "flo spool replay sends them again" flo spool replay --last 1m
 sleep 2
 await 60 bash -c 'flo spool status | grep -q "No flow waits"'
 check "the totals are the same" is "$(ch -q 'SELECT count(), sum(bytes) FROM flo.flow')" "$stored"
+
+section "a backup of a server that differs: another port of PostgreSQL, other addresses for flows, fewer settings files"
+mkdir /root/o && tar -xzf "$file" -C /root/o
+cat >/root/repack.py <<'PY'
+# Packs a folder again as a backup, with the right checksums: repack.py FOLDER FILE
+import hashlib, io, json, os, sys, tarfile
+folder, out = sys.argv[1:]
+m = json.load(open(folder + "/manifest.json"))
+names = [os.path.relpath(os.path.join(d, f), folder) for d, _, fs in os.walk(folder) for f in fs if f != "manifest.json"]
+if os.environ.get("EVIL"):
+    names.append("config/../cron.d/evil")
+data = {n: b"* * * * * root true\n" if n.endswith("evil") else open(folder + "/" + n, "rb").read() for n in names}
+m["files"] = {n: hashlib.sha256(d).hexdigest() for n, d in data.items()}
+with tarfile.open(out, "w:gz") as t:
+    for n, d in [("manifest.json", json.dumps(m).encode()), *data.items()]:
+        i = tarfile.TarInfo(n)
+        i.size = len(d)
+        t.addfile(i, io.BytesIO(d))
+PY
+EVIL=1 python3 -I /root/repack.py /root/o /root/evil.tar.gz
+refused "a file that would leave the folder" flo restore --yes /root/evil.tar.gz
+check "it wrote nothing there" bash -c '[ ! -e /etc/cron.d/evil ] && grep -q "do not trust" /root/refused.log'
+printf '\n[postgres]\nconnection = "host=/var/run/postgresql port=5433 dbname=flo options='"'-c role=flo'"'"\n[collector]\nlisten = ["[::]:9995"]\n' >>/root/o/config/config.toml
+python3 -I /root/repack.py /root/o /root/other.tar.gz
+printf '[retention]\nflow_days = 3\n' >/etc/flo/conf.d/90-later.toml
+sequence=$(as_flo "SELECT setval(pg_get_serial_sequence('site', 'id'), 170)")
+gone=$(add_site S93)
+ch -q "INSERT INTO flo.site_pair_1h (time, src_site, bytes, flows) VALUES (toStartOfHour(now()), $gone, 1, 1)"
+note "the site S93 has the number $gone after $sequence, and a stored row"
+systemctl stop clickhouse-server
+refused "without the flow database nobody knows the numbers, so nothing changes" flo restore --yes /root/other.tar.gz
+check "it says so, and flo runs on" bash -c 'grep -q "nothing was changed" /root/refused.log && systemctl is-active flod flo-api flo-worker && [ -e /etc/flo/conf.d/90-later.toml ]'
+systemctl start clickhouse-server; await 60 ch -q 'SELECT 1'
+systemd-run --quiet --unit taken9995 python3 -Ic 'import socket, time; s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.bind(("::", 9995)); time.sleep(1e6)'
+sleep 1
+refused "the addresses for flows are taken" flo restore --yes /root/other.tar.gz
+check "all the rest is back and runs" bash -c 'grep -q "The addresses of before are open again" /root/refused.log && systemctl is-active flod flo-listen.socket flo-api flo-worker'
+systemctl stop taken9995
+check "flo restore puts it back" flo restore --yes /root/other.tar.gz
+check "the port is that of this server" bash -c 'flo config show-effective postgres.connection | grep -q port=5432'
+check "a settings file from after the backup is out of force" bash -c '[ -e /etc/flo/conf.d/90-later.toml.old ] && flo config show-effective flow_days | grep -q " 10 "'
+systemctl stop flod.service 2>/dev/null
+check "systemd holds the sockets of the backup, also while flod is stopped" grep -i ':270B ' /proc/net/udp6
+systemctl start flod
+check "a new site does not take the past of S93" test "$(add_site S94)" -gt "$gone"
+check "flo runs" systemctl is-active flod flo-api flo-worker
+
+section "the way back"
+systemctl stop flo-api flo-worker; printf 'flo-api.service\nflo-worker.service' >/run/flo-restore-stopped # as a restore that failed
+check "the state before is taken back" flo restore --yes "$file"
+check "what the failed one stopped runs again" systemctl is-active flod flo-api flo-worker
+check "the usual addresses are open again" bash -c 'grep -qi ":0807 " /proc/net/udp6 && ! grep -qi ":270B " /proc/net/udp6'
+for _ in 1 2 3; do flo restore --yes "$file" >/dev/null 2>&1; done
+check "five states before a restore stay" test "$(find /var/backups/flo -name 'before-restore-*' | wc -l)" = 5
+add_site S92 >/dev/null
+
+section "what a backup takes along"
+install -D -m 0640 -g flo-worker /etc/flo/worker.key /etc/keys-of-flo/worker.key
+printf '[worker]\nsecret_key_file = "/etc/keys-of-flo/worker.key"\n' >/srv/site.toml
+ln -s /srv/site.toml /etc/flo/conf.d/50-site.toml
+(flo backup /root/share & flo backup /root/share & flo backup /root/share & wait) >/root/three 2>&1
+check "three at once are three files" test "$(find /root/share -name 'flo-*.tar.gz' | wc -l)" = 3
+one=$(find /root/share -name 'flo-*.tar.gz' | head -1)
+check "a file behind a link is in it, and a key in another folder" bash -c "tar -tzf $one | grep -x config/conf.d/50-site.toml && tar -tzf $one | grep -x keys/worker.secret_key_file"
+rm -f /etc/flo/conf.d/50-site.toml /etc/keys-of-flo/worker.key
+check "both come back" bash -c "flo restore --yes $one && [ -s /etc/keys-of-flo/worker.key ] && [ \"\$(stat -c %U:%G:%a /etc/keys-of-flo/worker.key)\" = root:flo-worker:640 ] && [ -s /etc/flo/conf.d/50-site.toml ]"
+rm -f /etc/flo/conf.d/50-site.toml
 
 section "files that are no backup of this flo"
 head -c 5000 "$file" >/root/short.tar.gz

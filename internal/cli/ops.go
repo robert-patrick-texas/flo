@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -36,12 +37,31 @@ func (a *App) root(what string) error {
 	return nil
 }
 
-// line reads what a person types, up to the end of the line. Nothing more is taken from the input.
-func (a *App) line() (string, error) {
+// line reads what a person types, up to the end of the line. Nothing more is taken from the input. Ctrl-C ends it: the read
+// itself does not notice that, so it stays behind.
+func (a *App) line(ctx context.Context) (string, error) {
+	type answer struct {
+		text string
+		err  error
+	}
+	typed := make(chan answer, 1)
+	go func() {
+		text, err := readLine(a.In)
+		typed <- answer{text, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", errors.New("stopped")
+	case t := <-typed:
+		return t.text, t.err
+	}
+}
+
+func readLine(in io.Reader) (string, error) {
 	var b strings.Builder
 	one := make([]byte, 1)
 	for b.Len() < 1024 {
-		n, err := a.In.Read(one)
+		n, err := in.Read(one)
 		if n == 1 && one[0] == '\n' {
 			return strings.TrimSuffix(b.String(), "\r"), nil
 		}
@@ -56,10 +76,10 @@ func (a *App) line() (string, error) {
 	return "", errors.New("the line is too long")
 }
 
-// confirm asks a question. No answer is no.
-func (a *App) confirm(question string) bool {
+// confirm asks a question. No answer is no, and so is Ctrl-C.
+func (a *App) confirm(ctx context.Context, question string) bool {
 	fmt.Fprint(a.Err, question+" [y/N] ")
-	answer, err := a.line()
+	answer, err := a.line(ctx)
 	if err != nil {
 		fmt.Fprintln(a.Err)
 		return false
@@ -69,11 +89,11 @@ func (a *App) confirm(question string) bool {
 }
 
 // newPassword asks twice, and the terminal does not show it. From a pipe it takes one line.
-func (a *App) newPassword(who string) (string, error) {
+func (a *App) newPassword(ctx context.Context, who string) (string, error) {
 	in, isFile := a.In.(*os.File)
 	info, err := os.Stdin.Stat()
 	if !isFile || err != nil || info.Mode()&os.ModeCharDevice == 0 {
-		return a.line()
+		return a.line(ctx)
 	}
 	hide := func(how string) error {
 		c := exec.Command("stty", how)
@@ -87,7 +107,8 @@ func (a *App) newPassword(who string) (string, error) {
 	var typed [2]string
 	for i, ask := range []string{"Password for " + who + ": ", "The same again: "} {
 		fmt.Fprint(a.Err, ask)
-		if typed[i], err = a.line(); err != nil {
+		if typed[i], err = a.line(ctx); err != nil {
+			fmt.Fprintln(a.Err)
 			return "", err
 		}
 		fmt.Fprintln(a.Err)

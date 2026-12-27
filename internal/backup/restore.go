@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -68,10 +69,30 @@ func Open(path, into string) (*Manifest, error) {
 	return nil, fmt.Errorf("%s has too many files", path)
 }
 
+// rightName says whether flo gives a file such a name. A name such as config/../cron.d/x would leave its folder later, and an
+// option in the backup can say that any folder is the one of the published settings.
+func rightName(name string) bool {
+	part, rest, inside := strings.Cut(name, "/")
+	switch {
+	case name != filepath.Clean(name) || !filepath.IsLocal(name):
+		return false
+	case !inside:
+		return name == dumpName
+	case part == setup.ConfigPart:
+		return true
+	case part == setup.KeysPart:
+		return slices.Contains(setup.KeyOptions, rest)
+	}
+	return (part == setup.PublishedPart || part == setup.KeptPart) && keptFile.MatchString(rest)
+}
+
 func unpack(r io.Reader, head *tar.Header, into string, left map[string]string) error {
 	want, known := left[head.Name]
-	if !known || head.Typeflag != tar.TypeReg || !filepath.IsLocal(head.Name) {
+	if !known || head.Typeflag != tar.TypeReg {
 		return fmt.Errorf("it holds %q, which its manifest does not name", head.Name)
+	}
+	if !rightName(head.Name) {
+		return fmt.Errorf("it holds %q, which flo never saves: do not trust this file", head.Name)
 	}
 	limit := int64(model.MaxSettingsFile)
 	if head.Name == dumpName {
@@ -98,10 +119,23 @@ func unpack(r io.Reader, head *tar.Header, into string, left map[string]string) 
 	return nil
 }
 
-const (
-	arriving = setup.Database + "_restore" // the copy, until it is whole
-	leaving  = setup.Database + "_before"  // the database that it takes the place of
-)
+// leaving is the database that the copy takes the place of.
+const leaving = setup.Database + "_before"
+
+// keptBefore is how many states before a restore stay. Each one holds all passwords and keys.
+const keptBefore = 5
+
+// restoring is one restore on its way.
+type restoring struct {
+	h    *setup.Host
+	dir  string // of config.toml
+	work string // where the backup lies unpacked
+	m    *Manifest
+	c    *config.Config // of the backup, right for this server
+	ran  []string       // the services to start again
+
+	sockets error // why flows do not arrive on the addresses of the backup
+}
 
 // Restore puts a backup back. flod goes on: it keeps the settings that it has, and no flow is lost. flo-api and flo-worker
 // stop for the time. saved is a backup of the state before, for the way back: also when there is an error.
@@ -114,103 +148,162 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 		return nil, "", err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(work)) }()
-	if m, err = Open(path, work); err != nil {
+	r := &restoring{h: h, dir: dir, work: work}
+	if r.m, err = Open(path, work); err != nil {
 		return nil, "", err
-	}
-	c, err := config.Load(filepath.Join(work, "config"))
-	if err != nil {
-		return nil, "", fmt.Errorf("this release refuses the settings in the backup: %w", err)
 	}
 	before, err := config.Load(dir)
 	if err != nil {
 		return nil, "", fmt.Errorf("the settings on this server have a mistake. flo config edit corrects it: %w", err)
 	}
+	if r.c, err = h.Fit(ctx, work, r.m.Files); err != nil {
+		return nil, "", fmt.Errorf("nothing was changed: %w", err)
+	}
 	h.Out("saves the state of now")
-	if saved, err = Create(ctx, h, dir, before, Directory, "before-restore"); err != nil {
+	if saved, err = Create(ctx, h, dir, before, Directory, BeforeRestore); err != nil {
 		return nil, "", fmt.Errorf("nothing was changed: %w", err)
 	}
+	if err := r.prepare(ctx); err != nil {
+		return nil, "", fmt.Errorf("nothing was changed: %w", err)
+	}
+	ctx = context.WithoutCancel(ctx) // half of it is worse than a minute more
+	if err := r.replace(ctx); err != nil {
+		return nil, saved, fmt.Errorf("the restore stopped half way. %s stand still until a restore ends well: %w", strings.Join(stopped, " and "), err)
+	}
+	if r.sockets != nil {
+		return nil, saved, fmt.Errorf("the backup is in place and flo runs, but not on the addresses for flows that are in it: %w", r.sockets)
+	}
+	_, err = Prune(Directory, BeforeRestore, keptBefore)
+	return r.m, saved, err
+}
+
+// stopped are the services that stand still during a restore.
+var stopped = []string{"flo-api.service", "flo-worker.service"}
+
+// stoppedFile keeps their names from a restore that failed, for the next one. After a restart of the server they run anyway.
+const stoppedFile = "/run/flo-restore-stopped"
+
+// prepare does all that can fail while the database of now is still in its place. The numbers go up in the copy: so no older
+// database is ever in force without that, whatever stops the restore later.
+func (r *restoring) prepare(ctx context.Context) (err error) {
+	h := r.h
 	h.Out("reads the settings database of the backup")
-	if err := load(ctx, h, filepath.Join(work, dumpName)); err != nil {
-		return nil, "", fmt.Errorf("nothing was changed: %w", err)
+	if err := load(ctx, h, filepath.Join(r.work, dumpName)); err != nil {
+		return err
 	}
-	ran := []string{}
-	for _, unit := range []string{"flo-api.service", "flo-worker.service"} {
-		if h.Active(ctx, unit) {
-			ran = append(ran, unit)
+	kept, err := h.Read(stoppedFile)
+	if err != nil {
+		return err
+	}
+	var now []string
+	for _, unit := range stopped {
+		if h.Runs(ctx, unit) {
+			now = append(now, unit)
+		} else if !slices.Contains(strings.Fields(kept), unit) {
+			continue
+		}
+		r.ran = append(r.ran, unit)
+	}
+	defer func() {
+		if err == nil {
+			return
+		}
+		ctx := context.WithoutCancel(ctx)
+		_, dropErr := h.SQL(ctx, "postgres", "DROP DATABASE IF EXISTS "+setup.Arriving)
+		err = errors.Join(err, dropErr, start(ctx, h, now), os.WriteFile(stoppedFile, []byte(kept), 0o600))
+	}()
+	if err := os.WriteFile(stoppedFile, []byte(strings.Join(r.ran, "\n")), 0o600); err != nil {
+		return err
+	}
+	if _, err := h.Run(ctx, "systemctl", append([]string{"stop"}, stopped...)...); err != nil {
+		return err
+	}
+	h.Out("raises the numbers above those of the stored flows")
+	_, err = h.Database(ctx, r.dir, setup.Task{Raise: true, Copy: setup.Arriving})
+	return err
+}
+
+func start(ctx context.Context, h *setup.Host, units []string) error {
+	for _, unit := range units {
+		if _, err := h.Run(ctx, "systemctl", "restart", unit); err != nil {
+			return fmt.Errorf("%s does not start: journalctl -u %s says why: %w", unit, strings.TrimSuffix(unit, ".service"), err)
 		}
 	}
-	if _, err := h.Run(ctx, "systemctl", "stop", "flo-api.service", "flo-worker.service"); err != nil {
-		return nil, saved, err
-	}
-	h.Out("puts the settings in place")
-	if err := h.PutBack(work, dir, c, m.Files); err != nil {
-		return nil, saved, err
-	}
-	if err := swap(ctx, h); err != nil {
-		return nil, saved, err
-	}
-	if err := finish(ctx, h, dir, c, ran); err != nil {
-		return nil, saved, fmt.Errorf("the backup is in place, but flo does not run on it yet: %w", err)
-	}
-	return m, saved, nil
+	return nil
 }
 
 // load reads the dump into a database of its own. A dump that does not load leaves everything as it was.
 func load(ctx context.Context, h *setup.Host, dump string) error {
-	if _, err := h.SQL(ctx, "postgres", "DROP DATABASE IF EXISTS "+arriving); err != nil {
+	if _, err := h.SQL(ctx, "postgres", "DROP DATABASE IF EXISTS "+setup.Arriving); err != nil {
 		return err
 	}
-	if _, err := h.SQL(ctx, "postgres", setup.NewDatabase(arriving)); err != nil {
+	if _, err := h.SQL(ctx, "postgres", setup.NewDatabase(setup.Arriving)); err != nil {
 		return err
 	}
 	port, err := h.Port(ctx)
 	if err != nil {
 		return err
 	}
-	err = h.FromFile(ctx, dump, "runuser", "-u", "postgres", "--", "pg_restore", "--exit-on-error", "--single-transaction", "--role=flo", "-p", port, "-d", arriving)
+	err = h.FromFile(ctx, dump, "runuser", "-u", "postgres", "--", "pg_restore", "--exit-on-error", "--single-transaction", "--role=flo", "-p", port, "-d", setup.Arriving)
 	if err != nil {
 		return fmt.Errorf("the settings database of the backup does not load: %w", err)
 	}
 	return nil
 }
 
-// swap gives the copy the name of the settings database, in one step.
+// swap gives the copy the name of the settings database, in one step. The state before is in a file already.
 func swap(ctx context.Context, h *setup.Host) error {
-	_, err := h.SQL(ctx, "postgres", `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname IN ('`+setup.Database+`', '`+arriving+`') AND pid <> pg_backend_pid();
+	_, err := h.SQL(ctx, "postgres", `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname IN ('`+setup.Database+`', '`+setup.Arriving+`') AND pid <> pg_backend_pid();
 		DROP DATABASE IF EXISTS `+leaving+`;
-		BEGIN; ALTER DATABASE `+setup.Database+` RENAME TO `+leaving+`; ALTER DATABASE `+arriving+` RENAME TO `+setup.Database+`; COMMIT;`)
+		BEGIN; ALTER DATABASE `+setup.Database+` RENAME TO `+leaving+`; ALTER DATABASE `+setup.Arriving+` RENAME TO `+setup.Database+`; COMMIT;
+		DROP DATABASE `+leaving+` WITH (FORCE);`)
 	if err != nil {
 		return fmt.Errorf("the settings database cannot take its place: somebody may be connected to it: %w", err)
 	}
 	return nil
 }
 
-// finish raises the numbers before any service starts: stored flows have numbers that the older copy would give out again.
-func finish(ctx context.Context, h *setup.Host, dir string, c *config.Config, ran []string) error {
-	if err := h.Databases(ctx, dir, c); err != nil {
+// replace puts the backup in place, and starts what ran.
+func (r *restoring) replace(ctx context.Context) error {
+	h := r.h
+	h.Out("puts the settings in place")
+	if err := h.Folders(ctx, r.c); err != nil {
 		return err
 	}
-	if _, err := h.Sockets(ctx, c); err != nil { // for the next start: the sockets that are open stay open
+	if err := h.PutBack(r.work, r.dir, r.c, r.m.Files); err != nil {
 		return err
 	}
-	h.Out("raises the numbers above those of the stored flows")
-	done, err := h.Database(ctx, dir, setup.Task{Raise: true})
+	if err := swap(ctx, h); err != nil {
+		return err
+	}
+	c, err := config.Load(r.dir) // from now on, messages name the files that a person can edit
+	if err != nil {
+		return err
+	}
+	if err := h.Databases(ctx, r.dir, c); err != nil {
+		return err
+	}
+	done, err := h.Database(ctx, r.dir, setup.Task{Raise: true}) // once more: flows came meanwhile, and this publishes
 	if err != nil {
 		return err
 	}
 	if done.Did != "" {
 		h.Out(done.Did)
 	}
-	if _, err := h.SQL(ctx, "postgres", "DROP DATABASE IF EXISTS "+leaving); err != nil {
+	// flod needs the options that came back. The sockets keep what arrives, unless the backup has other addresses. When those do
+	// not open, flod goes on with the ones of before, and so does the rest.
+	var opened bool
+	opened, r.sockets = h.OpenSockets(ctx, c)
+	if !opened && h.Runs(ctx, "flod.service") {
+		if err := start(ctx, h, []string{"flod.service"}); err != nil {
+			return err
+		}
+	}
+	if err := start(ctx, h, r.ran); err != nil {
 		return err
 	}
-	if h.Active(ctx, "flod.service") {
-		ran = slices.Insert(ran, 0, "flod.service") // for the options that came back. The sockets keep what arrives
-	}
-	for _, unit := range ran {
-		if _, err := h.Run(ctx, "systemctl", "restart", unit); err != nil {
-			return fmt.Errorf("%s does not start: journalctl -u %s says why: %w", unit, strings.TrimSuffix(unit, ".service"), err)
-		}
+	if err := os.Remove(stoppedFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	return nil
 }

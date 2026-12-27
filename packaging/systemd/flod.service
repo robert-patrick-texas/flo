@@ -1,9 +1,11 @@
 # The collector. It goes before everything else on the server: a flow that nobody reads in time is gone.
+#
+# It never waits for the flow database: that can take minutes to start, and the spool is there for it. So no After= names it.
 [Unit]
 Description=flo collector
 Documentation=https://github.com/robert-patrick-texas/flo
 Requires=flo-listen.socket
-After=flo-listen.socket network-online.target clickhouse-server.service
+After=flo-listen.socket network-online.target
 PartOf=flo.target
 # It tries for ever: the flow database may be away for hours, and flows wait in the spool.
 StartLimitIntervalSec=0
@@ -26,6 +28,7 @@ CPUWeight=1000
 IOWeight=1000
 OOMScoreAdjust=-800
 LimitNOFILE=65536
+# Other folders in collector.directory, spool.directory and capture.directory: flo writes them to flod.service.d/flo.conf.
 ReadWritePaths=/var/lib/flo/collector /var/lib/flo/spool /var/lib/flo/capture
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 

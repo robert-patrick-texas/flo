@@ -3,7 +3,9 @@ package setup
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
 )
@@ -14,7 +16,7 @@ const (
 	Postgres       = "19"
 	ClickHouse     = "26.8"
 	ClickHouseEnds = "2027-08-31" // about: its makers support a long-term line for a year
-	release        = "resolute"   // Ubuntu 26.04
+	Codename       = "resolute"   // Ubuntu 26.04
 )
 
 // source is a repository, and the word that finds a line of the site for it.
@@ -23,7 +25,7 @@ type source struct {
 }
 
 var sources = []source{
-	{"postgresql", "-pgdg", "https://apt.postgresql.org/pub/repos/apt\nSuites: " + release + "-pgdg"},
+	{"postgresql", "-pgdg", "https://apt.postgresql.org/pub/repos/apt\nSuites: " + Codename + "-pgdg"},
 	{"clickhouse", "clickhouse", "https://packages.clickhouse.com/deb\nSuites: lts"},
 }
 
@@ -38,11 +40,12 @@ Pin: release o=ClickHouse
 Pin-Priority: -1
 `
 
+// The line of ClickHouse has no codename: a site may use the suite "stable" and not "lts". The pin keeps it in its line.
 const nightly = `// Written by flo setup. Ubuntu updates only the repositories that are on this list. No host name stands here, so a mirror
 // works too.
 Unattended-Upgrade::Origins-Pattern {
         "origin=apt.postgresql.org,codename=${distro_codename}-pgdg";
-        "origin=ClickHouse,codename=lts";
+        "origin=ClickHouse";
 };
 `
 
@@ -67,16 +70,55 @@ func (h *Host) aptFiles(c *config.Config) ([]file, error) {
 		files = append(files, file{keyFile, key, "root:root", 0o644}, file{path,
 			"# Written by flo setup.\nTypes: deb\nURIs: " + s.text + "\nComponents: main\nArchitectures: amd64\nSigned-By: " + keyFile + "\n", "root:root", 0o644})
 	}
-	zone := c.Text("time.zone")
-	// The lists come first, and then the updates, after flo has asked the routers for their interfaces.
-	for timer, when := range map[string]string{"apt-daily": "02:00 " + zone + "\nRandomizedDelaySec=30m", "apt-daily-upgrade": "03:00 " + zone + "\nRandomizedDelaySec=0"} {
-		files = append(files, file{"/etc/systemd/system/" + timer + ".timer.d/flo.conf",
-			"# Written by flo setup: the databases take their updates at a quiet time.\n[Timer]\nOnCalendar=\nOnCalendar=*-*-* " + when + "\n", "root:root", 0o644})
-	}
-	if proxy := c.Text("network.https_proxy"); proxy != "" && c.Text("network.proxy_password_file") == "" {
-		files = append(files, file{"/etc/apt/apt.conf.d/52flo-proxy", fmt.Sprintf("// Written by flo setup, from network.https_proxy.\nAcquire::http::Proxy %q;\nAcquire::https::Proxy %q;\n", proxy, proxy), "root:root", 0o644})
-	}
 	return files, nil
+}
+
+// proxyName is what apt can leave out by its name: it knows no prefixes, and no address of IPv6.
+var proxyName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// proxyFile gives apt the proxy of the options. wanted is false when apt needs none, or when flo cannot give it one: apt would
+// need the password in a file that everybody reads.
+func proxyFile(c *config.Config) (f file, wanted bool) {
+	proxy := c.Text("network.https_proxy")
+	var b strings.Builder
+	fmt.Fprintf(&b, "// Written by flo setup, from network.https_proxy and network.no_proxy.\nAcquire::http::Proxy %q;\nAcquire::https::Proxy %q;\n", proxy, proxy)
+	for _, name := range c.List("network.no_proxy") {
+		if proxyName.MatchString(name) {
+			fmt.Fprintf(&b, "Acquire::http::Proxy::%s \"DIRECT\";\nAcquire::https::Proxy::%[1]s \"DIRECT\";\n", name)
+		} else {
+			fmt.Fprintf(&b, "// apt takes only names and addresses of IPv4 here, so it uses the proxy for %q too.\n", name)
+		}
+	}
+	return file{"/etc/apt/apt.conf.d/52flo-proxy", b.String(), "root:root", 0o644}, proxy != "" && c.Text("network.proxy_password_file") == ""
+}
+
+// Nights gives the timers their time in the zone of the options: the lists, then the databases, after flo has asked the
+// routers for their interfaces, and then flo. It comes last in flo setup. A timer that missed its time runs at once, and would
+// hold apt.
+func (h *Host) Nights(ctx context.Context, c *config.Config) error {
+	zone := c.Text("time.zone")
+	changed := false
+	for _, t := range []struct{ timer, when string }{
+		{"apt-daily", "02:00 " + zone + "\nRandomizedDelaySec=30m"},
+		{"apt-daily-upgrade", "03:00 " + zone + "\nRandomizedDelaySec=0"},
+		{"flo-update", "04:00 " + zone},
+	} {
+		did, err := h.write(file{"/etc/systemd/system/" + t.timer + ".timer.d/flo.conf",
+			"# Written by flo setup, from time.zone: updates come at a quiet time.\n[Timer]\nOnCalendar=\nOnCalendar=*-*-* " + t.when + "\n", "root:root", 0o644})
+		if err != nil {
+			return err
+		}
+		changed = changed || did
+	}
+	if !changed {
+		return nil
+	}
+	for _, args := range [][]string{{"daemon-reload"}, {"restart", "apt-daily.timer", "apt-daily-upgrade.timer"}, {"try-restart", "flo-update.timer"}} {
+		if _, err := h.Run(ctx, "systemctl", args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sourceOf finds a file of the site that names a repository already.
@@ -95,6 +137,28 @@ func (h *Host) sourceOf(mark, ours string) string {
 	return ""
 }
 
+// How long flo setup waits for another apt, and how often it looks. A night with both databases takes some minutes.
+var lockWait, lockPause = 20 * time.Minute, 3 * time.Second
+
+// apt waits while another apt works, such as the nightly update of Ubuntu.
+func (h *Host) apt(ctx context.Context, args ...string) error {
+	end := time.Now().Add(lockWait)
+	for said := false; ; said = true {
+		_, err := h.Run(ctx, "apt-get", args...)
+		if err == nil || !strings.Contains(err.Error(), "Could not get lock") || time.Now().After(end) {
+			return err
+		}
+		if !said {
+			h.Out("waits for another apt, such as the nightly update of Ubuntu")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(lockPause):
+		}
+	}
+}
+
 // install brings both databases. They are installed by name and are no dependency of flo: so "apt autoremove" after flo
 // was removed does not take them.
 func (h *Host) install(ctx context.Context, c *config.Config) error {
@@ -102,31 +166,23 @@ func (h *Host) install(ctx context.Context, c *config.Config) error {
 	if err != nil {
 		return err
 	}
-	changed := false
 	for _, f := range files {
-		did, err := h.write(f)
-		if err != nil {
+		if _, err := h.write(f); err != nil {
 			return err
 		}
-		changed = changed || did
 	}
-	if changed {
-		if _, err := h.Run(ctx, "systemctl", "daemon-reload"); err != nil {
-			return err
-		}
-		if _, err := h.Run(ctx, "systemctl", "restart", "apt-daily.timer", "apt-daily-upgrade.timer"); err != nil {
-			return err
-		}
+	if _, err := h.place(proxyFile(c)); err != nil {
+		return err
 	}
 	if h.Package(ctx, "postgresql-"+Postgres) != "" && h.Package(ctx, "clickhouse-server") != "" {
 		return nil
 	}
 	h.Out("asks the repositories for their lists")
-	if _, err := h.Run(ctx, "apt-get", "-q", "--error-on=any", "update"); err != nil {
+	if err := h.apt(ctx, "-q", "--error-on=any", "update"); err != nil {
 		return fmt.Errorf("the repositories do not answer as they should. A server without the Internet needs a mirror: docs/operations/install.md says how: %w", err)
 	}
 	h.Out("installs PostgreSQL " + Postgres + " and ClickHouse " + ClickHouse + ". This takes a few minutes")
-	_, err = h.Run(ctx, "apt-get", "install", "-y", "-q", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+	err = h.apt(ctx, "install", "-y", "-q", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
 		"postgresql-"+Postgres, "logrotate", "clickhouse-server", "clickhouse-client")
 	if err != nil {
 		return fmt.Errorf("the databases cannot be installed: %w", err)

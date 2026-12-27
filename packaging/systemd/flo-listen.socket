@@ -7,6 +7,8 @@
 Description=flo, where flows arrive (NetFlow and IPFIX)
 Documentation=https://github.com/robert-patrick-texas/flo
 PartOf=flo.target
+# By default the sixth start in 10 seconds fails, and nothing receives flows. A person who tries addresses comes there.
+StartLimitIntervalSec=0
 
 [Socket]
 ListenDatagram=[::]:2055

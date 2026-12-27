@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -131,6 +132,21 @@ func (h *Host) write(f file) (bool, error) {
 	return true, h.own(f)
 }
 
+// place writes a file, or removes the one that flo wrote before.
+func (h *Host) place(f file, wanted bool) (changed bool, err error) {
+	if wanted {
+		return h.write(f)
+	}
+	err = os.Remove(h.path(f.path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err == nil {
+		h.Out("removed " + f.path)
+	}
+	return err == nil, err
+}
+
 func (h *Host) own(f file) error {
 	if h.Root == "" {
 		uid, gid, err := owner(f.owner)
@@ -171,8 +187,18 @@ func (h *Host) Package(ctx context.Context, name string) string {
 
 // Active says whether systemd runs a unit.
 func (h *Host) Active(ctx context.Context, unit string) bool {
-	out, _ := h.Run(ctx, "systemctl", "is-active", unit) // an error is the answer no
-	return strings.TrimSpace(out) == "active"
+	return h.State(ctx, unit) == "active"
+}
+
+// State is what systemd says of a unit: active, inactive, activating, failed.
+func (h *Host) State(ctx context.Context, unit string) string {
+	out, _ := h.Run(ctx, "systemctl", "is-active", unit) // for all but active it ends with an error too
+	return out
+}
+
+// Runs also counts a unit that fails and that systemd tries again: it runs as soon as its cause is gone.
+func (h *Host) Runs(ctx context.Context, unit string) bool {
+	return slices.Contains([]string{"active", "activating", "reloading"}, h.State(ctx, unit))
 }
 
 // Mode gives the rights of a file.

@@ -93,10 +93,13 @@ func one(name string, state State, text, next string) []Finding {
 }
 
 // options says whether each service would start again.
-func options(_ context.Context, s *Server) []Finding {
+func options(ctx context.Context, s *Server) []Finding {
 	const name = "settings"
 	if s.Config == nil {
 		return one(name, Fault, fmt.Sprintf("A service would not start again: the settings have a mistake.\n%v", s.Broken), "sudo flo config edit")
+	}
+	if err := s.Host.Readable(ctx, s.Dir); err != nil {
+		return one(name, Fault, err.Error(), "sudo flo config validate says when they are right.")
 	}
 	if err := setup.TrustedProxies(s.Config); err != nil {
 		return one(name, Fault, err.Error(), "sudo flo config edit")
@@ -107,18 +110,31 @@ func options(_ context.Context, s *Server) []Finding {
 	return one(name, OK, "The settings in "+s.Dir+" are right.", "")
 }
 
+// secret is an option that names a file with a password or a key, and what to do when the file is gone.
+type secret struct{ option, lost string }
+
+const lostKey = "Put it back with flo restore. Without a backup, remove the other file of the pair too: sudo flo setup then makes a new pair, and people must type each stored password again."
+
+var secretFiles = []secret{
+	{"clickhouse.password_file", "sudo flo setup makes a new one."},
+	{"clickhouse.read_password_file", "sudo flo setup makes a new one."},
+	{"worker.secret_key_file", lostKey},
+	{"worker.public_key_file", lostKey},
+	{"network.proxy_password_file", "Write the password in it again, or take the option out with flo config edit."},
+}
+
 // secrets are the files that hold passwords and keys. A file that everybody on the server can read is no secret.
 func secrets(_ context.Context, s *Server) (out []Finding) {
-	for _, key := range []string{"clickhouse.password_file", "clickhouse.read_password_file", "worker.secret_key_file"} {
-		path := s.Config.Text(key)
+	for _, x := range secretFiles {
+		path := s.Config.Text(x.option)
 		if path == "" {
 			continue
 		}
 		mode, err := s.Host.Mode(path)
 		switch {
 		case err != nil:
-			out = append(out, Finding{"secrets", Fault, fmt.Sprintf("%s (%s) cannot be read: %v", path, key, err), "Put it back with flo restore, or run flo setup, which makes a new one."})
-		case mode&fs.ModePerm&0o007 != 0:
+			out = append(out, Finding{"secrets", Fault, fmt.Sprintf("%s (%s) cannot be read: %v", path, x.option, err), x.lost})
+		case mode&fs.ModePerm&0o007 != 0 && x.option != "worker.public_key_file":
 			out = append(out, Finding{"secrets", Fault, fmt.Sprintf("Everybody on this server can read %s.", path), "sudo chmod o= " + path})
 		}
 	}

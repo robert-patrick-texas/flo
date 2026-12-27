@@ -22,8 +22,8 @@ who run flo are in [`docs/operations`](../docs/operations/install.md).
 | Test | Shows |
 |---|---|
 | `install` | The guide for the installation, block by block: install, `flo setup`, who may read what, flows, a restart of `flod` without loss, nginx, remove, install again, purge |
-| `trouble` | Ports that are taken, a repository that is there already, a weak password, mistakes in the settings, `flo config edit`, and what stops the updates of ClickHouse |
-| `backup` | `flo backup` and `flo restore` on the same server, while flows arrive, and on a new one. Numbers after a restore. A replay counts nothing twice. Files that are no backup |
+| `trouble` | Ports that are taken, a repository that is there already, a weak password, mistakes in the settings, `flo config edit` with a yes and a no, other ports and folders, another `apt` at work, and what stops the updates of ClickHouse |
+| `backup` | `flo backup` and `flo restore` on the same server, while flows arrive, and on a new one. Numbers after a restore. A server with other ports, a restore that stops half way, and the way back. A replay counts nothing twice. Files that are no backup |
 | `databases` | A night: both databases take a patch and start again, and no flow is lost |
 | `update` | A later package while flows arrive, and an update with a mistake in the settings |
 

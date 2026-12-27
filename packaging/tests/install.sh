@@ -90,8 +90,9 @@ check "the settings stay" test -s /etc/flo/config.toml -a -s /etc/flo/worker.key
 check "the flows stay" is "$(ch -q 'SELECT count() FROM flo.flow')" "$rows"
 check "the accounts stay" is "$(pg 'SELECT count(*) FROM account')" 1
 check "it installs again" install_flo
+check "what ran runs again, without flo setup" systemctl is-active flo-listen.socket flod flo-api flo-worker flo.target
 check "setup asks for no admin" bash -c 'echo y | flo setup'
 check "flod runs again" systemctl is-active flod
-check "a purge leaves the flows" bash -c 'apt-get purge -y -q flo && [ ! -e /etc/flo ] && [ -d /var/lib/flo/spool ]'
+check "a purge leaves the flows" bash -c 'apt-get purge -y -q flo && [ ! -e /etc/flo ] && [ ! -e /etc/systemd/system/flo-listen.socket.d ] && [ ! -e /etc/systemd/system/flo-update.timer.d ] && [ -d /var/lib/flo/spool ]'
 check "the databases stay" is "$(pg 'SELECT count(*) FROM account')" 1
 finish

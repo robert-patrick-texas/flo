@@ -68,6 +68,35 @@ func TestWork(t *testing.T) {
 	}
 }
 
+// The numbers go up in the copy, before it takes the place of the settings database. Nothing is published yet.
+func TestTheNumbersOfTheCopy(t *testing.T) {
+	pg, flows := testdb.EmptyPostgres(t), testdb.ClickHouse(t)
+	dir := t.TempDir()
+	server := pg.Config().ConnConfig
+	text := fmt.Sprintf("[settings]\ndirectory = %q\n[postgres]\nconnection = \"host=%s dbname=%s\"\n[clickhouse]\naddress = %q\nuser = \"default\"\npassword_file = \"\"\ndatabase = %q\n",
+		dir, server.Host, "flo_nowhere", os.Getenv("FLO_TEST_CLICKHOUSE"), nameOf(t, flows))
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := flows.Do(t.Context(), ch.Query{Body: "INSERT INTO site_pair_1h (time, src_site, bytes, flows) VALUES (toStartOfHour(now()), 900, 1, 1)"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Work(t.Context(), c, Task{Raise: true, Copy: server.Database}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, model.SettingsFile)); err == nil {
+		t.Error("the settings of the copy were published before it is in force")
+	}
+	var id int
+	if err := pg.QueryRow(t.Context(), "INSERT INTO site (code, name) VALUES ('S78', 'New') RETURNING id").Scan(&id); err != nil || id != 901 {
+		t.Errorf("a new site in the copy gets the number %d (%v), and stored flows have 900", id, err)
+	}
+}
+
 func nameOf(t *testing.T, flows *chpool.Pool) string {
 	t.Helper()
 	var name proto.ColStr

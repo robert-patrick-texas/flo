@@ -27,5 +27,12 @@ check "flod is the same process: needrestart leaves flo alone" is "$(systemctl s
 check "every flow is stored once: $(flows_truth)" flows_end 200
 flo doctor >/root/doctor 2>&1
 check "doctor finds no fault" bash -c "! grep -E '^ *fault' /root/doctor | grep -v 'flo-api'"
+section "a night with the suite stable, as a site may have it"
+sed -i 's/^Suites: lts$/Suites: stable/' /etc/apt/sources.list.d/flo-clickhouse.sources
+{ apt-get update && apt-get install -y -q --allow-downgrades clickhouse-server=26.8.66.20 clickhouse-client=26.8.66.20 clickhouse-common-static=26.8.66.20 </dev/null; } >/root/stable.log 2>&1 || tail -5 /root/stable.log
+check "the older ClickHouse is installed" is "$(version clickhouse-server)" 26.8.66.20
+nightly
+check "it takes the fix, and stays in its line" is "$(version clickhouse-server)" 26.8.77.10
+await 60 ch -q 'SELECT 1'
 check "both databases start with flo's settings" bash -c "[ \$(stat -c %U /etc/clickhouse-server/config.d/flo.xml) = clickhouse ]"
 finish

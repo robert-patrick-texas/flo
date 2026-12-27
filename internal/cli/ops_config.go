@@ -30,21 +30,32 @@ func newConfig(a *App) *cobra.Command {
 
 func configValidate(a *App) *cobra.Command {
 	return &cobra.Command{
-		Use:     "validate",
-		Short:   "Check the settings files, as each service does at its start",
-		Long:    "Checks config.toml and conf.d/*.toml, and names each mistake with its file and its line. It ends with 1 when there is one.",
+		Use:   "validate",
+		Short: "Check the settings files, as each service does at its start",
+		Long: "Checks config.toml and conf.d/*.toml, and names each mistake with its file and its line. It ends with 1 when a service would not start.\n" +
+			"As root it also looks whether each service can read the files.",
 		Example: "  sudo flo config validate",
 		Args:    cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, err := a.readable()
 			if err != nil {
 				return err
 			}
-			if err := setup.TrustedProxies(c); err != nil {
-				return err
+			if setup.Root() == nil {
+				if err := a.host().Readable(cmd.Context(), a.ConfigDir); err != nil {
+					return err
+				}
 			}
+			a.warnOfProxies(c)
 			return a.Say("The settings in " + a.ConfigDir + " are right.")
 		},
+	}
+}
+
+// warnOfProxies: the services start all the same, so this stops nothing.
+func (a *App) warnOfProxies(c *config.Config) {
+	if err := setup.TrustedProxies(c); err != nil {
+		fmt.Fprintf(a.Err, "WARNING: %v\n", err)
 	}
 }
 
@@ -78,6 +89,11 @@ func configShow(a *App) *cobra.Command {
 					continue
 				}
 				t.Rows = append(t.Rows, []any{o.Key, valueOf(c, o), c.From(o.Key)})
+			}
+			if len(t.Rows) == 0 && len(args) == 1 {
+				t.Notes = append(t.Notes, fmt.Sprintf("No option with %q in its name is shown here. flo config new-options lists them all.", args[0]))
+			} else if len(t.Rows) == 0 {
+				t.Notes = append(t.Notes, "No file sets an option: all have their defaults.")
 			}
 			return a.Print(objects(t), t)
 		},
@@ -146,8 +162,12 @@ func configNew(a *App) *cobra.Command {
 		Example: "  flo config new-options\n  flo config new-options --since 1.2.0",
 		Args:    cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			if since != "" && !setup.Newer(since, "0.0.0") {
-				return usage("--since needs a version such as 1.2.0, and not %q", since)
+			if since != "" {
+				version, ok := setup.Release(since)
+				if !ok {
+					return usage("--since needs a version such as 1.2.0, and not %q", since)
+				}
+				since = version
 			}
 			t := Table{Columns: []Column{{Name: "option"}, {Name: "default"}, {Name: "since"}, {Name: "meaning"}}}
 			for _, o := range config.Options() {
@@ -227,7 +247,7 @@ func (a *App) edit(c *cobra.Command, name string) error {
 			break
 		}
 		fmt.Fprintf(a.Err, "%v\n\nNot saved.\n", err)
-		if !a.confirm("Edit it again? No drops your change.") {
+		if !a.confirm(c.Context(), "Edit it again? No drops your change.") {
 			return ExitError{ExitFailed, errors.New("nothing was saved")}
 		}
 	}
@@ -259,52 +279,4 @@ func (a *App) inEditor(text string) (string, error) {
 	}
 	data, err := os.ReadFile(f.Name())
 	return string(data), err
-}
-
-// putInForce tells the services, when the person says yes. old is nil when it could not be read.
-func (a *App) putInForce(c *cobra.Command, old *config.Config) error {
-	ctx, h := c.Context(), a.host()
-	now, err := a.Config()
-	if err != nil {
-		return err
-	}
-	if err := setup.TrustedProxies(now); err != nil {
-		fmt.Fprintf(a.Err, "WARNING: %v\n", err)
-	}
-	var waiting []string
-	if old != nil {
-		waiting = now.Keep(old)
-	}
-	if now, err = a.Config(); err != nil { // Keep has put the old values back
-		return err
-	}
-	changed, err := h.Sockets(ctx, now)
-	if err != nil {
-		return err
-	}
-	action, question := "reload", "Saved. Tell the services now? Nothing stops."
-	if changed {
-		question = "Saved. Restart the services now? Flows that arrive in the next second or two are lost: they go to other addresses, or to a new buffer."
-	} else if len(waiting) > 0 || old == nil {
-		action, question = "restart", "Saved. "+strings.Join(waiting, ", ")+" needs a restart. Restart the services now? No flow is lost."
-	}
-	if !a.confirm(question) {
-		return a.Say("Saved, and not in force yet. To put it in force: sudo systemctl " + action + " flod flo-api flo-worker" + map[bool]string{true: "\nFor the new addresses or buffer: sudo systemctl stop flo-listen.socket flod, then sudo systemctl start flo-listen.socket flod"}[changed])
-	}
-	if changed && h.Active(ctx, "flo-listen.socket") {
-		if err := h.RestartSockets(ctx); err != nil {
-			return err
-		}
-	}
-	if changed {
-		action = "restart"
-	}
-	for _, unit := range setup.Services {
-		if h.Active(ctx, unit) {
-			if _, err := h.Run(ctx, "systemctl", action, unit); err != nil {
-				return err
-			}
-		}
-	}
-	return a.Say("Saved, and in force.")
 }

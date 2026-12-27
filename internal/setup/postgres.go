@@ -1,11 +1,17 @@
 package setup
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,30 +91,90 @@ func (h *Host) settingsDatabase(ctx context.Context, dir string, c *config.Confi
 	return h.rememberPort(ctx, dir, c)
 }
 
-// rememberPort writes the option postgres.connection when PostgreSQL has another port than the usual one.
-func (h *Host) rememberPort(ctx context.Context, dir string, c *config.Config) error {
-	port, err := h.Port(ctx)
-	if err != nil {
-		return err
+// portOf gives the port of PostgreSQL, and whether postgres.connection has it.
+func (h *Host) portOf(ctx context.Context, c *config.Config) (port string, right bool, err error) {
+	if port, err = h.Port(ctx); err != nil {
+		return "", false, err
 	}
 	parsed, err := pgx.ParseConfig(c.Text("postgres.connection"))
 	if err != nil {
+		return "", false, err
+	}
+	return port, fmt.Sprint(parsed.Port) == port, nil
+}
+
+func connectionLine(port string) string {
+	return fmt.Sprintf(`connection = "host=/var/run/postgresql port=%s dbname=flo options='-c role=flo'"`, port)
+}
+
+func connectionTable(port string) string {
+	return "\n# Written by flo: PostgreSQL has this port, because 5432 was taken when it was installed.\n[postgres]\n" + connectionLine(port) + "\n"
+}
+
+// rememberPort writes the option postgres.connection when PostgreSQL has another port than the usual one.
+func (h *Host) rememberPort(ctx context.Context, dir string, c *config.Config) error {
+	port, right, err := h.portOf(ctx, c)
+	if err != nil || right {
 		return err
 	}
-	if fmt.Sprint(parsed.Port) == port {
-		return nil
-	}
-	line := fmt.Sprintf(`connection = "host=/var/run/postgresql port=%s dbname=flo options='-c role=flo'"`, port)
-	if c.From("postgres.connection") != "default" {
-		return fmt.Errorf("PostgreSQL listens on port %s, and %s says another one. Correct it with flo config edit:\n  %s", port, c.From("postgres.connection"), line)
+	if from := c.From("postgres.connection"); from != "default" {
+		return fmt.Errorf("PostgreSQL listens on port %s, and %s says another one. Correct it with flo config edit:\n  %s", port, from, connectionLine(port))
 	}
 	path := dir + "/config.toml"
 	text, err := h.Read(path)
 	if err != nil {
 		return err
 	}
-	_, err = h.write(file{path, text + "\n# Written by flo setup: port 5432 was taken when PostgreSQL was installed.\n[postgres]\n" + line + "\n", "root:flo", 0o640})
+	_, err = h.write(file{path, text + connectionTable(port), "root:flo", 0o640})
 	return err
+}
+
+var (
+	portWord  = regexp.MustCompile(`\bport\s*=\s*[0-9]+`)
+	lineBegin = regexp.MustCompile(`^(.*?connection\s*=\s*["']+)`)
+)
+
+// fitPort gives the options of a backup the port of PostgreSQL on this server. dir is a copy of the settings files, and no
+// person wrote in it: so it may change the line.
+func (h *Host) fitPort(ctx context.Context, dir string, c *config.Config) (*config.Config, error) {
+	port, right, err := h.portOf(ctx, c)
+	if err != nil || right {
+		return c, err
+	}
+	path, text := filepath.Join(dir, "config.toml"), ""
+	from := c.From("postgres.connection")
+	number := 0
+	if i := strings.LastIndex(from, ":"); i > 0 {
+		path = from[:i]
+		number, _ = strconv.Atoi(from[i+1:]) // it is ours
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if text = string(data); number == 0 {
+		text += connectionTable(port)
+	} else {
+		lines := strings.Split(text, "\n")
+		line := &lines[number-1]
+		if portWord.MatchString(*line) {
+			*line = portWord.ReplaceAllString(*line, "port="+port)
+		} else if !strings.Contains(*line, "://") {
+			*line = lineBegin.ReplaceAllString(*line, "${1}port="+port+" ")
+		}
+		text = strings.Join(lines, "\n")
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		return nil, err
+	}
+	if c, err = config.Load(dir); err == nil {
+		_, right, err = h.portOf(ctx, c)
+	}
+	if err != nil || !right {
+		return nil, fmt.Errorf("PostgreSQL listens on port %s here, and flo cannot put that in postgres.connection of the backup: %w", port, cmp.Or(err, errors.New(from)))
+	}
+	h.Out("PostgreSQL has the port " + port + " on this server: the settings of the backup get it")
+	return c, nil
 }
 
 // Admin is the first person who may sign in.
@@ -122,6 +188,19 @@ type Admin struct {
 type Task struct {
 	Admin *Admin `json:"admin,omitempty"` // to make, when there is no admin yet
 	Raise bool   `json:"raise,omitempty"` // an older copy of the database was put back
+	Copy  string `json:"copy,omitempty"`  // do it in this database, and publish nothing
+}
+
+// Arriving is a copy of the settings database, until flo restore gives it the name of Database.
+const Arriving = Database + "_restore"
+
+// withDatabase names another database in a connection string of either form.
+func withDatabase(connection, name string) string {
+	if u, err := url.Parse(connection); err == nil && strings.HasPrefix(u.Scheme, "postgres") {
+		u.Path = "/" + name
+		return u.String()
+	}
+	return connection + " dbname=" + name // the last one counts
 }
 
 // Result is what a Task found.
@@ -151,9 +230,13 @@ func (h *Host) Database(ctx context.Context, dir string, t Task) (*Result, error
 
 // Work does a task. It brings the tables to this release first.
 func Work(ctx context.Context, c *config.Config, t Task) (*Result, error) {
+	connection := c.Text("postgres.connection")
+	if t.Copy != "" {
+		connection = withDatabase(connection, t.Copy)
+	}
 	var db *pgxpool.Pool
 	err := Wait(ctx, 20*time.Second, func() (err error) { // the server may have just started
-		db, err = settings.Open(ctx, c.Text("postgres.connection"), "flo setup")
+		db, err = settings.Open(ctx, connection, "flo setup")
 		return err
 	})
 	if err != nil {
@@ -169,6 +252,9 @@ func Work(ctx context.Context, c *config.Config, t Task) (*Result, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if t.Copy != "" {
+		return r, nil
 	}
 	s := settings.New(db, settings.Options{Directory: c.Text("settings.directory")})
 	if r.Did, err = s.Finish(ctx); err != nil {

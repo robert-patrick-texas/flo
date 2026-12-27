@@ -22,6 +22,7 @@ CPUWeight=50
 IOWeight=50
 MemoryMax=8G
 LimitNOFILE=65536
+# Other folders in settings.directory and query.export_directory: flo writes them to flo-worker.service.d/flo.conf.
 ReadWritePaths=/var/lib/flo/published /var/lib/flo/export
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 

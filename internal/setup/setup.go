@@ -35,7 +35,8 @@ const Plan = `flo setup does this, and leaves out what is done already:
 // levelV3 is what ClickHouse needs of the processor (x86-64-v3).
 var levelV3 = []string{"avx2", "bmi1", "bmi2", "f16c", "fma", "movbe"}
 
-const smallestDisk = 20 << 30
+// smallestDisk is what the databases and the first days of flows need. A test asks for more than there is.
+var smallestDisk uint64 = 20 << 30
 
 // Check refuses a server that flo cannot run on, before anything is changed.
 func (h *Host) Check(ctx context.Context, c *config.Config) error {
@@ -57,12 +58,10 @@ func (h *Host) Check(ctx context.Context, c *config.Config) error {
 	if missing := LacksV3(cpu); len(missing) > 0 {
 		errs = append(errs, fmt.Errorf("the processor lacks %s, which ClickHouse needs. In a virtual machine, choose the processor type of the host", strings.Join(missing, ", ")))
 	}
-	var disk syscall.Statfs_t
-	if err := syscall.Statfs(h.path("/var/lib"), &disk); err != nil {
-		return err
-	}
-	if free := disk.Bavail * uint64(disk.Bsize); free < smallestDisk {
-		errs = append(errs, fmt.Errorf("/var/lib has %d GB free, and flo needs %d GB to begin", free>>30, smallestDisk>>30))
+	if h.Package(ctx, "clickhouse-server") == "" { // later the flows fill it, and setup must still repair the server
+		if err := h.space(); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	at, err := local(c)
 	if err != nil {
@@ -71,6 +70,22 @@ func (h *Host) Check(ctx context.Context, c *config.Config) error {
 		errs = append(errs, fmt.Errorf("another program listens on %s, where the flow database belongs: ss -ltnp shows it. Stop it, or give flo another port with flo config edit:\n  [clickhouse]\n  address = \"127.0.0.1:9100\"", at))
 	}
 	return errors.Join(errs...)
+}
+
+// space looks at the disk where the flow database will be: it may have one of its own already.
+func (h *Host) space() error {
+	dir := "/var/lib/clickhouse"
+	if !h.Exists(dir) {
+		dir = "/var/lib"
+	}
+	var disk syscall.Statfs_t
+	if err := syscall.Statfs(h.path(dir), &disk); err != nil {
+		return err
+	}
+	if free := disk.Bavail * uint64(disk.Bsize); free < smallestDisk {
+		return fmt.Errorf("%s has %d GB free, and flo needs %d GB to begin", dir, free>>30, smallestDisk>>30)
+	}
+	return nil
 }
 
 // LacksV3 gives what a processor lacks of the level that ClickHouse is built for.
@@ -115,13 +130,8 @@ func (h *Host) Prepare(ctx context.Context, dir string, c *config.Config) error 
 		func() error { return h.buffer(ctx, c) },
 		func() error { return h.install(ctx, c) },
 		func() error { return h.Databases(ctx, dir, c) },
-		func() error {
-			changed, err := h.Sockets(ctx, c)
-			if err == nil && changed && h.Active(ctx, "flo-listen.socket") {
-				return h.RestartSockets(ctx)
-			}
-			return err
-		},
+		func() error { return h.Folders(ctx, c) },
+		func() error { _, err := h.OpenSockets(ctx, c); return err },
 	} {
 		if err := step(); err != nil {
 			return err
@@ -164,16 +174,21 @@ const rmemMax = "/proc/sys/net/core/rmem_max"
 // Buffer says whether the kernel allows the receive buffer of the options, and the command that raises it.
 func (h *Host) Buffer(c *config.Config) (ok bool, command string) {
 	want := c.Size("collector.receive_buffer")
+	return h.allowed() >= want, fmt.Sprintf("sudo sysctl -w net.core.rmem_max=%d", want)
+}
+
+// allowed is the largest buffer that the kernel gives now. What cannot be read allows nothing.
+func (h *Host) allowed() (n int64) {
 	text, _ := h.Read(rmemMax)
-	var have int64
-	_, _ = fmt.Sscan(text, &have) // what cannot be read allows nothing
-	return have >= want, fmt.Sprintf("sudo sysctl -w net.core.rmem_max=%d", want)
+	_, _ = fmt.Sscan(text, &n)
+	return n
 }
 
 func (h *Host) buffer(ctx context.Context, c *config.Config) error {
 	const path = "/etc/sysctl.d/60-flo.conf"
+	// Never less than now: this file may win over another one that asks for more.
 	_, err := h.write(file{path, fmt.Sprintf("# Written by flo setup: what the kernel may hold of the flows while flod restarts (collector.receive_buffer).\nnet.core.rmem_max = %d\n",
-		c.Size("collector.receive_buffer")), "root:root", 0o644})
+		max(c.Size("collector.receive_buffer"), h.allowed())), "root:root", 0o644})
 	if err != nil {
 		return err
 	}
@@ -183,36 +198,6 @@ func (h *Host) buffer(ctx context.Context, c *config.Config) error {
 	_, _ = h.Run(ctx, "sysctl", "-q", "-p", path) // the next line looks at what it did
 	if ok, command := h.Buffer(c); !ok {
 		h.Out("NOTE: the kernel refuses a larger receive buffer here, as in a container. Run this on the host of the container, and write it to a file in /etc/sysctl.d there:\n  " + command)
-	}
-	return nil
-}
-
-const dropIn = "/etc/systemd/system/flo-listen.socket.d/flo.conf"
-
-// Sockets brings the unit of the sockets to the options collector.listen and collector.receive_buffer. When it changed, the
-// socket must start again, and flod with it.
-func (h *Host) Sockets(ctx context.Context, c *config.Config) (changed bool, err error) {
-	var b strings.Builder
-	b.WriteString("# Written by flo from collector.listen and collector.receive_buffer. Change it with flo config edit.\n[Socket]\nListenDatagram=\n")
-	for _, a := range c.List("collector.listen") {
-		fmt.Fprintf(&b, "ListenDatagram=%s\n", a)
-	}
-	fmt.Fprintf(&b, "ReceiveBuffer=%d\n", c.Size("collector.receive_buffer"))
-	changed, err = h.write(file{dropIn, b.String(), "root:root", 0o644})
-	if err != nil || !changed {
-		return changed, err
-	}
-	_, err = h.Run(ctx, "systemctl", "daemon-reload")
-	return true, err
-}
-
-// RestartSockets opens the sockets again, for other addresses. Flows that arrive in between are lost, so nothing else does
-// this. flod must stop first: systemd refuses to open a socket whose service runs.
-func (h *Host) RestartSockets(ctx context.Context) error {
-	for _, args := range [][]string{{"stop", "flo-listen.socket", "flod.service"}, {"start", "flo-listen.socket"}, {"start", "flod.service"}} {
-		if _, err := h.Run(ctx, "systemctl", args...); err != nil {
-			return err
-		}
 	}
 	return nil
 }

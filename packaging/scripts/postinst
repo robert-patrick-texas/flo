@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes the users and the folders, brings the settings to the form of this release, and restarts what ran before.
-# On a first installation nothing starts: flo setup does that.
+# On a first installation nothing starts: flo setup does that. After "apt remove", what ran then starts again.
 #
 # A service would not start on settings with a mistake, or on tables of another release. So then nothing is restarted, the
 # release before runs on, and the last lines say what to do. apt gets a success all the same: a package that is half
@@ -33,6 +33,15 @@ restart_what_ran() {
     done
 }
 
+# After "apt remove", which keeps the settings and all data: what ran then runs again.
+start_what_was_removed() {
+    [ -e /etc/flo/.ran-before-removal ] || return 0
+    while read -r unit; do
+        systemctl start "$unit" || echo "flo: $unit does not start: journalctl -u $unit says why"
+    done </etc/flo/.ran-before-removal
+    rm -f /etc/flo/.ran-before-removal
+}
+
 case "$1" in
     configure)
         systemd-sysusers flo.conf
@@ -42,7 +51,10 @@ case "$1" in
         fi
         [ -d /run/systemd/system ] && systemctl daemon-reload
         if said=$(upgrade 2>&1); then
-            [ -d /run/systemd/system ] && restart_what_ran
+            if [ -d /run/systemd/system ]; then
+                restart_what_ran
+                start_what_was_removed
+            fi
         else
             not_finished "$said" >&2
         fi

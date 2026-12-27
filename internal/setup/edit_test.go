@@ -56,6 +56,31 @@ func TestUpgradeGivesNewNames(t *testing.T) {
 	}
 }
 
+// Each file is right only when the other one is changed too.
+func TestUpgradeOfTwoFilesAtOnce(t *testing.T) {
+	m := newMachine(t)
+	renames := []Rename{{"retention.old_days", "retention.flow_days"}, {"spool.old_size", "spool.max_size"}}
+	m.put("/etc/flo/config.toml", "[retention]\nold_days = 11\n")
+	m.put("/etc/flo/conf.d/50-site.toml", "[spool]\nold_size = \"7 GB\"\n")
+	did, err := m.Upgrade("/etc/flo", renames)
+	if err != nil || len(did) != 2 || m.text("/etc/flo/config.toml") != "[retention]\nflow_days = 11\n" || m.text("/etc/flo/conf.d/50-site.toml") != "[spool]\nmax_size = \"7 GB\"\n" {
+		t.Errorf("%q, %v", did, err)
+	}
+	m.put("/etc/flo/config.toml", "[retention]\nold_days = 11\n")
+	m.put("/etc/flo/conf.d/50-site.toml", "[spool]\nold_size = 1\n")
+	if did, err := m.Upgrade("/etc/flo", renames); err == nil || len(did) > 0 || !strings.Contains(m.text("/etc/flo/config.toml"), "old_days") {
+		t.Errorf("one file has a mistake, and the other one changed: %q, %v", did, err)
+	}
+}
+
+func TestRelease(t *testing.T) {
+	for text, want := range map[string]string{"1.2.3": "1.2.3", "v1.2.3": "1.2.3", "v0.2.0-rc.1": "0.2.0-rc.1", "0.0.0": "0.0.0", "1.2.3.4": "", "1.x": "", "1.2": "", "": "", "soon": ""} {
+		if got, ok := Release(text); got != want || ok != (want != "") {
+			t.Errorf("%q gives %q, %v", text, got, ok)
+		}
+	}
+}
+
 func TestNewer(t *testing.T) {
 	order := []string{"", "0.1.0", "0.2.0-rc.1", "0.2.0-rc.2", "0.2.0", "0.10.0", "1.0.0"}
 	for i, a := range order {

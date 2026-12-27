@@ -25,7 +25,7 @@ The first command only says whether there is a newer release. The second one:
 4. installs the release, and brings the databases to its form;
 5. checks that flo works. **If it does not, the release before comes back by itself.**
 
-Each day, by itself: `sudo systemctl enable --now flo-update.timer`. It is off as shipped.
+Each day at 04:00 in your time zone, by itself: `sudo systemctl enable --now flo-update.timer`. It is off as shipped.
 
 To go back by hand: `sudo flo self-update --rollback`. This also puts back the copy of the settings database, so changes that people made after the
 update are lost. flo lists them first.
