@@ -9,9 +9,11 @@ changed.
 | `make test-db` | The same tests with both databases. `PKG=./internal/spool` and `RUN=TestName` choose | PostgreSQL 19 on this host, Docker |
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
-| `make e2e` | The whole of flo with generated flows | PostgreSQL, Docker |
+| `make e2e` | The whole of flo with generated flows. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | PostgreSQL, Docker |
 | `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter | the same |
-| `make load` | Load. Hours, alone on the host | the same |
+| `make load` | [Load](#the-load-tests). Hours, alone on the host. `RUN=TestPT06Pages` chooses | the same |
+| `make load-small` | The same with a small load, in some minutes. It tries the tests, and proves nothing | the same |
+| `make load-pages` | Writes `tests/load/pages.json` new: what each page asks | Node.js, Docker |
 | `make package-test` | Install, update and remove in clean containers, and the pilot as a whole | Docker |
 | `make pilot-test` | The pilot as a whole: install it, import a network, take an hour of its flows, and look at its pages in a browser (`web/e2e-server`) | Docker |
 | `make demo-test` | The demo network on an installed flo: every page opens in three themes, each name opens its thing, and the demo goes away again (`web/e2e-demo`) | Docker |
@@ -26,9 +28,9 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | ID | Place | Command |
 |---|---|---|
 | PT-01 Totals | `tests/e2e/totals_test.go` | `make e2e` |
-| PT-02 Hard cases | `tests/e2e/cases_test.go`, one case for each file in [`testdata/scenarios`](../../testdata/scenarios/README.md), and for what `flod` measures `cmd/flod/scenarios_test.go` | `make e2e`, `make check` |
+| PT-02 Hard cases | `tests/e2e/cases_test.go`, one case for each file in [`testdata/scenarios`](../../testdata/scenarios/README.md), and for what `flod` measures `cmd/flod/scenarios_test.go`. The clock that is ahead: `FLO_TEST_SLOW=1 make e2e` | `make e2e`, `make check` |
 | PT-03 Load | `tests/load/rate_test.go` | `make load` |
-| PT-04 Restart under load | `cmd/flod/restart_test.go`, and `tests/e2e/restart_test.go` | `make check`, `make e2e` |
+| PT-04 Restart under load | `TestRestartUnderLoad` in `cmd/flod/restart_test.go`: what a restart loses, with a buffer of 64 MB and with one of 1 MB. And `tests/e2e/restart_test.go`: the totals | `make check`, `make e2e` |
 | PT-05 Database away | `tests/e2e/outage_test.go`, and `internal/chstore/outage_test.go`. An empty spool folder after a restart: `TestNumbersNeverBeginAgain` in `internal/spool` | `make e2e`, `make outage`, `make check` |
 | PT-06 Pages for 25 people | `tests/load/pages_test.go` | `make load` |
 | PT-07 A heavy search under load | `tests/load/search_test.go` | `make load` |
@@ -39,6 +41,40 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 | PT-12 The questions | `tests/e2e/questions_test.go` | `make e2e` |
 | PT-13 Alerts | `internal/alerts`, one planted cause for each kind of rule | `make test-db` |
 | PT-14 Self-update | `internal/update/pt14` in a clean container, and `internal/update` against a local server | `make package-test`, `make check` |
+
+## The load tests
+
+They need the host for themselves: other work changes every number. Each one prints its results as a table, with the
+processor, the memory and the disk of the machine, and writes them to `bin/load.json`. The name of the host is in neither.
+
+| Test | Does | Fails when |
+|---|---|---|
+| `TestPT03Rate/steady` | `flogen` sends 100,000 records a second for an hour, as they pass, to a `flod` of its own | A record is lost and `flod` does not say so, the spool does not empty, or a total is not the one of `flogen` |
+| `TestPT03Rate/burst` | 100,000 a second, then 250,000 for 15 minutes, then 100,000 for ten minutes | The same |
+| `TestPT06Pages` | 25 people open every page of `pages.json` three times, each in an order of its own, on ten days with a billion records. The next page follows as soon as the last one is there | A page fails, or 95 of 100 pages do not stay under 2 seconds |
+| `TestPT07Search` | Two people search through all records of the ten days, again and again, during an hour of the steady load | A record is lost |
+
+These make a run smaller. Without them, a run has the size of [PILOT.md](../PILOT.md).
+
+| Variable | Usual | Meaning |
+|---|---|---|
+| `FLO_LOAD_RATE`, `FLO_LOAD_SECONDS` | 100000, 3600 | The steady load, of PT-03 and PT-07. Whole minutes |
+| `FLO_LOAD_BURST_RATE`, `FLO_LOAD_BURST_SECONDS` | 250000, 900 | The burst. 0 seconds leave it out |
+| `FLO_LOAD_HISTORY`, `FLO_LOAD_DAYS` | 1000000000, 10 | Records that are stored before PT-06 and PT-07, and their days |
+| `FLO_LOAD_PEOPLE`, `FLO_LOAD_ROUNDS` | 25, 3 | People at once, and how often each opens every page |
+| `FLO_LOAD_SEARCHES` | 2 | Searches at once |
+| `FLO_LOAD_REPORT` | `bin/load.json` | The file for the results |
+| `FLO_LOAD_DISK` | what the disks say of themselves | The kind of disk, in your words. A virtual disk does not know it |
+| `FLO_TEST_KEEP=1` | not set | ClickHouse stays with the history, and the next run uses both. `tools/ch-test.sh stop <lane>-load` removes them |
+
+- **`flogen` can be the limit too.** It says how late its packets were. When that is over a second, the test fails and
+  says that the sender or the host was too slow, and not `flod`.
+- **Lost records are compared router by router.** IPFIX counts records, so the two numbers must be equal. NetFlow v9 counts
+  packets: there the packets must be equal, and the number of records is an estimate of `flod`.
+- **The history** is one hour that `flogen` sent through the real `flod`. ClickHouse then repeats it for ten days, more often in the
+  afternoon than at night. So the totals are known. But every host comes back in every hour, and none is new.
+- **`pages.json`** says what each page asks, step by step. A step begins when the one before has all its answers. Edit it by
+  hand, or add the page to `web/e2e-load/record.spec.ts` and run `make load-pages`.
 
 ## Rules
 
