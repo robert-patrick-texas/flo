@@ -133,9 +133,11 @@ func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
 // A router can be silent several times, so the number of silences is not that of routers.
 func TestTheSilencesThatAreNotNamed(t *testing.T) {
 	twice := []apitypes.Silence{{Router: apitypes.Ref{Name: "r1"}}, {Router: apitypes.Ref{Name: "r1"}}}
-	notes := coverageNotes(apitypes.Coverage{Silent: slices.Repeat(twice, 6)}, time.UTC)
-	if len(notes) != 1+maxSilent+1 || notes[len(notes)-1] != "More silences that are not named here: 2." {
-		t.Errorf("12 silences of one router give %q", notes)
+	for times, want := range map[int]string{6: "More silences that are not named here: 2.", mostSilent / 2: "More silences that are not named here: 190 or more."} {
+		notes := coverageNotes(apitypes.Coverage{Silent: slices.Repeat(twice, times)}, time.UTC)
+		if len(notes) != 1+maxSilent+1 || notes[len(notes)-1] != want {
+			t.Errorf("%d silences of one router give %q, want %q at the end", 2*times, notes, want)
+		}
 	}
 }
 

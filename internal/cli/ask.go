@@ -211,8 +211,11 @@ func source(r apitypes.InfoResolution) string {
 
 func age(seconds int64) string { return span(time.Duration(seconds) * time.Second) }
 
-// maxSilent is how many silences a table names. A router can have several.
-const maxSilent = 10
+// maxSilent is how many silences a table names. A router can have several. The API gives mostSilent at most, and does not say more.
+const (
+	maxSilent  = 10
+	mostSilent = 200
+)
 
 func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
 	out := []string{format.Covered(c) + "."}
@@ -228,7 +231,8 @@ func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
 		out = append(out, line)
 	}
 	if more := len(c.Silent) - maxSilent; more > 0 {
-		out = append(out, "More silences that are not named here: "+format.Count(float64(more))+".")
+		orMore := map[bool]string{true: " or more"}[len(c.Silent) == mostSilent]
+		out = append(out, "More silences that are not named here: "+format.Count(float64(more))+orMore+".")
 	}
 	return append(out, c.Notes...)
 }
