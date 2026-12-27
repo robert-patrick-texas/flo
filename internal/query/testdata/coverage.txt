@@ -13,7 +13,7 @@ all, parts of minutes, clock, "out", account:101	incomplete, share 0.76355964159
 all, thirteen days, total, "", account:100	incomplete, share 0.8930737919857855, lost 6.927456301086093e-07, 1087980 and 1087980 seconds, 184 silent, 6 notes	d03aaf4308571b7b
 all, thirteen days, rate, "", account:100	incomplete, share 0.8930737919857855, lost 6.927456301086093e-07, 1087980 and 1087980 seconds, 184 silent, 6 notes	bf88c0e4eb62e9a7
 all, the turn of a month, series by app, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	344d0dafb76f440e
-all, the turn of a month, ranking, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	64c0c631bdcd2c76
+all, the turn of a month, ranking, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	c0afdd23749872c4
 all, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	62c93b4f8ffac901
 all, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	e9560c75b91875fb
 all, in a silence, total, "in", account:101	incomplete, share 1, lost 0, 10800 and 0 seconds, 1 silent, 1 notes	9434fb16455fe283
@@ -58,7 +58,7 @@ S02, parts of minutes, total, "in", account:101	incomplete, share 0.964524030745
 S02, parts of minutes, rate, "out", account:101	incomplete, share 0.9342248465339288, lost 0, 0 and 11099 seconds, 1 silent, 2 notes	26a3ba4d52b7b137
 S02, thirteen days, series by app, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	ac3355f9f0fdb6c6
 S02, thirteen days, ranking, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	3e490d27731ee40f
-S02, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	20b9b0163fa8d186
+S02, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	ef298f0f8524d3ba
 S02, the turn of a month, clock, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	9d5a8b4a79ae3464
 S02, before all, total, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c7aebfc078375db6
 S02, before all, rate, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	dbda87ec87e6e434
@@ -82,7 +82,7 @@ S05, parts of minutes, clock, "", account:100	incomplete, share 0.95952466534974
 S05, thirteen days, total, "in", account:101	incomplete, share 0.9924642464246425, lost 0, 1083180 and 0 seconds, 1 silent, 5 notes	e6ef7da2d2bd42f3
 S05, thirteen days, rate, "out", account:101	incomplete, share 0.7331133113126911, lost 0, 0 and 909720 seconds, 1 silent, 3 notes	25ea60c738c01b63
 S05, the turn of a month, series by app, "", account:100	incomplete, share 0.5, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	560fb806a9092567
-S05, the turn of a month, ranking, "", account:100	incomplete, share 0.5, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	b8f0af55a77087bc
+S05, the turn of a month, ranking, "", account:100	incomplete, share 0.5, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	c479f0f18a87fb34
 S05, before all, cross, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	edca86bb5f5a82a2
 S05, before all, clock, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	e9560c75b91875fb
 S05, in a silence, total, "", account:100	incomplete, share 1, lost 0, 10800 and 10800 seconds, 0 silent, 1 notes	6c32fe4fb6256980
@@ -127,7 +127,7 @@ DC1, parts of minutes, total, "", account:100	incomplete, share 0.79705370645418
 DC1, parts of minutes, rate, "", account:100	incomplete, share 0.7970537064541834, lost 0, 11419 and 11419 seconds, 1 silent, 4 notes	a5bf26a77da8c2c8
 DC1, thirteen days, series by app, "in", account:101	incomplete, share 0.8047800838696244, lost 6.927456301086093e-07, 1083300 and 0 seconds, 184 silent, 6 notes	c55b94a81c2aa725
 DC1, thirteen days, ranking, "out", account:101	incomplete, share 0.993014301430143, lost 0, 0 and 1083300 seconds, 1 silent, 1 notes	2044a413ed9a1299
-DC1, the turn of a month, cross, "", account:100	incomplete, share 0.8, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	9b6ad284b25a003a
+DC1, the turn of a month, cross, "", account:100	incomplete, share 0.8, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	3165b243704124af
 DC1, the turn of a month, clock, "", account:100	incomplete, share 0.8, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	762bacc59fe3d7e8
 DC1, before all, total, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c7aebfc078375db6
 DC1, before all, rate, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	dbda87ec87e6e434
@@ -151,7 +151,7 @@ S01 or S02, parts of minutes, clock, "out", account:101	incomplete, share 0.9493
 S01 or S02, thirteen days, total, "", account:100	incomplete, share 0.9647821919785605, lost 8.398260518688328e-07, 1087980 and 1087980 seconds, 183 silent, 6 notes	e28014de3e751ec9
 S01 or S02, thirteen days, rate, "", account:100	incomplete, share 0.9647821919785605, lost 8.398260518688328e-07, 1087980 and 1087980 seconds, 183 silent, 6 notes	dcfd400262b039a3
 S01 or S02, the turn of a month, series by app, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	7f843f9b75280ca1
-S01 or S02, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	0a7f639bcd2f4254
+S01 or S02, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	351444c52431c5aa
 S01 or S02, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	1e5cfccc2693ab50
 S01 or S02, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	e9560c75b91875fb
 S01 or S02, in a silence, total, "in", account:101	incomplete, share 1, lost 0, 10800 and 0 seconds, 0 silent, 1 notes	38d80fb7f685b0be
@@ -196,7 +196,7 @@ sent to S05, parts of minutes, total, "in", account:101	incomplete, share 0.9645
 sent to S05, parts of minutes, rate, "out", account:101	incomplete, share 0.7635596415958521, lost 0, 0 and 11719 seconds, 1 silent, 4 notes	e240572628601a01
 sent to S05, thirteen days, series by app, "", account:100	incomplete, share 0.8387887639228238, lost 6.927456301086093e-07, 1083180 and 1087980 seconds, 184 silent, 6 notes	a9a69c08fd3c21c4
 sent to S05, thirteen days, ranking, "", account:100	incomplete, share 0.8387887639228238, lost 6.927456301086093e-07, 1083180 and 1087980 seconds, 184 silent, 6 notes	50ed405432cf409f
-sent to S05, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	20b9b0163fa8d186
+sent to S05, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	ef298f0f8524d3ba
 sent to S05, the turn of a month, clock, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	28073a78507166c9
 sent to S05, before all, total, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c7aebfc078375db6
 sent to S05, before all, rate, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	dbda87ec87e6e434
@@ -220,7 +220,7 @@ West, parts of minutes, clock, "", account:100	incomplete, share 0.9569492346928
 West, thirteen days, total, "in", account:101	incomplete, share 0.993014301430143, lost 0, 1087980 and 0 seconds, 1 silent, 5 notes	3d7df1685b74c195
 West, thirteen days, rate, "out", account:101	incomplete, share 0.9365500825269781, lost 1.7191488425314673e-06, 0 and 1087980 seconds, 182 silent, 6 notes	2e7e7792d92b95ef
 West, the turn of a month, series by app, "", account:100	incomplete, share 1, lost 0, 9000 and 9000 seconds, 0 silent, 1 notes	8e0f35b2fe163a28
-West, the turn of a month, ranking, "", account:100	incomplete, share 1, lost 0, 9000 and 9000 seconds, 0 silent, 1 notes	72d128d3516be709
+West, the turn of a month, ranking, "", account:100	incomplete, share 1, lost 0, 9000 and 9000 seconds, 0 silent, 1 notes	b017ea521d19e8e1
 West, before all, cross, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	edca86bb5f5a82a2
 West, before all, clock, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	e9560c75b91875fb
 West, in a silence, total, "", account:100	incomplete, share 0.75, lost 0, 10800 and 10800 seconds, 1 silent, 1 notes	87fa6c9e507be405
@@ -265,7 +265,7 @@ operations, parts of minutes, total, "", account:100	incomplete, share 0.9578077
 operations, parts of minutes, rate, "", account:100	incomplete, share 0.9578077115784901, lost 0, 11719 and 11719 seconds, 1 silent, 4 notes	f904932cfa4854a2
 operations, thirteen days, series by app, "in", account:101	incomplete, share 0.9928309497616429, lost 0, 1087980 and 0 seconds, 1 silent, 5 notes	2099488aa8f6316b
 operations, thirteen days, ranking, "out", account:101	incomplete, share 0.8687378254555491, lost 1.1983342195680628e-06, 0 and 1087980 seconds, 183 silent, 6 notes	36cd25490b5277ea
-operations, the turn of a month, cross, "", account:100	incomplete, share 0.8333333333333334, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	d3c98f54b46adad4
+operations, the turn of a month, cross, "", account:100	incomplete, share 0.8333333333333334, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	a0ce7007982ab93c
 operations, the turn of a month, clock, "", account:100	incomplete, share 0.8333333333333334, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	61f376543ec2d4d6
 operations, before all, total, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	5a62f0d133a05d39
 operations, before all, rate, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c2f93a6bd45743ca
@@ -289,7 +289,7 @@ a host, parts of minutes, clock, "out", account:101	incomplete, share 0.93422484
 a host, thirteen days, total, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	93f6acf0fd3f1d55
 a host, thirteen days, rate, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	62c797f506d21216
 a host, the turn of a month, series by app, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	843757f9f4a63fb1
-a host, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	1c2bb2c4fb15be07
+a host, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	1820f69a4c014660
 a host, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	341552e21e746cf6
 a host, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	1631fb6d73836d68
 a host, in a silence, total, "in", account:101	incomplete, share 1, lost 0, 10800 and 0 seconds, 0 silent, 1 notes	052a7fd537bc5e57
@@ -334,7 +334,7 @@ business, parts of minutes, total, "in", account:101	incomplete, share 0.9645240
 business, parts of minutes, rate, "out", account:101	incomplete, share 0.7635596415958521, lost 0, 0 and 11719 seconds, 1 silent, 4 notes	5cbfa6b4e48d09fe
 business, thirteen days, series by app, "", account:100	incomplete, share 0.8930737919857855, lost 6.927456301086093e-07, 1087980 and 1087980 seconds, 184 silent, 6 notes	e0c7f1748cbf60a2
 business, thirteen days, ranking, "", account:100	incomplete, share 0.8930737919857855, lost 6.927456301086093e-07, 1087980 and 1087980 seconds, 184 silent, 6 notes	7a28c77e7f93a3cf
-business, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	34a915ffad269288
+business, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	2083a4746f5fad81
 business, the turn of a month, clock, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	b496f0c583fadd3d
 business, before all, total, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	5a62f0d133a05d39
 business, before all, rate, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c2f93a6bd45743ca
@@ -358,7 +358,7 @@ a router, parts of minutes, clock, "", account:100	incomplete, share 0.954503206
 a router, thirteen days, total, "in", account:101	incomplete, share 0.7329328245324532, lost 0, 909780 and 0 seconds, 1 silent, 1 notes	eebd26d281de88de
 a router, thirteen days, rate, "out", account:101	incomplete, share 0.7329328245324532, lost 0, 0 and 909780 seconds, 1 silent, 1 notes	b396a7182f9d589f
 a router, the turn of a month, series by app, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	c01a3fc72f06168d
-a router, the turn of a month, ranking, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	88ac52a1da9a34b5
+a router, the turn of a month, ranking, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	0384b4c6bf8c62f9
 a router, before all, cross, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	3754503578028bcb
 a router, before all, clock, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	e9560c75b91875fb
 a router, in a silence, total, "", account:100	complete, share 1, lost 0, 10800 and 10800 seconds, 0 silent, 0 notes	c70f512169219f3f
@@ -403,7 +403,7 @@ WAN, parts of minutes, total, "", account:100	incomplete, share 0.95444402870659
 WAN, parts of minutes, rate, "", account:100	incomplete, share 0.954444028706591, lost 0, 11719 and 11719 seconds, 1 silent, 1 notes	9badf609fde22bcb
 WAN, thirteen days, series by app, "in", account:101	incomplete, share 0.8939843642567382, lost 8.807261105317727e-07, 1087980 and 0 seconds, 184 silent, 2 notes	be79c9292d30c739
 WAN, thirteen days, ranking, "out", account:101	incomplete, share 0.8939843642567382, lost 8.807261105317727e-07, 0 and 1087980 seconds, 184 silent, 2 notes	9bd816653fdb5327
-WAN, the turn of a month, cross, "", account:100	incomplete, share 0.75, lost 0, 9000 and 9000 seconds, 1 silent, 0 notes	7f55415fa7a74e2b
+WAN, the turn of a month, cross, "", account:100	incomplete, share 0.75, lost 0, 9000 and 9000 seconds, 1 silent, 0 notes	c9bed3719f7cf48b
 WAN, the turn of a month, clock, "", account:100	incomplete, share 0.75, lost 0, 9000 and 9000 seconds, 1 silent, 0 notes	9441c74a4d036be7
 WAN, before all, total, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	4b4c30a76d3984aa
 WAN, before all, rate, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	d4573546bcaeacdf
@@ -427,7 +427,7 @@ outside, parts of minutes, clock, "out", account:101	incomplete, share 0.9645240
 outside, thirteen days, total, "", account:100	incomplete, share 0.9897139713971397, lost 0, 1079580 and 1079580 seconds, 1 silent, 1 notes	74e49819090eadc6
 outside, thirteen days, rate, "", account:100	incomplete, share 0.9897139713971397, lost 0, 1079580 and 1079580 seconds, 1 silent, 1 notes	00d3f099e526f068
 outside, the turn of a month, series by app, "in", account:101	complete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 0 notes	8b0f1d49a519a948
-outside, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	1c2bb2c4fb15be07
+outside, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	1820f69a4c014660
 outside, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	8fb6d0b39cc09278
 outside, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	1631fb6d73836d68
 outside, in a silence, total, "in", account:101	complete, share 1, lost 0, 10800 and 0 seconds, 0 silent, 0 notes	322efd874ed830fe
@@ -478,7 +478,7 @@ with a line of S05: all, parts of minutes, clock, "out", account:101	incomplete,
 with a line of S05: all, thirteen days, total, "", account:100	incomplete, share 0.8930737919857855, lost 5.710061899926026e-07, 1087980 and 1087980 seconds, 185 silent, 6 notes	4df218ea9e22ab48
 with a line of S05: all, thirteen days, rate, "", account:100	incomplete, share 0.8930737919857855, lost 5.710061899926026e-07, 1087980 and 1087980 seconds, 185 silent, 6 notes	5af18fd453cf1985
 with a line of S05: all, the turn of a month, series by app, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	0b3dd8007dc2d6bc
-with a line of S05: all, the turn of a month, ranking, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	16428d9af6a0ddda
+with a line of S05: all, the turn of a month, ranking, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	d4a26ee044d2f65a
 with a line of S05: all, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	c72aef22af62ec20
 with a line of S05: all, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	63338c8d5eb5755b
 with a line of S05: all, in a silence, total, "in", account:101	incomplete, share 1, lost 0, 10800 and 0 seconds, 1 silent, 1 notes	a258389900dba9ef
@@ -523,7 +523,7 @@ with a line of S05: S02, parts of minutes, total, "in", account:101	incomplete, 
 with a line of S05: S02, parts of minutes, rate, "out", account:101	incomplete, share 0.9342248465339288, lost 0, 0 and 11099 seconds, 1 silent, 2 notes	5ac5e82afd31214f
 with a line of S05: S02, thirteen days, series by app, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	9840103e9d0a51ea
 with a line of S05: S02, thirteen days, ranking, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	9ea973d1e57ec07b
-with a line of S05: S02, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	cf079b5bcbd14df7
+with a line of S05: S02, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	32d1dfac44733cc5
 with a line of S05: S02, the turn of a month, clock, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	f2335e65c5cdacd1
 with a line of S05: S02, before all, total, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	4cb45beab90e003f
 with a line of S05: S02, before all, rate, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	77191bd026388e7b
@@ -547,7 +547,7 @@ with a line of S05: S05, parts of minutes, clock, "", account:100	incomplete, sh
 with a line of S05: S05, thirteen days, total, "in", account:101	incomplete, share 0.9924642464246425, lost 0, 1083180 and 0 seconds, 2 silent, 6 notes	5534978ae37cf91e
 with a line of S05: S05, thirteen days, rate, "out", account:101	incomplete, share 0.7331133113126911, lost 0, 0 and 909720 seconds, 2 silent, 3 notes	ade4660e45cc38d4
 with a line of S05: S05, the turn of a month, series by app, "", account:100	incomplete, share 0.5, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	cb05a4e4df8d472f
-with a line of S05: S05, the turn of a month, ranking, "", account:100	incomplete, share 0.5, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	78bebb7904c639ac
+with a line of S05: S05, the turn of a month, ranking, "", account:100	incomplete, share 0.5, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	f308276163dc1ffb
 with a line of S05: S05, before all, cross, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	d61c6c44c4766281
 with a line of S05: S05, before all, clock, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	63338c8d5eb5755b
 with a line of S05: S05, in a silence, total, "", account:100	incomplete, share 1, lost 0, 10800 and 10800 seconds, 0 silent, 1 notes	40042aef5e22daf7
@@ -592,7 +592,7 @@ with a line of S05: DC1, parts of minutes, total, "", account:100	incomplete, sh
 with a line of S05: DC1, parts of minutes, rate, "", account:100	incomplete, share 0.7970537064541834, lost 0, 11419 and 11419 seconds, 1 silent, 4 notes	ea06af3f38ee72b2
 with a line of S05: DC1, thirteen days, series by app, "in", account:101	incomplete, share 0.8047800838696244, lost 5.710061899926026e-07, 1083300 and 0 seconds, 185 silent, 6 notes	e7dcefacd5115c62
 with a line of S05: DC1, thirteen days, ranking, "out", account:101	incomplete, share 0.993014301430143, lost 0, 0 and 1083300 seconds, 1 silent, 1 notes	a5c995c315bed4b1
-with a line of S05: DC1, the turn of a month, cross, "", account:100	incomplete, share 0.8, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	bde0d7604a5e4299
+with a line of S05: DC1, the turn of a month, cross, "", account:100	incomplete, share 0.8, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	102a039d327e5eeb
 with a line of S05: DC1, the turn of a month, clock, "", account:100	incomplete, share 0.8, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	31e41dfab31a0a0e
 with a line of S05: DC1, before all, total, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	4cb45beab90e003f
 with a line of S05: DC1, before all, rate, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	77191bd026388e7b
@@ -616,7 +616,7 @@ with a line of S05: S01 or S02, parts of minutes, clock, "out", account:101	inco
 with a line of S05: S01 or S02, thirteen days, total, "", account:100	incomplete, share 0.9647821919785605, lost 8.398260518688328e-07, 1087980 and 1087980 seconds, 183 silent, 6 notes	da5ead49627a0e5a
 with a line of S05: S01 or S02, thirteen days, rate, "", account:100	incomplete, share 0.9647821919785605, lost 8.398260518688328e-07, 1087980 and 1087980 seconds, 183 silent, 6 notes	c6d9b0dd695e7efa
 with a line of S05: S01 or S02, the turn of a month, series by app, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	106dee4403a153ed
-with a line of S05: S01 or S02, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	927a481b6d4536ca
+with a line of S05: S01 or S02, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	45d74f3a8ce0deee
 with a line of S05: S01 or S02, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	cee3a97d99e366e8
 with a line of S05: S01 or S02, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	63338c8d5eb5755b
 with a line of S05: S01 or S02, in a silence, total, "in", account:101	incomplete, share 1, lost 0, 10800 and 0 seconds, 0 silent, 1 notes	3d6d3582c8f78a7f
@@ -661,7 +661,7 @@ with a line of S05: sent to S05, parts of minutes, total, "in", account:101	inco
 with a line of S05: sent to S05, parts of minutes, rate, "out", account:101	incomplete, share 0.7635596415958521, lost 0, 0 and 11719 seconds, 1 silent, 4 notes	21062187e72998ec
 with a line of S05: sent to S05, thirteen days, series by app, "", account:100	incomplete, share 0.8387887639228238, lost 5.710061899926026e-07, 1083180 and 1087980 seconds, 185 silent, 7 notes	768d89ac067d4d30
 with a line of S05: sent to S05, thirteen days, ranking, "", account:100	incomplete, share 0.8387887639228238, lost 5.710061899926026e-07, 1083180 and 1087980 seconds, 185 silent, 7 notes	04c7b034ede30bbd
-with a line of S05: sent to S05, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	cf079b5bcbd14df7
+with a line of S05: sent to S05, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	32d1dfac44733cc5
 with a line of S05: sent to S05, the turn of a month, clock, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	2f59bb3d5becd8b9
 with a line of S05: sent to S05, before all, total, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	4cb45beab90e003f
 with a line of S05: sent to S05, before all, rate, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	77191bd026388e7b
@@ -685,7 +685,7 @@ with a line of S05: West, parts of minutes, clock, "", account:100	incomplete, s
 with a line of S05: West, thirteen days, total, "in", account:101	incomplete, share 0.993014301430143, lost 0, 1087980 and 0 seconds, 1 silent, 5 notes	83bdb24c7a469ae0
 with a line of S05: West, thirteen days, rate, "out", account:101	incomplete, share 0.9365500825269781, lost 1.7191488425314673e-06, 0 and 1087980 seconds, 182 silent, 6 notes	7ec72ba5c1541d4a
 with a line of S05: West, the turn of a month, series by app, "", account:100	incomplete, share 1, lost 0, 9000 and 9000 seconds, 0 silent, 1 notes	3438e486027b70e6
-with a line of S05: West, the turn of a month, ranking, "", account:100	incomplete, share 1, lost 0, 9000 and 9000 seconds, 0 silent, 1 notes	c8186bf8bc5c0c36
+with a line of S05: West, the turn of a month, ranking, "", account:100	incomplete, share 1, lost 0, 9000 and 9000 seconds, 0 silent, 1 notes	1748710de43db993
 with a line of S05: West, before all, cross, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	d61c6c44c4766281
 with a line of S05: West, before all, clock, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	63338c8d5eb5755b
 with a line of S05: West, in a silence, total, "", account:100	incomplete, share 0.75, lost 0, 10800 and 10800 seconds, 1 silent, 1 notes	2a8b25bf441a27b7
@@ -730,7 +730,7 @@ with a line of S05: operations, parts of minutes, total, "", account:100	incompl
 with a line of S05: operations, parts of minutes, rate, "", account:100	incomplete, share 0.9578077115784901, lost 0, 11719 and 11719 seconds, 1 silent, 4 notes	713c71b6531b1430
 with a line of S05: operations, thirteen days, series by app, "in", account:101	incomplete, share 0.9928309497616429, lost 0, 1087980 and 0 seconds, 2 silent, 6 notes	712798f3d8503134
 with a line of S05: operations, thirteen days, ranking, "out", account:101	incomplete, share 0.8687378254555491, lost 8.75461309746149e-07, 0 and 1087980 seconds, 184 silent, 6 notes	c96d5631ef4c9c74
-with a line of S05: operations, the turn of a month, cross, "", account:100	incomplete, share 0.8333333333333334, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	05e5082c1567d20b
+with a line of S05: operations, the turn of a month, cross, "", account:100	incomplete, share 0.8333333333333334, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	5629480e808133cf
 with a line of S05: operations, the turn of a month, clock, "", account:100	incomplete, share 0.8333333333333334, lost 0, 9000 and 9000 seconds, 1 silent, 1 notes	8b94662ce6d43eed
 with a line of S05: operations, before all, total, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	05e14ff2065fdc6e
 with a line of S05: operations, before all, rate, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	0577f489d1f01a6c
@@ -754,7 +754,7 @@ with a line of S05: a host, parts of minutes, clock, "out", account:101	incomple
 with a line of S05: a host, thirteen days, total, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	59872cdc24bf771d
 with a line of S05: a host, thirteen days, rate, "", account:100	incomplete, share 0.9365511551155116, lost 5.664963413589122e-07, 1084680 and 1011540 seconds, 183 silent, 5 notes	1118f47e6089f405
 with a line of S05: a host, the turn of a month, series by app, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 1 notes	c2dda54ea175c007
-with a line of S05: a host, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	6ebc2e036f8e2d8c
+with a line of S05: a host, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	ad57b1273d8ad361
 with a line of S05: a host, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	9e677defa6c419a9
 with a line of S05: a host, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	6b0e5e2e287b152a
 with a line of S05: a host, in a silence, total, "in", account:101	incomplete, share 1, lost 0, 10800 and 0 seconds, 0 silent, 1 notes	2d93a266dceba6b1
@@ -799,7 +799,7 @@ with a line of S05: business, parts of minutes, total, "in", account:101	incompl
 with a line of S05: business, parts of minutes, rate, "out", account:101	incomplete, share 0.7635596415958521, lost 0, 0 and 11719 seconds, 1 silent, 4 notes	6576958bb4698177
 with a line of S05: business, thirteen days, series by app, "", account:100	incomplete, share 0.8930737919857855, lost 5.710061899926026e-07, 1087980 and 1087980 seconds, 185 silent, 6 notes	c957d6e93ef5fc73
 with a line of S05: business, thirteen days, ranking, "", account:100	incomplete, share 0.8930737919857855, lost 5.710061899926026e-07, 1087980 and 1087980 seconds, 185 silent, 6 notes	93822c68a07f679a
-with a line of S05: business, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	310c662401bc4689
+with a line of S05: business, the turn of a month, cross, "in", account:101	incomplete, share 1, lost 0, 9000 and 0 seconds, 1 silent, 1 notes	bef69ad258f2f997
 with a line of S05: business, the turn of a month, clock, "out", account:101	incomplete, share 0.75, lost 0, 0 and 9000 seconds, 1 silent, 1 notes	0f4c5eafc5f138f1
 with a line of S05: business, before all, total, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	05e14ff2065fdc6e
 with a line of S05: business, before all, rate, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	0577f489d1f01a6c
@@ -823,7 +823,7 @@ with a line of S05: a router, parts of minutes, clock, "", account:100	incomplet
 with a line of S05: a router, thirteen days, total, "in", account:101	incomplete, share 0.7329328245324532, lost 0, 909780 and 0 seconds, 1 silent, 1 notes	2d24d9908980646a
 with a line of S05: a router, thirteen days, rate, "out", account:101	incomplete, share 0.7329328245324532, lost 0, 0 and 909780 seconds, 1 silent, 1 notes	be361aeff5503784
 with a line of S05: a router, the turn of a month, series by app, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	e9756416a5668640
-with a line of S05: a router, the turn of a month, ranking, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	e6a0f1d1330ad850
+with a line of S05: a router, the turn of a month, ranking, "", account:100	none, share 0, lost 0, 0 and 0 seconds, 1 silent, 0 notes	85c40d38d3895e9d
 with a line of S05: a router, before all, cross, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	af8b70a564999750
 with a line of S05: a router, before all, clock, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	63338c8d5eb5755b
 with a line of S05: a router, in a silence, total, "", account:100	complete, share 1, lost 0, 10800 and 10800 seconds, 0 silent, 0 notes	fa414ff911d152bd
@@ -868,7 +868,7 @@ with a line of S05: WAN, parts of minutes, total, "", account:100	incomplete, sh
 with a line of S05: WAN, parts of minutes, rate, "", account:100	incomplete, share 0.954444028706591, lost 0, 11719 and 11719 seconds, 1 silent, 1 notes	92068fbd2ad3e868
 with a line of S05: WAN, thirteen days, series by app, "in", account:101	incomplete, share 0.8939843642567382, lost 8.807261105317727e-07, 1087980 and 0 seconds, 184 silent, 2 notes	f6c817ce4d7b0992
 with a line of S05: WAN, thirteen days, ranking, "out", account:101	incomplete, share 0.8939843642567382, lost 8.807261105317727e-07, 0 and 1087980 seconds, 184 silent, 2 notes	aa8f0053fddd41a8
-with a line of S05: WAN, the turn of a month, cross, "", account:100	incomplete, share 0.75, lost 0, 9000 and 9000 seconds, 1 silent, 0 notes	93d3f513e981c902
+with a line of S05: WAN, the turn of a month, cross, "", account:100	incomplete, share 0.75, lost 0, 9000 and 9000 seconds, 1 silent, 0 notes	696d9e01fdb88f5c
 with a line of S05: WAN, the turn of a month, clock, "", account:100	incomplete, share 0.75, lost 0, 9000 and 9000 seconds, 1 silent, 0 notes	7cf2ebb453b598ce
 with a line of S05: WAN, before all, total, "in", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	70a38e2be78ea790
 with a line of S05: WAN, before all, rate, "out", account:101	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	bb1a5c7375417284
@@ -892,7 +892,7 @@ with a line of S05: outside, parts of minutes, clock, "out", account:101	incompl
 with a line of S05: outside, thirteen days, total, "", account:100	incomplete, share 0.9897139713971397, lost 0, 1079580 and 1079580 seconds, 1 silent, 1 notes	32aed02a460b289e
 with a line of S05: outside, thirteen days, rate, "", account:100	incomplete, share 0.9897139713971397, lost 0, 1079580 and 1079580 seconds, 1 silent, 1 notes	ebdb300910d19286
 with a line of S05: outside, the turn of a month, series by app, "in", account:101	complete, share 1, lost 0, 9000 and 0 seconds, 0 silent, 0 notes	767a0fee537dfb89
-with a line of S05: outside, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	6ebc2e036f8e2d8c
+with a line of S05: outside, the turn of a month, ranking, "out", account:101	complete, share 1, lost 0, 0 and 9000 seconds, 0 silent, 0 notes	ad57b1273d8ad361
 with a line of S05: outside, before all, cross, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	8c0f415775e6aba8
 with a line of S05: outside, before all, clock, "", account:100	none, share -, lost 0, 0 and 0 seconds, 0 silent, 1 notes	6b0e5e2e287b152a
 with a line of S05: outside, in a silence, total, "in", account:101	complete, share 1, lost 0, 10800 and 0 seconds, 0 silent, 0 notes	ef6010eedbcecf30
