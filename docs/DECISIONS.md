@@ -32,6 +32,7 @@ What was decided about flo, and when. The open questions come last.
 | D-24 | **flo follows vakr's approach in most things,** beyond the features of D-16. | 2026-12-26 |
 | D-25 | **The pilot goes wide.** It has as much of the core functionality as possible, and not the least that works. Reviews by several reviewers run at every stage, and their fixes are part of the result. | 2026-12-26 |
 | D-26 | **Admins and operators see and change watched and threat ranges,** and see the alerts about them. Read-only accounts do neither. As with every shared object, only admins delete (D-11). | 2026-12-26 |
+| D-27 | **Failed sign-ins in a row count for a name over all addresses together,** and each further try then waits, 30 seconds at most as shipped. The right password ends the count. **Networks in a list of trusted sources (IPv4 and IPv6) may always try:** their failures count and stand in the audit, and they never wait. ([options](operations/configuration.md)) | 2026-12-26 |
 
 ## Proposed
 

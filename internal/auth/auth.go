@@ -32,11 +32,16 @@ type Limits struct {
 	PasswordLength int
 	WaitAfter      int
 	LongestWait    time.Duration
+	Trusted        []netip.Prefix // sources that never wait
 }
 
 // LimitsFrom reads the options.
 func LimitsFrom(c *config.Config) Limits {
-	return Limits{Idle: c.Duration("auth.idle_timeout"), Lifetime: c.Duration("auth.lifetime"), PasswordLength: c.Int("auth.password_length"),
+	var trusted []netip.Prefix
+	for _, text := range c.List("auth.trusted_sources") {
+		trusted = append(trusted, netip.MustParsePrefix(text)) // the config has checked it
+	}
+	return Limits{Trusted: trusted, Idle: c.Duration("auth.idle_timeout"), Lifetime: c.Duration("auth.lifetime"), PasswordLength: c.Int("auth.password_length"),
 		WaitAfter: c.Int("auth.wait_after"), LongestWait: c.Duration("auth.longest_wait")}
 }
 
@@ -116,8 +121,8 @@ func (a *Auth) SignIn(ctx context.Context, in apitypes.SignIn, address netip.Add
 	if !utf8.ValidString(in.SignIn) || strings.ContainsRune(in.SignIn, 0) {
 		in.SignIn = "" // PostgreSQL takes no such text, and nobody has such a name
 	}
-	name, source := nameKey(in.SignIn), from(address)
-	if err := a.count(ctx, name, source); err != nil {
+	name := nameKey(in.SignIn)
+	if err := a.count(ctx, name, address); err != nil {
 		return "", nil, err
 	}
 	var id int64
@@ -159,7 +164,7 @@ func (a *Auth) SignIn(ctx context.Context, in apitypes.SignIn, address netip.Add
 	if outdated {
 		fresh = a.passwords.hash(in.Password)
 	}
-	cookie, err = a.begin(ctx, actor, name, source, stored, fresh, old)
+	cookie, err = a.begin(ctx, actor, name, stored, fresh, old)
 	if err != nil {
 		return "", nil, err
 	}
@@ -176,7 +181,7 @@ func objectID(id int64) string {
 
 // begin starts the session, in one transaction with what else a good sign-in changes. An account that was disabled or got
 // another password while this one was checked is refused.
-func (a *Auth) begin(ctx context.Context, who audit.Actor, name string, source netip.Addr, stored, fresh, old string) (string, error) {
+func (a *Auth) begin(ctx context.Context, who audit.Actor, name, stored, fresh, old string) (string, error) {
 	cookie, now, l := secretText(""), a.now(), a.limits()
 	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, "UPDATE account SET last_sign_in = $2, password_hash = $4 WHERE id = $1 AND password_hash = $3 AND disabled_at IS NULL AND deleted_at IS NULL", who.Account, now, stored, fresh)
@@ -186,7 +191,7 @@ func (a *Auth) begin(ctx context.Context, who audit.Actor, name string, source n
 		if tag.RowsAffected() == 0 {
 			return wrong()
 		}
-		if err := cleared(ctx, tx, name, source); err != nil {
+		if err := cleared(ctx, tx, name, who.Address); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM session WHERE token_hash = $2 OR account_id = $1 AND (expires_at <= $3 OR seen_at <= $4 OR token_hash IN
@@ -261,8 +266,8 @@ func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.
 	}
 	defer done()
 	// A stolen session must not become a way to guess the password.
-	name, source := nameKey(who.Me.SignIn), from(address)
-	if err := a.count(ctx, name, source); err != nil {
+	name := nameKey(who.Me.SignIn)
+	if err := a.count(ctx, name, address); err != nil {
 		return err
 	}
 	var stored string
@@ -272,7 +277,7 @@ func (a *Auth) ChangePassword(ctx context.Context, who *Identity, address netip.
 	if ok, _, err := a.passwords.fits(stored, in.Old); err != nil || !ok {
 		return apitypes.Invalid("The old password is wrong.", "Type it again.", apitypes.FieldProblem{Field: "old", Message: "is wrong"})
 	}
-	if err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error { return cleared(ctx, tx, name, source) }); err != nil { // it was no guess
+	if err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error { return cleared(ctx, tx, name, address) }); err != nil { // it was no guess
 		return err
 	}
 	if err := refuseWeak("new", in.New, who.Me.SignIn, a.limits().PasswordLength); err != nil {

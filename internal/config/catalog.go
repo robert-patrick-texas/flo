@@ -63,6 +63,15 @@ func find(key string) (Option, bool) {
 	return known.Options[i], true
 }
 
+// checkPrefix refuses an IPv4 network in the form of IPv6 too: it would match nothing.
+func checkPrefix(s string) error {
+	p, err := netip.ParsePrefix(s)
+	if err == nil && p.Addr().Is4In6() {
+		err = errors.New("IPv4 in the form of IPv6")
+	}
+	return err
+}
+
 // parse checks a value from a TOML file, and turns it into string, int64, bool, time.Duration or
 // []string. A size becomes int64, in bytes.
 func (o Option) parse(v any) (any, error) {
@@ -171,8 +180,8 @@ func (o Option) checkText(s string) error {
 		_, err = netip.ParseAddrPort(s)
 		hint = "an address and a port, such as 192.0.2.1:9000 or [2001:db8::1]:9000"
 	case "prefix":
-		_, err = netip.ParsePrefix(s)
-		hint = "a prefix, such as 192.0.2.0/24"
+		err = checkPrefix(s)
+		hint = "a prefix, such as 192.0.2.0/24 or 2001:db8:42::/48"
 	case "connection":
 		if passwordIn.MatchString(s) {
 			return errors.New("must not hold a password: use the socket of this server, or a .pgpass file") // never the text

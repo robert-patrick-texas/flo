@@ -116,8 +116,9 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `idle_timeout` | `"30m"` | 5m to 24h | A session ends after this time without a request. |
 | `lifetime` | `"12h"` | 10m to 7d | A session ends after this time in any case. |
 | `password_length` | `15` | 8 to 128 | Fewest characters of a new password. |
-| `wait_after` | `5` | 1 to 100 | After this many failed sign-ins for one name from one address, each try waits: 1 second, then twice as long each time, up to auth.longest_wait. After ten times as many from one address over all names, that address waits too. |
+| `wait_after` | `5` | 1 to 100 | After this many failed sign-ins in a row for one name, from all addresses together, each try for it waits: 1 second, then twice as long each time, up to auth.longest_wait. The right password ends the count. After ten times as many from one address over all names, that address waits too. |
 | `longest_wait` | `"30s"` | 1s to 5m | Longest wait between two failed sign-ins. |
+| `trusted_sources` | `[]` | a prefix | Networks that may always try to sign in, in IPv4 and IPv6, such as 192.0.2.0/24 and 2001:db8:42::/48. Their failed tries count, but they never wait. So nobody outside can keep your people out by failing on purpose. Never name a proxy here: everybody behind it would be trusted. |
 
 ## [worker]
 
