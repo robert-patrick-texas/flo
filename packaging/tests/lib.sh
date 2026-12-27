@@ -20,7 +20,7 @@ ch() { env CLICKHOUSE_USER=flo CLICKHOUSE_PASSWORD="$(cat /etc/flo/clickhouse.pa
 
 # guide PAGE BLOCK runs the commands of a guide, word for word: the block after the line <!-- test: BLOCK -->. The input is
 # what a person would type. A server has sudo, and this container is root already.
-printf '#!/bin/sh\nexec "$@"\n' >/usr/local/bin/sudo
+printf '#!/bin/sh\nexec env "$@"\n' >/usr/local/bin/sudo
 chmod 755 /usr/local/bin/sudo
 guide() {
     awk -v mark="<!-- test: $2 -->" '$0 == mark {p = 1; next} p == 1 && /^```/ {p = 2; next} p == 2 && /^```/ {exit} p == 2' "/guides/$1.md" >"/root/step-$2.sh"

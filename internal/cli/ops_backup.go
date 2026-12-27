@@ -41,7 +41,7 @@ func newBackup(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, err := backup.Prune(into, backup.Asked, keep); err != nil {
+			if _, err := backup.Prune(path, backup.Asked, keep); err != nil {
 				return fmt.Errorf("%s was saved, but the older ones cannot be removed: %w", path, err)
 			}
 			t := Table{Columns: []Column{{Name: "file"}}, Rows: [][]any{{path}}, Notes: []string{"It holds passwords and keys. Copy it to another server, and keep it safe there."}}

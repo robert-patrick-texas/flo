@@ -31,9 +31,9 @@ Things to find in it:
 | A site, S20, that gets more traffic each working day | Explore, with `S20` over 7 days |
 | Two computers at S17 and S31 that talk by a port that nobody else uses | Insight, Security, on a working day |
 | A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
-| A new place on the Internet, which only a server at S05 asks, from the ninth day on | Explore, with `203.0.113.248` |
+| A new place on the Internet, which only a server at S05 asks, from the ninth day on | Insight, Security, New destinations. Then Explore, with `203.0.113.248` |
 
-**Everybody who uses flo sees the demo until you turn it off.** Your own flows are stored all the
+**Everybody who uses flo sees the demo until you turn it off,** or until an [update of flo](../operations/update.md) does. Your own flows are stored all the
 time. To see your own network again, press the button on Welcome, or run:
 
 ```

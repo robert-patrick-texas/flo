@@ -14,6 +14,12 @@ you selected. The charts below say more about the same traffic.
 
 **Back** takes one step back. **Clear all** begins again.
 
+## See what crosses a data center
+
+Open **Sankey** in Explore, and choose **Data center on the way** as the middle. Each stream goes from a site
+through its data center. Below stands **The data center on the way**, for each site. What crosses two of them
+stands in both, so never add these up. In a terminal: `sudo flo top data-centers`.
+
 ## Search
 
 Type in the box at the top:

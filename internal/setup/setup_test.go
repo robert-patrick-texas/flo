@@ -255,6 +255,21 @@ func TestAProxyAmongTheTrustedSources(t *testing.T) {
 	}
 }
 
+func TestPagesThatOthersReachWithoutTLS(t *testing.T) {
+	for text, open := range map[string]bool{
+		"":                             false,
+		"listen = \"[::1]:8480\"":      false,
+		"listen = \"0.0.0.0:8480\"":    true,
+		"listen = \"[::]:8480\"":       true,
+		"listen = \"192.0.2.10:8480\"": true,
+		"listen = \"192.0.2.10:8480\"\ntrusted_proxies = [\"192.0.2.20/32\"]": false, // the guide says how
+	} {
+		if err := OpenPages(options(t, "[api]\n"+text+"\n")); (err != nil) != open {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+}
+
 func TestSetupRepairsAServerWithALittleSpace(t *testing.T) {
 	old := smallestDisk
 	smallestDisk = 1 << 62

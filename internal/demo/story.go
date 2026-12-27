@@ -75,20 +75,22 @@ func (s *story) backups(from time.Time) (out []flogen.Spec) {
 	return out
 }
 
+const busySite = "S03"
+
 // busyHost is one person at S03 who sends files to a cloud. Every third day it is far too much.
 func (s *story) busyHost(from time.Time) []flogen.Spec {
 	at, mbps := from.In(s.zone), 9.0
 	if at.YearDay()%3 == 0 && at.Hour() >= 13 && at.Hour() < 17 {
 		mbps = 75
 	}
-	return []flogen.Spec{bulk("S03 users 7", "provider 2", "web", 30, 3500, mbps)}
+	return []flogen.Spec{bulk(busySite+" users 7", "provider 2", "web", 30, 3500, mbps)}
 }
 
 const growingSite = "S20"
 
-// growing is the traffic of one site, which grows each day. Its circuit will be full.
+// growing is the traffic of one site, which grows each day until its circuit is nearly full.
 func (s *story) growing(from time.Time) []flogen.Spec {
-	days := min(40, max(0, from.Sub(s.begin).Hours()/24))
+	days := min(24, max(0, from.Sub(s.begin).Hours()/24))
 	if s.load(from) < .4 {
 		return nil
 	}

@@ -45,28 +45,28 @@ func configValidate(a *App) *cobra.Command {
 					return err
 				}
 			}
-			a.warnOfProxies(c)
+			a.warn(c)
 			return a.Say("The settings in " + a.ConfigDir + " are right.")
 		},
 	}
 }
 
-// warnOfProxies: the services start all the same, so this stops nothing.
-func (a *App) warnOfProxies(c *config.Config) {
-	if err := setup.TrustedProxies(c); err != nil {
-		fmt.Fprintf(a.Err, "WARNING: %v\n", err)
+// warn: the services start all the same, so this stops nothing.
+func (a *App) warn(c *config.Config) {
+	for _, err := range []error{setup.TrustedProxies(c), setup.OpenPages(c)} {
+		if err != nil {
+			fmt.Fprintf(a.Err, "WARNING: %v\n", err)
+		}
 	}
 }
 
-// readable reads the options, and says when the reason is that this person may not.
+// readable reads the options of a folder that is there. Without one, all of them would have their defaults.
 func (a *App) readable() (*config.Config, error) {
-	if _, err := os.ReadDir(a.ConfigDir); err != nil {
-		if errors.Is(err, os.ErrPermission) {
-			return nil, ExitError{ExitRefused, fmt.Errorf("only root and the services of flo read %s: put sudo before the command", a.ConfigDir)}
-		}
-		return nil, err
+	c, err := a.Config()
+	if err == nil {
+		_, err = os.ReadDir(a.ConfigDir)
 	}
-	return a.Config()
+	return c, err
 }
 
 func configShow(a *App) *cobra.Command {
@@ -235,7 +235,9 @@ func (a *App) inEditor(text string) (string, error) {
 	words := append(strings.Fields(editor), f.Name())
 	cmd := exec.Command(words[0], words[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = a.In, a.Out, a.Err
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Run(); errors.Is(err, exec.ErrNotFound) {
+		return "", fmt.Errorf("there is no editor %s on this server, so nothing was saved. Install one: sudo apt-get install nano. Or name yours: sudo EDITOR=vim flo config edit", words[0])
+	} else if err != nil {
 		return "", fmt.Errorf("the editor %s failed, so nothing was saved: %w", editor, err)
 	}
 	data, err := os.ReadFile(f.Name())

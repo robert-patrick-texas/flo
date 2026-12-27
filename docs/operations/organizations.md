@@ -55,8 +55,8 @@ prefix,site,scope,organization,function,tags
 Look first at what a file would change, and then import it:
 
 ```sh
-flo import sites sites.csv --plan
-flo import sites sites.csv
+sudo flo import sites sites.csv --plan
+sudo flo import sites sites.csv
 ```
 
 - A mistake names its line, and then nothing of the file is taken.

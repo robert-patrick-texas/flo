@@ -123,6 +123,20 @@ func TrustedProxies(c *config.Config) error {
 	return nil
 }
 
+// OpenPages finds pages that other computers reach without TLS. Whoever names a proxy on another server knows it: the guide says how.
+func OpenPages(c *config.Config) error {
+	address := c.Text("api.listen")
+	for _, proxy := range c.List("api.trusted_proxies") {
+		if !netip.MustParsePrefix(proxy).Addr().IsLoopback() {
+			return nil
+		}
+	}
+	if netip.MustParseAddrPort(address).Addr().IsLoopback() {
+		return nil
+	}
+	return fmt.Errorf("api.listen is %s, so other computers reach the pages without TLS, and everyone on the way can read the passwords. Take 127.0.0.1, with a proxy for TLS on this server. For a proxy on another server, name it in api.trusted_proxies, and let only the proxy reach this port", address)
+}
+
 // Prepare does all but the first admin and the start. dir is the folder of config.toml.
 func (h *Host) Prepare(ctx context.Context, dir string, c *config.Config) error {
 	for _, step := range []func() error{

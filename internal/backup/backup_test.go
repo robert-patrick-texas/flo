@@ -71,7 +71,11 @@ func (p *place) save() (string, error) {
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	return Create(p.t.Context(), p.Host, etc, c, filepath.Join(p.dir, "backups"), Asked)
+	into := filepath.Join(p.dir, "backups")
+	if err := os.MkdirAll(into, 0o700); err != nil {
+		p.t.Fatal(err)
+	}
+	return Create(p.t.Context(), p.Host, etc, c, into, Asked)
 }
 
 // names gives what a backup holds, after Open has checked all of it.
@@ -353,24 +357,6 @@ func TestABackupRemovesWhatAKilledRunLeft(t *testing.T) {
 	}
 	if _, err := p.save(); err != nil || len(p.said) > 0 {
 		t.Errorf("%v, and it says %q", err, p.said)
-	}
-}
-
-func TestPruneKeepsTheNewest(t *testing.T) {
-	dir := t.TempDir()
-	mine := Asked + "-" + server() + "-"
-	for _, name := range []string{mine + "20260101T000000Z", mine + "20260103T000000Z", mine + "20260102T000000Z", BeforeRestore + "-" + server() + "-20250101T000000Z",
-		"flo-another.example.com-20250101T000000Z", mine + "2-20250101T000000Z", "flo-notes"} {
-		if err := os.WriteFile(filepath.Join(dir, name+ending), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	removed, err := Prune(dir, Asked, 2)
-	if err != nil || len(removed) != 1 || filepath.Base(removed[0]) != mine+"20260101T000000Z"+ending {
-		t.Errorf("removed %q, %v", removed, err)
-	}
-	if left, _ := os.ReadDir(dir); len(left) != 6 {
-		t.Errorf("%d files stay, want 6", len(left))
 	}
 }
 

@@ -36,10 +36,11 @@ func TestWhatEndedStaysEnded(t *testing.T) {
 	for _, x := range []struct {
 		db  *pgxpool.Pool
 		sql string
-	}{{now, fmt.Sprintf(people, "now()") + `INSERT INTO account (sign_in, name, role, password_hash) VALUES ('back', 'Is Here Again', 'operator', 'x');
+	}{{now, fmt.Sprintf(people, "now()") + `INSERT INTO setting (name, value) VALUES ('demo', 'false');
+		INSERT INTO account (sign_in, name, role, password_hash) VALUES ('back', 'Is Here Again', 'operator', 'x');
 		UPDATE account SET role = 'operator' WHERE sign_in IN ('lower', 'higher');
 		UPDATE account SET password_hash = 'y', password_changed_at = now() WHERE sign_in = 'leaked';`},
-		{older, fmt.Sprintf(people, "NULL") + "INSERT INTO session (token_hash, account_id, expires_at) SELECT 'cookie', min(id), now() + interval '1 day' FROM account"}} {
+		{older, fmt.Sprintf(people, "NULL") + "INSERT INTO setting (name, value) VALUES ('demo', 'true');INSERT INTO session (token_hash, account_id, expires_at) SELECT 'cookie', min(id), now() + interval '1 day' FROM account"}} {
 		if _, err := x.db.Exec(t.Context(), x.sql); err != nil {
 			t.Fatal(err)
 		}
@@ -49,10 +50,10 @@ func TestWhatEndedStaysEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got string
-	if err := older.QueryRow(t.Context(), `SELECT concat_ws('; ', (SELECT count(*) FROM session), (SELECT string_agg(name, ', ') FROM token WHERE deleted_at IS NULL), (SELECT concat_ws(' ', actor, action, kind, name, reason) FROM audit))`).Scan(&got); err != nil {
+	if err := older.QueryRow(t.Context(), `SELECT concat_ws('; ', (SELECT count(*) FROM session), (SELECT string_agg(name, ', ') FROM token WHERE deleted_at IS NULL), (SELECT concat_ws(' ', actor, action, kind, name, reason) FROM audit), (SELECT 'demo ' || value::text FROM setting WHERE name = 'demo'))`).Scan(&got); err != nil {
 		t.Fatal(err)
 	}
-	if want := "0; in use; root changed settings back to an older copy flo restore of the backup of 2026-12-26T01:30:00Z"; got != want {
+	if want := "0; in use; root changed settings back to an older copy flo restore of the backup of 2026-12-26T01:30:00Z; demo false"; got != want {
 		t.Errorf("the copy has %q, want %q", got, want)
 	}
 	if !slices.Equal(r.back, []string{"leaked", "left", "lower"}) {

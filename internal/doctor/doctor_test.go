@@ -42,6 +42,7 @@ type patient struct {
 	t       *testing.T
 	flod    *flod
 	api     apitypes.Status
+	demo    bool
 	answers map[string]string // by the first words of a command. "fails" is an error
 }
 
@@ -63,10 +64,14 @@ func newPatient(t *testing.T) *patient {
 			"apt-mark showhold":                  "",
 		}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.String() == "/api/v1/version" {
+			_ = apitypes.Write(w, &apitypes.Version{Demo: p.demo})
+			return
+		}
 		if r.URL.String() != "/api/v1/status?network=own" {
 			t.Errorf("doctor asks %s, and the demo could answer", r.URL)
 		}
-		w.Header().Set("Content-Type", "application/json")
 		_ = apitypes.Write(w, &p.api)
 	}))
 	t.Cleanup(server.Close)
@@ -162,7 +167,7 @@ var causes = map[string]struct {
 	"an older flod that runs on": {func(p *patient) { p.flod.status.Version = "0.0.1" }, Warning, "flod 0.0.1 runs"},
 	"a fault that flod names":    {func(p *patient) { p.flod.status.Faults = []string{"the kernel dropped 5 packets"} }, Warning, "dropped 5"},
 	"no packets":                 {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1} }, Warning, "No packet came"},
-	"only unknown senders":       {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
+	"only unknown senders":       {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1, Unknown: 60} }, Warning, "not registered"},
 	"a spool that fills":         {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
 	"a spool behind a rebuild": {func(p *patient) {
 		p.flod.status.Spool.Bytes, p.flod.status.Spool.Hold = 60, &control.Hold{Ends: time.Date(2026, 12, 26, 15, 4, 0, 0, time.UTC)}
@@ -172,6 +177,7 @@ var causes = map[string]struct {
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
 	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
+	"no interface with a role":    {func(p *patient) { p.api.RecordsPerSecond, p.api.CoverageHour = 80, new(0.0) }, Warning, "none of the past hour counts"},
 	"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = new(6.0) }, Warning, "full in 6 days"},
 	"a disk that is nearly full":  {func(p *patient) { p.api.DiskDaysLeft = new(0.4) }, Warning, "full in <1 day"},
 	"the end of the line": {func(p *patient) {
@@ -228,6 +234,15 @@ func TestEachThingThatBreaks(t *testing.T) {
 		} else if found > 103 {
 			t.Errorf("%s: %d findings for one cause", name, found-100)
 		}
+	}
+}
+
+// A registered router and an unknown sender can send the same number of packets: the flows of the router are kept.
+func TestAnUnknownSenderBesideARouter(t *testing.T) {
+	p := newPatient(t)
+	p.flod.status.Last.Unknown = p.flod.status.Last.Packets
+	if f := collector(t.Context(), p.Server); f[0].State != OK || !strings.Contains(f[0].Text, "2,000 flow records came") {
+		t.Errorf("%+v", f)
 	}
 }
 
@@ -306,9 +321,71 @@ func TestAFullDiskIsOneFinding(t *testing.T) {
 			got = append(got, f.Check+" "+f.Text)
 		}
 	}
-	want := []string{"flo-api s14-wan-r01 is silent.", "disk The disk of /var/lib/flo/spool, /var/lib/flo/published, /var/lib/clickhouse, /var/lib/flo/export is 99% full.", "disk The disk of /var/lib/postgresql is 90% full."}
+	want := []string{"flo-api s14-wan-r01 is silent.", "disk The disk of /var/lib/flo/spool, /var/lib/clickhouse, /var/lib/flo/published, /var/lib/flo/export is 99% full. Flows can wait, or get lost.", "disk The disk of /var/lib/postgresql is 90% full."}
 	if !slices.Equal(got, want) {
 		t.Errorf("doctor says %q", got)
+	}
+}
+
+// Flows do not use the disk of PostgreSQL.
+func TestTheFullDiskOfPostgreSQL(t *testing.T) {
+	statfs = func(path string, d *syscall.Statfs_t) error {
+		*d = syscall.Statfs_t{Blocks: 100, Bavail: 50}
+		if strings.HasSuffix(path, "/postgresql") {
+			d.Fsid.X__val[0], d.Bavail = 1, 0
+		}
+		return nil
+	}
+	t.Cleanup(func() { statfs = syscall.Statfs })
+	if got := FullDisks(newPatient(t).Config); len(got) != 1 || !strings.Contains(got[0], "/var/lib/postgresql is 100% full. No change") || strings.Contains(got[0], "Flows") {
+		t.Errorf("%q", got)
+	}
+}
+
+// Before flo setup has ended, no service is turned on: to start each one by hand would leave the rest undone.
+func TestASetupThatDidNotEnd(t *testing.T) {
+	p := newPatient(t)
+	p.answers["systemctl show"] = "ActiveState=inactive\nUnitFileState=disabled"
+	if f := services(t.Context(), p.Server); f[0].Next != "sudo flo setup" {
+		t.Errorf("%+v", f[0])
+	}
+}
+
+func TestNoCredentialForSNMP(t *testing.T) {
+	p := newPatient(t)
+	p.answers["pg_lsclusters"] = "19 main 5432 online"
+	for answer, want := range map[string]int{"0": 0, "3": 1, "fails": 0} {
+		p.answers["runuser -u postgres"] = answer
+		if f := credential(t.Context(), p.Server); len(f) != want {
+			t.Errorf("%s routers: %+v", answer, f)
+		}
+	}
+}
+
+func TestTheDemoIsNamed(t *testing.T) {
+	p := newPatient(t)
+	p.answers["pg_lsclusters"], p.answers["runuser -u postgres"] = "19 main 5432 online", "0"
+	if f := demoNetwork(t.Context(), p.Server); f != nil {
+		t.Errorf("without a demo: %+v", f)
+	}
+	p.answers["runuser -u postgres"] = "1"
+	if f := demoNetwork(t.Context(), p.Server); len(f) != 1 || !strings.Contains(f[0].Next, "flo demo remove") {
+		t.Errorf("one that nobody sees: %+v", f)
+	}
+	p.demo = true
+	if f := demoNetwork(t.Context(), p.Server); len(f) != 1 || f[0].Next != "sudo flo demo off" {
+		t.Errorf("one that everybody sees: %+v", f)
+	}
+}
+
+func TestPagesWithoutTLS(t *testing.T) {
+	p := newPatient(t)
+	if f := pages(t.Context(), p.Server); f[0].State != OK {
+		t.Errorf("%+v", f)
+	}
+	p.options("[api]\nlisten = \"0.0.0.0:8480\"\n")
+	if f := pages(t.Context(), p.Server); f[0].State != Warning {
+		t.Errorf("%+v", f)
 	}
 }
 

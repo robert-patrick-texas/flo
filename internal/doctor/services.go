@@ -45,7 +45,9 @@ func services(ctx context.Context, s *Server) (out []Finding) {
 			state = "failing, and systemd tries it again (" + p["Result"] + ")"
 		}
 		next := "sudo systemctl start " + u.name
-		if p["ActiveState"] != "inactive" {
+		if p["UnitFileState"] == "disabled" { // flo setup turns each one on, as its last step
+			next = "sudo flo setup"
+		} else if p["ActiveState"] != "inactive" {
 			next = "sudo journalctl -n 50 -u " + u.name
 		}
 		out = append(out, Finding{"services", Fault, fmt.Sprintf("%s is %s. %s", u.name, state, u.lost), next})
@@ -88,10 +90,10 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 	switch {
 	case st.Last.Time == 0:
 		out = append(out, Finding{name, OK, "flod has started less than a minute ago.", ""})
-	case st.Last.Packets == 0:
+	case st.Last.Packets+st.Last.Unknown == 0: // Packets has only those of registered routers
 		out = append(out, Finding{name, Warning, fmt.Sprintf("No packet came in the last minute on %s.", strings.Join(st.Listen, " and ")),
 			"Look at the export of a router, and at every firewall on the way (UDP). sudo tcpdump -ni any udp port 2055 or udp port 4739 shows what reaches this server."})
-	case st.Last.Unknown == st.Last.Packets:
+	case st.Last.Packets == 0:
 		out = append(out, Finding{name, Warning, "Packets come, but only from senders that are not registered: their flows are not kept.", "Accept them on the page Routers."})
 	default:
 		out = append(out, Finding{name, OK, format.Plural(int64(st.Last.Packets), "packet") + " with " + format.Plural(int64(st.Last.Records), "flow record") + " came in the last minute.", ""})
@@ -148,9 +150,12 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		return one(name, state, err.Error(), "sudo journalctl -n 50 -u flo-api")
 	}
 	for _, f := range st.Faults {
-		if !strings.HasSuffix(f, fullDisk) { // the check of the disks says it
+		if !strings.HasPrefix(f, aFullDisk) { // the check of the disks says it
 			out = append(out, Finding{name, Warning, f, ""})
 		}
+	}
+	if words := NothingCounts(st); words != "" {
+		out = append(out, Finding{"coverage", Warning, words, "Give the interfaces their roles: on the page Admin, Interfaces, or with sudo flo import interfaces."})
 	}
 	if st.AlertsOpen > 0 {
 		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
@@ -164,15 +169,32 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 	return out
 }
 
+// NothingCounts says that flows come and every total is empty: flo works, and is of no use yet.
+func NothingCounts(st apitypes.Status) string {
+	if st.RecordsPerSecond > 0 && st.CoverageHour != nil && *st.CoverageHour == 0 {
+		return "Flows come, and none of the past hour counts in a total. Most often no interface has a role yet."
+	}
+	return ""
+}
+
 func disks(_ context.Context, s *Server) []Finding { return space(s.Host.Root, s.Config) }
 
-const fullDisk = " Flows can wait, or get lost."
+const aFullDisk = "The disk of /" // a folder follows. Other words about a disk name the flow database
+
+// written are the folders where flo and the databases write, and what a full disk stops there.
+var written = []struct{ option, path, lost string }{
+	{"spool.directory", "", "Flows can wait, or get lost."},
+	{"", "/var/lib/clickhouse", "Flows can wait, or get lost."},
+	{"settings.directory", "", "No change of the settings can be saved."},
+	{"", "/var/lib/postgresql", "No change of the settings can be saved, and nobody can sign in."},
+	{"query.export_directory", "", "No export can be written."},
+}
 
 // FullDisks says which disk has no space left for flo or a database.
 func FullDisks(c *config.Config) (out []string) {
 	for _, f := range space("/", c) {
 		if f.State == Fault {
-			out = append(out, f.Text+fullDisk)
+			out = append(out, f.Text)
 		}
 	}
 	return out
@@ -180,24 +202,38 @@ func FullDisks(c *config.Config) (out []string) {
 
 var statfs = syscall.Statfs // a test has disks of its own
 
-// space looks at the disks where flo and the databases write. A disk with several of their folders is one finding.
+// space looks at the disks where flo and the databases write. A disk with several of their folders is one finding, and names the worst
+// of what it stops.
 func space(root string, c *config.Config) (out []Finding) {
-	folders := map[syscall.Fsid][]string{}
-	var disks []syscall.Statfs_t
-	for _, path := range []string{c.Text("spool.directory"), c.Text("settings.directory"), "/var/lib/clickhouse", "/var/lib/postgresql", c.Text("query.export_directory")} {
+	type disk struct {
+		used    uint64
+		folders []string
+		lost    string
+	}
+	found := map[syscall.Fsid]*disk{}
+	var disks []*disk
+	for _, w := range written {
+		if w.option != "" {
+			w.path = c.Text(w.option)
+		}
 		var d syscall.Statfs_t
-		if err := statfs(filepath.Join(root, path), &d); err != nil || d.Blocks == 0 {
+		if err := statfs(filepath.Join(root, w.path), &d); err != nil || d.Blocks == 0 {
 			continue // it is not there: another check says so
 		}
-		if folders[d.Fsid] == nil {
-			disks = append(disks, d)
+		if found[d.Fsid] == nil {
+			found[d.Fsid] = &disk{used: 100 - 100*d.Bavail/d.Blocks, lost: w.lost}
+			disks = append(disks, found[d.Fsid])
 		}
-		folders[d.Fsid] = append(folders[d.Fsid], path)
+		found[d.Fsid].folders = append(found[d.Fsid].folders, w.path)
 	}
 	for _, d := range disks {
-		used := 100 - 100*d.Bavail/d.Blocks
-		if state := diskState(used); state != OK {
-			out = append(out, Finding{"disk", state, fmt.Sprintf("The disk of %s is %d%% full.", strings.Join(folders[d.Fsid], ", "), used), "Make space on it, or give it more."})
+		state := diskState(d.used)
+		text := fmt.Sprintf("The disk of %s is %d%% full.", strings.Join(d.folders, ", "), d.used)
+		if state == Fault {
+			text += " " + d.lost
+		}
+		if state != OK {
+			out = append(out, Finding{"disk", state, text, "Make space on it, or give it more."})
 		}
 	}
 	if len(out) == 0 {

@@ -72,10 +72,15 @@ func (f one) open() (*os.File, error) {
 	return os.OpenInRoot(f.within, strings.TrimPrefix(f.path, f.within+"/"))
 }
 
-// Create writes a backup into a folder, and gives its path.
+// Create writes a backup into a folder, and gives its path. It makes only its own folder: one that somebody names and that is not there
+// is most often on a share that is not mounted.
 func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, into, kind string) (path string, err error) {
-	if err := os.MkdirAll(into, 0o700); err != nil {
-		return "", err
+	if into == Directory {
+		if err := os.MkdirAll(into, 0o700); err != nil {
+			return "", err
+		}
+	} else if _, err := os.Stat(into); errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("there is no folder %s, so nothing was saved. Mount its share, or make the folder", into)
 	}
 	m := Manifest{Format: format, Version: flo.Version(), Server: server(), Files: map[string]string{}}
 	path, work, at, err := reserve(into, kind+"-"+m.Server)
@@ -321,14 +326,16 @@ func add(w *tar.Writer, f one, at time.Time) error {
 	return err
 }
 
-// Prune removes the oldest backups of a kind that this server made, and keeps some.
-func Prune(into, kind string, keep int) (removed []string, err error) {
-	found, err := filepath.Glob(filepath.Join(into, kind+"-"+server()+"-????????T??????Z"+ending))
+// Prune removes the oldest backups of a kind that this server made, and keeps some. The one that was made now is one of them,
+// also when an older one has a later date in its name: the clock was wrong once.
+func Prune(made, kind string, keep int) (removed []string, err error) {
+	found, err := filepath.Glob(filepath.Join(filepath.Dir(made), kind+"-"+server()+"-????????T??????Z"+ending))
 	if err != nil {
 		return nil, err
 	}
+	found = slices.DeleteFunc(found, func(path string) bool { return path == made })
 	slices.Sort(found) // the time is in the name
-	for _, path := range found[:max(0, len(found)-keep)] {
+	for _, path := range found[:max(0, len(found)-keep+1)] {
 		if err := os.Remove(path); err != nil {
 			return removed, err
 		}

@@ -49,6 +49,17 @@ func TestNoiseIsNoGrowth(t *testing.T) {
 }
 
 // TestACompleteCircuitSays100: only where nothing is missing.
+// TestAPeakOverTheRate: that is a wrong rate, and not a circuit that is very full.
+func TestAPeakOverTheRate(t *testing.T) {
+	for peak, wrong := range map[float64]bool{99: false, 100: false, 126: true} {
+		use := apitypes.CircuitUse{Out: apitypes.UseOneWay{Rate: 100, Peak: new(peak)}}
+		table := capacityTable(apitypes.CircuitUses{Items: []apitypes.CircuitUse{use}}, asked{zone: time.UTC}, "full", 20, true)
+		if strings.Contains(strings.Join(table.Notes, " "), "the rate that flo has is too low") != wrong {
+			t.Errorf("a peak of %g%%: %q", peak, table.Notes)
+		}
+	}
+}
+
 func TestACompleteCircuitSays100(t *testing.T) {
 	answer := apitypes.CircuitUses{Items: []apitypes.CircuitUse{{Coverage: apitypes.Coverage{Share: new(1.0)}}, {Coverage: apitypes.Coverage{Share: new(0.9999)}}, {}}}
 	table := capacityTable(answer, asked{zone: time.UTC}, "full", 20, true)
