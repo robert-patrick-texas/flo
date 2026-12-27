@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -91,4 +92,51 @@ func TestAStopLeavesNoDayHalf(t *testing.T) {
 			a.agrees()
 		})
 	}
+}
+
+var noRole = "in_role = " + strconv.Itoa(int(model.RoleNotSet))
+
+// A job that ends between the records and their totals begins again, and finds nothing left to change. The audit still says how many
+// records it changed.
+func TestTheAuditCountsEveryTry(t *testing.T) {
+	t.Parallel()
+	run := scenario(t, "case-not-set")
+	right := run.Network.Settings
+	wrong := clone(t, right)
+	ids := without("s03-wan-r01", model.RoleNotSet)(wrong)
+	a := collected(t, run, wrong)
+	a.deliver(0)
+	want := a.records(noRole)
+	db, from := testdb.Postgres(t), run.Scenario.From
+	raw, err := json.Marshal(settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: from, To: from.Add(time.Hour)}})
+	must(t, err)
+	_, err = db.Exec(t.Context(), "INSERT INTO job (kind, input) VALUES ($1, $2)", Kind, raw)
+	must(t, err)
+	f := &flod{world: a, version: right.Version}
+	r := a.rebuilder(db, right, f)
+	worker(t, db, func(ctx context.Context, in []byte, p func(float64)) (any, error) {
+		ctx, kill := context.WithCancel(ctx)
+		defer kill()
+		asked := 0
+		f.asked = func(what string) {
+			if what == "held" {
+				if asked++; asked == 2 {
+					kill()
+				}
+			}
+		}
+		_, err := r.run(ctx, in, p)
+		return nil, jobs.Again(err, 0)
+	})
+	if n := a.records(noRole); n != 0 || want == 0 {
+		t.Fatalf("after the first try %d of %d records have no role", n, want)
+	}
+	f.asked = nil
+	worker(t, db, r.run)
+	var got uint64
+	must(t, db.QueryRow(t.Context(), "SELECT (after->>'records_changed')::bigint FROM audit WHERE kind = 'flows'").Scan(&got))
+	if got < want {
+		t.Errorf("the audit says that %d records changed, and it were %d", got, want)
+	}
+	a.agrees()
 }

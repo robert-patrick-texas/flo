@@ -10,7 +10,7 @@ changed.
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
 | `make e2e` | The whole of flo with generated flows. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | PostgreSQL, Docker |
-| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter | the same |
+| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter. Then a rebuild, with a kill in each swap | the same |
 | `make load` | [Load](#the-load-tests). Hours, alone on the host. `RUN=TestPT06Pages` chooses | the same |
 | `make load-small` | The same with a small load: 20 minutes for all of it, 3 to 9 for one test with `RUN=`. It tries the tests, and proves nothing | the same |
 | `make load-pages` | Writes `tests/load/pages.json` new: what each page asks | Node.js, Docker |

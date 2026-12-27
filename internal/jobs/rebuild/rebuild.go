@@ -1,7 +1,7 @@
 // Package rebuild corrects stored flows: their marks after a change of a role, the facts of a new range, their category and their tags.
 // Then it makes the summaries of that time again, and the coverage. Raw fields never change.
 //
-// It works on one day at a time: it writes the day beside the table, and puts it in place in one step. The four rules in
+// It works on one day at a time: it writes the day beside the table, and puts it in place in one step. The five rules in
 // contract/clickhouse/0002_summaries.sql hold: flod delivers nothing between the last copy and the swap, each partition keeps the
 // highest batch number of each collector, rows outside the period stay as they are, and a record counts in the hour after its start too.
 //
@@ -121,9 +121,12 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 	if err != nil {
 		return nil, err
 	}
+	if w.changed, err = jobs.Kept[map[uint32]uint64](ctx, r.o.DB); err != nil {
+		return nil, err
+	}
 	out := Result{Days: len(days)}
 	for n, d := range days {
-		read, changed, err := w.day(ctx, r.o.Collector, d)
+		read, err := w.day(ctx, r.o, d)
 		if err != nil {
 			err = fmt.Errorf("%s: %w", d.from.Format(time.DateOnly), err)
 			if ctx.Err() != nil {
@@ -131,10 +134,13 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 			}
 			return nil, err
 		}
-		out.Read, out.Changed = out.Read+read, out.Changed+changed
+		out.Read += read
 		progress(float64(n+1) / float64(len(days)))
 	}
 	ctx = context.WithoutCancel(ctx) // every day is corrected, so a stop comes too late
+	for _, n := range w.changed {
+		out.Changed += n
+	}
 	if len(days) > 0 && w.known != nil {
 		if err := w.known(ctx, days[0].from); err != nil {
 			return nil, err
@@ -179,6 +185,7 @@ type work struct {
 	coverage bool                                   // and the coverage
 	lists    []uint32                               // the numbers that are lists of providers, or were
 	known    func(context.Context, time.Time) error // notes from when on the summaries know a range
+	changed  map[uint32]uint64                      // how many records of each day, over all tries of the job
 }
 
 func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, error) {
@@ -286,41 +293,45 @@ func numbersOf(ctx context.Context, db *chpool.Pool, sql string) (out []uint32, 
 }
 
 // day corrects one day.
-func (w *work) day(ctx context.Context, c control.Collector, d span) (read, changed uint64, err error) {
-	if err := w.room(ctx, d.partition); err != nil {
-		return 0, 0, err
+func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err error) {
+	if err := w.empty(ctx, "flow"); err != nil { // it may still hold what the day before had
+		return 0, err
 	}
-	if err := w.empty(ctx, "flow"); err != nil {
-		return 0, 0, err
+	if err := w.room(ctx, d.partition); err != nil {
+		return 0, err
 	}
 	// Batches come in order. So all but the newest one of each collector are stored whole, and most of the day is copied while flod
 	// goes on.
 	complete, err := w.complete(ctx, d.partition)
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	read, changed, err = w.read(ctx, d, complete)
+	read, changed, err := w.read(ctx, d, complete)
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	h := &held{by: c}
+	h := &held{by: o.Collector}
 	if err := h.take(ctx); err != nil {
-		return 0, 0, err
+		return 0, err
 	}
 	defer func() {
-		if free := c.Release(context.WithoutCancel(ctx), h.id); free != nil && err == nil {
+		if free := o.Collector.Release(context.WithoutCancel(ctx), h.id); free != nil && err == nil {
 			err = free
 		}
 	}()
 	more, too, err := w.read(ctx, d, "NOT ("+complete+")")
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	read, changed = read+more, changed+too
 	if err := w.sameRecords(ctx, d.partition); err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	return read, changed, jobs.Finish(ctx, func(ctx context.Context) error {
+	// A try that ended after the swap leaves nothing to change in this day for the next one.
+	w.changed[d.partition] = max(w.changed[d.partition], changed+too)
+	if err := jobs.Keep(ctx, o.DB, w.changed); err != nil {
+		return 0, err
+	}
+	return read + more, jobs.Finish(ctx, func(ctx context.Context) error {
 		if err := h.swap(ctx, w, "flow", d.partition); err != nil {
 			return err
 		}

@@ -195,7 +195,7 @@ above would call new flows stored, and they would be lost without an error.
 **The measures of the routers wait in the spool too,** with coverage and events. Else a database
 that was away for 10 minutes would leave a gap in coverage, although no flow is missing.
 
-**A rebuild holds the delivery** while it copies and swaps a partition. Its rules are in
+**A rebuild holds the delivery** while it copies the last rows and puts the new table in place. Its rules are in
 [`0002_summaries.sql`](../../contract/clickhouse/0002_summaries.sql).
 
 **The spool holds flows with their facts added,** not packets. A batch that is sent again after
