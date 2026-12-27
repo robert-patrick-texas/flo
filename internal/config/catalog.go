@@ -150,7 +150,7 @@ var (
 // amount reads an int, a size such as "128 MB" (1 MB is 1,048,576 bytes, as the kernel counts), or a
 // duration such as "15m".
 func amount(kind string, v any) (int64, error) {
-	form, units, example := sizeForm, map[string]int64{"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30, "TB": 1 << 40}, `"128 MB"`
+	form, units, example := sizeForm, sizes, `"128 MB"`
 	switch kind {
 	case "int":
 		if n, ok := v.(int64); ok {
@@ -158,16 +158,16 @@ func amount(kind string, v any) (int64, error) {
 		}
 		return 0, fmt.Errorf("must be a whole number, without quotes")
 	case "duration":
-		form, units, example = durationForm, map[string]int64{"s": int64(time.Second), "m": int64(time.Minute), "h": int64(time.Hour), "d": 24 * int64(time.Hour)}, `"90s", "15m", "12h" or "30d"`
+		form, units, example = durationForm, durations, `"90s", "15m", "12h" or "30d"`
 	}
 	s, _ := v.(string)
 	m := form.FindStringSubmatch(s)
 	if m == nil {
 		return 0, fmt.Errorf("must be a %s such as %s", kind, example)
 	}
-	n, _ := strconv.ParseInt(m[1], 10, 64) // nine digits
-	unit := units[m[2]]
-	return min(n, math.MaxInt64/unit) * unit, nil // each size and duration has a max, which refuses what is cut here
+	n, _ := strconv.ParseInt(m[1], 10, 64)                                                   // nine digits
+	unit := units[slices.IndexFunc(units, func(u unit) bool { return u.name == m[2] })].size // the form has only these
+	return min(n, math.MaxInt64/unit) * unit, nil                                            // each size and duration has a max, which refuses what is cut here
 }
 
 func (o Option) checkText(s string) error {

@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -88,7 +87,7 @@ func configShow(a *App) *cobra.Command {
 				if len(args) == 1 && !strings.Contains(o.Key, args[0]) || changed && c.From(o.Key) == "default" {
 					continue
 				}
-				t.Rows = append(t.Rows, []any{o.Key, valueOf(c, o), c.From(o.Key)})
+				t.Rows = append(t.Rows, []any{o.Key, c.Shown(o), c.From(o.Key)})
 			}
 			if len(t.Rows) == 0 && len(args) == 1 {
 				t.Notes = append(t.Notes, fmt.Sprintf("No option with %q in its name is shown here. flo config new-options lists them all.", args[0]))
@@ -100,44 +99,6 @@ func configShow(a *App) *cobra.Command {
 	}
 	c.Flags().BoolVar(&changed, "changed", false, "only those that a file sets")
 	return c
-}
-
-// valueOf writes a value as it stands in config.toml, without the quotes.
-func valueOf(c *config.Config, o config.Option) string {
-	switch o.Type {
-	case "bool":
-		return fmt.Sprint(c.Bool(o.Key))
-	case "int":
-		return fmt.Sprint(c.Int(o.Key))
-	case "size":
-		return sizeText(c.Size(o.Key))
-	case "duration":
-		return durationText(c.Duration(o.Key))
-	case "list":
-		return strings.Join(c.List(o.Key), ", ")
-	}
-	return c.Text(o.Key)
-}
-
-func sizeText(n int64) string {
-	units := []string{"B", "KB", "MB", "GB", "TB"}
-	i := 0
-	for ; i < len(units)-1 && n > 0 && n%1024 == 0; i++ {
-		n /= 1024
-	}
-	return fmt.Sprintf("%d %s", n, units[i])
-}
-
-func durationText(d time.Duration) string {
-	for _, u := range []struct {
-		size time.Duration
-		name string
-	}{{24 * time.Hour, "d"}, {time.Hour, "h"}, {time.Minute, "m"}} {
-		if d >= u.size && d%u.size == 0 {
-			return fmt.Sprintf("%d%s", d/u.size, u.name)
-		}
-	}
-	return fmt.Sprintf("%ds", d/time.Second)
 }
 
 // objects gives the rows of a table as JSON has them.

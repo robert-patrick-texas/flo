@@ -154,3 +154,25 @@ func TestThePageIsNew(t *testing.T) {
 		t.Error("docs/operations/configuration.md is old: run make config-docs")
 	}
 }
+
+func TestAnOptionIsShownAsTheFileHasIt(t *testing.T) {
+	for n, want := range map[int64]string{0: "0 B", 1000: "1000 B", 1024: "1 KB", 1536 << 20: "1536 MB", 1 << 40: "1 TB"} {
+		if got := inUnits(n, sizes, " "); got != want {
+			t.Errorf("%d is %q, want %q", n, got, want)
+		}
+	}
+	for d, want := range map[time.Duration]string{0: "0s", 90 * time.Second: "90s", 15 * time.Minute: "15m", 36 * time.Hour: "36h", 48 * time.Hour: "2d"} {
+		if got := inUnits(int64(d), durations, ""); got != want {
+			t.Errorf("%v is %q, want %q", d, got, want)
+		}
+	}
+	c, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range Options() {
+		if c.Shown(o) != o.ShownDefault() {
+			t.Errorf("%s is %q, and its default is %q", o.Key, c.Shown(o), o.ShownDefault())
+		}
+	}
+}

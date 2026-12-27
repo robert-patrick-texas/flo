@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -95,53 +94,10 @@ func (s *Server) loaded(c *call) uint32 {
 func (s *Server) options(*call) (any, error) {
 	c, out := s.Config(), &listOf[apitypes.Option]{Items: []apitypes.Option{}}
 	for _, o := range config.Options() {
-		out.Items = append(out.Items, apitypes.Option{Key: o.Key, Value: optionText(c, o), Default: defaultText(o), From: c.From(o.Key), Description: o.Description})
+		out.Items = append(out.Items, apitypes.Option{Key: o.Key, Value: c.Shown(o), Default: o.ShownDefault(), From: c.From(o.Key), Description: o.Description})
 	}
 	out.Total = int64(len(out.Items))
 	return out, nil
-}
-
-// optionText writes a value as /etc/flo has it.
-func optionText(c *config.Config, o config.Option) string {
-	switch o.Type {
-	case "bool":
-		return strconv.FormatBool(c.Bool(o.Key))
-	case "int":
-		return strconv.Itoa(c.Int(o.Key))
-	case "size":
-		return inUnits(c.Size(o.Key), []unit{{1 << 40, " TB"}, {1 << 30, " GB"}, {1 << 20, " MB"}, {1 << 10, " KB"}, {1, " B"}})
-	case "duration":
-		return inUnits(int64(c.Duration(o.Key)), []unit{{int64(day), "d"}, {int64(time.Hour), "h"}, {int64(time.Minute), "m"}, {int64(time.Second), "s"}})
-	case "list":
-		return strings.Join(c.List(o.Key), ", ")
-	}
-	return c.Text(o.Key)
-}
-
-func defaultText(o config.Option) string {
-	if list, ok := o.Default.([]any); ok {
-		words := make([]string, len(list))
-		for i, x := range list {
-			words[i] = fmt.Sprint(x)
-		}
-		return strings.Join(words, ", ")
-	}
-	return fmt.Sprint(o.Default)
-}
-
-type unit struct {
-	size int64
-	word string
-}
-
-// inUnits takes the largest unit that divides a value.
-func inUnits(n int64, units []unit) string {
-	for _, u := range units {
-		if n >= u.size && n%u.size == 0 {
-			return strconv.FormatInt(n/u.size, 10) + u.word
-		}
-	}
-	return "0" + units[len(units)-1].word
 }
 
 // jobRows gives a job in the form of the contract. A job that repeats says when it was good last.
