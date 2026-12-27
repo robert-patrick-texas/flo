@@ -40,12 +40,18 @@ const day = 24 * time.Hour
 
 // parts joins the packages that do the work. Each one gives its kinds of jobs. A new one goes into this list, and nowhere else. done ends
 // what they opened.
-func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()) {
+func (w *worker) parts(ctx context.Context) (o jobs.Options, routers *discover.Service, done func(), err error) {
 	c := w.env.Config
 	clock := model.SystemClock{}
 	where, err := chdb.OptionsFrom(c(), false)
 	if err != nil {
 		w.env.Log.Error("the flow database will refuse flo-worker", "error", err)
+	}
+	toRead := where
+	toRead.Read = true // the first question connects, so a flow database that is away holds back no message about an alert
+	stored, err := chdb.Open(ctx, toRead)
+	if err != nil {
+		return o, nil, nil, err
 	}
 	counters := chstore.New(chstore.Options{Options: where, Name: "counters", Keep: func() chstore.Keep { return chstore.KeepFrom(c()) }, Clock: clock, WithoutTables: true})
 
@@ -57,11 +63,11 @@ func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()
 		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }})
 	old := &jobs.Clean{DB: w.db, Audit: func() time.Duration { return time.Duration(c().Int("retention.audit_days")) * day }}
 
-	judge, made := &alerting{w: w}, demo.NewKeeper(c, w.store.Demo)
+	rules, made := w.engine(stored), demo.NewKeeper(c, w.store.Demo)
 	routers = w.discovery(counters)
 
 	kinds := map[string]model.JobFunc{}
-	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), alerts.New(judge.options()).Kinds(), routers.Kinds()} {
+	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), rules.Kinds(), routers.Kinds()} {
 		maps.Copy(kinds, part)
 	}
 	return jobs.Options{DB: w.db, Log: w.env.Log, Kinds: kinds,
@@ -71,10 +77,10 @@ func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()
 			jobs.Tick{Name: "the published settings", Every: time.Minute, Do: w.finish},
 			jobs.Tick{Name: "ranges that expire", Every: time.Hour, Do: func(ctx context.Context) error { _, err := w.store.Republish(ctx); return err }},
 			jobs.Tick{Name: "files and sources to import", Every: imports.BeginEvery, Do: files.Begin},
-			jobs.Tick{Name: "the alert rules", Every: alerts.Every, Do: judge.check},
+			jobs.Tick{Name: "the alert rules", Every: alerts.Every, Do: func(ctx context.Context) error { return w.judge(ctx, rules) }},
 			jobs.Tick{Name: "the traffic of the demo network", Every: demo.Every, Do: made.Tick},
 			jobs.Tick{Name: "counters from vakr", Every: imports.CounterStep, Do: files.Counters(counters, clock)},
-		)}, routers, func() { counters.Close(); made.Close() }
+		)}, routers, func() { counters.Close(); made.Close(); stored.Close() }, nil
 }
 
 // finish makes the published file and the newest version agree, and says what was wrong.

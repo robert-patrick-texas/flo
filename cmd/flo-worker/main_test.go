@@ -5,9 +5,11 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,15 +44,15 @@ func wants(t *testing.T, db *pgxpool.Pool, want, sql string, args ...any) {
 	t.Fatalf("%s: got %q, want %q", sql, got, want)
 }
 
-// options writes a configuration for two test databases, and reads it.
-func options(t *testing.T, folder string) (*config.Config, *pgxpool.Pool) {
+// options writes a configuration for two test databases, and reads it. address is that of the flow database.
+func options(t *testing.T, folder, address string) (*config.Config, *pgxpool.Pool) {
 	t.Helper()
 	db, flows := testdb.Postgres(t), testdb.ClickHouse(t)
 	var name proto.ColStr
 	must(t, flows.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}, OnResult: func(context.Context, proto.Block) error { return nil }}))
 	pg := db.Config().ConnConfig
 	text := fmt.Sprintf("[settings]\ndirectory = %q\n[postgres]\nconnection = \"host=%s dbname=%s\"\n[clickhouse]\naddress = %q\ndatabase = %q\nuser = \"default\"\npassword_file = \"\"\n[worker]\nsecret_key_file = %q\nreverse_dns = false\n",
-		folder, pg.Host, pg.Database, os.Getenv("FLO_TEST_CLICKHOUSE"), name.Row(0), filepath.Join(folder, "none"))
+		folder, pg.Host, pg.Database, address, name.Row(0), filepath.Join(folder, "none"))
 	dir := t.TempDir()
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)
@@ -58,18 +60,33 @@ func options(t *testing.T, folder string) (*config.Config, *pgxpool.Pool) {
 	return c, db
 }
 
-// The program as it runs on a server: it publishes the settings, checks a file that flo-api took in, and counts flows again after a role
-// came late. Then it stops cleanly.
-func TestTheWorkerAtWork(t *testing.T) {
-	folder := t.TempDir()
-	c, db := options(t, folder)
+// start runs the program. stop ends it, and waits for its end.
+func start(t *testing.T, c *config.Config) (stop func()) {
+	t.Helper()
 	socket := fake.Serve(t, &fake.Collector{S: control.Status{Settings: 1 << 30}})
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
+	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() {
 		ended <- work(ctx, &service.Env{Config: func() *config.Config { return c }, Log: slog.New(slog.DiscardHandler), Ready: func() {}}, socket)
 	}()
+	return func() {
+		t.Helper()
+		cancel()
+		select {
+		case err := <-ended:
+			must(t, err)
+		case <-time.After(20 * time.Second):
+			t.Fatal("flo-worker does not stop")
+		}
+	}
+}
+
+// The program as it runs on a server: it publishes the settings, checks a file that flo-api took in, and counts flows again after a role
+// came late. Then it stops cleanly.
+func TestTheWorkerAtWork(t *testing.T) {
+	folder := t.TempDir()
+	c, db := options(t, folder, os.Getenv("FLO_TEST_CLICKHOUSE"))
+	stop := start(t, c)
 	wants(t, db, "1", "SELECT max(version) FROM settings_version")
 	wants(t, db, "done", "SELECT state FROM job WHERE kind = 'clean'")
 
@@ -96,11 +113,31 @@ func TestTheWorkerAtWork(t *testing.T) {
 	}
 	theFirewall(t, api, db)
 	stop()
-	select {
-	case err := <-ended:
-		must(t, err)
-	case <-time.After(20 * time.Second):
-		t.Fatal("flo-worker does not stop")
+}
+
+// A server can start without its flow database. A message about an alert needs only the settings database, so it leaves all the same. No rule
+// can be judged then, and each one says why.
+func TestAMessageLeavesWithoutTheFlowDatabase(t *testing.T) {
+	folder := t.TempDir()
+	c, db := options(t, folder, "127.0.0.1:1")
+	syslog, err := net.ListenPacket("udp", "127.0.0.1:0")
+	must(t, err)
+	defer syslog.Close()
+	store := settings.New(db, settings.Options{Directory: folder})
+	must(t, second(store.Finish(t.Context())))
+	must(t, second(store.SetChannels(t.Context(), audit.System, apitypes.AlertChannels{SyslogEnabled: true, SyslogAddress: "udp://" + syslog.LocalAddr().String(), PerHour: 60})))
+	must(t, second(db.Exec(t.Context(), `WITH r AS (INSERT INTO alert_rule (name, kind, content) VALUES ('Silent', 'router', '{"silent_minutes": 15}') RETURNING id),
+		a AS (INSERT INTO alert (rule_id, cause_key, restricted, severity, opened_at, last_at, title, detail) SELECT id, 'x', false, 'warning', now(), now(), 's01-wan-r01 is silent', '{}' FROM r RETURNING id)
+		INSERT INTO alert_message (alert_id, channel, about) SELECT id, 'syslog', 'opened' FROM a`)))
+	defer start(t, c)()
+	wants(t, db, "1", "SELECT count(*) FROM alert_message WHERE sent_at IS NOT NULL")
+	wants(t, db, "true", "SELECT bool_and(c.problem LIKE 'The flow database does not answer.%') FROM alert_rule r LEFT JOIN alert_check c ON c.rule_id = r.id WHERE r.name = 'Silent'")
+	must(t, syslog.SetReadDeadline(time.Now().Add(10*time.Second)))
+	packet := make([]byte, 4096)
+	n, _, err := syslog.ReadFrom(packet)
+	must(t, err)
+	if !strings.Contains(string(packet[:n]), "s01-wan-r01 is silent") {
+		t.Errorf("syslog got %q", packet[:n])
 	}
 }
 
