@@ -306,6 +306,14 @@ func (t *Set[In, Out]) log(ctx context.Context, tx *Tx, action string, id int64,
 	b, a := audit.Diff(maps.Clone(before), maps.Clone(after))
 	shorten(b)
 	shorten(a)
+	if before["shared"] == false || after["shared"] == false { // the audit says who reads a personal dashboard, so it does not show the content itself
+		if b["content"] != nil {
+			b["content"] = "personal"
+		}
+		if a["content"] != nil {
+			a["content"] = "personal. The history has it"
+		}
+	}
 	if in != nil && t.secret != nil && t.secret(in) {
 		a["secret"] = "a new one"
 	}

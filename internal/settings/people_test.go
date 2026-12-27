@@ -85,8 +85,8 @@ func TestWhoSeesADashboard(t *testing.T) {
 	}
 	_, _, err = b.Dashboards.Update(b.ctx, colleague, d.Id, 1, in, false)
 	b.wants(err, "not_found")
-	if b.count("SELECT count(*) FROM audit WHERE action = 'opened'") != 1 {
-		t.Error("the audit says nothing of the admin who opened a personal dashboard")
+	if b.count("SELECT count(*) FROM audit WHERE action = 'opened'") != 2 {
+		t.Error("the audit does not say that an admin opened a personal dashboard, and its history")
 	}
 	in.Shared = true
 	_, _, err = b.Dashboards.Update(b.ctx, b.operator, d.Id, 1, in, false)
@@ -120,6 +120,56 @@ func TestWhoSeesADashboard(t *testing.T) {
 	token := audit.Actor{Viewer: model.Viewer{Key: "token:1", Name: "Script", Role: model.Operator}}
 	_, _, err = b.Dashboards.Create(b.ctx, token, in, false)
 	b.wants(err, "not_possible")
+}
+
+// Each way to the content of another person's personal dashboard leaves a line in the audit (O-07), and the audit is no such way.
+func TestAnAdminReadsAPersonalDashboard(t *testing.T) {
+	b := newBench(t)
+	in := apitypes.DashboardInput{Name: "Mine", Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Search: "host:198.18.1.77"}, Panels: []apitypes.Panel{}}}
+	d, _, err := b.Dashboards.Create(b.ctx, b.operator, in, false)
+	must(t, err)
+	in.Content.Focus.Search = "host:198.18.1.78"
+	_, _, err = b.Dashboards.Update(b.ctx, b.operator, d.Id, 1, in, false)
+	must(t, err)
+	in.Shared = true
+	_, _, err = b.Dashboards.Update(b.ctx, b.operator, d.Id, 2, in, false)
+	must(t, err)
+	lines := func(action string) int {
+		return b.count("SELECT count(*) FROM audit WHERE action = $1 AND name LIKE '%Mine, of ' || $2", action, b.operator.Name)
+	}
+	history := func(who audit.Actor, want int) {
+		t.Helper()
+		if _, err := b.History(b.ctx, who, "dashboard", d.Id); err != nil || lines("opened") != want {
+			t.Errorf("after the history for %s: %d lines, want %d (%v)", who.Name, lines("opened"), want, err)
+		}
+	}
+	history(b.operator, 0)
+	history(b.admin, 1) // it was personal at first
+	look := func(who audit.Actor, f Filter, want int) {
+		t.Helper()
+		if _, err := b.Dashboards.List(b.ctx, who, f); err != nil || lines("viewed") != want {
+			t.Errorf("after the list for %s: %d lines, want %d (%v)", who.Name, lines("viewed"), want, err)
+		}
+	}
+	look(b.admin, Filter{}, 0) // it is shared
+	in.Shared = false
+	_, _, err = b.Dashboards.Update(b.ctx, b.operator, d.Id, 3, in, false)
+	must(t, err)
+	look(b.operator, Filter{}, 0)
+	look(b.admin, Filter{By: map[string]any{"of": "me"}}, 0)
+	look(b.admin, Filter{}, 1)
+	in.Name = "Also Mine"
+	_, _, err = b.Dashboards.Create(b.ctx, b.operator, in, false)
+	must(t, err)
+	look(b.admin, Filter{}, 2)
+	look(b.admin, Filter{Find: "also"}, 2) // the page asks again
+	_, err = b.db.Exec(b.ctx, "UPDATE audit SET at = at - interval '1 hour'")
+	must(t, err)
+	look(b.admin, Filter{}, 3)
+	must(t, b.Dashboards.Delete(b.ctx, b.admin, d.Id, 4))
+	if n := b.count("SELECT count(*) FROM audit WHERE concat(before, after) LIKE '%198.18.1.7%'"); n > 0 {
+		t.Errorf("%d lines of the audit hold the search of a personal dashboard", n)
+	}
 }
 
 func TestInvestigations(t *testing.T) {
