@@ -7,7 +7,7 @@ import type { Schema } from './client.ts';
 
 type View = Schema['Query']['view'];
 
-const ROUTER_FIELDS = new Set(['router', 'interface', 'circuit', 'role']);
+const ROUTER_FIELDS = new Set(['router', 'interface', 'circuit', 'carrier', 'role']);
 
 /** Give it the terms of the search text too, as POST /search/parse returns them. */
 export function viewFor(view: View, terms: readonly Schema['Term'][]): View {

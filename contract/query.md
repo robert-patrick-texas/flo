@@ -8,13 +8,13 @@ answers is `internal/query`.
 
 - **`view: counted`** reads the records that count (`mark` 1). Totals of the enterprise come from here only.
 - **`view: interface`** reads every record that the chosen routers or interfaces sent, counted or not, but *extra*
-  ones. It needs a term for `router`, `interface`, `circuit` or `role`.
+  ones. It needs a term for `router`, `interface`, `circuit`, `carrier` or `role`.
 - **`view: outside`** reads the records seen outside the firewall (`mark` 3). Addresses are translated there.
 
 An answer never mixes two views. The records and conversations behind a chart are asked with the view of the chart.
 
 **A page or a command that asks for `counted` asks for `interface` as soon as the selection names a router, an interface, a
-circuit or a role.** The router that counted the inbound traffic of a site stands in a data center, so the router of the site
+circuit, a carrier or a role.** The router that counted the inbound traffic of a site stands in a data center, so the router of the site
 would show almost none. A panel with `counted` is asked in the same way. `model.ViewFor` and `web/src/lib/api/view.ts` hold
 this rule, and nobody writes it a third time. It looks at the terms that `POST /search/parse` gave, too.
 
@@ -145,7 +145,8 @@ rule of [the data model](../docs/design/data-model.md#bytes-are-spread-over-time
 on. Then it equals the total of `site_pair` to the byte.
 
 **A period that ends now ends two minutes ago** (`model.Settled`): routers report a long transfer once a minute, so the newest
-two minutes are never full. `info.to` says so. Lists of records and conversations go up to now.
+two minutes are never full. `info.to` says so. Lists of records and conversations go up to now. How complete the newest two
+minutes are is not known yet: `coverage` leaves them out, and a list of them alone is `incomplete` without a share.
 
 **An hour in which the index of an interface changed** is read from the minutes: `interface_1h` has the index, and one index then
 stood for two interfaces. When the minutes are gone, a note says that the hour mixes two interfaces.
@@ -190,8 +191,9 @@ comes from the range around it, and a note says so.
   `rest.count` plus 1 is the number of active hosts: those that are the near end of some traffic. A host that is only ever the
   other end, such as one that a field site alone talks to, is not in it.
 - `change` is by the amount of in and out together against the other period, up or down. `grew` is by growth only. A row that
-  had nothing before is new: it comes first in `change_percent`, which leaves out rows that were below `minimum` in both
-  periods.
+  had nothing before is new. `change_percent` goes by how many times larger or smaller a row is now: a fall to a tenth stands
+  beside a growth to ten times. What is new, and what is gone, comes first, the largest of it at the top. It leaves out rows that
+  were below `minimum` in both periods.
 - **`before` says of the other period what `info` says of the first.** A page never shows a change as sure when either one is
   incomplete.
 - **Questions over a limit wait in line,** up to `query.timeout`. A page sends all of its questions at once, and never tries
@@ -240,7 +242,7 @@ Words are joined by "and". Upper and lower case are the same.
 | `far.site:DC1` | The far end is there |
 | `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces. Two quote signs inside quotes are one that belongs to the name |
 | `label:contractors` `org:ops-field` `group:internet-business` `app:voice-and-video` `tag:teams-unmarked` `provider:microsoft-365` | By slug: small letters, and a dash for all else |
-| `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `as:64500` | |
+| `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `dscp:EF`, `as:64500` | |
 | `threat`, `watched`, `extranet`, `internal`, `internet` | A class. The first two need an operator |
 | `started:here`, `started:there` | Who started it, seen from the near end |
 | `>1GB`, `<10KB`, `>1h`, `<5s`, `> 1 GB` | Size or duration of a conversation. 1 GB is 1,000,000,000 bytes |

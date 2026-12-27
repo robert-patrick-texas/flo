@@ -26,7 +26,7 @@ func (ix *index) name(field string, id uint32) (name, detail string) {
 		if s := ix.sites[id]; s != nil {
 			return s.Code, s.Name
 		}
-		return fixed(id, map[uint32]string{model.SiteOutside: "Outside", model.SiteUnknown: "Not known", model.SiteNone: "None"}, "Site"), ""
+		return fixed(id, map[uint32]string{model.SiteOutside: "Outside", model.SiteUnknown: "Not known", model.SiteNone: "Multicast or local"}, "Site"), ""
 	case "region":
 		if r := ix.regions[id]; r != nil {
 			return r.Name, ""
@@ -161,12 +161,15 @@ func asKey(n uint32, names map[uint32]string) apitypes.Key {
 	return apitypes.Key{Id: itoa(n), Name: names[n], Detail: "AS" + itoa(n)}
 }
 
+// siteKinds are the names of site_kind, as in Admin, Places.
+var siteKinds = map[string]string{"field": "Field site", "data-center": "Data center or cloud", "gateway": "Gateway to the Internet", "outside": "Outside", "none": "Multicast or local"}
+
 // numbered names a key that is a number.
 func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {
 	switch field {
 	case "site_kind", "initiator", "scope", "role":
 		k.Id = wordOf(field, uint8(n)) // the database has it in 8 bits
-		k.Name = cmp.Or(map[string]string{"outside": "Outside", "none": "None"}[k.Id], k.Id, "Not known")
+		k.Name = cmp.Or(siteKinds[k.Id], k.Id, "Not known")
 	case "class":
 		k.Id = model.Class(n).String()
 		k.Name = k.Id
@@ -188,7 +191,9 @@ func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {
 		if n == 0 {
 			k.Id = ""
 		}
-	case "vrf", "port", "dscp":
+	case "dscp":
+		k.Name = dscpName(n)
+	case "vrf", "port":
 	default:
 		k.Name, k.Detail = ix.name(field, n)
 		if c := ix.categories[n]; field == "app" && c != nil {

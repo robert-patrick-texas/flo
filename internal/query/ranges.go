@@ -2,6 +2,7 @@ package query
 
 import (
 	"cmp"
+	"maps"
 	"net/netip"
 	"slices"
 
@@ -27,12 +28,6 @@ func (q *question) renumber(from int64) {
 		q.fresh = append(q.fresh, r)
 		q.until = max(q.until, r.Since.UnixMilli())
 	}
-	if len(q.fresh) > maxFresh {
-		q.notes = append(q.notes, itoa(len(q.fresh))+" ranges are newer than the start of this period. Older flows are counted in the ranges around them.")
-		q.fresh, q.until = nil, 0
-		return
-	}
-	slices.SortStableFunc(q.fresh, func(a, b *model.Range) int { return b.Prefix.Bits() - a.Prefix.Bits() })
 	if q.until > 0 {
 		q.until = settledIn(q.until)
 	}
@@ -53,10 +48,6 @@ func (q *question) sinceHost(from int64) {
 		}
 	}
 }
-
-// maxFresh is how many new ranges one question looks up by address in the records. Beyond it the summaries answer with
-// the numbers that they have, and a note says so.
-const maxFresh = 300
 
 // matters says that a new range gives another answer to this question than the range around it.
 func (q *question) matters(r *model.Range) bool {
@@ -153,17 +144,30 @@ func (ix *index) named(ids []uint32, p netip.Prefix) bool {
 func (b *builder) ranged() bool { return b.t == flow && len(b.q.fresh) > 0 }
 
 // number gives the range number of one side of a record. One from before a new range carries the number of a larger range. Its
-// address says that it belongs to the new one, unless its number is of a range inside that.
+// address says that it belongs to the new one, unless its number is of a range inside that. There is one lookup for each
+// length of a prefix: on the first day of flo every range is new, and one for each range makes a statement that ClickHouse
+// refuses.
 func (b *builder) number(side string) string {
 	stored := side + "_range"
-	address := side + "_addr"
-	out := "multiIf("
+	var known pairs // the length of each range
+	for i := range b.q.ix.s.Ranges {
+		known.add(b.q.ix.s.Ranges[i].Number, uint32(bits6(b.q.ix.s.Ranges[i].Prefix)))
+	}
+	nets, numbers := map[int][]netip.Addr{}, map[int][]uint32{}
 	for _, r := range b.q.fresh {
-		low, high := r.Prefix.Masked().Addr(), ranges.Last(r.Prefix)
-		out += address + " BETWEEN " + b.a.address(low) + " AND " + b.a.address(high) + " AND " + stored + " NOT IN " + b.a.ids(b.q.ix.inside(r.Prefix)) + ", toUInt32(" + b.a.number(int64(r.Number)) + "), "
+		n := bits6(r.Prefix)
+		nets[n], numbers[n] = append(nets[n], r.Prefix.Masked().Addr()), append(numbers[n], r.Number)
+	}
+	out := "multiIf("
+	for _, n := range slices.Backward(slices.Sorted(maps.Keys(nets))) {
+		network, list := "tupleElement(IPv6CIDRToRange("+side+"_addr, "+itoa(n)+"), 1)", b.a.addresses(nets[n])
+		out += b.lead(stored, known) + " < " + itoa(n) + " AND " + in(network, list) + ", transform(" + network + ", " + list + ", " + b.a.ids(numbers[n]) + ", toUInt32(0)), "
 	}
 	return out + stored + ")"
 }
+
+// bits6 is the length of a prefix in the table, which has IPv4 as ::ffff:a.b.c.d.
+func bits6(p netip.Prefix) int { return p.Bits() + 128 - p.Addr().BitLen() }
 
 // visible gives for each range that a reader does not see (Range.WatchOnly) the one that shows in its place. Every other one
 // shows to it as any range does, without the class watched or threat: to hide it would tell (P-17).

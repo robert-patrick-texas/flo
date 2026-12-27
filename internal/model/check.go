@@ -34,7 +34,7 @@ func (v Viewer) Check(q Question) error {
 		}
 	}
 	if q.View == apitypes.QueryViewInterface && !slices.ContainsFunc(q.Terms, namesRouters) && !slices.Contains(q.GroupBy, "data_center") {
-		return apitypes.NotPossible("The view of interfaces needs to know which ones.", "Select a router, an interface, a circuit or a role.")
+		return apitypes.NotPossible("The view of interfaces needs to know which ones.", "Select a router, an interface, a circuit, a carrier or a role.")
 	}
 	return nil
 }

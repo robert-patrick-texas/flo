@@ -218,6 +218,10 @@ func valueOf(field, w string) (uint32, error) {
 			return 0, badValue(field, w, "Use threat, watched, extranet, internal or internet.")
 		}
 		return uint32(c), nil
+	case "dscp":
+		if n, ok := markings[strings.ToUpper(w)]; ok {
+			return n, nil
+		}
 	case "service":
 		n, ok := parseService(w)
 		if !ok {
@@ -231,7 +235,11 @@ func valueOf(field, w string) (uint32, error) {
 		low = 1
 	}
 	if err != nil || n < low || n > high {
-		return 0, badValue(field, w, "Write a number from "+itoa(low)+" to "+itoa(high)+".")
+		next := "Write a number from " + itoa(low) + " to " + itoa(high)
+		if field == "dscp" {
+			next += ", or a name such as EF or AF41"
+		}
+		return 0, badValue(field, w, next+".")
 	}
 	return uint32(n), nil
 }
@@ -343,6 +351,31 @@ func serviceName(n uint32) string {
 		return strings.ToLower(protocolName(p))
 	}
 	return strings.ToLower(protocolName(p)) + "/" + strconv.Itoa(int(n&0xffff))
+}
+
+// markings are the names of DSCP: RFC 2474, 2597, 3246, 5865 and 8622.
+var markings = func() map[string]uint32 {
+	m := map[string]uint32{"BE": 0, "DF": 0, "CS0": 0, "LE": 1, "VA": 44, "EF": 46}
+	for c := range uint32(7) {
+		m["CS"+itoa(c+1)] = 8 * (c + 1)
+	}
+	for c := range uint32(12) {
+		m["AF"+itoa(c/3+1)+itoa(c%3+1)] = 8*(c/3+1) + 2*(c%3+1)
+	}
+	return m
+}()
+
+// dscpName gives "46, EF". A value without a name is its number.
+func dscpName(n uint32) string {
+	if n == 0 {
+		return "0, best effort" // it has three names
+	}
+	for name, v := range markings {
+		if v == n {
+			return itoa(n) + ", " + name
+		}
+	}
+	return itoa(n)
 }
 
 var protocols = map[uint8]string{1: "ICMP", 2: "IGMP", 4: "IPIP", 6: "TCP", 17: "UDP", 33: "DCCP", 41: "IPv6", 46: "RSVP", 47: "GRE", 50: "ESP", 51: "AH", 58: "ICMPv6", 88: "EIGRP", 89: "OSPF", 103: "PIM", 112: "VRRP", 115: "L2TP", 132: "SCTP", 136: "UDP-Lite"}
