@@ -98,7 +98,7 @@ test('where a router was silent, its row has no zero, and nobody knows what a si
 		[null, null, null]
 	]);
 	seen.info.coverage.share = 0.999; // too little is missing for a hatch
-	expect(square(seen, 'name').value[2]).toEqual([null, undefined, undefined]);
+	expect(square(seen, 'name').value.flat()).toEqual([null, 50, null, 5, 0, 1, ...Array(3)]);
 });
 
 test('one that a limit cut off is not said to have received nothing', () => {
