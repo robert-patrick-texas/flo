@@ -77,10 +77,21 @@ func (r *rig) open() {
 	r.Cleanup(func() { _ = r.group.Close() })
 }
 
-// at moves the clock to so many seconds after the start, and does the work of the minutes that are over.
+// at moves the clock to so many seconds after the start, and does the work of the minutes that are over: flod looks every second.
 func (r *rig) at(seconds float64) {
 	r.group.Settle()
-	r.clock.Set(time.UnixMilli(start + int64(seconds*1000)))
+	to := time.UnixMilli(start + int64(seconds*1000))
+	for next := r.clock.Now().Add(time.Minute); next.Before(to); next = next.Add(time.Minute) {
+		r.clock.Set(next)
+		r.group.Tick()
+	}
+	r.step(to)
+}
+
+// step sets the clock at once.
+func (r *rig) step(to time.Time) {
+	r.group.Settle()
+	r.clock.Set(to)
 	r.group.Tick()
 }
 

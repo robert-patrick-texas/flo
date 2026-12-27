@@ -269,12 +269,16 @@ this, so a page can show a gap as a gap.
   sends templates, so quiet is not silent. When the 3 minutes have passed, the collector writes
   them again as silent: else each outage would begin with 3 minutes that look complete. A router that was silent when the
   collector stopped stays silent after the start, until a packet comes.
-- **A router is one router,** however many observation domains it has. It reports when one of them
-  does, and its share is that of all its records together. A domain that was silent for a day is
-  forgotten, with an event.
-- **These lower the share too:** records without a template, packets that cannot be read, records
+- **A router is one router,** however many observation domains it has, such as one for each line card. It reports when one
+  of them does, and its share is that of all its records together. **When one of 4 domains is silent, a quarter of the
+  router is missing,** and an event says so: nobody knows what the domain had to say. A domain that never brought a flow, or
+  brings only what another one brings too, is never missed. A domain that was silent for a day is forgotten, with an event.
+- **These lower the share too:** records without a template, packets that cannot be read, records without the input
+  interface or without the bytes (flo stores them, and nothing can count them), records
   given up because the spool was full, records from an interface without a role, and sampling. A
   router that meters traffic only as it leaves has the share 0.
+- **When the clock of the collector goes ahead at once,** nobody measured the minutes in between. They get no row, and the rows
+  that an earlier run wrote for them stay.
 - **A minute without a row has no coverage:** the collector did not run, its measures still wait in the spool, or the site had
   no counting router yet. `collector_1m` tells the last one from the other two.
 - A site without a counting router has an outbound row only while some router sees traffic from

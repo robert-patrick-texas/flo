@@ -170,9 +170,9 @@ func (p *period) minutes(a *args) string {
 }
 
 // routerShare is model.RouterCoverage in SQL, for the rows of one router and minute.
-const routerShare = `multiIf(max(unmetered), 0., NOT max(reporting), 0.,
+const routerShare = `multiIf(max(unmetered), 0.,
 	sum(records + lost_records + no_template + broken) = 0, 1 / greatest(1, max(sampling)),
-	sum((records - least(records, not_stored + not_set)) / greatest(1, sampling)) / sum(records + lost_records + no_template + broken))`
+	sum((records - least(records, not_stored + not_set)) / greatest(1, sampling)) / sum(records + lost_records + no_template + broken)) * countIf(reporting) / count()`
 
 func (qu *question) directions() []model.Direction {
 	if qu.dir != 0 {

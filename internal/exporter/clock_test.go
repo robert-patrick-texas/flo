@@ -201,3 +201,49 @@ func TestTheFlowsAreFlushedBeforeTheCounters(t *testing.T) {
 		t.Errorf("at the flush %d of 40 flows were there, and the counters were written: %v", flushed, counters)
 	}
 }
+
+// The clock was behind for some minutes, and is right again: nobody measured the time in between, and what was said of it before
+// stays. Once a flod starts with such a clock, and once it goes back while flod runs.
+func TestAClockThatWasBehindLeavesTheMeasures(t *testing.T) {
+	const minutes, wrong = 300, 3
+	for _, restart := range []bool{true, false} {
+		r := newRig(t)
+		r.run(0, minutes, 0)
+		if restart {
+			_ = r.group.Close()
+			r.clock.Set(time.UnixMilli(start + 5000))
+			r.open()
+			r.run(0, wrong, 0)
+		} else {
+			r.group.opened = r.group.opened.Add(-time.Hour)
+			r.run(minutes, minutes+wrong, -minutes)
+		}
+		r.step(time.UnixMilli(start + (minutes+wrong)*minute + 10_000))
+		r.run(minutes+wrong, minutes+wrong+3, 0)
+		for m := int64(wrong + 1); m < minutes; m++ {
+			if got := r.row(r01, m); got.Records != 10 || !got.Reporting {
+				t.Fatalf("restart %v: minute %d: %+v", restart, m, got)
+			}
+			r.wantShare(s01, model.Out, m, 1, 1, 1)
+		}
+		r.wantShare(s01, model.Out, minutes+wrong+1, 1, 1, 1)
+		if f := r.group.Faults(); len(f) != 1 || !strings.Contains(f[0], "went ahead by") {
+			t.Errorf("restart %v: the faults are %q", restart, f)
+		}
+	}
+}
+
+// A flod that was killed before it ever saved its state cannot say what is lost. So the minute in which the next one starts never
+// counts as complete.
+func TestAFlodThatNeverSavedItsState(t *testing.T) {
+	r := newRig(t)
+	for _, second := range []float64{10, 12, 14, 70} {
+		r.at(second)
+		r.open()
+		r.everybody()
+	}
+	r.at(4*60 + 2.5)
+	for m := range int64(2) {
+		r.wantShare(s01, model.Out, m, 0, 0, 0)
+	}
+}

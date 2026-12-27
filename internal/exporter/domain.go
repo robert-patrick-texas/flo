@@ -58,7 +58,9 @@ type domain struct {
 	Clocks   []int64            `json:"clocks"` // of the last packets
 	Options  []string           `json:"options"`
 	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
-	Away     bool               `json:"away"`     // its router was silent before flod began to measure
+	Away     bool               `json:"away"`     // it was silent before flod began to measure
+	Silent   bool               `json:"silent"`   // while others of the router send
+	Twice    bool               `json:"twice"`    // another exporter of the router sends the same records
 	Told     int64              `json:"-"`        // minute in which its state was last given out
 	News     bool               `json:"-"`
 

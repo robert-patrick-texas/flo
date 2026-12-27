@@ -3,6 +3,7 @@ package exporter
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -129,7 +130,7 @@ func (r *Router) collect(t *round) {
 			d.News = d.News || changed
 		}
 		if t.minute == t.begin {
-			d.Away = r.silent
+			d.Away = r.silent || d.Silent
 		}
 		sampling = max(sampling, d.Sampling)
 	}
@@ -171,18 +172,21 @@ func (r *Router) collect(t *round) {
 // rows adds the rows of one minute. The newest one says whether the router went silent.
 func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 	x := r.parts[w]
-	mine, reporting := model.RouterRows{RouterPart: x}, false
+	mine := model.RouterRows{RouterPart: x}
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id uint32) bool { return w < r.domains[id].First/minute })
+	reporting := slices.ContainsFunc(ids, func(id uint32) bool { return r.domains[id].reporting(w, t.minute, t.begin) })
 	for _, id := range ids {
 		d := r.domains[id]
-		if w < d.First/minute {
-			continue
-		}
 		row := d.row(w, t.minute, t.begin)
+		if reporting && (d.Mean == 0 || d.Twice) {
+			row.Reporting = true // nothing is missing without it
+		} else if reporting && w == t.minute && row.Reporting == d.Silent {
+			r.partSilence(d, w)
+		}
 		row.Router, row.Site, row.Unmetered = r.id, x.Site, r.unmetered[w]
 		if row.Sampling == 0 {
 			row.Sampling = sampling // some routers say it in one domain for all of them
 		}
-		reporting = reporting || row.Reporting
 		t.add(&mine, row, &d.sent)
 	}
 	if len(mine.Rows) == 0 { // accepted, and it never sent
@@ -223,6 +227,15 @@ func (r *Router) silence(m int64, reporting bool) {
 		return
 	}
 	r.event(last, m*minute, model.EventBack, "The router sends again.")
+}
+
+// partSilence reports a part of a router, such as a line card, that went silent while others send, or came back.
+func (r *Router) partSilence(d *domain, m int64) {
+	if d.Silent = !d.Silent; d.Silent {
+		r.event(d, (m-silent+1)*minute, model.EventSilent, fmt.Sprintf("No packet came from observation domain %d, such as a line card, from this time on. The others still send. What it counts is missing from the totals.", d.ID))
+		return
+	}
+	r.event(d, m*minute, model.EventBack, fmt.Sprintf("Observation domain %d sends again.", d.ID))
 }
 
 // forget drops what is too old: closed minutes, and a domain that was silent for a day while the router was not.

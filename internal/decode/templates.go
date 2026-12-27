@@ -34,6 +34,7 @@ type Template struct {
 	least   int  // bytes of its shortest record
 	flow    bool // it has both addresses
 	leaving bool // it counts only what leaves the router
+	lacking bool // it has no input interface or no bytes, and nothing counts without them
 	refused bool
 }
 
@@ -56,6 +57,7 @@ func (t *Template) prepare() bool {
 	}
 	t.flow = !t.Options && t.address(srcV4, srcV6) && t.address(dstV4, dstV6)
 	t.leaving = t.has(outBytes) && !t.has(inBytes)
+	t.lacking = !t.has(ifIndex) || !t.has(inBytes, outBytes)
 	return t.Options || t.least >= minRecord
 }
 

@@ -101,7 +101,7 @@ func (r *Router) readOne(d *domain, w *waiting) (all bool) {
 	c.Broken += broken
 	r.settle(d, w, uint32(had), all)
 	r.learn(d, w.at)
-	r.take(d, c, w.at)
+	r.take(d, w.stream, c, w.at)
 	if len(p.Flows) > 0 {
 		d.count(len(p.Flows))
 		r.group.addWaited(p.Flows)

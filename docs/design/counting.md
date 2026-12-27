@@ -129,6 +129,7 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 | A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported. Where the interface that the traffic entered by is not metered at all, nothing counts, so the coverage of the router is 0 |
 | A router samples | Its records are stored as sent and never multiplied. Its coverage is 1 divided by the rate, so each total that it touches is incomplete, and says so |
 | Copies of an export packet | Drop when router, domain, sequence number, export time and a hash of the packet are all the same. The sequence number alone is not enough: in IPFIX it counts data records, so a template and the next data packet can share one, and it starts again after a restart |
+| A router has two exporters that both lead to flo, such as an old one that was left in its settings | The same record comes from another observation domain or source port within moments: drop the second one, and name the router in the status of the collector. Two flow monitors with other timeouts make other records, and flo cannot tell: that counts twice |
 
 **Outside means the scope `internet`,** and nothing else (`Scope.Outside`). The role `firewall` counts by it. A NAT address of the firewall, a multicast group and a link-local address are not outside.
 

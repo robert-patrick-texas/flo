@@ -17,6 +17,7 @@ const (
 	faultFormat
 	faultSenders
 	faultDomains
+	faultTwice
 	faultKinds
 )
 

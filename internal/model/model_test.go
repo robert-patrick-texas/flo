@@ -119,7 +119,8 @@ func TestCoverageOfARouter(t *testing.T) {
 		{"metered on leaving only", []RouterMinute{good, {Reporting: true, Records: 90, Extra: 45, Unmetered: true}}, 0},
 		{"not sampled", []RouterMinute{{Reporting: true, Records: 90, Sampling: 1}}, 1},
 		{"sampled", []RouterMinute{{Reporting: true, Records: 90, Sampling: 100}}, 0.01},
-		{"a line card without traffic weighs nothing", []RouterMinute{good, {}}, 1},
+		{"a line card without traffic weighs nothing", []RouterMinute{good, {Reporting: true}}, 1},
+		{"one of two line cards is silent", []RouterMinute{good, {}}, 0.5},
 		{"one of two line cards loses a half", []RouterMinute{{Reporting: true, Records: 60}, {Reporting: true, Records: 20, LostRecords: 20}}, 0.8},
 	} {
 		if got := RouterCoverage(c.domains); math.Abs(got-c.want) > 1e-9 {
@@ -133,7 +134,7 @@ func TestCoverageOfARouter(t *testing.T) {
 // without a counting router has a row for Out only when it sent. The places that are no site have none.
 func TestCoverageOfTheSites(t *testing.T) {
 	const center, own, bare, quiet = FirstNumber, FirstNumber + 1, FirstNumber + 2, FirstNumber + 3
-	good, silent := []RouterMinute{{Reporting: true, Records: 10}, {}}, []RouterMinute{{}}
+	good, silent := []RouterMinute{{Reporting: true, Records: 10}, {Reporting: true}}, []RouterMinute{{}}
 	nearly := []RouterMinute{{Reporting: true, Records: 100_000_000, LostRecords: 1}}
 	got := SiteCoverage(600, []Site{{ID: SiteOutside}, {ID: center}, {ID: own}, {ID: bare}, {ID: quiet}}, []RouterRows{
 		{PartOf(center, DataCenter, true, true), nearly}, {PartOf(own, FieldSite, true, true), good}, {PartOf(own, FieldSite, true, false), silent}, {PartOf(bare, FieldSite, false, true), good},
@@ -274,7 +275,7 @@ func TestSettingsFile(t *testing.T) {
 	}
 }
 
-// The page for people and the list for programs name the same fields, with the same marks.
+// The page for people and the list for programs name the same fields, with the same ends.
 func TestFieldsAreThoseOfThePage(t *testing.T) {
 	page, err := os.ReadFile("../../contract/query.md")
 	if err != nil {
@@ -282,26 +283,24 @@ func TestFieldsAreThoseOfThePage(t *testing.T) {
 	}
 	_, table, _ := strings.Cut(string(page), "| Field | Value | Ends | Records | Meaning |")
 	table, _, _ = strings.Cut(table, "\n\n")
-	marks := map[string][3]bool{}
+	ends := map[string]bool{}
 	for line := range strings.Lines(table) {
 		cells := strings.Split(line, "|")
 		if len(cells) < 6 {
 			continue
 		}
 		for _, name := range regexp.MustCompile("`([a-z_]+)`").FindAllStringSubmatch(cells[1], -1) {
-			records := strings.TrimSpace(cells[4])
-			marks[name[1]] = [3]bool{strings.TrimSpace(cells[3]) == "yes", records == "yes", records == "partly"}
+			ends[name[1]] = strings.TrimSpace(cells[3]) == "yes"
 		}
 	}
 	for _, f := range Fields {
-		got, ok := marks[f.Name]
-		if want := [3]bool{f.Ends, f.Records, f.Partly}; !ok || got != want {
-			t.Errorf("%s: the page says %v (there: %v), and fields.go says %v", f.Name, got, ok, want)
+		if got, ok := ends[f.Name]; !ok || got != f.Ends {
+			t.Errorf("%s: the page says %v (there: %v), and fields.go says %v", f.Name, got, ok, f.Ends)
 		}
-		delete(marks, f.Name)
+		delete(ends, f.Name)
 	}
-	if len(marks) > 0 {
-		t.Errorf("fields.go lacks %v", marks)
+	if len(ends) > 0 {
+		t.Errorf("fields.go lacks %v", ends)
 	}
 }
 

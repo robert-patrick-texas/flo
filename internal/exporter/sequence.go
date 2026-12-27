@@ -8,6 +8,7 @@ const (
 	perSecond   = 2_000_000 // more than any router sends: a larger jump is a counter that began again
 	pastEnd     = 100_000   // the same for a jump over the end of the counter: a router that boots looks like one too
 	farBack     = 10_000
+	onTheWay    = 1000   // numbers around the last one before a restart: a packet with one of them can come after it
 	longSilence = 60_000 // ms. After it, what is missing belongs to the time of the silence
 )
 
@@ -18,6 +19,7 @@ type sequence struct {
 	Newest int64  `json:"newest"` // export time of the newest packet, in ms
 	Uptime uint32 `json:"uptime"`
 	Holes  []hole `json:"-"`
+	Old    uint32 `json:"old,omitempty"` // Next before the counter began again
 
 	// Of the packet before, in IPFIX: records that could not be read. The next packet says how many they were.
 	Broken uint32 `json:"broken,omitempty"`
@@ -66,6 +68,8 @@ func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
 	case d == 0 && n == 0 && s.Broken+s.Waits > 0:
 		s.Newest = max(s.Newest, h.Exported)
 		return verdict{order: aside}
+	case d > 0 && s.Old > 0 && h.Exported < s.Newest && h.Sequence-s.Old+onTheWay < 2*onTheWay:
+		return verdict{order: late} // from before the restart
 	case d > 0 && int64(d) > s.farthest(h.Sequence, idle):
 		v.order = restarted
 	case d > 0:
@@ -84,7 +88,7 @@ func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
 		}
 	}
 	if v.order == restarted {
-		s.Holes = nil
+		s.Holes, s.Old = nil, s.Next
 	}
 	s.Next, s.Newest, s.Uptime = h.Sequence+step, h.Exported, h.Uptime
 	s.Broken, s.Waits, s.Most = 0, 0, 0

@@ -16,6 +16,8 @@ import (
 // What lives through a restart: the counters of all routers in one small file, written every second or two, and for each
 // router its templates and names, written when they change. After a clean stop the loss of a restart is known exactly.
 // After a crash, what came since the last save counts as lost: too much, and never too little.
+// A flod that was killed before its first save leaves nothing to compare with. The minute in which the next one starts then has
+// no coverage at all.
 
 const (
 	countersFile = "counters.json"
@@ -172,7 +174,7 @@ func (g *Group) loadCounters() {
 		g.started = g.before.Minute
 	}
 	if g.before.Minute > g.started {
-		g.clockWentBack(g.before.Minute - g.started)
+		g.clockStepped(g.started - g.before.Minute)
 		g.before = savedGroup{Unsent: g.before.Unsent}
 	}
 	g.unsent, g.before.Unsent = g.before.Unsent, nil
