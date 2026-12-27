@@ -200,6 +200,7 @@
 	}
 	ol .unknown .says {
 		color: var(--ink-muted);
+		font-size: 13px;
 	}
 	ol :is(.full, .silent) .says {
 		font-weight: 700;

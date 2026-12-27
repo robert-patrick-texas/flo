@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Network today: a few things, large. What most of the traffic is, how much there is now, what changed, and what needs a look. */
-	import { chart, useAnswer } from '../ask/ask.ts';
+	import { chart, moves, useAnswer } from '../ask/ask.ts';
 	import FlowChart from '../charts/FlowChart.svelte';
 	import { fill, ink, seriesOf } from '../charts/series.ts';
 	import { headlineOf } from '../explore/headline.ts';
@@ -9,6 +9,7 @@
 	import { gapWords, troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
 	import { focus } from '../state/focus.svelte.ts';
+	import { clock } from '../time.ts';
 	import Changes from './Changes.svelte';
 	import { upright, type Size } from './layout.ts';
 	import Look from './Look.svelte';
@@ -24,10 +25,16 @@
 	);
 	const said = $derived(apps.data ? headlineOf(apps.data, []) : null);
 	const series = $derived(apps.data ? seriesOf(apps.data) : null);
+	/** Two exact times can end long ago, and their last point is not now. */
+	const when = $derived(
+		!series || (apps.data && moves([apps.data.asked]))
+			? 'now'
+			: `at ${clock(series.time(series.n - 1))}`
+	);
 	const newest = $derived(
 		(series?.dirs ?? []).map((d) => ({
 			d,
-			says: d === 'in' ? '↑ In now' : '↓ Out now',
+			says: `${d === 'in' ? '↑ In' : '↓ Out'} ${when}`,
 			value: words(series?.total[d][series.n - 1]).split(' ')
 		}))
 	);

@@ -93,6 +93,18 @@ test('one panel fills the window alone, with the period of the address', async (
 	for (const q of asked) expect(q.time).toEqual({ last: '6h' });
 });
 
+test('two exact times stand as they are, and their last point is not called now', async ({
+	page
+}) => {
+	await start(page, '/wall/100?t=20261225T1200/20261225T1800&open=1');
+	await expect(shown(page).getByRole('heading', { level: 2 })).toContainText('of traffic is');
+	await expect(page.getByRole('main').locator('header').first()).toContainText(
+		'Dec 25, 07:00 to 13:00 EST'
+	);
+	await expect(shown(page).getByText('↑ In at')).toBeVisible();
+	await expect(shown(page).getByText('In now')).toHaveCount(0);
+});
+
 test('a selection stays, and the two pages about the whole network go', async ({ page }) => {
 	await open(page, '/wall/100?is=site:102&t=6h&open=1');
 	await expect(page.getByRole('main').locator('header').first()).toContainText('Site S02');

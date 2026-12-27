@@ -4,12 +4,15 @@
 	import Mark from '../frame/Mark.svelte';
 	import { selected } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { clock, day, full } from '../time.ts';
+	import { clock, day, full, period } from '../time.ts';
 
 	let { name, now }: { name: string; now: number } = $props();
-	const about = $derived(
-		[...(focus.empty ? [] : [selected(focus.terms)]), periodName(focus.time)].join(', ')
-	);
+	/** "Last 24 hours", or two exact times. */
+	const time = $derived.by(() => {
+		const { from, to } = focus.time;
+		return from && to ? period(Date.parse(from), Date.parse(to)) : periodName(focus.time);
+	});
+	const about = $derived([...(focus.empty ? [] : [selected(focus.terms)]), time].join(', '));
 	/** "Wed, Dec 16, 10:10 EST" without the time, which stands large before it. */
 	const date = $derived(full(now).replace(`, ${clock(now)}`, ''));
 </script>

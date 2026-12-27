@@ -154,6 +154,8 @@
 	.page {
 		position: absolute;
 		inset: 0;
+		/* One page covers the other while they change. */
+		background: var(--surface);
 		pointer-events: none;
 		opacity: 1;
 		transition: opacity 240ms var(--ease);
