@@ -6680,6 +6680,12 @@ export interface components {
         ServerPage: {
             about: components["schemas"]["AddressExplained"];
             /**
+             * Format: double
+             * @description Traffic of all their conversations with it, both ways together
+             * @example 912345678901
+             */
+            bytes: number | null;
+            /**
              * Format: int64
              * @description Different enterprise hosts that used it. null: no router reported
              * @example 212

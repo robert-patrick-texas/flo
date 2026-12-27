@@ -14,7 +14,7 @@
 	import { pickOf } from '#lib/explore/pick.ts';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
-	import { percent } from '#lib/format.ts';
+	import { percent, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import Said from '#lib/frame/Said.svelte';
@@ -84,7 +84,10 @@
 				{#if server.error}no answer{:else if s}{s.outage}{/if}
 			</h1>
 			<p class="lead">
-				An outage would touch who uses it now. The lists below say who, from where, and for what.
+				{#if s?.bytes}
+					An outage would stop what they did with it: {words(s.bytes, 'bytes')} in this period. The lists
+					say who, from where, and for what.
+				{:else}The lists say who uses it, from where, and for what.{/if}
 			</p>
 		</div>
 		<Partial info={s?.info} />

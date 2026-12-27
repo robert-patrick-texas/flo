@@ -7647,6 +7647,11 @@ type ServerPage struct {
 	// About What an address is, and which source says so.
 	About AddressExplained `json:"about"`
 
+	// Bytes Traffic of all their conversations with it, both ways together
+	//
+	// Example: 912345678901
+	Bytes *float64 `json:"bytes"`
+
 	// Clients Different enterprise hosts that used it. null: no router reported
 	//
 	// Example: 212

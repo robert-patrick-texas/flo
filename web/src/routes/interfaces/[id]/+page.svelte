@@ -4,7 +4,7 @@
 	import LineChart from '#lib/admin/LineChart.svelte';
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
-	import { ofFive, ofLines, said } from '#lib/entity/five.ts';
+	import { ofFive, ofLines } from '#lib/entity/five.ts';
 	import Fives from '#lib/entity/Fives.svelte';
 	import { pageOf } from '#lib/entity/open.ts';
 	import Thing from '#lib/entity/Thing.svelte';
@@ -51,7 +51,7 @@
 			{ text: x ? `of ${x.router.name}` : '', href: x && pageOf(x.router) },
 			{ text: x?.site.name ? `at ${x.site.name}` : '', href: x && pageOf(x.site) },
 			{ text: x?.description ?? '' },
-			{ text: x ? ROLES[x.role] : '' },
+			{ text: x ? (x.role === 'not-set' ? 'role not set' : ROLES[x.role]) : '' },
 			{
 				text: circuit
 					? `${circuit.name}${circuit.carrier ? `, ${circuit.carrier}` : ''}${circuit.backup ? ', backup' : ''}`
@@ -93,7 +93,7 @@
 						start={Date.parse(a.start)}
 						step={a.step}
 						lines={lines(a, way)}
-						say={said}
+						say={(v) => words(v)}
 						height={135}
 					/>
 				{/each}

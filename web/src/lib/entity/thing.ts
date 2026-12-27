@@ -5,6 +5,8 @@
 import { subjectOf } from '../explore/subject.ts';
 import { read, write, type Choice, type Term } from '../state/terms.ts';
 
+/** A URL that nobody changes: that of the page, or that of a load function. */
+type At = Pick<URL, 'pathname'> & { searchParams: Pick<URLSearchParams, 'entries' | 'get'> };
 type Keep = (choices: Choice[]) => string;
 type Find = (key: string) => Choice[] | null;
 
@@ -16,7 +18,7 @@ const holds = (term: Term, field: string, id: string): boolean =>
 
 /** The address of the page `path` about one thing. null: the address that is there says it already. */
 export function held(
-	url: URL,
+	url: At,
 	path: string,
 	field: string,
 	id: string,
@@ -29,7 +31,8 @@ export function held(
 	const query = write({ ...view, choices: [term, ...view.choices] }, keep);
 	// What the page keeps beside the selection, such as "split", stays.
 	const own = new Set(['is', 'not', 'over', 'under', 'own', 'dir', 't', 'z']);
-	for (const [name, value] of url.searchParams) if (!own.has(name)) query.set(name, value);
+	for (const [name, value] of url.searchParams.entries())
+		if (!own.has(name)) query.set(name, value);
 	return `${path}?${query.toString()}`;
 }
 

@@ -12,10 +12,3 @@ export const about =
 		if (to) redirect(307, to);
 		return { selection: true };
 	};
-
-/** /hosts/192.0.2.77 becomes /hosts with a key: no address of a host stays in the address of a page (own.ts). */
-export const atAddress =
-	(path: string) =>
-	({ url, params }: { url: URL; params: { address: string } }): void => {
-		redirect(307, held(url, path, 'host', params.address, own.keep, own.find) ?? path);
-	};

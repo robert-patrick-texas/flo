@@ -8397,6 +8397,13 @@
      "about": {
       "$ref": "#/components/schemas/AddressExplained"
      },
+     "bytes": {
+      "description": "Traffic of all their conversations with it, both ways together",
+      "example": 912345678901,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
      "clients": {
       "description": "Different enterprise hosts that used it. null: no router reported",
       "example": 212,
@@ -8469,6 +8476,7 @@
      "clients",
      "outside",
      "used_from",
+     "bytes",
      "services",
      "more_services",
      "sites",

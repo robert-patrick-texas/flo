@@ -50,7 +50,7 @@ func TestAServer(t *testing.T) {
 			t.Errorf("it needs %s", got)
 		}
 		// S02 loses records in the last half hour, so the number can be too low.
-		if s.Outage != "At least 3 hosts at 2 sites used it in this period." || *s.Clients != 3 || *s.UsedFrom != 2 || *s.Outside != 0 || s.Info.Coverage.Status != "incomplete" || *s.Unstarted != 0 {
+		if s.Outage != "At least 3 hosts at 2 sites used it in this period." || *s.Clients != 3 || *s.UsedFrom != 2 || *s.Outside != 0 || *s.Bytes != 1_002_800 || s.Info.Coverage.Status != "incomplete" || *s.Unstarted != 0 {
 			t.Errorf("%s %+v", s.Outage, s)
 		}
 	}

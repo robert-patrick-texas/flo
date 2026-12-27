@@ -78,7 +78,16 @@
 	<Partial info={a?.info} />
 	<div class="grid">
 		<TrafficPanel by={bySite} span={8} full={explore('/time', { by: 'near.site' })} />
-		<div class="stack"><OtherEndPanel /></div>
+		<div class="stack">
+			<OtherEndPanel />
+			<RankPanel
+				title="Hosts that use it most"
+				field="near.host"
+				name="Host"
+				height={260}
+				full={explore('/rankings', { by: 'near.host' })}
+			/>
+		</div>
 		<Panel title="Its servers" note="Who answers" span={6} height={380} ask={app}>
 			{#snippet children(x)}
 				<DataTable
@@ -106,15 +115,7 @@
 			full={explore('/rankings', { by: 'near.site' })}
 		/>
 		<MapPanel full={explore('/map')} />
-		<RankPanel
-			title="Hosts that use it most"
-			field="near.host"
-			name="Host"
-			span={5}
-			start={12}
-			height={380}
-			full={explore('/rankings', { by: 'near.host' })}
-		/>
+		<RankPanel title="By service" field="service" name="Service" span={5} start={12} height={380} />
 		<ConversationsPanel height={480} />
 	</div>
 </main>
