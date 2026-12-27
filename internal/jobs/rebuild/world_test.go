@@ -71,6 +71,7 @@ type world struct {
 	store   *chstore.Store
 	waiting []*spool.Batch // not delivered yet
 	number  uint64         // the newest batch
+	only    []string       // the tables that same compares. nil: all
 }
 
 // collected plays the packets of a scenario to the collector with some settings, and stores what comes out.
@@ -228,6 +229,9 @@ func sums(keys string) string {
 func (w *world) same(other *world) {
 	w.t.Helper()
 	for table, sql := range contents {
+		if w.only != nil && !slices.Contains(w.only, table) {
+			continue
+		}
 		sql = strings.ReplaceAll(sql, "TABLE", table)
 		one, two := fmt.Sprintf(sql, w.name), fmt.Sprintf(sql, other.name)
 		if n := w.count("SELECT count() AS n FROM (" + two + ")"); n == 0 {
@@ -243,5 +247,18 @@ func (w *world) same(other *world) {
 
 func (w *world) differs(other *world, table string) bool {
 	sql := strings.ReplaceAll(contents[table], "TABLE", table)
-	return w.count("SELECT count() AS n FROM ("+fmt.Sprintf(sql, w.name)+" EXCEPT ALL "+fmt.Sprintf(sql, other.name)+")") > 0
+	one, two := fmt.Sprintf(sql, w.name), fmt.Sprintf(sql, other.name)
+	return w.count("SELECT count() AS n FROM (("+one+" EXCEPT ALL "+two+") UNION ALL ("+two+" EXCEPT ALL "+one+"))") > 0
+}
+
+// agrees holds the totals of the summaries against the records of the same database.
+func (w *world) agrees() {
+	w.t.Helper()
+	const total = "SELECT toString((sum(bytes), sum(packets), sum(flows))) AS n FROM "
+	want := w.text("SELECT toString((sum(bytes), sum(packets), count())) AS n FROM flow WHERE mark = 1")
+	for _, table := range []string{"site_pair_1m", "site_pair_1h", "range_pair_5m", "range_pair_1h"} {
+		if got := w.text(total + table); got != want {
+			w.t.Errorf("%s has %s, and the records %s", table, got, want)
+		}
+	}
 }

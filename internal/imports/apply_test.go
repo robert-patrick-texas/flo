@@ -110,6 +110,21 @@ func TestOneMistakeStopsAll(t *testing.T) {
 	}
 }
 
+// The data can change between the plan and the yes. Then nothing of the file is taken.
+func TestAPlanThatNoLongerFits(t *testing.T) {
+	b := newBench(t)
+	b.load("sites", sitesFile)
+	i := b.planOf(b.admin, "routers", "name,address,site\nr1,192.0.2.1,S01\nr2,192.0.2.2,S02\n", false)
+	id := int64(b.count("SELECT id FROM site WHERE code = 'S02'"))
+	must(t, b.store.Sites.Delete(b.ctx, b.admin, id, 1))
+	if _, err := b.Apply(b.ctx, b.admin, i.Id, apitypes.ImportChoice{}); codeOf(err) != "not_possible" {
+		t.Errorf("got %v", err)
+	}
+	if b.count("SELECT count(*) FROM router") != 0 || b.text("SELECT state FROM import WHERE id = $1", i.Id) != "planned" {
+		t.Error("half a file was imported")
+	}
+}
+
 func TestAFileAsksBeforeItReplacesAnEdit(t *testing.T) {
 	b := newBench(t)
 	b.load("sites", sitesFile)

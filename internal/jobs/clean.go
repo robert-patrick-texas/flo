@@ -44,6 +44,7 @@ func (c *Clean) run(ctx context.Context) (any, error) {
 		{"uses of disabled things", "DELETE FROM use_of_disabled WHERE day < (now() - $1::interval)::date", []any{audit}},
 		{"alerts", "DELETE FROM alert WHERE closed_at < now() - $1::interval", []any{audit}},
 		{"imports", "DELETE FROM import WHERE at < now() - $1::interval AND state NOT IN ('checking', 'planned')", []any{audit}},
+		{"imports that nobody applied", "UPDATE import SET state = 'dropped' WHERE state = 'planned' AND at < now() - interval '30 days'", nil},
 		{"contents of imports", `UPDATE import SET content = NULL, plan = NULL WHERE (content IS NOT NULL OR plan IS NOT NULL) AND state NOT IN ('checking', 'planned')
 			AND id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY source_id, kind ORDER BY id DESC) AS n FROM import) q WHERE n > $1)`, []any{plansKept}},
 		{"sessions", "DELETE FROM session WHERE expires_at < now()", nil},

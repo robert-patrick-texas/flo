@@ -1,19 +1,26 @@
 package rebuild
 
 import (
+	"cmp"
+	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/settings"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
@@ -64,9 +71,9 @@ func TestARebuildIsAsIfTheRoleHadBeenRight(t *testing.T) {
 				t.Errorf("%+v, %d holds", out, f.holds)
 			}
 			a.same(b)
-			for _, table := range []string{"flow", "interface_1m", "site_pair_1m", "site_pair_1h", "host_5m"} {
-				if n, want := a.count("SELECT toUInt64(max(batch)) AS n FROM "+table), b.count("SELECT toUInt64(max(batch)) AS n FROM "+table); n < want {
-					t.Errorf("the highest batch of %s is %d, and flod has stored %d there: it would send one again", table, n, want)
+			for table, which := range map[string]string{"interface_1m": "mark != 4", "site_pair_1m": "mark = 1", "site_pair_1h": "mark = 1", "range_pair_1h": "mark = 1"} {
+				if n, want := a.count("SELECT toUInt64(max(batch)) AS n FROM "+table), a.count("SELECT toUInt64(max(batch)) AS n FROM flow WHERE "+which); n < want {
+					t.Errorf("the highest batch of %s is %d, and it has flows of batch %d: flod would send that one again", table, n, want)
 				}
 			}
 			if left := a.text("SELECT name AS n FROM system.tables WHERE database = currentDatabase() AND name LIKE 'rebuild%'"); left != "" {
@@ -230,6 +237,15 @@ func TestARebuildPastMidnight(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 	a.same(b)
+	// A period that ends at midnight leaves the records of the next day alone, and yet corrects what the evening gave it.
+	e := collected(t, night(), wrong)
+	e.deliver(0)
+	evening := in
+	evening.To = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	if out := e.rebuild(e.rebuilder(db, right, &flod{world: e, version: right.Version}), evening); out.Days != 1 || out.Changed == 0 {
+		t.Errorf("%+v", out)
+	}
+	e.agrees()
 	const total = "SELECT toString((sum(bytes), sum(flows))) AS n FROM site_pair_1h"
 	before := c.text(total)
 	must(t, chdb.Exec(t.Context(), c.db, "ALTER TABLE flow DROP PARTITION 20261231"))
@@ -262,6 +278,118 @@ func TestARebuildWaits(t *testing.T) {
 	for _, bad := range []string{`{"kind":"role","from":"2026-12-14T11:00:00Z","to":"2026-12-14T11:00:00Z"}`, `{"kind":"tag","id":12345,"from":"2026-12-14T10:00:00Z","to":"2026-12-14T11:00:00Z"}`, `{"kind":"range","id":12345,"from":"2026-12-14T10:00:00Z","to":"2026-12-14T11:00:00Z"}`, `{"kind":"x","from":"2026-12-14T10:00:00Z","to":"2026-12-14T11:00:00Z"}`} {
 		if _, err := r.run(t.Context(), []byte(bad), func(float64) {}); err == nil {
 			t.Errorf("%s was done", bad)
+		}
+	}
+}
+
+// arriving is the delivery of a real spool.
+type arriving struct {
+	fake.Collector
+	spool   *spool.Spool
+	version uint32
+}
+
+func (a *arriving) Status(context.Context) (*control.Status, error) {
+	return &control.Status{Settings: a.version}, nil
+}
+func (a *arriving) Hold(ctx context.Context, limit time.Duration) (*control.Hold, error) {
+	return a.spool.Hold(ctx, limit)
+}
+func (a *arriving) Held(ctx context.Context, id string) (*control.Hold, error) {
+	return a.spool.Held(ctx, id)
+}
+func (a *arriving) Release(ctx context.Context, id string) error { return a.spool.Release(ctx, id) }
+
+// Flows go on arriving while the day is copied and swapped, through the real spool. None is lost, and none is there twice.
+func TestARebuildWhileFlowsArrive(t *testing.T) {
+	t.Parallel()
+	run := scenario(t, "case-not-set")
+	right := run.Network.Settings
+	wrong := clone(t, right)
+	ids := without("s03-wan-r01", model.RoleNotSet)(wrong)
+	a, b := collected(t, run, wrong), collected(t, scenario(t, "case-not-set"), right)
+	flows := func(w *world) (out []model.Flow) {
+		for _, x := range w.waiting {
+			out = append(out, x.Flows...)
+		}
+		slices.SortFunc(out, func(x, y model.Flow) int { // the routers hand their flows over side by side, so each run has another order
+			return cmp.Or(cmp.Compare(x.Received, y.Received), cmp.Compare(x.Router, y.Router), cmp.Compare(x.Start, y.Start), x.Src.Compare(y.Src), x.Dst.Compare(y.Dst), cmp.Compare(x.SrcPort, y.SrcPort), cmp.Compare(x.DstPort, y.DstPort),
+				cmp.Compare(x.Protocol, y.Protocol), cmp.Compare(x.InIf, y.InIf), cmp.Compare(x.Bytes, y.Bytes))
+		})
+		return out
+	}
+	before, after := flows(a), flows(b)
+	half := len(before) / 2
+	b.deliver(0)
+	s, err := spool.Open(t.Context(), spool.Options{Directory: t.TempDir(), Collector: 1, Databases: []spool.Database{a.store}, Settings: fake.Settings{S: right}, Clock: model.SystemClock{}, Log: slog.New(slog.DiscardHandler),
+		Limits: func() spool.Limits { return spool.Limits{Bytes: 1 << 30, Records: 700, Wait: 10 * time.Millisecond} }})
+	must(t, err)
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+	go func() { ended <- s.Run(ctx) }()
+	put := func(list []model.Flow, wait time.Duration) {
+		for some := range slices.Chunk(list, 300) {
+			if err := s.Put(ctx, some); err != nil {
+				t.Error(err)
+			}
+			time.Sleep(wait) // the pace of the arrival, not a wait for something
+		}
+	}
+	must(t, s.PutHealth(ctx, a.waiting[0].Health[0]))
+	put(before[:half], 0)
+	for end := time.Now().Add(20 * time.Second); a.records("true") < uint64(half); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the first half is not stored")
+		}
+	}
+	arrived := make(chan struct{})
+	go func() { put(after[half:], 30*time.Millisecond); close(arrived) }()
+	c := &arriving{spool: s, version: right.Version}
+	r := New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return a.db, nil }, DB: testdb.Postgres(t), Store: &published{fake.Settings{S: right}, map[uint32]time.Time{}}, Collector: c})
+	in := settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}}
+	runs := 0
+	for more := true; more; runs++ { // at least once while flows arrive
+		a.rebuild(r, in)
+		select {
+		case <-arrived:
+			more = false
+		default:
+		}
+	}
+	must(t, s.Drain(ctx))
+	stop()
+	must(t, <-ended)
+	t.Logf("%d rebuilds while %d flows arrived", runs, len(after)-half)
+	a.only = []string{"flow", "interface_1m", "interface_1h", "site_pair_1m", "site_pair_1h", "range_pair_5m", "range_pair_1h", "outside_5m", "outside_1h", "host_5m"} // the measures did not go this way
+	a.same(b)
+}
+
+// The newest batch may have nothing in a summary any more. Its number stays there all the same, or flod would send it again.
+func TestTheHighestBatchStays(t *testing.T) {
+	t.Parallel()
+	run := scenario(t, "case-not-set")
+	first := run.Network.Settings
+	then := clone(t, first)
+	ids := without("s03-wan-r01", model.RoleWAN)(then)
+	a := collected(t, run, first)
+	router := first.Routers[slices.IndexFunc(first.Routers, func(r model.Router) bool { return r.Name == "s03-wan-r01" })].ID
+	var last model.Flow
+	for _, x := range a.waiting {
+		for _, f := range x.Flows {
+			if f.Router == router && f.Mark == model.Counted {
+				last = f
+			}
+		}
+	}
+	a.number++
+	a.waiting = append(a.waiting, &spool.Batch{Number: a.number, Collector: 1, Flows: []model.Flow{last}})
+	a.deliver(0)
+	in := settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}}
+	a.rebuild(a.rebuilder(testdb.Postgres(t), then, &flod{world: a, version: then.Version}), in)
+	a.agrees()
+	for _, table := range []string{"flow", "interface_1m", "site_pair_1m", "site_pair_1h", "range_pair_5m", "range_pair_1h", "host_5m"} {
+		if n := a.count("SELECT toUInt64(max(batch)) AS n FROM " + table); n != a.number {
+			t.Errorf("the highest batch of %s is %d, and flod has stored %d", table, n, a.number)
 		}
 	}
 }

@@ -127,10 +127,10 @@ func (r *Rebuilder) run(ctx context.Context, input []byte, progress func(float64
 func (r *Rebuilder) loaded(ctx context.Context, version uint32) error {
 	s, err := r.o.Collector.Status(ctx)
 	if err != nil {
-		return jobs.Again(fmt.Errorf("flod does not answer, and a rebuild must hold its delivery: %w", err), time.Minute)
+		return jobs.Again(fmt.Errorf("flod does not answer, and a rebuild must hold its delivery: %w", err), 10*time.Minute)
 	}
 	if s.Settings < version {
-		return jobs.Again(fmt.Errorf("flod still has version %d of the settings, and the newest is %d", s.Settings, version), jobs.Ahead)
+		return jobs.Again(fmt.Errorf("flod still has version %d of the settings, and the newest is %d", s.Settings, version), time.Minute)
 	}
 	return nil
 }
@@ -304,6 +304,9 @@ func numbersOf(ctx context.Context, db *chpool.Pool, sql string) (out []uint32, 
 
 // day corrects one day.
 func (w *work) day(ctx context.Context, c control.Collector, d span) (read, changed uint64, err error) {
+	if err := w.room(ctx, d.partition); err != nil {
+		return 0, 0, err
+	}
 	if err := w.empty(ctx, "flow"); err != nil {
 		return 0, 0, err
 	}
@@ -319,7 +322,7 @@ func (w *work) day(ctx context.Context, c control.Collector, d span) (read, chan
 	}
 	hold, err := c.Hold(ctx, control.MaxHold)
 	if err != nil {
-		return 0, 0, jobs.Again(err, time.Minute)
+		return 0, 0, jobs.Again(err, 5*time.Minute)
 	}
 	h := &held{c, hold.ID}
 	defer func() {
