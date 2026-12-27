@@ -4,6 +4,7 @@ import type { Answer, Question } from '../ask/ask.ts';
 import { viewFor } from '../api/view.ts';
 import { covered } from '../format.ts';
 import { periodName } from '../frame/periods.ts';
+import { worded } from '../explore/fields.ts';
 import { period } from '../time.ts';
 import { ranked, slotOf, type Ranked } from '../charts/series.ts';
 import { isChosen, sameTerm, type Choice, type Term } from '../state/terms.ts';
@@ -26,8 +27,8 @@ export const heightOf = (steps: number): number => steps * STEP - GAP;
 /** The title and the edges of a panel, and the key below a ranking. */
 const EDGES = 62;
 const KEY = 28;
-/** The sentence above the changes. */
-const SURE = 26;
+/** The sentence above the changes: two lines when it says why they are not sure. */
+const SURE = 44;
 const ROW = 27;
 const TOUCH_ROW = 40;
 const CHANGE = 62;
@@ -138,7 +139,7 @@ export function joined(a: Answer): Answer {
 /** The rows of a ranking by any number of fields. One with an application has its color. */
 export function rowsOf(a: Answer): Ranked[] {
 	const at = a.columns.indexOf('app');
-	return ranked(joined(a)).map((r, i) => {
+	return ranked(joined(worded(a))).map((r, i) => {
 		const app = a.rows[i]?.key[at];
 		return app ? { ...r, slot: slotOf(app) } : r;
 	});

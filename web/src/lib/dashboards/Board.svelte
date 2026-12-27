@@ -92,9 +92,27 @@
 	.view > :global(.panel > .body) {
 		min-height: 0;
 		overflow: hidden auto;
+		/* The arrow that opens a row stands beside it, over the edge of the panel. */
+		margin-right: -14px;
+		padding-right: 14px;
 	}
 	.view :global(.body > .scroll) {
 		max-height: 100% !important;
+	}
+	@media (min-width: 1081px) {
+		/* A wide map is as high as its place, and its key stays in sight. */
+		.view :global(.body > .map) {
+			display: flex;
+			flex-direction: column;
+		}
+		.view :global(.body > .map > .map) {
+			flex: 1 1 0;
+			align-self: center;
+			min-height: 0;
+			max-width: 100%;
+			/* The land of the map: LAND in charts/albers.ts. */
+			aspect-ratio: 938 / 592;
+		}
 	}
 	.moving {
 		opacity: 0.45;
@@ -133,6 +151,12 @@
 		}
 		.slot.low {
 			grid-column: span 6;
+		}
+	}
+	@media (max-width: 760px) {
+		.view > :global(.panel > .body) {
+			margin-right: -12px;
+			padding-right: 12px;
 		}
 	}
 	@media (max-width: 520px) {
