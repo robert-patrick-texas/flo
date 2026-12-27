@@ -3,7 +3,7 @@
 	 * Hosts by how many others they contacted in their busiest hour, against what is usual for that hour. Both scales count in
 	 * tens. A host on the line does what it always does, and the higher it stands over the line, the more unusual it is.
 	 */
-	import { toAddress } from '#lib/explore/records.ts';
+	import { toHost } from '#lib/entity/open.ts';
 	import { count } from '#lib/format.ts';
 	import { nameOf, place, tens, top, type Fan } from './security.ts';
 
@@ -72,7 +72,7 @@
 				cx={d.x}
 				cy={d.y}
 				r={d.odd ? 6 : 4.5}
-				onclick={() => toAddress(d.f.host.address)}
+				onclick={() => toHost(d.f.host.address)}
 			>
 				<title>{says(d.f)}</title>
 			</circle>

@@ -19,7 +19,7 @@
 	import Waffle from '../charts/Waffle.svelte';
 	import { covered, plural, whole, words } from '../format.ts';
 	import Said from '../frame/Said.svelte';
-	import { linkOf } from '../links.ts';
+	import { pageAt } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { learn } from '../state/names.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
@@ -59,14 +59,14 @@
 	const pickRow = (id: string, name: string, add: boolean): void =>
 		one ? focus.toggle(one, id, name, add) : narrow(rowPicks(a, id));
 	const picked = $derived(pickedRows(rows, a, chosen));
-	const href = $derived(one ? (id: string) => linkOf(one, id) : undefined);
+	const href = $derived(one ? (id: string) => pageAt(one, id) : undefined);
 
 	const heads = (keys: Grid['rows'], field = '') =>
 		keys.map((k) => ({
 			id: idOf(k),
 			name: k.name,
 			short: short(k.name),
-			href: k.rest ? undefined : linkOf(field, k.id)
+			href: k.rest ? undefined : pageAt(field, k.id)
 		}));
 	const parts = $derived.by(() => {
 		const rest = restOf(a);

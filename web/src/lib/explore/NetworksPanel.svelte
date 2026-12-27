@@ -2,7 +2,7 @@
 	/** Which network each application talks to: sites, data centers and providers. */
 	import HeatTable from '../charts/HeatTable.svelte';
 	import { grid, idOf, short } from '../charts/series.ts';
-	import { linkOf } from '../links.ts';
+	import { pageAt } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofGrid } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
@@ -18,7 +18,7 @@
 	);
 	const networks = useNetworks(() => question);
 	const page = (id: string): string | undefined =>
-		id.startsWith(SITE) ? linkOf(SITE, endOf(id).id) : undefined;
+		id.startsWith(SITE) ? pageAt(SITE, endOf(id).id) : undefined;
 </script>
 
 <ChartPanel

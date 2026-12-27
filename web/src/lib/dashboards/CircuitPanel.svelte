@@ -4,7 +4,7 @@
 	import { useGet } from '../ask/ask.ts';
 	import Circuit from '../charts/Circuit.svelte';
 	import Panel from '../frame/Panel.svelte';
-	import { linkOf } from '../links.ts';
+	import { pageAt } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { fullOf, detailOf, moreOf, ofCircuits, oneRate, wayOf } from './circuits.ts';
 	import type { Panel as Stored } from './looks.ts';
@@ -23,7 +23,7 @@
 	const note = $derived(noteOf(panel, uses.data?.info));
 	type Use = Schema['CircuitUse'];
 	const link = (u: Use): { href: string } | Record<string, never> => {
-		const href = linkOf('interface', String(u.circuit.interface_id));
+		const href = pageAt('interface', String(u.circuit.interface_id));
 		return href ? { href } : {};
 	};
 </script>

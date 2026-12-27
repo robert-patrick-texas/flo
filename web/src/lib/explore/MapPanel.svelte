@@ -8,7 +8,7 @@
 	import { both, plural, whole } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Numbers } from '../table/numbers.ts';
-	import { linkOf } from '../links.ts';
+	import { pageAt } from '../entity/open.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { together, watch } from './pages.svelte.ts';
@@ -81,7 +81,7 @@
 			rows: items.map((s) => {
 				const row = rows.get(String(s.id));
 				return {
-					href: linkOf('site', String(s.id)),
+					href: pageAt('site', String(s.id)),
 					cells: [s.code, s.name, row ? row.in : none, row ? row.out : none]
 				};
 			})

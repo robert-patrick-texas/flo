@@ -5,7 +5,7 @@
 	 */
 	import type { Schema } from '#lib/api/client.ts';
 	import { percent, words } from '#lib/format.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { places } from './path.ts';
 
 	interface Props {
@@ -29,7 +29,7 @@
 					{#if place.length > 1}<span class="line">Side by side</span>{/if}
 					{#each place as h, j (j)}
 						<div class={['hop', { guess: !h.sure, only: h.only }]}>
-							<a href={linkTo(h.router)}>{h.router.name}</a>
+							<a href={pageOf(h.router)}>{h.router.name}</a>
 							<span class="line">{h.site.name}</span>
 							<span class="line">
 								{h.in_interface.name || 'not known'} to {h.out_interface.name || 'not known'}

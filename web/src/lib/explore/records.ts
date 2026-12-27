@@ -62,16 +62,14 @@ export function open({ question }: PanelFacts): Promise<void> {
 /** Once, when a page of Explore loads. */
 ACTIONS.push({ name: 'Show the flow records', role: 'read-only', run: open });
 
-/** One address, or two, as the selection of Explore. No address stands in the address of the page (own.ts). */
-export function toAddress(near: string, far?: string): void {
-	const terms = far
-		? [
-				{ field: 'near.host', values: [near] },
-				{ field: 'far.host', values: [far] }
-			]
-		: [{ field: 'host', values: [near] }];
+/** Two hosts as the selection of a page. No address stands in the address of the page (own.ts). */
+export function toPair(near: string, far: string, page = '/explore/address'): void {
+	const terms = [
+		{ field: 'near.host', values: [near] },
+		{ field: 'far.host', values: [far] }
+	];
 	const to = focus.hrefOf(
-		'/explore/address',
+		page,
 		{ selection: terms, time: focus.time },
 		{ total: focus.view.direction === 'total' }
 	);

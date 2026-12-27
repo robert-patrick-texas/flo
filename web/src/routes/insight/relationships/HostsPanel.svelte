@@ -7,7 +7,7 @@
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { plural, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import OneWay from './OneWay.svelte';
@@ -84,7 +84,7 @@
 			id: 'site',
 			name: 'Site',
 			text: (n) => n.site?.name ?? '',
-			href: (n) => n.site && linkTo(n.site),
+			href: (n) => n.site && pageOf(n.site),
 			sort: (n) => n.site?.name ?? ''
 		},
 		{

@@ -4,7 +4,7 @@
 	import Badge from '#lib/admin/Badge.svelte';
 	import { numbered } from '#lib/admin/lists.ts';
 	import { FAULTS } from '#lib/admin/words.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
 
@@ -16,14 +16,14 @@
 			id: 'router',
 			name: 'Router',
 			text: (r) => r.router.name,
-			href: (r) => linkTo(r.router),
+			href: (r) => pageOf(r.router),
 			sort: (r) => r.router.name
 		},
 		{
 			id: 'site',
 			name: 'Site',
 			text: (r) => r.site.name,
-			href: (r) => linkTo(r.site),
+			href: (r) => pageOf(r.site),
 			sort: (r) => r.site.name,
 			minor: true
 		},

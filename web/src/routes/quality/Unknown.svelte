@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { UNKNOWN } from '#lib/admin/words.ts';
 	import { count, words } from '#lib/format.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { numbered } from '#lib/admin/lists.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
@@ -17,7 +17,7 @@
 			id: 'router',
 			name: 'Entered at',
 			text: (r) => r.site_of_router.name,
-			href: (r) => linkTo(r.site_of_router),
+			href: (r) => pageOf(r.site_of_router),
 			sort: (r) => r.site_of_router.name
 		},
 		{

@@ -1,15 +1,18 @@
 <script lang="ts">
-	/** Opens the page of a thing from its row. The row itself narrows the selection. */
-	let { href, name }: { href: string | undefined; name: string } = $props();
+	/** Opens the page of a thing from its row. The row itself narrows the selection. A host has a click in place of a link: toHost. */
+	let {
+		href,
+		onclick,
+		name
+	}: { href: string | undefined; onclick?: (() => void) | undefined; name: string } = $props();
 </script>
 
-{#if href}<a class="open" {href} title="Open {name}">
-		<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5h5.5V8M9.5 2.5L2.5 9.5" /></svg><span
-			class="sr-only"
-		>
-			Open {name}
-		</span>
-	</a>{/if}
+{#snippet arrow()}
+	<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5h5.5V8M9.5 2.5L2.5 9.5" /></svg>
+	<span class="sr-only">Open {name}</span>
+{/snippet}
+{#if href}<a class="open" {href} title="Open {name}">{@render arrow()}</a>
+{:else if onclick}<button class="open" {onclick} title="Open {name}">{@render arrow()}</button>{/if}
 
 <style>
 	.open {
@@ -21,6 +24,8 @@
 		place-items: center;
 		width: 24px;
 		height: 24px;
+		padding: 0;
+		border: 0;
 		border-radius: 4px;
 		color: var(--ink-link);
 		background: var(--surface);

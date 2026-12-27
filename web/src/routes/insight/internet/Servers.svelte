@@ -7,7 +7,7 @@
 	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { missing } from '#lib/frame/states.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { forServers, STATES } from './internet.ts';
@@ -58,13 +58,13 @@
 
 {#snippet server(s: Server)}
 	{s.server.name}
-	{#if s.server.site}<small><a href={linkTo(s.server.site)}>{s.server.site.name}</a></small>{/if}
+	{#if s.server.site}<small><a href={pageOf(s.server.site)}>{s.server.site.name}</a></small>{/if}
 {/snippet}
 {#snippet where(s: Server)}
 	{at(s.server.public_address, s.server.public_port)}
 	<small>
 		<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
-		<a href={linkTo({ kind: 'server', id: s.server.server_address })}>
+		<a href={pageOf({ kind: 'server', id: s.server.server_address })}>
 			{at(s.server.server_address, s.server.server_port)}
 		</a>
 	</small>

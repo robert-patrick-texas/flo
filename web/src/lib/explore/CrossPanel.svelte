@@ -4,7 +4,7 @@
 	import HeatTable from '../charts/HeatTable.svelte';
 	import { grid, idOf, short } from '../charts/series.ts';
 	import { isRate } from '../format.ts';
-	import { linkOf } from '../links.ts';
+	import { pageAt } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { isChosen } from '../state/terms.ts';
 	import { ofGrid } from '../table/numbers.ts';
@@ -38,7 +38,7 @@
 	});
 	const cross = useAnswer(() => question);
 	const page = (id: string): string | undefined =>
-		rows.id.endsWith('host') ? undefined : linkOf(rows.id, id);
+		rows.id.endsWith('host') ? undefined : pageAt(rows.id, id);
 </script>
 
 <ChartPanel

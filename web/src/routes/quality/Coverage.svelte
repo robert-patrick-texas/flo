@@ -6,7 +6,7 @@
 	import { percent } from '#lib/format.ts';
 	import type { Schema } from '#lib/api/client.ts';
 	import { gaps, shareOf, stretchesOf } from '#lib/admin/runs.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { period, ticks } from '#lib/time.ts';
 	import { cellsOf, edgesOf } from './coverage.ts';
 
@@ -54,7 +54,7 @@
 	</div>
 	<span class="head num">In</span><span class="head num">Out</span>
 	{#each rows as row (row.site.id)}
-		<a class="name" href={linkTo(row.site)}>{row.site.name}</a>
+		<a class="name" href={pageOf(row.site)}>{row.site.name}</a>
 		<div
 			class="strip"
 			role="img"

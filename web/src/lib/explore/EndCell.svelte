@@ -1,7 +1,7 @@
 <script lang="ts">
-	/** One end of a flow: its name or address, its port if it has one, and its place. A click opens the address. */
+	/** One end of a flow: its name or address, its port if it has one, and its place. A click opens its page. */
 	import type { Schema } from '../api/client.ts';
-	import { toAddress } from './records.ts';
+	import { toHost } from '../entity/open.ts';
 
 	let { end }: { end: Schema['FlowEnd'] } = $props();
 	const colon = $derived(end.address.includes(':'));
@@ -13,8 +13,8 @@
 <span class="end">
 	<button
 		class="quiet"
-		title="{end.name ? `${end.name}, ` : ''}{end.address}. Show this address"
-		onclick={() => toAddress(end.address)}
+		title="{end.name ? `${end.name}, ` : ''}{end.address}. Open its page"
+		onclick={() => toHost(end.address)}
 	>
 		{short || end.address}
 	</button>

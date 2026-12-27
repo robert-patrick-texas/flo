@@ -10,7 +10,7 @@
 	import Panel from '#lib/frame/Panel.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { gapWords } from '#lib/frame/states.ts';
-	import { linkOf } from '#lib/links.ts';
+	import { pageAt } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { ofSeries } from '#lib/table/numbers.ts';
 	import TrendChart from './TrendChart.svelte';
@@ -30,7 +30,7 @@
 	const name = $derived(forecast.data?.use.circuit.name ?? 'The circuit');
 	const link = (u: Use): { href: string } | Record<string, never> => {
 		const href = u.circuit.interface_id
-			? linkOf('interface', String(u.circuit.interface_id))
+			? pageAt('interface', String(u.circuit.interface_id))
 			: undefined;
 		return href ? { href } : {};
 	};

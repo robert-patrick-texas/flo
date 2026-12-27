@@ -18,6 +18,8 @@
 		onpick?: (id: string, name: string, add: boolean) => void;
 		/** The page of a row. */
 		href?: (id: string) => string | undefined;
+		/** Opens the page of a row that has no link: a host. */
+		onopen?: ((id: string) => void) | undefined;
 	}
 	let {
 		rows,
@@ -27,7 +29,8 @@
 		single = false,
 		size = 1,
 		onpick,
-		href
+		href,
+		onopen
 	}: Props = $props();
 	const top = $derived(Math.max(1e-9, ...rows.map(both)));
 	/** One direction is known and the other is not: the figure says which one it is. */
@@ -74,7 +77,7 @@
 					{@render inside(r)}
 				</button>
 			{:else}<div class="row">{@render inside(r)}</div>{/if}
-			<Open href={href?.(r.id)} name={r.name} />
+			<Open href={href?.(r.id)} onclick={onopen && (() => onopen(r.id))} name={r.name} />
 		</li>
 	{/each}
 </ol>

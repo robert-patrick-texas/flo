@@ -5,7 +5,7 @@
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { when } from '#lib/time.ts';
 
@@ -30,7 +30,7 @@
 			id: 'app',
 			name: 'Application',
 			text: (r) => r.category.name,
-			href: (r) => linkTo(r.category),
+			href: (r) => pageOf(r.category),
 			sort: (r) => r.category.name,
 			minor: true
 		},

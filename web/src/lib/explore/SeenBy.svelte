@@ -3,8 +3,8 @@
 	import type { Schema } from '../api/client.ts';
 	import Dialog from '../forms/Dialog.svelte';
 	import { count, words } from '../format.ts';
-	import { linkTo } from '../links.ts';
-	import { MARKS, toAddress } from './records.ts';
+	import { pageOf } from '../entity/open.ts';
+	import { MARKS, toPair } from './records.ts';
 
 	let { talk, onclose }: { talk: Schema['Conversation']; onclose: () => void } = $props();
 	const WAYS = [
@@ -13,6 +13,10 @@
 	] as const;
 	const name = (e: Schema['FlowEnd']): string => e.name.split('.')[0] || e.address;
 </script>
+
+{#snippet line(of: Schema['Ref'])}
+	{#if pageOf(of)}<a href={pageOf(of)}>{of.name}</a>{:else}not known{/if}
+{/snippet}
 
 <Dialog title="{name(talk.near)} and {name(talk.far)}" {onclose}>
 	{#each WAYS as [way, title] (way)}
@@ -23,12 +27,12 @@
 				{#each rows as s, i (i)}
 					<li>
 						<span class="who">
-							<a href={linkTo(s.router)}>{s.router.name}</a>
+							<a href={pageOf(s.router)}>{s.router.name}</a>
 							<small>{s.site.name}</small>
 						</span>
 						<span class={{ counted: s.mark === 'counted' }}>{MARKS[s.mark]}</span>
 						<span class="line">
-							{s.in_interface.name || 'not known'} to {s.out_interface.name || 'not known'}
+							{@render line(s.in_interface)} to {@render line(s.out_interface)}
 						</span>
 						<span class="line right">
 							{words(s.bytes, 'bytes')}, {count(s.packets)} packets, {count(s.records)} records
@@ -47,7 +51,13 @@
 	{#snippet foot()}
 		<button
 			class="control"
-			onclick={() => (toAddress(talk.near.address, talk.far.address), onclose())}
+			onclick={() => (toPair(talk.near.address, talk.far.address, '/insight/path'), onclose())}
+		>
+			Show the path
+		</button>
+		<button
+			class="control"
+			onclick={() => (toPair(talk.near.address, talk.far.address), onclose())}
 		>
 			Show only these two
 		</button>

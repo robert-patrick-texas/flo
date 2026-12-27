@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { covered, percent, words } from '#lib/format.ts';
 	import { missing } from '#lib/frame/states.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
 	let { balance }: { balance: Schema['Balance'] } = $props();
@@ -32,7 +32,7 @@
 			id: 'router',
 			name: 'Router',
 			text: (r) => r.router.name,
-			href: (r) => linkTo(r.router),
+			href: (r) => pageOf(r.router),
 			sort: (r) => r.router.name
 		},
 		{

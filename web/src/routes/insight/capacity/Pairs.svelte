@@ -2,7 +2,7 @@
 	/** Main beside backup, one row for each site. Each line stays apart: a pair can look half empty while one of its circuits is full. */
 	import Load from '#lib/charts/Load.svelte';
 	import { percent } from '#lib/format.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { fullness, type Pair, type Use } from './use.ts';
@@ -21,7 +21,7 @@
 </script>
 
 {#snippet site(p: Pair)}
-	<a href={linkTo(p.site)}>{p.site.name}</a>{p.internet ? ', to the Internet' : ''}
+	<a href={pageOf(p.site)}>{p.site.name}</a>{p.internet ? ', to the Internet' : ''}
 {/snippet}
 {#snippet lines(list: readonly Use[])}
 	{#each list as u (u.circuit.id)}

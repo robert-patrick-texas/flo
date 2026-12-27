@@ -68,7 +68,7 @@ test('both ways in their order, with what only one of them has', async ({ page }
 	await expect(odd).toContainText('Its place is a guess');
 	await expect(odd).toContainText('50%');
 	await expect(page.getByText('Only this way')).toHaveCount(1);
-	await expect(hops(page, 'Out').first()).toHaveAttribute('href', '/routers/1');
+	await expect(hops(page, 'Out').first()).toHaveAttribute('href', /^\/routers\/1\b/);
 	// The near end stands at the left of both ways.
 	const at = async (way: string, i: number) => (await hops(page, way).nth(i).boundingBox())?.x ?? 0;
 	expect(await at('Out', 0)).toBeLessThan(await at('Out', 2));

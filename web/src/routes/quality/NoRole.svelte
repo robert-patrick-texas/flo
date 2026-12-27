@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { ROLES } from '#lib/admin/words.ts';
 	import { count, words } from '#lib/format.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
@@ -29,7 +29,7 @@
 </script>
 
 {#snippet name(r: Row)}
-	<a href={linkTo({ kind: 'interface', id: String(r.id) })}>{r.name}</a>
+	<a href={pageOf({ kind: 'interface', id: String(r.id) })}>{r.name}</a>
 	<small>{r.router.name}, {r.site.name}</small>
 {/snippet}
 {#snippet role(r: Row)}

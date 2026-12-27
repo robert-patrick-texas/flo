@@ -13,7 +13,7 @@
 			id: 'name',
 			name: 'Interface',
 			text: (r) => r.name,
-			href: (r) => pageOf({ kind: 'interface', id: String(r.id), name: r.name }),
+			href: (r) => pageOf({ kind: 'interface', id: String(r.id) }),
 			sort: (r) => r.name
 		},
 		{ id: 'about', name: 'Description', text: (r) => r.description, minor: true },

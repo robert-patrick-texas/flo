@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import SmallLine from '#lib/charts/SmallLine.svelte';
 	import { percent } from '#lib/format.ts';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { full } from '#lib/time.ts';
 
@@ -33,7 +33,7 @@
 			id: 'router',
 			name: 'Router',
 			text: (r) => r.router.name,
-			href: (r) => linkTo(r.router),
+			href: (r) => pageOf(r.router),
 			sort: (r) => r.router.name
 		},
 		{ id: 'line', name: 'Over time', cell: line },

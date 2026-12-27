@@ -3,9 +3,9 @@
 	import type { Schema } from '../api/client.ts';
 	import Dialog from '../forms/Dialog.svelte';
 	import { count, words } from '../format.ts';
-	import { linkTo } from '../links.ts';
+	import { pageOf } from '../entity/open.ts';
 	import { clock, full } from '../time.ts';
-	import { MARKS, toAddress } from './records.ts';
+	import { MARKS, toPair } from './records.ts';
 
 	let { flow, onclose }: { flow: Schema['FlowRecord']; onclose: () => void } = $props();
 	const end = (e: Schema['FlowEnd']): string =>
@@ -43,7 +43,7 @@
 			'Why',
 			[
 				[MARKS[flow.mark], flow.why_mark],
-				[flow.category.name, flow.why_category],
+				[flow.category.name, flow.why_category, pageOf(flow.category)],
 				...(flow.tags.length > 0
 					? ([['Tags', flow.tags.map((t) => t.name).join(', ')]] as [string, string][])
 					: []),
@@ -53,11 +53,13 @@
 		[
 			'Where',
 			[
-				['Router', flow.router.name, linkTo(flow.router)],
+				['Router', flow.router.name, pageOf(flow.router)],
 				[
-					'Interfaces',
-					`${flow.in_interface.name || 'not known'} (${flow.in_role || 'no role'}) to ${flow.out_interface.name || 'not known'}`
+					'Came in by',
+					`${flow.in_interface.name || 'not known'} (${flow.in_role || 'no role'})`,
+					pageOf(flow.in_interface)
 				],
+				['Went out by', flow.out_interface.name || 'not known', pageOf(flow.out_interface)],
 				['Next hop', flow.next_hop || 'none'],
 				...(flow.vrf ? ([['VRF', String(flow.vrf)]] as [string, string][]) : [])
 			]
@@ -91,10 +93,7 @@
 		</dl>
 	{/each}
 	{#snippet foot()}
-		<button
-			class="control"
-			onclick={() => (toAddress(flow.src.address, flow.dst.address), onclose())}
-		>
+		<button class="control" onclick={() => (toPair(flow.src.address, flow.dst.address), onclose())}>
 			Show only these two
 		</button>
 	{/snippet}

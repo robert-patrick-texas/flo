@@ -4,7 +4,7 @@
 	import { load } from '#lib/charts/circuit.ts';
 	import { rateOf } from '#lib/dashboards/circuits.ts';
 	import { words } from '#lib/format.ts';
-	import { linkOf, linkTo } from '#lib/links.ts';
+	import { pageAt, pageOf } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import {
@@ -36,7 +36,7 @@
 			id: 'site',
 			name: 'Site',
 			text: (u) => u.site.name,
-			href: (u) => linkTo(u.site),
+			href: (u) => pageOf(u.site),
 			...sortBy('site'),
 			minor: true
 		},
@@ -74,7 +74,7 @@
 		</button>
 		<small>
 			{#if u.circuit.interface && u.circuit.interface_id}
-				<a href={linkOf('interface', String(u.circuit.interface_id))}>
+				<a href={pageAt('interface', String(u.circuit.interface_id))}>
 					{u.circuit.router?.name}
 					{u.circuit.interface.name}
 				</a>,{/if}

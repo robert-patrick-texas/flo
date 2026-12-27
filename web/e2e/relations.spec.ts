@@ -39,7 +39,7 @@ test('a hundred sites by a hundred: read a cell, choose a pair, and one step bac
 	await expect(pair).toContainText('S001 to S002');
 	await expect(pair.getByRole('link', { name: 'S001' }).first()).toHaveAttribute(
 		'href',
-		'/sites/101'
+		/^\/sites\/101\b/
 	);
 	await expect(panel(page, 'Traffic by application')).toBeVisible();
 	await matrix.press('Enter');

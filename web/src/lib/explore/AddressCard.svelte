@@ -3,7 +3,7 @@
 	import type { Schema } from '../api/client.ts';
 	import { count } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
-	import { linkTo } from '../links.ts';
+	import { pageOf } from '../entity/open.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { at } from '../time.ts';
 	import { useAddress } from './address.ts';
@@ -21,7 +21,7 @@
 	/** Only what is known: an address outside has no site, and one inside no provider. */
 	const lines = $derived((a: Known): Line[] => {
 		const ref = (name: string, r: Schema['Ref'] | undefined): Line[] =>
-			r?.name ? [{ name, text: r.name, href: linkTo(r) }] : [];
+			r?.name ? [{ name, text: r.name, href: pageOf(r) }] : [];
 		const text = (name: string, value: string | undefined): Line[] =>
 			value ? [{ name, text: value }] : [];
 		return [

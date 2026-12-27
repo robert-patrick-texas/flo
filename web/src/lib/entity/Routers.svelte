@@ -15,7 +15,7 @@
 			id: 'name',
 			name: 'Router',
 			text: (r) => r.name,
-			href: (r) => pageOf({ kind: 'router', id: String(r.id), name: r.name }),
+			href: (r) => pageOf({ kind: 'router', id: String(r.id) }),
 			sort: (r) => r.name
 		},
 		{ id: 'state', name: 'State', cell: state },

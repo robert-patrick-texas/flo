@@ -5,7 +5,7 @@
 	import Load from '#lib/charts/Load.svelte';
 	import { percent, plural, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { linkTo } from '#lib/links.ts';
+	import { pageOf } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { points } from '#lib/time.ts';
@@ -42,7 +42,7 @@
 			id: 'through',
 			name: 'Through',
 			text: (e) => e.through?.name ?? 'not known',
-			href: (e) => e.through && linkTo(e.through),
+			href: (e) => e.through && pageOf(e.through),
 			sort: (e) => e.through?.name,
 			minor: true
 		},
@@ -53,7 +53,7 @@
 </script>
 
 {#snippet site(e: Exit)}
-	<a href={linkTo(e.site)}>{e.site.name}</a>
+	<a href={pageOf(e.site)}>{e.site.name}</a>
 	{#if e.site.detail}<small>{e.site.detail}</small>{/if}
 	{#if e.measured < 1}<small class="short">
 			<span aria-hidden="true">◆</span>
@@ -98,7 +98,7 @@
 			{ name: 'Through' }
 		],
 		rows: x.items.map((e) => ({
-			href: linkTo(e.site),
+			href: pageOf(e.site),
 			cells: [e.site.name, e.why, e.internet_p95, e.way, e.rate, e.through?.name ?? null]
 		}))
 	})}
@@ -120,7 +120,7 @@
 		</p>
 		{#if own.length > 0}
 			<p>
-				{#each own.slice(0, 12) as s, i (s.id)}{i > 0 ? ', ' : ''}<a href={linkTo(s)}>
+				{#each own.slice(0, 12) as s, i (s.id)}{i > 0 ? ', ' : ''}<a href={pageOf(s)}>
 						{s.name}
 					</a>{/each}
 				{own.length > 12 ? `and ${own.length - 12} more have` : own.length > 1 ? 'have' : 'has'} a line

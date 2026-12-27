@@ -6,7 +6,7 @@
 	import { words } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { gapWords } from '../frame/states.ts';
-	import { linkTo } from '../links.ts';
+	import { pageOf } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { isChosen, partOf } from '../state/terms.ts';
 	import { ofSeries } from '../table/numbers.ts';
@@ -120,9 +120,9 @@
 			{#snippet children(l)}
 				<dl>
 					{#if l.router}<dt>Router</dt>
-						<dd><a href={linkTo(l.router)}>{l.router.name}</a></dd>{/if}
+						<dd><a href={pageOf(l.router)}>{l.router.name}</a></dd>{/if}
 					{#if l.site?.name}<dt>Site</dt>
-						<dd><a href={linkTo(l.site)}>{l.site.name}</a></dd>{/if}
+						<dd><a href={pageOf(l.site)}>{l.site.name}</a></dd>{/if}
 					{#if l.interface}
 						<dt>Interface</dt>
 						<dd>

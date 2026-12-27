@@ -6,7 +6,7 @@
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { narrow } from '#lib/explore/pick.ts';
 	import { percent, words } from '#lib/format.ts';
-	import { linkOf } from '#lib/links.ts';
+	import { pageAt } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { ofShares, online, PROVIDER, sharesOf } from './internet.ts';
 
@@ -49,7 +49,7 @@
 				<tbody>
 					{#each s.rows as r, i (r.id)}
 						<tr>
-							<th scope="row"><a href={linkOf('site', r.id)}>{r.name}</a></th>
+							<th scope="row"><a href={pageAt('site', r.id)}>{r.name}</a></th>
 							{#each s.cols as c, k (c.id)}
 								{const v = $derived(s.value[i]?.[k] ?? null)}
 								<td class={{ dim: picked.length > 0 && !picked.includes(c.id) }}>

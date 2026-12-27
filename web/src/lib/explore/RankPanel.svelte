@@ -4,7 +4,7 @@
 	import RankBars from '../charts/RankBars.svelte';
 	import { ranked, restWords, type Ranked } from '../charts/series.ts';
 	import type { Measure } from '../format.ts';
-	import { linkOf } from '../links.ts';
+	import { pageAt, toHost } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
@@ -75,8 +75,7 @@
 			name: shorter(r.name),
 			...(a.measure === 'hosts' ? { in: r.in === undefined ? r.out : r.in, out: undefined } : {})
 		}));
-	/** The page of a host would have its address in its own address. A click here narrows to the host, and shows it. */
-	const href = (id: string): string | undefined => (isHost ? undefined : linkOf(field, id));
+	const href = (id: string): string | undefined => (isHost ? undefined : pageAt(field, id));
 </script>
 
 <ChartPanel
@@ -105,6 +104,7 @@
 			picked={focus.picked(field)}
 			onpick={pickOf(field)}
 			{href}
+			onopen={isHost ? toHost : undefined}
 		/>
 	{/snippet}
 </ChartPanel>
