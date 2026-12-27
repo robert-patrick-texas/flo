@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"testing/synctest"
@@ -51,6 +52,43 @@ func TestABatchGoesWhenItIsFullOrItsTimeIsOver(t *testing.T) {
 		}
 		if st := s.Status(); st.Records != 0 || st.Bytes != 0 || !st.Oldest.IsZero() || st.Batch != 3 || st.Databases[0].Stored != 3 {
 			t.Errorf("the status of an empty spool is %+v", st)
+		}
+		stop()
+	})
+}
+
+// The disk is nearly full, by whatever is on it. Stored batches go, the oldest first and only as many as it takes, before the spool
+// writes anything else. What waits stays.
+func TestStoredBatchesLeaveAFullDisk(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db := newMemory()
+		s := open(t, options(t.TempDir(), small, db))
+		var need atomic.Int64
+		s.lacking = func(string) int64 { return need.Load() }
+		stop := run(t, s)
+		for i := range uint64(5) {
+			put(t, s, i, 100)
+			time.Sleep(time.Second)
+		}
+		one := onDisk(t, s) / 5
+		need.Store(2*one + one/2)
+		put(t, s, 5, 100)
+		time.Sleep(time.Second)
+		if left := onDisk(t, s) / one; left != 3 || db.stored() != 600 {
+			t.Errorf("%d batches are left of 6, want 3, and %d flows are stored", left, db.stored())
+		}
+		db.set(func() { db.away = true })
+		need.Store(100 * one)
+		put(t, s, 6, 100)
+		put(t, s, 7, 100)
+		time.Sleep(time.Second)
+		if s.Status().Records != 200 {
+			t.Errorf("%d flows wait, want 200", s.Status().Records)
+		}
+		db.set(func() { db.away = false })
+		time.Sleep(time.Minute)
+		if db.stored() != 800 || onDisk(t, s) != 0 {
+			t.Errorf("%d flows are stored, and the disk still has %d bytes", db.stored(), onDisk(t, s))
 		}
 		stop()
 	})

@@ -9,6 +9,12 @@ import (
 // latest is in the year 2109, in ms.
 const latest = 1 << 42
 
+// mostInPacket is above the bytes of any packet: its length has 16 bits, and that of IPv6 leaves out the header.
+const mostInPacket = 1 << 17
+
+// reverse is the vendor number of the fields that hold the way back of a conversation (RFC 5103).
+const reverse = 29305
+
 // num reads a number of any length, as both formats allow shorter forms.
 func num(b []byte) (n uint64) {
 	for _, c := range b {
@@ -31,8 +37,10 @@ func longLength(b []byte) (n int, rest []byte) {
 	return int(be.Uint16(b[1:])), b[3:]
 }
 
-// records reads the flow records of one set. What is left at its end and shorter than a record is padding.
-func (d *Decoder) records(p *Packet, t *Template, b []byte) {
+// records reads the flow records of one set. What is left at its end is padding when it is short, and zeros. fits is false when it
+// is not, or when a record says what cannot be: then the set may have another template.
+func (d *Decoder) records(p *Packet, t *Template, b []byte) (fits bool) {
+	fits = true
 	base := p.Exported - int64(p.Uptime)
 	if p.Version == IPFIX {
 		base = d.Names.Boot[p.Domain]
@@ -50,10 +58,12 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) {
 			if n < 0 || n > len(b) {
 				p.Flows = p.Flows[:len(p.Flows)-1]
 				p.Broken += len(whole)
-				return
+				return false
 			}
 			if f.Pen == 0 {
 				w.field(f.Type, b[:n])
+			} else if f.Pen == reverse && (f.Type == inBytes || f.Type == outBytes) && num(b[:n]) > 0 {
+				w.back = true
 			}
 			b = b[n:]
 		}
@@ -64,11 +74,15 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) {
 		}
 		if w.finish(p, base); t.lacking && !w.r.Leaving {
 			p.Lacking++
+		} else if w.back && !w.r.Leaving {
+			p.OneWay++
 		}
+		fits = fits && !w.odd
 	}
 	if len(b) >= minRecord {
 		p.Broken += len(b) // too long for padding: a record that is cut
 	}
+	return fits && len(b) < minRecord && num(b) == 0
 }
 
 // work is a record that is being read, with what does not stand in a model.Record.
@@ -84,6 +98,8 @@ type work struct {
 	boot, lasted     int64
 	sampling         sampling
 	icmp             uint16
+	back             bool // it has bytes of the way back
+	odd              bool // no router can have seen this
 }
 
 func (w *work) field(id uint16, b []byte) {
@@ -232,7 +248,10 @@ func (w *work) finish(p *Packet, base int64) {
 		w.start = w.end - w.lasted
 	}
 	if min(w.start, w.end) < 0 || max(w.start, w.end) > latest {
-		w.start, w.end = 0, 0 // no clock says so. Such numbers would also run over in a sum
+		w.start, w.end, w.odd = 0, 0, true // no clock says so. Such numbers would also run over in a sum
+	}
+	if r.Bytes > 0 && r.Packets > 0 && (r.Bytes < r.Packets || r.Bytes/r.Packets > mostInPacket) {
+		w.odd = true
 	}
 	r.Start, r.End = w.start, w.end // 0 and 0 when the record has no time: ShiftFor reports it
 	if (r.Protocol == 1 || r.Protocol == 58) && w.icmp != 0 {

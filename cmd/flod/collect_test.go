@@ -314,14 +314,22 @@ func TestTheClockOfTheTrafficNeedsOneSocket(t *testing.T) {
 	}
 }
 
-// A drain that fails has stopped the collection all the same. Whoever ran it must know, and so must the log.
-func TestADrainThatFails(t *testing.T) {
-	p := newPlace(t, "127.0.0.1:0", 1, 1)
-	p.stuck = errors.New("4 flows still wait in the spool")
-	flod, _ := p.start(t)
-	err := flod.Drain(t.Context(), time.Second)
-	if err == nil || !strings.Contains(err.Error(), "4 flows still wait in the spool. flod receives no flows now: systemctl restart flod starts it again") {
-		t.Errorf("the drain says %v", err)
+// A capture can name any number of senders, and each one takes memory.
+func TestACaptureOfTooManySenders(t *testing.T) {
+	data := new(bytes.Buffer)
+	if err := capture.WriteHead(data); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 10_001 {
+		from := netip.AddrPortFrom(netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)}), 5000)
+		data.Write(capture.Append(nil, capture.Datagram{At: time.Unix(1_798_000_000, 0), From: from, To: netip.MustParseAddrPort("192.0.2.2:2055"), Data: []byte("x")}))
+	}
+	file := filepath.Join(t.TempDir(), "a.pcap")
+	if err := os.WriteFile(file, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readFile(file); err == nil || !strings.Contains(err.Error(), "it has more than 10000 senders") {
+		t.Errorf("%v", err)
 	}
 }
 

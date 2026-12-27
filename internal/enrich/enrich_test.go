@@ -14,7 +14,7 @@ import (
 )
 
 func toInternet() model.Record {
-	return model.Record{Router: routerID("s01-r01"), InIf: 1, OutIf: 2, Start: at, End: at + 60_000, Exported: at + 61_000, Protocol: 6, SrcPort: 50000, DstPort: 443,
+	return model.Record{Router: routerID("s01-r01"), InIf: 1, OutIf: 2, Start: at, End: at + 60_000, Exported: at + 61_000, Received: at + 61_000, Protocol: 6, SrcPort: 50000, DstPort: 443,
 		Src: netip.MustParseAddr("198.18.1.9"), Dst: netip.MustParseAddr("203.0.113.9"), Bytes: 1000, Packets: 1}
 }
 
@@ -114,7 +114,7 @@ func TestPublishedFile(t *testing.T) {
 	}
 	r, f := toInternet(), model.Flow{}
 	r.InIf, r.OutIf = 2, 1 // the hosts interface of S02 there
-	r.Router, r.Exported = s.Routers[1].ID, fake.Start.UnixMilli()
+	r.Router, r.Exported, r.Received = s.Routers[1].ID, fake.Start.UnixMilli(), fake.Start.UnixMilli()
 	enricher(t, read).Enrich(&r, &f)
 	want := model.Facts{Range: 1301, Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet, AS: 64500}
 	if f.Mark != model.Counted || f.SrcFacts.Site != s.Sites[1].ID || f.DstFacts != want {

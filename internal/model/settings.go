@@ -68,7 +68,7 @@ type Interface struct {
 }
 
 // IndexPeriod says when an index meant this interface. A record belongs to the period that holds the time when the
-// router sent it: Record.Exported + ClockShift. A period that is published late began in the past, so flo-worker
+// router sent it: Record.Sent. A period that is published late began in the past, so flo-worker
 // then rebuilds the marks (kind role) from its From on.
 type IndexPeriod struct {
 	Index uint32     `json:"index"`

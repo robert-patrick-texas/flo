@@ -163,6 +163,7 @@ func TestAnIndexChangesInsideASecond(t *testing.T) {
 	for _, ms := range []int64{200, 700} {
 		f := x.flows()[0]
 		f.InIf, f.OutIf, f.Exported = 7, 9, at(13, 0).UnixMilli()+ms
+		f.Received = f.Exported
 		list = append(list, f)
 	}
 	store(t, p, list)

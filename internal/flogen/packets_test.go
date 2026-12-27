@@ -60,6 +60,7 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 		"case-egress":          {hub: "leaving too", s03: "leaving too"},
 		"case-egress-only":     {s03: "leaving only"},
 		"case-late":            {s01: "late", hub: "late", inside: "late"},
+		"case-late-template":   {s03: "late, 2 changes"},
 		"case-lost":            {s03: "gaps", inside: "gaps"},
 		"case-renumber":        {s01: "1 restarts"},
 		"case-restart":         {s03: "1 restarts", inside: "1 restarts"},

@@ -104,13 +104,11 @@ func (c *Rules) Input(r *model.Record) (*model.Interface, model.Role) {
 	if r.InIf == 0 {
 		return nil, model.RoleUnused // the router itself
 	}
-	if in := c.Interface(r.Router, r.InIf, sent(r)); in != nil {
+	if in := c.Interface(r.Router, r.InIf, r.Sent()); in != nil {
 		return in, in.Role
 	}
 	return nil, model.RoleNotSet
 }
-
-func sent(r *model.Record) int64 { return r.Exported + r.ClockShift }
 
 // Mark says how a record counts. role is that of its input interface, and src the scope of its source.
 func (c *Rules) Mark(r *model.Record, role model.Role, src model.Scope) model.Mark {
@@ -141,6 +139,6 @@ func (c *Rules) peerCounts(r *model.Record) bool {
 	if link == entryLink && !next.IsLinkLocalUnicast() {
 		return true
 	}
-	out := c.Interface(r.Router, r.OutIf, sent(r))
+	out := c.Interface(r.Router, r.OutIf, r.Sent())
 	return link&entryLink != 0 && out != nil && meets(out.Role)
 }

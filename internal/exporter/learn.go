@@ -63,11 +63,11 @@ func (r *Router) event(d *domain, at int64, kind model.EventKind, detail string)
 
 // checkClock reports a clock that is wrong by more than flo lets pass, once.
 func (r *Router) checkClock(d *domain, at int64) {
-	ms := max(d.clock(), -d.clock())
-	off := model.ClockIsOff(d.clock(), d.ClockOff)
+	ms := max(d.Behind, -d.Behind)
+	off := model.ClockIsOff(d.Behind, d.ClockOff)
 	if off && !d.ClockOff {
 		word, by := "behind", time.Duration(ms)*time.Millisecond
-		if d.clock() < 0 {
+		if d.Behind < 0 {
 			word = "ahead"
 		}
 		r.event(d, at, model.EventClock, fmt.Sprintf("The clock of the router is %s %s. flo corrects the times of its flows: set NTP on the router.", by.Round(time.Second), word))

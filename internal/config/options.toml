@@ -132,7 +132,7 @@ max = "100 TB"
 default = "100 GB"
 since = "0.1.0"
 reload = "live"
-description = "Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. Stored batches stay for a day, in a quarter of it at most, and go first when flows need the space."
+description = "Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. Stored batches stay for a day, in a quarter of it at most. They go first when flows need the space, or when less than a twentieth of the disk is free."
 
 [[options]]
 key = "spool.batch_records"

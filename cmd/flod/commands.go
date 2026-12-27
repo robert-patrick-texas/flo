@@ -124,10 +124,12 @@ func (f *collector) Drain(ctx context.Context, limit time.Duration) (err error) 
 	case <-ctx.Done():
 		return errors.New("flod did not stop listening in time")
 	}
-	if err := f.routers.Close(); err != nil {
-		return err
+	notSaved := f.routers.Close()
+	err = f.storage.Drain(ctx)
+	if notSaved != nil { // on a full disk: what was stored now has made place
+		notSaved = f.routers.Close()
 	}
-	return f.storage.Drain(ctx)
+	return errors.Join(err, notSaved)
 }
 
 // Capture begins a capture, or stops the one that runs.

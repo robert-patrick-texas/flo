@@ -90,7 +90,7 @@ func (r *Router) handle(q *queued, timer *time.Timer) {
 	switch {
 	case q.save != nil:
 		r.store() // first: what the state counts as read must live through a kill
-		q.save <- r.marshal()
+		q.save <- r.marshal(false)
 		return
 	case q.renew != nil:
 		r.again(q.renew.templates)
@@ -156,16 +156,16 @@ func (r *Router) read(q *queued) {
 		c.Copies++
 		return
 	}
-	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
-	p := &r.packet
 	s := new(stream)
 	if own {
 		s = d.stream(q.port, &h, at)
 	}
-	order := r.sequence(d, s, c, at)
-	if order == restarted {
-		r.restart(d, s, b, at)
+	if s.restarts(&h, at-s.Last) { // before the packet is read: its templates can mean something else now
+		r.restart(d, s, &h)
 	}
+	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
+	p := &r.packet
+	order := r.sequence(d, s, c, at)
 	idle := at - d.Last
 	d.quiet(idle)
 	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
@@ -251,22 +251,20 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 	return v.order
 }
 
-// restart reads the packet again, after the router started again. A template can mean something else since then: with the old
+// restart forgets what the router said before it started again. A template can mean something else since then: with the old
 // one, 1,000 bytes became petabytes. So its data waits until the router sends the template. The time at which the router started
-// holds no more either: it would put the flows hours into the past.
-func (r *Router) restart(d *domain, s *stream, b []byte, at int64) {
+// holds no more either: it would put the flows hours into the past. Nor does its clock.
+func (r *Router) restart(d *domain, s *stream, h *decode.Header) {
 	clear(r.interfaces) // what it names from now on is news, also a number that it had once before
+	d.Clocks = nil
 	r.waits = slices.DeleteFunc(r.waits, func(w *waiting) bool {
 		if w.domain == d {
 			r.waitBytes -= w.cost
 		}
 		return w.domain == d
 	})
-	r.decoder.Templates.Forget(d.ID)
+	r.decoder.Templates.Restart(h, s.Next+onTheWay)
 	r.decoder.Names.Forget(d.ID)
-	_ = r.decoder.Decode(b, at, &r.packet)
-	s.On = false // the packet can have another number of records now
-	s.see(&r.packet.Header, uint32(r.packet.Records), 0, 0)
 }
 
 // take gives the records of the packet just read what they lack, and puts them in the batch.
@@ -275,14 +273,14 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	if len(flows) == 0 {
 		return
 	}
-	clock, before := d.clock(), len(r.batch)
+	clock, before := d.Behind, len(r.batch)
 	for i := range flows {
 		rec := &flows[i]
 		if other, twice := r.copies.record(rec, d.ID, s.Port); twice {
-			r.twice(d, r.domains[other])
+			r.twice(at, d, r.domains[other])
 			continue
 		}
-		rec.Router, rec.Received = r.id, at
+		rec.Router, rec.Received, rec.Clock = r.id, at, clock
 		d.times.see(rec)
 		shift, bad := rec.ShiftFor(clock, d.ClockOff)
 		rec.ClockShift = shift
@@ -300,13 +298,20 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	}
 	lacking := min(n, r.packet.Lacking)
 	c.Records += uint64(n - lacking)
-	c.Broken += uint64(lacking)
+	c.Broken += uint64(lacking + min(n, r.packet.OneWay))
+	if r.packet.OneWay > 0 && !d.OneWay {
+		d.OneWay = true
+		r.event(d, at, model.EventTemplate, "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.")
+	}
 	c.Tens[at%minute/10_000] += uint32(n)
 	r.tally = append(r.tally, tally{c, n})
 }
 
 // twice reports two exporters that send the same. When one of them ends, nothing is missing.
-func (r *Router) twice(domains ...*domain) {
+func (r *Router) twice(at int64, domains ...*domain) {
+	if d := domains[0]; !d.Twice {
+		r.event(d, at, model.EventTwice, "Two exporters of the router send the same flows. flo counts each flow once: remove one of the two from the settings of the router.")
+	}
 	for _, d := range domains {
 		if d != nil {
 			d.Twice = true

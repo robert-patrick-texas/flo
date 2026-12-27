@@ -1,6 +1,8 @@
 package decode
 
 import (
+	"cmp"
+	"maps"
 	"slices"
 
 	nf "github.com/netsampler/goflow2/v2/decoders/netflow"
@@ -36,6 +38,7 @@ type Template struct {
 	leaving bool // it counts only what leaves the router
 	lacking bool // it has no input interface or no bytes, and nothing counts without them
 	refused bool
+	doubted bool // data came that does not fit it: the router may have changed it unseen
 }
 
 // prepare works out what every record needs. It says whether the template is one that flo accepts.
@@ -81,37 +84,79 @@ type Store struct {
 	Refused uint64 // over a limit, or with a field of no length
 	Dirty   bool   // something is new since the last save
 
-	m map[Key]*Template
+	m    map[Key]*Template
+	past map[Key]*past
 }
+
+// past is what a template was before the router changed it. A packet from before the change can still be on its way.
+type past struct {
+	*Template
+	end  uint32 // the number of the first packet that it does not hold for
+	last int64  // export time of the newest packet that it can hold for, in ms
+}
+
+// holds says whether a packet comes from before the change.
+func (x *past) holds(h *Header) bool {
+	const farBack = 10_000 // numbers
+	return x != nil && h.Exported <= x.last && x.end-h.Sequence-1 < farBack
+}
+
+// retire takes a template out of use from a number on.
+func (s *Store) retire(k Key, end uint32, last int64) {
+	t := s.m[k]
+	if t == nil {
+		return
+	}
+	if s.past == nil || len(s.past) >= s.limit() {
+		s.past = map[Key]*past{}
+	}
+	s.past[k] = &past{t, end, last}
+	delete(s.m, k)
+	s.Dirty = true
+}
+
+// Restart takes the templates of a domain out of use: the router started again, and can mean something else by them. end is the
+// number that the first packet after the restart would have had without it, and h is the header of that packet.
+func (s *Store) Restart(h *Header, end uint32) {
+	for k := range s.m {
+		if k.Domain == h.Domain {
+			s.retire(k, end, h.Exported-1)
+		}
+	}
+}
+
+func (s *Store) limit() int { return cmp.Or(s.Limit, MaxTemplates) }
 
 // Change is a template that came with other fields than before.
 type Change struct{ Old, New *Template }
 
-// add keeps a template. new says that data which waited may be readable now.
-func (s *Store) add(t *Template, at int64) (change *Change, isNew bool) {
+// add keeps a template that came with a packet. isNew says that data which waited may be readable now.
+func (s *Store) add(t *Template, h *Header, at int64) (change *Change, isNew bool) {
 	if s.m == nil {
 		s.m = map[Key]*Template{}
 	}
 	old := s.m[t.Key]
-	limit := s.Limit
-	if limit == 0 {
-		limit = MaxTemplates
-	}
-	if !t.prepare() || (old == nil && len(s.m) >= limit) {
-		s.Refused++
-		t.refused = true
-		if old != nil {
-			delete(s.m, t.Key) // the router uses the new form now, so the old one would read its data wrong
-			s.Dirty = true
+	same := old != nil && old.Options == t.Options && slices.Equal(old.Scopes, t.Scopes) && slices.Equal(old.Fields, t.Fields)
+	if x := s.past[t.Key]; x.holds(h) {
+		if same {
+			x.end = h.Sequence // the change was earlier than it looked
 		}
 		return nil, false
 	}
-	if old != nil && old.Options == t.Options && slices.Equal(old.Scopes, t.Scopes) && slices.Equal(old.Fields, t.Fields) {
+	if !t.prepare() || (old == nil && len(s.m) >= s.limit()) {
+		s.Refused++
+		t.refused = true
+		s.retire(t.Key, h.Sequence, h.Exported) // the router uses the new form now, so the old one would read its data wrong
+		return nil, false
+	}
+	if same {
 		if at > old.Last {
 			old.Every, old.Last = at-old.Last, at
 		}
-		return nil, false
+		isNew, old.doubted = old.doubted, false
+		return nil, isNew
 	}
+	s.retire(t.Key, h.Sequence, h.Exported)
 	t.Since, t.Last = at, at
 	s.m[t.Key] = t
 	s.Dirty = true
@@ -122,21 +167,21 @@ func (s *Store) add(t *Template, at int64) (change *Change, isNew bool) {
 }
 
 // remove takes back one template, or all of a kind when the ID is that of the template sets themselves.
-func (s *Store) remove(k Key, options bool) {
+func (s *Store) remove(k Key, options bool, h *Header) {
 	if k.ID >= firstData {
-		delete(s.m, k)
-	} else {
-		for key, t := range s.m {
-			if key.Version == k.Version && key.Domain == k.Domain && t.Options == options {
-				delete(s.m, key)
-			}
+		s.retire(k, h.Sequence, h.Exported)
+		return
+	}
+	for key, t := range s.m {
+		if key.Version == k.Version && key.Domain == k.Domain && t.Options == options {
+			s.retire(key, h.Sequence, h.Exported)
 		}
 	}
-	s.Dirty = true
 }
 
 // Forget drops the templates of a domain that is gone.
 func (s *Store) Forget(domain uint32) {
+	maps.DeleteFunc(s.past, func(k Key, _ *past) bool { return k.Domain == domain })
 	for k := range s.m {
 		if k.Domain == domain {
 			delete(s.m, k)
@@ -169,7 +214,7 @@ func (s *Store) Load(list []*Template) {
 			continue
 		}
 		since, last, every := t.Since, t.Last, t.Every
-		s.add(t, last)
+		s.add(t, new(Header), last)
 		t.Since, t.Last, t.Every = since, last, every
 	}
 	s.Dirty = false

@@ -185,7 +185,7 @@ func TestDataWithoutItsTemplateDoesNotStopThePacket(t *testing.T) {
 		t.Fatalf("missing %d, flows %d", len(p.Missing), len(p.Flows))
 	}
 	set := []Set{{ID: 256, Body: flow.Record(nil, boot)}, {ID: 998, Body: make([]byte, 8)}}
-	if d.Read(p.Header, set, p); len(p.Flows) != 1 || p.Flows[0] != want || len(p.Missing) != 1 {
+	if d.Read(p.Header, set, unix*1000, p); len(p.Flows) != 1 || p.Flows[0] != want || len(p.Missing) != 1 {
 		t.Errorf("read later: %+v, missing %d", p.Flows, len(p.Missing))
 	}
 }

@@ -44,7 +44,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
 | `directory` | `"/var/lib/flo/spool"` | a path | Where flows wait for the database. Best on a disk of its own. *Needs a restart.* |
-| `max_size` | `"100 GB"` | 100 MB to 100 TB | Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. Stored batches stay for a day, in a quarter of it at most, and go first when flows need the space. |
+| `max_size` | `"100 GB"` | 100 MB to 100 TB | Most disk space for waiting flows. When it is full, new flows are given up and counted. 100,000 records a second need about 30 GB an hour. Stored batches stay for a day, in a quarter of it at most. They go first when flows need the space, or when less than a twentieth of the disk is free. |
 | `batch_records` | `250000` | 1000 to 1000000 | Most records in one batch to the database. |
 | `batch_time` | `"3s"` | 1s to 60s | A batch goes after this time, also when it is not full. Longer means fewer, larger writes and later pages. |
 

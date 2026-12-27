@@ -22,7 +22,7 @@ type stored struct {
 
 // recordColumns are the columns of a list of records, in the order of the SELECT.
 const recordColumns = "router, domain, toUnixTimestamp64Milli(start) AS start_ms, toUnixTimestamp64Milli(end) AS end_ms, toUnixTimestamp64Milli(exported) AS exported_ms, toUnixTimestamp64Milli(received) AS received_ms, " +
-	"toInt64(toUnixTimestamp(stored)) AS stored_s, clock_shift, src_addr, dst_addr, src_port, dst_port, src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class, src_as, dst_as, " +
+	"toInt64(toUnixTimestamp(stored)) AS stored_s, clock_shift, clock, src_addr, dst_addr, src_port, dst_port, src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class, src_as, dst_as, " +
 	"protocol, tcp_flags, dscp, vrf, next_hop, bytes, packets, in_if, out_if, in_role, category, rule, CAST(router_app, 'String') AS app_name, initiator, tags, mark, settings"
 
 // columns reads blocks of records.
@@ -31,7 +31,7 @@ type columns struct {
 	u16  [4]proto.ColUInt16
 	u32  [15]proto.ColUInt32
 	u64  [3]proto.ColUInt64
-	i64  [7]proto.ColInt64
+	i64  [8]proto.ColInt64
 	ip   [3]proto.ColIPv6
 	app  proto.ColStr
 	tags *proto.ColArr[uint32]
@@ -43,7 +43,7 @@ func (c *columns) result() proto.Results {
 	add := func(name string, d proto.ColResult) { r = append(r, proto.ResultColumn{Name: name, Data: d}) }
 	add("router", &c.u32[0])
 	add("domain", &c.u32[1])
-	for i, n := range []string{"start_ms", "end_ms", "exported_ms", "received_ms", "stored_s", "clock_shift"} {
+	for i, n := range []string{"start_ms", "end_ms", "exported_ms", "received_ms", "stored_s", "clock_shift", "clock"} {
 		add(n, &c.i64[i])
 	}
 	add("src_addr", &c.ip[0])
@@ -75,7 +75,7 @@ func (c *columns) result() proto.Results {
 	add("tags", c.tags)
 	add("mark", &c.u8[8])
 	add("settings", &c.u32[12])
-	add("c_v", &c.i64[6])
+	add("c_v", &c.i64[7])
 	add("c_h", &c.u64[2])
 	return r
 }
@@ -85,8 +85,8 @@ func (c *columns) row(i int) stored {
 	facts := func(side int) model.Facts {
 		return model.Facts{Range: c.u32[2+side].Row(i), Site: c.u32[4+side].Row(i), Scope: model.Scope(c.u8[side].Row(i)), Class: model.Class(c.u8[2+side].Row(i)), AS: c.u32[6+side].Row(i)}
 	}
-	return stored{at: c.i64[4].Row(i), value: c.i64[6].Row(i), hash: c.u64[2].Row(i), Flow: model.Flow{
-		Record: model.Record{Router: c.u32[0].Row(i), Domain: c.u32[1].Row(i), Start: c.i64[0].Row(i), End: c.i64[1].Row(i), Exported: c.i64[2].Row(i), Received: c.i64[3].Row(i), ClockShift: c.i64[5].Row(i),
+	return stored{at: c.i64[4].Row(i), value: c.i64[7].Row(i), hash: c.u64[2].Row(i), Flow: model.Flow{
+		Record: model.Record{Router: c.u32[0].Row(i), Domain: c.u32[1].Row(i), Start: c.i64[0].Row(i), End: c.i64[1].Row(i), Exported: c.i64[2].Row(i), Received: c.i64[3].Row(i), ClockShift: c.i64[5].Row(i), Clock: c.i64[6].Row(i),
 			Src: addr(0), Dst: addr(1), SrcPort: c.u16[0].Row(i), DstPort: c.u16[1].Row(i), Protocol: c.u8[4].Row(i), TCPFlags: c.u16[2].Row(i), DSCP: c.u8[5].Row(i), VRF: c.u32[8].Row(i), NextHop: addr(2),
 			Bytes: c.u64[0].Row(i), Packets: c.u64[1].Row(i), InIf: c.u32[9].Row(i), OutIf: c.u32[10].Row(i), App: strings.Clone(c.app.Row(i))},
 		SrcFacts: facts(0), DstFacts: facts(1), InRole: model.Role(c.u8[6].Row(i)), Category: c.u16[3].Row(i), Rule: c.u32[11].Row(i), Initiator: model.Initiator(c.u8[7].Row(i)),
@@ -121,7 +121,7 @@ func (ix *index) port(router, index uint32, at int64) apitypes.Ref {
 func (qu *question) record(s *stored, hosts map[netip.Addr]string, as map[uint32]string) apitypes.FlowRecord {
 	ix := qu.ix
 	at := func(ms int64) time.Time { return time.UnixMilli(ms).UTC() }
-	sent := s.Exported + s.ClockShift
+	sent := s.Sent()
 	r := apitypes.FlowRecord{Start: at(s.Start), End: at(s.End), Exported: at(s.Exported), Received: at(s.Received), Stored: at(s.at * 1000), ClockShiftMs: s.ClockShift,
 		Router: ix.ref("router", s.Router), Domain: int64(s.Domain), Src: qu.end(s.Src, s.SrcPort, s.SrcFacts, hosts, as), Dst: qu.end(s.Dst, s.DstPort, s.DstFacts, hosts, as),
 		Protocol: int64(s.Protocol), ProtocolName: protocolName(s.Protocol), TcpFlags: flags(s.TCPFlags), Dscp: int64(s.DSCP), Vrf: int64(s.VRF), Bytes: int64(s.Bytes), Packets: int64(s.Packets),

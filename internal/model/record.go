@@ -12,6 +12,7 @@ type Record struct {
 	Exported   int64 // when the router sent the packet
 	Received   int64 // when it arrived here: the kernel's time, not the time it was read
 	ClockShift int64 // ms to add to Start and End. 0 when the router's clock is good; see ShiftFor
+	Clock      int64 // ms that the router's clock is behind the collector's, as measured, also when it is good; see Sent
 
 	Src, Dst         netip.Addr // IPv4 stays IPv4 (Unmap): the store maps it to ::ffff:0:0/96
 	SrcPort, DstPort uint16     // for ICMP, DstPort holds type*256 + code
@@ -28,6 +29,11 @@ type Record struct {
 	SrcAS, DstAS uint32 // as the router sent them. 0: none
 	App          string // the application that the router named, or ""
 }
+
+// Sent is when the router sent the record, in ms by the collector's clock. It says what an interface index meant. The column
+// sent_ms of the table flow repeats it. Its arrival is not the same: a late packet can come after a restart of the router. But
+// nothing arrives before it was sent, and the clock is right to a second only.
+func (r *Record) Sent() int64 { return min(r.Exported+r.Clock, r.Received) }
 
 // Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse table
 // flow have the same names (contract/clickhouse). src_as and dst_as are Facts.AS, not what the router sent:

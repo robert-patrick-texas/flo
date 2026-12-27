@@ -83,7 +83,7 @@ func (q *question) seenSQL(a *args, p *period, keys []string, addrs []netip.Addr
 	for _, at := range b.stretches(p.span(), shape{}) {
 		with, where := b.wholeOf(at)
 		parts = append(parts, b.frame(with, firstAddr+" AS a1, "+q1+" AS q1, "+secondAddr+" AS a2, "+q2+" AS q2, protocol, c_sf AS sf, router, mark, in_if, out_if, "+
-			at.amount("bytes")+" AS b, "+at.amount("packets")+" AS p, toInt64("+sent+") AS sent", and(where, in("src_addr", list), in("dst_addr", list), in(key, a.array("Tuple(IPv6, UInt16, IPv6, UInt16, UInt8)", keys)))))
+			at.amount("bytes")+" AS b, "+at.amount("packets")+" AS p, sent_ms AS sent", and(where, in("src_addr", list), in("dst_addr", list), in(key, a.array("Tuple(IPv6, UInt16, IPv6, UInt16, UInt8)", keys)))))
 	}
 	return "SELECT a1, q1, a2, q2, protocol, toUInt8(sf) AS sf, router, toUInt8(mark) AS mark, in_if, out_if, sum(b) AS bytes_all, sum(p) AS packets_all, count() AS n, max(sent) AS at FROM (" + strings.Join(parts, " UNION ALL ") +
 		") GROUP BY a1, q1, a2, q2, protocol, sf, router, mark, in_if, out_if ORDER BY bytes_all DESC, router, in_if, out_if LIMIT " + itoa(maxSeenBy) + " BY a1, q1, a2, q2, protocol"

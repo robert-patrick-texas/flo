@@ -1470,6 +1470,7 @@ const (
 	RouterEventKindEgressMetering   RouterEventKind = "egress-metering"
 	RouterEventKindRestarted        RouterEventKind = "restarted"
 	RouterEventKindSampled          RouterEventKind = "sampled"
+	RouterEventKindSentTwice        RouterEventKind = "sent-twice"
 	RouterEventKindSilent           RouterEventKind = "silent"
 	RouterEventKindTemplateChanged  RouterEventKind = "template-changed"
 	RouterEventKindUnknownInterface RouterEventKind = "unknown-interface"
@@ -1489,6 +1490,8 @@ func (e RouterEventKind) Valid() bool {
 	case RouterEventKindRestarted:
 		return true
 	case RouterEventKindSampled:
+		return true
+	case RouterEventKindSentTwice:
 		return true
 	case RouterEventKindSilent:
 		return true
@@ -7410,7 +7413,7 @@ type RouterEvent struct {
 	// Detail Example: The router restarted. Its interface numbers may have changed.
 	Detail string `json:"detail"`
 
-	// Kind domain-gone: a part of the router, such as a line card, was silent for a day
+	// Kind domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once
 	//
 	// Example: restarted
 	Kind RouterEventKind `json:"kind"`
@@ -7419,7 +7422,7 @@ type RouterEvent struct {
 	Router Ref `json:"router"`
 }
 
-// RouterEventKind domain-gone: a part of the router, such as a line card, was silent for a day
+// RouterEventKind domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once
 //
 // Example: restarted
 type RouterEventKind string
