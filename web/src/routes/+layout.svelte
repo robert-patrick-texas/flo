@@ -6,6 +6,7 @@
 	import '#lib/alerts/add.ts';
 	import '#lib/dashboards/add.ts';
 	import '#lib/explore/records.ts';
+	import './investigations/add.ts';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { QueryClientProvider } from '@tanstack/svelte-query';

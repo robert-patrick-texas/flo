@@ -1,0 +1,55 @@
+/** "Pin to an investigation", in the menu of every chart. Importing this file puts it there. */
+import { page } from '$app/state';
+import { mount, unmount } from 'svelte';
+import type { Schema } from '#lib/api/client.ts';
+import { ACTIONS } from '#lib/frame/actions.ts';
+import { focus } from '#lib/state/focus.svelte.ts';
+import { exact, looksOf, pageOf } from './pins.ts';
+
+const NAME = 'Pin to an investigation';
+
+export type Draft = Omit<Schema['PinInput'], 'note' | 'page' | 'focus'>;
+
+/**
+ * Opens the window that pins a chart. A page with a chart that another route answers calls it itself:
+ *
+ *     pinChart({ title: 'Fullest circuits', visual: 'table', source: 'listCircuitUse', ask: focus.ask() })
+ *
+ * `looks` are the ways to draw it, for a choice.
+ */
+export async function pinChart(
+	chart: Draft,
+	looks: readonly { id: string; name: string }[] = []
+): Promise<void> {
+	const { direction } = focus.view;
+	const draft = {
+		...chart,
+		page: pageOf(page.url.pathname, focus.options(), direction === 'total'),
+		focus: focus.ask()
+	};
+	// The window loads when someone opens it: each page has this file, and few people need the rest.
+	const { default: AddPin } = await import('./AddPin.svelte');
+	const box = mount(AddPin, {
+		target: document.body,
+		props: { draft, looks, onclose: () => void unmount(box) }
+	});
+}
+
+// While someone works on this file, the page loads it again.
+if (!ACTIONS.some((a) => a.name === NAME))
+	ACTIONS.push({
+		name: NAME,
+		role: 'operator',
+		run: ({ title, question, info }) => {
+			const looks = looksOf(question);
+			return pinChart(
+				{
+					title,
+					visual: looks[0]?.id ?? 'table',
+					source: 'query',
+					ask: { ...exact(question, info) }
+				},
+				looks
+			);
+		}
+	});
