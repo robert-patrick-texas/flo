@@ -44,9 +44,9 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 
 ## The load tests
 
-They need the host for themselves: other work changes every number. All of them take about four hours, and up to 80 GB on the disk of
-Docker. Each one prints its results as a table, with the
-processor, the memory and the disk of the machine, and writes them to `bin/load.json`. The name of the host is in neither.
+They need the host for themselves: other work changes every number. Plan four hours for all of them, and 80 GB on the disk of
+Docker: both are estimates. Each one prints its results as a table, with the processor, the memory and the disk of the machine,
+and writes them to `bin/load.json`. The name of the host is in neither.
 
 | Test | Does | Fails when |
 |---|---|---|
