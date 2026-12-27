@@ -2,7 +2,7 @@
 import { both, figure, sum, whole, type Measure, type Value } from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
-import { hoursOfWeek } from '../time.ts';
+import { BY_NUMBER, isNothing, type Seen } from './known.ts';
 
 export type Values = readonly (number | null)[];
 type Row = Schema['Row'];
@@ -184,29 +184,12 @@ export interface Grid {
 	/** value[row][column]. null: not known. 0: nothing. */
 	value: (number | null)[][];
 }
-type InWeek = ReturnType<typeof hoursOfWeek>[number];
-
-/** Fields whose values have an order of their own. */
-const BY_NUMBER = new Set(['hour', 'weekday']);
-
-/**
- * What it means that the API has no row for a cell: nothing. But an hour can also be outside the period, or have no data, and
- * the API does not say which. So an hour is only 0 when the period has it and is complete.
- */
-function without(answer: Answer, fields: readonly (string | undefined)[]) {
-	const clocks = fields.map((f) => (BY_NUMBER.has(f ?? '') ? (f as keyof InWeek) : null));
-	if (!clocks.some(Boolean)) return () => 0;
-	const { from, to, coverage } = answer.info;
-	const hours = coverage.status === 'complete' ? hoursOfWeek(Date.parse(from), Date.parse(to)) : [];
-	return (...keys: Key[]) =>
-		hours.some((h) => clocks.every((c, i) => !c || h[c] === Number(keys[i]?.id))) ? 0 : null;
-}
 
 /**
  * The two columns of a cross as a table, the largest first. Applications keep the order of the stack, and hours that of the
- * day. For different hosts, ask about one direction: two have no sum.
+ * day. For different hosts, ask about one direction: two have no sum. A cell that a silent router could have filled is null.
  */
-export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
+export function grid(answer: Seen, rowAt = 0, colAt = 1): Grid {
 	const rows = new Map<string, Key>();
 	const cols = new Map<string, Key>();
 	const cells = new Map<string, number | null>();
@@ -233,10 +216,10 @@ export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
 		(weight.get(side + idOf(b)) ?? 0) - (weight.get(side + idOf(a)) ?? 0);
 	const R = [...rows.values()].sort(order('r', answer.columns[rowAt]));
 	const C = [...cols.values()].sort(order('c', answer.columns[colAt]));
-	const none = without(answer, [answer.columns[rowAt], answer.columns[colAt]]);
+	const nothing = isNothing(answer, [answer.columns[rowAt] ?? '', answer.columns[colAt] ?? '']);
 	const value = (r: Key, c: Key): number | null => {
 		const v = cells.get(idOf(r) + '\n' + idOf(c));
-		return v === undefined ? none(r, c) : v;
+		return v === undefined ? (nothing(r, c) ? 0 : null) : v;
 	};
 	return { rows: R, cols: C, value: R.map((r) => C.map((c) => value(r, c))) };
 }

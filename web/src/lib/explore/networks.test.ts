@@ -16,7 +16,11 @@ const site = (id: string): Key => ({ id, name: id === '1' ? 'Outside' : `S${id}`
 const provider = (id: string): Key => ({ id, name: id === '0' ? 'No provider' : `P${id}` });
 const REST: Key = { id: '', name: 'Rest', rest: true };
 const row = (key: Key[], v: number | null) => ({ key, in: v, out: v === null ? null : 0 });
-const info = { from: '2026-12-26T14:00:00Z', to: '2026-12-26T15:00:00Z' } as Schema['Info'];
+const info = {
+	from: '2026-12-26T14:00:00Z',
+	to: '2026-12-26T15:00:00Z',
+	coverage: { status: 'complete' }
+} as Schema['Info'];
 const answerOf = (columns: string[], rows: Schema['Row'][], rest = 0): Answer => ({
 	measure: 'bytes',
 	columns,
