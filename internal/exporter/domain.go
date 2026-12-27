@@ -59,7 +59,7 @@ type domain struct {
 	Egress   bool               `json:"egress"`
 	ClockOff bool               `json:"clock_off"`
 	Clocks   []int64            `json:"clocks"` // of the last packets
-	Lows     map[int64]int64    `json:"lows"`   // the smallest measure of the clock in each of the last minutes
+	Lows     map[int64]int64    `json:"lows"`   // the best measure of the clock in each of the last minutes
 	Behind   int64              `json:"behind"` // how far its clock is behind, in ms
 	Lacks    uint32             `json:"lacks"`  // a bit for each decode.Lack that was reported
 	Boots    [2]int64           `json:"boots"`  // the last two times at which it started, by NetFlow v9
@@ -225,7 +225,15 @@ const (
 // measureClock keeps how far the router's clock is behind: the smallest measure of the last minutes. The delay of a packet only adds
 // to it, and so does the part of a second that the header leaves out. So one late packet moves the time of no record. When the middle one
 // of the last 5 packets is far from it, the router has another clock.
-func (d *domain) measureClock(ms, m int64) int64 {
+//
+// The clock of the traffic is no clock: it stands until another router sends, up to a second too early. So with it the largest measure holds.
+func (d *domain) measureClock(ms, m int64, traffic bool) int64 {
+	best := func(a, b int64) int64 {
+		if (a < b) != traffic {
+			return a
+		}
+		return b
+	}
 	if len(d.Clocks) == 5 {
 		d.Clocks = d.Clocks[1:]
 	}
@@ -240,16 +248,16 @@ func (d *domain) measureClock(ms, m int64) int64 {
 	if d.Lows == nil {
 		d.Lows = map[int64]int64{}
 	}
-	if low, had := d.Lows[m]; !had || ms < low {
-		d.Lows[m] = ms
+	if low, had := d.Lows[m]; had {
+		ms = best(ms, low)
 	}
-	d.Behind = d.Lows[m]
+	d.Lows[m], d.Behind = ms, ms
 	for k, low := range d.Lows {
 		if k <= m-lowKept || k > m {
 			delete(d.Lows, k)
 			continue
 		}
-		d.Behind = min(d.Behind, low)
+		d.Behind = best(d.Behind, low)
 	}
 	return d.Behind
 }

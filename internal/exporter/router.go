@@ -174,7 +174,7 @@ func (r *Router) read(q *queued) {
 	}
 	c.Packets++
 	d.boots(c, &h)
-	c.Clock = d.measureClock(at-p.Exported, at/minute)
+	c.Clock = d.measureClock(at-p.Exported, at/minute, r.group.traffic != nil)
 	r.checkClock(d, at)
 	if n := len(p.Flows); n > 0 {
 		d.Size += (float64(len(b))/float64(n) - d.Size) / 16
