@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // TestTheQualityOfTheNetwork: S02 lost a fifth of its records in the last half hour, and the rest is well.
@@ -54,10 +55,10 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 
 // TestAFloWithoutARouter does not say that every router is well: there is none.
 func TestAFloWithoutARouter(t *testing.T) {
-	if said := headline(nil, false, 0); said != "flo has no router yet, so nothing is measured." {
+	if said := headline(nil, []model.Router{{Retired: true}}, 0); said != "flo has no router yet, so nothing is measured." {
 		t.Error(said)
 	}
-	if said := headline(nil, true, 0); !strings.Contains(said, "No router needs attention.") {
+	if said := headline(nil, []model.Router{{}}, 0); !strings.Contains(said, "No router needs attention.") {
 		t.Error(said)
 	}
 }

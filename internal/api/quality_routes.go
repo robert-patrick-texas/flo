@@ -86,13 +86,12 @@ func (s *Server) quality(c *call) (any, error) {
 	for _, f := range wrong {
 		routers[f.Router.Id] = true
 	}
-	have := slices.ContainsFunc(s.Settings.Current().Routers, func(r model.Router) bool { return !r.Retired })
-	out.Headline = headline(out.Coverage, have, len(routers))
+	out.Headline = headline(out.Coverage, s.Settings.Current().Routers, len(routers))
 	return out, nil
 }
 
-func headline(coverage *float64, have bool, wrong int) string {
-	if !have {
+func headline(coverage *float64, all []model.Router, wrong int) string {
+	if !slices.ContainsFunc(all, func(r model.Router) bool { return !r.Retired }) {
 		return "flo has no router yet, so nothing is measured."
 	}
 	covered := "It is not known how complete the totals are: nothing was measured."

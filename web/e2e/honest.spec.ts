@@ -112,6 +112,10 @@ test('a name of eighty letters stays in its panel', async ({ page }) => {
 	await expect(panel(page, 'Application').getByText(long).first()).toBeVisible();
 	await noSidewaysScroll(page);
 	await open(page, '/explore', { width: 1440 });
+	const columns = panel(page, 'Traffic by application').locator('.readout .col');
+	await expect(columns.last()).toContainText('Total');
+	const over = await columns.evaluateAll((l) => l.map((e) => e.scrollWidth - e.clientWidth));
+	expect(Math.max(...over)).toBeLessThanOrEqual(1);
 	const sankey = panel(page, 'Who talks to what');
 	const name = sankey.locator('svg text', { hasText: 'WWW' }).first();
 	await expect(name).toContainText('…');
