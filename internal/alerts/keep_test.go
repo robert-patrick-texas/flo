@@ -93,6 +93,11 @@ func TestSeen(t *testing.T) {
 	if err := Seen(t.Context(), b.pg, audit.Actor{Viewer: who}, id+1); err == nil || !strings.Contains(err.Error(), "no such alert") {
 		t.Errorf("an alert that is not there: %v", err)
 	}
+	var lines int
+	must(t, b.pg.QueryRow(t.Context(), "SELECT count(*) FROM audit WHERE kind = 'alert' AND action = 'changed'").Scan(&lines))
+	if lines == 0 {
+		t.Error("the audit does not say who looked at the alert")
+	}
 }
 
 // TestARuleThatIsOff opens nothing, and closes what is open.
