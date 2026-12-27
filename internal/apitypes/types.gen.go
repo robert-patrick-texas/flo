@@ -184,6 +184,24 @@ func (e BackwardSearchState) Valid() bool {
 	}
 }
 
+// Defines values for CircuitUseFills.
+const (
+	CircuitUseFillsIn  CircuitUseFills = "in"
+	CircuitUseFillsOut CircuitUseFills = "out"
+)
+
+// Valid indicates whether the value is a known member of the CircuitUseFills enum.
+func (e CircuitUseFills) Valid() bool {
+	switch e {
+	case CircuitUseFillsIn:
+		return true
+	case CircuitUseFillsOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CollectorRole.
 const (
 	CollectorRoleBackup  CollectorRole = "backup"
@@ -3201,6 +3219,39 @@ type BalanceRow struct {
 	Router Ref `json:"router"`
 }
 
+// BusyDays The busy hour of each working day, and the straight line through them.
+type BusyDays struct {
+	// Busy bit/s. null: under 20 hours of that day are known
+	//
+	// Example: [610000000,620000000]
+	Busy []*float64 `json:"busy"`
+
+	// Clear The change is clearly more than the usual ups and downs
+	//
+	// Example: true
+	Clear bool `json:"clear"`
+
+	// First The line on the first day. null: no line
+	//
+	// Example: 590000000
+	First *float64 `json:"first"`
+
+	// FullOn When it reaches the rate
+	//
+	// Example: 2027-08-01
+	FullOn *string `json:"full_on"`
+
+	// Last The line on the last day
+	//
+	// Example: 620000000
+	Last *float64 `json:"last"`
+
+	// Over80On When the line reaches 80% of the rate
+	//
+	// Example: 2027-03-15
+	Over80On *string `json:"over_80_on"`
+}
+
 // Category CategoryInput as stored.
 type Category struct {
 	// Changed Its rules differ from the shipped ones
@@ -3399,6 +3450,43 @@ type Circuit struct {
 	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
 }
 
+// CircuitForecast defines model for CircuitForecast.
+type CircuitForecast struct {
+	// Beside The other circuits of the site, so that main and backup stand side by side
+	Beside []CircuitUse `json:"beside"`
+
+	// Days The working days that the lines go through
+	//
+	// Example: ["2026-12-24","2026-12-25"]
+	Days []string `json:"days"`
+
+	// In bit/s over the period. null: not known
+	//
+	// Example: [310000000,420000000]
+	In []*float64 `json:"in"`
+
+	// InDays The busy hour of each working day, and the straight line through them.
+	InDays BusyDays `json:"in_days"`
+
+	// Info Stands on every answer that has numbers.
+	Info Info `json:"info"`
+
+	// Out Example: [80000000,90000000]
+	Out []*float64 `json:"out"`
+
+	// OutDays The busy hour of each working day, and the straight line through them.
+	OutDays BusyDays `json:"out_days"`
+
+	// Start Example: 2026-12-26T00:00:00Z
+	Start time.Time `json:"start"`
+
+	// Step Seconds of one point
+	//
+	// Example: 900
+	Step int64      `json:"step"`
+	Use  CircuitUse `json:"use"`
+}
+
 // CircuitInput defines model for CircuitInput.
 type CircuitInput struct {
 	// Backup false: the main one
@@ -3453,7 +3541,7 @@ type CircuitList struct {
 
 // CircuitUse defines model for CircuitUse.
 type CircuitUse struct {
-	// Assumptions Example: ["Straight line through the 95th percentile of 30 working days."]
+	// Assumptions Example: ["Straight line through the busy hour of 42 working days."]
 	Assumptions []string `json:"assumptions"`
 
 	// Circuit CircuitInput as stored.
@@ -3462,17 +3550,22 @@ type CircuitUse struct {
 	// Coverage How complete an answer is. Every answer with a number has one.
 	Coverage Coverage `json:"coverage"`
 
+	// Fills The way that fills first. grows and full_on are about it. Not there when no line could be drawn
+	//
+	// Example: in
+	Fills CircuitUseFills `json:"fills,omitempty,omitzero"`
+
 	// FromCounters true: measured by the interface. false: from flows, so less than the line carries
 	//
 	// Example: true
 	FromCounters bool `json:"from_counters"`
 
-	// FullOn When the 95th percentile reaches the rate, if it goes on like this. null: it does not grow, or too few days
+	// FullOn When a busy hour reaches the rate, if it goes on like this. The last working day of the period: it is there already. null: it does not clearly grow, it takes more than 2 years, or too few days are known. assumptions says which
 	//
 	// Example: 2027-08-01
 	FullOn *string `json:"full_on"`
 
-	// Grows Change of the 95th percentile in 30 days, as a share
+	// Grows Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is the 95th percentile of its hours. null: no line could be drawn, and fills is not there, or it grows from nothing
 	//
 	// Example: 0.04
 	Grows *float64  `json:"grows"`
@@ -3481,7 +3574,17 @@ type CircuitUse struct {
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
+
+	// Steady The change is no more than the usual ups and downs of the days
+	//
+	// Example: false
+	Steady bool `json:"steady,omitempty,omitzero"`
 }
+
+// CircuitUseFills The way that fills first. grows and full_on are about it. Not there when no line could be drawn
+//
+// Example: in
+type CircuitUseFills string
 
 // CircuitUses defines model for CircuitUses.
 type CircuitUses struct {
@@ -8686,23 +8789,30 @@ type UnknownTrafficList struct {
 
 // UseOneWay defines model for UseOneWay.
 type UseOneWay struct {
+	// Average Mean of the time that is known
+	//
+	// Example: 310000000
+	Average *float64 `json:"average"`
+
 	// BusinessP95 The same, working days from 8 to 18
 	//
 	// Example: 710000000
 	BusinessP95 *float64 `json:"business_p95"`
 
-	// MinutesOver80 Example: 42
-	MinutesOver80 int64 `json:"minutes_over_80"`
+	// MinutesOver80 By means of 5 minutes. null: nothing is known, or the rate is not
+	//
+	// Example: 42
+	MinutesOver80 *int64 `json:"minutes_over_80"`
 
 	// MinutesOver95 Example: 3
-	MinutesOver95 int64 `json:"minutes_over_95"`
+	MinutesOver95 *int64 `json:"minutes_over_95"`
 
 	// P95 95th percentile of means over 15 minutes
 	//
 	// Example: 620000000
 	P95 *float64 `json:"p95"`
 
-	// Peak Highest mean of 5 minutes
+	// Peak Highest mean of 5 minutes, or of one reading of the counters where that is longer
 	//
 	// Example: 940000000
 	Peak *float64 `json:"peak"`
@@ -8716,7 +8826,7 @@ type UseOneWay struct {
 	Rate int64 `json:"rate"`
 }
 
-// Usual Now beside the usual value for each hour and weekday: the median of up to 4 weeks.
+// Usual Each hour beside the usual value of this hour and weekday: the median of up to 4 weeks.
 type Usual struct {
 	// High Example: [1400,1500]
 	High []*float64 `json:"high"`
@@ -8724,8 +8834,15 @@ type Usual struct {
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// Low Example: [900,1000]
+	// Low The lowest of these weeks, and high is the highest
+	//
+	// Example: [900,1000]
 	Low []*float64 `json:"low"`
+
+	// Sound false: under 95% of the routers reported in this hour, so its traffic can have been more. Do not hold it against the usual value
+	//
+	// Example: [true,true]
+	Sound []bool `json:"sound"`
 
 	// Start Example: 2026-12-26T00:00:00Z
 	Start time.Time `json:"start"`
@@ -8754,7 +8871,7 @@ type UsualQuery struct {
 	// Example: both
 	Direction UsualQueryDirection `json:"direction,omitempty,omitzero"`
 
-	// Measure A rate, or flows
+	// Measure hosts needs a direction: a host can be on both sides
 	Measure Measure `json:"measure"`
 
 	// Search And this text, in the words of the search box. An unknown name is an error
@@ -10118,6 +10235,9 @@ type UpdateAlertRuleJSONRequestBody = AlertRuleInput
 
 // ListCircuitUseJSONRequestBody defines body for ListCircuitUse for application/json ContentType.
 type ListCircuitUseJSONRequestBody = Focus
+
+// GetCircuitForecastJSONRequestBody defines body for GetCircuitForecast for application/json ContentType.
+type GetCircuitForecastJSONRequestBody = Focus
 
 // GetUsualJSONRequestBody defines body for GetUsual for application/json ContentType.
 type GetUsualJSONRequestBody = UsualQuery

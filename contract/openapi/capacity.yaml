@@ -5,6 +5,10 @@ paths:
     post:
       operationId: listCircuitUse
       summary: Every circuit against its rate, fullest first
+      description: >-
+        The parts of the selection that name a place or a line choose the circuits: site, region, kind of site, router,
+        interface, role, circuit and carrier. The use is that of all traffic on the line, so any other part changes nothing, and
+        a note says so. A period of over 31 days is cut to its last 31, and info.from says so.
       tags: [capacity]
       x-role: read-only
       x-display: true
@@ -24,11 +28,39 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /capacity/circuits/{id}:
+    post:
+      operationId: getCircuitForecast
+      summary: One circuit over time, when it will be full, and the other circuits of its site
+      description: The selection is not read. The path names the circuit. info is about this circuit, and each circuit beside it has its own coverage.
+      tags: [capacity]
+      x-role: read-only
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CircuitForecast'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /capacity/usual:
     post:
       operationId: getUsual
       summary: Is this usual?
-      description: Alerts of the kind unusual use the same numbers.
+      description: >-
+        Each hour of the period beside the same hour of the same weekday in the 4 weeks before. Alerts of the kind unusual go by
+        the same rule. The period is read in whole hours, 24 days at most.
       tags: [capacity]
       x-role: read-only
       x-limits:
@@ -60,21 +92,29 @@ components:
           type: number
           format: double
           nullable: true
-          description: Change of the 95th percentile in 30 days, as a share
+          description: >-
+            Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is
+            the 95th percentile of its hours. null: no line could be drawn, and fills is not there, or it grows from nothing
           example: 0.04
+        fills:
+          type: string
+          enum: [in, out]
+          description: The way that fills first. grows and full_on are about it. Not there when no line could be drawn
+          example: in
+        steady: {type: boolean, description: The change is no more than the usual ups and downs of the days, example: false}
         full_on:
           type: string
           format: date
           nullable: true
           description: >-
-            When the 95th percentile reaches the rate, if it goes on like this. null: it does not
-            grow, or too few days
+            When a busy hour reaches the rate, if it goes on like this. The last working day of the period: it is there already. null: it does not clearly grow, it takes more than 2
+            years, or too few days are known. assumptions says which
           example: '2027-08-01'
         assumptions:
           type: array
           items: {type: string}
           maxItems: 10
-          example: [Straight line through the 95th percentile of 30 working days.]
+          example: [Straight line through the busy hour of 42 working days.]
         from_counters:
           type: boolean
           description: 'true: measured by the interface. false: from flows, so less than the line carries'
@@ -97,7 +137,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: Highest mean of 5 minutes
+          description: Highest mean of 5 minutes, or of one reading of the counters where that is longer
           example: 940000000
         peak_at: {type: string, format: date-time, example: '2026-12-26T14:10:00Z'}
         business_p95:
@@ -106,9 +146,62 @@ components:
           nullable: true
           description: The same, working days from 8 to 18
           example: 710000000
-        minutes_over_80: {type: integer, format: int64, example: 42}
-        minutes_over_95: {type: integer, format: int64, example: 3}
-      required: [rate, p95, peak, business_p95, minutes_over_80, minutes_over_95]
+        average: {type: number, format: double, nullable: true, description: Mean of the time that is known, example: 310000000}
+        minutes_over_80:
+          type: integer
+          format: int64
+          nullable: true
+          description: 'By means of 5 minutes. null: nothing is known, or the rate is not'
+          example: 42
+        minutes_over_95: {type: integer, format: int64, nullable: true, example: 3}
+      required: [rate, p95, peak, business_p95, average, minutes_over_80, minutes_over_95]
+
+    CircuitForecast:
+      type: object
+      description: ''
+      properties:
+        use: {$ref: '#/components/schemas/CircuitUse'}
+        beside:
+          type: array
+          items: {$ref: '#/components/schemas/CircuitUse'}
+          maxItems: 50
+          description: The other circuits of the site, so that main and backup stand side by side
+        start: {type: string, format: date-time, example: '2026-12-26T00:00:00Z'}
+        step: {type: integer, format: int64, description: Seconds of one point, example: 900}
+        in:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 800
+          description: 'bit/s over the period. null: not known'
+          example: [310000000, 420000000]
+        out: {type: array, items: {type: number, format: double, nullable: true}, maxItems: 800, example: [80000000, 90000000]}
+        days:
+          type: array
+          items: {type: string, format: date}
+          maxItems: 61
+          description: The working days that the lines go through
+          example: ['2026-12-24', '2026-12-25']
+        in_days: {$ref: '#/components/schemas/BusyDays'}
+        out_days: {$ref: '#/components/schemas/BusyDays'}
+        info: {$ref: '#/components/schemas/Info'}
+      required: [use, beside, start, step, in, out, days, in_days, out_days, info]
+
+    BusyDays:
+      type: object
+      description: The busy hour of each working day, and the straight line through them.
+      properties:
+        busy:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 61
+          description: 'bit/s. null: under 20 hours of that day are known'
+          example: [610000000, 620000000]
+        first: {type: number, format: double, nullable: true, description: 'The line on the first day. null: no line', example: 590000000}
+        last: {type: number, format: double, nullable: true, description: The line on the last day, example: 620000000}
+        clear: {type: boolean, description: The change is clearly more than the usual ups and downs, example: true}
+        over_80_on: {type: string, format: date, nullable: true, description: When the line reaches 80% of the rate, example: '2027-03-15'}
+        full_on: {type: string, format: date, nullable: true, description: When it reaches the rate, example: '2027-08-01'}
+      required: [busy, first, last, clear, over_80_on, full_on]
 
     CircuitUses:
       type: object
@@ -124,12 +217,12 @@ components:
         - {$ref: '#/components/schemas/Focus'}
         - type: object
           properties:
-            measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: 'A rate, or flows'}
+            measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: 'hosts needs a direction: a host can be on both sides'}
           required: [measure]
 
     Usual:
       type: object
-      description: 'Now beside the usual value for each hour and weekday: the median of up to 4 weeks.'
+      description: 'Each hour beside the usual value of this hour and weekday: the median of up to 4 weeks.'
       properties:
         start: {type: string, format: date-time, example: '2026-12-26T00:00:00Z'}
         step: {type: integer, format: int64, example: 3600}
@@ -144,12 +237,25 @@ components:
           maxItems: 600
           description: 'null: fewer than 2 earlier weeks'
           example: [1100, 1250]
-        low: {type: array, items: {type: number, format: double, nullable: true}, maxItems: 600, example: [900, 1000]}
+        low:
+          type: array
+          items: {type: number, format: double, nullable: true}
+          maxItems: 600
+          description: The lowest of these weeks, and high is the highest
+          example: [900, 1000]
         high:
           type: array
           items: {type: number, format: double, nullable: true}
           maxItems: 600
           example: [1400, 1500]
+        sound:
+          type: array
+          items: {type: boolean}
+          maxItems: 600
+          description: >-
+            false: under 95% of the routers reported in this hour, so its traffic can have been more. Do not hold it against the
+            usual value
+          example: [true, true]
         weeks: {type: integer, format: int64, description: How many earlier weeks there were, example: 4}
         info: {$ref: '#/components/schemas/Info'}
-      required: [start, step, value, usual, low, high, weeks, info]
+      required: [start, step, value, usual, low, high, sound, weeks, info]

@@ -25,6 +25,8 @@ var kept = map[string][]one{
 		{args: "top apps --direction in --limit 2 --compare last-week -o jsonl"}, {scene: "state=partial", args: "top apps --limit 2"}, {scene: "state=empty", args: "top apps"},
 		{args: "top apps --from 08:00 --to 09:00 --limit 1"}, {args: "top"}, {args: "top nothing"}, {args: "top apps --site S0X"}, {args: "top apps --order grew"}, {args: "top apps --limit 501"}, {args: "top apps --view outside --limit 1"},
 		{scene: "state=failed,only=query", args: "top apps"}, {scene: "role=read-only", args: "top tags --limit 2"}, {args: "top routers --limit 1"}, {args: "top sites,data-centers --limit 1"}, {args: "top hours -o csv"}},
+	"capacity": {{args: "capacity --site S01"}, {args: "capacity --last 24h --order soonest --limit 1 -o csv"}, {scene: "state=empty", args: "capacity"}, {scene: "state=partial", args: "capacity --order grows"}, {args: "capacity --app backup"},
+		{args: "usual --site S01 --last 2h"}, {args: "usual --last 2h --measure flows -o csv"}, {args: "usual --view outside"}, {scene: "state=failed", args: "usual"}},
 	"compare": {{args: "compare apps --site S01 --last 1h --with yesterday --limit 3"}, {scene: "state=partial", args: "compare sites --with yesterday --direction in --limit 2"}, // the mock knows no other period
 		{args: "compare sites --with yesterday --with-from 2026-12-07"}, {args: "compare sites --with-from 2026-12-07"}, {args: "compare sites --last 1h --with-from 2026-12-07 --with-to 2026-12-08"}},
 	"flows": {{args: "flows --host 192.0.2.25 --last 15m --limit 2"}, {args: "flows --limit 1 -o csv"}, {args: "flows --limit 1 -o jsonl"}, {args: "flows --limit 1 -o json"}, {scene: "state=empty", args: "flows"},

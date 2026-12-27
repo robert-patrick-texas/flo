@@ -1,0 +1,83 @@
+$ flo capacity --site S01
+CIRCUIT   SITE  BACKUP       RATE   IN  OUT  BUSINESS IN  BUSINESS OUT  PEAK IN  PEAK OUT  OVER 80% IN  OUT  IN 30 DAYS  FULL ON     COVERED
+S01 main  S01   no      1.00 Gbps  62%  62%          71%           71%    ● 94%     ● 94%          42m  42m       +4.0%  2027-08-01    99.9%
+
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+Straight line through the busy hour of 42 working days.
+
+(exit 0)
+
+$ flo capacity --last 24h --order soonest --limit 1 -o csv
+circuit,site,backup,rate_in,rate_out,in,out,business_in,business_out,peak_in,peak_out,minutes_over_80_in,minutes_over_80_out,grows,full_on,covered,steady,assumptions,from_counters,id
+S01 main,S01,false,1000000000,1000000000,0.62,0.62,0.71,0.71,0.94,0.94,42,42,4,2027-08-01,1,false,Straight line through the busy hour of 42 working days.,true,101
+(standard error)
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+Straight line through the busy hour of 42 working days.
+
+(exit 0)
+
+$ flo capacity
+(state=empty)
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+No circuit fits. To see all of them: flo capacity
+
+(exit 0)
+
+$ flo capacity --order grows
+(state=partial)
+CIRCUIT   SITE  BACKUP       RATE   IN  OUT  BUSINESS IN  BUSINESS OUT  PEAK IN  PEAK OUT  OVER 80% IN  OUT  IN 30 DAYS  FULL ON     COVERED
+S01 main  S01   no      1.00 Gbps  62%  62%          71%           71%    ● 94%     ● 94%          42m  42m       +4.0%  2027-08-01    90.0%
+
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+90.0% covered.
+s14-wan-r01 (S14) was silent from 2026-12-25 19:36:00 to 2026-12-25 22:00:00.
+The averages leave the gap out.
+Straight line through the busy hour of 42 working days.
+
+(exit 0)
+
+$ flo capacity --app backup
+(standard error)
+flo: unknown flag: --app
+To see how: flo capacity --help
+
+(exit 2)
+
+$ flo usual --site S01 --last 2h
+HOUR                       NOW      USUAL        LOW       HIGH  CHANGE %
+2026-12-25 19:00:00  1.20 kbps  1.10 kbps    900 bps  1.40 kbps     +9.1%
+2026-12-25 20:00:00  1.30 kbps  1.25 kbps  1.00 kbps  1.50 kbps     +4.0%
+
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+Usual is the median of up to 4 earlier weeks. flo knows 4 of them. LOW and HIGH are the lowest and the highest of these weeks.
+
+(exit 0)
+
+$ flo usual --last 2h --measure flows -o csv
+time,value,usual,low,high,change_percent,sound
+2026-12-26T00:00:00Z,1200,1100,900,1400,9.090909090909092,true
+2026-12-26T01:00:00Z,1300,1250,1000,1500,4,true
+(standard error)
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
+100% covered.
+Usual is the median of up to 4 earlier weeks. flo knows 4 of them. LOW and HIGH are the lowest and the highest of these weeks.
+
+(exit 0)
+
+$ flo usual --view outside
+(standard error)
+flo: flo usual takes no --view: it counts the traffic, or takes what a router saw when you name one
+
+(exit 2)
+
+$ flo usual
+(state=failed)
+(standard error)
+flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+
+(exit 1)
+

@@ -9,28 +9,32 @@ type Use = Schema['CircuitUse'];
 /** Both ways have the same rate. Only then one picture can show both against it. */
 export const oneRate = (u: Use): boolean => u.in.rate === u.out.rate;
 
+/** "1.00 Gbps", or that of each way where they differ. */
+export function rateOf(u: Use): string {
+	if (!oneRate(u)) return `${words(u.in.rate)} in, ${words(u.out.rate)} out`;
+	return u.in.rate > 0 ? words(u.in.rate) : 'rate not known';
+}
+
 /** "Main, Example-Carrier, 1.00 Gbps" */
 export function detailOf(u: Use): string {
-	const rate = !oneRate(u)
-		? `${words(u.in.rate)} in, ${words(u.out.rate)} out`
-		: u.in.rate > 0
-			? words(u.in.rate)
-			: 'rate not known';
-	return [u.circuit.carrier, rate, u.from_counters ? '' : 'from flows: the line carries more']
+	return [u.circuit.carrier, rateOf(u), u.from_counters ? '' : 'from flows: the line carries more']
 		.filter(Boolean)
 		.join(', ');
 }
 
+/** The minutes over 80% of each way that had some. Null: none is seen, and one of the ways is not known. */
+export function over80(u: Use): { dir: 'in' | 'out'; minutes: number }[] | null {
+	const ways = (['in', 'out'] as const).map((dir) => ({ dir, minutes: u[dir].minutes_over_80 }));
+	const over = ways.flatMap(({ dir, minutes }) => (minutes ? [{ dir, minutes }] : []));
+	return over.length > 0 || ways.every((w) => w.minutes !== null) ? over : null;
+}
+
 /** "Over 80%: 42 minutes in". The minutes of the two ways are never added up. */
 export function fullOf(u: Use): string {
-	const ways = [
-		['in', u.in],
-		['out', u.out]
-	] as const;
-	const over = ways.filter(([, w]) => w.minutes_over_80 > 0);
+	const over = over80(u);
+	if (over === null || (over.length === 0 && [u.in, u.out].some((w) => w.p95 === null))) return '';
 	if (over.length > 0)
-		return 'Over 80%: ' + over.map(([d, w]) => `${length(w.minutes_over_80 * 60)} ${d}`).join(', ');
-	if (ways.some(([, w]) => w.p95 === null || w.rate <= 0)) return '';
+		return `Over 80%: ${over.map((w) => `${length(w.minutes * 60)} ${w.dir}`).join(', ')}`;
 	return u.coverage.status === 'complete' ? 'Never over 80%' : 'Not seen over 80%. Data is missing';
 }
 

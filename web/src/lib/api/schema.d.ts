@@ -199,8 +199,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Every circuit against its rate, fullest first */
+        /**
+         * Every circuit against its rate, fullest first
+         * @description The parts of the selection that name a place or a line choose the circuits: site, region, kind of site, router, interface, role, circuit and carrier. The use is that of all traffic on the line, so any other part changes nothing, and a note says so. A period of over 31 days is cut to its last 31, and info.from says so.
+         */
         post: operations["listCircuitUse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/capacity/circuits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One circuit over time, when it will be full, and the other circuits of its site
+         * @description The selection is not read. The path names the circuit. info is about this circuit, and each circuit beside it has its own coverage.
+         */
+        post: operations["getCircuitForecast"];
         delete?: never;
         options?: never;
         head?: never;
@@ -218,7 +241,7 @@ export interface paths {
         put?: never;
         /**
          * Is this usual?
-         * @description Alerts of the kind unusual use the same numbers.
+         * @description Each hour of the period beside the same hour of the same weekday in the 4 weeks before. Alerts of the kind unusual go by the same rule. The period is read in whole hours, 24 days at most.
          */
         post: operations["getUsual"];
         delete?: never;
@@ -2957,6 +2980,46 @@ export interface components {
             left: number;
             router: components["schemas"]["Ref"];
         };
+        /** @description The busy hour of each working day, and the straight line through them. */
+        BusyDays: {
+            /**
+             * @description bit/s. null: under 20 hours of that day are known
+             * @example [
+             *       610000000,
+             *       620000000
+             *     ]
+             */
+            busy: (number | null)[];
+            /**
+             * @description The change is clearly more than the usual ups and downs
+             * @example true
+             */
+            clear: boolean;
+            /**
+             * Format: double
+             * @description The line on the first day. null: no line
+             * @example 590000000
+             */
+            first: number | null;
+            /**
+             * Format: date
+             * @description When it reaches the rate
+             * @example 2027-08-01
+             */
+            full_on: string | null;
+            /**
+             * Format: double
+             * @description The line on the last day
+             * @example 620000000
+             */
+            last: number | null;
+            /**
+             * Format: date
+             * @description When the line reaches 80% of the rate
+             * @example 2027-03-15
+             */
+            over_80_on: string | null;
+        };
         /** @description CategoryInput as stored. */
         Category: components["schemas"]["CategoryInput"] & components["schemas"]["Stored"] & {
             /**
@@ -3044,6 +3107,48 @@ export interface components {
             /** @example flo */
             source: string;
         };
+        CircuitForecast: {
+            /** @description The other circuits of the site, so that main and backup stand side by side */
+            beside: components["schemas"]["CircuitUse"][];
+            /**
+             * @description The working days that the lines go through
+             * @example [
+             *       "2026-12-24",
+             *       "2026-12-25"
+             *     ]
+             */
+            days: string[];
+            /**
+             * @description bit/s over the period. null: not known
+             * @example [
+             *       310000000,
+             *       420000000
+             *     ]
+             */
+            in: (number | null)[];
+            in_days: components["schemas"]["BusyDays"];
+            info: components["schemas"]["Info"];
+            /**
+             * @example [
+             *       80000000,
+             *       90000000
+             *     ]
+             */
+            out: (number | null)[];
+            out_days: components["schemas"]["BusyDays"];
+            /**
+             * Format: date-time
+             * @example 2026-12-26T00:00:00Z
+             */
+            start: string;
+            /**
+             * Format: int64
+             * @description Seconds of one point
+             * @example 900
+             */
+            step: number;
+            use: components["schemas"]["CircuitUse"];
+        };
         CircuitInput: {
             /**
              * @description false: the main one
@@ -3098,12 +3203,18 @@ export interface components {
         CircuitUse: {
             /**
              * @example [
-             *       "Straight line through the 95th percentile of 30 working days."
+             *       "Straight line through the busy hour of 42 working days."
              *     ]
              */
             assumptions: string[];
             circuit: components["schemas"]["Circuit"];
             coverage: components["schemas"]["Coverage"];
+            /**
+             * @description The way that fills first. grows and full_on are about it. Not there when no line could be drawn
+             * @example in
+             * @enum {string}
+             */
+            fills?: "in" | "out";
             /**
              * @description true: measured by the interface. false: from flows, so less than the line carries
              * @example true
@@ -3111,19 +3222,24 @@ export interface components {
             from_counters: boolean;
             /**
              * Format: date
-             * @description When the 95th percentile reaches the rate, if it goes on like this. null: it does not grow, or too few days
+             * @description When a busy hour reaches the rate, if it goes on like this. The last working day of the period: it is there already. null: it does not clearly grow, it takes more than 2 years, or too few days are known. assumptions says which
              * @example 2027-08-01
              */
             full_on: string | null;
             /**
              * Format: double
-             * @description Change of the 95th percentile in 30 days, as a share
+             * @description Change of a busy hour in 30 days, as a share of its level now, for the way that fills first. A busy hour of a day is the 95th percentile of its hours. null: no line could be drawn, and fills is not there, or it grows from nothing
              * @example 0.04
              */
             grows: number | null;
             in: components["schemas"]["UseOneWay"];
             out: components["schemas"]["UseOneWay"];
             site: components["schemas"]["Ref"];
+            /**
+             * @description The change is no more than the usual ups and downs of the days
+             * @example false
+             */
+            steady?: boolean;
         };
         CircuitUses: {
             info: components["schemas"]["Info"];
@@ -7554,20 +7670,27 @@ export interface components {
         UseOneWay: {
             /**
              * Format: double
+             * @description Mean of the time that is known
+             * @example 310000000
+             */
+            average: number | null;
+            /**
+             * Format: double
              * @description The same, working days from 8 to 18
              * @example 710000000
              */
             business_p95: number | null;
             /**
              * Format: int64
+             * @description By means of 5 minutes. null: nothing is known, or the rate is not
              * @example 42
              */
-            minutes_over_80: number;
+            minutes_over_80: number | null;
             /**
              * Format: int64
              * @example 3
              */
-            minutes_over_95: number;
+            minutes_over_95: number | null;
             /**
              * Format: double
              * @description 95th percentile of means over 15 minutes
@@ -7576,7 +7699,7 @@ export interface components {
             p95: number | null;
             /**
              * Format: double
-             * @description Highest mean of 5 minutes
+             * @description Highest mean of 5 minutes, or of one reading of the counters where that is longer
              * @example 940000000
              */
             peak: number | null;
@@ -7592,7 +7715,7 @@ export interface components {
              */
             rate: number;
         };
-        /** @description Now beside the usual value for each hour and weekday: the median of up to 4 weeks. */
+        /** @description Each hour beside the usual value of this hour and weekday: the median of up to 4 weeks. */
         Usual: {
             /**
              * @example [
@@ -7603,12 +7726,21 @@ export interface components {
             high: (number | null)[];
             info: components["schemas"]["Info"];
             /**
+             * @description The lowest of these weeks, and high is the highest
              * @example [
              *       900,
              *       1000
              *     ]
              */
             low: (number | null)[];
+            /**
+             * @description false: under 95% of the routers reported in this hour, so its traffic can have been more. Do not hold it against the usual value
+             * @example [
+             *       true,
+             *       true
+             *     ]
+             */
+            sound: boolean[];
             /**
              * Format: date-time
              * @example 2026-12-26T00:00:00Z
@@ -7642,7 +7774,7 @@ export interface components {
             weeks: number;
         };
         UsualQuery: components["schemas"]["Focus"] & {
-            /** @description A rate, or flows */
+            /** @description hosts needs a direction: a host can be on both sides */
             measure: components["schemas"]["Measure"];
         };
         Version: {
@@ -8609,6 +8741,40 @@ export interface operations {
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getCircuitForecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Focus"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircuitForecast"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
