@@ -57,7 +57,7 @@ func TestLessIsNotKnownWhileARouterIsSilent(t *testing.T) {
 func TestNoCollectorIsNoSilence(t *testing.T) {
 	b := newBench(t)
 	id := b.rule("router", apitypes.RuleContent{SilentMinutes: 10, Percent: 5})
-	b.put(b.healthy(noon, minutes(30), silentFrom(5, 30, r01)))
+	b.put(b.healthy(noon, minutes(30), silentFrom(5, 30, r01), silentFrom(28, 30, r02))) // r02 was silent for 2 minutes only
 	b.put(b.healthy(minutes(60), last))
 	opened, closed := b.watch(minutes(5), minutes(59), time.Minute)
 	if len(opened) != 1 || opened[0] != minutes(15) || len(closed) != 0 {

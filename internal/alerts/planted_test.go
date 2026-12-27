@@ -40,6 +40,7 @@ type planted struct {
 	closes  [2]int
 	title   string
 	why     []string // each stands in it
+	about   string   // the field and value that the link to the chart selects
 }
 
 const (
@@ -60,7 +61,7 @@ var causes = []planted{
 		return apitypes.RuleContent{Under: 10e6, ForMinutes: 5, Focus: apitypes.Focus{Search: "site:S01", Direction: "out"}}
 	}, plant: func(b *bench) {
 		b.put(b.healthy(noon.Add(-time.Hour), last), b.talk(user, server, 20e6, noon.Add(-time.Hour), minutes(10)), b.talk(user, server, 1e6, minutes(10), minutes(30)), b.talk(user, server, 20e6, minutes(30), last))
-	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "Example traffic: 1 Mbps", why: []string{"under the limit of 10 Mbps"}},
+	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "Example traffic: 1 Mbps", why: []string{"under the limit of 10 Mbps"}, about: "site 101"},
 	{name: "traffic that is not usual", kind: "unusual", content: func(*bench) apitypes.RuleContent {
 		return apitypes.RuleContent{Times: 3, Minimum: 1e6, ForMinutes: 5, Focus: apitypes.Focus{Selection: site("101")}}
 	}, plant: func(b *bench) {
@@ -74,7 +75,7 @@ var causes = []planted{
 		return apitypes.RuleContent{Percent: 90, ForMinutes: 5, Circuits: []int64{circuit01}}
 	}, plant: func(b *bench) {
 		b.put(b.healthy(noon, last), b.talk(server, user, 200e6, noon, last), b.talk(server, user, 763e6, minutes(10), minutes(30)))
-	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "S01 main is 96% full, inbound", why: []string{"963 Mbps of 1 Gbps for ", "Backup is the largest part"}},
+	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, about: "circuit 801", title: "S01 main is 96% full, inbound", why: []string{"963 Mbps of 1 Gbps for ", "Backup is the largest part"}},
 	{name: "a silent router", kind: "router", content: func(*bench) apitypes.RuleContent {
 		return apitypes.RuleContent{SilentMinutes: 10}
 	}, plant: func(b *bench) {
@@ -146,6 +147,9 @@ func TestEachKindOfRule(t *testing.T) {
 			}
 			if a[0].State != "closed" || a[0].Page == "" || a[0].Focus.Time.From.IsZero() || a[0].Focus.Time.To.IsZero() || !a[0].Focus.Time.From.Before(minutes(10)) {
 				t.Errorf("the link to the chart: %q %+v", a[0].Page, a[0].Focus)
+			}
+			if sel := a[0].Focus.Selection; c.about != "" && (len(sel) != 1 || sel[0].Field+" "+sel[0].Values[0] != c.about || a[0].Focus.Search != "") {
+				t.Errorf("the link selects %+v, want %s", a[0].Focus, c.about)
 			}
 			if p := b.problem(id); p != "" {
 				t.Errorf("the rule has a problem: %s", p)

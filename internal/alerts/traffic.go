@@ -65,7 +65,7 @@ func (e *Engine) traffic(ctx context.Context, r *rule, f *found) error {
 		m := words.MeasureOf(&r.c)
 		amount := words.Amount(mean(points), m)
 		since := r.since(theTraffic, points[0].at)
-		f.causes = []cause{{key: theTraffic, title: r.name + ": " + amount, value: mean(points), limit: limit, page: explore, focus: r.c.Focus,
+		f.causes = []cause{{key: theTraffic, title: r.name + ": " + amount, value: mean(points), limit: limit, page: explore, focus: apitypes.Focus{Selection: terms, Direction: r.c.Focus.Direction},
 			why: amount + ", " + word + " the limit of " + words.Amount(limit, m) + " for " + lasted(since, f.to) + ".",
 			more: func(ctx context.Context) (string, error) {
 				return e.largest(ctx, r, view, terms, r.between(points[0].at, f.to))
@@ -154,7 +154,7 @@ func (e *Engine) unusual(ctx context.Context, r *rule, f *found) error {
 		last := points[len(points)-1]
 		m, u := words.MeasureOf(&r.c), *usual[last.at.Truncate(time.Hour).Unix()]
 		amount, since := words.Amount(mean(points), m), r.since(theTraffic, points[0].at)
-		c := cause{key: theTraffic, title: r.name + ": " + amount, value: mean(points), limit: *limit(last), page: explore, focus: r.c.Focus}
+		c := cause{key: theTraffic, title: r.name + ": " + amount, value: mean(points), limit: *limit(last), page: explore, focus: apitypes.Focus{Selection: terms, Direction: r.c.Focus.Direction}}
 		c.why = amount + " for " + lasted(since, f.to) + ". At this hour and weekday " + words.Amount(u, m) + " is usual."
 		if u == 0 {
 			c.why = amount + " for " + lasted(since, f.to) + ". At this hour and weekday there is usually nothing."

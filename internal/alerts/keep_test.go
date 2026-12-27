@@ -67,6 +67,12 @@ func TestAReaderLearnsNothing(t *testing.T) {
 	if n, err := CountOpen(t.Context(), b.pg, reader); err != nil || n != 0 {
 		t.Errorf("a reader still sees %d: %v", n, err)
 	}
+	// And a range that is watched no more does not show what was said of it.
+	_, err = b.pg.Exec(t.Context(), "UPDATE alert_rule SET restricted = false, kind = 'router'")
+	must(t, err)
+	if l, err := List(t.Context(), b.pg, reader, apitypes.ListAlertsParams{}); err != nil || l.Total != 1 || strings.Contains(l.Items[0].Title, "203.0.113") {
+		t.Errorf("a reader sees %+v: %v", l, err)
+	}
 }
 
 func TestSeen(t *testing.T) {
