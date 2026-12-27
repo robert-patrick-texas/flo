@@ -166,7 +166,7 @@ func (ix *index) numbered(k *apitypes.Key, field string, n uint32) {
 	switch field {
 	case "site_kind", "initiator", "scope", "role":
 		k.Id = wordOf(field, uint8(n)) // the database has it in 8 bits
-		k.Name = cmp.Or(k.Id, "Not known")
+		k.Name = cmp.Or(map[string]string{"outside": "Outside", "none": "None"}[k.Id], k.Id, "Not known")
 	case "class":
 		k.Id = model.Class(n).String()
 		k.Name = k.Id

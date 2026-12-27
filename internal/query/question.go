@@ -20,6 +20,7 @@ type question struct {
 	by    []column
 	dir   model.Direction // 0: both
 	hosts bool            // the measure is the number of different hosts at the far end
+	pairs bool            // each row is a conversation: where both ends could be near, the left one is
 
 	zone  *time.Location
 	parts int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it
@@ -100,6 +101,7 @@ func (q *question) prepare() error {
 		}
 		q.needs(c.field, ids)
 	}
+	q.pairs = q.has("conversation")
 	if q.centers = q.has("data_center"); q.centers {
 		q.need["router"] = true
 	}

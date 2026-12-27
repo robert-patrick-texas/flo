@@ -169,8 +169,8 @@ func (q *Querier) gaps(ctx context.Context, qu *question, r covRows, p *period) 
 		return nil, nil
 	}
 	a := &args{}
-	// A site that no router counts has one row in the result. The others have one for each gap.
-	islands := "SELECT site, share, expected = 0 AS none, share = 0 AS zero, toInt64(toUnixTimestamp(time)) AS t, " +
+	// A site that no router counts in all of the period has one row in the result. The others have one for each gap.
+	islands := "SELECT site, share, site NOT IN (SELECT site FROM coverage_1m WHERE " + p.minutes(a) + " AND direction = 2 AND expected > 0) AS none, share = 0 AS zero, toInt64(toUnixTimestamp(time)) AS t, " +
 		"if(none, 0, t - 60 * row_number() OVER (PARTITION BY site, none, zero ORDER BY time)) AS g FROM coverage_1m FINAL WHERE " + and(p.minutes(a), "direction = 2 AND share < 1", qu.gapSites(a, r))
 	var site proto.ColUInt32
 	var from, to proto.ColInt64

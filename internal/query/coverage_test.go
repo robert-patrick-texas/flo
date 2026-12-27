@@ -2,6 +2,7 @@ package query
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,10 @@ func at(hour, minute int) time.Time { return time.Date(2026, 12, 26, hour, minut
 // TestCoverage plants a silence of S02 from 12:10 to 12:20, and asks what each selection says about it.
 func TestCoverage(t *testing.T) {
 	p, s := database(t), settings()
-	store(t, p, counted(talks(s, 200, 5*time.Hour, 6)))
+	heard := slices.DeleteFunc(talks(s, 200, 5*time.Hour, 6), func(x talk) bool {
+		return (x.src.Site == s02 || x.dst.Site == s02) && x.from < at(12, 20).UnixMilli() && x.to >= at(12, 10).UnixMilli()
+	})
+	store(t, p, counted(heard))
 	healthy(t, p, at(8, 0), at(15, 0), func(site uint32, d model.Direction, when time.Time) float64 {
 		if site == s02 && d == model.Out && !when.Before(at(12, 10)) && when.Before(at(12, 20)) {
 			return 0

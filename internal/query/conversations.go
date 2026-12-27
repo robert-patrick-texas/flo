@@ -115,7 +115,7 @@ func (q *Querier) joinedRows(ctx context.Context, qu *question, p *period, in mo
 	a := &args{}
 	b := &builder{q: qu, a: a, t: flow, p: p, once: true}
 	ends := []string{"range", "site", "scope", "class", "as"}
-	columns := []string{"if(c_sf, src_addr, dst_addr) AS a1", "if(c_sf, dst_addr, src_addr) AS a2", "if(c_sf, src_port, dst_port) AS q1", "if(c_sf, dst_port, src_port) AS q2", "protocol", "c_sf AS sf", "(c_o = c_sf) AS nf",
+	columns := []string{firstAddr + " AS a1", secondAddr + " AS a2", b.portOf("src_port", "dst_port") + " AS q1", b.portOf("dst_port", "src_port") + " AS q2", "protocol", "c_sf AS sf", "(c_o = c_sf) AS nf",
 		part("bytes") + " AS b", part("packets") + " AS p", "from_ms AS s", "to_ms AS e", "received AS r", "category", "multiIf(initiator = 1, if(c_sf, 1, 2), initiator = 2, if(c_sf, 2, 1), 3) AS st"}
 	groups := []string{"argMax(st, r) AS started", "toInt64(if(min(nf) = max(nf), min(nf), started != 2)) AS near_first", "sumIf(b, sf) AS b1", "sumIf(b, NOT sf) AS b2", "sumIf(p, sf) AS p1", "sumIf(p, NOT sf) AS p2",
 		"countIf(sf) AS n1", "countIf(NOT sf) AS n2", "min(s) AS begun", "max(e) AS ended", "argMax(category, b) AS cat"}
@@ -172,6 +172,15 @@ func (q *Querier) readTalks(ctx context.Context, sql string, a *args) ([]joined,
 		return nil
 	})
 	return out, err
+}
+
+// The addresses of the two ends in SQL.
+const firstAddr, secondAddr = "if(c_sf, src_addr, dst_addr)", "if(c_sf, dst_addr, src_addr)"
+
+// portOf gives the port of an end: one when the source is the first end, else the other. A protocol without ports has 0: ICMP has its type
+// and code there, and an answer has others than the question.
+func (b *builder) portOf(one, other string) string {
+	return "if(protocol IN " + b.a.ids(portProtocols()) + ", if(c_sf, " + one + ", " + other + "), toUInt16(0))"
 }
 
 // whole gives the names and the condition of a SELECT over the whole period. c_sf: the source is the first end.

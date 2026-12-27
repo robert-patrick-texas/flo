@@ -112,6 +112,10 @@ func (ix *index) siteOf(what string) pairs {
 			p.add(s.ID, uint32(s.Kind))
 		}
 	}
+	if what == "site_kind" {
+		p.add(model.SiteOutside, kindOutside)
+		p.add(model.SiteNone, kindNone)
+	}
 	return p
 }
 
