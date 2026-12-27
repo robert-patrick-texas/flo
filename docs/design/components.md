@@ -375,7 +375,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 
 - Built-in pages load in under 2 seconds at the 95th percentile, using summaries.
 - Every chart shows data age, resolution and coverage.
-- Colors stay the same for an application or site across all pages.
+- An application has the same color on all pages. Sites, routers and providers have none of their own: two neutral colors take turns, and their names tell them apart (P-19).
 - Heatmaps run from blue for low volume through green and yellow to red for high volume. Cells show their value where it fits, numbers 1 to 5 mark the highest cells, and rows are ranked by volume. An operator can compare colors across the whole table or within each row. Light-cb and Dark-cb, the themes for color blindness, use a blue and yellow scale instead.
 - Themes named Light, Dark, Light-cb and Dark-cb, keyboard navigation and dense tables are included from the start. The standard themes use the strongest colors for operators with full color vision.
 - Test two pages with real operators before building the rest: Explore, which covers sites, routers and search, and the dashboard builder.
