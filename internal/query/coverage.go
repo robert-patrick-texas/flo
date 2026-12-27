@@ -5,10 +5,12 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -118,17 +120,7 @@ func (q *Querier) ran(ctx context.Context, p *period) (int64, error) {
 	return sum.Row(0), nil
 }
 
-func duration(seconds int64) string {
-	switch {
-	case seconds < 120:
-		return itoa(seconds) + " seconds"
-	case seconds < 7200:
-		return itoa(seconds/60) + " minutes"
-	case seconds < 2*86400:
-		return itoa(seconds/3600) + " hours"
-	}
-	return itoa(seconds/86400) + " days"
-}
+func duration(seconds int64) string { return format.Length(time.Duration(seconds) * time.Second) }
 
 // sideRows gives the SELECT of the rows for one direction, with the columns side, t, share and known. A share above 0 is known,
 // but for what a site gets by a line of its own to the Internet while the router of that line is silent.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -113,9 +114,10 @@ func percent(share float64) string {
 // maxCells is the most cells of a line, as in the contract.
 const maxCells = 800
 
-// grid cuts a period into cells of an hour or more.
+// grid cuts a period into cells of an hour or more. The first one can begin before the period, and holds only what is in it.
 type grid struct {
-	from, to time.Time
+	first    time.Time // when the first cell begins
+	from, to time.Time // the period
 	step     time.Duration
 	n        int
 }
@@ -130,13 +132,13 @@ func (s *Server) grid(c *call) (grid, error) {
 		step = 5 * time.Minute
 	}
 	step = stepOf(from, to, maxCells-1, step)
-	g := grid{from: from.Truncate(step), to: to, step: step}
-	g.n = int((to.Sub(g.from) + step - 1) / step)
+	g := grid{first: from.Truncate(step), from: from, to: to, step: step}
+	g.n = int((to.Sub(g.first) + step - 1) / step)
 	return g, nil
 }
 
 func (g grid) cell(a *query.Args) string {
-	return "toUInt32(intDiv(toUnixTimestamp(time) - " + a.Number(g.from.Unix()) + ", " + a.Number(int64(g.step.Seconds())) + "))"
+	return "toUInt32(intDiv(toUnixTimestamp(time) - " + a.Number(g.first.Unix()) + ", " + a.Number(int64(g.step.Seconds())) + "))"
 }
 
 func (g grid) when(a *query.Args) string {
@@ -145,8 +147,11 @@ func (g grid) when(a *query.Args) string {
 
 // minutes is how many minutes of a cell are in the period.
 func (g grid) minutes(i int) float64 {
-	begin := g.from.Add(time.Duration(i) * g.step)
+	begin := g.first.Add(time.Duration(i) * g.step)
 	end := begin.Add(g.step)
+	if begin.Before(g.from) {
+		begin = g.from
+	}
 	if end.After(g.to) {
 		end = g.to
 	}
@@ -170,7 +175,7 @@ func (s *Server) coverageGrid(c *call) (any, error) {
 		return nil, err
 	}
 	lines := map[uint32]*apitypes.CoverageRow{}
-	out := &apitypes.CoverageGrid{Start: g.from.UTC(), Step: int64(g.step.Seconds()), Sites: []apitypes.CoverageRow{}}
+	out := &apitypes.CoverageGrid{Start: g.first.UTC(), Step: int64(g.step.Seconds()), Sites: []apitypes.CoverageRow{}}
 	sites := s.Settings.Current().Sites
 	for _, x := range sites {
 		lines[x.ID] = &apitypes.CoverageRow{Site: s.Questions.Ref("site", x.ID), Out: make([]*float64, g.n), In: make([]*float64, g.n), NoRouter: true}
@@ -231,7 +236,7 @@ func (s *Server) lossGrid(c *call) (any, error) {
 		lines[r.Router].Lost[r.Cell] = &value
 		sum[lines[r.Router].Router.Id] += r.Lost
 	}
-	out := &apitypes.LossGrid{Start: g.from.UTC(), Step: int64(g.step.Seconds()), Routers: []apitypes.LossRow{}}
+	out := &apitypes.LossGrid{Start: g.first.UTC(), Step: int64(g.step.Seconds()), Routers: []apitypes.LossRow{}}
 	for _, line := range lines {
 		if sum[line.Router.Id] > 0 {
 			out.Routers = append(out.Routers, *line)
@@ -285,6 +290,9 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 			m = &measured{}
 		}
 		list := m.faults(to)
+		if m.Quiet > 0 && m.reports(to) {
+			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period. At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
+		}
 		if f := missing[r.ID]; len(f) > 0 {
 			list = append(list, fault{"missing-field", "It does not send " + strings.Join(f, ", ") + ".", "Add the fields to the flow record of the router. The guide for routers has one to copy.", from})
 		}

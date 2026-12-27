@@ -2,79 +2,33 @@
 package words
 
 import (
-	"math"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
-var units = map[apitypes.Measure][]string{
-	apitypes.MeasureBitsPerSecond:    {" bps", " kbps", " Mbps", " Gbps", " Tbps", " Pbps"},
-	apitypes.MeasurePacketsPerSecond: {" pps", " kpps", " Mpps", " Gpps"},
-	apitypes.MeasureBytes:            {" bytes", " kB", " MB", " GB", " TB", " PB"},
-	apitypes.MeasureFlows:            {" flows a minute"},
-}
-
-// Amount writes a number with three figures and its unit, as the pages do: web/src/lib/format.ts. A round one is short: 1 Gbps.
+// Amount writes a number with its unit, as the pages do. A limit that a person typed is short where it is round: 1 Gbps.
 func Amount(v float64, m apitypes.Measure) string {
-	names := units[m]
-	if len(names) < 2 {
-		return format.Count(v) + first(names)
+	if m == apitypes.MeasureFlows {
+		return format.Count(v) + " flows a minute"
 	}
-	k := 0
-	for v >= 999.5 && k < len(names)-1 {
-		v /= 1000
-		k++
-	}
-	return figures(v) + names[k]
+	return format.Amount(v, m)
 }
 
-func first(names []string) string {
-	if len(names) == 0 {
-		return ""
+// limit writes the limit of a rule: 1 Gbps, and not 1.00 Gbps.
+func limit(v float64, m apitypes.Measure) string {
+	number, unit, _ := strings.Cut(Amount(v, m), " ")
+	if strings.Contains(number, ".") {
+		number = strings.TrimRight(strings.TrimRight(number, "0"), ".")
 	}
-	return names[0]
-}
-
-func figures(v float64) string {
-	if v > 0 && v < 0.005 { // never a zero that was not measured
-		return "less than 0.01"
-	}
-	if short := strconv.FormatFloat(v, 'f', -1, 64); len(short) <= 4 {
-		return short
-	}
-	switch {
-	case v >= 99.95:
-		return strconv.FormatFloat(v, 'f', 0, 64)
-	case v >= 9.995:
-		return strconv.FormatFloat(v, 'f', 1, 64)
-	}
-	return strconv.FormatFloat(v, 'f', 2, 64)
+	return number + " " + unit
 }
 
 // Minutes writes a length of time: "7 minutes", "3 hours".
-func Minutes(n int64) string {
-	switch {
-	case n >= 48*60:
-		return format.Plural(n/(24*60), "day")
-	case n >= 120 || n == 60:
-		return format.Plural(n/60, "hour")
-	}
-	return format.Plural(n, "minute")
-}
-
-// Percent writes a share of 1. Less than all is never written as 100%.
-func Percent(share float64) string {
-	p := share * 100
-	switch {
-	case p > 0 && p < 0.1:
-		return "less than 0.1%"
-	case p < 10:
-		return strconv.FormatFloat(math.Floor(p*10+1e-9)/10, 'f', -1, 64) + "%"
-	}
-	return strconv.FormatFloat(math.Floor(p+1e-9), 'f', 0, 64) + "%"
-}
+func Minutes(n int64) string { return format.Length(time.Duration(n) * time.Minute) }
 
 // Lasts is how many minutes a rule waits. One that says nothing opens after the first.
 func Lasts(c *apitypes.RuleContent) int64 { return max(1, c.ForMinutes) }
@@ -108,7 +62,7 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 	case "unusual":
 		s := "When " + traffic(c) + " is over " + times(c.Times) + " the usual value of this hour and weekday" + lasts
 		if c.Minimum > 0 {
-			s += ", and at least " + Amount(c.Minimum, MeasureOf(c))
+			s += ", and at least " + limit(c.Minimum, MeasureOf(c))
 		}
 		return s
 	case "circuit":
@@ -123,7 +77,7 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 	case "fan-out":
 		s := "When a host" + where(c) + " starts conversations with " + format.Count(float64(c.Contacts)) + " other hosts or more in an hour"
 		if c.Minimum > 0 {
-			s += ", and sends at least " + Amount(c.Minimum, apitypes.MeasureBytes)
+			s += ", and sends at least " + limit(c.Minimum, apitypes.MeasureBytes)
 		}
 		return s
 	}
@@ -162,11 +116,11 @@ func limits(c *apitypes.RuleContent) string {
 	m := MeasureOf(c)
 	switch {
 	case c.Over > 0 && c.Under > 0:
-		return "over " + Amount(c.Over, m) + " or under " + Amount(c.Under, m)
+		return "over " + limit(c.Over, m) + " or under " + limit(c.Under, m)
 	case c.Over > 0:
-		return "over " + Amount(c.Over, m)
+		return "over " + limit(c.Over, m)
 	}
-	return "under " + Amount(c.Under, m)
+	return "under " + limit(c.Under, m)
 }
 
 func traffic(c *apitypes.RuleContent) string {

@@ -192,22 +192,28 @@ components:
       properties:
         focus: {$ref: '#/components/schemas/Focus'}
         measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: 'traffic, unusual: a rate, or flows'}
-        over: {type: number, format: double, description: 'traffic: more than this', example: 500000000}
-        under: {type: number, format: double, description: 'traffic: less than this'}
+        over: {type: number, format: double, minimum: 0, maximum: 1000000000000000, description: 'traffic: more than this', example: 500000000}
+        under: {type: number, format: double, minimum: 0, maximum: 1000000000000000, description: 'traffic: less than this. With over: below over'}
         times:
           type: number
           format: double
+          minimum: 0
+          maximum: 1000
           description: 'unusual: this many times the usual value of the same hour and weekday'
           example: 3
         minimum:
           type: number
           format: double
+          minimum: 0
+          maximum: 1000000000000000
           description: 'unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing'
           example: 1000000
         percent:
           type: number
           format: double
-          description: 'circuit: of its rate; router: of records lost'
+          minimum: 0
+          maximum: 1000
+          description: 'circuit: of its rate, which a line can exceed; router: of records lost, below 100'
           example: 90
         circuits:
           type: array

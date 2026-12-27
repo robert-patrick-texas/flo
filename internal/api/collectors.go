@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -52,7 +53,7 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		if age > silentAfter+time.Minute {
 			c.RecordsPerSecond = 0 // it measures nothing now. Its last rate would hide that
 		}
-		warn(age > silentAfter+time.Minute, "The collector %s has not reported for %s.", c.Name, spoken(age))
+		warn(age > silentAfter+time.Minute, "The collector %s has not reported for %s.", c.Name, format.Length(age))
 		warn(c.NotStoredHour > 0, "The spool of %s was full: %d records of the past hour are lost.", c.Name, c.NotStoredHour)
 		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %d packets in the past hour.", c.Name, c.KernelDropsHour)
 		warn(c.SpoolLimit > 0 && c.SpoolBytes*2 > c.SpoolLimit, "The spool of %s is more than half full: the flow database is away or too slow.", c.Name)
@@ -61,22 +62,6 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		out = append(out, c)
 	}
 	return out, nil
-}
-
-// spoken gives a time in words, such as 12 minutes.
-func spoken(d time.Duration) string {
-	for _, u := range []struct {
-		long time.Duration
-		word string
-	}{{day, "day"}, {time.Hour, "hour"}, {time.Minute, "minute"}} {
-		if n := int(d / u.long); n > 1 || n == 1 && u.long != day {
-			if n == 1 {
-				return "1 " + u.word
-			}
-			return fmt.Sprintf("%d %ss", n, u.word)
-		}
-	}
-	return "less than a minute"
 }
 
 // maxPoints is the most points of a chart, as in the contract.

@@ -198,7 +198,7 @@
        "group_by": [
         "far.site_kind"
        ],
-       "limit": 3
+       "limit": 6
       },
       "width": 5,
       "height": 3

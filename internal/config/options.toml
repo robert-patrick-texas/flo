@@ -350,7 +350,7 @@ min = 1
 max = 200
 default = 16
 since = "0.1.0"
-reload = "live"
+reload = "restart"
 description = "Questions that run at the same time. The others wait in line. The collector goes first in any case."
 
 [[options]]

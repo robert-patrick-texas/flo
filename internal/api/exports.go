@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -194,6 +195,8 @@ func (x *exports) next(ctx context.Context) (bool, error) {
 
 var errSpace = apitypes.NotPossible("The space for exports is used up.", "Export less, or wait until older files go. Each one goes after a day.")
 
+var errDisk = apitypes.NotPossible("The disk for exports has no space left.", "Tell an admin: it is the disk of query.export_directory.")
+
 // room stops a file that would take more than all exports together may have.
 type room struct {
 	x    *exports
@@ -265,6 +268,10 @@ func (x *exports) end(ctx context.Context, e *exportJob, rows, size int64, faile
 	state, words := "done", ""
 	if failed != nil {
 		state = "failed"
+		if errors.Is(failed, syscall.ENOSPC) {
+			failed = errors.Join(failed, errDisk)
+			x.s.Log.Error("the disk of query.export_directory is full", "export", e.id, "error", failed)
+		}
 		if p, ok := errors.AsType[apitypes.Problem](failed); ok {
 			words = p.Text()
 		} else if words = "flo could not write the file. Look at journalctl -u flo-api."; !errors.Is(failed, context.Canceled) {

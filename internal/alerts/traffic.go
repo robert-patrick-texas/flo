@@ -8,6 +8,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -112,7 +113,7 @@ func (e *Engine) largest(ctx context.Context, r *rule, view apitypes.QueryView, 
 	if err != nil || len(a.Rows) == 0 || sum(&a.Total) <= 0 {
 		return "", err
 	}
-	return a.Rows[0].Key[0].Name + " is the largest part, with " + words.Percent(sum(&a.Rows[0])/sum(&a.Total)) + ".", nil
+	return a.Rows[0].Key[0].Name + " is the largest part, with " + format.Percent(sum(&a.Rows[0])/sum(&a.Total)) + ".", nil
 }
 
 // weeks is how many earlier weeks say what is usual, and fewest how many of them must be known.

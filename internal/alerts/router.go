@@ -11,6 +11,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -95,7 +96,7 @@ func (e *Engine) loss(r *rule, f *found, x *model.Router, h health) (unmeasured 
 		return false
 	}
 	f.causes = append(f.causes, cause{key: key, since: f.to.Add(-time.Duration(words.Losing(&r.c)) * time.Minute), title: x.Name + " loses records", value: share * 100, limit: r.c.Percent,
-		why:   words.Percent(share) + " of its records did not arrive, or could not be read, in the last " + words.Minutes(words.Losing(&r.c)) + ". Every total with its traffic is too low.",
+		why:   format.Percent(share) + " of its records did not arrive, or could not be read, in the last " + words.Minutes(words.Losing(&r.c)) + ". Every total with its traffic is too low.",
 		about: routerRefs(e.o.Settings.Current(), x.ID), page: "/routers/" + strconv.FormatUint(uint64(x.ID), 10), focus: routerFocus(x.ID)})
 	return false
 }

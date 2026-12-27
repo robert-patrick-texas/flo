@@ -19,14 +19,13 @@
 	const hosts = $derived(
 		order === 'hosts' ? ('out' as const) : order === 'by-hosts' ? ('in' as const) : undefined
 	);
-	/** "Most sent" is about what was sent, also where the page shows inbound alone. */
-	const one = $derived(
-		order === 'in' || order === 'out'
-			? {
-					order,
-					...(['in', 'out'].includes(focus.view.direction) ? { direction: order } : {})
-				}
-			: {}
+	/** "Most sent" is about what was sent alone, also where the page shows both or inbound. */
+	const one = $derived(order === 'in' || order === 'out' ? { order, direction: order } : {});
+	/** Without a selection each flow is out of one end: contract/query.md, "Near, far, in and out". */
+	const note = $derived(
+		focus.empty && by.id.startsWith('near.')
+			? 'Traffic between two sites stands at its sender alone. Choose one to see all that it received'
+			: undefined
 	);
 </script>
 
@@ -43,6 +42,7 @@
 	{#key `${by.id} ${order}`}
 		<RankPanel
 			title="{by.name}: {chosen.name.toLowerCase()}"
+			{note}
 			field={by.id}
 			name={by.name}
 			span={12}

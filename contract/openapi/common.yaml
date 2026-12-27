@@ -356,7 +356,7 @@ components:
           example:
             code: database_away
             title: The flow database does not answer.
-            next: Flows are safe in the spool. Try again in a minute.
+            next: "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute."
             status: 503
   securitySchemes:
     cookie:
