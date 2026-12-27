@@ -7730,7 +7730,7 @@ type Share struct {
 	// Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
 	Focus Focus `json:"focus"`
 
-	// Hidden Your role hides a part of this view
+	// Hidden Always false. A link to a view that your role may not see is not there: 404
 	//
 	// Example: false
 	Hidden  bool           `json:"hidden"`

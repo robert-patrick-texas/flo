@@ -2001,7 +2001,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in
-         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures each try waits twice as long, up to 30 seconds: for the name from one address, and after 50 for the address over all names. A password check costs memory and time, so only 4 run at once: 429 for more.
+         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses, and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at once: 429 for more. While must_change is true, every other route answers 403 with the code must_change.
          */
         post: operations["signIn"];
         /** Sign out */
@@ -6769,7 +6769,7 @@ export interface components {
             exact: boolean;
             focus: components["schemas"]["Focus"];
             /**
-             * @description Your role hides a part of this view
+             * @description Always false. A link to a view that your role may not see is not there: 404
              * @example false
              */
             hidden: boolean;

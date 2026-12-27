@@ -52,20 +52,7 @@ func (s *Server) addressRoutes() handlers {
 		in.Revision = c.number("revision")
 		return c.changed(st.SetRanking(c.ctx(), c.actor(), in, c.dry()))
 	}
-	h["runSource"] = func(c *call) (any, error) {
-		var name, kind, address string
-		err := s.DB.QueryRow(c.ctx(), "SELECT name, kind, address FROM source WHERE id = $1 AND deleted_at IS NULL", c.id()).Scan(&name, &kind, &address)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, apitypes.NotFound("source")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if kind == "csv" || address == "" {
-			return nil, apitypes.NotPossible("The source "+name+" has no address, so flo cannot read it.", "Give it an address, or import a file.")
-		}
-		return s.enqueue(c, "read-source", map[string]any{"source": c.id(), "hold": c.yes("hold")}, strconv.FormatInt(c.id(), 10))
-	}
+	h["runSource"] = s.runSource
 	h["listRanges"], h["getCsv"] = s.listRanges, s.getCSV
 	if s.Imports == nil {
 		return h
@@ -90,6 +77,22 @@ func (s *Server) addressRoutes() handlers {
 	}
 	h["rollBackImport"] = func(c *call) (any, error) { return s.Imports.RollBack(c.ctx(), c.actor(), c.id()) }
 	return h
+}
+
+// runSource reads a source now, and not only when its time comes.
+func (s *Server) runSource(c *call) (any, error) {
+	var name, kind, address string
+	err := s.DB.QueryRow(c.ctx(), "SELECT name, kind, address FROM source WHERE id = $1 AND deleted_at IS NULL", c.id()).Scan(&name, &kind, &address)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apitypes.NotFound("source")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if kind == "csv" || address == "" {
+		return nil, apitypes.NotPossible("The source "+name+" has no address, so flo cannot read it.", "Give it an address, or import a file.")
+	}
+	return s.enqueue(c, "read-source", map[string]any{"source": c.id(), "hold": c.yes("hold")}, strconv.FormatInt(c.id(), 10))
 }
 
 // chosen gives the merged ranges in force that match the filters and that this person sees, in the order of their addresses.

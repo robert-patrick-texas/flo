@@ -78,8 +78,8 @@ func TestAWatchedRangeInTheList(t *testing.T) {
 	w := newWorld(t)
 	made[apitypes.RangeEntry](w.bench, w.admin, "POST", "/range-entries", apitypes.RangeEntryInput{Prefix: "203.0.113.64/27", Scope: "internet", Organization: "ops"})
 	w.old()
-	for _, p := range []string{"203.0.113.9/32", "203.0.113.64/27"} {
-		_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: p, Class: "threat", Owner: "Example", Reason: "Ticket 1234", Enabled: true}, false)
+	for _, p := range []string{"203.0.113.9/32", "203.0.113.64/27", "198.18.1.77/32"} {
+		_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: p, Class: "threat", Owner: "Example", Reason: "Ticket 1234", Confirm: true, Enabled: true}, false)
 		must(t, err)
 	}
 	w.carry(usual...)

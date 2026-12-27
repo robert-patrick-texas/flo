@@ -24,6 +24,7 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 	}
 	n := len(g.Sites[2].Out)
 	is(t, "an hour of S01 in the middle", g.Sites[1].Out[n-3], 1)
+	is(t, "the hour of S01 that is not over", g.Sites[1].Out[n-1], 1)
 	if g.Sites[1].Out[2] != nil || *g.Sites[2].Out[n-1] > 0.9 || g.Sites[1].NoRouter {
 		t.Errorf("S01 long ago: %v. S02 now: %v. No router: %v", g.Sites[1].Out[2], *g.Sites[2].Out[n-1], g.Sites[1].NoRouter)
 	}
