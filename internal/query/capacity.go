@@ -3,6 +3,7 @@ package query
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -197,7 +198,7 @@ func ceil(n, step int64) int64 { return (n + step - 1) / step * step }
 type filler struct {
 	from, step int64
 	cells      int
-	known      map[uint32][]float32 // by router: the seconds of each step in which it reported
+	known      map[uint32]*[3][]float32 // by router and direction: the seconds of each step that a rate is over
 	ix         *index
 	each       func(CapacityStep)
 
@@ -209,7 +210,11 @@ type filler struct {
 func (f *filler) next(id uint32) {
 	if x := f.ix.interfaces[f.id]; x != nil {
 		for _, d := range []model.Direction{model.In, model.Out} {
-			for i, s := range f.known[x.Router] {
+			known := f.known[x.Router]
+			if known == nil {
+				break
+			}
+			for i, s := range known[d] {
 				if s > 0 {
 					f.each(CapacityStep{f.id, d, f.from + int64(i)*f.step, float64(s), f.bytes[d][i]})
 				}
@@ -238,17 +243,17 @@ func (q *Querier) reported(ctx context.Context, routers []uint32, all time.Durat
 	var shares, lost, got proto.ColFloat64
 	type sums struct{ share, lost, got float64 }
 	sum := map[uint32]*sums{}
-	f.known = map[uint32][]float32{}
+	f.known = map[uint32]*[3][]float32{}
 	err := q.ask(ctx, sql, a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &at}, {Name: "known", Data: &known}, {Name: "shares", Data: &shares}, {Name: "lost", Data: &lost}, {Name: "got", Data: &got}}, func(rows int) error {
 		for i := range rows {
 			id := router.Row(i)
 			if sum[id] == nil {
-				sum[id], f.known[id] = &sums{}, make([]float32, f.cells)
+				sum[id], f.known[id] = &sums{}, &[3][]float32{model.In: make([]float32, f.cells), model.Out: make([]float32, f.cells)}
 			}
 			x := sum[id]
 			x.share, x.lost, x.got = x.share+shares.Row(i), x.lost+lost.Row(i), x.got+got.Row(i)
 			if cell := (at.Row(i) - f.from) / f.step; cell < int64(f.cells) {
-				f.known[id][cell] = known.Row(i)
+				f.known[id][model.In][cell], f.known[id][model.Out][cell] = known.Row(i), known.Row(i)
 			}
 		}
 		return nil
@@ -257,7 +262,40 @@ func (q *Querier) reported(ctx context.Context, routers []uint32, all time.Durat
 	for id, x := range sum {
 		seen[id] = CapacitySeen{Share: x.share / all.Minutes(), Lost: x.lost, Records: x.got}
 	}
-	return seen, err
+	if err != nil {
+		return nil, err
+	}
+	return seen, q.longerSteps(ctx, to, f)
+}
+
+// longerSteps adds the minutes that have traffic and no coverage, as bare does for a question: a step has their bytes, so it has their
+// time too. A step without any coverage stays not known. Minutes that the summary keeps no more are not added.
+func (q *Querier) longerSteps(ctx context.Context, to time.Time, f *filler) error {
+	partly := map[uint32]bool{}
+	for router, known := range f.known {
+		partly[router] = slices.ContainsFunc(known[model.In], func(s float32) bool { return s > 0 && int64(s) < f.step })
+	}
+	maps.DeleteFunc(partly, func(_ uint32, is bool) bool { return !is })
+	if len(partly) == 0 {
+		return nil
+	}
+	a := &args{}
+	when := "time >= " + a.seconds(f.from) + " AND time < " + a.seconds(to.Unix()) + " AND router IN " + a.ids(sorted(partly))
+	sql := "SELECT router, direction AS d, intDiv(toInt64(toUnixTimestamp(time)), " + a.number(f.step) + ") * " + a.number(f.step) + " AS c, toFloat32(60 * uniqExact(time)) AS long FROM interface_1m WHERE " + when +
+		" AND bytes > 0 AND (router, time) NOT IN (SELECT router, time FROM router_1m FINAL WHERE " + when + " GROUP BY router, time HAVING " + routerShare + " > 0) GROUP BY router, d, c"
+	var router proto.ColUInt32
+	var direction proto.ColUInt8
+	var at proto.ColInt64
+	var long proto.ColFloat32
+	return q.ask(ctx, sql, a, proto.Results{{Name: "router", Data: &router}, {Name: "d", Data: &direction}, {Name: "c", Data: &at}, {Name: "long", Data: &long}}, func(rows int) error {
+		for i := range rows {
+			known, cell := f.known[router.Row(i)][direction.Row(i)], (at.Row(i)-f.from)/f.step
+			if cell < int64(len(known)) && known[cell] > 0 {
+				known[cell] += long.Row(i)
+			}
+		}
+		return nil
+	})
 }
 
 // carried reads the summary, and gives each interface to f, also those without any flow.
