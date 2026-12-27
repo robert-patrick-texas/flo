@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -81,9 +82,13 @@ func TestPT07Search(t *testing.T) {
 	}
 }
 
-// searches are questions that only the records can answer, and that no index makes shorter.
+// asked counts the times that searches was called.
+var asked atomic.Int64
+
+// searches are questions that only the records can answer, and that no index makes shorter. Each time the period is a millisecond shorter:
+// flo would give the answer of the same question again, and read nothing.
 func searches(h *history) map[string]func(context.Context, *query.Querier) error {
-	all := model.TimeRange{From: h.to.AddDate(0, 0, -h.days), To: h.to}
+	all := model.TimeRange{From: h.to.AddDate(0, 0, -h.days).Add(time.Duration(asked.Add(1)) * time.Millisecond), To: h.to}
 	return map[string]func(context.Context, *query.Querier) error{
 		"Largest services": func(ctx context.Context, q *query.Querier) error {
 			_, err := q.Query(ctx, rig.Viewer, model.Query{Kind: "ranking", View: "counted", Measure: "bytes", GroupBy: []string{"service"}, Limit: 20, Time: all})
