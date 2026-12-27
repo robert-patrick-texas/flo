@@ -11,15 +11,24 @@
 	import { focusOf, noteOf } from './panels.ts';
 
 	let { panel, height, full }: { panel: Stored; height: number; full?: string } = $props();
-	/** One circuit with its two bars, and the title with the last line. */
+	/** One circuit with its two bars, the lowest one, and the title with the last line. */
 	const ROW = 68;
+	const LOWEST = 56;
 	const AROUND = 90;
 	const body = $derived(focusOf(panel, focus.ask()));
 	const uses = useGet(
 		() => ['circuit-use', body],
 		(signal) => api.POST('/capacity/circuits', { body, signal })
 	);
-	const fits = $derived(Math.max(1, Math.floor((height - AROUND) / ROW)));
+	const most = $derived(Math.max(1, Math.floor((height - AROUND) / LOWEST)));
+	/** The words beside the bars take one to four lines. So each is measured, and more of them can have room. */
+	let high = $state<number[]>([]);
+	const fits = $derived.by(() => {
+		let used = AROUND;
+		const over = high.slice(0, most).findIndex((h) => (used += h) > height);
+		const measured = over < 0 ? Math.min(most, high.length) : over;
+		return Math.max(1, Math.floor((height - AROUND) / ROW), measured);
+	});
 	const note = $derived(noteOf(panel, uses.data?.info));
 	type Use = Schema['CircuitUse'];
 	const link = (u: Use): { href: string } | Record<string, never> => {
@@ -39,26 +48,28 @@
 	{...full ? { full } : {}}
 >
 	{#snippet children(a)}
-		{#each a.items.slice(0, fits) as u (u.circuit.id)}
-			{#if oneRate(u)}
-				<Circuit
-					name={u.circuit.name}
-					detail={detailOf(u)}
-					rate={u.in.rate > 0 ? u.in.rate : null}
-					in={{ p95: u.in.p95, peak: u.in.peak }}
-					out={{ p95: u.out.p95, peak: u.out.peak }}
-					full={fullOf(u)}
-					{...link(u)}
-				/>
-			{:else}
-				<!-- The bars of a circuit have one rate for both ways. -->
-				<p class="two">
-					<b>{u.circuit.name}</b>
-					<small>{detailOf(u)}</small>
-					<span>↑ In {wayOf(u.in)}</span>
-					<span>↓ Out {wayOf(u.out)}</span>
-				</p>
-			{/if}
+		{#each a.items.slice(0, Math.max(fits, most)) as u, i (u.circuit.id)}
+			<div class={['row', { over: i >= fits }]} bind:offsetHeight={high[i]}>
+				{#if oneRate(u)}
+					<Circuit
+						name={u.circuit.name}
+						detail={detailOf(u)}
+						rate={u.in.rate > 0 ? u.in.rate : null}
+						in={{ p95: u.in.p95, peak: u.in.peak }}
+						out={{ p95: u.out.p95, peak: u.out.peak }}
+						full={fullOf(u)}
+						{...link(u)}
+					/>
+				{:else}
+					<!-- The bars of a circuit have one rate for both ways. -->
+					<p class="two">
+						<b>{u.circuit.name}</b>
+						<small>{detailOf(u)}</small>
+						<span>↑ In {wayOf(u.in)}</span>
+						<span>↓ Out {wayOf(u.out)}</span>
+					</p>
+				{/if}
+			</div>
 		{/each}
 		{#if a.items.length > fits}
 			<p class="more">{moreOf(a.items.slice(fits))}</p>
@@ -67,6 +78,18 @@
 </Panel>
 
 <style>
+	.row {
+		display: flow-root;
+	}
+	.row + .row:has(> :global(.circuit)) {
+		border-top: 1px solid var(--border);
+	}
+	/* Only to be measured. */
+	.over {
+		position: absolute;
+		inset: 0 0 auto;
+		visibility: hidden;
+	}
 	p {
 		margin: 8px 0 0;
 		color: var(--ink-secondary);

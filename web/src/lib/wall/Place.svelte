@@ -12,10 +12,13 @@
 	const high = $derived(look?.id === 'circuits' ? box.h * 0.93 : box.h);
 	/** Many names in the key of a time chart then take two lines each. */
 	const NARROW = 900;
+	/** Here they have no room in one row, and a second row has no head. So each has a line, where the chart keeps enough height. */
+	const LISTED = { w: 700, h: 380 };
+	const listed = $derived(box.w < LISTED.w && box.h > LISTED.h);
 </script>
 
 <div
-	class={['place', { narrow: box.w < NARROW }]}
+	class={['place', { listed, narrow: !listed && box.w < NARROW }]}
 	data-panel={panel.id}
 	style:--larger={magnified(box)}
 	style:left="{box.x}px"
@@ -37,6 +40,9 @@
 		grid-column: 1;
 		min-height: 0;
 		overflow: hidden;
+	}
+	.place :global(.waffle) {
+		flex: 1; /* in the middle of its place */
 	}
 	/* What stands there instead of a chart fits its place, also that of a number. */
 	.place :global(:is(.said, .waiting)) {
@@ -83,6 +89,18 @@
 		& :global(.t:has(i)) {
 			padding-left: 15px;
 			text-indent: -15px;
+		}
+	}
+	.listed :global(.readout) {
+		flex-direction: column;
+		gap: 0;
+		& :global(.col) {
+			grid-template: 19px / minmax(0, 220px) repeat(var(--rows), 80px);
+			padding: 0;
+			border-width: 0;
+		}
+		& :global(.col > :not(.t)) {
+			justify-self: end;
 		}
 	}
 	/* Nobody clicks it either: no table, no menu, no link, and no "Try again", for the wall tries again by itself. */
