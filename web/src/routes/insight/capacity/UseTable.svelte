@@ -108,7 +108,7 @@
 					u[dir].p95
 				)}{:else}<span class="none">no data</span>{/if}
 		</b>
-		{#if peak !== null}<span class="sr-only">, highest <Load share={peak} /></span>{/if}
+		{#if peak !== null}<small>highest <Load share={peak} /></small>{/if}
 	</div>
 {/snippet}
 {#snippet up(u: Use)}{@render way(u, 'in')}{/snippet}
@@ -164,7 +164,7 @@
 	.way {
 		display: grid;
 		grid-template-columns: minmax(48px, 1fr) 56px;
-		gap: 10px;
+		gap: 0 10px;
 		align-items: center;
 		min-width: 130px;
 		line-height: 20px;

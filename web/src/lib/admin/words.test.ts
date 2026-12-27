@@ -11,7 +11,8 @@ import {
 	rateText,
 	shareIn,
 	size,
-	touches
+	touches,
+	whoSays
 } from './words.ts';
 
 beforeEach(() => setZone('America/New_York'));
@@ -84,4 +85,14 @@ test('a share of nothing is not known', () => {
 	expect(shareIn({ coverage: null }, 0)).toBe('Not known');
 	expect(shareIn({ coverage: 0.9 }, 0)).toBe('0%');
 	expect(shareIn({ coverage: 0.9 }, 0.02)).toBe('2.0%');
+});
+
+test('a source is named once, and what another one says stands out, always in one order', () => {
+	const csv = 'CSV and edits in flo';
+	const all = { class: csv, organization: csv, function: csv, site: csv, scope: csv };
+	expect(whoSays(all)).toBe(csv);
+	expect(whoSays({ ...all, function: 'Infoblox', site: 'Infoblox' })).toBe(
+		`${csv}; site, function: Infoblox`
+	);
+	expect(whoSays({})).toBe('');
 });

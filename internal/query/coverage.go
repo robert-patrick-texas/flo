@@ -96,11 +96,15 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 type seen struct {
 	any     bool  // a router reported in some minute
 	perfect bool  // every row is exactly 1 and no minute is missing
-	off     int64 // seconds without a word from any collector
+	before  int64 // seconds before the first record of any collector: flo is younger than the period, or the older ones are removed
+	off     int64 // seconds after that without a word from any collector
 	early   int64 // seconds in which one ran, and no router measured this traffic
 }
 
 func (s seen) notes() (out []string) {
+	if s.before > 0 {
+		out = append(out, "Before the first record of flo: "+duration(s.before)+" of this period.")
+	}
 	if s.off > 0 {
 		out = append(out, "For "+duration(s.off)+" of this period no collector ran, or what it measured still waits in its spool.")
 	}
@@ -110,15 +114,16 @@ func (s seen) notes() (out []string) {
 	return out
 }
 
-// ran gives the seconds of a period in which a collector ran and what it measured has arrived.
-func (q *Querier) ran(ctx context.Context, p *period) (int64, error) {
+// ran gives the seconds of a period in which a collector ran and what it measured has arrived, and those before the first record of all.
+func (q *Querier) ran(ctx context.Context, p *period) (ran, before int64, err error) {
 	a := &args{}
-	var sum proto.ColInt64
-	err := q.ask(ctx, "SELECT toInt64(sum("+p.inside(a)+")) AS s FROM (SELECT DISTINCT toInt64(toUnixTimestamp(time)) AS t FROM collector_1m WHERE "+p.minutes(a)+")", a, proto.Results{{Name: "s", Data: &sum}}, func(int) error { return nil })
+	var sum, first proto.ColInt64
+	err = q.ask(ctx, "SELECT toInt64(sum("+p.inside(a)+")) AS s, ifNull((SELECT toInt64(toUnixTimestamp(min(time))) FROM collector_1m), 0) AS f FROM (SELECT DISTINCT toInt64(toUnixTimestamp(time)) AS t FROM collector_1m WHERE "+p.minutes(a)+")", a, proto.Results{{Name: "s", Data: &sum}, {Name: "f", Data: &first}}, func(int) error { return nil })
 	if err != nil || sum.Rows() == 0 {
-		return 0, err
+		return 0, 0, err
 	}
-	return sum.Row(0), nil
+	from, to := p.from/1000, (p.to+999)/1000
+	return sum.Row(0), max(0, min(first.Row(0), to)-from), nil // without any record the first one is of 1970
 }
 
 func duration(seconds int64) string { return format.Length(time.Duration(seconds) * time.Second) }
@@ -277,12 +282,14 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 		missing = max(missing, long-had[d])
 	}
 	if missing > 0 {
-		ran, err := q.ran(ctx, p)
+		ran, before, err := q.ran(ctx, p)
 		if err != nil {
 			return s, err
 		}
 		s.off = min(long-ran, missing)
 		s.early = missing - s.off
+		s.before = min(before, s.off)
+		s.off -= s.before
 	}
 	s.perfect = s.perfect && missing == 0 && all.n > 0
 	if cov.out.Share = all.of(sides * long); cov.out.Share != nil && !s.perfect {

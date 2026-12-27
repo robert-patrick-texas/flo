@@ -11,6 +11,7 @@ const { compareOf, readStart, usual, wayFor, writeStart } = await import('./comp
 const { hasSize } = await import('../state/terms.ts');
 const { FIELDS, limitOf, oneOf, worded } = await import('./fields.ts');
 const { headlineOf } = await import('./headline.ts');
+const { isNew } = await import('./choices.ts');
 const { levelOf } = await import('./level.ts');
 const { lineOf } = await import('./line.ts');
 const { narrow } = await import('./pick.ts');
@@ -104,9 +105,37 @@ test('the headline is a share of a total that is known, and never made up', () =
 	expect(headlineOf(answer(100, 20, 30), ['101'])).toMatchObject({
 		lead: { name: 'app 0', share: 0.2, chosen: true }
 	});
-	expect(headlineOf(answer(null, 20), []).kind).toBe('unknown');
-	expect(headlineOf(answer(0), []).kind).toBe('nothing');
-	expect(headlineOf(answer(100, null), []).kind).toBe('unknown');
+	expect(headlineOf(answer(null, 20), [])?.kind).toBe('unknown');
+	expect(headlineOf(answer(0), [])?.kind).toBe('nothing');
+	expect(headlineOf(answer(100, null), [])?.kind).toBe('unknown');
+});
+
+test('the headline never names an application that was not chosen', () => {
+	const all = answer(100, 20, 30, 40);
+	const own = (up: number | null) => ({ key: [], in: up, out: 0 });
+	// One without a row, and several: what they have together is a question of its own.
+	for (const picked of [['999'], ['101', '102']]) {
+		expect(headlineOf(all, picked)).toBeNull();
+		expect(headlineOf(all, picked, own(0))).toEqual({ kind: 'none' });
+		expect(headlineOf(all, picked, own(null))).toEqual({ kind: 'unknown' });
+		expect(headlineOf(all, picked, own(50))).toMatchObject({
+			lead: { name: '', share: 0.5, chosen: true, in: 50 }
+		});
+	}
+});
+
+test('a flo is new while all that it knows lies in the last hours', () => {
+	const two = (covered: (number | null)[]): Answer =>
+		({
+			covered,
+			start: '2026-12-25T05:00:00Z',
+			info: { step: 3600, to: '2026-12-26T15:00:00Z' }
+		}) as unknown as Answer;
+	const hours = (known: number) => Array.from({ length: 34 }, (_, i) => (i >= 34 - known ? 1 : 0));
+	expect(isNew(two(hours(1)))).toBe(true);
+	expect(isNew(two(hours(7)))).toBe(false);
+	expect(isNew(two(hours(0)))).toBe(false);
+	expect(isNew(two([null, null]))).toBe(false);
 });
 
 const ranked = (now: number | null, was: number | null): Ranked => ({

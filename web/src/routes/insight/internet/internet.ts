@@ -217,3 +217,7 @@ export const ofSides = (s: Sides): Numbers => ({
 		)
 	}))
 });
+
+/** Why a site is in the list that has a line of its own to the Internet. The API says it in a sentence of `why`. */
+export const ownLine = (e: Pick<Schema['SiteExit'], 'why'>): string =>
+	/The site has a line of its own.*?\.(?= |$)/.exec(e.why)?.[0] ?? '';

@@ -10,6 +10,7 @@
 	import Find from './Find.svelte';
 	import Listing from './Listing.svelte';
 	import { choices, siteName, usePages, useSites } from './lists.ts';
+	import { whoSays } from './words.ts';
 
 	type Row = Schema['Range'];
 	let find = $state('');
@@ -42,7 +43,7 @@
 			sort: (r) => r.organization?.name
 		},
 		{ id: 'is', name: 'Is', cell: is, sort: (r) => `${r.class} ${r.scope}` },
-		{ id: 'sources', name: 'Who says it', cell: who, minor: true },
+		{ id: 'sources', name: 'Who says it', text: (r) => whoSays(r.sources), minor: true },
 		{
 			id: 'bytes',
 			name: 'Past day',
@@ -65,11 +66,6 @@
 			.filter(Boolean)
 			.join(', ')}
 	</small>
-{/snippet}
-{#snippet who(r: Row)}
-	{Object.entries(r.sources)
-		.map(([field, source]) => `${field}: ${String(source)}`)
-		.join(', ')}
 {/snippet}
 
 <Listing

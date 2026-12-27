@@ -7,6 +7,7 @@
 	import Tiles from '#lib/admin/Tiles.svelte';
 	import { useGet } from '#lib/ask/ask.ts';
 	import { scopeOf } from '#lib/explore/subject.ts';
+	import { barWords } from '#lib/explore/use.ts';
 	import { plural } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
@@ -67,8 +68,7 @@
 					)}{/if}
 			</h1>
 			<p class="lead">
-				Each way of a circuit has the whole rate for itself. A percentage is the 95th percentile of
-				means over 15 minutes.
+				Each way of a circuit has the whole rate for itself. {barWords()}
 				{#if all.length > 0}Choose a circuit to see it over time.{/if}
 			</p>
 		</div>

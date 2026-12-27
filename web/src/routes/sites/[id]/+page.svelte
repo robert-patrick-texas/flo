@@ -7,6 +7,7 @@
 	import Needs from '#lib/entity/Needs.svelte';
 	import Routers from '#lib/entity/Routers.svelte';
 	import Thing from '#lib/entity/Thing.svelte';
+	import ThingPage from '#lib/entity/ThingPage.svelte';
 	import ChangePanel from '#lib/explore/ChangePanel.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
@@ -47,7 +48,7 @@
 </script>
 
 <svelte:head><title>{scopeOf(focus.terms)} · flo</title></svelte:head>
-<main>
+<ThingPage error={site.error}>
 	<Thing
 		kind={s ? KINDS[s.kind] : 'Site'}
 		facts={[{ text: s?.region?.name ?? '' }, ...(site.data?.facts ?? []).map((text) => ({ text }))]}
@@ -98,4 +99,4 @@
 		</Panel>
 		<ConversationsPanel height={480} />
 	</div>
-</main>
+</ThingPage>

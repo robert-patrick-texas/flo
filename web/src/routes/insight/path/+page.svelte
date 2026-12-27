@@ -10,7 +10,7 @@
 	import { learn, nameOf, need } from '#lib/state/names.svelte.ts';
 	import type { Term } from '#lib/state/terms.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import { length, MINUTE, period, when } from '#lib/time.ts';
+	import { HOUR, length, MINUTE, period, when } from '#lib/time.ts';
 	import EndPicker from './EndPicker.svelte';
 	import { endsOf, fit, wire } from './ends.ts';
 	import { headline, names, ofChanges, ofDifferences, ofPath } from './path.ts';
@@ -54,6 +54,13 @@
 	const now = $derived(pair && !path.isPlaceholderData ? path.data : undefined);
 	const list = $derived(!pair && !differences.isPlaceholderData ? differences.data : undefined);
 	const info = $derived(pair ? now?.info : list?.info);
+	/** Both answers compare all routers of the period. The last hour of a longer one can say something else. */
+	const long = $derived.by(() => {
+		if (!info || info.coverage.status === 'none' || (pair && now?.differ !== false)) return null;
+		const [from, to] = [Date.parse(info.from), Date.parse(info.to)];
+		return to - from > HOUR ? { from: to - HOUR, to } : null;
+	});
+	const whole = $derived(long ? ' over the period as a whole' : '');
 
 	/** The end that stays, when only the other one is chosen anew. */
 	const single = $derived(
@@ -127,17 +134,22 @@
 			<h1>
 				{#if pair}
 					<span class="of">{near} and {far}:</span>
-					{now ? headline(now) : 'path'}
+					{now ? headline(now) + whole : 'path'}
 				{:else if list}
 					{list.info.coverage.status === 'none'
 						? 'Nothing is known of this period'
 						: list.items.length === 0
-							? 'No two sites are known to use different routers each way'
-							: `${plural(list.items.length, 'pair')} of sites ${list.items.length === 1 ? 'uses' : 'use'} other routers for the way back`}
+							? `No two sites are known to use different routers each way${whole}`
+							: `${plural(list.items.length, 'pair')} of sites ${list.items.length === 1 ? 'uses' : 'use'} other routers for the way back${whole}`}
 				{:else}Path{/if}
 			</h1>
 			<p class="lead">
 				{#if info}{period(Date.parse(info.from), Date.parse(info.to))}.{/if}
+				{#if long}
+					flo compares all routers that each way used in this period. A route that changed in
+					between can hide a difference.
+					<button class="quiet" onclick={() => focus.zoom(long)}>Show the last hour</button>
+				{/if}
 				{#if cut}A path shows every router and all sizes, so that part of the selection is left out.{/if}
 			</p>
 		</div>
@@ -203,7 +215,7 @@
 						rows={d.items}
 						key={(x) => `${x.near.id} ${x.far.id}`}
 						height={560}
-						nothing="None in this period. Choose two ends above to see any path."
+						nothing={`None${whole || ' in this period'}.${long ? ' A shorter one can show more.' : ''} Choose two ends above to see any path.`}
 					/>
 				{/snippet}
 			</Panel>

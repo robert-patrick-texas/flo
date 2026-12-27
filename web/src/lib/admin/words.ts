@@ -257,3 +257,17 @@ export const KINDS_AUDIT: readonly Choice[] = [
 	{ value: 'token', name: 'Tokens' },
 	{ value: 'job', name: 'Jobs' }
 ];
+
+const FIELDS = ['site', 'organization', 'scope', 'class', 'function'];
+/** "CSV and edits in flo", and where sources share a range: "CSV and edits in flo; site: Infoblox". The one that says most stands first. */
+export function whoSays(sources: Readonly<Record<string, string>>): string {
+	const by = new Map<string, string[]>();
+	for (const field of [...new Set([...FIELDS, ...Object.keys(sources).sort()])]) {
+		const source = sources[field];
+		if (source) by.set(source, [...(by.get(source) ?? []), field]);
+	}
+	const [most, ...others] = [...by].sort((a, b) => b[1].length - a[1].length);
+	return [most?.[0] ?? '', ...others.map(([source, of]) => `${of.join(', ')}: ${source}`)].join(
+		'; '
+	);
+}
