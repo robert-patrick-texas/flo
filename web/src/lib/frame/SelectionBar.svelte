@@ -16,7 +16,7 @@
 	import Pop from './Pop.svelte';
 	import SearchBox from './SearchBox.svelte';
 	import ShareButton from './ShareButton.svelte';
-	import { ageOf } from './states.ts';
+	import { briefAge, hasFlows } from './states.ts';
 
 	const DIRECTIONS: readonly [Direction, string][] = [
 		['both', 'In and out'],
@@ -144,8 +144,8 @@
 		<span class="time">{now ? period(now.from, now.to) : ''}</span>
 		<p class={['note', { old: part.isPlaceholderData }]}>
 			{#if info}
-				<span>{points(info.step ?? 60)}</span>
-				<span>{ageOf(info, age)}</span>
+				{#if hasFlows(info.newest)}<span>{points(info.step ?? 60)}</span>{/if}
+				<span class="age">{briefAge(info, age)}</span>
 				<a href={focus.href('/quality')}><i class={mark}></i>{share}</a>
 			{:else if part.error}<span>The age and the coverage are not known</span>{/if}
 		</p>
@@ -213,6 +213,10 @@
 	}
 	.note.old {
 		opacity: 0.55;
+	}
+	/* Nothing moves while the age grows. */
+	.age {
+		min-width: 66px;
 	}
 	.note a {
 		color: var(--ink-secondary);

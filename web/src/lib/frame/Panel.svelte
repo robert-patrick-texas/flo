@@ -24,6 +24,8 @@
 	interface Props {
 		title: string;
 		note?: string | undefined;
+		/** How to use it, for the page alone: a picture leaves it out. */
+		hint?: string;
 		/** Of 12 columns. */
 		span?: number;
 		ask: Asked<T>;
@@ -51,6 +53,7 @@
 	let {
 		title,
 		note,
+		hint,
 		span = 12,
 		ask,
 		children,
@@ -88,6 +91,7 @@
 	<header>
 		<h2 class={{ long: /\S{25}/.test(title) }}>{title}</h2>
 		{#if note}<span class="note">{note}</span>{/if}
+		{#if hint}<span class="note" data-not-in-picture>{hint}</span>{/if}
 		<div class="tools" data-not-in-picture>
 			{@render tools?.()}
 			{#if steps}

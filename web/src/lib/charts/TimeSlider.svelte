@@ -108,7 +108,7 @@
 			{/each}
 			<line class="zero" x2={width} y1={both[0]?.zero} y2={both[0]?.zero} />
 			<rect class={series.n > 0 && end > start ? 'ok' : 'unknown'} y={H + 1} {width} height="3" />
-			{#each low as z (z.kind + z.a)}
+			{#each low as z, i (i)}
 				<rect class={z.kind} x={z.a} width={Math.max(3, z.b - z.a)} y={H} height="5" />
 			{/each}
 			{#each times as t (t.at)}

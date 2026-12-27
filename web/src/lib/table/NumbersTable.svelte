@@ -8,7 +8,8 @@
 		numbers.columns.map((c, i): Col<NumberRow> => ({
 			id: String(i),
 			name: c.name,
-			right: c.measure !== undefined,
+			right: c.measure !== undefined || c.change,
+			whole: c.time,
 			text: (r) => shown(r.cells[i], c),
 			sort: (r) => r.cells[i],
 			...(i === 0 ? { href: (r: NumberRow) => r.href } : {})

@@ -20,6 +20,8 @@
 	--edge: max(24px, calc((100vw - 1640px) / 2));
 	--corner: min(var(--radius-small), 7px);
 	--tint: color-mix(in srgb, var(--ink) 7%, transparent);
+	/* No data: seen, and quieter than any data. */
+	--hatch: color-mix(in srgb, var(--ink-muted) 48%, var(--surface));
 }
 /* The least height of what a finger touches. */
 :root {
@@ -128,7 +130,7 @@ h1 mark {
 	) !important;
 }
 .hatched {
-	background: repeating-linear-gradient(45deg, var(--ink-muted) 0 1.5px, transparent 1.5px 6px);
+	background: repeating-linear-gradient(45deg, var(--hatch) 0 1.5px, transparent 1.5px 6px);
 }
 
 /* Controls */
