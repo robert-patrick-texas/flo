@@ -76,7 +76,7 @@ func userAdd(a *App) *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&name, "name", "", "`name` that others see")
-	oneOf(c, &role, "role", "what the person may do (default read-only)", "read-only", "operator", "admin")
+	oneOf(c, &role, "role", "the `role` of the person (default read-only)", "read-only", "operator", "admin")
 	return c
 }
 

@@ -27,7 +27,7 @@ func (p *period) flags(c *cobra.Command, usual string) {
 		about += " (default " + usual + ")"
 	}
 	c.Flags().StringVar(&p.last, "last", "", about)
-	oneOf(c, &p.day, "period", "a day in the time zone of flo", "today", "yesterday", "today-and-yesterday")
+	oneOf(c, &p.day, "period", "a `day` in the time zone of flo", "today", "yesterday", "today-and-yesterday")
 	c.Flags().StringVar(&p.from, "from", "", "start `time`, such as "+timeForm)
 	c.Flags().StringVar(&p.to, "to", "", "end `time`, not included. A date is the start of that day (default now)")
 }
@@ -101,7 +101,7 @@ func typedTime(s string, now time.Time, zone *time.Location) (time.Time, error) 
 	return time.Time{}, usage("%q is not a time that flo reads. Write it such as %s", s, timeForm)
 }
 
-// oneOf is a flag that takes one of a few words. The TAB key offers them.
+// oneOf is a flag that takes one of a few words. about has the name of the value in back quotes. The TAB key offers the words.
 func oneOf(c *cobra.Command, to *string, name, about string, words ...string) {
 	list := ""
 	for i, w := range words {
@@ -113,7 +113,7 @@ func oneOf(c *cobra.Command, to *string, name, about string, words ...string) {
 		}
 		list += w
 	}
-	c.Flags().Func(name, about+": `"+wordFor(name)+"` is "+list, func(s string) error {
+	c.Flags().Func(name, about+": "+list, func(s string) error {
 		for _, w := range words {
 			if s == w {
 				*to = s
@@ -125,17 +125,10 @@ func oneOf(c *cobra.Command, to *string, name, about string, words ...string) {
 	_ = c.RegisterFlagCompletionFunc(name, cobra.FixedCompletions(words, cobra.ShellCompDirectiveNoFileComp)) // it fails only for a name that is no flag
 }
 
-func wordFor(name string) string {
-	if name == "period" {
-		return "day"
-	}
-	return "word"
-}
-
 // atMost is a flag with a number from 1 to a limit.
 func atMost(c *cobra.Command, to *int, name, about string, usual, most int) {
 	*to = usual
-	c.Flags().Func(name, fmt.Sprintf("%s: a `number` up to %d (default %d)", about, most, usual), func(s string) error {
+	c.Flags().Func(name, fmt.Sprintf("most `%s`, up to %d (default %d)", about, most, usual), func(s string) error {
 		n, err := strconv.Atoi(s)
 		if err != nil || n < 1 || n > most {
 			return fmt.Errorf("must be a number from 1 to %d", most)

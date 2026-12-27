@@ -183,7 +183,7 @@ func routersInterfaces(a *App) *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&find, "find", "", "only names and descriptions that hold this `text`")
-	oneOf(c, &role, "role", "only this role", "not-set", "hosts", "cloud", "firewall", "wan", "router", "outside", "unused", "tunnel")
+	oneOf(c, &role, "role", "only this `role`", "not-set", "hosts", "cloud", "firewall", "wan", "router", "outside", "unused", "tunnel")
 	return c
 }
 

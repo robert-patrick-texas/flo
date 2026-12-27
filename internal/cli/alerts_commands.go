@@ -58,8 +58,8 @@ func alertsList(a *App) *cobra.Command {
 			return a.Print(found, t)
 		},
 	}
-	oneOf(c, &state, "state", "which alerts (default open)", "open", "closed", "all")
-	oneOf(c, &kind, "kind", "only this kind of rule", "traffic", "unusual", "circuit", "router", "contact", "fan-out")
+	oneOf(c, &state, "state", "the `state` of the alerts (default open)", "open", "closed", "all")
+	oneOf(c, &kind, "kind", "only this `kind` of rule", "traffic", "unusual", "circuit", "router", "contact", "fan-out")
 	p.flags(c, "")
 	atMost(c, &limit, "limit", "alerts", 100, maxListed)
 	return c

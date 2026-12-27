@@ -31,7 +31,7 @@ func newFlows(a *App) *cobra.Command {
 	}
 	s.flags(a, c, "all")
 	atMost(c, &limit, "limit", "records", 100, maxListed)
-	oneOf(c, &order, "order", "what comes first (default newest)", "newest", "oldest", "largest", "longest")
+	oneOf(c, &order, "order", "the `order` of the records (default newest)", "newest", "oldest", "largest", "longest")
 	exportFlag(c, &file)
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		in, err := s.read(c.Context(), a)

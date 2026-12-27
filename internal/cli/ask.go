@@ -26,34 +26,34 @@ type scope struct {
 
 // selectors are the flags that name a thing, and the word of the search box for each.
 var selectors = []struct{ flag, word, about string }{
-	{"site", "site", "sites by code, such as S01 or S01,S02"},
-	{"region", "region", "regions"},
-	{"app", "app", "applications, such as voice-and-video"},
-	{"org", "organization", "organizations by code"},
-	{"label", "label", "labels"},
-	{"group", "group", "traffic groups at the other end"},
-	{"provider", "provider", "providers, such as microsoft-365"},
-	{"tag", "tag", "flow tags"},
-	{"port", "port", "ports"},
-	{"router", "router", "routers"},
-	{"interface", "interface", "interfaces, such as s01-wan-r01:Te0/0/0"},
-	{"circuit", "circuit", "circuits"},
+	{"site", "site", "only these `sites`, by code, such as S01 or S01,S02"},
+	{"region", "region", "only these `regions`"},
+	{"app", "app", "only these `applications`, such as voice-and-video"},
+	{"org", "organization", "only these `organizations`, by code"},
+	{"label", "label", "only these `labels`"},
+	{"group", "group", "only these traffic `groups` at the other end"},
+	{"provider", "provider", "only these `providers`, such as microsoft-365"},
+	{"tag", "tag", "only flows with these `tags`"},
+	{"port", "port", "only these `ports`"},
+	{"router", "router", "only what these `routers` saw"},
+	{"interface", "interface", "only what crossed these `interfaces`, such as s01-wan-r01:Te0/0/0"},
+	{"circuit", "circuit", "only what crossed these `circuits`"},
 }
 
 func (s *scope) flags(a *App, c *cobra.Command, views ...string) {
 	f := c.Flags()
 	s.values = make([]string, len(selectors))
 	for i, x := range selectors {
-		f.StringVar(&s.values[i], x.flag, "", "only these `names`: "+x.about)
+		f.StringVar(&s.values[i], x.flag, "", x.about)
 		_ = c.RegisterFlagCompletionFunc(x.flag, suggestions(a, x.word)) // it fails only for a name that is no flag
 	}
 	f.StringVar(&s.host, "host", "", "only this `address`, prefix or host name")
 	f.StringVar(&s.search, "search", "", "`text` as in the search box, such as \"far.site:DC1 port:445 -app:backup\"")
 	s.period.flags(c, "1h")
 	s.direction = "both"
-	oneOf(c, &s.direction, "direction", "only one direction, seen from the near end", "both", "in", "out")
+	oneOf(c, &s.direction, "direction", "only one `way`, seen from the near end (default both)", "both", "in", "out")
 	s.view = "counted"
-	oneOf(c, &s.view, "view", "which records", append([]string{"counted", "interface", "outside"}, views...)...)
+	oneOf(c, &s.view, "view", "which `records` (default counted, or interface when you name a router)", append([]string{"counted", "interface", "outside"}, views...)...)
 }
 
 // text joins the flags to one search text.

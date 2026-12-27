@@ -72,8 +72,8 @@ func tokenAdd(a *App) *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&file, "file", "", "new `file` for the token")
-	atMost(c, &lasts, "days", "days until it ends", 30, 365)
-	oneOf(c, &role, "role", "what the token may do (default read-only)", "read-only", "operator", "admin")
+	atMost(c, &lasts, "days", "days", 30, 365)
+	oneOf(c, &role, "role", "the `role` of the token (default read-only)", "read-only", "operator", "admin")
 	return c
 }
 

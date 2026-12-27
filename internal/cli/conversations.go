@@ -29,7 +29,7 @@ func newConversations(a *App) *cobra.Command {
 	}
 	s.flags(a, c)
 	atMost(c, &limit, "limit", "conversations", 50, maxListed)
-	oneOf(c, &order, "order", "what comes first (default largest)", "largest", "longest", "newest")
+	oneOf(c, &order, "order", "the `order` of the conversations (default largest)", "largest", "longest", "newest")
 	c.Flags().BoolVar(&oneWay, "one-way", false, "only those of which one direction was seen")
 	exportFlag(c, &file)
 	c.RunE = func(c *cobra.Command, _ []string) error {

@@ -116,10 +116,10 @@ func (r *ranking) flags(a *App, c *cobra.Command, order, compare string) {
 	r.scope.flags(a, c)
 	atMost(c, &r.limit, "limit", "rows", 10, 500)
 	r.order = order
-	oneOf(c, &r.order, "order", "what comes first (default "+order+")", "both", "in", "out", "change", "grew", "change_percent", "name")
+	oneOf(c, &r.order, "order", "the `order` of the rows (default "+order+")", "both", "in", "out", "change", "grew", "change_percent", "name")
 	r.measure = "bytes"
-	oneOf(c, &r.measure, "measure", "what to count (default bytes)", "bytes", "bits_per_second", "packets", "packets_per_second", "flows", "hosts")
-	oneOf(c, &r.against, compare, "compare with the period just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
+	oneOf(c, &r.measure, "measure", "the `measure` (default bytes)", "bytes", "bits_per_second", "packets", "packets_per_second", "flows", "hosts")
+	oneOf(c, &r.against, compare, "the other `period`: the one just before, or the same time a day or a week before", "previous", "yesterday", "last-week")
 	c.Flags().Float64Var(&r.minimum, "minimum", 0, "leave out rows below this many `bytes` in both periods")
 	exportFlag(c, &r.file)
 }

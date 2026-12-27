@@ -35,7 +35,7 @@ func routersAccept(a *App) *cobra.Command {
 	c.Flags().StringVar(&name, "name", "", "`name` of the router")
 	c.Flags().StringVar(&site, "site", "", "its `site`, by code")
 	_ = c.RegisterFlagCompletionFunc("site", suggestions(a, "site")) // it fails only for a name that is no flag
-	oneOf(c, &position, "position", "where it stands", "site-core", "site-edge", "hub", "cloud-edge", "inside", "internet-edge")
+	oneOf(c, &position, "position", "its `position` in the network", "site-core", "site-edge", "hub", "cloud-edge", "inside", "internet-edge")
 	return c
 }
 
