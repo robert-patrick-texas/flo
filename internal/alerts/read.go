@@ -66,7 +66,7 @@ func List(ctx context.Context, db *pgxpool.Pool, v model.Viewer, p apitypes.List
 		if err != nil {
 			return nil, err
 		}
-		add("(a.closed_at IS NULL, a.opened_at, a.id) < (?::jsonb->>0)::boolean, (?::jsonb->>1)::timestamptz, (?::jsonb->>2)::bigint)", c)
+		add("(a.closed_at IS NULL, a.opened_at, a.id) < ((?::jsonb->>0)::boolean, (?::jsonb->>1)::timestamptz, (?::jsonb->>2)::bigint)", c)
 	}
 	limit := int(p.Limit)
 	if limit < 1 || limit > maxPage {

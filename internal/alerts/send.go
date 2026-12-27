@@ -60,7 +60,7 @@ func (e *Engine) deliver(ctx context.Context, now time.Time) (sent int, err erro
 	if err != nil {
 		return 0, away(err)
 	}
-	if _, err = e.o.DB.Exec(ctx, "UPDATE alert_message SET tries = $1, error = coalesce(error, 'It waited for an hour: the limit of messages was reached, or this way was off.') WHERE sent_at IS NULL AND tries < $1 AND created_at < $2",
+	if _, err = e.o.DB.Exec(ctx, "UPDATE alert_message SET tries = $1, error = coalesce(error, 'It waited for an hour: the limit of messages was reached, or this way was off.') WHERE sent_at IS NULL AND tries < $1 AND created_at <= $2",
 		maxTries, now.Add(-stale)); err != nil {
 		return 0, away(err)
 	}

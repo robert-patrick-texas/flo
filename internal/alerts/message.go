@@ -55,11 +55,9 @@ func (m *message) fill(title, why string, restricted bool) {
 	case m.Event == "closed":
 		m.Title, m.Text = title, "Ended: "+title+"."
 	default:
-		m.Title, m.Why, m.Text = title, why, strings.ToUpper(m.Severity[:1])+m.Severity[1:]+": "+title+". "+why
+		m.Title, m.Why, m.Text = title, why, sentences(strings.ToUpper(m.Severity[:1])+m.Severity[1:]+": "+title+".", why)
 	}
-	if m.Link != "" {
-		m.Text += " " + m.Link
-	}
+	m.Text = sentences(m.Text, m.Link)
 }
 
 // noRedirect: a message goes where the admin said, and nowhere else.

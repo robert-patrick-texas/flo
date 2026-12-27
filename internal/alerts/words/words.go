@@ -38,6 +38,9 @@ func first(names []string) string {
 }
 
 func figures(v float64) string {
+	if v > 0 && v < 0.005 { // never a zero that was not measured
+		return "less than 0.01"
+	}
 	if short := strconv.FormatFloat(v, 'f', -1, 64); len(short) <= 4 {
 		return short
 	}
@@ -122,7 +125,7 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 		return "When " + router(c)
 	case "contact":
 		if n := len(c.Ranges); n > 0 {
-			return "When a host has contact with " + Many(int64(n), "chosen range") + ", watched or threat"
+			return "When a host has contact with " + oneOf(n, "range")
 		}
 		return "When a host has contact with a watched or threat range"
 	case "fan-out":
