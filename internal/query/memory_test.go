@@ -188,7 +188,7 @@ func TestMemoryHasALimit(t *testing.T) {
 	var text proto.ColStr
 	size := 0
 	for range 2 {
-		err := q.ask(q.arrived(t.Context()), "SELECT repeat('x', 100000) AS x FROM flow", &args{}, proto.Results{{Name: "x", Data: &text}}, func(rows int) error {
+		err := q.ask(q.arrived(t.Context()), "SELECT repeat('x', 200000) AS x FROM flow", &args{}, proto.Results{{Name: "x", Data: &text}}, func(rows int) error {
 			size += len(strings.Repeat("x", rows))
 			return nil
 		})

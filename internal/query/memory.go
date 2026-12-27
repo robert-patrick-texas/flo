@@ -52,9 +52,9 @@ type said struct {
 }
 
 const (
-	saidFor  = time.Minute
-	maxSaid  = 128 << 20 // bytes of all answers
-	maxBlock = 4 << 20   // bytes of one answer. A longer one, such as an export, is not kept
+	saidFor = time.Minute
+	maxSaid = 256 << 20 // bytes of all answers
+	maxOne  = 16 << 20  // bytes of one answer. A longer one, such as an export, is not kept
 )
 
 type momentKey struct{}
@@ -330,7 +330,7 @@ func (x *said) write(result proto.Results, rows int) bool {
 	}
 	x.blocks = append(x.blocks, b)
 	x.size += len(b.Buf)
-	return x.size <= maxBlock
+	return x.size <= maxOne
 }
 
 // again says it once more.
