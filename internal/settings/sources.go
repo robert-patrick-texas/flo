@@ -63,10 +63,7 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 			if old != nil && string(in.Kind) != old.Kind {
 				m.add("kind", "cannot change: add another source")
 			}
-			m.link("address", in.Address, true)
-			if list := in.Options["list"]; in.Kind == apitypes.SourceInputKindProvider && in.Address == "" && (list == "azure" || list == "plain") {
-				m.add("address", "is missing: flo knows no fixed one for this list. Give a URL, or the path of a file on this server")
-			}
+			m.sourceAddress(in)
 			if old != nil && old.HasSecret && in.Secret == "" && in.Address != old.Address {
 				m.add("secret", "is missing: the stored one was for the old address, and flo sends it to no other")
 			}
@@ -98,6 +95,14 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 // OwnFile says that a path leads into the folder with flo's own options, keys and passwords.
 func OwnFile(path string) bool {
 	return strings.HasPrefix(filepath.Clean(path)+"/", config.Directory+"/")
+}
+
+// sourceAddress checks where a source is read. Only a list that its provider publishes at a fixed place needs none (internal/connect).
+func (m *mistakes) sourceAddress(in *apitypes.SourceInput) {
+	m.link("address", in.Address, true)
+	if list := in.Options["list"]; in.Kind == apitypes.SourceInputKindProvider && in.Address == "" && (list == "azure" || list == "plain") {
+		m.add("address", "is missing: flo knows no fixed one for this list. Give a URL, or the path of a file on this server")
+	}
 }
 
 // link checks an address of the web. Where file is true, a path on this server will do too.
