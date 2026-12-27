@@ -48,9 +48,9 @@ components:
     PathDifference:
       type: object
       description: >-
-        Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a
-        twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that
-        differ may have carried more than flo has, as with differ of a path.
+        Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a
+        path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction
+        has no traffic, and when the routers that differ may have carried more than flo has.
       properties:
         near: {$ref: '#/components/schemas/Ref'}
         far: {$ref: '#/components/schemas/Ref'}
@@ -93,10 +93,10 @@ components:
           type: boolean
           nullable: true
           description: >-
-            The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one
-            saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic,
-            because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was
-            silent, it reports long transfers late, or it does not report all that arrives
+            The two ways use different routers, for all of the traffic or for a large part. So it is when a router saw at least a quarter of
+            what the busiest one saw of one way, and of the other way less than a quarter: of what the busiest one saw there, and of what it saw
+            itself of the first way. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it
+            was silent, it reports long transfers late, or it does not report all that arrives
           example: true
         changes:
           type: array
@@ -150,7 +150,7 @@ components:
           example: false
         only:
           type: boolean
-          description: The other way does not have this router. This is what differ rests on, so it is false while that is not known
+          description: 'A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known'
           example: false
       required: [router, site, in_interface, out_interface, bytes, share, sure, beside, only]
 

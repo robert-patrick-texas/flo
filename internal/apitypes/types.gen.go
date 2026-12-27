@@ -3175,7 +3175,7 @@ type Assign struct {
 
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	// Action created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected
+	// Action created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched
 	//
 	// Example: changed
 	Action string `json:"action"`
@@ -4962,13 +4962,13 @@ type GroupMembers struct {
 
 // Health defines model for Health.
 type Health struct {
-	// Status degraded: a database or the collector does not answer
+	// Status degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault
 	//
 	// Example: ok
 	Status HealthStatus `json:"status"`
 }
 
-// HealthStatus degraded: a database or the collector does not answer
+// HealthStatus degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault
 //
 // Example: ok
 type HealthStatus string
@@ -4986,7 +4986,7 @@ type Hop struct {
 	// InInterface A thing with its name, so that a page can link to it.
 	InInterface Ref `json:"in_interface"`
 
-	// Only The other way does not have this router. This is what differ rests on, so it is false while that is not known
+	// Only A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known
 	//
 	// Example: false
 	Only bool `json:"only"`
@@ -6300,7 +6300,7 @@ type PathAnswer struct {
 	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
-	// Differ The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
+	// Differ The two ways use different routers, for all of the traffic or for a large part. So it is when a router saw at least a quarter of what the busiest one saw of one way, and of the other way less than a quarter: of what the busiest one saw there, and of what it saw itself of the first way. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
 	//
 	// Example: true
 	Differ *bool   `json:"differ"`
@@ -6332,7 +6332,7 @@ type PathChange struct {
 // PathChangeDirection Example: out
 type PathChangeDirection string
 
-// PathDifference Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.
+// PathDifference Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has.
 type PathDifference struct {
 	// Bytes Both directions, as counted
 	//
@@ -8730,8 +8730,10 @@ type SourceList struct {
 
 // Status What flo status prints, and the header of the web shows.
 type Status struct {
-	// AgeSeconds Example: 42
-	AgeSeconds int64 `json:"age_seconds"`
+	// AgeSeconds null: no flow has arrived yet
+	//
+	// Example: 42
+	AgeSeconds *int64 `json:"age_seconds"`
 
 	// AlertsOpen Only those that your role may see
 	//
@@ -9653,8 +9655,10 @@ type ListAlertsParamsState string
 
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
-	Find   Find   `form:"find,omitempty" json:"find,omitempty,omitzero"`
-	Kind   string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+	Find Find   `form:"find,omitempty" json:"find,omitempty,omitzero"`
+	Kind string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+
+	// Action searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out
 	Action string `form:"action,omitempty" json:"action,omitempty,omitzero"`
 
 	// By Account ID

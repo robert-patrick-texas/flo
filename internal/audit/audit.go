@@ -54,6 +54,7 @@ const (
 	SignedIn     = "signed-in"
 	SignInFailed = "sign-in-failed"
 	Corrected    = "corrected"
+	Searched     = "searched" // in a table of its own: see List
 )
 
 // Entry is one line. Before and After hold only the fields that differ, and never a secret.
@@ -138,17 +139,25 @@ type Filter struct {
 
 const maxPage = 1000
 
-// List gives the entries that match, newest first.
+// searches are the lines of the log of searches in the form of entries.
+const searches = `(SELECT id, at, account_id, actor, NULL::inet AS address, 'searched' AS action, 'search' AS kind, NULL AS object_id, text AS name, NULL::jsonb AS before, NULL::jsonb AS after, NULL AS reason FROM search_log)`
+
+// List gives the entries that match, newest first. What people searched for comes only to who asks for that action: there are many of
+// them, and they would hide the changes.
 func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error) {
 	if f.Limit < 1 || f.Limit > maxPage {
 		f.Limit = 200
 	}
 	args := pgx.NamedArgs{"find": f.Find, "kind": f.Kind, "action": f.Action, "by": f.By, "from": model.OrNil(f.From), "to": model.OrNil(f.To), "before": nil, "limit": f.Limit + 1}
 	const where = `(@find = '' OR position(lower(@find COLLATE "pg_c_utf8") IN lower(concat_ws(' ', a.name, a.object_id, a.actor, a.reason) COLLATE "pg_c_utf8")) > 0)
-		AND (@kind = '' OR a.kind = @kind) AND (@action = '' OR a.action = @action) AND (@by = '' OR a.actor = @by)
+		AND (@kind = '' OR a.kind = @kind) AND (@action = '' OR a.action = @action) AND (@by = '' OR a.account_id::text = @by)
 		AND (@from::timestamptz IS NULL OR a.at >= @from) AND (@to::timestamptz IS NULL OR a.at < @to)`
+	from := " FROM audit a WHERE "
+	if f.Action == Searched {
+		from = " FROM " + searches + " a WHERE "
+	}
 	out := &apitypes.AuditEntryList{Items: []apitypes.AuditEntry{}}
-	rows, err := db.Query(ctx, "SELECT count(*) FROM audit a WHERE "+where, args)
+	rows, err := db.Query(ctx, "SELECT count(*)"+from+where, args)
 	if err != nil {
 		return nil, err
 	}
@@ -162,8 +171,7 @@ func List(ctx context.Context, db DB, f Filter) (*apitypes.AuditEntryList, error
 		}
 		args["before"] = id
 	}
-	rows, err = db.Query(ctx, `SELECT to_jsonb(q) FROM (SELECT a.id, a.at, a.actor AS "by", a.address, a.action, a.kind, a.object_id, a.name, a.before, a.after, a.reason
-		FROM audit a WHERE `+where+` AND (@before::bigint IS NULL OR a.id < @before) ORDER BY a.id DESC LIMIT @limit) q`, args)
+	rows, err = db.Query(ctx, `SELECT to_jsonb(q) FROM (SELECT a.id, a.at, a.actor AS "by", a.address, a.action, a.kind, a.object_id, a.name, a.before, a.after, a.reason`+from+where+` AND (@before::bigint IS NULL OR a.id < @before) ORDER BY a.id DESC LIMIT @limit) q`, args)
 	if err != nil {
 		return nil, err
 	}

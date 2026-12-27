@@ -185,7 +185,7 @@ func (n *Network) stageOf(x *node, from, to []uint32) stage {
 	return between
 }
 
-// Part is the smallest share of the busiest router with which a router belongs to a way: one of so many.
+// Part is the share of the busiest router below which a router is not on a route: one of so many.
 const Part = 20
 
 func worth(sum map[uint32]uint64, part uint64) []uint32 {

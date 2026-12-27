@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -253,7 +254,7 @@ func TestPagesAndTheirOrder(t *testing.T) {
 	if one.Total != 8 || len(one.Items) != 5 || len(two.Items) != 3 || two.Next != "" || one.Items[4].Id <= two.Items[0].Id || one.Items[0].By != b.admin.Name || one.Items[0].Address != "192.0.2.25" {
 		t.Errorf("the audit gives %d and %d of %d", len(one.Items), len(two.Items), one.Total)
 	}
-	if l := all(audit.Filter{Find: "ZETA", From: time.Now().Add(-time.Hour), By: b.admin.Name, Action: "created"}); l.Total != 1 || l.Items[0].After["name"] != "Zeta" {
+	if l := all(audit.Filter{Find: "ZETA", From: time.Now().Add(-time.Hour), By: strconv.FormatInt(b.admin.Account, 10), Action: "created"}); l.Total != 1 || l.Items[0].After["name"] != "Zeta" {
 		t.Errorf("the search in the audit gives %d", l.Total)
 	}
 }

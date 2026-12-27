@@ -42,8 +42,8 @@ func Metrics(w io.Writer, f Figures) error {
 		add("flow_database_up", "1 when the flow database answers.", 0)
 	} else {
 		add("flow_database_up", "1 when the flow database answers.", 1)
-		if !s.Newest.IsZero() {
-			add("newest_age_seconds", "Age of the newest flow that can be searched.", float64(s.AgeSeconds))
+		if s.AgeSeconds != nil {
+			add("newest_age_seconds", "Age of the newest flow that can be searched.", float64(*s.AgeSeconds))
 		}
 		add("records_per_second", "Flow records a second, mean of the last full minute.", s.RecordsPerSecond)
 		add("routers_reporting", "Routers that send.", float64(s.RoutersReporting))

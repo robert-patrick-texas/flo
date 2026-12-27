@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -267,7 +268,7 @@ func (s *Server) routerFaults(c *call) (any, error) {
 // faultsIn lists what is wrong with the routers in a period: what the collector measured, what it learned from their
 // templates, and what the settings lack.
 func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, error) {
-	seen, err := s.measures(c.ctx(), c.who.Viewer, nil, from, to)
+	seen, to, end, err := s.measuredIn(c, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -281,10 +282,6 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	missing := map[uint32][]string{}
 	for _, x := range states {
 		missing[x.Router] = x.Missing
-	}
-	end := to
-	if to.Equal(model.Settled(s.Now())) { // the period goes up to now, but for what is on its way: the page of the router says the same
-		end = s.Now().Truncate(time.Minute)
 	}
 	now, blind := s.Settings.Current(), s.withoutAddresses()
 	out := []apitypes.RouterFault{}
@@ -315,6 +312,28 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	}
 	slices.SortStableFunc(out, worst)
 	return out, nil
+}
+
+// measuredIn gives what the collector measured of each router in a period, until when flo knows it, and from when a silence is measured.
+func (s *Server) measuredIn(c *call, from, to time.Time) (seen map[uint32]*measured, until, end time.Time, err error) {
+	if seen, err = s.measures(c.ctx(), c.who.Viewer, nil, from, to); err != nil {
+		return nil, to, to, err
+	}
+	end = to
+	if to.Equal(model.Settled(s.Now())) { // the period goes up to now, but for what is on its way: the page of the router says the same
+		end = s.Now().Truncate(time.Minute)
+		// A router that flo got a moment ago has only minutes that are newer.
+		fresh, err := s.measures(c.ctx(), c.who.Viewer, nil, to, end)
+		if err != nil {
+			return nil, to, end, err
+		}
+		maps.Copy(fresh, seen)
+		seen = fresh
+	}
+	if until, err = s.known(c.ctx(), seen, to); until.Before(to) {
+		end = until
+	}
+	return seen, until, end, err
 }
 
 // withoutAddresses gives the interfaces that face hosts and have no address, by router, at sites where two routers do.

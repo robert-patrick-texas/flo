@@ -2929,7 +2929,7 @@ export interface components {
         };
         AuditEntry: {
             /**
-             * @description created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected
+             * @description created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched
              * @example changed
              */
             action: string;
@@ -4417,7 +4417,7 @@ export interface components {
         };
         Health: {
             /**
-             * @description degraded: a database or the collector does not answer
+             * @description degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault
              * @example ok
              * @enum {string}
              */
@@ -4436,7 +4436,7 @@ export interface components {
             bytes: number;
             in_interface: components["schemas"]["Ref"];
             /**
-             * @description The other way does not have this router. This is what differ rests on, so it is false while that is not known
+             * @description A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known
              * @example false
              */
             only: boolean;
@@ -6128,7 +6128,7 @@ export interface components {
             /** @description When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones */
             changes: components["schemas"]["PathChange"][];
             /**
-             * @description The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
+             * @description The two ways use different routers, for all of the traffic or for a large part. So it is when a router saw at least a quarter of what the busiest one saw of one way, and of the other way less than a quarter: of what the busiest one saw there, and of what it saw itself of the first way. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
              * @example true
              */
             differ: boolean | null;
@@ -6157,7 +6157,7 @@ export interface components {
             from: components["schemas"]["Ref"][];
             to: components["schemas"]["Ref"][];
         };
-        /** @description Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path. */
+        /** @description Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has. */
         PathDifference: {
             /**
              * Format: double
@@ -8575,9 +8575,10 @@ export interface components {
         Status: {
             /**
              * Format: int64
+             * @description null: no flow has arrived yet
              * @example 42
              */
-            age_seconds: number;
+            age_seconds: number | null;
             /**
              * Format: int64
              * @description Only those that your role may see
@@ -9985,6 +9986,7 @@ export interface operations {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
                 kind?: string;
+                /** @description searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out */
                 action?: string;
                 /** @description Account ID */
                 by?: number;

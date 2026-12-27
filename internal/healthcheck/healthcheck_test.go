@@ -39,7 +39,7 @@ func TestLine(t *testing.T) {
 func TestMetrics(t *testing.T) {
 	var b strings.Builder
 	left := 41.5
-	s := &apitypes.Status{Newest: time.Unix(1, 0), AgeSeconds: 42, RecordsPerSecond: 8120, DiskDaysLeft: &left}
+	s := &apitypes.Status{Newest: time.Unix(1, 0), AgeSeconds: new(int64(42)), RecordsPerSecond: 8120, DiskDaysLeft: &left}
 	if err := Metrics(&b, Figures{Version: "1.2.3", Commit: "abc1234", Status: s, Collector: &model.CollectorMinute{Records: 1 << 40, CPUPercent: 25}}); err != nil {
 		t.Fatal(err)
 	}

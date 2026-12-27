@@ -61,26 +61,23 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 			return nil, err
 		}
 	}
-	silent, lost, err := q.silent(ctx, qu, r, p, now)
+	gone, err := q.gone(ctx, qu, r, p, now)
 	if err != nil {
 		return nil, err
 	}
-	cov.out.Silent, cov.out.Lost = silent, lost
+	cov.out.Silent, cov.out.Lost = gone.silent, gone.lost
+	cov.thin(p, c, gone)
 	gaps, err := q.gaps(ctx, qu, r, p)
 	if err != nil {
 		return nil, err
 	}
-	late, err := q.late(ctx, qu, r, p, now)
-	if err != nil {
-		return nil, err
-	}
-	gaps = slices.Concat(qu.lineGaps(r, p, silent), gaps, late)
+	gaps = slices.Concat(qu.lineGaps(r, p, gone.silent), gaps, gone.before(qu), gone.late(qu, p, now))
 	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, qu.doubles(r))
 	cov.out.Notes = cov.out.Notes[:min(len(cov.out.Notes), maxNotes)]
 	switch {
 	case !seen.any:
 		cov.out.Status = apitypes.CoverageStatusNone
-	case seen.perfect && len(silent) == 0 && len(gaps) == 0:
+	case seen.perfect && len(gone.silent) == 0 && len(gaps) == 0:
 		cov.out.Status = apitypes.CoverageStatusComplete
 	default:
 		cov.out.Status = apitypes.CoverageStatusIncomplete
@@ -90,6 +87,24 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 		cov.out.Notes = append([]string{"flo could not read two periods of the same length, so their amounts do not compare. Choose whole hours, or compare a rate."}, cov.out.Notes...)
 	}
 	return cov, nil
+}
+
+// thin lowers the share of the times before a gap. A transfer that goes on is missing there from its last report to the gap. That is half
+// of an active timeout in the mean, so such a time counts as half when all traffic is long, and flo cannot know how much is.
+func (cov *coverage) thin(p *period, c cells, g gone) {
+	lower := func(share *float64, from, to int64) {
+		lacks := 0.0
+		for _, x := range g.unsaid {
+			lacks += x.part * float64(max(0, min(to, x.to)-max(from, x.from)))
+		}
+		if share != nil && lacks > 0 {
+			*share = min(max(*share/2, *share-lacks/2/float64((to-from)*int64(len(g.timeouts)))), math.Nextafter(1, 0))
+		}
+	}
+	lower(cov.out.Share, p.from, p.to)
+	for i := range cov.cells {
+		lower(cov.cells[i].share, max(c.begin(i).UnixMilli(), p.from), min(c.begin(i+1).UnixMilli(), p.to))
+	}
 }
 
 // seen is what the rows of coverage say together.

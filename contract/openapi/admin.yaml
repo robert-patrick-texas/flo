@@ -292,7 +292,10 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/Find'}
         - {name: kind, in: query, schema: {type: string, maxLength: 32}}
-        - {name: action, in: query, schema: {type: string, maxLength: 32}}
+        - name: action
+          in: query
+          description: 'searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out'
+          schema: {type: string, maxLength: 32}
         - {name: by, in: query, description: Account ID, schema: {type: integer, format: int64}}
         - {name: from, in: query, schema: {type: string, format: date-time}}
         - {name: to, in: query, schema: {type: string, format: date-time}}
@@ -586,7 +589,7 @@ components:
           type: string
           description: >-
             created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in,
-            sign-in-failed, corrected
+            sign-in-failed, corrected, searched
           example: changed
         kind: {type: string, example: label}
         object_id: {type: string, example: '101'}

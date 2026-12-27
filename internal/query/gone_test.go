@@ -91,7 +91,7 @@ func TestDaysInAZoneWithHalfAnHour(t *testing.T) {
 		list = append(list, between(s, "198.18.1.10", "198.18.200.5", midnight(d).Add(10*time.Minute), uint64(d)*1000))
 	}
 	store(t, p, counted(list))
-	healthy(t, p, midnight(18), midnight(25), nil)
+	healthy(t, p, midnight(18), midnight(25).Add(time.Minute), nil) // it goes on, so nothing is missing before the end
 	in := model.Query{View: "counted", Kind: "series", Direction: "out", Step: 86400, Selection: []model.Term{is("site", "101")}, Time: model.TimeRange{From: midnight(18), To: midnight(25)}}
 	a := ask(t, querier(p, s, kolkata), in)
 	for i, x := range a.Total.PointsOut {

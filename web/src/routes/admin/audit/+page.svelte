@@ -58,7 +58,8 @@
 		exported: 'Exported',
 		'signed-in': 'Signed in',
 		'sign-in-failed': 'Sign-in failed',
-		corrected: 'Corrected stored flows'
+		corrected: 'Corrected stored flows',
+		searched: 'Searched'
 	};
 	const actions = [
 		{ value: '', name: 'Anything' },

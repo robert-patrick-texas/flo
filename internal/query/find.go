@@ -161,7 +161,38 @@ func distance(a, b string, limit int) int {
 	return row[len(b)]
 }
 
-// bare finds a word without a field: a site, a router or a host with exactly this name, then a label or an application, then the hosts
+// namedFields are those whose things a word names without the field, after a site, a router and a host. All of them are offered too.
+var namedFields = []string{"label", "app", "region", "group", "organization", "provider", "circuit", "tag"}
+
+// longName is of how many words a name can be that is typed without quotes.
+const longName = 8
+
+// phrase finds the longest name of several words that the text begins with. So "S01 backup" is the circuit of that name, as the box offers
+// it, and not the site S01 and the application Backup. n is how many words it has. 0: there is none.
+func (p *parser) phrase(words []word) (w word, n int) {
+	if len(words) < 2 {
+		return w, 0
+	}
+	if p.names == nil {
+		p.names = map[string]string{}
+		for _, field := range slices.Backward(namedFields) { // the first field wins
+			list, _ := p.things(field)
+			for _, t := range list {
+				p.names[strings.ToLower(t.typed)], p.names[strings.ToLower(t.name)] = field, field
+			}
+		}
+	}
+	text := words[0].text
+	for i, next := range words[1:min(len(words), longName)] {
+		text += " " + next.text
+		if field := p.names[strings.ToLower(text)]; field != "" {
+			w, n = word{field + ":" + strings.ReplaceAll(text, ",", string(comma)), words[0].start, next.end}, i+2
+		}
+	}
+	return w, n
+}
+
+// bare finds a word without a field: a site, a router or a host with exactly this name, then another thing with this name, then the hosts
 // whose names begin with the word.
 func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error) {
 	for _, field := range []string{"site", "router"} {
@@ -170,7 +201,7 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 		}
 	}
 	named := func() (t model.Term, label string, err error) {
-		for _, field := range []string{"label", "app"} {
+		for _, field := range namedFields {
 			if t, label, err = p.values(field, []string{w}); err == nil {
 				break
 			}
@@ -240,7 +271,7 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 	out := &model.Suggestions{Items: []apitypes.Suggestion{}}
 	text, w := lastWord(text)
 	last, minus := strings.CutPrefix(unmarked(w.text), "-")
-	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface"}
+	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag"}
 	name, begin, given := strings.Cut(last, ":")
 	lead := ""
 	if given {

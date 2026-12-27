@@ -172,8 +172,8 @@ func TestARouteThatChanged(t *testing.T) {
 	if got := hops(a.Out); !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
-	if a.Differ == nil || !*a.Differ {
-		t.Errorf("differ is %v", a.Differ)
+	if a.Differ == nil || *a.Differ {
+		t.Errorf("an eighth of the traffic makes other routers of it: %v", a.Differ)
 	}
 	const before, after = "s01-wan-r01 dc1-hub-r01", "s01-wan-r01 s02-wan-r01 dc1-hub-r01"
 	var got []string
