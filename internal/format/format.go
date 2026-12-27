@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
@@ -76,6 +77,21 @@ func Plural[N int | int64](n N, one string) string {
 		return "1 " + one
 	}
 	return Count(float64(n)) + " " + one + "s"
+}
+
+// Length writes a length of time in the largest unit that has two or more of it: 90 seconds, 119 minutes, 3 hours, 14 days. A single
+// minute or hour is one.
+func Length(d time.Duration) string {
+	switch s := int64(d / time.Second); {
+	case s < 120 && s != 60:
+		return Plural(s, "second")
+	case s < 7200 && s != 3600:
+		return Plural(s/60, "minute")
+	case s < 2*86400:
+		return Plural(s/3600, "hour")
+	default:
+		return Plural(s/86400, "day")
+	}
 }
 
 // Partly writes a share that is not all: it is rounded down, so 0.9999 is never 100%.

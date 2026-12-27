@@ -3185,7 +3185,7 @@ type Balance struct {
 	// Example: 806345678901
 	Left *float64 `json:"left"`
 
-	// Routers Largest gap first
+	// Routers Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router alone is no fault
 	Routers []BalanceRow `json:"routers"`
 }
 
@@ -7369,7 +7369,7 @@ type RuleContent struct {
 	// Example: 500000000
 	Over float64 `json:"over,omitempty,omitzero"`
 
-	// Percent circuit: of its rate; router: of records lost
+	// Percent circuit: of its rate, which a line can exceed; router: of records lost, below 100
 	//
 	// Example: 90
 	Percent float64 `json:"percent,omitempty,omitzero"`
@@ -7390,7 +7390,7 @@ type RuleContent struct {
 	// Example: 3
 	Times float64 `json:"times,omitempty,omitzero"`
 
-	// Under traffic: less than this
+	// Under traffic: less than this. With over: below over
 	Under float64 `json:"under,omitempty,omitzero"`
 }
 

@@ -393,7 +393,9 @@ components:
           type: array
           items: {$ref: '#/components/schemas/BalanceRow'}
           maxItems: 100
-          description: Largest gap first
+          description: >-
+            Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router
+            alone is no fault
         info: {$ref: '#/components/schemas/Info'}
       required: [entered, left, gap, routers, info]
 

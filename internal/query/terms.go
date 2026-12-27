@@ -145,8 +145,19 @@ func (q *Querier) hostsNamed(ctx context.Context, name string) ([]netip.Addr, er
 // starters are the words of initiator, seen from the near end: 1 to 3.
 var starters = []string{"near", "far", "unknown"}
 
+// The kinds of what is no site, beside those of model.SiteKind: the Internet is known, and no gap in the data.
+const kindOutside, kindNone = 254, 255
+
+var otherKinds = map[string]uint32{"outside": kindOutside, "none": kindNone}
+
 // wordOf gives the word of a number, or "".
 func wordOf(field string, n uint8) string {
+	switch {
+	case field == "site_kind" && n == kindOutside:
+		return "outside"
+	case field == "site_kind" && n == kindNone:
+		return "none"
+	}
 	var t encoding.TextMarshaler
 	switch field {
 	case "site_kind":
@@ -181,6 +192,9 @@ func valueOf(field, w string) (uint32, error) {
 		}
 		return uint32(i + 1), nil
 	case "site_kind":
+		if n, ok := otherKinds[w]; ok {
+			return n, nil
+		}
 		var k model.SiteKind
 		if err := k.UnmarshalText([]byte(w)); err != nil {
 			return 0, badValue(field, w, oneOf(err))

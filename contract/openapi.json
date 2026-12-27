@@ -207,7 +207,7 @@
      "application/problem+json": {
       "example": {
        "code": "database_away",
-       "next": "Flows are safe in the spool. Try again in a minute.",
+       "next": "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute.",
        "status": 503,
        "title": "The flow database does not answer."
       },
@@ -1095,7 +1095,7 @@
       "type": "number"
      },
      "routers": {
-      "description": "Largest gap first",
+      "description": "Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router alone is no fault",
       "items": {
        "$ref": "#/components/schemas/BalanceRow"
       },
@@ -7855,18 +7855,24 @@
       "description": "unusual: in the measure of the rule. fan-out: bytes that the host sent in the hour. Below this it says nothing",
       "example": 1000000,
       "format": "double",
+      "maximum": 1000000000000000,
+      "minimum": 0,
       "type": "number"
      },
      "over": {
       "description": "traffic: more than this",
       "example": 500000000,
       "format": "double",
+      "maximum": 1000000000000000,
+      "minimum": 0,
       "type": "number"
      },
      "percent": {
-      "description": "circuit: of its rate; router: of records lost",
+      "description": "circuit: of its rate, which a line can exceed; router: of records lost, below 100",
       "example": 90,
       "format": "double",
+      "maximum": 1000,
+      "minimum": 0,
       "type": "number"
      },
      "ranges": {
@@ -7899,11 +7905,15 @@
       "description": "unusual: this many times the usual value of the same hour and weekday",
       "example": 3,
       "format": "double",
+      "maximum": 1000,
+      "minimum": 0,
       "type": "number"
      },
      "under": {
-      "description": "traffic: less than this",
+      "description": "traffic: less than this. With over: below over",
       "format": "double",
+      "maximum": 1000000000000000,
+      "minimum": 0,
       "type": "number"
      }
     },

@@ -49,8 +49,15 @@ func mistaken(err error) error {
 			}
 		case *openapi3.SchemaError:
 			name := strings.Join(e.JSONPointer(), ".")
-			if name == "" {
+			switch {
+			case name == "":
 				name = in
+			case in != "body":
+				name = in + "." + name
+			}
+			if parts, ok := errors.AsType[openapi3.MultiError](e.Origin); ok && e.SchemaField == "allOf" { // they know the field and its limit
+				walk(parts, name)
+				return
 			}
 			add(name, inWords(e.SchemaField, e.Schema))
 		default:

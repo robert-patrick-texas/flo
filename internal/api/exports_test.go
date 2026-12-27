@@ -2,10 +2,12 @@ package api
 
 import (
 	"encoding/csv"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -109,5 +111,17 @@ func TestTheLimitsOfExports(t *testing.T) {
 		if x := ended(b, b.reader, id+1); x.State != "failed" || !strings.Contains(x.Error, "used up") {
 			t.Errorf("%+v", x)
 		}
+	}
+}
+
+// TestAnExportOnAFullDisk names the disk, and not the flow database.
+func TestAnExportOnAFullDisk(t *testing.T) {
+	b := newBench(t)
+	b.s.exports.busy.Store(exportsAtOnce) // so it does not begin
+	x := made[apitypes.Export](b, b.reader, "POST", "/exports", flowsOfADay)
+	job := int64(b.count("UPDATE job SET state = 'running' WHERE kind = 'export' RETURNING id"))
+	must(t, b.s.exports.end(t.Context(), &exportJob{id: x.Id, job: job, name: x.FileName}, 0, 0, &fs.PathError{Op: "write", Path: "export-1.csv", Err: syscall.ENOSPC}))
+	if x = made[apitypes.Export](b, b.reader, "GET", "/exports/"+text(x.Id), nil); x.State != "failed" || !strings.Contains(x.Error, "The disk for exports has no space left.") {
+		t.Errorf("%+v", x)
 	}
 }

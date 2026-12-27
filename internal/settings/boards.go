@@ -241,6 +241,9 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 		if c.Over <= 0 && c.Under <= 0 {
 			m.add("content.over", "is missing: give over, or under")
 		}
+		if c.Over > 0 && c.Under >= c.Over {
+			m.add("content.under", "is not below over: then the alert would never close")
+		}
 	case "unusual":
 		if c.Times <= 1 {
 			m.add("content.times", "is more than 1: this many times the usual value")
@@ -252,6 +255,9 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 	case "router":
 		if c.SilentMinutes <= 0 && c.Percent <= 0 {
 			m.add("content.silent_minutes", "is missing: give silent_minutes, or percent of records lost")
+		}
+		if c.Percent >= 100 {
+			m.add("content.percent", "is below 100: a router cannot lose more than all of its records")
 		}
 	case "fan-out":
 		if c.Contacts <= 0 {

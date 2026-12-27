@@ -41,7 +41,7 @@
 	rows={numbered(rows)}
 	key={(r) => String(r.n)}
 	height={420}
-	nothing="Every router sends what flo needs."
+	nothing="Every router sent what flo needs in this period."
 />
 
 <style>

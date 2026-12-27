@@ -2941,7 +2941,7 @@ export interface components {
              * @example 806345678901
              */
             left: number | null;
-            /** @description Largest gap first */
+            /** @description Largest gap first. Traffic enters at one router and leaves at another, so the gap of one router alone is no fault */
             routers: components["schemas"]["BalanceRow"][];
         };
         BalanceRow: {
@@ -6397,7 +6397,7 @@ export interface components {
             over?: number;
             /**
              * Format: double
-             * @description circuit: of its rate; router: of records lost
+             * @description circuit: of its rate, which a line can exceed; router: of records lost, below 100
              * @example 90
              */
             percent?: number;
@@ -6419,7 +6419,7 @@ export interface components {
             times?: number;
             /**
              * Format: double
-             * @description traffic: less than this
+             * @description traffic: less than this. With over: below over
              */
             under?: number;
         };
@@ -7959,7 +7959,7 @@ export interface components {
                 /**
                  * @example {
                  *       "code": "database_away",
-                 *       "next": "Flows are safe in the spool. Try again in a minute.",
+                 *       "next": "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute.",
                  *       "status": 503,
                  *       "title": "The flow database does not answer."
                  *     }

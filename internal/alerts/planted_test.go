@@ -61,7 +61,7 @@ var causes = []planted{
 		return apitypes.RuleContent{Under: 10e6, ForMinutes: 5, Focus: apitypes.Focus{Search: "site:S01", Direction: "out"}}
 	}, plant: func(b *bench) {
 		b.put(b.healthy(noon.Add(-time.Hour), last), b.talk(user, server, 20e6, noon.Add(-time.Hour), minutes(10)), b.talk(user, server, 1e6, minutes(10), minutes(30)), b.talk(user, server, 20e6, minutes(30), last))
-	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "Example traffic: 1 Mbps", why: []string{"under the limit of 10 Mbps"}, about: "site 101"},
+	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "Example traffic: 1.00 Mbps", why: []string{"under the limit of 10 Mbps"}, about: "site 101"},
 	{name: "traffic that is not usual", kind: "unusual", content: func(*bench) apitypes.RuleContent {
 		return apitypes.RuleContent{Times: 3, Minimum: 1e6, ForMinutes: 5, Focus: apitypes.Focus{Selection: site("101")}}
 	}, plant: func(b *bench) {
@@ -70,7 +70,7 @@ var causes = []planted{
 			b.put(b.healthy(from, from.Add(4*time.Hour)), b.talk(user, server, 20e6, from, from.Add(4*time.Hour)))
 		}
 		b.put(b.healthy(noon.Add(-time.Hour), last), b.talk(user, server, 25e6, noon.Add(-time.Hour), last), b.talk(user, server, 75e6, minutes(10), minutes(30)))
-	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "Example unusual: 100 Mbps", why: []string{"At this hour and weekday 20 Mbps is usual."}},
+	}, opens: [2]int{15, 15}, closes: [2]int{35, 35}, title: "Example unusual: 100 Mbps", why: []string{"At this hour and weekday 20.0 Mbps is usual."}},
 	{name: "a full circuit", kind: "circuit", content: func(*bench) apitypes.RuleContent {
 		return apitypes.RuleContent{Percent: 90, ForMinutes: 5, Circuits: []int64{circuit01}}
 	}, plant: func(b *bench) {
@@ -96,7 +96,7 @@ var causes = []planted{
 	}, opens: [2]int{11, 13}, closes: [2]int{31, 35}, title: "s02-wan-r01 loses records", why: []string{"of its records did not arrive"}},
 	{name: "contact with a threat range", kind: "contact", content: func(b *bench) apitypes.RuleContent { return apitypes.RuleContent{Ranges: []int64{b.threat()}} }, plant: func(b *bench) {
 		b.put(b.healthy(noon, last), b.talk(user, server, 20e6, noon, last), b.talk(user, threat, 1e6, minutes(10), minutes(12)))
-	}, opens: [2]int{11, 11}, closes: [2]int{72, 73}, title: "Contact with the threat range 203.0.113.200/32", why: []string{"15 MB went to it", "because: ticket-1234.", "s01-ws-010.example.com (198.18.0.10)", "it was not blocked"}},
+	}, opens: [2]int{11, 11}, closes: [2]int{72, 73}, title: "Contact with the threat range 203.0.113.200/32", why: []string{"15.0 MB went to it", "because: ticket-1234.", "s01-ws-010.example.com (198.18.0.10)", "it was not blocked"}},
 	{name: "a host with many contacts", kind: "fan-out", content: func(*bench) apitypes.RuleContent { return apitypes.RuleContent{Contacts: 100} }, plant: func(b *bench) {
 		b.put(b.healthy(noon.Add(-time.Hour), last), b.scan(user, "198.18.1.", 150, minutes(10)), b.scan("198.18.0.11", "198.18.1.", 50, minutes(10)))
 	}, step: 5 * time.Minute, opens: [2]int{15, 15}, closes: [2]int{75, 75}, title: "s01-ws-010.example.com (198.18.0.10) contacts 150 hosts in an hour", why: []string{"The limit is 100."}},

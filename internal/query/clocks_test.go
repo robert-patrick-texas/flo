@@ -179,7 +179,7 @@ func TestCompareEqualLengths(t *testing.T) {
 			Compare: apitypes.Compare{With: "period", Period: model.TimeRange{From: from.AddDate(0, 0, -35), To: to.AddDate(0, 0, -35)}}})
 	}
 	a := query(d(0, 9, 50), d(0, 13, 10), "bytes")
-	if r := a.Rows[0]; number(r.Out) != 180_000 || number(r.BeforeOut) != 180_000 || !a.Info.From.Equal(d(0, 10, 0)) || !a.Info.To.Equal(d(0, 13, 0)) || !hasNote(a, "steps of 60 minutes") ||
+	if r := a.Rows[0]; number(r.Out) != 180_000 || number(r.BeforeOut) != 180_000 || !a.Info.From.Equal(d(0, 10, 0)) || !a.Info.To.Equal(d(0, 13, 0)) || !hasNote(a, "steps of 1 hour") ||
 		a.Info.Coverage.Status != "complete" || a.Before.Coverage.Status != "complete" {
 		t.Errorf("now %v, before %v, %+v", number(r.Out), number(r.BeforeOut), a.Info)
 	}

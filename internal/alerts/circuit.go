@@ -146,8 +146,8 @@ func (e *Engine) lanes(r *rule, f *found) (out []lane, ids []string) {
 func (e *Engine) full(r *rule, l lane, points []point, limit float64, to time.Time) cause {
 	v, since := mean(points), r.since(l.key(), points[0].at)
 	c := cause{key: l.key(), since: points[0].at, value: v, limit: limit, page: explore, focus: l.focus(),
-		title: l.Name + " is " + words.Percent(v/l.rate) + " full, " + string(l.dir) + "bound",
-		why:   words.Amount(v, apitypes.MeasureBitsPerSecond) + " of " + words.Amount(l.rate, apitypes.MeasureBitsPerSecond) + " for " + lasted(since, to) + ".",
+		title: l.Name + " is " + format.Percent(v/l.rate) + " full, " + string(l.dir) + "bound",
+		why:   words.Amount(v, apitypes.MeasureBitsPerSecond) + " of " + words.Limit(l.rate, apitypes.MeasureBitsPerSecond) + " for " + lasted(since, to) + ".",
 		about: e.lineOf(l.Circuit)}
 	c.more = func(ctx context.Context) (string, error) {
 		t := l.focus()

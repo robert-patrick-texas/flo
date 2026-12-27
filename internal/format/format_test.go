@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
@@ -104,6 +105,15 @@ func TestOnlyACompleteAnswerIsFullyCovered(t *testing.T) {
 	} {
 		if got := Covered(apitypes.Coverage{Share: c.share, Status: c.status}); got != c.want {
 			t.Errorf("%v %s is %q, want %q", c.share, c.status, got, c.want)
+		}
+	}
+}
+
+func TestLength(t *testing.T) {
+	for d, want := range map[time.Duration]string{0: "0 seconds", time.Second: "1 second", time.Minute: "1 minute", 90 * time.Second: "90 seconds", 2 * time.Minute: "2 minutes", time.Hour: "1 hour", 61 * time.Minute: "61 minutes",
+		119 * time.Minute: "119 minutes", 2 * time.Hour: "2 hours", 24 * time.Hour: "24 hours", 47 * time.Hour: "47 hours", 14 * 24 * time.Hour: "14 days"} {
+		if got := Length(d); got != want {
+			t.Errorf("Length(%v) = %q, want %q", d, got, want)
 		}
 	}
 }
