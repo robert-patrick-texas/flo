@@ -10,6 +10,7 @@
 package demo
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -42,26 +43,51 @@ type Place struct {
 	Zone     *time.Location
 }
 
-// PlaceOf reads the options. read takes the user of the flow database who may only read.
+// PlaceOf reads the options. When they give the demo and the real network one database, the error is a Problem that says so. read takes the user of the flow database who may only read.
 func PlaceOf(c *config.Config, read bool) (Place, error) {
 	o, err := chdb.OptionsFrom(c, read)
 	if err != nil {
 		return Place{}, err
 	}
 	if o.Database == c.Text("clickhouse.demo_database") {
-		return Place{}, fmt.Errorf("clickhouse.database and clickhouse.demo_database are both %s: give the demo a database of its own", o.Database)
+		return Place{}, apitypes.NotPossible("clickhouse.database and clickhouse.demo_database are both "+o.Database+".", "Give the demo a flow database of its own: sudo flo config edit")
 	}
 	o.Database = c.Text("clickhouse.demo_database")
-	return Place{Postgres: within(c.Text("postgres.connection"), Database), Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone()}, nil
+	db, err := ownDatabase(c.Text("postgres.connection"))
+	if err != nil {
+		return Place{}, err
+	}
+	return Place{Postgres: db, Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone()}, nil
+}
+
+// ownDatabase gives the connection to the settings database of the demo, on the server of the real one. pgx reads both strings here as it
+// does when it connects. So no form of the option leads the demo to the real settings.
+func ownDatabase(real string) (string, error) {
+	c, err := pgx.ParseConfig(real)
+	if err != nil {
+		return "", fmt.Errorf("postgres.connection cannot be read: %w", err)
+	}
+	if cmp.Or(c.Database, c.User) == Database { // without a name, PostgreSQL takes that of the user
+		return "", apitypes.NotPossible("postgres.connection names the database "+Database+", and flo demo makes that one new each time.", "Keep your own settings in a database with another name.")
+	}
+	own := within(real, Database)
+	if c, err = pgx.ParseConfig(own); err != nil || c.Database != Database {
+		return "", errors.New("postgres.connection has a form that flo demo cannot give another database: write it in the form host=/var/run/postgresql dbname=flo")
+	}
+	return own, nil
 }
 
 // within names another database in a connection string of either form.
 func within(connection, name string) string {
-	if u, err := url.Parse(connection); err == nil && strings.HasPrefix(u.Scheme, "postgres") {
-		u.Path = "/" + name
-		return u.String()
+	u, err := url.Parse(connection)
+	if err != nil || !strings.HasPrefix(u.Scheme, "postgres") {
+		return connection + " dbname=" + name // the last one counts
 	}
-	return connection + " dbname=" + name // the last one counts
+	q := u.Query() // a name there wins over the one in the path
+	q.Del("dbname")
+	q.Del("database")
+	u.Path, u.RawQuery = "/"+name, q.Encode()
+	return u.String()
 }
 
 // State is what the demo knows of itself. It stands in the table setting of its own database.
@@ -78,6 +104,9 @@ type State struct {
 	Routers map[uint32]uint32 `json:"routers"` // from the number of package flogen to the one here. People may rename a router
 	Names   map[uint32]string `json:"names"`   // of package flogen, by the number here
 }
+
+// stopped says that a batch may be stored in part.
+func (s *State) stopped() bool { return !s.Next.IsZero() }
 
 const stateName = "demo-state"
 
@@ -146,12 +175,18 @@ func (w *World) Know(ctx context.Context, real *pgxpool.Pool) error {
 	if err != nil || people == nil {
 		return err
 	}
-	// Those who are gone first: a new person may have the name of one.
-	_, err = w.DB.Exec(ctx, `INSERT INTO account (id, sign_in, name, role, password_hash, deleted_at) OVERRIDING SYSTEM VALUE
-		SELECT id, sign_in, name, role, $2, deleted_at FROM jsonb_to_recordset($1) AS q (id bigint, sign_in text, name text, role text, deleted_at timestamptz) ORDER BY deleted_at NULLS LAST, id
-		ON CONFLICT (id) DO UPDATE SET sign_in = EXCLUDED.sign_in, name = EXCLUDED.name, role = EXCLUDED.role, deleted_at = EXCLUDED.deleted_at
-		WHERE (account.sign_in, account.name, account.role, account.deleted_at) IS DISTINCT FROM (EXCLUDED.sign_in, EXCLUDED.name, EXCLUDED.role, EXCLUDED.deleted_at)`, people, settings.NoPassword)
-	return err
+	return pgx.BeginFunc(ctx, w.DB, func(tx pgx.Tx) error {
+		// PostgreSQL compares the names at each row, and a name can go from one person to another. So those that change are free first.
+		if _, err := tx.Exec(ctx, `UPDATE account a SET sign_in = 'moving-' || a.id FROM jsonb_to_recordset($1) AS q (id bigint, sign_in text) WHERE q.id = a.id AND q.sign_in <> a.sign_in`, people); err != nil {
+			return err
+		}
+		// Those who are gone first: a new person may have the name of one.
+		_, err := tx.Exec(ctx, `INSERT INTO account (id, sign_in, name, role, password_hash, deleted_at) OVERRIDING SYSTEM VALUE
+			SELECT id, sign_in, name, role, $2, deleted_at FROM jsonb_to_recordset($1) AS q (id bigint, sign_in text, name text, role text, deleted_at timestamptz) ORDER BY deleted_at NULLS LAST, id
+			ON CONFLICT (id) DO UPDATE SET sign_in = EXCLUDED.sign_in, name = EXCLUDED.name, role = EXCLUDED.role, deleted_at = EXCLUDED.deleted_at
+			WHERE (account.sign_in, account.name, account.role, account.deleted_at) IS DISTINCT FROM (EXCLUDED.sign_in, EXCLUDED.name, EXCLUDED.role, EXCLUDED.deleted_at)`, people, settings.NoPassword)
+		return err
+	})
 }
 
 // Close ends the connections.

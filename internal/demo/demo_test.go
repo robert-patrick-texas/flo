@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"slices"
@@ -88,6 +89,9 @@ func TestADemoOfOneDay(t *testing.T) {
 	}
 	if a.Info.Coverage.Share == nil || *a.Info.Coverage.Share >= 1 {
 		t.Errorf("a router was silent for half an hour, and the coverage is %v", a.Info.Coverage.Share)
+	}
+	if got := textOf(t, w.Flows, "SELECT toString(countIf(records > 0 AND packets = 0)) AS n FROM router_1m"); got != "0" {
+		t.Errorf("%s minutes have records that came in no packet", got)
 	}
 	// The night of day 350: one of the two routers of S31.
 	where := fmt.Sprintf("FROM coverage_1m FINAL WHERE site = %d AND direction = 2 AND share < 1", site(w, "S31"))
@@ -226,4 +230,46 @@ func TestTheStory(t *testing.T) {
 	if silence(1, at(13)) != silent || silence(1, at(15)) != good || silence(1, at(12)) != good || silence(2, at(10)) != losing || silence(2, at(13)) != good {
 		t.Error("the routers are silent at other times")
 	}
+}
+
+// TestThePlacesOfTheStory: nobody asks the new server before the ninth day, and then only S05 does. Only the host at S08 calls the threat
+// range, and nothing comes back. Else the lists of new and of dangerous places would show the traffic that is made at random.
+func TestThePlacesOfTheStory(t *testing.T) {
+	p, w := filled(t)
+	wr, err := newWriter(w.DB, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: busiest, plan: network})
+	must(t, err)
+	defer wr.store.Close()
+	newServer := netip.MustParseAddr("203.0.113.248")
+	who := func(at time.Time, there func(model.Flow) bool) string {
+		h, err := wr.story.play(t.Context(), wr.crew, at)
+		must(t, err)
+		sites := map[string]bool{}
+		for _, f := range h.flows {
+			if there(f) && f.Mark == model.Counted {
+				sites[fmt.Sprintf("%s to %s", w.siteOf(f.SrcFacts.Site), w.siteOf(f.DstFacts.Site))] = true
+			}
+		}
+		return strings.Join(slices.Sorted(maps.Keys(sites)), ", ")
+	}
+	asks := func(f model.Flow) bool { return f.Src == newServer || f.Dst == newServer }
+	threat := func(f model.Flow) bool { return (f.SrcFacts.Class|f.DstFacts.Class)&model.ClassThreat != 0 }
+	day := w.State.Begin
+	if got := who(day, asks); got != "" {
+		t.Errorf("on the first day the new server has traffic: %s", got)
+	}
+	if got := who(day.AddDate(0, 0, 9), asks); got != "S05 to outside, outside to S05" {
+		t.Errorf("on the tenth day the new server has traffic: %s", got)
+	}
+	if got := who(day, threat); got != "S08 to outside" {
+		t.Errorf("the threat range has traffic: %s", got)
+	}
+}
+
+func (w *World) siteOf(id uint32) string {
+	for _, s := range w.Store.Current().Sites {
+		if s.ID == id {
+			return s.Code
+		}
+	}
+	return "outside"
 }

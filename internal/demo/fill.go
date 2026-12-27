@@ -52,14 +52,18 @@ func Fill(ctx context.Context, p Place, h How) error {
 		return err
 	}
 	defer db.Close()
+	var full bool // whoever made its tables: only an empty database becomes a demo
+	if err := db.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema'))").Scan(&full); err != nil {
+		return err
+	}
+	if full {
+		return errors.New("the settings database of the demo is not empty, so nothing was changed: run sudo flo demo, which makes it new")
+	}
 	if err := db.AcquireFunc(ctx, func(conn *pgxpool.Conn) error {
 		_, err := migrate.Postgres(ctx, conn.Conn(), contract.Postgres)
 		return err
 	}); err != nil {
 		return err
-	}
-	if s, err := readState(ctx, db); err != nil || !s.Begin.IsZero() {
-		return errors.Join(err, errors.New("the settings database of the demo is not empty: run sudo flo demo, which makes it new"))
 	}
 	if err := tablesOf(ctx, p); err != nil {
 		return err
@@ -171,10 +175,24 @@ type writer struct {
 	lists []uint32 // the provider lists
 }
 
+// begunFile holds the settings that the writer began with, beside the newest ones. A batch that was stopped ends with them, as a batch in
+// the spool of flod does: with others its records would differ from those that are stored, and a summary from the records.
+const begunFile = "begun.json"
+
+// newWriter makes one with the newest settings, or with those of the batch that was stopped.
 func newWriter(db *pgxpool.Pool, p Place, state *State, s *story) (*writer, error) {
-	now, err := model.ReadSettings(filepath.Join(p.Folder, model.SettingsFile))
+	begun, file := filepath.Join(p.Folder, begunFile), model.SettingsFile
+	if state.stopped() {
+		file = begunFile
+	}
+	now, err := model.ReadSettings(filepath.Join(p.Folder, file))
 	if err != nil {
 		return nil, err
+	}
+	if !state.stopped() {
+		if err := model.WriteSettings(begun, now); err != nil {
+			return nil, err
+		}
 	}
 	e, err := enrich.New(now, slog.New(slog.DiscardHandler))
 	if err != nil {
@@ -211,7 +229,7 @@ func (w *writer) run(ctx context.Context, to time.Time, report func(string)) err
 	ctx, stop := context.WithCancel(ctx)
 	defer stop() // of the hours that nobody takes any more
 	to = to.UTC().Truncate(time.Minute)
-	if !w.state.Next.IsZero() { // an earlier run was stopped in the middle of a batch. It must end as it began
+	if w.state.stopped() { // an earlier run was stopped in the middle of a batch. It must end as it began
 		to = model.Later(to, w.state.Next)
 	}
 	ahead := max(1, runtime.GOMAXPROCS(0)/4)
@@ -225,7 +243,7 @@ func (w *writer) run(ctx context.Context, to time.Time, report func(string)) err
 		if end.After(to) {
 			end = to
 		}
-		if !w.state.Next.IsZero() {
+		if w.state.stopped() {
 			end = w.state.Next
 		}
 		for ; next.Before(to) && len(hours) < ahead+2; next = next.Add(time.Hour) {
@@ -258,7 +276,7 @@ func (w *writer) run(ctx context.Context, to time.Time, report func(string)) err
 // batch stores what arrives up to a time. The state says first what is about to be stored, so a batch that was stopped is stored again
 // with the same content, and package chstore leaves out what is there.
 func (w *writer) batch(ctx context.Context, parts []*hour, end time.Time) error {
-	s, again := w.state, !w.state.Next.IsZero()
+	s, again := w.state, w.state.stopped()
 	from, to := s.UpTo.UnixMilli(), end.UnixMilli()
 	b := &spool.Batch{Number: s.Batch + 1, Collector: 1, Lists: w.lists}
 	var gone []lost

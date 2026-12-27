@@ -53,7 +53,7 @@ func (k *Keeper) leave() {
 }
 
 // Tick brings the demo up to the last whole minute. After a time in which nobody showed it, the hours between come first: some seconds
-// for a day.
+// for a day, and never more than Days.
 func (k *Keeper) Tick(ctx context.Context) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -94,26 +94,45 @@ func (k *Keeper) step(ctx context.Context) error {
 	if err := k.world.Store.Refresh(ctx); err != nil {
 		return err
 	}
-	if k.w == nil || k.w.crew.settings.Version != k.world.Store.Current().Version { // a change of the definitions counts from now on
-		if k.w != nil {
-			k.w.store.Close()
-		}
-		s := &k.world.State
-		zone, err := time.LoadLocation(s.Zone)
-		if err != nil {
+	now, state := k.now(), &k.world.State
+	if state.stopped() {
+		if err := k.renew(p); err != nil {
 			return err
 		}
-		if k.w, err = newWriter(k.world.DB, p, s, &story{begin: s.Begin, zone: zone, rate: s.Rate, plan: network}); err != nil {
+		if err := k.w.run(ctx, state.Next, func(string) {}); err != nil {
 			return err
 		}
 	}
-	if err := k.w.run(ctx, k.now(), func(string) {}); err != nil {
+	if k.w == nil || k.w.crew.settings.Version != k.world.Store.Current().Version { // a change of the definitions counts from now on
+		if err := k.renew(p); err != nil {
+			return err
+		}
+	}
+	// After a long pause the demo goes on with the days that it began with. The hours before them would go at once, and make people wait.
+	if first := now.UTC().Truncate(time.Hour).AddDate(0, 0, -Days); state.UpTo.Before(first) {
+		state.UpTo = first
+	}
+	if err := k.w.run(ctx, now, func(string) {}); err != nil {
 		return err
 	}
 	if _, err := k.w.store.Tidy(ctx); err != nil {
 		slog.Debug("old flows of the demo stay for now", "error", err)
 	}
 	_, err = k.alert.Check(ctx)
+	return err
+}
+
+// renew makes the writer again.
+func (k *Keeper) renew(p Place) error {
+	if k.w != nil {
+		k.w.store.Close()
+	}
+	s := &k.world.State
+	zone, err := time.LoadLocation(s.Zone)
+	if err != nil {
+		return err
+	}
+	k.w, err = newWriter(k.world.DB, p, s, &story{begin: s.Begin, zone: zone, rate: s.Rate, plan: network})
 	return err
 }
 

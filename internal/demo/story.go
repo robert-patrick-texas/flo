@@ -95,12 +95,15 @@ func (s *story) growing(from time.Time) []flogen.Spec {
 	return []flogen.Spec{bulk("DC1 servers 12", growingSite+" servers 2", "files", 20, 3500, 14+3*days)}
 }
 
-// newServer is a place on the Internet that nobody asked before the ninth day.
+// hasNew says that the new server is there.
+func (s *story) hasNew(at time.Time) bool { return !at.Before(s.begin.AddDate(0, 0, 8)) }
+
+// newServer is a place on the Internet that nobody asked before the ninth day. From then on only a server at S05 does: see spare.
 func (s *story) newServer(from time.Time) (out []flogen.Spec) {
-	if from.Before(s.begin.AddDate(0, 0, 8)) {
+	if !s.hasNew(from) {
 		return nil
 	}
-	return []flogen.Spec{bulk("S05 servers 3", "internet 78", "web", 200, 900, 2)}
+	return []flogen.Spec{bulk("S05 servers 3", newPlace, "web", 200, 900, 2)}
 }
 
 // asksEverybody is a host at S12 that tries many others, one after the other, every third hour.
@@ -118,7 +121,7 @@ func (s *story) asksEverybody(from time.Time) (out []flogen.Spec) {
 	return out
 }
 
-// threat is a host at S08 that calls an address on the threat list every ten minutes. The firewall stops it: see (*hour).take.
+// threat is a host at S08 that calls an address on the threat list every ten minutes. The firewall stops it: see blocked.
 func (s *story) threat() (out []flogen.Spec) {
 	for i := range 6 {
 		out = append(out, flogen.Spec{From: "S08 users 22", To: "threat 1", Family: 4, App: "web", Start: float64(100 + i*600), Length: 2, Bytes: 1800, Packets: 9})

@@ -60,7 +60,7 @@ func (a *App) demo(ctx context.Context) error {
 		if err := a.showDemo(ctx, false); err != nil { // nobody looks at what is only half there
 			return err
 		}
-		if err := a.fillDemo(ctx); err != nil {
+		if err := a.fillDemo(ctx, a.host()); err != nil {
 			return err
 		}
 		if err := a.showDemo(ctx, true); err != nil {
@@ -71,14 +71,26 @@ func (a *App) demo(ctx context.Context) error {
 }
 
 // fillDemo makes the settings database, as its owner may not, and lets the user flo-worker do the rest.
-func (a *App) fillDemo(ctx context.Context) error {
-	h := a.host()
+func (a *App) fillDemo(ctx context.Context, h *setup.Host) error {
+	if _, err := a.demoPlace(); err != nil {
+		return err
+	}
 	for _, sql := range []string{dropDemo, setup.NewDatabase(demo.Database)} {
 		if _, err := h.SQL(ctx, "postgres", sql); err != nil {
 			return fmt.Errorf("the settings database of the demo cannot be made: %w", err)
 		}
 	}
 	return a.asWorker(ctx, h, "demo", "fill")
+}
+
+// demoPlace says where the demo lives. It refuses options that name the demo and the real network alike, so it comes before each command
+// that drops something.
+func (a *App) demoPlace() (demo.Place, error) {
+	options, err := a.Config()
+	if err != nil {
+		return demo.Place{}, err
+	}
+	return demo.PlaceOf(options, false)
 }
 
 const dropDemo = "DROP DATABASE IF EXISTS " + demo.Database + " WITH (FORCE)"
@@ -114,18 +126,25 @@ func demoRemove(a *App) *cobra.Command {
 			if err := a.root("flo demo remove"); err != nil {
 				return err
 			}
-			ctx, h := c.Context(), a.host()
-			if err := a.showDemo(ctx, false); err != nil {
+			if err := a.showDemo(c.Context(), false); err != nil {
 				return err
 			}
-			if err := a.asWorker(ctx, h, "demo", "fill", "--clear"); err != nil {
-				return err
-			}
-			if _, err := h.SQL(ctx, "postgres", dropDemo); err != nil {
+			if err := a.dropDemo(c.Context(), a.host()); err != nil {
 				return err
 			}
 			return a.Say("The demo network is gone.")
 		}}
+}
+
+func (a *App) dropDemo(ctx context.Context, h *setup.Host) error {
+	if _, err := a.demoPlace(); err != nil {
+		return err
+	}
+	if err := a.asWorker(ctx, h, "demo", "fill", "--clear"); err != nil {
+		return err
+	}
+	_, err := h.SQL(ctx, "postgres", dropDemo)
+	return err
 }
 
 // demoFill does the part that needs the databases. flo starts it as the user flo-worker.
@@ -133,11 +152,7 @@ func demoFill(a *App) *cobra.Command {
 	var clearOnly bool
 	c := &cobra.Command{Use: "fill", Hidden: true, Short: "For flo itself: fill the databases of the demo", Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			options, err := a.Config()
-			if err != nil {
-				return err
-			}
-			p, err := demo.PlaceOf(options, false)
+			p, err := a.demoPlace()
 			if err != nil {
 				return err
 			}

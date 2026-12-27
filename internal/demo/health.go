@@ -80,7 +80,10 @@ func (s *story) health(c *crew, flows []model.Flow, gone []lost, from, to int64)
 			m := model.RouterMinute{Time: at / 1000, Router: r.ID, Site: r.Site, Reporting: true, Records: n, Packets: 1 + n/20, LostRecords: missing[i][r.ID], LostPackets: (missing[i][r.ID] + 19) / 20,
 				Peak10s: uint32(n/4 + 1), Sampling: 1}
 			if trouble(r.ID, at) == silent || trouble(r.ID, at+settling) == silent {
-				m.Reporting, m.Packets = false, 0
+				m.Reporting = false
+				if n == 0 { // else they came before the silence
+					m.Packets = 0
+				}
 			}
 			all += n
 			h.Routers = append(h.Routers, m)

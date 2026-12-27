@@ -9,6 +9,7 @@ import (
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/ClickHouse/ch-go/proto"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
@@ -41,13 +42,13 @@ func place(t testing.TB) Place {
 	t.Helper()
 	db := testdb.EmptyPostgres(t)
 	flows := testdb.EmptyClickHouse(t)
-	var name string
-	must(t, db.QueryRow(t.Context(), "SELECT current_database()").Scan(&name))
 	where := os.Getenv("FLO_TEST_POSTGRES")
 	if where == "" {
 		where = "host=/var/run/postgresql"
 	}
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
-	return Place{Postgres: within(where, name), Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: textOf(t, flows, "SELECT currentDatabase() AS n"), User: "default"}, Folder: t.TempDir() + "/demo", Zone: zone}
+	return Place{Postgres: within(where, nameOf(db)), Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: textOf(t, flows, "SELECT currentDatabase() AS n"), User: "default"}, Folder: t.TempDir() + "/demo", Zone: zone}
 }
+
+func nameOf(db *pgxpool.Pool) string { return db.Config().ConnConfig.Database }

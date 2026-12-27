@@ -20,6 +20,11 @@ const losesOneIn = 30
 // blockedAddress is the first one of package flogen on the threat list. The firewall of the demo stops what goes there.
 var blockedAddress = netip.MustParseAddr("198.51.100.241")
 
+// newPlace is the new server of the story in the words of package flogen, and newAddress is where it is.
+const newPlace = "internet 78"
+
+var newAddress = netip.MustParseAddr("203.0.113.248")
+
 // span is a time of trouble.
 type span struct {
 	what     condition
