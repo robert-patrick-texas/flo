@@ -167,7 +167,7 @@ func load(ctx context.Context, h *setup.Host, dump string) error {
 	if err != nil {
 		return err
 	}
-	err = h.FromFile(ctx, dump, "runuser", "-u", "postgres", "--", "pg_restore", "--exit-on-error", "--single-transaction", "-p", port, "-d", arriving)
+	err = h.FromFile(ctx, dump, "runuser", "-u", "postgres", "--", "pg_restore", "--exit-on-error", "--single-transaction", "--role=flo", "-p", port, "-d", arriving)
 	if err != nil {
 		return fmt.Errorf("the settings database of the backup does not load: %w", err)
 	}

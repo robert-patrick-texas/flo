@@ -174,3 +174,21 @@ func (h *Host) Active(ctx context.Context, unit string) bool {
 	out, _ := h.Run(ctx, "systemctl", "is-active", unit) // an error is the answer no
 	return strings.TrimSpace(out) == "active"
 }
+
+// Mode gives the rights of a file.
+func (h *Host) Mode(path string) (fs.FileMode, error) {
+	info, err := os.Stat(h.path(path))
+	if err != nil {
+		return 0, err
+	}
+	return info.Mode(), nil
+}
+
+// Time says when a file was changed last.
+func (h *Host) Time(path string) (time.Time, error) {
+	info, err := os.Stat(h.path(path))
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
+}
