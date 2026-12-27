@@ -190,8 +190,22 @@ func TestFirstContacts(t *testing.T) {
 	}
 }
 
-// TestFirstContactsOfAReader: a read-only account sees the range around one that only the watch list names.
-func TestFirstContactsOfAReader(t *testing.T) {
+// TestServingOfARouter: with a router in the selection, the answer is what that router saw, each direction once.
+func TestServingOfARouter(t *testing.T) {
+	q, list := working(t, 43)
+	when := lastHours(6)
+	a, err := q.Serving(t.Context(), operator, Serving{Focus: model.Focus{Time: when, Selection: []model.Term{is("router", itoa(uint32(r01)))}}, By: []ServedBy{ByServer}, Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compareServed(t, a, served(list, when, func(s, c host, _ uint8, _, _ uint16) string {
+		return ifSo((s.Site == s01) != (c.Site == s01), s.addr.String()) // the rest never crossed its line
+	}), func(r Served) string { return r.Server.Address })
+}
+
+// TestNothingTellsAReaderOfAServer: a read-only account sees the range around one that only the watch list names, and never the
+// class of a range.
+func TestNothingTellsAReaderOfAServer(t *testing.T) {
 	q, _ := investigated(t)
 	when := model.TimeRange{From: at(12, 0), To: at(15, 0)}
 	for _, v := range []model.Viewer{operator, reader} {
@@ -207,6 +221,30 @@ func TestFirstContactsOfAReader(t *testing.T) {
 			if v.Role == model.ReadOnly && r.Server.Class == "threat" {
 				t.Errorf("a reader sees the class of %+v", r.Server)
 			}
+		}
+	}
+}
+
+// TestFirstContactsOfAReader: the same for the networks that are new. Without an AS number, a hidden range is only the Internet.
+func TestFirstContactsOfAReader(t *testing.T) {
+	p, s := database(t), settings()
+	for i, x := range []string{"203.0.113.96/27", "203.0.113.128/27"} {
+		s.Ranges = append(s.Ranges, model.Range{Number: uint32(1777 + i), Prefix: prefix(x), Parent: model.RangeInternet, Since: begin.AddDate(-1, 0, 0), Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet | model.ClassThreat, WatchOnly: i == 0})
+	}
+	list := []talk{between(s, "198.18.1.11", "198.18.200.5", at(9, 0), 1), between(s, "198.18.1.10", "203.0.113.100", at(13, 0), 700), between(s, "198.18.1.10", "203.0.113.130", at(13, 0), 300)}
+	for i := range list {
+		list[i].dst.AS = 0
+	}
+	store(t, p, counted(list))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	for v, want := range map[model.Viewer][]string{operator: {"203.0.113.96/27", "203.0.113.128/27"}, reader: {"203.0.113.128/27"}} {
+		got, _, err := querier(p, s).FirstContacts(t.Context(), v, ip("198.18.1.10"), model.TimeRange{From: at(12, 0), To: at(15, 0)}, 10)
+		var names []string
+		for _, r := range got {
+			names = append(names, r.Name)
+		}
+		if err != nil || !slices.Equal(names, want) {
+			t.Errorf("%s: %q, want %q. %v", v.Role, names, want, err)
 		}
 	}
 }
