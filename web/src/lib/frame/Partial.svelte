@@ -15,7 +15,7 @@
 		<p>
 			<b>
 				<span aria-hidden="true">●&nbsp;</span>
-				{info.coverage.status === 'none' ? 'No data' : covered(info.coverage.share)}.
+				{covered(info.coverage)}.
 			</b>
 			{all.slice(0, SHOWN).join(' ')}
 		</p>

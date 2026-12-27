@@ -34,6 +34,22 @@ test('times are in the zone of flo', () => {
 	);
 });
 
+test('a period in which the clock changes says the zone of both times', () => {
+	expect(period(at('2026-11-01T05:30:00Z'), at('2026-11-01T06:30:00Z'))).toBe(
+		'Nov 1, 01:30 EDT to 01:30 EST'
+	);
+	expect(period(at('2026-10-30T04:00:00Z'), at('2026-11-02T05:00:00Z'))).toBe(
+		'Oct 30, 00:00 EDT to Nov 2, 00:00 EST'
+	);
+	const bare = { zone: false };
+	expect(period(at('2026-11-01T05:30:00Z'), at('2026-11-01T06:30:00Z'), bare)).toBe(
+		'Nov 1, 01:30 EDT to 01:30 EST'
+	);
+	expect(period(at('2026-12-16T15:00:00Z'), at('2026-12-16T16:00:00Z'), bare)).toBe(
+		'Dec 16, 10:00 to 11:00'
+	);
+});
+
 test('ticks stand on round times, and a midnight has its date', () => {
 	const t = ticks(at('2026-12-15T05:00:00Z'), at('2026-12-16T19:40:00Z'), 8);
 	expect(t.map((x) => x.text)).toEqual([

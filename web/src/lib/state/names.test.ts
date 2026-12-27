@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import { api } from '../api/client.ts';
 import { chipText, forgetNames, learn, nameOf, need } from './names.svelte.ts';
@@ -23,6 +24,19 @@ test('a chip says its field, its end and its values in words', () => {
 	expect(chipText({ field: 'initiator', values: ['far'] }).value).toBe('at the other end');
 	expect(nameOf('app', '1')).toBe('Unclassified');
 	expect(nameOf('router', '301')).toBe('number 301');
+});
+
+test('a protocol has the name that the search box of the API knows', () => {
+	const file = new URL('../../../../internal/query/terms.go', import.meta.url);
+	const list = /var protocols = map\[uint8\]string\{(.*)\}/.exec(readFileSync(file, 'utf8'))?.[1];
+	const names = [...(list ?? '').matchAll(/(\d+): "([^"]+)"/g)];
+	expect(names.length).toBeGreaterThan(10);
+	for (const [, id = '', name] of names) expect(nameOf('protocol', id)).toBe(name);
+	expect(chipText({ field: 'protocol', values: ['47'] })).toEqual({
+		kind: 'Protocol',
+		value: 'GRE'
+	});
+	expect(nameOf('protocol', '253')).toBe('253');
 });
 
 test('each name is asked once, and one that every network has is not asked', async () => {

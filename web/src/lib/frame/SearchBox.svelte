@@ -7,20 +7,24 @@
 	import { answer, api, type Schema } from '../api/client.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { chipText, need } from '../state/names.svelte.ts';
-	import { isPrivate } from '../state/terms.ts';
+	import { plain } from '../state/terms.ts';
 	import Icon from './Icon.svelte';
 
 	const id = $props.id();
 	const WAIT = 150;
+	const HOSTS = new Set(['host', 'address']);
 	let text = $state('');
 	/** The text that suggestions are asked for: that of a moment ago. */
 	let asked = $state('');
 	/** The words of the suggestion that the arrow keys are on. */
 	let marked = $state('');
 	let open = $state(false);
-	let mistakes = $state.raw<Schema['SearchMistake'][]>([]);
+	/** Each with the word that it is about: the text can have grown since. */
+	let mistakes = $state.raw<(Schema['SearchMistake'] & { word: string })[]>([]);
 	let failed = $state('');
-	let busy = $state(false);
+	let busy = false;
+	/** Enter was pressed again before the answer came. */
+	let more = false;
 	let input: HTMLInputElement;
 
 	$effect(() => need(focus.terms));
@@ -40,14 +44,19 @@
 	/** New suggestions can come while one is marked. -1: none is, or it is no longer there. */
 	const at = $derived(items.findIndex((s) => s.text === marked));
 
+	/** What is typed while the answer is on its way stays, and Enter then takes it too. */
 	async function use(words: string): Promise<void> {
-		if (words.trim() === '' || busy) return;
+		if (words.trim() === '') return;
+		text = words;
+		open = false;
+		marked = '';
+		if (busy) return void (more = true);
 		busy = true;
+		more = false;
 		failed = '';
 		try {
 			const parsed = await answer(api.POST('/search/parse', { body: { text: words } }));
-			mistakes = parsed.mistakes;
-			text = words;
+			mistakes = parsed.mistakes.map((m) => ({ ...m, word: words.slice(m.start, m.end) }));
 			if (mistakes.length > 0) return;
 			const added = focus.add(
 				parsed.terms.map((term, i) => ({
@@ -56,14 +65,13 @@
 					restricted: parsed.chips[i]?.restricted ?? false
 				}))
 			);
-			if (added) text = '';
+			if (added && text.startsWith(words)) text = text.slice(words.length).trimStart();
 		} catch (e) {
 			failed = e instanceof Error ? e.message : 'The search failed.';
 		} finally {
 			busy = false;
-			open = false;
-			marked = '';
 		}
+		if (more) await use(text);
 	}
 	/** A suggestion is about the last word. The words before it stay. */
 	const withLast = (word: string): string => text.replace(/(?:"[^"]*"?|[^\s"])*$/, '') + word;
@@ -73,7 +81,7 @@
 			marked = items[Math.min(items.length - 1, at + by)]?.text ?? '';
 		} else if (e.key === 'Enter') void use(at >= 0 ? withLast(marked) : text);
 		else if (e.key === 'Escape' && open) open = false;
-		else if (e.key === 'Backspace' && text === '' && focus.terms.length > 0) {
+		else if (e.key === 'Backspace' && text === '' && !e.repeat && focus.terms.length > 0) {
 			const last = focus.terms.at(-1);
 			if (last) focus.remove(last);
 		} else return;
@@ -103,7 +111,7 @@
 		{#each focus.view.choices as c (JSON.stringify(c.term))}
 			{const t = $derived(
 				// The API has a name for a host. The page alone knows only its address.
-				c.label && isPrivate(c.term) ? { kind: '', value: c.label } : chipText(c.term)
+				c.label && HOSTS.has(plain(c.term.field)) ? { kind: '', value: c.label } : chipText(c.term)
 			)}
 			<button class={['chip', { restricted: c.restricted }]} onclick={() => remove(c.term)}>
 				<span>{t.kind}</span>
@@ -169,7 +177,7 @@
 	{#if mistakes.length > 0 || failed}
 		<p id="{id}-say" class="say" role="alert">
 			{#if failed}{failed}{/if}
-			{#each mistakes as m (m.start)}<b>{text.slice(m.start, m.end)}</b> {m.message}
+			{#each mistakes as m (m.start)}<b>{m.word}</b> {m.message}
 			{/each}
 		</p>
 	{/if}

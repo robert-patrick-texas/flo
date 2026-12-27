@@ -11,6 +11,8 @@ export function listen(client: QueryClient): () => void {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	/** The end of the newest data. */
 	let newest = 0;
+	/** The line broke. An event that came in the meantime is lost: the API does not send it again. */
+	let cut = false;
 
 	/** What became old while nobody looked: the first part of a key, or ALL. */
 	const missed = new Set<string>();
@@ -40,8 +42,13 @@ export function listen(client: QueryClient): () => void {
 		source.addEventListener('alerts', () => again('status', 'alerts'));
 		source.addEventListener('settings', () => again(ALL));
 		source.addEventListener('job', () => again('jobs', 'exports'));
+		source.onopen = () => {
+			if (cut) again(ALL);
+			cut = false;
+		};
 		// The browser tries again after a break by itself, but not after an answer such as 429 or 503.
 		source.onerror = () => {
+			cut = true;
 			if (source?.readyState !== EventSource.CLOSED) return;
 			// It does not say why. When the session has ended, the answer to this one does, and leads to signing in. A question
 			// that is on its way was asked before that, so its answer would not say it.

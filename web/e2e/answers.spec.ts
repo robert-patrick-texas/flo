@@ -1,21 +1,11 @@
 /** Answers that are old, late, or not whole: the page never says more than it knows. */
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { open } from './open.ts';
+import { answers, live, open } from './open.ts';
 
 type Schema = components['schemas'];
 const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
 const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
-const asked = (route: Route) => route.request().postDataJSON() as Schema['Query'];
-
-/** Changes each answer about flows on its way to the page. */
-const answers = (page: Page, change: (a: Schema['Answer'], q: Schema['Query']) => void) =>
-	page.route('**/api/v1/query', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['Answer'];
-		change(json, asked(route));
-		await route.fulfill({ response, json });
-	});
 /** Holds back all answers from now on. The function lets them go. */
 async function hold(page: Page): Promise<() => void> {
 	let go = (): void => undefined;
@@ -25,12 +15,6 @@ async function hold(page: Page): Promise<() => void> {
 		await route.fallback();
 	});
 	return go;
-}
-/** GET /live says each 300 ms how new the data is. */
-async function live(page: Page, event: () => string): Promise<void> {
-	await page.route('**/api/v1/live', (route) =>
-		route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n${event()}\n\n` })
-	);
 }
 const explain = async (page: Page, title: string) => {
 	await panel(page, title)
@@ -245,10 +229,10 @@ test('a link that follows the clock has the whole period, and one view has one l
 });
 
 test('new data does not take away what a person types into the period', async ({ page }) => {
-	let newest = '2026-12-26T15:00:20Z';
-	await live(page, () => `event: newest\ndata: {"newest":"${newest}"}`);
+	let later = false;
+	const send = await live(page);
 	await answers(page, (a) => {
-		if (newest.includes('15:05')) a.info.to = '2026-12-26T15:03:00Z';
+		if (later) a.info.to = '2026-12-26T15:03:00Z';
 	});
 	await open(page, '/parts?t=1h');
 	await expect(chart(page)).toBeVisible();
@@ -256,7 +240,8 @@ test('new data does not take away what a person types into the period', async ({
 	const from = page.getByLabel('From', { exact: true });
 	await expect(from).toHaveValue('2026-12-26T08:58');
 	await from.fill('2026-12-20T08:00');
-	newest = '2026-12-26T15:05:20Z';
+	later = true;
+	await send('newest', { newest: '2026-12-26T15:05:20Z' });
 	await expect(page.locator('.bar .time')).toHaveText(/ to 10:03 EST$/);
 	await expect(from).toHaveValue('2026-12-20T08:00');
 });
@@ -265,14 +250,13 @@ test('a tab that nobody looks at asks nothing, and catches up when it is shown',
 	page
 }) => {
 	let count = 0;
-	let event = ': nothing yet';
 	page.on('request', (r) => void (count += Number(r.url().endsWith('/api/v1/query'))));
 	await page.addInitScript(() =>
 		Object.defineProperty(document, 'hidden', {
 			get: () => 'hide' in document.documentElement.dataset
 		})
 	);
-	await live(page, () => event);
+	const send = await live(page);
 	await open(page, '/parts');
 	await expect(chart(page)).toBeVisible();
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
@@ -284,14 +268,10 @@ test('a tab that nobody looks at asks nothing, and catches up when it is shown',
 		}, hidden);
 	await show(true);
 	const before = count;
-	event = 'event: settings\ndata: {}';
-	await page.waitForResponse('**/api/v1/live');
-	await page.waitForResponse('**/api/v1/live');
-	await page.waitForResponse('**/api/v1/live');
+	await send('settings');
+	// A question of its own, so that one of the page would have come before it.
+	await page.evaluate(() => fetch('/api/v1/health'));
 	expect(count).toBe(before);
-	event = ': nothing more';
-	await page.waitForResponse('**/api/v1/live');
-	await page.waitForResponse('**/api/v1/live');
 	await show(false);
 	await expect.poll(() => count).toBeGreaterThan(before);
 });

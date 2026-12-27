@@ -26,15 +26,18 @@
 	/** What the field is waiting for: a slower answer to an earlier choice is not shown. */
 	let wanted = '';
 
-	const ready = $derived(open && (!fixed || exact !== null));
+	/** Two exact times follow no clock, whatever was chosen for the link before. */
+	const still = $derived(focus.view.whole.from !== undefined);
+	const isFixed = $derived(fixed || still);
+	const ready = $derived(open && (!isFixed || exact !== null));
 	$effect(() => {
-		const isFixed = fixed;
+		void isFixed;
 		link = bad = '';
 		copied = false;
 		// One link for each opening: a page that moves on makes no more of them.
-		if (ready) untrack(() => void make(isFixed));
+		if (ready) untrack(() => void make());
 	});
-	async function make(isFixed: boolean): Promise<void> {
+	async function make(): Promise<void> {
 		const body = {
 			page: page.url.pathname,
 			focus: { ...focus.ask(), time: isFixed && exact ? exact : focus.view.whole },
@@ -64,9 +67,12 @@
 
 	<div class="share">
 		<div class="seg small" role="group" aria-label="Time of the link">
-			<button aria-pressed={fixed} onclick={() => (fixed = true)}>These exact times</button>
-			<button aria-pressed={!fixed} onclick={() => (fixed = false)}>Follow the clock</button>
+			<button aria-pressed={isFixed} onclick={() => (fixed = true)}>These exact times</button>
+			<button aria-pressed={!isFixed} disabled={still} onclick={() => (fixed = false)}>
+				Follow the clock
+			</button>
 		</div>
+		{#if still}<p>This period is exact, so its link is too.</p>{/if}
 		{#if bad}<p class="bad" role="alert">{bad}</p>{:else}
 			<div class="line">
 				<input

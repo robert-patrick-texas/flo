@@ -12,7 +12,10 @@ class Notices {
 	list = $state.raw<Notice[]>([]);
 	#next = 1;
 
-	/** A good message goes by itself. A bad one, or one with a link, stays until it is closed. */
+	/**
+	 * A good message goes by itself. A bad one, or one with a link, stays until it is closed. When the list is full, those that go
+	 * by themselves make room first, and those with a link last.
+	 */
 	say(text: string, more: { bad?: boolean; link?: Notice['link'] } = {}): number {
 		const id = this.#next++;
 		const notice: Notice = {
@@ -21,7 +24,12 @@ class Notices {
 			bad: more.bad ?? false,
 			...(more.link ? { link: more.link } : {})
 		};
-		this.list = [...this.list.slice(1 - MOST), notice];
+		const { list } = this;
+		const out =
+			list.length < MOST
+				? undefined
+				: (list.find((n) => !n.bad && !n.link) ?? list.find((n) => !n.link) ?? list[0]);
+		this.list = [...list.filter((n) => n !== out), notice];
 		if (!notice.bad && !notice.link) setTimeout(() => this.close(id), SHOWN_FOR);
 		return id;
 	}

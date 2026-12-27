@@ -61,11 +61,28 @@ const FIXED: Record<string, string> = {
 	'initiator:near': 'here',
 	'initiator:far': 'at the other end',
 	'initiator:unknown': 'not known',
+	'site_kind:field': 'field site',
+	'site_kind:data-center': 'data center',
+	// The same as in internal/query/terms.go: names.test.ts compares them.
 	'protocol:1': 'ICMP',
+	'protocol:2': 'IGMP',
+	'protocol:4': 'IPIP',
 	'protocol:6': 'TCP',
 	'protocol:17': 'UDP',
-	'site_kind:field': 'field site',
-	'site_kind:data-center': 'data center'
+	'protocol:33': 'DCCP',
+	'protocol:41': 'IPv6',
+	'protocol:46': 'RSVP',
+	'protocol:47': 'GRE',
+	'protocol:50': 'ESP',
+	'protocol:51': 'AH',
+	'protocol:58': 'ICMPv6',
+	'protocol:88': 'EIGRP',
+	'protocol:89': 'OSPF',
+	'protocol:103': 'PIM',
+	'protocol:112': 'VRRP',
+	'protocol:115': 'L2TP',
+	'protocol:132': 'SCTP',
+	'protocol:136': 'UDP-Lite'
 };
 
 /** Who started the traffic, in the words of the menu and of the figures beside the headline. */

@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** The whole period, always in view, with the part on show. The strip below it is the coverage. */
 	import { HOUR, period, ticks, when } from '../time.ts';
+	import { grabs } from './pick.ts';
 	import type { Series } from './series.ts';
 	import { sides, stretches, yOf, area } from './stack.ts';
 	import type { Part } from '../state/terms.ts';
@@ -67,8 +68,7 @@
 	const take =
 		(what: 'from' | 'to' | 'all') =>
 		(e: PointerEvent): void => {
-			(e.currentTarget as Element).setPointerCapture(e.pointerId);
-			grab = { what, x: e.clientX, part: now };
+			if (grabs(e)) grab = { what, x: e.clientX, part: now };
 		};
 	function move(e: PointerEvent): void {
 		if (grab) draft = moved(grab.what, grab.part, ((e.clientX - grab.x) / width) * (end - start));

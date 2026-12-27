@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Search and pickers, direction and time, the slider, and the note that is always there. */
-	import { chart, moves, SETTLED, useAnswer } from '../ask/ask.ts';
+	import { chart, moves, SETTLED, useAnswer, useStatus } from '../ask/ask.ts';
 	import { seriesOf } from '../charts/series.ts';
 	import TimeSlider from '../charts/TimeSlider.svelte';
 	import { covered } from '../format.ts';
@@ -31,6 +31,8 @@
 		chart({ kind: 'series', time: focus.view.whole, direction: 'both' })
 	);
 	const part = useAnswer(() => chart({ kind: 'series', direction: 'both' }));
+	/** An answer about two exact times is never asked again, so it does not know of newer data. The status does. */
+	const status = useStatus();
 	/** While another period loads, the old answers are about times that nobody asks for any more. */
 	const info = $derived(
 		part.data && sameTime(part.data.asked.time, focus.time) ? part.data.info : undefined
@@ -49,7 +51,10 @@
 					// A period that follows the clock already ends with the newest full minute.
 					newest: moves(['query', { time: focus.view.whole }])
 						? Date.parse(whole.data.info.to)
-						: Date.parse(whole.data.info.newest) - SETTLED
+						: Math.max(
+								Date.parse(whole.data.info.newest),
+								Date.parse(status.data?.newest ?? '') || 0
+							) - SETTLED
 				}
 			: null
 	);
@@ -65,9 +70,7 @@
 		return () => clearInterval(timer);
 	});
 	const age = $derived((info?.age_seconds ?? 0) + Math.max(0, clock - part.dataUpdatedAt) / 1000);
-	const share = $derived(
-		info?.coverage.status === 'none' ? 'No data' : covered(info?.coverage.share)
-	);
+	const share = $derived(covered(info?.coverage));
 	const mark = $derived(
 		info?.coverage.status === 'complete' ? 'ok' : info?.coverage.status === 'none' ? 'none' : 'some'
 	);
