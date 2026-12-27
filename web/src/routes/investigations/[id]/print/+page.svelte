@@ -76,7 +76,7 @@
 				{:else}<NumbersTable numbers={tableOf(p)} caption={p.title} />{/if}
 				{#if p.note}<p class="note">{p.note}</p>{/if}
 				<p class="about">
-					Pinned by {p.by}, {at(p.at)}.{p.cut ? ' Only the largest rows were kept.' : ''}{p.expired
+					Pinned by {p.by}, {at(p.at)}.{p.cut ? ' Only the first rows were kept.' : ''}{p.expired
 						? ' The detail behind it has expired since.'
 						: ''}
 				</p>

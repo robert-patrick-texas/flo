@@ -261,15 +261,24 @@ const asksOfPin = 4
 func (s *Server) answerPin(c *call, p *apitypes.Pin) error {
 	reader := *c.who
 	reader.Role, reader.Me.Role = model.ReadOnly, model.ReadOnly
+	ask := func(who *auth.Identity) ([]byte, error) {
+		raw, err := s.askAs(c, who, string(p.Source), p.Ask)
+		if err != nil || p.Ask["limit"] != nil {
+			return raw, err
+		}
+		kept, cut := investigate.First(raw)
+		p.Cut = p.Cut || cut
+		return kept, nil
+	}
 	for n := 1; ; n++ {
-		raw, err := s.askAs(c, c.who, string(p.Source), p.Ask)
+		raw, err := ask(c.who)
 		if err != nil {
 			return err
 		}
 		size := len(raw)
 		var theirs []byte
 		if size <= investigate.MostAnswer {
-			theirs, err = s.askAs(c, &reader, string(p.Source), p.Ask)
+			theirs, err = ask(&reader)
 			if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status < 500 && p.Status != http.StatusTooManyRequests {
 				theirs, err = nil, nil // such an account may not ask it
 			}

@@ -122,7 +122,28 @@ func Fewer(ask map[string]any, size int) bool {
 	return true
 }
 
-// TooLarge is for a chart for which Fewer finds no way.
+// First cuts the end off a list that takes no limit, so that it has room: the answer has the most important ones first, and such a
+// list has no total that the others would be missing from. Any other answer stays as it is.
+func First(answer []byte) (kept []byte, cut bool) {
+	var all map[string]json.RawMessage
+	var items []json.RawMessage
+	if len(answer) <= MostAnswer || json.Unmarshal(answer, &all) != nil || json.Unmarshal(all["items"], &items) != nil {
+		return answer, false
+	}
+	room := MostAnswer - (len(answer) - len(all["items"]))
+	n := 0
+	for ; n < len(items) && room > len(items[n])+1; n++ {
+		room -= len(items[n]) + 1
+	}
+	if n == 0 {
+		return answer, false
+	}
+	all["items"], _ = json.Marshal(items[:n])
+	kept, err := json.Marshal(all)
+	return kept, err == nil
+}
+
+// TooLarge is for a chart for which Fewer and First find no way.
 func TooLarge(size int) error {
 	return apitypes.NotPossible(fmt.Sprintf("This chart has %d KB of numbers, and a pin holds %d KB.", size/1000, MostAnswer/1000), "Choose a shorter period, or fewer rows.")
 }

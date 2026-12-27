@@ -103,6 +103,25 @@ func TestAChartThatStaysTooLarge(t *testing.T) {
 	}
 }
 
+// TestALongList keeps its first rows: a list of contacts takes no limit, and has the threats first.
+func TestALongList(t *testing.T) {
+	w := newWorld(t)
+	x := w.investigation("Case")
+	w.pretend("listContacts", func(*call) any {
+		items := make([]object, 1000)
+		for i := range items {
+			items[i] = object{"n": i, "why": strings.Repeat("x", 1000)}
+		}
+		return object{"items": items, "ranges": 2}
+	})
+	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), pinOf("listContacts", object{"time": object{"last": "72h"}}))
+	p := x.Pins[0]
+	items := p.Answer["items"].([]any)
+	if size := len(rawOf(p.Answer)); !p.Cut || size > investigate.MostAnswer || len(items) < 450 || items[0].(map[string]any)["n"] != 0.0 || p.Answer["ranges"] != 2.0 {
+		t.Errorf("cut %v, %d bytes, %d rows, %v ranges", p.Cut, size, len(items), p.Answer["ranges"])
+	}
+}
+
 // TestAnAnswerWithTwoInside: both sides of the firewall come as two answers in one. Each has a period and notes of its own.
 func TestAnAnswerWithTwoInside(t *testing.T) {
 	w := newWorld(t)
