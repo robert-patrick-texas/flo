@@ -106,8 +106,8 @@ func TestReadPeriod(t *testing.T) {
 		"2026-12-24 08:00 to 2026-12-25 07:00": {From: at(24, 8), To: at(25, 7)},
 		"2026-12-24t08:00 TO 2026-12-25":       {From: at(24, 8), To: at(25, 0)},
 		"2026-12-24 to 2026-12-25":             {From: at(24, 0), To: at(25, 0)},
-		"2026-12-24t08:00:00z to 09:00":        {From: at(24, 3), To: at(26, 9)},
-		// A time alone is the last one that the clock showed, as in the commands. Then comes the end.
+		"2026-12-24t08:00:00z to 09:00":        {From: at(24, 3), To: at(24, 9)},
+		// A time alone is the last one that the clock showed. As an end it is the first one after the start, as in the commands.
 		"08:00 to 09:00":    {From: at(26, 8), To: at(26, 9)},
 		"08:00 to 23:00":    {From: at(26, 8), To: at(26, 23)},
 		"14:00 to 16:00:00": {From: at(25, 14), To: at(25, 16)},

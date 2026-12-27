@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 func init() { register(groupAsk, newExplain) }
@@ -116,9 +117,9 @@ func (a *App) explainInterface(c *cobra.Command, name, at string) error {
 	}
 	query := ""
 	if at != "" {
-		t, err := typedTime(at, a.clock(), zone)
-		if err != nil {
-			return err
+		t, ok := model.ReadMoment(at, a.clock(), zone)
+		if !ok {
+			return noTime(at)
 		}
 		query = "?" + url.Values{"at": {t.Format(time.RFC3339)}}.Encode()
 	}

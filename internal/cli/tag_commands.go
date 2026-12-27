@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 func init() {
@@ -134,11 +135,12 @@ func (o *correction) question(c *cobra.Command, a *App, args []string) (apitypes
 	if err != nil {
 		return q, err
 	}
-	if q.From, err = typedTime(o.from, a.clock(), zone); err != nil {
-		return q, err
+	var ok bool
+	if q.From, ok = model.ReadMoment(o.from, a.clock(), zone); !ok {
+		return q, noTime(o.from)
 	}
-	if q.To, err = typedEnd(o.to, q.From, a.clock(), zone); err != nil {
-		return q, err
+	if q.To, ok = model.ReadEnd(o.to, q.From, a.clock(), zone); !ok {
+		return q, noTime(o.to)
 	}
 	if !q.From.Before(q.To) {
 		return q, usage("--from must be before --to")

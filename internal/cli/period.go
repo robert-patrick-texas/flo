@@ -54,14 +54,15 @@ func (p *period) read(ctx context.Context, a *App) (t apitypes.TimeRange, from, 
 	if err != nil {
 		return t, from, to, err
 	}
+	var ok bool
 	if p.from != "" {
-		if t.From, err = typedTime(p.from, a.clock(), zone); err != nil {
-			return t, from, to, err
+		if t.From, ok = model.ReadMoment(p.from, a.clock(), zone); !ok {
+			return t, from, to, noTime(p.from)
 		}
 	}
 	if p.to != "" {
-		if t.To, err = typedEnd(p.to, t.From, a.clock(), zone); err != nil {
-			return t, from, to, err
+		if t.To, ok = model.ReadEnd(p.to, t.From, a.clock(), zone); !ok {
+			return t, from, to, noTime(p.to)
 		}
 	}
 	if from, to, err = model.Resolve(t, a.clock(), zone); err != nil {
@@ -70,52 +71,8 @@ func (p *period) read(ctx context.Context, a *App) (t apitypes.TimeRange, from, 
 	return t, from.UTC(), to.UTC(), nil
 }
 
-// typedTime reads a time in the time zone of flo. A time without a date is the last time that the clock showed it.
-func typedTime(s string, now time.Time, zone *time.Location) (time.Time, error) {
-	if t, err := time.Parse(time.RFC3339, s); err == nil {
-		return t.UTC(), nil
-	}
-	for _, form := range []string{"2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
-		if t, err := time.ParseInLocation(form, s, zone); err == nil {
-			return t.UTC(), nil
-		}
-	}
-	if t, err := time.ParseInLocation(time.DateOnly, s, zone); err == nil {
-		if t.Hour() == 23 { // the clocks skip this midnight: the day begins with the change
-			_, t = t.ZoneBounds()
-		}
-		return t.UTC(), nil
-	}
-	if on, ok := clockTime(s); ok {
-		if today := on(now.In(zone), 0); !today.After(now) {
-			return today, nil
-		}
-		return on(now.In(zone), -1), nil
-	}
-	return time.Time{}, usage("%q is not a time that flo reads. Write it such as %s", s, timeForm)
-}
-
-// typedEnd reads the end of a period. An end without a date is the first such time after the start, today or not.
-func typedEnd(s string, from, now time.Time, zone *time.Location) (time.Time, error) {
-	if on, ok := clockTime(s); ok {
-		if same := on(from.In(zone), 0); same.After(from) {
-			return same, nil
-		}
-		return on(from.In(zone), 1), nil
-	}
-	return typedTime(s, now, zone)
-}
-
-// clockTime reads a time without a date. It gives that time on the day of another one, or some days from it.
-func clockTime(s string) (on func(day time.Time, plus int) time.Time, ok bool) {
-	for _, form := range []string{"15:04", "15:04:05"} {
-		if t, err := time.Parse(form, s); err == nil {
-			return func(d time.Time, plus int) time.Time {
-				return time.Date(d.Year(), d.Month(), d.Day()+plus, t.Hour(), t.Minute(), t.Second(), 0, d.Location()).UTC()
-			}, true
-		}
-	}
-	return nil, false
+func noTime(typed string) error {
+	return usage("%q is not a time that flo reads. Write it such as %s", typed, timeForm)
 }
 
 // sameLength compares two periods, by the clock on the wall too: a day on which the clocks change is a day.
