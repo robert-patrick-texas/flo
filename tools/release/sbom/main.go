@@ -1,5 +1,6 @@
 // Sbom lists what a built package of flo contains, in the form CycloneDX: the Go modules inside its programs, and the npm
-// packages inside its web pages. It reads the programs in the package itself, so the list says what is really there.
+// packages of its web pages. It reads the programs in the package itself, so that part says what is really there. For the
+// pages it takes what npm needs without the tools. Some of that only builds them, so the list is too long and never short.
 //
 //	go run ./tools/release/sbom dist/flo_1.2.3_amd64.deb > dist/flo-sbom.cdx.json
 package main

@@ -16,7 +16,7 @@ identity = "flo-release"
 allowed_signers = "packaging/release-signers"
 
 build_command = ["tools/release/build.sh"]
-build_tools = ["go", "node", "npm", "cloc", "dpkg-deb"]
+build_tools = ["node", "npm", "cloc", "dpkg-deb"]
 node_version_file = "web/.node-version"
 ci_ignore_checks = ["Dependabot"]
 # A release takes the newest version of everything. tools/release/held.toml names what stays older, and why.
@@ -75,8 +75,8 @@ loc_exclude = [
 # The table of versions compares with the release before by the name of a row, so a name never changes.
 [[notes.versions]]
 name = "Go"
-file = "go.mod"
-regex = '^go (\S+)$'
+file = "dist/flo-sbom.cdx.json"  # the one that built the programs: go.mod has only the oldest that can
+regex = 'pkg:golang/std@([^"]+)"'
 
 [[notes.versions]]
 name = "ClickHouse (tested with)"

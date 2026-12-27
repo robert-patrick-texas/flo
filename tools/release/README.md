@@ -31,7 +31,7 @@ release, and every later one.
 | File | What it is |
 |---|---|
 | `flo_<version>_amd64.deb` | The package |
-| `flo-sbom.cdx.json` | What is inside it: each Go module and npm package, in the form CycloneDX. [`sbom`](sbom/main.go) reads it from the programs in the package |
+| `flo-sbom.cdx.json` | What is inside it, in the form CycloneDX. [`sbom`](sbom/main.go) reads the Go modules from the programs in the package, and the npm packages from the lock file |
 | `SHA256SUMS`, `SHA256SUMS.sig` | The checksums, and their signature. `flo self-update` installs nothing without both |
 
 ## The key
