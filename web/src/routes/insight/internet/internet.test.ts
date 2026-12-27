@@ -6,7 +6,6 @@ import {
 	internetLines,
 	largest,
 	linesOf,
-	named,
 	partOfAll,
 	sharesOf,
 	sideRows,
@@ -35,7 +34,7 @@ const answer = (columns: string[], rows: Row[], total: Row, more = {}): Answer =
 describe('the headline', () => {
 	const net = answer(
 		['far.provider'],
-		[row([key('0', '0')], 50, 10), row([key('1301', 'Microsoft 365')], 30, 10)],
+		[row([key('0', 'No provider')], 50, 10), row([key('1301', 'Microsoft 365')], 30, 10)],
 		row([], 80, 20)
 	);
 	it('says the part of the Internet, and never more than all', () => {
@@ -50,7 +49,6 @@ describe('the headline', () => {
 	});
 	it('names the largest provider, and not the addresses on no list', () => {
 		expect(largest(net)).toEqual({ name: 'Microsoft 365', share: 0.4 });
-		expect(named(net).rows[0]?.key[0]?.name).toBe('On no list');
 	});
 });
 
@@ -61,7 +59,7 @@ describe('the shares by site', () => {
 		['near.site', 'far.provider'],
 		[
 			row([s01, key('1301', 'Microsoft 365')], 60, 0),
-			row([s01, key('0', '0')], 20, 20),
+			row([s01, key('0', 'No provider')], 20, 20),
 			row([s02, key('1301', 'Microsoft 365')], 500, 0),
 			row([s02, { id: '', name: 'Other', rest: true }], 0, 500),
 			row([{ id: '', name: 'Other', rest: true }, key('1301', 'Microsoft 365')], 9999, 0)
@@ -74,7 +72,7 @@ describe('the shares by site', () => {
 			['S02', 1000],
 			['S01', 100]
 		]);
-		expect(s.cols.map((c) => c.name)).toEqual(['Microsoft 365', 'On no list', 'All others']);
+		expect(s.cols.map((c) => c.name)).toEqual(['Microsoft 365', 'No provider', 'All others']);
 		expect(s.value).toEqual([
 			[0.5, 0, 0.5],
 			[0.6, 0.4, 0]

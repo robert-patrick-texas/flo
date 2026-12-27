@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -185,7 +184,7 @@ func sideRows(x apitypes.InsideOutside) [][]any {
 	}
 	for i, side := range []apitypes.Answer{x.Inside, x.Outside} {
 		for _, r := range side.Rows {
-			put(cmp.Or(r.Key[0].Name, "No list"), i+1, r)
+			put(r.Key[0].Name, i+1, r)
 		}
 		if side.Rest.Count > 0 {
 			put("Other", i+1, side.Rest.Row)

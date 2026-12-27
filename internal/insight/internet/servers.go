@@ -27,31 +27,9 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	if err != nil {
 		return nil, err
 	}
-	now := p.Settings.Current()
-	table := ranges.TableOf(now)
-	var chosen []apitypes.PublishedServer
-	var asked []query.Published
-	var sites []uint32
-	for _, s := range list {
-		public, err1 := netip.ParseAddr(s.PublicAddress)
-		server, err2 := netip.ParseAddr(s.ServerAddress)
-		if err1 != nil || err2 != nil || !s.DisabledAt.IsZero() {
-			continue
-		}
-		site := table.Find(server).Site
-		if s.SiteId != nil {
-			site = uint32(*s.SiteId)
-		}
-		fits, err := matches(terms, site, public, server)
-		if err != nil {
-			return nil, err
-		}
-		if !fits {
-			continue
-		}
-		inner := cmp.Or(s.ServerPort, s.PublicPort) // 0: the firewall keeps the port
-		chosen, sites = append(chosen, s), append(sites, site)
-		asked = append(asked, query.Published{Protocol: uint8(s.Protocol), Public: netip.AddrPortFrom(public, uint16(s.PublicPort)), Server: netip.AddrPortFrom(server, uint16(inner)), From: s.From, To: s.To})
+	chosen, asked, err := p.choose(terms, list)
+	if err != nil {
+		return nil, err
 	}
 	reached, info, err := p.Questions.Reached(ctx, v, f.Time, asked)
 	if err != nil {
@@ -68,7 +46,7 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 		if !s.From.Before(info.To) || !s.To.IsZero() && !s.To.After(info.From) {
 			continue // it was not published in this period
 		}
-		at := sites[i]
+		at := s.site
 		inside := measured[query.SiteDirection{Site: at, Direction: model.In}].Whole && measured[query.SiteDirection{Site: at, Direction: model.Out}].Whole
 		if !inside {
 			short[p.Questions.Ref("site", at).Name] = true
@@ -76,7 +54,7 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 		if s.Site.Id == "" && at >= model.FirstNumber {
 			s.Site = p.Questions.Ref("site", at)
 		}
-		out.Items = append(out.Items, joined(s, reached[i], outside, inside))
+		out.Items = append(out.Items, joined(s.PublishedServer, reached[i], outside, inside))
 	}
 	if len(short) > 0 && outside {
 		out.Info.Coverage.Status = apitypes.CoverageStatusIncomplete
@@ -90,6 +68,44 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	out.Total = int64(len(out.Items))
 	out.Items = out.Items[:min(len(out.Items), maxServers)]
 	return out, nil
+}
+
+// placed is a published server with the site that it stands at.
+type placed struct {
+	apitypes.PublishedServer
+	site uint32
+}
+
+// choose gives the servers that the selection is about, and the question for each one.
+func (p *Page) choose(terms []model.Term, list []apitypes.PublishedServer) ([]placed, []query.Published, error) {
+	if _, err := matches(terms, 0); err != nil {
+		return nil, nil, err // also without a server
+	}
+	table := ranges.TableOf(p.Settings.Current())
+	var chosen []placed
+	var asked []query.Published
+	for _, s := range list {
+		public, err1 := netip.ParseAddr(s.PublicAddress)
+		server, err2 := netip.ParseAddr(s.ServerAddress)
+		if err1 != nil || err2 != nil || !s.DisabledAt.IsZero() {
+			continue
+		}
+		site := table.Find(server).Site
+		if s.SiteId != nil {
+			site = uint32(*s.SiteId)
+		}
+		fits, err := matches(terms, site, public, server)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !fits {
+			continue
+		}
+		inner := cmp.Or(s.ServerPort, s.PublicPort) // 0: the firewall keeps the port
+		chosen = append(chosen, placed{s, site})
+		asked = append(asked, query.Published{Protocol: uint8(s.Protocol), Public: netip.AddrPortFrom(public, uint16(s.PublicPort)), Server: netip.AddrPortFrom(server, uint16(inner)), From: s.From, To: s.To})
+	}
+	return chosen, asked, nil
 }
 
 // matches says that every part of the selection fits a server.

@@ -277,7 +277,7 @@ func why(e *apitypes.SiteExit) string {
 	case e.InternetP95 != nil:
 		text += " The rate of its circuit is not known."
 	}
-	if e.Measured < 1 {
+	if e.Measured > 0 && e.Measured < 1 {
 		text += " flo measured " + format.Partly(e.Measured) + " of the period, so the amounts are too low."
 	}
 	return text

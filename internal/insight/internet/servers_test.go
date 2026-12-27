@@ -98,8 +98,8 @@ func (w *world) chosen(s apitypes.PublishedServer) {
 			w.t.Errorf("with %s selected there are %d servers, and not %d", x.what, x.got, x.want)
 		}
 	}
-	for _, field := range []string{"app", "provider"} {
-		if _, err := w.Servers(w.t.Context(), reader, w.focus(term(field, "101")), w.servers); err == nil || !strings.Contains(err.Error(), "only a site or an address") {
+	for field, list := range map[string][]apitypes.PublishedServer{"app": w.servers, "provider": nil} {
+		if _, err := w.Servers(w.t.Context(), reader, w.focus(term(field, "101")), list); err == nil || !strings.Contains(err.Error(), "only a site or an address") {
 			w.t.Errorf("with %s in the selection: %v", field, err)
 		}
 	}

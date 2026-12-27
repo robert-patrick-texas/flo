@@ -53,19 +53,6 @@ func together(work ...func() error) error {
 	return errors.Join(faults...)
 }
 
-// add sums what is known. nil: nothing is.
-func add(values ...*float64) *float64 {
-	var sum *float64
-	for _, v := range values {
-		if v != nil && sum == nil {
-			sum = new(*v)
-		} else if v != nil {
-			*sum += *v
-		}
-	}
-	return sum
-}
-
 // known is a value, or 0 where the question did not ask for it or there was nothing.
 func known(v *float64) float64 {
 	if v == nil {

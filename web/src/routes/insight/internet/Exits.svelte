@@ -56,7 +56,10 @@
 	<a href={linkTo(e.site)}>{e.site.name}</a>
 	{#if e.site.detail}<small>{e.site.detail}</small>{/if}
 	{#if e.measured < 1}<small class="short">
-			<span aria-hidden="true">◆</span> Measured for {percent(e.measured)} of the period
+			<span aria-hidden="true">◆</span>
+			{e.measured === 0
+				? 'One direction was never measured'
+				: `Measured for ${percent(e.measured)} of the period`}
 		</small>{/if}
 {/snippet}
 {#snippet fills(e: Exit)}

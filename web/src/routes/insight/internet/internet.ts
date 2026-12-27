@@ -20,19 +20,6 @@ export function online(part: Parameters<typeof chart>[0], about?: string): Quest
 	return { ...q, selection: [...(q.selection ?? []), ONLINE] };
 }
 
-/** An address on no published list has the provider 0. It is no provider, and it stands on every chart. */
-export function named<A extends Answer>(a: A): A {
-	const at = a.columns.indexOf(PROVIDER);
-	if (at < 0) return a;
-	const rows = a.rows.map((r) => ({
-		...r,
-		key: r.key.map((k, i) =>
-			i === at && k.id === '0' && !k.rest ? { ...k, name: 'On no list' } : k
-		)
-	}));
-	return { ...a, rows };
-}
-
 /** "43%", or null when one of the two is not known. */
 export function partOfAll(some: Answer | undefined, all: Answer | undefined): string | null {
 	const [a, b] = [some && whole(some.total), all && whole(all.total)];
@@ -56,7 +43,7 @@ export interface Shares {
 
 /** Each provider's part of what each site has with the Internet, the busiest site first. */
 export function sharesOf(answer: Answer, most: number): Shares {
-	const g = grid(named(answer));
+	const g = grid(answer);
 	const all = g.value.map((row) => (row.some((v) => v === null) ? null : sum(row)));
 	const kept = g.rows.map((_, i) => i).filter((i) => g.rows[i]?.rest !== true);
 	const rows = kept.slice(0, most);
@@ -166,7 +153,7 @@ export function sideRows(s: Sides): SideRow[] {
 			const known = rows.get(id) ?? { id, name, inside: null, outside: null };
 			rows.set(id, { ...known, [side]: { in: row.in, out: row.out } });
 		};
-		for (const r of named(a).rows) if (r.key[0]) put(r.key[0].id, r.key[0].name, r);
+		for (const r of a.rows) if (r.key[0]) put(r.key[0].id, r.key[0].name, r);
 		if (a.rest.count > 0) put(REST, 'All others', a.rest.row);
 		put('total', 'Total', a.total);
 	}
@@ -180,7 +167,7 @@ export const providersIn = (e: Schema['SiteExit'], most = 2): string =>
 	e.providers
 		.slice(0, most)
 		.map((p) => `${p.provider.name} ${percent(p.share)}`)
-		.join(', ') || 'On no list';
+		.join(', ') || 'No provider';
 
 /** In words, for a badge. */
 export const STATES: Record<Schema['ServerJoined']['state'], string> = {

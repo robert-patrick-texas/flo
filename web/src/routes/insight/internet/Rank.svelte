@@ -7,7 +7,7 @@
 	import { pickOf } from '#lib/explore/pick.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { ofRanking } from '#lib/table/numbers.ts';
-	import { named, online } from './internet.ts';
+	import { online } from './internet.ts';
 
 	interface Props {
 		title: string;
@@ -35,11 +35,11 @@
 	empty={(a) => a.rows.length === 0}
 	steps={[5, 10, 20, 50]}
 	bind:step={rows}
-	table={(a) => ofRanking(named(a), name)}
+	table={(a) => ofRanking(a, name)}
 >
 	{#snippet children(a)}
 		<RankBars
-			rows={ranked(named(a))}
+			rows={ranked(a)}
 			measure={a.measure}
 			rest={restWords(a)}
 			picked={focus.picked(field)}

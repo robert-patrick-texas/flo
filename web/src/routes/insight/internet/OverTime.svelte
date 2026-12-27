@@ -10,7 +10,7 @@
 	import { gapWords } from '#lib/frame/states.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { ofSeries } from '#lib/table/numbers.ts';
-	import { named, online, PROVIDER } from './internet.ts';
+	import { online, PROVIDER } from './internet.ts';
 
 	const question = $derived(online({ kind: 'series', group_by: [PROVIDER], limit: 8 }, PROVIDER));
 	const traffic = useAnswer(() => question);
@@ -27,10 +27,10 @@
 	ask={traffic}
 	{question}
 	empty={(a) => a.rows.length === 0}
-	table={(a) => ofSeries(seriesOf(named(a)))}
+	table={(a) => ofSeries(seriesOf(a))}
 >
 	{#snippet children(a)}
-		{const series = $derived(seriesOf(named(a)))}
+		{const series = $derived(seriesOf(a))}
 		<Readout {series} {at} {mode} picked={focus.picked(PROVIDER)} onpick={pick} />
 		<FlowChart
 			{series}
