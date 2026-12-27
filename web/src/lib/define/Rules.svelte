@@ -3,8 +3,9 @@
 	import { untrack } from 'svelte';
 	import type { Wrong } from '../forms/wrong.svelte.ts';
 	import Choose from './Choose.svelte';
-	import { className } from './facts.ts';
+	import { classSection } from './facts.ts';
 	import Listed from './Listed.svelte';
+	import Missing from './Missing.svelte';
 	import type { Names } from './names.svelte.ts';
 	import { readRanges } from './ranges.ts';
 	import * as read from './rules.ts';
@@ -18,7 +19,6 @@
 	}
 	let { rules = $bindable(), names, wrong, groups = false }: Props = $props();
 	const MOST = 100;
-	const CLASSES = ['extranet', 'internal', 'internet'];
 	/** A rule that goes takes its fields with it, and not those of the last one. */
 	let next = 0;
 	const fresh = (): number => next++;
@@ -55,6 +55,7 @@
 
 <div class="rules">
 	<p>A flow matches when one rule matches. In a rule, every field that you fill in must match.</p>
+	<Missing {names} />
 	{#each rules as r, i (keys[i])}
 		{const inside = $derived(FIELDS.map((f) => wrong.of(`rules.${i}.${f}`)))}
 		{const said = $derived(wrong.of(`rules.${i}`))}
@@ -94,15 +95,7 @@
 						<Choose
 							label="Class"
 							error={wrong.of(`rules.${i}.classes`)}
-							sections={[
-								{
-									name: 'Class',
-									options: CLASSES.map((c, id) => ({ id, name: className(c) })),
-									chosen: (r.classes ?? []).map((c) => CLASSES.indexOf(c)),
-									set: (ids) => (r.classes = ids.map((x) => CLASSES[x] ?? '')),
-									of: (id) => className(CLASSES[id] ?? '')
-								}
-							]}
+							sections={[classSection(r.classes, (classes) => (r.classes = classes))]}
 						/>
 					</div>
 					<Listed

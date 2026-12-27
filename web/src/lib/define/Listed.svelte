@@ -30,7 +30,8 @@
 	}: Props = $props();
 	const join = $derived((all: readonly V[]) => all.map(write).join(rows ? '\n' : ', '));
 	let text = $state(untrack(() => join(value ?? [])));
-	const found = $derived(read(text));
+	/** Read once for each key: a label can have thousands of ranges. */
+	let found = $state.raw(untrack(() => read(text)));
 	/** What the API said is about the text that was sent. */
 	let sent = $state.raw({ text: '', error: '' });
 	$effect(() => {
@@ -38,7 +39,8 @@
 	});
 	function type(next: string): void {
 		text = next;
-		value = read(next).values;
+		found = read(next);
+		value = found.values;
 	}
 </script>
 

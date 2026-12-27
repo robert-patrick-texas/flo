@@ -8,10 +8,9 @@
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
 	import { session } from '../state/session.svelte.ts';
-	import { day } from '../time.ts';
 	import Chips from './Chips.svelte';
 	import Edit from './Edit.svelte';
-	import type { NameOf } from './facts.ts';
+	import { moment, type NameOf } from './facts.ts';
 	import History from './History.svelte';
 	import type { Input, Kind, Stored } from './kinds.ts';
 	import Refs from './Refs.svelte';
@@ -27,10 +26,22 @@
 		/** More about it, for everyone. */
 		about?: Snippet<[thing: T]> | undefined;
 		dirty: boolean;
+		oncancel: () => void;
 		onclose: () => void;
 		ondone: () => void;
 	}
-	let { kind, id, word, name, form, about, dirty = $bindable(), onclose, ondone }: Props = $props();
+	let {
+		kind,
+		id,
+		word,
+		name,
+		form,
+		about,
+		dirty = $bindable(),
+		oncancel,
+		onclose,
+		ondone
+	}: Props = $props();
 	const title = $props.id();
 	// A change begins with the revision of now, and never with one that this tab still has.
 	const opened = performance.now();
@@ -55,7 +66,7 @@
 		</button>
 	</header>
 	{#if id === null}
-		<Edit {kind} {name} {form} bind:dirty {onclose} {ondone} />
+		<Edit {kind} {name} {form} bind:dirty onclose={oncancel} {ondone} />
 	{:else if stored.error}
 		<Said trouble={troubleOf(stored.error)} again={() => void stored.refetch()} />
 	{:else if !thing}
@@ -64,13 +75,13 @@
 		<p class="when">
 			{thing.enabled
 				? ''
-				: `Disabled${thing.disabled_by ? ` by ${thing.disabled_by}` : ''}. `}Changed {day(
-				Date.parse(thing.updated_at)
+				: `Disabled${thing.disabled_by ? ` by ${thing.disabled_by}` : ''}. `}Changed {moment(
+				thing.updated_at
 			)}{thing.updated_by ? ` by ${thing.updated_by}` : ''}.
 			{#if thing.used_by?.length}Used by <Refs refs={thing.used_by} />.{/if}
 		</p>
 		{#if mine}
-			<Edit {kind} {thing} {name} {form} bind:dirty {onclose} {ondone} />
+			<Edit {kind} {thing} {name} {form} bind:dirty onclose={oncancel} {ondone} />
 		{:else}
 			{#if thing.rest}<p class="when">
 					flo works this group out from the others, so nobody can change it.

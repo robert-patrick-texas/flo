@@ -10,6 +10,7 @@
 	import { differences, type NameOf } from './facts.ts';
 	import History from './History.svelte';
 	import type { Input, Kind, Stored } from './kinds.ts';
+	import { rebase } from './rebase.ts';
 	import Turn from './Turn.svelte';
 
 	interface Props {
@@ -56,12 +57,15 @@
 		dirty = false;
 		ondone();
 	}
-	/** What was typed stays, and "What it does" then says how it differs from the version of now. */
+	/** What this person changed goes on the version of now. All else is as the other person left it. */
 	const newest = $derived.by(() => {
 		const id = base?.id;
 		if (id === undefined) return undefined;
 		return async () => {
-			base = await answer(kind.get(id));
+			const now = await answer(kind.get(id));
+			draft = rebase(began, kind.input(draft), kind.input(now as unknown as I));
+			base = now;
+			filled++;
 		};
 	});
 	function restore(input: I, revision: number): void {

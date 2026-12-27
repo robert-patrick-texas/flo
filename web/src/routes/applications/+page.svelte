@@ -8,15 +8,15 @@
 	import { fill, ranked, slotOf } from '#lib/charts/series.ts';
 	import Checked from '#lib/define/Checked.svelte';
 	import Chips from '#lib/define/Chips.svelte';
-	import { pastDay, shareOf } from '#lib/define/day.ts';
+	import { pastDay, shareOf, shareWords } from '#lib/define/day.ts';
 	import Define, { type Which } from '#lib/define/Define.svelte';
 	import { CATEGORY } from '#lib/define/kinds.ts';
 	import Named from '#lib/define/Named.svelte';
 	import { useNames } from '#lib/define/names.svelte.ts';
-	import { inOrder, moved } from '#lib/define/order.ts';
+	import { inOrder, kept, moved } from '#lib/define/order.ts';
 	import Providers from '#lib/define/Providers.svelte';
 	import Rules from '#lib/define/Rules.svelte';
-	import { ruleWords } from '#lib/define/rules.ts';
+	import { FEW, ruleWords } from '#lib/define/rules.ts';
 	import Shipped from '#lib/define/Shipped.svelte';
 	import Show from '#lib/define/Show.svelte';
 	import Slots from '#lib/define/Slots.svelte';
@@ -42,19 +42,22 @@
 	let find = $state('');
 	let which = $state<Which>('All');
 
-	/** The new order, until it is saved. null: as stored. */
+	/** The order that a person made, until it is saved. */
 	let order = $state.raw<number[] | null>(null);
 	let said = $state('');
-	const ids = $derived(order ?? items.map((c) => c.id));
-	const stored = $derived(items.map((c) => c.id).join());
+	const stored = $derived(items.map((c) => c.id));
+	/** Applications can come and go meanwhile, and the API takes the whole order only. */
+	const ids = $derived(order ? kept(order, stored) : stored);
+	const changed = $derived(ids.join() !== stored.join());
 	/** A list that shows only some of them cannot be put in order. */
 	const mayMove = $derived(
 		session.may('operator') && find.trim() === '' && which === 'All' && !all.data?.cut
 	);
 	async function move(c: Category, by: 1 | -1): Promise<void> {
-		const next = moved(ids, c.id, by);
-		order = next.join() === stored ? null : next;
-		said = `${c.name} is number ${next.indexOf(c.id) + 1} of ${next.length} now.`;
+		order = moved(ids, c.id, by);
+		// Back where it was is no order of this person, and another one can change it meanwhile.
+		if (!changed) order = null;
+		said = `${c.name} is number ${ids.indexOf(c.id) + 1} of ${ids.length} now.`;
 		// The row moves in the page, and the browser then drops the focus.
 		await tick();
 		document.getElementById(`move-${c.id}-${by}`)?.focus();
@@ -67,6 +70,10 @@
 		await client.invalidateQueries();
 		order = null;
 	}
+	async function newest(): Promise<void> {
+		const { error } = await all.refetch();
+		if (error) throw error;
+	}
 	const cols = $derived<Col<Category>[]>([
 		{ id: 'place', name: 'Order', cell: place },
 		{ id: 'name', name: 'Application', cell: title },
@@ -74,7 +81,7 @@
 		{
 			id: 'share',
 			name: 'Share, past day',
-			text: (c) => (c.share_day === null ? 'no data' : percent(c.share_day)),
+			text: (c) => shareWords(c.share_day),
 			right: true
 		},
 		{ id: 'do', name: '', cell: show, minor: true }
@@ -112,7 +119,7 @@
 	</Title>
 {/snippet}
 {#snippet rules(c: Category)}
-	<Chips items={c.rules.map((r) => ruleWords(r, names.of))} none="No rule" what="rules" />
+	<Chips items={c.rules.map((r) => ruleWords(r, names.of, FEW))} none="No rule" what="rules" />
 {/snippet}
 {#snippet show(c: Category)}
 	{#if c.enabled}<Show field="app" id={String(c.id)} name={c.name} />{/if}
@@ -132,19 +139,20 @@
 			.includes(text.toLowerCase())}
 	name={names.of}
 	arrange={(list) => inOrder(list, ids)}
-	pending={order !== null}
+	pending={changed}
 	bind:find
 	bind:which
 >
 	{#snippet found()}
 		<Partial info={share.data?.info} />
 		<p class="sr-only" role="status">{said}</p>
-		{#if order}
+		{#if changed}
 			<section class="t-panel moved" aria-label="New order">
 				<Checked
 					text={ids.join()}
 					check={() => send({ dry_run: true })}
 					save={keep}
+					onnewest={newest}
 					main="Save the order"
 					oncancel={() => (order = null)}
 				>

@@ -1,5 +1,16 @@
 import { expect, test } from 'vitest';
-import { around, counted, holds, isAddress, neighbors, net, readRanges } from './ranges.ts';
+import {
+	around,
+	counted,
+	holds,
+	meet,
+	neighbors,
+	net,
+	pieces,
+	readRanges,
+	sought,
+	span
+} from './ranges.ts';
 
 test('a range that does not start where it says gets the right one', () => {
 	const one = readRanges('192.0.2.5/25');
@@ -38,9 +49,10 @@ test('single addresses, both kinds, and first to last are ranges too', () => {
 test('IPv6 holds no IPv4, and an address is no range', () => {
 	const [all, four] = [net('::/0'), net('192.0.2.1')];
 	expect(all && four && holds(all, four)).toBe(false);
-	expect(isAddress('2001:db8::1')).toBe(true);
-	expect(isAddress('192.0.2.0/24')).toBe(false);
-	expect(isAddress('192.0.2')).toBe(false);
+	expect(sought('2001:DB8::0:1')).toMatchObject({ text: '2001:db8::1', one: true });
+	expect(sought('192.0.2.0/24')).toMatchObject({ text: '192.0.2.0/24', one: false });
+	expect(sought('192.0.2')).toBeNull();
+	expect(sought('ms-teams')).toBeNull();
 });
 
 test('the smallest range around an address decides', () => {
@@ -86,4 +98,33 @@ test('thousands of ranges take no time', () => {
 	const began = performance.now();
 	expect(neighbors(mine, others).inside).toEqual(['Many']);
 	expect(performance.now() - began).toBeLessThan(2000);
+});
+
+test('a range with a dash is cut as the API cuts it', () => {
+	const cut = (text: string): string[] => {
+		const all = span(text);
+		return all ? pieces(all).map((p) => `${p.kind}:${p.first & 255n}/${p.bits}`) : [];
+	};
+	expect(cut('192.0.2.128 - 192.0.2.191')).toEqual(['4:128/26']);
+	expect(cut('192.0.2.10-192.0.2.20')).toEqual(['4:10/31', '4:12/30', '4:16/30', '4:20/32']);
+	expect(cut('0.0.0.0-255.255.255.255')).toEqual(['4:0/0']);
+	expect(cut('2001:db8::-2001:db8::ff')).toEqual(['6:0/120']);
+	for (const bad of ['192.0.2.20-192.0.2.10', '192.0.2.1-2001:db8::1', 'a-b', '1-2-3'])
+		expect(span(bad), bad).toBeNull();
+	const [a, b] = [span('192.0.2.10-192.0.2.20'), span('192.0.2.16/28')];
+	expect(a && b && meet(a, b)).toBe(true);
+	const contractors = net('192.0.2.128/26');
+	const others = contractors ? [{ net: contractors, range: '192.0.2.128/26', of: 'A' }] : [];
+	expect(neighbors(['192.0.2.128-192.0.2.191'], others).taken).toHaveLength(1);
+});
+
+test('what is looked up is one range in its short form, or it says why not', () => {
+	expect(sought('2001:DB8:42:7::/64')).toMatchObject({ text: '2001:db8:42:7::/64' });
+	expect(sought('192.0.2.128-192.0.2.191')).toMatchObject({ text: '192.0.2.128/26', one: false });
+	expect(sought('192.0.2.5/25')).toMatchObject({
+		says: expect.stringContaining('Did you mean 192.0.2.0/25?') as string
+	});
+	expect(sought('192.0.2.10-192.0.2.20')).toMatchObject({
+		says: expect.stringContaining('is more than one range') as string
+	});
 });

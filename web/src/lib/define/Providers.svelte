@@ -3,7 +3,6 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { answer, api, type Schema } from '../api/client.ts';
 	import { useGet } from '../ask/ask.ts';
-	import Dialog from '../forms/Dialog.svelte';
 	import { count, plural, words } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { notices } from '../state/notices.svelte.ts';
@@ -12,25 +11,47 @@
 	import { full } from '../time.ts';
 	import { allProviders } from './all.ts';
 	import Checked from './Checked.svelte';
+	import Kept from './Kept.svelte';
 	import Listed from './Listed.svelte';
 	import { readRanges } from './ranges.ts';
+	import { rebase } from './rebase.ts';
 	import Show from './Show.svelte';
 
 	type Provider = Schema['Provider'];
 	const client = useQueryClient();
 	const list = useGet(() => ['/providers'], allProviders);
+	type Input = Schema['ProviderInput'];
+	const inputOf = ({ added, left_out }: Provider): Input => ({ added, left_out });
 	let open = $state.raw<Provider | null>(null);
-	let draft = $state<Schema['ProviderInput']>({ added: [], left_out: [] });
-	function edit(p: Provider): void {
-		draft = { added: [...p.added], left_out: [...p.left_out] };
-		open = p;
-	}
+	let draft = $state<Input>({ added: [], left_out: [] });
+	/** The fields are made again when something else than typing fills them. */
+	let filled = $state(0);
 	const text = $derived(JSON.stringify(draft));
+	const same = $derived(open !== null && text === JSON.stringify(inputOf(open)));
+	/** A change begins with the version of now, and not with the one that this tab still has. */
+	async function newest(p: Provider): Promise<Provider> {
+		const { data, error } = await list.refetch();
+		if (error) throw error;
+		return data?.items.find((x) => x.id === p.id) ?? p;
+	}
+	async function edit(p: Provider): Promise<void> {
+		// When the list does not come again, the panel says so, and there is nothing to change.
+		const now = await newest(p).catch(() => null);
+		if (!now) return;
+		draft = structuredClone(inputOf(now));
+		open = now;
+	}
+	async function onNewest(p: Provider): Promise<void> {
+		const now = await newest(p);
+		draft = rebase(inputOf(p), $state.snapshot(draft), inputOf(now));
+		open = now;
+		filled++;
+	}
 	const send = <T,>(p: Provider, dry: { dry_run?: true }) =>
 		answer(
 			api.PUT('/providers/{id}', {
 				params: { path: { id: p.id }, query: { revision: p.revision, ...dry } },
-				body: JSON.parse(text) as Schema['ProviderInput']
+				body: JSON.parse(text) as Input
 			})
 		) as Promise<T>;
 	async function save(p: Provider): Promise<void> {
@@ -82,7 +103,7 @@
 	<span class="act">
 		<Show field="provider" id={String(p.number)} name={p.name} />
 		{#if session.may('operator')}
-			<button class="quiet" onclick={() => edit(p)}>
+			<button class="quiet" onclick={() => void edit(p)}>
 				Change<span class="sr-only">&nbsp;{p.name}</span>
 			</button>
 		{/if}
@@ -102,12 +123,13 @@
 </Panel>
 {#if open}
 	{const p = $derived(open)}
-	<Dialog title={p.name} onclose={() => (open = null)}>
+	<Kept title={p.name} dirty={!same} onclose={() => (open = null)}>
 		<Checked
 			{text}
-			idle={text === JSON.stringify({ added: p.added, left_out: p.left_out })}
+			idle={same}
 			check={() => send<Schema['Effect']>(p, { dry_run: true })}
 			save={() => save(p)}
+			onnewest={() => onNewest(p)}
 			oncancel={() => (open = null)}
 		>
 			{#snippet fields(wrong)}
@@ -115,23 +137,25 @@
 					{plural(p.prefixes, 'range')}. What you add or leave out here stays when the next list
 					comes.
 				</p>
-				<Listed
-					label="Add these ranges"
-					rows={4}
-					read={readRanges}
-					error={wrong.of('added')}
-					bind:value={draft.added}
-				/>
-				<Listed
-					label="Leave these ranges out"
-					rows={4}
-					read={readRanges}
-					error={wrong.of('left_out')}
-					bind:value={draft.left_out}
-				/>
+				{#key filled}
+					<Listed
+						label="Add these ranges"
+						rows={4}
+						read={readRanges}
+						error={wrong.of('added')}
+						bind:value={draft.added}
+					/>
+					<Listed
+						label="Leave these ranges out"
+						rows={4}
+						read={readRanges}
+						error={wrong.of('left_out')}
+						bind:value={draft.left_out}
+					/>
+				{/key}
 			{/snippet}
 		</Checked>
-	</Dialog>
+	</Kept>
 {/if}
 
 <style>

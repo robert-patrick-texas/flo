@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	FEW,
 	marking,
 	readMarkings,
 	readNames,
@@ -38,5 +39,7 @@ test('a rule in words, and an empty test is no test', () => {
 	expect(ruleWords(rule, name)).toBe('marked EF or AF41, UDP 3478-3481, in provider 101');
 	expect(tidy(rule)).not.toHaveProperty('labels');
 	expect(ruleWords({}, name)).toBe('');
-	expect(ruleWords({ sites: [1, 2, 3, 4, 5, 6] }, name)).toContain('or 2 more');
+	const six = { sites: [1, 2, 3, 4, 5, 6] };
+	expect(ruleWords(six, name, FEW)).toContain('site 4 or 2 more');
+	expect(ruleWords(six, name)).toContain('site 5 or site 6');
 });

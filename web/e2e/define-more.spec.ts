@@ -1,18 +1,7 @@
 /** More of the definitions: order, versions, disable and delete, looking up, groups and rules. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { button, form, list, type Json } from './define.ts';
 import { accessible, open } from './open.ts';
-
-const form = (page: Page) => page.getByRole('complementary');
-const button = (page: Page, name: string) => form(page).getByRole('button', { name, exact: true });
-type Json = Record<string, unknown>;
-const list = (page: Page, path: string, items: (all: Json[]) => Json[]) =>
-	page.route(new RegExp(`/api/v1/${path}\\?`), async (route) => {
-		if (route.request().method() !== 'GET') return route.fallback();
-		const response = await route.fetch();
-		const json = (await response.json()) as { items: Json[] };
-		const changed = items(json.items);
-		await route.fulfill({ response, json: { ...json, items: changed, total: changed.length } });
-	});
 
 test('the order changes by keyboard, and all of it is sent', async ({ page }) => {
 	const orders: number[][] = [];
@@ -191,7 +180,7 @@ test('a group takes members by keyboard, and not one that holds it', async ({ pa
 	);
 	await open(page, '/groups#101');
 	const inside = form(page).getByRole('group', { name: 'Includes' });
-	await inside.getByRole('button', { name: 'Any' }).focus();
+	await inside.getByRole('button', { name: 'Add', exact: true }).focus();
 	await page.keyboard.press('Enter');
 	await expect(inside.getByRole('searchbox')).toBeFocused();
 	const pick = inside.getByRole('dialog');
@@ -210,7 +199,7 @@ test('a group takes members by keyboard, and not one that holds it', async ({ pa
 	await button(page, 'Check').click();
 	expect((await checked).postDataJSON()).toMatchObject({ includes: { labels: [102] } });
 	await chip.press('Enter');
-	await expect(inside.getByRole('button', { name: 'Any' })).toBeFocused();
+	await expect(inside.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
 });
 
 test('a new tag with two rules and a period sends what was typed', async ({ page }) => {

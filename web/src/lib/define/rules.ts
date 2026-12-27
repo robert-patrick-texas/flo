@@ -72,9 +72,12 @@ export const tidy = <R extends object>(rule: R): R =>
 		Object.entries(rule).filter(([, v]) => v !== false && !(Array.isArray(v) && v.length === 0))
 	) as R;
 
-/** A rule as words: "UDP 3478-3481, in Microsoft 365". */
-export function ruleWords(rule: Rule, name: NameOf): string {
-	const list = (words: readonly string[] | undefined, most = 4): string => {
+/** Values of one test in a cell of a list. */
+export const FEW = 4;
+
+/** A rule as words: "UDP 3478-3481, in Microsoft 365". Only a cell of a list leaves values out: a change can be in any. */
+export function ruleWords(rule: Rule, name: NameOf, most = Infinity): string {
+	const list = (words: readonly string[] | undefined): string => {
 		const all = words ?? [];
 		return (
 			all.slice(0, most).join(' or ') + (all.length > most ? ` or ${all.length - most} more` : '')
@@ -83,8 +86,8 @@ export function ruleWords(rule: Rule, name: NameOf): string {
 	const things = (kind: Parameters<NameOf>[0], ids: readonly number[] | undefined): string =>
 		list(ids?.map((id) => name(kind, id)));
 	const said: [string, string][] = [
-		['marked ', list(rule.dscp?.map(marking), 8)],
-		['', [list(rule.protocols?.map(protocol)), list(rule.ports, 6)].filter(Boolean).join(' ')],
+		['marked ', list(rule.dscp?.map(marking))],
+		['', [list(rule.protocols?.map(protocol)), list(rule.ports)].filter(Boolean).join(' ')],
 		['in ', things('provider', rule.providers)],
 		['label ', things('label', rule.labels)],
 		['at ', things('site', rule.sites)],

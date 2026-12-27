@@ -4,25 +4,25 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import Chips from '#lib/define/Chips.svelte';
 	import Define from '#lib/define/Define.svelte';
+	import { moment } from '#lib/define/facts.ts';
 	import { TAG } from '#lib/define/kinds.ts';
 	import Named from '#lib/define/Named.svelte';
 	import { useNames } from '#lib/define/names.svelte.ts';
 	import Rules from '#lib/define/Rules.svelte';
-	import { ruleWords } from '#lib/define/rules.ts';
+	import { FEW, ruleWords } from '#lib/define/rules.ts';
 	import Show from '#lib/define/Show.svelte';
 	import Span from '#lib/define/Span.svelte';
 	import Title from '#lib/define/Title.svelte';
 	import { words } from '#lib/format.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
-	import { clock, day, DAY, toInput } from '#lib/time.ts';
+	import { DAY, toInput } from '#lib/time.ts';
 
 	type Tag = Schema['Tag'];
 	const names = useNames();
 	const all = useGet(() => [TAG.path], TAG.list);
-	const said = (text: string): string => `${day(Date.parse(text))}, ${clock(Date.parse(text))}`;
 	const span = (t: Tag): string =>
-		[t.from ? `from ${said(t.from)}` : '', t.to ? `to ${said(t.to)}` : ''].join(' ').trim();
+		[t.from ? `from ${moment(t.from)}` : '', t.to ? `to ${moment(t.to)}` : ''].join(' ').trim();
 	const slug = $derived(all.data?.items[0]?.slug ?? 'teams-unmarked');
 	const dates = [2, 1].map((back) => toInput(Date.now() - back * DAY).slice(0, 10));
 	const command = $derived(`flo tag rebuild ${slug} --from ${dates[0]} --to ${dates[1]}`);
@@ -46,7 +46,7 @@
 		more={span(t) || undefined}
 	/>{/snippet}
 {#snippet rules(t: Tag)}
-	<Chips items={t.rules.map((r) => ruleWords(r, names.of))} none="No rule" what="rules" />
+	<Chips items={t.rules.map((r) => ruleWords(r, names.of, FEW))} none="No rule" what="rules" />
 {/snippet}
 {#snippet show(t: Tag)}
 	{#if t.enabled}<Show field="tag" id={String(t.id)} name={t.name} />{/if}

@@ -7,7 +7,8 @@
 	export interface Section {
 		/** "Labels" */
 		name: string;
-		options: readonly Option[];
+		/** undefined: the list is not here. */
+		options: readonly Option[] | undefined;
 		chosen: readonly number[];
 		set: (ids: number[]) => void;
 		/** The name of one that is chosen, also when the list does not have it. */
@@ -18,8 +19,10 @@
 		sections: readonly Section[];
 		help?: string;
 		error?: string | undefined;
+		/** What it means that nothing is chosen, on the button. */
+		none?: string;
 	}
-	let { label, sections, help, error }: Props = $props();
+	let { label, sections, help, error, none = 'Any' }: Props = $props();
 	const id = $props.id();
 	const SHOWN = 40;
 	let find = $state('');
@@ -27,12 +30,13 @@
 	const hits = $derived(
 		sections.map((s) => {
 			const text = find.trim().toLowerCase();
-			const all = s.options.filter((o) =>
+			const all = (s.options ?? []).filter((o) =>
 				`${o.name} ${o.detail ?? ''}`.toLowerCase().includes(text)
 			);
 			return { s, all };
 		})
 	);
+	const missing = $derived(sections.filter((s) => !s.options).map((s) => s.name));
 	const several = $derived(sections.length > 1);
 	const empty = $derived(sections.every((s) => s.chosen.length === 0));
 	function toggle(s: Section, one: number): void {
@@ -50,6 +54,7 @@
 	role="group"
 	aria-labelledby={id}
 	aria-describedby={help || error ? `${id}-said` : undefined}
+	data-invalid={error ? true : undefined}
 	bind:this={group}
 >
 	<span class="label" {id}>{label}</span>
@@ -62,7 +67,7 @@
 				</button>
 			{/each}
 		{/each}
-		<Pop text={empty ? 'Any' : 'Add'} label="Choose: {label}">
+		<Pop text={empty ? none : 'Add'} label="Choose: {label}">
 			<div class="list">
 				<input
 					type="search"
@@ -91,7 +96,14 @@
 					{/each}
 					{#if all.length > SHOWN}<p>{all.length - SHOWN} more. Type a part of the name.</p>{/if}
 				{/each}
-				{#if hits.every((h) => h.all.length === 0)}<p>Nothing has this name.</p>{/if}
+				{#if missing.length > 0}<p>
+						flo has not read {missing.length === 1 ? 'this list' : 'these lists'}: {missing.join(
+							', '
+						)}.
+					</p>
+				{:else if hits.every((h) => h.all.length === 0)}<p>
+						{find.trim() === '' ? 'There is nothing to choose yet.' : 'Nothing has this name.'}
+					</p>{/if}
 			</div>
 		</Pop>
 	</div>

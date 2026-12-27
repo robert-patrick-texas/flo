@@ -142,6 +142,11 @@
 		const row = document.querySelector<HTMLElement>(`main a[href="#${was}"]`);
 		(row ?? document.querySelector<HTMLElement>('main input[type="search"]'))?.focus();
 	}
+	/** The cross of the panel asks first when something typed would go. Who presses Cancel wants that. */
+	function dismiss(): void {
+		if (dirty) leave = { go: () => void close() };
+		else void close();
+	}
 	/** A definition reaches names, shares and charts on every page. */
 	async function done(): Promise<void> {
 		// The form goes first, or it would check again what it has just saved.
@@ -210,7 +215,8 @@
 						{form}
 						{about}
 						bind:dirty
-						onclose={close}
+						oncancel={close}
+						onclose={dismiss}
 						ondone={done}
 					/>
 				{/key}

@@ -11,7 +11,7 @@
 	import Lookup from '#lib/define/Lookup.svelte';
 	import Overlaps from '#lib/define/Overlaps.svelte';
 	import Named from '#lib/define/Named.svelte';
-	import { counted, holds, net, readRanges } from '#lib/define/ranges.ts';
+	import { counted, meet, readRanges, span } from '#lib/define/ranges.ts';
 	import Show from '#lib/define/Show.svelte';
 	import Title from '#lib/define/Title.svelte';
 	import type { Schema } from '#lib/api/client.ts';
@@ -24,16 +24,18 @@
 	const EXAMPLE = 'label,range\nContractors,192.0.2.128/26\nContractors,2001:db8:42:7::/64';
 	let importing = $state(false);
 	const all = useGet(() => [LABEL.path], LABEL.list);
+	/** undefined: it is not known which label holds what, because the list did not come, or a part of it only. */
+	const labels = $derived(all.data?.cut ? undefined : all.data?.items);
 	const of = (l: Label, six: boolean): string[] => l.ranges.filter((r) => r.includes(':') === six);
 
 	/** An address or a range finds the labels that hold it or lie in it, and any other text a name. */
 	function matches(l: Label, text: string): boolean {
-		const typed = net(text);
+		const typed = span(text);
 		if (!typed)
 			return `${l.name} ${l.slug} ${l.note ?? ''}`.toLowerCase().includes(text.toLowerCase());
 		return l.ranges.some((r) => {
-			const n = net(r);
-			return n !== null && (holds(n, typed) || holds(typed, n));
+			const at = span(r);
+			return at !== null && meet(at, typed);
 		});
 	}
 	const cols: Col<Label>[] = [
@@ -76,7 +78,7 @@
 			onimport={session.may('operator') ? () => (importing = true) : undefined}
 		/>
 	{/snippet}
-	{#snippet found()}<Lookup text={find} labels={all.data?.items ?? []} />{/snippet}
+	{#snippet found()}<Lookup text={find} {labels} />{/snippet}
 	{#snippet foot(labels)}
 		{#if labels.some((l) => l.bytes_day === null)}<p>{UNKNOWN}</p>{/if}
 	{/snippet}
@@ -93,7 +95,7 @@
 			error={wrong.of('ranges')}
 			bind:value={draft.ranges}
 		/>
-		<Overlaps ranges={draft.ranges} labels={all.data?.items ?? []} own={label?.id} />
+		<Overlaps ranges={draft.ranges} {labels} own={label?.id} />
 	{/snippet}
 </Define>
 {#if importing}

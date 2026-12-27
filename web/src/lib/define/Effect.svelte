@@ -2,9 +2,10 @@
 	/** What a change would do, before anybody saves it. */
 	import type { Schema } from '../api/client.ts';
 	import Check from '../forms/Check.svelte';
-	import { percent, words } from '../format.ts';
+	import { plural, percent, words } from '../format.ts';
 	import type { Difference } from './facts.ts';
 	import Differences from './Differences.svelte';
+	import Refs from './Refs.svelte';
 
 	interface Props {
 		effect: Schema['Effect'];
@@ -31,6 +32,12 @@
 		<dt>Traffic of the past day that it touches</dt>
 		<dd>{touched}</dd>
 	</dl>
+	{#if effect.records_changed}
+		<p>
+			{plural(effect.records_changed, 'stored record')} would be counted or named in another way.
+		</p>
+	{/if}
+	{#if effect.used_by.length > 0}<p>Used by <Refs refs={effect.used_by} />.</p>{/if}
 	{#if effect.warnings.length > 0}
 		<ul>
 			{#each effect.warnings as warning, i (i)}

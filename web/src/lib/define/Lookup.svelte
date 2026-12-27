@@ -8,20 +8,28 @@
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { full } from '../time.ts';
 	import { PAGE } from './all.ts';
-	import { around, isAddress, net } from './ranges.ts';
+	import { around, sought } from './ranges.ts';
 	import Refs from './Refs.svelte';
 	import Show from './Show.svelte';
 
-	let { text, labels }: { text: string; labels: readonly Schema['Label'][] } = $props();
+	interface Props {
+		text: string;
+		/** undefined: the list is not here, so nobody knows which label holds what. */
+		labels: readonly Schema['Label'][] | undefined;
+	}
+	let { text, labels }: Props = $props();
 	/** Asked when the typing rests, and not at each letter. */
 	const REST = 300;
-	let typed = $state('');
+	let rested = $state('');
 	$effect(() => {
-		const now = net(text) ? text.trim() : '';
-		const timer = setTimeout(() => (typed = now), now === '' ? 0 : REST);
+		const now = text;
+		const timer = setTimeout(() => (rested = now), sought(now) ? REST : 0);
 		return () => clearTimeout(timer);
 	});
-	const one = $derived(typed !== '' && isAddress(typed));
+	const asked = $derived(sought(rested));
+	const at = $derived(asked && 'at' in asked ? asked : null);
+	const typed = $derived(at?.text ?? '');
+	const one = $derived(at?.one ?? false);
 	const about = useGet(
 		() => ['explain', typed],
 		(signal) =>
@@ -35,11 +43,10 @@
 	);
 	/** A disabled label decides nothing: a larger one around it does. */
 	const near = $derived.by(() => {
-		const at = net(typed);
-		const all = labels
+		const all = (labels ?? [])
 			.filter((l) => l.enabled)
 			.flatMap((l) => l.ranges.map((range) => ({ range, of: l })));
-		return at ? around(at, all) : { holding: [], within: [] };
+		return at ? around(at.at, all) : { holding: [], within: [] };
 	});
 	const decided = $derived((label: Schema['Ref'] | undefined) =>
 		near.holding.find((h) => String(h.of.id) === label?.id)
@@ -106,6 +113,8 @@
 						It also lies in {larger.map((h) => `${h.range} (${h.of.name})`).join(', ')}, which
 						{larger.length === 1 ? 'is' : 'are'} larger.
 					{/if}
+					{#if a.label && !labels}flo has not read the list of labels, so the range that decided is
+						not here.{/if}
 				</p>
 				<dl>
 					{#each facts(a) as [name, value] (name)}
@@ -139,14 +148,18 @@
 			{#snippet tools()}<Show field="address" id={typed} name={typed} />{/snippet}
 			{#snippet children(all)}
 				<p class="answer" role="status">
-					{#if near.holding[0]}
-						{const by = $derived(near.holding[0])}
-						{typed}
-						{by.range === typed ? 'has' : `lies in ${by.range}, which has`} the label
-						<b><a href="#{by.of.id}">{by.of.name}</a></b>.
-					{:else}No label holds all of {typed}.{/if}
-					{plural(new Set(near.within.map((w) => w.of.id)).size, 'label has', 'labels have')} smaller
-					ranges in it.
+					{#if !labels}
+						flo has not read the list of labels, so it cannot say which label holds {typed}.
+					{:else}
+						{#if near.holding[0]}
+							{const by = $derived(near.holding[0])}
+							{typed}
+							{by.range === typed ? 'has' : `lies in ${by.range}, which has`} the label
+							<b><a href="#{by.of.id}">{by.of.name}</a></b>.
+						{:else}No label holds all of {typed}.{/if}
+						{plural(new Set(near.within.map((w) => w.of.id)).size, 'label has', 'labels have')} smaller
+						ranges in it.
+					{/if}
 				</p>
 				<DataTable
 					caption="Ranges"
@@ -162,6 +175,8 @@
 			{/snippet}
 		</Panel>
 	</div>
+{:else if asked && 'says' in asked}
+	<p class="says" role="status">{asked.says}</p>
 {/if}
 
 <style>
@@ -180,6 +195,9 @@
 	}
 	.answer {
 		color: var(--ink);
+	}
+	.says {
+		margin: 0 0 16px;
 	}
 	dl {
 		display: grid;

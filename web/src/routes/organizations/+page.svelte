@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { useAnswer, useGet } from '#lib/ask/ask.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
-	import { UNKNOWN, pastDay, shareOf, shownWith } from '#lib/define/day.ts';
+	import { UNKNOWN, pastDay, shareOf, shareWords, shownWith } from '#lib/define/day.ts';
 	import Assign from '#lib/define/Assign.svelte';
 	import Define from '#lib/define/Define.svelte';
 	import Files from '#lib/define/Files.svelte';
@@ -65,7 +65,7 @@
 		{
 			id: 'share',
 			name: 'Share',
-			text: (o) => (o.share_day === null ? 'no data' : percent(o.share_day)),
+			text: (o) => shareWords(o.share_day),
 			sort: (o) => o.share_day,
 			right: true,
 			minor: true
@@ -79,11 +79,9 @@
 		<Title thing={o} more={o.parent_id ? `In ${nameOf('', o.parent_id)}` : undefined} />
 	</div>
 {/snippet}
-{#snippet show(o: Organization)}<Show
-		field="organization"
-		id={String(o.id)}
-		name={o.name}
-	/>{/snippet}
+{#snippet show(o: Organization)}
+	{#if o.enabled}<Show field="organization" id={String(o.id)} name={o.name} />{/if}
+{/snippet}
 
 <Define
 	kind={ORGANIZATION}

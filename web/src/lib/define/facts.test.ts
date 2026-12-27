@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { differences, groupFacts, labelFacts, organizationFacts } from './facts.ts';
+import {
+	classSection,
+	differences,
+	groupFacts,
+	labelFacts,
+	organizationFacts,
+	tagFacts
+} from './facts.ts';
 import { GROUP, LABEL } from './kinds.ts';
 
 const name = (kind: string, id: number): string => `${kind} ${id}`;
@@ -47,4 +54,48 @@ test('an empty list, false and no list are the same input', () => {
 	expect(JSON.stringify(GROUP.input(full))).toBe(JSON.stringify(bare));
 	const stored = { ...LABEL.blank(), id: 3, revision: 2, slug: 'x', used_by: [] };
 	expect(Object.keys(LABEL.input(stored))).toEqual(['name', 'ranges', 'enabled']);
+});
+
+test('what only goes away is a difference, and thousands of ranges take no time', () => {
+	const range = (i: number): string => `198.${18 + (i >> 16)}.${(i >> 8) & 255}.${i & 255}/32`;
+	const ranges = Array.from({ length: 60_000 }, (_, i) => range(i));
+	const before = { name: 'Voice', ranges, enabled: true };
+	const began = performance.now();
+	expect(
+		differences(labelFacts(before), labelFacts({ ...before, ranges: ranges.slice(1) }))
+	).toEqual([{ name: 'Ranges', added: [], removed: [range(0)] }]);
+	expect(performance.now() - began).toBeLessThan(2000);
+});
+
+test('a change in any value of a rule is shown, and not only in the first ones', () => {
+	const values = (n: number, last: string): string[] => [
+		...Array.from({ length: n }, (_, i) => `198.18.${i}.0/24`),
+		last
+	];
+	const tag = (prefixes: string[], ports: string[]) =>
+		tagFacts({ name: 'A', rules: [{ prefixes, ports }], enabled: true }, name);
+	const before = tag(values(4, '198.18.5.0/24'), ['1', '2', '3', '4', '5', '6', '7']);
+	expect(
+		differences(before, tag(values(4, '203.0.113.0/24'), ['1', '2', '3', '4', '5', '6', '7']))
+	).toHaveLength(1);
+	expect(
+		differences(before, tag(values(4, '198.18.5.0/24'), ['1', '2', '3', '4', '5', '6', '8']))
+	).toHaveLength(1);
+});
+
+test('the end of a tag has its year when that is not this one, and its zone', () => {
+	const tag = (to: string) => tagFacts({ name: 'A', rules: [{}], enabled: true, to }, name);
+	const [now] = [new Date().getUTCFullYear()];
+	const [change] = differences(tag(`${now}-12-31T10:00:00Z`), tag(`${now + 1}-12-31T10:00:00Z`));
+	expect(change?.after).toContain(`Dec 31, ${now + 1}, 10:00 UTC`);
+	expect(change?.before).not.toBe(change?.after);
+});
+
+test('a class that nobody can choose any more keeps its name', () => {
+	const sent: string[][] = [];
+	const section = classSection(['internet', 'threat'], (c) => sent.push(c));
+	expect(section.options?.map((o) => o.name)).toEqual(['Extranet', 'Internal', 'Internet']);
+	expect(section.chosen.map(section.of)).toEqual(['Internet', 'threat']);
+	section.set([0, ...section.chosen]);
+	expect(sent).toEqual([['extranet', 'internet', 'threat']]);
 });

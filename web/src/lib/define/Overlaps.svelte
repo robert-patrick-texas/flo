@@ -4,13 +4,14 @@
 	import { neighbors, net } from './ranges.ts';
 	interface Props {
 		ranges: readonly string[];
-		labels: readonly Schema['Label'][];
+		/** undefined: the list is not here. */
+		labels: readonly Schema['Label'][] | undefined;
 		own?: number | undefined;
 	}
 	let { ranges, labels, own }: Props = $props();
 	const MOST = 3;
 	const others = $derived(
-		labels
+		(labels ?? [])
 			.filter((l) => l.id !== own)
 			.flatMap((l) =>
 				l.ranges.flatMap((range) => {
@@ -25,6 +26,9 @@
 		(names.length > MOST ? ` and ${names.length - MOST} more` : '');
 </script>
 
+{#if !labels && ranges.length > 0}
+	<p>flo has not read the other labels, so this does not show which ranges overlap.</p>
+{/if}
 {#if near.taken.length > 0}
 	<p class="bad">
 		<span aria-hidden="true">▲</span>

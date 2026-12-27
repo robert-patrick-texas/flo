@@ -2,11 +2,11 @@
 	/** Gives address ranges to an organization, or takes them from all. It counts as an entry of the CSV file. */
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { answer, api, type Schema } from '../api/client.ts';
-	import Dialog from '../forms/Dialog.svelte';
 	import Field from '../forms/Field.svelte';
 	import { plural } from '../format.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import Checked from './Checked.svelte';
+	import Kept from './Kept.svelte';
 	import Listed from './Listed.svelte';
 	import { readRanges } from './ranges.ts';
 
@@ -22,6 +22,7 @@
 	// svelte-ignore state_referenced_locally
 	let chosen = $state(to === undefined ? '' : String(to));
 	let ranges = $state<string[]>([]);
+	const typed = $derived(ranges.length > 0);
 	const body = $derived({ ranges, organization_id: chosen === NONE ? null : Number(chosen) });
 	const send = (dry: { dry_run?: true }) =>
 		answer(api.POST('/organizations/assign', { params: { query: dry }, body }));
@@ -33,10 +34,10 @@
 	}
 </script>
 
-<Dialog title="Assign ranges" {onclose}>
+<Kept title="Assign ranges" dirty={typed} {onclose}>
 	<Checked
 		text={JSON.stringify(body)}
-		idle={chosen === '' || ranges.length === 0}
+		idle={chosen === '' || !typed}
 		check={() => send({ dry_run: true })}
 		{save}
 		main="Assign"
@@ -66,4 +67,4 @@
 			/>
 		{/snippet}
 	</Checked>
-</Dialog>
+</Kept>

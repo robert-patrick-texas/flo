@@ -57,8 +57,60 @@ export function net(text: string): Net | null {
 	return { ...found, bits: Number(bits) };
 }
 
-export const isAddress = (text: string): boolean =>
-	!text.includes('/') && readAddress(text.trim()) !== null;
+/** The first and the last address of a range. */
+export interface Span {
+	kind: 4 | 6;
+	first: bigint;
+	last: bigint;
+}
+const inOneForm = (text: string): string => text.trim().replace(/\s*-\s*/g, '-');
+
+/** "192.0.2.73", "192.0.2.0/24" or "192.0.2.10-192.0.2.20". null: it is none of them. */
+export function span(text: string): Span | null {
+	const [from = '', to, more] = inOneForm(text).split('-');
+	if (to === undefined) {
+		const at = net(from);
+		if (!at) return null;
+		const first = start(at);
+		return { kind: at.kind, first, last: first + (1n << BigInt(WIDTH[at.kind] - at.bits)) - 1n };
+	}
+	const [a, b] = [readAddress(from), readAddress(to)];
+	if (more !== undefined || !a || a.kind !== b?.kind || b.first < a.first) return null;
+	return { kind: a.kind, first: a.first, last: b.first };
+}
+export const meet = (a: Span, b: Span): boolean =>
+	a.kind === b.kind && a.first <= b.last && b.first <= a.last;
+
+/** The largest ranges that make up a span, as the API stores them. */
+export function pieces({ kind, first, last }: Span): Net[] {
+	const out: Net[] = [];
+	for (let at = first; at <= last;) {
+		let [size, bits] = [1n, WIDTH[kind] as number];
+		while (bits > 0 && at % (size * 2n) === 0n && at + size * 2n - 1n <= last) {
+			size *= 2n;
+			bits--;
+		}
+		out.push({ kind, first: at, bits });
+		at += size;
+	}
+	return out;
+}
+
+export type Sought = { at: Net; text: string; one: boolean } | { says: string };
+/** What a person looks up: one address or one range in its short form, or why it is neither. null: it is a name. */
+export function sought(typed: string): Sought | null {
+	const text = inOneForm(typed);
+	const all = span(text);
+	if (!all) return null;
+	const wrong = wrongWith(text);
+	if (wrong) return wrong;
+	const [at, ...more] = pieces(all);
+	if (!at || more.length > 0)
+		return { says: `${text} is more than one range. Look up one, such as 192.0.2.0/24.` };
+	const one = net(text) !== null && !text.includes('/');
+	const short = write(at);
+	return { at, text: one ? short.slice(0, short.indexOf('/')) : short, one };
+}
 
 /** Whether all of b lies in a. */
 export const holds = (a: Net, b: Net): boolean =>
@@ -98,8 +150,7 @@ function wrongWith(text: string): { says: string; better?: string } | null {
 export function readRanges(text: string): Read {
 	const values = [
 		...new Set(
-			text
-				.replace(/\s*-\s*/g, '-')
+			inOneForm(text)
 				.split(/[\s,;]+/)
 				.filter(Boolean)
 		)
@@ -163,7 +214,10 @@ export function neighbors(
 	mine: readonly string[],
 	others: readonly { net: Net; range: string; of: string }[]
 ): Neighbors {
-	const nets = mine.flatMap((r) => net(r) ?? []);
+	const nets = mine.flatMap((r) => {
+		const all = span(r);
+		return all ? pieces(all) : [];
+	});
 	const at = new Map(nets.map((n) => [place(n, n.bits), n]));
 	const sizes = [...new Set(nets.map((n) => n.bits))];
 	const theirs = new Map(others.map((o) => [place(o.net, o.net.bits), o]));

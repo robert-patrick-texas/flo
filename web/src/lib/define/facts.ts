@@ -1,6 +1,7 @@
 /** A definition as facts with names, so that a page shows one, and says what differs between two of them. */
 import type { Schema } from '../api/client.ts';
-import { clock, day } from '../time.ts';
+import { full } from '../time.ts';
+import type { Section } from './Choose.svelte';
 import { ruleWords, type Rule } from './rules.ts';
 
 export type Named = 'site' | 'label' | 'provider' | 'group' | 'organization';
@@ -27,9 +28,8 @@ export function differences(before: readonly Fact[], after: readonly Fact[]): Di
 	return names.flatMap((name): Difference[] => {
 		const [a, b] = [before, after].map((all) => all.find((f) => f.name === name));
 		if (a?.list || b?.list) {
-			const [was, is] = [a?.list ?? [], b?.list ?? []];
-			const added = is.filter((x) => !was.includes(x));
-			const removed = was.filter((x) => !is.includes(x));
+			const [was, is] = [new Set(a?.list), new Set(b?.list)];
+			const [added, removed] = [[...is.difference(was)], [...was.difference(is)]];
 			return added.length + removed.length > 0 ? [{ name, added, removed }] : [];
 		}
 		const [was, is] = [a?.text ?? '', b?.text ?? ''];
@@ -43,6 +43,24 @@ const CLASSES: Record<string, string> = {
 	internet: 'Internet'
 };
 export const className = (word: string): string => CLASSES[word] ?? word;
+
+/**
+ * The classes to choose from. threat and watched are not among them: everyone sees a group and a rule. One that is stored
+ * all the same keeps its name.
+ */
+export function classSection(
+	chosen: readonly string[] = [],
+	set: (classes: string[]) => void
+): Section {
+	const words = [...new Set([...Object.keys(CLASSES), ...chosen])];
+	return {
+		name: 'Class',
+		options: Object.values(CLASSES).map((name, id) => ({ id, name })),
+		chosen: chosen.map((c) => words.indexOf(c)),
+		set: (ids) => set(ids.map((id) => words[id] ?? '')),
+		of: (id) => className(words[id] ?? '')
+	};
+}
 
 export function memberWords(m: Schema['GroupMembers'], name: NameOf): string[] {
 	const all = (kind: Named, ids?: readonly number[]) => (ids ?? []).map((id) => name(kind, id));
@@ -63,9 +81,10 @@ const rules = (list: readonly Rule[], name: NameOf): Fact => ({
 	name: 'Rules',
 	list: list.map((r) => ruleWords(r, name))
 });
-const moment = (text?: string): string => {
+/** With its zone, and with its year when that is not this one. */
+export const moment = (text?: string): string => {
 	const at = Date.parse(text ?? '');
-	return Number.isNaN(at) ? '' : `${day(at)}, ${clock(at)}`;
+	return Number.isNaN(at) ? '' : full(at);
 };
 
 export const labelFacts = (i: Schema['LabelInput']): Fact[] => [

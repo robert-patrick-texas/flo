@@ -5,17 +5,17 @@
 	import RankBars from '#lib/charts/RankBars.svelte';
 	import { ranked } from '#lib/charts/series.ts';
 	import Chips from '#lib/define/Chips.svelte';
-	import { pastDay } from '#lib/define/day.ts';
+	import { pastDay, shareWords, UNKNOWN } from '#lib/define/day.ts';
 	import Define from '#lib/define/Define.svelte';
 	import { memberWords } from '#lib/define/facts.ts';
 	import { GROUP } from '#lib/define/kinds.ts';
+	import Missing from '#lib/define/Missing.svelte';
 	import Members from '#lib/define/Members.svelte';
 	import Named from '#lib/define/Named.svelte';
 	import { useNames } from '#lib/define/names.svelte.ts';
 	import Show from '#lib/define/Show.svelte';
 	import Title from '#lib/define/Title.svelte';
 	import { holders } from '#lib/define/tree.ts';
-	import { percent } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { linkOf } from '#lib/links.ts';
@@ -39,7 +39,7 @@
 		{
 			id: 'share',
 			name: 'Share, past day',
-			text: (g) => (g.share_day === null ? 'no data' : percent(g.share_day)),
+			text: (g) => shareWords(g.share_day),
 			sort: (g) => g.share_day,
 			right: true
 		},
@@ -82,11 +82,12 @@
 	name={names.of}
 >
 	{#snippet found()}<Partial info={share.data?.info} />{/snippet}
+	{#snippet foot(groups)}
+		{#if groups.some((g) => g.share_day === null)}<p>{UNKNOWN}</p>{/if}
+	{/snippet}
 	{#snippet form(draft, wrong, group)}
 		<Named bind:name={draft.name} bind:note={draft.note} {wrong} />
-		{#if names.failed}<p role="alert">
-				Some lists did not come, so there is less to choose from. Open the page again.
-			</p>{/if}
+		<Missing {names} />
 		{#each [['includes', 'Includes'], ['excludes', 'Leaves out']] as const as [field, label] (field)}
 			<Members
 				{label}

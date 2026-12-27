@@ -1,5 +1,6 @@
 /** The pages of definitions: who may do what, and that nothing is saved before its effect was shown. */
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { alter, button, form, problem } from './define.ts';
 import { accessible, noSidewaysScroll, open } from './open.ts';
 
 const PAGES = {
@@ -11,8 +12,6 @@ const PAGES = {
 } as const;
 const names = Object.keys(PAGES) as (keyof typeof PAGES)[];
 const list = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
-const form = (page: Page) => page.getByRole('complementary');
-const button = (page: Page, name: string) => form(page).getByRole('button', { name, exact: true });
 
 /** Every change that the page sends, as "PUT /labels/101 dry". */
 function changes(page: Page): string[] {
@@ -25,24 +24,6 @@ function changes(page: Page): string[] {
 	});
 	return sent;
 }
-/** Changes one answer on its way to the page. */
-const alter = <T extends object>(
-	page: Page,
-	path: string | RegExp,
-	change: (json: T, route: Route) => object,
-	method = 'GET'
-) =>
-	page.route(path, async (route) => {
-		if (route.request().method() !== method) return route.fallback();
-		const response = await route.fetch();
-		await route.fulfill({ response, json: change((await response.json()) as T, route) });
-	});
-const problem = (route: Route, status: number, json: object) =>
-	route.fulfill({
-		status,
-		contentType: 'application/problem+json',
-		body: JSON.stringify({ status, title: 'It did not work.', next: 'Look again.', ...json })
-	});
 
 for (const name of names)
 	for (const [theme, width] of [
@@ -236,9 +217,12 @@ test('when someone was faster, what was typed stays and meets the newest version
 	await button(page, 'Keep my change, on the newest version').click();
 	await expect(form(page).getByRole('alert')).toHaveCount(0);
 	await expect(form(page).getByLabel('Name')).toHaveValue('Guests');
+	// Only the name was changed here, so the new range of the other person stays.
+	await expect(form(page).getByLabel('Ranges, one on each line')).toHaveValue('192.0.2.64/26');
 	await button(page, 'Check').click();
-	// The other person's change would go: the page says so before it saves.
-	await expect(form(page)).toContainText('removed: 192.0.2.64/26');
+	const effect = form(page).getByRole('region', { name: 'What it does' });
+	await expect(effect).toContainText('Contractors → Guests');
+	await expect(effect).not.toContainText('removed:');
 	expect(revisions).toEqual(['3', '9']);
 });
 
@@ -251,7 +235,8 @@ test('a change that is not saved is not lost', async ({ page }) => {
 	for (const go of [
 		() => page.goBack(),
 		() => page.getByRole('link', { name: 'Voice', exact: true }).click(),
-		() => page.getByRole('link', { name: 'Data quality' }).click()
+		() => page.getByRole('link', { name: 'Data quality' }).click(),
+		() => button(page, 'Close').click()
 	]) {
 		await go();
 		await dialog.getByRole('button', { name: 'Go back to the form' }).click();

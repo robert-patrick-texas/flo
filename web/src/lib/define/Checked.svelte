@@ -41,16 +41,31 @@
 	let stale = $state(false);
 	const effect = $derived(checked?.text === text ? checked.effect : null);
 
+	/** A closed part of the form hides a mistake, and the browser moves no focus into it. */
+	function reveal(mistake: Element): void {
+		let part = mistake.closest('details');
+		while (part) {
+			part.open = true;
+			part = part.parentElement?.closest('details') ?? null;
+		}
+	}
+	/** Shows each mistake and goes to the first one. false: there is none. */
+	function toMistake(node: HTMLFormElement): boolean {
+		const all = node.querySelectorAll<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+		all.forEach(reveal);
+		const [first] = all;
+		(first?.matches('[data-invalid]') ? first.querySelector('button') : first)?.focus();
+		return first !== undefined;
+	}
 	async function submit(e: SubmitEvent & { currentTarget: HTMLFormElement }): Promise<void> {
 		e.preventDefault();
 		const node = e.currentTarget;
 		const [sent, seen] = [text, effect];
-		const invalid = (): HTMLElement | null => node.querySelector('[aria-invalid="true"]');
 		wrong = new Wrong();
 		stale = false;
 		await tick();
 		// What the API said is gone now, so this is a mistake in what was typed.
-		if (invalid()) return void invalid()?.focus();
+		if (toMistake(node)) return;
 		const ok = await wrong.during(async () => {
 			try {
 				if (seen) return await save();
@@ -64,7 +79,7 @@
 		if (ok) return;
 		checked = null;
 		await tick();
-		invalid()?.focus();
+		toMistake(node);
 	}
 	async function newest(): Promise<void> {
 		if (onnewest && (await wrong.during(onnewest))) stale = false;
@@ -76,7 +91,12 @@
 	};
 </script>
 
-<form onsubmit={submit} onclickcapture={once} onkeydowncapture={once}>
+<form
+	onsubmit={submit}
+	oninvalidcapture={(e) => reveal(e.target as Element)}
+	onclickcapture={once}
+	onkeydowncapture={once}
+>
 	{@render fields(wrong)}
 	{#if effect}<Effect {effect} {differs} bind:approved />{/if}
 	<Buttons
