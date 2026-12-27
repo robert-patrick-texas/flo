@@ -20,7 +20,7 @@ trap 'rm -rf "dist/stage.${name:?}"' EXIT
 stage=$PWD/dist/stage.$name
 export SOURCE_DATE_EPOCH FLO_DEB_VERSION FLO_STAGE=$stage CGO_ENABLED=0 GOOS=linux GOARCH=amd64
 
-[ -n "${FLO_SKIP_WEB:-}" ] || make web-build
+[ -n "${FLO_SKIP_WEB:-}" ] || VITE_PACKAGE=1 make web-build
 # The number of a test release stands in the programs too.
 echo "$version" >"$stage/VERSION"
 printf '{"Replace": {"%s/VERSION": "%s/VERSION"}}\n' "$PWD" "$stage" >"$stage/overlay.json"
