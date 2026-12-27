@@ -144,7 +144,7 @@ func (x *infoblox) pages(ctx context.Context, web *http.Client, kind string, eac
 		}
 		ask = url.Values{"_page_id": {got.Next}}
 	}
-	return fmt.Errorf("Infoblox gives more than %d pages of the kind %s, which is the most that flo takes", maxRanges/pageSize, kind)
+	return fmt.Errorf("the kind %[2]s has more than %[1]d pages in Infoblox, which is the most that flo takes", maxRanges/pageSize, kind)
 }
 
 // errorText gives what Infoblox says in an error, or "" for a server that answers in another form.
