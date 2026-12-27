@@ -1,0 +1,35 @@
+/** Shares of the past day, for the figures beside a list of definitions. */
+import type { Answer, Question } from '../ask/ask.ts';
+import { ranked, restOf, type Ranked } from '../charts/series.ts';
+import { whole } from '../format.ts';
+
+/** All traffic of the past day. The selection that a person brings from another page is not a part of it. */
+export const pastDay = (field: string, limit = 500): Question => ({
+	kind: 'ranking',
+	view: 'counted',
+	measure: 'bytes',
+	group_by: [field],
+	limit,
+	selection: [],
+	direction: 'both',
+	time: { last: '24h' }
+});
+
+/** The share of one row, 0 to 1. null: it is not known. A row that is not there is 0 only when no row was cut off. */
+export function shareOf(answer: Answer | undefined, id: string): number | null {
+	if (!answer || answer.info.coverage.status === 'none') return null;
+	const total = whole(answer.total);
+	if (total === null || total === 0) return null;
+	const row = ranked(answer).find((r) => r.id === id);
+	if (!row) return restOf(answer) === null ? 0 : null;
+	const value = whole(row);
+	return value === null ? null : value / total;
+}
+
+/** The largest rows, and one that must be there whatever its size. */
+export function shownWith(answer: Answer, id: string, most = 12): Ranked[] {
+	const all = ranked(answer);
+	const head = all.slice(0, most);
+	const own = all.find((r) => r.id === id);
+	return own && !head.includes(own) ? [...head, own] : head;
+}

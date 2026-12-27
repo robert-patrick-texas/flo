@@ -1,0 +1,150 @@
+/**
+ * Address ranges as people type them: checked while they type, with what would be right. The API checks them again
+ * (internal/settings/prefix.go) and has the last word.
+ */
+import { plural } from '../format.ts';
+
+export interface Net {
+	kind: 4 | 6;
+	/** The first address. */
+	first: bigint;
+	bits: number;
+}
+const WIDTH = { 4: 32, 6: 128 } as const;
+
+function readAddress(text: string): Net | null {
+	const four = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text)?.slice(1);
+	if (four) {
+		if (four.some((n) => Number(n) > 255 || String(Number(n)) !== n)) return null;
+		return { kind: 4, first: four.reduce((a, n) => a * 256n + BigInt(n), 0n), bits: 32 };
+	}
+	if (!/^[0-9a-f:.]+$/i.test(text)) return null;
+	// The browser reads every form of an IPv6 address, and writes the short one.
+	const host = URL.parse(`http://[${text}]/`)?.hostname.slice(1, -1);
+	if (host === undefined) return null;
+	const [head = '', tail] = host.split('::');
+	const parts = (s: string): string[] => (s === '' ? [] : s.split(':'));
+	const [a, b] = [parts(head), parts(tail ?? '')];
+	const all = [...a, ...new Array<string>(8 - a.length - b.length).fill('0'), ...b];
+	return { kind: 6, first: all.reduce((sum, n) => sum * 65536n + BigInt(`0x${n}`), 0n), bits: 128 };
+}
+
+const start = (net: Net): bigint => {
+	const free = BigInt(WIDTH[net.kind] - net.bits);
+	return (net.first >> free) << free;
+};
+
+function write({ kind, first, bits }: Net): string {
+	const size = kind === 4 ? 8n : 16n;
+	const parts = Array.from({ length: kind === 4 ? 4 : 8 }, (_, i) =>
+		((first >> (size * BigInt((kind === 4 ? 3 : 7) - i))) & ((1n << size) - 1n)).toString(
+			kind === 4 ? 10 : 16
+		)
+	);
+	const address =
+		kind === 4
+			? parts.join('.')
+			: (URL.parse(`http://[${parts.join(':')}]/`)?.hostname.slice(1, -1) ?? parts.join(':'));
+	return `${address}/${bits}`;
+}
+
+/** "192.0.2.73" or "192.0.2.0/24". null: it is neither. */
+export function net(text: string): Net | null {
+	const [address = '', bits, more] = text.trim().split('/');
+	const found = readAddress(address);
+	if (!found || bits === undefined) return found;
+	if (more !== undefined || !/^\d{1,3}$/.test(bits) || Number(bits) > found.bits) return null;
+	return { ...found, bits: Number(bits) };
+}
+
+export const isAddress = (text: string): boolean =>
+	!text.includes('/') && readAddress(text.trim()) !== null;
+
+/** Whether all of b lies in a. */
+export const holds = (a: Net, b: Net): boolean =>
+	a.kind === b.kind && a.bits <= b.bits && start({ ...b, bits: a.bits }) === start(a);
+
+/** Two addresses with a dash, or the reason why they are no range. undefined: it has no dash. */
+function pair(text: string): string | null | undefined {
+	const at = text.indexOf('-');
+	if (at < 0) return undefined;
+	const [a, b] = [readAddress(text.slice(0, at)), readAddress(text.slice(at + 1))];
+	if (!a || !b) return `${text} is not a range of addresses, such as 192.0.2.10-192.0.2.20.`;
+	if (a.kind !== b.kind) return `${text} mixes IPv4 and IPv6.`;
+	return b.first < a.first ? `${text} ends before it begins.` : null;
+}
+
+export interface Read {
+	/** As typed, each once. */
+	values: string[];
+	mistake?: string;
+	/** The same with each mistake put right, when flo knows how. */
+	better?: string[];
+}
+
+function wrongWith(text: string): { says: string; better?: string } | null {
+	const dash = pair(text);
+	if (dash !== undefined) return dash === null ? null : { says: dash };
+	const found = net(text);
+	if (!found) return { says: `${text} is not a range, such as 192.0.2.0/24.` };
+	if (found.bits < 2) return { says: `${text} holds half of all addresses or more.` };
+	const right = start(found);
+	if (right === found.first) return null;
+	const better = write({ ...found, first: right });
+	return { says: `${text} does not start a range. Did you mean ${better}?`, better };
+}
+
+/** One range a line. Commas and spaces part them too. */
+export function readRanges(text: string): Read {
+	const values = [
+		...new Set(
+			text
+				.replace(/\s*-\s*/g, '-')
+				.split(/[\s,;]+/)
+				.filter(Boolean)
+		)
+	];
+	const wrong = values.flatMap((v) => {
+		const w = wrongWith(v);
+		return w ? [{ v, ...w }] : [];
+	});
+	const [first] = wrong;
+	if (!first) return { values };
+	const more = wrong.length - 1;
+	const mistake =
+		first.says + (more > 0 ? ` ${plural(more, 'more line is', 'more lines are')} wrong.` : '');
+	if (!wrong.every((w) => w.better)) return { values, mistake };
+	const right = new Map(wrong.map((w) => [w.v, w.better ?? w.v]));
+	return { values, mistake, better: [...new Set(values.map((v) => right.get(v) ?? v))] };
+}
+
+/** "3 IPv4 and 1 IPv6 ranges" */
+export function counted(ranges: readonly string[]): string {
+	const six = ranges.filter((r) => r.includes(':')).length;
+	const four = ranges.length - six;
+	if (six === 0) return plural(four, 'IPv4 range');
+	if (four === 0) return plural(six, 'IPv6 range');
+	return `${four} IPv4 and ${six} IPv6 ranges`;
+}
+
+/**
+ * The ranges of a list that hold the typed address or range, the smallest one first, and those that lie inside it. The first
+ * one decides.
+ */
+export function around<T>(
+	typed: Net,
+	list: readonly { range: string; of: T }[]
+): { holding: { range: string; of: T }[]; within: { range: string; of: T }[] } {
+	const nets = list.flatMap((x) => {
+		const n = net(x.range);
+		return n ? [{ ...x, n }] : [];
+	});
+	const strip = ({ range, of }: { range: string; of: T }) => ({ range, of });
+	return {
+		holding: nets
+			.filter((x) => holds(x.n, typed))
+			.sort((a, b) => b.n.bits - a.n.bits)
+			.map(strip),
+		within: nets.filter((x) => x.n.bits > typed.bits && holds(typed, x.n)).map(strip)
+	};
+}
