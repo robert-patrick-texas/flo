@@ -9,11 +9,11 @@ import { both } from '../format.ts';
 import type { Term } from '../state/terms.ts';
 import { distinct } from './distinct.ts';
 
-/** Sites 1 and 2 are outside, and not known. */
+/** Site 2 is an enterprise address whose site is not known. Hosts outside are left out: this is about those of the enterprise. */
 const ENDS: readonly Term[] = [
 	{ field: 'near.site_kind', op: 'is', values: ['field'] },
 	{ field: 'near.site_kind', op: 'is', values: ['data-center', 'gateway'] },
-	{ field: 'near.site', op: 'is', values: ['1', '2'] }
+	{ field: 'near.site', op: 'is', values: ['2'] }
 ];
 /** Terms of these choose the near end, and so does each one that names near or far. */
 const PLACES = ['site', 'region', 'site_kind', 'host', 'address', 'label', 'organization', 'range'];

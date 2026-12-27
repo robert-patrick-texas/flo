@@ -18,7 +18,7 @@ test('hosts by their contacts are asked for each kind of site, unless something 
 	expect(byEnd(question({ selection: [app] })).map((q) => q.selection)).toEqual([
 		[app, { field: 'near.site_kind', op: 'is', values: ['field'] }],
 		[app, { field: 'near.site_kind', op: 'is', values: ['data-center', 'gateway'] }],
-		[app, { field: 'near.site', op: 'is', values: ['1', '2'] }]
+		[app, { field: 'near.site', op: 'is', values: ['2'] }]
 	]);
 	for (const more of [
 		{ selection: [is('site', '101')] },

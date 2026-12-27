@@ -154,8 +154,7 @@
 			also={here}
 		/>
 		<RankPanel
-			title="Hosts at the other end"
-			{note}
+			title="Hosts that {site.name} talks to"
 			field="far.host"
 			name="Host"
 			of="bits_per_second"

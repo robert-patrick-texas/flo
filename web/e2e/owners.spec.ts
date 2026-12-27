@@ -47,7 +47,7 @@ test('hosts by their contacts come from every kind of site', async ({ page }) =>
 	const list = panel(page, 'Hosts contacting the most hosts');
 	await expect(list.getByRole('listitem').first()).toContainText('198.51.100.5');
 	await expect(list).toContainText(/34,\d{3} more/);
-	expect([...kinds].sort()).toEqual(['1 2', 'data-center gateway', 'field']);
+	expect([...kinds].sort()).toEqual(['2', 'data-center gateway', 'field']);
 	await open(page, '/explore/rankings?by=near.host&order=by-hosts');
 	await expect(page.getByText('Choose a site or a host first.')).toBeVisible();
 	await open(page, '/explore/rankings?by=near.host&order=by-hosts&is=site:101');
