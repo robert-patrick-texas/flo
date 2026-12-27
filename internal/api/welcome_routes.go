@@ -60,7 +60,12 @@ func (s *Server) steps(ctx context.Context) ([]apitypes.WelcomeStep, error) {
 		return nil, err
 	}
 	now := s.Settings.Current()
-	out := append(networkSteps(now), s.flowStep(ctx),
+	network, flows := networkSteps(now), s.flowStep(ctx)
+	// The page of the routers has the next thing to do while none of them has sent, and flo learns the interfaces only from one that did.
+	if i := slices.IndexFunc(network, func(x apitypes.WelcomeStep) bool { return x.Key == "routers" }); flows.State == stepLater && flows.Page == network[i].Page && network[i].State == stepDone {
+		network[i].State, network[i].Detail = stepLater, network[i].Detail+" "+flows.Detail
+	}
+	out := append(network, flows,
 		counted("people", "People", "/admin/users", max(0, people-1), "person beside you can sign in", "people beside you can sign in", "Only you can sign in. Add the people who will use flo.", false),
 		counted("organizations", "Organizations", "/organizations", int64(len(now.Organizations)), "organization", "organizations", "None yet. With them, flo says which part of the company uses the network.", false),
 		counted("circuits", "Circuits", "/admin/circuits", int64(len(now.Circuits)), "circuit with its rate", "circuits with their rates", "None yet. With their rates, flo says how full each line is.", false),

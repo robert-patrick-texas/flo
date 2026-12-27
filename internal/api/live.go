@@ -18,9 +18,8 @@ func init() {
 
 const (
 	liveEvery    = 5 * time.Second
-	streamsOfOne = 10          // x-limits of the contract
-	maxStreams   = 2000        // of everybody
-	liveCheck    = time.Minute // between two looks whether the person may still read
+	streamsOfOne = 10   // x-limits of the contract
+	maxStreams   = 2000 // of everybody
 	liveWrite    = 30 * time.Second
 	eventsWait   = 128 // for a reader that is slow: all the jobs of one look, and more. What comes on top is dropped
 )
@@ -39,6 +38,7 @@ type live struct {
 	streams map[chan event]model.Viewer // to its reader
 	ended   chan struct{}
 	stop    sync.Once
+	check   time.Duration // between two looks whether the person may still read
 
 	newest  time.Time
 	version uint32
@@ -47,7 +47,7 @@ type live struct {
 }
 
 func newLive(s *Server) *live {
-	return &live{s: s, streams: map[chan event]model.Viewer{}, ended: make(chan struct{}), alerts: [2]int64{-1, -1}, jobs: s.Now()}
+	return &live{s: s, streams: map[chan event]model.Viewer{}, ended: make(chan struct{}), check: time.Minute, alerts: [2]int64{-1, -1}, jobs: s.Now()}
 }
 
 func (l *live) end() { l.stop.Do(func() { close(l.ended) }) }
@@ -119,7 +119,7 @@ func (l *live) serve(c *call) (any, error) {
 	if write(": flo\n\n") != nil {
 		return sent{}, nil
 	}
-	check := time.NewTicker(liveCheck)
+	check := time.NewTicker(l.check)
 	defer check.Stop()
 	for {
 		select {
@@ -162,7 +162,7 @@ func (l *live) run(ctx context.Context) {
 func (l *live) look(ctx context.Context) {
 	ctx, stop := context.WithTimeout(ctx, liveEvery)
 	defer stop()
-	if at, err := l.s.Questions.Newest(ctx); err == nil && at.After(l.newest) {
+	if at, err := l.s.Questions.Newest(ctx); err == nil && !at.IsZero() && !at.Equal(l.newest) { // it can go back too, when the clock was ahead
 		l.newest = at
 		l.tell(event{kind: "newest", data: fmt.Sprintf("{\"newest\":%q}", at.Format(time.RFC3339))})
 	}

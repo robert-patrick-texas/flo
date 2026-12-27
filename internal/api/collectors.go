@@ -16,7 +16,8 @@ import (
 // growthDays is how far back the growth of the disk is measured. Less than a day says nothing: flo tidies up once in a while.
 const growthDays = 7
 
-// collectors gives each collector as it was in its last minute, the newest one first.
+// collectors gives each collector as it was in its last minute, the newest one first. A minute from the future is from a time when the
+// clock was ahead: it must not hide what came after it.
 func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Collector, error) {
 	now, a := s.Now(), &query.Args{}
 	hour, today := a.Moment(now.Add(-time.Hour)), a.Moment(now.Add(-day))
@@ -29,7 +30,7 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		sumIf(kernel_drops, time >= `+hour+`) AS kernel_drops_hour, sumIf(unknown, time >= `+hour+`) AS unknown_hour, sumIf(not_stored, time >= `+hour+`) AS not_stored_hour,
 		argMax(spool_bytes, time) AS spool_bytes, argMax(spool_limit, time) AS spool_limit, argMax(spool_records, time) AS spool_records, argMax(write_ms, time) AS write_ms, argMax(searchable_ms, time) AS searchable_ms,
 		argMax(buffer_asked, time) AS buffer_asked, intDiv(argMax(buffer_got, time), 2) AS buffer_got, argMax(disk_used, time) AS DiskUsed, argMax(disk_all, time) AS DiskAll, argMin(disk_used, time) AS DiskIn
-		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` GROUP BY collector ORDER BY Last DESC, collector`, a)
+		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` AND time <= `+a.Moment(now)+` GROUP BY collector ORDER BY Last DESC, collector`, a)
 	if err != nil {
 		return nil, err
 	}
