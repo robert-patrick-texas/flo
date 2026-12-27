@@ -86,7 +86,6 @@
 	note={chosen.left
 		? 'Only the site and the address of the selection count here'
 		: 'Traffic with the Internet only'}
-	span={8}
 	ask={servers}
 	height={260}
 	pin={{ source: 'getServersJoined', ask: () => ({ ...body }) }}

@@ -41,7 +41,7 @@
 		title: 'Its circuits against their rate',
 		visual: 'bars',
 		source: 'listCircuitUse',
-		width: 6,
+		width: 12,
 		height: 5
 	};
 </script>
@@ -60,13 +60,12 @@
 	<Hero />
 	<Partial info={site.data?.info} />
 	<div class="grid">
-		<TrafficPanel full={explore('/time')} />
+		<TrafficPanel height={450} full={explore('/time')} />
 		<ChangePanel />
-		<div class="half"><CircuitPanel panel={circuits} height={360} /></div>
+		<CircuitPanel panel={circuits} height={360} />
 		<Panel
 			title="Servers at other sites that it uses most"
 			note="Conversations that began here"
-			span={6}
 			height={300}
 			ask={site}
 		>
@@ -100,19 +99,3 @@
 		<ConversationsPanel height={480} />
 	</div>
 </main>
-
-<style>
-	.half {
-		grid-column: span 6;
-		display: grid;
-		min-width: 0;
-	}
-	.half > :global(.panel) {
-		grid-column: 1;
-	}
-	@media (max-width: 1080px) {
-		.half {
-			grid-column: span 12;
-		}
-	}
-</style>

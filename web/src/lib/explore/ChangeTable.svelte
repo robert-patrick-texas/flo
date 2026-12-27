@@ -68,7 +68,7 @@
 	{cols}
 	{rows}
 	key={(r) => r.id}
-	height={400}
+	first={18}
 	chosen={(r) => picked.includes(r.id)}
 />
 

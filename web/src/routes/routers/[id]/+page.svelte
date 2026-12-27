@@ -52,7 +52,7 @@
 	{#if r}<div class="tiles"><Tiles tiles={tilesOf(r.health)} /></div>{/if}
 	<div class="grid">
 		<TrafficPanel span={12} height={320} full={explore('/time')} />
-		<Panel title="Its interfaces" span={8} height={280} ask={router}>
+		<Panel title="Its interfaces" height={120} ask={router}>
 			{#snippet children(a)}<Lines rows={a.interfaces} />
 				{#if a.more_interfaces}<p>
 						These are {a.interfaces.length} of them. It has more.
@@ -61,7 +61,7 @@
 		<Panel title="What it sends to flo" span={4} height={280} ask={router}>
 			{#snippet children(a)}<RouterReport report={a.report} />{/snippet}
 		</Panel>
-		{#if r}<LineHosts site={r.site} span={6} height={300} />{/if}
+		{#if r}<LineHosts site={r.site} height={300} />{/if}
 		<Panel title="What happened to it" note="In this period" height={120} ask={router}>
 			{#snippet children(a)}
 				<DataTable

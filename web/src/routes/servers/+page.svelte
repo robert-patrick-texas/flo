@@ -135,6 +135,7 @@
 						caption="Servers that it uses"
 						rows={a.needs}
 						nothing="It was not seen to use another server."
+						height={560}
 					/>
 					{#if a.more_needs}<p>
 							These are the {a.needs.length} with the most traffic. There are more.
