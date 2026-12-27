@@ -65,6 +65,9 @@ func (b *builder) frame(with []string, columns, where string) string {
 	conds := append([]string{where, keep}, b.conditions()...)
 	if b.q.dir != 0 && (len(b.q.sizes) == 0 || b.once) { // a size tests both directions of a conversation: having
 		conds = append(conds, "c_d = "+itoa(b.q.dir))
+		if b.t == flow && b.q.view == apitypes.QueryViewCounted && !b.q.pairs && !b.q.centers {
+			conds = append(conds, b.nearIs(map[model.Direction]string{model.In: "dst", model.Out: "src"}[b.q.dir]))
+		}
 	}
 	if b.t == hosts5m[0] {
 		conds = append(conds, "(direction = 2) = c_o") // a flow between two hosts has two rows: the one of the near end
@@ -79,6 +82,27 @@ func (b *builder) ends(with []string) (names []string, keep string) {
 	}
 	near, tie, keep := b.orient()
 	return append(with, "("+near+") AS c_o", "("+tie+") AS c_tie"), keep
+}
+
+// nearIs is what the selection says of a side when that side is the near end. It follows from orient, and only makes the read shorter: the
+// table is sorted by the site of the source, and has an index for each address.
+func (b *builder) nearIs(side string) string {
+	other := map[string]string{"src": "dst", "dst": "src"}[side]
+	var any []string
+	for _, t := range b.q.anchors() {
+		any = append(any, "("+b.end(t, side)+")")
+	}
+	all := []string{or(any...)}
+	for _, t := range b.q.terms {
+		switch {
+		case t.not || t.narrows:
+		case t.end == "near":
+			all = append(all, "("+b.end(t, side)+")")
+		case t.end == "far":
+			all = append(all, "("+b.end(t, other)+")")
+		}
+	}
+	return and(all...)
 }
 
 func (b *builder) direction() string {

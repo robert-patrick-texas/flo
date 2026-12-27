@@ -169,7 +169,7 @@ func (b *builder) marked(with, columns []string, where string) string {
 // mine is the condition that the source is at the end that the selection is about. "": it is about no end.
 func (b *builder) mine() string {
 	if b.q.namesEnd() {
-		return "c_o"
+		return and("c_o", b.nearIs("src"))
 	}
 	return ""
 }

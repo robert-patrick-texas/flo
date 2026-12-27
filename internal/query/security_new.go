@@ -113,12 +113,27 @@ func (s *sight) newSQL(a *args, start int64) string {
 	columns := append([]string{"src_addr AS x", "dst_addr AS y", "c_kind AS k", "multiIf(k = " + itoa(netProvider) + ", c_list, k = " + itoa(netRange) + ", c_known, k = " + itoa(netAS) + ", dst_as, 0) AS n",
 		"if(k = " + itoa(netPrefix) + ", tupleElement(IPv6CIDRToRange(dst_addr, toUInt8(if(ip_version = 4, 120, 48))), 1), toIPv6('::')) AS base", "ip_version AS ver", "from_ms AS s", "if(" + began + ", " + part("bytes") + ", 0) AS b", began + " AS own", "category AS c"},
 		slices.Concat(b.facts("1", source), b.facts("2", destination))...)
-	where := and(b.during(span{start, s.p.to}), b.marks(), "initiator != 2", "src_scope BETWEEN 1 AND 3", "dst_scope != "+itoa(uint8(model.ScopeNone)), b.mine())
+	rest := and(b.marks(), "initiator != 2", "src_scope BETWEEN 1 AND 3", "dst_scope != "+itoa(uint8(model.ScopeNone)), b.mine())
+	// Of the time before the period, flo needs only which networks there were: they began at 0. So it reads a few columns of it.
+	gone := []string{"src_addr AS x", "toIPv6('::') AS y"}
+	for _, c := range columns[2:] {
+		expression, name, _ := strings.Cut(c, " AS ")
+		if !slices.Contains([]string{"k", "n", "base"}, name) {
+			expression = "0"
+		}
+		gone = append(gone, expression+" AS "+name)
+	}
+	all, begun, inner := span{start, s.p.to}, s.p.from/1000, (start+999)/1000
+	parts := []string{b.frame(with, strings.Join(columns, ", "), and(b.beginning(seconds{from: begun, to: secondsOf(all).to}), b.lasting(all), rest)),
+		"SELECT DISTINCT * FROM (" + b.frame(with, strings.Join(gone, ", "), and(b.beginning(seconds{from: secondsOf(all).from, to: min(inner, begun)}), b.lasting(all), rest)) + ")"}
+	if inner < begun {
+		parts = append(parts, "SELECT DISTINCT * FROM ("+b.frame(with, strings.Join(gone, ", "), and(b.beginning(seconds{from: inner, to: begun}), rest))+")")
+	}
 	groups := slices.Concat([]string{"x", "k", "n", "base", "argMax(y, b) AS far", "any(ver) AS v", "min(s) AS first", "max(own) AS asks", "sum(b) AS total", "argMax(c, b) AS cat"}, choose("1", "b"), choose("2", "b"))
 	facts := "range1, site1, scope1, class1, as1, range2, site2, scope2, class2, as2"
 	from := a.number(s.p.from)
 	return "SELECT x, far AS y, toUInt8(k) AS kind, toUInt32(n) AS net, base, toUInt8(v) AS v, toInt64(first) AS s, toBool(begun >= " + from + ") AS fresh, toFloat64(total) AS bytes, toUInt32(cat) AS cat, " + facts +
-		" FROM (SELECT *, min(first) OVER (PARTITION BY x) AS begun FROM (SELECT " + strings.Join(groups, ", ") + " FROM (" + b.frame(with, strings.Join(columns, ", "), where) + ") GROUP BY x, k, n, base)) WHERE asks AND first >= " + from +
+		" FROM (SELECT *, min(first) OVER (PARTITION BY x) AS begun FROM (SELECT " + strings.Join(groups, ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ") GROUP BY x, k, n, base)) WHERE asks AND first >= " + from +
 		" ORDER BY fresh, scope2 BETWEEN 1 AND 3, total DESC, first, x, k, n, base LIMIT " + itoa(mostNew+1)
 }
 

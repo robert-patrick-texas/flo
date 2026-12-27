@@ -211,20 +211,31 @@ func (q *Querier) gaps(ctx context.Context, qu *question, r covRows, p *period) 
 	return notes, err
 }
 
-// gapSites holds the gaps to the sites whose traffic can be in the answer. "": all.
+// gapSites holds the gaps to the sites whose traffic can be in the answer. "": all. For each field site it is the same text, so flo reads
+// the gaps once for all of them.
 func (qu *question) gapSites(a *args, r covRows) string {
-	var any []string
+	var sites []uint32
+	fields := false // every site but the centers
 	for _, d := range qu.directions() {
 		switch near := r.sites[d].near; {
 		case r.senders(d) != nil:
-			any = append(any, in("site", a.ids(r.senders(d))))
+			sites = append(sites, r.senders(d)...)
 		case d == model.In && near != nil:
-			any = append(any, "site NOT IN "+a.ids(qu.ix.centers), in("site", a.ids(near)))
+			fields, sites = true, append(sites, near...)
 		default:
 			return ""
 		}
 	}
-	return or(any...)
+	slices.Sort(sites)
+	sites = slices.Compact(sites)
+	if !fields {
+		return in("site", a.ids(sites))
+	}
+	sites = slices.DeleteFunc(sites, func(id uint32) bool { return !slices.Contains(qu.ix.centers, id) })
+	if len(sites) == 0 {
+		return "site NOT IN " + a.ids(qu.ix.centers)
+	}
+	return or("site NOT IN "+a.ids(qu.ix.centers), in("site", a.ids(sites)))
 }
 
 // between writes two moments in the time zone of flo.

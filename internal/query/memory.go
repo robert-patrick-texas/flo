@@ -222,7 +222,7 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 	var name, id proto.ColStr
 	var rows, since proto.ColUInt64
 	r.parts = map[string][]tablePart{}
-	r.err = q.run(ctx, "SELECT name, part, n, since FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part", &args{},
+	r.err = q.run(ctx, "SELECT name, part, n, since FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part SETTINGS max_threads = 1", &args{},
 		proto.Results{{Name: "name", Data: &name}, {Name: "part", Data: &id}, {Name: "n", Data: &rows}, {Name: "since", Data: &since}}, func(n int) error {
 			for i := range n {
 				r.parts[name.Row(i)] = append(r.parts[name.Row(i)], tablePart{id.Row(i), rows.Row(i), since.Row(i)})

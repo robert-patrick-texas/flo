@@ -92,16 +92,23 @@ func hourly(from int64) cells { return cells{step: hour, eras: []era{{from, from
 // began is SQL that is true where the source began the conversation.
 const began = "initiator = 1"
 
-// hours gives the SELECT of what each source sent and contacted by the hour. hosts holds it to some of them. nil: all.
-func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr) string {
+// hours gives the SELECT of what each source sent and contacted by the hour. hosts holds it to some of them. nil: all. wanted are the
+// stretches of whole hours that it reads. None: all of the time.
+func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr, wanted ...span) string {
 	qu := *s.qu
 	if hosts != nil {
 		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: "src", addrs: hosts})
 	}
 	b := s.builder(a, &qu, from, to)
 	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", in("protocol", a.ids(portProtocols())) + " AS ported", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
-	inner := b.records(span{from, to}, secondsOf(span{from, to}), shape{cells: hourly(from), more: more})
-	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks AND ported)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + inner + ") WHERE mine GROUP BY x, c"
+	if len(wanted) == 0 {
+		wanted = []span{{from, to}}
+	}
+	var parts []string
+	for _, x := range wanted {
+		parts = append(parts, b.records(x, secondsOf(x), shape{cells: hourly(from), more: more}))
+	}
+	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks AND ported)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ") WHERE mine GROUP BY x, c"
 }
 
 // fans finds the hosts, each in its busiest hour. heavy: in its hours with the most bytes, of which its usual values say later which one
@@ -174,7 +181,7 @@ func (s *sight) usual(ctx context.Context, fans []*fan) error {
 	slices.SortFunc(hosts, netip.Addr.Compare)
 	hosts = slices.Compact(hosts)
 	a := &args{}
-	rows, err := rowsBy[*fan](ctx, s.q, "SELECT * FROM ("+s.hours(a, from, to, hosts)+") WHERE c IN "+a.ids(cut), a)
+	rows, err := rowsBy[*fan](ctx, s.q, "SELECT * FROM ("+s.hours(a, from, to, hosts, stretchesOf(from, cut)...)+") WHERE c IN "+a.ids(cut), a)
 	if e, ok := errors.AsType[*ch.Exception](err); ok && e.IsCode(proto.ErrTooManyRows) {
 		s.note("The usual values are not known: they would read too many flows. Choose a shorter period, or select less.")
 		return nil
@@ -208,6 +215,25 @@ func (s *sight) usual(ctx context.Context, fans []*fan) error {
 		}
 	}
 	return nil
+}
+
+// mostStretches is how many stretches of time one statement reads: with many it would be too long for the database.
+const mostStretches = 8
+
+// stretchesOf joins hours that follow one another. from is where the first one begins. nil: there are too many.
+func stretchesOf(from int64, hours []uint32) (out []span) {
+	for _, h := range hours {
+		at := from + int64(h)*hour
+		if n := len(out); n > 0 && out[n-1].to == at {
+			out[n-1].to += hour
+			continue
+		}
+		out = append(out, span{at, at + hour})
+	}
+	if len(out) > mostStretches {
+		return nil
+	}
+	return out
 }
 
 // measured gives the coverage of each hour, by site and direction. An hour without a row is not there.
