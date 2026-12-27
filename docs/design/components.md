@@ -164,7 +164,7 @@ Operators work in two directions: search first and then look at graphs, or start
 | Address, range, host or port | 192.0.2.0/24 port 445 | Typed by the operator |
 | Anything clicked in a graph | Backup | The graph |
 
-Several places, or several labels, widen the selection. Different kinds narrow it: two routers plus Contractors means contractor traffic seen by either router. Each step can be undone.
+Several values of one term widen the selection, and each further term narrows it: two routers in one term, plus Contractors, means contractor traffic seen by either router. In the search box, a comma stands between the values of one term ([contract](../../contract/query.md#the-search-box)). Each step can be undone.
 
 ### Combining routers
 

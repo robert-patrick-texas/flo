@@ -13,8 +13,11 @@ No router sends flows yet? See flo at work with a network that nobody has:
 sudo flo demo
 ```
 
-This takes some minutes and about 1 GB of disk. Then every page shows a company with 40 sites and
-ten days of traffic, and new traffic comes each minute. The header says **Demo network** all the time.
+This takes some minutes. Then every page shows a company with 40 sites and ten days of traffic, and new
+traffic comes each minute. The header says **Demo network** all the time.
+
+**It needs 3 GB on the disk of the flow database,** and about 1 GB of it stays in use. It stops a
+little before that disk is as full as `retention.disk_percent` allows. So your own flows keep their days.
 
 Things to find in it:
 
@@ -24,7 +27,7 @@ Things to find in it:
 | Backups that run at night, one site after the other | Explore, with `app:backup` |
 | A router that was silent, and the gap that it left | Data quality |
 | A host at S12 that tries hundreds of others | Explore, with the address of that host |
-| A circuit at S20 that gets fuller each day | Dashboards, Network today |
+| A site, S20, that gets more traffic each working day | Explore, with `S20` over 10 days |
 | Two computers at S17 and S31 that talk by a port that nobody else uses | Insight, Security, on a working day |
 | A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
 | A new place on the Internet, which only a server at S05 asks, from the ninth day on | Explore, with `203.0.113.248` |
@@ -40,8 +43,11 @@ sudo flo demo remove    # takes it from the disk too
 **After a pause, the demo makes the traffic since then first.** That takes some minutes, and the newest hours
 come last. It never makes more than ten days.
 
-What you change in the demo stays in the demo. It takes no imports, asks no other system, and makes no
-export files.
+**The page Capacity gives no forecast at first.** It needs ten working days of traffic, and the demo begins with
+eight at most. After some more days the forecast is there.
+
+What you change in the demo stays in the demo, and counts for the traffic after it. It takes no imports, asks no
+other system, and makes no export files.
 
 ## Set up your own network
 
