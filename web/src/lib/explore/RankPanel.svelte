@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** A ranking by any field. It keeps its rows after a click, and offers more of them. */
-	import { chart, type Answer, type Question } from '../ask/ask.ts';
+	import { chart, useAnswer, type Answer, type Question } from '../ask/ask.ts';
 	import RankBars from '../charts/RankBars.svelte';
 	import { ranked, restWords, type Ranked } from '../charts/series.ts';
 	import { count, type Measure } from '../format.ts';
@@ -11,8 +11,6 @@
 	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
 	import { worded } from './fields.ts';
-	import { byEnd } from './hosts.ts';
-	import { useEnds } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 
 	interface Props {
@@ -72,9 +70,7 @@
 	const question = $derived(
 		also ? { ...asked, selection: [...(asked.selection ?? []), also] } : asked
 	);
-	const answer = useEnds(() => question);
-	/** Of several questions none has all the rows, so the menu offers only the numbers that are here. */
-	const single = $derived(byEnd(question).length === 1);
+	const answer = useAnswer(() => question);
 	const isHost = $derived(field.endsWith('host'));
 	/** The first word of a host name says the machine, and its address follows. The table has the whole name. */
 	const shorter = (name: string): string =>
@@ -95,7 +91,7 @@
 	{span}
 	{...height ? { height } : {}}
 	ask={answer}
-	{...single ? { question } : {}}
+	{question}
 	empty={(a) => a.rows.length === 0}
 	{steps}
 	bind:step={rows}

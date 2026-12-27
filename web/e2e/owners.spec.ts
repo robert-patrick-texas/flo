@@ -33,26 +33,28 @@ test('a complete answer keeps its notes', async ({ page }) => {
 	await expect(page.getByRole('dialog')).toContainText(`nothing is known to be missing. ${NOTE}`);
 });
 
-test('hosts by their contacts come from every kind of site', async ({ page }) => {
-	const kinds: string[] = [];
+test('hosts by their contacts are one question, sent and received, without a selection', async ({
+	page
+}) => {
+	const asked: Schema['Query'][] = [];
 	await answers(page, (a, q) => {
 		if (q.measure !== 'hosts') return;
-		const end = q.selection?.at(-1);
-		kinds.push(end?.values.join(' ') ?? 'none');
-		const [row] = a.rows;
-		if (!row || end?.values[0] !== 'data-center') return;
-		a.rows = [{ ...row, key: [{ id: '198.51.100.5', name: '198.51.100.5' }], out: 9e6 }];
+		asked.push(q);
 		a.rest.count = 34313;
 	});
 	await open(page, '/explore');
 	const list = panel(page, 'Hosts contacting the most hosts');
-	await expect(list.getByRole('listitem').first()).toContainText('198.51.100.5');
-	await expect(list).toContainText(/34,\d{3} more/);
-	expect([...kinds].sort()).toEqual(['2', 'data-center gateway', 'field']);
-	await open(page, '/explore/rankings?by=near.host&order=by-hosts');
-	await expect(page.getByText('Choose a site or a host first.')).toBeVisible();
-	await open(page, '/explore/rankings?by=near.host&order=by-hosts&is=site:101');
-	await expect(panel(page, 'Host: received from the most hosts')).toBeVisible();
+	await expect(list).toContainText('34,313 more');
+	expect(asked.map((q) => q.selection ?? [])).toEqual([[]]);
+	for (const [order, title, direction] of [
+		['by-hosts', 'Host: received from the most hosts', 'in'],
+		['hosts', 'Host: sent to the most hosts', 'out']
+	] as const) {
+		await open(page, `/explore/rankings?by=near.host&order=${order}`);
+		await expect(panel(page, title).getByRole('listitem').first()).toBeVisible();
+		expect(asked.at(-1)).toMatchObject({ direction, order: direction });
+		expect(asked.at(-1)?.selection ?? []).toEqual([]);
+	}
 });
 
 for (const path of [

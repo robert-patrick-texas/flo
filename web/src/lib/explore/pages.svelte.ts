@@ -2,7 +2,6 @@
 import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
 import { answer, api } from '../api/client.ts';
 import { onlyAsked, type Answered, type Asked, type Question } from '../ask/ask.ts';
-import { byEnd, joined } from './hosts.ts';
 import { outsideOf, split } from './networks.ts';
 
 const ask = (body: Question, signal: AbortSignal): Promise<Answered> =>
@@ -25,19 +24,6 @@ export const useNetworks = (question: () => Question, splits: () => boolean = ()
 				if (!both) return ask(q, signal);
 				const [places, outside] = await Promise.all([ask(q, signal), ask(outsideOf(q), signal)]);
 				return { ...split(places, outside), asked: q };
-			}
-		};
-	});
-
-/** A ranking. One of hosts by their contacts can need a question for each kind of site (hosts.ts). */
-export const useEnds = (question: () => Question) =>
-	createQuery(() => {
-		const q = question();
-		return {
-			queryKey: ['query', q, 'ends'],
-			queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Answered> => {
-				const answers = await Promise.all(byEnd(q).map((one) => ask(one, signal)));
-				return { ...joined(answers, q.limit ?? 10), asked: q };
 			}
 		};
 	});

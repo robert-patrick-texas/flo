@@ -10,12 +10,12 @@ test('without the circuits the page of all sites does not say that all is well',
 	await network(page);
 	await page.route('**/api/v1/capacity/circuits', (route) =>
 		route.fulfill({
-			status: 501,
+			status: 503,
 			contentType: 'application/problem+json',
 			json: {
-				code: 'not_built',
-				status: 501,
-				title: 'This part of flo is not built yet.',
+				code: 'database_away',
+				status: 503,
+				title: 'The flow database does not answer.',
 				next: ''
 			}
 		})

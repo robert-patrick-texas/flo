@@ -92,7 +92,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Capacity',
 		'How full each circuit is, and when it will be too small.',
 		'The figure is the 95th percentile: the line was busier for 5% of the time only.',
-		'A forecast says what it assumes. A month of flows makes it better than a week.'
+		'A forecast says what it assumes. It needs ten working days of flows, and a month makes it better.'
 	),
 	'/insight/path': help(
 		'insight',
