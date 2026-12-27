@@ -135,7 +135,9 @@ func numberOf(text, word, where string) (int64, error) {
 // planTable shows the changes of an import, or its mistakes. last: the command ends here, so it says how to go on.
 func planTable(x apitypes.Import, last bool) Table {
 	p := x.Plan
-	p.Effect.NeedsApproval = "" // the import says the same
+	// The import says the same, and counts the numbers.
+	p.Effect.NeedsApproval = ""
+	p.Effect.Summary = strings.Replace(p.Effect.Summary, fmt.Sprintf(" %d added, %d changed, %d removed.", p.Added, p.Changed, p.Removed), "", 1)
 	if len(p.Mistakes) > 0 {
 		t := Table{Columns: []Column{{Name: "line"}, {Name: "field"}, {Name: "message", Title: "MISTAKE"}}}
 		for _, m := range p.Mistakes {

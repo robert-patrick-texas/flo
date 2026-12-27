@@ -11,7 +11,7 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo conversations --limit 1 -o csv
-start,end,seconds,near,near_port,near_name,near_site,far,far_port,far_name,far_site,protocol,app,started_by,bytes_in,bytes_out,packets_in,packets_out,seen_by
+start,end,seconds,near_address,near_port,near_name,near_site,far_address,far_port,far_name,far_site,protocol,category,initiator,bytes_in,bytes_out,packets_in,packets_out,seen_by
 2026-12-26T14:54:00Z,2026-12-26T14:59:00Z,300,198.18.0.10,49152,s01-ws-010.example.com,S01,203.0.113.1,443,,Outside,TCP,Voice and video,near,90000000,4000000,90001,40001,"s01-wan-r01, dc1-wan-r01"
 (standard error)
 There are more. Give a larger --limit, or write all of them to a file with --export.
@@ -22,7 +22,7 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo conversations --limit 1 -o jsonl
-{"start":"2026-12-26T14:54:00Z","end":"2026-12-26T14:59:00Z","seconds":300,"near":"198.18.0.10","near_port":49152,"near_name":"s01-ws-010.example.com","near_site":"S01","far":"203.0.113.1","far_port":443,"far_name":"","far_site":"Outside","protocol":"TCP","app":"Voice and video","started_by":"near","bytes_in":90000000,"bytes_out":4000000,"packets_in":90001,"packets_out":40001,"seen_by":"s01-wan-r01, dc1-wan-r01"}
+{"start":"2026-12-26T14:54:00Z","end":"2026-12-26T14:59:00Z","seconds":300,"near_address":"198.18.0.10","near_port":49152,"near_name":"s01-ws-010.example.com","near_site":"S01","far_address":"203.0.113.1","far_port":443,"far_name":"","far_site":"Outside","protocol":"TCP","category":"Voice and video","initiator":"near","bytes_in":90000000,"bytes_out":4000000,"packets_in":90001,"packets_out":40001,"seen_by":"s01-wan-r01, dc1-wan-r01"}
 (standard error)
 There are more. Give a larger --limit, or write all of them to a file with --export.
 13 conversations of all that match: only one direction was seen.

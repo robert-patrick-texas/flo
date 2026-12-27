@@ -11,7 +11,7 @@ func TestCell(t *testing.T) {
 }
 
 func TestTerminal(t *testing.T) {
-	if got := Terminal("a\x1b]0;x\x07b\nc"); got != "a\ufffd]0;x\ufffdb\nc" {
+	if got := Terminal("a\x1b]0;x\x07b\n\tc"); got != "a\ufffd]0;x\ufffdb\n c" {
 		t.Errorf("got %q", got)
 	}
 }

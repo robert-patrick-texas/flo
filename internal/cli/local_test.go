@@ -47,7 +47,10 @@ func TestStatusWithoutADatabase(t *testing.T) {
 	if code != ExitFailed || !strings.Contains(errOut, "The flow database does not answer.") {
 		t.Errorf("it ended with %d: %s", code, errOut)
 	}
-	holds(t, "output", out, "487,200", "5,000", "flo-api has no figures now. This is what the collector says of itself.")
+	holds(t, "output", out, "487,200", "5,000", "flo-api has no figures now. This is what the collector says of itself.", "The collector knows of no fault of its own.")
+	if strings.Contains(out+errOut, "flo knows of no fault") || strings.Contains(errOut, "flo status") {
+		t.Errorf("it denies the outage, or sends the person to itself:\n%s%s", out, errOut)
+	}
 	if out, _, code = runMock(t, "state=signed-out", "status", "--socket", socket); code != ExitRefused || out != "" {
 		t.Errorf("without a right it gave %q and %d", out, code)
 	}

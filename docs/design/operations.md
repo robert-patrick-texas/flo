@@ -40,7 +40,7 @@ The daily timer is off until someone turns it on. `--check` only reports, `--rol
 
 ## Where flo must differ
 
-- **An update can lose flows.** Routers do not resend NetFlow. On one VM, whatever arrives while the collector restarts is gone. systemd should hold the listening socket open, so the kernel stores packets until the new collector reads them.
+- **An update must not lose flows.** Routers do not resend NetFlow. So systemd holds the listening socket open, and the kernel stores packets until the new collector reads them. A restart of the whole server still loses what arrives during it.
 - **That socket needs a large buffer.** With 128 MB, a gap of 22 seconds lost nothing at 100,000 records a second, and one of 8.9 seconds at 250,000. A plain restart took 0.04 seconds. This was measured over loopback; a network card can charge more for each packet. The kernel limit `net.core.rmem_max` must be raised to match.
 - **Templates on disk matter more than the buffer.** Without them, a restart at 100,000 records a second lost 5.7 million records with templates every 60 seconds, and none with them.
 - **The socket unit must survive a service that fails.** Set `TriggerLimitIntervalSec=0` on the socket and `StartLimitIntervalSec=0` on the service: by default, five failed starts close the socket. A package update restarts `flod.service` only. Restarting the socket while `flod` runs fails, and leaves it closed. To stop the collector, stop the socket too: else the next packet starts it again.
@@ -49,6 +49,7 @@ The daily timer is off until someone turns it on. `--check` only reports, `--rol
 - **Flow data is not backed up before an update.** It is too large, as in vakr. So each release may only add columns or tables to it, never change or remove what the previous release reads.
 - **`flod` starts on the settings file of the release before.** So each release reads that format and its own. The same holds for the files of the spool, in both directions.
 - **A restored PostgreSQL copy does not know the newest numbers.** A rollback and `flo restore` raise them before any service starts ([rule](../../contract/README.md#numbers-after-a-restore)).
+- **It does not know either who has signed out.** So both also end all sessions in the copy, and each token that an admin ended since. The audit of the copy gets a line that says that it came back.
 - **A rollback also restores the PostgreSQL copy.** Labels, groups and dashboards changed after the update would be lost. flo should list them before it rolls back by hand, and in the record after an automatic rollback.
 - **With two VMs, update the backup first.** Check it, switch to it, then update the other. The two versions run side by side for a while, so each release must work with the one before it.
 - **The daily timer must not run on both VMs together.** With two VMs, the timer updates only the backup, and a person does the switch.

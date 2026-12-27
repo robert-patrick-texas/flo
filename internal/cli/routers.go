@@ -90,7 +90,7 @@ func (a *App) listSenders(c *cobra.Command, ignored bool) error {
 		return err
 	}
 	at := showTime(zone)
-	t := Table{Columns: []Column{{Name: "address"}, {Name: "domain"}, {Name: "format"}, {Name: "packets_per_second", Title: "PACKETS/S"}, {Name: "first", Show: at}, {Name: "last", Show: at}, {Name: "known_as"}, {Name: "gone", Title: "PERHAPS"}}}
+	t := Table{Columns: []Column{{Name: "address"}, {Name: "domain"}, {Name: "format"}, {Name: "packets_per_second", Title: "PACKETS/S", Show: showRate}, {Name: "first", Show: at}, {Name: "last", Show: at}, {Name: "known_as"}, {Name: "gone", Title: "PERHAPS"}}}
 	for _, x := range s.Items {
 		t.Rows = append(t.Rows, []any{x.Address, x.Domain, string(x.Format), x.PacketsPerSecond, x.First, x.Last, x.Propose.Name, x.Gone.Name})
 	}
@@ -143,6 +143,9 @@ func healthTable(routers []apitypes.Router, zone *time.Location, trouble bool) T
 		h := r.Health
 		states[h.State]++
 		row := []any{r.Name, r.Site.Name, string(h.State), known(h.Last), h.RecordsPerSecond, h.Average, h.Peak, h.Low, moment(h.PeakAt), h.Lost, h.ClockMs, strings.Join(h.Faults, "; ")}
+		if h.State != apitypes.RouterHealthStateReporting { // of a silent router nobody knows what it would have sent
+			row[9] = nil
+		}
 		if h.State == apitypes.RouterHealthStateUnknown { // the API gives 0 for what it does not know
 			for i := 4; i < len(row)-1; i++ {
 				row[i] = nil

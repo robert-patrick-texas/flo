@@ -81,7 +81,7 @@ func (q *Querier) do(ctx context.Context, x ch.Query) error {
 	return err
 }
 
-var away = apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute."}
+var away = apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The flow database does not answer.", Next: "New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong."}
 
 // lost says that a connection ended which was there before. One that cannot be made is another matter.
 func lost(err error) bool {

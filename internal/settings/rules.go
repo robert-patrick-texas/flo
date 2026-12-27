@@ -50,7 +50,7 @@ func (s *Store) categories() *Set[apitypes.CategoryInput, apitypes.Category] {
 func (s *Store) tags() *Set[apitypes.TagInput, apitypes.Tag] {
 	return &Set[apitypes.TagInput, apitypes.Tag]{s: s, kind: "tag", op: "Tag", table: "tag", publishes: true, history: true,
 		fields: storedFields + `, x.name, x.slug, x.note, x.from_at AS from, x.to_at AS to, ` + rulesOf("tag") + " AS rules, '[]'::jsonb AS used_by",
-		order:  "x.name", find: "x.name",
+		order:  "x.name", find: "concat_ws(' ', x.name, x.slug)",
 		taken: map[string]string{"tag_slug_key": "name"},
 		check: func(ctx context.Context, tx *Tx, _ *apitypes.Tag, in *apitypes.TagInput) error {
 			var m mistakes

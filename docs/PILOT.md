@@ -28,7 +28,7 @@ wrong. So the order of the build is fixed: right totals, then use, then reach.
 
 | Left out | Why, and until then |
 |---|---|
-| Two servers | One server comes first (D-15). A restart can lose flows. The parts that two servers need are in place |
+| Two servers | One server comes first (D-15). A restart of the server loses the flows sent during it. The parts that two servers need are in place |
 | Traffic of a silent router filled in from another | It needs real paths. The page shows the gap |
 | Single sign-on, and identity of people | The other tools have none yet. Local accounts |
 | NetBox, Nautobot, cloud flow logs | Not used today |

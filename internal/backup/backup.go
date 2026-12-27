@@ -61,8 +61,16 @@ type Manifest struct {
 	Files    map[string]string `json:"files"`    // name: SHA-256
 }
 
-// one is a file on its way into a backup.
-type one struct{ name, path string }
+// one is a file on its way into a backup. A service writes the folder within, and root must follow no link out of it. It is ""
+// where only root writes.
+type one struct{ name, path, within string }
+
+func (f one) open() (*os.File, error) {
+	if f.within == "" {
+		return os.Open(f.path)
+	}
+	return os.OpenInRoot(f.within, strings.TrimPrefix(f.path, f.within+"/"))
+}
 
 // Create writes a backup into a folder, and gives its path.
 func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, into, kind string) (path string, err error) {
@@ -92,8 +100,8 @@ func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, in
 	}
 	// The services replace their files at any time. So flo copies each one first, and the checksum is that of the copy.
 	for i, f := range files {
-		files[i].path = filepath.Join(work, fmt.Sprintf("file-%d", i))
-		if m.Files[f.name], err = copyFile(f.path, files[i].path); err != nil {
+		files[i] = one{name: f.name, path: filepath.Join(work, fmt.Sprintf("file-%d", i))}
+		if m.Files[f.name], err = copyFile(f, files[i].path); err != nil {
 			return "", fmt.Errorf("%s cannot be saved: %w", f.path, err)
 		}
 		if f.name == setup.PublishedPart+"/"+model.SettingsFile {
@@ -105,7 +113,7 @@ func Create(ctx context.Context, h *setup.Host, dir string, c *config.Config, in
 	if m.Files[dumpName], err = sum(dump); err != nil {
 		return "", err
 	}
-	return path, pack(path, filepath.Join(work, "backup"), &m, append([]one{{dumpName, dump}}, files...))
+	return path, pack(path, filepath.Join(work, "backup"), &m, append([]one{{name: dumpName, path: dump}}, files...))
 }
 
 // tidy removes the folders with the dump and the keys that a killed backup or restore left. One of the last day can be at work
@@ -170,7 +178,7 @@ func list(h *setup.Host, dir string, c *config.Config) (files []one, err error) 
 		case err != nil:
 			h.Out(fmt.Sprintf("NOTE: %s (%s) is not in the backup, because it cannot be read: %v", path, option, err))
 		case slices.Contains(setup.KeyOptions, option):
-			files = append(files, one{setup.KeysPart + "/" + option, path})
+			files = append(files, one{name: setup.KeysPart + "/" + option, path: path})
 		default:
 			h.Out(fmt.Sprintf("NOTE: %s (%s) is not in the backup, because it is outside %s. Save it yourself", path, option, dir))
 		}
@@ -188,7 +196,8 @@ func dumpDatabase(ctx context.Context, h *setup.Host, path string) error {
 }
 
 // filesOf lists the files of a folder and of the folders in it. A link to a file counts as the file: tools that manage /etc
-// make them. What cannot be saved is an error, because a backup without it would look whole.
+// make them. Out of the folder of a service none may lead. What cannot be saved is an error, because a backup without it would
+// look whole.
 func filesOf(part, dir string) (out []one, err error) {
 	dir, err = filepath.EvalSymlinks(dir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -221,7 +230,11 @@ func filesOf(part, dir string) (out []one, err error) {
 		if len(out) == maxFiles {
 			return fmt.Errorf("%s has more than %d files: something else is in it", dir, maxFiles)
 		}
-		out = append(out, one{part + "/" + name, path})
+		f := one{name: part + "/" + name, path: path}
+		if part != setup.ConfigPart {
+			f.within = dir
+		}
+		out = append(out, f)
 		return nil
 	})
 	return out, err
@@ -232,8 +245,8 @@ func filesOf(part, dir string) (out []one, err error) {
 var keptFile = regexp.MustCompile(`^(settings\.json|as-data[A-Za-z0-9._-]*\.csv)$`)
 
 // copyFile copies a file and gives the checksum of the copy. A larger one could not be put back.
-func copyFile(from, to string) (string, error) {
-	in, err := os.Open(from)
+func copyFile(from one, to string) (string, error) {
+	in, err := from.open()
 	if err != nil {
 		return "", err
 	}

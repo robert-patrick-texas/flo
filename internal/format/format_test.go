@@ -118,3 +118,11 @@ func TestLength(t *testing.T) {
 		}
 	}
 }
+
+func TestDaysLeft(t *testing.T) {
+	for days, want := range map[float64]string{0: "<1 day", 0.4: "<1 day", 1: "1 day", 1.5: "1 day", 6.6: "6 days", 1200: "1,200 days"} {
+		if got := DaysLeft(days); got != want {
+			t.Errorf("%v gives %q, want %q", days, got, want)
+		}
+	}
+}

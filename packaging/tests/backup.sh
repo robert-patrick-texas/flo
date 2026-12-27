@@ -12,6 +12,8 @@ republish() { rm -f /var/lib/flo/published/settings.json && publish; }
 
 section "a state worth keeping"
 add_site S90 >/dev/null
+as_flo "INSERT INTO session (token_hash, account_id, expires_at) SELECT 'cookie', min(id), now() + interval '1 hour' FROM account;
+    INSERT INTO token (kind, name, role, token_hash, expires_at) VALUES ('service', 'script', 'admin', 'script', now() + interval '1 day')"
 secret=$(sha256sum </etc/flo/worker.key)
 save_as_the_guide_says() { guide backup backup | grep -o "/var/backups/flo/flo-.*gz" >/root/file; }
 check "flo backup saves it" save_as_the_guide_says
@@ -25,7 +27,7 @@ as_flo "SELECT setval(pg_get_serial_sequence('site', 'id'), 150)" >/dev/null
 late=$(add_site S91)
 flows_begin 2 500
 sleep 45
-as_flo "UPDATE account SET name = 'Somebody else'" >/dev/null
+as_flo "UPDATE account SET name = 'Somebody else'; DELETE FROM session; UPDATE token SET deleted_at = now()" >/dev/null
 highest=$(ch -q 'SELECT greatest(max(src_site), max(dst_site)) FROM flo.flow')
 note "the late site has the number $late, and stored flows have numbers up to $highest"
 published=$(version_of /var/lib/flo/published/settings.json)
@@ -36,6 +38,8 @@ check "flo restore puts it back" bash -c "echo y | flo restore $file 2>&1 | tee 
 grep -v '^ *wrote' /root/restore | sed 's/^/      /'
 check "the site of the backup is there, and the late one is not" is "$(as_flo "SELECT string_agg(code, ' ') FROM site WHERE deleted_at IS NULL")" S90
 check "the account is back, with its password" is "$(pg "SELECT name, role, password_hash LIKE '\$argon2id\$%' FROM account")" 'Jo Smith|admin|t'
+check "nobody is signed in again, and the token stays ended" is "$(pg "SELECT (SELECT count(*) FROM session), (SELECT count(*) FROM token WHERE deleted_at IS NULL)")" '0|0'
+check "the audit ends with the restore" is "$(pg "SELECT actor, name FROM audit ORDER BY id DESC LIMIT 1")" 'root|back to an older copy'
 check "a new site has a number that no flow has" test "$(add_site S92)" -gt "$highest"
 check "the settings have a higher version than those before" test "$(version_of /var/lib/flo/published/settings.json)" -gt "$published"
 await 20 bash -c "flo spool status"

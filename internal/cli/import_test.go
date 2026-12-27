@@ -82,6 +82,15 @@ func TestThePlanSaysItsReasonOnce(t *testing.T) {
 	}
 }
 
+// The summary of flo-api has the numbers of the plan too.
+func TestThePlanSaysItsNumbersOnce(t *testing.T) {
+	plan := strings.Replace(planned, "2 ranges change.", "Import of ranges.csv. 1 added, 1 changed, 0 removed. 1 new range.", 1)
+	out, _, _ := runOver(t, routes{"GET /imports/42": says(200, plan)}, "", "", "import", "show", "42")
+	if strings.Count(out, "1 added") != 1 || !strings.Contains(out, "\nImport of ranges.csv. 1 new range.\n") {
+		t.Errorf("not once:\n%s", out)
+	}
+}
+
 func TestTheAnswerToApplyHasTheNumbers(t *testing.T) {
 	own := routes{"POST /imports/42/apply": says(200, strings.Replace(planned, `"state":"planned"`, `"state":"applied"`, 1))}
 	out, _, _ := runOver(t, own, "", "", "import", "apply", "42")

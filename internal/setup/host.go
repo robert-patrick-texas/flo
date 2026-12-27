@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -55,8 +56,15 @@ func (h *Host) start(ctx context.Context, name string, args []string, set func(*
 	cmd.Dir = "/"
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
+	// runuser passes this signal on to the program that it started. A killed one would leave it, and Wait would go on.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 5 * time.Second
 	set(cmd)
-	if err := h.Do(ctx, cmd); err != nil {
+	err := h.Do(ctx, cmd)
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // it ended well, and something that it started goes on and holds its output
+	}
+	if err != nil {
 		return strings.TrimSpace(out.String()), fmt.Errorf("%s: %w%s", filepath.Base(name), err, lastLines(errOut.String()+out.String()))
 	}
 	return strings.TrimSpace(out.String()), nil

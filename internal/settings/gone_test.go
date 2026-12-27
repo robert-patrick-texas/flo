@@ -179,6 +179,8 @@ func TestTheReportOfDisabledThings(t *testing.T) {
 	if len(list) != 1 || list[0].At.Location() != time.UTC || b.count("SELECT count(*) FROM audit WHERE kind = 'watch' AND action = 'viewed'") != 1 {
 		t.Errorf("%+v, and %d views in the audit", list, b.count("SELECT count(*) FROM audit WHERE kind = 'watch' AND action = 'viewed'"))
 	}
+	_, err = b.Disabled(b.ctx, b.admin, "labels", 0)
+	b.wants(err, "invalid")
 }
 
 // The default credential is in use by each router that has none of its own.

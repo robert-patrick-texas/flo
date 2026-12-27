@@ -1,15 +1,15 @@
 $ flo status
-NEWEST DATA                  2026-12-26 09:59:00
-ITS AGE                      42s
-COVERAGE, PAST HOUR          99.8%
-RECORDS A SECOND             8,120
-ROUTERS REPORTING            143
-ROUTERS EXPECTED             144
-SENDERS THAT WAIT            1
-FLOWS THAT WAIT              0
-SPOOL IN USE                 1.0%
-DAYS UNTIL THE DISK IS FULL  41
-OPEN ALERTS                  2
+NEWEST DATA          2026-12-26 09:59:00
+ITS AGE              42s
+COVERAGE, PAST HOUR  99.8%
+RECORDS A SECOND     8,120
+ROUTERS REPORTING    143
+ROUTERS EXPECTED     144
+SENDERS THAT WAIT    1
+FLOWS THAT WAIT      0
+SPOOL IN USE         1.0%
+DISK FULL IN         41 days
+OPEN ALERTS          2
 
 Fault: s14-wan-r01 has been silent for 12 minutes.
 Times are in America/New_York.
@@ -34,7 +34,7 @@ Fault: s14-wan-r01 has been silent for 12 minutes.
 $ flo status --socket testdata/none
 (state=failed)
 (standard error)
-flo: The flow database does not answer. New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute.
+flo: The flow database does not answer. New flows wait in the spool while it has room. Try again in a minute. On the server: sudo flo doctor says what is wrong.
 the collector does not answer on testdata/none: run this as root, and look at systemctl status flod: dial unix testdata/none: connect: no such file or directory
 
 (exit 1)
