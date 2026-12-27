@@ -41,19 +41,20 @@ func (d *desk) Parse(_ context.Context, _ model.Viewer, text string) (*model.Par
 	return &model.Parsed{Terms: []model.Term{{Field: "router", Values: []string{text}}}}, nil
 }
 
+func valuesOf(in model.Query, field string) (list []string) {
+	for _, t := range in.Selection {
+		if t.Field == field {
+			list = append(list, t.Values...)
+		}
+	}
+	return list
+}
+
 func (d *desk) Query(ctx context.Context, _ model.Viewer, in model.Query) (*model.Answer, error) {
 	d.mu.Lock()
 	d.asked = append(d.asked, in)
 	d.mu.Unlock()
-	of := func(field string) (list []string) {
-		for _, t := range in.Selection {
-			if t.Field == field {
-				list = append(list, t.Values...)
-			}
-		}
-		return list
-	}
-	near, far := of("near.host"), of("far.host")
+	near, far := valuesOf(in, "near.host"), valuesOf(in, "far.host")
 	if len(near) == 1 && near[0] == d.fail {
 		return nil, errors.New("this one fails")
 	}
