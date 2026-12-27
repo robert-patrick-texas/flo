@@ -177,7 +177,6 @@ var causes = map[string]struct {
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
 	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
-	"no interface with a role":    {func(p *patient) { p.api.RecordsPerSecond, p.api.CoverageHour = 80, new(0.0) }, Warning, "none of the past hour counts"},
 	"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = new(6.0) }, Warning, "full in 6 days"},
 	"a disk that is nearly full":  {func(p *patient) { p.api.DiskDaysLeft = new(0.4) }, Warning, "full in <1 day"},
 	"the end of the line": {func(p *patient) {

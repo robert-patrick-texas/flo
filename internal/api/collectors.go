@@ -51,10 +51,16 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 			}
 		}
 		age := now.Sub(c.Newest)
-		if age > silentAfter+time.Minute {
+		held, err := s.held(ctx, c.Newest)
+		if err != nil {
+			return nil, err
+		}
+		away := age > silentAfter+time.Minute && !held
+		if away {
 			c.RecordsPerSecond = 0 // it measures nothing now. Its last rate would hide that
 		}
-		warn(age > silentAfter+time.Minute, "The collector %s has not reported for %s.", c.Name, format.Length(age))
+		warn(held, "A correction of stored flows holds up new data since %s. New flows wait in the spool until it is done.", c.Newest.Add(time.Minute).In(s.Config().Zone()).Format("15:04"))
+		warn(away, "The collector %s has not reported for %s.", c.Name, format.Length(age))
 		warn(c.NotStoredHour > 0, "The spool of %s was full: it lost %s in the past hour.", c.Name, format.Plural(c.NotStoredHour, "record"))
 		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %s in the past hour.", c.Name, format.Plural(c.KernelDropsHour, "packet"))
 		warn(c.SpoolLimit > 0 && c.SpoolBytes*2 > c.SpoolLimit, "The spool of %s is more than half full: the flow database is away or too slow.", c.Name)

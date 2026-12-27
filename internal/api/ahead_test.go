@@ -63,7 +63,7 @@ func TestLiveAfterAClockThatWasAhead(t *testing.T) {
 		}
 	})
 	w.later(5 * time.Hour)
-	if st := made[apitypes.Status](w.bench, w.reader, "GET", "/status", nil); st.AgeSeconds < int64((5 * time.Hour).Seconds()) {
-		t.Errorf("after five hours without a flow the newest data is %d s old", st.AgeSeconds)
+	if st := made[apitypes.Status](w.bench, w.reader, "GET", "/status", nil); st.AgeSeconds == nil || *st.AgeSeconds < int64((5*time.Hour).Seconds()) {
+		t.Errorf("after five hours without a flow the newest data is of %s", st.Newest)
 	}
 }

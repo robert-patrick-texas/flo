@@ -3872,7 +3872,7 @@
     "description": "",
     "properties": {
      "status": {
-      "description": "degraded: a database or the collector does not answer",
+      "description": "degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault",
       "enum": [
        "ok",
        "degraded"
@@ -10923,8 +10923,10 @@
     "description": "What flo status prints, and the header of the web shows.",
     "properties": {
      "age_seconds": {
+      "description": "null: no flow has arrived yet",
       "example": 42,
       "format": "int64",
+      "nullable": true,
       "type": "integer"
      },
      "alerts_open": {

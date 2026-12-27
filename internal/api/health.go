@@ -73,6 +73,23 @@ func (m *measured) reports(now time.Time) bool {
 	return m.Reporting && now.Sub(unix(m.Seen)) <= silentAfter+time.Minute
 }
 
+// known is until when flo knows how the routers are: to, or the moment from which on a correction of stored flows holds up what flod
+// measures. No router is silent for that.
+func (s *Server) known(ctx context.Context, all map[uint32]*measured, to time.Time) (time.Time, error) {
+	last := int64(0)
+	for _, m := range all {
+		last = max(last, m.Seen)
+	}
+	if to.Sub(unix(last)) <= silentAfter+time.Minute {
+		return to, nil
+	}
+	held, err := s.held(ctx, unix(last))
+	if held {
+		to = unix(last).Add(time.Minute)
+	}
+	return to, err
+}
+
 // fault is one thing that is wrong with a router.
 type fault struct {
 	kind         apitypes.RouterFaultFault
@@ -92,7 +109,7 @@ func (m *measured) faults(to, now time.Time) []fault {
 	if m.Last > 0 {
 		silent = "Nothing came for " + format.Length(now.Sub(unix(m.Last))) + "."
 	}
-	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
+	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(cmp.Or(m.Last, m.QuietFrom))})
 	put(m.Unmetered, fault{"arrival-not-metered", "Traffic leaves the router that came in by an interface without metering. It counts nowhere.", "Turn on metering for arriving traffic on that interface.", unix(m.UnmeteredFrom)})
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
@@ -116,6 +133,9 @@ func (s *Server) routerHealth(ctx context.Context, v model.Viewer, routers []uin
 	to := s.Now().Truncate(time.Minute)
 	all, err := s.measures(ctx, v, routers, to.Add(-day), to)
 	if err != nil {
+		return nil, err
+	}
+	if to, err = s.known(ctx, all, to); err != nil {
 		return nil, err
 	}
 	out := map[uint32]*apitypes.RouterHealth{}

@@ -87,7 +87,7 @@ components:
         status:
           type: string
           enum: [ok, degraded]
-          description: 'degraded: a database or the collector does not answer'
+          description: 'degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault'
           example: ok
       required: [status]
 
@@ -100,7 +100,7 @@ components:
           format: date-time
           description: The newest data that can be searched
           example: '2026-12-26T14:59:00Z'
-        age_seconds: {type: integer, format: int64, example: 42}
+        age_seconds: {type: integer, format: int64, nullable: true, description: 'null: no flow has arrived yet', example: 42}
         records_per_second: {type: number, format: double, description: Mean of the last full minute, example: 8120}
         routers_reporting: {type: integer, format: int64, example: 143}
         routers_expected: {type: integer, format: int64, example: 144}

@@ -4417,7 +4417,7 @@ export interface components {
         };
         Health: {
             /**
-             * @description degraded: a database or the collector does not answer
+             * @description degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault
              * @example ok
              * @enum {string}
              */
@@ -8580,9 +8580,10 @@ export interface components {
         Status: {
             /**
              * Format: int64
+             * @description null: no flow has arrived yet
              * @example 42
              */
-            age_seconds: number;
+            age_seconds: number | null;
             /**
              * Format: int64
              * @description Only those that your role may see

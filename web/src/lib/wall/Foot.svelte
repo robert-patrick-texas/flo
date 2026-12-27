@@ -32,9 +32,11 @@
 	);
 	/** The clock of this screen only measures how long ago the answer came. */
 	const age = $derived(
-		status.data ? status.data.age_seconds + Math.max(0, now - status.dataUpdatedAt) / 1000 : null
+		status.data?.age_seconds == null
+			? null
+			: status.data.age_seconds + Math.max(0, now - status.dataUpdatedAt) / 1000
 	);
-	/** Before the first flow, the newest one is of the year 1, and its age is 0. */
+	/** Before the first flow, the newest one is of the year 1, and it has no age. */
 	const never = $derived(status.data !== undefined && !(Date.parse(status.data.newest) > 0));
 	const away = $derived(status.error ?? all.error);
 	const short = $derived(narrow || names.length > MOST_NAMES);

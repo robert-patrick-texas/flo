@@ -4959,13 +4959,13 @@ type GroupMembers struct {
 
 // Health defines model for Health.
 type Health struct {
-	// Status degraded: a database or the collector does not answer
+	// Status degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault
 	//
 	// Example: ok
 	Status HealthStatus `json:"status"`
 }
 
-// HealthStatus degraded: a database or the collector does not answer
+// HealthStatus degraded: a database, the collector or flo-worker does not work. A correction of stored flows that holds up new data is no fault
 //
 // Example: ok
 type HealthStatus string
@@ -8730,8 +8730,10 @@ type SourceList struct {
 
 // Status What flo status prints, and the header of the web shows.
 type Status struct {
-	// AgeSeconds Example: 42
-	AgeSeconds int64 `json:"age_seconds"`
+	// AgeSeconds null: no flow has arrived yet
+	//
+	// Example: 42
+	AgeSeconds *int64 `json:"age_seconds"`
 
 	// AlertsOpen Only those that your role may see
 	//
