@@ -4983,7 +4983,7 @@ type Hop struct {
 	// InInterface A thing with its name, so that a page can link to it.
 	InInterface Ref `json:"in_interface"`
 
-	// Only The other way does not have this router. This is what differ rests on, so it is false while that is not known
+	// Only A main router of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known
 	//
 	// Example: false
 	Only bool `json:"only"`
@@ -6297,7 +6297,7 @@ type PathAnswer struct {
 	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
-	// Differ The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
+	// Differ The two ways use different routers, for all of the traffic or for most of it. So it is when a router saw at least half of what the busiest one saw of one way, and of the other way less than a quarter: of what the busiest one saw there, and of what it saw itself of the first way. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
 	//
 	// Example: true
 	Differ *bool   `json:"differ"`
@@ -6329,7 +6329,7 @@ type PathChange struct {
 // PathChangeDirection Example: out
 type PathChangeDirection string
 
-// PathDifference Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.
+// PathDifference Two sites whose traffic goes out by other routers than it comes back by, all of it or most: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has.
 type PathDifference struct {
 	// Bytes Both directions, as counted
 	//

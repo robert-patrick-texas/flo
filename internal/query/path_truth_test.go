@@ -17,8 +17,8 @@ import (
 func TestPathAgainstTheTruth(t *testing.T) {
 	p := database(t)
 	from := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
-	// One large transfer leaves S01 by its second router and is answered by the first. Other traffic passes both routers both ways, so nobody
-	// can say that one of them is on one way only. An hour later the transfer is alone.
+	// One large transfer leaves S01 by its second router and is answered by the first. Other traffic passes both routers both ways, and most of
+	// the traffic still takes one way out and the other one back. An hour later the transfer is alone.
 	odd := flogen.Spec{From: "S01 users 3", To: "DC2 servers 1", Start: 10, Length: 200, Bytes: 6_000_000_000, Packets: 5_000_000, Via: []string{"second"}, ReplyBytes: 900_000_000, ReplyPackets: 700_000}
 	run := &flogen.Run{Scenario: &flogen.Scenario{Flows: []flogen.Spec{odd}, Name: "path", Seed: 7, From: from, Minutes: 6, Network: flogen.Plan{Centers: 2, Gateways: 1, Sites: 6}, Traffic: flogen.Traffic{RecordsPerSecond: 60, IPv6: 0.25}}}
 	if err := run.Prepare(); err != nil {
@@ -68,7 +68,7 @@ func TestPathAgainstTheTruth(t *testing.T) {
 		}
 	}
 	slices.Sort(listed)
-	if !slices.Equal(differ, listed) || slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
+	if !slices.Equal(differ, listed) || !slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
 		t.Errorf("of %d ways, these pairs differ one by one:\n%q\nand in the list:\n%q", asked, differ, listed)
 	}
 	alone(t, q, codes, model.TimeRange{From: from.Add(time.Hour), To: from.Add(66 * time.Minute)})

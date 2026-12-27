@@ -115,9 +115,9 @@ func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
 	case p.Differ == nil:
 		t.Notes = append(t.Notes, "Whether the two ways use different routers is not known.")
 	case *p.Differ:
-		t.Notes = append(t.Notes, "The two ways use different routers."+onlyThere("out", p.Out)+onlyThere("in", p.In))
+		t.Notes = append(t.Notes, "The two ways use different routers, for all of the traffic or for most of it."+onlyThere("out", p.Out)+onlyThere("in", p.In))
 	default:
-		t.Notes = append(t.Notes, "The two ways use the same routers.")
+		t.Notes = append(t.Notes, "The two ways use the same routers for most of the traffic.")
 	}
 	if p.SettlesSeconds > 0 {
 		t.Notes = append(t.Notes, "A change of the route shows here when the new one lasts "+age(p.SettlesSeconds)+".")
@@ -130,7 +130,7 @@ func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
 	return withNotes(t, in, p.Info)
 }
 
-// onlyThere names the routers that the other way does not have.
+// onlyThere names the routers of which the other way has none or little.
 func onlyThere(name string, w apitypes.PathWay) string {
 	var refs []apitypes.Ref
 	for _, h := range w.Hops {
@@ -141,7 +141,7 @@ func onlyThere(name string, w apitypes.PathWay) string {
 	if len(refs) == 0 {
 		return ""
 	}
-	return " Only on the way " + name + ": " + refNames(refs) + "."
+	return " Mostly on the way " + name + ": " + refNames(refs) + "."
 }
 
 func differenceTable(d apitypes.PathDifferences, in asked) Table {

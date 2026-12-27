@@ -81,18 +81,18 @@ func (q *Querier) differing(ctx context.Context, qu *question, p *period, router
 	step := "SELECT one, two, there, c, sum(counted) AS part, groupArray(router) AS ids, groupArray(seen) AS amounts, max(seen) AS top FROM (" + each + ") GROUP BY one, two, there, c"
 	quiet := "SELECT c, groupArray(router) AS quiet FROM (" + q.doubts(a, routers, blind, p, c) + ") GROUP BY c"
 	// saw and hid are routers with their bytes: what each one saw, and the most that can have passed it unseen.
-	way := "SELECT one, two, there, sum(part) AS whole, sumMap(ids, amounts) AS saw, sumMap(quiet, arrayMap(x -> top, quiet)) AS hid, intDiv(arrayMax(saw.2), " + itoa(path.Part) + ") AS least, " +
-		"arrayFilter((id, n) -> n >= least, saw.1, saw.2) AS carried, arrayFilter((id, n) -> n + arraySum((i, m) -> if(i = id, m, 0), saw.1, saw.2) >= least, hid.1, hid.2) AS maybe" +
+	way := "SELECT one, two, there, sum(part) AS whole, sumMap(ids, amounts) AS saw, sumMap(quiet, arrayMap(x -> top, quiet)) AS hid" +
 		" FROM (" + step + ") AS s LEFT JOIN (" + quiet + ") AS q USING c GROUP BY one, two, there"
-	lacks := func(one, other, maybe string) string {
-		return "arrayExists(x -> NOT has(" + other + ", x) AND NOT has(" + maybe + ", x), " + one + ")"
+	pair := "SELECT one, two, sum(whole) AS bytes_all, anyIf(saw, there) AS saw_there, anyIf(hid, there) AS hid_there, anyIf(saw, NOT there) AS saw_back, anyIf(hid, NOT there) AS hid_back FROM (" + way +
+		") GROUP BY one, two HAVING notEmpty(saw_there.1) AND notEmpty(saw_back.1)"
+	of := func(way string) string { return "arraySum((i, m) -> if(i = x, m, 0), " + way + ".1, " + way + ".2)" }
+	only := func(one, other string) string {
+		return "arrayExists((x, n) -> n * " + itoa(path.Half) + " >= arrayMax(saw_" + one + ".2) AND (" + of("saw_"+other) + " + " + of("hid_"+other) + ") * " + itoa(path.Main) + " < least(n, arrayMax(saw_" + other + ".2)), saw_" + one + ".1, saw_" + one + ".2)"
 	}
-	// A way has the routers of the other one that it saw too, as in path.Differ.
-	with := func(own, name, other string) string {
-		return "arrayDistinct(arrayConcat(anyIf(carried, " + own + "), arrayIntersect(anyIf(carried, " + other + "), anyIf(saw.1, " + own + ")))) AS " + name
+	on := func(way string) string {
+		return "arrayFilter((x, n) -> n * " + itoa(path.Main) + " >= arrayMax(saw_" + way + ".2), saw_" + way + ".1, saw_" + way + ".2)"
 	}
-	sql := "SELECT one, two, sum(whole) AS bytes_all, " + with("there", "onward", "NOT there") + ", " + with("NOT there", "back", "there") + ", anyIf(maybe, there) AS onward_maybe, anyIf(maybe, NOT there) AS back_maybe FROM (" + way +
-		") GROUP BY one, two HAVING notEmpty(onward) AND notEmpty(back) AND (" + lacks("onward", "back", "back_maybe") + " OR " + lacks("back", "onward", "onward_maybe") + ") ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
+	sql := "SELECT one, two, bytes_all, " + on("there") + " AS onward, " + on("back") + " AS back FROM (" + pair + ") WHERE " + only("there", "back") + " OR " + only("back", "there") + " ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
 	sql = "SELECT one, two, bytes_all, onward, back FROM (" + sql + ") ORDER BY bytes_all DESC, one, two"
 	var one, two proto.ColUInt32
 	var bytes proto.ColUInt64

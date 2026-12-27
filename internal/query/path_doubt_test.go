@@ -53,6 +53,47 @@ func compared(t *testing.T, q *Querier, when model.TimeRange) (*apitypes.PathAns
 	return a, map[bool]string{true: "yes", false: "no"}[*a.Differ], d.Items
 }
 
+// TestBothRoutersOnBothWays: S01 has two routers, and both are on both ways. The amounts say whether the two ways take different ones.
+func TestBothRoutersOnBothWays(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		out, in [2]uint64 // by s01-wan-r01 and by s01-wan-r02
+		differ  string
+		only    [2][]string
+	}{
+		{"most out by one, and most back by the other", [2]uint64{930, 70}, [2]uint64{70, 930}, "yes", [2][]string{{"s01-wan-r01"}, {"s01-wan-r02"}}},
+		{"less so", [2]uint64{270, 730}, [2]uint64{860, 140}, "yes", [2][]string{{"s01-wan-r02"}, nil}},
+		{"a little back by the other one", [2]uint64{0, 1000}, [2]uint64{53, 947}, "no", [2][]string{}},
+		{"shared in both ways", [2]uint64{600, 400}, [2]uint64{450, 550}, "no", [2][]string{}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, s := database(t), twoRouters()
+			var flows []model.Flow
+			for m := at(10, 0); m.Before(at(11, 0)); m = m.Add(time.Minute) {
+				for i, pc := range []string{"198.18.1.10", "198.18.1.11"} {
+					for _, x := range slices.Concat(nextHops(between(s, pc, "198.18.200.5", m, c.out[i]).flows()), nextHops(between(s, "198.18.200.5", pc, m, c.in[i]).flows())) {
+						if x.Router == r01 && i == 1 {
+							x.Router = r03
+						}
+						if x.Bytes > 0 {
+							flows = append(flows, x)
+						}
+					}
+				}
+			}
+			store(t, p, flows)
+			quietly(t, p, func(uint32, time.Time) bool { return false })
+			a, differ, pairs := compared(t, querier(p, s), model.TimeRange{From: at(10, 0), To: at(11, 0)})
+			if differ != c.differ || (len(pairs) == 1) != (differ == "yes") || !slices.Equal(onlyThere(a.Out), c.only[0]) || !slices.Equal(onlyThere(a.In), c.only[1]) {
+				t.Errorf("%s, want %s. Pairs: %+v\nout %q, only %q\nin %q, only %q", differ, c.differ, pairs, hops(a.Out), onlyThere(a.Out), hops(a.In), onlyThere(a.In))
+			}
+			if len(pairs) == 1 && (pairs[0].Out[0].Name == pairs[0].In[len(pairs[0].In)-1].Name && len(pairs[0].Out) == len(pairs[0].In)) {
+				t.Errorf("the pair does not show what differs: %+v", pairs[0])
+			}
+		})
+	}
+}
+
 func onlyThere(w apitypes.PathWay) (out []string) {
 	for _, h := range w.Hops {
 		if h.Only {
