@@ -37,12 +37,9 @@ func newBackup(a *App) *cobra.Command {
 				return err
 			}
 			into := append(args, backup.Directory)[0]
-			path, err := backup.Create(c.Context(), a.host(), a.ConfigDir, options, into, backup.Asked)
+			path, err := backup.Save(c.Context(), a.host(), a.ConfigDir, options, into, keep)
 			if err != nil {
 				return err
-			}
-			if _, err := backup.Prune(path, backup.Asked, keep); err != nil {
-				return fmt.Errorf("%s was saved, but the older ones cannot be removed: %w", path, err)
 			}
 			t := Table{Columns: []Column{{Name: "file"}}, Rows: [][]any{{path}}, Notes: []string{"It holds passwords and keys. Copy it to another server, and keep it safe there."}}
 			return a.Print(map[string]string{"file": path}, t)
@@ -81,6 +78,9 @@ func newRestore(a *App) *cobra.Command {
 			}
 			if err != nil {
 				return err
+			}
+			if now, err := a.Config(); err == nil {
+				a.warn(now)
 			}
 			return a.Say(fmt.Sprintf("The settings of %s are back, from flo %s on %s.\nEverybody must sign in again. The state before is in %s.", m.At.Format(time.RFC3339), m.Version, m.Server, saved))
 		},

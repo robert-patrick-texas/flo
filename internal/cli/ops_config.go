@@ -53,7 +53,7 @@ func configValidate(a *App) *cobra.Command {
 
 // warn: the services start all the same, so this stops nothing.
 func (a *App) warn(c *config.Config) {
-	for _, err := range []error{setup.TrustedProxies(c), setup.OpenPages(c)} {
+	for _, err := range []error{setup.TrustedProxies(c), setup.OpenPages(c), setup.NotHere(c)} {
 		if err != nil {
 			fmt.Fprintf(a.Err, "WARNING: %v\n", err)
 		}
@@ -173,7 +173,7 @@ func configEdit(a *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "edit [FILE]",
 		Short: "Edit a settings file, and save it only without a mistake",
-		Long: "Opens config.toml, or conf.d/NAME.toml, in the editor of SUDO_EDITOR, VISUAL or EDITOR, or in that of Ubuntu.\n" +
+		Long: "Opens config.toml, or conf.d/NAME.toml, in the editor of Ubuntu. For another one: sudo EDITOR=vim flo config edit\n" +
 			"A file with a mistake is never saved: you can go on with it, or drop it. Then flo offers to put the change in force.",
 		Example: "  sudo flo config edit\n  sudo flo config edit conf.d/50-site.toml",
 		Args:    cobra.MaximumNArgs(1),

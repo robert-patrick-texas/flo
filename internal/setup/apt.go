@@ -51,7 +51,7 @@ Unattended-Upgrade::Origins-Pattern {
 
 // aptFiles are the settings of apt. A repository that the server has already, such as a mirror, stays as it is: a second
 // line for it with another key file stops all of apt.
-func (h *Host) aptFiles(c *config.Config) ([]file, error) {
+func (h *Host) aptFiles() ([]file, error) {
 	files := []file{
 		{"/etc/apt/preferences.d/flo-clickhouse", pin, "root:root", 0o644},
 		{"/etc/apt/apt.conf.d/52flo-unattended-upgrades", nightly, "root:root", 0o644},
@@ -162,7 +162,7 @@ func (h *Host) apt(ctx context.Context, args ...string) error {
 // install brings both databases. They are installed by name and are no dependency of flo: so "apt autoremove" after flo
 // was removed does not take them.
 func (h *Host) install(ctx context.Context, c *config.Config) error {
-	files, err := h.aptFiles(c)
+	files, err := h.aptFiles()
 	if err != nil {
 		return err
 	}
@@ -179,7 +179,7 @@ func (h *Host) install(ctx context.Context, c *config.Config) error {
 	}
 	h.Out("asks the repositories for their lists")
 	if err := h.apt(ctx, "-q", "--error-on=any", "update"); err != nil {
-		return fmt.Errorf("the repositories do not answer as they should. A server without the Internet needs a mirror: https://github.com/robert-patrick-texas/flo/blob/main/docs/operations/install.md says how: %w", err)
+		return fmt.Errorf("the repositories do not answer as they should. Behind a proxy, set network.https_proxy with sudo flo config edit. A server without the Internet needs a mirror: https://github.com/robert-patrick-texas/flo/blob/main/docs/operations/install.md says how: %w", err)
 	}
 	h.Out("installs PostgreSQL " + Postgres + " and ClickHouse " + ClickHouse + ". This takes a few minutes")
 	err = h.apt(ctx, "install", "-y", "-q", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",

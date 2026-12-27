@@ -105,6 +105,22 @@ func saved(t *testing.T) (path string) {
 }
 
 // flo-worker publishes at any time, also between the checksum of a file and its way into the backup.
+func TestABackupThatFailsLeavesANote(t *testing.T) {
+	p := newPlace(t)
+	p.Root = t.TempDir()
+	c, err := config.Load(filepath.Join(p.dir, "etc"))
+	note := filepath.Join(p.Root, Failed)
+	if err := errors.Join(err, os.MkdirAll(filepath.Dir(note), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Save(t.Context(), p.Host, filepath.Join(p.dir, "etc"), c, filepath.Join(p.dir, "not-mounted"), 3); err == nil {
+		t.Error("a folder that is not there")
+	}
+	if said, err := os.ReadFile(note); err != nil || !strings.Contains(string(said), "not-mounted") {
+		t.Errorf("the note says %q, %v", said, err)
+	}
+}
+
 func TestSettingsArePublishedMeanwhile(t *testing.T) {
 	p := newPlace(t)
 	file := filepath.Join(p.dir, "published/settings.json")

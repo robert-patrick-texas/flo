@@ -152,7 +152,7 @@ func TestTheRepositoryOfTheSite(t *testing.T) {
 	} {
 		m := newMachine(t)
 		m.put(c.path, c.text)
-		files, err := m.aptFiles(options(t, ""))
+		files, err := m.aptFiles()
 		if err != nil {
 			t.Fatal(err)
 		}

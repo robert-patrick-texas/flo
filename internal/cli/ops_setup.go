@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 
@@ -64,6 +65,10 @@ func (a *App) setup(c *cobra.Command, f setupFlags) error {
 	}
 	if options, err = a.Config(); err != nil { // the port of PostgreSQL may be new
 		return err
+	}
+	changes, _ := h.SQL(ctx, setup.Database, "SELECT count(*) FROM migration") // a new database has no such table yet
+	if behind := setup.Behind(changes); behind != "" {
+		return errors.New(behind + " " + setup.GoBack)
 	}
 	done, err := h.Database(ctx, a.ConfigDir, setup.Task{})
 	if err != nil {
