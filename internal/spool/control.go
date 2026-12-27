@@ -209,6 +209,9 @@ func (s *Spool) Faults() []string {
 		if f.fault != "" {
 			out = append(out, fmt.Sprintf("Flows wait in the spool for the flow database %s: %s", f.db.Name(), f.fault))
 		}
+		if f.untidy != "" {
+			out = append(out, f.untidy)
+		}
 	}
 	for _, f := range slices.Backward(s.faults) {
 		if time.Since(f.at) <= faultsStay {

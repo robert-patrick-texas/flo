@@ -56,3 +56,30 @@ func TestACleanUpThatHangsLeavesTimeForTheFlows(t *testing.T) {
 		stop()
 	})
 }
+
+// A restart of the database can fail one clean-up. The fault stays while clean-ups fail, and goes with the next one that works.
+func TestACleanUpThatWorksAgainIsNoFault(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db := newMemory()
+		o := options(t.TempDir(), small, db)
+		var log bytes.Buffer
+		o.Log = slog.New(slog.NewTextHandler(&log, nil))
+		s := open(t, o)
+		stop := run(t, s)
+		for i, c := range []struct {
+			err    error
+			faults int
+		}{{nil, 0}, {errAway, 1}, {errAway, 1}, {nil, 0}, {errAway, 1}} {
+			db.set(func() { db.untidy = c.err })
+			put(t, s, uint64(i), 100)
+			time.Sleep(time.Minute)
+			if faults := s.Faults(); len(faults) != c.faults {
+				t.Errorf("after minute %d the faults are %q, want %d", i+1, faults, c.faults)
+			}
+		}
+		stop()
+		if n := strings.Count(log.String(), "is not complete"); n != 2 {
+			t.Errorf("the log says it %d times, want once each time that it begins", n)
+		}
+	})
+}
