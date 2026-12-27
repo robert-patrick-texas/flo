@@ -64,6 +64,9 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				m.add("kind", "cannot change: add another source")
 			}
 			m.link("address", in.Address, true)
+			if list := in.Options["list"]; in.Kind == apitypes.SourceInputKindProvider && in.Address == "" && (list == "azure" || list == "plain") {
+				m.add("address", "is missing: flo knows no fixed one for this list. Give a URL, or the path of a file on this server")
+			}
 			if old != nil && old.HasSecret && in.Secret == "" && in.Address != old.Address {
 				m.add("secret", "is missing: the stored one was for the old address, and flo sends it to no other")
 			}

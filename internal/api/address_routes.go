@@ -86,14 +86,14 @@ func (s *Server) runSource(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if kind == "csv" || address == "" {
+	if kind == "csv" || address == "" && kind != "provider" { // flo knows where a provider publishes its list
 		return nil, apitypes.NotPossible("The source "+name+" has no address, so flo cannot read it.", "Give it an address, or import a file.")
 	}
 	key := strconv.FormatInt(c.id(), 10) // as for the run that flo-worker begins by itself
 	if c.yes("hold") {
 		key += " hold" // that one would publish
 	}
-	return s.enqueue(c, "read-source", map[string]any{"source": c.id(), "hold": c.yes("hold")}, key)
+	return s.enqueue(c, "read-source", "Read "+name, map[string]any{"source": c.id(), "hold": c.yes("hold")}, key)
 }
 
 // chosen gives the merged ranges in force that match the filters and that this person sees, in the order of their addresses.
