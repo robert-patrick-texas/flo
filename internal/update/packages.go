@@ -18,7 +18,13 @@ const (
 	incoming = ".incoming" // what is not verified yet
 )
 
-func packageName(v Version) string { return "flo_" + v.Package() + "_amd64.deb" }
+// packageName is the name on GitHub too: a ~, which the package has in its version, would become a dot there.
+func packageName(v Version) string { return "flo_" + v.String() + "_amd64.deb" }
+
+// bring is the command that gives flo the package of a version without GitHub. flo keeps it for the way back.
+func bring(version string) string {
+	return "sudo flo self-update --file flo_" + version + "_amd64.deb --sums " + listFile + " --sig " + signatureFile
+}
 
 var packageFile = regexp.MustCompile(`^flo_(.+)_amd64\.deb$`)
 

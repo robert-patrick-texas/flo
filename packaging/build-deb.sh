@@ -48,6 +48,7 @@ cp packaging/etc/copyright "$stage/copyright"
 } | gzip -9n >"$stage/changelog.gz"
 find "$stage" -exec touch -hd "@$SOURCE_DATE_EPOCH" {} +
 
-deb=$out/flo_${FLO_DEB_VERSION}_amd64.deb
+# GitHub writes a dot for a ~ in the name of a file, and then the name in SHA256SUMS is another one.
+deb=$out/flo_${version}_amd64.deb
 GOOS='' GOARCH='' go run "$nfpm" package --config packaging/nfpm.yaml --packager deb --target "$deb"
 echo "$deb"

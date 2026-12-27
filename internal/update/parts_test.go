@@ -24,9 +24,9 @@ func TestVersions(t *testing.T) {
 			}
 		}
 	}
-	for text, want := range map[string]string{"v1.2.3": "1.2.3 1.2.3", "1.2.3~rc.4": "1.2.3-rc.4 1.2.3~rc.4", "1.2.3.rc.4": "1.2.3-rc.4 1.2.3~rc.4"} {
-		if v := version(t, text); v.String()+" "+v.Package() != want {
-			t.Errorf("%s gives %s and %s", text, v, v.Package())
+	for text, want := range map[string]string{"v1.2.3": "1.2.3", "1.2.3-rc.4": "1.2.3-rc.4"} {
+		if v := version(t, text); v.String() != want {
+			t.Errorf("%s gives %s", text, v)
 		}
 	}
 	for _, text := range []string{"", "1.2", "1.2.3-beta", "1.2.3-rc.0", "../1.2.3", "1.2.3\n", "1.2.3+x"} {
