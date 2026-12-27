@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -35,16 +36,18 @@ const (
 	shareCode = 8        // characters of 32 kinds: nobody finds one by trying, and the reader signs in anyway
 )
 
-var pagePath = regexp.MustCompile(`^/[A-Za-z0-9/_.-]{0,200}$`)
+var pagePath = regexp.MustCompile(`^/[A-Za-z0-9/_.:-]{0,200}$`)
 
 // CreateShare keeps a view behind a short code.
 func (s *Store) CreateShare(ctx context.Context, who audit.Actor, token int64, in apitypes.ShareInput) (*apitypes.Share, error) {
 	if err := Check(who.Viewer, "createShare"); err != nil {
 		return nil, err
 	}
-	if !pagePath.MatchString(in.Page) || strings.Contains(in.Page, "//") {
+	page, err := url.PathUnescape(in.Page) // a browser may write %3A in an IPv6 address, and OpenShare reads the address
+	if err != nil || !pagePath.MatchString(page) || strings.Contains(page, "//") {
 		return nil, apitypes.Invalid("The page is not one of flo.", "Give its path, such as /explore.")
 	}
+	in.Page = page
 	var n int
 	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM share WHERE actor = $1 AND account_id IS NOT DISTINCT FROM $2", who.Shown(), who.ID()).Scan(&n); err != nil {
 		return nil, err

@@ -1,11 +1,15 @@
 package settings
 
 import (
+	"context"
+	"fmt"
+	"net/netip"
 	"slices"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // What an admin sets on a page, and what is no Set, stands in the audit too.
@@ -21,6 +25,19 @@ func TestTheAuditHasWhatIsNoSet(t *testing.T) {
 	sender := apitypes.SenderAddress{Address: "192.0.2.77", Ignored: true}
 	shown := sender
 	shown.Ignored = false
+	r, ib := b.router("s01-wan-r01", "192.0.2.1", b.site("S01")), b.source("infoblox", "Infoblox")
+	b.entry(apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Site: "S01"})
+	b.outside("Infoblox", "198.18.1.0/24", "S02")
+	v, _, err := b.Investigations.Create(b.ctx, b.admin, apitypes.InvestigationInput{Title: "Case"}, false)
+	must(t, err)
+	old := b.published().Version
+	gone := b.site("S02")
+	_, _, err = b.Locations.Create(b.ctx, b.admin, apitypes.LocationInput{Name: "Room", SiteId: gone, Enabled: true}, false)
+	must(t, err)
+	change := func(do func(tx *Tx) error) error {
+		_, err := b.Change(b.ctx, b.admin, false, func(_ context.Context, tx *Tx) error { return do(tx) })
+		return err
+	}
 	for _, x := range []struct {
 		action, kind, name string
 		do                 func() error
@@ -37,6 +54,28 @@ func TestTheAuditHasWhatIsNoSet(t *testing.T) {
 			return err
 		}},
 		{audit.Changed, "alert-channels", "alert channels", func() error { _, err := b.SetChannels(b.ctx, b.admin, apitypes.AlertChannels{PerHour: 10}); return err }},
+		{audit.Changed, "conflict", "198.18.1.0/24 site", func() error {
+			return b.Settle(b.ctx, b.admin, int64(b.count("SELECT id FROM conflict WHERE object = '198.18.1.0/24'")), "winner")
+		}},
+		{audit.Changed, "investigation", "Case", func() error {
+			_, err := b.AddPin(b.ctx, b.admin, v.Id, v.Revision, apitypes.Pin{Title: "One"})
+			return err
+		}},
+		{audit.Changed, "source", "Infoblox", func() error {
+			return change(func(tx *Tx) error {
+				_, _, _, err := tx.PutEntries(b.ctx, ib.Id, []Entry{{SourceRange: model.SourceRange{Prefix: netip.MustParsePrefix("198.18.7.0/24")}}}, nil)
+				return err
+			})
+		}},
+		{audit.Changed, "router", "s01-wan-r01", func() error {
+			return change(func(tx *Tx) error {
+				_, err := tx.Observe(b.ctx, r.Id, "router", []model.ImportedInterface{{Name: "Te0/0/0", Index: 1}})
+				return err
+			})
+		}},
+		{audit.Changed, "settings", fmt.Sprintf("back to version %d", old), func() error { _, err := b.Restore(b.ctx, b.admin, old, false); return err }},
+		{audit.Deleted, "location", "Room", func() error { return nil }}, // it went with its site on the way back
+		{audit.Changed, demoName, "demo network", func() error { return b.SetDemo(b.ctx, b.admin, true) }},
 	} {
 		must(t, x.do())
 		if n := b.count("SELECT count(*) FROM audit WHERE action = $1 AND kind = $2 AND name = $3 AND actor = $4 AND account_id = $5", x.action, x.kind, x.name, b.admin.Name, b.admin.Account); n != 1 {

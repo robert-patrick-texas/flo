@@ -88,9 +88,11 @@ func open(ctx context.Context, web *http.Client, s Source, address string, most 
 	return file{out, in}, nil
 }
 
+var ownFile = settings.OwnFile // a test has another folder of flo
+
 // OpenFile opens a file that an admin named as a source: never one of flo's own keys, and nothing that has no end.
 func OpenFile(path string) (io.ReadCloser, error) {
-	if real, err := filepath.EvalSymlinks(path); settings.OwnFile(path) || err == nil && settings.OwnFile(real) {
+	if real, err := filepath.EvalSymlinks(path); ownFile(path) || err == nil && ownFile(real) {
 		return nil, fmt.Errorf("%s belongs to flo itself: a source has a file of its own", path)
 	}
 	about, err := os.Stat(path) // before the open, which waits for ever at a pipe
