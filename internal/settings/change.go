@@ -33,8 +33,8 @@ type Tx struct {
 	publish   bool // the published file may differ
 	force     bool // publish again, also when nothing differs
 	restores  *uint32
-	later     []func(context.Context) error // the history of what a restore changed
-	published func(context.Context) error   // work that begins after the new version is out
+	later     []func(context.Context) error                   // the history of what a restore changed
+	published func(ctx context.Context, version uint32) error // see AtEnd
 	said      []string
 	warnings  []string
 	approval  string
@@ -67,6 +67,9 @@ func (tx *Tx) source() string {
 
 // Publish asks for a new version, for a change that the importer wrote itself.
 func (tx *Tx) Publish() { tx.publish = true }
+
+// AtEnd does work at the end of this change, still in its transaction, with the new version of the settings. 0: there is none.
+func (tx *Tx) AtEnd(do func(ctx context.Context, version uint32) error) { tx.published = do }
 
 // Preview is what a change does. Effect has no figures of traffic: the API asks the query layer for them, with Ranges.
 type Preview struct {
@@ -115,7 +118,7 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 		defer stop()
 	}
 	if tx.published != nil {
-		if err := tx.published(ctx); err != nil {
+		if err := tx.published(ctx, p.Version); err != nil {
 			return nil, err
 		}
 	}

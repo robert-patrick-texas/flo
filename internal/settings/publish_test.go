@@ -296,7 +296,7 @@ func TestABrowserGoesAwayBeforeTheCommit(t *testing.T) {
 	b := newBench(t)
 	ctx, gone := context.WithCancel(b.ctx)
 	p, err := b.Change(ctx, b.admin, false, func(ctx context.Context, tx *Tx) error {
-		tx.published = func(context.Context) error { gone(); return nil }
+		tx.published = func(context.Context, uint32) error { gone(); return nil }
 		_, _, err := b.Regions.CreateIn(ctx, tx, apitypes.RegionInput{Name: "West", Enabled: true})
 		return err
 	})

@@ -17,10 +17,12 @@ type Clean struct {
 	Audit func() time.Duration // retention.audit_days: also for searches, imports, closed alerts and page views
 }
 
-const (
-	plansKept = 20 // of each source and kind
-	namesKept = 90 * 24 * time.Hour
-)
+const namesKept = 90 * 24 * time.Hour
+
+// TrimImports keeps the content and the plan of the newest 20 imports of each source and kind. An older one that nobody applied is out
+// of date.
+const TrimImports = `UPDATE import SET state = CASE WHEN state IN ('checking', 'planned') THEN 'dropped' ELSE state END, content = NULL, plan = NULL WHERE (content IS NOT NULL OR plan IS NOT NULL)
+	AND id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY source_id, kind ORDER BY id DESC) AS n FROM import) q WHERE n > 20)`
 
 // CleanJob is the kind of the job that removes old rows, once a day.
 const CleanJob = "clean"
@@ -44,8 +46,7 @@ func (c *Clean) run(ctx context.Context) (any, error) {
 		{"alerts", "DELETE FROM alert WHERE closed_at < now() - $1::interval", []any{audit}},
 		{"imports", "DELETE FROM import WHERE at < now() - $1::interval AND state NOT IN ('checking', 'planned')", []any{audit}},
 		{"imports that nobody applied", "UPDATE import SET state = 'dropped' WHERE state = 'planned' AND at < now() - interval '30 days'", nil},
-		{"contents of imports", `UPDATE import SET content = NULL, plan = NULL WHERE (content IS NOT NULL OR plan IS NOT NULL) AND state NOT IN ('checking', 'planned')
-			AND id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY source_id, kind ORDER BY id DESC) AS n FROM import) q WHERE n > $1)`, []any{plansKept}},
+		{"contents of imports", TrimImports, nil},
 		{"sessions", "DELETE FROM session WHERE expires_at < now()", nil},
 		// Package auth holds their number down while people try. This is for the time after.
 		{"failed sign-ins", "DELETE FROM sign_in_failure WHERE last_at < now() - interval '1 day'", nil},

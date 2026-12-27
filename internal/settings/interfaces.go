@@ -129,7 +129,7 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		}
 		// Until the collector has the new roles, it stores flows with the old ones. So the rebuild ends after that moment, and
 		// begins only then.
-		tx.published = func(ctx context.Context) error {
+		tx.AtEnd(func(ctx context.Context, _ uint32) error {
 			to := time.Now().UTC().Add(ahead)
 			id, err := tx.Enqueue(ctx, "rebuild", RoleRebuild{Interfaces: in.Interfaces,
 				Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, To: to, Reason: "New role: " + string(in.Role)}}, "")
@@ -138,7 +138,7 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 			}
 			_, err = tx.Exec(ctx, "UPDATE job SET run_at = $2 WHERE id = $1", id, to)
 			return err
-		}
+		})
 		return nil
 	})
 }

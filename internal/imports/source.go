@@ -268,7 +268,8 @@ func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) 
 // publish applies a routine run.
 func (i *Imports) publish(ctx context.Context, s *Source, from origin, d *data) (string, bool, error) {
 	var id int64
-	plan, p, err := i.run(ctx, audit.System, from, choice{}, d, false, func(ctx context.Context, tx *settings.Tx) error {
+	plan, _, err := i.run(ctx, audit.System, from, choice{}, d, false, func(ctx context.Context, tx *settings.Tx) error {
+		made(tx, &id)
 		return tx.QueryRow(ctx, "INSERT INTO import (kind, source_id, name, state, applied_at) VALUES ($1, $2, $3, 'applied', now()) RETURNING id", sourceRun, s.ID, s.Name).Scan(&id)
 	})
 	if err != nil {
@@ -277,7 +278,7 @@ func (i *Imports) publish(ctx context.Context, s *Source, from origin, d *data) 
 	if len(plan.Mistakes) > 0 {
 		return "", false, jobs.Again(errors.New("the settings changed while "+s.Name+" was read"), time.Minute)
 	}
-	return fmt.Sprintf("%s: %d added, %d changed, %d removed.", s.Name, plan.Added, plan.Changed, plan.Removed), true, i.done(ctx, id, plan, p.Version)
+	return fmt.Sprintf("%s: %d added, %d changed, %d removed.", s.Name, plan.Added, plan.Changed, plan.Removed), true, i.done(ctx, id, plan)
 }
 
 // wait keeps a plan for an admin. The one of an earlier run is out of date then. The same plan again is no news.

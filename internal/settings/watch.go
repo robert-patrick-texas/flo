@@ -101,6 +101,7 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 			m.line("name", &in.Name, 1)
 			m.address("public_address", &in.PublicAddress)
 			m.address("server_address", &in.ServerAddress)
+			m.mapping(in)
 			m.moment("from", in.From)
 			m.moment("to", in.To)
 			if in.From.IsZero() {
@@ -123,6 +124,29 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 			return map[string]any{"name": in.Name, "protocol": in.Protocol, "public_address": in.PublicAddress, "public_port": in.PublicPort,
 				"server_address": in.ServerAddress, "server_port": in.ServerPort, "site_id": in.SiteId, "valid": period(in.From, in.To)}
 		}}
+}
+
+// mapping refuses a server that no flow can reach. The addresses have their normal form already, where they have one.
+func (m *mistakes) mapping(in *apitypes.PublishedServerInput) {
+	switch ports := in.Protocol == 6 || in.Protocol == 17 || in.Protocol == 132; { // TCP, UDP and SCTP
+	case in.Protocol == 0:
+		m.add("protocol", "0 is no protocol of a server: 6 is TCP, and 17 is UDP")
+	case (in.PublicPort == 0) != (in.ServerPort == 0):
+		m.add("public_port", "0 means all ports, so both ports are 0, or none is")
+	case !ports && in.PublicPort != 0:
+		m.add("public_port", "protocol %d has no ports: give 0 for both", in.Protocol)
+	}
+	public, err := netip.ParseAddr(in.PublicAddress)
+	server, bad := netip.ParseAddr(in.ServerAddress)
+	if err != nil || bad != nil {
+		return
+	}
+	if public.IsUnspecified() {
+		m.add("public_address", "%s is no address that anybody can reach", public)
+	}
+	if public.Is4() != server.Is4() {
+		m.add("server_address", "is of another IP version than the public one")
+	}
 }
 
 func period(from, to time.Time) pgtype.Range[pgtype.Timestamptz] {

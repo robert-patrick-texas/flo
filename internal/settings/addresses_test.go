@@ -256,6 +256,14 @@ func TestPublishedServers(t *testing.T) {
 	if !two.From.Equal(end) || !two.To.IsZero() {
 		t.Errorf("the second one holds from %v to %v", two.From, two.To)
 	}
+	for _, x := range []struct {
+		protocol, public, port int64
+		server                 string
+		want                   string
+	}{{6, 443, 0, "192.0.2.215", "invalid"}, {47, 5, 5, "192.0.2.215", "invalid"}, {0, 0, 0, "192.0.2.215", "invalid"}, {6, 443, 443, "2001:db8::1", "invalid"}, {47, 0, 0, "192.0.2.215", ""}, {17, 0, 0, "192.0.2.215", ""}} {
+		_, _, err := b.Servers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "x", Protocol: x.protocol, PublicAddress: "203.0.113.9", PublicPort: x.public, ServerAddress: x.server, ServerPort: x.port}, true)
+		b.wants(err, x.want)
+	}
 }
 
 func TestDirectory(t *testing.T) {
