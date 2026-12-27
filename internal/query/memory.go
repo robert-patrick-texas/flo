@@ -212,9 +212,9 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 	ctx, stop := context.WithTimeout(ctx, newestTime)
 	defer stop()
 	var all []string
-	for t, byTime := range tables {
+	for _, t := range slices.Sorted(maps.Keys(tables)) {
 		since := "toUInt64(0)"
-		if byTime {
+		if tables[t] {
 			since = "toUInt64(toUnixTimestamp(min(time)))"
 		}
 		all = append(all, "SELECT '"+t+"' AS name, CAST(_part, 'String') AS part, count() AS n, "+since+" AS since FROM "+t+" GROUP BY part")
