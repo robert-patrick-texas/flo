@@ -1,5 +1,6 @@
 /** The five figures of an interface, side by side (R-19), in words and as numbers. */
 import type { Schema } from '../api/client.ts';
+import { PLAIN, type Band, type Series } from '../charts/series.ts';
 import { percent, words, type Value } from '../format.ts';
 import type { Numbers } from '../table/numbers.ts';
 import { points } from '../time.ts';
@@ -44,9 +45,35 @@ export const ofFive = (p: Page): Numbers => ({
 	]
 });
 
+/** The steps as the frame of a time chart takes them. When the clocks change, a step is an hour longer or shorter: ask `time`. */
+export function timesOf(p: Page): Series {
+	const starts = p.starts?.map((t) => Date.parse(t));
+	const [from, step, n] = [Date.parse(p.start), p.step * 1000, p.flow_in.length];
+	const total: Band = {
+		key: 'total',
+		name: 'By flows',
+		short: 'Flows',
+		slot: PLAIN,
+		in: p.flow_in,
+		out: p.flow_out,
+		mean: { in: null, out: null }
+	};
+	return {
+		time: (i) => starts?.[i] ?? from + i * step,
+		step,
+		n,
+		measure: 'bits_per_second',
+		dirs: ['in', 'out'],
+		bands: [total],
+		total,
+		covered: [],
+		peak: null
+	};
+}
+
 /** The counters beside the flows, a row for each step. */
 export function ofLines(p: Page): Numbers {
-	const from = Date.parse(p.start);
+	const { time } = timesOf(p);
 	const counted = p.counter_in.length > 0;
 	const bits = 'bits_per_second' as const;
 	const head = (['in', 'out'] as const).flatMap((d) => [
@@ -57,7 +84,7 @@ export function ofLines(p: Page): Numbers {
 		columns: [{ name: 'Time', time: true }, ...head],
 		rows: p.flow_in.map((_, i) => ({
 			cells: [
-				from + i * p.step * 1000,
+				time(i),
 				...(counted ? [p.counter_in[i] ?? null] : []),
 				p.flow_in[i] ?? null,
 				...(counted ? [p.counter_out[i] ?? null] : []),

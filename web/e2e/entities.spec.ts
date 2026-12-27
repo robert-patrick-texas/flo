@@ -132,7 +132,13 @@ test('an interface shows its counters beside the flows, and a gap stays one', as
 		if (r.url().endsWith('/interfaces/501/page')) bodies.push(r.postDataJSON() as Schema['Focus']);
 	});
 	await answer<Schema['InterfacePage']>(page, '/interfaces/501/page', (a) => {
-		a.step = 300;
+		a.start = '2026-12-26T14:00:00Z';
+		a.step = 21_600;
+		// The clocks changed in the third step.
+		a.starts = [0, 6, 12, 19, 25].map((h) =>
+			new Date(Date.parse(a.start) + h * 3_600_000).toISOString()
+		);
+		a.counter_share = 0.8;
 		a.counter_in = [5e8, 6e8, null, 7e8, 6e8];
 		a.counter_out = [1e8, 1e8, 1e8, 2e8, 1e8];
 		a.flow_in = [4.9e8, 5.8e8, null, null, 5.9e8];
@@ -156,7 +162,11 @@ test('an interface shows its counters beside the flows, and a gap stays one', as
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	await expect(up).toHaveAttribute('aria-valuetext', /counted 700 Mbps, by flows no data/);
+	await expect(up).toHaveAttribute(
+		'aria-valuetext',
+		/Dec 27, 04:00.*counted 700 Mbps, by flows no data/
+	);
+	await expect(five).toContainText('mean, by its counters, for 80% of the time');
 });
 
 test('without counters the page says so, and shows no 0 for them', async ({ page }) => {
@@ -179,13 +189,61 @@ test('nothing is new where flo has nothing older', async ({ page }) => {
 		a.new = [{ kind: 'as', id: '64500', name: 'Example Cloud', detail: 'AS64500' }];
 	});
 	await open(page, '/hosts/192.0.2.77?t=1h');
+	await expect(first).toContainText(/New in this period\. The records go back to .*flo saw 62%/);
 	await first.getByRole('button', { name: 'Example Cloud' }).click();
 	await expect(page).toHaveURL(/is=far\.as%3A64500/);
 	await page.unrouteAll({ behavior: 'wait' });
 	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
 		a.new = [];
 		delete a.new_since;
+		a.new_note = 'What is new is not known now: The answer would read too many flows.';
 	});
 	await open(page, '/hosts/192.0.2.77?t=1h');
-	await expect(first).toContainText('nobody knows what is new');
+	await expect(first).toHaveText(/What is new is not known now: The answer would read too many/);
+	await page.unrouteAll({ behavior: 'wait' });
+	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
+		a.new = [];
+		delete a.new_since;
+		delete a.new_note;
+	});
+	await open(page, '/hosts/192.0.2.77?t=1h');
+	await expect(first).toContainText('nobody knows what is new. Choose a shorter period');
+});
+
+test('a router says what happened to it, also twice in one second', async ({ page }) => {
+	await answer<Schema['RouterPage']>(page, '/routers/301/page', (a) => {
+		Object.assign(a.router.health, { state: 'silent', lost: 0, records_per_second: 0 });
+		const [event] = a.events;
+		if (!event) throw new Error('the mock has no event');
+		// One for each part of the router.
+		a.events = [
+			{ ...event, kind: 'restarted' },
+			{ ...event, kind: 'restarted' }
+		];
+		a.more_events = true;
+	});
+	await open(page, '/routers/301');
+	const events = panel(page, 'What happened to it');
+	await expect(events.getByRole('cell', { name: 'Restarted', exact: true })).toHaveCount(2);
+	await expect(events).toContainText('These are the newest 2.');
+	await expect(page.locator('.tiles')).toContainText(/Lost in the past hour\s*Not known/);
+});
+
+test('a service with port 0 is chosen as the search box takes it', async ({ page }) => {
+	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
+		const [use] = a.serves;
+		if (use) a.serves = [{ ...use, protocol: 17, port: 0 }];
+	});
+	await open(page, '/hosts/192.0.2.77?t=1h');
+	const asked = page.waitForRequest(
+		(r) =>
+			r.url().includes('/hosts/') &&
+			!!(r.postDataJSON() as Schema['Focus']).selection?.some((t) => t.field === 'service')
+	);
+	await panel(page, 'What it serves').getByRole('button', { name: 'udp/0' }).click();
+	expect(((await asked).postDataJSON() as Schema['Focus']).selection).toContainEqual({
+		field: 'service',
+		op: 'is',
+		values: ['udp/0']
+	});
 });

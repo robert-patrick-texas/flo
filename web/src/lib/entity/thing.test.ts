@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '../api/client.ts';
-import { explained, ofFive, ofLines, rateOf, share } from './five.ts';
+import { explained, ofFive, ofLines, rateOf, share, timesOf } from './five.ts';
+import { tilesOf } from './router.ts';
 import { held, hostIn, serviceOf } from './thing.ts';
 
 const at = (text: string): URL => new URL(text, 'http://flo.example.com');
@@ -60,7 +61,11 @@ test('the host that a page is about', () => {
 });
 
 test('a service is written as the search box takes it', () => {
-	expect([serviceOf('TCP', 443), serviceOf('ICMP', 0)]).toEqual(['tcp/443', 'icmp']);
+	expect([serviceOf('TCP', 443), serviceOf('ICMP', 0), serviceOf('UDP', 0)]).toEqual([
+		'tcp/443',
+		'icmp',
+		'udp/0'
+	]);
 });
 
 const five = (more: Partial<Schema['FiveFigures']>): Schema['FiveFigures'] => ({
@@ -107,9 +112,32 @@ test('the numbers behind the five figures and the lines', () => {
 		[start, 1, 4, 2, null],
 		[start + 300_000, null, 5, 3, 6]
 	]);
+	// The second step begins an hour later than its length says: the clocks changed.
+	const starts = [page.start, '2026-12-26T15:05:00Z'];
+	expect(ofLines({ ...page, starts }).rows[1]?.cells[0]).toBe(start + 3_900_000);
+	expect(timesOf({ ...page, starts }).time(1)).toBe(start + 3_900_000);
+	expect(timesOf(page).time(1)).toBe(start + 300_000);
 	expect(ofLines({ ...page, counter_in: [], counter_out: [] }).columns.map((c) => c.name)).toEqual([
 		'Time',
 		'Flows, in',
 		'Flows, out'
 	]);
+});
+
+test('a router that is silent now has no loss that anybody knows', () => {
+	const health = {
+		state: 'silent',
+		last: '2026-12-26T14:00:00Z',
+		records_per_second: 0,
+		average: 61,
+		peak: 410,
+		lost: 0,
+		clock_ms: 0,
+		faults: []
+	} as unknown as Schema['RouterHealth'];
+	const values = (h: Schema['RouterHealth']) =>
+		Object.fromEntries(tilesOf(h).map((t) => [t.name, t.value]));
+	expect(values(health)).toMatchObject({ State: 'Silent', 'Lost in the past hour': 'Not known' });
+	expect(values({ ...health, state: 'reporting' })['Lost in the past hour']).toBe('0%');
+	expect(values({ ...health, state: 'never' })['Records now']).toBe('Not known');
 });

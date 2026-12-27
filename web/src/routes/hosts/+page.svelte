@@ -77,7 +77,11 @@
 				{/snippet}
 			</Panel>
 			<Panel title="Networks it contacts for the first time" span={5} height={220} ask={host}>
-				{#snippet children(a)}<Networks list={a.new} since={a.new_since} />{/snippet}
+				{#snippet children(a)}<Networks
+						list={a.new}
+						since={a.new_since}
+						note={a.new_note}
+					/>{/snippet}
 			</Panel>
 			<RankPanel
 				title="Who it talks to"

@@ -1,19 +1,24 @@
 <script lang="ts">
-	/** Networks that a host contacts for the first time, as far back as the records go. */
+	/** Networks with which a host started a conversation for the first time, as far back as the records go. */
 	import type { Schema } from '../api/client.ts';
-	import { plural } from '../format.ts';
 	import { at } from '../time.ts';
 	import { narrow } from '../explore/pick.ts';
 
-	let { list, since }: { list: readonly Schema['Ref'][]; since?: string | undefined } = $props();
+	interface Props {
+		list: readonly Schema['Ref'][];
+		since?: string | undefined;
+		/** Why a network here need not be new, or why nobody knows what is new. */
+		note?: string | undefined;
+	}
+	let { list, since, note }: Props = $props();
 	const show = (r: Schema['Ref']): void =>
 		narrow([{ field: `far.${r.kind}`, id: r.id, name: r.name }]);
 </script>
 
 {#if !since}
 	<p>
-		flo has no records from before this period, so nobody knows what is new. Choose a shorter
-		period.
+		{note ||
+			'flo has no records from before this period, so nobody knows what is new. Choose a shorter period.'}
 	</p>
 {:else if list.length === 0}
 	<p>None. It contacted every network of this period before. flo looked back to {at(since)}.</p>
@@ -26,7 +31,8 @@
 			</li>
 		{/each}
 	</ul>
-	<p>{plural(list.length, 'network')} that it did not contact since {at(since)}.</p>
+	<p>New in this period. The records go back to {at(since)}.</p>
+	{#if note}<p>{note}</p>{/if}
 {/if}
 
 <style>

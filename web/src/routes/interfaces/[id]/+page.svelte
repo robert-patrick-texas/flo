@@ -1,9 +1,9 @@
 <script lang="ts">
 	/** One interface: what filled this circuit, and how far the flows explain what it counted (R-19). */
 	import { page } from '$app/state';
-	import LineChart from '#lib/admin/LineChart.svelte';
-	import { api, type Schema } from '#lib/api/client.ts';
+	import { api } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
+	import CounterChart from '#lib/entity/CounterChart.svelte';
 	import { ofFive, ofLines } from '#lib/entity/five.ts';
 	import Fives from '#lib/entity/Fives.svelte';
 	import { pageOf } from '#lib/entity/open.ts';
@@ -30,17 +30,6 @@
 	const x = $derived(line.data?.interface);
 	const circuit = $derived(line.data?.circuit);
 	const chosen = $derived(focus.terms.length > 1);
-	type Page = Schema['InterfacePage'];
-	const lines = (a: Page, way: 'in' | 'out') => [
-		...(a.from_counters
-			? [{ name: 'counted', values: way === 'in' ? a.counter_in : a.counter_out }]
-			: []),
-		{
-			name: 'by flows',
-			values: way === 'in' ? a.flow_in : a.flow_out,
-			...(a.from_counters ? { thin: true } : {})
-		}
-	];
 </script>
 
 <svelte:head><title>{scopeOf(focus.terms)} · flo</title></svelte:head>
@@ -87,16 +76,7 @@
 			table={ofLines}
 		>
 			{#snippet children(a)}
-				{#each ['in', 'out'] as const as way (way)}
-					<LineChart
-						label={way === 'in' ? '↑ In' : '↓ Out'}
-						start={Date.parse(a.start)}
-						step={a.step}
-						lines={lines(a, way)}
-						say={(v) => words(v)}
-						height={135}
-					/>
-				{/each}
+				{#each ['in', 'out'] as const as way (way)}<CounterChart page={a} {way} />{/each}
 				<p>
 					{a.from_counters
 						? 'The area is what the interface counted, and the line what the flows hold.'

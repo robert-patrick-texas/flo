@@ -36,9 +36,14 @@ export function held(
 	return `${path}?${query.toString()}`;
 }
 
+/** The protocols that have ports, as in internal/category. The later parts of a cut packet have port 0, and that is one too. */
+const WITH_PORTS = new Set(['tcp', 'udp', 'dccp', 'sctp', 'udp-lite']);
+
 /** "tcp/443", as the search box takes it. A protocol without ports has only its name. */
-export const serviceOf = (protocol: string, port: number): string =>
-	port > 0 ? `${protocol.toLowerCase()}/${port}` : protocol.toLowerCase();
+export function serviceOf(protocol: string, port: number): string {
+	const name = protocol.toLowerCase();
+	return WITH_PORTS.has(name) ? `${name}/${port}` : name;
+}
 
 /** The host that a page is about: the one of the selection, or the near one of two. null: none is chosen. */
 export function hostIn(terms: readonly Term[]): string | null {

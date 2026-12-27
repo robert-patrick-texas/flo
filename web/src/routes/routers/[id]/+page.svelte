@@ -3,11 +3,12 @@
 	import { page } from '$app/state';
 	import RouterReport from '#lib/admin/RouterReport.svelte';
 	import Tiles from '#lib/admin/Tiles.svelte';
-	import { measured, perSecond, STATES } from '#lib/admin/words.ts';
-	import { api, type Schema } from '#lib/api/client.ts';
+	import { numbered } from '#lib/admin/lists.ts';
+	import { api } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import Lines from '#lib/entity/Lines.svelte';
 	import { pageOf } from '#lib/entity/open.ts';
+	import { eventCols, tilesOf } from '#lib/entity/router.ts';
 	import Thing from '#lib/entity/Thing.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
@@ -15,13 +16,11 @@
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
-	import { percent } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
-	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import { at, length } from '#lib/time.ts';
+	import DataTable from '#lib/table/DataTable.svelte';
 
 	const id = $derived(Number(page.params['id']));
 	const body = $derived(focus.ask());
@@ -30,58 +29,6 @@
 		(signal) => api.POST('/routers/{id}/page', { params: { path: { id } }, body, signal })
 	);
 	const r = $derived(router.data?.router);
-	type Event = Schema['RouterEvent'];
-	const EVENTS: Record<Event['kind'], string> = {
-		'template-changed': 'Changed a template',
-		restarted: 'Restarted',
-		silent: 'Went silent',
-		back: 'Reports again',
-		sampled: 'Samples its packets',
-		'egress-metering': 'Meters what leaves too',
-		clock: 'Its clock is wrong',
-		'unknown-interface': 'Named an unknown interface',
-		'domain-gone': 'A part of it is gone'
-	};
-	const cols: Col<Event>[] = [
-		{ id: 'at', name: 'When', text: (e) => at(e.at), sort: (e) => e.at },
-		{ id: 'kind', name: 'What', text: (e) => EVENTS[e.kind], sort: (e) => EVENTS[e.kind] },
-		{ id: 'detail', name: 'Detail', text: (e) => e.detail }
-	];
-	const tiles = $derived((x: Schema['Router']) => {
-		const h = x.health;
-		const has = measured(h);
-		return [
-			{
-				name: 'State',
-				value: STATES[h.state].name,
-				note: h.faults[0] ?? (h.last ? `last packet ${at(h.last)}` : ''),
-				tone:
-					h.state === 'reporting' && h.faults.length > 0
-						? ('attention' as const)
-						: STATES[h.state].tone
-			},
-			{ name: 'Records now', value: has ? perSecond(h.records_per_second) : 'Not known' },
-			{
-				name: 'Peak, past day',
-				value: has ? perSecond(h.peak) : 'Not known',
-				note: at(h.peak_at, '')
-			},
-			{
-				name: 'Lost on the way',
-				value: has ? percent(h.lost) : 'Not known',
-				tone: has && h.lost > 0 ? ('attention' as const) : undefined
-			},
-			{
-				name: 'Clock',
-				value: !has
-					? 'Not known'
-					: Math.abs(h.clock_ms) < 1000
-						? 'Right'
-						: length(Math.abs(h.clock_ms) / 1000),
-				note: has && Math.abs(h.clock_ms) >= 1000 ? (h.clock_ms > 0 ? 'behind' : 'ahead') : ''
-			}
-		];
-	});
 </script>
 
 <svelte:head><title>{scopeOf(focus.terms)} · flo</title></svelte:head>
@@ -99,11 +46,14 @@
 	/>
 	<Hero />
 	<Partial info={router.data?.info} />
-	{#if r}<div class="tiles"><Tiles tiles={tiles(r)} /></div>{/if}
+	{#if r}<div class="tiles"><Tiles tiles={tilesOf(r.health)} /></div>{/if}
 	<div class="grid">
 		<TrafficPanel span={12} height={320} full={explore('/time')} />
 		<Panel title="Its interfaces" span={8} height={280} ask={router}>
-			{#snippet children(a)}<Lines rows={a.interfaces} />{/snippet}
+			{#snippet children(a)}<Lines rows={a.interfaces} />
+				{#if a.more_interfaces}<p>
+						These are {a.interfaces.length} of them. It has more.
+					</p>{/if}{/snippet}
 		</Panel>
 		<Panel title="What it sends to flo" span={4} height={280} ask={router}>
 			{#snippet children(a)}<RouterReport report={a.report} />{/snippet}
@@ -114,12 +64,15 @@
 			{#snippet children(a)}
 				<DataTable
 					caption="Events of this router"
-					{cols}
-					rows={a.events}
-					key={(e) => `${e.at} ${e.kind} ${e.detail}`}
+					cols={eventCols}
+					rows={numbered(a.events)}
+					key={(e) => String(e.n)}
 					height={320}
 					nothing="Nothing that flo noticed."
 				/>
+				{#if a.more_events}<p>
+						These are the newest {a.events.length}. An earlier period shows the older ones.
+					</p>{/if}
 			{/snippet}
 		</Panel>
 		<ConversationsPanel height={480} />
@@ -129,5 +82,10 @@
 <style>
 	.tiles {
 		margin-bottom: 16px;
+	}
+	p {
+		margin: 8px 0 0;
+		color: var(--ink-muted);
+		font-size: 12.5px;
 	}
 </style>

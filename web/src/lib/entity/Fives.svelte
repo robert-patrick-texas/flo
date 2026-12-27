@@ -2,7 +2,7 @@
 	/** The five figures of each way side by side, and what the gap between the counters and the flows means. */
 	import type { Schema } from '../api/client.ts';
 	import Load from '../charts/Load.svelte';
-	import { count } from '../format.ts';
+	import { count, percent } from '../format.ts';
 	import { explained, means, rateOf, said, share, type Five } from './five.ts';
 
 	let { page }: { page: Schema['InterfacePage'] } = $props();
@@ -11,12 +11,18 @@
 		{ name: '↓ Out', of: page.out, stripe: true }
 	]);
 	const wide = (n: number | null): string => `${Math.min(100, (n ?? 0) * 100)}%`;
+	/** The counters can cover less than the period, and then the figures are of that part. */
+	const part = $derived(
+		page.counter_share !== null && page.counter_share < 0.995
+			? `, for ${percent(page.counter_share)} of the time`
+			: ''
+	);
 	const figures = (f: Five): { name: string; value: string; note?: string }[] => [
 		{ name: 'Rate of the circuit', value: said(f.circuit_rate) },
 		{ name: 'Speed of the port', value: said(f.port_speed) },
-		{ name: 'Measured', value: said(f.measured), note: 'mean, by its counters' },
+		{ name: 'Measured', value: said(f.measured), note: `mean, by its counters${part}` },
 		{ name: 'Explained by flows', value: explained(f), note: 'with framing added' },
-		{ name: '95th percentile', value: said(f.p95), note: `of ${means(page.p95_step)}` }
+		{ name: '95th percentile', value: said(f.p95), note: `of ${means(page.p95_step)}${part}` }
 	];
 </script>
 
