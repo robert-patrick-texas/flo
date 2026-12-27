@@ -4,6 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // ranking is one long list, that can be shown by another thing with a key: pick a row, and see what it is made of.
@@ -199,11 +200,11 @@ func (r *ranking) usual(m *Model, a *apitypes.Answer, w int) ([]column, cells) {
 	}
 }
 
-// compared has the columns of two periods. A change is only sure when both are complete.
+// compared has the columns of two periods. A change is not sure when enough is missing in one of them to matter.
 func (r *ranking) compared(m *Model, a *apitypes.Answer, w int) ([]column, cells) {
 	d := m.selection.direction
 	change := "Change"
-	if a.Info.Coverage.Status != apitypes.CoverageStatusComplete || a.Before.Coverage.Status != apitypes.CoverageStatusComplete {
+	if format.Unsure(a.Info.Coverage, a.Before.Coverage) {
 		change = "Not sure"
 	}
 	name, line := 0, 10

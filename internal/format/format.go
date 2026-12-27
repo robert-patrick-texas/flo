@@ -6,6 +6,7 @@ package format
 import (
 	"math"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -172,4 +173,14 @@ func Covered(c apitypes.Coverage) string {
 		return "100% covered"
 	}
 	return "Not complete"
+}
+
+// Unsure says that enough is missing in one of two periods to matter: less than 99% of it is covered, or nobody knows how much
+// (docs/DECISIONS.md, P-20). The pages have the same rule in web/src/lib/frame/states.ts.
+func Unsure(now, before apitypes.Coverage) bool {
+	const enough = 0.99
+	return slices.ContainsFunc([]apitypes.Coverage{now, before}, func(c apitypes.Coverage) bool {
+		known := c.Status == apitypes.CoverageStatusIncomplete && c.Share != nil && *c.Share >= enough && *c.Share < 1 && c.Lost <= 1-enough
+		return c.Status != apitypes.CoverageStatusComplete && !known
+	})
 }

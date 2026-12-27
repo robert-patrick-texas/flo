@@ -39,6 +39,25 @@ test('the words about a small gap wrap on a phone', async ({ page }) => {
 	}
 });
 
+test('where no router counts, the page says so and leads to the roles', async ({ page }) => {
+	await answers(page, (a) => Object.assign(a.info.coverage, { status: 'none', share: null }));
+	await open(page, '/explore');
+	const bar = page.locator('.partial').first();
+	await expect(bar).toContainText('No router that counts traffic reported in this period.');
+	await expect(bar.getByRole('link', { name: 'Roles of the interfaces' })).toHaveAttribute(
+		'href',
+		/^\/admin\/interfaces/
+	);
+});
+
+test('a double click on the slider shows the whole period again', async ({ page }) => {
+	await open(page, '/explore?t=24h');
+	await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Whole period' })).toBeVisible();
+	await page.locator('.slider .window').dblclick();
+	await expect(page.getByRole('button', { name: 'Whole period' })).toHaveCount(0);
+});
+
 test('a cell without a row is none seen when little is missing, and no hatch', async ({ page }) => {
 	await nearly(page, (a, q) => {
 		if (q.kind === 'cross') a.rows = a.rows.filter((_, i) => i % 7 > 0);

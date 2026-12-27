@@ -351,8 +351,8 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	at := showTime(in.zone)
 	out = append(out, fmt.Sprintf("Before: from %s to %s. %s.", at(b.From), at(b.To), format.Covered(b.Coverage)))
 	out = append(out, coverageNotes(b.Coverage, in.zone)[1:]...)
-	if b.Coverage.Status != apitypes.CoverageStatusComplete || answer.Info.Coverage.Status != apitypes.CoverageStatusComplete {
-		out = append(out, "The changes are not sure: one of the two periods is not complete.")
+	if format.Unsure(answer.Info.Coverage, b.Coverage) {
+		out = append(out, "The changes are not sure: less than 99% of one of the two periods is covered, or nobody knows how much.")
 	}
 	return out
 }
