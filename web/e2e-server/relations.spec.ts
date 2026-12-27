@@ -10,7 +10,12 @@ const HERE = '/insight/relationships';
 function answersOf<T>(page: Page, route: string): T[] {
 	const got: T[] = [];
 	page.on('response', (r) => {
-		if (r.url().endsWith(route) && r.ok()) void r.json().then((a: T) => got.push(a));
+		// A page that is left takes the body of its last answer with it.
+		if (r.url().endsWith(route) && r.ok())
+			void r.json().then(
+				(a: T) => got.push(a),
+				() => undefined
+			);
 	});
 	return got;
 }
