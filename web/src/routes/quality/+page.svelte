@@ -175,10 +175,12 @@
 		</div>
 	{/if}
 	{#if silent.length > 0}
-		<ul class="t-attention silent" role="status">
-			{#each silent.slice(0, 5) as line, i (i)}<li>{line}</li>{/each}
-			{#if silent.length > 5}<li>And {silent.length - 5} more, in the tables below.</li>{/if}
-		</ul>
+		<div class="t-attention silent" role="status">
+			<ul>
+				{#each silent.slice(0, 5) as line, i (i)}<li>{line}</li>{/each}
+				{#if silent.length > 5}<li>And {silent.length - 5} more, in the tables below.</li>{/if}
+			</ul>
+		</div>
 	{/if}
 	<div class="tiles"><Tiles {tiles} /></div>
 	<div class="grid">
@@ -269,6 +271,10 @@
 		background: var(--fill-attention);
 		color: var(--ink-attention);
 		font-size: 13.5px;
+	}
+	ul {
+		margin: 0;
+		padding: 0;
 		list-style: none;
 	}
 	.rest {

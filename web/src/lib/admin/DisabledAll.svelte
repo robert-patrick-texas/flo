@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Enables or deletes all that the list shows. First it says what it would do, and what stays because something uses it. */
+	import { onMount } from 'svelte';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { answer, api, type Schema } from '../api/client.ts';
 	import Buttons from '../forms/Buttons.svelte';
@@ -31,7 +32,8 @@
 		wrong.during(async () => {
 			would = await answer(api.POST('/disabled', { params: { query: { dry_run: true } }, body }));
 		});
-	$effect(() => void look());
+	// Once. An effect would run again with each change of its own state.
+	onMount(() => void look());
 
 	async function go(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
