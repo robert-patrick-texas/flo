@@ -1,0 +1,65 @@
+$ flo user list
+SIGN IN           NAME              ROLE       ENABLED  LAST SIGN IN         SESSIONS  TOKENS
+example-operator  Example Operator  read-only  yes      2026-12-26 07:00:00         1       0
+
+(exit 0)
+
+$ flo user role example-operator admin
+SIGN IN           NAME              ROLE   ENABLED  LAST SIGN IN         SESSIONS  TOKENS
+example-operator  Example Operator  admin  yes      2026-12-26 07:00:00         1       0
+
+(exit 0)
+
+$ flo user role example-operator boss
+(standard error)
+flo: the role is read-only, operator or admin
+
+(exit 2)
+
+$ flo user disable example-operator -o csv
+sign_in,name,role,enabled,last_sign_in,sessions,tokens,id
+example-operator,Example Operator,read-only,false,2026-12-26T12:00:00Z,1,0,101
+
+(exit 0)
+
+$ flo user add example
+(standard error)
+flo: give --name: the name that others see
+
+(exit 2)
+
+$ flo user delete example-operator
+(standard error)
+Delete the account example-operator (Example Operator) for good? [y/N] flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo user delete example-operator --yes
+The account example-operator is deleted.
+
+(exit 0)
+
+$ flo user token list
+TOKEN  NAME           KIND     ROLE       MADE BY        LAST USED  EXPIRES
+    7  Report script  service  read-only  Example Admin  -          2026-12-30 19:00:00
+
+(exit 0)
+
+$ flo user token end 7
+The token 7 (Report script) has ended.
+
+(exit 0)
+
+$ flo user token end 8
+(standard error)
+flo: there is no token 8
+
+(exit 2)
+
+$ flo user list
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+

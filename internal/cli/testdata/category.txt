@@ -1,0 +1,49 @@
+$ flo category list
+PLACE  CATEGORY          NAME              ENABLED  RULES  PAST DAY  CHANGED HERE
+    1  voice-and-video   Voice and video   yes          1       12%  no
+    2  microsoft-365     Microsoft 365     yes          1       12%  no
+    3  software-updates  Software updates  yes          1       12%  no
+    4  backup            Backup            yes          1       12%  no
+    5  file-services     File services     yes          1       12%  no
+    6  web-browsing      Web browsing      yes          1       12%  no
+    7  databases         Databases         yes          1       12%  no
+    8  mail              Mail              yes          1       12%  no
+
+The first one that matches wins.
+
+(exit 0)
+
+$ flo category list -o csv
+place,category,name,enabled,rules,share_day,changed,id
+1,voice-and-video,Voice and video,true,1,0.12,false,101
+2,microsoft-365,Microsoft 365,true,1,0.12,false,102
+3,software-updates,Software updates,true,1,0.12,false,103
+4,backup,Backup,true,1,0.12,false,104
+5,file-services,File services,true,1,0.12,false,105
+6,web-browsing,Web browsing,true,1,0.12,false,106
+7,databases,Databases,true,1,0.12,false,107
+8,mail,Mail,true,1,0.12,false,108
+(standard error)
+The first one that matches wins.
+
+(exit 0)
+
+$ flo category rebuild --from 2026-12-14 --to 2026-12-15 --dry-run -o json
+{
+  "bytes_day": 81234567890,
+  "share_day": 0.012,
+  "summary": "12 ranges move to S01. 1.2% of the traffic of the past day is affected.",
+  "used_by": [
+    {
+      "id": "101",
+      "kind": "group",
+      "name": "Internet business"
+    }
+  ],
+  "warnings": [
+    "The range 192.0.2.64/26 leaves Internet business."
+  ]
+}
+
+(exit 0)
+

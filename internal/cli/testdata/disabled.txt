@@ -1,0 +1,69 @@
+$ flo disabled list --older-than 30d
+KIND  NAME      DISABLED AT          BY                WHAT IT STILL DOES         TRIED IN 30 DAYS  USED BY
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business
+
+(exit 0)
+
+$ flo disabled list
+(state=empty)
+There is none.
+
+(exit 0)
+
+$ flo disabled enable --all --kind tag --dry-run
+KIND  NAME      DISABLED AT          BY                WHAT IT STILL DOES         TRIED IN 30 DAYS  USED BY            KEPT
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  no
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  yes
+
+KEPT: something still uses it, so it stays.
+Nothing is changed.
+
+(exit 0)
+
+$ flo disabled enable --all --kind tag
+KIND  NAME      DISABLED AT          BY                WHAT IT STILL DOES         TRIED IN 30 DAYS  USED BY            KEPT
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  no
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  yes
+
+KEPT: something still uses it, so it stays.
+ACTION  DONE  KEPT
+enable     1     1
+(standard error)
+Enable 1 thing? [y/N] 
+(exit 0)
+
+$ flo disabled delete --all --older-than 30d --reason Yearly~cleanup
+KIND  NAME      DISABLED AT          BY                WHAT IT STILL DOES         TRIED IN 30 DAYS  USED BY            KEPT
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  no
+tag   Old name  2026-10-31 20:00:00  Example Operator  It still marks new flows.                 0  Internet business  yes
+
+KEPT: something still uses it, so it stays.
+(standard error)
+Delete for good: 1 thing? [y/N] 
+flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo disabled delete --all --older-than 30d --reason Yearly~cleanup --yes -o jsonl
+{"action":"delete","done":1,"kept":1}
+
+(exit 0)
+
+$ flo disabled delete --all
+(standard error)
+flo: give --reason: the log keeps it. To look first, give --dry-run
+
+(exit 2)
+
+$ flo disabled delete
+(standard error)
+flo: give --all. To see what that is: flo disabled list
+
+(exit 2)
+
+$ flo disabled list --older-than 90m
+(standard error)
+flo: give a number of whole days, such as 30d
+
+(exit 2)
+

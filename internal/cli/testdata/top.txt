@@ -1,0 +1,202 @@
+$ flo top hosts --site S01 --last 1h --limit 3
+HOST             HOST NAME                    IN      OUT     BOTH
+198.18.0.10      s01-ws-010.example.com  97.2 GB  41.6 GB   139 GB
+198.18.1.11      s02-ws-011.example.com  64.8 GB  27.8 GB  92.5 GB
+198.18.2.12      s03-ws-012.example.com  48.6 GB  20.8 GB  69.4 GB
+All others (57)                           508 GB   218 GB   725 GB
+Total                                     718 GB   308 GB  1.03 TB
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo top apps --compare yesterday --limit 3
+APP                    IN      OUT     BOTH   BEFORE    CHANGE  CHANGE %
+Voice and video   1.55 TB   665 GB  2.22 TB  2.13 TB  +88.6 GB     +4.2%
+Microsoft 365     1.03 TB   443 GB  1.48 TB  1.42 TB  +59.1 GB     +4.2%
+Software updates   776 GB   332 GB  1.11 TB  1.06 TB  +44.3 GB     +4.2%
+All others (6)    2.62 TB  1.12 TB  3.75 TB  3.60 TB   +150 GB     +4.2%
+Total             5.98 TB  2.56 TB  8.55 TB  8.21 TB   +342 GB     +4.2%
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+Before: from 2026-12-25 08:58:00 to 2026-12-25 09:58:00. 100% covered.
+
+(exit 0)
+
+$ flo top sites,apps --period today --limit 2 -o csv
+site,site_detail,site_id,app,app_detail,app_id,in,out,both
+S01,Alabama,101,Voice and video,,101,7025368785048,3010872336449,10036241121497
+S02,Arizona,102,Mail,,108,4683579190032,2007248224300,6690827414332
+(standard error)
+All others (103): 47.9 TB in, 20.5 TB out, 68.5 TB both
+Total: 59.7 TB in, 25.6 TB out, 85.2 TB both
+From 2026-12-26 00:00:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo top circuits --router 301 --measure bits_per_second --limit 2
+CIRCUIT           CIRCUIT DETAIL          IN        OUT       BOTH
+S01 main          Example Carrier   188 Mbps  80.6 Mbps   269 Mbps
+S02 main          Example Carrier   125 Mbps  53.7 Mbps   179 Mbps
+All others (103)                   1.28 Gbps   550 Mbps  1.83 Gbps
+Total                              1.60 Gbps   684 Mbps  2.28 Gbps
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+This is what the chosen routers or interfaces saw, counted or not. Never add it to a total of the enterprise.
+100% covered.
+
+(exit 0)
+
+$ flo top circuits
+(standard error)
+flo: name a router for this ranking, such as --router s01-wan-r01, or give --search role:wan. Without one, most of the traffic into the sites would be missing
+
+(exit 2)
+
+$ flo top hosts --measure hosts --limit 2
+HOST             HOST NAME                   IN    OUT
+198.18.0.10      s01-ws-010.example.com   1,799    771
+198.18.1.11      s02-ws-011.example.com   1,199    514
+All others (58)                          10,304  4,417
+Total                                    13,302  5,702
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+These are different hosts at the other end. Never add two of these numbers.
+
+(exit 0)
+
+$ flo top hosts --measure hosts --compare yesterday
+(standard error)
+flo: give --direction in or --direction out to compare numbers of hosts: a host can be in both, so they are never added
+
+(exit 2)
+
+$ flo top apps --direction in --limit 2 --compare last-week -o jsonl
+{"app":"Voice and video","app_detail":"","app_id":"101","in":1551347459370,"before":1396212713433,"change":155134745937,"change_percent":11.11111111111111}
+{"app":"Microsoft 365","app_detail":"","app_id":"102","in":1034231639580,"before":930808475622,"change":103423163958,"change_percent":11.11111111111111}
+(standard error)
+All others (7): 3.40 TB in, 3.06 TB before, +340 GB change, +11% change percent
+Total: 5.98 TB in, 5.39 TB before, +598 GB change, +11% change percent
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+Before: from 2026-12-25 08:58:00 to 2026-12-25 09:58:00. 100% covered.
+
+(exit 0)
+
+$ flo top apps --limit 2
+(state=partial)
+APP                   IN      OUT     BOTH
+Voice and video  1.40 TB   598 GB  1.99 TB
+Microsoft 365     931 GB   399 GB  1.33 TB
+All others (7)   3.06 TB  1.31 TB  4.37 TB
+Total            5.39 TB  2.31 TB  7.69 TB
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+90.0% covered.
+s14-wan-r01 (S14) was silent from 2026-12-26 09:22:00 to 2026-12-26 09:28:00.
+The averages leave the gap out.
+
+(exit 0)
+
+$ flo top apps
+(state=empty)
+APP         IN      OUT     BOTH
+Total  0 bytes  0 bytes  0 bytes
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo top apps --from 08:00 --to 09:00 --limit 1
+APP                   IN      OUT     BOTH
+Voice and video  1.55 TB   665 GB  2.22 TB
+All others (8)   4.43 TB  1.90 TB  6.33 TB
+Total            5.98 TB  2.56 TB  8.55 TB
+
+From 2026-12-26 08:00:00 to 2026-12-26 09:00:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo top
+(standard error)
+flo: accepts 1 arg(s), received 0
+To see how: flo top --help
+
+(exit 2)
+
+$ flo top nothing
+(standard error)
+flo: flo has no ranking of "nothing". It has: apps, hosts, sites, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays
+
+(exit 2)
+
+$ flo top apps --site S0X
+(standard error)
+flo: site:S0X: flo does not know "site:S0X".
+
+(exit 2)
+
+$ flo top apps --order grew
+(standard error)
+flo: give --compare too: --minimum and the order grew are about two periods
+
+(exit 2)
+
+$ flo top apps --limit 501
+(standard error)
+flo: invalid argument "501" for "--limit" flag: must be a number from 1 to 500
+To see how: flo top --help
+
+(exit 2)
+
+$ flo top apps --view outside --limit 1
+APP                   IN      OUT     BOTH
+Voice and video  1.55 TB   665 GB  2.22 TB
+All others (8)   4.43 TB  1.90 TB  6.33 TB
+Total            5.98 TB  2.56 TB  8.55 TB
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+This was seen outside the firewall, with translated addresses. Never add it to a total of the enterprise.
+100% covered.
+
+(exit 0)
+
+$ flo top apps
+(state=failed,only=query)
+(standard error)
+flo: The flow database does not answer. Flows are safe in the spool. Try again in a minute.
+
+(exit 1)
+
+$ flo top tags --limit 2
+(role=read-only)
+TAG                  IN      OUT     BOTH
+1               1.64 TB   701 GB  2.34 TB
+2               1.09 TB   467 GB  1.56 TB
+All others (6)  3.26 TB  1.40 TB  4.65 TB
+Total           5.99 TB  2.57 TB  8.55 TB
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+A flow can have several tags, so the rows can add up to more than the total.
+
+(exit 0)
+
+$ flo top routers --limit 1
+ROUTER                 IN      OUT     BOTH
+s01-wan-r01        705 GB   302 GB  1.01 TB
+All others (104)  5.28 TB  2.26 TB  7.54 TB
+Total             5.99 TB  2.56 TB  8.55 TB
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.
+
+(exit 0)
+

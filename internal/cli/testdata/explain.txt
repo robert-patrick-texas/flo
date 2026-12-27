@@ -1,0 +1,102 @@
+$ flo explain 198.18.0.10
+ADDRESS  198.18.0.10
+SITE     S01
+RANGE    198.18.0.0/24
+SCOPE    private
+CLASS    internal
+
+FIELD  VALUE  RANGE          SOURCE  USED  WHY
+site   S01    198.18.0.0/24  CSV     yes   The smallest range with a site
+
+(exit 0)
+
+$ flo explain 2001:db8::1
+ADDRESS  2001:db8::1
+SITE     Not known
+RANGE    Private, in no range
+SCOPE    private
+CLASS    internal
+
+No source says anything about it.
+
+(exit 0)
+
+$ flo explain 198.18.0.10 -o csv
+field,value,range,source,used,why
+site,S01,198.18.0.0/24,CSV,true,The smallest range with a site
+
+(exit 0)
+
+$ flo explain 198.18.0.10 -o json
+{
+  "address": "198.18.0.10",
+  "as_name": "",
+  "as_number": 0,
+  "class": "internal",
+  "facts": [
+    {
+      "field": "site",
+      "prefix": "198.18.0.0/24",
+      "source": "CSV",
+      "value": "S01",
+      "why": "The smallest range with a site",
+      "won": true
+    }
+  ],
+  "groups": [],
+  "name": "",
+  "notes": [],
+  "range": {
+    "id": "1000",
+    "kind": "range",
+    "name": "198.18.0.0/24"
+  },
+  "ranges": [
+    "198.18.0.0/24"
+  ],
+  "scope": "private",
+  "site": {
+    "id": "101",
+    "kind": "site",
+    "name": "S01"
+  }
+}
+
+(exit 0)
+
+$ flo explain --interface s01-wan-r01:Te0/0/0 --at 10:05
+ROUTER     s01-wan-r01
+INTERFACE  Te0/0/0
+AT         2026-12-26 10:00:00
+INDEX      1
+ROLE       wan
+COUNTS     Every record that arrives here is counted.
+NAMED BY   router
+COUNTED    100%
+
+(exit 0)
+
+$ flo explain --interface s01-wan-r01:Te9 --at 09:05
+(standard error)
+flo: s01-wan-r01 has no interface Te9. To see them: flo routers interfaces s01-wan-r01
+
+(exit 2)
+
+$ flo explain --interface s01-wan-r01
+(standard error)
+flo: write the interface as ROUTER:NAME, such as s01-wan-r01:Te0/0/0
+
+(exit 2)
+
+$ flo explain example
+(standard error)
+flo: "example" is not an address. Write one such as 192.0.2.73 or 2001:db8::1
+
+(exit 2)
+
+$ flo explain
+(standard error)
+flo: give an address, or --interface
+
+(exit 2)
+

@@ -1,0 +1,86 @@
+$ flo tag list
+TAG             NAME            ENABLED  RULES  FLOWS, PAST DAY  USED BY            NOTE
+teams-unmarked  Teams unmarked  yes          1            1,200  Internet business
+
+(exit 0)
+
+$ flo tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --dry-run
+FROM                   2026-12-14 00:00:00
+TO                     2026-12-15 00:00:00
+FLOWS THAT CHANGE      0
+BYTES OF THE PAST DAY  81.2 GB
+
+12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+Look at this: The range 192.0.2.64/26 leaves Internet business.
+Nothing is changed.
+
+(exit 0)
+
+$ flo tag add teams-unmarked --match site:S01~port:445 --from 2026-12-14 --to 2026-12-15 --reason Case~1234
+FROM                   2026-12-14 00:00:00
+TO                     2026-12-15 00:00:00
+FLOWS THAT CHANGE      0
+BYTES OF THE PAST DAY  81.2 GB
+
+12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+Look at this: The range 192.0.2.64/26 leaves Internet business.
+JOB  STATE  SUMMARY
+ 41  done   6 interfaces found on s01-wan-r01
+(standard error)
+
+Change these stored flows? [y/N] 
+(exit 0)
+
+$ flo tag remove teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Renamed
+FROM                   2026-12-14 00:00:00
+TO                     2026-12-15 00:00:00
+FLOWS THAT CHANGE      0
+BYTES OF THE PAST DAY  81.2 GB
+
+12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+Look at this: The range 192.0.2.64/26 leaves Internet business.
+(standard error)
+
+Change these stored flows? [y/N] 
+flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo tag remove teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Renamed --yes --no-wait -o jsonl
+{"job":41}
+(standard error)
+The job goes on by itself. The page Admin shows how far it is.
+
+(exit 0)
+
+$ flo tag add teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason x
+(standard error)
+flo: give --match, or the tag would go on every flow
+
+(exit 2)
+
+$ flo tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15
+(standard error)
+flo: give --reason: the log keeps it. To look first, give --dry-run
+
+(exit 2)
+
+$ flo tag rebuild teams-unmarked --from 2026-12-15 --to 2026-12-14 --dry-run
+(standard error)
+flo: --from must be before --to
+
+(exit 2)
+
+$ flo tag rebuild none --from 2026-12-14 --to 2026-12-15 --dry-run
+(standard error)
+flo: there is no tag none
+
+(exit 2)
+
+$ flo tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --dry-run
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+

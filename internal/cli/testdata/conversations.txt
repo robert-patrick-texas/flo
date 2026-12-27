@@ -1,0 +1,41 @@
+$ flo conversations --site S01 --limit 2
+START                SECONDS  NEAR          PORT  SITE  FAR          PORT  SITE     PROTOCOL  APP              STARTED BY       IN      OUT  SEEN BY
+2026-12-26 09:54:00      300  198.18.0.10  49152  S01   203.0.113.1   443  Outside  TCP       Voice and video  near        90.0 MB  4.00 MB  s01-wan-r01, dc1-wan-r01
+2026-12-26 09:54:00      300  198.18.1.11  49153  S02   203.0.113.2   443  Outside  TCP       Microsoft 365    near        45.0 MB  2.00 MB  s02-wan-r01, dc1-wan-r01
+
+There are more. Give a larger --limit, or write all of them to a file with --export.
+13 conversations of all that match: only one direction was seen.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo conversations --limit 1 -o csv
+start,end,seconds,near,near_port,near_name,near_site,far,far_port,far_name,far_site,protocol,app,started_by,bytes_in,bytes_out,packets_in,packets_out,seen_by
+2026-12-26T14:54:00Z,2026-12-26T14:59:00Z,300,198.18.0.10,49152,s01-ws-010.example.com,S01,203.0.113.1,443,,Outside,TCP,Voice and video,near,90000000,4000000,90001,40001,"s01-wan-r01, dc1-wan-r01"
+(standard error)
+There are more. Give a larger --limit, or write all of them to a file with --export.
+13 conversations of all that match: only one direction was seen.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo conversations --limit 1 -o jsonl
+{"start":"2026-12-26T14:54:00Z","end":"2026-12-26T14:59:00Z","seconds":300,"near":"198.18.0.10","near_port":49152,"near_name":"s01-ws-010.example.com","near_site":"S01","far":"203.0.113.1","far_port":443,"far_name":"","far_site":"Outside","protocol":"TCP","app":"Voice and video","started_by":"near","bytes_in":90000000,"bytes_out":4000000,"packets_in":90001,"packets_out":40001,"seen_by":"s01-wan-r01, dc1-wan-r01"}
+(standard error)
+There are more. Give a larger --limit, or write all of them to a file with --export.
+13 conversations of all that match: only one direction was seen.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo conversations --one-way
+(state=empty)
+Nothing matches.
+From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the flow records. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+

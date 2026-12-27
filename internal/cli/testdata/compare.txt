@@ -1,0 +1,56 @@
+$ flo compare apps --site S01 --last 1h --with yesterday --limit 3
+APP                    IN      OUT     BOTH  BEFORE    CHANGE  CHANGE %
+Voice and video    186 GB  79.8 GB   266 GB  255 GB  +10.6 GB     +4.2%
+Microsoft 365      124 GB  53.2 GB   177 GB  170 GB  +7.09 GB     +4.2%
+Software updates  93.1 GB  39.9 GB   133 GB  128 GB  +5.32 GB     +4.2%
+All others (6)     315 GB   135 GB   450 GB  432 GB  +18.0 GB     +4.2%
+Total              718 GB   308 GB  1.03 TB  985 GB  +41.0 GB     +4.2%
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+Before: from 2026-12-25 08:58:00 to 2026-12-25 09:58:00. 100% covered.
+
+(exit 0)
+
+$ flo compare sites --with previous --direction in --limit 2
+(state=partial)
+SITE              SITE DETAIL       IN   BEFORE    CHANGE  CHANGE %
+S01               Alabama       634 GB   571 GB  +63.4 GB      +11%
+S02               Arizona       423 GB   381 GB  +42.3 GB      +11%
+All others (103)               4.33 TB  3.90 TB   +433 GB      +11%
+Total                          5.39 TB  4.85 TB   +539 GB      +11%
+
+From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+90.0% covered.
+s14-wan-r01 (S14) was silent from 2026-12-26 09:22:00 to 2026-12-26 09:28:00.
+The averages leave the gap out.
+Before: from 2026-12-25 08:58:00 to 2026-12-25 09:58:00. 100% covered.
+The changes are not sure: one of the two periods is not complete.
+
+(exit 0)
+
+$ flo compare sites --from 2026-12-14 --to 2026-12-15 --with-from 2026-12-07 --with-to 2026-12-08 --limit 2
+SITE              SITE DETAIL       IN      OUT     BOTH   BEFORE    CHANGE  CHANGE %
+S01               Alabama      16.9 TB  7.25 TB  24.2 TB  23.2 TB   +967 GB     +4.2%
+S02               Arizona      11.3 TB  4.83 TB  16.1 TB  15.5 TB   +644 GB     +4.2%
+All others (103)                115 TB  49.5 TB   165 TB   158 TB  +6.60 TB     +4.2%
+Total                           144 TB  61.6 TB   205 TB   197 TB  +8.21 TB     +4.2%
+
+From 2026-12-14 00:00:00 to 2026-12-15 00:00:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
+100% covered.
+Before: from 2026-12-13 00:00:00 to 2026-12-14 00:00:00. 100% covered.
+
+(exit 0)
+
+$ flo compare sites --with yesterday --with-from 2026-12-07
+(standard error)
+flo: give --with, or --with-from and --with-to
+
+(exit 2)
+
+$ flo compare sites --with-from 2026-12-07
+(standard error)
+flo: give both --with-from and --with-to
+
+(exit 2)
+
