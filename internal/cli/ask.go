@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -214,9 +215,9 @@ func age(seconds int64) string { return span(time.Duration(seconds) * time.Secon
 const maxSilent = 10
 
 func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
-	out := []string{covered(c) + "."}
+	out := []string{format.Covered(c) + "."}
 	if c.Lost > 0 {
-		out = append(out, percent(c.Lost)+" of the records were lost on the way to flo.")
+		out = append(out, format.Percent(c.Lost)+" of the records were lost on the way to flo.")
 	}
 	at := showTime(zone)
 	for _, s := range c.Silent[:min(len(c.Silent), maxSilent)] {
@@ -227,7 +228,7 @@ func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
 		out = append(out, line)
 	}
 	if more := len(c.Silent) - maxSilent; more > 0 {
-		out = append(out, plural(int64(more), "more router")+" were silent.")
+		out = append(out, format.Plural(int64(more), "more router")+" were silent.")
 	}
 	return append(out, c.Notes...)
 }

@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // The least size that the screens are made for.
@@ -177,7 +178,7 @@ func (m *Model) note(w int) string {
 	if newest := infos[0].Newest; !newest.IsZero() {
 		read += ", data to " + m.exact(newest)
 	}
-	words := covered(worst.Coverage)
+	words := format.Covered(worst.Coverage)
 	if why := m.why(worst.Coverage); len(why) > 0 {
 		words += ": " + why[0]
 		if len(why) > 1 {
@@ -209,21 +210,6 @@ func rank(c apitypes.Coverage) float64 {
 var resolutionWords = map[apitypes.InfoResolution]string{apitypes.InfoResolutionMinute: "by the minute", apitypes.InfoResolutionN5Minutes: "by 5 minutes",
 	apitypes.InfoResolutionHour: "by the hour", apitypes.InfoResolutionRecords: "from the records"}
 
-// covered says how complete an answer is. 100% is only there when nothing is missing.
-func covered(c apitypes.Coverage) string {
-	switch {
-	case c.Status == apitypes.CoverageStatusNone:
-		return "No data"
-	case c.Share == nil:
-		return "Coverage not known"
-	case *c.Share < 1:
-		return partly(*c.Share) + " covered"
-	case c.Status == apitypes.CoverageStatusComplete:
-		return "100% covered"
-	}
-	return "Not complete"
-}
-
 // why gives each reason for a gap.
 func (m *Model) why(c apitypes.Coverage) []string {
 	var out []string
@@ -231,7 +217,7 @@ func (m *Model) why(c apitypes.Coverage) []string {
 		out = append(out, m.silence(s))
 	}
 	if c.Lost > 0 {
-		out = append(out, percent(c.Lost)+" of the records were lost")
+		out = append(out, format.Percent(c.Lost)+" of the records were lost")
 	}
 	return append(out, c.Notes...)
 }

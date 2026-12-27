@@ -20,11 +20,6 @@ func TestAmount(t *testing.T) {
 			t.Errorf("Amount(%v, %s) = %q, want %q", x.v, x.m, got, x.want)
 		}
 	}
-	for n, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 1234567: "1,234,567", -1234: "-1,234", -123: "-123"} {
-		if got := Count(n); got != want {
-			t.Errorf("Count(%d) = %q", n, got)
-		}
-	}
 	for share, want := range map[float64]string{0: "0%", 0.0004: "less than 0.1%", 0.029: "2.9%", 0.304: "30%", 0.9999: "99%", 1: "100%", 1.04: "104%"} {
 		if got := Percent(share); got != want {
 			t.Errorf("Percent(%v) = %q, want %q", share, got, want)

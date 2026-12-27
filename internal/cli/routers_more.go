@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func routersFaults(a *App) *cobra.Command {
@@ -88,7 +89,7 @@ func reportTable(x apitypes.RouterReport, zone *time.Location) Table {
 		case 1:
 			return "off"
 		default:
-			return "1 in " + count(n) + ": totals are wrong"
+			return "1 in " + format.Count(n) + ": totals are wrong"
 		}
 	}
 	t := Table{Upright: true, Columns: []Column{{Name: "router"}, {Name: "domain"}, {Name: "format"}, {Name: "first", Show: at}, {Name: "last", Show: at}, {Name: "records_per_second"}, {Name: "packets_per_second"},
@@ -178,7 +179,7 @@ func routersInterfaces(a *App) *cobra.Command {
 			for _, x := range found.Items {
 				t.Rows = append(t.Rows, []any{x.Router.Name, x.Name, known(x.Index), string(x.Role), string(x.SuggestedRole), known(x.Speed), x.Circuit.Name, known(x.BytesDay), known(x.CountedDay), x.Description, x.Source, x.Site.Name, x.Id})
 			}
-			t.Notes = []string{plural(int64(len(found.Items)), "interface") + "."}
+			t.Notes = []string{format.Plural(int64(len(found.Items)), "interface") + "."}
 			return a.Print(found, t)
 		},
 	}
@@ -225,7 +226,7 @@ func balanceWords(x apitypes.Balance, bytes func(any) string) string {
 
 func showSignedShare(share float64) string {
 	if share < 0 {
-		return "-" + percent(-share)
+		return "-" + format.Percent(-share)
 	}
-	return percent(share)
+	return format.Percent(share)
 }

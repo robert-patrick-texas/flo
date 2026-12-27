@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/doctor"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/healthcheck"
 	"github.com/robert-patrick-texas/flo/internal/safetext"
 )
@@ -54,19 +55,12 @@ func findingsTable(findings []doctor.Finding) Table {
 			t.Notes = append(t.Notes, "What to do about "+f.Check+": "+f.Next)
 		}
 	}
-	summary := several(count[doctor.Fault], "fault") + ", " + several(count[doctor.Warning], "warning")
+	summary := format.Plural(count[doctor.Fault], "fault") + ", " + format.Plural(count[doctor.Warning], "warning")
 	if n := count[doctor.Unknown]; n > 0 {
-		summary += ", and " + several(n, "check") + " that failed"
+		summary += ", and " + format.Plural(n, "check") + " that failed"
 	}
 	t.Notes = append(t.Notes, summary+".")
 	return t
-}
-
-func several(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 func newCheck(a *App) *cobra.Command {

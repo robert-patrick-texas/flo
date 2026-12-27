@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func exportFlag(c *cobra.Command, file *string) {
@@ -55,7 +56,7 @@ func (a *App) export(c *cobra.Command, file string, in apitypes.ExportRequest) e
 	if made.Error != "" { // a file can be good and still end at a limit
 		note = " " + made.Error
 	}
-	fmt.Fprintf(a.Err, "%s is written: %s.%s If the file leaves anything out, its end says so.\n", file, plural(made.Rows, "row"), note)
+	fmt.Fprintf(a.Err, "%s is written: %s.%s If the file leaves anything out, its end says so.\n", file, format.Plural(made.Rows, "row"), note)
 	return nil
 }
 

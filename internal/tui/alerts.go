@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -170,7 +171,7 @@ func (d *disabled) draw(m *Model, w, h int) []string {
 	}
 	var rows [][]string
 	for _, x := range list.Items {
-		rows = append(rows, []string{m.day(x.At), x.Kind, x.Name, x.By, count(float64(x.Uses30Days))})
+		rows = append(rows, []string{m.day(x.At), x.Kind, x.Name, x.By, format.Count(float64(x.Uses30Days))})
 	}
 	ids := idsOf(list.Items, idOfDisabled)
 	x := list.Items[d.at(ids)]

@@ -11,7 +11,7 @@ Conversations, largest first, n next page                                       
   s05-ws-014:49156                                                                   203.0.113.5:443                                                                  File services    18.0 MB    800 kB
   s06-ws-015:49157                                                                   203.0.113.6:443                                                                  Web browsing     15.0 MB    667 kB
   s07-ws-016:49158                                                                   203.0.113.7:443                                                                  Databases        12.9 MB    571 kB
-  s08-ws-017:49159                                                                   203.0.113.8:443                                                                  Mail             11.2 MB    500 kB
+  s08-ws-017:49159                                                                   203.0.113.8:443                                                                  Mail             11.3 MB    500 kB
   s09-ws-018:49160                                                                   203.0.113.9:443                                                                  Voice and vid…  not seen    444 kB
   s10-ws-019:49161                                                                   203.0.113.10:443                                                                 Microsoft 365    9.00 MB    400 kB
   s11-ws-020:49162                                                                   203.0.113.11:443                                                                 Software upda…   8.18 MB    364 kB
@@ -19,7 +19,7 @@ Conversations, largest first, n next page                                       
   s13-ws-022:49164                                                                   203.0.113.13:443                                                                 File services    6.92 MB    308 kB
   s14-ws-023:49165                                                                   203.0.113.14:443                                                                 Web browsing     6.43 MB    286 kB
   s15-ws-024:49166                                                                   203.0.113.15:443                                                                 Databases        6.00 MB    267 kB
-  s16-ws-025:49167                                                                   203.0.113.16:443                                                                 Mail             5.62 MB    250 kB
+  s16-ws-025:49167                                                                   203.0.113.16:443                                                                 Mail             5.63 MB    250 kB
   s17-ws-026:49168                                                                   203.0.113.17:443                                                                 Voice and vid…   5.29 MB    235 kB
   s18-ws-027:49169                                                                   203.0.113.18:443                                                                 Microsoft 365   not seen    222 kB
   s19-ws-028:49170                                                                   203.0.113.19:443                                                                 Software upda…   4.74 MB    211 kB

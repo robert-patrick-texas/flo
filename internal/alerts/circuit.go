@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -135,9 +136,9 @@ func (e *Engine) lanes(r *rule, f *found) (out []lane, ids []string) {
 		}
 	}
 	if gone := len(r.c.Circuits) - found; len(r.c.Circuits) > 0 && gone > 0 {
-		f.cannot(words.Many(int64(gone), "chosen circuit") + " can no longer be found. Change the rule.")
+		f.cannot(format.Plural(gone, "chosen circuit") + " can no longer be found. Change the rule.")
 	} else if unrated > 0 {
-		f.cannot(words.Many(int64(unrated), "circuit") + " without a rate cannot be judged. Give each one its rate.")
+		f.cannot(format.Plural(unrated, "circuit") + " without a rate cannot be judged. Give each one its rate.")
 	}
 	return out, ids
 }

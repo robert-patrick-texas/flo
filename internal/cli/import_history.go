@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func importHistory(a *App) *cobra.Command {
@@ -158,11 +159,11 @@ func planTable(x apitypes.Import, last bool) Table {
 		t.Rows = append(t.Rows, []any{string(r.Change), r.Object, changed(r), r.Line})
 	}
 	if all := p.Added + p.Changed + p.Removed; all > int64(len(p.Rows)) {
-		t.Notes = append(t.Notes, fmt.Sprintf("These are %s of %s changes.", count(float64(len(p.Rows))), count(float64(all))))
+		t.Notes = append(t.Notes, fmt.Sprintf("These are %s of %s changes.", format.Count(float64(len(p.Rows))), format.Count(float64(all))))
 	}
-	t.Notes = append(t.Notes, fmt.Sprintf("Import %d (%s): %s added, %s changed, %s removed, %s the same.", x.Id, x.State, count(float64(p.Added)), count(float64(p.Changed)), count(float64(p.Removed)), count(float64(p.Same))))
+	t.Notes = append(t.Notes, fmt.Sprintf("Import %d (%s): %s added, %s changed, %s removed, %s the same.", x.Id, x.State, format.Count(float64(p.Added)), format.Count(float64(p.Changed)), format.Count(float64(p.Removed)), format.Count(float64(p.Same))))
 	if n := p.Effect.RecordsChanged; n != nil && *n > 0 {
-		t.Notes = append(t.Notes, plural(*n, "stored record")+" would count or show in another way.")
+		t.Notes = append(t.Notes, format.Plural(*n, "stored record")+" would count or show in another way.")
 	}
 	t.Notes = append(t.Notes, effectNotes(p.Effect)...)
 	for _, q := range p.Questions {

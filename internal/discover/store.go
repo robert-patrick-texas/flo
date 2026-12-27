@@ -14,6 +14,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
@@ -22,7 +23,7 @@ import (
 const leftOut = "flo leaves out "
 
 func noteLeftOut(n int) string {
-	return fmt.Sprintf(leftOut+"%s of this router, because another one has the same name, or it has none. Its traffic has no role. Give each interface a name of its own on the router", count(n, "interface"))
+	return fmt.Sprintf(leftOut+"%s of this router, because another one has the same name, or it has none. Its traffic has no role. Give each interface a name of its own on the router", format.Plural(n, "interface"))
 }
 
 // store writes one answer into the settings. An answer older than the stored one is no news.

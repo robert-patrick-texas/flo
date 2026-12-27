@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupAsk, newRouters) }
@@ -51,7 +52,7 @@ func routersList(a *App) *cobra.Command {
 			for _, r := range found.Items {
 				t.Rows = append(t.Rows, []any{r.Name, r.Site.Name, r.Address, r.Position, string(r.Health.State), r.Interfaces, r.WithoutRole, string(r.InterfacesFrom), r.Enabled, r.Source, r.Id})
 			}
-			t.Notes = []string{plural(int64(len(found.Items)), "router") + "."}
+			t.Notes = []string{format.Plural(int64(len(found.Items)), "router") + "."}
 			return a.Print(found, t)
 		},
 	}
@@ -155,9 +156,9 @@ func healthTable(routers []apitypes.Router, zone *time.Location, trouble bool) T
 	}
 	unknown := ""
 	if n := states[apitypes.RouterHealthStateUnknown]; n > 0 {
-		unknown = " What " + plural(n, "router") + " sent is not known now."
+		unknown = " What " + format.Plural(n, "router") + " sent is not known now."
 	}
-	t.Notes = []string{plural(int64(len(routers)), "router") + ": " + count(float64(states[apitypes.RouterHealthStateReporting])) + " reporting, " + count(float64(states[apitypes.RouterHealthStateSilent])) + " silent, " +
-		count(float64(states[apitypes.RouterHealthStateNever])) + " never heard." + unknown, "RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour."}
+	t.Notes = []string{format.Plural(int64(len(routers)), "router") + ": " + format.Count(float64(states[apitypes.RouterHealthStateReporting])) + " reporting, " + format.Count(float64(states[apitypes.RouterHealthStateSilent])) + " silent, " +
+		format.Count(float64(states[apitypes.RouterHealthStateNever])) + " never heard." + unknown, "RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour."}
 	return t
 }

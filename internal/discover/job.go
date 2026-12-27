@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/snmp"
 )
@@ -128,7 +129,7 @@ func (s *Service) save(ctx context.Context, batch []answer, r *Result) error {
 			}
 		}
 		if part.Added+part.Changed+part.Gone > 0 {
-			tx.Say("flo asked %s over SNMP: %d interfaces are new, %d changed, and %d are gone.", count(part.Answered, "router"), part.Added, part.Changed, part.Gone)
+			tx.Say("flo asked %s over SNMP: %d interfaces are new, %d changed, and %d are gone.", format.Plural(part.Answered, "router"), part.Added, part.Changed, part.Gone)
 		}
 		return nil
 	})
@@ -152,13 +153,6 @@ func (s *Service) save(ctx context.Context, batch []answer, r *Result) error {
 	return s.save(ctx, batch, r)
 }
 
-func count(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
-}
-
 func (r *Result) add(part *Result) {
 	r.Asked, r.Answered, r.NotAsked = r.Asked+part.Asked, r.Answered+part.Answered, r.NotAsked+part.NotAsked
 	r.Found, r.Added, r.Changed, r.Gone, r.LeftOut = r.Found+part.Found, r.Added+part.Added, r.Changed+part.Changed, r.Gone+part.Gone, r.LeftOut+part.LeftOut
@@ -167,33 +161,33 @@ func (r *Result) add(part *Result) {
 
 // sum says in words what the job did with the routers that it was given.
 func (r *Result) sum(list []target, given int) {
-	what := count(r.Answered, "router")
+	what := format.Plural(r.Answered, "router")
 	if len(list) == 1 {
 		what = list[0].Name
 	}
 	var words []string
 	say := func(format string, args ...any) { words = append(words, fmt.Sprintf(format, args...)) }
 	if r.Answered > 0 {
-		say("%s found on %s: %d new, %d changed.", count(r.Found, "interface"), what, r.Added, r.Changed)
+		say("%s found on %s: %d new, %d changed.", format.Plural(r.Found, "interface"), what, r.Added, r.Changed)
 	}
 	if r.Gone > 0 {
-		say("No longer there: %s.", count(r.Gone, "interface"))
+		say("No longer there: %s.", format.Plural(r.Gone, "interface"))
 	}
 	if r.LeftOut > 0 {
-		say("Left out: %s without a name of their own.", count(r.LeftOut, "interface"))
+		say("Left out: %s without a name of their own.", format.Plural(r.LeftOut, "interface"))
 	}
 	silent := len(r.Failed) - r.NotAsked
 	switch {
 	case len(r.Failed) == 1:
 		say("%s: %s.", r.Failed[0].Router, r.Failed[0].Problem)
 	case silent > 0:
-		say("%s gave no answer that flo can use.", count(silent, "router"))
+		say("%s gave no answer that flo can use.", format.Plural(silent, "router"))
 	}
 	if r.NotAsked > 0 && len(r.Failed) > 1 {
-		say("Not asked: %s. The list of failures says why.", count(r.NotAsked, "router"))
+		say("Not asked: %s. The list of failures says why.", format.Plural(r.NotAsked, "router"))
 	}
 	if gone := given - len(list); gone > 0 {
-		say("Not asked, because disabled or deleted: %s.", count(gone, "router"))
+		say("Not asked, because disabled or deleted: %s.", format.Plural(gone, "router"))
 	}
 	r.Failed = r.Failed[:min(len(r.Failed), maxFailed)]
 	r.Summary = strings.Join(words, " ")

@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // overview is the first screen: the state of flo, the traffic over time, and the largest of each kind.
@@ -61,7 +62,7 @@ func days(n float64) string {
 	if n < 1 {
 		return "<1 day"
 	}
-	return plural(int64(n), "day")
+	return format.Plural(int64(n), "day")
 }
 
 // state says in a line how flo is, and then what is wrong now, in most lines at most. The key i has all of it.
@@ -70,13 +71,13 @@ func (m *Model) state(w, most int) []string {
 	if s == nil {
 		return wrap(words, w)[:1]
 	}
-	facts := []string{fmt.Sprintf("%s of %s routers report", count(float64(s.RoutersReporting)), count(float64(s.RoutersExpected))), rate(s.RecordsPerSecond) + " records/s",
-		plural(s.AlertsOpen, "open alert")}
+	facts := []string{fmt.Sprintf("%s of %s routers report", format.Count(float64(s.RoutersReporting)), format.Count(float64(s.RoutersExpected))), rate(s.RecordsPerSecond) + " records/s",
+		format.Plural(s.AlertsOpen, "open alert")}
 	if s.SpoolRecords > 0 {
-		facts = append(facts, count(float64(s.SpoolRecords))+" records wait for the database")
+		facts = append(facts, format.Count(float64(s.SpoolRecords))+" records wait for the database")
 	}
 	if s.SendersWaiting > 0 {
-		facts = append(facts, plural(s.SendersWaiting, "new sender")+" to accept")
+		facts = append(facts, format.Plural(s.SendersWaiting, "new sender")+" to accept")
 	}
 	if s.DiskDaysLeft != nil {
 		facts = append(facts, "disk full in "+days(*s.DiskDaysLeft))

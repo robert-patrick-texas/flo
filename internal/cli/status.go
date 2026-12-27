@@ -10,6 +10,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupAsk, newStatus) }
@@ -61,7 +62,7 @@ func statusTable(s apitypes.Status, zone *time.Location) Table {
 // showShare never says 100% of a share that is less.
 func showShare(v any) string {
 	if number(v) < 1 {
-		return partly(number(v))
+		return format.Partly(number(v))
 	}
 	return "100%"
 }

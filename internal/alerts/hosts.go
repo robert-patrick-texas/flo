@@ -11,6 +11,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
@@ -71,7 +72,7 @@ func (e *Engine) contacts(ctx context.Context, r *rule, f *found) error {
 		f.cannot(noHour)
 	}
 	if !all {
-		f.cannot("More than " + words.Count(perQuestion) + " ranges had contact, and flo judged those with the most traffic. Let the rule name its ranges, or make another one for the rest.")
+		f.cannot("More than " + format.Count(perQuestion) + " ranges had contact, and flo judged those with the most traffic. Let the rule name its ranges, or make another one for the rest.")
 	}
 	for _, w := range list {
 		switch {
@@ -141,7 +142,7 @@ func (e *Engine) watchedRanges(ctx context.Context, r *rule, f *found) (list []*
 		list = append(list, w)
 	}
 	if n := len(r.c.Ranges) - len(list); len(r.c.Ranges) > 0 && n > 0 {
-		f.cannot(words.Many(int64(n), "chosen range") + " of this rule is no longer watched, or has expired.")
+		f.cannot(format.Plural(n, "chosen range") + " of this rule is no longer watched, or has expired.")
 	}
 	return list, away(rows.Err())
 }
@@ -179,7 +180,7 @@ func (e *Engine) partners(ctx context.Context, r *rule, w *watched, about apityp
 	}
 	s := "The other end: " + strings.Join(names, ", ")
 	if a.Rest.Count > 0 {
-		s += " and " + words.Many(a.Rest.Count, "more host")
+		s += " and " + format.Plural(a.Rest.Count, "more host")
 	}
 	return s + ".", nil
 }
@@ -237,8 +238,8 @@ func (e *Engine) fanOut(ctx context.Context, r *rule, f *found) error {
 	}
 	for _, h := range hosts {
 		id := h.key.Id
-		f.causes = append(f.causes, cause{key: "host:" + id, since: from, title: hostName(h.key) + " contacts " + words.Many(h.n, "host") + " in an hour", value: float64(h.n), limit: float64(r.c.Contacts),
-			why:   "It began conversations with " + words.Many(h.n, "other host") + " from " + e.clock(from, f.to) + " to " + e.clock(f.to, f.to) + ". The limit is " + words.Count(r.c.Contacts) + ".",
+		f.causes = append(f.causes, cause{key: "host:" + id, since: from, title: hostName(h.key) + " contacts " + format.Plural(h.n, "host") + " in an hour", value: float64(h.n), limit: float64(r.c.Contacts),
+			why:   "It began conversations with " + format.Plural(h.n, "other host") + " from " + e.clock(from, f.to) + " to " + e.clock(f.to, f.to) + ". The limit is " + format.Count(float64(r.c.Contacts)) + ".",
 			about: []apitypes.Ref{{Kind: "host", Id: id, Name: hostName(h.key), Detail: h.key.Detail}}, page: explore,
 			focus: apitypes.Focus{Selection: append(slices.Clone(terms), apitypes.Term{Field: "host", Values: []string{id}}), Direction: apitypes.FocusDirectionOut}})
 	}

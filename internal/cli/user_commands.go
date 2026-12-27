@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupDefine, newUser) }
@@ -177,7 +178,7 @@ func userDelete(a *App) *cobra.Command {
 			}
 			said := "The account " + x.SignIn + " is deleted."
 			if x.Tokens > 0 {
-				said += " " + plural(x.Tokens, "token") + " that it made still work: flo user token list"
+				said += " " + format.Plural(x.Tokens, "token") + " that it made still work: flo user token list"
 			}
 			return a.Say(said)
 		},

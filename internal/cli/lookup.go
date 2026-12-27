@@ -12,6 +12,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/client"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // list is a page of any list of the API, or several pages joined.
@@ -65,7 +66,7 @@ func (l list[T]) cut() []string {
 	if l.Next == "" {
 		return nil
 	}
-	return []string{fmt.Sprintf("These are the first %s of %s. For more, give a larger --limit.", count(float64(len(l.Items))), count(float64(l.Total)))}
+	return []string{fmt.Sprintf("These are the first %s of %s. For more, give a larger --limit.", format.Count(float64(len(l.Items))), format.Count(float64(l.Total)))}
 }
 
 // byName finds the one thing of a list that has this name. Upper and lower case are the same.

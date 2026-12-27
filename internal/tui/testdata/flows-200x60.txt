@@ -11,7 +11,7 @@ Flow records, newest first, n next page                                         
   09:59:55 s05-ws-014:49156                                                               203.0.113.5:443                                                               File services     180 kB counted
   09:59:54 s06-ws-015:49157                                                               203.0.113.6:443                                                               Web browsing      150 kB counted
   09:59:53 s07-ws-016:49158                                                               203.0.113.7:443                                                               Databases         129 kB counted
-  09:59:52 s08-ws-017:49159                                                               203.0.113.8:443                                                               Mail              112 kB counted
+  09:59:52 s08-ws-017:49159                                                               203.0.113.8:443                                                               Mail              113 kB counted
   09:59:51 s09-ws-018:49160                                                               203.0.113.9:443                                                               Voice and vid…    100 kB counted
   09:59:50 s10-ws-019:49161                                                               203.0.113.10:443                                                              Microsoft 365    90.0 kB counted
   09:59:49 s11-ws-020:49162                                                               203.0.113.11:443                                                              Software upda…   81.8 kB counted
@@ -19,7 +19,7 @@ Flow records, newest first, n next page                                         
   09:59:47 s13-ws-022:49164                                                               203.0.113.13:443                                                              File services    69.2 kB counted
   09:59:46 s14-ws-023:49165                                                               203.0.113.14:443                                                              Web browsing     64.3 kB counted
   09:59:45 s15-ws-024:49166                                                               203.0.113.15:443                                                              Databases        60.0 kB counted
-  09:59:44 s16-ws-025:49167                                                               203.0.113.16:443                                                              Mail             56.2 kB counted
+  09:59:44 s16-ws-025:49167                                                               203.0.113.16:443                                                              Mail             56.3 kB counted
   09:59:43 s17-ws-026:49168                                                               203.0.113.17:443                                                              Voice and vid…   52.9 kB counted
   09:59:42 s18-ws-027:49169                                                               203.0.113.18:443                                                              Microsoft 365    50.0 kB counted
   09:59:41 s19-ws-028:49170                                                               203.0.113.19:443                                                              Software upda…   47.4 kB counted

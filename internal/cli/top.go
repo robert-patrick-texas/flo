@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -236,9 +237,9 @@ func showChange(v any) string {
 	}
 	p := number(v) / 100
 	if p < 0 {
-		return "-" + percent(-p)
+		return "-" + format.Percent(-p)
 	}
-	return sign(p) + percent(p)
+	return sign(p) + format.Percent(p)
 }
 
 func (f figures) cells(r apitypes.Row, people bool) []any {
@@ -316,7 +317,7 @@ func rankTable(answer apitypes.Answer, q apitypes.Query, in asked, people bool) 
 		t.Notes = append(t.Notes, name+": "+strings.Join(said, ", "))
 	}
 	if answer.Rest.Count > 0 {
-		last("All others ("+count(float64(answer.Rest.Count))+")", answer.Rest.Row)
+		last("All others ("+format.Count(float64(answer.Rest.Count))+")", answer.Rest.Row)
 	}
 	last("Total", answer.Total)
 	t.Notes = append(t.Notes, rankNotes(answer, q, in)...)
@@ -345,7 +346,7 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	}
 	b := answer.Before
 	at := showTime(in.zone)
-	out = append(out, fmt.Sprintf("Before: from %s to %s. %s.", at(b.From), at(b.To), covered(b.Coverage)))
+	out = append(out, fmt.Sprintf("Before: from %s to %s. %s.", at(b.From), at(b.To), format.Covered(b.Coverage)))
 	out = append(out, coverageNotes(b.Coverage, in.zone)[1:]...)
 	if b.Coverage.Status != apitypes.CoverageStatusComplete || answer.Info.Coverage.Status != apitypes.CoverageStatusComplete {
 		out = append(out, "The changes are not sure: one of the two periods is not complete.")

@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // host is the page of one address: what it is, how much it moves, whom it talks to, and what it serves.
@@ -62,7 +63,7 @@ func (m *Model) what(a *apitypes.HostPage, w int) []string {
 		}
 	}
 	first, last := cmp.Or(a.FirstSeen, x.FirstSeen), cmp.Or(a.LastSeen, x.LastSeen)
-	second := []string{x.Scope, x.Class, "talks to " + plural(a.Hosts, "host")}
+	second := []string{x.Scope, x.Class, "talks to " + format.Plural(a.Hosts, "host")}
 	if !first.IsZero() {
 		second = append(second, "seen since "+m.moment(first))
 	}
@@ -72,7 +73,7 @@ func (m *Model) what(a *apitypes.HostPage, w int) []string {
 	out := []string{cut(strings.Join(parts, ", "), w), cut(strings.Join(second, ", "), w)}
 	var serves, fresh []string
 	for _, s := range a.Serves {
-		serves = append(serves, fmt.Sprintf("%s to %s", service(s.Protocol, s.Port), plural(s.Clients, "client")))
+		serves = append(serves, fmt.Sprintf("%s to %s", service(s.Protocol, s.Port), format.Plural(s.Clients, "client")))
 	}
 	for _, r := range a.New {
 		fresh = append(fresh, r.Name)

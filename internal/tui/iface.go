@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // iface is the page of one interface: what filled this circuit?
@@ -61,7 +62,7 @@ func problems(a *apitypes.InterfacePage) string {
 	if a.Errors == nil || a.Drops == nil {
 		return "Nobody reads its counters for errors and drops."
 	}
-	return count(float64(*a.Errors)) + " errors, " + count(float64(*a.Drops)) + " drops."
+	return format.Count(float64(*a.Errors)) + " errors, " + format.Count(float64(*a.Drops)) + " drops."
 }
 
 // figures are the five numbers of an interface, in both directions (R-19).
@@ -83,10 +84,10 @@ func figures(a *apitypes.InterfacePage, w int) []string {
 	row := func(name string, f apitypes.FiveFigures) []string {
 		explained, full := "-", "-"
 		if f.Explained != nil {
-			explained = percent(*f.Explained)
+			explained = format.Percent(*f.Explained)
 		}
 		if f.P95 != nil && f.CircuitRate != nil && *f.CircuitRate > 0 {
-			full = percent(*f.P95 / float64(*f.CircuitRate))
+			full = format.Percent(*f.P95 / float64(*f.CircuitRate))
 		}
 		return []string{name, bits(f.CircuitRate), bits(f.PortSpeed), mean(f.Measured), explained, mean(f.P95), full}
 	}

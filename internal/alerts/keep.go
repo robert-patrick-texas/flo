@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 const (
@@ -96,7 +96,7 @@ func (e *Engine) room(r *rule, f *found) []cause {
 		out = append(out, c)
 	}
 	if cut > 0 {
-		f.cannot("One rule has " + words.Count(maxOpen) + " open alerts at most, so " + words.Many(int64(cut), "more cause") + " opened none. Make the rule narrower.")
+		f.cannot("One rule has " + format.Count(maxOpen) + " open alerts at most, so " + format.Plural(cut, "more cause") + " opened none. Make the rule narrower.")
 	}
 	return out
 }

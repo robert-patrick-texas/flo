@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupDefine, newDisabled) }
@@ -66,7 +67,7 @@ func disabledList(a *App) *cobra.Command {
 			}
 			t := a.disabledTable(all.Items, nil)
 			if more := all.Total - int64(len(all.Items)); more > 0 {
-				t.Notes = append(t.Notes, "The list has "+count(float64(more))+" more. Give --kind or --older-than.")
+				t.Notes = append(t.Notes, "The list has "+format.Count(float64(more))+" more. Give --kind or --older-than.")
 			}
 			return a.Print(all, t)
 		},
@@ -144,7 +145,7 @@ func (a *App) changeDisabled(c *cobra.Command, q apitypes.DisabledAction, o disa
 			return err
 		}
 	}
-	if err := a.agree(c.Context(), o.yes, map[apitypes.DisabledActionAction]string{"enable": "Enable ", "delete": "Delete for good: "}[q.Action]+plural(int64(len(would.Done)), "thing")+"?"); err != nil {
+	if err := a.agree(c.Context(), o.yes, map[apitypes.DisabledActionAction]string{"enable": "Enable ", "delete": "Delete for good: "}[q.Action]+format.Plural(int64(len(would.Done)), "thing")+"?"); err != nil {
 		return err
 	}
 	for _, d := range slices.Concat(would.Done, would.Kept) { // what the person saw, and nothing that came since

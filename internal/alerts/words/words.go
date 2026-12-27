@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 var units = map[apitypes.Measure][]string{
@@ -19,7 +20,7 @@ var units = map[apitypes.Measure][]string{
 func Amount(v float64, m apitypes.Measure) string {
 	names := units[m]
 	if len(names) < 2 {
-		return Count(int64(math.Round(v))) + first(names)
+		return format.Count(v) + first(names)
 	}
 	k := 0
 	for v >= 999.5 && k < len(names)-1 {
@@ -52,32 +53,15 @@ func figures(v float64) string {
 	return strconv.FormatFloat(v, 'f', 2, 64)
 }
 
-// Count writes a whole number with commas.
-func Count(n int64) string {
-	s := strconv.FormatInt(n, 10)
-	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return s
-}
-
-// Many writes a number with its word: "1 host", "12 hosts".
-func Many(n int64, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return Count(n) + " " + word + "s"
-}
-
 // Minutes writes a length of time: "7 minutes", "3 hours".
 func Minutes(n int64) string {
 	switch {
 	case n >= 48*60:
-		return Many(n/(24*60), "day")
+		return format.Plural(n/(24*60), "day")
 	case n >= 120 || n == 60:
-		return Many(n/60, "hour")
+		return format.Plural(n/60, "hour")
 	}
-	return Many(n, "minute")
+	return format.Plural(n, "minute")
 }
 
 // Percent writes a share of 1. Less than all is never written as 100%.
@@ -137,7 +121,7 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 		}
 		return "When a host has contact with a watched or threat range"
 	case "fan-out":
-		s := "When a host" + where(c) + " starts conversations with " + Count(c.Contacts) + " other hosts or more in an hour"
+		s := "When a host" + where(c) + " starts conversations with " + format.Count(float64(c.Contacts)) + " other hosts or more in an hour"
 		if c.Minimum > 0 {
 			s += ", and sends at least " + Amount(c.Minimum, apitypes.MeasureBytes)
 		}
@@ -171,7 +155,7 @@ func oneOf(n int, word string) string {
 	case 1:
 		return "the chosen " + word
 	}
-	return "one of " + Count(int64(n)) + " " + word + "s"
+	return "one of " + format.Count(float64(n)) + " " + word + "s"
 }
 
 func limits(c *apitypes.RuleContent) string {

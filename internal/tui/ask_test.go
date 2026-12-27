@@ -69,34 +69,15 @@ func TestChanged(t *testing.T) {
 	}
 }
 
-// The same as in web/src/lib/format.test.ts.
 func TestFigures(t *testing.T) {
-	for _, c := range []struct {
-		v    float64
-		m    apitypes.Measure
-		want string
-	}{
-		{0, apitypes.MeasureBitsPerSecond, "0 bps"}, {0.001, apitypes.MeasureBitsPerSecond, "<0.01 bps"}, {12, apitypes.MeasureBitsPerSecond, "12 bps"}, {999.6, apitypes.MeasureBitsPerSecond, "1.00 kbps"},
-		{6.56e9, apitypes.MeasureBitsPerSecond, "6.56 Gbps"}, {36.54e6, apitypes.MeasureBitsPerSecond, "36.5 Mbps"}, {99.96e6, apitypes.MeasureBitsPerSecond, "100 Mbps"}, {5e18, apitypes.MeasureBitsPerSecond, "5000 Pbps"},
-		{999, apitypes.MeasureFlows, "999"}, {12345, apitypes.MeasureFlows, "12.3 k"}, {512, apitypes.MeasureBytes, "512 bytes"},
-	} {
-		if got := amount(&c.v, c.m); got != c.want {
-			t.Errorf("%v %s is %q, want %q", c.v, c.m, got, c.want)
-		}
-	}
-	for share, want := range map[float64]string{0: "0%", 0.0004: "under 0.1%", 0.029: "2.9%", 0.304: "30%", 0.9996: "99.9%", 1: "100%", 12.5: "1,250%"} {
-		if got := percent(share); got != want {
-			t.Errorf("%v is %q, want %q", share, got, want)
-		}
+	if amount(nil, apitypes.MeasureBytes) != noData || amount(new(5e9), apitypes.MeasureBytes) != "5.00 GB" {
+		t.Error("an amount that is not known has to say so, and only that one")
 	}
 	if narrow(0.0004) != "<0.1%" || narrow(0.304) != "30%" {
 		t.Error(narrow(0.0004), narrow(0.304))
 	}
 	if rate(0.4) != "<1" || rate(0) != "0" || rate(0.6) != "1" || rate(8120) != "8,120" {
 		t.Error(rate(0.4), rate(0), rate(0.6), rate(8120))
-	}
-	if count(1234567) != "1,234,567" || count(12) != "12" {
-		t.Error(count(1234567), count(12))
 	}
 }
 

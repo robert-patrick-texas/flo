@@ -4,6 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // The keys that work on every screen. They stand on the page of the key ?.
@@ -173,7 +174,7 @@ func (m *Model) about(w int) []string {
 	}
 	seen := map[string]bool{}
 	for _, info := range m.infos() {
-		lines := append([]string{"", covered(info.Coverage) + ", " + resolutionWords[info.Resolution] + ", " + m.period(info.From, info.To)}, m.why(info.Coverage)...)
+		lines := append([]string{"", format.Covered(info.Coverage) + ", " + resolutionWords[info.Resolution] + ", " + m.period(info.From, info.To)}, m.why(info.Coverage)...)
 		for i, text := range lines {
 			if i > 0 && !seen[text] {
 				out = append(out, wrap(text, w)...)

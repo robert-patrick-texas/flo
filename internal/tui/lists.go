@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // dimension is a thing that traffic can be shown by.
@@ -119,7 +120,7 @@ func restWords(m *Model, a *apitypes.Answer) string {
 	}
 	name := "Other"
 	if a.Rest.Count > 0 {
-		name = count(float64(a.Rest.Count)) + " more"
+		name = format.Count(float64(a.Rest.Count)) + " more"
 	}
 	return name + ", " + figure(row.In, row.Out, m.selection.direction, a.Measure)
 }

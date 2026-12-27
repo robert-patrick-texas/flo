@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupAsk, newConversations) }
@@ -83,7 +84,7 @@ func conversationTable(p apitypes.ConversationPage, in asked) Table {
 			x.ProtocolName, x.Category.Name, string(x.Initiator), known(x.BytesIn), known(x.BytesOut), known(x.PacketsIn), known(x.PacketsOut), seenBy(x.SeenBy)})
 	}
 	if p.OneWay > 0 {
-		t.Notes = append(t.Notes, plural(p.OneWay, "conversation")+" of all that match: only one direction was seen.")
+		t.Notes = append(t.Notes, format.Plural(p.OneWay, "conversation")+" of all that match: only one direction was seen.")
 	}
 	if len(p.AddRouter) > 0 {
 		t.Notes = append(t.Notes, "To see the other direction, select these routers too: "+refNames(p.AddRouter)+".")

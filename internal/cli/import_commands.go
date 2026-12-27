@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupDefine, newImport) }
@@ -127,7 +128,7 @@ func (a *App) importFile(c *cobra.Command, kind, file string, o importing) error
 	}
 	switch {
 	case x.State == apitypes.ImportStateRefused:
-		return fmt.Errorf("nothing of %s is taken: correct %s and import it again", file, plural(int64(len(p.Mistakes)), "mistake"))
+		return fmt.Errorf("nothing of %s is taken: correct %s and import it again", file, format.Plural(int64(len(p.Mistakes)), "mistake"))
 	case x.State != apitypes.ImportStatePlanned:
 		return fmt.Errorf("import %d is %s, and not planned", x.Id, x.State)
 	case stop:
@@ -231,7 +232,7 @@ func (a *App) runSource(c *cobra.Command, kind string, o importing) error {
 	}
 	for _, x := range run.Imports {
 		if x.State == apitypes.ImportStateRefused {
-			return fmt.Errorf("import %d of %s is not taken: %s", x.Id, of[0].Name, plural(int64(len(x.Plan.Mistakes)), "mistake"))
+			return fmt.Errorf("import %d of %s is not taken: %s", x.Id, of[0].Name, format.Plural(int64(len(x.Plan.Mistakes)), "mistake"))
 		}
 	}
 	return nil

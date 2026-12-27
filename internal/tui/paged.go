@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // paged is a list that the API gives in pages.
@@ -297,7 +298,7 @@ func (m *Model) record(x apitypes.FlowRecord, w int) []string {
 	for _, t := range x.Tags {
 		tags = append(tags, t.Name)
 	}
-	facts := fmt.Sprintf("Ended %s, %s, lasted %s. %s %s, %s packets, DSCP %d", m.day(x.End), m.seconds(x.End), length(x.End.Sub(x.Start)), x.ProtocolName, x.TcpFlags, count(float64(x.Packets)), x.Dscp)
+	facts := fmt.Sprintf("Ended %s, %s, lasted %s. %s %s, %s packets, DSCP %d", m.day(x.End), m.seconds(x.End), length(x.End.Sub(x.Start)), x.ProtocolName, x.TcpFlags, format.Count(float64(x.Packets)), x.Dscp)
 	if len(tags) > 0 {
 		facts += ", tags " + strings.Join(tags, ", ")
 	}
