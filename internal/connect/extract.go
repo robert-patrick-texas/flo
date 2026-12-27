@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,11 +61,36 @@ func ReadFirewall(in io.Reader) (*model.Import, error) {
 	if len(x.Rules) > maxRules {
 		return nil, fmt.Errorf("the file has %d NAT rules, and flo takes %d", len(x.Rules), maxRules)
 	}
+	for i, r := range x.Rules {
+		if err := r.check(); err != nil {
+			return nil, fmt.Errorf("NAT rule %d of the file %w: write the file again with flo firewall extract", i+1, err)
+		}
+	}
 	out, _ := x.Suggest()
 	if len(out.Servers) > maxRanges {
 		return nil, fmt.Errorf("the NAT rules publish %d ports, and flo takes %d", len(out.Servers), maxRanges)
 	}
 	return out, nil
+}
+
+// check holds a rule against what ExtractPaloAlto writes. Someone may have changed the file.
+func (r *NATRule) check() error {
+	for _, list := range [][]string{r.Source, r.Destination, r.SourceTo, r.DestinationTo} {
+		for _, text := range list {
+			if _, ok := literalAddress(text); !ok {
+				return errors.New("holds something that is not an address")
+			}
+		}
+	}
+	for _, text := range r.Services {
+		if _, ok := literalService(text); !ok {
+			return errors.New("holds something that is not a service")
+		}
+	}
+	if len(r.Name) > 120 || !settings.OneLine(r.Name) {
+		return errors.New("has no plain name")
+	}
+	return nil
 }
 
 // suggestion collects what the rules say.
@@ -120,13 +146,13 @@ func (x *Extract) Suggest() (*model.Import, []string) {
 const maxNotes = 1000
 
 func (s *suggestion) note(r NATRule, format string, args ...any) {
-	if len(s.notes) == maxNotes {
-		return
+	text := fmt.Sprintf("Rule %q of %s: %s.", r.Name, r.Firewall, fmt.Sprintf(format, args...))
+	if n := len(s.notes); n < maxNotes && (n == 0 || s.notes[n-1] != text) {
+		s.notes = append(s.notes, text)
 	}
-	s.notes = append(s.notes, fmt.Sprintf("Rule %q of %s: %s.", r.Name, r.Firewall, fmt.Sprintf(format, args...)))
 }
 
-// addresses reads what Extract holds as text. Each entry was checked when it was written.
+// addresses reads what Extract holds as text. Each entry was checked when it was written, and when it was read.
 func addresses(texts []string) (out []netip.Prefix) {
 	for _, t := range texts {
 		p, err := settings.ParseRange(t)
@@ -207,6 +233,9 @@ func (s *suggestion) pairs(r NATRule, from, to []netip.Prefix, services []string
 			continue
 		}
 		server := servers[min(i, len(servers)-1)]
+		if slices.Contains(services, anything) {
+			services = []string{"tcp/1-65535", "udp/1-65535"}
+		}
 		for _, service := range services {
 			s.ports(r, name, server, service, port)
 		}
@@ -227,18 +256,12 @@ func hosts(ranges []netip.Prefix) (out []netip.Addr) {
 
 // ports adds the mapping of one address for one service. port is where the rule leads it, or 0 for the same port.
 func (s *suggestion) ports(r NATRule, name, server netip.Addr, service string, port uint16) {
-	if service == anything {
-		if port != 0 {
-			s.note(r, "it leads all ports to port %d, so flo cannot tell what the clients use", port)
-			return
-		}
-		for _, protocol := range []uint8{6, 17} {
-			s.put(r, model.ImportedServer{Protocol: protocol, PublicAddress: name, ServerAddress: server})
-		}
+	protocol, first, last, _ := parseService(service)
+	switch {
+	case first == 0 && port != 0:
+		s.note(r, "it leads all ports to port %d, so flo cannot tell what the clients use", port)
 		return
-	}
-	protocol, first, last, ok := parseService(service)
-	if !ok || last-first >= maxPairs {
+	case last-first >= maxPairs:
 		s.note(r, "the service %s has more than %d ports", service, maxPairs)
 		return
 	}
@@ -319,16 +342,23 @@ func (s *suggestion) hiddenBy(at int, p netip.Prefix) string {
 	return ""
 }
 
+// parseService reads tcp/443 or udp/5000-5010. All ports of a protocol are the port 0.
 func parseService(text string) (protocol uint8, first, last int, ok bool) {
 	name, ports, _ := strings.Cut(text, "/")
-	protocol, ok = protocols[name]
-	if _, err := fmt.Sscanf(ports, "%d-%d", &first, &last); err != nil {
-		if _, err := fmt.Sscanf(ports, "%d", &first); err != nil {
-			return 0, 0, 0, false
-		}
-		last = first
+	from, to, dash := strings.Cut(ports, "-")
+	if !dash {
+		to = from
 	}
-	return protocol, first, last, ok && first > 0 && first <= last && last <= 65535
+	first, err1 := strconv.Atoi(from)
+	last, err2 := strconv.Atoi(to)
+	protocol, ok = protocols[name]
+	if !ok || err1 != nil || err2 != nil || first < 0 || last < max(first, 1) || last > 65535 {
+		return 0, 0, 0, false
+	}
+	if first <= 1 && last == 65535 {
+		return protocol, 0, 0, true
+	}
+	return protocol, first, last, first > 0
 }
 
 var protocols = map[string]uint8{"tcp": 6, "udp": 17, "sctp": 132}

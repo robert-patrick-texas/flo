@@ -123,6 +123,10 @@ func TestSuggestIsCareful(t *testing.T) {
 			[]string{"a: 6 198.51.100.80:0 > 192.0.2.1:0", "a: 17 198.51.100.80:0 > 192.0.2.1:0"}, []string{"198.51.100.80/32 firewall-nat, published servers"}, "takes all ports"},
 		{"all ports to one", natRule("a", "out", "out", "any", "198.51.100.80", "any", toServer("192.0.2.1", "<translated-port>443</translated-port>")),
 			nil, []string{"198.51.100.80/32 firewall-nat, published servers"}, "leads all ports to port 443"},
+		{"all ports of TCP", natRule("a", "out", "out", "any", "198.51.100.80", "tcp/1-65535", toServer("192.0.2.1", "")),
+			[]string{"a: 6 198.51.100.80:0 > 192.0.2.1:0"}, []string{"198.51.100.80/32 firewall-nat, published servers"}, ""},
+		{"many ports", natRule("a", "out", "out", "any", "198.51.100.80", "udp/10000-20000", toServer("192.0.2.1", "")),
+			nil, []string{"198.51.100.80/32 firewall-nat, published servers"}, "the service udp/10000-20000 has more than 256 ports"},
 		{"a range to a range", natRule("a", "out", "out", "any", "198.51.100.80/31", "service-https", toServer("192.0.2.4/31", "")),
 			[]string{"a: 6 198.51.100.80:443 > 192.0.2.4:443", "a: 6 198.51.100.81:443 > 192.0.2.5:443"}, []string{"198.51.100.80/31 firewall-nat, published servers"}, ""},
 		{"ranges of two sizes", natRule("a", "out", "out", "any", "198.51.100.80/30", "service-https", toServer("192.0.2.4/31", "")), nil, nil, "do not match one to one"},
@@ -187,9 +191,39 @@ func TestFirewallRefuses(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	for want, rule := range map[string]NATRule{"not an address": {Name: "a", SourceTo: []string{"SECRET"}}, "not a service": {Name: "a", Services: []string{"tcp/443x"}}, "no plain name": {Name: "a\x1b[0m"}} {
+		raw, _ := json.Marshal(Extract{Format: extractFormat, Rules: []NATRule{{Name: "good"}, rule}})
+		if _, err := ReadFirewall(strings.NewReader(string(raw))); err == nil || !strings.Contains(err.Error(), "NAT rule 2 of the file") || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("a changed file: %v, want %q", err, want)
+		}
+	}
 	many := Extract{Format: extractFormat, Rules: make([]NATRule, maxRules+1)}
 	raw, _ := json.Marshal(many)
 	if _, err := ReadFirewall(strings.NewReader(string(raw))); err == nil || !strings.Contains(err.Error(), "20000") {
 		t.Errorf("too many rules: %v", err)
 	}
+}
+
+// No file stops flo, whatever is in it. What the extract gives, flo reads.
+func FuzzFirewall(f *testing.F) {
+	config, err := os.ReadFile("testdata/firewall.xml")
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(string(config))
+	f.Add(nat(natRule("a", "in", "out", "198.51.100.0/24", "any", "tcp/0-1", toServer("::/2", "<translated-port>0</translated-port>"))))
+	f.Fuzz(func(t *testing.T, text string) {
+		_, _ = ReadFirewall(strings.NewReader(text))
+		x, err := ExtractPaloAlto(strings.NewReader(text), noon)
+		if err != nil {
+			return
+		}
+		raw, err := json.Marshal(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReadFirewall(strings.NewReader(string(raw))); err != nil {
+			t.Errorf("flo refuses its own extract: %v", err)
+		}
+	})
 }
