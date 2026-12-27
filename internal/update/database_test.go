@@ -104,6 +104,25 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 	}
 }
 
+// A list that is not whole says so.
+func TestALongListOfChanges(t *testing.T) {
+	d, pool := testDatabase(t)
+	since := one[time.Time](t, pool, "SELECT now()")
+	add := func(n int) {
+		pool.Reset()
+		_, err := pool.Exec(t.Context(), "INSERT INTO audit (at, actor, action, kind, name) SELECT now() + interval '1 second', 'Example Admin', 'created', 'label', 'L' || n FROM generate_series(1, $1::int) n", n)
+		must(t, err)
+	}
+	add(maxChanges)
+	if lost, err := d.changes(t.Context(), since); err != nil || len(lost) != maxChanges || strings.Contains(lost[maxChanges-1], "and more") {
+		t.Errorf("%d lines, %v", len(lost), err)
+	}
+	add(1)
+	if lost, err := d.changes(t.Context(), since); err != nil || len(lost) != maxChanges+1 || !strings.HasPrefix(lost[maxChanges], "and more") {
+		t.Errorf("%d lines, %v", len(lost), err)
+	}
+}
+
 func TestADatabaseElsewhereIsRefused(t *testing.T) {
 	if _, err := openDatabase("host=db.example.com dbname=flo", nil); err == nil || !strings.Contains(err.Error(), "db.example.com") {
 		t.Errorf("got %v", err)

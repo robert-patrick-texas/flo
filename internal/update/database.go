@@ -61,10 +61,16 @@ func (d database) sql(ctx context.Context, in, statements string) ([]string, err
 func name(s string) string { return pgx.Identifier{s}.Sanitize() }
 func text(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
-// changes lists what people changed in the database since a time.
+const maxChanges = 1000
+
+// changes lists what people changed in the database since a time. When the list is too long, it says so at its end.
 func (d database) changes(ctx context.Context, since time.Time) ([]string, error) {
-	return d.sql(ctx, d.name, `SELECT concat_ws(' ', to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"'), actor, action, kind, translate(coalesce(name, object_id), E'\n\r', '  '))
-		FROM audit WHERE at > `+text(since.UTC().Format(time.RFC3339Nano))+` AND action IN ('created', 'changed', 'disabled', 'enabled', 'deleted', 'corrected') ORDER BY id LIMIT 1000;`)
+	lines, err := d.sql(ctx, d.name, `SELECT concat_ws(' ', to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"'), actor, action, kind, translate(left(coalesce(name, object_id), 200), E'\n\r', '  '))
+		FROM audit WHERE at > `+text(since.UTC().Format(time.RFC3339Nano))+` AND action IN ('created', 'changed', 'disabled', 'enabled', 'deleted', 'corrected') ORDER BY id LIMIT `+strconv.Itoa(maxChanges+1)+`;`)
+	if len(lines) > maxChanges {
+		lines = append(lines[:maxChanges], fmt.Sprintf("and more: this list has only the first %d", maxChanges))
+	}
+	return lines, err
 }
 
 // restore puts the database of a dump in the place of the one that is there. That one is set aside first, and comes back
