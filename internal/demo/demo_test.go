@@ -297,6 +297,19 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	if got := who(day.AddDate(0, 0, 9), asks); got != "S05 to outside, outside to S05" {
 		t.Errorf("on the tenth day the new server has traffic: %s", got)
 	}
+	tried := map[netip.Addr]bool{}
+	for i := range 3 { // every third hour
+		h, err := wr.story.play(t.Context(), wr.crew, day.Add(time.Duration(i)*time.Hour))
+		must(t, err)
+		for _, f := range h.flows {
+			if f.Src == netip.MustParseAddr("198.18.12.18") { // docs/guide/start.md names it
+				tried[f.Dst] = true
+			}
+		}
+	}
+	if len(tried) < 240 {
+		t.Errorf("the host at S12 tries %d others", len(tried))
+	}
 	if got := who(day, threat); got != "S08 to outside" {
 		t.Errorf("the threat range has traffic: %s", got)
 	}

@@ -59,13 +59,10 @@
 		border-radius: 2px;
 	}
 	b {
-		overflow: hidden;
 		color: var(--ink);
 		font-size: 16px;
 		font-weight: 600;
 		line-height: 21px;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	strong {
 		color: var(--ink);

@@ -12,5 +12,19 @@
 - **Arrange:** drag a panel, or move it with the arrow keys.
 - **Go back:** every save keeps the version before. **Versions** brings it back.
 
+## Put one on a wall
+
+**Open the address of flo with `/wall` on the screen,** such as `https://flo.example.com/wall`.
+
+- **You sign in there:** choose a dashboard. **Fill the window** on the page of a dashboard does the same.
+- **Nobody signs in there:** an admin makes a token under **Admin, Tokens**, for **A wall screen**. It opens one
+  dashboard, for 30 days to a year. Type it once at `/wall`, and the screen keeps it until it ends.
+- **The pages turn every 20 seconds.** The arrow keys turn them too, and the space bar stops them. Escape goes
+  back to the dashboard. A move of the pointer shows buttons for the same.
+- **Turn the demo off first.** A screen with a token shows your own network always. So nobody can make its
+  token while flo shows the demo.
+
+## When two people change one
+
 If somebody else saved the dashboard while you changed it, flo says so. Nothing is lost: you choose
 which one stays.

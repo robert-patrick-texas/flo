@@ -102,6 +102,31 @@ func TestTheFirstPageOfANetwork(t *testing.T) {
 	}
 }
 
+// TestTheFirstMinute: flows arrive before flo has measured a router for a whole minute, and that is no trouble. A router that stays silent is:
+// the step names it, and says where flows go.
+func TestTheFirstMinute(t *testing.T) {
+	w := newWorld(t)
+	w.carry(flow{"198.18.1.10", "198.18.3.5", "S01 hosts", 443, 1000})
+	w.sql("INSERT INTO flow SELECT * REPLACE (toDateTime(%d) AS time) FROM flow", w.clock.Now().Add(-time.Minute).Unix())
+	says := func(state, detail string) {
+		t.Helper()
+		var x apitypes.WelcomeStep
+		eventually(t, "a new look at the flows", func() bool {
+			w.later(0)
+			steps, _ := stepsOf(w.bench)
+			x = steps["flows"]
+			return !strings.HasPrefix(x.Detail, "No flow for")
+		})
+		if string(x.State) != state || !strings.HasPrefix(x.Detail, detail) {
+			t.Errorf("Flows is %s: %q", x.State, x.Detail)
+		}
+	}
+	w.sql("ALTER TABLE router_1m DELETE WHERE router = %d", w.router["S02"])
+	says("problem", "2 of 3 routers send flows. S02-r01 is silent. Flows go to this server, UDP port ")
+	w.sql("TRUNCATE TABLE router_1m")
+	says("next", "The first flows are here.")
+}
+
 // withDemo puts the demo before the routes of the bench, as WithDemo does, with two databases that go with the test.
 func (b *bench) withDemo() (demo.Place, *demoSide) {
 	b.t.Helper()

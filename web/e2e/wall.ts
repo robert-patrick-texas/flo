@@ -58,7 +58,8 @@ export async function network(page: Page, n: Network = {}): Promise<void> {
 				...one.in,
 				rate: 1e9,
 				p95: share === null ? null : share * part * 1e9,
-				peak: share === null ? null : Math.min(1, share * part * 1.1) * 1e9
+				peak: share === null ? null : Math.min(1, share * part * 1.1) * 1e9,
+				minutes_over_80: share === null ? null : share * part > 0.8 ? 42 : 0
 			});
 			return {
 				...one,
@@ -91,10 +92,14 @@ export async function start(page: Page, path: string, scene?: string): Promise<v
 export const quiet = (page: Page) =>
 	expect(shown(page).locator('[aria-busy="true"]')).toHaveCount(0);
 
-/** What a panel has below its lower edge, and a name in its key that is cut or takes three lines. Nobody can scroll a wall or point at it. */
+/** What a panel has below its lower edge, words that are cut, and a name in a key with three lines. Nobody can scroll a wall or point at it. */
 export const cut = (page: Page): Promise<string[]> =>
 	shown(page).evaluate((all) =>
-		[...all.querySelectorAll<HTMLElement>('.place .body, .today > .side, .readout .t')]
+		[
+			...all.querySelectorAll<HTMLElement>(
+				'.place .body, .today > .side, .readout .t, .number p:not(.big), .change b'
+			)
+		]
 			// The rows of a list are 6 wider at each side than their panel, for the color of a chosen one.
 			.filter(
 				(b) =>

@@ -68,6 +68,36 @@ test('the key of a chart has the full names, for nobody can point at a short one
 	);
 });
 
+test('on an upright screen the key has a line for each name, below one head', async ({ page }) => {
+	await network(page);
+	await page.setViewportSize({ width: 1080, height: 1920 });
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	const columns = shown(page).locator('.readout > *');
+	await expect(columns.last()).toContainText('Total');
+	const at = await columns.evaluateAll((all) =>
+		all.map((c) => [...c.children].map((x) => x.getBoundingClientRect()))
+	);
+	// What stands below "In" is in, for every name.
+	for (const [i, row] of at.entries()) {
+		expect(row[1]?.right).toBeCloseTo(at[0]?.[1]?.right ?? 0, 0);
+		expect(row[0]?.top).toBeGreaterThan(at[i - 1]?.[0]?.top ?? 0);
+	}
+});
+
+test('as many circuits as have room', async ({ page }) => {
+	await network(page, { full: FULL });
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await start(page, '/wall/100');
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+	const panel = shown(page).getByRole('region', { name: 'Fullest circuits' });
+	await expect(panel.getByText('101 circuits more, 1 of them not measured')).toBeVisible();
+	await expect(panel.locator('.circuit:visible')).toHaveCount(4);
+	await expect(shown(page)).toHaveCount(1);
+	expect(await cut(page)).toEqual([]);
+});
+
 for (const [width, height] of [
 	[1920, 1080],
 	[3840, 2160]

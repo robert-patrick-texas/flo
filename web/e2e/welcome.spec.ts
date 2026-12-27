@@ -90,6 +90,11 @@ test('while the demo is shown, the page leads into it', async ({ page }) => {
 	const demo = page.getByRole('region', { name: 'Demo network' });
 	await expect(demo.getByRole('button', { name: 'Show my own network' })).toBeVisible();
 	await expect(demo.getByRole('link')).toHaveCount(4);
+	// Its page would show the demo, and what a person adds there goes with it.
+	const own = page.getByRole('region', { name: /^What (flo needs|makes it better)$/ });
+	await expect(own.getByText('What to know about Sites.')).toBeVisible();
+	await expect(own.getByRole('link')).toHaveCount(0);
+	await expect(page.locator('.lead')).toContainText('To do a step, press Show my own network');
 	await noSidewaysScroll(page);
 	await accessible(page);
 	await demo.getByRole('link', { name: 'Security' }).click();

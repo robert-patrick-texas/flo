@@ -172,6 +172,9 @@ func (a *Auth) token(ctx context.Context, secret, kind string) (*Identity, int64
 // nobody who could sign in again, so it does not end when nothing happens.
 func (a *Auth) SignInDisplay(ctx context.Context, in apitypes.DisplaySignIn, address netip.Addr) (string, *Identity, error) {
 	who, id, err := a.token(ctx, in.Token, "display")
+	if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status == http.StatusUnauthorized { // the person has just given one
+		err = apitypes.Problem{Code: "wrong_token", Status: p.Status, Title: "The token is wrong, or it has ended.", Next: "Type it again, or ask an admin for a new one."}
+	}
 	if err != nil {
 		return "", nil, err
 	}
