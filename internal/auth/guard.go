@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,11 +18,15 @@ import (
 )
 
 const (
-	forgotten   = 15 * time.Minute // a run of failures begins again after this quiet time, as in vakr
+	forgotten   = 15 * time.Minute // the failures of an address begin again after this quiet time, as in vakr
+	runEnds     = 24 * time.Hour   // those of a name only after this one: a right password ends them before
 	maxFailures = 100_000          // rows of sign_in_failure
 	anyName     = ""               // the row that counts for an address over all names
-	timesNames  = 10               // an address may fail this many times as often over all names as for one
+	timesNames  = 10               // an address may fail this many times as often over all names as one name may
 )
+
+// anyAddress is in the row that counts for a name over all addresses.
+var anyAddress = netip.IPv6Unspecified()
 
 // Waiting refuses a try that comes too early. The API sends After as Retry-After.
 type Waiting struct {
@@ -59,44 +64,54 @@ func waitAfter(failures, allowed int, longest time.Duration) time.Duration {
 	return min(longest, time.Duration(math.Pow(2, float64(min(failures-allowed, 20))))*time.Second)
 }
 
+// trusts says whether an address may always try. It is the one that the request came from, and not its /64.
+func (l Limits) trusts(address netip.Addr) bool {
+	address = address.Unmap().WithZone("")
+	return slices.ContainsFunc(l.Trusted, func(p netip.Prefix) bool { return p.Contains(address) })
+}
+
 // count notes a try as failed before the password is checked, so that many tries at once cannot slip through. cleared takes
-// it back. It gives Waiting when the name or the address must wait.
+// it back. It gives Waiting when the name, over all addresses, or the address, over all names, must wait. A trusted source is
+// counted and never waits.
 func (a *Auth) count(ctx context.Context, name string, address netip.Addr) error {
 	l, now := a.limits(), a.now()
+	trusted := l.trusts(address)
 	return pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		for _, x := range []struct {
 			name    string
+			address netip.Addr
 			allowed int
-		}{{anyName, l.WaitAfter * timesNames}, {name, l.WaitAfter}} { // always in this order, so that two never wait for each other
+			quiet   time.Duration
+		}{{anyName, from(address), l.WaitAfter * timesNames, forgotten}, {name, anyAddress, l.WaitAfter, runEnds}} { // always in this order, so that two never wait for each other
 			var failures int
 			var last time.Time
 			err := tx.QueryRow(ctx, `INSERT INTO sign_in_failure (sign_in, address, failures, last_at) VALUES ($1, $2, 0, $3)
 				ON CONFLICT (sign_in, address) DO UPDATE SET failures = CASE WHEN sign_in_failure.last_at < $4 THEN 0 ELSE sign_in_failure.failures END
-				RETURNING failures, last_at`, x.name, address, now, now.Add(-forgotten)).Scan(&failures, &last)
+				RETURNING failures, last_at`, x.name, x.address, now, now.Add(-x.quiet)).Scan(&failures, &last)
 			if err != nil {
 				return err
 			}
-			if wait := waitAfter(failures, x.allowed, l.LongestWait) - now.Sub(last); wait > 0 && failures > 0 {
+			if wait := waitAfter(failures, x.allowed, l.LongestWait) - now.Sub(last); wait > 0 && failures > 0 && !trusted {
 				seconds := int(math.Ceil(wait.Seconds()))
 				return Waiting{After: wait, Problem: apitypes.Problem{Code: "too_many", Status: http.StatusTooManyRequests, Title: "Too many failed tries.", Next: fmt.Sprintf("Try again in %d seconds.", seconds)}}
 			}
-			if _, err := tx.Exec(ctx, "UPDATE sign_in_failure SET failures = failures + 1, last_at = $3 WHERE sign_in = $1 AND address = $2", x.name, address, now); err != nil {
+			if _, err := tx.Exec(ctx, "UPDATE sign_in_failure SET failures = failures + 1, last_at = $3 WHERE sign_in = $1 AND address = $2", x.name, x.address, now); err != nil {
 				return err
 			}
 		}
 		if a.tries.Add(1)%100 != 0 {
 			return nil
 		}
-		_, err := tx.Exec(ctx, "DELETE FROM sign_in_failure WHERE last_at < $1 OR (sign_in, address) IN (SELECT sign_in, address FROM sign_in_failure ORDER BY last_at DESC OFFSET $2)", now.Add(-24*time.Hour), maxFailures)
+		_, err := tx.Exec(ctx, "DELETE FROM sign_in_failure WHERE last_at < $1 OR (sign_in, address) IN (SELECT sign_in, address FROM sign_in_failure ORDER BY last_at DESC OFFSET $2)", now.Add(-runEnds), maxFailures)
 		return err
 	})
 }
 
 // cleared forgets the failures of a name after its password was right.
 func cleared(ctx context.Context, tx pgx.Tx, name string, address netip.Addr) error {
-	if _, err := tx.Exec(ctx, "DELETE FROM sign_in_failure WHERE sign_in = $1 AND address = $2", name, address); err != nil {
+	if _, err := tx.Exec(ctx, "DELETE FROM sign_in_failure WHERE sign_in = $1", name); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, "UPDATE sign_in_failure SET failures = greatest(0, failures - 1) WHERE sign_in = $1 AND address = $2", anyName, address)
+	_, err := tx.Exec(ctx, "UPDATE sign_in_failure SET failures = greatest(0, failures - 1) WHERE sign_in = $1 AND address = $2", anyName, from(address))
 	return err
 }

@@ -67,8 +67,8 @@ CREATE TABLE token (
 );
 ALTER TABLE session ADD FOREIGN KEY (display_token_id) REFERENCES token;
 
--- Failed sign-ins, for the growing wait: for a name from an address, and for an address over all names. Kept a day, and
--- 100,000 rows at most: the oldest go first.
+-- Failed sign-ins, for the growing wait: for a name over all addresses (address ::), and for an address over all names
+-- (sign_in ''). Kept a day, and 100,000 rows at most: the oldest go first.
 CREATE TABLE sign_in_failure (
     sign_in text COLLATE "C" NOT NULL,
     address inet NOT NULL,
