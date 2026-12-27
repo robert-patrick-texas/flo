@@ -978,7 +978,7 @@
     "description": "",
     "properties": {
      "action": {
-      "description": "created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected",
+      "description": "created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched",
       "example": "changed",
       "type": "string"
      },
@@ -13028,6 +13028,7 @@
       }
      },
      {
+      "description": "searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out",
       "in": "query",
       "name": "action",
       "schema": {

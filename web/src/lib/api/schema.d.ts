@@ -2929,7 +2929,7 @@ export interface components {
         };
         AuditEntry: {
             /**
-             * @description created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected
+             * @description created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched
              * @example changed
              */
             action: string;
@@ -9991,6 +9991,7 @@ export interface operations {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
                 kind?: string;
+                /** @description searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out */
                 action?: string;
                 /** @description Account ID */
                 by?: number;

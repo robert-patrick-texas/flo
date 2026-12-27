@@ -82,6 +82,21 @@ func TestTheSearchLog(t *testing.T) {
 	if want := "Example read-only: 192.0.2.25 port:445\nExample read-only: far.host:192.0.2.26\nExample operator: 192.0.2.25 port:445\nExample read-only: 192.0.2.27\n"; got != want {
 		t.Errorf("the log has\n%swant\n%s", got, want)
 	}
+	// An admin reads it in the audit, and only when he asks for it.
+	list := made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit?action=searched&limit=1&by="+text(b.operator.id), nil)
+	if list.Total != 1 || list.Items[0].Name != "192.0.2.25 port:445" || list.Items[0].By != "Example operator" || list.Items[0].Kind != "search" {
+		t.Errorf("%+v", list)
+	}
+	list = made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit?action=searched&find=192.0.2.2&limit=3", nil)
+	if next := made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit?action=searched&find=192.0.2.2&limit=3&cursor="+list.Next, nil); list.Total != 4 || len(next.Items) != 1 || next.Items[0].Name != "192.0.2.25 port:445" {
+		t.Errorf("%+v, and then %+v", list, next)
+	}
+	for _, x := range made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit?limit=1000", nil).Items {
+		if x.Kind == "search" {
+			t.Errorf("a search stands among the changes: %+v", x)
+		}
+	}
+	b.wants(b.operator, "GET", "/audit?action=searched", nil, 403, "refused")
 }
 
 // TestALinkAndADisabledLabel: a link opens for whoever signs in. A question about a disabled thing counts as a use of it.

@@ -3172,7 +3172,7 @@ type Assign struct {
 
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	// Action created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected
+	// Action created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched
 	//
 	// Example: changed
 	Action string `json:"action"`
@@ -9655,8 +9655,10 @@ type ListAlertsParamsState string
 
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
-	Find   Find   `form:"find,omitempty" json:"find,omitempty,omitzero"`
-	Kind   string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+	Find Find   `form:"find,omitempty" json:"find,omitempty,omitzero"`
+	Kind string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+
+	// Action searched gives the log of searches: who looked for which host, address or text. A list without it leaves them out
 	Action string `form:"action,omitempty" json:"action,omitempty,omitzero"`
 
 	// By Account ID

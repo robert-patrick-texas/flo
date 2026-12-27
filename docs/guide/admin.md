@@ -17,4 +17,5 @@
   admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
 - **Settings:** where vakr, hirdir and sunstone are. Then the page of a router or a site has a link to
   them.
-- **Audit:** who changed what, and when.
+- **Audit:** who changed what, and when. "Searched" shows who looked for which host or address, and only an admin sees that. flo keeps
+  both for `retention.audit_days`.
