@@ -16,10 +16,8 @@ import (
 const (
 	Weeks  = 4 // earlier weeks that say what is usual
 	Fewest = 2 // of them that must be known
-	// Sound is the coverage from which on an hour of the past counts.
-	Sound = 0.95
 
-	longestUsual = 24 * 24 * time.Hour // as many hours as one series has points
+	longestUsual = 24 // days: with an hour more in one of them, as many hours as one series has points
 )
 
 // Earlier is the same hour of the clock some weeks before.
@@ -45,10 +43,13 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 	if err != nil {
 		return nil, err
 	}
-	if in.Selection, err = s.terms(ctx, v, in.Selection, in.Search); err != nil {
+	if in.Selection, err = s.Questions.Terms(ctx, v, apitypes.Focus{Selection: in.Selection, Search: in.Search}); err != nil {
 		return nil, err
 	}
 	in.Search = ""
+	if !from.Before(to) {
+		return s.nothingUsual(ctx, from)
+	}
 	answers, faults := make([]*model.Answer, Weeks+1), make([]error, Weeks+1)
 	var all sync.WaitGroup
 	for w := range answers {
@@ -95,6 +96,13 @@ func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQu
 	return out, nil
 }
 
+// nothingUsual is the answer for a period that has not begun.
+func (s *Service) nothingUsual(ctx context.Context, from time.Time) (*apitypes.Usual, error) {
+	info, err := s.Questions.CapacityInfo(ctx, from, from)
+	info.Coverage = nothingYet
+	return &apitypes.Usual{Start: from, Step: 3600, Info: info, Value: []*float64{}, Sound: []bool{}, Usual: []*float64{}, Low: []*float64{}, High: []*float64{}}, err
+}
+
 // wholeHours is the period that Usual compares.
 func (s *Service) wholeHours(in apitypes.UsualQuery) (from, to time.Time, notes []string, err error) {
 	if from, to, err = s.Questions.CapacityPeriod(in.Time, time.Hour); err != nil {
@@ -105,8 +113,8 @@ func (s *Service) wholeHours(in apitypes.UsualQuery) (from, to time.Time, notes 
 			to = end
 		}
 	}
-	if to.Sub(from) > longestUsual {
-		from = to.Add(-longestUsual).Truncate(time.Hour).Add(time.Hour)
+	if first := to.In(s.Questions.Zone()).AddDate(0, 0, -longestUsual).Add(time.Hour - 1).Truncate(time.Hour).UTC(); from.Before(first) {
+		from = first
 		notes = append(notes, "This compares 24 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
 	}
 	return from, to, notes, nil
@@ -114,21 +122,6 @@ func (s *Service) wholeHours(in apitypes.UsualQuery) (from, to time.Time, notes 
 
 func (s *Service) earlier(t time.Time, weeks int) time.Time {
 	return Earlier(t, weeks, s.Questions.Zone())
-}
-
-// terms joins the selection and the words of the search box: the view depends on both.
-func (s *Service) terms(ctx context.Context, v model.Viewer, selection []model.Term, search string) ([]model.Term, error) {
-	if search == "" {
-		return selection, nil
-	}
-	p, err := s.Questions.Parse(ctx, v, search)
-	if err != nil {
-		return nil, err
-	}
-	if len(p.Mistakes) > 0 {
-		return nil, apitypes.Problem{Code: "unknown_name", Status: 422, Title: p.Mistakes[0].Message, Next: "Correct the text in the search box."}
-	}
-	return slices.Concat(selection, p.Terms), nil
 }
 
 func (s *Service) hours(ctx context.Context, v model.Viewer, in apitypes.UsualQuery, from, to time.Time) (*model.Answer, error) {
@@ -147,7 +140,7 @@ func values(a *model.Answer, direction apitypes.UsualQueryDirection) map[int64]h
 	out := map[int64]hour{}
 	for i := range int(a.Points) {
 		in, other := model.At(a.Total.PointsIn, i), model.At(a.Total.PointsOut, i)
-		h := hour{sound: value(model.At(a.Covered, i)) >= Sound}
+		h := hour{sound: model.OrZero(model.At(a.Covered, i)) >= model.Sound}
 		switch {
 		case direction == apitypes.UsualQueryDirectionIn:
 			h.value = in

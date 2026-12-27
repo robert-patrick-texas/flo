@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sync"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -53,26 +52,6 @@ func noRouters(terms []model.Term) error {
 // with gives the terms and some more, without a change to the first ones.
 func with(terms []model.Term, more ...model.Term) []model.Term {
 	return append(append([]model.Term{}, terms...), more...)
-}
-
-// together runs some questions at once, and gives the first error of them. One account may ask six at a time, and the charts of
-// the page ask too.
-func together(work ...func() error) error {
-	faults := make([]error, len(work))
-	var all sync.WaitGroup
-	for i, f := range work {
-		all.Go(func() { faults[i] = f() })
-	}
-	all.Wait()
-	return errors.Join(faults...)
-}
-
-// known is a value, or 0 where the question did not ask for it or there was nothing.
-func known(v *float64) float64 {
-	if v == nil {
-		return 0
-	}
-	return *v
 }
 
 // unavailable says why an answer is missing, and what to do, where the rest of the page can stand without it: too many records, or a

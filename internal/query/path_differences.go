@@ -72,6 +72,7 @@ func (q *Querier) differing(ctx context.Context, qu *question, p *period, router
 	if p.from >= p.to {
 		return []apitypes.PathDifference{}, nil
 	}
+	p = p.filled()
 	a, c := &args{}, cut(p, 0, 0, pairSteps, qu.zone)
 	from := qu.passed(a, p, shape{cells: c, more: []string{"src_site", "dst_site", "mark"}}, true)
 	nowhere := a.ids([]uint32{model.SiteUnknown, model.SiteNone})
@@ -86,7 +87,11 @@ func (q *Querier) differing(ctx context.Context, qu *question, p *period, router
 	lacks := func(one, other, maybe string) string {
 		return "arrayExists(x -> NOT has(" + other + ", x) AND NOT has(" + maybe + ", x), " + one + ")"
 	}
-	sql := "SELECT one, two, sum(whole) AS bytes_all, anyIf(carried, there) AS onward, anyIf(carried, NOT there) AS back, anyIf(maybe, there) AS onward_maybe, anyIf(maybe, NOT there) AS back_maybe FROM (" + way +
+	// A way has the routers of the other one that it saw too, as in path.Differ.
+	with := func(own, name, other string) string {
+		return "arrayDistinct(arrayConcat(anyIf(carried, " + own + "), arrayIntersect(anyIf(carried, " + other + "), anyIf(saw.1, " + own + ")))) AS " + name
+	}
+	sql := "SELECT one, two, sum(whole) AS bytes_all, " + with("there", "onward", "NOT there") + ", " + with("NOT there", "back", "there") + ", anyIf(maybe, there) AS onward_maybe, anyIf(maybe, NOT there) AS back_maybe FROM (" + way +
 		") GROUP BY one, two HAVING notEmpty(onward) AND notEmpty(back) AND (" + lacks("onward", "back", "back_maybe") + " OR " + lacks("back", "onward", "onward_maybe") + ") ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
 	sql = "SELECT one, two, bytes_all, onward, back FROM (" + sql + ") ORDER BY bytes_all DESC, one, two"
 	var one, two proto.ColUInt32

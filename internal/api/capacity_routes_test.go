@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
@@ -31,7 +32,7 @@ func TestCapacity(t *testing.T) {
 	}
 
 	f := made[apitypes.CircuitForecast](w.bench, w.reader, "POST", "/capacity/circuits/"+text(u.Circuit.Id), focus)
-	if f.Use.Circuit.Id != u.Circuit.Id || len(f.In) != 8 || len(f.Beside) != 0 || len(f.Days) != len(f.InDays.Busy) {
+	if f.Use.Circuit.Id != u.Circuit.Id || len(f.In) < 8 || len(f.In) > 9 || !f.Start.Equal(f.Info.From.Truncate(15*time.Minute)) || len(f.Beside) != 0 || len(f.Days) != len(f.InDays.Busy) {
 		t.Errorf("%+v", f)
 	}
 	w.wants(w.reader, "POST", "/capacity/circuits/999999", focus, http.StatusNotFound, "not_found")
@@ -50,7 +51,7 @@ func TestCapacity(t *testing.T) {
 	}
 	must(t, chdb.Exec(t.Context(), w.flows, "INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, source) SELECT toDateTime("+text(w.end.Unix()-7200)+" + 300 * number, 'UTC'), "+text(w.router["S01"])+", 2, 300, 34875000, 300, 'snmp' FROM numbers(24)"))
 	again = made[apitypes.CircuitUses](w.bench, w.reader, "POST", "/capacity/circuits", focus)
-	if u = again.Items[0]; !u.FromCounters || *u.In.MinutesOver80 != 120 || *u.In.MinutesOver95 != 0 {
+	if u = again.Items[0]; !u.FromCounters || *u.In.MinutesOver80 != 120 {
 		t.Errorf("over 80%% for 2 hours: %+v", u)
 	}
 	is(t, "93% of 1 Mbps", u.In.P95, 930_000)

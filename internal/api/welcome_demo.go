@@ -25,6 +25,7 @@ type demoSide struct {
 
 	mu    sync.Mutex
 	known time.Time // when the switch was read last
+	fault error     // of the last look
 	world *demo.World
 	made  *Server
 	stop  context.CancelFunc
@@ -132,20 +133,29 @@ func (d *demoSide) look() {
 	}
 }
 
-// shown gives the server of the demo while it is shown, and nil for the real network.
+// shown gives the server of the demo while it is shown, and nil for the real network. A fault is kept as long as an answer: else all who
+// wait here would ask a database that hangs, one behind the other.
 func (d *demoSide) shown(ctx context.Context) (*Server, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	now := time.Now()
-	if !d.known.IsZero() && now.Sub(d.known) < switchKept {
-		return d.made, nil
+	if d.known.IsZero() || time.Since(d.known) >= switchKept {
+		d.fault = d.read(ctx)
+		d.known = time.Now()
 	}
+	if d.fault != nil {
+		return nil, d.fault
+	}
+	return d.made, nil
+}
+
+// read asks for the switch, and opens or closes the demo.
+func (d *demoSide) read(ctx context.Context) error {
 	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), demoOpen) // a browser that goes away does not decide for the others
 	defer stop()
 	on, err := d.real.Settings.Demo(ctx)
 	switch {
 	case err != nil:
-		return nil, err
+		return err
 	case !on:
 		d.leave()
 	case d.made == nil:
@@ -156,11 +166,7 @@ func (d *demoSide) shown(ctx context.Context) (*Server, error) {
 			err = d.enter(ctx)
 		}
 	}
-	if err != nil {
-		return nil, err
-	}
-	d.known = now
-	return d.made, nil
+	return err
 }
 
 // enter opens the demo. One that is not there, or that another version of flo made, is turned off: people then see their own network, and
@@ -181,6 +187,7 @@ func (d *demoSide) enter(ctx context.Context) error {
 	o := d.real.Options
 	o.DB, o.Flows, o.Settings, o.Questions = w.DB, w.Flows, w.Store, w.Questions(o.Config)
 	o.Imports = imports.New(imports.Options{DB: w.DB, Store: w.Store, Stop: func() int { return o.Config().Int("worker.stop_percent") }})
+	o.FullDisks = func() []string { return nil } // those of the server are not of the demo
 	made, err := New(o)
 	if err != nil {
 		w.Close()

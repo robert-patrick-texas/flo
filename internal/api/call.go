@@ -26,6 +26,7 @@ type call struct {
 	op   *operation
 	who  *auth.Identity // nil: nobody is signed in, on a public route
 	from origin
+	idle bool // flo looks by itself whether the person may still read: that is no use of the session
 }
 
 func (c *call) ctx() context.Context { return c.r.Context() }

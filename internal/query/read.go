@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -41,8 +42,6 @@ func Rows[T any](ctx context.Context, q *Querier, v model.Viewer, sql string, a 
 // Newest is the newest data that can be searched. The zero time: there is none yet. It costs next to nothing, so it needs no
 // place in the line.
 func (q *Querier) Newest(ctx context.Context) (time.Time, error) {
-	ctx, stop := context.WithTimeout(ctx, newestTime)
-	defer stop()
 	k, err := q.horizon(ctx)
 	if err != nil {
 		return time.Time{}, problemOf(ctx, err)
@@ -52,8 +51,6 @@ func (q *Querier) Newest(ctx context.Context) (time.Time, error) {
 	}
 	return time.UnixMilli(k.newest).UTC(), nil
 }
-
-const newestTime = 5 * time.Second
 
 // Ref names a thing of the settings in force, such as a site by its number. kind is a field, such as router.
 func (q *Querier) Ref(kind string, id uint32) apitypes.Ref { return q.current().ref(kind, id) }
@@ -80,3 +77,21 @@ func (q *Querier) KnownRange(a *Args, column string) string {
 
 // RouterShare is model.RouterCoverage in SQL, for the rows of router_1m of one router and minute.
 const RouterShare = routerShare
+
+// Together runs questions side by side. The first error ends the others.
+func Together(ctx context.Context, work ...func(context.Context) error) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	var all sync.WaitGroup
+	var once sync.Once
+	var first error
+	for _, do := range work {
+		all.Go(func() {
+			if err := do(ctx); err != nil {
+				once.Do(func() { first = err; stop() })
+			}
+		})
+	}
+	all.Wait()
+	return first
+}

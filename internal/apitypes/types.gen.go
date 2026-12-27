@@ -5515,7 +5515,7 @@ type InterfacePage struct {
 	// CounterOut Example: [112000000]
 	CounterOut []*float64 `json:"counter_out"`
 
-	// CounterShare Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody reads them
+	// CounterShare Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile when from_counters is true. null: nobody reads them
 	//
 	// Example: 0.98
 	CounterShare *float64 `json:"counter_share"`
@@ -5536,7 +5536,7 @@ type InterfacePage struct {
 	// FlowOut Example: [108000000]
 	FlowOut []*float64 `json:"flow_out"`
 
-	// FromCounters true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more
+	// FromCounters true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more. That is so without counters, and where they cover less than 90% of the period and the flows more, as for a circuit
 	//
 	// Example: true
 	FromCounters bool        `json:"from_counters"`
@@ -6274,7 +6274,7 @@ type PathAnswer struct {
 	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
-	// Differ The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
+	// Differ The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic, because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
 	//
 	// Example: true
 	Differ *bool   `json:"differ"`
@@ -6306,7 +6306,7 @@ type PathChange struct {
 // PathChangeDirection Example: out
 type PathChangeDirection string
 
-// PathDifference Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.
+// PathDifference Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.
 type PathDifference struct {
 	// Bytes Both directions, as counted
 	//
@@ -7969,11 +7969,6 @@ type ServerPage struct {
 	//
 	// Example: 0.02
 	Unstarted *Unstarted `json:"unstarted"`
-
-	// UsedFrom Number of sites of those hosts
-	//
-	// Example: 14
-	UsedFrom *int64 `json:"used_from"`
 }
 
 // ServerSite defines model for ServerSite.
@@ -8327,16 +8322,16 @@ type SiteExit struct {
 	// Through The data center on the way, by the records of the last hour of the period. Missing: not known
 	Through Ref `json:"through,omitempty,omitzero"`
 
-	// Way The direction that fills the circuit more. internet_p95 and circuit_share are about it
+	// Way The direction that fills the circuit more. internet_p95, rate and circuit_share are about it. Missing: not known, because there is no 95th percentile
 	//
 	// Example: in
-	Way SiteExitWay `json:"way"`
+	Way SiteExitWay `json:"way,omitempty,omitzero"`
 
 	// Why Example: 71% of its traffic crosses DC1 only to leave again.
 	Why string `json:"why"`
 }
 
-// SiteExitWay The direction that fills the circuit more. internet_p95 and circuit_share are about it
+// SiteExitWay The direction that fills the circuit more. internet_p95, rate and circuit_share are about it. Missing: not known, because there is no 95th percentile
 //
 // Example: in
 type SiteExitWay string
@@ -8354,7 +8349,7 @@ type SiteExits struct {
 	// Example: 900
 	MeanSeconds int64 `json:"mean_seconds"`
 
-	// Own Field sites that use a line of their own to the Internet. They are not in items. A line for a tunnel only does not count
+	// Own Field sites with a line of their own to the Internet. One is in items too when most of its traffic crosses a data center all the same. A line for a tunnel only does not count
 	//
 	// Example: [{"detail":"Florida","id":"105","kind":"site","name":"S05"}]
 	Own []Ref `json:"own"`
@@ -9129,10 +9124,7 @@ type UseOneWay struct {
 	// Example: 42
 	MinutesOver80 *int64 `json:"minutes_over_80"`
 
-	// MinutesOver95 Example: 3
-	MinutesOver95 *int64 `json:"minutes_over_95"`
-
-	// P95 95th percentile of means over 15 minutes
+	// P95 95th percentile of means over 15 minutes, from one quarter of an hour by the clock to the next. One counts when 10 minutes of it are known
 	//
 	// Example: 620000000
 	P95 *float64 `json:"p95"`

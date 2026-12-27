@@ -196,7 +196,14 @@ func TestNames(t *testing.T) {
 		{apitypes.Pin{Page: "/explore?open=2001%3ADB8%3A9%3A%3A%2F48"}, true},
 		{apitypes.Pin{Page: "/explore", Focus: host("203.0.113.9")}, true},
 		{apitypes.Pin{Page: "/explore", Focus: apitypes.Focus{Search: "port 445 203.0.113.9/32"}}, true},
+		{apitypes.Pin{Page: "/explore", Focus: apitypes.Focus{Search: "src:203.0.113.9 dst.address:2001:db8:9::/48"}}, true},
 		{apitypes.Pin{Page: "/explore?a=%zz"}, true}, // nobody can read it
+		// Other addresses that begin with the same text, and other ways to write the same one.
+		{apitypes.Pin{Page: "/hosts/203.0.113.90"}, false},
+		{apitypes.Pin{Page: "/explore", Focus: host("1203.0.113.9")}, false},
+		{apitypes.Pin{Page: "/explore", Focus: apitypes.Focus{Search: "address:2001:db8:9::/480"}}, false},
+		{apitypes.Pin{Page: "/hosts/::ffff:203.0.113.9"}, true},
+		{apitypes.Pin{Page: "/explore", Focus: apitypes.Focus{Search: "address:2001:0db8:0009::0/48"}}, true},
 	} {
 		if got := Names(&x.pin, secret); got != x.want {
 			t.Errorf("%s %+v: %v", x.pin.Page, x.pin.Focus, got)

@@ -15,7 +15,7 @@ func (p *Pages) Site(ctx context.Context, v model.Viewer, site apitypes.Site, f 
 	id := strconv.FormatInt(site.Id, 10)
 	var active *model.Answer
 	var depends *query.ServedPage
-	err := together(ctx,
+	err := query.Together(ctx,
 		func(ctx context.Context) (err error) { // near.site, and not site: then the summary by host can answer
 			active, err = p.Questions.Query(ctx, v, ask(About(f, "near.site", id), model.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{"near.host"}, Limit: 1}))
 			return err
@@ -57,7 +57,7 @@ func (p *Pages) facts(site uint32, reader bool) []string {
 func (p *Pages) Application(ctx context.Context, v model.Viewer, category apitypes.Category, f model.Focus) (*apitypes.ApplicationPage, error) {
 	f = About(f, "app", strconv.FormatInt(category.Id, 10))
 	var everybody, servers *query.ServedPage
-	err := together(ctx,
+	err := query.Together(ctx,
 		func(ctx context.Context) (err error) {
 			everybody, err = p.Questions.Serving(ctx, v, query.Serving{Focus: f, Limit: 1})
 			return err

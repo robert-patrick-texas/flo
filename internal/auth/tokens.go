@@ -188,6 +188,6 @@ func (a *Auth) SignInDisplay(ctx context.Context, in apitypes.DisplaySignIn, add
 	if err != nil {
 		return "", nil, err
 	}
-	who, err = a.Cookie(ctx, cookie)
+	who, err = a.Cookie(ctx, cookie, true)
 	return cookie, who, err
 }

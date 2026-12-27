@@ -44,7 +44,7 @@ func Example(ref *openapi3.SchemaRef) any {
 	case s.Type.Is("array"):
 		return []any{Example(s.Items)}
 	case s.Type.Is("integer"), s.Type.Is("number"):
-		return max(0, value(s.Min))
+		return max(0, model.OrZero(s.Min))
 	case s.Type.Is("boolean"):
 		return false
 	case s.Type.Is("string"):
@@ -60,13 +60,6 @@ func Example(ref *openapi3.SchemaRef) any {
 		}
 	}
 	return out
-}
-
-func value(f *float64) float64 {
-	if f == nil {
-		return 0
-	}
-	return *f
 }
 
 func hasExample(ref *openapi3.SchemaRef) bool {

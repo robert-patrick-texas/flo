@@ -66,7 +66,6 @@ Total                                    13,302  5,702
 
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
-Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 These are different hosts at the other end. Never add two of these numbers.
 
 (exit 0)

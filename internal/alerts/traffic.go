@@ -205,7 +205,7 @@ func (e *Engine) usually(ctx context.Context, r *rule, view apitypes.QueryView, 
 		}
 		for h := range out {
 			p, there := past[e.earlier(time.Unix(h, 0), w).Unix()]
-			if there && p.minutes == 60 && p.value != nil && value(p.covered) >= capacity.Sound {
+			if there && p.minutes == 60 && p.value != nil && model.OrZero(p.covered) >= model.Sound {
 				seen[h] = append(seen[h], *p.value)
 			}
 		}

@@ -1,4 +1,4 @@
-# Wall displays. Its lane builds and may change this part. The charts of a wall come from its dashboard, through POST /query and
+# Wall displays. The charts of a wall come from its dashboard, through POST /query and
 # POST /capacity/circuits. Here is what those two do not say, and what a display token can read nowhere else.
 paths:
   /wall/today:

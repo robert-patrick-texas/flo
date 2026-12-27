@@ -19,8 +19,6 @@ type Reach struct {
 
 // Reach reads it. It costs next to nothing, so it needs no place in the line.
 func (q *Querier) Reach(ctx context.Context) (*Reach, error) {
-	ctx, stop := context.WithTimeout(ctx, newestTime)
-	defer stop()
 	k, err := q.horizon(ctx)
 	if err != nil {
 		return nil, problemOf(ctx, err)

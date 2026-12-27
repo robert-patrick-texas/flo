@@ -1,4 +1,4 @@
-# The first page after the first sign-in. Its lane builds and may change this part.
+# The first page after the first sign-in.
 paths:
   /welcome:
     get:

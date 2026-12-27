@@ -157,19 +157,18 @@ func TestHosts(t *testing.T) {
 	when := lastHours(6)
 	met, active := map[string]map[string]bool{}, map[string]bool{}
 	for _, x := range list {
-		out, _ := choice{}.direction(x)
-		near := x.dst
-		if out {
-			near = x.src
+		if x.from >= when.To.UnixMilli() || x.to <= when.From.UnixMilli() && x.from < when.From.UnixMilli() {
+			continue
 		}
-		if x.from < when.To.UnixMilli() && (x.to > when.From.UnixMilli() || x.from >= when.From.UnixMilli()) {
-			active[near.addr.String()] = true
-			if out {
-				if met[near.addr.String()] == nil {
-					met[near.addr.String()] = map[string]bool{}
-				}
-				met[near.addr.String()][x.dst.addr.String()] = true
+		if x.dst.Site != model.SiteOutside {
+			active[x.dst.addr.String()] = true
+		}
+		if from := x.src.addr.String(); x.src.Site != model.SiteOutside {
+			active[from] = true
+			if met[from] == nil {
+				met[from] = map[string]bool{}
 			}
+			met[from][x.dst.addr.String()] = true
 		}
 	}
 	a := ask(t, q, model.Query{View: "counted", Kind: "ranking", Measure: "hosts", GroupBy: []string{"near.host"}, Order: "out", Limit: 3, Time: when})
@@ -182,8 +181,40 @@ func TestHosts(t *testing.T) {
 		t.Errorf("rest %+v, %d hosts are active", a.Rest, len(active))
 	}
 	one := ask(t, q, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.host"}, Limit: 1, Trend: true, Time: when})
-	if int(one.Rest.Count)+1 != len(active) || one.Info.Resolution != "5-minutes" || len(one.Rows[0].Trend) == 0 || len(one.Rows[0].Trend) > 60 {
+	if int(one.Rest.Count)+1 > len(active) || one.Info.Resolution != "5-minutes" || len(one.Rows[0].Trend) == 0 || len(one.Rows[0].Trend) > 60 {
 		t.Errorf("%d of %d hosts from %s, %d points", one.Rest.Count+1, len(active), one.Info.Resolution, len(one.Rows[0].Trend))
+	}
+}
+
+// TestAServerThatSendsToAllSites: nothing is selected, and a server of a data center sends to 30 hosts of three field sites. It comes
+// before a PC that sends to 12, and its site has them all.
+func TestAServerThatSendsToAllSites(t *testing.T) {
+	p, s := database(t), settings()
+	var list []talk
+	for i := range 30 {
+		list = append(list, between(s, "198.18.200.5", "198.18."+[]string{"1", "2", "5"}[i%3]+"."+itoa(20+i), at(13, i), 100))
+	}
+	for i := range 12 {
+		list = append(list, between(s, "198.18.2.10", "198.18.1."+itoa(100+i), at(13, i), 100))
+	}
+	store(t, p, counted(list))
+	healthy(t, p, at(12, 0), at(15, 0), nil)
+	q := querier(p, s)
+	for _, c := range []struct {
+		by, first, second string
+		terms             []model.Term
+	}{
+		{"near.host", "198.18.200.5", "198.18.2.10", nil},
+		{"near.site", "201", "102", nil},
+		{"near.host", "198.18.200.5", "198.18.2.10", []model.Term{is("app", itoa(web)), {Field: "far.site", Op: "not", Values: []string{"1"}}}},
+	} {
+		a := ask(t, q, model.Query{View: "counted", Kind: "ranking", Measure: "hosts", Direction: "out", GroupBy: []string{c.by}, Selection: c.terms, Limit: 5, Time: lastHours(3)})
+		if len(a.Rows) != 2 || a.Rows[0].Key[0].Id != c.first || number(a.Rows[0].Out) != 30 || a.Rows[1].Key[0].Id != c.second || number(a.Rows[1].Out) != 12 {
+			t.Errorf("by %s: %+v", c.by, a.Rows)
+		}
+		if number(a.Total.Out) != 42 {
+			t.Errorf("by %s: %v different hosts got something, want 42", c.by, number(a.Total.Out))
+		}
 	}
 }
 

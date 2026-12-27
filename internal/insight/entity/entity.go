@@ -3,11 +3,10 @@
 package entity
 
 import (
-	"context"
 	"slices"
-	"sync"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/insight/capacity"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -16,6 +15,7 @@ import (
 type Pages struct {
 	Questions *query.Querier
 	Settings  model.SettingsSource
+	Capacity  *capacity.Service // the 95th percentile of an interface is the one that its circuit has there
 }
 
 // Limits of contract/openapi/entities.yaml.
@@ -27,24 +27,6 @@ const (
 	maxServers  = 100
 	maxDepends  = 20
 )
-
-// together runs questions side by side. The first error ends the others.
-func together(ctx context.Context, work ...func(context.Context) error) error {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	var all sync.WaitGroup
-	var once sync.Once
-	var first error
-	for _, do := range work {
-		all.Go(func() {
-			if err := do(ctx); err != nil {
-				once.Do(func() { first = err; stop() })
-			}
-		})
-	}
-	all.Wait()
-	return first
-}
 
 // About holds a selection to one thing. The page of the thing has it in its selection too: once is enough.
 func About(f model.Focus, field, value string) model.Focus {

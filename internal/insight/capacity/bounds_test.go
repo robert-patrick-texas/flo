@@ -11,6 +11,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 const gigabit = 1_000_000_000
@@ -23,9 +24,49 @@ func (p *played) aShortPeriod(t *testing.T) {
 		if u.In.Average == nil || *u.In.Average == 0 || u.In.Peak == nil || u.Coverage.Status != apitypes.CoverageStatusComplete || (u.In.P95 != nil) != enough {
 			t.Errorf("%s: %+v", last, u)
 		}
-		if said := strings.Contains(strings.Join(all.Info.Coverage.Notes, " "), "This period is shorter"); said == enough {
+		if said := strings.Contains(strings.Join(all.Info.Coverage.Notes, " "), "This period has none"); said == enough {
 			t.Errorf("%s: %q", last, all.Info.Coverage.Notes)
 		}
+	}
+}
+
+// aPeriodToCome: nothing is known of it. The traffic of now is no answer.
+func (p *played) aPeriodToCome(t *testing.T) {
+	when := model.TimeRange{From: end.AddDate(3, 0, 0), To: end.AddDate(3, 0, 1)}
+	all := p.circuits(t, model.Focus{Time: when})
+	for _, u := range all.Items {
+		if u.In.Average != nil || u.In.P95 != nil || u.In.Peak != nil || u.Coverage.Status != apitypes.CoverageStatusNone {
+			t.Fatalf("%+v", u)
+		}
+	}
+	if c := all.Info.Coverage; c.Status != apitypes.CoverageStatusNone || !slices.Equal(c.Notes, []string{query.NotYet}) || !all.Info.From.Equal(when.From) || !all.Info.To.Equal(when.From) {
+		t.Errorf("%+v", all.Info)
+	}
+	u, err := p.Usual(t.Context(), read, apitypes.UsualQuery{Measure: apitypes.MeasureBitsPerSecond, Time: when})
+	if err != nil || len(u.Value) != 0 || u.Info.Coverage.Status != apitypes.CoverageStatusNone {
+		t.Errorf("what is usual: %+v %v", u, err)
+	}
+	none := p.circuits(t, model.Focus{Time: model.TimeRange{Last: "1h"}, Selection: []model.Term{{Field: "site", Values: []string{strconv.Itoa(int(p.now.Sites[siteAt(p.now, "S01")].ID))}}, {Field: "site", Values: []string{strconv.Itoa(int(p.now.Sites[siteAt(p.now, "S02")].ID))}}}})
+	if len(none.Items) != 0 || none.Info.Coverage.Status != apitypes.CoverageStatusNone {
+		t.Errorf("of no circuit: %+v", none.Info.Coverage)
+	}
+}
+
+// samePercentile: the page of an interface asks for the same figure, whenever the period begins.
+func (p *played) samePercentile(t *testing.T) {
+	for shift := range 4 {
+		to := end.Add(-time.Duration(shift) * 5 * time.Minute)
+		all := p.circuits(t, model.Focus{Time: model.TimeRange{From: to.Add(-24 * time.Hour), To: to}})
+		for _, name := range []string{"S01 main", "S02 main"} {
+			u, line := find(t, all.Items, name), circuit(p.now, name).Interface
+			got, err := p.Percentiles(t.Context(), read, line, to.Add(-24*time.Hour), to)
+			if err != nil || got.In == nil || *got.In != *u.In.P95 || *got.Out != *u.Out.P95 || got.Mean != 15*time.Minute || got.Counters != u.FromCounters {
+				t.Errorf("%s to %s: %+v, and the list has %v and %v: %v", name, to.Format(time.TimeOnly), got, *u.In.P95, *u.Out.P95, err)
+			}
+		}
+	}
+	if got, err := p.Percentiles(t.Context(), read, circuit(p.now, "S01 main").Interface, end.AddDate(0, 0, -40), end); err != nil || got.Mean != time.Hour || got.In == nil {
+		t.Errorf("40 days: %+v %v", got, err)
 	}
 }
 
@@ -62,7 +103,7 @@ func (p *played) limits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(u.Value) < 24*24-1 || len(u.Value) > 24*24 || !strings.Contains(strings.Join(u.Info.Coverage.Notes, " "), "24 days at most") {
+	if len(u.Value) != 24*24 || !strings.Contains(strings.Join(u.Info.Coverage.Notes, " "), "24 days at most") {
 		t.Errorf("40 days have %d hours, %q", len(u.Value), u.Info.Coverage.Notes)
 	}
 }
@@ -101,7 +142,7 @@ func (p *played) otherSteps(t *testing.T) {
 		s := service(p.pool, p.now)
 		s.Step = func() time.Duration { return every }
 		u := find(t, (&played{Service: s}).circuits(t, model.Focus{Time: model.TimeRange{Last: "24h"}, Search: "S03"}).Items, line.Name)
-		if !u.FromCounters || u.Coverage.Status != apitypes.CoverageStatusComplete || u.In.Peak == nil || math.Abs(*u.In.Peak/float64(line.RateIn)-0.97) > 1e-4 || *u.In.MinutesOver95 < 23*60 {
+		if !u.FromCounters || u.Coverage.Status != apitypes.CoverageStatusComplete || u.In.Peak == nil || math.Abs(*u.In.Peak/float64(line.RateIn)-0.97) > 1e-4 || *u.In.MinutesOver80 < 23*60 {
 			t.Errorf("a reading each %s: %+v", every, u)
 		}
 	}

@@ -10,7 +10,7 @@ What the parts of flo agree on, so that each part can be built by itself.
 | `openapi/<area>.yaml` | Every route: role, limits, errors, examples. One file for each area | Edit the YAML, then `make openapi` |
 | `openapi.json` | The parts joined. Never edit it | `make openapi` |
 | `dashboards.json` | The built-in dashboards and the templates. flo-api, the mock API and the web pages use it | A test holds each question against the rules |
-| `clickhouse/`, `postgres/` | The tables of the two databases | Add a file with a number of your lane. Never change a file that a release has |
+| `clickhouse/`, `postgres/` | The tables of the two databases | Add a file with the next free number. Never change a file that a release has |
 | [`netops/`](netops/README.md) | The exchange format that hirdir writes | Copy it again |
 | `../internal/model` | The Go types between the parts, and their interfaces in `parts.go` | |
 | `../internal/config/options.toml` | Every option of `/etc/flo` | Edit it, then `make config-docs` |

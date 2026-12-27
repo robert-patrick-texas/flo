@@ -150,15 +150,15 @@ type SiteDirection struct {
 	Direction model.Direction
 }
 
-// MeasuredSites gives the coverage of every site for the minutes that a period touches, cut into cells of some seconds from start
-// on. A site without a row is not in it: nothing of it was measured. The coverage of a chart is about all of its sites together,
+// MeasuredSites gives the coverage of every site for the minutes that a period touches, cut into cells of some seconds. starts has the
+// first cell, or each one, as an Answer has them when the clocks changed. A site without a row is not in it: nothing of it was measured. The coverage of a chart is about all of its sites together,
 // and this tells which of them has the gap.
-func (q *Querier) MeasuredSites(ctx context.Context, v model.Viewer, from, to, start time.Time, cell int64) (map[SiteDirection]Measured, error) {
+func (q *Querier) MeasuredSites(ctx context.Context, v model.Viewer, from, to time.Time, starts []time.Time, cell int64) (map[SiteDirection]Measured, error) {
 	from, to = from.Truncate(time.Minute), to.Add(time.Minute-time.Nanosecond).Truncate(time.Minute)
 	a := &Args{}
-	first, step := a.Number(start.Unix()), a.Number(max(cell, 60))
+	step := a.Number(max(cell, 60))
 	sql := "SELECT site, direction, sum(s) AS total, min(w) AS worst, sum(n) AS minutes, groupArrayIf(c, w > 0 AND n * 60 >= " + step + ") AS good FROM (" +
-		"SELECT site, direction, intDiv(toInt64(toUnixTimestamp(time)) - " + first + ", " + step + ") AS c, sum(toFloat64(share)) AS s, min(toFloat64(share)) AS w, count() AS n FROM coverage_1m FINAL WHERE time >= " + a.Moment(from) + " AND time < " + a.Moment(to) +
+		"SELECT site, direction, toInt64(" + cellsFrom(starts, max(cell, 60)*1000).number(&a.a, "toInt64(toUnixTimestamp(time))") + ") AS c, sum(toFloat64(share)) AS s, min(toFloat64(share)) AS w, count() AS n FROM coverage_1m FINAL WHERE time >= " + a.Moment(from) + " AND time < " + a.Moment(to) +
 		" GROUP BY site, direction, c) GROUP BY site, direction"
 	var site proto.ColUInt32
 	var direction proto.ColUInt8

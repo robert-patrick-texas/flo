@@ -100,7 +100,6 @@ const way = (more: object = {}) => ({
 	business_p95: null,
 	average: null,
 	minutes_over_80: 0,
-	minutes_over_95: 0,
 	...more
 });
 const use = (more: object = {}) =>

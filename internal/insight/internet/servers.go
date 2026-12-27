@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
@@ -35,7 +36,7 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	if err != nil {
 		return nil, err
 	}
-	measured, err := p.Questions.MeasuredSites(ctx, v, info.From, info.To, info.From, int64(info.To.Sub(info.From).Seconds()))
+	measured, err := p.Questions.MeasuredSites(ctx, v, info.From, info.To, []time.Time{info.From}, int64(info.To.Sub(info.From).Seconds()))
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +73,7 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), "The routers inside "+name+" did not report all of this period.")
 	}
 	slices.SortStableFunc(out.Items, func(a, b apitypes.ServerJoined) int {
-		return cmp.Or(-cmp.Compare(known(a.OutsideBytes)+known(a.InsideBytes), known(b.OutsideBytes)+known(b.InsideBytes)), strings.Compare(a.Server.Name, b.Server.Name))
+		return cmp.Or(-cmp.Compare(model.OrZero(a.OutsideBytes)+model.OrZero(a.InsideBytes), model.OrZero(b.OutsideBytes)+model.OrZero(b.InsideBytes)), strings.Compare(a.Server.Name, b.Server.Name))
 	})
 	out.Total = int64(len(out.Items))
 	out.Items = out.Items[:min(len(out.Items), maxServers)]

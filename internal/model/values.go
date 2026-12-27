@@ -60,6 +60,17 @@ func Percentile95(list []float64) *float64 {
 	return &list[int(math.Ceil(0.95*float64(len(list))))-1]
 }
 
+// Sound is the coverage from which on an hour counts as measured, and can be compared with others.
+const Sound = 0.95
+
+// OrZero gives a number, or 0 where it is not known: for a sum or an order, and never for a person to read.
+func OrZero(p *float64) float64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
 // Median gives the middle value of a list that is not empty. It sorts the list.
 func Median(list []float64) float64 {
 	slices.Sort(list)

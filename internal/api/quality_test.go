@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,4 +185,13 @@ func TestWhatADryRunSays(t *testing.T) {
 	w.wants(w.admin, "POST", "/rebuilds", rebuild, 409, "busy")
 	rebuild.Reason = ""
 	w.wants(w.admin, "POST", "/rebuilds", rebuild, 400, "invalid")
+}
+
+// TestAFullDisk: the collector cannot store its warning while the disk of the flow database is full. The status names the disk all the same.
+func TestAFullDisk(t *testing.T) {
+	b := newBench(t)
+	b.s.FullDisks = func() []string { return []string{"The disk of /var/lib/clickhouse is 100% full."} }
+	if st := made[apitypes.Status](b, b.reader, "GET", "/status", nil); !slices.Contains(st.Faults, "The disk of /var/lib/clickhouse is 100% full.") {
+		t.Errorf("%q", st.Faults)
+	}
 }

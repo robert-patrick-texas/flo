@@ -8,7 +8,6 @@ package query
 import (
 	"cmp"
 	"context"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -54,9 +53,10 @@ type Querier struct {
 	gate  gate
 	index atomic.Pointer[index]
 
-	mu   sync.Mutex
-	kept *kept
-	read time.Time // when kept was read
+	turn  chan struct{} // holds one: who asks what the tables keep
+	kept  *kept
+	fault error     // why nobody knows it
+	read  time.Time // when flo asked
 }
 
 var _ model.Querier = (*Querier)(nil)
@@ -72,7 +72,7 @@ func New(o Options) *Querier {
 	if o.Demo == nil {
 		o.Demo = func() bool { return false }
 	}
-	return &Querier{o: o}
+	return &Querier{o: o, turn: make(chan struct{}, 1)}
 }
 
 // gated runs work that reads the flow database: it waits in line, and ctx ends after a time. 0: the one of query.timeout. Other

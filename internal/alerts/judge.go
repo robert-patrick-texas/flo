@@ -167,11 +167,4 @@ func (r *rule) between(from, to time.Time) model.Focus {
 	return f
 }
 
-func value(v *float64) float64 {
-	if v == nil {
-		return 0
-	}
-	return *v
-}
-
-func sum(r *model.Row) float64 { return value(r.In) + value(r.Out) }
+func sum(r *model.Row) float64 { return model.OrZero(r.In) + model.OrZero(r.Out) }

@@ -34,11 +34,15 @@ const CapacityMinutes = 5 * time.Minute
 // Zone is the time zone of flo.
 func (q *Querier) Zone() *time.Location { return q.o.Zone() }
 
-// CapacityPeriod turns a time range into whole steps. It never ends after the newest full minute.
+// CapacityPeriod turns a time range into whole steps. It never ends after the newest full minute, and nothing is left of a period that
+// begins after it.
 func (q *Querier) CapacityPeriod(t model.TimeRange, step time.Duration) (from, to time.Time, err error) {
 	newest := model.Settled(q.o.Clock.Now())
 	if from, to, err = model.Resolve(t, newest, q.o.Zone()); err != nil {
 		return from, to, err
+	}
+	if !from.Before(newest) {
+		return from.UTC(), from.UTC(), nil
 	}
 	from, to = from.Truncate(step), to.Add(step-1).Truncate(step)
 	if last := newest.Truncate(step); to.After(last) {
@@ -52,8 +56,6 @@ func (q *Querier) CapacityPeriod(t model.TimeRange, step time.Duration) (from, t
 
 // CapacityInfo is the head of an answer about a period. The caller adds the coverage.
 func (q *Querier) CapacityInfo(ctx context.Context, from, to time.Time) (model.Info, error) {
-	ctx, stop := context.WithTimeout(ctx, newestTime)
-	defer stop()
 	k, err := q.horizon(ctx)
 	if err != nil {
 		return model.Info{}, problemOf(ctx, err)
@@ -127,16 +129,16 @@ func (q *Querier) lineReader(interfaces []uint32, from, to time.Time, t *table) 
 	return &builder{q: qu, a: &args{}, t: t, p: &period{from: from.UnixMilli(), to: to.UnixMilli()}}
 }
 
-// longestReading is how much time one reading of the counters covers at most: the package discover gives up after three steps, and
+// LongestReading is how much time one reading of the counters covers at most: the package discover gives up after three steps, and
 // snmp.counters_every is 15 minutes at most.
-const longestReading = 45 * time.Minute
+const LongestReading = 45 * time.Minute
 
 // CapacityCounters gives what the counters of some interfaces say, those of one interface together, and the earliest first. step 0
 // gives each reading as it is, also one that began before the period and ends in it. A longer step adds up the readings that begin
 // in it.
 func (q *Querier) CapacityCounters(ctx context.Context, v model.Viewer, interfaces []uint32, from, to time.Time, step time.Duration, each func(CapacityStep)) error {
 	if step == 0 {
-		from = from.Add(-longestReading)
+		from = from.Add(-LongestReading)
 	}
 	b := q.lineReader(interfaces, from, to, &table{name: "interface_counter"})
 	if len(b.q.chosen.routers) == 0 {

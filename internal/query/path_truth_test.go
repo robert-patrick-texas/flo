@@ -17,7 +17,8 @@ import (
 func TestPathAgainstTheTruth(t *testing.T) {
 	p := database(t)
 	from := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
-	// One large transfer leaves S01 by its second router and is answered by the first.
+	// One large transfer leaves S01 by its second router and is answered by the first. Other traffic passes both routers both ways, so nobody
+	// can say that one of them is on one way only. An hour later the transfer is alone.
 	odd := flogen.Spec{From: "S01 users 3", To: "DC2 servers 1", Start: 10, Length: 200, Bytes: 6_000_000_000, Packets: 5_000_000, Via: []string{"second"}, ReplyBytes: 900_000_000, ReplyPackets: 700_000}
 	run := &flogen.Run{Scenario: &flogen.Scenario{Flows: []flogen.Spec{odd}, Name: "path", Seed: 7, From: from, Minutes: 6, Network: flogen.Plan{Centers: 2, Gateways: 1, Sites: 6}, Traffic: flogen.Traffic{RecordsPerSecond: 60, IPv6: 0.25}}}
 	if err := run.Prepare(); err != nil {
@@ -29,7 +30,7 @@ func TestPathAgainstTheTruth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store(t, p, flows)
+	store(t, p, append(flows, anHourLater(run, flows)...))
 	s := run.Network.Settings
 	q := querier(p, s)
 	codes, when := map[string]string{"outside": "1"}, model.TimeRange{From: from, To: from.Add(6 * time.Minute)}
@@ -67,9 +68,36 @@ func TestPathAgainstTheTruth(t *testing.T) {
 		}
 	}
 	slices.Sort(listed)
-	if !slices.Equal(differ, listed) || !slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
+	if !slices.Equal(differ, listed) || slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
 		t.Errorf("of %d ways, these pairs differ one by one:\n%q\nand in the list:\n%q", asked, differ, listed)
 	}
+	alone(t, q, codes, model.TimeRange{From: from.Add(time.Hour), To: from.Add(66 * time.Minute)})
+}
+
+// alone asks about the time in which the odd transfer is all that there is.
+func alone(t *testing.T, q *Querier, codes map[string]string, when model.TimeRange) {
+	t.Helper()
+	x := trace(t, q, apitypes.PathQuery{Near: "site/" + codes["S01"], Far: "site/" + codes["DC2"], Time: when})
+	d, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: when})
+	if err != nil || len(d.Items) != 1 || d.Items[0].Near.Name != "S01" || x.Differ == nil || !*x.Differ {
+		t.Errorf("the transfer alone: %v, and the list has %+v, %v", x.Differ, d, err)
+	}
+}
+
+// anHourLater gives the records of the odd transfer, an hour later.
+func anHourLater(run *flogen.Run, flows []model.Flow) (out []model.Flow) {
+	for _, f := range flows {
+		if ends := []uint32{f.SrcFacts.Site, f.DstFacts.Site}; f.Bytes > 100_000_000 && slices.Contains(ends, siteOf(run, "S01")) && slices.Contains(ends, siteOf(run, "DC2")) {
+			f.Start, f.End, f.Exported, f.Received = f.Start+hour, f.End+hour, f.Exported+hour, f.Received+hour
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func siteOf(run *flogen.Run, code string) uint32 {
+	all := run.Network.Settings.Sites
+	return all[slices.IndexFunc(all, func(s model.Site) bool { return s.Code == code })].ID
 }
 
 func pairOf(a, b string) string { return min(a, b) + " " + max(a, b) }

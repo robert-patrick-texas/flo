@@ -45,9 +45,6 @@ func (s *Server) understood(c *call) error {
 func (s *Server) alertRoutes() handlers {
 	h := handlers{}
 	crud(h, "AlertRule", "AlertRules", s.Settings.AlertRules, kind[apitypes.AlertRule]{fill: func(c *call, items []*apitypes.AlertRule) error {
-		if s.Alerts.Dress == nil {
-			return nil
-		}
 		return s.Alerts.Dress(c.ctx(), s.DB, items...)
 	}})
 	for _, name := range []string{"createAlertRule", "updateAlertRule"} {
@@ -78,17 +75,15 @@ func (s *Server) alertRoutes() handlers {
 		}
 		return x.AlertChannels, nil
 	}
-	if s.Alerts.List != nil {
-		h["listAlerts"] = func(c *call) (any, error) {
-			return s.Alerts.List(c.ctx(), s.DB, c.who.Viewer, apitypes.ListAlertsParams{State: apitypes.ListAlertsParamsState(c.text("state")), Kind: c.text("kind"),
-				From: c.moment("from"), To: c.moment("to"), Cursor: c.text("cursor"), Limit: c.number("limit")})
+	h["listAlerts"] = func(c *call) (any, error) {
+		list, err := s.Alerts.List(c.ctx(), s.DB, c.who.Viewer, apitypes.ListAlertsParams{State: apitypes.ListAlertsParamsState(c.text("state")), Kind: c.text("kind"),
+			From: c.moment("from"), To: c.moment("to"), Cursor: c.text("cursor"), Limit: c.number("limit")})
+		if err == nil {
+			s.searches.saw(c, listed(list)...)
 		}
+		return list, err
 	}
-	if s.Alerts.Seen != nil {
-		h["markAlertSeen"] = func(c *call) (any, error) { return nil, s.Alerts.Seen(c.ctx(), s.DB, c.actor(), c.id()) }
-	}
-	if s.Alerts.Test != nil {
-		h["testAlertChannels"] = func(c *call) (any, error) { return nil, s.Alerts.Test(c.ctx(), s.DB, s.Settings, c.actor()) }
-	}
+	h["markAlertSeen"] = func(c *call) (any, error) { return nil, s.Alerts.Seen(c.ctx(), s.DB, c.actor(), c.id()) }
+	h["testAlertChannels"] = func(c *call) (any, error) { return nil, s.Alerts.Test(c.ctx(), s.DB, s.Settings, c.actor()) }
 	return h
 }

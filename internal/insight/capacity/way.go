@@ -17,26 +17,28 @@ const (
 	moment = 300
 )
 
-// way is what is known of one direction of a line in a period. A cell is a quarter of an hour, or an hour.
+// way is what is known of one direction of a line in a period. A cell is a quarter of an hour, or an hour, by the clock: else the same
+// traffic would have another 95th percentile every 5 minutes. The first and the last one can lie in the period for a part.
 type way struct {
 	rate     float64 // bit/s. 0: nobody has said it
 	from, to int64   // seconds since 1970
+	first    int64   // when the first cell begins
 	cell     int64   // seconds
 	cells    int
 	bytes    []float32 // of each cell. nil until something is known, so that a question that waits in line holds little
 	seconds  []float32 // of each cell, those that are known
 
-	known, total   float64 // seconds, and bytes
-	end, missed    float64 // the end of the newest step, and the seconds between two steps that nobody knows
-	peak           float64 // bit/s. Below 0: none
-	peakAt         int64
-	over80, over95 float64            // seconds
-	open           query.CapacityStep // readings that together are no mean of 5 minutes yet
+	known, total float64 // seconds, and bytes
+	end, missed  float64 // the end of the newest step, and the seconds between two steps that nobody knows
+	peak         float64 // bit/s. Below 0: none
+	peakAt       int64
+	over80       float64            // seconds
+	open         query.CapacityStep // readings that together are no mean of 5 minutes yet
 }
 
 func newWay(rate uint64, from, to time.Time, cell time.Duration) *way {
-	w := &way{rate: float64(rate), from: from.Unix(), to: to.Unix(), cell: int64(cell.Seconds()), peak: -1, end: float64(from.Unix())}
-	w.cells = int((w.to - w.from + w.cell - 1) / w.cell)
+	w := &way{rate: float64(rate), from: from.Unix(), to: to.Unix(), first: from.Truncate(cell).Unix(), cell: int64(cell.Seconds()), peak: -1, end: float64(from.Unix())}
+	w.cells = int((w.to - w.first + w.cell - 1) / w.cell)
 	return w
 }
 
@@ -54,8 +56,8 @@ func (w *way) add(s query.CapacityStep) {
 	}
 	w.end = max(w.end, end)
 	for begin < end {
-		i := (int64(begin) - w.from) / w.cell
-		part := min(end, float64(w.from+(i+1)*w.cell)) - begin
+		i := (int64(begin) - w.first) / w.cell
+		part := min(end, float64(w.first+(i+1)*w.cell)) - begin
 		amount := s.Bytes * part / s.Seconds
 		w.bytes[i] += float32(amount)
 		w.seconds[i] += float32(part)
@@ -82,9 +84,6 @@ func (w *way) join(s query.CapacityStep) {
 	if w.rate > 0 && mean > 0.8*w.rate {
 		w.over80 += w.open.Seconds
 	}
-	if w.rate > 0 && mean > 0.95*w.rate {
-		w.over95 += w.open.Seconds
-	}
 	w.open = query.CapacityStep{}
 }
 
@@ -108,6 +107,9 @@ func (w *way) mean(cell int) *float64 {
 	}
 	return new(float64(w.bytes[cell]) * 8 / float64(w.seconds[cell]))
 }
+
+// always counts each cell.
+func always(int) bool { return true }
 
 // percentile95 is the 95th percentile of the known cells that count. nil: none is known.
 func (w *way) percentile95(counts func(cell int) bool) *float64 {
@@ -139,7 +141,7 @@ func (w *way) points(cells int) []*float64 {
 
 func working(t time.Time) bool { return t.Weekday() != time.Saturday && t.Weekday() != time.Sunday }
 
-// business says of each cell of a period whether it is in the business hours: working days from 8 to 18.
+// business says of each cell from a moment on whether it is in the business hours: working days from 8 to 18.
 func business(from time.Time, cell time.Duration, n int, zone *time.Location) []bool {
 	out := make([]bool, n)
 	for i := range out {

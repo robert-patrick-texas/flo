@@ -25,7 +25,7 @@ func (p *Pages) Host(ctx context.Context, v model.Viewer, a netip.Addr, f model.
 	var unstarted *float64
 	var fresh *apitypes.NewContacts
 	out := &apitypes.HostPage{}
-	err := together(ctx,
+	err := query.Together(ctx,
 		func(ctx context.Context) (err error) { known, err = p.Questions.ExplainAddress(ctx, v, a); return err },
 		func(ctx context.Context) (err error) {
 			total, err = p.Questions.Query(ctx, v, ask(f, model.Query{Kind: apitypes.QueryKindTotal}))
@@ -110,7 +110,7 @@ func (p *Pages) Server(ctx context.Context, v model.Viewer, a netip.Addr, f mode
 	var known *model.AddressExplained
 	var services, sites, everybody, needs *query.ServedPage
 	var unstarted *float64
-	err := together(ctx,
+	err := query.Together(ctx,
 		func(ctx context.Context) (err error) { known, err = p.Questions.ExplainAddress(ctx, v, a); return err },
 		func(ctx context.Context) (err error) { services, err = p.offers(ctx, v, a, f); return err },
 		func(ctx context.Context) (err error) { unstarted, err = p.unstarted(ctx, v, f); return err },
@@ -128,7 +128,7 @@ func (p *Pages) Server(ctx context.Context, v model.Viewer, a netip.Addr, f mode
 	if len(everybody.Rows) > 0 {
 		who = everybody.Rows[0]
 	}
-	out.Clients, out.Outside, out.UsedFrom = ifKnown(out.Info, who.Clients), ifKnown(out.Info, who.Outside), ifKnown(out.Info, who.Sites)
+	out.Clients, out.Outside = ifKnown(out.Info, who.Clients), ifKnown(out.Info, who.Outside)
 	if out.Clients != nil {
 		out.Bytes = &who.Bytes
 	}

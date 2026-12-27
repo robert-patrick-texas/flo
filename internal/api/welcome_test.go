@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -231,12 +232,38 @@ func TestADemoThatIsGone(t *testing.T) {
 	d.open = func(context.Context) (*demo.World, error) { return nil, errors.New("away") }
 	b.wants(b.reader, "GET", "/sites", nil, 500, "failed")
 	b.wants(b.admin, "GET", "/welcome", nil, 200, "")
+	d.forget() // the fault is kept for a moment
 	d.open = func(context.Context) (*demo.World, error) {
 		return nil, demo.Missing("Another version of flo filled it.")
 	}
 	b.wants(b.reader, "GET", "/sites", nil, 200, "")
 	if v := made[apitypes.Version](b, b.nobody, "GET", "/version", nil); v.Demo {
 		t.Error("the pages show the real network, and say that it is the demo")
+	}
+}
+
+// TestTheSwitchIsReadOnce: while the database hangs, those who ask at the same moment wait for one look at the switch, and not for one each.
+func TestTheSwitchIsReadOnce(t *testing.T) {
+	b := newBench(t, noPasswords...)
+	_, d := b.withDemo()
+	must(t, b.store.SetDemo(t.Context(), b.actor(b.admin), true))
+	var looks atomic.Int32
+	d.open = func(context.Context) (*demo.World, error) {
+		looks.Add(1)
+		time.Sleep(200 * time.Millisecond)
+		return nil, errors.New("away")
+	}
+	var all sync.WaitGroup
+	for range 8 {
+		all.Go(func() {
+			if _, err := d.shown(t.Context()); err == nil {
+				t.Error("no fault")
+			}
+		})
+	}
+	all.Wait()
+	if n := looks.Load(); n != 1 {
+		t.Errorf("%d looks", n)
 	}
 }
 

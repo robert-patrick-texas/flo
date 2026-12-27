@@ -82,9 +82,7 @@ func TestGone(t *testing.T) {
 	minutes := model.Info{From: was.From, Resolution: "minute"}
 	reach := func() *Reach {
 		t.Helper()
-		q.mu.Lock()
 		q.kept = nil // as two seconds later
-		q.mu.Unlock()
 		r, err := q.Reach(t.Context())
 		if err != nil {
 			t.Fatal(err)

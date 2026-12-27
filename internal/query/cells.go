@@ -51,6 +51,23 @@ func (c cells) begin(i int) time.Time {
 	return time.UnixMilli(at).UTC()
 }
 
+// cellsFrom gives the cells again of which each start is known. After a change of the clocks, what is left of the time before belongs to
+// the cell in which they changed.
+func cellsFrom(starts []time.Time, step int64) cells {
+	c := cells{step: step}
+	for i, at := range starts {
+		from, origin := at.UnixMilli(), at.UnixMilli()-int64(i)*step
+		if i > 0 && origin == c.eras[len(c.eras)-1].origin {
+			continue
+		}
+		if i > 0 {
+			from = min(from, starts[i-1].UnixMilli()+step)
+		}
+		c.eras = append(c.eras, era{from, origin})
+	}
+	return c
+}
+
 // split cuts a stretch of time where the clocks change.
 func (c cells) split(x span) []span {
 	var out []span

@@ -1,11 +1,11 @@
 // Package api answers /api/v1 and gives out the web pages. The contract (contract/openapi) names every route, its role and its
 // limits: the frame takes them from there, checks each request against it, and calls the handler with the operationId.
 //
-// Each area has files of its own. A lane that builds an area adds a file such as capacity_routes.go with
+// Each area has files of its own. A new area adds a file such as capacity_routes.go with
 //
 //	func init() { add((*Server).capacityRoutes) }
 //
-// where capacityRoutes gives its handlers by operationId. A route without a handler answers 501.
+// where capacityRoutes gives its handlers by operationId. Each route of the contract has one.
 package api
 
 import (
@@ -49,9 +49,10 @@ type Options struct {
 	RootID    uint32           // the user who is root on the socket. A test gives its own
 	Pages     fs.FS            // the web pages. nil: those in the program
 
-	// What other packages build. Without one, its routes answer 501.
-	Imports Imports
-	Alerts  Alerts
+	// What other packages build.
+	Imports   Imports
+	Alerts    Alerts
+	FullDisks func() []string // names each disk of this server that is full
 }
 
 // Server is a http.Handler for both listeners.
@@ -114,7 +115,7 @@ func New(o Options) (*Server, error) {
 		}
 		h := all[r.Operation]
 		if h == nil {
-			h = notBuilt
+			return nil, fmt.Errorf("nothing answers %s of the contract", r.Operation)
 		}
 		delete(all, r.Operation)
 		mux.HandleFunc(r.Method+" /api/v1"+r.Path, func(w http.ResponseWriter, req *http.Request) { s.serve(w, req, op, h) })
@@ -136,10 +137,6 @@ func (s *Server) Run(ctx context.Context) {
 	all.Go(func() { s.live.run(ctx) })
 	all.Go(func() { s.exports.run(ctx) })
 	all.Wait()
-}
-
-func notBuilt(*call) (any, error) {
-	return nil, apitypes.Problem{Code: "not_built", Status: http.StatusNotImplemented, Title: "This part of flo is not built yet.", Next: "Look for it in a later release."}
 }
 
 // noRoute tells a wrong method from a path that is not there.

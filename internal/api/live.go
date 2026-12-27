@@ -119,6 +119,7 @@ func (l *live) serve(c *call) (any, error) {
 	if write(": flo\n\n") != nil {
 		return sent{}, nil
 	}
+	c.idle = true
 	check := time.NewTicker(liveCheck)
 	defer check.Stop()
 	for {

@@ -87,7 +87,7 @@ func (b *bench) signedIn() (string, *Identity) {
 
 func (b *bench) wantCookie(cookie, code, when string) *Identity {
 	b.t.Helper()
-	who, err := b.Cookie(b.t.Context(), cookie)
+	who, err := b.Cookie(b.t.Context(), cookie, true)
 	if word(err) != code {
 		b.t.Errorf("%s: %v, want %q", when, err, code)
 	}
@@ -160,6 +160,13 @@ func TestTheEndOfASession(t *testing.T) {
 	b.wantCookie(cookie, "not_signed_in", "idle for 30 minutes")
 
 	cookie, _ = b.signedIn()
+	b.clock.Add(29 * time.Minute)
+	_, err := b.Cookie(t.Context(), cookie, false)
+	must(t, err)
+	b.clock.Add(2 * time.Minute)
+	b.wantCookie(cookie, "not_signed_in", "only looked at by flo")
+
+	cookie, _ = b.signedIn()
 	for range 24 {
 		b.clock.Add(29 * time.Minute)
 		b.wantCookie(cookie, "", "within 12 hours")
@@ -173,7 +180,7 @@ func TestTheEndOfASession(t *testing.T) {
 	b.wantCookie("", "not_signed_in", "no cookie")
 
 	first, _ := b.signedIn()
-	_, _, err := b.SignIn(t.Context(), apitypes.SignIn{SignIn: "example-operator", Password: password}, desk, first)
+	_, _, err = b.SignIn(t.Context(), apitypes.SignIn{SignIn: "example-operator", Password: password}, desk, first)
 	must(t, err)
 	b.wantCookie(first, "not_signed_in", "signed in again in the same browser")
 	for range maxSessions {
@@ -269,7 +276,7 @@ func TestChangeAPassword(t *testing.T) {
 		t.Error("the person need not choose another password")
 	}
 	must(t, change(password, "six words and none of them old"))
-	if who, err := b.Cookie(t.Context(), ""); err == nil {
+	if who, err := b.Cookie(t.Context(), "", true); err == nil {
 		t.Errorf("no cookie is %+v", who)
 	}
 	for _, role := range []apitypes.AccountRole{model.ReadOnly, model.Operator} {

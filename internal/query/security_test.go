@@ -135,6 +135,10 @@ func TestNewDestinations(t *testing.T) {
 			t.Errorf("compared from %s", got.ComparedFrom)
 		}
 	}
+	first, err := q.NewDestinations(t.Context(), reader, in)
+	if err != nil || first.Items[0].Far.Scope != "internet" || first.Items[len(first.Items)-2].Far.Address != "198.18.200.5" && first.Items[len(first.Items)-2].Network.Kind != "range" {
+		t.Errorf("networks outside the enterprise come first, and new hosts last: %+v %v", first.Items, err)
+	}
 	early, err := q.NewDestinations(t.Context(), reader, focusOn(12))
 	if err != nil || len(early.Items) != 0 || !early.ComparedFrom.Equal(early.Info.From) {
 		t.Errorf("with nothing older: %+v %v", early, err)

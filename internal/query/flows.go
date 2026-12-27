@@ -153,7 +153,8 @@ func (l *listing) keep(k *kept) {
 
 // cover adds the coverage. The newest two minutes are never full, so they are left out of it.
 func (q *Querier) cover(ctx context.Context, qu *question, p *period) error {
-	now := model.Settled(q.o.Clock.Now()).UnixMilli()
+	clock := q.o.Clock.Now()
+	now := model.Settled(clock).UnixMilli()
 	full := *p
 	full.to = max(min(p.to, now), p.from)
 	cov := &coverage{out: model.Coverage{Status: apitypes.CoverageStatusNone, Notes: p.notes}}
@@ -161,6 +162,8 @@ func (q *Querier) cover(ctx context.Context, qu *question, p *period) error {
 	switch {
 	case full.to > full.from:
 		cov, err = q.coverage(ctx, qu, &full, cells{}, now)
+	case p.from > now && p.to == p.from, p.from >= clock.UnixMilli():
+		cov.out.Notes = append(cov.out.Notes, NotYet)
 	case p.to > p.from:
 		cov.out.Status = apitypes.CoverageStatusIncomplete
 		cov.out.Notes = append(cov.out.Notes, "The newest two minutes are not over yet for flo: how complete they are is not known.")

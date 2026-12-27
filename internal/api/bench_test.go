@@ -122,7 +122,7 @@ func (b *bench) server(flows *chpool.Pool) *Server {
 		Questions: query.New(query.Options{Pool: flows, Settings: b.store, Directory: b.store, Clock: b.clock, Limits: func() query.Limits { return query.LimitsFrom(c) }, Zone: c.Zone}),
 		Pages: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>flo</title>")}, "index.html.br": {Data: []byte("made-up brotli")}, "_app/immutable/a.js": {Data: []byte("let a")},
 			"csp.json": {Data: []byte(`{"script_hashes": ["sha256-made-up"]}`)}},
-		Imports: madeUpImports{}, Alerts: madeUpAlerts()})
+		Imports: madeUpImports{}, Alerts: madeUpAlerts(), FullDisks: func() []string { return nil }})
 	must(b.t, err)
 	return s
 }

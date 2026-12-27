@@ -102,6 +102,14 @@ func TestDifferWithSilentRouters(t *testing.T) {
 		{"nor does it hide that both are the same", func(r uint32, m time.Time) bool { return r == r03 && m.Equal(at(11, 0)) }, func(s *model.Settings, m time.Time) []model.Flow {
 			return slices.Concat(talkAt(s, pc, server, m), talkAt(s, server, pc, m))
 		}, "no", 0, nil, nil},
+		{"a tunnel by a second router passes it both ways, beside a large backup", func(r uint32, m time.Time) bool { return r == r03 && m.Equal(at(11, 0)) }, func(s *model.Settings, m time.Time) []model.Flow {
+			there, back, large := talkAt(s, pc, server, m), talkAt(s, server, pc, m), talkAt(s, server, "198.18.1.11", m)
+			there[0].Router, back[1].Router = r03, r03
+			for i := range large {
+				large[i].Bytes *= 200
+			}
+			return slices.Concat(there, back, talkAt(s, "198.18.1.11", server, m), large)
+		}, "no", 0, nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, s := database(t), twoRouters()
@@ -237,5 +245,28 @@ func TestLimitsOfAPath(t *testing.T) {
 	many := make([]uint32, 30)
 	if n := len(offline().current().routersAt(many)); n != 20 {
 		t.Errorf("a change names %d routers", n)
+	}
+}
+
+// TestPathSinceLongAgo: 56 years have 112 changes of the clocks, and the question about them is not too long for the database.
+func TestPathSinceLongAgo(t *testing.T) {
+	p, s := database(t), linked()
+	x := between(s, "198.18.1.10", "198.18.200.5", at(12, 0), 6000)
+	store(t, p, nextHops(x.flows()))
+	healthy(t, p, at(11, 0), at(15, 0), nil)
+	q := querier(p, s, inZone(t, "America/New_York", now))
+	when := model.TimeRange{From: time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC), To: at(15, 0)}
+	if a := trace(t, q, apitypes.PathQuery{Near: "site/101", Far: "site/201", Time: when}); len(a.Out.Hops) != 2 {
+		t.Errorf("%q", hops(a.Out))
+	}
+	if _, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: when}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPathSinceLongAgoWithoutAnyFlow(t *testing.T) {
+	q := querier(database(t), linked(), inZone(t, "America/New_York", now))
+	if _, err := q.PathDifferences(t.Context(), reader, model.Focus{Time: model.TimeRange{From: time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)}}); err != nil {
+		t.Error(err)
 	}
 }

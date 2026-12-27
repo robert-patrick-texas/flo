@@ -1,4 +1,4 @@
-# Insight: Relationships. Its lane builds and may change this part. The matrices come from POST
+# Insight: Relationships. The matrices come from POST
 # /query with cross.
 paths:
   /relations/graph:

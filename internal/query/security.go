@@ -52,15 +52,14 @@ func (q *Querier) look(ctx context.Context, v model.Viewer, in apitypes.Focus, o
 	if err := qu.prepare(); err != nil {
 		return info, err
 	}
-	p, _, err := q.stretch(in.Time, "")
+	p, err := q.settledPeriod(in.Time)
+	if o.toNow {
+		p, _, err = q.stretch(in.Time, "")
+	}
 	if err != nil {
 		return info, err
 	}
-	if !o.toNow {
-		p.to = min(p.to, model.Settled(q.o.Clock.Now()).UnixMilli())
-		p.from = min(p.from, p.to)
-	}
-	if o.hours {
+	if o.hours && p.from < p.to {
 		p.from = p.from / hour * hour
 	}
 	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
@@ -169,7 +168,7 @@ func (b *builder) marked(with, columns []string, where string) string {
 
 // mine is the condition that the source is at the end that the selection is about. "": it is about no end.
 func (b *builder) mine() string {
-	if len(b.q.anchors()) > 0 || slices.ContainsFunc(b.q.terms, func(t term) bool { return !t.not && !t.narrows && (t.end == "near" || t.end == "far") }) {
+	if b.q.namesEnd() {
 		return "c_o"
 	}
 	return ""
