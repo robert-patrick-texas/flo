@@ -3,14 +3,13 @@
 	import { api, type Schema } from '../api/client.ts';
 	import { count } from '../format.ts';
 	import { linkTo } from '../links.ts';
-	import { focus } from '../state/focus.svelte.ts';
 	import type { Col } from '../table/DataTable.svelte';
 	import Acts from './Acts.svelte';
 	import Badge from './Badge.svelte';
 	import Filter from './Filter.svelte';
 	import Find from './Find.svelte';
 	import Listing from './Listing.svelte';
-	import { usePages } from './lists.ts';
+	import { shownState, usePages } from './lists.ts';
 	import Remove from './Remove.svelte';
 	import SiteForm from './SiteForm.svelte';
 	import { KEEPERS, SITE_KINDS } from './words.ts';
@@ -21,14 +20,14 @@
 	let editing = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
 	const sites = usePages(
-		() => ['sites', find, focus.option('state')],
+		() => ['sites', find, shownState()],
 		(page, signal) =>
 			api.GET('/sites', {
 				params: {
 					query: {
 						...page,
 						find,
-						state: (focus.option('state') ?? 'on') as 'on' | 'disabled' | 'all'
+						state: shownState()
 					}
 				},
 				signal

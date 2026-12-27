@@ -6,7 +6,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { chosenWords, MOST, usePages } from '#lib/admin/lists.ts';
+	import { chosenWords, MOST, shownState, usePages } from '#lib/admin/lists.ts';
 	import { Picks } from '#lib/admin/picks.ts';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import Senders from '#lib/admin/Senders.svelte';
@@ -24,14 +24,14 @@
 	const change = new Change();
 	const only = $derived(focus.option('only'));
 	const routers = usePages(
-		() => ['routers', find, focus.option('state'), only],
+		() => ['routers', find, shownState(), only],
 		(page, signal) =>
 			api.GET('/routers', {
 				params: {
 					query: {
 						...page,
 						find,
-						state: (focus.option('state') ?? 'on') as 'on' | 'disabled' | 'all',
+						state: shownState(),
 						...(only === 'trouble' ? { trouble: true } : {})
 					}
 				},

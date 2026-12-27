@@ -1,4 +1,5 @@
 /** The places on the map of sites: circles, names that hide nothing, and the next site for an arrow key. */
+import type { Schema } from '../api/client.ts';
 import { project } from './albers.ts';
 
 export interface MapSite {
@@ -12,6 +13,24 @@ export interface MapSite {
 	latitude?: number | null | undefined;
 	value: number | null;
 }
+/** The sites of the API as the map draws them. value: null when it is not known. */
+export const mapSites = (
+	sites: readonly Pick<
+		Schema['Site'],
+		'id' | 'code' | 'name' | 'kind' | 'longitude' | 'latitude'
+	>[],
+	value: (id: number) => number | null
+): MapSite[] =>
+	sites.map((s) => ({
+		id: String(s.id),
+		name: s.code,
+		detail: s.name,
+		kind: s.kind,
+		internet: s.kind === 'gateway',
+		longitude: s.longitude,
+		latitude: s.latitude,
+		value: value(s.id)
+	}));
 export interface Spot extends MapSite {
 	x: number;
 	y: number;

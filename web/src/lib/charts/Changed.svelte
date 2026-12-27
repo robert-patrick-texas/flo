@@ -4,8 +4,9 @@
 	 * from, and says when it is not sure.
 	 */
 	import type { Schema } from '../api/client.ts';
-	import { percent, signed, whole, words, type Measure } from '../format.ts';
+	import { signed, words, type Measure } from '../format.ts';
 	import { unsure } from '../frame/states.ts';
+	import { changeOf, shareWords } from './change.ts';
 	import Open from './Open.svelte';
 	import { adds, isOff } from './pick.ts';
 	import { colorOf, type Ranked } from './series.ts';
@@ -35,32 +36,21 @@
 		href
 	}: Props = $props();
 
-	const earlier = (r: Ranked): number | null => (r.before ? whole(r.before, measure) : null);
 	const doubt = $derived(unsure(info, before));
-	/** null: one of the two is not known, so nobody can say how much it changed. */
-	function change(r: Ranked): number | null {
-		const [now, was] = [whole(r, measure), earlier(r)];
-		return now === null || was === null ? null : now - was;
-	}
 	const list = $derived(
 		rows
-			.map((r) => ({ r, d: change(r) }))
-			.sort((a, b) => Math.abs(b.d ?? 0) - Math.abs(a.d ?? 0))
+			.map((r) => ({ r, c: changeOf(r, measure) }))
+			.sort((a, b) => Math.abs(b.c.by ?? 0) - Math.abs(a.c.by ?? 0))
 			.slice(0, most)
 	);
-	const top = $derived(Math.max(1e-9, ...list.map((x) => Math.abs(x.d ?? 0))));
-	function share(r: Ranked, d: number): string {
-		const was = earlier(r) ?? 0;
-		if (d === 0) return 'no change';
-		return was === 0 ? 'new' : `${d < 0 ? '↓' : '↑'} ${percent(Math.abs(d) / was)}`;
-	}
+	const top = $derived(Math.max(1e-9, ...list.map((x) => Math.abs(x.c.by ?? 0))));
 </script>
 
 <p class={{ unsure: doubt }}>
 	{#if doubt}<b aria-hidden="true">▲</b> Not sure: {doubt}{:else}Both periods are complete.{/if}
 </p>
 <ol style:--s={size}>
-	{#each list as { r, d } (r.id)}
+	{#each list as { r, c } (r.id)}
 		<li>
 			<svelte:element
 				this={onpick ? 'button' : 'div'}
@@ -73,24 +63,22 @@
 					{#if r.slot !== undefined}<i style:background={colorOf(r)}
 						></i>{/if}{r.name}{#if r.detail}&nbsp;<small>{r.detail}</small>{/if}
 				</span>
-				{#if d === null}
+				{#if c.by === null}
 					<span class="figure"><small>not known</small></span>
 				{:else}
-					{const [n, u] = $derived(signed(d, measure).split(' '))}
+					{const [n, u] = $derived(signed(c.by, measure).split(' '))}
 					<span class="figure">{n}<small>&nbsp;{u}</small></span>
 					<span class="track">
 						<em
-							class={{ less: d < 0 }}
+							class={{ less: c.by < 0 }}
 							style:background={colorOf(r)}
-							style:width="{(Math.abs(d) / top) * 50}%"
+							style:width="{(Math.abs(c.by) / top) * 50}%"
 						></em>
 					</span>
-					<span class="share">{share(r, d)}</span>
+					<span class="share">{shareWords(c)}</span>
 				{/if}
 				<span class="was">
-					{words(earlier(r), measure)} before, {words(whole(r, measure), measure)} now{doubt
-						? ', not sure'
-						: ''}
+					{words(c.was, measure)} before, {words(c.now, measure)} now{doubt ? ', not sure' : ''}
 				</span>
 			</svelte:element>
 			<Open href={href?.(r.id)} name={r.name} />

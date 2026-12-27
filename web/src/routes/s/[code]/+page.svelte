@@ -2,33 +2,19 @@
 	/** Opens a short link: it finds the stored view and goes to its page. */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { answer, api, ApiProblem, type Schema } from '#lib/api/client.ts';
+	import { answer, api, type Schema } from '#lib/api/client.ts';
+	import { termsOf } from '#lib/api/parse.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { inside } from '#lib/inside.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
-	import type { Choice } from '#lib/state/terms.ts';
 
 	let failed = $state.raw<Error | null>(null);
 	const start = (): void => void show(page.params['code'] ?? '');
 	$effect(start);
 
-	/** The terms of the search text that some stored views have. */
-	async function typed(text: string | undefined): Promise<Choice[]> {
-		if (!text) return [];
-		const parsed = await answer(api.POST('/search/parse', { body: { text } }));
-		const wrong = parsed.mistakes[0];
-		if (wrong)
-			throw new ApiProblem({
-				code: 'unknown_name',
-				status: 422,
-				title: wrong.message,
-				next: 'Ask for a new link.'
-			});
-		return parsed.terms.map((term) => ({ term }));
-	}
 	async function show(code: string): Promise<void> {
 		failed = null;
 		try {
@@ -40,7 +26,7 @@
 			say(share);
 			// Only a page of flo, whatever is stored.
 			const to = inside(share.page, '/explore');
-			const extra = await typed(share.focus.search);
+			const extra = await termsOf(share.focus.search, 'Ask for a new link.');
 			await goto(focus.hrefOf(to, share.focus, { extra, options, total: total === true }), {
 				replace: true
 			});

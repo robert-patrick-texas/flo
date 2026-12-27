@@ -8,7 +8,7 @@
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import { count } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { readText } from './file.ts';
+	import { readText } from '../forms/file.ts';
 	import { KINDS } from './imports.ts';
 	import { size } from './words.ts';
 

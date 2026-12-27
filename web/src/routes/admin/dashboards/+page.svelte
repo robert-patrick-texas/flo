@@ -8,13 +8,12 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { usePages } from '#lib/admin/lists.ts';
+	import { shownState, usePages } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import { at, KEEPERS } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
 	type Row = Schema['Dashboard'];
@@ -22,7 +21,7 @@
 	let turning = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
 	const dashboards = usePages(
-		() => ['dashboards', 'everyone', find, focus.option('state')],
+		() => ['dashboards', 'everyone', find, shownState()],
 		(page, signal) =>
 			api.GET('/dashboards', {
 				params: {
@@ -30,7 +29,7 @@
 						...page,
 						find,
 						of: 'everyone',
-						state: (focus.option('state') ?? 'on') as 'on' | 'disabled' | 'all'
+						state: shownState()
 					}
 				},
 				signal

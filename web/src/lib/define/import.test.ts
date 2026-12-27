@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { planned, rowWords, textOf, type Import } from './import.ts';
+import { planned, rowWords, type Import } from './import.ts';
 
 const at = (state: Import['state']): Import => ({
 	id: 42,
@@ -9,14 +9,6 @@ const at = (state: Import['state']): Import => ({
 	state,
 	at: '2026-12-26T14:00:00Z',
 	by: 'Example Admin'
-});
-
-test('a file that is not UTF-8 is refused, and not read with holes', async () => {
-	const latin = new Blob([new Uint8Array([0x63, 0x61, 0x66, 0xe9])]);
-	await expect(textOf(latin)).rejects.toThrow('not UTF-8');
-	expect(await textOf(new Blob(['\ufefflabel,range\nCafé,192.0.2.0/24']))).toMatch(
-		/^label,.*\nCafé/
-	);
 });
 
 test('it asks until the plan is there, and gives up in the end', async () => {

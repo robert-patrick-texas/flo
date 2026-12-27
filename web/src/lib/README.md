@@ -50,13 +50,14 @@ those that are not chosen. What was excluded, such as `-app:backup`, is out of e
 | Folder                                                     | Holds                                                                                                                                                  |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ask/`                                                     | `useAnswer` for `POST /query`, `useGet` for any other route, `exportAll`, live updates                                                                 |
+| `api/`                                                     | `api` and `answer` for each route, and `parse.ts` for the terms of a stored search text                                                                |
 | `state/`                                                   | `focus`, `session` (who is signed in, `session.may('operator')`), `notices.say(...)`, names of IDs                                                     |
 | `frame/`                                                   | `Panel` with its five states and its menu, `Partial`, `Pop` (a button with a small panel), `Said`, `Waiting`. `pages.ts` lists the pages of the header |
 | `charts/`                                                  | `FlowChart` with `Readout`, `RankBars`, `Changed`, `Started`, `Circuit`, `HeatTable`, `Waffle`, `Sankey`, `SiteMap`, `SmallLine`, `TimeSlider`         |
 | `explore/`                                                 | The panels of Explore: `RankPanel`, `ConversationsPanel`, `RecordsPanel` and others, and `narrow`, which a click uses                                  |
-| `charts/series.ts`                                         | From an answer to what a chart draws: `seriesOf`, `ranked`, `grid`. `sankey.ts` has `flowsOf`                                                          |
+| `charts/series.ts`                                         | From an answer to what a chart draws: `seriesOf`, `ranked`, `grid`. `sankey.ts` has `flowsOf`, `map.ts` `mapSites`, `change.ts` `changeOf`             |
 | `table/`                                                   | `DataTable` for every list. `numbers.ts` makes the numbers behind a chart: `ofRanking`, `ofSeries`, `ofGrid`                                           |
-| `forms/`                                                   | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field                                                |
+| `forms/`                                                   | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field. `file.ts` reads a chosen file                 |
 | `format.ts`, `time.ts`, `csv.ts`, `links.ts`, `picture.ts` | Numbers, times in the zone of flo, files, the page of a thing, a picture of a panel                                                                    |
 
 A panel with a list or a form has no `table`, and then no button for it.

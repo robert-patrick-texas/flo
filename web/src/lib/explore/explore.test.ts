@@ -6,7 +6,7 @@ import type { Schema } from '../api/client.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Ranked } from '../charts/series.ts';
 
-const { changeOf, shareWords } = await import('./change.ts');
+const { changeOf, shareWords } = await import('../charts/change.ts');
 const { compareOf, readStart, usual, wayFor, writeStart } = await import('./compare.ts');
 const { hasSize } = await import('../state/terms.ts');
 const { FIELDS, oneOf, worded } = await import('./fields.ts');

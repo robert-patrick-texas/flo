@@ -3,6 +3,7 @@
 	import { api } from '../api/client.ts';
 	import { viewFor } from '../api/view.ts';
 	import { chart, useAnswer, useGet } from '../ask/ask.ts';
+	import { mapSites } from '../charts/map.ts';
 	import SiteMap from '../charts/SiteMap.svelte';
 	import { both, plural, whole } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
@@ -107,16 +108,7 @@
 >
 	{#snippet children(p)}
 		<SiteMap
-			sites={p.items.map((s) => ({
-				id: String(s.id),
-				name: s.code,
-				detail: s.name,
-				kind: s.kind,
-				internet: s.kind === 'gateway',
-				longitude: s.longitude,
-				latitude: s.latitude,
-				value: value(s.id)
-			}))}
+			sites={mapSites(p.items, value)}
 			measure={traffic.data?.measure ?? measure()}
 			picked={focus.picked('site')}
 			{lines}

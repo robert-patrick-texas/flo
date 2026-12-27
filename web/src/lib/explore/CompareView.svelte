@@ -11,7 +11,7 @@
 	import { ofRanking } from '../table/numbers.ts';
 	import { fromInput, period, toInput } from '../time.ts';
 	import BothPeriods from './BothPeriods.svelte';
-	import { changeBetween, shareWords } from './change.ts';
+	import { changeBetween, shareWords } from '../charts/change.ts';
 	import ChangeTable from './ChangeTable.svelte';
 	import Choice from './Choice.svelte';
 	import { measure } from './choices.ts';

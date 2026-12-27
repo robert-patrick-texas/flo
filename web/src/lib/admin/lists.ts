@@ -3,6 +3,7 @@ import { createInfiniteQuery } from '@tanstack/svelte-query';
 import { answer, api } from '../api/client.ts';
 import { useGet, type Asked } from '../ask/ask.ts';
 import { count } from '../format.ts';
+import { focus } from '../state/focus.svelte.ts';
 import type { Choice } from './words.ts';
 
 interface Page<T> {
@@ -53,6 +54,10 @@ export const usePages = <T>(
 			total: all.pages.at(-1)?.total ?? 0
 		})
 	}));
+
+/** What the filter "Show" of a list says: KEEPERS has its words. */
+export const shownState = (): 'on' | 'disabled' | 'all' =>
+	(focus.option('state') ?? 'on') as 'on' | 'disabled' | 'all';
 
 /** How many rows a person chose for one change, and why it has to wait. */
 export const chosenWords = (n: number, one: string): string =>

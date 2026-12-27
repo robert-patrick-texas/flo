@@ -4,7 +4,8 @@
 	 * track the rate. In and out are never added up: each way has the whole rate for itself.
 	 */
 	import { percent, words, type Value } from '../format.ts';
-	import { load, SIGN } from './circuit.ts';
+	import { load } from './circuit.ts';
+	import Load from './Load.svelte';
 
 	interface Props {
 		name: string;
@@ -29,11 +30,7 @@
 </script>
 
 {#snippet figure(s: number | null)}
-	{#if s === null}<span class="none">no data</span>{:else}{const l = $derived(load(s))}<span
-			class={l}
-		>
-			{#if SIGN[l]}<span aria-hidden="true">{SIGN[l]}&nbsp;</span>{/if}{percent(s)}
-		</span>{/if}
+	{#if s === null}<span class="none">no data</span>{:else}<Load share={s} />{/if}
 {/snippet}
 
 <div class="circuit">
@@ -119,12 +116,7 @@
 		color: var(--ink-muted);
 		font-weight: 400;
 	}
-	.nearly {
-		color: var(--ink-warning);
-		font-weight: 600;
-	}
-	.full {
-		color: var(--ink-error);
+	.full-for:is(.nearly, .full) {
 		font-weight: 600;
 	}
 	.track {

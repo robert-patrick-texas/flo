@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** How full a line was, each way: the bar is the 95th percentile, the mark is the highest mean. */
-	import { load, SIGN } from '../charts/circuit.ts';
-	import { percent, words } from '../format.ts';
+	import Load from '../charts/Load.svelte';
+	import { words } from '../format.ts';
 	import type { Use } from './use.ts';
 
 	interface Props {
@@ -20,13 +20,6 @@
 	const wide = (s: number): string => `${Math.min(100, s * 100)}%`;
 </script>
 
-{#snippet part(s: number)}
-	{const l = $derived(load(s))}
-	<span class={l}>
-		{#if SIGN[l]}<span aria-hidden="true">{SIGN[l]}&nbsp;</span>{/if}{percent(s)}
-	</span>
-{/snippet}
-
 <ul>
 	{#each ways as w (w.name)}
 		{const p95 = $derived(share(w.use.p95, w.rate))}
@@ -34,7 +27,7 @@
 		<li>
 			<span class="way">{w.name}</span>
 			<b>
-				{#if p95 !== null}{@render part(p95)}{:else}{words(w.use.p95)}{/if}
+				{#if p95 !== null}<Load share={p95} />{:else}{words(w.use.p95)}{/if}
 			</b>
 			<span class="track" aria-hidden="true">
 				{#if p95 !== null}<i class={{ stripe: w.stripe }} style:width={wide(p95)}></i>{/if}
@@ -43,7 +36,7 @@
 			<small>
 				{#if w.rate}<span>{words(w.use.p95)} of {words(w.rate)}.</span>{/if}
 				<span>
-					Highest: {#if peak !== null}{@render part(peak)},{/if}
+					Highest: {#if peak !== null}<Load share={peak} />,{/if}
 					{words(w.use.peak)}
 				</span>
 			</small>
@@ -107,13 +100,5 @@
 		color: var(--ink-secondary);
 		font-size: 12.5px;
 		font-variant-numeric: tabular-nums;
-	}
-	.nearly {
-		color: var(--ink-warning);
-		font-weight: 600;
-	}
-	.full {
-		color: var(--ink-error);
-		font-weight: 600;
 	}
 </style>

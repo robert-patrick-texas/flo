@@ -1,5 +1,5 @@
 /** How much a row changed. A part of it that is not known makes the change not known. */
-import type { Ranked } from '../charts/series.ts';
+import type { Ranked } from './series.ts';
 import { percent, whole, type Measure, type Value } from '../format.ts';
 
 export interface Change {
@@ -21,7 +21,7 @@ export function changeBetween(a: Value, b: Value): Change {
 	return { now, was, by, share };
 }
 
-/** "↑ 326%", "↓ 12%", "new": the words of charts/Changed.svelte, which stands beside it. */
+/** "↑ 326%", "↓ 12%", "new" */
 export function shareWords({ by, share }: Change): string {
 	if (by === null) return 'not known';
 	if (share === null || by === 0) return 'no change';

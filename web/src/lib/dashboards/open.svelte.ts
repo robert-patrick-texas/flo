@@ -5,11 +5,12 @@
  */
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
+import { api, type Schema } from '../api/client.ts';
+import { termsOf } from '../api/parse.ts';
 import { useGet, type Asked } from '../ask/ask.ts';
 import { selected } from '../frame/states.ts';
 import { focus } from '../state/focus.svelte.ts';
-import { sameTime, USUAL, type Choice, type Term } from '../state/terms.ts';
+import { sameTime, USUAL, type Term } from '../state/terms.ts';
 
 type Focus = Schema['Focus'];
 const OPEN = 'open';
@@ -24,28 +25,16 @@ const untouched = (): boolean =>
 	focus.view.direction === 'both' &&
 	sameTime(focus.view.whole, USUAL);
 
-/** A stored selection can have text, from a file or from the command line. */
-async function typed(text: string | undefined): Promise<Choice[]> {
-	if (!text) return [];
-	const parsed = await answer(api.POST('/search/parse', { body: { text } }));
-	const wrong = parsed.mistakes[0];
-	if (wrong)
-		throw new ApiProblem({
-			code: 'unknown_name',
-			status: 422,
-			title: wrong.message,
-			next: 'An operator can give the dashboard another selection.'
-		});
-	return parsed.terms.map((term) => ({ term }));
-}
-
 /** The address of a dashboard with its own selection. */
 export const ownAddress = async (
 	path: string,
 	own: Focus,
 	options: Record<string, string> = {}
 ): Promise<string> =>
-	focus.hrefOf(path, own, { extra: await typed(own.search), options: { ...options, ...AS_NOW } });
+	focus.hrefOf(path, own, {
+		extra: await termsOf(own.search, 'An operator can give the dashboard another selection.'),
+		options: { ...options, ...AS_NOW }
+	});
 
 /**
  * The first time, what a page opens with goes into the address. The page waits for `settled`, so that its panels ask once.

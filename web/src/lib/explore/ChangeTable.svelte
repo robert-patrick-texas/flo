@@ -3,7 +3,7 @@
 	import type { Ranked } from '../charts/series.ts';
 	import { signed, words, type Measure } from '../format.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
-	import { changeOf, shareWords } from './change.ts';
+	import { changeOf, shareWords } from '../charts/change.ts';
 
 	interface Props {
 		rows: readonly Ranked[];

@@ -7,6 +7,7 @@
 	import { flowsOf } from '#lib/charts/sankey.ts';
 	import Sankey from '#lib/charts/Sankey.svelte';
 	import { grid, idOf, ranked, short, type Grid } from '#lib/charts/series.ts';
+	import { mapSites } from '#lib/charts/map.ts';
 	import SiteMap from '#lib/charts/SiteMap.svelte';
 	import Waffle from '#lib/charts/Waffle.svelte';
 	import Buttons from '#lib/forms/Buttons.svelte';
@@ -107,16 +108,7 @@
 >
 	{#snippet children(p)}
 		<SiteMap
-			sites={p.items.map((s) => ({
-				id: String(s.id),
-				name: s.code,
-				detail: s.name,
-				kind: s.kind,
-				internet: s.kind === 'gateway',
-				longitude: s.longitude,
-				latitude: s.latitude,
-				value: value.get(String(s.id)) ?? null
-			}))}
+			sites={mapSites(p.items, (id) => value.get(String(id)) ?? null)}
 			picked={focus.picked('site')}
 			{lines}
 			bind:zoom

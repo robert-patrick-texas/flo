@@ -2,6 +2,7 @@
 	/** The sites of a ranking on the map. */
 	import { api } from '../api/client.ts';
 	import { useGet, type Answer } from '../ask/ask.ts';
+	import { mapSites } from '../charts/map.ts';
 	import SiteMap from '../charts/SiteMap.svelte';
 	import { whole } from '../format.ts';
 	import Said from '../frame/Said.svelte';
@@ -15,13 +16,15 @@
 		() => ['sites', 'all'],
 		(signal) => api.GET('/sites', { params: { query: { limit: MOST } }, signal })
 	);
-	const value = $derived(
+	const amounts = $derived(
 		new Map(answer.rows.map((r) => [r.key[0]?.id ?? '', whole(r, answer.measure)]))
 	);
 	/** A site without a row sent nothing. That is only known when no row was cut and no data is missing. */
 	const without = $derived(
 		answer.rest.count === 0 && answer.info.coverage.status === 'complete' ? 0 : null
 	);
+	const value = (id: number): number | null =>
+		amounts.get(String(id)) ?? (amounts.has(String(id)) ? null : without);
 </script>
 
 {#if places.error}
@@ -30,16 +33,7 @@
 {:else}
 	<div class="map">
 		<SiteMap
-			sites={places.data.items.map((s) => ({
-				id: String(s.id),
-				name: s.code,
-				detail: s.name,
-				kind: s.kind,
-				internet: s.kind === 'gateway',
-				longitude: s.longitude,
-				latitude: s.latitude,
-				value: value.get(String(s.id)) ?? (value.has(String(s.id)) ? null : without)
-			}))}
+			sites={mapSites(places.data.items, value)}
 			measure={answer.measure}
 			picked={focus.picked('site')}
 			bind:zoom

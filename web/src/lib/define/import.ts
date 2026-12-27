@@ -1,37 +1,25 @@
 /** Bringing a CSV file in: read it, let flo check it, and wait for its plan. Nothing changes before the person says so. */
 import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
+import { readText } from '../forms/file.ts';
 
 export type Import = Schema['Import'];
-/** The API takes no more (contract/openapi/addresses.yaml). */
-export const MOST = 32 * 1024 * 1024;
 const AGAIN = 700;
 const LONGEST = 5 * 60_000;
 
 const problem = (title: string, next: string): ApiProblem =>
 	new ApiProblem({ code: 'file', status: 0, title, next });
 
-/** The text of a file. One that is not UTF-8 would lose letters without a word, so it is refused. */
-export async function textOf(file: Blob): Promise<string> {
-	if (file.size > MOST)
-		throw problem('The file is larger than 32 MB.', 'Cut it into smaller files.');
-	try {
-		return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-	} catch {
-		throw problem(
-			'The file is not UTF-8 text.',
-			'Save it again as "CSV UTF-8", then choose it again.'
-		);
-	}
-}
-
 export async function send(
 	kind: Schema['ImportInput']['kind'],
 	file: File,
 	replace: boolean
 ): Promise<Import> {
-	const content = await textOf(file);
+	const read = await readText(file);
+	if ('wrong' in read) throw problem(read.wrong, '');
 	return answer(
-		api.POST('/imports', { body: { kind, name: file.name.slice(0, 200), content, replace } })
+		api.POST('/imports', {
+			body: { kind, name: file.name.slice(0, 200), content: read.text, replace }
+		})
 	);
 }
 
