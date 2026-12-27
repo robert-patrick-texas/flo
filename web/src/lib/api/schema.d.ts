@@ -2420,6 +2420,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wall/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The names in the selections of a dashboard
+         * @description A stored selection has numbers. A display token may not look up the things behind them, so this route names those of its dashboard.
+         */
+        get: operations["getWallNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wall/sites": {
         parameters: {
             query?: never;
@@ -7663,6 +7683,10 @@ export interface components {
             time_zone: string;
             /** @example 1.2.3 */
             version: string;
+        };
+        WallNames: {
+            /** @description kind is the field of the term */
+            names: components["schemas"]["Ref"][];
         };
         WallNote: {
             /**
@@ -14387,6 +14411,38 @@ export interface operations {
                     "application/json": components["schemas"]["Version"];
                 };
             };
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getWallNames: {
+        parameters: {
+            query: {
+                /**
+                 * @description A display token gets its own, whatever it asks for
+                 * @example 100
+                 */
+                dashboard: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallNames"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
             default: components["responses"]["ErrorOther"];
         };
     };

@@ -8769,6 +8769,12 @@ type Version struct {
 	Version string `json:"version"`
 }
 
+// WallNames defines model for WallNames.
+type WallNames struct {
+	// Names kind is the field of the term
+	Names []Ref `json:"names"`
+}
+
 // WallNote defines model for WallNote.
 type WallNote struct {
 	// OpenedAt Example: 2026-12-26T14:50:00Z
@@ -10029,6 +10035,12 @@ type UpdateTagParams struct {
 type SetToolLinksParams struct {
 	// Revision The revision that you changed. 409 when it is no longer the newest
 	Revision Revision `form:"revision" json:"revision"`
+}
+
+// GetWallNamesParams defines parameters for GetWallNames.
+type GetWallNamesParams struct {
+	// Dashboard A display token gets its own, whatever it asks for
+	Dashboard int64 `form:"dashboard" json:"dashboard"`
 }
 
 // ListWatchRangesParams defines parameters for ListWatchRanges.

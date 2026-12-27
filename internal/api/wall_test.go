@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/alerts"
@@ -69,4 +71,33 @@ func TestTheSitesOfAWall(t *testing.T) {
 		t.Error("a disabled site is on the wall")
 	}
 	b.wants(screen, "GET", "/sites", nil, http.StatusForbidden, "refused")
+}
+
+// TestTheNamesOnAWall: a wall screen gets the names in the selections of its own dashboard, and of no other. Of a dashboard with
+// a watched thing it gets nothing.
+func TestTheNamesOnAWall(t *testing.T) {
+	b := newBench(t)
+	site := made[apitypes.Site](b, b.admin, "POST", "/sites", apitypes.SiteInput{Code: "S98", Name: "Example City", Kind: "field", Enabled: true})
+	label := made[apitypes.Label](b, b.operator, "POST", "/labels", apitypes.LabelInput{Name: "Contractors", Ranges: []string{}, Enabled: true})
+	is := func(field string, id int64) []apitypes.Term {
+		return []apitypes.Term{{Field: field, Values: []string{strconv.FormatInt(id, 10)}}}
+	}
+	query := apitypes.Query{View: "counted", Kind: "total", Measure: "bits_per_second", Time: apitypes.TimeRange{Last: "24h"}, Selection: is("far.label", label.Id)}
+	board := func(name string, focus []apitypes.Term) apitypes.Dashboard {
+		return made[apitypes.Dashboard](b, b.operator, "POST", "/dashboards", apitypes.DashboardInput{Name: name, Shared: true, Enabled: true, Content: apitypes.DashboardContent{
+			Focus:  apitypes.Focus{Selection: focus, Time: apitypes.TimeRange{Last: "24h"}},
+			Panels: []apitypes.Panel{{Id: "p1", Title: "Average", Visual: "number", Width: 3, Height: 2, Query: query}, {Id: "p2", Title: "Again", Visual: "number", Width: 3, Height: 2, Query: query}}}})
+	}
+	mine, watched := board("One site", append(is("site", site.Id), apitypes.Term{Field: "host", Values: []string{"192.0.2.25"}})), board("Watched", []apitypes.Term{{Field: "class", Values: []string{"watched"}}})
+	screen := b.screen(mine.Id)
+	path := "/wall/names?dashboard=" + strconv.FormatInt(watched.Id, 10)
+	got := made[apitypes.WallNames](b, screen, "GET", path, nil).Names
+	want := []apitypes.Ref{{Kind: "site", Id: strconv.FormatInt(site.Id, 10), Name: "S98", Detail: "Example City"}, {Kind: "label", Id: strconv.FormatInt(label.Id, 10), Name: "Contractors"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("the names of its dashboard are %+v, not %+v", got, want)
+	}
+	if got := made[apitypes.WallNames](b, b.operator, "GET", path, nil).Names; len(got) != 1 {
+		t.Errorf("an operator gets %+v", got)
+	}
+	b.wants(b.reader, "GET", path, nil, http.StatusNotFound, "not_found")
 }

@@ -10290,6 +10290,23 @@
     ],
     "type": "object"
    },
+   "WallNames": {
+    "description": "",
+    "properties": {
+     "names": {
+      "description": "kind is the field of the term",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      },
+      "maxItems": 200,
+      "type": "array"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "type": "object"
+   },
    "WallNote": {
     "description": "",
     "properties": {
@@ -20736,6 +20753,62 @@
      "system"
     ],
     "x-role": "public"
+   }
+  },
+  "/wall/names": {
+   "get": {
+    "description": "A stored selection has numbers. A display token may not look up the things behind them, so this route names those of its dashboard.",
+    "operationId": "getWallNames",
+    "parameters": [
+     {
+      "description": "A display token gets its own, whatever it asks for",
+      "example": 100,
+      "in": "query",
+      "name": "dashboard",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "minimum": 1,
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WallNames"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "The names in the selections of a dashboard",
+    "tags": [
+     "wall"
+    ],
+    "x-display": true,
+    "x-role": "read-only"
    }
   },
   "/wall/sites": {

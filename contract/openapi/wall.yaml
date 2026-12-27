@@ -31,8 +31,40 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
+  /wall/names:
+    get:
+      operationId: getWallNames
+      summary: The names in the selections of a dashboard
+      description: >-
+        A stored selection has numbers. A display token may not look up the things behind them, so this route names those of
+        its dashboard.
+      tags: [wall]
+      x-role: read-only
+      x-display: true
+      parameters:
+        - name: dashboard
+          in: query
+          description: A display token gets its own, whatever it asks for
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+          example: 100
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/WallNames'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
+    WallNames:
+      type: object
+      description: ''
+      properties:
+        names: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 200, description: kind is the field of the term}
+      required: [names]
+
     WallToday:
       type: object
       description: ''
