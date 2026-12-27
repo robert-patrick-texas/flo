@@ -10,7 +10,7 @@
 	import { pageOf } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import { forServers, STATES } from './internet.ts';
+	import { forServers, ofServers, placeOf, STATES } from './internet.ts';
 
 	type Server = Schema['ServerJoined'];
 	const chosen = $derived(forServers(focus.terms));
@@ -26,7 +26,6 @@
 		none: 'neutral',
 		unknown: 'neutral'
 	};
-	const at = (address: string, port: number): string => (port ? `${address} : ${port}` : address);
 	const cols: Col<Server>[] = [
 		{ id: 'name', name: 'Server', cell: server, sort: (s) => s.server.name },
 		{ id: 'where', name: 'Public address, and the server', cell: where, minor: true },
@@ -69,11 +68,11 @@
 	{#if s.server.site}<small><a href={pageOf(s.server.site)}>{s.server.site.name}</a></small>{/if}
 {/snippet}
 {#snippet where(s: Server)}
-	{at(s.server.public_address, s.server.public_port)}
+	{placeOf(s.server.public_address, s.server.public_port)}
 	<small>
 		<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
 		<a href={pageOf({ kind: 'server', id: s.server.server_address })}>
-			{at(s.server.server_address, s.server.server_port)}
+			{placeOf(s.server.server_address, s.server.server_port)}
 		</a>
 	</small>
 {/snippet}
@@ -90,30 +89,8 @@
 	span={8}
 	ask={servers}
 	height={260}
-	table={(x) => ({
-		columns: [
-			{ name: 'Server' },
-			{ name: 'Public address' },
-			{ name: 'Server address' },
-			{ name: 'Outside', measure: 'bytes' },
-			{ name: 'Inside', measure: 'bytes' },
-			{ name: 'Clients outside', measure: 'hosts' },
-			{ name: 'Clients inside', measure: 'hosts' },
-			{ name: 'What happened' }
-		],
-		rows: x.items.map((s) => ({
-			cells: [
-				s.server.name,
-				at(s.server.public_address, s.server.public_port),
-				at(s.server.server_address, s.server.server_port),
-				s.outside_bytes,
-				s.inside_bytes,
-				s.outside_clients,
-				s.inside_clients,
-				s.detail
-			]
-		}))
-	})}
+	pin={{ source: 'getServersJoined', ask: () => ({ ...body }) }}
+	table={(x) => ofServers(x.items)}
 >
 	{#snippet children(x)}
 		<DataTable

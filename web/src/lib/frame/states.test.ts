@@ -40,6 +40,15 @@ test('partial names the router and the time', () => {
 	expect(gapWords(info('incomplete', { silent }))).toBe('No data from s14-wan-r01');
 });
 
+test('what is missing is not nothing', () => {
+	const site = [{ field: 'site', values: ['107'] }];
+	expect(nothing(site, info('complete'))).toMatch(/^No traffic matches\. Remove Site /);
+	expect(nothing(site, info('incomplete'))).toBe(
+		'No traffic in the part of the period that is known.'
+	);
+	expect(nothing([], info('none'))).toBe('Nothing is known of this period.');
+});
+
 test('a change is sure only when both periods are complete', () => {
 	expect(unsure(info('complete'), info('complete'))).toBeUndefined();
 	expect(unsure(info('complete'), info('incomplete'))).toBe('the period before is 90.0% covered.');

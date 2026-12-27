@@ -9,7 +9,7 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { points } from '#lib/time.ts';
-	import { forExits, notesOf, providersIn } from './internet.ts';
+	import { forExits, notesOf, ofExits, providersIn } from './internet.ts';
 
 	type Exit = Schema['SiteExit'];
 	const chosen = $derived(forExits(focus.terms));
@@ -88,20 +88,8 @@
 	steps={[5, 10, 20, 50, 100, 250, 1000]}
 	bind:step={most}
 	stepNames={['Fewer sites', 'More sites']}
-	table={(x) => ({
-		columns: [
-			{ name: 'Site' },
-			{ name: 'In words' },
-			{ name: '95th percentile', measure: 'bits_per_second' },
-			{ name: 'Direction' },
-			{ name: 'Main circuit', measure: 'bits_per_second' },
-			{ name: 'Through' }
-		],
-		rows: x.items.map((e) => ({
-			href: pageOf(e.site),
-			cells: [e.site.name, e.why, e.internet_p95, e.way, e.rate, e.through?.name ?? null]
-		}))
-	})}
+	pin={{ source: 'getSiteExits', ask: () => ({ ...body }) }}
+	table={(x) => ofExits(x.items)}
 >
 	{#snippet children(x)}
 		<DataTable

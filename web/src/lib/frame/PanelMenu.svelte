@@ -7,7 +7,7 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import { toCells, type Numbers } from '../table/numbers.ts';
-	import { ACTIONS, OTHER, type PanelPin } from './actions.ts';
+	import { ACTIONS, OTHER, PIN, type PanelPin } from './actions.ts';
 	import Explain from './Explain.svelte';
 	import Icon from './Icon.svelte';
 	import Pop from './Pop.svelte';
@@ -26,7 +26,7 @@
 	}
 	let { title, question, asked, pin, full, node, info, numbers }: Props = $props();
 	let explain = $state(false);
-	const actions = $derived(ACTIONS.filter((a) => session.may(a.role)));
+	const actions = $derived(ACTIONS.filter((a) => session.may(a.role) && !(pin && a.name === PIN)));
 
 	async function attempt(what: () => Promise<void> | void): Promise<void> {
 		try {
@@ -48,10 +48,10 @@
 			);
 		});
 	/** The times of the answer on show are pinned, and not "the last hour" of another moment. */
-	const keep = ({ source, ask }: PanelPin): Promise<void> =>
+	const keep = ({ source, visual = 'table', ask }: PanelPin): Promise<void> =>
 		attempt(() => {
 			const time = info && { time: { from: info.from, to: info.to } };
-			return OTHER.pin?.({ title, visual: 'table', source, ask: { ...ask(), ...time } });
+			return OTHER.pin?.({ title, visual, source, ask: { ...ask(), ...time } });
 		});
 	function table(): void {
 		const n = numbers?.();
@@ -91,7 +91,7 @@
 		{/if}
 		{#if pin && session.may('operator')}
 			<button class="item" onclick={() => (close(), void keep(pin))}>
-				Pin to an investigation
+				{PIN}
 			</button>
 		{/if}
 		{#if asked && info}

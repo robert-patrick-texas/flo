@@ -7,6 +7,12 @@
 	const MOST = 20;
 	const chosen = $derived(focus.picked('host'));
 	const roots = $derived(chosen.slice(0, MOST));
+	/** The click that opens the first host takes its list away, and the keyboard focus with it: it goes to the graph. */
+	let from = false;
+	$effect(() => {
+		if (from && roots.length > 0) document.querySelector('h1')?.focus();
+		from = roots.length === 0;
+	});
 </script>
 
 {#if roots.length > 0}
@@ -26,7 +32,7 @@
 	<div class="grid">
 		<RankPanel title="Busiest hosts" field="near.host" name="Host" span={6} start={12} />
 		<RankPanel
-			title="Talk to the most hosts"
+			title="Sent to the most hosts"
 			field="near.host"
 			name="Host"
 			span={6}

@@ -149,7 +149,7 @@
 		{height}
 		role="application"
 		tabindex="0"
-		aria-label="{caption}. The arrow keys read a cell, and Enter chooses it."
+		aria-label="{caption}. The arrow keys read a cell{onpick ? ', and Enter chooses it' : ''}."
 		onpointermove={move}
 		onpointerdown={move}
 		onpointerleave={(e) => {

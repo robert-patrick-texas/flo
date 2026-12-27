@@ -33,6 +33,7 @@
 	{note}
 	ask={uses}
 	{height}
+	pin={{ source: 'listCircuitUse', ask: () => ({ ...body }) }}
 	empty={(a) => a.items.length === 0}
 	table={(a) => ofCircuits(a.items)}
 	{...full ? { full } : {}}

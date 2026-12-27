@@ -121,6 +121,7 @@
 			cols={contacted.filter((c) => c !== hour && c.id !== 'ports')}
 			rows={a.items}
 			key={(f) => f.host.address}
+			first={50}
 			height={380}
 			order="-hosts"
 		/>
@@ -142,6 +143,7 @@
 			cols={sent}
 			rows={a.items}
 			key={(f) => f.host.address}
+			first={50}
 			height={360}
 		/>
 	{/snippet}

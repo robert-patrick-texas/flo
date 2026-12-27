@@ -32,7 +32,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Click a site, an application or a host to see only that. Back takes one step back.',
 		'Drag in the chart over time to choose a shorter time.',
 		'Type in the search box: an address, a site, or app:backup. A minus before it leaves it out.',
-		'Each chart has a menu: its numbers, a file, a picture, or a place on a dashboard.'
+		'Each chart has a menu: its numbers, a file, a picture, and mostly a place on a dashboard.'
 	),
 	'/explore/conversations': help(
 		'explore',
@@ -64,7 +64,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Dashboards',
 		'Charts side by side, for a question that comes again and again.',
 		'Copy a dashboard that came with flo to change it.',
-		'Any chart in flo can go on a dashboard: open its menu.',
+		'Most charts can go on a dashboard: open the menu of one. The editor has the circuits.',
 		'The search and the period at the top hold for every chart.'
 	),
 	'/insight/internet': help(

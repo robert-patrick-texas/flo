@@ -145,7 +145,7 @@
 					<Said
 						height={240}
 						nothing={may
-							? 'No chart is pinned here yet. Open the menu of any chart, and choose "Pin to an investigation".'
+							? 'No chart is pinned here yet. Open the menu of a chart, and choose "Pin to an investigation".'
 							: 'No chart is pinned here yet.'}
 					/>
 				{/each}

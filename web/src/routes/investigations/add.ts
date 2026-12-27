@@ -2,11 +2,9 @@
 import { page } from '$app/state';
 import { mount, unmount } from 'svelte';
 import type { Schema } from '#lib/api/client.ts';
-import { ACTIONS, OTHER } from '#lib/frame/actions.ts';
+import { ACTIONS, OTHER, PIN } from '#lib/frame/actions.ts';
 import { focus } from '#lib/state/focus.svelte.ts';
 import { exact, looksOf, pageOf, pinOf } from './pins.ts';
-
-const NAME = 'Pin to an investigation';
 
 export type Draft = Omit<Schema['PinInput'], 'note' | 'page' | 'focus'>;
 
@@ -44,19 +42,18 @@ async function ask(
 
 OTHER.pin = pinChart;
 // While someone works on this file, the page loads it again.
-if (!ACTIONS.some((a) => a.name === NAME))
+if (!ACTIONS.some((a) => a.name === PIN))
 	ACTIONS.push({
-		name: NAME,
+		name: PIN,
 		role: 'operator',
 		run: ({ title, question, info }) => {
 			const looks = looksOf(question);
 			const first = pinOf.get(question);
 			if (first) {
 				const { visual, page, source, ask: asked, focus: had } = first;
-				return ask(
-					{ title, visual, page, source, ask: asked, ...(had ? { focus: had } : {}) },
-					looks
-				);
+				const again = { title, visual, page, source, ask: asked, ...(had ? { focus: had } : {}) };
+				// A list of pairs has no other look.
+				return ask(again, looks.some((l) => l.id === visual) ? looks : []);
 			}
 			return pinChart(
 				{

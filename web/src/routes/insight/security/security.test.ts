@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '#lib/api/client.ts';
 import { missing } from '#lib/frame/states.ts';
-import { contactNumbers } from './numbers.ts';
+import { contactNumbers, fanNumbers } from './numbers.ts';
 import {
 	ending,
 	headline,
@@ -11,6 +11,7 @@ import {
 	tally,
 	times,
 	type Contact,
+	type Fan,
 	type Verdict
 } from './security.ts';
 
@@ -26,6 +27,12 @@ const info = (status = 'complete', notes: string[] = []): Schema['Info'] =>
 	({ coverage: { status, notes, silent: [], lost: 0, share: 1 } }) as unknown as Schema['Info'];
 const say = (items: Contact[], status?: string, ranges = 2): string =>
 	headline({ items, ranges, info: info(status) });
+
+test('one answer of 241 is not nobody, and one that is missing is not all', () => {
+	const says = (answered: number | null) =>
+		fanNumbers([{ host: { name: '', address: '' }, answered } as Fan]).rows[0]?.cells[5];
+	expect([says(1 / 241), says(0.996), says(null)]).toEqual(['0.4%', '99.6%', null]);
+});
 
 test('the headline has the worst that happened with a threat', () => {
 	const allowed = [contact(1, 'through', 'watched'), contact(2, 'not-known', 'watched')];

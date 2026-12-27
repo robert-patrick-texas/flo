@@ -8,6 +8,7 @@
 	import { useAnswer } from '../ask/ask.ts';
 	import Panel from '../frame/Panel.svelte';
 	import Said from '../frame/Said.svelte';
+	import { nothing } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { hasSize } from '../state/terms.ts';
 	import { byApp } from './choices.ts';
@@ -68,12 +69,7 @@
 			</div>
 		{/if}
 		{#if empty?.(data)}
-			<Said
-				nothing={info?.coverage.status === 'none'
-					? 'Nothing is known of this period.'
-					: 'No traffic in the part of the period that is known.'}
-				{height}
-			/>
+			<Said nothing={nothing(focus.terms, info)} {height} />
 		{:else}{@render picture(data)}{/if}
 	{/snippet}
 </Panel>

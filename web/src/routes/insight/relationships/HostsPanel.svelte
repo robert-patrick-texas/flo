@@ -123,7 +123,7 @@
 	{/if}
 {/snippet}
 
-<h1 class={{ old: graph.isPlaceholderData }}>
+<h1 class={{ old: graph.isPlaceholderData }} tabindex="-1">
 	{#if graph.error}The graph has no answer
 	{:else if first}
 		{first.name} talks to {plural(

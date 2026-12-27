@@ -176,6 +176,8 @@ export interface Pair {
 	/** How much of the traffic the backup carries. null: a part of it is not known. */
 	share: number | null;
 }
+/** The name of this picture in a pin: its route answers with all circuits. */
+export const PAIRS = 'pairs';
 export function pairs(all: readonly Use[]): Pair[] {
 	const by = new Map<string, Pair>();
 	for (const u of all) {

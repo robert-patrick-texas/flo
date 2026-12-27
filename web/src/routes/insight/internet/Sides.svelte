@@ -13,7 +13,7 @@
 	import { gapWords, missing } from '#lib/frame/states.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import { sideRows, type SideRow } from './internet.ts';
+	import { ofSides, sideRows, type SideRow } from './internet.ts';
 
 	const body = $derived(focus.ask());
 	const sides = useGet(
@@ -76,20 +76,8 @@
 	note="The same traffic, seen twice. Never add it up"
 	ask={sides}
 	height={440}
-	table={(s) => ({
-		columns: [
-			{ name: 'Provider' },
-			...['In, inside', 'In, outside', 'Out, inside', 'Out, outside'].map((name) => ({
-				name,
-				measure: 'bits_per_second' as const
-			}))
-		],
-		rows: sideRows(s).map((r) => ({
-			cells: [r.name, r.inside?.in, r.outside?.in, r.inside?.out, r.outside?.out].map(
-				(v) => v ?? null
-			)
-		}))
-	})}
+	pin={{ source: 'getBothSides', ask: () => ({ ...body }) }}
+	table={ofSides}
 >
 	{#snippet children(s)}
 		<div class="both">

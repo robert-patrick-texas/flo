@@ -1,6 +1,7 @@
 /** The lists of the page Security as rows of plain numbers, for the table and the file. */
 import type { Schema } from '#lib/api/client.ts';
 import type { Cell } from '#lib/csv.ts';
+import { percent } from '#lib/format.ts';
 import type { Column, Numbers } from '#lib/table/numbers.ts';
 import { of, type Contact, type Fan } from './security.ts';
 
@@ -49,7 +50,7 @@ export const fanNumbers = (rows: readonly Fan[]): Numbers => ({
 		{ name: 'Hosts contacted in its busiest hour', measure: 'hosts' },
 		{ name: 'Usual for that hour', measure: 'hosts' },
 		{ name: 'Ports', measure: 'hosts' },
-		{ name: 'Answered, percent', measure: 'hosts' },
+		{ name: 'Answered' },
 		{ name: 'Hour', time: true }
 	],
 	rows: rows.map((f) => ({
@@ -58,7 +59,7 @@ export const fanNumbers = (rows: readonly Fan[]): Numbers => ({
 			f.hosts,
 			f.usual,
 			f.ports,
-			f.answered === null ? null : Math.round(f.answered * 100),
+			f.answered === null ? null : percent(f.answered),
 			at(f.at)
 		]
 	}))

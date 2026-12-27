@@ -1,12 +1,14 @@
 /** The numbers of an answer that has no chart here, as a table: every route that a pin can ask has another form. */
 import type { Schema } from '#lib/api/client.ts';
 import { ofCircuits } from '#lib/dashboards/circuits.ts';
-import { ofRows } from '#lib/dashboards/numbers.ts';
 import { percent, words, type Measure } from '#lib/format.ts';
 import { linkTo } from '#lib/links.ts';
 import type { NumberRow, Numbers } from '#lib/table/numbers.ts';
 import { at } from '#lib/time.ts';
+import { ofPairs, PAIRS, pairs } from '../insight/capacity/use.ts';
+import { ofExits, ofServers, ofSides } from '../insight/internet/internet.ts';
 import { ofDifferences } from '../insight/path/path.ts';
+import * as matrix from '../insight/relationships/matrix.ts';
 import {
 	contactNumbers,
 	fanNumbers,
@@ -14,6 +16,7 @@ import {
 	portNumbers,
 	sentNumbers
 } from '../insight/security/numbers.ts';
+import { contactsOf, newOf } from '../insight/security/security.ts';
 import type { Pin } from './pins.ts';
 
 type Fields = Record<string, unknown>;
@@ -52,25 +55,39 @@ const hrefOf = (v: unknown): string | undefined =>
 
 /** Lists whose pages have numbers of their own: a pin has the same ones. */
 function asOnItsPage(p: Pin, answer: Fields): Numbers | undefined {
+	if (p.source === 'getBothSides') return ofSides(answer as Schema['InsideOutside']);
+	if (p.source === 'query') return pairsIn(answer as Schema['Answer']);
 	const items = answer['items'];
 	if (!Array.isArray(items)) return undefined;
 	switch (p.source) {
 		case 'listCircuitUse':
-			return ofCircuits(items as Schema['CircuitUse'][]);
+			return p.visual === PAIRS
+				? ofPairs(pairs(items as Schema['CircuitUse'][]))
+				: ofCircuits(items as Schema['CircuitUse'][]);
+		case 'getSiteExits':
+			return ofExits(items as Schema['SiteExit'][]);
+		case 'getServersJoined':
+			return ofServers(items as Schema['ServerJoined'][]);
 		case 'listPathDifferences':
 			return ofDifferences(items as Schema['PathDifference'][]);
 		case 'listContacts':
-			return contactNumbers(items as Schema['Contact'][]);
+			return contactNumbers(contactsOf(items as Schema['Contact'][], p.visual));
 		case 'listFanOut':
 			return (p.ask['order'] === 'bytes' ? sentNumbers : fanNumbers)(
 				items as Schema['HostFanOut'][]
 			);
 		case 'listNewDestinations':
-			return newNumbers(items as Schema['NewContact'][]);
+			return newNumbers(newOf(items as Schema['NewContact'][], p.visual));
 		case 'listRarePorts':
 			return portNumbers(items as Schema['RarePort'][]);
 	}
 	return undefined;
+}
+
+/** The list "Busiest pairs" beside a matrix. No other question of a chart comes here. */
+function pairsIn(a: Schema['Answer']): Numbers | undefined {
+	const kind = matrix.KINDS.find((k) => `src.${k.field}` === a.columns[0]);
+	return kind && matrix.ofPairs(matrix.pairsOf(kind, matrix.square(a, 'volume')), a.measure);
 }
 
 /** What these lists show on their own pages. Their rows have more fields. */
@@ -105,25 +122,7 @@ const rank = (v: unknown): number =>
 export function tableOf(p: Pin): Numbers {
 	const answer = p.answer ?? {};
 	return (
-		asOnItsPage(p, answer) ??
-		bothSides(answer) ??
-		overTime(p, answer) ??
-		shares(p, answer) ??
-		listed(p, wayIn(answer))
-	);
-}
-
-/** Two answers in one: what was seen inside the firewall, and outside. They never add up. */
-function bothSides(answer: Fields): Numbers | undefined {
-	const sides = (['inside', 'outside'] as const).flatMap((name) =>
-		isFields(answer[name]) ? [{ name, ...ofRows(answer[name] as unknown as Schema['Answer']) }] : []
-	);
-	const [first] = sides;
-	return (
-		first && {
-			columns: [{ name: 'Seen' }, ...first.columns],
-			rows: sides.flatMap((s) => s.rows.map((r) => ({ cells: [headOf(s.name), ...r.cells] })))
-		}
+		asOnItsPage(p, answer) ?? overTime(p, answer) ?? shares(p, answer) ?? listed(p, wayIn(answer))
 	);
 }
 

@@ -26,4 +26,5 @@ server or a host.
 
 Pin a chart from its menu to keep it with notes and a ticket number. It opens again with the same
 selection and the same time. Flow records go after some days, and the page says so when a chart can
-no longer show them.
+no longer show them. The graph of hosts, and the charts of one circuit over time and when it will be
+full, cannot be pinned yet.

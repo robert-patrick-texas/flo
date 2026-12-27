@@ -22,4 +22,5 @@
 	rows={numbers.rows}
 	key={(r) => String(numbers.rows.indexOf(r))}
 	height={420}
+	nothing="No rows."
 />

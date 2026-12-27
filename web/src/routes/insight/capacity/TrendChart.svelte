@@ -8,7 +8,8 @@
 	const HEIGHT = 230;
 	const TOP = 18;
 	const FOOT = 22;
-	const X0 = 46;
+	/** Room for "50.0 Mbps". */
+	const X0 = 64;
 	let width = $state(360);
 	const p = $derived(picture(forecast, dir));
 	const rate = $derived(forecast.use[dir].rate);

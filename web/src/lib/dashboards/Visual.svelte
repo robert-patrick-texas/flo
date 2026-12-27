@@ -18,7 +18,7 @@
 	import AreaView from './AreaView.svelte';
 	import { brief, hostOnly } from './brief.ts';
 	import { DENSE, headsOf, NARROW, sharesOf, streamsOf } from './draw.ts';
-	import { fieldName, pickField, type Look, type Panel } from './looks.ts';
+	import { fieldName, isClock, pickField, type Look, type Panel } from './looks.ts';
 	import MapView from './MapView.svelte';
 	import NumberView from './NumberView.svelte';
 	import { ofRows } from './numbers.ts';
@@ -153,6 +153,7 @@
 		caption={panel.title}
 		rowHead={g.cols.length > DENSE ? '' : fieldName(fields[0] ?? '')}
 		dense={g.cols.length > DENSE}
+		even={fields.every(isClock)}
 		rows={headsOf(g.rows, (id) => pageAt(fields[0] ?? '', id))}
 		cols={headsOf(g.cols, () => undefined)}
 		value={g.value}

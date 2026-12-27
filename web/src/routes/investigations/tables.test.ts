@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '#lib/api/client.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
-import type { Pin } from './pins.ts';
+import { lookOfPin, type Pin } from './pins.ts';
 import { tableOf } from './tables.ts';
 
 const pin = (source: Pin['source'], answer: object, ask: object = {}): Pin => ({
@@ -23,7 +23,7 @@ const router = { kind: 'router', id: '301', name: 's01-wan-r01' };
 const site = { kind: 'site', id: '101', name: 'S01' };
 
 test('the rows of any route are a table, and what is not known is not 0', () => {
-	const table = (items: object[], source: Pin['source'] = 'getSiteExits') =>
+	const table = (items: object[], source: Pin['source'] = 'getGraph') =>
 		tableOf(pin(source, { one_way: 1, items }));
 	const t = table([
 		{
@@ -148,19 +148,93 @@ test('a grid says the worst share of each row, and what is not known is no 0', (
 	expect(cells(coverage)).toEqual([['S01', '50%', 'no data']]);
 });
 
-test('both sides of the firewall stand below each other, and never add up', () => {
+test('the lists of Internet have the columns of their page, and only the sites that a pin is about', () => {
 	const side = (out: number): Partial<Schema['Answer']> => ({
-		measure: 'bytes',
 		columns: ['far.provider'],
 		rows: [{ key: [{ id: '7', name: 'Example cloud' }], in: 1, out }],
 		rest: { count: 0, row: { key: [], in: 0, out: 0 } },
 		total: { key: [], in: 1, out }
 	});
 	const both = tableOf(pin('getBothSides', { inside: side(5), outside: side(9) }));
-	expect(heads(both).slice(0, 2)[0]).toBe('Seen');
-	expect(cells(both).map((r) => [r[0], r[1], r[3]])).toEqual([
-		['Inside', 'Example cloud', 5],
-		['Outside', 'Example cloud', 9]
+	expect(heads(both)).toEqual([
+		'Provider',
+		'In, inside',
+		'In, outside',
+		'Out, inside',
+		'Out, outside'
+	]);
+	expect(cells(both)[0]).toEqual(['Example cloud', 1, 1, 5, 9]);
+	const gains = { site, why: 'Half of its circuit', internet_p95: 5e7, way: 'in', rate: 1e8 };
+	const exits = tableOf(pin('getSiteExits', { items: [gains], own: [site, router, site] }));
+	expect(cells(exits)).toEqual([['S01', 'Half of its circuit', 5e7, 'in', 1e8, null]]);
+	const server = { name: 'www', public_address: '203.0.113.5', public_port: 443 };
+	const joined = { server: { ...server, server_address: '198.18.9.5', server_port: 0 } };
+	expect(cells(tableOf(pin('getServersJoined', { items: [joined] })))[0]?.slice(0, 3)).toEqual([
+		'www',
+		'203.0.113.5 : 443',
+		'198.18.9.5'
+	]);
+});
+
+test('a pin shows the part of the answer that its panel showed', () => {
+	const end = { name: 'pc-1.example.com', address: '198.18.1.1' };
+	const contact = (verdict: string) => ({
+		host: end,
+		far: end,
+		watch: { class: 'threat', prefix: '203.0.113.0/24' },
+		verdict
+	});
+	const items = [contact('tried'), contact('blocked')];
+	const shown = (source: Pin['source'], all: object[], visual: string) =>
+		cells(tableOf({ ...pin(source, { items: all }), visual }));
+	expect(shown('listContacts', items, 'table')).toHaveLength(2);
+	expect(shown('listContacts', items, 'through')).toEqual([]);
+	expect(shown('listContacts', items, 'tried').map((r) => r[0])).toEqual([
+		'Tried, and was stopped'
+	]);
+	const fresh = (new_host: boolean) => ({
+		host: end,
+		far: end,
+		network: site,
+		new_host,
+		category: site
+	});
+	const news = [fresh(true), fresh(false)];
+	expect(shown('listNewDestinations', news, 'table')).toHaveLength(2);
+	expect(shown('listNewDestinations', news, 'known-hosts').map((r) => r[2])).toEqual(['no']);
+	const way = { rate: 1e9, p95: 3e8, peak: 9e8, average: 1e8 };
+	const use = (name: string, backup: boolean) => ({
+		circuit: { name, backup, internet: false },
+		site,
+		in: way,
+		out: way
+	});
+	const two = [use('S01 main', false), use('S01 backup', true)];
+	expect(shown('listCircuitUse', two, 'table')).toHaveLength(2);
+	expect(shown('listCircuitUse', two, 'pairs')).toEqual([['S01', 'S01 main', 'S01 backup', '50%']]);
+});
+
+test('the pairs beside a matrix are a list in a pin too, and not the matrix again', () => {
+	const row = (from: string, to: string, out: number) => ({
+		key: [
+			{ id: `10${from}`, name: `S0${from}` },
+			{ id: `10${to}`, name: `S0${to}` }
+		],
+		in: 0,
+		out
+	});
+	const answer = {
+		measure: 'bytes',
+		columns: ['src.site', 'dst.site'],
+		rows: [row('1', '2', 5), row('2', '1', 2), row('3', '1', 90)],
+		rest: { count: 0, row: { key: [], in: 0, out: 0 } },
+		info: { coverage: { status: 'complete' } }
+	};
+	const p = { ...pin('query', answer), visual: 'pairs' };
+	expect(lookOfPin(p)).toBeNull();
+	expect(cells(tableOf(p)).map((r) => r.slice(0, 2).toSorted())).toEqual([
+		['S01', 'S03'],
+		['S01', 'S02']
 	]);
 });
 

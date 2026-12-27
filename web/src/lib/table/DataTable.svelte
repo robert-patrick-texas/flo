@@ -20,6 +20,7 @@
 
 <script lang="ts" generics="R">
 	/** A table for every list of flo: its head stays in place, a click on a head sorts, and numbers stand at the right. */
+	import { count } from '../format.ts';
 	import { sorted } from './sort.ts';
 
 	interface Props {
@@ -27,6 +28,8 @@
 		cols: readonly Col<R>[];
 		rows: readonly R[];
 		key: (row: R) => string;
+		/** Shows this many rows first, and more on a click: each row can have several places where the keyboard stops. */
+		first?: number;
 		/** Higher tables scroll inside. */
 		height?: number;
 		/** The column that sorts at first. "-3" is column 3, the largest first. */
@@ -42,6 +45,7 @@
 		cols,
 		rows,
 		key,
+		first = Infinity,
 		height,
 		order = $bindable(''),
 		onorder,
@@ -50,14 +54,16 @@
 	}: Props = $props();
 	const by = $derived(cols.find((c) => c.id === order.replace(/^-/, '')));
 	const down = $derived(order.startsWith('-'));
-	const list = $derived(by?.sort && !onorder ? sorted(rows, by.sort, down) : rows);
+	const all = $derived(by?.sort && !onorder ? sorted(rows, by.sort, down) : rows);
+	let more = $state(0);
+	const list = $derived(all.slice(0, first + more));
 	function sort(c: Col<R>): void {
 		const was = order.replace(/^-/, '') === c.id;
 		// Numbers begin with the largest, and names with A.
 		order = was ? (down ? c.id : `-${c.id}`) : c.right ? `-${c.id}` : c.id;
 		onorder?.(order);
 	}
-	const state = $derived((c: Col<R>) =>
+	const sorting = $derived((c: Col<R>) =>
 		by?.id !== c.id ? undefined : down ? 'descending' : 'ascending'
 	);
 </script>
@@ -75,7 +81,7 @@
 		<thead>
 			<tr>
 				{#each cols as c (c.id)}
-					<th scope="col" class={{ right: c.right, minor: c.minor }} aria-sort={state(c)}>
+					<th scope="col" class={{ right: c.right, minor: c.minor }} aria-sort={sorting(c)}>
 						{#if c.sort}<button onclick={() => sort(c)}>
 								{c.name}<span aria-hidden="true">
 									{by?.id === c.id ? (down ? ' ↓' : ' ↑') : ''}
@@ -103,6 +109,18 @@
 		</tbody>
 	</table>
 </div>
+{#if all.length > first}
+	<p>
+		{count(list.length)} of {count(all.length)} shown.
+		<button
+			class="quiet"
+			aria-disabled={list.length === all.length}
+			onclick={() => list.length < all.length && (more += first)}
+		>
+			Show more<span class="sr-only">: {caption}</span>
+		</button>
+	</p>
+{/if}
 
 <style>
 	/* Words for the screen reader stand absolute in a cell. Without a position here they leave the box that scrolls, and the
@@ -160,6 +178,12 @@
 	th:last-child,
 	td:last-child {
 		padding-right: 4px;
+	}
+	p {
+		margin: 0;
+		padding-top: 8px;
+		color: var(--ink-muted);
+		font-size: 12.5px;
 	}
 	.none {
 		padding: 24px 0;

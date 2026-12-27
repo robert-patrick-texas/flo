@@ -10,6 +10,7 @@
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { when } from '#lib/time.ts';
 	import { newNumbers } from './numbers.ts';
+	import { KNOWN_HOSTS, newOf } from './security.ts';
 
 	let { ask, pin }: { ask: Asked<Schema['NewContacts']>; pin: PanelPin } = $props();
 	type Row = Schema['NewContact'];
@@ -17,7 +18,8 @@
 	let fresh = $state(false);
 	const all = $derived(ask.data?.items ?? []);
 	const ofNew = $derived(all.filter((r) => r.new_host).length);
-	const rows = $derived(fresh ? all : all.filter((r) => !r.new_host));
+	const part = $derived(fresh ? undefined : KNOWN_HOSTS);
+	const rows = $derived(newOf(all, part));
 	const KINDS: Record<string, string> = {
 		provider: 'Provider',
 		as: 'AS number',
@@ -76,7 +78,7 @@
 	title="New destinations"
 	note={ask.data ? since : undefined}
 	{ask}
-	{pin}
+	pin={{ ...pin, visual: part }}
 	{tools}
 	table={() => newNumbers(rows)}
 	height={300}
@@ -90,10 +92,13 @@
 		{cols}
 		{rows}
 		key={(r) => `${r.host.address} ${r.network.kind} ${r.network.id}`}
+		first={50}
 		height={420}
 		nothing={since.startsWith('There')
 			? 'flo has no older flows to compare with. Choose a period that begins later.'
-			: 'No host contacted a network for the first time.'}
+			: ask.data?.info.coverage.status === 'complete'
+				? 'No host contacted a network for the first time.'
+				: 'No new destination is known in the part of the period that has data.'}
 	/>
 </Panel>
 
