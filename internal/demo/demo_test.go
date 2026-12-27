@@ -221,9 +221,9 @@ func TestTheStory(t *testing.T) {
 	silence := s.trouble(map[uint32]string{1: "s07-wan-r01", 2: "s14-wan-r01"})
 	seventh := s.begin.In(zone).AddDate(0, 0, 6)
 	at := func(hour int) int64 {
-		return time.Date(seventh.Year(), seventh.Month(), seventh.Day(), hour, 30, 0, 0, zone).UnixMilli()
+		return time.Date(seventh.Year(), seventh.Month(), seventh.Day(), hour, 10, 0, 0, zone).UnixMilli()
 	}
-	if silence(1, at(13)) != silent || silence(1, at(15)) != good || silence(1, at(12)) != good || silence(2, at(11)) != losing || silence(2, at(13)) != good {
+	if silence(1, at(13)) != silent || silence(1, at(15)) != good || silence(1, at(12)) != good || silence(2, at(10)) != losing || silence(2, at(13)) != good {
 		t.Error("the routers are silent at other times")
 	}
 }

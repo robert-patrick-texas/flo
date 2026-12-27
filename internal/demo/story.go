@@ -69,7 +69,7 @@ func bulk(from, to, app string, start, length, mbps float64) flogen.Spec {
 func (s *story) backups(from time.Time) (out []flogen.Spec) {
 	for i := 1; i <= s.plan.Sites; i++ {
 		if (22+i%6)%24 == from.In(s.zone).Hour() {
-			out = append(out, bulk(fmt.Sprintf("S%02d servers 1", i), fmt.Sprintf("DC%d storage 1", 1+i%s.plan.Centers), "backup", float64(60*(i%9)), float64(1500+40*(i%25)), float64(30+7*(i%9))))
+			out = append(out, bulk(fmt.Sprintf("S%02d servers 1", i), fmt.Sprintf("DC%d storage 1", 1+i%s.plan.Centers), "backup", float64(40*(i%9)), float64(2900+60*(i%5)), float64(14+3*(i%9))))
 		}
 	}
 	return out

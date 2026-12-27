@@ -255,7 +255,10 @@
 		margin: 12px 0 0;
 		color: var(--ink-error);
 	}
-	.guide li {
+	.guide ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+		gap: 10px 16px;
 		margin-top: 10px;
 	}
 	@media (max-width: 1080px) {

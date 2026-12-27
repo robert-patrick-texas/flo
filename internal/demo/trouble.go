@@ -27,14 +27,14 @@ type span struct {
 }
 
 // troubles gives the times of trouble that touch a day, by the name of the router: one of S07 on the seventh day, a half hour each
-// night at another site, and a router at S14 that loses records in the morning.
+// night at another site, and one at S14 that loses records for 20 minutes each morning.
 func (s *story) troubles(day time.Time) map[string]span {
 	at := func(hour, minute int) int64 {
 		d := day.In(s.zone)
 		return time.Date(d.Year(), d.Month(), d.Day(), hour, minute, 0, 0, s.zone).UnixMilli()
 	}
 	name := func(site int) string { return fmt.Sprintf("s%02d-wan-r01", 1+site%s.plan.Sites) }
-	out := map[string]span{name(day.In(s.zone).YearDay()): {silent, at(2, 10), at(2, 40)}, name(13): {losing, at(10, 0), at(12, 0)}}
+	out := map[string]span{name(day.In(s.zone).YearDay()): {silent, at(2, 10), at(2, 40)}, name(13): {losing, at(10, 0), at(10, 20)}}
 	begin, d := s.begin.In(s.zone).AddDate(0, 0, 6), day.In(s.zone)
 	if begin.YearDay() == d.YearDay() && begin.Year() == d.Year() {
 		out[name(6)] = span{silent, at(13, 0), at(15, 0)}
