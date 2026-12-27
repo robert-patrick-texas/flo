@@ -1,0 +1,24 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Dec 26, 09:00 to 10:00 EST  in and out  bits a second           waiting for news
+s01-ws-010.example.com
+100% covered                                     by the minute, data to 09:59:00
+Host s01-ws-010.example.com
+192.0.2.73, site S01, range 198.18.0.0/24
+private, internal, talks to 41 hosts, seen since Dec 16, 03:00 EST, last Dec 26…
+Serves tcp/443 to 212 clients
+New in this period: Microsoft 365
+In   1.60 Gbps  peak 1.60 Gbps at 09:13 ▅▅▆▆▇▇▇███████▇▇▇▆▆▅▅▄▄▃▃▃▂▂▂▂▂▂▂▂▂▃▃▃▄▄
+Out  684 Mbps                           ▂▂▂▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▂▂▂▂▂▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂▂
+
+>Talks to            1 of 20  Applications                  Ports
+> s01-ws-010.exa…   308 Mbps    Voice and video   591 Mbps    tcp/443   888 Mbps
+  s02-ws-011.exa…   206 Mbps    Microsoft 365     394 Mbps    udp/443   592 Mbps
+  s03-ws-012.exa…   154 Mbps    Software updat…   295 Mbps    tcp/445   444 Mbps
+  s04-ws-013.exa…   123 Mbps    Backup            236 Mbps    udp/53    355 Mbps
+  s05-ws-014.exa…   103 Mbps    File services     197 Mbps
+  s06-ws-015.exa…  88.1 Mbps    Web browsing      169 Mbps
+  s07-ws-016.exa…  77.1 Mbps    Databases         148 Mbps
+  s08-ws-017.exa…  68.5 Mbps    Mail              131 Mbps
+  s09-ws-018.exa…  61.7 Mbps    Unclassified      118 Mbps
+  40 more, 648 Mbps
+Tab next list  Enter narrow  o open host  / search  Esc back  ? all keys  q quit

@@ -1,0 +1,40 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Last hour: Dec 26, 09:00 to 10:00 EST  in and out  bits a second                                        waiting for news
+s01-ws-010.example.com
+100% covered                                                                             by the minute, data to 09:59:00
+Host s01-ws-010.example.com
+192.0.2.73, site S01, range 198.18.0.0/24
+private, internal, talks to 41 hosts, seen since Dec 16, 03:00 EST, last Dec 26, 09:59 EST
+Serves tcp/443 to 212 clients
+New in this period: Microsoft 365
+In   1.60 Gbps  peak 1.60 Gbps at 09:13
+▂▂▂▂▃▃▄▄▄▄▅▅▅▅▆▆▆▆▇▇▇▇▇▇██████████████▇▇▇▇▇▇▆▆▆▆▅▅▅▅▄▄▄▄▃▃▂▂▂▂▁▁                                                      ▁▁
+████████████████████████████████████████████████████████████████████▇▇▆▆▆▆▅▅▅▅▄▄▄▄▄▄▄▄▃▃▃▃▃▃▃▃▃▃▄▄▄▄▄▄▄▄▅▅▅▅▆▆▆▆▇▇██████
+Out  684 Mbps
+
+▄▄▄▄▅▅▅▅▅▅▅▅▆▆▆▆▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▆▆▆▆▆▆▆▆▆▆▅▅▅▅▅▅▅▅▄▄▄▄▄▄▄▄▃▃▃▃▃▃▃▃▂▂▂▂▂▂▂▂▂▂▂▂▁▁▁▁▁▁▁▁▁▁▂▂▂▂▂▂▂▂▂▂▂▂▃▃▃▃▃▃▃▃▄▄▄▄
+
+>Talks to                                         Applications                                      Ports
+> s01-ws-010.example.com                308 Mbps    Voice and video                       591 Mbps    tcp/443   888 Mbps
+  s02-ws-011.example.com                206 Mbps    Microsoft 365                         394 Mbps    udp/443   592 Mbps
+  s03-ws-012.example.com                154 Mbps    Software updates                      295 Mbps    tcp/445   444 Mbps
+  s04-ws-013.example.com                123 Mbps    Backup                                236 Mbps    udp/53    355 Mbps
+  s05-ws-014.example.com                103 Mbps    File services                         197 Mbps
+  s06-ws-015.example.com               88.1 Mbps    Web browsing                          169 Mbps
+  s07-ws-016.example.com               77.1 Mbps    Databases                             148 Mbps
+  s08-ws-017.example.com               68.5 Mbps    Mail                                  131 Mbps
+  s09-ws-018.example.com               61.7 Mbps    Unclassified                          118 Mbps
+  s10-ws-019.example.com               56.1 Mbps
+  s11-ws-020.example.com               51.4 Mbps
+  s12-ws-021.example.com               47.4 Mbps
+  s13-ws-022.example.com               44.1 Mbps
+  s14-ws-023.example.com               41.1 Mbps
+  s15-ws-024.example.com               38.6 Mbps
+  s16-ws-025.example.com               36.3 Mbps
+  s17-ws-026.example.com               34.3 Mbps
+  s18-ws-027.example.com               32.5 Mbps
+  s19-ws-028.example.com               30.8 Mbps
+  s20-ws-029.example.com               29.4 Mbps
+  40 more, 648 Mbps
+
+Tab next list  Enter narrow  o open host  / search  t period  Esc back  ? all keys  q quit

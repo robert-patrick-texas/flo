@@ -1,0 +1,60 @@
+flo 1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts>7 Disabled
+As it is now                                                                                                                                                                            waiting for news
+
+
+Disabled things, oldest first
+  Since        Kind          Name                                                                                                                                       By                 Uses, 30 days
+> Oct 31       tag           Old name                                                                                                                                   Example Operator               0
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+It still marks new flows.
+Used by: group Internet business
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move  / search  Esc back  ? all keys  q quit

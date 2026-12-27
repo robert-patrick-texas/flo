@@ -1,0 +1,24 @@
+flo>1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
+Dec 26, 08:58 to 09:58 EST  in and out  bits a second           waiting for news
+All traffic
+100% covered                                     by the minute, data to 09:59:20
+143 of 144 routers report  8,120 records/s  2 open alerts  disk full in 41 days
+! s14-wan-r01 has been silent for 12 minutes.
+
+In   13.3 Gbps  peak 13.3 Gbps at 09:13
+▂▂▂▃▄▄▄▅▅▅▆▆▇▇▇▇██████████▇▇▇▇▆▆▅▅▅▄▄▄▃▂▂▂▁                                    ▁
+██████████████████████████████████████████████▇▆▆▆▅▅▄▄▄▄▄▄▃▃▃▃▃▃▄▄▄▄▄▄▅▅▆▆▆▇████
+Out  5.70 Gbps
+
+▄▄▄▅▅▅▅▅▆▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▆▆▆▆▆▆▆▅▅▅▅▅▄▄▄▄▄▃▃▃▃▃▃▂▂▂▂▂▂▂▂▁▁▁▁▁▁▂▂▂▂▂▂▂▂▃▃▃▃▃▃▄▄
+
+>Applications         1 of 9  Sites        1 of 20  Hosts                1 of 20
+> Voice and video  4.92 Gbps    S01      2.24 Gbps    s01-ws-010.exa…  2.57 Gbps
+  Microsoft 365    3.28 Gbps    S02      1.49 Gbps    s02-ws-011.exa…  1.71 Gbps
+  Software updat…  2.46 Gbps    S03      1.12 Gbps    s03-ws-012.exa…  1.29 Gbps
+  Backup           1.97 Gbps    S04       895 Mbps    s04-ws-013.exa…  1.03 Gbps
+  File services    1.64 Gbps    S05       746 Mbps    s05-ws-014.exa…   857 Mbps
+  Web browsing     1.41 Gbps    S06       639 Mbps    s06-ws-015.exa…   734 Mbps
+  Databases        1.23 Gbps    S07       559 Mbps    s07-ws-016.exa…   643 Mbps
+  Mail             1.09 Gbps    85 more, 7.16 Gbps    40 more, 5.40 Gbps
+↑↓ move  Tab next list  Enter narrow  / search  Esc back  ? all keys  q quit
