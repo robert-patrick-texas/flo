@@ -5,7 +5,7 @@
 	import { when } from '../time.ts';
 	import { textWidth } from './labels.ts';
 	import { adds, isOff } from './pick.ts';
-	import { fill, type Band, type Series } from './series.ts';
+	import { fill, inTurn, shorts, type Band, type Series } from './series.ts';
 	import { modeOf, valuesOf, type Dir, type Mode } from './stack.ts';
 
 	interface Props {
@@ -13,9 +13,18 @@
 		at?: number | null;
 		mode?: Mode;
 		picked?: readonly string[];
+		/** The band under the pointer, here or in the chart. */
+		over?: string | null;
 		onpick?: (key: string, name: string, add: boolean) => void;
 	}
-	let { series, at = null, mode = 'both', picked = [], onpick }: Props = $props();
+	let {
+		series,
+		at = null,
+		mode = 'both',
+		picked = [],
+		over = $bindable(null),
+		onpick
+	}: Props = $props();
 
 	const HEADS: Record<Dir, string> = { in: '↑ In', out: '↓ Out', sum: 'In and out' };
 	const drawn = $derived(modeOf(series, mode));
@@ -38,8 +47,22 @@
 			HEAD + SIDES + AMOUNTS
 		)
 	);
-	/** The short names, when the full ones would be cut: the key is the only place that names a thin band. */
-	const tight = $derived(!phone.current && needs > wide);
+	/** Without room for all of them the names are cut, each so that it still says which one it is. */
+	const names = $derived.by(() => {
+		const all = series.bands.map((b) => b.name);
+		if (phone.current || needs <= wide) return all;
+		const each = (wide - HEAD - SIDES - AMOUNTS) / all.length - SIDES - SQUARE;
+		let cut = all;
+		for (let most = 40; most >= 7 && cut.some((n) => textWidth(n, 12.5) > each); most--)
+			cut = shorts(all, most);
+		return cut;
+	});
+	const point = (b: Band) => ({
+		onpointerenter: () => void (over = b.key),
+		onpointerleave: () => void (over = null),
+		onfocus: () => void (over = b.key),
+		onblur: () => void (over = null)
+	});
 	const can = (b: Band): boolean => onpick !== undefined && b.key !== 'other' && b.key !== 'total';
 </script>
 
@@ -51,12 +74,10 @@
 		</span>{/if}
 {/snippet}
 
-{#snippet cells(b: Band)}
+{#snippet cells(b: Band, name: string)}
 	<span class="t" title={b.name}>
-		{#if b.key !== 'total'}<i style:background={fill(b.slot)}
-			></i>{/if}{#if tight && b.short !== b.name}<span aria-hidden="true">{b.short}</span><span
-				class="sr-only"
-			>
+		{#if b.key !== 'total' && !inTurn(b.slot)}<i style:background={fill(b.slot)}
+			></i>{/if}{#if name !== b.name}<span aria-hidden="true">{name}</span><span class="sr-only">
 				{b.name}
 			</span>{:else}{b.name}{/if}
 	</span>
@@ -76,21 +97,29 @@
 		</span>
 		{#each dirs as d (d)}<span>{HEADS[d]}</span>{/each}
 	</div>
-	{#each series.bands as b (b.key)}
+	{#each series.bands as b, i (b.key)}
+		{const name = $derived(names[i] ?? b.name)}
 		{#if can(b)}
 			<button
-				class={['col', { off: isOff(picked, b.key) }]}
+				class={['col', { off: isOff(picked, b.key), over: over === b.key }]}
+				{...point(b)}
 				aria-pressed={picked.includes(b.key)}
 				onclick={(e) => onpick?.(b.key, b.name, adds(e))}
 			>
-				{@render cells(b)}
+				{@render cells(b, name)}
 			</button>
 		{:else}
-			<div class={['col', { off: picked.length > 0 }]}>{@render cells(b)}</div>
+			<div
+				class={['col', { off: picked.length > 0, over: over === b.key }]}
+				role="presentation"
+				{...point(b)}
+			>
+				{@render cells(b, name)}
+			</div>
 		{/if}
 	{/each}
 	{#if series.bands.length > 1}
-		<div class="col total">{@render cells(series.total)}</div>
+		<div class="col total">{@render cells(series.total, series.total.name)}</div>
 	{/if}
 </div>
 
@@ -116,8 +145,9 @@
 		/* Beside long names a short one keeps room for its amounts. */
 		min-width: min(72px, 8%);
 	}
-	button.col:hover {
+	.over {
 		background: var(--surface-alt);
+		box-shadow: inset 0 2px var(--ink-muted);
 	}
 	button.col[aria-pressed='true'] {
 		border-color: var(--edge-control);

@@ -4,11 +4,12 @@
 	 * one direction, or both added up. The pointer or the arrow keys show one moment, and the readout beside it says it.
 	 */
 	import { HOUR } from '../time.ts';
+	import Dragged from './Dragged.svelte';
 	import FlowSide from './FlowSide.svelte';
 	import { chosen, peakSpot, saying, timesOf } from './labels.ts';
 	import { motion } from './motion.svelte.ts';
 	import { adds, grabs, keyUnder } from './pick.ts';
-	import type { Series } from './series.ts';
+	import type { Band, Series } from './series.ts';
 	import { modeOf, sides, type Mode } from './stack.ts';
 
 	interface Props {
@@ -21,6 +22,8 @@
 		/** The size of words and lines: 1 on a desk, about 1.6 on a wall. */
 		size?: number;
 		picked?: readonly string[];
+		/** The band under the pointer, here or in the key. */
+		over?: string | null;
 		/** The point under the pointer. */
 		at?: number | null;
 		/** Marks the newest point, for a wall. */
@@ -41,6 +44,7 @@
 		height = 372,
 		size = 1,
 		picked = [],
+		over = $bindable(null),
 		at = $bindable(null),
 		live = false,
 		gap,
@@ -68,10 +72,14 @@
 	);
 	const x = $derived((i: number) => x0 + (i / Math.max(1, n - 1)) * (x1 - x0));
 	const drawn = $derived(modeOf(series, mode));
-	const all = $derived(sides(moving.bands, n, drawn, split, top, bottom, height < 320 ? 5 : 8));
+	const place = (bands: readonly Band[]) =>
+		sides(bands, n, drawn, split, top, bottom, height < 320 ? 5 : 8);
+	const all = $derived(place(moving.bands));
+	/** Where the bands come to rest: the words stand there from the start. */
+	const rest = $derived(place(series.bands));
 	const frame = $derived({ x, x0, x1, size });
 	const times = $derived(timesOf(series, frame));
-	const peak = $derived(live || width < 520 || n === 0 ? null : peakSpot(series, all, frame));
+	const peak = $derived(live || width < 520 || n === 0 ? null : peakSpot(series, rest, frame));
 
 	/** After a zoom the points are others. */
 	$effect(() => void (at !== null && at >= n && (at = null)));
@@ -91,7 +99,7 @@
 		(e.currentTarget as SVGElement).focus({ preventScroll: true });
 		if (e.pointerType !== 'touch' && grabs(e)) from = at;
 	}
-	const leave = (): void => void (at = from = null);
+	const leave = (): void => void (at = from = over = null);
 	function up(e: PointerEvent): void {
 		if (e.button !== 0 || from === null) return;
 		const b = near(e);
@@ -146,7 +154,7 @@
 		aria-valuetext={saying(series, all, at, from)}
 		tabindex="0"
 		onblur={() => ((pressed = false), leave())}
-		onpointermove={(e) => (at = near(e))}
+		onpointermove={(e) => ((at = near(e)), (over = keyUnder(e) ?? null))}
 		onpointerleave={(e) => e.pointerType !== 'touch' && leave()}
 		onpointercancel={leave}
 		onpointerdown={(e) => ((pressed = true), down(e))}
@@ -189,11 +197,13 @@
 				{series}
 				{side}
 				bands={moving.bands}
+				rest={rest[k] ?? side}
+				moves={moving.moves}
 				{x}
 				{x0}
 				{x1}
 				{size}
-				{picked}
+				picked={at === null && over ? [...picked, over] : picked}
 				{id}
 				first={k === 0 || split}
 				gap={gap ?? ''}
@@ -214,13 +224,7 @@
 			</text>
 		{/if}
 		{#if from !== null && at !== null && from !== at}
-			<rect
-				class="drag"
-				x={x(Math.min(from, at))}
-				width={Math.abs(x(at) - x(from))}
-				y={top}
-				height={bottom - top}
-			/>
+			<Dragged {...frame} {series} {from} to={at} {top} {bottom} />
 		{/if}
 		{#if at !== null && n > 0}
 			<line class="cursor" x1={x(at)} x2={x(at)} y1={top - 8 * size} y2={bottom} />
@@ -281,16 +285,12 @@
 		stroke: var(--ink-muted);
 		stroke-width: 1.6px;
 	}
-	:is(.cursor, .drag, .dot) {
+	:is(.cursor, .dot) {
 		pointer-events: none;
 	}
 	.cursor {
 		stroke: var(--ink);
 		stroke-width: 1px;
-	}
-	.drag {
-		fill: color-mix(in srgb, var(--action) 14%, transparent);
-		stroke: var(--action);
 	}
 	.dot {
 		fill: var(--ink);

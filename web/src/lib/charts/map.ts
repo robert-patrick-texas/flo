@@ -77,13 +77,16 @@ export function labelsOf(
 	most: number,
 	k: number,
 	picked: readonly string[],
-	frame: Box
+	frame: Box,
+	/** The site that the keyboard is on. Its name comes before all others. */
+	here: string | null = null
 ): Label[] {
 	const taken: Box[] = [];
 	const out: Label[] = [];
 	const centers = spots.filter((s) => s.kind !== 'field');
 	const fields = spots.filter((s) => s.kind === 'field');
 	const chosen = spots.filter((s) => picked.includes(s.id));
+	const on = spots.filter((s) => s.id === here);
 	const large = fields.filter((s) => s.r > (fields[0]?.r ?? 0) * 0.45);
 
 	function put(s: Spot, must: boolean): boolean {
@@ -104,7 +107,14 @@ export function labelsOf(
 				continue;
 			if (taken.some((t) => hits(t, box))) continue;
 			const cost = spots.reduce((a, o) => (o !== s && hits(around(o), box) ? a + o.r : a), 0);
-			const label = { id: s.id, name: s.name, x, y, anchor, strong: s.kind !== 'field' };
+			const label = {
+				id: s.id,
+				name: s.name,
+				x,
+				y,
+				anchor,
+				strong: s.kind !== 'field' || s.id === here
+			};
 			if (!best || cost < best.cost - 0.5) best = { cost, box, label };
 		}
 		if (!best || (!must && best.cost > 0)) return false;
@@ -112,9 +122,10 @@ export function labelsOf(
 		out.push(best.label);
 		return true;
 	}
-	for (const s of [...centers, ...chosen.filter((s) => s.kind === 'field')]) put(s, true);
+	for (const s of new Set([...on, ...centers, ...chosen])) put(s, true);
 	let count = 0;
-	if (chosen.length === 0) for (const s of large) if (count < most && put(s, false)) count++;
+	if (chosen.length === 0)
+		for (const s of large) if (s.id !== here && count < most && put(s, false)) count++;
 	return out;
 }
 

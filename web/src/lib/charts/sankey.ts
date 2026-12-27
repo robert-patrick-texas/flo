@@ -1,5 +1,5 @@
 /** The layout of a Sankey: every column fills the whole height, so that both edges line up. */
-import { slotOf, short, type Grid, idOf } from './series.ts';
+import { idOf, slotOf, type Grid } from './series.ts';
 
 export interface Item {
 	/** The column and the ID of the value: "1:106". */
@@ -7,7 +7,6 @@ export interface Item {
 	/** The value of the field. "rest" for what was cut. */
 	key: string;
 	name: string;
-	short: string;
 	slot?: number;
 }
 export interface Stream {
@@ -42,7 +41,6 @@ export function flowsOf(tables: readonly Grid[], appAt: number): Flows {
 		id: `${col}:${idOf(k)}`,
 		key: idOf(k),
 		name: k.name,
-		short: short(k.name),
 		...(col === appAt ? { slot: slotOf(k) } : {})
 	});
 	tables.forEach((t, at) => {
