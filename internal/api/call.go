@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"runtime/debug"
@@ -125,7 +126,9 @@ func (s *Server) problem(r *http.Request, err error) apitypes.Problem {
 	if full, ok := errors.AsType[*pgconn.PgError](err); ok && full.Code == "53100" { // disk_full
 		return apitypes.Problem{Code: "disk_full", Status: http.StatusServiceUnavailable, Title: "The disk of the settings database is full, so no change can be saved.", Next: "Make space on it. On the server: sudo flo doctor names the disk."}
 	}
-	if _, ok := errors.AsType[*pgconn.ConnectError](err); ok || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) || pgconn.Timeout(err) {
+	_, refused := errors.AsType[*pgconn.ConnectError](err)
+	_, broke := errors.AsType[*net.OpError](err) // PostgreSQL ended in the middle of a request
+	if refused || broke || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) || pgconn.Timeout(err) {
 		return apitypes.Problem{Code: "database_away", Status: http.StatusServiceUnavailable, Title: "The settings database does not answer.", Next: "Flows are still stored. Try again in a minute. On the server: systemctl status postgresql."}
 	}
 	return apitypes.Problem{Code: "failed", Status: http.StatusInternalServerError, Title: "flo could not do this.", Next: "Try again. If it stays, look at journalctl -u flo-api."}

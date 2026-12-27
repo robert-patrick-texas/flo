@@ -1,10 +1,14 @@
 package api
 
 import (
+	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -81,6 +85,16 @@ func TestADatabaseThatSaysNothing(t *testing.T) {
 	b.wants(b.reader, "GET", "/session", nil, http.StatusServiceUnavailable, "database_away")
 	if took := time.Since(begin); took > 2*admitTime {
 		t.Errorf("it took %v", took)
+	}
+}
+
+// TestAConnectionThatBreaks: PostgreSQL that ends in the middle of a request is away. It is no fault of flo.
+func TestAConnectionThatBreaks(t *testing.T) {
+	b := newBench(t)
+	for _, err := range []error{io.ErrUnexpectedEOF, &net.OpError{Op: "read", Net: "unix", Err: syscall.ECONNRESET}} {
+		if p := b.s.problem(httptest.NewRequest("GET", "/labels", nil), fmt.Errorf("a label: %w", err)); p.Code != "database_away" {
+			t.Errorf("%v is told as %q", err, p.Title)
+		}
 	}
 }
 
