@@ -333,7 +333,7 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 		out = append(out, "Traffic that crosses two data centers stands in both rows, so the total is that of the rows.")
 	}
 	if len(in.Selection) == 0 && in.view == "counted" && slices.ContainsFunc(q.GroupBy, func(f string) bool { return strings.HasPrefix(f, "near.") }) {
-		out = append(out, "Traffic between two sites stands at its sender alone. Choose one, such as --site S02, to see all that it received.")
+		out = append(out, "Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.")
 	}
 	if slices.Contains(q.GroupBy, "tag") {
 		out = append(out, "A flow can have several tags, so the rows can add up to more than the total.")

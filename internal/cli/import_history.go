@@ -137,7 +137,7 @@ func planTable(x apitypes.Import, last bool) Table {
 	p := x.Plan
 	// The import says the same, and counts the numbers.
 	p.Effect.NeedsApproval = ""
-	p.Effect.Summary = strings.Replace(p.Effect.Summary, fmt.Sprintf(" %d added, %d changed, %d removed.", p.Added, p.Changed, p.Removed), "", 1)
+	p.Effect.Summary = strings.Replace(p.Effect.Summary, " "+format.Changes(p.Added, p.Changed, p.Removed)+".", "", 1)
 	if len(p.Mistakes) > 0 {
 		t := Table{Columns: []Column{{Name: "line"}, {Name: "field"}, {Name: "message", Title: "MISTAKE"}}}
 		for _, m := range p.Mistakes {

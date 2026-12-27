@@ -89,6 +89,10 @@ func TestThePlanSaysItsNumbersOnce(t *testing.T) {
 	if strings.Count(out, "1 added") != 1 || !strings.Contains(out, "\nImport of ranges.csv. 1 new range.\n") {
 		t.Errorf("not once:\n%s", out)
 	}
+	plan = strings.Replace(strings.Replace(plan, "1 added", "1,108 added", 1), `"added":1`, `"added":1108`, 1)
+	if out, _, _ := runOver(t, routes{"GET /imports/42": says(200, plan)}, "", "", "import", "show", "42"); strings.Count(out, "1,108 added") != 1 || strings.Contains(out, "csv. 1,108") {
+		t.Errorf("a large number is not there once:\n%s", out)
+	}
 }
 
 func TestTheAnswerToApplyHasTheNumbers(t *testing.T) {

@@ -34,7 +34,7 @@ All others (103): 47.9 TB in, 20.5 TB out, 68.5 TB both
 Total: 59.7 TB in, 25.6 TB out, 85.2 TB both
 From 2026-12-26 00:00:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
-Traffic between two sites stands at its sender alone. Choose one, such as --site S02, to see all that it received.
+Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 
 (exit 0)
 
@@ -66,7 +66,7 @@ Total                                    13,302  5,702
 
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
-Traffic between two sites stands at its sender alone. Choose one, such as --site S02, to see all that it received.
+Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 These are different hosts at the other end. Never add two of these numbers.
 
 (exit 0)
