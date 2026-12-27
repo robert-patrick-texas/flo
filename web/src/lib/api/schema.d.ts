@@ -2449,6 +2449,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wall/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The names in the selections of a dashboard
+         * @description A stored selection has numbers. A display token may not look up the things behind them, so this route names those of its dashboard.
+         */
+        get: operations["getWallNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wall/sites": {
         parameters: {
             query?: never;
@@ -2456,7 +2476,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every site in one picture */
+        /** Every site with its place, for the map and the page of all sites */
         get: operations["getWallSites"];
         put?: never;
         post?: never;
@@ -2473,7 +2493,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The words of Network today */
+        /**
+         * What needs a look now
+         * @description For whoever stands before the screen, so everyone gets what a read-only account sees, also an operator: no alert about a watched or threat range (D-26).
+         */
         get: operations["getWallToday"];
         put?: never;
         post?: never;
@@ -9068,58 +9091,71 @@ export interface components {
             /** @example 1.2.3 */
             version: string;
         };
+        WallNames: {
+            /** @description kind is the field of the term */
+            names: components["schemas"]["Ref"][];
+        };
         WallNote: {
-            about: components["schemas"]["Ref"];
+            /**
+             * Format: date-time
+             * @example 2026-12-26T14:50:00Z
+             */
+            opened_at: string;
             /**
              * @example warning
              * @enum {string}
              */
-            severity: "good" | "warning" | "critical";
-            /** @example S14 main is 96% full */
-            text: string;
+            severity: "warning" | "critical";
+            /** @example S14 main is 96% full, inbound */
+            title: string;
+            /** @example 963 Mbps of 1 Gbps for 7 minutes. */
+            why: string;
         };
         WallSite: {
+            /** @example S01 */
+            code: string;
             /**
-             * @example in
+             * Format: int64
+             * @example 101
+             */
+            id: number;
+            /**
+             * @example field
              * @enum {string}
              */
-            direction?: "in" | "out";
+            kind: "field" | "data-center" | "gateway";
             /**
              * Format: double
-             * @description Busiest circuit against its rate, 0 to 1. null: no circuit is known
-             * @example 0.62
+             * @example 41.88
              */
-            load: number | null;
-            site: components["schemas"]["Site"];
+            latitude: number | null;
             /**
-             * @example good
-             * @enum {string}
+             * Format: double
+             * @example -87.63
              */
-            state: "good" | "warning" | "critical" | "no-data";
+            longitude: number | null;
+            /** @example Example City */
+            name: string;
             /**
-             * @description The shape of its day
-             * @example [
-             *       0.2,
-             *       0.3,
-             *       null
-             *     ]
+             * Format: int64
+             * @description Those that count its traffic. 0: nothing measures it
+             * @example 2
              */
-            trend: (number | null)[];
+            routers: number;
         };
         WallSites: {
-            /** @example S14 and S61 are full */
-            headline: string;
-            info: components["schemas"]["Info"];
-            /** @description Worst first */
+            /** @description By code */
             sites: components["schemas"]["WallSite"][];
         };
         WallToday: {
-            category?: components["schemas"]["Ref"];
-            /** @example 30% of traffic is backup */
-            headline: string;
-            info: components["schemas"]["Info"];
-            largest_change?: components["schemas"]["WallNote"];
+            /** @description Open alerts: critical ones first, then the newest */
             needs_a_look: components["schemas"]["WallNote"][];
+            /**
+             * Format: int64
+             * @description All open alerts, not only these
+             * @example 1
+             */
+            open: number;
         };
         /** @description WatchRangeInput as stored. */
         WatchRange: components["schemas"]["WatchRangeInput"] & components["schemas"]["Stored"] & {
@@ -15821,6 +15857,38 @@ export interface operations {
                     "application/json": components["schemas"]["Version"];
                 };
             };
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getWallNames: {
+        parameters: {
+            query: {
+                /**
+                 * @description A display token gets its own, whatever it asks for
+                 * @example 100
+                 */
+                dashboard: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallNames"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
             default: components["responses"]["ErrorOther"];
         };
     };

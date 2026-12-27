@@ -15,7 +15,7 @@ import { sameTime, USUAL, type Term } from '../state/terms.ts';
 type Focus = Schema['Focus'];
 const OPEN = 'open';
 /** For a link to a page that shall show what is selected now, and not what the dashboard opens with. */
-export const AS_NOW = { [OPEN]: '1' };
+export const AS_NOW = { [OPEN]: '1' } as const;
 
 /** Nobody has chosen anything yet. */
 const untouched = (): boolean =>
@@ -33,27 +33,37 @@ export const ownAddress = async (
 ): Promise<string> =>
 	focus.hrefOf(path, own, {
 		extra: await termsOf(own.search, 'An operator can give the dashboard another selection.'),
-		options: { ...options, ...AS_NOW }
+		options: { ...AS_NOW, ...options }
 	});
 
 /**
  * The first time, what a page opens with goes into the address. The page waits for `settled`, so that its panels ask once.
  * undefined: it is not known yet.
+ *
+ * A page that stays open for months gives the `revision` too. `open` then holds the one that the address is from, and the page
+ * opens again with a newer one. What a person chose has `open=1`, and stays.
  */
-export function useOpening(own: () => Focus | undefined) {
+export function useOpening(own: () => Focus | undefined, revision?: () => number | undefined) {
 	let failed = $state.raw<Error | null>(null);
-	const settled = $derived(focus.option(OPEN) !== null);
+	let tries = $state(0);
+	const mark = $derived(focus.option(OPEN));
+	const fresh = $derived(revision ? `r${revision() ?? ''}` : AS_NOW[OPEN]);
+	const settled = $derived(
+		mark === fresh || (mark !== null && !(revision && mark.startsWith('r')))
+	);
 	$effect(() => {
 		const stored = own();
 		if (!stored || settled) return;
+		void tries;
 		const path = page.url.pathname;
 		const options = focus.options();
 		/** The person can go to another page while the text is read. */
 		let here = true;
 		failed = null;
-		const to = untouched()
-			? ownAddress(path, stored, options)
-			: Promise.resolve(focus.href(path, { ...options, ...AS_NOW }));
+		const to =
+			mark !== null || untouched()
+				? ownAddress(path, stored, { ...options, [OPEN]: fresh })
+				: Promise.resolve(focus.href(path, { ...options, ...AS_NOW }));
 		to.then(
 			(address) => (here ? goto(address, { replace: true }) : undefined),
 			(e: Error) => {
@@ -70,7 +80,8 @@ export function useOpening(own: () => Focus | undefined) {
 		},
 		get failed(): Error | null {
 			return failed;
-		}
+		},
+		again: (): void => void tries++
 	};
 }
 

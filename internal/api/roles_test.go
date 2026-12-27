@@ -10,7 +10,7 @@ import (
 )
 
 // reach are the areas that later lanes build.
-var reach = []string{"wall", "welcome"}
+var reach = []string{"welcome"}
 
 // TestEachRouteWithEachRole asks every route of the contract as nobody, as a wall screen, and with each role. The least role of
 // a route comes from the contract, and so does the form of each answer.
@@ -82,7 +82,7 @@ func TestOnlyReachIsMissing(t *testing.T) {
 			t.Errorf("%s of %s: built %v", r.Operation, r.Area, built[r.Operation] != nil)
 		}
 	}
-	if r := b.send(b.admin, "GET", "/wall/today", nil); r.status != http.StatusNotImplemented || r.code() != "not_built" {
+	if r := b.send(b.admin, "GET", "/welcome", nil); r.status != http.StatusNotImplemented || r.code() != "not_built" {
 		t.Errorf("a route without a handler answers %d %s", r.status, r.body)
 	}
 }

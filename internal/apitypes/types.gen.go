@@ -2089,7 +2089,6 @@ func (e UsualQueryDirection) Valid() bool {
 // Defines values for WallNoteSeverity.
 const (
 	WallNoteSeverityCritical WallNoteSeverity = "critical"
-	WallNoteSeverityGood     WallNoteSeverity = "good"
 	WallNoteSeverityWarning  WallNoteSeverity = "warning"
 )
 
@@ -2098,8 +2097,6 @@ func (e WallNoteSeverity) Valid() bool {
 	switch e {
 	case WallNoteSeverityCritical:
 		return true
-	case WallNoteSeverityGood:
-		return true
 	case WallNoteSeverityWarning:
 		return true
 	default:
@@ -2107,42 +2104,21 @@ func (e WallNoteSeverity) Valid() bool {
 	}
 }
 
-// Defines values for WallSiteDirection.
+// Defines values for WallSiteKind.
 const (
-	WallSiteDirectionIn  WallSiteDirection = "in"
-	WallSiteDirectionOut WallSiteDirection = "out"
+	WallSiteKindDataCenter WallSiteKind = "data-center"
+	WallSiteKindField      WallSiteKind = "field"
+	WallSiteKindGateway    WallSiteKind = "gateway"
 )
 
-// Valid indicates whether the value is a known member of the WallSiteDirection enum.
-func (e WallSiteDirection) Valid() bool {
+// Valid indicates whether the value is a known member of the WallSiteKind enum.
+func (e WallSiteKind) Valid() bool {
 	switch e {
-	case WallSiteDirectionIn:
+	case WallSiteKindDataCenter:
 		return true
-	case WallSiteDirectionOut:
+	case WallSiteKindField:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WallSiteState.
-const (
-	WallSiteStateCritical WallSiteState = "critical"
-	WallSiteStateGood     WallSiteState = "good"
-	WallSiteStateNoData   WallSiteState = "no-data"
-	WallSiteStateWarning  WallSiteState = "warning"
-)
-
-// Valid indicates whether the value is a known member of the WallSiteState enum.
-func (e WallSiteState) Valid() bool {
-	switch e {
-	case WallSiteStateCritical:
-		return true
-	case WallSiteStateGood:
-		return true
-	case WallSiteStateNoData:
-		return true
-	case WallSiteStateWarning:
+	case WallSiteKindGateway:
 		return true
 	default:
 		return false
@@ -9257,16 +9233,25 @@ type Version struct {
 	Version string `json:"version"`
 }
 
+// WallNames defines model for WallNames.
+type WallNames struct {
+	// Names kind is the field of the term
+	Names []Ref `json:"names"`
+}
+
 // WallNote defines model for WallNote.
 type WallNote struct {
-	// About A thing with its name, so that a page can link to it.
-	About Ref `json:"about"`
+	// OpenedAt Example: 2026-12-26T14:50:00Z
+	OpenedAt time.Time `json:"opened_at"`
 
 	// Severity Example: warning
 	Severity WallNoteSeverity `json:"severity"`
 
-	// Text Example: S14 main is 96% full
-	Text string `json:"text"`
+	// Title Example: S14 main is 96% full, inbound
+	Title string `json:"title"`
+
+	// Why Example: 963 Mbps of 1 Gbps for 7 minutes.
+	Why string `json:"why"`
 }
 
 // WallNoteSeverity Example: warning
@@ -9274,56 +9259,48 @@ type WallNoteSeverity string
 
 // WallSite defines model for WallSite.
 type WallSite struct {
-	// Direction Example: in
-	Direction WallSiteDirection `json:"direction,omitempty,omitzero"`
+	// Code Example: S01
+	Code string `json:"code"`
 
-	// Load Busiest circuit against its rate, 0 to 1. null: no circuit is known
+	// Id Example: 101
+	Id int64 `json:"id"`
+
+	// Kind Example: field
+	Kind WallSiteKind `json:"kind"`
+
+	// Latitude Example: 41.88
+	Latitude *float64 `json:"latitude"`
+
+	// Longitude Example: -87.63
+	Longitude *float64 `json:"longitude"`
+
+	// Name Example: Example City
+	Name string `json:"name"`
+
+	// Routers Those that count its traffic. 0: nothing measures it
 	//
-	// Example: 0.62
-	Load *float64 `json:"load"`
-
-	// Site SiteInput as stored.
-	Site Site `json:"site"`
-
-	// State Example: good
-	State WallSiteState `json:"state"`
-
-	// Trend The shape of its day
-	//
-	// Example: [0.2,0.3,null]
-	Trend []*float64 `json:"trend"`
+	// Example: 2
+	Routers int64 `json:"routers"`
 }
 
-// WallSiteDirection Example: in
-type WallSiteDirection string
-
-// WallSiteState Example: good
-type WallSiteState string
+// WallSiteKind Example: field
+type WallSiteKind string
 
 // WallSites defines model for WallSites.
 type WallSites struct {
-	// Headline Example: S14 and S61 are full
-	Headline string `json:"headline"`
-
-	// Info Stands on every answer that has numbers.
-	Info Info `json:"info"`
-
-	// Sites Worst first
+	// Sites By code
 	Sites []WallSite `json:"sites"`
 }
 
 // WallToday defines model for WallToday.
 type WallToday struct {
-	// Category A thing with its name, so that a page can link to it.
-	Category Ref `json:"category,omitempty,omitzero"`
+	// NeedsALook Open alerts: critical ones first, then the newest
+	NeedsALook []WallNote `json:"needs_a_look"`
 
-	// Headline Example: 30% of traffic is backup
-	Headline string `json:"headline"`
-
-	// Info Stands on every answer that has numbers.
-	Info          Info       `json:"info"`
-	LargestChange WallNote   `json:"largest_change,omitempty,omitzero"`
-	NeedsALook    []WallNote `json:"needs_a_look"`
+	// Open All open alerts, not only these
+	//
+	// Example: 1
+	Open int64 `json:"open"`
 }
 
 // WatchRange WatchRangeInput as stored.
@@ -10527,6 +10504,12 @@ type UpdateTagParams struct {
 type SetToolLinksParams struct {
 	// Revision The revision that you changed. 409 when it is no longer the newest
 	Revision Revision `form:"revision" json:"revision"`
+}
+
+// GetWallNamesParams defines parameters for GetWallNames.
+type GetWallNamesParams struct {
+	// Dashboard A display token gets its own, whatever it asks for
+	Dashboard int64 `form:"dashboard" json:"dashboard"`
 }
 
 // ListWatchRangesParams defines parameters for ListWatchRanges.
