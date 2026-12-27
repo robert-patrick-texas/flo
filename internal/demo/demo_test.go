@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
@@ -297,6 +298,33 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	}
 	if got := who(day, threat); got != "S08 to outside" {
 		t.Errorf("the threat range has traffic: %s", got)
+	}
+}
+
+type fixed time.Time
+
+func (f fixed) Now() time.Time { return time.Time(f) }
+
+// TestTheWallOfTheDemoHasAnAlert: all day and all night the circuit of S27 is nearly full, and seldom more than full. So its alert is
+// open, and everybody may see it.
+func TestTheWallOfTheDemoHasAnAlert(t *testing.T) {
+	_, w := filled(t)
+	n := w.Store.Current()
+	line := n.Circuits[slices.IndexFunc(n.Circuits, func(c model.Circuit) bool { return c.Name == "S27 main" })]
+	port := n.Interfaces[slices.IndexFunc(n.Interfaces, func(x model.Interface) bool { return x.ID == line.Interface })]
+	from, to := w.State.Begin.Add(5*time.Minute), now.Add(-5*time.Minute) // the first and the last flows come in part
+	got := textOf(t, w.Flows, fmt.Sprintf(`SELECT toString((count(), min(rate) > 0.8, quantile(0.95)(rate) <= 1)) AS n FROM (SELECT sumIf(bytes, direction = 1) * 8 / 60 / %d AS rate
+		FROM interface_1m WHERE router = %d AND interface = %d AND time >= %d AND time < %d GROUP BY time)`, line.RateIn, port.Router, port.Indexes[0].Index, from.Unix(), to.Unix()))
+	if want := fmt.Sprintf("(%.0f,1,1)", to.Sub(from).Minutes()); got != want {
+		t.Errorf("the circuit has (minutes, nearly full, seldom more than full) %s, want %s", got, want)
+	}
+	_, err := alerts.New(alerts.Options{DB: w.DB, Settings: w.Store, Zone: func() *time.Location { return time.UTC }, Clock: fixed(now), Query: w.Questions(settingsOf(t)),
+		Channels: func(context.Context) (*settings.Channels, error) { return &settings.Channels{}, nil }}).Check(t.Context())
+	must(t, err)
+	open, err := alerts.List(t.Context(), w.DB, model.Viewer{Role: model.ReadOnly}, apitypes.ListAlertsParams{})
+	must(t, err)
+	if len(open.Items) != 1 || !strings.HasPrefix(open.Items[0].Title, "S27 main is ") {
+		t.Errorf("everybody sees these alerts: %+v", open.Items)
 	}
 }
 

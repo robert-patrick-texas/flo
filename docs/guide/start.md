@@ -27,6 +27,7 @@ Things to find in it:
 | Backups that run at night, one site after the other | Explore, with `app:backup` |
 | A router that was silent, and the gap that it left | Data quality |
 | A host at S12 that tries hundreds of others | Explore, with the address of that host |
+| A copy to S27 that never ends, and nearly fills its circuit | The wall Network today, and Alerts |
 | A site, S20, that gets more traffic each working day | Explore, with `S20` over 10 days |
 | Two computers at S17 and S31 that talk by a port that nobody else uses | Insight, Security, on a working day |
 | A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
