@@ -50,12 +50,14 @@ describe('the cell of a site', () => {
 	it('never says 0 or fine for what nobody measured', () => {
 		const none = { share: null, state: 'unknown', says: '' };
 		expect(cellsOf([site(101)], undefined, undefined)[0]).toMatchObject(none);
-		expect(cellsOf([site(101)], undefined, [use(101, way(null), way(null))])[0]).toMatchObject(
-			none
-		);
-		expect(cellsOf([site(101)], undefined, [use(101, way(5, 0), way(5, 0))])[0]).toMatchObject(
-			none
-		);
+		expect(cellsOf([site(101)], undefined, [use(101, way(null), way(null))])[0]).toMatchObject({
+			...none,
+			says: 'no data'
+		});
+		expect(cellsOf([site(101)], undefined, [use(101, way(5, 0), way(5, 0))])[0]).toMatchObject({
+			...none,
+			says: 'no data'
+		});
 		expect(cellsOf([site(101, { routers: 0 })], undefined, [])[0]?.says).toBe('No router');
 	});
 	it('stands in the order in which people count', () => {

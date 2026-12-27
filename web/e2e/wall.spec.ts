@@ -125,8 +125,13 @@ test('what failed is asked again without a hand, and until then the screen says 
 	await expect(page.getByText('The flow database does not answer.').first()).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 	await expect(page.locator('footer')).toContainText(
-		'flo does not answer. These numbers are from 10:00'
+		'The flow database does not answer. These numbers are from 10:00.'
 	);
+	expect(
+		await page
+			.locator('.place .said')
+			.evaluateAll((all) => all.filter((s) => s.scrollHeight > s.clientHeight + 1).length)
+	).toBe(0);
 	await page.unroute('**/api/v1/{query,status}');
 	await page.clock.runFor(31_000);
 	await expect(page.getByText('The flow database does not answer.')).toHaveCount(0);

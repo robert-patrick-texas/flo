@@ -17,7 +17,7 @@ export interface Cell {
 	share: number | null;
 	state: State;
 	trend: Values;
-	/** "62%", "Silent". */
+	/** "62%", "Silent", "no data". Nothing while the circuits are not known: the line below all cells says that. */
 	says: string;
 }
 
@@ -57,7 +57,9 @@ export function cellsOf(
 				? percent(share)
 				: s.routers === 0
 					? 'No router'
-					: '';
+					: uses
+						? 'no data'
+						: '';
 		return { id, code: s.code, name: s.name, share, state, trend, says };
 	});
 }

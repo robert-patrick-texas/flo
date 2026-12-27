@@ -133,7 +133,7 @@
 	</div>
 	<Foot {turns} names={pages.map((p) => p.name)} {now} narrow={upright(screen)} />
 </main>
-<Keys {turns} {back} {idle} />
+<Keys {turns} {back} {idle} {unit} />
 
 <style>
 	/* A chart stands on the surface, never on the page (yellow is too faint there). */

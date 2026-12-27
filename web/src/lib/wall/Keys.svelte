@@ -8,8 +8,10 @@
 		/** The dashboard behind it. A screen with a token has none to go to. */
 		back: string | undefined;
 		idle: boolean;
+		/** As large as the page behind them. */
+		unit: number;
 	}
-	let { turns, back, idle }: Props = $props();
+	let { turns, back, idle, unit }: Props = $props();
 	let full = $state(false);
 	const can = document.fullscreenEnabled;
 	function fill(): void {
@@ -20,7 +22,7 @@
 </script>
 
 <svelte:document onfullscreenchange={() => (full = document.fullscreenElement !== null)} />
-<div class={['keys t-popup', { idle }]} role="toolbar" aria-label="This screen">
+<div class={['keys t-popup', { idle }]} style:zoom={unit} role="toolbar" aria-label="This screen">
 	{#if turns.count > 1}
 		<button class="icon-button" onclick={() => turns.go(-1)}>
 			<Icon name="left" /><span class="sr-only">Page before</span>
@@ -43,7 +45,7 @@
 	.keys {
 		position: fixed;
 		z-index: 5;
-		bottom: 48px;
+		bottom: 62px;
 		left: 50%;
 		display: flex;
 		align-items: center;

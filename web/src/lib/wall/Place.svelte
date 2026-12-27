@@ -36,6 +36,14 @@
 	.place > :global(.panel) {
 		grid-column: 1;
 		min-height: 0;
+		overflow: hidden;
+	}
+	/* What stands there instead of a chart fits its place, also that of a number. */
+	.place :global(:is(.said, .waiting)) {
+		flex: 1;
+		min-height: 0 !important;
+		padding-block: 0;
+		overflow: hidden;
 	}
 	/* Nobody scrolls a wall. */
 	.place > :global(.panel > .body) {

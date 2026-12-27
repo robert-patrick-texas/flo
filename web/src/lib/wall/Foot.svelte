@@ -2,6 +2,7 @@
 	/** The last line of a wall: whether the numbers can be trusted, and which page this is. */
 	import { chart, useAnswer, useStatus } from '../ask/ask.ts';
 	import { covered } from '../format.ts';
+	import { troubleOf } from '../frame/states.ts';
 	import { clock, length, points } from '../time.ts';
 	import { SECONDS, type Turns } from './turns.svelte.ts';
 
@@ -34,9 +35,8 @@
 	<p role="status">
 		{#if away}
 			<span class="bad">
-				▲ flo does not answer{status.dataUpdatedAt > 0
-					? `. These numbers are from ${clock(status.dataUpdatedAt)}`
-					: ''}
+				▲ {troubleOf(away).title}
+				{#if all.data}These numbers are from {clock(all.dataUpdatedAt)}.{/if}
 			</span>
 		{:else if info}
 			<span><i class={mark}></i>{covered(info.coverage)}</span>

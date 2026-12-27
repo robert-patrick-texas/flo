@@ -28,7 +28,7 @@
 	/** While a part is not here, nobody knows whether all is well. */
 	const known = $derived(sites.data && traffic.data && !circuits.isPending);
 	const wide = $derived(room.w >= 700);
-	const head = $derived(wide ? HEAD : HEAD * 2.1);
+	const head = $derived(wide ? HEAD : HEAD * 1.8);
 	const grid = $derived({ w: room.w, h: room.h - head - FOOT });
 	const sheet = $derived(sheetOf(cells, grid, turn));
 	const cell = $derived((grid.w - BETWEEN * (sheet.columns - 1)) / sheet.columns);
@@ -197,6 +197,9 @@
 		--c: var(--edge-attention);
 		--mark: var(--ink-warning);
 		background: color-mix(in srgb, var(--status-warning) 16%, var(--surface));
+	}
+	ol .unknown .says {
+		color: var(--ink-muted);
 	}
 	ol :is(.full, .silent) .says {
 		font-weight: 700;
