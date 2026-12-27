@@ -325,7 +325,7 @@ func TestServersWithoutTranslation(t *testing.T) {
 			f := x.flows()[0]
 			f.Router, f.InIf, f.OutIf, f.Mark, f.InRole = at[0], at[1], at[2], model.Kept, model.RoleRouter
 			switch {
-			case at[0] == edge:
+			case at[0] == edge && at[1] != 3: // 3 is the link between two edge routers
 				f.Mark, f.InRole = model.Outside, model.RoleOutside
 			case at[0] == inside && at[1] == 2, at[0] == hub && at[1] == 2:
 				f.Mark = model.Counted
@@ -339,7 +339,7 @@ func TestServersWithoutTranslation(t *testing.T) {
 	flows = append(flows, seen(between(s, "198.18.200.5", client, at(10, 0), 9000), out[:2]...)...)
 	back := between(s, "198.18.200.5", client, at(10, 0), 9000)
 	back.src, back.dst = hostOf(s, ip(client)), hostOf(s, ip(public))
-	for _, f := range []([3]uint32){{edge, 1, 2}, {inside, 2, 1}, {hub, 3, 2}} {
+	for _, f := range [][3]uint32{{edge, 1, 9}, {edge, 3, 2}, {inside, 2, 1}, {hub, 3, 2}} {
 		x := talk{src: hostOf(s, ip("198.18.1.10")), dst: back.dst, sport: 443, dport: 40000, proto: 6, app: web, bytes: 9000, packets: 9, from: back.from, to: back.to}
 		one := seen(x, f)[0]
 		one.Src, one.SrcFacts = back.src.addr, back.src.Facts
