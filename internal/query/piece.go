@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -28,7 +29,9 @@ func (q *question) selects(a *args, p *period, s shape) []string {
 		}
 		for _, whole := range x.spans {
 			for _, sp := range s.cells.split(whole) {
-				out = append(out, b.records(sp, s))
+				for _, y := range b.stretches(sp, s) {
+					out = append(out, b.records(sp, y, s))
+				}
 			}
 		}
 	}
@@ -43,6 +46,9 @@ func (b *builder) columns(s shape, bytes, packets, flows string) string {
 		list = append(list, fmt.Sprintf("%s AS k%d", k, i))
 	}
 	list = append(list, "c_d AS d", itoa(s.which)+" AS w", bytes+" AS b", packets+" AS p", flows+" AS f")
+	if b.q.whole {
+		list = append(list, "if("+cmp.Or(b.onlyHosts(), "1")+", 1, 2) AS r")
+	}
 	if s.cells.step > 0 {
 		list = append(list, s.cells.number(b.a, "c_t")+" AS c")
 	}
@@ -120,23 +126,45 @@ func (b *builder) summary(spans []span, s shape) string {
 	return b.frame([]string{"toInt64(toUnixTimestamp(time)) AS c_t"}, b.columns(s, "bytes", "packets", "flows"), and(where...))
 }
 
+// seconds is a stretch of the column time. inner: every record that begins in it lies whole in the period.
+type seconds struct {
+	from, to int64
+	inner    bool
+}
+
+// secondsOf is where the records of a stretch of time begin: in it, or up to an hour before.
+func secondsOf(x span) seconds {
+	return seconds{from: (x.from - longest) / 1000, to: (x.to + 999) / 1000}
+}
+
+// stretches cuts a long period in three: its first and its last hour, in which a record can be cut, and the time between them. There,
+// flo needs no exact time of a record, and those columns are a third of what it would read.
+func (b *builder) stretches(x span, s shape) []seconds {
+	all := secondsOf(x)
+	low, high := (x.from+999)/1000, (x.to-longest)/1000 // time is the full second: a record lasts up to a second more than an hour from it
+	if s.cells.step > 0 || b.q.parts > 0 || b.q.joined || x.from < 0 || high-low < 2*longest/1000 {
+		return []seconds{all}
+	}
+	return []seconds{{from: all.from, to: low}, {from: low, to: high, inner: true}, {from: high, to: all.to}}
+}
+
 // records reads the part of each record that is in a stretch of time. The amounts are the difference of two running
-// totals, as in the summaries, so both add up to the same bytes.
-func (b *builder) records(x span, s shape) string {
+// totals, as in the summaries, so both add up to the same bytes. at says which of these records.
+func (b *builder) records(x span, at seconds, s shape) string {
 	from, to := b.a.number(x.from), b.a.number(x.to)
-	where := []string{b.during(x), b.marks()}
+	where := []string{b.beginning(at), b.lasting(x), b.marks()}
+	bytes, packets, flows := part("bytes"), part("packets"), "toUInt64(from_ms >= c_lo AND from_ms < c_hi)"
+	if at.inner {
+		where[1], bytes, packets, flows = "", "bytes", "packets", "toUInt64(1)"
+	}
 	if b.q.view == apitypes.QueryViewInterface {
 		where = append(where, b.chosen())
 	}
 	if b.q.joined {
 		where = append(where, b.best())
 	}
-	switch near := "if(c_o, src_scope, dst_scope)"; {
-	case b.q.hostTerm():
-	case b.q.family[0] == hosts5m[0]:
-		where = append(where, near+" BETWEEN 1 AND 3") // as host_5m, which has enterprise hosts only
-	case b.q.view == apitypes.QueryViewCounted && b.q.ranksEnds() && b.q.has("host"):
-		where = append(where, near+" != "+itoa(model.ScopeFirewallNAT)) // the firewall is no host, and the server behind has a row
+	if !b.q.whole {
+		where = append(where, b.onlyHosts())
 	}
 	step, origin := s.cells.step, int64(0)
 	if b.q.parts > 0 && (step == 0 || step > b.q.parts) {
@@ -155,15 +183,31 @@ func (b *builder) records(x span, s shape) string {
 			"least(" + to + ", " + o + " + (c_i + 1) * " + n + ") AS c_hi"}
 	}
 	with = append(with, "intDiv(c_lo, 1000) AS c_t")
-	flows := "toUInt64(from_ms >= c_lo AND from_ms < c_hi)"
-	return b.frame(with, b.columns(s, part("bytes"), part("packets"), flows), and(where...))
+	return b.frame(with, b.columns(s, bytes, packets, flows), and(where...))
+}
+
+// onlyHosts is the condition that the near end is a host, where each row is one. "": there is none.
+func (b *builder) onlyHosts() string {
+	switch near := "if(c_o, src_scope, dst_scope)"; {
+	case b.q.hostTerm():
+	case b.q.family[0] == hosts5m[0]:
+		return near + " BETWEEN 1 AND 3" // as host_5m, which has enterprise hosts only
+	case b.q.view == apitypes.QueryViewCounted && b.q.ranksEnds() && b.q.has("host"):
+		return near + " != " + itoa(model.ScopeFirewallNAT) // the firewall is no host, and the server behind has a row
+	}
+	return ""
 }
 
 // during is the condition that a record has a part in a stretch of time. The time comes first: the table is sorted by it.
-func (b *builder) during(x span) string {
+func (b *builder) during(x span) string { return b.beginning(secondsOf(x)) + " AND " + b.lasting(x) }
+
+func (b *builder) beginning(at seconds) string {
+	return "time >= " + b.a.seconds(at.from) + " AND time < " + b.a.seconds(at.to)
+}
+
+func (b *builder) lasting(x span) string {
 	from, to := b.a.number(x.from), b.a.number(x.to)
-	return "time >= " + b.a.seconds((x.from-longest)/1000) + " AND time < " + b.a.seconds((x.to+999)/1000) +
-		" AND from_ms < " + to + " AND (to_ms > " + from + " OR from_ms >= " + from + ")"
+	return "from_ms < " + to + " AND (to_ms > " + from + " OR from_ms >= " + from + ")"
 }
 
 // part is the share of an amount that falls between c_lo and c_hi. Multiplied in 128 bits: 64 overflow without an error.

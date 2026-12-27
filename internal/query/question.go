@@ -21,6 +21,7 @@ type question struct {
 	dir   model.Direction // 0: both
 	hosts bool            // the measure is the number of different hosts at the far end
 	pairs bool            // each row is a conversation: where both ends could be near, the left one is
+	whole bool            // the read for the rows gives the total of all hosts too: see oneRead
 
 	zone  *time.Location
 	parts int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it

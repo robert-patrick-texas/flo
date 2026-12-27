@@ -71,12 +71,13 @@ func (j *job) order() order {
 
 // ranking gives the rows. By name, it reads them all and sorts them here.
 func (j *job) ranking(ctx context.Context) ([]group, totals, error) {
-	o := j.order()
+	o, qu := j.order(), *j.qu
+	qu.whole = qu.oneRead()
 	if o.by != apitypes.QueryOrderName {
-		return j.q.rank(ctx, j.qu, j.periods, j.qu.by, j.column, o)
+		return j.q.rank(ctx, &qu, j.periods, qu.by, j.column, o)
 	}
 	o.limit = maxNamed + 1
-	rows, all, err := j.q.rank(ctx, j.qu, j.periods, j.qu.by, j.column, o)
+	rows, all, err := j.q.rank(ctx, &qu, j.periods, qu.by, j.column, o)
 	if err != nil {
 		return nil, all, err
 	}
@@ -108,6 +109,9 @@ func (j *job) ranking(ctx context.Context) ([]group, totals, error) {
 func (j *job) total(ctx context.Context, all totals) (total, whole amount, err error) {
 	if len(j.qu.by) > 0 && !j.apart() {
 		return all.amount, all.amount, nil
+	}
+	if all.alone != nil {
+		return *all.alone, *all.alone, nil
 	}
 	total, err = j.q.one(ctx, j.alone, j.alonePeriods, j.column)
 	if j.qu.has("tag") {

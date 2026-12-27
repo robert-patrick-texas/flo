@@ -100,7 +100,7 @@ func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr) string {
 	}
 	b := s.builder(a, &qu, from, to)
 	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", in("protocol", a.ids(portProtocols())) + " AS ported", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
-	inner := b.records(span{from, to}, shape{cells: hourly(from), more: more})
+	inner := b.records(span{from, to}, secondsOf(span{from, to}), shape{cells: hourly(from), more: more})
 	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks AND ported)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + inner + ") WHERE mine GROUP BY x, c"
 }
 
@@ -241,7 +241,7 @@ func (s *sight) answered(ctx context.Context, fans []*fan) error {
 	side := func(qu question, end, x, y, asks, reply string) string {
 		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: end, addrs: hosts})
 		b := s.builder(a, &qu, s.p.from, s.p.to)
-		return b.records(span{s.p.from, s.p.to}, shape{cells: hourly(s.p.from), more: []string{x + " AS x", y + " AS y", asks + " AS asks", reply + " AS reply"}})
+		return b.records(span{s.p.from, s.p.to}, secondsOf(span{s.p.from, s.p.to}), shape{cells: hourly(s.p.from), more: []string{x + " AS x", y + " AS y", asks + " AS asks", reply + " AS reply"}})
 	}
 	sql := "SELECT x, toInt64(c) AS c, toInt64(countIf(o)) AS n, toInt64(countIf(o AND i)) AS sent FROM (SELECT x, c, y, max(asks) AS o, max(reply) AS i FROM (" +
 		side(*s.qu, "src", "src_addr", "dst_addr", "toUInt8("+began+")", "toUInt8(0)") + " UNION ALL " +

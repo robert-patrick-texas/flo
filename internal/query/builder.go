@@ -208,7 +208,8 @@ func (b *builder) grouped(ids []uint32, side string) string {
 func (b *builder) orient() (near, tie, keep string) {
 	if b.q.eachEnd() {
 		inside := func(side string) string { return b.col("site", side) + " NOT IN (1, 3)" }
-		return "arrayJoin([1, 0])", "0", "if(c_o, " + inside("src") + " OR NOT " + inside("dst") + ", " + inside("dst") + ")"
+		near := map[model.Direction]string{0: "arrayJoin([1, 0])", model.In: "0", model.Out: "1"}[b.q.dir] // out of a row is what its end sent
+		return near, "0", "if(c_o, " + inside("src") + " OR NOT " + inside("dst") + ", " + inside("dst") + ")"
 	}
 	anchors := b.q.anchors()
 	var fitS, fitD, scoreS, scoreD []string

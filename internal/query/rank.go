@@ -37,6 +37,14 @@ type group struct {
 type totals struct {
 	amount
 	count int64
+	alone *amount // what the total asked by itself holds, when the same read gave it
+}
+
+// oneRead says that one read of the records can give the rows and the total of a question about hosts. The total has its own number of
+// different hosts, and also the flows whose near end is no host. In the view interface a total looks at other ends than a row, and a flow
+// with two tags would be read twice.
+func (q *question) oneRead() bool {
+	return q.hosts && q.view == apitypes.QueryViewCounted && !q.pairs && q.parts == 0 && !q.has("tag")
 }
 
 // order says how to rank: what a unit of in and of out is worth in each period, and what goes first.
@@ -73,7 +81,10 @@ func (q *question) groupedSQL(a *args, periods []*period, keys []column, column 
 	}
 	list := append(append([]string{}, names...), q.sum(column, len(periods) > 1), "sumIf(b, w = 0) AS m0", "sumIf(b, w = 1) AS m1")
 	sql := "SELECT " + strings.Join(append(list, more...), ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ")"
-	if len(names) > 0 {
+	switch {
+	case q.whole: // r is 1 for a row, 2 for what is no host, and 0 for the total
+		sql = "SELECT r, " + strings.TrimPrefix(sql, "SELECT ") + " GROUP BY GROUPING SETS ((r, " + strings.Join(names, ", ") + "), ())"
+	case len(names) > 0:
 		sql += " GROUP BY " + strings.Join(names, ", ")
 	}
 	if tests := q.sizeTests(map[string]string{"bytes": "sumIf(b, w = 0)", "packets": "sumIf(p, w = 0)", "seconds": "intDiv(maxIf(e, w = 0) - minIf(s, w = 0), 1000)"}); len(tests) > 0 {
@@ -116,17 +127,23 @@ func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, key
 		names, texts = append(names, "k"+itoa(i)), append(texts, textOf(i, c)+" AS t"+itoa(i))
 	}
 	first, show := o.sql(a, keys)
-	sql := "SELECT " + strings.Join(append(texts, "i0", "o0", "i1", "o1", "n", "ni0", "no0", "ni1", "no1", "toUInt8("+show+") AS show"), ", ") +
-		" FROM (SELECT *, count() OVER () AS n, sum(i0) OVER () AS ni0, sum(o0) OVER () AS no0, sum(i1) OVER () AS ni1, sum(o1) OVER () AS no1 FROM (" + inner + "))" +
+	sums := []string{"i0", "o0", "i1", "o1", "n", "ni0", "no0", "ni1", "no1"}
+	over, only := "count() OVER () AS n, sum(i0) OVER () AS ni0, sum(o0) OVER () AS no0, sum(i1) OVER () AS ni1, sum(o1) OVER () AS no1", ""
+	if qu.whole {
+		sums, only = append(sums, "ti0", "to0", "ti1", "to1"), " WHERE r = 1"
+		over = "countIf(r = 1) OVER () AS n, sumIf(i0, r = 1) OVER () AS ni0, sumIf(o0, r = 1) OVER () AS no0, sumIf(i1, r = 1) OVER () AS ni1, sumIf(o1, r = 1) OVER () AS no1, " +
+			"sumIf(i0, r = 0) OVER () AS ti0, sumIf(o0, r = 0) OVER () AS to0, sumIf(i1, r = 0) OVER () AS ti1, sumIf(o1, r = 0) OVER () AS to1"
+	}
+	sql := "SELECT " + strings.Join(slices.Concat(texts, sums, []string{"toUInt8(" + show + ") AS show"}), ", ") + " FROM (SELECT *, " + over + " FROM (" + inner + "))" + only +
 		" ORDER BY show DESC, " + strings.Join(append([]string{first}, names...), ", ") + " LIMIT " + itoa(max(o.limit, 1))
 	cols := make([]proto.ColStr, len(keys))
-	nums := make([]proto.ColUInt64, 9)
+	nums := make([]proto.ColUInt64, len(sums))
 	var shown proto.ColUInt8
 	var result proto.Results
 	for i := range cols {
 		result = append(result, proto.ResultColumn{Name: "t" + itoa(i), Data: &cols[i]})
 	}
-	for i, name := range []string{"i0", "o0", "i1", "o1", "n", "ni0", "no0", "ni1", "no1"} {
+	for i, name := range sums {
 		result = append(result, proto.ResultColumn{Name: name, Data: &nums[i]})
 	}
 	result = append(result, proto.ResultColumn{Name: "show", Data: &shown})
@@ -134,7 +151,10 @@ func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, key
 	var all totals
 	err := q.ask(ctx, sql, a, result, func(n int) error {
 		for r := range n {
-			all = totals{amount{nums[5].Row(r), nums[6].Row(r), nums[7].Row(r), nums[8].Row(r)}, int64(nums[4].Row(r))}
+			all = totals{amount: amount{nums[5].Row(r), nums[6].Row(r), nums[7].Row(r), nums[8].Row(r)}, count: int64(nums[4].Row(r))}
+			if qu.whole {
+				all.alone = &amount{nums[9].Row(r), nums[10].Row(r), nums[11].Row(r), nums[12].Row(r)}
+			}
 			if shown.Row(r) == 0 {
 				continue
 			}

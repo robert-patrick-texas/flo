@@ -85,14 +85,18 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, role model.AccountR
 	return nil
 }
 
-// sighted finds the first and the last record of an address, and its AS number.
+// sighted finds the first and the last record of an address, and its AS number. The records lie in the order of their five minutes. So
+// flo looks from both ends for the five minutes that have one, and reads only those.
 func (q *Querier) sighted(ctx context.Context, a netip.Addr, out *model.AddressExplained) error {
 	p := &args{}
 	at := p.address(a)
+	his := "(src_addr = " + at + " OR dst_addr = " + at + ")"
+	end := "SELECT toStartOfFiveMinutes(time) AS s FROM flow WHERE " + his + " ORDER BY s"
 	var first, last proto.ColUInt32
 	var n proto.ColUInt64
 	var as proto.ColUInt32
-	err := q.ask(ctx, "SELECT toUnixTimestamp(min(time)) AS a, toUnixTimestamp(max(time)) AS z, count() AS n, argMax(if(src_addr = "+at+", src_as, dst_as), time) AS asn FROM flow WHERE src_addr = "+at+" OR dst_addr = "+at, p,
+	err := q.ask(ctx, "WITH ("+end+" LIMIT 1) AS f, ("+end+" DESC LIMIT 1) AS l SELECT toUnixTimestamp(min(time)) AS a, toUnixTimestamp(max(time)) AS z, count() AS n, argMax(if(src_addr = "+at+", src_as, dst_as), time) AS asn FROM flow WHERE "+
+		his+" AND (time >= f AND time < f + 300 OR time >= l AND time < l + 300)", p,
 		proto.Results{{Name: "a", Data: &first}, {Name: "z", Data: &last}, {Name: "n", Data: &n}, {Name: "asn", Data: &as}}, func(int) error {
 			if n.Row(0) > 0 {
 				out.FirstSeen, out.LastSeen = time.Unix(int64(first.Row(0)), 0).UTC(), time.Unix(int64(last.Row(0)), 0).UTC()
