@@ -13,6 +13,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
@@ -32,6 +33,8 @@ func TestReads(t *testing.T) {
 		"SELECT 1 FROM flow WHERE " + when + " AND mark = 1 OR mark = 2":                                          {"flow": always},
 		"SELECT 1 FROM flow WHERE (" + when + " AND (mark = 1 OR mark = 2)) GROUP BY mark OR mark":                {"flow": 200},
 		"SELECT 1 FROM flow WHERE ((" + when + ") AND mark = 1 OR mark = 2)":                                      {"flow": always},
+		"SELECT 1 FROM flow WHERE ((" + when + " AND mark = 1) AND if(x, y OR z, y))":                             {"flow": 200},
+		"SELECT 1 FROM flow WHERE ((" + when + " AND (x OR y)) AND if(x, y, z) OR z)":                             {"flow": always},
 		"SELECT x OR y FROM (SELECT 1 FROM flow WHERE " + when + ") WHERE x OR y":                                 {"flow": 200},
 		"SELECT 1 FROM flow WHERE " + when + " + 5":                                                               {"flow": always},
 		"SELECT 1 FROM flow WHERE NOT (" + when + ")":                                                             {"flow": always},
@@ -47,6 +50,35 @@ func TestReads(t *testing.T) {
 		for table, until := range want {
 			if got[table] != until {
 				t.Errorf("%s: %s up to %d, want %d", sql, table, got[table], until)
+			}
+		}
+	}
+}
+
+// TestQuestionsAreHeld: the statements of a chart end with its period. Else each batch of new flows would end its answer.
+func TestQuestionsAreHeld(t *testing.T) {
+	q := querier(nil, settings())
+	for _, by := range []string{"near.host", "near.site", "app", "far.provider", "service"} {
+		for _, terms := range [][]model.Term{nil, {is("site", "101")}, {is("label", "101")}, {is("group", "101")}, {is("host", "198.18.2.10")}, {is("router", "305")}} {
+			for _, hosts := range []bool{false, true} {
+				view := model.ViewFor("counted", terms)
+				qu, err := q.question(t.Context(), operator, model.Question{View: view, GroupBy: []string{by}}, terms, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				qu.hosts = hosts
+				if err := qu.prepare(); err != nil {
+					t.Fatal(err)
+				}
+				p := qu.plan(&kept{since: map[string]int64{}, begin: at(0, 0).UnixMilli()}, at(12, 0), at(13, 7))
+				a := &args{}
+				for _, sql := range qu.selects(a, p, shape{keys: qu.by}) {
+					for table, until := range reads(sql, a) {
+						if until > uint64(at(13, 7).Unix()) {
+							t.Errorf("%s of %v, hosts %v: %s has no end in %s", by, terms, hosts, table, sql)
+						}
+					}
+				}
 			}
 		}
 	}

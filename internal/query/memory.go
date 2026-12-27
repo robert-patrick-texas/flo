@@ -122,7 +122,7 @@ func reads(sql string, a *args) map[string]uint64 {
 // always says that a condition holds for every row, whatever follows it: up to the end of its WHERE there is no OR beside it. It stands
 // inside so many open brackets.
 func always(rest string, open int) bool {
-	depth := 0
+	depth, ground := 0, 0 // ground is the deepest bracket that the condition still stands in
 	for i := range len(rest) {
 		switch rest[i] {
 		case '(':
@@ -131,8 +131,9 @@ func always(rest string, open int) bool {
 			if depth--; depth < -open {
 				return true
 			}
+			ground = min(ground, depth)
 		case ' ':
-			if after := rest[i+1:]; depth <= 0 && strings.HasPrefix(after, "OR ") {
+			if after := rest[i+1:]; depth == ground && strings.HasPrefix(after, "OR ") {
 				return false
 			} else if depth == -open && (strings.HasPrefix(after, "GROUP BY ") || strings.HasPrefix(after, "UNION ")) {
 				return true
