@@ -1,0 +1,256 @@
+package query
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ClickHouse/ch-go"
+	"github.com/ClickHouse/ch-go/proto"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+const (
+	mostFans  = 200  // hosts that the answer has
+	mostHeavy = 500  // hosts whose usual value is looked up, for the order by bytes
+	usualDays = 7    // before the hour of a host
+	leastDays = 3    // of these that must be measured
+	soundHour = 0.95 // the coverage from which on an hour counts as measured
+)
+
+// fan is one host in its busiest hour.
+type fan struct {
+	X              netip.Addr // the host
+	C              int64      // the hour, counted from the start of the period
+	N, Ports, Sent int64
+	one
+
+	at                time.Time
+	usual, usualBytes *float64
+	answered          *float64
+}
+
+// FanOut ranks hosts by how many others they contacted in their busiest hour, or by how much more they sent than usual.
+func (q *Querier) FanOut(ctx context.Context, v model.Viewer, in apitypes.FanOutQuery) (*apitypes.FanOuts, error) {
+	out := &apitypes.FanOuts{Items: []apitypes.HostFanOut{}}
+	focus := apitypes.Focus{Selection: in.Selection, Search: in.Search, Time: in.Time}
+	var err error
+	out.Info, err = q.look(ctx, v, focus, sighting{back: (usualDays + 1) * 24 * time.Hour}, func(ctx context.Context, s *sight) error {
+		heavy := in.Order == apitypes.FanOutQueryOrderBytes
+		fans, err := s.fans(ctx, heavy)
+		if err != nil || len(fans) == 0 {
+			return err
+		}
+		if err := s.usual(ctx, fans); err != nil {
+			return err
+		}
+		if heavy {
+			slices.SortStableFunc(fans, func(a, b *fan) int { return cmp.Compare(b.more(), a.more()) })
+		}
+		fans = fans[:min(len(fans), mostFans)]
+		if err := s.answered(ctx, fans); err != nil {
+			return err
+		}
+		list := make([]place, len(fans))
+		for i, f := range fans {
+			list[i] = f.one.at(f.X, 0)
+		}
+		for i, host := range s.named(ctx, list) {
+			f := fans[i]
+			out.Items = append(out.Items, apitypes.HostFanOut{Host: host, Hosts: f.N, Usual: f.usual, Ports: f.Ports, Answered: f.answered, At: f.at, Bytes: float64(f.Sent), UsualBytes: f.usualBytes})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// more is what a host sent above its usual value. Without one, it comes after those that have one.
+func (f *fan) more() float64 {
+	if f.usualBytes == nil {
+		return float64(f.Sent) - 1e18
+	}
+	return float64(f.Sent) - *f.usualBytes
+}
+
+// hourly cuts a stretch of time into whole hours. The first one begins at or before it.
+func hourly(from int64) cells { return cells{step: hour, eras: []era{{from, from / hour * hour}}} }
+
+// began is SQL that is true where the source began the conversation.
+const began = "initiator = 1"
+
+// hours gives the SELECT of what each source sent and contacted by the hour. hosts holds it to some of them. nil: all.
+func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr) string {
+	qu := *s.qu
+	if hosts != nil {
+		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: "src", addrs: hosts})
+	}
+	b := s.builder(a, &qu, from, to)
+	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
+	inner := b.records(span{from, to}, shape{cells: hourly(from), more: more})
+	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + inner + ") WHERE mine GROUP BY x, c"
+}
+
+// fans finds the hosts, each in its busiest hour.
+func (s *sight) fans(ctx context.Context, heavy bool) ([]*fan, error) {
+	order, limit := "n", mostFans
+	if heavy {
+		order, limit = "sent", mostHeavy
+	}
+	a := &args{}
+	sql := "SELECT * FROM (SELECT * FROM (" + s.hours(a, s.p.from, s.p.to, nil) + ") WHERE " + order + " > 0 ORDER BY " + order + " DESC, n DESC, sent DESC, c, x LIMIT 1 BY x) ORDER BY " + order + " DESC, n DESC, sent DESC, x LIMIT " + itoa(limit)
+	list, err := rowsBy[*fan](ctx, s.q, sql, a)
+	for _, f := range list {
+		f.at = time.UnixMilli(s.p.from/hour*hour + f.C*hour).UTC()
+	}
+	return list, err
+}
+
+// siteHour is one hour of a site and direction, or of a host.
+type siteHour struct {
+	site uint32
+	dir  model.Direction
+	at   int64
+}
+
+type hostHour struct {
+	host netip.Addr
+	at   int64
+}
+
+// before gives the same hour of the day on an earlier day, by the clock of flo.
+func (s *sight) before(at time.Time, days int) time.Time {
+	return at.In(s.qu.zone).AddDate(0, 0, -days).UTC()
+}
+
+// usual finds the median of each host for its hour of the day, over the measured days before.
+func (s *sight) usual(ctx context.Context, fans []*fan) error {
+	first, last := fans[0].at, fans[0].at
+	hosts, wanted := []netip.Addr{}, map[int64]bool{}
+	for _, f := range fans {
+		hosts = append(hosts, f.X)
+		first, last = model.Earlier(first, f.at), model.Later(last, f.at)
+		for day := 1; day <= usualDays; day++ {
+			wanted[s.before(f.at, day).UnixMilli()] = true
+		}
+	}
+	from := max(s.before(first, usualDays).UnixMilli(), (s.since+hour-1)/hour*hour) // an hour that is not whole counts for nothing
+	to := s.before(last, 1).UnixMilli() + hour
+	if from >= to {
+		return nil // flo has no earlier day
+	}
+	var cut []uint32
+	for at := range wanted {
+		if at >= from {
+			cut = append(cut, uint32((at-from)/hour))
+		}
+	}
+	slices.Sort(cut)
+	a := &args{}
+	rows, err := rowsBy[*fan](ctx, s.q, "SELECT * FROM ("+s.hours(a, from, to, hosts)+") WHERE c IN "+a.ids(cut), a)
+	if e, ok := errors.AsType[*ch.Exception](err); ok && e.IsCode(proto.ErrTooManyRows) {
+		s.note("The usual values are not known: they would read too many flows. Choose a shorter period, or select less.")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	seen := map[hostHour]*fan{}
+	for _, r := range rows {
+		seen[hostHour{r.X, from + r.C*hour}] = r
+	}
+	measured, err := s.measured(ctx, from, to)
+	if err != nil {
+		return err
+	}
+	for _, f := range fans {
+		var hosts, bytes []float64
+		for day := 1; day <= usualDays; day++ {
+			at := s.before(f.at, day).UnixMilli()
+			if at < from || measured[siteHour{f.Site1, model.Out, at}] < soundHour {
+				continue
+			}
+			n, sent := 0.0, 0.0 // measured, and nothing came: that is known
+			if r := seen[hostHour{f.X, at}]; r != nil {
+				n, sent = float64(r.N), float64(r.Sent)
+			}
+			hosts, bytes = append(hosts, n), append(bytes, sent)
+		}
+		if len(hosts) >= leastDays {
+			f.usual, f.usualBytes = new(median(hosts)), new(median(bytes))
+		}
+	}
+	return nil
+}
+
+func median(list []float64) float64 {
+	slices.Sort(list)
+	n := len(list)
+	return (list[(n-1)/2] + list[n/2]) / 2
+}
+
+// measured gives the coverage of each hour, by site and direction. An hour without a row is not there.
+func (s *sight) measured(ctx context.Context, from, to int64) (map[siteHour]float64, error) {
+	a := &args{}
+	rows, err := rowsBy[struct {
+		Site  uint32
+		D     uint8
+		H     int64
+		Share float64
+	}](ctx, s.q, "SELECT site, direction AS d, toInt64(toUnixTimestamp(toStartOfHour(time))) AS h, sum(toFloat64(share)) / 60 AS share FROM (SELECT site, direction, time, share FROM coverage_1m FINAL WHERE time >= "+
+		a.seconds(from/1000)+" AND time < "+a.seconds(to/1000)+") GROUP BY site, d, h", a)
+	out := make(map[siteHour]float64, len(rows))
+	for _, r := range rows {
+		out[siteHour{r.Site, model.Direction(r.D), r.H * 1000}] = r.Share
+	}
+	return out, err
+}
+
+// answered finds which part of the hosts that each one contacted sent something back.
+func (s *sight) answered(ctx context.Context, fans []*fan) error {
+	from := s.p.from / hour * hour
+	hosts := []netip.Addr{}
+	for _, f := range fans {
+		hosts = append(hosts, f.X)
+	}
+	a := &args{}
+	side := func(end, x, y, asks, reply string) string {
+		qu := *s.qu
+		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: end, addrs: hosts})
+		b := s.builder(a, &qu, s.p.from, s.p.to)
+		return b.records(span{s.p.from, s.p.to}, shape{cells: hourly(s.p.from), more: []string{x + " AS x", y + " AS y", asks + " AS asks", reply + " AS reply"}})
+	}
+	sql := "SELECT x, toInt64(c) AS c, toInt64(countIf(o)) AS n, toInt64(countIf(o AND i)) AS sent FROM (SELECT x, c, y, max(asks) AS o, max(reply) AS i FROM (" +
+		side("src", "src_addr", "dst_addr", "toUInt8("+began+")", "toUInt8(0)") + " UNION ALL " +
+		side("dst", "dst_addr", "src_addr", "toUInt8(0)", "toUInt8(initiator != 1 AND NOT "+refusal+")") + ") GROUP BY x, c, y) GROUP BY x, c"
+	rows, err := rowsBy[*fan](ctx, s.q, sql, a)
+	if err != nil {
+		return err
+	}
+	seen := map[hostHour]*fan{}
+	for _, r := range rows {
+		seen[hostHour{r.X, from + r.C*hour}] = r
+	}
+	to := (s.p.to + hour - 1) / hour * hour
+	measured, err := s.measured(ctx, from, to)
+	if err != nil {
+		return err
+	}
+	for _, f := range fans {
+		at := f.at.UnixMilli()
+		part := float64(min(at+hour, s.p.to)-max(at, s.p.from)) / float64(hour) // of the hour that is in the period
+		r := seen[hostHour{f.X, at}]
+		if r != nil && r.N > 0 && measured[siteHour{f.Site1, model.In, at}] >= soundHour*part {
+			f.answered = new(float64(r.Sent) / float64(r.N))
+		}
+	}
+	return nil
+}

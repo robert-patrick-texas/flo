@@ -3160,6 +3160,11 @@ type BackwardSearch struct {
 
 	// State Example: running
 	State BackwardSearchState `json:"state"`
+
+	// Summary What it found, or why it failed. Missing until it ends
+	//
+	// Example: No stored flow has contact with 203.0.113.200/32. The records go back to 2026-12-16.
+	Summary string `json:"summary,omitempty,omitzero"`
 }
 
 // BackwardSearchState Example: running
@@ -3704,26 +3709,32 @@ type ConflictList struct {
 	Total int64 `json:"total"`
 }
 
-// Contact defines model for Contact.
+// Contact One host and one address in a watched or threat range.
 type Contact struct {
 	// Bytes Example: 48211
 	Bytes float64 `json:"bytes"`
 
-	// Direction Example: out
+	// Direction out: the host sent. in: the range sent
+	//
+	// Example: out
 	Direction ContactDirection `json:"direction"`
-	Far       FlowEnd          `json:"far"`
+
+	// Far The address in the range
+	Far FlowEnd `json:"far"`
 
 	// First Example: 2026-12-26T09:00:00Z
 	First time.Time `json:"first"`
 
 	// Flows Example: 12
-	Flows int64   `json:"flows"`
-	Host  FlowEnd `json:"host"`
+	Flows int64 `json:"flows"`
+
+	// Host The other end. For what only routers outside the firewall saw, the public address that it went to most
+	Host FlowEnd `json:"host"`
 
 	// Last Example: 2026-12-26T14:00:00Z
 	Last time.Time `json:"last"`
 
-	// Verdict From where it was seen. not-known while coverage is short
+	// Verdict blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time
 	//
 	// Example: blocked
 	Verdict ContactVerdict `json:"verdict"`
@@ -3735,10 +3746,12 @@ type Contact struct {
 	Why string `json:"why"`
 }
 
-// ContactDirection Example: out
+// ContactDirection out: the host sent. in: the range sent
+//
+// Example: out
 type ContactDirection string
 
-// ContactVerdict From where it was seen. not-known while coverage is short
+// ContactVerdict blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time
 //
 // Example: blocked
 type ContactVerdict string
@@ -4792,12 +4805,12 @@ type Hop struct {
 	Sure bool `json:"sure"`
 }
 
-// HostFanOut defines model for HostFanOut.
+// HostFanOut One host in its busiest hour of the period. Only conversations that it began count as contacts.
 type HostFanOut struct {
-	// Answered Share of them that answered, 0 to 1
+	// Answered Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured
 	//
 	// Example: 0.02
-	Answered float64 `json:"answered"`
+	Answered *float64 `json:"answered"`
 
 	// At Example: 2026-12-26T13:00:00Z
 	At time.Time `json:"at"`
@@ -4818,7 +4831,7 @@ type HostFanOut struct {
 	// Example: 1
 	Ports int64 `json:"ports"`
 
-	// Usual Its median for that hour of the day
+	// Usual Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured
 	//
 	// Example: 14
 	Usual *float64 `json:"usual"`
@@ -5723,26 +5736,33 @@ type Me struct {
 // Measure hosts: how many different hosts at the other end. Two such numbers cannot be added.
 type Measure string
 
-// NewContact defines model for NewContact.
+// NewContact One enterprise host and one network that it had not begun a conversation with before.
 type NewContact struct {
 	// Bytes Example: 812345
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
-	Category Ref     `json:"category"`
-	Far      FlowEnd `json:"far"`
+	Category Ref `json:"category"`
+
+	// Far The address in the network that got the most bytes
+	Far FlowEnd `json:"far"`
 
 	// First Example: 2026-12-26T13:12:00Z
 	First time.Time `json:"first"`
 	Host  FlowEnd   `json:"host"`
 
-	// Network A thing with its name, so that a page can link to it.
+	// Network A provider's list, an AS number, a known range, or else the /24 or /48 of the address (kind prefix)
 	Network Ref `json:"network"`
+
+	// NewHost The host itself was not there before, so everything is new to it
+	//
+	// Example: false
+	NewHost bool `json:"new_host"`
 }
 
 // NewContacts defines model for NewContacts.
 type NewContacts struct {
-	// ComparedFrom How far back flo looked
+	// ComparedFrom How far back flo looked. Equal to the start of the period: there is nothing older to compare with, and no items
 	//
 	// Example: 2026-12-16T00:00:00Z
 	ComparedFrom time.Time `json:"compared_from"`
@@ -6759,16 +6779,20 @@ type Ranking struct {
 	Routers []string `json:"routers"`
 }
 
-// RarePort defines model for RarePort.
+// RarePort A port that somebody answers on, and that 5 hosts or fewer began a conversation with.
 type RarePort struct {
 	// Bytes Example: 91234
-	Bytes   float64      `json:"bytes"`
-	Example Conversation `json:"example"`
+	Bytes float64 `json:"bytes"`
+
+	// Client The host that sent and got the most by it
+	Client FlowEnd `json:"client"`
 
 	// First Example: 2026-12-26T13:12:00Z
 	First time.Time `json:"first"`
 
-	// Hosts Example: 2
+	// Hosts Different hosts that began a conversation with it
+	//
+	// Example: 2
 	Hosts int64 `json:"hosts"`
 
 	// Port Example: 4444
@@ -6776,6 +6800,12 @@ type RarePort struct {
 
 	// Protocol Example: 6
 	Protocol int64 `json:"protocol"`
+
+	// ProtocolName Example: TCP
+	ProtocolName string `json:"protocol_name"`
+
+	// Server And the one that answered it
+	Server FlowEnd `json:"server"`
 }
 
 // RarePorts defines model for RarePorts.
@@ -8872,7 +8902,7 @@ type WatchRange struct {
 	// Example: false
 	Confirm bool `json:"confirm,omitempty,omitzero"`
 
-	// ContactsWeek Records with it in the past 7 days
+	// ContactsWeek Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. null: not known
 	//
 	// Example: 4
 	ContactsWeek *int64 `json:"contacts_week"`
@@ -8901,7 +8931,9 @@ type WatchRange struct {
 	// Id Never used again
 	//
 	// Example: 101
-	Id          int64     `json:"id"`
+	Id int64 `json:"id"`
+
+	// LastContact In the past 7 days. Missing without one
 	LastContact time.Time `json:"last_contact,omitempty,omitzero"`
 
 	// Number Example: 1401

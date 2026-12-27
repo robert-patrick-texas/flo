@@ -1059,6 +1059,11 @@
       ],
       "example": "running",
       "type": "string"
+     },
+     "summary": {
+      "description": "What it found, or why it failed. Missing until it ends",
+      "example": "No stored flow has contact with 203.0.113.200/32. The records go back to 2026-12-16.",
+      "type": "string"
      }
     },
     "required": [
@@ -1906,7 +1911,7 @@
     "type": "object"
    },
    "Contact": {
-    "description": "",
+    "description": "One host and one address in a watched or threat range.",
     "properties": {
      "bytes": {
       "example": 48211,
@@ -1914,6 +1919,7 @@
       "type": "number"
      },
      "direction": {
+      "description": "out: the host sent. in: the range sent",
       "enum": [
        "in",
        "out"
@@ -1922,7 +1928,12 @@
       "type": "string"
      },
      "far": {
-      "$ref": "#/components/schemas/FlowEnd"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FlowEnd"
+       }
+      ],
+      "description": "The address in the range"
      },
      "first": {
       "example": "2026-12-26T09:00:00Z",
@@ -1935,7 +1946,12 @@
       "type": "integer"
      },
      "host": {
-      "$ref": "#/components/schemas/FlowEnd"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FlowEnd"
+       }
+      ],
+      "description": "The other end. For what only routers outside the firewall saw, the public address that it went to most"
      },
      "last": {
       "example": "2026-12-26T14:00:00Z",
@@ -1943,7 +1959,7 @@
       "type": "string"
      },
      "verdict": {
-      "description": "From where it was seen. not-known while coverage is short",
+      "description": "blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time",
       "enum": [
        "blocked",
        "tried",
@@ -3684,12 +3700,13 @@
     "type": "object"
    },
    "HostFanOut": {
-    "description": "",
+    "description": "One host in its busiest hour of the period. Only conversations that it began count as contacts.",
     "properties": {
      "answered": {
-      "description": "Share of them that answered, 0 to 1",
+      "description": "Share of them that answered, 0 to 1. A refusal is no answer. null: the way back was not measured",
       "example": 0.02,
       "format": "double",
+      "nullable": true,
       "type": "number"
      },
      "at": {
@@ -3719,7 +3736,7 @@
       "type": "integer"
      },
      "usual": {
-      "description": "Its median for that hour of the day",
+      "description": "Its median for that hour of the day, over the 7 days before. null: fewer than 3 of those days were measured",
       "example": 14,
       "format": "double",
       "nullable": true,
@@ -5225,7 +5242,7 @@
     "type": "string"
    },
    "NewContact": {
-    "description": "",
+    "description": "One enterprise host and one network that it had not begun a conversation with before.",
     "properties": {
      "bytes": {
       "example": 812345,
@@ -5236,7 +5253,12 @@
       "$ref": "#/components/schemas/Ref"
      },
      "far": {
-      "$ref": "#/components/schemas/FlowEnd"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FlowEnd"
+       }
+      ],
+      "description": "The address in the network that got the most bytes"
      },
      "first": {
       "example": "2026-12-26T13:12:00Z",
@@ -5247,13 +5269,24 @@
       "$ref": "#/components/schemas/FlowEnd"
      },
      "network": {
-      "$ref": "#/components/schemas/Ref"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       }
+      ],
+      "description": "A provider's list, an AS number, a known range, or else the /24 or /48 of the address (kind prefix)"
+     },
+     "new_host": {
+      "description": "The host itself was not there before, so everything is new to it",
+      "example": false,
+      "type": "boolean"
      }
     },
     "required": [
      "host",
      "far",
      "network",
+     "new_host",
      "first",
      "bytes",
      "category"
@@ -5264,7 +5297,7 @@
     "description": "",
     "properties": {
      "compared_from": {
-      "description": "How far back flo looked",
+      "description": "How far back flo looked. Equal to the start of the period: there is nothing older to compare with, and no items",
       "example": "2026-12-16T00:00:00Z",
       "format": "date-time",
       "type": "string"
@@ -6871,15 +6904,20 @@
     "type": "object"
    },
    "RarePort": {
-    "description": "",
+    "description": "A port that somebody answers on, and that 5 hosts or fewer began a conversation with.",
     "properties": {
      "bytes": {
       "example": 91234,
       "format": "double",
       "type": "number"
      },
-     "example": {
-      "$ref": "#/components/schemas/Conversation"
+     "client": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FlowEnd"
+       }
+      ],
+      "description": "The host that sent and got the most by it"
      },
      "first": {
       "example": "2026-12-26T13:12:00Z",
@@ -6887,6 +6925,7 @@
       "type": "string"
      },
      "hosts": {
+      "description": "Different hosts that began a conversation with it",
       "example": 2,
       "format": "int64",
       "type": "integer"
@@ -6900,15 +6939,29 @@
       "example": 6,
       "format": "int64",
       "type": "integer"
+     },
+     "protocol_name": {
+      "example": "TCP",
+      "type": "string"
+     },
+     "server": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/FlowEnd"
+       }
+      ],
+      "description": "And the one that answered it"
      }
     },
     "required": [
      "protocol",
+     "protocol_name",
      "port",
      "hosts",
      "bytes",
      "first",
-     "example"
+     "client",
+     "server"
     ],
     "type": "object"
    },
@@ -10440,13 +10493,14 @@
      {
       "properties": {
        "contacts_week": {
-        "description": "Records with it in the past 7 days",
+        "description": "Records with it in the past 7 days, inside the firewall or outside it, whichever saw more. null: not known",
         "example": 4,
         "format": "int64",
         "nullable": true,
         "type": "integer"
        },
        "last_contact": {
+        "description": "In the past 7 days. Missing without one",
         "format": "date-time",
         "type": "string"
        },
@@ -18464,7 +18518,7 @@
   },
   "/security/contacts": {
    "post": {
-    "description": "Did the block work? An inference, never a proof.",
+    "description": "One row for each host, address in the range and direction. Did the block work? An inference from which routers saw it, never a proof. The records of all routers are read, so a contact that nothing counted is here too. What only routers outside the firewall saw has one row for each address in the range.",
     "operationId": "listContacts",
     "requestBody": {
      "content": {
