@@ -37,7 +37,7 @@ func (s *Service) tick(ctx context.Context, now time.Time) error {
 	}
 	s.mu.Lock()
 	for id, at := range s.news {
-		if at.After(news[id]) {
+		if at.After(news[id]) && !at.After(now) { // the clock was ahead then
 			news[id] = at
 		}
 	}

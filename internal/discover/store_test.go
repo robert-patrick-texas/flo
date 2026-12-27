@@ -204,6 +204,25 @@ func TestAnOlderAnswerThatComesLate(t *testing.T) {
 }
 
 // Whoever only reads sees the page of a router, and nothing of its credential.
+// A question from a time when the clock was ahead is not the newest one: the router is asked again, and its answer counts.
+func TestAfterAClockThatWasAhead(t *testing.T) {
+	b := newBench(t)
+	b.v2c()
+	id := b.router("s01-wan-r01", "snmp", snmptest.Start(t, snmptest.Options{Community: community}, snmptest.Interface{Index: 1, Name: "Gi0/1"}))
+	b.exec("INSERT INTO router_asked (router_id, at, failures) VALUES ($1, now() + interval '30 days', 0)", id)
+	b.learned(id, time.Now().Add(30*24*time.Hour))
+	if due := b.due(time.Now()); !slices.Equal(due, []int64{id}) {
+		t.Fatalf("due is %v", due)
+	}
+	b.ask(id)
+	if len(b.interfaces(id)) != 1 {
+		t.Error("the answer was thrown away")
+	}
+	if due := b.due(time.Now().Add(16 * time.Minute)); due != nil {
+		t.Errorf("after a good answer, due is %v", due)
+	}
+}
+
 func TestAReaderSeesNoCredential(t *testing.T) {
 	b := newBench(t)
 	broken := b.router("s01-wan-r01", "snmp", snmptest.Start(t, snmptest.Options{Community: community, Spoil: true}, snmptest.Interface{Index: 1, Name: "Gi0/1"}))
