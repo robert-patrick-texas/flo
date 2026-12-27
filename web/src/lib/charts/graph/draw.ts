@@ -46,6 +46,19 @@ export function linkWords(l: Link, nameOf: (id: string) => string): string {
 	].join(', ');
 }
 
+/** The applications of the links, the largest first, with the color of each. Those without a color of their own are one. */
+export function appsOf(graph: Graph): { slot: number; name: string }[] {
+	const found = new Map<number, { slot: number; name: string; bytes: number }>();
+	for (const l of graph.links) {
+		if (!l.category) continue;
+		const slot = slotOf({ id: l.category.id, slot: l.slot ?? 0 });
+		const was = found.get(slot);
+		const name = was && was.name !== l.category.name ? 'Other' : l.category.name;
+		found.set(slot, { slot, name, bytes: (was?.bytes ?? 0) + l.bytes });
+	}
+	return [...found.values()].sort((a, b) => b.bytes - a.bytes);
+}
+
 /** The area of a mark, and not its width, goes with the amount. */
 const scale = (v: number, top: number, least: number, most: number): number =>
 	least + (most - least) * Math.sqrt(top > 0 ? v / top : 0);
@@ -103,6 +116,7 @@ export function optionOf(
 			{
 				type: 'graph',
 				layout: 'none',
+				preserveAspect: 'contain',
 				roam: true,
 				scaleLimit: { min: 0.5, max: 8 },
 				left: 110,

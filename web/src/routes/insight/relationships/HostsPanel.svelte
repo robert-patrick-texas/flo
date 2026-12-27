@@ -6,6 +6,7 @@
 	import HostGraph from '#lib/charts/graph/HostGraph.svelte';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { plural, words } from '#lib/format.ts';
+	import Panel from '#lib/frame/Panel.svelte';
 	import { linkTo } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
@@ -145,7 +146,7 @@
 			/>
 		{/snippet}
 	</ChartPanel>
-	<ChartPanel title="The hosts in it" span={4} height={680} ask={graph}>
+	<Panel title="The hosts in it" span={4} height={680} ask={graph}>
 		{#snippet children(g)}
 			<DataTable
 				caption="The hosts in the graph"
@@ -155,7 +156,7 @@
 				height={700}
 			/>
 		{/snippet}
-	</ChartPanel>
+	</Panel>
 </div>
 
 <style>
@@ -163,6 +164,7 @@
 		margin-bottom: 16px;
 	}
 	small {
+		display: block;
 		color: var(--ink-muted);
 	}
 	.old {

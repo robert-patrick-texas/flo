@@ -96,12 +96,6 @@
 		const same = idOf(from) === idOf(to);
 		return { from, to, value: value[at.r]?.[at.c], back: same ? undefined : value[r]?.[c] };
 	});
-	const text = $derived(
-		read
-			? `${read.from.name} to ${read.to.name}: ${words(read.value, measure)}` +
-					(read.back === undefined ? '' : `. Back: ${words(read.back, measure)}`)
-			: ''
-	);
 	function move(e: PointerEvent): void {
 		const from = (e.currentTarget as Element).getBoundingClientRect();
 		const c = Math.floor((e.clientX - from.left - edge) / size);
@@ -135,15 +129,15 @@
 	{#if to}<a href={to}>{k.name}</a>{:else}{k.name}{/if}
 {/snippet}
 
-<p class="read" aria-hidden="true">
+<p class="read" role="status">
 	{#if read}
-		<b>{@render end(read.from)}</b> to <b>{@render end(read.to)}</b>
-		{words(read.value, measure)}{#if read.back !== undefined}<span>
-				back {words(read.back, measure)}
-			</span>{/if}
+		<b>{@render end(read.from)}</b> to <b>{@render end(read.to)}</b>&ensp;{words(
+			read.value,
+			measure
+		)}
+		{#if read.back !== undefined}<span>&ensp;back {words(read.back, measure)}</span>{/if}
 	{:else}<span>A row sends, and a column receives. Point at a cell to read it.</span>{/if}
 </p>
-<p class="sr-only" role="status">{text}</p>
 <div class="scroll" bind:clientWidth={wide}>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<svg

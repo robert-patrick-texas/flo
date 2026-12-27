@@ -63,6 +63,16 @@
 		}
 		focus.set({ choices: withPair(focus.view.choices, kind, from, to) });
 	};
+	/** Both ends can be the same one. */
+	const hostsOf = $derived((ids: readonly string[], more = '') => {
+		const g = answer && gridOf(answer);
+		const name = g && [...g.rows, ...g.cols].find((k) => k.id === ids[0] && !k.rest)?.name;
+		return ids.length === 1 && name && near[0] !== far[0]
+			? `Hosts: ${name}`
+			: more
+				? 'Hosts at the other end'
+				: 'Hosts';
+	});
 	const title = $derived(`From ${kind.one} to ${kind.one}`);
 	const wide = $derived(most > HALF);
 	const answer = $derived(cross.data);
@@ -93,7 +103,6 @@
 <div class="grid">
 	<ChartPanel
 		{title}
-		note="A row sends, and a column receives"
 		span={wide ? 12 : 8}
 		height={620}
 		ask={cross}
@@ -140,8 +149,8 @@
 				measure={answer.measure}
 			/>{/if}
 		<ChartPanel
-			title="Pairs that share the most"
-			note="In is what the first one receives"
+			title="Busiest pairs"
+			note="In is to the first"
 			height={420}
 			ask={cross}
 			{question}
@@ -170,8 +179,8 @@
 	{#if chosen}
 		<TrafficPanel span={8} height={300} />
 		<div class="stack">
-			<RankPanel title="Hosts at the first" field="near.host" name="Host" span={12} start={5} />
-			<RankPanel title="Hosts at the other" field="far.host" name="Host" span={12} start={5} />
+			<RankPanel title={hostsOf(near)} field="near.host" name="Host" span={12} start={5} />
+			<RankPanel title={hostsOf(far, 'other')} field="far.host" name="Host" span={12} start={5} />
 		</div>
 	{/if}
 </div>

@@ -66,6 +66,8 @@
 
 <style>
 	section {
+		/* As wide as the panel below it, which counts in twelfths. */
+		grid-column: span 12;
 		padding: 12px 16px;
 		border-radius: min(var(--radius-small), 8px);
 	}

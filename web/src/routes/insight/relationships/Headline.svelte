@@ -28,10 +28,11 @@
 		{/if}
 	</h1>
 	<p class="lead">
-		{#if pair && answer}{figure(pair, answer.measure)}{isRate(answer.measure)
-				? ' on average'
-				: ' in all'}, both ways together.
-		{/if}Click a cell to see what the two do with each other.
+		{#if pair && answer}
+			{figure(pair, answer.measure)}{isRate(answer.measure) ? ' on average' : ' in all'}, both ways
+			together.
+		{/if}
+		Click a cell to see what the two do with each other.
 	</p>
 </div>
 

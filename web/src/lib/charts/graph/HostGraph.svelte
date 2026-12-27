@@ -8,7 +8,8 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { Schema } from '../../api/client.ts';
 	import type { ECharts } from './echarts.ts';
-	import { linkWords, optionOf, SHAPES, wordsOf } from './draw.ts';
+	import { fill } from '../series.ts';
+	import { appsOf, linkWords, optionOf, SHAPES, wordsOf } from './draw.ts';
 	import { place, type Spot } from './place.ts';
 
 	interface Props {
@@ -98,7 +99,13 @@
 				{SHAPES[r].word}
 			</span>{/each}
 		<span>An arrow points to the one that answers</span>
-		<span>The width is the volume, and the color is the largest application</span>
+		<span>The width is the volume</span>
+	</p>
+	<p class="key">
+		<span>Mostly</span>
+		{#each appsOf(graph) as a (a.slot)}
+			<span><b style:background={fill(a.slot)}></b> {a.name}</span>
+		{/each}
 	</p>
 {/if}
 
@@ -122,5 +129,11 @@
 	}
 	i {
 		font-style: normal;
+	}
+	b {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		border-radius: 2px;
 	}
 </style>
