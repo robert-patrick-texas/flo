@@ -52,7 +52,7 @@ func TestManyEntriesAtOnce(t *testing.T) {
 	b.wants(err, "not_possible")
 	_, _, _, err = b.put(999, rows)
 	b.wants(err, "not_found")
-	_, _, _, err = b.put(src.Id, make([]Entry, maxEntries+1))
+	_, _, _, err = b.put(src.Id, make([]Entry, MaxEntries+1))
 	b.wants(err, "not_possible")
 }
 

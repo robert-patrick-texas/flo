@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 const (
@@ -203,7 +205,7 @@ func TestFirewallLimits(t *testing.T) {
 	fits := bomb
 	fits.Services = bomb.Services[:3] // 196,608 ports
 	pools := NATRule{Name: "a", SourceNAT: "dynamic"}
-	for i := range maxRanges/30 + 1 {
+	for i := range settings.MaxEntries/30 + 1 {
 		pools.SourceTo = append(pools.SourceTo, fmt.Sprintf("2001:db8::%x:1-2001:db8::%x:fffe", i, i)) // 30 prefixes
 	}
 	for name, c := range map[string]struct {

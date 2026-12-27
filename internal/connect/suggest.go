@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 const (
@@ -102,8 +103,8 @@ func (s *suggestion) scope(list []netip.Prefix, scope model.Scope, function stri
 		if !public(p.Addr()) || s.ranges[p] {
 			continue
 		}
-		if s.ranges[p] = true; len(s.ranges) > maxRanges {
-			s.err = fmt.Errorf("the NAT rules name more than %d public ranges, which is the most that flo takes", maxRanges)
+		if s.ranges[p] = true; len(s.ranges) > settings.MaxEntries {
+			s.err = fmt.Errorf("the NAT rules name more than %d public ranges, which is the most that flo takes", settings.MaxEntries)
 			return
 		}
 		r := model.SourceRange{Prefix: p, Scope: &scope}
@@ -266,8 +267,8 @@ func (s *suggestion) put(r reach, server model.ImportedServer, text string) {
 		}
 	}
 	leads[server.PublicPort] = now
-	if s.order = append(s.order, now); len(s.order) > maxRanges {
-		s.err = fmt.Errorf("the NAT rules publish more than %d ports, which is the most that flo takes", maxRanges)
+	if s.order = append(s.order, now); len(s.order) > settings.MaxEntries {
+		s.err = fmt.Errorf("the NAT rules publish more than %d ports, which is the most that flo takes", settings.MaxEntries)
 	}
 }
 

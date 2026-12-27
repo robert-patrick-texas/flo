@@ -28,8 +28,6 @@ const (
 	wapi = "/wapi/v2.7/"
 	// pageSize is the most objects that Infoblox gives at once.
 	pageSize = 1000
-	// maxRanges is how many ranges flo takes of one source (contract/openapi, POST /imports).
-	maxRanges = 200_000
 	// maxPage is far more than 1,000 networks with all their attributes.
 	maxPage = 64 << 20
 	// maxMistakes is how many a plan can show.
@@ -108,8 +106,8 @@ func (x *infoblox) read(ctx context.Context) (*model.Import, error) {
 				return nil
 			}
 			seen[r.Prefix] = true
-			if out.Ranges = append(out.Ranges, *r); len(out.Ranges) > maxRanges {
-				return fmt.Errorf("the view %s of Infoblox has more than %d networks, which is the most that flo takes", x.View, maxRanges)
+			if out.Ranges = append(out.Ranges, *r); len(out.Ranges) > settings.MaxEntries {
+				return fmt.Errorf("the view %s of Infoblox has more than %d networks, which is the most that flo takes", x.View, settings.MaxEntries)
 			}
 			return nil
 		})
@@ -139,7 +137,7 @@ func (x *infoblox) unused(used map[string]bool) (mistakes []apitypes.FieldProble
 // pages asks for all objects of one kind, 1,000 at a time: Infoblox refuses a longer answer.
 func (x *infoblox) pages(ctx context.Context, web *http.Client, kind string, each func(infobloxNetwork) error) error {
 	ask := url.Values{"network_view": {x.View}, "_return_fields": {"network,extattrs"}, "_paging": {"1"}, "_return_as_object": {"1"}, "_max_results": {strconv.Itoa(pageSize)}}
-	for page := 0; page <= maxRanges/pageSize; page++ {
+	for page := 0; page <= settings.MaxEntries/pageSize; page++ {
 		body, err := get(ctx, web, x.base+wapi+kind+"?"+ask.Encode(), func(r *http.Request) { r.SetBasicAuth(x.user, x.password) })
 		if err != nil {
 			return err
@@ -163,7 +161,7 @@ func (x *infoblox) pages(ctx context.Context, web *http.Client, kind string, eac
 		}
 		ask = url.Values{"_page_id": {got.Next}}
 	}
-	return fmt.Errorf("the kind %[2]s has more than %[1]d pages in Infoblox, which is the most that flo takes", maxRanges/pageSize, kind)
+	return fmt.Errorf("the kind %[2]s has more than %[1]d pages in Infoblox, which is the most that flo takes", settings.MaxEntries/pageSize, kind)
 }
 
 // errorText gives what Infoblox says in an error, or "" for a server that answers in another form.

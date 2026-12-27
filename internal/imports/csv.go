@@ -16,12 +16,12 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 // The limits of POST /imports in the contract.
 const (
 	MaxFile     = 32 << 20
-	maxRows     = 200_000
 	maxMistakes = 1000
 )
 
@@ -71,8 +71,8 @@ func readCSV(kind string, content []byte) *data {
 			break // what follows a broken quote is not the table any more
 		}
 		line, _ := in.FieldPos(0)
-		if rows == maxRows {
-			bad(line, "", "the file has more than %d rows: cut it into parts", maxRows)
+		if rows == settings.MaxEntries {
+			bad(line, "", "the file has more than %d rows: cut it into parts", settings.MaxEntries)
 			break
 		}
 		if len(cells) != len(columns) {

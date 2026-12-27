@@ -22,14 +22,14 @@ type Entry struct {
 	Origin string
 }
 
-// maxEntries is how many rows one import may have (contract/openapi, POST /imports).
-const maxEntries = 200_000
+// MaxEntries is how many rows one import may have, and how many ranges a source (contract/openapi, POST /imports).
+const MaxEntries = 200_000
 
 // PutEntries writes the entries of a source in one go, and takes away those of the list remove. An entry that is the same
 // stays as it is. The caller has checked the codes, and shown what changes.
 func (tx *Tx) PutEntries(ctx context.Context, source int64, rows []Entry, remove []netip.Prefix) (added, changed, removed int, err error) {
-	if len(rows) > maxEntries {
-		return 0, 0, 0, apitypes.NotPossible("The source has "+strconv.Itoa(len(rows))+" ranges, and flo takes "+strconv.Itoa(maxEntries)+".", "Leave out what lies inside a larger range with the same facts.")
+	if len(rows) > MaxEntries {
+		return 0, 0, 0, apitypes.NotPossible("The source has "+strconv.Itoa(len(rows))+" ranges, and flo takes "+strconv.Itoa(MaxEntries)+".", "Leave out what lies inside a larger range with the same facts.")
 	}
 	seen := make(map[netip.Prefix]bool, len(rows))
 	for _, r := range rows {
