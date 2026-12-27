@@ -22,6 +22,8 @@
 		measure?: Measure;
 		/** Small cells without figures, such as hours by weekday. */
 		dense?: boolean;
+		/** Equal steps of color, for one thing over time. Else each step is a multiple. */
+		even?: boolean;
 		/** The chosen columns. */
 		picked?: readonly string[];
 		onpick?: (row: string, col: string) => void;
@@ -34,10 +36,11 @@
 		value,
 		measure = 'bits_per_second',
 		dense = false,
+		even = false,
 		picked = [],
 		onpick
 	}: Props = $props();
-	const heat = $derived(heatOf(value, dense));
+	const heat = $derived(heatOf(value, even));
 	const dim = $derived((id: string) => isOff(picked, id));
 	/** What a cut left over is no value to narrow to. */
 	const can = $derived((r: Head, c: Head) => onpick && r.id !== REST && c.id !== REST);
@@ -55,7 +58,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="scroll" tabindex={dense ? undefined : 0} role="region" aria-label={caption}>
-	<table class={{ dense }}>
+	<table class={{ dense, named: dense && !even }}>
 		<caption class="sr-only">{caption}</caption>
 		<thead>
 			<tr>
@@ -229,6 +232,17 @@
 	}
 	.dense .short {
 		display: inline;
+	}
+	/* Hours are short words. Other names would lie on each other. */
+	.named th:first-child {
+		width: 22%;
+	}
+	.named thead th {
+		vertical-align: bottom;
+	}
+	.named thead .short {
+		writing-mode: vertical-rl;
+		rotate: 180deg;
 	}
 	@media (max-width: 760px) {
 		.long {

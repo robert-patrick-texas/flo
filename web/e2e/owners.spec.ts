@@ -33,7 +33,7 @@ test('a complete answer keeps its notes', async ({ page }) => {
 	await expect(page.getByRole('dialog')).toContainText(`nothing is known to be missing. ${NOTE}`);
 });
 
-test('hosts by their contacts are one question, sent and received, without a selection', async ({
+test('hosts by their contacts are one question, sent and received, without a place', async ({
 	page
 }) => {
 	const asked: Schema['Query'][] = [];
@@ -45,7 +45,13 @@ test('hosts by their contacts are one question, sent and received, without a sel
 	await open(page, '/explore');
 	const list = panel(page, 'Hosts contacting the most hosts');
 	await expect(list).toContainText('34,313 more');
-	expect(asked.map((q) => q.selection ?? [])).toEqual([[]]);
+	// Who only answers contacts nobody.
+	const began = { field: 'initiator', op: 'is', values: ['near'] };
+	expect(asked.map((q) => q.selection ?? [])).toEqual([[began]]);
+	await page.getByRole('button', { name: 'Menu: Hosts contacting the most hosts' }).click();
+	await page.getByRole('link', { name: 'Open at full size' }).click();
+	await expect(panel(page, 'Host: sent to the most hosts')).toBeVisible();
+	await expect.poll(() => asked.at(-1)?.selection).toEqual([began]);
 	for (const [order, title, direction] of [
 		['by-hosts', 'Host: received from the most hosts', 'in'],
 		['hosts', 'Host: sent to the most hosts', 'out']

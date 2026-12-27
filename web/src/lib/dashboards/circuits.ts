@@ -1,5 +1,6 @@
 /** Circuits against their rate, in words. What was not measured is never said to be low. */
 import type { Schema } from '../api/client.ts';
+import type { LineUse } from '../explore/use.ts';
 import { percent, plural, words } from '../format.ts';
 import { length } from '../time.ts';
 import type { Numbers } from '../table/numbers.ts';
@@ -17,20 +18,23 @@ export function rateOf(u: Use): string {
 
 /** "Main, Example-Carrier, 1.00 Gbps" */
 export function detailOf(u: Use): string {
-	return [u.circuit.carrier, rateOf(u), u.from_counters ? '' : 'from flows: the line carries more']
+	const flows = !u.from_counters && u.coverage.status !== 'none';
+	return [u.circuit.carrier, rateOf(u), flows ? 'from flows: the line carries more' : '']
 		.filter(Boolean)
 		.join(', ');
 }
 
 /** The minutes over 80% of each way that had some. Null: none is seen, and one of the ways is not known. */
-export function over80(u: Use): { dir: 'in' | 'out'; minutes: number }[] | null {
+export function over80(
+	u: Pick<LineUse, 'in' | 'out'>
+): { dir: 'in' | 'out'; minutes: number }[] | null {
 	const ways = (['in', 'out'] as const).map((dir) => ({ dir, minutes: u[dir].minutes_over_80 }));
 	const over = ways.flatMap(({ dir, minutes }) => (minutes ? [{ dir, minutes }] : []));
 	return over.length > 0 || ways.every((w) => w.minutes !== null) ? over : null;
 }
 
 /** "Over 80%: 42 minutes in". The minutes of the two ways are never added up. */
-export function fullOf(u: Use): string {
+export function fullOf(u: LineUse): string {
 	const over = over80(u);
 	if (over === null || (over.length === 0 && [u.in, u.out].some((w) => w.p95 === null))) return '';
 	if (over.length > 0)

@@ -43,6 +43,18 @@ export const KINDS: readonly Kind[] = [
 /** The words for the verdict of a contact, of a watched range too. */
 export const of = (c: Contact): Kind => KINDS.find((k) => k.id === c.verdict) as Kind;
 
+/** The contacts of one kind, or all of them. A pin keeps the kind that the page showed. */
+export function contactsOf(all: readonly Contact[], kind: string | undefined): readonly Contact[] {
+	const one = KINDS.find((k) => k.id === kind);
+	return one ? all.filter(one.has) : all;
+}
+/** The same for new destinations: those of hosts that are not new themselves, or all of them. */
+export const KNOWN_HOSTS = 'known-hosts';
+export const newOf = (
+	all: readonly Schema['NewContact'][],
+	part: string | undefined
+): readonly Schema['NewContact'][] => (part === KNOWN_HOSTS ? all.filter((r) => !r.new_host) : all);
+
 /** A host and an address with traffic both ways are two rows, and one contact. */
 const pairOf = (c: Contact): string => `${c.host.address} ${c.far.address}`;
 export const pairs = (rows: readonly Contact[]): number => new Set(rows.map(pairOf)).size;

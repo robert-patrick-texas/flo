@@ -35,7 +35,7 @@ Type in the box at the top:
 - **A gray hatch is missing data.** It is never zero. The note above the charts says which router was
   silent.
 - **A color belongs to an application** on every page.
-- **Each chart has a menu.** It gives the numbers, a file, a picture, or a place on a dashboard.
+- **Each chart has a menu.** It gives the numbers, a file and a picture, and mostly a place on a dashboard.
 
 ## Compare two periods
 

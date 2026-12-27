@@ -8,6 +8,10 @@
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import SankeyPanel from '#lib/explore/SankeyPanel.svelte';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
+	import { focus } from '#lib/state/focus.svelte.ts';
+
+	/** A server that only answers sends to many hosts too, and contacts none. */
+	const BEGAN = { field: 'initiator', op: 'is' as const, values: ['near'] };
 </script>
 
 <div class="grid">
@@ -43,10 +47,15 @@
 		of="hosts"
 		direction="out"
 		order="out"
+		also={BEGAN}
 		steps={[5, 8, 12, 20, 50]}
 		start={12}
 		height={420}
-		full={explore('/rankings', { by: 'near.host', order: 'hosts' })}
+		full={focus.hrefOf(
+			'/explore/rankings',
+			{ ...focus.ask(), selection: [...focus.terms, BEGAN] },
+			{ options: { by: 'near.host', order: 'hosts' } }
+		)}
 	/>
 	<NetworksPanel full={explore('/heatmap')} />
 </div>

@@ -465,7 +465,7 @@ max = "24h"
 default = "30m"
 since = "0.1.0"
 reload = "live"
-description = "A session ends after this time without a request."
+description = "A session ends after this time without use. What an open page asks by itself while nobody touches it is no use."
 
 [[options]]
 key = "auth.lifetime"

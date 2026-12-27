@@ -3,38 +3,33 @@
 	import Load from '../charts/Load.svelte';
 	import Track from '../charts/Track.svelte';
 	import { words } from '../format.ts';
-	import type { Use } from './use.ts';
+	import type { LineUse } from './use.ts';
 
-	interface Props {
-		up: Use;
-		down: Use;
-		/** null: nobody has said how fast it is. Then there are amounts, and no shares. */
-		rate: { in: number; out: number } | null;
-	}
-	let { up, down, rate }: Props = $props();
+	/** Where nobody has said how fast it is, there are amounts, and no shares. */
+	let { use }: { use: Pick<LineUse, 'in' | 'out'> } = $props();
 	const ways = $derived([
-		{ name: '↑ In', use: up, rate: rate?.in, stripe: false },
-		{ name: '↓ Out', use: down, rate: rate?.out, stripe: true }
+		{ name: '↑ In', of: use.in, stripe: false },
+		{ name: '↓ Out', of: use.out, stripe: true }
 	]);
-	const share = (v: number | null, of: number | undefined): number | null =>
-		v === null || !of ? null : v / of;
+	const share = (v: number | null, rate: number): number | null =>
+		v === null || rate <= 0 ? null : v / rate;
 </script>
 
 <ul>
 	{#each ways as w (w.name)}
-		{const p95 = $derived(share(w.use.p95, w.rate))}
-		{const peak = $derived(share(w.use.peak, w.rate))}
+		{const p95 = $derived(share(w.of.p95, w.of.rate))}
+		{const peak = $derived(share(w.of.peak, w.of.rate))}
 		<li>
 			<span class="way">{w.name}</span>
 			<b>
-				{#if p95 !== null}<Load share={p95} />{:else}{words(w.use.p95)}{/if}
+				{#if p95 !== null}<Load share={p95} />{:else}{words(w.of.p95)}{/if}
 			</b>
 			<span class="track"><Track bar={p95} mark={peak} stripe={w.stripe} /></span>
 			<small>
-				{#if w.rate}<span>{words(w.use.p95)} of {words(w.rate)}.</span>{/if}
+				{#if w.of.rate > 0}<span>{words(w.of.p95)} of {words(w.of.rate)}.</span>{/if}
 				<span>
 					Highest: {#if peak !== null}<Load share={peak} />,{/if}
-					{words(w.use.peak)}
+					{words(w.of.peak)}
 				</span>
 			</small>
 		</li>

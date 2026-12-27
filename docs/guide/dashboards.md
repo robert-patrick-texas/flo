@@ -6,7 +6,9 @@
 
 - **Use one:** open it. The search and the period at the top hold for every chart on it.
 - **Change one that came with flo:** make a copy, and change the copy. Operators and admins can.
-- **Add a chart:** open the menu of any chart in flo, and choose **Add to dashboard**.
+- **Add a chart:** open the menu of a chart, and choose **Add to dashboard**. Most charts have it.
+- **Add the circuits:** the editor has them as a look, **Circuits and their rate**.
+- **What a dashboard cannot show yet:** the graph of hosts, the lists of Security, and the other charts of Capacity.
 - **Arrange:** drag a panel, or move it with the arrow keys.
 - **Go back:** every save keeps the version before. **Versions** brings it back.
 

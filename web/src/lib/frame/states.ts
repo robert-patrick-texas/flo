@@ -24,7 +24,11 @@ export function troubleOf(error: Error): Trouble {
 }
 
 /** "No traffic matches. Remove Site S14 or choose a longer period." */
-export function nothing(terms: readonly Term[]): string {
+export function nothing(terms: readonly Term[], info?: Schema['Info']): string {
+	// What is missing is not nothing.
+	if (info?.coverage.status === 'none') return 'Nothing is known of this period.';
+	if (info?.coverage.status === 'incomplete')
+		return 'No traffic in the part of the period that is known.';
 	const last = terms.at(-1);
 	if (!last) return 'No traffic in this period. Choose a longer one, or look at Data quality.';
 	const { kind, value } = chipText(last);

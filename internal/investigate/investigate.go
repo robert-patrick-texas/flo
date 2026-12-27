@@ -122,24 +122,28 @@ func Fewer(ask map[string]any, size int) bool {
 	return true
 }
 
-// Shorten leaves the first rows of a list that takes no limit, as many as have room: such a list begins with what matters most. nil: the
-// answer is no list.
-func Shorten(answer []byte) []byte {
-	var parts map[string]json.RawMessage
+// First cuts the end off a list that takes no limit, so that it has room: the answer has the most important ones first, and such a
+// list has no total that the others would be missing from. Any other answer stays as it is.
+func First(answer []byte) (kept []byte, cut bool) {
+	var all map[string]json.RawMessage
 	var items []json.RawMessage
-	if json.Unmarshal(answer, &parts) != nil || json.Unmarshal(parts["items"], &items) != nil {
-		return nil
+	if len(answer) <= MostAnswer || json.Unmarshal(answer, &all) != nil || json.Unmarshal(all["items"], &items) != nil {
+		return answer, false
 	}
-	room, n := MostAnswer-(len(answer)-len(parts["items"])), 0
-	for ; n < len(items) && len(items[n]) < room; n++ {
-		room -= len(items[n]) + 1 // the comma
+	room := MostAnswer - (len(answer) - len(all["items"]))
+	n := 0
+	for ; n < len(items) && room > len(items[n])+1; n++ {
+		room -= len(items[n]) + 1
 	}
-	parts["items"], _ = json.Marshal(items[:n]) // it was JSON
-	short, _ := json.Marshal(parts)
-	return short
+	if n == 0 {
+		return answer, false
+	}
+	all["items"], _ = json.Marshal(items[:n])
+	kept, err := json.Marshal(all)
+	return kept, err == nil
 }
 
-// TooLarge is for a chart for which neither finds a way.
+// TooLarge is for a chart for which Fewer and First find no way.
 func TooLarge(size int) error {
 	return apitypes.NotPossible(fmt.Sprintf("This chart has %d KB of numbers, and a pin holds %d KB.", size/1000, MostAnswer/1000), "Choose a shorter period, or fewer rows.")
 }

@@ -75,3 +75,12 @@
 		/>
 	{/snippet}
 </ChartPanel>
+
+<style>
+	/* A phone has no room for a choice of how to draw. */
+	@media (max-width: 760px) {
+		.seg {
+			display: none;
+		}
+	}
+</style>

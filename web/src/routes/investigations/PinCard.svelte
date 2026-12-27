@@ -61,7 +61,7 @@
 				{#each lacks as line, i (i)}<span>{line}</span>{/each}
 			{/if}
 			{#if info?.demo}<span class="less">Demo network</span>{/if}
-			{#if pin.cut}<span>Only the largest rows were kept</span>{/if}
+			{#if pin.cut}<span>Only the first rows were kept</span>{/if}
 		</p>
 		{#if look}<PinPicture {pin} {look} />
 		{:else}<NumbersTable numbers={numbers()} caption={pin.title} />{/if}

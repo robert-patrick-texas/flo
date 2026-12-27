@@ -1,6 +1,7 @@
 /** Insight: Security. What it is about, how many contacts there are, and what a person keeps of them. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { investigation, remember } from './investigations.ts';
 import { accessible, answers, noSidewaysScroll, open } from './open.ts';
 
 type Schema = components['schemas'];
@@ -77,6 +78,57 @@ test('each list is kept in an investigation, or in a file', async ({ page }) => 
 		await page.getByRole('button', { name: 'Save these numbers as CSV' }).click();
 		expect((await file).suggestedFilename()).toMatch(/\.csv$/);
 	}
+});
+
+test('a pin of one tile has the contacts of that tile', async ({ page }) => {
+	const store = await remember(page, investigation());
+	await open(page, `${HERE}?t=24h&verdict=blocked`);
+	await page.getByRole('button', { name: 'Menu: Stopped on its way in', exact: true }).click();
+	await page.getByRole('button', { name: 'Pin to an investigation' }).click();
+	await page.getByRole('button', { name: 'Pin it' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	expect(store.all[0]?.pins[0]).toMatchObject({ source: 'listContacts', visual: 'blocked' });
+});
+
+test('a silent router is no "nothing happened"', async ({ page }) => {
+	const lost = (json: { items: unknown[]; info: Schema['Info'] }): void => {
+		json.items = [];
+		json.info.coverage = { ...json.info.coverage, status: 'incomplete', share: 0.5 };
+	};
+	await change(page, 'security/fan-out', lost);
+	await change(page, 'security/new-destinations', lost);
+	await open(page, `${HERE}?view=patterns&is=site:107`);
+	const known = 'No traffic in the part of the period that is known.';
+	for (const name of ['Hosts that contact many others', 'Hosts that send unusually much'])
+		await expect(panel(page, name)).toContainText(known);
+	await expect(panel(page, 'New destinations').first()).toContainText(
+		'No new destination is known in the part of the period that has data.'
+	);
+});
+
+test('a long list shows its first rows, so that the keyboard soon comes to the next one', async ({
+	page
+}) => {
+	await change<Schema['FanOuts']>(page, 'security/fan-out', (json) => {
+		const [one] = json.items;
+		if (!one) throw new Error('the mock API has no host');
+		json.items = Array.from({ length: 120 }, (_, n) => ({
+			...one,
+			host: { ...one.host, address: `198.18.1.${n}` }
+		}));
+	});
+	await open(page, `${HERE}?view=patterns`);
+	const list = panel(page, 'Hosts that send unusually much');
+	const rows = list.locator('tbody tr');
+	await expect(rows).toHaveCount(50);
+	await expect(list).toContainText('50 of 120 shown.');
+	const more = list.getByRole('button', { name: /^Show more/ });
+	await more.press('Enter');
+	await expect(rows).toHaveCount(100);
+	await more.press('Enter');
+	await expect(rows).toHaveCount(120);
+	await expect(more).toBeFocused();
+	await accessible(page);
 });
 
 test('a reader pins nothing', async ({ page }) => {

@@ -27,7 +27,7 @@
 	/** An old answer stays after a failure, and it does not say what is so now. */
 	const uses = $derived(circuits.error ? undefined : circuits.data?.items);
 	const seen = $derived(traffic.error ? undefined : traffic.data);
-	const cells = $derived(cellsOf(sites.data?.sites ?? [], seen, uses));
+	const cells = $derived(cellsOf(sites.data?.sites ?? [], seen, uses, focus.empty));
 	/** While a part is not here, nobody knows whether all is well. */
 	const headline = $derived(
 		circuits.error

@@ -1,6 +1,7 @@
 /** Capacity: how full each circuit is, when it will be full, main beside backup, and what is usual. */
 import { expect, test, type Page } from '@playwright/test';
 import { capacity, CIRCUITS, type Use } from './capacity.ts';
+import { investigation, remember } from './investigations.ts';
 import { accessible, noSidewaysScroll, open } from './open.ts';
 
 const block = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
@@ -204,4 +205,37 @@ test('Explore and Internet have the figures of Capacity for a circuit', async ({
 		await expect(full, path).toContainText('310 Mbps of 1.00 Gbps');
 		await expect(full, path).toContainText('830 Mbps of 1.00 Gbps');
 	}
+});
+
+test('a phone can turn to the other way of a circuit, and the selection turns it too', async ({
+	page
+}) => {
+	await capacity(page);
+	await open(page, `${PAGE}?is=circuit:1`, { width: 390 });
+	const trend = block(page, 'When it will be full');
+	const said = trend.getByRole('img');
+	await expect(said).toHaveAccessibleName(/inbound/);
+	await trend.getByRole('button', { name: 'Out', exact: true }).click();
+	await expect(said).toHaveAccessibleName(/outbound/);
+	const usual = block(page, 'Is this usual?');
+	await expect(usual.getByRole('button', { name: 'Out', exact: true })).toBeVisible();
+	// The words of the scale stay inside the panel.
+	const box = await trend.boundingBox();
+	for (const word of await trend.locator('svg text').all())
+		expect((await word.boundingBox())?.x).toBeGreaterThanOrEqual(box?.x ?? Infinity);
+	await noSidewaysScroll(page);
+	await open(page, `${PAGE}?is=circuit:1&dir=out`, { width: 390 });
+	await expect(said).toHaveAccessibleName(/outbound/);
+	await expect(trend.getByRole('group', { name: 'Which way' })).toHaveCount(0);
+});
+
+test('main and backup go into an investigation as pairs', async ({ page }) => {
+	const store = await remember(page, investigation());
+	await capacity(page);
+	await open(page, PAGE);
+	await page.getByRole('button', { name: 'Menu: Main and backup', exact: true }).click();
+	await page.getByRole('button', { name: 'Pin to an investigation' }).click();
+	await page.getByRole('button', { name: 'Pin it' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	expect(store.all[0]?.pins[0]).toMatchObject({ source: 'listCircuitUse', visual: 'pairs' });
 });

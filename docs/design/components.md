@@ -357,12 +357,12 @@ The ⋯ button of a graph opens one menu. A right click opens that of the browse
 
 ### Custom dashboards
 
-A dashboard is a saved set of panels. A panel is one API query plus a visual, so every chart that comes from the query route can be added with one click. So can the circuits against their rate, and the graph of relationships. Any chart can be pinned to an investigation.
+A dashboard is a saved set of panels. A panel is one API query plus a visual, so every chart that comes from the query route can be added with one click. The circuits against their rate are a look in the editor. The graph of relationships and the other panels of Insight that have a route of their own cannot go on a dashboard yet. Most of them can be pinned to an investigation: the graph and the forecast of one circuit cannot yet.
 
 | Capability | How it works |
 | --- | --- |
 | Build | Drag and resize panels on a grid; start blank, from a template or from any built-in page |
-| Choose visuals | Line, area, bar, table, number, heatmap, waffle, Sankey, matrix, relationship graph, scatter. The builder offers only those that fit the query |
+| Choose visuals | Line, area, bar, table, number, heatmap, waffle, Sankey, matrix. Not built yet: relationship graph, scatter. The builder offers only those that fit the query |
 | Shared controls | The selection from Explore drives every panel. A panel can also keep a selection of its own |
 | Cross-filter | Click a site or application in one panel to filter the others |
 | Share | Personal or shared. Each viewer sees only the data their own role allows |

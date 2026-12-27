@@ -25,6 +25,7 @@
 		larger,
 		ofPairs,
 		ORDERS,
+		PAIRS,
 		pairsOf,
 		square,
 		withPair,
@@ -161,6 +162,7 @@
 			height={420}
 			ask={cross}
 			{question}
+			pin={{ source: 'query', visual: PAIRS, ask: () => ({ ...question }) }}
 			empty={() => top.length === 0}
 			steps={[6, 12, 25, 50]}
 			bind:step={pairs}
@@ -180,7 +182,6 @@
 						pick(a)(from, to);
 					}}
 				/>
-				{#if more}<p>{more}</p>{/if}
 			{/snippet}
 		</ChartPanel>
 	</div>

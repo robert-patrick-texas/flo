@@ -132,7 +132,7 @@ const MEASURES: readonly (readonly [Measure, string])[] = [
 	['hosts', 'Different hosts']
 ];
 /** An hour of the day comes several times in a period, so a point in time has no rate for it. */
-const isClock = (field: string): boolean => field === 'hour' || field === 'weekday';
+export const isClock = (field: string): boolean => field === 'hour' || field === 'weekday';
 
 /** A flow can have several tags, so they add up to more than there is: they are no shares and no bands. */
 const takes = (l: Look, field: string): boolean =>

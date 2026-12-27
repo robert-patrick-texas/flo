@@ -2,11 +2,11 @@
 	/** The circuits to the Internet against their rate. */
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
-	import { moreOf, ofCircuits } from '#lib/dashboards/circuits.ts';
+	import { detailOf, moreOf, ofCircuits } from '#lib/dashboards/circuits.ts';
 	import { everyPage, PAGE } from '#lib/define/all.ts';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { together } from '#lib/explore/pages.svelte.ts';
-	import { MEANS, rateOf, wayOf } from '#lib/explore/use.ts';
+	import { barWords } from '#lib/explore/use.ts';
 	import UseBars from '#lib/explore/UseBars.svelte';
 	import { count } from '#lib/format.ts';
 	import Said from '#lib/frame/Said.svelte';
@@ -34,15 +34,7 @@
 	);
 	const ask = together(uses, list);
 	const detail = (u: Schema['CircuitUse']): string =>
-		[
-			u.site.name,
-			u.circuit.carrier,
-			u.circuit.backup ? 'backup' : '',
-			rateOf(u) ? '' : 'rate not known',
-			u.from_counters || u.coverage.status === 'none' ? '' : 'from flows: the line carries more'
-		]
-			.filter(Boolean)
-			.join(', ');
+		[u.site.name, u.circuit.backup ? 'backup' : '', detailOf(u)].filter(Boolean).join(', ');
 </script>
 
 {#if list.data && circuits.length === 0}
@@ -79,12 +71,12 @@
 							</button>
 							<small>{detail(u)}</small>
 						</p>
-						<UseBars up={wayOf(u, 'in')} down={wayOf(u, 'out')} rate={rateOf(u)} />
+						<UseBars use={u} />
 					</li>
 				{/each}
 			</ul>
 			<p class="foot">
-				{MEANS}
+				{barWords()}
 				{#if a.items.length > SHOWN}In the table: {moreOf(a.items.slice(SHOWN))}.{/if}
 			</p>
 			{#if list.data?.cut}<p class="foot">

@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** An interface or a circuit against its rate: how full it was, what filled it, and who. */
-	import { chart, useAnswer } from '../ask/ask.ts';
+	import { api } from '../api/client.ts';
+	import { chart, useAnswer, useGet } from '../ask/ask.ts';
 	import Readout from '../charts/Readout.svelte';
 	import { seriesOf } from '../charts/series.ts';
 	import { words } from '../format.ts';
@@ -13,6 +14,7 @@
 	import ChartPanel from './ChartPanel.svelte';
 	import CircuitUse from './CircuitUse.svelte';
 	import ConversationsPanel from './ConversationsPanel.svelte';
+	import HowFull from './HowFull.svelte';
 	import { atSite, ROLES, useLine } from './line.ts';
 	import LineHosts from './LineHosts.svelte';
 	import { together } from './pages.svelte.ts';
@@ -21,8 +23,7 @@
 	import RateChart from './RateChart.svelte';
 	import { phone } from './screen.ts';
 	import TrafficPanel from './TrafficPanel.svelte';
-	import { MEAN, meanWords, overWords, useOf } from './use.ts';
-	import UseBars from './UseBars.svelte';
+	import { barWords, ofPort } from './use.ts';
 
 	let { kind, id }: { kind: 'interface' | 'circuit'; id: string } = $props();
 	const line = useLine(
@@ -45,13 +46,15 @@
 	const apps = useAnswer(() => question);
 	const circuit = $derived(line.data?.circuit);
 	/** All of the line, whatever else is chosen: a part of it would make a full line look empty. */
-	const means = useAnswer(() =>
-		line.data && !circuit
-			? {
-					...chart({ kind: 'series', direction: 'both', measure: 'bits_per_second' }),
-					selection: focus.terms.filter((t) => t.field === kind)
-				}
-			: null
+	const port = useGet(
+		() => ['interface-page', Number(id), { time: focus.time }],
+		(signal) =>
+			api.POST('/interfaces/{id}/page', {
+				params: { path: { id: Number(id) } },
+				body: { time: focus.time },
+				signal
+			}),
+		() => line.data !== undefined && !circuit
 	);
 	/** The chart keeps all applications after a click on one. Any other choice leaves a part of the line. */
 	const part = $derived(focus.terms.some((t) => t.field !== kind && !isChosen(t, 'app')));
@@ -60,7 +63,7 @@
 	const bare = $derived(line.data !== undefined && !rate);
 	const what = $derived(line.data?.of === 'circuit' ? 'the circuit' : 'the port');
 	const ask = together(apps, line);
-	const usage = together(means, line);
+	const usage = together(port, line);
 	const site = $derived(line.data?.site);
 </script>
 
@@ -104,19 +107,12 @@
 				ask={usage}
 			>
 				{#snippet children(a)}
-					{const series = $derived(seriesOf(a))}
-					{const up = $derived(useOf(series, 'in', rate?.in ?? null))}
-					{const down = $derived(useOf(series, 'out', rate?.out ?? null))}
-					<UseBars {up} {down} {rate} />
-					<p>
-						{#if overWords(up, down)}<b>{overWords(up, down)}.</b>{/if}
-						{#if part}This is all of the line, and not only what is chosen.{/if}
-						The bar is the 95th percentile of {meanWords(Math.max(series.step, MEAN))} means{series.step <
-						MEAN
-							? `, and the rest is from ${meanWords(series.step)} means`
-							: ''}. These are the packets alone: a counter of the line shows a little more, because
-						it includes framing.
-					</p>
+					<HowFull
+						use={ofPort(a, rate)}
+						counted={a.from_counters}
+						{part}
+						means={barWords(a.p95_step, a.step)}
+					/>
 				{/snippet}
 			</Panel>{/if}
 		<Panel title="What it is" height={150} ask={line}>
@@ -160,12 +156,6 @@
 </div>
 
 <style>
-	p {
-		margin: 10px 0 0;
-		color: var(--ink-muted);
-		font-size: 12.5px;
-		line-height: 17px;
-	}
 	dl {
 		display: grid;
 		grid-template-columns: 84px minmax(0, 1fr);

@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { accessible, answers, noSidewaysScroll, open } from './open.ts';
+import { investigation, remember } from './investigations.ts';
 import { graphs, sites } from './relations.ts';
 
 type Schema = components['schemas'];
@@ -72,7 +73,7 @@ test('the headline names a larger pair that is not between two sites', async ({ 
 		'Between sites, S001 and S00'
 	);
 	await expect(page.locator('.lead')).toContainText(says);
-	await expect(panel(page, 'Busiest pairs')).toContainText(says);
+	await expect(page.getByText(says)).toHaveCount(1);
 });
 
 test('a silent router leaves no zero in the row of its site', async ({ page }) => {
@@ -193,6 +194,43 @@ test('the graph begins with one host and opens one at a time', async ({ page }) 
 	await list.getByRole('button', { name: 'Show more' }).click();
 	await expect.poll(() => asked.at(-1)?.limit).toBe(50);
 	await expect(list.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+});
+
+test('the first host by keyboard: the focus goes on to the graph', async ({ page }) => {
+	await graphs(page);
+	await open(page, PAGE);
+	await panel(page, 'Busiest hosts').locator('li button').first().press('Enter');
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(' talks to ');
+	// A page that opens with a host has its focus at the start, as every page.
+	await page.reload();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(' talks to ');
+	await expect(page.getByRole('heading', { level: 1 })).not.toBeFocused();
+});
+
+test('a pinned matrix keeps its colors and names, and the pairs beside it are a list', async ({
+	page
+}) => {
+	const store = await remember(page, investigation());
+	await answers(page, sites(30));
+	await open(page, HERE);
+	const pin = async (name: string): Promise<void> => {
+		await page.getByRole('button', { name: `Menu: ${name}`, exact: true }).click();
+		await page.getByRole('button', { name: 'Pin to an investigation' }).click();
+		await page.getByRole('button', { name: 'Pin it' }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	};
+	await pin('From site to site');
+	await pin('Busiest pairs');
+	expect(store.all[0]?.pins.map((p) => p.visual)).toEqual(['heatmap', 'pairs']);
+	await open(page, '/investigations/200');
+	const matrix = panel(page, 'From site to site');
+	await expect(matrix.getByRole('application')).toBeVisible();
+	expect(await matrix.locator('path[data-look]').count()).toBeGreaterThan(6);
+	// One name for its row, and one for its column.
+	await expect(matrix.locator('svg text', { hasText: 'S30' })).toHaveCount(2);
+	const pairs = panel(page, 'Busiest pairs').first().getByRole('table');
+	await expect(pairs.getByRole('row').nth(1)).toContainText(/S01.*S02/);
 });
 
 test('a click in the picture opens a host', async ({ page }) => {

@@ -4,6 +4,7 @@ import { look, looksFor, type Look, type LookId } from '#lib/dashboards/looks.ts
 import { covered, plural } from '#lib/format.ts';
 import { selected } from '#lib/frame/states.ts';
 import { period } from '#lib/time.ts';
+import { PAIRS } from '../insight/relationships/matrix.ts';
 
 export type Pin = Schema['Pin'];
 export type Investigation = Schema['Investigation'];
@@ -79,9 +80,9 @@ export function focusOf(p: Pin): Schema['Focus'] {
 }
 
 export const isQuery = (p: Pin): boolean => p.source === 'query';
-/** null: the picture is a table of its rows. */
+/** null: the picture is a table of its rows, or of the pairs in a matrix. */
 export function lookOfPin(p: Pin): Look | null {
-	if (!isQuery(p)) return null;
+	if (!isQuery(p) || p.visual === PAIRS) return null;
 	const fits = looksFor(p.ask as unknown as Query);
 	return fits.find((l) => l.id === p.visual) ?? fits[0] ?? look('table');
 }

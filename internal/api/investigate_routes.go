@@ -263,12 +263,12 @@ func (s *Server) answerPin(c *call, p *apitypes.Pin) error {
 	reader.Role, reader.Me.Role = model.ReadOnly, model.ReadOnly
 	ask := func(who *auth.Identity) ([]byte, error) {
 		raw, err := s.askAs(c, who, string(p.Source), p.Ask)
-		if len(raw) > investigate.MostAnswer && p.Ask["limit"] == nil {
-			if short := investigate.Shorten(raw); short != nil {
-				raw, p.Cut = short, true
-			}
+		if err != nil || p.Ask["limit"] != nil {
+			return raw, err
 		}
-		return raw, err
+		kept, cut := investigate.First(raw)
+		p.Cut = p.Cut || cut
+		return kept, nil
 	}
 	for n := 1; ; n++ {
 		raw, err := ask(c.who)

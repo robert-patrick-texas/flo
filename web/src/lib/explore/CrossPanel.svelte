@@ -55,6 +55,7 @@
 		{const g = $derived(grid(worded(a)))}
 		<HeatTable
 			{dense}
+			even={dense}
 			caption={dense && isRate(a.measure) ? 'Average rate by hour and weekday' : name}
 			rowHead={rows.name}
 			rows={g.rows.map((k) => ({

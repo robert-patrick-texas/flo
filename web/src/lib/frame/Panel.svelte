@@ -126,7 +126,7 @@
 	{:else if ask.data === undefined || (blank && ask.isPlaceholderData)}
 		<Waiting {height} reading={recordsOf(question?.time)} />
 	{:else if blank}
-		<Said nothing={nothing(facts?.asked?.selection ?? focus.terms)} {height} />
+		<Said nothing={nothing(facts?.asked?.selection ?? focus.terms, info ?? facts?.info)} {height} />
 	{:else}
 		<div class={['body', { old: ask.isPlaceholderData }]}>
 			{#if asTable && table}<NumbersTable
@@ -202,8 +202,7 @@
 			justify-content: flex-end;
 			min-width: 0;
 		}
-		.note,
-		.tools :global(.seg) {
+		.note {
 			display: none;
 		}
 	}

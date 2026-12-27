@@ -16,7 +16,7 @@
 	import SiteMap from '#lib/charts/SiteMap.svelte';
 	import Waffle from '#lib/charts/Waffle.svelte';
 	import { DENSE, headsOf, NARROW, sharesOf, streamsOf, trafficOf } from '#lib/dashboards/draw.ts';
-	import { fieldName, type Look } from '#lib/dashboards/looks.ts';
+	import { fieldName, isClock, type Look } from '#lib/dashboards/looks.ts';
 	import NumberView from '#lib/dashboards/NumberView.svelte';
 	import { numbersOf } from '#lib/dashboards/numbers.ts';
 	import { rowsOf } from '#lib/dashboards/panels.ts';
@@ -25,7 +25,10 @@
 	import { gapWords, troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { linkOf } from '#lib/links.ts';
+	import { plain } from '#lib/state/terms.ts';
 	import NumbersTable from '#lib/table/NumbersTable.svelte';
+	import Matrix from '../insight/relationships/Matrix.svelte';
+	import { square } from '../insight/relationships/matrix.ts';
 	import { answerOf, partsOf, type Pin } from './pins.ts';
 
 	let { pin, look }: { pin: Pin; look: Look } = $props();
@@ -105,11 +108,20 @@
 			sites={mapSites(places.data.items, trafficOf(a, later))}
 			measure={a.measure}
 		/>{/if}
+{:else if cells && fields[0]?.startsWith('src.')}
+	<Matrix
+		caption={pin.title}
+		grid={square(a, page.options['order'] === 'name' ? 'name' : 'volume')}
+		measure={a.measure}
+		byRow={page.options['color'] === 'row'}
+		field={plain(fields[0])}
+	/>
 {:else if cells}
 	<HeatTable
 		caption={pin.title}
 		rowHead={cells.cols.length > DENSE ? '' : fieldName(fields[0] ?? '')}
 		dense={cells.cols.length > DENSE}
+		even={fields.every(isClock)}
 		rows={headsOf(cells.rows, link(fields[0]))}
 		cols={headsOf(cells.cols, link(fields[1]))}
 		value={cells.value}

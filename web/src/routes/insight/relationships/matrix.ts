@@ -183,6 +183,9 @@ const isPair = (k: Kind, p: Pair): boolean => isOne(k, p.near) && isOne(k, p.far
 /** The pairs of two sites, two regions and so on. */
 export const pairsOf = (k: Kind, g: Grid): Pair[] => pairsIn(g).filter((p) => isPair(k, p));
 
+/** The name of this list in a pin: its question is that of the matrix. */
+export const PAIRS = 'pairs';
+
 /** "Larger, but not between two sites: S03 and Outside, with 20%." Nothing where the largest pair of all is one of those. */
 export function larger(k: Kind, answer: Seen, g: Grid): string {
 	const [p] = pairsIn(g);

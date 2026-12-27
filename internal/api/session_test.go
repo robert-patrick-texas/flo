@@ -130,6 +130,36 @@ func TestTheCookie(t *testing.T) {
 	b.wants(who, "GET", "/session", nil, 401, "not_signed_in")
 }
 
+// TestADeskThatSomebodyLeft: a page that nobody touches asks for new data each minute. That is no use of the session, and it ends. The same
+// question of a person is one.
+func TestADeskThatSomebodyLeft(t *testing.T) {
+	b := newBench(t)
+	older := func() {
+		_, err := b.db.Exec(t.Context(), "UPDATE session SET seen_at = seen_at - interval '20 minutes'")
+		must(t, err)
+	}
+	page := func(who person, headers map[string]string) {
+		for _, x := range []struct {
+			method, path string
+			in           any
+		}{{"GET", "/status", nil}, {"GET", "/sites", nil}, {"POST", "/search/parse", apitypes.SearchText{Text: "port:443"}}} {
+			if r := b.from(who, x.method, x.path, x.in, headers); r.status != 200 {
+				t.Errorf("%s: %d %s", x.path, r.status, r.body)
+			}
+		}
+		_, stop := b.listen(who) // the browser opens a broken stream again by itself
+		stop()
+	}
+	left, there := b.signIn("example-operator"), b.signIn("example-operator")
+	for range 2 {
+		page(left, map[string]string{unattended: "1"})
+		page(there, nil)
+		older()
+	}
+	b.wants(left, "GET", "/session", nil, 401, "not_signed_in")
+	b.wants(there, "GET", "/session", nil, 200, "")
+}
+
 // TestAPasswordThatMustChange: with a password that an admin set, a person changes it first.
 func TestAPasswordThatMustChange(t *testing.T) {
 	b := newBench(t)

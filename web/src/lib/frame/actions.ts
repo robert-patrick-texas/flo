@@ -17,10 +17,18 @@ export interface PanelAction {
 }
 
 export const ACTIONS: PanelAction[] = [];
+/** The name of an entry. A panel with a `pin` says itself what to keep. */
+export const PIN = 'Pin to an investigation';
 
 /** A chart that another route than /query answers. Its panel has no question for the entries above. */
 export type OtherChart = Pick<Schema['PinInput'], 'title' | 'visual' | 'source' | 'ask'>;
-/** What to pin of such a panel: the route, and what it was asked, read at the click. */
-export type PanelPin = Pick<OtherChart, 'source'> & { ask: () => OtherChart['ask'] };
+/**
+ * What to pin of such a panel: the route, and what it was asked, read at the click. `visual` names the part of the answer that
+ * the panel shows, where that is not all of it (investigations/tables.ts).
+ */
+export type PanelPin = Pick<OtherChart, 'source'> & {
+	visual?: string | undefined;
+	ask: () => OtherChart['ask'];
+};
 /** What flo can do with such a chart. The part of flo that does it puts itself here, and the menu of the panel calls it. */
 export const OTHER: { pin?: (chart: OtherChart) => Promise<void> } = {};

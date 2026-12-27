@@ -42,7 +42,7 @@
 			: which === 'closed'
 				? 'No investigation is closed.'
 				: may
-					? 'Nothing is under investigation. Open the menu of any chart and choose "Pin to an investigation", or begin with an empty one.'
+					? 'Nothing is under investigation. Open the menu of a chart and choose "Pin to an investigation", or begin with an empty one.'
 					: 'Nothing is under investigation. An operator can pin charts to one.'
 	);
 </script>

@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -25,9 +24,9 @@ import (
 
 const (
 	cookieName = "flo_session"
-	usualBody  = 1 << 20 // contract/README.md
+	unattended = "X-Flo-Unattended" // a page that nobody touches asks for new data by itself: that is no use of the session either
+	usualBody  = 1 << 20            // contract/README.md
 	readTime   = 2 * time.Minute
-	maxAsked   = 100_000          // questions of all sessions: see use
 	admitTime  = 10 * time.Second // to find who sends a request. A settings database that hangs says nothing, and no error either
 	changeTime = 20 * time.Minute // for a request that changes something, such as a large import. The command line waits a little longer
 )
@@ -141,7 +140,8 @@ func (s *Server) admit(c *call) error {
 	case c.op.Operation == "getMetrics" && cookie == "" && s.mayMeasure(c.from):
 		return nil
 	default:
-		if c.who, err = s.Auth.Cookie(c.ctx(), cookie, false); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
+		used := c.r.Header.Get(unattended) == "" && c.op.Operation != "getLive" // no header fits in the request for a stream
+		if c.who, err = s.Auth.Cookie(c.ctx(), cookie, used); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
 			err = auth.CheckCSRF(cookie, c.r.Header.Get("X-CSRF-Token"))
 		}
 	}
@@ -149,20 +149,6 @@ func (s *Server) admit(c *call) error {
 		return err
 	}
 	return allowed(c)
-}
-
-// use begins the idle time of a session again when the person asks for something. A page in front asks the same questions again and again
-// by itself. That is no use, or nobody would be signed out while a page is open. Each step to another page is one.
-func (s *Server) use(c *call, body []byte) {
-	cookie := cookieOf(c.r)
-	if c.who == nil || cookie == "" || c.op.Operation == "getLive" || c.op.Operation == "getStatus" {
-		return
-	}
-	key := searchKey(sha256.Sum256(slices.Concat([]byte(cookie+" "+c.r.Method+" "+c.r.URL.RequestURI()+" "), body)))
-	if s.asked.again(key, s.Config().Duration("auth.idle_timeout")) && c.op.Operation != "countPageView" {
-		return
-	}
-	_, _ = s.Auth.Cookie(c.ctx(), cookie, true) // the request itself was let in already
 }
 
 func cookieOf(r *http.Request) string {
@@ -214,6 +200,5 @@ func (s *Server) check(c *call) error {
 	if err != nil {
 		return mistaken(err)
 	}
-	s.use(c, body)
 	return nil
 }

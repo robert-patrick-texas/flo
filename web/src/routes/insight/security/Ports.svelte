@@ -59,6 +59,7 @@
 			{cols}
 			rows={a.items}
 			key={serviceOf}
+			first={50}
 			height={380}
 			nothing="No rare port is known in the part of the period that has data."
 		/>

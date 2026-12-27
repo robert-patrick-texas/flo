@@ -15,7 +15,8 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { ofSeries } from '#lib/table/numbers.ts';
 	import TrendChart from './TrendChart.svelte';
-	import { DIRS, ofDays, seriesFrom, type Dir, type Forecast, type Use } from './use.ts';
+	import { ofDays, seriesFrom, type Dir, type Forecast, type Use } from './use.ts';
+	import WayButtons from './WayButtons.svelte';
 
 	let { id }: { id: string } = $props();
 	const body = $derived({ time: focus.time });
@@ -27,7 +28,7 @@
 	let at = $state<number | null>(null);
 	/** The way that fills first, until someone chooses the other one. */
 	let way = $state<Dir | null>(null);
-	const shown = $derived(way ?? forecast.data?.use.fills ?? 'in');
+	const shown = $derived(focus.oneWay ?? way ?? forecast.data?.use.fills ?? 'in');
 	const name = $derived(forecast.data?.use.circuit.name ?? 'The circuit');
 	const link = (u: Use): { href: string } | Record<string, never> => {
 		const href = u.circuit.interface_id
@@ -79,13 +80,7 @@
 	table={ofDays}
 >
 	{#snippet tools()}
-		<div class="seg small">
-			{#each DIRS as d (d)}
-				<button aria-pressed={shown === d} onclick={() => (way = d)}>
-					{d === 'in' ? 'In' : 'Out'}
-				</button>
-			{/each}
-		</div>
+		<WayButtons dir={shown} onchoose={(d) => (way = d)} />
 	{/snippet}
 	{#snippet children(f)}<TrendChart forecast={f} dir={shown} />{/snippet}
 </Panel>

@@ -11,12 +11,12 @@
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { at, when } from '#lib/time.ts';
 	import { contactNumbers } from './numbers.ts';
-	import { KINDS, of, tally, type Contact } from './security.ts';
+	import { contactsOf, KINDS, of, tally, type Contact } from './security.ts';
 
 	let { ask, pin }: { ask: Asked<Schema['Contacts']>; pin: PanelPin } = $props();
 	const all = $derived(ask.data?.items ?? []);
 	const chosen = $derived(KINDS.find((k) => k.id === focus.option('verdict')));
-	const rows = $derived(chosen ? all.filter(chosen.has) : all);
+	const rows = $derived(contactsOf(all, chosen?.id));
 	const cols: Col<Contact>[] = [
 		{
 			id: 'verdict',
@@ -87,7 +87,7 @@
 		title={chosen?.name ?? 'Contacts'}
 		note="From which routers saw them: a sign, and no proof"
 		{ask}
-		{pin}
+		pin={{ ...pin, visual: chosen?.id }}
 		table={() => contactNumbers(rows)}
 		height={320}
 		empty={(a) => a.items.length === 0 && a.info.coverage.status === 'complete'}
@@ -97,6 +97,7 @@
 			{cols}
 			{rows}
 			key={keyOf}
+			first={50}
 			height={680}
 			nothing={all.length > 0
 				? 'No contact of this kind.'

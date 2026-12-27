@@ -53,6 +53,10 @@ class Focus {
 	readonly time: TimeRange = $derived(this.view.part ? exact(this.view.part) : this.view.whole);
 	readonly steps: number = $derived(page.state.steps ?? 0);
 	readonly empty: boolean = $derived(this.terms.length === 0);
+	/** The one direction that the page is about, if it is. */
+	readonly oneWay: 'in' | 'out' | undefined = $derived(
+		this.view.direction === 'in' || this.view.direction === 'out' ? this.view.direction : undefined
+	);
 
 	/**
 	 * The selection for a question. `but` leaves out what was chosen of the field that the chart itself is about. What was

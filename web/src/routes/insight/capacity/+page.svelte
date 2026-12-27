@@ -18,7 +18,7 @@
 	import Detail from './Detail.svelte';
 	import Pairs from './Pairs.svelte';
 	import UsualPanel from './UsualPanel.svelte';
-	import { facts, headline, ofPairs, ofUses, ORDERS, pairs } from './use.ts';
+	import { facts, headline, ofPairs, ofUses, ORDERS, PAIRS, pairs } from './use.ts';
 	import UseTable from './UseTable.svelte';
 
 	/** The list keeps its rows after a click on one of them, as every chart does. */
@@ -106,6 +106,7 @@
 				note="How much of the traffic the backup carries"
 				span={5}
 				ask={uses}
+				pin={{ source: 'listCircuitUse', visual: PAIRS, ask: () => ({ ...body }) }}
 				height={260}
 				table={(a) => ofPairs(pairs(a.items))}
 			>

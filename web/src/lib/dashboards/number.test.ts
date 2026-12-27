@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import type { Schema } from '../api/client.ts';
 import type { Answer } from '../ask/ask.ts';
 import { fullOf, wayOf, ofCircuits, detailOf } from './circuits.ts';
 import { numberOf } from './number.ts';
@@ -86,11 +87,24 @@ test('a count adds what the limit cut off, and says when hosts can be missing', 
 	};
 	expect(numberOf('count', answer({}, hosts))).toMatchObject({
 		text: '2,412',
-		below: ['in the whole period', expect.stringMatching(/^Not counted: .*other end$/)]
+		below: ['in the whole period']
 	});
 	const part = answer({}, { ...hosts, info: info('incomplete', 0.9) });
 	expect(numberOf('count', part).below[0]).toContain('at least');
 	expect(numberOf('count', answer({}, { info: info('none', 0) })).text).toBe('no data');
+});
+
+test('only a selection that names an end leaves out the hosts at the other one', () => {
+	const below = (asked: object): string[] => numberOf('count', answer({}, { asked })).below;
+	const by = (field: string, op = 'is'): string[] =>
+		below({ selection: [{ field, op, values: ['1'] }] });
+	const left = ['in the whole period', 'Not counted: those only at the other end'];
+	for (const field of ['far.scope', 'near.group', 'site', 'organization'])
+		expect(by(field), field).toEqual(left);
+	expect(below({})).toEqual(['in the whole period']);
+	for (const field of ['app', 'router', 'group']) expect(by(field), field).toHaveLength(1);
+	expect(by('site', 'not')).toHaveLength(1);
+	expect(below({ search: 'S01' })[1]).toBe('Those only at the other end can be missing');
 });
 
 const way = (more: object = {}) => ({
@@ -111,7 +125,7 @@ const use = (more: object = {}) =>
 		from_counters: true,
 		coverage: { status: 'complete' },
 		...more
-	}) as unknown as Parameters<typeof fullOf>[0];
+	}) as unknown as Schema['CircuitUse'];
 
 test('a circuit is only said to be never full when all of the period was seen', () => {
 	expect(fullOf(use())).toBe('Never over 80%');

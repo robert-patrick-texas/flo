@@ -4,6 +4,7 @@ import { chart, type Answer, type Question } from '#lib/ask/ask.ts';
 import { grid, REST } from '#lib/charts/series.ts';
 import { percent, sum, whole, type Value } from '#lib/format.ts';
 import { missing } from '#lib/frame/states.ts';
+import { linkTo } from '#lib/links.ts';
 import { plain } from '#lib/state/terms.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
 
@@ -158,3 +159,61 @@ export const STATES: Record<Schema['ServerJoined']['state'], string> = {
 	none: 'No traffic',
 	unknown: 'Not known'
 };
+
+export const ofExits = (all: readonly Schema['SiteExit'][]): Numbers => ({
+	columns: [
+		{ name: 'Site' },
+		{ name: 'In words' },
+		{ name: '95th percentile', measure: 'bits_per_second' },
+		{ name: 'Direction' },
+		{ name: 'Main circuit', measure: 'bits_per_second' },
+		{ name: 'Through' }
+	],
+	rows: all.map((e) => ({
+		href: linkTo(e.site),
+		cells: [e.site.name, e.why, e.internet_p95, e.way, e.rate, e.through?.name ?? null]
+	}))
+});
+
+/** "198.51.100.10 : 443" */
+export const placeOf = (address: string, port: number): string =>
+	port ? `${address} : ${port}` : address;
+export const ofServers = (all: readonly Schema['ServerJoined'][]): Numbers => ({
+	columns: [
+		{ name: 'Server' },
+		{ name: 'Public address' },
+		{ name: 'Server address' },
+		{ name: 'Outside', measure: 'bytes' },
+		{ name: 'Inside', measure: 'bytes' },
+		{ name: 'Clients outside', measure: 'hosts' },
+		{ name: 'Clients inside', measure: 'hosts' },
+		{ name: 'What happened' }
+	],
+	rows: all.map((s) => ({
+		cells: [
+			s.server.name,
+			placeOf(s.server.public_address, s.server.public_port),
+			placeOf(s.server.server_address, s.server.server_port),
+			s.outside_bytes,
+			s.inside_bytes,
+			s.outside_clients,
+			s.inside_clients,
+			s.detail
+		]
+	}))
+});
+
+export const ofSides = (s: Sides): Numbers => ({
+	columns: [
+		{ name: 'Provider' },
+		...['In, inside', 'In, outside', 'Out, inside', 'Out, outside'].map((name) => ({
+			name,
+			measure: 'bits_per_second' as const
+		}))
+	],
+	rows: sideRows(s).map((r) => ({
+		cells: [r.name, r.inside?.in, r.outside?.in, r.inside?.out, r.outside?.out].map(
+			(v) => v ?? null
+		)
+	}))
+});
