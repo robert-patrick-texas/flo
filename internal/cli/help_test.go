@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -32,20 +35,52 @@ func TestTheExamplesAreRight(t *testing.T) {
 		}
 		for line := range strings.Lines(leaf.Example) {
 			line, _, _ = strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "sudo "), " > ")
-			root := New(&App{}) // the options of a command keep what they were given
-			c, rest, err := root.Find(words(t, line)[1:])
-			if err != nil || c.HasSubCommands() {
-				t.Errorf("%q names no command: %v", line, err)
-				continue
-			}
-			if err := c.ParseFlags(rest); err != nil {
-				t.Errorf("%q: %v", line, err)
-				continue
-			}
-			if err := c.ValidateArgs(c.Flags().Args()); err != nil {
+			if err := typed(words(t, line)[1:]); err != nil {
 				t.Errorf("%q: %v", line, err)
 			}
 		}
+	}
+}
+
+// typed says what is wrong with a command, without running it.
+func typed(args []string) error {
+	c, rest, err := New(&App{}).Find(args) // a new one each time: options keep what they were given
+	if err != nil {
+		return err
+	}
+	if err := c.ParseFlags(rest); err != nil {
+		return err
+	}
+	if c.HasSubCommands() {
+		return errors.New("it names no command")
+	}
+	return c.ValidateArgs(c.Flags().Args())
+}
+
+// The design promises these commands. A page that names one that does not work sends people the wrong way.
+func TestTheCommandsOfTheDesign(t *testing.T) {
+	have := map[string]bool{}
+	for _, c := range New(&App{}).Commands() {
+		have[c.Name()] = true
+	}
+	checked := 0
+	for _, page := range []string{"components.md", "addresses.md"} {
+		text, err := os.ReadFile(filepath.Join("..", "..", "docs", "design", page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(string(text)) {
+			if !strings.HasPrefix(line, "flo ") || !have[strings.Fields(line)[1]] { // a sentence, or a command that is still to come
+				continue
+			}
+			checked++
+			if err := typed(words(t, strings.TrimSpace(line))[1:]); err != nil {
+				t.Errorf("%s: %q: %v", page, strings.TrimSpace(line), err)
+			}
+		}
+	}
+	if checked < 20 {
+		t.Errorf("only %d commands are in the design: did its pages move?", checked)
 	}
 }
 

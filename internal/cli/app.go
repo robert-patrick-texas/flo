@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -111,12 +113,28 @@ func (a *App) API() (*client.Client, error) {
 	if a.tokenFile == "" {
 		return nil, usage("give --token-file or FLO_TOKEN_FILE with --server: a file that holds only a service token")
 	}
+	if err := safeServer(a.server); err != nil {
+		return nil, err
+	}
 	token, err := os.ReadFile(a.tokenFile)
 	if err != nil {
 		return nil, err
 	}
 	a.api = client.Server(a.server, strings.TrimSpace(string(token)))
 	return a.api, nil
+}
+
+// safeServer refuses an address that would send the token over the network for everyone on the way to read.
+func safeServer(server string) error {
+	u, err := url.Parse(server)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return usage("give --server a whole address, such as https://flo.example.com")
+	}
+	a, _ := netip.ParseAddr(u.Hostname()) // a name gives no address, and that is not this computer
+	if u.Scheme == "http" && u.Hostname() != "localhost" && !a.IsLoopback() {
+		return usage("over http, everyone on the way can read your token: give --server an address that begins with https://")
+	}
+	return nil
 }
 
 func usage(format string, args ...any) error {
