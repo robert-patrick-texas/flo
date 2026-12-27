@@ -50,32 +50,6 @@ func number8(d *jsontext.Decoder, to *uint8) error {
 	return err
 }
 
-// Run starts a run of a source now, and gives the ID of the job. With hold a person applies what it finds.
-func (i *Imports) Run(ctx context.Context, who audit.Actor, id int64, hold bool) (int64, error) {
-	if err := settings.Check(who.Viewer, "runSource"); err != nil {
-		return 0, err
-	}
-	var job int64
-	_, err := i.o.Store.Change(ctx, who, false, func(ctx context.Context, tx *settings.Tx) error {
-		var kind string
-		err := tx.QueryRow(ctx, "SELECT kind FROM source WHERE id = $1 AND deleted_at IS NULL", id).Scan(&kind)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apitypes.NotFound("source")
-		}
-		if err == nil && kind == "csv" {
-			return apitypes.NotPossible("This source is what people and CSV files say, so there is nothing to read.", "Import a file.")
-		}
-		if err == nil {
-			job, err = tx.Enqueue(ctx, readJob, map[string]any{"source": id, "hold": hold}, fmt.Sprint(id))
-		}
-		if err == nil { // one that waits already gets the wish of this person
-			_, err = tx.Exec(ctx, "UPDATE job SET input = jsonb_build_object('source', $2::bigint, 'hold', $3::boolean) WHERE id = $1 AND state = 'waiting'", job, id, hold)
-		}
-		return err
-	})
-	return job, err
-}
-
 // readSource is the job of one run: it reads, plans, and applies what is routine. What is not waits as an import.
 func (i *Imports) readSource(ctx context.Context, input []byte, progress func(float64)) (any, error) {
 	var in struct {

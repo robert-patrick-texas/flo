@@ -46,14 +46,7 @@ func TestOneRebuildForAllRouters(t *testing.T) {
 func TestLookFirst(t *testing.T) {
 	b, v, id := withVakr(t, 2)
 	must(t, second(b.db.Exec(b.ctx, "UPDATE router SET vakr_id = NULL WHERE name = 'r2'")))
-	job, err := b.Run(b.ctx, b.admin, id, false)
-	must(t, err)
-	again, err := b.Run(b.ctx, b.admin, id, true) // the first has not begun
-	must(t, err)
-	if job != again || b.text("SELECT input->>'hold' FROM job WHERE id = $1", job) != "true" {
-		t.Error("the wish to look first is lost")
-	}
-	must(t, second(b.readSource(b.ctx, []byte(b.text("SELECT input::text FROM job WHERE id = $1", job)), func(float64) {})))
+	must(t, second(b.readSource(b.ctx, fmt.Appendf(nil, `{"source": %d, "hold": true}`, id), func(float64) {})))
 	for range 2 { // and then by the clock
 		i := b.newest()
 		if i.State != "planned" || i.Plan.Added != 1 || !strings.Contains(i.NeedsApproval, "r2") || b.count("SELECT count(*) FROM interface") != 0 || b.count("SELECT count(*) FROM import WHERE state = 'dropped'") != 0 {
