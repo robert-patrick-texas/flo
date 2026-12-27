@@ -68,7 +68,10 @@
 	<li>
 		<a class={['step', s.state]} href={s.page}>
 			<span class="mark" aria-hidden="true">
-				{#if s.state === 'done'}<Icon name="check" size={16} />{:else if s.state === 'problem'}!{/if}
+				{#if s.state === 'done'}<Icon
+						name="check"
+						size={16}
+					/>{:else if s.state === 'problem'}!{/if}
 			</span>
 			<span class="text"><b>{s.title}</b><small>{s.detail}</small></span>
 			<span class="state">{WORDS[s.state]}</span>
@@ -85,8 +88,8 @@
 				<h1>{headline}</h1>
 				<p class="lead">
 					{#if welcome.data?.demo}
-						The pages show the demo network. This list is about your own network, whose flows are stored
-						all the time.
+						The pages show the demo network. This list is about your own network, whose flows are
+						stored all the time.
 					{:else if next}
 						{next.detail}
 					{:else}
@@ -102,10 +105,14 @@
 		</div>
 		<div class="grid">
 			<Panel title="What flo needs" span={7} ask={welcome} height={330}>
-				<ol class="steps">{#each needed as s (s.key)}{@render row(s)}{/each}</ol>
+				<ol class="steps">
+					{#each needed as s (s.key)}{@render row(s)}{/each}
+				</ol>
 			</Panel>
 			<Panel title="What makes it better" span={5} ask={welcome} height={330}>
-				<ul class="steps">{#each more as s (s.key)}{@render row(s)}{/each}</ul>
+				<ul class="steps">
+					{#each more as s (s.key)}{@render row(s)}{/each}
+				</ul>
 			</Panel>
 			<section class="t-panel demo" aria-labelledby="demo-title">
 				<h2 id="demo-title">Demo network</h2>
