@@ -8,12 +8,35 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
+
+// worker does one rebuild as flo-worker does, and comes back when its end is written down.
+func worker(t *testing.T, db *pgxpool.Pool, rebuild model.JobFunc) {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	ended := make(chan struct{})
+	work := jobs.New(jobs.Options{DB: db, Log: slog.New(slog.DiscardHandler), Poll: 10 * time.Millisecond, Beat: 10 * time.Millisecond, Kinds: map[string]model.JobFunc{Kind: func(ctx context.Context, in []byte, p func(float64)) (any, error) {
+		defer close(ended)
+		return rebuild(ctx, in, p)
+	}}})
+	done := make(chan struct{})
+	go func() { _ = work.Run(ctx); close(done) }()
+	select {
+	case <-ended:
+	case <-time.After(time.Minute):
+		t.Error("the job goes on")
+	}
+	stop()
+	<-done
+}
 
 // A stop never leaves a day whose records are corrected and whose totals are not.
 func TestAStopLeavesNoDayHalf(t *testing.T) {
@@ -56,22 +79,10 @@ func TestAStopLeavesNoDayHalf(t *testing.T) {
 				}
 			}}
 			r := a.rebuilder(db, right, f)
-			ctx, stop := context.WithCancel(t.Context())
-			ended := make(chan struct{})
-			work := jobs.New(jobs.Options{DB: db, Log: slog.New(slog.DiscardHandler), Poll: 10 * time.Millisecond, Beat: 10 * time.Millisecond, Kinds: map[string]model.JobFunc{Kind: func(ctx context.Context, in []byte, p func(float64)) (any, error) {
+			worker(t, db, func(ctx context.Context, in []byte, p func(float64)) (any, error) {
 				job = ctx
-				defer close(ended)
 				return r.run(ctx, in, p)
-			}}})
-			done := make(chan struct{})
-			go func() { _ = work.Run(ctx); close(done) }()
-			select {
-			case <-ended:
-			case <-time.After(time.Minute):
-				t.Error("the job goes on")
-			}
-			stop()
-			<-done // the end of the job is written down
+			})
 			var state, says string
 			must(t, db.QueryRow(context.WithoutCancel(t.Context()), "SELECT state, coalesce(result->>'summary', error, '') FROM job WHERE id = $1", id).Scan(&state, &says))
 			if state != x.state || !strings.Contains(says, x.says) || (a.text(counted) != before) != x.changes || f.holding {

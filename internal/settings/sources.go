@@ -64,9 +64,6 @@ func (s *Store) sources() *Set[apitypes.SourceInput, apitypes.Source] {
 				m.add("kind", "cannot change: add another source")
 			}
 			m.link("address", in.Address, true)
-			if OwnFile(in.Address) {
-				m.add("address", "is a file of flo itself, with its settings and keys: give the source a file of its own")
-			}
 			if old != nil && old.HasSecret && in.Secret == "" && in.Address != old.Address {
 				m.add("secret", "is missing: the stored one was for the old address, and flo sends it to no other")
 			}
@@ -103,6 +100,9 @@ func OwnFile(path string) bool {
 // link checks an address of the web. Where file is true, a path on this server will do too.
 func (m *mistakes) link(field, text string, file bool) {
 	if text == "" || file && strings.HasPrefix(text, "/") {
+		if OwnFile(text) {
+			m.add(field, "is a file of flo itself, with its settings and keys: give the source a file of its own")
+		}
 		return
 	}
 	u, err := url.Parse(strings.NewReplacer("{name}", "x", "{code}", "x", "{interface}", "x").Replace(text))
