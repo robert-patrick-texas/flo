@@ -121,9 +121,6 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 	if err != nil {
 		return nil, err
 	}
-	if w.changed, err = jobs.Kept[map[uint32]uint64](ctx, r.o.DB); err != nil {
-		return nil, err
-	}
 	out := Result{Days: len(days)}
 	for n, d := range days {
 		read, err := w.day(ctx, r.o, d)
@@ -204,8 +201,17 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 		s.ASFile = filepath.Join(r.o.Folder, filepath.Base(s.ASFile))
 		w.settings = &s
 	}
-	if err := r.choose(ctx, w, in); err != nil {
+	var err error
+	if w.changed, err = jobs.Kept[map[uint32]uint64](ctx, r.o.DB); err != nil {
 		return nil, err
+	}
+	if err := r.choose(ctx, w, in); err != nil {
+		if p, _ := errors.AsType[apitypes.Problem](err); p.Code != "not_found" || len(w.changed) == 0 {
+			return nil, err
+		}
+		// An earlier try changed records, and then the interface or the range went, such as by flo restore. The records stay as they are, and
+		// their totals follow them.
+		w.sums, w.coverage, w.change = true, true, func(*block) int { return 0 }
 	}
 	for _, x := range w.settings.Providers {
 		w.lists = append(w.lists, x.Number)

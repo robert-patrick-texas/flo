@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -139,4 +141,56 @@ func TestTheAuditCountsEveryTry(t *testing.T) {
 		t.Errorf("the audit says that %d records changed, and it were %d", got, want)
 	}
 	a.agrees()
+}
+
+// flo restore stops flo-worker between the records of a day and their totals, and brings a settings database from before the job. The job
+// goes on there: by the older role, or for the totals alone when the older database does not have the interface.
+func TestAnOlderDatabaseEndsTheRebuild(t *testing.T) {
+	for name, gone := range map[string]bool{"with the older role": false, "without the interface": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := scenario(t, "case-not-set")
+			right := run.Network.Settings
+			older := clone(t, right)
+			ids := without("s03-wan-r01", model.RoleNotSet)(older)
+			a := collected(t, run, older)
+			a.deliver(0)
+			if gone {
+				older.Interfaces = slices.DeleteFunc(older.Interfaces, func(x model.Interface) bool { return slices.Contains(ids, int64(x.ID)) })
+			}
+			db, copied, from := testdb.Postgres(t), testdb.Postgres(t), run.Scenario.From
+			raw, err := json.Marshal(settings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: from, To: from.Add(time.Hour)}})
+			must(t, err)
+			_, err = db.Exec(t.Context(), "INSERT INTO job (kind, input) VALUES ($1, $2)", Kind, raw)
+			must(t, err)
+			work := func(ctx context.Context, db *pgxpool.Pool, r *Rebuilder) error {
+				return jobs.New(jobs.Options{DB: db, Log: slog.New(slog.DiscardHandler), Kinds: r.Kinds()}).Once(ctx)
+			}
+			ctx, stop := context.WithCancel(t.Context())
+			asked := 0
+			f := &flod{world: a, version: right.Version, asked: func(what string) {
+				if what == "held" {
+					if asked++; asked == 2 {
+						stop()
+					}
+				}
+			}}
+			_ = work(ctx, db, a.rebuilder(db, right, f)) // it was stopped
+			if n := a.records(noRole); n != 0 {
+				t.Fatalf("the records are not corrected yet: %d have no role", n)
+			}
+			var statements string
+			must(t, db.QueryRow(t.Context(), auth.AfterOlder("a test")).Scan(&statements))
+			_, err = copied.Exec(t.Context(), statements)
+			must(t, err)
+			f.asked = nil
+			must(t, work(t.Context(), copied, a.rebuilder(copied, older, f)))
+			var got string
+			must(t, copied.QueryRow(t.Context(), "SELECT coalesce((SELECT concat_ws(' ', state, error) FROM job), 'forgotten')").Scan(&got))
+			if n := a.records(noRole); got != "done" || (n == 0) != gone {
+				t.Errorf("the job is %s, and %d records have no role", got, n)
+			}
+			a.agrees()
+		})
+	}
 }

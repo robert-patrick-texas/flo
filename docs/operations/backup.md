@@ -63,6 +63,7 @@ The [demo network](../guide/start.md#try-it-with-the-demo) does not come back by
 When the backup has other addresses in `collector.listen`, flo opens them, and flows of one or two seconds are lost.
 
 What people changed after the backup is lost. Flows stay. Flows that arrived in between keep the site and the category that they got then.
+**A correction of stored flows that has begun goes on after the restore,** with the settings of the backup: `flo jobs` shows it. One that has not begun is lost.
 
 **When it fails half way,** the web pages, the API and the worker stand still, and the message names the file of step 2. `flo restore` takes it back, and starts them again.
 

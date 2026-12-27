@@ -14,7 +14,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-// The copy that a restore brings ends what has ended in the database of now, and names who gets something back.
+// The copy that a restore brings ends what has ended in the database of now, goes on with a rebuild that changed records already, and
+// names who gets something back.
 func TestWhatEndedStaysEnded(t *testing.T) {
 	now, older := testdb.Postgres(t), testdb.Postgres(t)
 	server := now.Config().ConnConfig
@@ -39,8 +40,10 @@ func TestWhatEndedStaysEnded(t *testing.T) {
 	}{{now, fmt.Sprintf(people, "now()") + `INSERT INTO setting (name, value) VALUES ('demo', 'false');
 		INSERT INTO account (sign_in, name, role, password_hash) VALUES ('back', 'Is Here Again', 'operator', 'x');
 		UPDATE account SET role = 'operator' WHERE sign_in IN ('lower', 'higher');
-		UPDATE account SET password_hash = 'y', password_changed_at = now() WHERE sign_in = 'leaked';`},
-		{older, fmt.Sprintf(people, "NULL") + "INSERT INTO setting (name, value) VALUES ('demo', 'true');INSERT INTO session (token_hash, account_id, expires_at) SELECT 'cookie', min(id), now() + interval '1 day' FROM account"}} {
+		UPDATE account SET password_hash = 'y', password_changed_at = now() WHERE sign_in = 'leaked';
+		INSERT INTO job (kind, state, created_at, created_by, input, kept) SELECT 'rebuild', x.state, x.at::timestamptz, (SELECT id FROM account WHERE sign_in = 'jsmith'), jsonb_build_object('reason', x.reason), x.kept FROM (VALUES ('running', '2026-12-26 09:00:00.123456Z', 'it''s half\n', '{"20261214": 7}'::jsonb),
+			('waiting', '2026-12-25 09:00:00Z', 'in both', '{"20261213": 7}'), ('waiting', '2026-12-26 10:00:00Z', 'not begun', '{}'), ('done', '2026-12-26 08:00:00Z', 'done', '{"20261214": 7}')) x (state, at, reason, kept);`},
+		{older, fmt.Sprintf(people, "NULL") + "INSERT INTO setting (name, value) VALUES ('demo', 'true');INSERT INTO session (token_hash, account_id, expires_at) SELECT 'cookie', min(id), now() + interval '1 day' FROM account;INSERT INTO job (kind, created_at, input) VALUES ('rebuild', '2026-12-25 09:00:00Z', '{\"reason\": \"in both\"}')"}} {
 		if _, err := x.db.Exec(t.Context(), x.sql); err != nil {
 			t.Fatal(err)
 		}
@@ -55,6 +58,12 @@ func TestWhatEndedStaysEnded(t *testing.T) {
 	}
 	if want := "0; in use; root changed settings back to an older copy flo restore of the backup of 2026-12-26T01:30:00Z; demo false"; got != want {
 		t.Errorf("the copy has %q, want %q", got, want)
+	}
+	if err := older.QueryRow(t.Context(), "SELECT string_agg(concat_ws(' ', state, input->>'reason', kept, actor, created_at AT TIME ZONE 'UTC'), '; ' ORDER BY id) FROM job").Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := `waiting in both {} 2026-12-25 09:00:00; waiting it's half\n {"20261214": 7} Jo Smith 2026-12-26 09:00:00.123456`; got != want {
+		t.Errorf("the copy has the jobs %q, want %q", got, want)
 	}
 	if !slices.Equal(r.back, []string{"leaked", "left", "lower"}) {
 		t.Errorf("these accounts get something back: %q", r.back)

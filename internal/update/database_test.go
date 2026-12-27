@@ -147,13 +147,17 @@ func TestWhatEndedStaysEndedInTheOlderDatabase(t *testing.T) {
 		INSERT INTO token (kind, name, role, token_hash, expires_at) VALUES ('service', 'ended', 'admin', '\x01ff', now() + interval '1 day'), ('service', 'in use', 'admin', '\x02', now() + interval '1 day')`)
 	dump := filepath.Join(t.TempDir(), "dump")
 	must(t, d.dump(t.Context(), dump))
-	do(`DELETE FROM session; UPDATE token SET deleted_at = now() WHERE name = 'ended'`)
+	do(`DELETE FROM session; UPDATE token SET deleted_at = now() WHERE name = 'ended';
+		INSERT INTO job (kind, state, input, kept) VALUES ('rebuild', 'running', '{"reason": "it''s\nhalf"}', '{"20261214": 7}')`)
 	must(t, d.restore(t.Context(), dump))
 	if n := one[int](t, pool, "SELECT count(*) FROM session"); n != 0 {
 		t.Errorf("%d people are signed in again", n)
 	}
 	if got := one[string](t, pool, "SELECT string_agg(name, ', ') FROM token WHERE deleted_at IS NULL"); got != "in use" {
 		t.Errorf("these tokens work: %s", got)
+	}
+	if got := one[string](t, pool, "SELECT concat_ws(' ', (SELECT state FROM job), (SELECT input->>'reason' FROM job), (SELECT kept FROM job))"); got != "waiting it's\nhalf {\"20261214\": 7}" {
+		t.Errorf("a rebuild that has begun does not go on: %q", got)
 	}
 	if got := one[string](t, pool, "SELECT concat_ws(' ', actor, action, kind, name, reason) FROM audit ORDER BY id DESC LIMIT 1"); !strings.HasPrefix(got, "root changed settings back to an older copy flo self-update") {
 		t.Errorf("the audit ends with %q", got)
