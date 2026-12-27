@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -95,9 +96,13 @@ func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, f *setupFlags) (err er
 			return err
 		}
 	}
-	if who.Name == "" {
-		who.Name = who.SignIn
+	if who.Name == "" && !f.yes {
+		fmt.Fprint(a.Err, "Full name: ")
+		if who.Name, err = a.line(); err != nil {
+			return err
+		}
 	}
+	who.Name = cmp.Or(who.Name, who.SignIn)
 	if f.passwordFile != "" {
 		who.Password, err = passwordFrom(f.passwordFile)
 	} else {

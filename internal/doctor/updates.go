@@ -114,7 +114,7 @@ func lastNight(ctx context.Context, s *Server) []Finding {
 	if at, err2 := s.Host.Time("/var/lib/apt/periodic/unattended-upgrades-stamp"); err2 == nil && (err != nil || at.After(since)) {
 		since = at
 	}
-	if s.Now.Sub(since) > 3*day {
+	if !since.IsZero() && s.Now.Sub(since) > 3*day { // without the list of flo there is another finding
 		return one("database updates", Fault, fmt.Sprintf("No nightly update ran since %s.", since.Format(time.DateOnly)), "systemctl status apt-daily-upgrade.timer, and the log in /var/log/unattended-upgrades")
 	}
 	if !s.Host.Active(ctx, "apt-daily-upgrade.timer") || !s.Host.Active(ctx, "apt-daily.timer") {

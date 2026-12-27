@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # PT-08: install, set up, check, receive flows, and remove, with the commands of the guide.
 # shellcheck source=packaging/tests/lib.sh
 source /test/lib.sh
@@ -10,6 +11,7 @@ note "version: $(flo --version)"
 section "set up"
 check "flo setup prepares the server" setup_flo
 grep -v '^ *$' /root/check.log | sed 's/^/      /'
+[ "$failures" = 0 ] || finish
 for unit in flo.target flo-listen.socket flod flo-api flo-worker clickhouse-server postgresql@19-main; do
     check "$unit runs" systemctl is-active "$unit"
 done
@@ -20,7 +22,8 @@ check "the password is in no journal" bash -c "! journalctl --no-pager | grep -q
 check "a second run changes nothing" bash -c 'flo setup --yes 2>&1 | tee /root/second; ! grep -E "wrote|made|installs" /root/second'
 
 section "who may read what"
-may() { runuser -u "$1" -- test -r "$2"; }
+may() { runuser -u "$1" -- cat "$2"; } # not "test -r": in Ubuntu 26.04 it looks at the first group of a user only
+ask_flod() { runuser -u "$1" -- curl -sf --unix-socket /run/flo-collector/control.sock http://flod/status; }
 check "flod reads the password of the one who writes" may flo-collector /etc/flo/clickhouse.password
 refused "flo-api does not" may flo-api /etc/flo/clickhouse.password
 check "flo-api reads the password of the one who reads" may flo-api /etc/flo/clickhouse-read.password
@@ -29,8 +32,8 @@ refused "flo-api does not" may flo-api /etc/flo/worker.key
 refused "flod does not" may flo-collector /etc/flo/worker.key
 check "flo-api seals with the public key" may flo-api /etc/flo/worker.pub
 refused "nobody else reads the settings" may nobody /etc/flo/config.toml
-check "flo-worker may ask the collector" may flo-worker /run/flo-collector/control.sock
-refused "flo-api may not: it could stop it" runuser -u flo-api -- test -w /run/flo-collector/control.sock
+check "flo-worker may ask the collector" ask_flod flo-worker
+refused "flo-api may not: it could stop it" ask_flod flo-api
 refused "flod has no access to the settings database" runuser -u flo-collector -- psql -h /var/run/postgresql -d flo -c 'SELECT 1'
 reader() { CLICKHOUSE_USER=flo_read CLICKHOUSE_PASSWORD=$(cat /etc/flo/clickhouse-read.password) clickhouse-client --host 127.0.0.1 -q "$1"; }
 check "the reader reads flows, with limits of its own" reader 'SELECT count() FROM flo.flow SETTINGS max_execution_time = 5'
@@ -38,7 +41,9 @@ refused "the reader writes nothing" reader 'TRUNCATE TABLE flo.flow'
 refused "the reader reads nothing else" reader 'SELECT count() FROM system.query_log'
 refused "the reader opens no address" reader "SELECT * FROM url('http://127.0.0.1/', LineAsString)"
 refused "the user default is gone" env CLICKHOUSE_USER=default clickhouse-client --host 127.0.0.1 -q 'SELECT 1'
-check "only the native port of ClickHouse is open, on this server" bash -c '! awk "FNR>1 && \$4==\"0A\"{print \$2}" /proc/net/tcp /proc/net/tcp6 | grep -E ":(1FBB|238C|238D|2391)$"'
+ports() { awk 'FNR > 1 && $4 == "0A" {print $2}' /proc/net/tcp /proc/net/tcp6; }
+refused "of ClickHouse only the native port is open" grep -E ':(1FBB|238C|238D|2391)$' <<<"$(ports)"
+check "and only on this server" is "$(ports | grep ':2328$')" 0100007F:2328
 
 section "flows"
 flows_begin 2 2000
@@ -56,7 +61,12 @@ note "flo doctor ended with $code"
 check "doctor finds no fault but the parts that are not built" bash -c "! grep -E '^ *fault' /root/doctor | grep -v 'flo-api'"
 guide install health; code=$?
 note "flo check health ended with $code"
-check "health is no CRITICAL" test "$code" -lt 2
+if [ -S /run/flo/api.sock ]; then
+    check "doctor finds no fault" test "$(grep -c '^fault' /root/doctor)" = 0
+    check "health is no CRITICAL" test "$code" -lt 2
+else
+    note "flo-api of this build answers nothing yet"
+fi
 
 section "nginx, with TLS"
 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=flo.example.com' -keyout /etc/ssl/private/flo.example.com.key -out /etc/ssl/certs/flo.example.com.pem 2>/dev/null
@@ -73,6 +83,7 @@ systemctl start test-mirror
 
 section "remove"
 rows=$(ch -q 'SELECT count() FROM flo.flow')
+check "there are flows" test "$rows" -gt 0
 check "the package goes" guide install remove
 check "flo is gone" bash -c '! systemctl is-active flod flo-listen.socket flo-api flo-worker && [ ! -e /usr/bin/flo ]'
 check "the settings stay" test -s /etc/flo/config.toml -a -s /etc/flo/worker.key

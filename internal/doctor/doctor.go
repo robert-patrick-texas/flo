@@ -65,21 +65,25 @@ const longest = 30 * time.Second
 func (s *Server) Quick(ctx context.Context) []Finding {
 	ctx, stop := context.WithTimeout(ctx, longest)
 	defer stop()
-	return s.run(ctx, options, services, collector, api, disks, lines, restartWaits, clock)
+	out := s.run(ctx, options, services, collector)
+	if s.Config == nil { // the others need the options
+		return out
+	}
+	return append(out, s.run(ctx, api, disks, lines, restartWaits, clock)...)
 }
 
 // All are the quick checks, and those that take longer.
 func (s *Server) All(ctx context.Context) []Finding {
-	return append(s.Quick(ctx), s.run(ctx, system, buffer, secrets, flowDatabase, settingsDatabase, nightlyUpdates, github)...)
+	out := s.Quick(ctx)
+	if s.Config == nil {
+		return out
+	}
+	return append(out, s.run(ctx, system, buffer, secrets, flowDatabase, settingsDatabase, nightlyUpdates, github)...)
 }
 
-// run needs right options for all checks but the first.
 func (s *Server) run(ctx context.Context, checks ...check) (out []Finding) {
 	for _, c := range checks {
 		out = append(out, c(ctx, s)...)
-		if s.Config == nil {
-			break
-		}
 	}
 	return out
 }

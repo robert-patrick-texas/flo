@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# "apt install" of a later release while flows arrive. flo self-update does the same, with a check and a way back.
+# shellcheck source=packaging/tests/lib.sh
+source /test/lib.sh
+
+{ install_flo && setup_flo; } >/root/setup.log 2>&1 || { tail -20 /root/setup.log; fail "flo does not install"; finish; }
+running() { curl -sf --unix-socket /run/flo-collector/control.sock http://flod/status | python3 -Ic 'import json, sys; print(json.load(sys.stdin)["version"])'; }
+
+section "a later release, while flows arrive"
+flows_begin 2 2000
+sleep 15
+systemctl stop flo-worker # a person stopped it
+socket=$(systemctl show -p ActiveEnterTimestampMonotonic --value flo-listen.socket)
+cp /dist/flo-later.deb /root/flo_later_amd64.deb
+check "apt installs it" bash -c "cd /root && apt-get install -y -q ./flo_later_amd64.deb </dev/null"
+await 20 running
+check "flod runs the later release" is "$(running)" 99.0.0
+check "flo-api was restarted" systemctl is-active flo-api
+check "what a person stopped stays stopped" bash -c '! systemctl is-active flo-worker'
+check "the sockets were never closed" is "$(systemctl show -p ActiveEnterTimestampMonotonic --value flo-listen.socket)" "$socket"
+systemctl start flo-worker
+
+section "a mistake in the settings, and an update"
+printf '[spool]\nmax_size = "lots"\n' >/etc/flo/conf.d/50-site.toml
+pid=$(systemctl show -p MainPID --value flod)
+check "apt ends well: a broken package would stop all other updates" bash -c "cd /root && cp /dist/flo.deb flo_first_amd64.deb && apt-get install -y -q --allow-downgrades ./flo_first_amd64.deb </dev/null >/root/update.log 2>&1"
+check "it says that it is not finished, and why" bash -c "grep -q 'NOT FINISHED' /root/update.log && grep -q '50-site.toml:2: spool.max_size' /root/update.log"
+check "flod runs on" is "$(systemctl show -p MainPID --value flod)" "$pid"
+rm -f /etc/flo/conf.d/50-site.toml
+check "dpkg-reconfigure finishes it" dpkg-reconfigure flo
+await 20 running
+check "flod runs what is installed" is "$(running)" "$(version flo)"
+check "every flow is stored once: $(flows_truth)" flows_end 200
+finish

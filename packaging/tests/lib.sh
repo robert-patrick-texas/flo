@@ -5,7 +5,7 @@ failures=0
 pass() { printf 'PASS  %s\n' "$*"; }
 fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
 check() { local what=$1; shift; if "$@" >/root/check.log 2>&1; then pass "$what"; else fail "$what"; tail -12 /root/check.log | sed 's/^/      /'; fi; }
-refused() { local what=$1; shift; if "$@" >/root/check.log 2>&1; then fail "$what"; else pass "$what"; fi; }
+refused() { local what=$1; shift; if "$@" >/root/refused.log 2>&1; then fail "$what"; else pass "$what"; fi; }
 section() { printf '\n== %s (%s)\n' "$*" "$(date +%T)"; }
 note() { printf 'NOTE  %s\n' "$*"; }
 finish() { section summary; if [ "$failures" = 0 ]; then echo "all checks passed"; else echo "$failures check(s) FAILED"; exit 1; fi; }
@@ -29,7 +29,7 @@ guide() {
 }
 PASSWORD='correct horse battery staple 7'
 install_flo() { cp "${1:-/dist/flo.deb}" /root/flo_package_amd64.deb && guide install install; }
-setup_flo() { printf 'y\njsmith\n%s\n' "$PASSWORD" | guide install setup; }
+setup_flo() { printf 'y\njsmith\nJo Smith\n%s\n' "$PASSWORD" | guide install setup; }
 
 # A made-up network that sends for some minutes from now on. flows_truth and flows_stored then give the same three numbers.
 flows_begin() { # flows_begin MINUTES RATE
@@ -49,7 +49,9 @@ records_per_second = $2
 ipv6 = 0.25
 TOML
     /opt/flo/bin/flogen files /root/flows.toml --now --loopback --out /root/flows >/dev/null
-    # These settings take the place of those that flo published: the routers of the made-up network are in them.
+    # These settings take the place of those that flo published: the routers of the made-up network are in them. The number
+    # is higher, as if people had changed things since.
+    sed -i '0,/"version": *[0-9]*/s//"version":50/' /root/flows/settings.json
     systemctl stop flod
     rm -f /var/lib/flo/collector/settings.json /var/lib/flo/collector/as-data.csv
     install -m 0640 -o flo-worker -g flo -t /var/lib/flo/published /root/flows/settings.json /root/flows/as-data.csv
