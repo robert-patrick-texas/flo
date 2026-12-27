@@ -4,6 +4,7 @@
 	import { useGet } from '../ask/ask.ts';
 	import { count } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
+	import { session } from '../state/session.svelte.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { DAY } from '../time.ts';
 	import { at, chartOf, lasted, type Alert } from './alerts.ts';
@@ -101,7 +102,9 @@
 			key={(a) => String(a.id)}
 			height={620}
 			order="-opened"
-			nothing="No alert was open in this period."
+			nothing={session.may('operator')
+				? 'No alert was open in this period.'
+				: 'No alert to show from this period.'}
 		/>
 		{#if l.next}
 			<p class="more">
