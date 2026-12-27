@@ -76,7 +76,7 @@
 				<h2>Correct past flows</h2>
 				<p>
 					A change of a rule reaches new flows only. To mark stored flows too, use the command line
-					of the server. The first command shows what would change, and the second one does it.
+					of the server. The first command checks what you typed, and the second one does it.
 				</p>
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<pre tabindex="0">{command} --dry-run

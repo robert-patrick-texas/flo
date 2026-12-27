@@ -56,6 +56,7 @@ var typed = map[string]string{
 	"udp":                           "protocol is 17",
 	"udp-lite/443":                  "service is udp-lite/443",
 	"dscp:46":                       "dscp is 46",
+	"dscp:ef,AF41,cs1":              "dscp is 46,34,8",
 	"as:64500":                      "as is 64500",
 	"threat":                        "class is threat",
 	"internet":                      "class is internet",
@@ -121,7 +122,7 @@ func TestMistakes(t *testing.T) {
 		"<-> S01":                 {0, 3, "Write one address, site or range at each side of <->", 1},
 		"S01 <-> udp":             {8, 11, "Write one address, site or range at each side of <->", 2},
 		"S01 <-> S02 <-> S05":     {16, 19, "Write one address, site or range at each side of <->", 3},
-		"dscp:99":                 {0, 7, `"99" is not a value of DSCP. Write a number from 0 to 63.`, 0},
+		"dscp:99":                 {0, 7, `"99" is not a value of DSCP. Write a number from 0 to 63, or a name such as EF or AF41.`, 0},
 		"weekday:0":               {0, 9, "Write a number from 1 to 7.", 0},
 	} {
 		p, err := q.Parse(t.Context(), operator, text)
@@ -202,6 +203,47 @@ func TestEverySuggestionIsUnderstood(t *testing.T) {
 	s, err := q.Suggest(t.Context(), operator, "circuit:mpls")
 	if err != nil || len(s.Items) != 1 || s.Items[0].Text != `circuit:"MPLS,primary"` {
 		t.Errorf("%+v %v", s, err)
+	}
+}
+
+// TestACommaInAName: a name in quotes with a comma is one name, with its field and without, and in the message of a mistake.
+func TestACommaInAName(t *testing.T) {
+	q := offline(func(s *model.Settings) {
+		s.Labels[0].Name = "A, B"
+		s.Sites[1].Name, s.Sites[2].Name = "Field site 1", "Dallas, TX"
+	})
+	for _, text := range []string{`"A, B"`, `label:"A, B"`} {
+		if p, err := q.Parse(t.Context(), operator, text); err != nil || len(p.Terms) != 1 || p.Terms[0].Values[0] != "101" {
+			t.Errorf("%s: %+v %v", text, p, err)
+		}
+	}
+	for text, want := range map[string]string{`"C, D"`: "flo does not know C, D.", `"C, D":x`: `flo cannot search by "c, d".`} {
+		if p, err := q.Parse(t.Context(), operator, text); err != nil || len(p.Mistakes) != 1 || p.Mistakes[0].Message != want {
+			t.Errorf("%s: %+v %v", text, p, err)
+		}
+	}
+	// A site is offered by its name too. The code takes the place of all of it.
+	for text, want := range map[string]string{"Field si": "site:S02", `"Field site 1`: "site:S02", `S01 Field site`: "S01 site:S02", `"Dallas, TX"`: "site:S05", `"Dallas, T`: "site:S05", "Dallas, TX": "site:S05", `"A, B"`: "label:contractors"} {
+		s, err := q.Suggest(t.Context(), operator, text)
+		if err != nil || len(s.Items) == 0 {
+			t.Errorf("%s suggests nothing: %v", text, err)
+			continue
+		}
+		if got := string([]rune(text)[:s.Items[0].Start]) + s.Items[0].Text; got != want {
+			t.Errorf("%s becomes %s, want %s", text, got, want)
+		}
+	}
+}
+
+// TestNamesOfValues: a value that flo knows by a number or a code has the name that the pages give it.
+func TestNamesOfValues(t *testing.T) {
+	ix := offline().current()
+	for _, x := range []struct{ field, id, want string }{{"dscp", "46", "46, EF"}, {"dscp", "38", "38, AF43"}, {"dscp", "0", "0, best effort"}, {"dscp", "7", "7"},
+		{"site_kind", itoa(model.DataCenter), "Data center or cloud"}, {"site_kind", itoa(model.Gateway), "Gateway to the Internet"}, {"site_kind", itoa(model.FieldSite), "Field site"},
+		{"site_kind", itoa(kindNone), "Multicast or local"}, {"site", itoa(model.SiteNone), "Multicast or local"}} {
+		if k := ix.key(x.field, x.id, nil, nil); k.Name != x.want {
+			t.Errorf("%s %s is %q, want %q", x.field, x.id, k.Name, x.want)
+		}
 	}
 }
 

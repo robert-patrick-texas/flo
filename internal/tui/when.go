@@ -1,8 +1,10 @@
 package tui
 
 import (
-	"fmt"
+	"strings"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // Times are in the time zone of flo, and not in that of the terminal (D-14).
@@ -50,14 +52,5 @@ func (m *Model) period(from, to time.Time) string {
 
 // length is "40 s", "12 minutes", "3 hours" or "14 days".
 func length(d time.Duration) string {
-	s := max(0, d.Round(time.Second))
-	switch {
-	case s < 2*time.Minute:
-		return fmt.Sprintf("%.0f s", s.Seconds())
-	case s < 2*time.Hour:
-		return fmt.Sprintf("%.0f minutes", s.Minutes())
-	case s < 48*time.Hour:
-		return fmt.Sprintf("%.0f hours", s.Hours())
-	}
-	return fmt.Sprintf("%.0f days", s.Hours()/24)
+	return strings.NewReplacer(" seconds", " s", " second", " s").Replace(format.Length(max(0, d)))
 }

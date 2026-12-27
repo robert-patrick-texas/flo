@@ -3143,7 +3143,8 @@ export interface components {
             buffer_asked: number;
             /**
              * Format: int64
-             * @example 268435456
+             * @description What the kernel gave for packets. It says twice as much, and keeps the other half for its own use
+             * @example 134217728
              */
             buffer_got: number;
             /**
@@ -5660,7 +5661,7 @@ export interface components {
              */
             minimum?: number;
             /**
-             * @description What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
+             * @description What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first
              * @example both
              * @enum {string}
              */

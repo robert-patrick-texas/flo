@@ -3,6 +3,7 @@ package api
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -116,6 +117,29 @@ func TestACollectorAndItsRouters(t *testing.T) {
 	busy := made[listOf[apitypes.Site]](w.bench, w.reader, "GET", "/sites?busy=true&kind=field", nil)
 	if busy.Total != 2 || busy.Items[0].Busiest.Circuit.Name != "S01 main" || busy.Items[1].Busiest.Circuit.Name != "" {
 		t.Errorf("%+v", busy)
+	}
+}
+
+// TestTheReceiveBuffer: the kernel says 256 MB when it gave 128 for packets. That is what was asked, or too little.
+func TestTheReceiveBuffer(t *testing.T) {
+	w := newWorld(t)
+	w.carry(usual...)
+	for asked, warnings := range map[int]int{128 << 20: 0, 200 << 20: 1} {
+		w.sql("ALTER TABLE collector_1m UPDATE buffer_asked = %d WHERE 1", asked)
+		c := made[listOf[apitypes.Collector]](w.bench, w.admin, "GET", "/collectors", nil).Items[0]
+		if c.BufferGot != 128<<20 || len(c.Warnings) != warnings {
+			t.Errorf("asked %d, got %d: %q", asked, c.BufferGot, c.Warnings)
+		}
+	}
+}
+
+// TestTheDryRunOfARebuild says its period in the zone of flo, as every page does.
+func TestTheDryRunOfARebuild(t *testing.T) {
+	b := newBench(t, `time.zone = "America/New_York"`)
+	from := time.Date(2026, 12, 26, 5, 0, 0, 0, time.UTC)
+	e := made[apitypes.Effect](b, b.admin, "POST", "/rebuilds?dry_run=true", apitypes.Rebuild{Kind: "category", From: from, To: from.AddDate(0, 0, 1)})
+	if e.Summary != "Stored flows from 2026-12-26 00:00 to 2026-12-27 00:00 EST are looked at again." {
+		t.Error(e.Summary)
 	}
 }
 

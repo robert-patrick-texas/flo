@@ -85,6 +85,12 @@ test('an exact time goes through a form and back', () => {
 test('lengths', () => {
 	expect(length(40)).toBe('40 s');
 	expect(length(720)).toBe('12 minutes');
+	expect([60, 173, 3600, 49_800].map(length)).toEqual([
+		'1 minute',
+		'3 minutes',
+		'1 hour',
+		'14 hours'
+	]);
 	expect(length(14 * 86_400)).toBe('14 days');
 	expect(points(600)).toBe('10-minute points');
 	expect(points(3600)).toBe('1-hour points');

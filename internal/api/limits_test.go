@@ -19,17 +19,17 @@ func TestTheMemoryOfSearches(t *testing.T) {
 	x := newSearches(&Server{Options: Options{Now: clock.Now}})
 	key := func(i int) searchKey { return sha256.Sum256([]byte(fmt.Sprint(i))) }
 	for i := range 3 * maxSearches {
-		if !x.fresh(key(i)) {
+		if !x.fresh(key(i), sameSearch) {
 			t.Fatalf("the search %d is taken for another one", i)
 		}
 		if len(x.last) > maxSearches {
 			t.Fatalf("it holds %d searches", len(x.last))
 		}
 	}
-	if x.fresh(key(3*maxSearches - 1)) {
+	if x.fresh(key(3*maxSearches-1), sameSearch) {
 		t.Error("the same search twice is two lines")
 	}
-	if clock.Add(sameSearch); !x.fresh(key(3*maxSearches - 1)) {
+	if clock.Add(sameSearch); !x.fresh(key(3*maxSearches-1), sameSearch) {
 		t.Error("the same search after a while is no line")
 	}
 }

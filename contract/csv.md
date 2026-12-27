@@ -7,7 +7,8 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 - A mistake names its line, and nothing of the file is taken.
 - Things name each other by code or name: a site by its code, a router by its name.
 - A file adds and changes. It removes what it does not name only with `--replace`.
-- Text that begins with `=`, `+`, `-` or `@` gets an apostrophe in a file that flo writes. An import takes it off again.
+- Text that begins with `=`, `+`, `-` or `@` gets an apostrophe in a file that flo writes, and so does a line that would begin with
+  `#`. An import takes it off again.
 
 | File | Columns |
 |---|---|

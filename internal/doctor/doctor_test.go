@@ -159,7 +159,7 @@ var causes = map[string]struct {
 	"only unknown senders":        {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
 	"a spool that fills":          {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
 	"a spool that is nearly full": {func(p *patient) { p.flod.status.Spool.Bytes = 95 }, Fault, "new flows are lost"},
-	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "5 flows wait"},
+	"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "holds 5 flows"},
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
 	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
@@ -243,7 +243,7 @@ func TestTheOptionsAreWrongAndFlowsStillCome(t *testing.T) {
 	p := newPatient(t)
 	p.options("[spool]\nmax_size = 1\n")
 	text, err := json.Marshal(p.All(t.Context()))
-	if err != nil || !strings.Contains(string(text), "2000 flow records came") {
+	if err != nil || !strings.Contains(string(text), "2,000 flow records came") {
 		t.Errorf("nobody says whether flows still come: %s (%v)", text, err)
 	}
 }

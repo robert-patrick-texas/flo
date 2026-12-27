@@ -69,6 +69,9 @@ func (s *Server) getCSV(c *call) (any, error) {
 	w := csv.NewWriter(c.w)
 	_ = w.Write(strings.Split(sheet.columns, ", ")) // w keeps the first error
 	for _, row := range rows {
+		if strings.HasPrefix(row[0], "#") {
+			row[0] = "'" + row[0] // an import takes the line for a comment
+		}
 		for i := range row {
 			if _, err := strconv.ParseFloat(row[i], 64); err != nil { // a longitude can begin with a minus
 				row[i] = safetext.Cell(row[i])

@@ -51,19 +51,29 @@ func TestEachFaultOfARouter(t *testing.T) {
 	w.measure(func(code string, ago int, m *model.RouterMinute) {
 		switch code {
 		case "S01":
-			m.Sampling, m.Unmetered, m.Extra, m.ClockMs, m.BadTime = 100, true, 5, 60_000, 3
+			m.Sampling, m.Unmetered, m.Extra, m.ClockMs, m.BadTime = 100, true, 5, 60_001, 3
 		case "S02":
 			if ago < 20 {
 				m.Reporting, m.Packets, m.Records = false, 0, 0
 			}
+		default:
+			m.ClockMs = 60_000 // flo does not correct it, so it is no fault
 		}
 	})
+	if model.ClockIsOff(clockOff.Milliseconds(), false) || !model.ClockIsOff(clockOff.Milliseconds()+1, false) {
+		t.Error("a clock is wrong here from another moment on than for the collector")
+	}
 	got := w.faultsOf("1h")
 	if want := []string{"arrival-not-metered", "sampled", "egress-metering", "missing-field", "clock", "bad-times"}; !slices.Equal(got["S01-r01"], want) {
 		t.Errorf("the faults of S01 are %v, want %v", got["S01-r01"], want)
 	}
 	if !slices.Equal(got["S02-r01"], []string{"silent"}) || got["DC1-r01"] != nil {
 		t.Errorf("the faults of S02 are %v, and those of DC1 %v", got["S02-r01"], got["DC1-r01"])
+	}
+	list := made[listOf[apitypes.RouterFault]](w.bench, w.reader, "GET", "/quality/routers?last=1h", nil).Items
+	own := made[apitypes.Router](w.bench, w.reader, "GET", "/routers/"+text(w.router["S02"]), nil).Health.Faults
+	if i := slices.IndexFunc(list, func(f apitypes.RouterFault) bool { return f.Fault == "silent" }); i < 0 || !slices.Equal(own, []string{list[i].Detail}) {
+		t.Errorf("Data quality says %+v, and the page of the router %q", list, own)
 	}
 }
 

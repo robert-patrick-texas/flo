@@ -16,8 +16,8 @@ import (
 const (
 	silentAfter = 3 * time.Minute // as flod says it
 	trendCells  = 48
-	clockOff    = 10 * time.Second // a clock that is further off is a fault
-	lossFault   = 0.001            // so much loss is one
+	clockOff    = time.Minute // a clock that is further off is a fault. From there on flo corrects its times: model.ClockIsOff
+	lossFault   = 0.001       // so much loss is one
 )
 
 // measured is what the collector measured of a router in a period. Data quality and the lists of routers show the same faults.
@@ -80,8 +80,8 @@ type fault struct {
 	since        time.Time // the zero time: not known
 }
 
-// faults says what is wrong with a router, the worst first.
-func (m *measured) faults(now time.Time) []fault {
+// faults says what is wrong with a router at the end of a period, the worst first. now is from when a silence is measured.
+func (m *measured) faults(to, now time.Time) []fault {
 	var out []fault
 	put := func(is bool, f fault) {
 		if is {
@@ -92,7 +92,7 @@ func (m *measured) faults(now time.Time) []fault {
 	if m.Last > 0 {
 		silent = "Nothing came for " + format.Length(now.Sub(unix(m.Last))) + "."
 	}
-	put(!m.reports(now), fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
+	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(m.Last)})
 	put(m.Unmetered, fault{"arrival-not-metered", "Traffic leaves the router that came in by an interface without metering. It counts nowhere.", "Turn on metering for arriving traffic on that interface.", unix(m.UnmeteredFrom)})
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
@@ -127,7 +127,7 @@ func (s *Server) routerHealth(ctx context.Context, v model.Viewer, routers []uin
 		if m.reports(to) {
 			h.State = "reporting"
 		}
-		for _, f := range m.faults(to) {
+		for _, f := range m.faults(to, to) {
 			h.Faults = append(h.Faults, f.detail)
 		}
 		out[id] = h

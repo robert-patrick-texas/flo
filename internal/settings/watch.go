@@ -24,7 +24,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			coalesce((SELECT n.number FROM range_number n WHERE n.prefix = x.prefix AND n.ended_at IS NULL), 0) AS number,
 			(SELECT jsonb_build_object('state', CASE j.state WHEN 'cancelled' THEN 'failed' ELSE j.state END, 'progress', j.progress) FROM job j
 				WHERE j.kind = '` + SearchBackward + `' AND j.unique_key = ` + searchKey + ` ORDER BY j.id DESC LIMIT 1) AS search`,
-		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)",
+		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)", around: "x.prefix && @range",
 		filters: map[string]string{"class": "x.class = @class"},
 		uses:    used("alert_rule", "alert_rule", "name", "o.content->'ranges' @> to_jsonb({id})"),
 		taken:   map[string]string{"watch_range_prefix_key": "prefix"},

@@ -139,14 +139,15 @@ type row struct {
 
 func (r *row) bad(column, format string, args ...any) { r.d.mistake(r.line, column, format, args...) }
 
-// text gives a cell. "" is "not said". flo puts an apostrophe before a text that a spreadsheet would run, and takes it off here.
+// text gives a cell. "" is "not said". flo puts an apostrophe before a text that a spreadsheet would run, and before one that would
+// make the line a comment, and takes it off here.
 func (r *row) text(column string) string {
 	i, there := r.columns[column]
 	if !there {
 		return ""
 	}
 	s := strings.TrimSpace(r.cells[i])
-	if len(s) > 1 && s[0] == '\'' && strings.IndexByte("=+-@\t\r", s[1]) >= 0 {
+	if len(s) > 1 && s[0] == '\'' && strings.IndexByte("=+-@\t\r#", s[1]) >= 0 {
 		s = s[1:]
 	}
 	return strings.Clone(s) // the reader uses its memory again

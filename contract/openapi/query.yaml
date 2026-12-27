@@ -275,8 +275,8 @@ components:
               enum: [both, in, out, change, grew, change_percent, name]
               description: >-
                 What the ranking goes by. both is in and out together, and the default. change is the
-                largest change either way, by amount. grew is the largest growth. change_percent puts
-                rows that had nothing before first
+                largest change either way, by amount. grew is the largest growth. change_percent goes
+                by how many times larger or smaller a row is now, with what is new or gone first
               example: both
             limit:
               type: integer

@@ -214,11 +214,8 @@ const maxSuggestions = 20
 func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*model.Suggestions, error) {
 	p := &parser{q: q, ix: q.current(), v: v}
 	out := &model.Suggestions{Items: []apitypes.Suggestion{}}
-	at := strings.LastIndexAny(text, " \t") + 1
-	if open := strings.Count(text, `"`)%2 == 1; open {
-		at = strings.LastIndexAny(text[:strings.LastIndex(text, `"`)], " \t") + 1
-	}
-	last, minus := strings.CutPrefix(strings.ReplaceAll(text[at:], `"`, ""), "-")
+	text, w := lastWord(text)
+	last, minus := strings.CutPrefix(unmarked(w.text), "-")
 	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface"}
 	name, begin, given := strings.Cut(last, ":")
 	lead := ""
@@ -253,15 +250,15 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 				if starts != first || (!starts && !held) || len(out.Items) == maxSuggestions {
 					continue
 				}
-				start := at
+				start := w.start
 				if !given && !minus {
-					start = begins(text, at, shown)
+					start = begins(text, shown+" "+strings.ToLower(siteName(field, t.detail)))
 				}
-				out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: field, Id: t.id, Name: t.name, Detail: t.detail}, Text: lead + spelled(field) + ":" + quoted(t.typed), Start: int64(utf8.RuneCountInString(text[:start]))})
+				out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: field, Id: t.id, Name: t.name, Detail: t.detail}, Text: lead + spelled(field) + ":" + quoted(t.typed), Start: int64(start)})
 			}
 		}
 	}
-	err := p.suggestHosts(ctx, begin, given, int64(utf8.RuneCountInString(text[:at])), out)
+	err := p.suggestHosts(ctx, begin, given, int64(w.start), out)
 	slices.SortStableFunc(out.Items, func(a, b apitypes.Suggestion) int { return cmp.Compare(a.Start, b.Start) }) // the most words first
 	for i := range out.Items {
 		if minus {
@@ -271,16 +268,26 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 	return out, err
 }
 
-// begins gives where a name begins in the text: at the last word, or before it, as far back as each word is one of the name.
-func begins(text string, at int, name string) int {
+// lastWord gives the word that a person types now, and the text before it. It is empty after a space.
+func lastWord(text string) (string, word) {
+	words, typed := split(text), []rune(text)
+	if len(words) == 0 || words[len(words)-1].end < len(typed) {
+		return text, word{start: len(typed)}
+	}
+	w := words[len(words)-1]
+	return string(typed[:w.start]), w
+}
+
+// begins gives where a name begins in the text before the last word: at its end, or as far back as each word is one of the name.
+func begins(text, name string) int {
 	words := strings.Fields(name)
 	for {
-		before := strings.TrimRight(text[:at], " \t")
+		before := strings.TrimRight(text, " \t")
 		from := strings.LastIndexAny(before, " \t") + 1
 		if from == len(before) || !slices.Contains(words, strings.ToLower(before[from:])) {
-			return at
+			return utf8.RuneCountInString(text)
 		}
-		at = from
+		text = text[:from]
 	}
 }
 

@@ -165,14 +165,10 @@ func (b *builder) end(t term, side string) string {
 // inPrefixes is the condition that an address is in one of some prefixes. It has one part for each length: with one for each
 // prefix, a few hundred of them make a statement that ClickHouse refuses.
 func (b *builder) inPrefixes(column string, prefixes []netip.Prefix) string {
-	const v4 = 96 // the table has IPv4 as ::ffff:a.b.c.d
+	const v4 = 96 // bits6 of 0.0.0.0/0
 	lengths := map[int][]netip.Addr{}
 	for _, p := range prefixes {
-		n := p.Bits() + v4
-		if p.Addr().Is6() {
-			n = p.Bits()
-		}
-		lengths[n] = append(lengths[n], p.Masked().Addr())
+		lengths[bits6(p)] = append(lengths[bits6(p)], p.Masked().Addr())
 	}
 	var any []string
 	for _, n := range slices.Sorted(maps.Keys(lengths)) {

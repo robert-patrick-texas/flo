@@ -72,7 +72,7 @@ func TestTheKindOfNoSite(t *testing.T) {
 	for _, r := range a.Rows {
 		got += fmt.Sprintf("%s=%s %d, ", r.Key[0].Id, r.Key[0].Name, number(r.Out))
 	}
-	if got != "outside=Outside 5000, none=None 300, =Not known 20, " {
+	if got != "outside=Outside 5000, none=Multicast or local 300, =Not known 20, " {
 		t.Error(got)
 	}
 	if a := ask(t, q, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("far.site_kind", "outside", "none")}, Time: when}); number(a.Total.Out) != 5300 {

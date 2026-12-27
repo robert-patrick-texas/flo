@@ -67,6 +67,7 @@ func TestInterfaces(t *testing.T) {
 		"an Internet router for both its ports": {[]model.Term{is("router", "313")}, func(r, i uint32) bool { return r == edge }, "minute"},
 		"two routers of one site add up":        {[]model.Term{is("router", "311", "312")}, func(r, i uint32) bool { return r == hub && i == 1 || r == inside && i == 2 }, "minute"},
 		"a circuit":                             {[]model.Term{is("circuit", "802")}, func(r, i uint32) bool { return r == r02 && i == 1 }, "minute"},
+		"a carrier":                             {[]model.Term{is("carrier", "Other Carrier")}, func(r, i uint32) bool { return r == r02 && i == 1 }, "minute"},
 		"a router and a role":                   {[]model.Term{is("router", "311"), is("role", "router")}, func(r, i uint32) bool { return r == hub && i == 3 }, "minute"},
 		"with a port, from the records":         {[]model.Term{is("router", "301"), is("port", "443", "445", "53")}, func(r, i uint32) bool { return r == r01 && i == 1 }, "records"},
 	} {

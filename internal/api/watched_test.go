@@ -1,0 +1,110 @@
+package api
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// TestWhoSawAThreat: each way to see a watched or threat range is one line in the audit for a person, a range and an hour.
+func TestWhoSawAThreat(t *testing.T) {
+	w := newWorld(t)
+	watch := apitypes.WatchRangeInput{Prefix: "203.0.113.0/24", Class: "threat", Owner: "Example", Reason: "Ticket 1234", Confirm: true, Enabled: true}
+	_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), watch, false)
+	must(t, err)
+	w.old()
+	w.carry(usual...)
+	views := func() []string {
+		rows, err := w.db.Query(t.Context(), "SELECT name FROM audit WHERE action = 'viewed' AND kind = 'watch' ORDER BY id")
+		must(t, err)
+		list, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		must(t, err)
+		return list
+	}
+	when, class := apitypes.TimeRange{Last: "24h"}, []model.Term{{Field: "far.class", Values: []string{"threat"}}}
+	const prefix, threat = "203.0.113.0/24", "the class threat"
+	for _, x := range []struct {
+		name, method, path string
+		in                 any
+		want               []string
+	}{
+		{"the page of an address", "GET", "/explain/address/203.0.113.9", nil, []string{prefix}},
+		{"the search", "POST", "/search/parse", apitypes.SearchText{Text: "class:threat 203.0.113.0/24"}, []string{threat, prefix}},
+		{"a ranking of the class", "POST", "/query", model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.host"}, Selection: class, Time: when}, []string{threat}},
+		{"a typed text", "POST", "/query", model.Query{View: "counted", Kind: "total", Search: "threat", Time: when}, []string{threat}},
+		{"a host in the range", "POST", "/query", model.Query{View: "counted", Kind: "total", Selection: []model.Term{{Field: "host", Values: []string{"203.0.113.9"}}}, Time: when}, []string{prefix}},
+		{"a list of all flows", "POST", "/flows", model.FlowQuery{View: "all", Time: when}, []string{prefix}},
+		{"a list of all conversations", "POST", "/conversations", model.ConversationQuery{View: "counted", Time: when}, []string{prefix}},
+		{"an export", "POST", "/exports", apitypes.ExportRequest{Format: "csv", Flows: model.FlowQuery{View: "all", Selection: class, Time: when}}, []string{threat}},
+		{"other traffic", "POST", "/query", model.Query{View: "counted", Kind: "total", Time: when}, nil},
+	} {
+		w.clock.Add(time.Hour)
+		before := len(views())
+		for range 2 {
+			if r := w.send(w.reader, x.method, x.path, x.in); r.status >= 500 {
+				t.Errorf("%s for a reader: %d %s", x.name, r.status, r.body)
+			}
+			if r := w.send(w.operator, x.method, x.path, x.in); r.status >= 300 {
+				t.Errorf("%s: %d %s", x.name, r.status, r.body)
+			}
+		}
+		if got := views()[before:]; !slices.Equal(got, x.want) {
+			t.Errorf("%s: the audit has %q, want %q", x.name, got, x.want)
+		}
+	}
+	if n := w.count("SELECT count(*) FROM audit WHERE action = 'viewed' AND kind = 'watch' AND account_id IS DISTINCT FROM $1", w.operator.id); n != 0 {
+		t.Errorf("%d views by a reader, who sees none", n)
+	}
+}
+
+// TestFindAnAddress: a search for an address, or for a range however it is written, finds what holds it and what is inside.
+func TestFindAnAddress(t *testing.T) {
+	w := newWorld(t)
+	for _, p := range []string{"203.0.113.216/30", "2001:db8:1:5::/64"} {
+		made[apitypes.RangeEntry](w.bench, w.admin, "POST", "/range-entries", apitypes.RangeEntryInput{Prefix: p, Function: "example"})
+	}
+	for find, want := range map[string]string{"198.18.1.225": "198.18.1.0/24 198.18.1.128/25", "203.0.113.217": "203.0.113.216/30", "203.0.113.0/24": "203.0.113.216/30",
+		"2001:db8:1:5::1": "2001:db8:1:5::/64", "2001:0DB8:1:5::/64": "2001:db8:1:5::/64", "198.51.100.1": "", "198.18.1.5": "198.18.1.0/24"} {
+		var got, entries []string
+		for _, x := range made[listOf[apitypes.Range]](w.bench, w.admin, "GET", "/ranges?find="+find, nil).Items {
+			got = append(got, x.Prefix)
+		}
+		for _, x := range made[listOf[apitypes.RangeEntry]](w.bench, w.admin, "GET", "/range-entries?find="+find, nil).Items {
+			entries = append(entries, x.Prefix)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s finds the ranges %q, want %s", find, got, want)
+		}
+		if strings.HasPrefix(want, "2") && strings.Join(entries, " ") != want {
+			t.Errorf("%s finds the entries %q, want %s", find, entries, want)
+		}
+	}
+}
+
+// TestOneLargeBodyAtATime: a second large import waits until the first is done. A small request does not.
+func TestOneLargeBodyAtATime(t *testing.T) {
+	b := newBench(t)
+	b.s.large <- struct{}{} // the first one
+	large := apitypes.ImportInput{Kind: "labels", Name: "labels.csv", Content: "label,range\n" + strings.Repeat("#\n", usualBody)}
+	ended := make(chan int, 1)
+	go func() { ended <- b.send(b.operator, "POST", "/imports", large).status }()
+	made[apitypes.Import](b, b.operator, "POST", "/imports", apitypes.ImportInput{Kind: "labels", Name: "labels.csv", Content: "label,range\n"})
+	select {
+	case status := <-ended:
+		t.Fatalf("a second large body did not wait: %d", status)
+	case <-time.After(100 * time.Millisecond): // it can only pass too early
+	}
+	<-b.s.large
+	if status := <-ended; status != 202 {
+		t.Errorf("after the first one: %d", status)
+	}
+	if len(b.s.large) != 0 {
+		t.Error("the place is not free again")
+	}
+}

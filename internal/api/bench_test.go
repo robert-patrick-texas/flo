@@ -82,7 +82,10 @@ func newBench(t *testing.T, options ...string) *bench {
 	must(t, err)
 	must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
 	must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
-	text := fmt.Sprintf("settings.directory = %q\nquery.export_directory = %q\ntime.zone = \"UTC\"\n%s\n", filepath.Join(dir, "published"), filepath.Join(dir, "export"), strings.Join(options, "\n"))
+	if !strings.Contains(strings.Join(options, "\n"), "time.zone") {
+		options = append([]string{`time.zone = "UTC"`}, options...)
+	}
+	text := fmt.Sprintf("settings.directory = %q\nquery.export_directory = %q\n%s\n", filepath.Join(dir, "published"), filepath.Join(dir, "export"), strings.Join(options, "\n"))
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)
 	must(t, err)

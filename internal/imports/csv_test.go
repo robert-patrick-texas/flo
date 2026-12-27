@@ -78,8 +78,8 @@ func TestAFileHasLimits(t *testing.T) {
 }
 
 func TestValuesOfAFile(t *testing.T) {
-	d := readCSV("circuits", []byte("\ufeffname,router,interface,rate_in,rate_out,backup\r\n'=c1,r1,Te0,100M,1.5g,yes\r\nc2,r1,Te1,64000,10G,\r\nc3,r1,Te2,1.5 Gbps,100Mbps,\r\nc4,r1,Te3,10.0 Gbit/s,64000 b/s,\r\n"))
-	if len(d.Mistakes) > 0 || d.Circuits[0].Name != "=c1" || d.Circuits[0].RateIn != 100_000_000 || d.Circuits[0].RateOut != 1_500_000_000 || !*d.Circuits[0].Backup || d.Circuits[1].Backup != nil || d.Circuits[1].RateIn != 64_000 {
+	d := readCSV("circuits", []byte("\ufeffname,router,interface,rate_in,rate_out,backup\r\n'=c1,r1,Te0,100M,1.5g,yes\r\nc2,r1,Te1,64000,10G,\r\nc3,r1,Te2,1.5 Gbps,100Mbps,\r\nc4,r1,Te3,10.0 Gbit/s,64000 b/s,\r\n'#c5,r1,Te4,1M,1M,\r\n"))
+	if len(d.Mistakes) > 0 || d.Circuits[0].Name != "=c1" || d.Circuits[0].RateIn != 100_000_000 || d.Circuits[0].RateOut != 1_500_000_000 || !*d.Circuits[0].Backup || d.Circuits[1].Backup != nil || d.Circuits[1].RateIn != 64_000 || d.Circuits[4].Name != "#c5" {
 		t.Errorf("%+v %+v", d.Circuits, d.Mistakes)
 	}
 	if a, b := d.Circuits[2], d.Circuits[3]; a.RateIn != 1_500_000_000 || a.RateOut != 100_000_000 || b.RateIn != 10_000_000_000 || b.RateOut != 64_000 {

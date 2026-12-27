@@ -104,15 +104,20 @@ func TestAMistakeNamesItsField(t *testing.T) {
 		field string
 		says  string
 	}{
-		"51 terms":           {"/query", ask(func(q *apitypes.Query) { q.Selection = slices.Repeat([]apitypes.Term{term}, 51) }), "selection", "has more than 50 entries"},
-		"2,000 values":       {"/query", ask(func(q *apitypes.Query) { q.Selection = []apitypes.Term{many} }), "selection.0.values", "has more than"},
-		"a step below 0":     {"/query", ask(func(q *apitypes.Query) { q.Step = -60 }), "step", "is less than 0"},
-		"no view":            {"/query", map[string]any{"kind": "total", "time": map[string]string{"last": "1h"}}, "view", "is missing"},
-		"a limit of 5,000":   {"/query", ask(func(q *apitypes.Query) { q.Limit = 5000 }), "limit", "is more than"},
-		"always true":        {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Under: 10}), "content.under", "is not below over"},
-		"a very high limit":  {"/alert-rules", rule(apitypes.RuleContent{Over: 1e308}), "content.over", "is more than"},
-		"a minimum below 0":  {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Minimum: -5}), "content.minimum", "is less than 0"},
-		"a word of no sense": {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Focus: apitypes.Focus{Search: "site:NOPE"}}), "content.focus.search", "There is no site NOPE."},
+		"51 terms":                        {"/query", ask(func(q *apitypes.Query) { q.Selection = slices.Repeat([]apitypes.Term{term}, 51) }), "selection", "has more than 50 entries"},
+		"2,000 values":                    {"/query", ask(func(q *apitypes.Query) { q.Selection = []apitypes.Term{many} }), "selection.0.values", "has more than"},
+		"a step below 0":                  {"/query", ask(func(q *apitypes.Query) { q.Step = -60 }), "step", "is less than 0"},
+		"no view":                         {"/query", map[string]any{"kind": "total", "time": map[string]string{"last": "1h"}}, "view", "is missing"},
+		"a limit of 5,000":                {"/query", ask(func(q *apitypes.Query) { q.Limit = 5000 }), "limit", "is more than"},
+		"always true":                     {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Under: 10}), "content.under", "is not below over"},
+		"a very high limit":               {"/alert-rules", rule(apitypes.RuleContent{Over: 1e308}), "content.over", "is more than"},
+		"a minimum below 0":               {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Minimum: -5}), "content.minimum", "is less than 0"},
+		"a word of no sense":              {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Focus: apitypes.Focus{Search: "site:NOPE"}}), "content.focus.search", "There is no site NOPE."},
+		"a measure of no sense":           {"/query", ask(func(q *apitypes.Query) { q.Measure = "nonsense" }), "measure", "is not one of"},
+		"a measure of no sense in a rule": {"/alert-rules", rule(apitypes.RuleContent{Over: 5, Measure: "zz"}), "content.measure", "is not one of"},
+		"a limit in an export":            {"/exports", apitypes.ExportRequest{Format: "csv", Query: ask(func(q *apitypes.Query) { q.Limit = 999 })}, "query.limit", "is more than 500"},
+		"a panel without a time": {"/dashboards", map[string]any{"name": "x", "content": map[string]any{"panels": []any{map[string]any{"id": "p1", "title": "x", "visual": "bars", "width": 4, "height": 3, "query": map[string]any{"view": "counted", "kind": "total"}}}}},
+			"content.panels.0.query.time", "is missing"},
 	} {
 		r := b.send(b.admin, "POST", x.path, x.in)
 		var p apitypes.Problem

@@ -111,6 +111,33 @@ func upAndDown(list []talk, when model.TimeRange) map[string]*sums {
 	return want
 }
 
+// TestTheNewestMinute lists what came in the last seconds. How complete that is, nobody knows yet: that is not "no data".
+func TestTheNewestMinute(t *testing.T) {
+	p, s := database(t), settings()
+	fresh := talks(s, 20, time.Minute, 64)
+	for i := range fresh {
+		fresh[i].from, fresh[i].to = now.Add(-30*time.Second).UnixMilli(), now.Add(-20*time.Second).UnixMilli()
+	}
+	store(t, p, counted(fresh))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	q := querier(p, s)
+	for last, want := range map[string]apitypes.CoverageStatus{"1m": "incomplete", "2m": "incomplete", "5m": "complete"} {
+		f, err := q.Flows(t.Context(), operator, model.FlowQuery{View: "counted", Time: model.TimeRange{Last: last}, Limit: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := q.Conversations(t.Context(), operator, model.ConversationQuery{View: "counted", Time: model.TimeRange{Last: last}, Limit: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range []apitypes.Coverage{f.Info.Coverage, c.Info.Coverage} {
+			if len(f.Items) == 0 || len(c.Items) == 0 || x.Status != want || (x.Share == nil) != (want == "incomplete") || (len(x.Notes) > 0) != (want == "incomplete") {
+				t.Errorf("last %s: %d flows, %d conversations, %+v", last, len(f.Items), len(c.Items), x)
+			}
+		}
+	}
+}
+
 // TestConversations joins both directions, and finds the direction that the question did not see.
 func TestConversations(t *testing.T) {
 	p, s := database(t), settings()

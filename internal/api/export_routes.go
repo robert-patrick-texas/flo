@@ -87,7 +87,9 @@ func (s *Server) createExport(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.searches.focus(c, focusOf(slices.Concat(in.Query.Selection, in.Flows.Selection, in.Conversations.Selection), strings.TrimSpace(in.Query.Search+" "+in.Flows.Search+" "+in.Conversations.Search)))
+	f := focusOf(slices.Concat(in.Query.Selection, in.Flows.Selection, in.Conversations.Selection), strings.TrimSpace(in.Query.Search+" "+in.Flows.Search+" "+in.Conversations.Search))
+	s.searches.focus(c, f)
+	s.searches.saw(c, s.Questions.Watched(c.ctx(), c.who.Viewer, f)...)
 	s.exports.look()
 	return s.export(c, id)
 }

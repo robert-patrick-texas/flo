@@ -33,7 +33,7 @@ type question struct {
 	family    family
 	strangers bool           // traffic between two outside addresses is in the period: see eitherEnd
 	hidden    pairs          // for a reader: from each range that he does not see to the one that shows in its place
-	fresh     []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
+	fresh     []*model.Range // new ranges: older records carry the number of a larger one
 	until     int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
 	notes     []string
 }

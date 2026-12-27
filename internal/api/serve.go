@@ -69,7 +69,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, op *operation, h 
 	c.r = r
 	if err == nil {
 		defer c.within(s.longest(op))()
-		err = s.check(c)
+		var done func()
+		if done, err = s.oneLarge(c); err == nil {
+			defer done()
+			err = s.check(c)
+		}
 	}
 	var v any
 	if err == nil {
@@ -87,6 +91,20 @@ func (c *call) within(d time.Duration) context.CancelFunc {
 	ctx, stop := context.WithTimeout(c.r.Context(), d)
 	c.r = c.r.WithContext(ctx)
 	return stop
+}
+
+// oneLarge lets one large body in at a time, until its work is done. flo holds about ten times its size meanwhile, so a few dozen at
+// once would take flo-api over the limit of its unit, and it would start again for everybody.
+func (s *Server) oneLarge(c *call) (done func(), err error) {
+	if n := c.r.ContentLength; c.op.maxBody == usualBody || n >= 0 && n <= usualBody {
+		return func() {}, nil
+	}
+	select {
+	case s.large <- struct{}{}:
+		return func() { <-s.large }, nil
+	case <-c.ctx().Done():
+		return nil, c.ctx().Err()
+	}
 }
 
 // longest is how long the work of a request may take. A page asks a few questions one after the other, and each one has a limit of its own.

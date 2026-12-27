@@ -3500,7 +3500,9 @@ type Collector struct {
 	// BufferAsked Example: 134217728
 	BufferAsked int64 `json:"buffer_asked"`
 
-	// BufferGot Example: 268435456
+	// BufferGot What the kernel gave for packets. It says twice as much, and keeps the other half for its own use
+	//
+	// Example: 134217728
 	BufferGot int64 `json:"buffer_got"`
 
 	// DiskDaysLeft Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
@@ -6485,7 +6487,7 @@ type Query struct {
 	// Example: 0
 	Minimum float64 `json:"minimum,omitempty,omitzero"`
 
-	// Order What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
+	// Order What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first
 	//
 	// Example: both
 	Order QueryOrder `json:"order,omitempty,omitzero"`
@@ -6527,7 +6529,7 @@ type QueryDirection string
 // Example: ranking
 type QueryKind string
 
-// QueryOrder What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent puts rows that had nothing before first
+// QueryOrder What the ranking goes by. both is in and out together, and the default. change is the largest change either way, by amount. grew is the largest growth. change_percent goes by how many times larger or smaller a row is now, with what is new or gone first
 //
 // Example: both
 type QueryOrder string

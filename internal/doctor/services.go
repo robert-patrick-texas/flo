@@ -93,7 +93,7 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 	case st.Last.Unknown == st.Last.Packets:
 		out = append(out, Finding{name, Warning, "Packets come, but only from senders that are not registered: their flows are not kept.", "Accept them on the page Routers."})
 	default:
-		out = append(out, Finding{name, OK, fmt.Sprintf("%d packets with %d flow records came in the last minute.", st.Last.Packets, st.Last.Records), ""})
+		out = append(out, Finding{name, OK, format.Plural(int64(st.Last.Packets), "packet") + " with " + format.Plural(int64(st.Last.Records), "flow record") + " came in the last minute.", ""})
 	}
 	return append(out, spool(st.Spool, s.Now)...)
 }
@@ -118,7 +118,7 @@ func spool(sp control.SpoolStatus, now time.Time) []Finding {
 	if sp.Limit > 0 {
 		share = float64(sp.Bytes) / float64(sp.Limit)
 	}
-	text := fmt.Sprintf("%d flows wait, and the spool is %.0f%% full.", sp.Records, share*100)
+	text := fmt.Sprintf("The spool holds %s, and is %.0f%% full.", format.Plural(int64(sp.Records), "flow"), share*100)
 	const next = "sudo flo spool status, and sudo systemctl status clickhouse-server"
 	switch {
 	case share >= 0.9:
