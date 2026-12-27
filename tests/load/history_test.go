@@ -53,8 +53,9 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// openHistory has as many connections as flo-api: the usual query.at_once and 8. With fewer, the questions wait for one another here.
 func openHistory(ctx context.Context) (*chpool.Pool, error) {
-	return chdb.Open(ctx, chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: historyDatabase, User: "default"})
+	return chdb.Open(ctx, chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: historyDatabase, User: "default", Conns: 16 + 8})
 }
 
 func dropHistory(ctx context.Context) error {

@@ -1,0 +1,202 @@
+package query
+
+import (
+	"context"
+	"errors"
+	"math"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/ClickHouse/ch-go/proto"
+
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
+)
+
+// TestReads: a table is read up to a moment only when every place in the SQL says so, and nothing but AND follows it.
+func TestReads(t *testing.T) {
+	a := &args{}
+	when := "time >= " + a.seconds(100) + " AND time < " + a.seconds(200)
+	later := "time >= " + a.seconds(100) + " AND time < " + a.seconds(300)
+	const always = math.MaxUint64
+	for sql, want := range map[string]map[string]uint64{
+		"SELECT 1 FROM flow WHERE " + when:                                                                        {"flow": 200},
+		"SELECT 1 FROM flow WHERE (" + when + " AND mark = 1) GROUP BY router":                                    {"flow": 200},
+		"SELECT 1 FROM (SELECT 1 FROM coverage_1m FINAL WHERE " + when + ")":                                      {"coverage_1m": 200},
+		"SELECT 1 FROM router_1m FINAL WHERE " + when + " AND x IN (SELECT x FROM router_1m WHERE " + later + ")": {"router_1m": 300},
+		"SELECT 1 FROM router_1m WHERE " + when + " AND x IN (SELECT x FROM router_1m)":                           {"router_1m": always},
+		"SELECT 1 FROM site_pair_1h WHERE ((" + when + ") OR (" + later + "))":                                    {"site_pair_1h": always},
+		"SELECT 1 FROM flow WHERE time >= " + a.seconds(100):                                                      {"flow": always},
+		"SELECT 1 FROM flow WHERE " + when + " OR mark = 1":                                                       {"flow": always},
+		"SELECT 1 FROM router_state FINAL WHERE " + when:                                                          {"router_state": always},
+		"SELECT 1 FROM flow_extra WHERE " + when:                                                                  {},
+	} {
+		got := reads(sql, a)
+		if len(got) != len(want) {
+			t.Errorf("%s: %v, want %v", sql, got, want)
+		}
+		for table, until := range want {
+			if got[table] != until {
+				t.Errorf("%s: %s up to %d, want %d", sql, table, got[table], until)
+			}
+		}
+	}
+}
+
+// TestEveryTableIsKnown: the memory looks at the parts of every table that has some.
+func TestEveryTableIsKnown(t *testing.T) {
+	p := database(t)
+	healthy(t, p, at(12, 0), at(12, 10), nil)
+	q := querier(p, settings())
+	look := q.nextLook(t.Context())
+	<-look.done
+	if got := look.parts["coverage_1m"]; look.err != nil || len(got) != 1 || got[0].rows != 80 || got[0].since != uint64(at(12, 0).Unix()) {
+		t.Errorf("%+v %v", look.parts, look.err)
+	}
+	var name proto.ColStr
+	err := q.ask(t.Context(), "SELECT name FROM system.tables WHERE database = currentDatabase() AND engine LIKE '%MergeTree' AND name != 'migration'", &args{}, proto.Results{{Name: "name", Data: &name}}, func(rows int) error {
+		for i := range rows {
+			if _, ok := tables[name.Row(i)]; !ok {
+				t.Errorf("the table %s is not known", name.Row(i))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+const countFlows = "SELECT n, sleep(2) AS s FROM (SELECT count() AS n FROM flow)"
+
+// count asks how many flows there are, slowly, and gives what it got.
+func (q *Querier) count(ctx context.Context) (n uint64, err error) {
+	var rows proto.ColUInt64
+	var s proto.ColUInt8
+	err = q.ask(ctx, countFlows, &args{}, proto.Results{{Name: "n", Data: &rows}, {Name: "s", Data: &s}}, func(int) error { n = rows.Row(0); return nil })
+	return n, err
+}
+
+// TestOneFlight: many ask the same, and the database hears it once. The one who began it leaves, and the others still get their answer. When
+// all leave, the database stops.
+func TestOneFlight(t *testing.T) {
+	p, s := testdb.ClickHouse(t), settings() // not beside the others: the question must still run when they join it
+	insert := func() {
+		if err := chdb.Exec(t.Context(), p, "INSERT INTO flow (time) VALUES ('2026-12-26 10:00:00')"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert()
+	q := querier(p, s)
+	heard := func() uint64 {
+		n, err := chdb.Number(t.Context(), p, "SELECT count() AS n FROM system.processes WHERE current_database = currentDatabase() AND query LIKE '%sleep(2)%' AND query NOT LIKE '%system.processes%'")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal(what)
+			}
+		}
+	}
+	first, leave := context.WithTimeout(t.Context(), 20*time.Second)
+	defer leave()
+	left := make(chan error, 1)
+	go func() { _, err := q.count(q.arrived(first)); left <- err }()
+	until("the first question did not begin", func() bool { return heard() == 1 })
+	var got atomic.Int64
+	others := make(chan error, 5)
+	for range cap(others) {
+		go func() {
+			n, err := q.count(q.arrived(t.Context()))
+			got.Add(int64(n))
+			others <- err
+		}()
+	}
+	waits := func(n int) func() bool {
+		return func() bool {
+			q.memory.mu.Lock()
+			defer q.memory.mu.Unlock()
+			for _, x := range q.memory.said {
+				if x.waiting == n {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	until("the others do not wait", waits(1+cap(others)))
+	leave()
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Errorf("the one who left got %v", err)
+	}
+	for range cap(others) {
+		if err := <-others; err != nil {
+			t.Error(err)
+		}
+	}
+	if got.Load() != int64(cap(others)) {
+		t.Errorf("the others counted %d flows, want 1 each", got.Load())
+	}
+	insert()
+	if n, err := q.count(q.arrived(t.Context())); n != 2 || err != nil {
+		t.Errorf("after another flow: %d, %v", n, err)
+	}
+	insert()
+	alone, leave := context.WithCancel(t.Context())
+	defer leave()
+	go func() { _, err := q.count(q.arrived(alone)); left <- err }()
+	until("the last question did not begin", func() bool { return heard() == 1 })
+	leave()
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Errorf("the one who left alone got %v", err)
+	}
+	until("the database goes on, and nobody waits", func() bool { return heard() == 0 })
+}
+
+// TestMemoryHasALimit: old answers go when there are too many bytes, and a long answer is not kept.
+func TestMemoryHasALimit(t *testing.T) {
+	m := &memory{}
+	for i := range 100 {
+		x, first := m.enter([32]byte{byte(i)}, func() {})
+		if !first {
+			t.Fatal("nobody asked this before")
+		}
+		x.whole, x.size = true, maxSaid/10
+		m.close(x)
+	}
+	if m.size > maxSaid || len(m.said) != 10 || len(m.kept) != 10 {
+		t.Errorf("%d bytes, %d and %d answers", m.size, len(m.said), len(m.kept))
+	}
+	if _, first := m.enter([32]byte{99}, func() {}); first {
+		t.Error("the newest answer is gone")
+	}
+	if _, first := m.enter([32]byte{0}, func() {}); !first {
+		t.Error("the oldest answer is still there")
+	}
+	p := database(t)
+	q := querier(p, settings())
+	if err := chdb.Exec(t.Context(), p, "INSERT INTO flow (time) SELECT '2026-12-26 10:00:00' FROM numbers(100)"); err != nil {
+		t.Fatal(err)
+	}
+	var text proto.ColStr
+	size := 0
+	for range 2 {
+		err := q.ask(q.arrived(t.Context()), "SELECT repeat('x', 100000) AS x FROM flow", &args{}, proto.Results{{Name: "x", Data: &text}}, func(rows int) error {
+			size += len(strings.Repeat("x", rows))
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if size != 200 || q.memory.size != 0 {
+		t.Errorf("%d rows, and %d bytes are kept", size, q.memory.size)
+	}
+}

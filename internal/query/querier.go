@@ -52,6 +52,7 @@ type Querier struct {
 	o      Options
 	gate   gate
 	memory memory
+	busy   atomic.Int64 // statements that the database works on
 	index  atomic.Pointer[index]
 
 	turn  chan struct{} // holds one: who asks what the tables keep
@@ -82,6 +83,7 @@ func (q *Querier) gated(ctx context.Context, v model.Viewer, timeout time.Durati
 	l := q.o.Limits()
 	wait, stop := context.WithTimeout(ctx, l.Timeout)
 	defer stop()
+	ctx = q.arrived(ctx)
 	leave, err := q.gate.enter(wait, v.Key, l.AtOnce, l.PerAccount)
 	if err != nil {
 		return err
@@ -89,7 +91,7 @@ func (q *Querier) gated(ctx context.Context, v model.Viewer, timeout time.Durati
 	defer leave()
 	run, end := context.WithTimeout(ctx, cmp.Or(timeout, l.Timeout))
 	defer end()
-	return problemOf(run, work(arrived(run)))
+	return problemOf(run, work(run))
 }
 
 // current gives the lookups of the settings in force. They are made once for each version.

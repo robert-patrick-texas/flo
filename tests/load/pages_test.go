@@ -98,17 +98,25 @@ func TestPT06Pages(t *testing.T) {
 	for _, u := range took {
 		u.look()
 	}
-	stop := h.arrive(t)
+	stop := func() {}
+	if os.Getenv("PAGETIMES") == "" {
+		stop = h.arrive(t)
+	}
 	began := time.Now()
 	for i, p := range people {
 		work.Go(func() {
 			dice := rand.New(rand.NewPCG(1, uint64(i)))
 			for range rounds {
 				for _, at := range dice.Perm(len(pages)) {
+					at0 := time.Now()
+					defer func(n string) {}(pages[at].Name)
 					l, err := p.open(t.Context(), pages[at], names, dice)
 					if err != nil {
 						t.Errorf("%s: %v", pages[at].Name, err)
 						continue
+					}
+					if os.Getenv("PAGETIMES") != "" {
+						fmt.Printf("PAGETIME\t%s\t%d\t%d\n", pages[at].Name, at0.UnixMicro(), time.Now().UnixMicro())
 					}
 					mu.Lock()
 					loads = append(loads, l)

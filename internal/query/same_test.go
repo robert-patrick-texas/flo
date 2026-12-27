@@ -345,6 +345,11 @@ func TestNoOldAnswer(t *testing.T) {
 			}
 		}
 	}
+	flows := func(when time.Time) func() {
+		return func() {
+			store(t, p, counted([]talk{between(s, "198.18.1.10", "203.0.113.200", when, 1<<44), between(s, "198.18.2.10", "198.18.5.10", when, 1<<43), between(s, "198.18.200.5", "198.18.1.11", when, 1<<42)}))
+		}
+	}
 	const rows = "INSERT INTO coverage_1m (time, site, direction, collector, expected, reporting, share) "
 	for _, step := range []struct {
 		name   string
@@ -358,6 +363,11 @@ func TestNoOldAnswer(t *testing.T) {
 		{"a router reports less often", exec(`INSERT INTO router_state (router, domain, collector, time, state) VALUES (305, 0, 1, '2026-12-26 15:00:00', '{"active_ms":900000}')`)},
 		{"the collector was off after all", exec("ALTER TABLE collector_1m DELETE WHERE time >= '2026-12-26 11:00:00' AND time < '2026-12-26 11:30:00' SETTINGS mutations_sync = 2", "ALTER TABLE coverage_1m DELETE WHERE time >= '2026-12-26 11:00:00' AND time < '2026-12-26 11:30:00' SETTINGS mutations_sync = 2")},
 		{"new settings", func() { source.set(more) }},
+		{"flows arrive that begin after the newest full minute", flows(at(15, 1))},
+		{"a flow arrives late", flows(at(14, 58))},
+		{"a flow of two days ago arrives", flows(december(24, 12, 30))},
+		{"a rebuild puts a day of flows in place", exec("CREATE TABLE rebuild_flow AS flow", "INSERT INTO rebuild_flow SELECT * REPLACE (bytes * 3 AS bytes) FROM flow WHERE toYYYYMMDD(time) = 20261226", "ALTER TABLE flow REPLACE PARTITION 20261226 FROM rebuild_flow",
+			"CREATE TABLE rebuild_site_pair_1m AS site_pair_1m", "INSERT INTO rebuild_site_pair_1m SELECT * REPLACE (bytes * 3 AS bytes) FROM site_pair_1m WHERE toYYYYMMDD(time) = 20261226", "ALTER TABLE site_pair_1m REPLACE PARTITION 20261226 FROM rebuild_site_pair_1m")},
 		{"the oldest month goes", exec("ALTER TABLE coverage_1m DROP PARTITION 202611", "ALTER TABLE router_1m DROP PARTITION 202611")},
 	} {
 		step.change()
@@ -370,6 +380,7 @@ func TestNoOldAnswer(t *testing.T) {
 				moved++
 			}
 		}
+		t.Logf("%s: %d of %d answers changed", step.name, moved, len(list))
 		if moved == 0 && step.name != "the parts are joined" {
 			t.Errorf("%s: no answer changed, so this proves nothing", step.name)
 		}

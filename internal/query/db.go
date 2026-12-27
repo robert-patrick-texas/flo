@@ -18,6 +18,9 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+// leastCores is what a statement gets when many run at once.
+const leastCores = 4
+
 // settings give the limits of one SQL query: time, memory, rows read and cores. The time is what ctx has left. The
 // database refuses a query that would read too much before it starts. So the user of clickhouse.read_user needs the right to
 // change settings: readonly = 2, or no readonly at all and only GRANT SELECT.
@@ -31,6 +34,8 @@ func (q *Querier) settings(ctx context.Context) []ch.Setting {
 	if cores == 0 {
 		cores = max(1, runtime.NumCPU()/2)
 	}
+	// Statements that run at once share the cores: with all of them for each one, they wait for each other, and all take more time.
+	cores = max(min(cores, leastCores), 2*cores/max(2, int(q.busy.Load())))
 	return []ch.Setting{
 		ch.SettingInt("max_execution_time", max(1, int(left.Seconds()+1))),
 		{Key: "max_memory_usage", Value: itoa(l.Memory), Important: true},
@@ -43,6 +48,8 @@ func (q *Querier) settings(ctx context.Context) []ch.Setting {
 //
 // A restart of the database leaves dead connections in the pool. Each one costs a try, and is gone then.
 func (q *Querier) run(ctx context.Context, sql string, a *args, result proto.Results, each func(rows int) error) error {
+	q.busy.Add(1)
+	defer q.busy.Add(-1)
 	begin := time.Now()
 	for tries := q.o.Pool.Stat().MaxResources(); ; tries-- {
 		heard := false // the database said something: it works on the question
