@@ -1,0 +1,164 @@
+package update
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// keepPackages is how many releases before the installed one stay on the disk, for the way back without a network.
+const keepPackages = 2
+
+const (
+	packages = "packages"
+	incoming = ".incoming" // what is not verified yet
+)
+
+func packageName(v Version) string { return "flo_" + v.Package() + "_amd64.deb" }
+
+var packageFile = regexp.MustCompile(`^flo_(.+)_amd64\.deb$`)
+
+// versionOf reads the version from the name of a package.
+func versionOf(path string) (Version, error) {
+	name := filepath.Base(path)
+	if m := packageFile.FindStringSubmatch(name); m != nil {
+		return ParseVersion(m[1])
+	}
+	return Version{}, fmt.Errorf("%s is not the name of a package of flo, such as flo_1.2.3_amd64.deb", name)
+}
+
+func (u *Updater) packageFolder(v Version) string {
+	return filepath.Join(u.Folder, packages, v.String())
+}
+
+func filesIn(folder string, v Version) Files {
+	return Files{filepath.Join(folder, packageName(v)), filepath.Join(folder, listFile), filepath.Join(folder, signatureFile)}
+}
+
+// take puts the files of a release where only root can change them, verifies them there, and only then gives them their
+// place. So what was verified is what is installed.
+func (u *Updater) take(ctx context.Context, v Version, fill func(to Files) error) (Files, error) {
+	staging := filepath.Join(u.Folder, packages, incoming)
+	if err := os.RemoveAll(staging); err != nil { // what a kill left
+		return Files{}, err
+	}
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return Files{}, err
+	}
+	defer os.RemoveAll(staging)
+	files := filesIn(staging, v)
+	if err := fill(files); err != nil {
+		return Files{}, err
+	}
+	if err := u.verify(ctx, files); err != nil {
+		return Files{}, notTrusted{v, err}
+	}
+	place := u.packageFolder(v)
+	if err := os.RemoveAll(place); err != nil {
+		return Files{}, err
+	}
+	if err := os.Rename(staging, place); err != nil {
+		return Files{}, err
+	}
+	u.Say(fmt.Sprintf("Verified the signature and the checksum of %s.", v))
+	return filesIn(place, v), nil
+}
+
+// notTrusted is a release that failed the check of its signature or its checksum.
+type notTrusted struct {
+	version Version
+	why     error
+}
+
+func (n notTrusted) Error() string {
+	return fmt.Sprintf("flo does not install %s: %v", n.version, n.why)
+}
+func (n notTrusted) Unwrap() error { return n.why }
+
+func (u *Updater) download(ctx context.Context, r release) (Files, error) {
+	u.Say(fmt.Sprintf("Downloading %s.", r.Version))
+	return u.take(ctx, r.Version, func(to Files) error {
+		for _, f := range []struct {
+			to    string
+			limit int64
+		}{{to.List, maxList}, {to.Signature, maxList}, {to.Package, maxPackage}} {
+			if err := u.github.download(ctx, r, filepath.Base(f.to), f.to, f.limit); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// copyIn takes files that a person has brought.
+func (u *Updater) copyIn(ctx context.Context, v Version, from Files) (Files, error) {
+	return u.take(ctx, v, func(to Files) error {
+		for _, f := range []struct {
+			from, to string
+			limit    int64
+		}{{from.List, to.List, maxList}, {from.Signature, to.Signature, maxList}, {from.Package, to.Package, maxPackage}} {
+			in, err := os.Open(f.from)
+			if err != nil {
+				return err
+			}
+			err = writeNew(f.to, in, f.limit)
+			_ = in.Close() // it was only read
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// kept gives the package of a version for the way back: from the disk, verified again, or from GitHub.
+func (u *Updater) kept(ctx context.Context, v Version, all []release) (Files, error) {
+	files := filesIn(u.packageFolder(v), v)
+	if _, err := os.Stat(files.Package); err == nil {
+		return files, u.verify(ctx, files)
+	}
+	i := slices.IndexFunc(all, func(r release) bool { return r.Version == v })
+	if i < 0 {
+		r, err := u.github.tagged(ctx, v)
+		if err != nil {
+			return Files{}, err
+		}
+		return u.download(ctx, r)
+	}
+	return u.download(ctx, all[i])
+}
+
+// prunePackages keeps the installed release and those just before it.
+func (u *Updater) prunePackages(installed Version) error {
+	entries, err := os.ReadDir(filepath.Join(u.Folder, packages))
+	if err != nil {
+		return err
+	}
+	var older []Version
+	for _, e := range entries {
+		v, err := ParseVersion(e.Name())
+		if err != nil || strings.HasPrefix(e.Name(), "v") {
+			continue
+		}
+		switch v.Compare(installed) {
+		case -1:
+			older = append(older, v)
+		case 1: // a newer one that failed, or that somebody went back from
+			err = os.RemoveAll(u.packageFolder(v))
+		}
+		if err != nil {
+			return err
+		}
+	}
+	slices.SortFunc(older, func(a, b Version) int { return b.Compare(a) })
+	for _, v := range older[min(keepPackages, len(older)):] {
+		if err := os.RemoveAll(u.packageFolder(v)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
