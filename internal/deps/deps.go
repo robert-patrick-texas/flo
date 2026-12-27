@@ -6,6 +6,5 @@
 package deps
 
 import (
-	_ "charm.land/bubbles/v2/table"
 	_ "github.com/gosnmp/gosnmp"
 )

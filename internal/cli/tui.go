@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -26,8 +27,8 @@ func newTUI(a *App) *cobra.Command {
 			if a.format != "" {
 				return usage("flo tui has no --output: take flo top or flo status for a script")
 			}
-			if !isTerminal(a.Out) {
-				return usage("flo tui needs a terminal\nFor a script, take flo top or flo status")
+			if !isTerminal(a.In) || !isTerminal(a.Out) {
+				return usage("flo tui needs a terminal to show and to read keys from\nFor a script, take flo top or flo status")
 			}
 			o, err := a.tuiOptions(c.Context())
 			if err != nil {
@@ -59,11 +60,8 @@ func (a *App) tuiOptions(ctx context.Context) (tui.Options, error) {
 	return o, err
 }
 
-func isTerminal(out any) bool {
-	f, ok := out.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+// isTerminal asks the system. That a file is a device is not enough: /dev/null is one too.
+func isTerminal(stream any) bool {
+	f, ok := stream.(*os.File)
+	return ok && term.IsTerminal(f.Fd())
 }
