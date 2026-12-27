@@ -8,7 +8,7 @@ import (
 
 // The faults that this package reports, worst first.
 const (
-	faultStore = iota
+	faultStore = iota // only for the log: the spool itself says that it refuses, and stops when it takes flows again
 	faultQueue
 	faultHealth
 	faultUnsent
@@ -47,8 +47,8 @@ func (g *Group) Faults() []string {
 	g.faults.mu.Lock()
 	defer g.faults.mu.Unlock()
 	var out []string
-	for i := range g.faults.list {
-		if f := &g.faults.list[i]; f.text != "" && time.Since(f.last) < faultLasts {
+	for _, f := range g.faults.list[faultStore+1:] {
+		if f.text != "" && time.Since(f.last) < faultLasts {
 			out = append(out, f.text)
 		}
 	}
