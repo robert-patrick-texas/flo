@@ -85,6 +85,9 @@ test('a line whose speed nobody knows has amounts, and no share of nothing', asy
 	await expect(panel(page, 'How full it was')).toContainText('Mbps');
 	await expect(panel(page, 'How full it was')).not.toContainText('%.');
 	await expect(panel(page, 'Against its rate')).toHaveCount(0);
+	await expect(panel(page, 'What it is')).toContainText(
+		'None. Nobody has said how fast this line is, so there are no percentages.'
+	);
 	await expect(panel(page, 'Traffic by application')).toBeVisible();
 	await accessible(page);
 });

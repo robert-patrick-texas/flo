@@ -103,6 +103,20 @@ test('a period that did not load is not a period without data', async ({ page })
 	await expect(two.locator('.said')).toContainText(/ in against \d/);
 });
 
+test('two periods that lie over each other are not compared without a word', async ({ page }) => {
+	// The mock API has one other period for all. The real one has the chosen one.
+	await answers(page, (a, q) => {
+		if (a.before && q.compare?.period) Object.assign(a.before, q.compare.period);
+	});
+	await open(page, '/explore/compare?t=1h&with=period');
+	const two = panel(page, 'Two periods');
+	await expect(two).toContainText('Dec 26, 07:58 to 08:58 EST');
+	await expect(two).not.toContainText('share hours');
+	await two.getByLabel('Begins').fill('2026-12-26T08:30');
+	await two.getByLabel('Begins').press('Enter');
+	await expect(two).toContainText('The two periods share hours');
+});
+
 test('a silent site has no 0 on the map, and lines that are left out are said', async ({
 	page
 }) => {
