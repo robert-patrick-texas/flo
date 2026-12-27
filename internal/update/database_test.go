@@ -1,0 +1,134 @@
+package update
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/robert-patrick-texas/flo/internal/testdb"
+)
+
+// asMe runs the programs of PostgreSQL as the person who tests: the role may make databases.
+func asMe(ctx context.Context, c Command) (string, error) {
+	c.Args = c.Args[4:] // runuser -u postgres --
+	return Exec(ctx, c)
+}
+
+func testDatabase(t *testing.T) (database, *pgxpool.Pool) {
+	t.Helper()
+	pool := testdb.Postgres(t)
+	c := pool.Config().ConnConfig
+	d := database{c.Host, strconv.Itoa(int(c.Port)), c.Database, asMe}
+	t.Cleanup(func() { // when a test ends half way
+		if _, err := d.sql(context.WithoutCancel(t.Context()), "postgres", d.drop(d.newer())); err != nil {
+			t.Error(err)
+		}
+	})
+	return d, pool
+}
+
+// one gives a single value, on a new connection when the old one was closed by the way back.
+func one[T any](t *testing.T, pool *pgxpool.Pool, sql string) (v T) {
+	t.Helper()
+	pool.Reset()
+	if err := pool.QueryRow(t.Context(), sql).Scan(&v); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	return v
+}
+
+// What was added after the backup goes, with the tables of the newer release. Its numbers are never given out again.
+func TestTheSettingsDatabaseGoesBack(t *testing.T) {
+	d, pool := testDatabase(t)
+	const addSite = "INSERT INTO site (code, name) VALUES ($1, 'Example') RETURNING id"
+	add := func(code string) (id int) {
+		t.Helper()
+		pool.Reset()
+		must(t, pool.QueryRow(t.Context(), addSite, code).Scan(&id))
+		return id
+	}
+	add("S01")
+	properties := "SELECT concat_ws(' ', pg_encoding_to_char(encoding), datlocprovider, datlocale, datcollate, pg_get_userbyid(datdba)) FROM pg_database WHERE datname = current_database()"
+	was := one[string](t, pool, properties)
+	dump := filepath.Join(t.TempDir(), "dump")
+	must(t, d.dump(t.Context(), dump))
+	since := one[time.Time](t, pool, "SELECT now()")
+
+	last := add("S02")
+	_, err := pool.Exec(t.Context(), `CREATE TABLE later (n integer); ALTER TABLE site ADD COLUMN later text;
+		INSERT INTO audit (actor, action, kind, name) VALUES ('Example Admin', 'created', 'site', E'S02\nx'), ('Example Admin', 'viewed', 'site', 'S01')`)
+	must(t, err)
+	lost, err := d.changes(t.Context(), since)
+	if err != nil || len(lost) != 1 || !strings.HasSuffix(lost[0], "UTC Example Admin created site S02 x") {
+		t.Errorf("the changes since then: %q, %v", lost, err)
+	}
+
+	// A dump that is damaged changes nothing.
+	damaged := filepath.Join(t.TempDir(), "damaged")
+	data, err := os.ReadFile(dump)
+	must(t, err)
+	must(t, os.WriteFile(damaged, data[:len(data)/2], 0o600))
+	if err := d.restore(t.Context(), damaged); err == nil {
+		t.Error("half a dump was put back")
+	}
+	if n := one[int](t, pool, "SELECT count(*) FROM site"); n != 2 {
+		t.Errorf("after half a dump there are %d sites", n)
+	}
+
+	// The power went in the middle of a way back: the newer database is aside, and a half-made one in its place.
+	must(t, d.setAside(t.Context()))
+	_, err = d.sql(t.Context(), "postgres", "CREATE DATABASE "+name(d.name)+";")
+	must(t, err)
+
+	must(t, d.restore(t.Context(), dump))
+	if got := one[string](t, pool, "SELECT string_agg(code, ' ') FROM site"); got != "S01" {
+		t.Errorf("the sites are %q", got)
+	}
+	if got := one[*string](t, pool, "SELECT to_regclass('later')::text"); got != nil {
+		t.Error("a table of the newer release is still there: its migration could not run again")
+	}
+	if got := one[string](t, pool, properties); got != was {
+		t.Errorf("the database is now %q, and was %q", got, was)
+	}
+	if next := add("S03"); next <= last {
+		t.Errorf("the next site gets the number %d, and %d was given out already", next, last)
+	}
+	if n := one[int](t, pool, "SELECT count(*) FROM pg_database WHERE datname = "+text(d.newer())); n != 0 {
+		t.Error("the newer database was not removed")
+	}
+}
+
+// A list that is not whole says so.
+func TestALongListOfChanges(t *testing.T) {
+	d, pool := testDatabase(t)
+	since := one[time.Time](t, pool, "SELECT now()")
+	add := func(n int) {
+		pool.Reset()
+		_, err := pool.Exec(t.Context(), "INSERT INTO audit (at, actor, action, kind, name) SELECT now() + interval '1 second', 'Example Admin', 'created', 'label', 'L' || n FROM generate_series(1, $1::int) n", n)
+		must(t, err)
+	}
+	add(maxChanges)
+	if lost, err := d.changes(t.Context(), since); err != nil || len(lost) != maxChanges || strings.Contains(lost[maxChanges-1], "and more") {
+		t.Errorf("%d lines, %v", len(lost), err)
+	}
+	add(1)
+	if lost, err := d.changes(t.Context(), since); err != nil || len(lost) != maxChanges+1 || !strings.HasPrefix(lost[maxChanges], "and more") {
+		t.Errorf("%d lines, %v", len(lost), err)
+	}
+}
+
+func TestADatabaseElsewhereIsRefused(t *testing.T) {
+	if _, err := openDatabase("host=db.example.com dbname=flo", nil); err == nil || !strings.Contains(err.Error(), "db.example.com") {
+		t.Errorf("got %v", err)
+	}
+	d, err := openDatabase("host=/var/run/postgresql port=5433 dbname=flo options='-c role=flo'", nil)
+	if err != nil || d.port != "5433" || d.name != "flo" {
+		t.Errorf("%+v, %v", d, err)
+	}
+}

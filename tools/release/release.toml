@@ -1,0 +1,144 @@
+# The settings of the release tool for flo. The tool is the one of vakr, with the same code: all that is special to flo stands
+# in this file. A path begins at the root of the repository.
+
+repo = "robert-patrick-texas/flo"
+package = "flo"
+version_file = "VERSION"
+changelog = "CHANGELOG.md"
+branch = "main"
+remote = "origin"
+
+# Only the maintainer signs. The private key stays with him, has a passphrase, and is never on GitHub. The public one is in
+# the package, and flo self-update installs nothing that it does not prove (internal/update/verify.go has the same name).
+signing_key = "~/.config/flo-release/release_ed25519"
+namespace = "flo-release"
+identity = "flo-release"
+allowed_signers = "packaging/release-signers"
+
+build_command = ["tools/release/build.sh"]
+build_tools = ["node", "npm", "cloc", "dpkg-deb"]
+node_version_file = "web/.node-version"
+ci_ignore_checks = ["Dependabot"]
+# A release takes the newest version of everything. tools/release/held.toml names what stays older, and why.
+update_check = ["uv", "run", "tools/release/outdated.py"]
+artifacts = [
+    "dist/{package}_{deb_version}_amd64.deb",
+    "dist/{package}-sbom.cdx.json",
+]
+optional_artifacts = []
+output_dir = "dist/release/{tag}"
+
+# Every 0.x release is a preview: the option update.channel says "stable" for the others.
+prerelease = "rc-or-major-zero"
+
+# What the package must hold. The migrations, the pages and the options are inside the programs.
+[contents]
+deb = "dist/{package}_{deb_version}_amd64.deb"
+members = [
+    "./opt/flo/bin/flo",
+    "./opt/flo/bin/flod",
+    "./opt/flo/bin/flo-api",
+    "./opt/flo/bin/flo-worker",
+    "./usr/lib/systemd/system/flo.target",
+    "./usr/lib/systemd/system/flo-listen.socket",
+    "./usr/lib/systemd/system/flod.service",
+    "./usr/lib/systemd/system/flo-api.service",
+    "./usr/lib/systemd/system/flo-worker.service",
+    "./usr/lib/systemd/system/flo-update.service",
+    "./usr/lib/systemd/system/flo-update.timer",
+    "./opt/flo/share/config.toml",
+    "./opt/flo/share/release-signers",
+    "./opt/flo/share/keys/*",
+    "./opt/flo/share/licenses/*",
+    "./usr/share/doc/flo/copyright",
+]
+
+# The notes: a summary of one to three sentences, then these topics in this order, without the empty ones. The tool adds
+# the lines of code and the versions.
+[notes]
+sections = ["New", "Changed", "Fixed", "Additional Notes"]
+summary_sentences = 3
+held_file = "tools/release/held.toml"
+held_section = "Additional Notes"
+loc_command = ["cloc"]
+loc_exclude = [
+    "go.sum",
+    "tools/build.sum",
+    "web/package-lock.json",
+    "contract/openapi.json",
+    "contract/netops/*",
+    "internal/apitypes/types.gen.go",
+    "web/src/lib/api/schema.d.ts",
+    "docs/operations/configuration.md",
+]
+
+# The table of versions compares with the release before by the name of a row, so a name never changes.
+[[notes.versions]]
+name = "Go"
+file = "dist/flo-sbom.cdx.json"  # the one that built the programs: go.mod has only the oldest that can
+regex = 'pkg:golang/std@([^"]+)"'
+
+[[notes.versions]]
+name = "ClickHouse (tested with)"
+file = "tools/ch-test.sh"
+regex = '^image=clickhouse/clickhouse-server:(\S+)$'
+
+[[notes.versions]]
+name = "ch-go"
+file = "go.mod"
+regex = 'github\.com/ClickHouse/ch-go v(\S+)'
+
+[[notes.versions]]
+name = "pgx"
+file = "go.mod"
+regex = 'github\.com/jackc/pgx/v5 v(\S+)'
+
+[[notes.versions]]
+name = "GoFlow2"
+file = "go.mod"
+regex = 'github\.com/netsampler/goflow2/v2 v(\S+)'
+
+[[notes.versions]]
+name = "gosnmp"
+file = "go.mod"
+regex = 'github\.com/gosnmp/gosnmp v(\S+)'
+
+[[notes.versions]]
+name = "Bubble Tea"
+file = "go.mod"
+regex = 'charm\.land/bubbletea/v2 v(\S+)'
+
+[[notes.versions]]
+name = "Svelte"
+lock = "web/package-lock.json"
+package = "svelte"
+
+[[notes.versions]]
+name = "SvelteKit"
+lock = "web/package-lock.json"
+package = "@sveltejs/kit"
+
+[[notes.versions]]
+name = "ECharts"
+lock = "web/package-lock.json"
+package = "echarts"
+
+[[notes.versions]]
+name = "TypeScript"
+lock = "web/package-lock.json"
+package = "typescript"
+
+[[notes.versions]]
+name = "Vite"
+lock = "web/package-lock.json"
+package = "vite"
+
+[[notes.versions]]
+name = "Node.js (web build)"
+file = "web/.node-version"
+regex = '^(\S+)'
+
+[[notes.versions]]
+name = "nfpm"
+file = "packaging/build-deb.sh"
+regex = 'nfpm/v2/cmd/nfpm@v(\S+)'

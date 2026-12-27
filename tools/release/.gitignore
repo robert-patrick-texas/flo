@@ -1,0 +1,2 @@
+# What Python and pytest leave here. A release needs a clean tree.
+__pycache__/

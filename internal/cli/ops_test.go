@@ -126,7 +126,7 @@ func TestConfirm(t *testing.T) {
 }
 
 // Ctrl-C ends a question at once, although the read goes on.
-func TestCtrlCAtAQuestion(t *testing.T) {
+func TestCtrlCAtALine(t *testing.T) {
 	in, typing := io.Pipe()
 	defer typing.Close()
 	a := &App{In: in, Err: new(bytes.Buffer)}

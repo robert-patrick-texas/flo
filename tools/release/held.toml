@@ -1,0 +1,6 @@
+# Dependencies that a release keeps at an older version, because the newer one fails the tests. The notes of each release
+# name them under "Additional Notes" (release.toml, held_file). Take an entry out when its reason is gone.
+
+[[exception]]
+item = "typescript"
+reason = "The tools of Svelte do not take TypeScript 7 yet (docs/DECISIONS.md, P-03)."
