@@ -155,6 +155,54 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+// A day begins with its first moment, also where the clocks skip midnight. Until its first minute is full, today is the day before.
+func TestDays(t *testing.T) {
+	for _, c := range []struct {
+		zone, now string
+		preset    apitypes.TimeRangePreset
+		from, to  string
+	}{
+		{"America/Santiago", "2026-09-06 14:00", "today", "2026-09-06 01:00", "2026-09-06 14:00"},
+		{"America/Santiago", "2026-09-06 14:00", "yesterday", "2026-09-05 00:00", "2026-09-06 01:00"},
+		{"America/Santiago", "2026-09-07 14:00", "yesterday", "2026-09-06 01:00", "2026-09-07 00:00"},
+		{"Atlantic/Azores", "2026-03-29 14:00", "today", "2026-03-29 01:00", "2026-03-29 14:00"},
+		{"Africa/Cairo", "2026-04-24 14:00", "today", "2026-04-24 01:00", "2026-04-24 14:00"},
+		{"America/New_York", "2026-12-26 00:00", "today", "2026-12-25 00:00", "2026-12-26 00:00"},
+		{"America/New_York", "2026-12-26 00:00", "yesterday", "2026-12-24 00:00", "2026-12-25 00:00"},
+		{"America/New_York", "2026-12-26 00:01", "today", "2026-12-26 00:00", "2026-12-26 00:01"},
+	} {
+		zone, err := time.LoadLocation(c.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const form = "2006-01-02 15:04"
+		now, err := time.ParseInLocation(form, c.now, zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		from, to, err := Resolve(TimeRange{Preset: c.preset}, now, zone)
+		if err != nil || from.Format(form) != c.from || to.Format(form) != c.to {
+			t.Errorf("%s, %s: %s is %v to %v, want %s to %s (%v)", c.zone, c.now, c.preset, from, to, c.from, c.to, err)
+		}
+	}
+}
+
+// A kill between the write and the rename leaves the file beside. The next write takes it away.
+func TestWriteFileLeavesNothingBeside(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "counters.json")
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".counters.json.new"), []byte("half of a longer fi"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(path, []byte("whole"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(filepath.Dir(path))
+	data, rerr := os.ReadFile(path)
+	if err != nil || rerr != nil || len(files) != 1 || string(data) != "whole" {
+		t.Errorf("the folder has %v (%v), and the file %q (%v)", files, err, data, rerr)
+	}
+}
+
 func TestSlug(t *testing.T) {
 	for name, want := range map[string]string{"Voice and video": "voice-and-video", "  Microsoft 365! ": "microsoft-365", "A--B": "a-b", "A B": "a-b", "": ""} {
 		if got := Slug(name); got != want {

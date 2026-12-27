@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -56,19 +57,24 @@ func WriteSettings(path string, s *Settings) error {
 	return WriteFile(path, data, 0o640)
 }
 
-// WriteFile writes a file beside its place, flushes it to disk, and then renames it.
+// WriteFile writes a file beside its place, flushes it to disk, and then renames it. A path has one writer at a time.
+// So the file beside it always has the same name, and the next call takes away what a kill left.
 func WriteFile(path string, data []byte, mode os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	beside := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".new")
+	if err := os.Remove(beside); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	f, err := os.OpenFile(beside, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 	_, werr := f.Write(data)
 	err = errors.Join(werr, f.Chmod(mode), f.Sync(), f.Close())
 	if err == nil {
-		err = os.Rename(f.Name(), path)
+		err = os.Rename(beside, path)
 	}
 	if err != nil {
-		return errors.Join(err, os.Remove(f.Name()))
+		return errors.Join(err, os.Remove(beside))
 	}
 	return nil
 }
