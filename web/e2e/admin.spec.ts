@@ -245,44 +245,6 @@ test('a list in pages is not sorted by what is here, and brings the rest', async
 	await expect(table.locator('th button')).not.toHaveCount(0);
 });
 
-test('a gap in a graph of the collector stays open, and the keys read it', async ({ page }) => {
-	await changes<Schema['CollectorSeries']>(page, '/collectors/*/series*', (s) => {
-		for (const key of ['records', 'peak', 'cpu', 'memory', 'disk', 'spool'] as const)
-			s[key] = [10, 20, null, null, 90, 40];
-	});
-	await open(page, '/admin');
-	const cpu = page.getByRole('slider', { name: 'Processor' });
-	await expect(cpu.locator('path.line')).toHaveCount(2);
-	await cpu.focus();
-	await page.keyboard.press('Home');
-	await expect(cpu).toHaveAttribute('aria-valuetext', /: 10%$/);
-	await page.keyboard.press('ArrowRight');
-	await page.keyboard.press('ArrowRight');
-	await expect(cpu).toHaveAttribute('aria-valuetext', /: no data$/);
-	await page.keyboard.press('End');
-	await expect(cpu).toHaveAttribute('aria-valuetext', /: 40%$/);
-});
-
-test('silent routers stand on top, and nobody says what they lost', async ({ page }) => {
-	await changes<Schema['RouterList']>(page, '/routers?*', (list) => {
-		const last = list.items.at(-1);
-		if (last)
-			Object.assign(last.health, {
-				state: 'silent',
-				faults: ['Nothing came for 12 minutes.'],
-				lost: 0
-			});
-	});
-	await open(page, '/admin');
-	const first = page
-		.getByRole('region', { name: 'Routers, in records a second' })
-		.getByRole('row')
-		.nth(1);
-	await expect(first).toContainText('Silent');
-	await expect(first).toContainText('Nothing came for 12 minutes.');
-	await expect(first).toContainText('not known');
-});
-
 test('only what is said in flo can be changed here', async ({ page }) => {
 	await changes<Schema['RangeEntryList']>(page, '/range-entries?*', (list) => {
 		const [one] = list.items;

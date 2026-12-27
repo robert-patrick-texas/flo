@@ -56,16 +56,18 @@
 		{plural(plan.mistakes.length, 'mistake')}{plan.mistakes.length === 1000 ? ' or more' : ''}
 	</h2>
 	<p>Nothing of the file was taken. Correct the lines, then choose the file again.</p>
-	<DataTable
-		caption="Mistakes"
-		cols={mistakes}
-		rows={plan.mistakes}
-		key={(r) => `${r.line ?? ''} ${r.field} ${r.message}`}
-		height={420}
-	/>
+	<div class="t-panel">
+		<DataTable
+			caption="Mistakes"
+			cols={mistakes}
+			rows={plan.mistakes}
+			key={(r) => `${r.line ?? ''} ${r.field} ${r.message}`}
+			height={420}
+		/>
+	</div>
 {:else}
 	<Tiles {tiles} />
-	<EffectWords effect={plan.effect} />
+	<div class="effect"><EffectWords effect={plan.effect} /></div>
 	{#if plan.questions.length > 0}
 		<h2>{plural(plan.questions.length, 'edit')} made in flo that the file would replace</h2>
 		<ul>
@@ -77,17 +79,26 @@
 	{/if}
 	<h2>Changes</h2>
 	{#if all > plan.rows.length}<p>The first {count(plan.rows.length)} of {count(all)}.</p>{/if}
-	<DataTable
-		caption="Changes"
-		{cols}
-		rows={plan.rows}
-		key={(r) => `${r.change} ${r.object} ${r.line ?? ''}`}
-		height={520}
-		nothing="This file changes nothing."
-	/>
+	<div class="t-panel">
+		<DataTable
+			caption="Changes"
+			{cols}
+			rows={plan.rows}
+			key={(r) => `${r.change} ${r.object} ${r.line ?? ''}`}
+			height={520}
+			nothing="This file changes nothing."
+		/>
+	</div>
 {/if}
 
 <style>
+	.effect {
+		margin-top: 12px;
+	}
+	.t-panel {
+		padding: 4px 16px 12px;
+		border-radius: min(var(--radius-small), 8px);
+	}
 	h2 {
 		margin: 18px 0 6px;
 		font: 600 15px/20px var(--font-body);
