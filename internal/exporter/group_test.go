@@ -70,7 +70,7 @@ func TestLossCopiesAndLatePackets(t *testing.T) {
 	packet := func(seq uint32) []byte {
 		h := head
 		h.Sequence = seq
-		return wire.V9(h, wire.Set(256, r.flows(10, s01, 1)))
+		return wire.V9(h, wire.Set(256, r.flows(10, s01, 1, func(f *wire.Flow) { f.DstPort = uint16(100 + seq) })))
 	}
 	r.packet(r01, packet(1))
 	r.packet(r01, packet(1)) // a copy

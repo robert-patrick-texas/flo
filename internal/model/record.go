@@ -12,6 +12,7 @@ type Record struct {
 	Exported   int64 // when the router sent the packet
 	Received   int64 // when it arrived here: the kernel's time, not the time it was read
 	ClockShift int64 // ms to add to Start and End. 0 when the router's clock is good; see ShiftFor
+	Before     int64 // ms after Start that the record before covers: the router names the start of the whole flow in each record. 0 as a rule
 	Clock      int64 // ms that the router's clock is behind the collector's, as measured, also when it is good; see Sent
 
 	Src, Dst         netip.Addr // IPv4 stays IPv4 (Unmap): the store maps it to ::ffff:0:0/96
@@ -75,12 +76,12 @@ type Facts struct {
 const maxSpan = 3_600_000
 
 // Span gives the time that a record covers in every summary and page, in ms: its own times, moved by
-// the clock shift. A record longer than one hour covers its last hour. The column "time" of the table
+// the clock shift, without what the record before covers. A record longer than one hour covers its last hour. The column "time" of the table
 // flow is from, in seconds, and the ALIAS columns from_ms and to_ms repeat this rule in SQL. A test
 // compares the two.
 func (r *Record) Span() (from, to int64) {
 	to = max(r.End, r.Start) + r.ClockShift
-	return max(r.Start+r.ClockShift, to-maxSpan), to
+	return max(r.Start+r.Before+r.ClockShift, to-maxSpan), to
 }
 
 // Limits for a router's clock and for the times in a record, in ms.

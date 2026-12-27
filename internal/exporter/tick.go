@@ -180,7 +180,7 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 	for _, id := range ids {
 		d := r.domains[id]
 		row, c := d.row(w, t.minute, t.begin)
-		if reporting && (d.Mean == 0 || d.Twice) {
+		if reporting && (d.Mean == 0 || d.Last-d.Twice < silent*minute) { // or what it sent last came from another one too
 			row.Reporting = true // nothing is missing without it
 		} else if reporting && w == t.minute && row.Reporting == d.Silent {
 			r.partSilence(d, w)

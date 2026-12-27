@@ -32,6 +32,7 @@ type Router struct {
 	packet     decode.Packet
 	domains    map[uint32]*domain
 	copies     copies
+	long       recent[longRecord] // of the flows that can go on
 	waits      []*waiting
 	waitBytes  int                       // with what each packet and set costs
 	from       map[int64]map[uint32]bool // by minute: the sites that records came from
@@ -58,7 +59,7 @@ type tally struct {
 // newRouter makes a router that is accepted from a time in ms on.
 func (g *Group) newRouter(id uint32, since int64) *Router {
 	return &Router{id: id, membership: membership{since: since, parts: map[int64]model.RouterPart{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
-		copies: newCopies(), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
+		copies: newCopies(), long: newRecent[longRecord](longKept, mostLong), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
 		batch: make([]model.Flow, 0, batchFlows)}
 }
 
@@ -152,7 +153,7 @@ func (r *Router) read(q *queued) {
 		r.group.strange(r.group.nameOf(r.id), h.Version)
 		return
 	}
-	if r.copies.seen(b) {
+	if r.copies.seen(b, at) {
 		c.Copies++
 		r.group.fault(faultCopies, "packets of the router "+r.group.nameOf(r.id)+" come twice, and flo counts each one once. A router sends a packet once: look for a mirror port, a device that copies flow packets, or a loop")
 		return
@@ -249,7 +250,7 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 	case v.order == restarted:
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
 		d.away(s.Last, at, oldest)
-	case first: // of a new port, such as after a restart
+	case first && r.packet.Sequence < portNear: // it began again, and from another port
 		d.away(d.Last, at, oldest)
 	case v.lost > 0:
 		d.lose(s.Last, at, v.lost, v9, oldest)
@@ -277,14 +278,18 @@ func (r *Router) restart(d *domain, s *stream, h *decode.Header) {
 // take gives the records of the packet just read what they lack, and puts them in the batch.
 func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	flows := r.packet.Flows
-	clock, before := d.Behind, len(r.batch)
+	clock, before, boot := d.Behind, len(r.batch), int64(0)
+	if r.packet.Version == decode.V9 {
+		boot = r.packet.Exported - int64(r.packet.Uptime)
+	}
 	for i := range flows {
 		rec := &flows[i]
-		if other, twice := r.copies.record(rec, d.ID, s.Port); twice {
+		if other, twice := r.copies.record(rec, d.ID, s.Port, boot, at); twice {
 			r.twice(at, d, r.domains[other])
 			continue
 		}
 		rec.Router, rec.Received, rec.Clock = r.id, at, clock
+		r.goesOn(d, rec, boot, at)
 		d.times.see(rec)
 		shift, bad := rec.ShiftFor(clock, d.ClockOff)
 		rec.ClockShift = shift
@@ -308,17 +313,13 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	r.tally = append(r.tally, tally{c, n})
 }
 
-// twice reports two exporters that send the same. When one of them ends, nothing is missing.
-func (r *Router) twice(at int64, domains ...*domain) {
-	if d := domains[0]; !d.Twice {
-		r.event(d, at, model.EventTwice, "Two exporters of the router send the same flows. flo counts each flow once: remove one of the two from the settings of the router.")
+// twice reports a flow that came before. When it was from another domain, nothing is missing when one of the two ends soon after.
+func (r *Router) twice(at int64, d, other *domain) {
+	r.once(d, at, sentTwice, model.EventTwice, "The router sends the same flows twice, from two exporters or two monitors. flo counts each flow once: remove one of the two from the settings of the router.")
+	if other != nil && other != d {
+		d.Twice, other.Twice = at, at
 	}
-	for _, d := range domains {
-		if d != nil {
-			d.Twice = true
-		}
-	}
-	r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows from two exporters: flo counts each flow once. Remove one of the two from its settings")
+	r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows twice, from two exporters or two monitors: flo counts each flow once. Remove one of the two from its settings")
 }
 
 // look counts what a stored flow says about the router and its settings.

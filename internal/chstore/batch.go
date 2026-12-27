@@ -192,6 +192,7 @@ func flowPieces(b *spool.Batch) []piece {
 		c.ms("received", func(f *model.Flow) int64 { return f.Received })
 		c.i64("clock_shift", func(f *model.Flow) int64 { return f.ClockShift })
 		c.i64("clock", func(f *model.Flow) int64 { return f.Clock })
+		c.i64("before_ms", func(f *model.Flow) int64 { return f.Before })
 		recordColumns(c)
 		endColumns(c, "src_", func(f *model.Flow) (netip.Addr, uint16, *model.Facts) { return f.Src, f.SrcPort, &f.SrcFacts })
 		endColumns(c, "dst_", func(f *model.Flow) (netip.Addr, uint16, *model.Facts) { return f.Dst, f.DstPort, &f.DstFacts })

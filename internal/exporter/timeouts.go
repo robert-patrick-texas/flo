@@ -27,7 +27,7 @@ func (t *timeouts) see(r *model.Record) {
 	if r.End < r.Start || r.Start == 0 {
 		return
 	}
-	lasted := (r.End - r.Start + 500) / 1000
+	lasted := (r.End - r.Start - r.Before + 500) / 1000
 	if lasted <= longest {
 		t.lasted[0][lasted]++
 	}

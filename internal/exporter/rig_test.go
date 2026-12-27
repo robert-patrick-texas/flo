@@ -61,6 +61,7 @@ type rig struct {
 	group *Group
 	dir   string
 	seq   map[uint32]uint32
+	calls uint16 // of flows: no two of them give the same record
 }
 
 func newRig(t *testing.T) *rig {
@@ -113,6 +114,8 @@ func (r *rig) flows(n int, site uint32, in uint32, change ...func(*wire.Flow)) (
 	now := r.clock.Now().UnixMilli() / 1000 * 1000
 	f := wire.Flow{Src: netip.AddrFrom4([4]byte{10, 0, byte(site), 1}), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Protocol: 17,
 		In: in, Out: 2, Bytes: 1000, Packets: 2, Start: now - 10_000, End: now - 1000}
+	r.calls++
+	f.DstPort = r.calls
 	for _, c := range change {
 		c(&f)
 	}

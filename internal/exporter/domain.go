@@ -35,6 +35,7 @@ type counts struct {
 	Extra       uint64    `json:"extra,omitempty"`
 	NoInput     uint64    `json:"no_input,omitempty"` // records with the input interface 0
 	Boots       int       `json:"boots,omitempty"`    // how often the start time before the last one came back
+	Totals      bool      `json:"totals,omitempty"`   // the amounts of long flows are those of the whole flow
 	Sampler     bool      `json:"sampler,omitempty"`  // a record named a sampler, and not its rate
 	Tens        [6]uint32 `json:"tens"`               // records in each 10 seconds
 	Clock       int64     `json:"clock,omitempty"`
@@ -67,7 +68,8 @@ type domain struct {
 	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
 	Away     bool               `json:"away"`     // it was silent before flod began to measure
 	Silent   bool               `json:"silent"`   // while others of the router send
-	Twice    bool               `json:"twice"`    // another exporter of the router sends the same records
+	Twice    int64              `json:"twice_ms"` // when another domain of the router last had the same record
+	Grown    int                `json:"grown"`    // how many records of long flows in a row had more than the one before, in proportion to their time
 	Told     int64              `json:"-"`        // minute in which its state was last given out
 	News     bool               `json:"-"`
 

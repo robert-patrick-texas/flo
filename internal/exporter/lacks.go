@@ -14,7 +14,9 @@ const (
 	lackInputs   = decode.LackBack + 1 + iota // most records have the input interface 0
 	lackRate                                  // records name a sampler, and nothing says its rate
 	lackIdentity                              // two routers send from one address
+	lackTotals                                // each record of a long flow has the amounts of all of it
 	lackTimeout                               // long transfers come too late. The query layer says of each period whether that matters
+	sentTwice                                 // no lack: flo counts each record once
 )
 
 var lackWords = map[decode.Lack]string{
@@ -25,6 +27,7 @@ var lackWords = map[decode.Lack]string{
 	decode.LackBack:    "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.",
 	lackInputs:         "Most records of the router have the input interface 0, so flo cannot count them: have it send the interface that the traffic arrived on.",
 	lackRate:           "The router names a sampler in its records, and does not say how many packets it leaves out. So nobody knows what is missing: turn sampling off.",
+	lackTotals:         "Each record of a long transfer has the bytes of all of it, and not those since the last record. So flo counts them again and again: have the router send the amounts of each record (field 1, octetDeltaCount).",
 	lackIdentity:       "Two routers send from one address, and flo cannot tell them apart. Give each one a sending address of its own: look for address translation (NAT) between them and flo.",
 }
 
@@ -35,12 +38,16 @@ const (
 	onTime    = 90_000 // ms: an active timeout of 60 seconds can show as a little more. The query layer has the same limit
 )
 
-// lacks notes what flo cannot count, and says it once.
-func (r *Router) lacks(d *domain, at int64, l decode.Lack, words string) {
+// once gives an event the first time that something shows.
+func (r *Router) once(d *domain, at int64, l decode.Lack, kind model.EventKind, words string) {
 	if d.Lacks&(1<<l) == 0 {
 		d.Lacks |= 1 << l
-		r.event(d, at, model.EventSetting, words)
+		r.event(d, at, kind, words)
 	}
+}
+
+func (r *Router) lacks(d *domain, at int64, l decode.Lack, words string) {
+	r.once(d, at, l, model.EventSetting, words)
 }
 
 // records counts the records of a packet, of which n went on, and what they lack.
@@ -89,6 +96,8 @@ func (r *Router) uncounted(d *domain, c *counts, sampling uint32, at int64, over
 	switch {
 	case boots >= fewBoots:
 		say(lackIdentity)
+	case c.Totals:
+		say(lackTotals)
 	case c.Sampler && sampling == 0:
 		say(lackRate)
 	case inputs >= fewInputs && 2*inputs > records:

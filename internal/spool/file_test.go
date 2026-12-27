@@ -37,8 +37,8 @@ func TestAFlowKeepsEveryField(t *testing.T) {
 		t.Errorf("a flow takes %d bytes: the option spool.max_size promises 83", size)
 	}
 	// A new field of the type must be in the file too, or a stored flow would lack it.
-	if n := reflect.TypeFor[model.Flow]().NumField() + reflect.TypeFor[model.Record]().NumField() + reflect.TypeFor[model.Facts]().NumField(); n != 40 {
-		t.Errorf("model.Flow has %d fields, and codec.go knows 40: add the new one at the end of a flow on disk", n)
+	if n := reflect.TypeFor[model.Flow]().NumField() + reflect.TypeFor[model.Record]().NumField() + reflect.TypeFor[model.Facts]().NumField(); n != 41 {
+		t.Errorf("model.Flow has %d fields, and codec.go knows 41: add the new one at the end of a flow on disk", n)
 	}
 }
 
