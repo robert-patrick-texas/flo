@@ -31,7 +31,12 @@ test('a chart joins a dashboard of an operator, and a rule watches its traffic',
 	const rule = page.getByRole('dialog', { name: 'Add a rule' });
 	await rule.getByLabel('Name').fill('All sites are busy');
 	await rule.getByLabel('Over, Mbps').fill('500');
-	await rule.getByRole('button', { name: 'Add the rule' }).click();
+	const add = rule.getByRole('button', { name: 'Add the rule' });
+	await add.click();
+	// The flows of this server have ended, so nobody can say what the rule finds now. The form says so, and a second press keeps it.
+	await expect(rule.getByRole('status')).toContainText('Flows are missing in the last minutes');
+	await expect(rule).toBeVisible();
+	await add.click();
 	await expect(rule).toBeHidden();
 	await expect(page.locator('main')).toContainText('All sites are busy');
 
