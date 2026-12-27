@@ -96,6 +96,7 @@ func (r *NATRule) check() error {
 // suggestion collects what the rules say.
 type suggestion struct {
 	rules   []NATRule
+	matches []match         // what each rule compares with
 	outside map[string]bool // zones that lead to the Internet
 	servers map[mapping]*model.ImportedServer
 	order   []mapping
@@ -105,10 +106,31 @@ type suggestion struct {
 	notes   []string
 }
 
+// match has the addresses of a rule, read once: each rule without NAT is held against all rules above it. every is true for
+// any address, and where flo could not read the address.
+type match struct {
+	source, destination           []netip.Prefix
+	everySource, everyDestination bool
+}
+
+func newMatch(r *NATRule) match {
+	every := func(texts []string) bool { return len(texts) == 0 || slices.Contains(texts, anything) }
+	return match{addresses(r.Source), addresses(r.Destination), every(r.Source), every(r.Destination)}
+}
+
+// translates says that the rule takes a range from every partner, or toward every partner.
+func (m *match) translates(p netip.Prefix) bool {
+	holds := func(q netip.Prefix) bool { return q.Bits() <= p.Bits() && q.Contains(p.Addr()) }
+	return m.everyDestination && (m.everySource || slices.ContainsFunc(m.source, holds)) || m.everySource && slices.ContainsFunc(m.destination, holds)
+}
+
 // Suggest gives the published servers and the ranges, and notes of what it left out and why.
 func (x *Extract) Suggest() (*model.Import, []string) {
 	s := &suggestion{rules: x.Rules, outside: map[string]bool{}, servers: map[mapping]*model.ImportedServer{}, twice: map[mapping]bool{}, ranges: map[netip.Prefix]bool{},
 		out: &model.Import{Servers: []model.ImportedServer{}, Ranges: []model.SourceRange{}}}
+	for i := range x.Rules {
+		s.matches = append(s.matches, newMatch(&x.Rules[i]))
+	}
 	for _, r := range x.Rules {
 		// Where users get an address of the Internet, the zone behind the rule leads to the Internet.
 		if r.SourceNAT == "dynamic" && slices.ContainsFunc(addresses(r.SourceTo), func(p netip.Prefix) bool { return public(p.Addr()) }) {
@@ -314,6 +336,9 @@ func (s *suggestion) untranslated(at int) {
 		own = r.Destination
 	}
 	for _, p := range addresses(own) {
+		if !public(p.Addr()) {
+			continue
+		}
 		if above := s.hiddenBy(at, p); above != "" {
 			s.note(r, "the rule %q above it already translates %s", above, p)
 			continue
@@ -322,20 +347,15 @@ func (s *suggestion) untranslated(at int) {
 	}
 }
 
-// hiddenBy gives the rule above that translates a range before the rule at a place sees it.
+// hiddenBy gives a rule above that translates a range before the rule at a place sees it, or may do so: a rule that flo cannot
+// read whole can hold any address.
 func (s *suggestion) hiddenBy(at int, p netip.Prefix) string {
 	r := s.rules[at]
-	covers := func(zones, own []string) bool {
-		return slices.Contains(zones, anything) || !slices.ContainsFunc(own, func(z string) bool { return !slices.Contains(zones, z) })
+	meet := func(a, b []string) bool {
+		return slices.Contains(a, anything) || slices.Contains(b, anything) || slices.ContainsFunc(a, func(zone string) bool { return slices.Contains(b, zone) })
 	}
-	for _, above := range s.rules[:at] {
-		if above.Firewall != r.Firewall || above.SourceNAT == "" && above.DestinationNAT == "" || !covers(above.From, r.From) || !covers(above.To, r.To) {
-			continue
-		}
-		in := func(texts []string) bool {
-			return slices.Contains(texts, anything) || slices.ContainsFunc(addresses(texts), func(q netip.Prefix) bool { return q.Bits() <= p.Bits() && q.Contains(p.Addr()) })
-		}
-		if in(above.Source) && slices.Contains(above.Destination, anything) || in(above.Destination) && slices.Contains(above.Source, anything) {
+	for i, above := range s.rules[:at] {
+		if above.Firewall == r.Firewall && (above.SourceNAT != "" || above.DestinationNAT != "") && s.matches[i].translates(p) && meet(above.From, r.From) && meet(above.To, r.To) {
 			return above.Name
 		}
 	}

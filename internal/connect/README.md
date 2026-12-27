@@ -85,7 +85,7 @@ takes neither. `flo firewall extract` lists all that it leaves out, with the rea
 
 - `New(source, client)` gives a `model.Importer`. The client knows the proxy and the company's certificate. For Infoblox the secret is the
   password.
-- A list that is nil was not read. No connector gives an empty list where nothing is wrong: a source with nothing in it is an
-  error.
+- A list that is nil was not read. Infoblox, an address list or AS data with nothing in it is an error, and never an empty list.
+  Only the file of a firewall can give one: none of its rules publishes anything then.
 - `ReadServers` and `ReadFirewall` read a file that a person uploads. Ranges from a firewall always wait for a person.
 - `WriteAS` writes the file for the collector (`as_file`), whatever form the source had.
