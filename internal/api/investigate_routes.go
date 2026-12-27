@@ -38,9 +38,7 @@ func (s *Server) investigateRoutes() handlers {
 	crud(h, "Investigation", "Investigations", s.Settings.Investigations, kind[apitypes.Investigation]{list: list, fill: func(c *call, list []*apitypes.Investigation) error {
 		s.dressPins(c, list...)
 		for _, x := range list {
-			for i := range x.Pins {
-				s.searches.saw(c, s.Questions.Watched(c.ctx(), c.who.Viewer, x.Pins[i].Focus)...)
-			}
+			s.sawPins(c, x)
 		}
 		return nil
 	}})
@@ -182,6 +180,17 @@ func (s *Server) dressPins(c *call, list ...*apitypes.Investigation) {
 		}
 		if x.Pins, x.ExpiredPins = pins, nil; reach != nil {
 			x.ExpiredPins = &gone
+		}
+	}
+}
+
+// sawPins notes which watched and threat ranges the pins of an investigation select. What else a kept answer names is not noted.
+func (s *Server) sawPins(c *call, x *apitypes.Investigation) {
+	for i := range x.Pins {
+		p := &x.Pins[i]
+		in := investigate.Asked(p)
+		for _, f := range []apitypes.Focus{p.Focus, focusOf(in.Selection, in.Search)} {
+			s.searches.saw(c, s.Questions.Watched(c.ctx(), c.who.Viewer, f)...)
 		}
 	}
 }

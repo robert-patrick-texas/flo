@@ -20,6 +20,7 @@ func TestWhoSawAThreat(t *testing.T) {
 	must(t, err)
 	w.old()
 	w.carry(usual...)
+	w.older("198.18.1.10", "198.51.100.9", 3, 1) // so that flo can tell which network is new
 	views := func() []string {
 		rows, err := w.db.Query(t.Context(), "SELECT name FROM audit WHERE action = 'viewed' AND kind = 'watch' ORDER BY id")
 		must(t, err)
@@ -29,6 +30,8 @@ func TestWhoSawAThreat(t *testing.T) {
 	}
 	when, class := apitypes.TimeRange{Last: "24h"}, []model.Term{{Field: "far.class", Values: []string{"threat"}}}
 	const prefix, threat = "203.0.113.0/24", "the class threat"
+	pinned := w.investigation("INC-0042")
+	pinned = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(pinned), pinOf("query", pinAsk(object{"selection": class})))
 	for _, x := range []struct {
 		name, method, path string
 		in                 any
@@ -42,6 +45,12 @@ func TestWhoSawAThreat(t *testing.T) {
 		{"a list of all flows", "POST", "/flows", model.FlowQuery{View: "all", Time: when}, []string{prefix}},
 		{"a list of all conversations", "POST", "/conversations", model.ConversationQuery{View: "counted", Time: when}, []string{prefix}},
 		{"an export", "POST", "/exports", apitypes.ExportRequest{Format: "csv", Flows: model.FlowQuery{View: "all", Selection: class, Time: when}}, []string{threat}},
+		{"the page of a host", "POST", "/hosts/203.0.113.9", apitypes.Focus{Time: when}, []string{prefix}},
+		{"the page of a server", "POST", "/servers/203.0.113.9", apitypes.Focus{Time: when}, []string{prefix}},
+		{"the path to a host", "POST", "/path", apitypes.PathQuery{Near: "198.18.1.10", Far: "203.0.113.9", Time: when}, []string{prefix}},
+		{"the graph of a host", "POST", "/relations/graph", apitypes.GraphQuery{Open: []string{"203.0.113.9"}, Time: when}, []string{prefix}},
+		{"new networks", "POST", "/security/new-destinations", apitypes.Focus{Time: apitypes.TimeRange{From: w.end.Add(-2 * time.Hour), To: w.end}}, []string{prefix}},
+		{"an investigation", "GET", "/investigations/" + text(pinned.Id), nil, []string{threat}},
 		{"other traffic", "POST", "/query", model.Query{View: "counted", Kind: "total", Time: when}, nil},
 	} {
 		w.clock.Add(time.Hour)
