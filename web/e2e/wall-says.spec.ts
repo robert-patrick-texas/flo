@@ -73,7 +73,7 @@ for (const [newest, says] of [
 		});
 		await start(page, '/wall/100');
 		await expect(shown(page).getByRole('heading', { level: 2 })).toHaveText(says);
-		await expect(shown(page).getByText('Not known', { exact: true })).toBeVisible();
+		await expect(shown(page).getByText('▲ Not known: this period has no data')).toBeVisible();
 		await expect(shown(page).getByText('Nothing changed')).toHaveCount(0);
 		await expect(shown(page).getByRole('slider')).toHaveCount(0);
 		await accessible(page);
