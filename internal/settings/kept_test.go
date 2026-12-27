@@ -12,6 +12,22 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
+// logged is something that an admin does, and what the audit says of it.
+type logged struct {
+	action, kind, name string
+	do                 func() error
+}
+
+func (b *bench) logs(all []logged) {
+	b.t.Helper()
+	for _, x := range all {
+		must(b.t, x.do())
+		if n := b.count("SELECT count(*) FROM audit WHERE action = $1 AND kind = $2 AND name = $3 AND actor = $4 AND account_id = $5", x.action, x.kind, x.name, b.admin.Name, b.admin.Account); n != 1 {
+			b.t.Errorf("%s %s: %d lines in the audit", x.action, x.kind, n)
+		}
+	}
+}
+
 // What an admin sets on a page, and what is no Set, stands in the audit too.
 func TestTheAuditHasWhatIsNoSet(t *testing.T) {
 	b := newBench(t)
@@ -25,6 +41,25 @@ func TestTheAuditHasWhatIsNoSet(t *testing.T) {
 	sender := apitypes.SenderAddress{Address: "192.0.2.77", Ignored: true}
 	shown := sender
 	shown.Ignored = false
+	b.logs([]logged{
+		{audit.Disabled, "sender", "192.0.2.77", func() error { return b.IgnoreSender(b.ctx, b.admin, sender) }},
+		{audit.Enabled, "sender", "192.0.2.77", func() error { return b.IgnoreSender(b.ctx, b.admin, shown) }},
+		{audit.Changed, "category", "order", func() error { _, err := b.OrderCategories(b.ctx, b.admin, ids, false); return err }},
+		{audit.Changed, "tool-links", "tool links", func() error {
+			_, err := b.SetToolLinks(b.ctx, b.admin, apitypes.ToolLinks{VakrRouter: "https://vakr.example.com/devices?name={name}"})
+			return err
+		}},
+		{audit.Changed, "ranking", "ranking", func() error {
+			_, err := b.SetRanking(b.ctx, b.admin, apitypes.Ranking{Addresses: []string{"csv", "infoblox", "palo-alto"}}, false)
+			return err
+		}},
+		{audit.Changed, "alert-channels", "alert channels", func() error { _, err := b.SetChannels(b.ctx, b.admin, apitypes.AlertChannels{PerHour: 10}); return err }},
+	})
+}
+
+// And so does what comes from a router, a source, a conflict or an older version.
+func TestTheAuditHasWhatComesFromElsewhere(t *testing.T) {
+	b := newBench(t)
 	r, ib := b.router("s01-wan-r01", "192.0.2.1", b.site("S01")), b.source("infoblox", "Infoblox")
 	b.entry(apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Site: "S01"})
 	b.outside("Infoblox", "198.18.1.0/24", "S02")
@@ -38,22 +73,7 @@ func TestTheAuditHasWhatIsNoSet(t *testing.T) {
 		_, err := b.Change(b.ctx, b.admin, false, func(_ context.Context, tx *Tx) error { return do(tx) })
 		return err
 	}
-	for _, x := range []struct {
-		action, kind, name string
-		do                 func() error
-	}{
-		{audit.Disabled, "sender", "192.0.2.77", func() error { return b.IgnoreSender(b.ctx, b.admin, sender) }},
-		{audit.Enabled, "sender", "192.0.2.77", func() error { return b.IgnoreSender(b.ctx, b.admin, shown) }},
-		{audit.Changed, "category", "order", func() error { _, err := b.OrderCategories(b.ctx, b.admin, ids, false); return err }},
-		{audit.Changed, "tool-links", "tool links", func() error {
-			_, err := b.SetToolLinks(b.ctx, b.admin, apitypes.ToolLinks{VakrRouter: "https://vakr.example.com/devices?name={name}"})
-			return err
-		}},
-		{audit.Changed, "ranking", "ranking", func() error {
-			_, err := b.SetRanking(b.ctx, b.admin, apitypes.Ranking{Addresses: []string{"csv", "infoblox", "palo-alto"}}, false)
-			return err
-		}},
-		{audit.Changed, "alert-channels", "alert channels", func() error { _, err := b.SetChannels(b.ctx, b.admin, apitypes.AlertChannels{PerHour: 10}); return err }},
+	b.logs([]logged{
 		{audit.Changed, "conflict", "198.18.1.0/24 site", func() error {
 			return b.Settle(b.ctx, b.admin, int64(b.count("SELECT id FROM conflict WHERE object = '198.18.1.0/24'")), "winner")
 		}},
@@ -76,12 +96,7 @@ func TestTheAuditHasWhatIsNoSet(t *testing.T) {
 		{audit.Changed, "settings", fmt.Sprintf("back to version %d", old), func() error { _, err := b.Restore(b.ctx, b.admin, old, false); return err }},
 		{audit.Deleted, "location", "Room", func() error { return nil }}, // it went with its site on the way back
 		{audit.Changed, demoName, "demo network", func() error { return b.SetDemo(b.ctx, b.admin, true) }},
-	} {
-		must(t, x.do())
-		if n := b.count("SELECT count(*) FROM audit WHERE action = $1 AND kind = $2 AND name = $3 AND actor = $4 AND account_id = $5", x.action, x.kind, x.name, b.admin.Name, b.admin.Account); n != 1 {
-			t.Errorf("%s %s: %d lines in the audit", x.action, x.kind, n)
-		}
-	}
+	})
 }
 
 // One person cannot fill the settings database.
