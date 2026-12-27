@@ -31,7 +31,11 @@
 	];
 	/** What the demo has to show (docs/guide/start.md has the whole list). */
 	const DEMO = [
-		{ href: '/explore', name: 'Explore', about: 'A person at S03 sends too much every third day' },
+		{
+			href: '/explore',
+			name: 'Explore',
+			about: 'Backups fill the night, one site after the other'
+		},
 		{ href: '/wall', name: 'Wall screen', about: 'Network today, for a large screen' },
 		{ href: '/alerts', name: 'Alerts', about: 'A full circuit, and calls to a threat address' },
 		{
@@ -76,7 +80,8 @@
 
 {#snippet row(s: Step)}
 	<li>
-		<a class={['step', s.state]} href={s.page}>
+		<!-- While the demo is shown, that page has the demo, and what a person adds there goes with it. -->
+		<a class={['step', s.state]} href={welcome.data?.demo ? undefined : s.page}>
 			<span class="mark" aria-hidden="true">
 				{#if s.state === 'done'}<Icon
 						name="check"
@@ -98,8 +103,8 @@
 				<h1>{headline}</h1>
 				<p class="lead">
 					{#if welcome.data?.demo}
-						The pages show the demo network. This list is about your own network, whose flows are
-						stored all the time.
+						The pages show the demo network. This list is about your own, whose flows are stored all
+						the time. To do a step, press Show my own network.
 					{:else if next}
 						{next.detail}
 					{:else}
@@ -193,7 +198,7 @@
 		color: var(--ink);
 		text-decoration: none;
 	}
-	.step:hover {
+	.step[href]:hover {
 		background: var(--tint);
 	}
 	.mark {
