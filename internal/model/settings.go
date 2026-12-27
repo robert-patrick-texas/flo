@@ -122,6 +122,9 @@ type Range struct {
 	Label        uint32            `json:"label"`                 // the label that applies; disabled ones are passed over. 0: none
 	Function     string            `json:"function"`
 	Tags         map[string]string `json:"tags,omitempty"` // address tags, looked up when a query runs
+	// WatchOnly says that nothing but the list of watched and threat ranges names the prefix. A read-only account sees the
+	// range around it in its place (P-17). It stays on a range that has ended.
+	WatchOnly bool `json:"watch_only,omitempty"`
 }
 
 // Provider is a published list of addresses, such as Microsoft 365. All its prefixes share one number.

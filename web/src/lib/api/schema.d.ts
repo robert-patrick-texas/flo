@@ -3603,7 +3603,7 @@ export interface components {
             /** @description In reading order. The page fills rows from it, so nobody stores a place */
             panels: components["schemas"]["Panel"][];
         };
-        /** @description A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account gets a selection of watched or threat ranges hidden, as in a share. */
+        /** @description A set of panels. It is personal until it is shared. Operators change their own and shared ones. Only its owner or an admin stops the sharing. A read-only account does not get a panel, or a dashboard, that selects the class watched or threat, or a range that only the watch list names. Nothing tells it. */
         DashboardInput: {
             content: components["schemas"]["DashboardContent"];
             /**

@@ -18,7 +18,7 @@ func TestRefusals(t *testing.T) {
 	q := offline(func(s *model.Settings) {
 		s.Labels[0].Disabled, s.Groups[1].Disabled = true, true
 		only := &s.Ranges[2] // the watch list names it, and nothing else does
-		only.Site, only.Organization, only.Class = model.SiteUnknown, 0, model.ClassInternal|model.ClassWatched
+		only.Site, only.Organization, only.Class, only.WatchOnly = model.SiteUnknown, 0, model.ClassInternal|model.ClassWatched, true
 		s.Groups = append(s.Groups, model.Group{ID: 110, Name: "Watched", Slug: "watched-hosts", Includes: model.Members{Classes: model.ClassWatched}})
 	})
 	when := lastHours(1)
@@ -66,7 +66,7 @@ func TestRefusals(t *testing.T) {
 func TestAReaderSeesNoWatchedRange(t *testing.T) {
 	p, s := database(t), settings()
 	watched := &s.Ranges[1] // 198.18.1.128/25, inside that of S01, with the same facts: only the watch list names it
-	watched.Organization, watched.Label, watched.Class = field, 0, model.ClassInternal|model.ClassWatched
+	watched.Organization, watched.Label, watched.Class, watched.WatchOnly = field, 0, model.ClassInternal|model.ClassWatched, true
 	store(t, p, counted(talks(s, 300, 3*time.Hour, 41)))
 	healthy(t, p, at(8, 0), at(15, 0), nil)
 	q := querier(p, s)

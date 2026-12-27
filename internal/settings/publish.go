@@ -81,7 +81,7 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 		n.Version = p.Before.Version
 		return nil
 	}
-	if err := tx.restrictRules(ctx, n); err != nil {
+	if err := tx.restrictViews(ctx, n); err != nil {
 		return err
 	}
 	p.describe(tx, false)

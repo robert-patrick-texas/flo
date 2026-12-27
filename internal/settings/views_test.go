@@ -2,13 +2,13 @@ package settings
 
 import (
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
 
-// A view can name a watched range by its number, its prefix or in its search text. Each says as much as the class (D-26).
+// A view can name a range that only the watch list names by its number, its prefix or in its search text. Each says as much as
+// the class (D-26). A read-only account does not learn that there is such a view.
 func TestAReaderSeesNoNameOfAWatchedRange(t *testing.T) {
 	b := newBench(t)
 	number := func(prefix string) string { return strconv.Itoa(int(rangeOf(b.published(), prefix).Number)) }
@@ -34,15 +34,13 @@ func TestAReaderSeesNoNameOfAWatchedRange(t *testing.T) {
 		"the class as a word": {apitypes.Focus{Search: "port:443 -Threat"}, true}, "class:": {apitypes.Focus{Search: "far.class:watched"}, true}, "a word that flo does not know": {apitypes.Focus{Search: "nothing:203.0.113.9/32"}, true},
 		"a label with the letters": {apitypes.Focus{Search: `label:unwatched-kiosks -label:"Unwatched kiosks" unwatched-kiosks`}, false},
 	} {
-		s, err := b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: "/hosts/203.0.113.9", Focus: x.focus, Options: map[string]any{"pick": "203.0.113.9"}})
+		s, err := b.CreateShare(b.ctx, b.operator, 0, apitypes.ShareInput{Page: "/hosts/203.0.113.8", Focus: x.focus, Options: map[string]any{"pick": "203.0.113.8"}})
 		must(t, err)
 		if s.Hidden || s.Options == nil {
 			t.Errorf("%s: an operator sees %+v", name, s)
 		}
-		s, err = b.OpenShare(b.ctx, b.readOnly, s.Code)
-		must(t, err)
-		if s.Hidden != x.hidden || x.hidden && (s.Page != "/hosts" || strings.Contains(text(t, s), "203.0.113.9")) {
-			t.Errorf("%s: a reader sees %s", name, text(t, s))
+		if _, err = b.OpenShare(b.ctx, b.readOnly, s.Code); (codeOf(err) == "not_found") != x.hidden {
+			t.Errorf("%s: a reader opens the link: %v", name, err)
 		}
 		ask := map[string]any{"search": x.focus.Search, "selection": x.focus.Selection}
 		for what, p := range map[string]apitypes.Panel{"query": {Query: apitypes.Query{Search: x.focus.Search, Selection: x.focus.Selection}}, "ask": {Ask: ask}} {
@@ -52,9 +50,14 @@ func TestAReaderSeesNoNameOfAWatchedRange(t *testing.T) {
 			must(t, err)
 			d, err = b.Dashboards.Get(b.ctx, b.readOnly, d.Id)
 			must(t, err)
-			if got := d.Content.Panels[0].Title == "Hidden"; got != x.hidden {
-				t.Errorf("%s, %s: the panel is hidden: %v", name, what, got)
+			if len(d.Content.Panels) == 0 != x.hidden {
+				t.Errorf("%s, %s: the reader sees %+v", name, what, d.Content.Panels)
 			}
+		}
+		d, _, err := b.Dashboards.Create(b.ctx, b.operator, apitypes.DashboardInput{Name: name, Shared: true, Enabled: true, Content: apitypes.DashboardContent{Focus: x.focus}}, false)
+		must(t, err)
+		if _, err := b.Dashboards.Get(b.ctx, b.readOnly, d.Id); (codeOf(err) == "not_found") != x.hidden {
+			t.Errorf("%s: a reader opens a dashboard with this selection: %v", name, err)
 		}
 		r, _, err := b.AlertRules.Create(b.ctx, b.operator, apitypes.AlertRuleInput{Name: name, Kind: "traffic", Severity: "warning", Content: apitypes.RuleContent{Over: 1, Focus: x.focus}, Enabled: true}, false)
 		must(t, err)
@@ -69,35 +72,96 @@ func TestAReaderSeesNoGraphOfAWatchedHost(t *testing.T) {
 	b := newBench(t)
 	_, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.9/32"), false)
 	must(t, err)
-	for host, want := range map[string]string{"203.0.113.9": "Hidden", "203.0.113.8": "Graph"} {
+	for host, want := range map[string]int{"203.0.113.9": 0, "203.0.113.8": 1} {
 		p := apitypes.Panel{Id: "p1", Title: "Graph", Visual: "graph", Width: 4, Height: 2, Source: "getGraph", Ask: map[string]any{"open": []string{host}}}
 		d, _, err := b.Dashboards.Create(b.ctx, b.operator, apitypes.DashboardInput{Name: host, Shared: true, Enabled: true, Content: apitypes.DashboardContent{Panels: []apitypes.Panel{p}}}, false)
 		must(t, err)
 		d, err = b.Dashboards.Get(b.ctx, b.readOnly, d.Id)
 		must(t, err)
-		if got := d.Content.Panels[0].Title; got != want {
-			t.Errorf("%s: the title is %q, want %q", host, got, want)
+		if got := len(d.Content.Panels); got != want {
+			t.Errorf("%s: a reader sees %d panels, want %d", host, got, want)
 		}
 	}
 }
 
-// A range can become watched after a rule named it, and stop being so.
+// A range that a source names too shows as if nothing were watched. When only the watch list names it, also after its watch has
+// ended, nothing about it shows.
 func TestARuleFollowsTheWatchList(t *testing.T) {
 	b := newBench(t)
-	b.entry(apitypes.RangeEntryInput{Prefix: "203.0.113.64/27", Scope: "internet", Class: "extranet"})
+	e := b.entry(apitypes.RangeEntryInput{Prefix: "203.0.113.64/27", Scope: "internet", Class: "extranet"})
 	r, _, err := b.AlertRules.Create(b.ctx, b.operator, apitypes.AlertRuleInput{Name: "Partner", Kind: "traffic", Severity: "warning", Content: apitypes.RuleContent{Over: 1, Focus: apitypes.Focus{Search: "203.0.113.64/27"}}, Enabled: true}, false)
+	must(t, err)
+	d, _, err := b.Dashboards.Create(b.ctx, b.operator, apitypes.DashboardInput{Name: "Partner", Shared: true, Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Search: "203.0.113.64/27"}}}, false)
 	must(t, err)
 	seen := func(want string) {
 		t.Helper()
+		if _, err := b.Dashboards.Get(b.ctx, b.readOnly, d.Id); codeOf(err) != want {
+			t.Errorf("the dashboard: %v, want %q", err, want)
+		}
 		_, err := b.AlertRules.Get(b.ctx, b.readOnly, r.Id)
 		b.wants(err, want)
 	}
 	seen("")
 	w, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.64/27"), false)
 	must(t, err)
-	seen("not_found")
-	must(t, b.Watched.Delete(b.ctx, b.admin, w.Id, w.Revision))
 	seen("")
+	if r := rangeOf(b.published(), "203.0.113.64/27"); r.WatchOnly || !r.Class.Restricted() {
+		t.Errorf("a source names it too: %+v", r)
+	}
+	must(t, b.Entries.Delete(b.ctx, b.admin, e.Id, e.Revision))
+	seen("not_found")
+	number := rangeOf(b.published(), "203.0.113.64/27").Number
+	must(t, b.Watched.Delete(b.ctx, b.admin, w.Id, w.Revision))
+	seen("not_found")
+	for _, r := range b.published().Ranges {
+		if r.Number == number && (r.Ended == nil || !r.WatchOnly || r.Class.Restricted()) {
+			t.Errorf("the range that has ended is %+v", r)
+		}
+	}
+	b.entry(apitypes.RangeEntryInput{Prefix: "203.0.113.64/27", Scope: "internet"})
+	seen("") // it has a new number, and is known from elsewhere
+}
+
+// A pin holds a question and the answer that an operator got. Neither tells a read-only account what is watched.
+func TestAReaderSeesNoPinAboutAWatchedRange(t *testing.T) {
+	b := newBench(t)
+	b.entry(apitypes.RangeEntryInput{Prefix: "203.0.113.64/27", Scope: "internet"})
+	for _, p := range []string{"203.0.113.9/32", "203.0.113.64/27"} {
+		_, _, err := b.Watched.Create(b.ctx, b.operator, threat(p), false)
+		must(t, err)
+	}
+	number := func(prefix string) string { return strconv.Itoa(int(rangeOf(b.published(), prefix).Number)) }
+	v, _, err := b.Investigations.Create(b.ctx, b.operator, apitypes.InvestigationInput{Title: "Case"}, false)
+	must(t, err)
+	ranking := func(column, id string) map[string]any {
+		return map[string]any{"columns": []string{"near.site", column}, "rows": []any{map[string]any{"key": []any{map[string]any{"id": "1"}, map[string]any{"id": id}}}}}
+	}
+	shown := 0
+	for _, x := range []struct {
+		source      apitypes.PinInputSource
+		ask, answer map[string]any
+		hidden      bool
+	}{
+		{"query", map[string]any{"search": "far.class:threat"}, nil, true}, {"query", map[string]any{"search": "203.0.113.64/27"}, nil, false}, {"listContacts", nil, nil, true},
+		{"getPath", map[string]any{"a": "S01", "b": "203.0.113.9"}, nil, true}, {"query", nil, ranking("far.class", "threat"), true}, {"query", nil, ranking("far.class", "internet"), false},
+		{"query", nil, ranking("far.range", number("203.0.113.9/32")), true}, {"query", nil, ranking("far.range", number("203.0.113.64/27")), false}, {"query", nil, ranking("far.port", number("203.0.113.9/32")), false},
+		{"listConversations", nil, map[string]any{"items": []any{map[string]any{"far": map[string]any{"class": "threat"}}}}, true},
+		{"listConversations", nil, map[string]any{"items": []any{map[string]any{"far": map[string]any{"range": map[string]any{"kind": "range", "id": number("203.0.113.9/32")}}}}}, true},
+	} {
+		v, err = b.AddPin(b.ctx, b.operator, v.Id, v.Revision, apitypes.Pin{Source: apitypes.PinSource(x.source), Ask: x.ask, Answer: x.answer})
+		must(t, err)
+		if !x.hidden {
+			shown++
+		}
+		got, err := b.Investigations.Get(b.ctx, b.readOnly, v.Id)
+		must(t, err)
+		if len(got.Pins) != shown {
+			t.Errorf("after the pin %s %v %v a reader sees %d pins, want %d", x.source, x.ask, x.answer, len(got.Pins), shown)
+		}
+	}
+	if len(v.Pins) != 11 {
+		t.Errorf("an operator sees %d pins", len(v.Pins))
+	}
 }
 
 // Whoever tries a range in a link of their own must not learn from the answer that it is watched.

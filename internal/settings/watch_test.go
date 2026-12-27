@@ -83,6 +83,14 @@ func TestAReaderSeesNoWatchedSelection(t *testing.T) {
 			{Id: "p3", Title: "Graph", Visual: "graph", Width: 4, Height: 2, Source: "getGraph", Ask: map[string]any{"selection": []any{map[string]any{"field": "class", "values": []any{"watched"}}}}}}}}
 	d, _, err := b.Dashboards.Create(b.ctx, b.operator, in, false)
 	must(t, err)
+	_, err = b.Dashboards.Get(b.ctx, b.readOnly, d.Id) // all of its panels follow that selection
+	b.wants(err, "not_found")
+	if l, err := b.Dashboards.List(b.ctx, b.readOnly, Filter{}); err != nil || l.Total != 0 || len(l.Items) != 0 {
+		t.Errorf("a reader sees it in the list: %+v %v", l, err)
+	}
+	in.Content.Focus = apitypes.Focus{}
+	_, _, err = b.Dashboards.Update(b.ctx, b.operator, d.Id, d.Revision, in, false)
+	must(t, err)
 	seen := func(who audit.Actor) string {
 		one, err := b.Dashboards.Get(b.ctx, who, d.Id)
 		must(t, err)
@@ -93,13 +101,13 @@ func TestAReaderSeesNoWatchedSelection(t *testing.T) {
 		return text(t, one) + text(t, all) + text(t, saved)
 	}
 	got := seen(b.readOnly)
-	for _, word := range []string{`"threat"`, "class:", "203.0.113.9", "Case 1234", `"watched"`} {
+	for _, word := range []string{`"threat"`, "class:", "203.0.113.9", "Case 1234", `"watched"`, "idden"} {
 		if strings.Contains(got, word) {
 			t.Errorf("a reader sees %s", word)
 		}
 	}
-	if strings.Count(got, "port:443") != 3 || strings.Count(seen(b.operator), "Case 1234") != 3 {
-		t.Error("a panel is hidden that nobody has to hide")
+	if strings.Count(got, "port:443") != 3 || strings.Count(seen(b.operator), "Case 1234") != 4 {
+		t.Error("a panel is missing that nobody has to hide")
 	}
 	// Only a rule of the kind contact names ranges, and readers never see one.
 	w, _, err := b.Watched.Create(b.ctx, b.operator, threat("203.0.113.9/32"), false)

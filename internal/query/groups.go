@@ -23,6 +23,12 @@ func (ix *index) ordered(reader bool) []*model.Group {
 	return out
 }
 
+// WatchGroup says that a group is made of watched or threat ranges. No read-only account sees it, or a view with it.
+func (q *Querier) WatchGroup(id uint32) bool {
+	ix := q.current()
+	return ix.groups[id] != nil && ix.restricted(ix.groups[id], 0)
+}
+
 // restricted says that a group is made of watched or threat ranges.
 func (ix *index) restricted(g *model.Group, depth int) bool {
 	if g.Includes.Classes.Restricted() || g.Excludes.Classes.Restricted() {

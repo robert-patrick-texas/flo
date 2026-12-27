@@ -122,11 +122,8 @@ func TestShares(t *testing.T) {
 	if len(got.Changed) != 2 || got.Changed[0].Name != "Enterprise" || got.Changed[1].Name != "Contractors" {
 		t.Errorf("what changed is %+v", got.Changed)
 	}
-	got, err = b.OpenShare(b.ctx, b.readOnly, made.Code)
-	must(t, err)
-	if !got.Hidden || len(got.Focus.Selection) != 0 {
-		t.Errorf("a reader learns what is watched: %+v", got.Focus)
-	}
+	_, err = b.OpenShare(b.ctx, b.readOnly, made.Code) // it names the class threat
+	b.wants(err, "not_found")
 	for search, want := range map[string]int{"group:internet-business": 1, `far.group:"Internet business"`: 1, "-group:enterprise,internet-business": 2, `"group:x"`: 0} {
 		s, err := b.CreateShare(b.ctx, b.readOnly, 0, apitypes.ShareInput{Page: "/explore", Focus: apitypes.Focus{Search: search}})
 		must(t, err)

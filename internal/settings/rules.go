@@ -242,7 +242,7 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 		if err != nil {
 			return nil, err
 		}
-		if !d.Shared && !own { // it was personal then
+		if f := d.Content.Focus; !d.Shared && !own || !who.Role.Allows(model.Operator) && s.views.restricted(f.Search, f.Selection) { // it was personal then, or about a watched range
 			continue
 		}
 		if v.Content, err = s.Dashboards.content(d); err != nil {

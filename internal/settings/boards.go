@@ -33,8 +33,8 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 	return &Set[apitypes.DashboardInput, apitypes.Dashboard]{s: s, kind: "dashboard", op: "Dashboard", table: "dashboard", history: true,
 		fields: storedFields + ", x.name, x.key, x.key IS NOT NULL AS builtin, x.shared OR x.key IS NOT NULL AS shared, x.content, x.opened_at, " + mineAndViewer + " AS mine, " + ownerOfX + " AS owner",
 		order:  "x.name", find: "x.name",
-		visible: "(x.shared OR x.key IS NOT NULL OR " + mineAndViewer + " OR @viewer_role::text = 'admin') AND (x.disabled_at IS NULL OR " + canEdit + ")",
-		fix:     s.hideWatched,
+		visible: "(x.shared OR x.key IS NOT NULL OR " + mineAndViewer + " OR @viewer_role::text = 'admin') AND (x.disabled_at IS NULL AND NOT x.restricted OR " + canEdit + ")",
+		fix:     s.hidePanels,
 		filters: map[string]string{"of": "(CASE @of::text WHEN 'me' THEN " + mineAndViewer + " WHEN 'shared' THEN x.shared OR x.key IS NOT NULL ELSE true END)"},
 		uses:    "SELECT " + ref("token", "o.id", "o.name", "o.kind") + " FROM token o WHERE o.deleted_at IS NULL AND o.expires_at > now() AND o.dashboard_id = {id}",
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Dashboard, in *apitypes.DashboardInput) error {
@@ -59,7 +59,7 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 			return tx.mayOwn(ctx, "dashboard", maxBoards)
 		},
 		columns: func(in *apitypes.DashboardInput) map[string]any {
-			return map[string]any{"name": in.Name, "shared": in.Shared, "content": in.Content}
+			return map[string]any{"name": in.Name, "shared": in.Shared, "content": in.Content, "restricted": s.views.restricted(in.Content.Focus.Search, in.Content.Focus.Selection)}
 		},
 		removes: func(_ context.Context, _ *Tx, _ int64, old *apitypes.Dashboard) error {
 			if old.Builtin {
@@ -122,7 +122,10 @@ func (s *Store) RenewDashboards(ctx context.Context) error {
 		}
 		_, err := tx.Exec(ctx, `UPDATE dashboard d SET deleted_at = now() WHERE key <> ALL($1) AND deleted_at IS NULL
 			AND NOT EXISTS (SELECT FROM token t WHERE t.dashboard_id = d.id AND t.deleted_at IS NULL AND t.expires_at > now())`, keys)
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.restrictViews(ctx, s.Current())
 	})
 	return err
 }
@@ -130,7 +133,7 @@ func (s *Store) RenewDashboards(ctx context.Context) error {
 func (s *Store) investigations() *Set[apitypes.InvestigationInput, apitypes.Investigation] {
 	return &Set[apitypes.InvestigationInput, apitypes.Investigation]{s: s, brings: func(in *apitypes.InvestigationInput) bool { return in.KeepPins != nil }, kind: "investigation", op: "Investigation", table: "investigation", history: true, owned: true,
 		fields: storedFields + ", x.title, x.ticket, x.content->'open' AS open, x.content->'note' AS note, coalesce(x.content->'pins', '[]') AS pins, 0 AS expired_pins, 0 AS hidden_pins, " + ownerOfX + " AS owner",
-		order:  "to_char(extract(epoch FROM x.created_at)::bigint, 'FM000000000000')", find: "concat_ws(' ', x.title, x.ticket, x.content->>'note')",
+		order:  "to_char(extract(epoch FROM x.created_at)::bigint, 'FM000000000000')", find: "concat_ws(' ', x.title, x.ticket, x.content->>'note')", fix: s.hidePins,
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Investigation, in *apitypes.InvestigationInput) error {
 			var m mistakes
 			m.text("title", &in.Title, 1)

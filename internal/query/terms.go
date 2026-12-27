@@ -102,7 +102,7 @@ func (q *Querier) addresses(ctx context.Context, ix *index, reader bool, r *term
 			p = p.Masked()
 			r.prefixes = append(r.prefixes, p)
 			for i := range ix.s.Ranges {
-				if x := &ix.s.Ranges[i]; x.Prefix == p && x.Ended == nil && !(reader && ix.hides(x)) {
+				if x := &ix.s.Ranges[i]; x.Prefix == p && x.Ended == nil && !(reader && x.WatchOnly) {
 					ranges = append(ranges, x.Number)
 				}
 			}
@@ -255,7 +255,7 @@ func (ix *index) exists(v model.Viewer, field string, n uint32, text string) err
 	case "range":
 		r := ix.ranges[n]
 		found = r != nil || ix.providers[n] != nil || (n >= model.RangeInternet && n <= model.RangeNone)
-		if r != nil && ix.hides(r) && !v.Role.Allows(model.Operator) {
+		if r != nil && r.WatchOnly && !v.Role.Allows(model.Operator) {
 			found = false // a refusal would say that there is such a range
 		}
 	case "provider":
