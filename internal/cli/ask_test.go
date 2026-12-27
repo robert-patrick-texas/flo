@@ -1,0 +1,103 @@
+package cli
+
+import (
+	"fmt"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/mockapi"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
+	"github.com/robert-patrick-texas/flo/internal/query"
+)
+
+// The flags become the words of the search box. The parser of flo-api itself must read them as they were meant.
+func TestTheFlagsAreWordsOfTheSearchBox(t *testing.T) {
+	clock := new(model.TestClock)
+	clock.Set(mockapi.Now)
+	parser := query.New(query.Options{Settings: fake.Settings{S: fake.Network()}, Clock: clock,
+		Directory: fake.Directory{Hosts: map[netip.Addr]string{netip.MustParseAddr("198.18.0.10"): "s01-ws-010.example.com"}}})
+	for _, c := range []struct{ args, want string }{
+		{"--site S01", "site is 101"},
+		{"--site S01,S02", "site is 101,102"},
+		{"--host 192.0.2.25", "host is 192.0.2.25"},
+		{"--host 2001:db8::1", "host is 2001:db8::1"},
+		{"--host 192.0.2.25,192.0.2.0/28", "address is 192.0.2.25,192.0.2.0/28"},
+		{"--host 2001:db8:42::/48", "address is 2001:db8:42::/48"},
+		{"--host s01-ws-010", "host is 198.18.0.10"},
+		{"--circuit S01~main", "circuit is 801"},
+		{"--circuit S01~main,S02~main", "circuit is 801,802"},
+		{"--interface s01-wan-r01:Te0/0/0 --port 443,445", "port is 443,445; interface is 501"},
+		{"--app backup --org ops-field --label contractors", "app is 104; organization is 102; label is 101"},
+		{"--group internet-business --provider microsoft-365 --tag teams-unmarked --region west", "region is 101; group is 101; provider is 1301; tag is 101"},
+		{"--site S01 --search -app:backup~>1GB~far.site:DC1", "site is 101; app not 104; bytes over 1000000000; far.site is 201"},
+	} {
+		var got []string
+		own := routes{"POST /search/parse": func(w http.ResponseWriter, r *http.Request) {
+			var in apitypes.SearchText
+			if err := apitypes.Read(r.Body, &in, true); err != nil {
+				t.Error(err)
+			}
+			out, err := parser.Parse(r.Context(), model.Viewer{Key: "root", Role: model.Admin}, in.Text)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			for _, term := range out.Terms {
+				got = append(got, fmt.Sprintf("%s %s %s", term.Field, max(string(term.Op), "is"), strings.Join(term.Values, ",")))
+			}
+			_ = apitypes.Write(w, out) // the command says so
+		}}
+		args := strings.Fields(c.args)
+		for i := range args {
+			args[i] = strings.ReplaceAll(args[i], "~", " ")
+		}
+		_, errOut, code := runOver(t, own, "", "", append([]string{"flows", "--limit", "1"}, args...)...)
+		if joined := strings.Join(got, "; "); code != ExitOK || joined != c.want {
+			t.Errorf("%s means %q, want %q (%d: %s)", c.args, joined, c.want, code, errOut)
+		}
+	}
+}
+
+// The router that counts the traffic into a site stands in a data center. So a question about a router reads what it saw.
+func TestTheViewFollowsTheSelection(t *testing.T) {
+	for _, c := range []struct{ args, want string }{
+		{"--site S01", "counted"}, {"--router 301", "interface"}, {"--circuit 801", "interface"}, {"--search role:wan", "interface"}, {"--view counted --router 301", "interface"},
+		{"--view outside", "outside"}, {"--view outside --router 301", "outside"},
+	} {
+		var q apitypes.Query
+		own := routes{"POST /query": keeps(t, &q, says(503, `{"code":"busy","title":"Enough.","next":"","status":503}`))}
+		runOver(t, own, "", "", append([]string{"top", "apps"}, strings.Fields(c.args)...)...)
+		if string(q.View) != c.want {
+			t.Errorf("%s asks for the view %q, want %q", c.args, q.View, c.want)
+		}
+	}
+}
+
+func TestWhatIsNotKnownIsNeverZero(t *testing.T) {
+	answer := `{"measure":"bytes","columns":["app"],"total":{"key":[],"in":null,"out":5},"rest":{"count":0,"row":{"key":[],"in":null,"out":null}},
+		"rows":[{"key":[{"id":"1","name":"One"}],"in":null,"out":5,"before_in":3,"before_out":0},{"key":[{"id":"2","name":"Two"}],"in":1,"out":1,"before_in":0,"before_out":0},{"key":[{"id":"3","name":"Three"}],"in":0,"out":0,"before_in":2,"before_out":2}],
+		"info":{"from":"2026-12-26T14:00:00Z","to":"2026-12-26T15:00:00Z","seconds_in":0,"seconds_out":3600,"resolution":"minute","newest":"2026-12-26T14:59:00Z","age_seconds":60,"settings_version":1,"demo":true,"took_ms":1,
+			"coverage":{"status":"incomplete","share":0.5,"lost":0.002,"silent":[],"notes":["S77 is not connected yet."]}},
+		"before":{"from":"2026-12-25T14:00:00Z","to":"2026-12-25T15:00:00Z","coverage":{"status":"complete","share":1,"lost":0,"silent":[],"notes":[]}}}`
+	own := routes{"POST /query": says(200, answer)}
+	out, errOut, code := runOver(t, own, "", "", "compare", "apps")
+	if code != ExitOK {
+		t.Fatalf("it ended with %d: %s", code, errOut)
+	}
+	lines := strings.Split(out, "\n")
+	for i, want := range []string{"", "One - 5 bytes - 3 bytes - -", "Two 1 bytes 1 bytes 2 bytes 0 bytes +2 bytes new", "Three 0 bytes 0 bytes 0 bytes 4 bytes -4 bytes -100%", "Total - 5 bytes - - - -"} {
+		if got := strings.Join(strings.Fields(lines[i]), " "); i > 0 && got != want {
+			t.Errorf("line %d is %q, want %q", i, got, want)
+		}
+	}
+	holds(t, "notes", out, "50.0% covered.", "0.2% of the records were lost", "S77 is not connected yet.", "demo network", "The changes are not sure")
+	out, _, _ = runOver(t, own, "", "", "compare", "apps", "-o", "csv")
+	if rows := strings.Split(out, "\n"); !slices.Contains(rows, "One,,1,,5,,3,,") || !slices.Contains(rows, "Two,,2,1,1,2,0,2,") {
+		t.Errorf("as CSV:\n%s", out)
+	}
+}
