@@ -184,14 +184,31 @@ func (b *builder) portOf(one, other string) string {
 }
 
 // whole gives the names and the condition of a SELECT over the whole period. c_sf: the source is the first end.
-func (b *builder) whole() (with []string, where string) {
+func (b *builder) whole() (with []string, where string) { return b.wholeOf(secondsOf(b.p.span())) }
+
+func (p *period) span() span { return span{p.from, p.to} }
+
+// wholeOf is whole for the records that begin in a stretch of time.
+func (b *builder) wholeOf(at seconds) (with []string, where string) {
 	side, chosen := b.side()
-	with = []string{b.a.number(b.p.from) + " AS c_lo", b.a.number(b.p.to) + " AS c_hi", "intDiv(greatest(from_ms, c_lo), 1000) AS c_t", "((src_addr, src_port) <= (dst_addr, dst_port)) AS c_sf"}
-	where = and(b.during(span{b.p.from, b.p.to}), b.marks(), chosen)
+	begun, lasting := "intDiv(greatest(from_ms, c_lo), 1000)", b.lasting(b.p.span())
+	if at.inner {
+		begun, lasting = "toInt64(toUnixTimestamp(time))", ""
+	}
+	with = []string{b.a.number(b.p.from) + " AS c_lo", b.a.number(b.p.to) + " AS c_hi", begun + " AS c_t", "((src_addr, src_port) <= (dst_addr, dst_port)) AS c_sf"}
+	where = and(b.beginning(at), lasting, b.marks(), chosen)
 	if b.q.joined {
 		where = and(where, b.best())
 	}
 	return append(with, side...), where
+}
+
+// amount is the part of an amount that is in the period.
+func (at seconds) amount(column string) string {
+	if at.inner {
+		return column
+	}
+	return part(column)
 }
 
 // talksOf turns the rows into conversations of the API.

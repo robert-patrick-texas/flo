@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/netip"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -113,8 +114,7 @@ func (q *Querier) served(ctx context.Context, qu *question, p *period, in Servin
 	b := &builder{q: qu, a: a, t: flow, p: p, once: true}
 	server := func(fact string) string { return "if(initiator = 1, dst_" + fact + ", src_" + fact + ")" }
 	client := func(fact string) string { return "if(initiator = 1, src_" + fact + ", dst_" + fact + ")" }
-	with, where := b.whole()
-	where = and(where, "initiator IN (1, 2)", server("site")+" != "+itoa(model.SiteNone)) // a multicast group serves nobody
+	where := and("initiator IN (1, 2)", server("site")+" != "+itoa(model.SiteNone)) // a multicast group serves nobody
 	if in.Server.IsValid() {
 		where = and(where, server("addr")+" = "+a.address(in.Server))
 	}
@@ -132,14 +132,23 @@ func (q *Querier) served(ctx context.Context, qu *question, p *period, in Servin
 		return none
 	}
 	columns := key(ByServer, server("addr"), "toIPv6('::')") + " AS k_server, " + key(ByService, b.fact("service"), "toUInt32(0)") + " AS k_service, toUInt32(" + key(ByApp, "category", "0") + ") AS k_app, toUInt32(" + key(ByClientSite, client("site"), "0") + ") AS k_site, " +
-		client("addr") + " AS c, " + client("site") + " AS cs, " + part("bytes") + " AS b, toUInt64(from_ms >= c_lo AND from_ms < c_hi) AS f, least(to_ms, c_hi) AS e, received AS r"
+		client("addr") + " AS c, " + client("site") + " AS cs, received AS r"
 	facts := ""
 	for _, f := range servedFacts {
 		columns += ", toUInt32(" + server(f) + ") AS x_" + f
 		facts += ", argMax(x_" + f + ", r) AS s_" + f
 	}
 	const keys = "k_server, k_service, k_app, k_site"
-	rows := "(" + b.frame(with, columns, where) + ")"
+	var parts []string
+	for _, at := range b.stretches(p.span(), shape{}) {
+		with, all := b.wholeOf(at)
+		begins, ends := "from_ms >= c_lo AND from_ms < c_hi", "least(to_ms, c_hi)"
+		if at.inner {
+			begins, ends = "1", "to_ms"
+		}
+		parts = append(parts, b.frame(with, columns+", "+at.amount("bytes")+" AS b, toUInt64("+begins+") AS f, "+ends+" AS e", and(all, where)))
+	}
+	rows := "(" + strings.Join(parts, " UNION ALL ") + ")"
 	order := " ORDER BY sum(b) DESC, " + keys + " LIMIT " + itoa(in.Limit+1)
 	largest := ""
 	if slices.Contains(in.By, ByServer) {
