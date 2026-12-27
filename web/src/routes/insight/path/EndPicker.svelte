@@ -1,8 +1,9 @@
 <script lang="ts">
 	/** One end of the path: a site, a data center, or all that is outside. A host comes from the search box. */
 	import { createQuery } from '@tanstack/svelte-query';
+	import { answer, api } from '#lib/api/client.ts';
 	import { count } from '#lib/format.ts';
-	import { PICKERS, type Option } from '#lib/frame/pickers.ts';
+	import type { Option } from '#lib/frame/pickers.ts';
 	import Pop from '#lib/frame/Pop.svelte';
 
 	interface Props {
@@ -14,25 +15,22 @@
 	}
 	let { name, value, onchoose }: Props = $props();
 	const OUTSIDE: Option = { id: '1', name: 'Outside', detail: 'the Internet' };
-	const lists = PICKERS.filter((p) => p.name === 'Site' || p.name === 'Data center');
+	const LIMIT = 50;
 	let open = $state(false);
 	let find = $state('');
 	const list = createQuery(() => ({
 		queryKey: ['pick', 'end', find.trim()],
 		enabled: open,
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			const pages = await Promise.all(lists.map((p) => p.load(find.trim(), signal)));
-			return {
-				options: pages.flatMap((p) => p.options),
-				total: pages.reduce((n, p) => n + p.total, 0)
-			};
+		queryFn: ({ signal }: { signal: AbortSignal }) => {
+			const query = { limit: LIMIT, ...(find.trim() === '' ? {} : { find: find.trim() }) };
+			return answer(api.GET('/sites', { params: { query }, signal }));
 		}
 	}));
 	const options = $derived([
 		...(OUTSIDE.name.toLowerCase().startsWith(find.trim().toLowerCase()) ? [OUTSIDE] : []),
-		...(list.data?.options ?? [])
+		...(list.data?.items ?? []).map((x) => ({ id: String(x.id), name: x.code, detail: x.name }))
 	]);
-	const more = $derived((list.data?.total ?? 0) - (list.data?.options.length ?? 0));
+	const more = $derived((list.data?.total ?? 0) - (list.data?.items.length ?? 0));
 </script>
 
 <Pop text="{name}: {value ?? 'choose'}" bind:open>
