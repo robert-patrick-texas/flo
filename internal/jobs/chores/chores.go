@@ -24,8 +24,8 @@ type Options struct {
 	Imports *imports.Imports
 	Clock   model.Clock
 	Zone    func() *time.Location // of the times in a result. nil: UTC
-	ByName  func() bool     // worker.reverse_dns
-	Servers func() []string // worker.dns_servers. Empty: those of this server
+	ByName  func() bool           // worker.reverse_dns
+	Servers func() []string       // worker.dns_servers. Empty: those of this server
 	lookup  func(context.Context, netip.Addr) ([]string, error)
 }
 
