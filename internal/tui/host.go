@@ -55,7 +55,7 @@ func (o *host) draw(m *Model, w, h int) []string {
 // what says what an address is.
 func (m *Model) what(a *apitypes.HostPage, w int) []string {
 	x := a.About
-	parts := []string{x.Address, "site " + x.Site.Name, "range " + x.Range.Name}
+	parts := []string{x.Address, "site " + cmp.Or(x.Site.Name, "not known"), "range " + cmp.Or(x.Range.Name, "not known")}
 	for _, more := range [][2]string{{"label ", x.Label.Name}, {"organization ", x.Organization.Name}, {"provider ", x.Provider.Name}, {"", x.AsName}} {
 		if more[1] != "" {
 			parts = append(parts, more[0]+more[1])

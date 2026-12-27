@@ -102,3 +102,23 @@ func TestPages(t *testing.T) {
 	r.press("w").wants("only one direction seen")
 	r.press("enter").wants(">4 Flows", "+ other end 203.0.113.1")
 }
+
+func TestAnAlertLeadsToItsTraffic(t *testing.T) {
+	r := newRig(t, "", 80, 24)
+	r.press("6")
+	list, _ := got[apitypes.AlertList](r.Model, "alerts")
+	x := &list.Items[0]
+	x.About = []apitypes.Ref{{Kind: "site", Id: "114", Name: "S14"}, {Kind: "router", Id: "314", Name: "s14-wan-r01"}}
+	x.Focus = apitypes.Focus{Time: apitypes.TimeRange{Last: "6h"}, Search: "S01", Selection: []apitypes.Term{{Field: "site", Values: []string{"114"}}, {Field: "app", Op: apitypes.TermOpNot, Values: []string{"104"}}}}
+	r.press("enter").wants(">1 Overview", "site:S14 + not app:104 + S01 Alabama", "Dec 26, 03:58 to 09:58 EST")
+	r.press("esc", "esc", "6", "enter", "6")
+	list, _ = got[apitypes.AlertList](r.Model, "alerts")
+	list.Items[0].About = x.About
+	r.press("o").wants("Router ")
+}
+
+func TestANarrowWindowShowsFewerLists(t *testing.T) {
+	r := newRig(t, "", 60, 16)
+	r.wants(">Applications", "Sites").lacks("Hosts")
+	r.press("tab", "tab").wants("Sites", ">Hosts").lacks("Applications")
+}

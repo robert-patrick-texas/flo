@@ -187,8 +187,7 @@ func (s *search) press(m *Model, msg tea.KeyPressMsg) tea.Cmd {
 			m.over = nil
 			return nil
 		}
-		s.asked, s.parsed, s.err = text, nil, nil
-		return askSearch(m, "/search/parse", text, func(v *apitypes.Parsed, err error) tea.Msg { return parsedMsg{text, v, err} })
+		return s.send(m)
 	case "tab", "down":
 		if len(s.found) > 0 {
 			s.take(1)
@@ -203,6 +202,13 @@ func (s *search) press(m *Model, msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	return s.other(m, msg)
+}
+
+// send lets the API read the text.
+func (s *search) send(m *Model) tea.Cmd {
+	text := s.box.value()
+	s.asked, s.parsed, s.err = text, nil, nil
+	return askSearch(m, "/search/parse", text, func(v *apitypes.Parsed, err error) tea.Msg { return parsedMsg{text, v, err} })
 }
 
 // askSearch sends the text. The selection does not matter for it, so a new selection does not stop it.
@@ -252,7 +258,7 @@ func (s *search) read(m *Model, msg parsedMsg) tea.Cmd {
 	}
 	choices := slices.Clone(m.selection.choices)
 	for i, t := range msg.parsed.Terms {
-		words := t.Field + ":" + strings.Join(t.Values, ",")
+		words := termWords(t, nil)
 		if i < len(msg.parsed.Chips) {
 			words = msg.parsed.Chips[i].Label
 		}

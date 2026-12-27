@@ -3,6 +3,7 @@ package tui
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,8 +40,11 @@ func (a *alerts) press(m *Model, key string) (tea.Cmd, bool) {
 	if list == nil || len(list.Items) == 0 {
 		return nil, false
 	}
-	if key == "o" || key == "enter" {
-		x := list.Items[a.at(len(list.Items))]
+	x := list.Items[a.at(len(list.Items))]
+	switch key {
+	case "enter":
+		return m.trafficOf(x), true
+	case "o":
 		for _, r := range x.About {
 			if cmd := m.open(r.Kind, r.Id, r.Name); cmd != nil {
 				return cmd, true
@@ -51,7 +55,41 @@ func (a *alerts) press(m *Model, key string) (tea.Cmd, bool) {
 	return nil, a.move(key, len(list.Items))
 }
 
-func (*alerts) keys() string { return "Enter open what it is about  a open or all" }
+func (*alerts) keys() string { return "Enter its traffic  o open  a open or all" }
+
+// trafficOf shows the traffic that an alert is about, in its period.
+func (m *Model) trafficOf(x apitypes.Alert) tea.Cmd {
+	s := m.selection
+	s.choices, s.time = nil, x.Focus.Time
+	for _, t := range x.Focus.Selection {
+		s = s.with(choice{t, termWords(t, x.About)})
+	}
+	cmd := m.show(new(overview), s)
+	if x.Focus.Search == "" {
+		return cmd
+	}
+	box := new(search) // the API makes choices of its text, so nothing of the alert is left out
+	box.box.set(x.Focus.Search)
+	m.over = box
+	return tea.Batch(cmd, box.send(m))
+}
+
+// termWords names a term, with the names that are known.
+func termWords(t apitypes.Term, known []apitypes.Ref) string {
+	values := slices.Clone(t.Values)
+	for i, v := range values {
+		for _, r := range known {
+			if r.Id == v && r.Kind == strings.TrimPrefix(strings.TrimPrefix(t.Field, "near."), "far.") {
+				values[i] = r.Name
+			}
+		}
+	}
+	words := t.Field + ":" + strings.Join(values, ",")
+	if t.Op == apitypes.TermOpNot {
+		return "not " + words
+	}
+	return words
+}
 
 func (a *alerts) draw(m *Model, w, h int) []string {
 	a.active = true
@@ -76,7 +114,7 @@ func (a *alerts) draw(m *Model, w, h int) []string {
 	case !x.ClosedAt.IsZero():
 		foot = append(foot, "Closed "+m.moment(x.ClosedAt))
 	case x.SeenBy != "":
-		foot = append(foot, cut(x.SeenBy+" looks at it, since "+m.moment(x.SeenAt), w))
+		foot = append(foot, cut(x.SeenBy+" looks at it.", w))
 	default:
 		foot = append(foot, "Nobody looks at it yet.")
 	}

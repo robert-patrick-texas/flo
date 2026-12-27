@@ -144,22 +144,31 @@ func (l *lists) asks(s selection, limit int64) []question {
 }
 
 func (l *lists) draw(m *Model, w, h int) []string {
-	widths := l.widths(w)
+	first, some := l.shown(w)
+	widths := widthsOf(some, w)
 	var blocks [][]string
-	for i := range l.all {
-		l.all[i].active = i == l.at
-		blocks = append(blocks, l.all[i].draw(m, widths[i], h))
+	for i := range some {
+		some[i].active = first+i == l.at
+		blocks = append(blocks, some[i].draw(m, widths[i], h))
 	}
 	return beside(widths, blocks...)
+}
+
+// shown gives the lists that have room, always with the one that the keys move in.
+func (l *lists) shown(w int) (first int, some []ranked) {
+	const least = 24
+	n := max(1, min(len(l.all), (w+len(gap))/(least+len(gap))))
+	first = max(0, min(l.at, len(l.all)-n))
+	return first, l.all[first : first+n]
 }
 
 // narrowNames are the things with short names: S01, tcp/443. Their list leaves room for the others.
 var narrowNames = map[string]bool{"near.site": true, "service": true}
 
-func (l *lists) widths(w int) []int {
+func widthsOf(some []ranked, w int) []int {
 	const short = 20
-	free, long := w-(len(l.all)-1)*len(gap), 0
-	for _, r := range l.all {
+	free, long := w-(len(some)-1)*len(gap), 0
+	for _, r := range some {
 		if narrowNames[r.field] {
 			free -= short
 		} else {
@@ -167,8 +176,8 @@ func (l *lists) widths(w int) []int {
 		}
 	}
 	shared := split(free+(long-1)*len(gap), long)
-	out := make([]int, len(l.all))
-	for i, r := range l.all {
+	out := make([]int, len(some))
+	for i, r := range some {
 		if out[i] = short; !narrowNames[r.field] {
 			out[i], shared = shared[0], shared[1:]
 		}

@@ -8,7 +8,7 @@ Open alerts
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 963 Mbps of 1 Gbps for 7 minutes. Backup is the largest part.
 
-Example Operator looks at it, since not known
+Example Operator looks at it.
 Rule: Circuit nearly full
 
 
@@ -37,4 +37,4 @@ Rule: Circuit nearly full
 
 
 
-Enter open what it is about  a open or all  / search  t period  Esc back  ? all keys  q quit
+Enter its traffic  o open  a open or all  / search  t period  Esc back  ? all keys  q quit
