@@ -69,7 +69,9 @@ type Server struct {
 	pages    *pages
 	state    kept[*apitypes.Status]
 	healthy  kept[bool]
-	large    chan struct{} // holds one: see oneLarge
+	large    chan struct{}      // holds one: see oneLarge
+	asked    *recent[searchKey] // by whom, and what: see use
+	screens  http.Handler       // answers a wall screen in the place of this server. nil: this one does
 }
 
 // handler answers one route. It gives the body, or nil for none.
@@ -92,7 +94,7 @@ func New(o Options) (*Server, error) {
 		return nil, fmt.Errorf("contract/openapi.json: %w", err)
 	}
 	s := &Server{Options: o, doc: doc, started: o.Now(), large: make(chan struct{}, 1), proxies: ranges.Prefixes(o.Config().List("api.trusted_proxies")...)}
-	s.searches, s.figures = newSearches(s), &figures{s: s}
+	s.searches, s.figures, s.asked = newSearches(s), &figures{s: s}, newRecent[searchKey](o.Now, 0, maxAsked)
 	s.figures.tagged.keep, s.figures.counted.keep, s.figures.there.keep = figuresKept, figuresKept, statusKept
 	s.state.keep, s.healthy.keep = statusKept, statusKept
 	s.live, s.exports = newLive(s), &exports{s: s, wake: make(chan struct{}, 1), mine: map[int64]bool{}, writing: map[int64]int64{}}

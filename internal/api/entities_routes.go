@@ -77,7 +77,7 @@ func searched[Out any](s *Server, c *call, f model.Focus, out *Out, err error) (
 		s.countDisabled(c, f, err)
 		return nil, err
 	}
-	s.searches.saw(c, append(s.Questions.Watched(c.ctx(), c.who.Viewer, f), listed(out)...)...)
+	s.searches.saw(c, append(s.Questions.Watched(c.ctx(), c.who.Viewer, f), s.searches.listed(c, out)...)...)
 	return out, nil
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -229,10 +230,15 @@ func (x *exports) make(ctx context.Context, e *exportJob) (rows, size int64, err
 		return 0, 0, err
 	}
 	to := &room{x: x, job: e.job, f: f}
-	rows, err = x.s.Questions.Export(ctx, e.viewer, e.order.Request, to)
+	rows, watched, err := x.s.Questions.Export(ctx, e.viewer, e.order.Request, to)
 	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return 0, 0, errors.Join(err, remove(path))
 	}
+	who := audit.Actor{Viewer: e.viewer}
+	if strings.HasPrefix(who.Key, "token:") {
+		who.Name = strings.TrimPrefix(who.Name, "token ") // the audit adds the word again
+	}
+	x.s.searches.sawBy(ctx, who, watched)
 	return rows, to.size, nil
 }
 

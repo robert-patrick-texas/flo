@@ -79,7 +79,7 @@ func (s *Server) alertRoutes() handlers {
 		list, err := s.Alerts.List(c.ctx(), s.DB, c.who.Viewer, apitypes.ListAlertsParams{State: apitypes.ListAlertsParamsState(c.text("state")), Kind: c.text("kind"),
 			From: c.moment("from"), To: c.moment("to"), Cursor: c.text("cursor"), Limit: c.number("limit")})
 		if err == nil {
-			s.searches.saw(c, listed(list)...)
+			s.searches.saw(c, s.searches.listed(c, list)...)
 		}
 		return list, err
 	}

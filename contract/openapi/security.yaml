@@ -392,7 +392,7 @@ components:
         protocol: {type: integer, format: int64, example: 6}
         protocol_name: {type: string, example: TCP}
         port: {type: integer, format: int64, example: 4444}
-        hosts: {type: integer, format: int64, description: Different hosts that began a conversation with it, example: 2}
+        hosts: {type: integer, format: int64, description: "Different hosts of the whole network that began a conversation with it, whatever is selected", example: 2}
         bytes: {type: number, format: double, example: 91234}
         first: {type: string, format: date-time, example: '2026-12-26T13:12:00Z'}
         client:

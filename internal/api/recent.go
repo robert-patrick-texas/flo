@@ -40,6 +40,19 @@ func (r *recent[K]) fresh(key K) bool {
 	return true
 }
 
+// again says that a key came in the last while before now, and begins that time again.
+func (r *recent[K]) again(key K, while time.Duration) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := r.now()
+	at, ok := r.last[key]
+	if !ok && len(r.last) >= r.most {
+		clear(r.last)
+	}
+	r.last[key] = now
+	return ok && now.Sub(at) < while
+}
+
 func (r *recent[K]) forget(key K) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
