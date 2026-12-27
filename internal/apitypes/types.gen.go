@@ -3084,15 +3084,31 @@ type ApplicationPage struct {
 	// Category CategoryInput as stored.
 	Category Category `json:"category"`
 
-	// Hosts Example: 4100
+	// Hosts Different enterprise hosts that use it
+	//
+	// Example: 4100
 	Hosts *int64 `json:"hosts"`
 
 	// Info Stands on every answer that has numbers.
-	Info    Info        `json:"info"`
+	Info Info `json:"info"`
+
+	// MoreServers There are more than these
+	//
+	// Example: false
+	MoreServers bool `json:"more_servers"`
+
+	// Outside Different clients outside
+	//
+	// Example: 0
+	Outside *int64 `json:"outside"`
+
+	// Servers Who answers, the busiest first
 	Servers []ServerUse `json:"servers"`
 
-	// Sites Example: 98
-	Sites int64 `json:"sites"`
+	// Sites From how many sites it is used
+	//
+	// Example: 98
+	Sites *int64 `json:"sites"`
 }
 
 // Assign defines model for Assign.
@@ -4309,7 +4325,7 @@ type FiveFigures struct {
 	// Example: 1000000000
 	CircuitRate *int64 `json:"circuit_rate"`
 
-	// Explained Share of it that flows explain, 0 to 1
+	// Explained Share of it that the flows explain, over the steps that have both. 0 to 1, and a little over 1 where the clocks of the two differ
 	//
 	// Example: 0.97
 	Explained *float64 `json:"explained"`
@@ -4837,7 +4853,7 @@ type HostPage struct {
 	// FirstSeen Example: 2026-12-16T08:00:00Z
 	FirstSeen time.Time `json:"first_seen,omitempty,omitzero"`
 
-	// Hosts Different far hosts
+	// Hosts How many different hosts it talks to
 	//
 	// Example: 41
 	Hosts int64 `json:"hosts"`
@@ -4853,14 +4869,29 @@ type HostPage struct {
 	// LastSeen Example: 2026-12-26T14:59:00Z
 	LastSeen time.Time `json:"last_seen,omitempty,omitzero"`
 
-	// New Networks that it contacts for the first time
+	// MoreServes It answers on more ports than these
+	//
+	// Example: false
+	MoreServes bool `json:"more_serves"`
+
+	// New Networks that it contacts for the first time: an AS number outside, a published list or a range
 	New []Ref `json:"new"`
+
+	// NewSince How far back flo looked for them. Missing: it has nothing older to compare with, so nobody knows what is new
+	//
+	// Example: 2026-12-16T00:00:00Z
+	NewSince time.Time `json:"new_since,omitempty,omitzero"`
 
 	// Out Example: 812345678
 	Out *float64 `json:"out"`
 
-	// Serves Ports on which it answers
+	// Serves Ports on which it answers, the busiest first
 	Serves []ServiceUse `json:"serves"`
+
+	// Unstarted Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known
+	//
+	// Example: 0.02
+	Unstarted *Unstarted `json:"unstarted"`
 }
 
 // Import defines model for Import.
@@ -5281,7 +5312,7 @@ type InterfaceList struct {
 	Total int64 `json:"total"`
 }
 
-// InterfacePage R-19. Counters hold framing and flows do not (R-10).
+// InterfacePage R-19. Counters hold framing and flows do not (R-10), so flo adds 18 bytes to each packet of the flows, as on Ethernet. Everything here is about the whole interface: of the question it takes the period, and leaves out the selection and the direction.
 type InterfacePage struct {
 	// Circuit CircuitInput as stored.
 	Circuit Circuit `json:"circuit,omitempty,omitzero"`
@@ -5297,7 +5328,7 @@ type InterfacePage struct {
 	// Drops Example: 12
 	Drops *int64 `json:"drops"`
 
-	// Errors null: nobody reads the counters
+	// Errors In and out together. null: nobody reads the counters
 	//
 	// Example: 0
 	Errors *int64 `json:"errors"`
@@ -5308,8 +5339,13 @@ type InterfacePage struct {
 	FlowIn []*float64 `json:"flow_in"`
 
 	// FlowOut Example: [108000000]
-	FlowOut []*float64  `json:"flow_out"`
-	In      FiveFigures `json:"in"`
+	FlowOut []*float64 `json:"flow_out"`
+
+	// FromCounters true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more
+	//
+	// Example: true
+	FromCounters bool        `json:"from_counters"`
+	In           FiveFigures `json:"in"`
 
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
@@ -5322,6 +5358,11 @@ type InterfacePage struct {
 	// Example: Flows explain 97% of what the interface counted.
 	Note string      `json:"note"`
 	Out  FiveFigures `json:"out"`
+
+	// P95Step The 95th percentile is of means over this many seconds
+	//
+	// Example: 900
+	P95Step int64 `json:"p95_step"`
 
 	// Start Example: 2026-12-25T15:00:00Z
 	Start time.Time `json:"start"`
@@ -7601,25 +7642,57 @@ type ServerJoined struct {
 // ServerJoinedState Example: both
 type ServerJoinedState string
 
-// ServerPage defines model for ServerPage.
+// ServerPage A client is the end that started a conversation, and the server is the other one.
 type ServerPage struct {
 	// About What an address is, and which source says so.
 	About AddressExplained `json:"about"`
 
+	// Clients Different enterprise hosts that used it. null: no router reported
+	//
+	// Example: 212
+	Clients *int64 `json:"clients"`
+
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
+
+	// MoreNeeds There are more than these
+	//
+	// Example: false
+	MoreNeeds bool `json:"more_needs"`
+
+	// MoreServices It offers more than these
+	//
+	// Example: false
+	MoreServices bool `json:"more_services"`
 
 	// Needs What it needs to work: other servers that it starts conversations with
 	Needs []ServiceNeed `json:"needs"`
 
-	// Outage What an outage would touch, in words
+	// Outage What an outage would touch, in words. "At least" when a part of the traffic is missing
 	//
 	// Example: 212 hosts at 14 sites used it in this period.
-	Outage   string       `json:"outage"`
+	Outage string `json:"outage"`
+
+	// Outside Different clients outside
+	//
+	// Example: 0
+	Outside *int64 `json:"outside"`
+
+	// Services What it offers, the busiest first
 	Services []ServiceUse `json:"services"`
 
 	// Sites Who uses it, by site
 	Sites []ServerSite `json:"sites"`
+
+	// Unstarted Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known
+	//
+	// Example: 0.02
+	Unstarted *Unstarted `json:"unstarted"`
+
+	// UsedFrom Number of sites of those hosts
+	//
+	// Example: 14
+	UsedFrom *int64 `json:"used_from"`
 }
 
 // ServerSite defines model for ServerSite.
@@ -7627,7 +7700,9 @@ type ServerSite struct {
 	// Bytes Example: 912345678
 	Bytes float64 `json:"bytes"`
 
-	// Clients Example: 31
+	// Clients Different hosts there
+	//
+	// Example: 31
 	Clients int64 `json:"clients"`
 
 	// Last Example: 2026-12-26T14:59:00Z
@@ -7642,7 +7717,9 @@ type ServerUse struct {
 	// Bytes Example: 8123456789
 	Bytes float64 `json:"bytes"`
 
-	// Clients Example: 212
+	// Clients Different hosts that used it, also those outside
+	//
+	// Example: 212
 	Clients int64   `json:"clients"`
 	Server  FlowEnd `json:"server"`
 
@@ -7659,27 +7736,51 @@ type ServersJoined struct {
 
 // ServiceNeed defines model for ServiceNeed.
 type ServiceNeed struct {
-	// Bytes Example: 91234567
+	// Bytes Both ways together
+	//
+	// Example: 91234567
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
+	// Clients Different hosts that used it
+	//
+	// Example: 31
+	Clients int64 `json:"clients"`
+
 	// Flows Example: 1200
-	Flows  int64   `json:"flows"`
-	Server FlowEnd `json:"server"`
+	Flows int64 `json:"flows"`
+
+	// Last Example: 2026-12-26T14:59:00Z
+	Last time.Time `json:"last"`
+
+	// Protocol The port is that of the server
+	//
+	// Example: 6
+	Protocol int64   `json:"protocol"`
+	Server   FlowEnd `json:"server"`
 }
 
 // ServiceUse defines model for ServiceUse.
 type ServiceUse struct {
-	// Bytes Example: 8123456789
+	// Bytes Both ways together
+	//
+	// Example: 8123456789
 	Bytes float64 `json:"bytes"`
 
 	// Category A thing with its name, so that a page can link to it.
 	Category Ref `json:"category"`
 
-	// Clients Example: 212
+	// Clients Different hosts that used it, also those outside
+	//
+	// Example: 212
 	Clients int64 `json:"clients"`
+
+	// Outside How many of them are outside
+	//
+	// Example: 0
+	Outside int64 `json:"outside"`
 
 	// Port Example: 443
 	Port int64 `json:"port"`
@@ -7984,16 +8085,13 @@ type SiteList struct {
 
 // SitePage defines model for SitePage.
 type SitePage struct {
-	Circuits []CircuitUse `json:"circuits"`
-
-	// DependsOn Servers elsewhere that it uses most
+	// DependsOn Enterprise servers at other sites that it uses most
 	DependsOn []ServiceNeed `json:"depends_on"`
 
 	// Facts The line under the headline
 	//
 	// Example: ["2 routers","8 ranges","212 active hosts"]
-	Facts []string  `json:"facts"`
-	Gaps  []Silence `json:"gaps"`
+	Facts []string `json:"facts"`
 
 	// Hosts Active hosts in the period
 	//
@@ -8683,6 +8781,11 @@ type UnknownTrafficList struct {
 	// Example: 1
 	Total int64 `json:"total"`
 }
+
+// Unstarted Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known
+//
+// Example: 0.02
+type Unstarted = float64
 
 // UseOneWay defines model for UseOneWay.
 type UseOneWay struct {

@@ -122,6 +122,12 @@ func TestServing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) { compareServed(t, ask(x.in), served(list, when, x.want), x.got) })
 	}
+}
+
+// TestTheLargestServers: a limit cuts the list and not the clients of those that stay.
+func TestTheLargestServers(t *testing.T) {
+	q, list := working(t, 42)
+	when := lastHours(6)
 	a, err := q.Serving(t.Context(), operator, Serving{Focus: model.Focus{Time: when}, By: []ServedBy{ByServer}, Limit: 2})
 	all := served(list, when, func(s, _ host, _ uint8, _, _ uint16) string { return s.addr.String() })
 	if err != nil || len(a.Rows) != 2 || !a.More {

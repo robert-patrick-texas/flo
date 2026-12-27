@@ -2836,16 +2836,30 @@ export interface components {
             category: components["schemas"]["Category"];
             /**
              * Format: int64
+             * @description Different enterprise hosts that use it
              * @example 4100
              */
             hosts: number | null;
             info: components["schemas"]["Info"];
+            /**
+             * @description There are more than these
+             * @example false
+             */
+            more_servers: boolean;
+            /**
+             * Format: int64
+             * @description Different clients outside
+             * @example 0
+             */
+            outside: number | null;
+            /** @description Who answers, the busiest first */
             servers: components["schemas"]["ServerUse"][];
             /**
              * Format: int64
+             * @description From how many sites it is used
              * @example 98
              */
-            sites: number;
+            sites: number | null;
         };
         Assign: {
             /**
@@ -3870,7 +3884,7 @@ export interface components {
             circuit_rate: number | null;
             /**
              * Format: double
-             * @description Share of it that flows explain, 0 to 1
+             * @description Share of it that the flows explain, over the steps that have both. 0 to 1, and a little over 1 where the clocks of the two differ
              * @example 0.97
              */
             explained: number | null;
@@ -4290,7 +4304,7 @@ export interface components {
             first_seen?: string;
             /**
              * Format: int64
-             * @description Different far hosts
+             * @description How many different hosts it talks to
              * @example 41
              */
             hosts: number;
@@ -4306,15 +4320,27 @@ export interface components {
              * @example 2026-12-26T14:59:00Z
              */
             last_seen?: string;
-            /** @description Networks that it contacts for the first time */
+            /**
+             * @description It answers on more ports than these
+             * @example false
+             */
+            more_serves: boolean;
+            /** @description Networks that it contacts for the first time: an AS number outside, a published list or a range */
             new: components["schemas"]["Ref"][];
+            /**
+             * Format: date-time
+             * @description How far back flo looked for them. Missing: it has nothing older to compare with, so nobody knows what is new
+             * @example 2026-12-16T00:00:00Z
+             */
+            new_since?: string;
             /**
              * Format: double
              * @example 812345678
              */
             out: number | null;
-            /** @description Ports on which it answers */
+            /** @description Ports on which it answers, the busiest first */
             serves: components["schemas"]["ServiceUse"][];
+            unstarted: components["schemas"]["Unstarted"];
         };
         Import: {
             /** Format: date-time */
@@ -4706,7 +4732,7 @@ export interface components {
              */
             total: number;
         };
-        /** @description R-19. Counters hold framing and flows do not (R-10). */
+        /** @description R-19. Counters hold framing and flows do not (R-10), so flo adds 18 bytes to each packet of the flows, as on Ethernet. Everything here is about the whole interface: of the question it takes the period, and leaves out the selection and the direction. */
         InterfacePage: {
             circuit?: components["schemas"]["Circuit"];
             /**
@@ -4729,7 +4755,7 @@ export interface components {
             drops: number | null;
             /**
              * Format: int64
-             * @description null: nobody reads the counters
+             * @description In and out together. null: nobody reads the counters
              * @example 0
              */
             errors: number | null;
@@ -4746,6 +4772,11 @@ export interface components {
              *     ]
              */
             flow_out: (number | null)[];
+            /**
+             * @description true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more
+             * @example true
+             */
+            from_counters: boolean;
             in: components["schemas"]["FiveFigures"];
             info: components["schemas"]["Info"];
             interface: components["schemas"]["Interface"];
@@ -4755,6 +4786,12 @@ export interface components {
              */
             note: string;
             out: components["schemas"]["FiveFigures"];
+            /**
+             * Format: int64
+             * @description The 95th percentile is of means over this many seconds
+             * @example 900
+             */
+            p95_step: number;
             /**
              * Format: date-time
              * @example 2026-12-25T15:00:00Z
@@ -6639,19 +6676,50 @@ export interface components {
              */
             state: "both" | "outside-only" | "inside-only" | "none";
         };
+        /** @description A client is the end that started a conversation, and the server is the other one. */
         ServerPage: {
             about: components["schemas"]["AddressExplained"];
+            /**
+             * Format: int64
+             * @description Different enterprise hosts that used it. null: no router reported
+             * @example 212
+             */
+            clients: number | null;
             info: components["schemas"]["Info"];
+            /**
+             * @description There are more than these
+             * @example false
+             */
+            more_needs: boolean;
+            /**
+             * @description It offers more than these
+             * @example false
+             */
+            more_services: boolean;
             /** @description What it needs to work: other servers that it starts conversations with */
             needs: components["schemas"]["ServiceNeed"][];
             /**
-             * @description What an outage would touch, in words
+             * @description What an outage would touch, in words. "At least" when a part of the traffic is missing
              * @example 212 hosts at 14 sites used it in this period.
              */
             outage: string;
+            /**
+             * Format: int64
+             * @description Different clients outside
+             * @example 0
+             */
+            outside: number | null;
+            /** @description What it offers, the busiest first */
             services: components["schemas"]["ServiceUse"][];
             /** @description Who uses it, by site */
             sites: components["schemas"]["ServerSite"][];
+            unstarted: components["schemas"]["Unstarted"];
+            /**
+             * Format: int64
+             * @description Number of sites of those hosts
+             * @example 14
+             */
+            used_from: number | null;
         };
         ServerSite: {
             /**
@@ -6661,6 +6729,7 @@ export interface components {
             bytes: number;
             /**
              * Format: int64
+             * @description Different hosts there
              * @example 31
              */
             clients: number;
@@ -6679,6 +6748,7 @@ export interface components {
             bytes: number;
             /**
              * Format: int64
+             * @description Different hosts that used it, also those outside
              * @example 212
              */
             clients: number;
@@ -6696,29 +6766,55 @@ export interface components {
         ServiceNeed: {
             /**
              * Format: double
+             * @description Both ways together
              * @example 91234567
              */
             bytes: number;
             category: components["schemas"]["Ref"];
             /**
              * Format: int64
+             * @description Different hosts that used it
+             * @example 31
+             */
+            clients: number;
+            /**
+             * Format: int64
              * @example 1200
              */
             flows: number;
+            /**
+             * Format: date-time
+             * @example 2026-12-26T14:59:00Z
+             */
+            last: string;
+            /**
+             * Format: int64
+             * @description The port is that of the server
+             * @example 6
+             */
+            protocol: number;
             server: components["schemas"]["FlowEnd"];
         };
         ServiceUse: {
             /**
              * Format: double
+             * @description Both ways together
              * @example 8123456789
              */
             bytes: number;
             category: components["schemas"]["Ref"];
             /**
              * Format: int64
+             * @description Different hosts that used it, also those outside
              * @example 212
              */
             clients: number;
+            /**
+             * Format: int64
+             * @description How many of them are outside
+             * @example 0
+             */
+            outside: number;
             /**
              * Format: int64
              * @example 443
@@ -6951,8 +7047,7 @@ export interface components {
             total: number;
         };
         SitePage: {
-            circuits: components["schemas"]["CircuitUse"][];
-            /** @description Servers elsewhere that it uses most */
+            /** @description Enterprise servers at other sites that it uses most */
             depends_on: components["schemas"]["ServiceNeed"][];
             /**
              * @description The line under the headline
@@ -6963,7 +7058,6 @@ export interface components {
              *     ]
              */
             facts: string[];
-            gaps: components["schemas"]["Silence"][];
             /**
              * Format: int64
              * @description Active hosts in the period
@@ -7551,6 +7645,12 @@ export interface components {
              */
             total: number;
         };
+        /**
+         * Format: double
+         * @description Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known
+         * @example 0.02
+         */
+        Unstarted: number | null;
         UseOneWay: {
             /**
              * Format: double
