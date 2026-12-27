@@ -1,0 +1,140 @@
+package capacity
+
+import (
+	"math"
+	"slices"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/query"
+)
+
+const (
+	quarter = 15 * time.Minute
+	// enough is the part of a cell that must be known before its mean counts.
+	enough = 2.0 / 3
+	// jitter is what two readings can lie apart, in seconds, because their times are whole seconds.
+	jitter = 5
+	// late is how long the newest reading of a counter can take to arrive, in seconds.
+	late = 600
+	// whole is how long a reading must be, in seconds, to be a mean of 5 minutes. Two readings are never exactly that far apart.
+	whole = 240
+)
+
+// way is what is known of one direction of a line in a period. A cell is a quarter of an hour, or an hour.
+type way struct {
+	rate     float64 // bit/s. 0: nobody has said it
+	from, to int64   // seconds since 1970
+	cell     int64   // seconds
+	bytes    []float32
+	seconds  []float32 // of each cell, those that are known
+
+	known, total   float64 // seconds, and bytes
+	end, missed    float64 // the end of the newest step, and the seconds between two steps that nobody knows
+	peak           float64 // bit/s. Below 0: none
+	peakAt         int64
+	over80, over95 float64 // seconds
+}
+
+func newWay(rate uint64, from, to time.Time, cell time.Duration) *way {
+	w := &way{rate: float64(rate), from: from.Unix(), to: to.Unix(), cell: int64(cell.Seconds()), peak: -1, end: float64(from.Unix())}
+	n := int((w.to - w.from + w.cell - 1) / w.cell)
+	w.bytes, w.seconds = make([]float32, n), make([]float32, n)
+	return w
+}
+
+// add takes one step. A reading of a counter can lie over two cells: then each one gets its part.
+func (w *way) add(s query.CapacityStep) {
+	mean := s.Bytes * 8 / s.Seconds
+	if s.Seconds >= whole && s.From >= w.from {
+		if mean > w.peak {
+			w.peak, w.peakAt = mean, s.From
+		}
+		if w.rate > 0 && mean > 0.8*w.rate {
+			w.over80 += s.Seconds
+		}
+		if w.rate > 0 && mean > 0.95*w.rate {
+			w.over95 += s.Seconds
+		}
+	}
+	begin, end := max(float64(s.From), float64(w.from)), min(float64(s.From)+s.Seconds, float64(w.to))
+	if begin-w.end > jitter {
+		w.missed += begin - w.end
+	}
+	w.end = max(w.end, end)
+	for begin < end {
+		i := (int64(begin) - w.from) / w.cell
+		part := min(end, float64(w.from+(i+1)*w.cell)) - begin
+		amount := s.Bytes * part / s.Seconds
+		w.bytes[i] += float32(amount)
+		w.seconds[i] += float32(part)
+		w.known += part
+		w.total += amount
+		begin += part
+	}
+}
+
+// read is the part of the period that the readings of a counter cover. 1: nothing is missing, but for a reading that is on its way.
+func (w *way) read() float64 {
+	missed := w.missed
+	if rest := float64(w.to) - w.end; rest > late {
+		missed += rest
+	}
+	return 1 - missed/float64(w.to-w.from)
+}
+
+// mean gives bit/s in a cell, or nil where too little of it is known.
+func (w *way) mean(cell int) *float64 {
+	if float64(w.seconds[cell]) < enough*float64(w.cell) {
+		return nil
+	}
+	return new(float64(w.bytes[cell]) * 8 / float64(w.seconds[cell]))
+}
+
+// percentile95 is the 95th percentile of the known cells that count. nil: none is known.
+func (w *way) percentile95(counts func(cell int) bool) *float64 {
+	var list []float64
+	for i := range w.bytes {
+		if m := w.mean(i); m != nil && counts(i) {
+			list = append(list, *m)
+		}
+	}
+	return rank95(list)
+}
+
+// rank95 leaves out the highest twentieth, and gives the highest value of the rest.
+func rank95(list []float64) *float64 {
+	if len(list) == 0 {
+		return nil
+	}
+	slices.Sort(list)
+	return &list[int(math.Ceil(0.95*float64(len(list))))-1]
+}
+
+// points gives the mean of every so many cells together.
+func (w *way) points(cells int) []*float64 {
+	out := make([]*float64, 0, len(w.bytes)/cells+1)
+	for i := 0; i < len(w.bytes); i += cells {
+		bytes, seconds := 0.0, 0.0
+		for j := i; j < min(i+cells, len(w.bytes)); j++ {
+			bytes, seconds = bytes+float64(w.bytes[j]), seconds+float64(w.seconds[j])
+		}
+		if seconds == 0 {
+			out = append(out, nil)
+			continue
+		}
+		out = append(out, new(bytes*8/seconds))
+	}
+	return out
+}
+
+func working(t time.Time) bool { return t.Weekday() != time.Saturday && t.Weekday() != time.Sunday }
+
+// business says of each cell of a period whether it is in the business hours: working days from 8 to 18.
+func business(from time.Time, cell time.Duration, n int, zone *time.Location) []bool {
+	out := make([]bool, n)
+	for i := range out {
+		at := from.Add(time.Duration(i) * cell).In(zone)
+		out[i] = working(at) && at.Hour() >= 8 && at.Hour() < 18
+	}
+	return out
+}

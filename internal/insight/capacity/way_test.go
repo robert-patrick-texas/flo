@@ -1,0 +1,136 @@
+package capacity
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
+)
+
+var noon = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC) // a Tuesday
+
+func close(a, b float64) bool { return math.Abs(a-b) <= 1e-4*max(1, math.Abs(b)) }
+
+// known gives a figure as a number. -1: it is not known.
+func known(p *float64) float64 {
+	if p == nil {
+		return -1
+	}
+	return *p
+}
+
+func step(from time.Time, seconds, bits float64) query.CapacityStep {
+	return query.CapacityStep{Interface: 1, Direction: model.In, From: from.Unix(), Seconds: seconds, Bytes: bits / 8 * seconds}
+}
+
+// TestRank95 leaves out exactly the highest twentieth.
+func TestRank95(t *testing.T) {
+	for n, want := range map[int]float64{1: 1, 19: 19, 20: 19, 21: 20, 100: 95, 101: 96} {
+		var list []float64
+		for i := range n {
+			list = append(list, float64(n-i))
+		}
+		if got := known(rank95(list)); got != want {
+			t.Errorf("of 1 to %d it gives %v, want %v", n, got, want)
+		}
+	}
+	if rank95(nil) != nil {
+		t.Error("of nothing it gives a number")
+	}
+}
+
+// TestReadingsOfACounter: the readings never begin with a quarter of an hour. One that lies over two of them gives each its part, and
+// nothing is lost. The peak is that of a reading, and the time over 80% is that of the readings.
+func TestReadingsOfACounter(t *testing.T) {
+	w := newWay(1000, noon, noon.Add(time.Hour), quarter)
+	first := noon.Add(-3 * time.Minute)
+	total := 0.0
+	for i := range 13 { // from 11:57 to 13:02
+		bits := 100.0
+		if i == 4 { // from 12:17
+			bits = 900
+		}
+		s := step(first.Add(time.Duration(i)*5*time.Minute), 300, bits)
+		w.add(s)
+		total += s.Bytes
+	}
+	if w.known != 3600 || w.read() != 1 {
+		t.Errorf("%v seconds are known, and the counters cover %v", w.known, w.read())
+	}
+	if want := total - 100.0/8*180 - 100.0/8*120; !close(w.total, want) {
+		t.Errorf("the hour has %v bytes, want %v", w.total, want)
+	}
+	u := w.answer(make([]bool, 4))
+	if known(u.Peak) != 900 || !u.PeakAt.Equal(noon.Add(17*time.Minute)) || *u.MinutesOver80 != 5 || *u.MinutesOver95 != 0 {
+		t.Errorf("peak %v at %v, over 80%% for %v and over 95%% for %v minutes", known(u.Peak), u.PeakAt, *u.MinutesOver80, *u.MinutesOver95)
+	}
+	if want := (900.0*300 + 100*600) / 900; !close(known(u.P95), want) {
+		t.Errorf("the 95th percentile is %v, want that of the quarter from 12:15: %v", known(u.P95), want)
+	}
+	if u.BusinessP95 != nil {
+		t.Errorf("without a business hour it is %v", *u.BusinessP95)
+	}
+}
+
+// TestWhatNobodyMeasured is not known, and never 0.
+func TestWhatNobodyMeasured(t *testing.T) {
+	w := newWay(1000, noon, noon.Add(time.Hour), quarter)
+	u := w.answer(make([]bool, 4))
+	if u.P95 != nil || u.Peak != nil || u.Average != nil || u.MinutesOver80 != nil || u.MinutesOver95 != nil || w.points(1)[0] != nil {
+		t.Errorf("of nothing it says %+v", u)
+	}
+	w.add(step(noon.Add(15*time.Minute), 300, 500)) // 5 minutes of a quarter are too few for its mean
+	if u = w.answer(make([]bool, 4)); u.P95 != nil || known(u.Peak) != 500 || known(u.Average) != 500 {
+		t.Errorf("of 5 minutes it says p95 %v, peak %v, mean %v", known(u.P95), known(u.Peak), known(u.Average))
+	}
+	if got := w.read(); !close(got, 1-(900.0+2400)/3600) {
+		t.Errorf("the counters cover %v of the hour", got)
+	}
+	free := newWay(0, noon, noon.Add(time.Hour), quarter)
+	free.add(step(noon, 900, 500))
+	if u = free.answer(make([]bool, 4)); u.MinutesOver80 != nil || known(u.P95) != 500 {
+		t.Errorf("without a rate it says %v minutes over 80%%", *u.MinutesOver80)
+	}
+}
+
+// TestTheNewestReading can be on its way, so it is not missing. An older gap is.
+func TestTheNewestReading(t *testing.T) {
+	for name, c := range map[string]struct {
+		until time.Duration
+		skip  int
+		want  float64
+	}{"on its way": {55 * time.Minute, -1, 1}, "stopped": {40 * time.Minute, -1, 1 - 20.0/60}, "a hole": {time.Hour, 4, 1 - 5.0/60}} {
+		w := newWay(1000, noon, noon.Add(time.Hour), quarter)
+		for i := range int(c.until / (5 * time.Minute)) {
+			if i != c.skip {
+				w.add(step(noon.Add(time.Duration(i)*5*time.Minute), 299, 100)) // whole seconds: one is lost here and there
+			}
+		}
+		if got := w.read(); math.Abs(got-c.want) > 0.01 || (got == 1) != (c.want == 1) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestBusinessHours(t *testing.T) {
+	zone, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 12, 18, 0, 0, 0, 0, zone) // a Friday
+	n := 0
+	for i, open := range business(from, quarter, 4*96, zone) {
+		if !open {
+			continue
+		}
+		n++
+		if at := from.Add(time.Duration(i) * quarter); at.Hour() < 8 || at.Hour() > 17 || at.Weekday() != time.Friday && at.Weekday() != time.Monday {
+			t.Errorf("%s is no business hour", at)
+		}
+	}
+	if n != 2*40 {
+		t.Errorf("a Friday and a Monday have %d business quarters, want 80", n)
+	}
+}

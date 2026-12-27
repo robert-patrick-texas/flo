@@ -1,0 +1,151 @@
+package capacity
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
+)
+
+// What is usual at an hour of the week. Alerts of the kind unusual go by the same rule.
+const (
+	Weeks  = 4 // earlier weeks that say what is usual
+	Fewest = 2 // of them that must be known
+	// Sound is the coverage from which on an hour of the past counts.
+	Sound = 0.95
+
+	longestUsual = 24 * 24 * time.Hour // as many hours as one series has points
+)
+
+// Earlier is the same hour of the clock some weeks before.
+func Earlier(t time.Time, weeks int, zone *time.Location) time.Time {
+	t = t.In(zone)
+	return time.Date(t.Year(), t.Month(), t.Day()-7*weeks, t.Hour(), t.Minute(), 0, 0, zone)
+}
+
+// Middle is the usual value: the median of the weeks that are known. nil: fewer than Fewest are.
+func Middle(weeks []float64) *float64 {
+	if len(weeks) < Fewest {
+		return nil
+	}
+	return new(median(slices.Clone(weeks)))
+}
+
+// Usual gives each hour of a period beside the same hour of the weeks before.
+func (s *Service) Usual(ctx context.Context, v model.Viewer, in apitypes.UsualQuery) (*apitypes.Usual, error) {
+	if in.Measure == apitypes.MeasureHosts && in.Direction != apitypes.UsualQueryDirectionIn && in.Direction != apitypes.UsualQueryDirectionOut {
+		return nil, apitypes.NotPossible("Hosts of both ways are never added: a host can be on both sides.", "Choose in or out.")
+	}
+	from, to, err := s.Questions.CapacityPeriod(in.Time, time.Hour)
+	if err != nil {
+		return nil, err
+	}
+	if in.Measure == apitypes.MeasureBitsPerSecond || in.Measure == apitypes.MeasurePacketsPerSecond { // a rate of an hour that goes on is a rate too
+		if _, end, _ := s.Questions.CapacityPeriod(in.Time, query.CapacityMinutes); end.After(to) {
+			to = end
+		}
+	}
+	var notes []string
+	if to.Sub(from) > longestUsual {
+		from = to.Add(-longestUsual).Truncate(time.Hour).Add(time.Hour)
+		notes = append(notes, "This compares 24 days at most. The period begins on "+from.In(s.Questions.Zone()).Format("January 2")+".")
+	}
+	if in.Selection, err = s.terms(ctx, v, in.Selection, in.Search); err != nil {
+		return nil, err
+	}
+	in.Search = ""
+	answers, faults := make([]*model.Answer, Weeks+1), make([]error, Weeks+1)
+	var all sync.WaitGroup
+	for w := range answers {
+		all.Go(func() { answers[w], faults[w] = s.hours(ctx, v, in, s.earlier(from, w), s.earlier(to, w)) })
+	}
+	all.Wait()
+	for _, err := range faults {
+		if err != nil {
+			return nil, err
+		}
+	}
+	out := &apitypes.Usual{Start: from, Step: 3600, Info: answers[0].Info}
+	past := make([]map[int64]float64, Weeks+1)
+	for w := range answers {
+		past[w] = values(answers[w], in.Direction, w > 0)
+	}
+	for at := from; at.Before(to); at = at.Add(time.Hour) {
+		var now *float64
+		if n, known := past[0][at.Unix()]; known {
+			now = &n
+		}
+		var weeks []float64
+		for w := 1; w <= Weeks; w++ {
+			if n, known := past[w][s.earlier(at, w).Unix()]; known {
+				weeks = append(weeks, n)
+			}
+		}
+		usual, low, high := Middle(weeks), (*float64)(nil), (*float64)(nil)
+		if usual != nil {
+			low, high = new(slices.Min(weeks)), new(slices.Max(weeks))
+		}
+		out.Value, out.Usual, out.Low, out.High = append(out.Value, now), append(out.Usual, usual), append(out.Low, low), append(out.High, high)
+		out.Weeks = max(out.Weeks, int64(len(weeks)))
+	}
+	if out.Weeks < Fewest {
+		notes = append(notes, "Nothing is usual yet: flo needs the same hour of "+format.Plural(Fewest, "earlier week")+", and knows "+format.Count(float64(out.Weeks))+".")
+	}
+	out.Info.Coverage.Notes = append(notes, out.Info.Coverage.Notes...)
+	return out, nil
+}
+
+func (s *Service) earlier(t time.Time, weeks int) time.Time {
+	return Earlier(t, weeks, s.Questions.Zone())
+}
+
+// terms joins the selection and the words of the search box: the view depends on both.
+func (s *Service) terms(ctx context.Context, v model.Viewer, selection []model.Term, search string) ([]model.Term, error) {
+	if search == "" {
+		return selection, nil
+	}
+	p, err := s.Questions.Parse(ctx, v, search)
+	if err != nil {
+		return nil, err
+	}
+	if len(p.Mistakes) > 0 {
+		return nil, apitypes.Problem{Code: "unknown_name", Status: 422, Title: p.Mistakes[0].Message, Next: "Correct the text in the search box."}
+	}
+	return slices.Concat(selection, p.Terms), nil
+}
+
+func (s *Service) hours(ctx context.Context, v model.Viewer, in apitypes.UsualQuery, from, to time.Time) (*model.Answer, error) {
+	return s.Questions.Query(ctx, v, model.Query{Selection: in.Selection, Direction: apitypes.QueryDirection(in.Direction), Measure: in.Measure, Time: model.TimeRange{From: from, To: to},
+		View: model.ViewFor(apitypes.QueryViewCounted, in.Selection), Kind: apitypes.QueryKindSeries, Step: 3600})
+}
+
+// values gives the known hours of a series. sound: only those that nearly all of the routers reported in.
+func values(a *model.Answer, direction apitypes.UsualQueryDirection, sound bool) map[int64]float64 {
+	out := map[int64]float64{}
+	at := func(list []*float64, i int) *float64 {
+		if i < len(list) {
+			return list[i]
+		}
+		return nil
+	}
+	for i := range int(a.Points) {
+		in, other := at(a.Total.PointsIn, i), at(a.Total.PointsOut, i)
+		if covered := at(a.Covered, i); sound && (covered == nil || *covered < Sound) {
+			continue
+		}
+		switch {
+		case direction == apitypes.UsualQueryDirectionIn && in != nil:
+			out[a.PointAt(i).Unix()] = *in
+		case direction == apitypes.UsualQueryDirectionOut && other != nil:
+			out[a.PointAt(i).Unix()] = *other
+		case direction != apitypes.UsualQueryDirectionIn && direction != apitypes.UsualQueryDirectionOut && in != nil && other != nil:
+			out[a.PointAt(i).Unix()] = *in + *other
+		}
+	}
+	return out
+}
