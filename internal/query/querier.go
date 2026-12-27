@@ -49,9 +49,10 @@ type Options struct {
 
 // Querier implements model.Querier.
 type Querier struct {
-	o     Options
-	gate  gate
-	index atomic.Pointer[index]
+	o      Options
+	gate   gate
+	memory memory
+	index  atomic.Pointer[index]
 
 	turn  chan struct{} // holds one: who asks what the tables keep
 	kept  *kept
@@ -88,7 +89,7 @@ func (q *Querier) gated(ctx context.Context, v model.Viewer, timeout time.Durati
 	defer leave()
 	run, end := context.WithTimeout(ctx, cmp.Or(timeout, l.Timeout))
 	defer end()
-	return problemOf(run, work(run))
+	return problemOf(run, work(arrived(run)))
 }
 
 // current gives the lookups of the settings in force. They are made once for each version.

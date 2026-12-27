@@ -39,10 +39,10 @@ func (q *Querier) settings(ctx context.Context) []ch.Setting {
 	}
 }
 
-// ask runs one SELECT. each is called for every block of the result.
+// run sends one SELECT to the database. each is called for every block of the result. ask is the way to it.
 //
 // A restart of the database leaves dead connections in the pool. Each one costs a try, and is gone then.
-func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Results, each func(rows int) error) error {
+func (q *Querier) run(ctx context.Context, sql string, a *args, result proto.Results, each func(rows int) error) error {
 	begin := time.Now()
 	for tries := q.o.Pool.Stat().MaxResources(); ; tries-- {
 		heard := false // the database said something: it works on the question
@@ -67,13 +67,15 @@ func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Res
 }
 
 // do runs a query on a connection of the pool. A lost connection is closed here: the client does not always notice that it
-// is dead, and the pool would give it out again.
+// is dead, and the pool would give it out again. So is one whose result was not read to its end, because each found a fault: the next
+// question would read the rest of it.
 func (q *Querier) do(ctx context.Context, x ch.Query) error {
 	c, err := q.o.Pool.Acquire(ctx)
 	if err != nil {
 		return err
 	}
-	if err = c.Do(ctx, x); lost(err) {
+	var said *ch.Exception
+	if err = c.Do(ctx, x); err != nil && !errors.As(err, &said) {
 		_ = c.Close()
 		return err
 	}
