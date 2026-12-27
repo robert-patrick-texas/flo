@@ -148,6 +148,7 @@ func (c *change) finish(p *settings.Preview, d *data) {
 	if p.After != nil {
 		warn(outsiders(d.entries, p.After))
 	}
+	warn(shown(d))
 	c.plan.Effect.Warnings = fewer(append(c.plan.Effect.Warnings, all...))
 	why := c.approval
 	if len(c.first) > 0 {

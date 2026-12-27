@@ -341,6 +341,26 @@ func (c *change) watch(ctx context.Context, w watched, old *watch) error {
 	})
 }
 
+// shown names the watched and threat ranges of a file of which it says something else too: such a range is known from elsewhere than the
+// list of those ranges, so a read-only account sees it, without the class (P-17).
+func shown(d *data) string {
+	secret := make(map[string]bool, len(d.watched))
+	for _, w := range d.watched {
+		secret[w.prefix] = true
+	}
+	var out []string
+	for _, e := range d.entries {
+		if secret[e.Prefix.String()] {
+			out = append(out, e.Prefix.String())
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Everybody sees these ranges, but not that they are watched or a threat, because the file gives them a site, a scope or another fact: %s. "+
+		"To hide a range, give only its prefix, class, reason and expires.", names(out))
+}
+
 // outsiders names the public ranges with an organization, a function or tags that flo still takes as outside: a partner has those
 // too. after are the settings that the import gives.
 func outsiders(list []entry, after *model.Settings) string {

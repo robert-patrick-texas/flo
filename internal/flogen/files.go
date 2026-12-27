@@ -112,7 +112,11 @@ func (n *Network) tables() map[string][][]string {
 		if r.Site < model.FirstNumber {
 			site = "none"
 		}
-		add("ranges", r.Prefix.String(), site, r.Scope.String(), r.Class.String(), org[r.Organization], r.Function, "", "", "", "made up by flogen")
+		if r.WatchOnly { // with another fact everybody would see the range
+			add("ranges", r.Prefix.String(), "", "", r.Class.String(), "", "", "", "", "", "made up by flogen")
+		} else {
+			add("ranges", r.Prefix.String(), site, r.Scope.String(), r.Class.String(), org[r.Organization], r.Function, "", "", "", "made up by flogen")
+		}
 		if r.Label != 0 {
 			add("labels", label[r.Label], r.Prefix.String())
 		}
