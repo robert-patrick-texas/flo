@@ -73,6 +73,7 @@ test('the demo is shown on request, and an error stays on the page', async ({ pa
 		r.fulfill({ status: 422, contentType: 'application/problem+json', json: problem })
 	);
 	await open(page, '/welcome');
+	await expect(page.getByText('First make it on the server, once: sudo flo demo')).toBeVisible();
 	await page.getByRole('button', { name: 'Show the demo' }).click();
 	await expect(page.getByRole('alert')).toContainText('sudo flo demo');
 	const sent = page.waitForRequest('**/api/v1/demo');
@@ -80,6 +81,20 @@ test('the demo is shown on request, and an error stays on the page', async ({ pa
 	await page.route('**/api/v1/demo', (r) => r.fulfill({ status: 204 }));
 	await page.getByRole('button', { name: 'Show the demo' }).click();
 	expect((await sent).postDataJSON()).toEqual({ enabled: true });
+});
+
+test('while the demo is shown, the page leads into it', async ({ page }) => {
+	await given(page, EMPTY, true);
+	await open(page, '/welcome', { width: 390 });
+	await expect(page.getByRole('link', { name: 'Explore the demo' })).toHaveClass(/t-primary/);
+	const demo = page.getByRole('region', { name: 'Demo network' });
+	await expect(demo.getByRole('button', { name: 'Show my own network' })).toBeVisible();
+	await expect(demo.getByRole('link')).toHaveCount(4);
+	await noSidewaysScroll(page);
+	await accessible(page);
+	await demo.getByRole('link', { name: 'Security' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(page).toHaveURL(/\/insight\/security\?view=patterns/);
 });
 
 for (const role of ['operator', 'read-only'])
