@@ -4115,6 +4115,12 @@ export interface components {
              * @example 11234567
              */
             sent: number | null;
+            /**
+             * Format: int64
+             * @description Color of the category, 1 to 8. 0: none
+             * @example 4
+             */
+            slot?: number;
             /** @example 198.51.100.14 */
             to: string;
         };

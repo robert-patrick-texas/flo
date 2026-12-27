@@ -4589,6 +4589,11 @@ type GraphLink struct {
 	// Example: 11234567
 	Sent *float64 `json:"sent"`
 
+	// Slot Color of the category, 1 to 8. 0: none
+	//
+	// Example: 4
+	Slot int64 `json:"slot,omitempty,omitzero"`
+
 	// To Example: 198.51.100.14
 	To string `json:"to"`
 }

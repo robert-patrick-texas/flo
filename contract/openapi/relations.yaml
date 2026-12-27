@@ -107,6 +107,7 @@ components:
         category:
           allOf: [{$ref: '#/components/schemas/Ref'}]
           description: The application with most of the bytes. Missing for rest
+        slot: {type: integer, format: int64, description: 'Color of the category, 1 to 8. 0: none', example: 4}
         initiator:
           type: string
           enum: [from, to, unknown]

@@ -164,7 +164,7 @@ func linkOf(from string, r model.Row, parts []model.Row) apitypes.GraphLink {
 		return l
 	}
 	app, _ := largest(parts, columnApp)
-	l.Category = refOf("category", app)
+	l.Category, l.Slot = refOf("category", app), app.Slot
 	switch who, share := largest(parts, columnStarted); {
 	case share <= 0.5:
 	case who.Id == "near":

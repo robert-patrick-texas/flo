@@ -3369,6 +3369,12 @@
       "nullable": true,
       "type": "number"
      },
+     "slot": {
+      "description": "Color of the category, 1 to 8. 0: none",
+      "example": 4,
+      "format": "int64",
+      "type": "integer"
+     },
      "to": {
       "example": "198.51.100.14",
       "type": "string"
