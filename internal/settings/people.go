@@ -67,7 +67,7 @@ func checkAccount(ctx context.Context, tx *Tx, old *apitypes.Account, in *apityp
 	if !signIn.MatchString(in.SignIn) {
 		m.add("sign_in", "has 1 to 64 small letters, digits, dots and dashes, and begins with a letter or a digit")
 	}
-	m.text("name", &in.Name, 1)
+	m.line("name", &in.Name, 1)
 	if !slices.Contains([]apitypes.AccountRole{model.ReadOnly, model.Operator, model.Admin}, in.Role) {
 		m.add("role", "is read-only, operator or admin")
 	}

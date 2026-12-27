@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/netip"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -240,7 +243,7 @@ func (c *change) circuits(ctx context.Context, list []model.ImportedCircuit) err
 	if list == nil {
 		return nil
 	}
-	have, err := all(ctx, c.tx, func(x *circuit) string { return x.Name }, `SELECT c.id, c.name, c.carrier, c.interface_id, coalesce(r.name, ''), coalesce(i.name, ''), c.rate_in, c.rate_out, c.backup, c.internet,
+	have, err := all(ctx, c.tx, func(x *circuit) string { return strings.ToLower(x.Name) }, `SELECT c.id, c.name, c.carrier, c.interface_id, coalesce(r.name, ''), coalesce(i.name, ''), c.rate_in, c.rate_out, c.backup, c.internet,
 		coalesce(c.hirdir_id, ''), c.source, c.disabled_at IS NULL FROM circuit c LEFT JOIN interface i ON i.id = c.interface_id LEFT JOIN router r ON r.id = i.router_id WHERE c.deleted_at IS NULL`)
 	if err != nil {
 		return err
@@ -274,7 +277,7 @@ func (c *change) circuits(ctx context.Context, list []model.ImportedCircuit) err
 		}
 		old := keys[x.HirdirID]
 		if old == nil {
-			if old = have[x.Name]; old != nil && x.HirdirID != "" {
+			if old = have[strings.ToLower(x.Name)]; old != nil && x.HirdirID != "" {
 				c.first = append(c.first, "circuit "+old.Name)
 			}
 		}
@@ -286,13 +289,43 @@ func (c *change) circuits(ctx context.Context, list []model.ImportedCircuit) err
 		}
 	}
 	c.tooManyEnd(ended, supplied, "circuits")
-	return c.leftOut(ctx, len(have), "circuits", func(yield func(gone) bool) {
+	err = c.leftOut(ctx, len(have), "circuits", func(yield func(gone) bool) {
 		for _, x := range have {
 			if x.Source == c.from.kind && !named[x.ID] && !yield(gone{"circuit", x.Name, x.ID, c.store.Circuits.DeleteIn}) {
 				return
 			}
 		}
 	})
+	return cmp.Or(err, c.oneCircuitEach(ctx, list))
+}
+
+// oneCircuitEach looks for two circuits on one interface: the traffic of an interface is that of one circuit. It looks at the end,
+// because two circuits can change places in one file. In a file it is a mistake. What another system says of it stops nothing.
+func (c *change) oneCircuitEach(ctx context.Context, list []model.ImportedCircuit) error {
+	lines := map[string]int{}
+	for _, x := range list {
+		lines[strings.ToLower(x.Name)] = x.Line
+	}
+	rows, err := c.tx.Query(ctx, `SELECT r.name || ' ' || i.name, array_agg(c.name ORDER BY c.id) FROM circuit c JOIN interface i ON i.id = c.interface_id JOIN router r ON r.id = i.router_id
+		WHERE c.deleted_at IS NULL AND c.disabled_at IS NULL GROUP BY i.id, r.name, i.name HAVING count(*) > 1 ORDER BY 1`)
+	if err != nil {
+		return err
+	}
+	var port string
+	var circuits []string
+	_, err = pgx.ForEachRow(rows, []any{&port, &circuits}, func() error {
+		line := 0
+		for _, name := range circuits {
+			line = max(line, lines[strings.ToLower(name)])
+		}
+		if line > 0 {
+			c.mistake(line, "interface", "%s would have the circuits %s, and an interface has one", port, strings.Join(circuits, " and "))
+		} else {
+			c.note("Several circuits are on each of these interfaces, and flo shows the traffic with the first one: %s.", port+" ("+names(circuits)+")")
+		}
+		return nil
+	})
+	return err
 }
 
 func (c *change) circuit(ctx context.Context, x model.ImportedCircuit, old *circuit, ports map[string]*port) error {

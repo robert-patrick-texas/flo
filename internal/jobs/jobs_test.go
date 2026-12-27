@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -219,7 +221,8 @@ func TestOldRowsGo(t *testing.T) {
 // An error of a connection is one that may be gone soon, and an answer that says no is not.
 func TestWhatIsAway(t *testing.T) {
 	refused := &net.OpError{Op: "dial", Err: errors.New("connection refused")}
-	for err, want := range map[error]bool{refused: true, fmt.Errorf("the flow database: %w", refused): true, io.ErrUnexpectedEOF: true, ch.ErrClosed: true, &pgconn.PgError{Code: "57P01"}: true, &pgconn.PgError{Code: "53300"}: true,
+	missing := &fs.PathError{Op: "open", Path: "as.csv", Err: syscall.ENOENT}
+	for err, want := range map[error]bool{missing: false, fmt.Errorf("the AS data: %w", missing): false, &fs.PathError{Op: "write", Err: syscall.ENOSPC}: false, &net.OpError{Op: "read", Err: syscall.ECONNRESET}: true, refused: true, fmt.Errorf("the flow database: %w", refused): true, io.ErrUnexpectedEOF: true, ch.ErrClosed: true, &pgconn.PgError{Code: "57P01"}: true, &pgconn.PgError{Code: "53300"}: true,
 		&ch.Exception{Code: proto.ErrAborted}: true, &ch.Exception{Code: proto.ErrSyntaxError}: false, &pgconn.PgError{Code: "42601"}: false, errors.New("no such thing"): false, Again(refused, 0): false} {
 		if again, _ := errors.AsType[retry](IfAway(err)); again.away != want {
 			t.Errorf("%v: %t", err, again.away)

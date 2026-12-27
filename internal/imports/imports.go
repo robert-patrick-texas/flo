@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -61,16 +62,15 @@ var errMistakes = errors.New("the import has mistakes")
 
 // run does what an import says, and gives the plan of it. dry takes it all back. more goes into the same transaction.
 func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choice, d *data, dry bool, more func(context.Context, *settings.Tx) error) (*apitypes.ImportPlan, *settings.Preview, error) {
-	plan := newPlan()
-	if plan.Mistakes = append(plan.Mistakes, d.Mistakes...); len(d.Mistakes) > 0 {
-		plan.Effect.Summary = "Nothing changes: the file has mistakes."
-		return plan, nil, nil
+	plan, unread := newPlan(), map[int64]bool{}
+	for _, m := range d.Mistakes { // the rest of the file is tried all the same: a person sees all mistakes at once
+		plan.Mistakes, unread[m.Line], dry = append(plan.Mistakes, m), true, true
 	}
 	order, err := i.o.Store.Ranking(ctx, audit.System)
 	if err != nil {
 		return nil, nil, err
 	}
-	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), order: order.Routers, plan: plan, noted: map[string][]string{}}
+	c := &change{store: i.o.Store, from: from, choice: ch, dry: dry, stop: i.o.Stop(), order: order.Routers, plan: plan, unread: unread, noted: map[string][]string{}}
 	p, err := i.o.Store.Change(ctx, who, dry, func(ctx context.Context, tx *settings.Tx) error {
 		c.tx, tx.Source = tx, from.kind
 		tx.Say("Import of %s.", from.name)
@@ -92,6 +92,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 		return nil
 	})
 	if errors.Is(err, errMistakes) {
+		slices.SortStableFunc(plan.Mistakes, func(a, b apitypes.FieldProblem) int { return cmp.Compare(a.Line, b.Line) })
 		plan.Effect.Summary = "Nothing changes: the file has mistakes."
 		return plan, nil, nil
 	}

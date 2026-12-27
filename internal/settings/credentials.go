@@ -88,7 +88,7 @@ func (s *Store) credentials() *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCr
 // checkCredential wants all the secrets of the level together: flo-api cannot open the stored ones, so it cannot change one of two.
 func checkCredential(_ context.Context, tx *Tx, old *apitypes.SnmpCredential, in *apitypes.SnmpCredentialInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1)
+	m.line("name", &in.Name, 1)
 	if old != nil && old.Enabled && !in.Enabled && old.Routers > 0 {
 		tx.Warn("%s this credential, and flo asks none of them while it is disabled.", many(int(old.Routers), "router uses", "routers use"))
 	}

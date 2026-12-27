@@ -293,6 +293,9 @@ func (i *Imports) Apply(ctx context.Context, who audit.Actor, id int64, ch apity
 		if err == nil && tag.RowsAffected() == 0 {
 			return notPlanned("applied")
 		}
+		if err == nil { // a source without an address has no other runs than its files
+			_, err = tx.Exec(ctx, "UPDATE source SET last_run_at = now(), last_good_at = now() WHERE id = $1 AND address = ''", w.from.source)
+		}
 		return err
 	})
 	if err != nil {

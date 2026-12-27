@@ -46,7 +46,7 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 				return apitypes.NotPossible("Only "+old.Owner+" or an admin can stop sharing this dashboard: you would not see it any more.", "Ask one of them, or make a copy of your own.")
 			}
 			var m mistakes
-			m.text("name", &in.Name, 1)
+			m.line("name", &in.Name, 1)
 			ids := map[string]bool{}
 			for i, p := range in.Content.Panels {
 				if p.Id == "" || ids[p.Id] {
@@ -231,7 +231,7 @@ func (s *Store) alertRules() *Set[apitypes.AlertRuleInput, apitypes.AlertRule] {
 
 func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *apitypes.AlertRuleInput) error {
 	var m mistakes
-	m.text("name", &in.Name, 1)
+	m.line("name", &in.Name, 1)
 	c := &in.Content
 	if old != nil && string(old.Kind) != string(in.Kind) {
 		m.add("kind", "cannot change: make another rule")

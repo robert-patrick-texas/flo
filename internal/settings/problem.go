@@ -112,6 +112,13 @@ func (m *mistakes) text(field string, s *string, least int) {
 	}
 }
 
+// line is text for what stands in one line of a table or a list, such as a name.
+func (m *mistakes) line(field string, s *string, least int) {
+	if m.text(field, s, least); strings.ContainsAny(*s, "\n\t") {
+		m.add(field, "has a line break or a tab: give it in one line")
+	}
+}
+
 // explain turns what PostgreSQL refuses into words. taken leads from a unique index to the field that it protects.
 func explain(err error, word string, taken map[string]string) error {
 	if errors.Is(err, pgx.ErrNoRows) {

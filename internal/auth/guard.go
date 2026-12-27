@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"math"
 	"net/http"
 	"net/netip"
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -94,7 +94,7 @@ func (a *Auth) count(ctx context.Context, name string, address netip.Addr) error
 			}
 			if wait := waitAfter(failures, x.allowed, l.LongestWait) - now.Sub(last); wait > 0 && failures > 0 && !trusted {
 				seconds := int(math.Ceil(wait.Seconds()))
-				return Waiting{After: wait, Problem: apitypes.Problem{Code: "too_many", Status: http.StatusTooManyRequests, Title: "Too many failed tries.", Next: fmt.Sprintf("Try again in %d seconds.", seconds)}}
+				return Waiting{After: wait, Problem: apitypes.Problem{Code: "too_many", Status: http.StatusTooManyRequests, Title: "Too many failed tries.", Next: "Try again in " + format.Plural(seconds, "second") + "."}}
 			}
 			if _, err := tx.Exec(ctx, "UPDATE sign_in_failure SET failures = failures + 1, last_at = $3 WHERE sign_in = $1 AND address = $2", x.name, x.address, now); err != nil {
 				return err

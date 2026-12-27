@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,8 +47,8 @@ func (tx *Tx) Say(format string, args ...any) {
 
 // Warn adds to what a person should look at before saving.
 func (tx *Tx) Warn(format string, args ...any) {
-	if len(tx.warnings) < maxWarnings {
-		tx.warnings = append(tx.warnings, fmt.Sprintf(format, args...))
+	if text := fmt.Sprintf(format, args...); len(tx.warnings) < maxWarnings && !slices.Contains(tx.warnings, text) {
+		tx.warnings = append(tx.warnings, text)
 	}
 }
 
