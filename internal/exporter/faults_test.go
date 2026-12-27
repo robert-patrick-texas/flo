@@ -158,13 +158,13 @@ func TestClocks(t *testing.T) {
 	r.at(10)
 	send(r01, 7200) // behind
 	send(r02, -900) // ahead
-	send(r03, 30)   // near enough
+	send(r03, 4)    // near enough
 	for range 5 {   // one late packet does not move the clock
 		send(hub, 0)
 	}
 	send(hub, 300)
 	r.at(62.5)
-	for router, ms := range map[uint32]int64{r01: 7_200_000, r02: -900_000, r03: 30_000, hub: 0} {
+	for router, ms := range map[uint32]int64{r01: 7_200_000, r02: -900_000, r03: 4000, hub: 0} {
 		if got := r.row(router, 0); got.ClockMs != ms || got.BadTime != 0 {
 			t.Errorf("router %d: %+v, want %d ms", router, got, ms)
 		}

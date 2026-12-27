@@ -84,17 +84,18 @@ over 10 days takes about 0.1 seconds, and 1.3 to 1.7 without the index.
 with one class for each address uses the first in the order threat, watched, extranet,
 internal, internet.
 
-**A router's clock can be wrong.** When it differs from the collector's by more than 60
+**A router's clock can be wrong.** When it differs from the collector's by more than 5
 seconds, flo stores the difference as the clock shift, uses it in every summary and page, and
 reports the router. The start and end stay as the router sent them. A record whose corrected
 end is still over a day before its arrival, or in the future, has a time of no use: the shift
 then puts its end at its arrival, and the router is reported. Tests give the
 collector a clock of their own, so that a made-up day can be sent in minutes.
 
-**The measure of a clock is right to a second,** because an export packet has the full second in
-which it was sent. flo follows the measure only when it moves by more than that: else records would
-jump over the edge of a minute. So up to a second of traffic can stand in the minute beside its own,
-and only for a router whose clock is wrong by more than 60 seconds.
+**The measure of a clock is the smallest delay of the last 5 minutes.** An export packet has only the full
+second in which it was sent, and it can be late. Both add to the delay, and neither takes from it. So one late
+packet moves no record. When the middle one of the last 5 packets is more than 2 seconds away, the router has
+another clock, and the measure begins again. Below 5 seconds flo corrects nothing: up to so much traffic can
+stand in the minute beside its own.
 
 ## Summaries
 
@@ -246,7 +247,7 @@ crosses both adds to the outside totals twice.
 translates the addresses.
 
 **The interface index of a record is looked up by the time when the router sent it,** corrected by
-its measured clock, also where that is wrong by less than 60 seconds. When a changed index is published late, the records in between have the role of the
+its measured clock, also where that is wrong by less than 5 seconds. When a changed index is published late, the records in between have the role of the
 old one. So the worker rebuilds the marks from that time on.
 
 A router with an interface whose role is `hosts`, `cloud` or `firewall` is a *counting

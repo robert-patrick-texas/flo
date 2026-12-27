@@ -45,8 +45,8 @@ func TestShiftFor(t *testing.T) {
 		bad   bool
 	}{
 		{"a good clock", Record{Start: at - 60_000, End: at, Received: at + 1_000}, 1_000, 0, false},
-		{"a clock that was off until now", Record{Start: at - 60_000, End: at, Received: at + 1_000}, 55_000, 55_000, false},
-		{"exactly 60 seconds is still good", Record{Start: at - 60_000, End: at, Received: at + 1_000}, 60_000, 0, false},
+		{"a clock that was off until now", Record{Start: at - 60_000, End: at, Received: at + 1_000}, 4_500, 4_500, false},
+		{"exactly 5 seconds is still good", Record{Start: at - 60_000, End: at, Received: at + 1_000}, 5_000, 0, false},
 		{"two minutes behind", Record{Start: at - 180_000, End: at - 120_000, Received: at}, 120_000, 120_000, false},
 		{"a late record keeps its time", Record{Start: at - 7_200_000, End: at - 7_140_000, Received: at}, 0, 0, false},
 		{"times of 1970", Record{Start: 0, End: 1_000, Received: at}, 0, at - 1_000, true},

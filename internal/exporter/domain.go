@@ -56,6 +56,7 @@ type domain struct {
 	Egress   bool               `json:"egress"`
 	ClockOff bool               `json:"clock_off"`
 	Clocks   []int64            `json:"clocks"`  // of the last packets
+	Lows     map[int64]int64    `json:"lows"`    // the smallest measure of the clock in each of the last minutes
 	Behind   int64              `json:"behind"`  // how far its clock is behind, in ms
 	OneWay   bool               `json:"one_way"` // its records also have the way back, which flo does not read
 	Options  []string           `json:"options"`
@@ -177,20 +178,39 @@ func (d *domain) count(records int) {
 	}
 }
 
-// clockStep is by how much the measure of a clock can move without a change of the clock, in ms: a packet has the full second in
-// which the router sent it. Following each move would shift records over the edge of a minute.
-const clockStep = 1000
+const (
+	clockStep = 2000 // ms: a packet has the full second in which the router sent it, and it can be late. What is further off is another clock
+	lowKept   = 5    // minutes
+)
 
-// measureClock keeps how far the router's clock is behind, from the last 5 packets. The middle one counts, so that one
-// late packet does not move the time of the records.
-func (d *domain) measureClock(ms int64) int64 {
+// measureClock keeps how far the router's clock is behind: the smallest measure of the last minutes. The delay of a packet only adds
+// to it, and so does the part of a second that the header leaves out. So one late packet moves the time of no record. When the middle one
+// of the last 5 packets is far from it, the router has another clock.
+func (d *domain) measureClock(ms, m int64) int64 {
 	if len(d.Clocks) == 5 {
 		d.Clocks = d.Clocks[1:]
 	}
 	d.Clocks = append(d.Clocks, ms)
 	s := slices.Sorted(slices.Values(d.Clocks))
-	if middle := s[(len(s)-1)/2]; len(s) == 1 || max(middle-d.Behind, d.Behind-middle) > clockStep {
-		d.Behind = middle
+	off := func(x int64) bool { return max(x-d.Behind, d.Behind-x) > clockStep }
+	if middle := s[(len(s)-1)/2]; len(s) == 1 || off(middle) {
+		d.Lows, ms = nil, middle
+	} else if off(ms) {
+		return d.Behind
+	}
+	if d.Lows == nil {
+		d.Lows = map[int64]int64{}
+	}
+	if low, had := d.Lows[m]; !had || ms < low {
+		d.Lows[m] = ms
+	}
+	d.Behind = d.Lows[m]
+	for k, low := range d.Lows {
+		if k <= m-lowKept || k > m {
+			delete(d.Lows, k)
+			continue
+		}
+		d.Behind = min(d.Behind, low)
 	}
 	return d.Behind
 }
