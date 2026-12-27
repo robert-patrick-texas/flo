@@ -26,8 +26,10 @@ type reader struct {
 	flows     func(r *model.Router, at int64, rec map[uint16][]byte)
 	names     map[string]bool // "router/index=name" from the interface tables
 	seen      map[string]map[string]int64
-	blind     map[string]bool // a packet waits, so the next one says where the sequence stands
-	replay    bool            // the packets that waited are read
+	blind     map[string]bool  // a packet waits, so the next one says where the sequence stands
+	replay    bool             // the packets that waited are read
+	known     map[string]bool  // each record as it came, with its router: one that comes again is a double
+	ends      map[string]int64 // by flow and start: the end of the last record
 }
 
 // change is what a template was before, and the packet that changed it. One that was sent before that still has the old one.
@@ -51,7 +53,7 @@ func (r *reader) most(router, what string, value int64) {
 }
 
 func newReader(t *testing.T, s *model.Settings, flows func(*model.Router, int64, map[uint16][]byte)) *reader {
-	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, changed: map[string]change{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}}
+	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, changed: map[string]change{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}, known: map[string]bool{}, ends: map[string]int64{}}
 	for i := range s.Routers {
 		r.routers[s.Routers[i].Address] = &s.Routers[i]
 	}
@@ -226,7 +228,7 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 		}
 	}
 	for len(b) >= least {
-		rec := map[uint16][]byte{}
+		rec, whole := map[uint16][]byte{}, b
 		for _, f := range fields {
 			l := int(f.Length)
 			if f.Length == variable {
@@ -234,6 +236,13 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 				b = b[1:]
 			}
 			rec[f.ID], b = b[:l], b[l:]
+		}
+		n++
+		if came := fmt.Sprint(from.Name, boot, whole[:len(whole)-len(b)]); r.known[came] {
+			r.count(from.Name, "twice")
+			continue
+		} else {
+			r.known[came] = true
 		}
 		if rec[22] == nil {
 			rec[152] = be.AppendUint64(nil, num(rec[152])+uint64(shift))
@@ -247,11 +256,20 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 		} else {
 			r.count(from.Name, "entering")
 		}
+		if rec[48] != nil {
+			r.count(from.Name, "sampler")
+		}
 		start, end := int64(num(rec[152])), int64(num(rec[153]))
+		flow := fmt.Sprint(from.Name, rec[8], rec[12], rec[27], rec[28], rec[7], rec[11], rec[4], rec[5], rec[10], rec[14], rec[61], start)
+		if last := r.ends[flow]; last > start && end > last && end-start >= 30_000 && rec[4][0] != esp { // the start of the whole flow. A tunnel has many records here that are one in a router
+			start = last
+			r.count(from.Name, "starts")
+			rec[152] = be.AppendUint64(nil, uint64(start))
+		}
+		r.ends[flow] = end
 		r.most(from.Name, "longest", (end-start+999)/1000)
 		r.most(from.Name, "waited", (at-end)/1000)
 		r.flows(from, at, rec)
-		n++
 	}
 	return n, true
 }

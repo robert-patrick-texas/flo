@@ -28,6 +28,10 @@ type Database interface {
 	Begin(ctx context.Context, collector uint16) error
 	// Has says whether the database has flows of this batch or of a later one.
 	Has(ctx context.Context, collector uint16, batch uint64) (bool, error)
+	// Ends gives the highest batch number of a collector in each table, from a number on. A table without one gives the number before it.
+	Ends(ctx context.Context, collector uint16, from uint64) ([]uint64, error)
+	// Lacks says whether a summary that gets rows of a batch has none of them, and none of a later batch.
+	Lacks(ctx context.Context, b *Batch) (bool, error)
 	// Whose says which flows it has under the number of a batch: mine, that arrived in this time (ms), or others, from another
 	// spool folder. When it may have removed them by their age, they count as mine.
 	Whose(ctx context.Context, collector uint16, batch uint64, from, to int64) (mine, others bool, err error)
@@ -192,56 +196,6 @@ func (s *Spool) deliver(ctx context.Context, f *feed) (d delivery, err error) {
 	err = d.send(ctx, ask)
 	d.took = time.Since(start)
 	return d, err
-}
-
-// lookBack asks after a start or an error. When the database lost batches that it had, such as after the loss of its
-// disk, the cursor goes back to the last one that it still has, as far as the spool holds them.
-func (s *Spool) lookBack(ctx context.Context, f *feed) error {
-	s.mu.Lock()
-	first, waits := s.after(f.stored)
-	s.mu.Unlock()
-	// A batch keeps the number of the collector that wrote it: node.collector may have changed since. An insert that
-	// still runs is one of the first batch that waits.
-	if old := first.collector(s.o.Directory, s.o.Collector); waits && old != s.o.Collector {
-		if err := f.db.Begin(ctx, old); err != nil {
-			return err
-		}
-	}
-	if err := f.db.Begin(ctx, s.o.Collector); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	var stored []entry // batches with flows: the others leave no number in the database
-	for _, e := range s.sealed {
-		if e.records > 0 && e.number <= f.stored {
-			stored = append(stored, e)
-		}
-	}
-	s.mu.Unlock()
-	if len(stored) == 0 {
-		return nil
-	}
-	has := func(e entry) (bool, error) {
-		return f.db.Has(ctx, e.collector(s.o.Directory, s.o.Collector), e.number)
-	}
-	if has, err := has(stored[len(stored)-1]); has || err != nil {
-		return err
-	}
-	var failed error
-	missing := sort.Search(len(stored), func(i int) bool {
-		has, err := has(stored[i])
-		failed = errors.Join(failed, err)
-		return !has
-	})
-	if failed != nil {
-		return failed
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	f.stored = stored[missing].number - 1
-	f.had = f.stored
-	s.note(fmt.Sprintf("The flow database %s lost %d batches that it had. The spool sends them again.", f.db.Name(), len(stored)-missing))
-	return nil
 }
 
 // prepare reads a batch and makes its rows, once. before waits for the batch before it, and gives what was lost until then.

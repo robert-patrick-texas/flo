@@ -42,6 +42,9 @@ func (r *reader) signs() map[string]string {
 		add(s["sampling"] > 1, "sampling %d", s["sampling"])
 		add(domains > 1, "%d domains", domains)
 		add(s["longest"] > 60, "over 60 s")
+		add(s["twice"] > 0, "twice")
+		add(s["starts"] > 0, "one start")
+		add(s["sampler"] > 0, "a sampler")
 		if len(words) > 0 {
 			out[router] = strings.Join(words, ", ")
 		}
@@ -62,6 +65,10 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 		"case-late":            {s01: "late", hub: "late", inside: "late"},
 		"case-late-template":   {s03: "late, 2 changes"},
 		"case-lost":            {s03: "gaps", inside: "gaps"},
+		"case-pause":           {s03: "1 restarts"},
+		"case-same-start":      {s03: "one start", "s04-wan-r01": "one start"},
+		"case-sent-twice":      {s03: "twice", "s04-wan-r01": "twice"},
+		"case-unrated":         {s03: "a sampler"},
 		"case-renumber":        {s01: "1 restarts"},
 		"case-restart":         {s03: "1 restarts", inside: "1 restarts"},
 		"case-sampled":         {s03: "sampling 100"},

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -22,6 +24,7 @@ var ten = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
 type memory struct {
 	mu       sync.Mutex
 	flows    map[uint64]int   // by batch
+	sums     map[uint64]int   // the same, of a summary
 	came     map[uint64]int64 // when its first flow arrived
 	health   int
 	measures []model.Health
@@ -35,7 +38,9 @@ type memory struct {
 
 var errAway = errors.New("the flow database does not answer")
 
-func newMemory() *memory { return &memory{flows: map[uint64]int{}, came: map[uint64]int64{}} }
+func newMemory() *memory {
+	return &memory{flows: map[uint64]int{}, sums: map[uint64]int{}, came: map[uint64]int64{}}
+}
 
 func (m *memory) Name() string { return "main" }
 
@@ -79,6 +84,21 @@ func (m *memory) Has(_ context.Context, _ uint16, batch uint64) (bool, error) {
 	return m.highest() >= batch, nil
 }
 
+func (m *memory) Ends(_ context.Context, _ uint16, from uint64) ([]uint64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	last := from - 1
+	for b := range m.sums {
+		last = max(last, b)
+	}
+	return []uint64{max(from-1, m.highest()), last}, nil
+}
+
+func (m *memory) Lacks(_ context.Context, b *Batch) (bool, error) {
+	ends, err := m.Ends(context.Background(), 0, 1)
+	return slices.Min(ends) < b.Number, err
+}
+
 func (m *memory) Whose(_ context.Context, _ uint16, batch uint64, from, to int64) (mine, others bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -115,6 +135,9 @@ func (m *memory) Prepare(b *Batch) func(context.Context, bool) error {
 			m.flows[b.Number] += len(b.Flows)
 			m.came[b.Number] = b.Flows[0].Received
 			m.order = append(m.order, b.Number)
+		}
+		if last := slices.Max(append(slices.Collect(maps.Keys(m.sums)), 0)); len(b.Flows) > 0 && (!ask || last < b.Number) {
+			m.sums[b.Number] += len(b.Flows)
 		}
 		m.health += len(b.Health)
 		m.measures = append(m.measures, b.Health...)

@@ -1,0 +1,26 @@
+about = "Two monitors on the interfaces of a router send the same flows to one exporter"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 8
+
+[network]
+centers = 2
+gateways = 1
+site_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+extras = true
+
+[traffic]
+records_per_second = 60
+ipv6 = 0.25
+
+[[fault]]
+kind = "sent-twice"
+router = "s03-wan-r01"
+
+[[router]]
+name = "s04-wan-r01"
+format = "ipfix"
+
+[[fault]]
+kind = "sent-twice"
+router = "s04-wan-r01"

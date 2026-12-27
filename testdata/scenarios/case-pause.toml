@@ -1,0 +1,25 @@
+about = "A router sends nothing for less than three minutes, and then begins its count again"
+seed = 312
+from = 2026-12-14T10:00:00Z
+minutes = 12
+
+[network]
+centers = 2
+gateways = 1
+site_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+extras = true
+
+[traffic]
+records_per_second = 80
+ipv6 = 0.25
+
+[[fault]]
+kind = "silent"
+router = "s03-wan-r01"
+from = 185
+to = 350
+
+[[fault]]
+kind = "restart"
+router = "s03-wan-r01"
+from = 349

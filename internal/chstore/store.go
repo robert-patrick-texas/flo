@@ -24,6 +24,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/migrate"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
 // Options say where the database is, and what the store needs to know.
@@ -37,7 +38,7 @@ type Options struct {
 }
 
 // Rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them.
-var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes"}
+var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes", "SELECT ON system.detached_parts"}
 
 // Keep says how many days each kind of data stays, and how full the disk may be.
 type Keep struct {
@@ -111,16 +112,15 @@ func (s *Store) Highest(ctx context.Context, collector uint16, from uint64) (uin
 	if err != nil {
 		return 0, err
 	}
-	var highest uint64
+	most := uint64(0)
 	for _, t := range tables {
-		n, err := chdb.Number(ctx, db, "SELECT toUInt64(max(batch)) AS n FROM "+t.name+" WHERE collector = {collector:UInt16} AND batch >= {from:UInt64}",
-			number("collector", uint64(collector)), number("from", from))
+		n, err := highest(ctx, db, t.name, collector, from)
 		if err != nil {
-			return 0, fmt.Errorf("the highest batch number of %s: %w", t.name, err)
+			return 0, err
 		}
-		highest = max(highest, n)
+		most = max(most, n)
 	}
-	return highest, nil
+	return most, nil
 }
 
 // Has says whether the table of flow records has this batch or a later one.
@@ -130,6 +130,52 @@ func (s *Store) Has(ctx context.Context, collector uint16, batch uint64) (bool, 
 		return false, err
 	}
 	return has(ctx, db, "flow", "1", collector, batch)
+}
+
+// Ends gives the highest batch number in each table. See spool.Database.
+func (s *Store) Ends(ctx context.Context, collector uint16, from uint64) ([]uint64, error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []uint64
+	for _, t := range tables {
+		n, err := highest(ctx, db, t.name, collector, from)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, max(n, from-1))
+	}
+	return out, nil
+}
+
+func highest(ctx context.Context, db *chpool.Pool, table string, collector uint16, from uint64) (uint64, error) {
+	n, err := chdb.Number(ctx, db, "SELECT toUInt64(max(batch)) AS n FROM "+table+" WHERE collector = {collector:UInt16} AND batch >= {from:UInt64}",
+		number("collector", uint64(collector)), number("from", from))
+	if err != nil {
+		return 0, fmt.Errorf("the highest batch number of %s: %w", table, err)
+	}
+	return n, nil
+}
+
+// Lacks asks each partition of the summaries that gets rows of a batch. The table of flow records has them: Has says so, and a day of it can
+// go early. See spool.Database.
+func (s *Store) Lacks(ctx context.Context, b *spool.Batch) (bool, error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, list := range pieces(b) {
+		for _, p := range list {
+			if p.table.name == "flow" {
+				continue
+			}
+			if there, err := has(ctx, db, p.table.name, p.table.where(p.partition), b.Collector, b.Number); !there || err != nil {
+				return err == nil, err
+			}
+		}
+	}
+	return false, nil
 }
 
 // Whose says which flows have a batch number. See spool.Database.
