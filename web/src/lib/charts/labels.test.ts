@@ -35,6 +35,13 @@ test('a name is as large as its band allows, and a thin band has none', () => {
 	expect(names.map((p) => [p.word, p.px])).toEqual([['Backup', 22]]);
 });
 
+test('a name of wide letters is smaller, so that it stays in its band', () => {
+	const px = (name: string): number =>
+		namesOf([{ ...bands[0]!, name, short: name }, bands[1]!], all[0]!, frame, [])[0]?.px ?? 0;
+	expect(px('W'.repeat(50))).toBeLessThan(px('l'.repeat(50)));
+	expect(50 * 0.93 * px('W'.repeat(50))).toBeLessThan(frame.x1 - frame.x0);
+});
+
 test('the words of the peak stay on the chart', () => {
 	expect(peakSpot(series(10), all, frame)).toMatchObject({
 		left: false,

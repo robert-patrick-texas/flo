@@ -51,6 +51,7 @@ test('a file goes to its plan, and only a yes applies it', async ({ page }) => {
 	const files = sent(page, 'POST', '/imports');
 	const yes = sent(page, 'POST', '/imports/42/apply');
 	await says(page, '/imports/42', made({ id: 42 }));
+	await says(page, '/imports/42/apply', made({ id: 42, state: 'applied' }));
 	await open(page, '/admin/imports?kind=ranges');
 	await page.getByRole('button', { name: 'Check the file' }).click();
 	await expect(page.getByText('Choose a file first.')).toBeVisible();
@@ -68,7 +69,7 @@ test('a file goes to its plan, and only a yes applies it', async ({ page }) => {
 	await accessible(page);
 	expect(yes).toHaveLength(0);
 	await page.getByRole('button', { name: 'Apply this import' }).click();
-	await expect(page.getByText('ranges.csv is applied.')).toBeVisible();
+	await expect(page.getByText('ranges.csv is applied: 3 changes.')).toBeVisible();
 	expect(yes[0]?.body).toEqual({});
 });
 
@@ -184,4 +185,24 @@ test('a file that takes long can be looked at again', async ({ page }) => {
 	state = 'planned';
 	await again.click();
 	await expect(page.getByRole('region', { name: 'Changes' })).toBeVisible();
+});
+
+test('a plan that changes nothing cannot be applied, and nobody has to answer a look', async ({
+	page
+}) => {
+	const look = made({ needs_approval: '' });
+	await says(page, '/imports?*', {
+		items: [look, { ...look, id: 13, name: 'large.csv', needs_approval: 'It is large.' }],
+		total: 2
+	});
+	await says(page, '/imports/12', {
+		...look,
+		plan: { ...PLAN, added: 0, changed: 0, removed: 0, rows: [] }
+	});
+	await open(page, '/admin/imports');
+	await expect(page.getByText('One import waits for a yes.')).toBeVisible();
+	await expect(page.getByRole('row', { name: /ranges.csv/ })).toContainText('Planned');
+	await page.getByRole('link', { name: 'ranges.csv' }).click();
+	await expect(page.getByText('This file changes nothing.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Apply this import' })).toBeDisabled();
 });

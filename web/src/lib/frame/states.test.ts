@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ApiProblem, type Schema } from '../api/client.ts';
-import { captionOf, gapWords, missing, nothing, troubleOf, unsure } from './states.ts';
+import { ageOf, captionOf, gapWords, missing, nothing, troubleOf, unsure } from './states.ts';
 
 const info = (status: string, more = {}) =>
 	({
@@ -89,4 +89,11 @@ test('a picture says which traffic it shows, when, and how complete', () => {
 	);
 	// What another site sent is missing: the share stays at 1.
 	expect(captionOf(question as never, info('incomplete', { share: 1 }))).toMatch(/ Not complete$/);
+});
+
+test('a flo without any flow has no fresh data', () => {
+	const at = (newest: string) => ({ ...info('none'), newest, age_seconds: 0 });
+	expect(ageOf(at('0001-01-01T00:00:00Z'))).toBe('No flow has come yet');
+	expect(ageOf(at('2026-12-26T12:00:00Z'))).toBe('0 s old');
+	expect(ageOf(at('2026-12-26T12:00:00Z'), 40)).toBe('40 s old');
 });

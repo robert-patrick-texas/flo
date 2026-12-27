@@ -7,6 +7,7 @@
 	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
 	import NetworksPanel from '#lib/explore/NetworksPanel.svelte';
+	import OfRouters from '#lib/explore/OfRouters.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
 	/** Without a choice: networks by application. */
@@ -34,7 +35,9 @@
 	{/if}
 </Choices>
 <div class="grid">
-	{#if chosen}<CrossPanel {rows} {cols} />{:else}<NetworksPanel span={12} />{/if}
+	{#if chosen}<OfRouters fields={[rows.id, cols.id]}>
+			<CrossPanel {rows} {cols} />
+		</OfRouters>{:else}<NetworksPanel span={12} />{/if}
 	<CrossPanel
 		title="By hour and weekday"
 		rows={{ id: 'weekday', name: 'Weekday' }}

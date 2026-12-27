@@ -22,7 +22,7 @@
 	/** The words of the suggestion that the arrow keys are on. */
 	let marked = $state('');
 	let open = $state(false);
-	/** Each with the word that it is about: the text can have grown since. */
+	/** Each with the word that it is about, unless it says it: the text can have grown since. */
 	let mistakes = $state.raw<(Mistake & { word: string })[]>([]);
 	let failed = $state('');
 	let busy = false;
@@ -61,7 +61,8 @@
 			const parsed = await answer(api.POST('/search/parse', { body: { text: words } }));
 			// The API counts characters, and an emoji is one.
 			const word = (m: Mistake): string => Array.from(words).slice(m.start, m.end).join('');
-			mistakes = parsed.mistakes.map((m) => ({ ...m, word: word(m) }));
+			const own = (m: Mistake, w = word(m)) => ({ ...m, word: m.message.includes(w) ? '' : w });
+			mistakes = parsed.mistakes.map((m) => own(m));
 			if (mistakes.length > 0) return;
 			const added = focus.add(
 				parsed.terms.map((term, i) => ({
@@ -177,11 +178,10 @@
 		{/each}
 	</ul>
 	{#if mistakes.length > 0 || failed}
-		<p id="{id}-say" class="say" role="alert">
-			{#if failed}{failed}{/if}
-			{#each mistakes as m (m.start)}<b>{m.word}</b> {m.message}
-			{/each}
-		</p>
+		<div id="{id}-say" class="say" role="alert">
+			{failed}
+			{#each mistakes as m (m.start)}<div><b>{m.word}</b> {m.message}</div>{/each}
+		</div>
 	{/if}
 </div>
 

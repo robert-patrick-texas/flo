@@ -87,22 +87,25 @@ func (s *Server) quality(c *call) (any, error) {
 	for _, f := range wrong {
 		routers[f.Router.Id] = true
 	}
-	out.Headline = headline(out.Coverage, len(routers))
+	out.Headline = headline(out.Coverage, s.Settings.Current().Routers, len(routers))
 	return out, nil
 }
 
-func headline(coverage *float64, routers int) string {
+func headline(coverage *float64, all []model.Router, wrong int) string {
+	if !slices.ContainsFunc(all, func(r model.Router) bool { return !r.Retired }) {
+		return "flo has no router yet, so nothing is measured."
+	}
 	covered := "It is not known how complete the totals are: nothing was measured."
 	if coverage != nil {
 		covered = percent(*coverage) + " of site minutes are covered."
 	}
-	switch routers {
+	switch wrong {
 	case 0:
 		return covered + " No router needs attention."
 	case 1:
 		return covered + " 1 router needs attention."
 	}
-	return fmt.Sprintf("%s %d routers need attention.", covered, routers)
+	return fmt.Sprintf("%s %d routers need attention.", covered, wrong)
 }
 
 // percent never rounds up to 100: that would call an answer complete.

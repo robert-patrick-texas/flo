@@ -1,14 +1,14 @@
 <script lang="ts">
 	/** Takes a file and lets the API check it. Nothing changes before a person has seen the plan. */
 	import { goto } from '$app/navigation';
-	import { answer, api, type Schema } from '../api/client.ts';
+	import type { Schema } from '../api/client.ts';
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
 	import Field from '../forms/Field.svelte';
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import { count } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { readText } from '../forms/file.ts';
+	import { send } from '../define/import.ts';
 	import { KINDS } from './imports.ts';
 	import { size } from './words.ts';
 
@@ -29,21 +29,10 @@
 	async function check(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
 		if (!file) return void (bad = 'Choose a file first.');
-		const read = await readText(file);
-		if ('wrong' in read) return void (bad = read.wrong);
-		const { name } = file;
+		const chosen = file;
 		let made: Schema['Import'] | undefined;
 		const done = await wrong.during(async () => {
-			made = await answer(
-				api.POST('/imports', {
-					body: {
-						kind: kind as Schema['ImportInput']['kind'],
-						name: name.slice(0, 200),
-						content: read.text,
-						...(about?.columns && replace ? { replace } : {})
-					}
-				})
-			);
+			made = await send(kind as Schema['ImportInput']['kind'], chosen, replace && !!about?.columns);
 		});
 		if (done && made) await goto(`/admin/imports/${made.id}`);
 	}

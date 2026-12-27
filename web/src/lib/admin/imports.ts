@@ -42,14 +42,24 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 ];
 export const kindName = (kind: string): string => KINDS.find((k) => k.value === kind)?.name ?? kind;
 
-export const STATE: Record<Schema['Import']['state'], { name: string; tone: Tone }> = {
+const STATE: Record<Schema['Import']['state'], { name: string; tone: Tone }> = {
 	checking: { name: 'Checking', tone: 'neutral' },
 	refused: { name: 'Has mistakes', tone: 'error' },
-	planned: { name: 'Waits for a yes', tone: 'attention' },
+	planned: { name: 'Planned', tone: 'neutral' },
 	applied: { name: 'Applied', tone: 'good' },
 	'rolled-back': { name: 'Taken back', tone: 'neutral' },
 	dropped: { name: 'Dropped', tone: 'neutral' }
 };
+
+type Made = Pick<Schema['Import'], 'kind' | 'state' | 'needs_approval'>;
+/**
+ * A plan of a file can be only a look at what it would do: then nobody has to answer. The plan of a source always waits, because
+ * flo applies nothing more of that source until someone has looked at it.
+ */
+export const waits = (x: Made): boolean =>
+	x.state === 'planned' && (!!x.needs_approval || x.kind === 'source');
+export const stateOf = (x: Made): { name: string; tone: Tone } =>
+	waits(x) ? { name: 'Waits for a yes', tone: 'attention' } : STATE[x.state];
 
 /** The fields that a change touches: "site: S01, was S02". */
 export function changed(

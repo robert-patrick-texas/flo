@@ -82,16 +82,16 @@ test('a CSV file shows its plan, asks about edits, and is applied only then', as
 	expect(asked).toBe(0);
 	await choose(Buffer.from('code,name\nops,Operations\n'));
 	await dialog.getByRole('button', { name: 'Check the file' }).click();
-	await expect(dialog).toContainText('adds 12, changes 3 and removes 0. 1,840 stay as they are.');
-	await expect(dialog).toContainText('Only the first 1 of 15 changes are here.');
+	await expect(dialog.locator('dt', { hasText: 'New' }).locator('..')).toContainText('12');
+	await expect(dialog).toContainText('The first 1 of 15.');
 	await accessible(page);
-	const go = dialog.getByRole('button', { name: 'Import', exact: true });
+	const go = dialog.getByRole('button', { name: 'Apply this import' });
 	await expect(go).toBeDisabled();
 	expect(applied).toEqual([]);
-	await dialog.getByLabel('Yes, do it').check();
-	await dialog.getByLabel('Take the values of the file').check();
+	await dialog.getByLabel('I looked at this. Go on.').check();
+	await dialog.getByLabel('Replace the edits made in flo too').check();
 	await go.click();
-	await expect(page.getByText(/is imported: 15 changes/)).toBeVisible();
+	await expect(page.getByText(/is applied: 15 changes, 1 edit replaced\./)).toBeVisible();
 	expect(applied).toEqual([{ replace_edits: true }]);
 });
 
@@ -111,9 +111,9 @@ test('a file with mistakes names each line, and nothing can be applied', async (
 		.getByLabel('CSV file')
 		.setInputFiles({ name: 'labels.csv', mimeType: 'text/csv', buffer: Buffer.from('label\nx') });
 	await dialog.getByRole('button', { name: 'Check the file' }).click();
-	await expect(dialog.getByRole('alert')).toContainText('Nothing was imported.');
+	await expect(dialog).toContainText('Nothing of the file was taken.');
 	await expect(dialog.getByRole('row').filter({ hasText: '14' })).toContainText('Did you mean');
-	await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+	await expect(dialog.getByRole('button', { name: 'Apply this import' })).toHaveCount(0);
 	await accessible(page);
 });
 
@@ -148,9 +148,9 @@ test('an import that only replaces edits says how many', async ({ page }) => {
 		{ state: 'planned', needs_approval: '', plan: none },
 		'role=operator'
 	);
-	await dialog.getByLabel('Take the values of the file').check();
-	await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(page.getByText('is imported: 1 edit replaced.')).toBeVisible();
+	await dialog.getByLabel('Replace the edits made in flo too').check();
+	await dialog.getByRole('button', { name: 'Apply this import' }).click();
+	await expect(page.getByText('is applied: 1 edit replaced.')).toBeVisible();
 });
 
 test('a list of mistakes at its limit says that there can be more', async ({ page }) => {
@@ -160,7 +160,7 @@ test('a list of mistakes at its limit says that there can be more', async ({ pag
 		{ state: 'refused', plan: { ...plan, rows: [], mistakes } },
 		'role=operator'
 	);
-	await expect(dialog.getByRole('alert')).toContainText('has 1,000 mistakes or more.');
+	await expect(dialog.getByRole('heading', { name: '1,000 mistakes or more' })).toBeVisible();
 });
 
 test('an operator hears that an admin has to import, and is not asked for a yes', async ({
@@ -170,9 +170,9 @@ test('an operator hears that an admin has to import, and is not asked for a yes'
 	const dialog = await plannedAs(page, { state: 'planned', needs_approval, plan }, 'role=operator');
 	await expect(dialog).toContainText(`An admin has to import this file. ${needs_approval}`);
 	await expect(dialog.getByRole('row').filter({ hasText: 'ops-lab' })).toContainText('14');
-	await expect(dialog.getByLabel('Yes, do it')).toHaveCount(0);
-	await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+	await expect(dialog.getByLabel('I looked at this. Go on.')).toHaveCount(0);
+	await expect(dialog.getByRole('button', { name: 'Apply this import' })).toHaveCount(0);
 	await accessible(page);
-	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await dialog.getByRole('button', { name: 'Close' }).click();
 	await expect(dialog).toHaveCount(0);
 });

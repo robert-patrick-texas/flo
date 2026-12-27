@@ -1,4 +1,6 @@
 /** What a chart of Explore can be about. A person regroups any full-size chart by one of these. */
+import type { Schema } from '../api/client.ts';
+import { viewFor } from '../api/view.ts';
 import type { Answer } from '../ask/ask.ts';
 import { STARTED } from '../state/names.svelte.ts';
 
@@ -34,6 +36,21 @@ export const FIELDS: readonly FieldOf[] = [
 	{ id: 'carrier', name: 'Carrier' },
 	{ id: 'router_app', name: 'Named by router' }
 ];
+
+/**
+ * Only the records of a chosen router fill these. The router that counts the traffic into a site stands in a data center, so
+ * a ranking of all circuits by counted traffic leaves most of it out. internal/cli/top.go has the same rule.
+ */
+const OF_ROUTERS = ['interface', 'circuit', 'carrier'];
+/** What a chart by these fields cannot say, or must say, while the selection names no router. */
+export function limitOf(
+	fields: readonly string[],
+	terms: readonly Schema['Term'][]
+): 'refused' | 'noted' | null {
+	if (viewFor('counted', terms) !== 'counted') return null;
+	if (fields.some((f) => OF_ROUTERS.includes(f))) return 'refused';
+	return fields.includes('router') ? 'noted' : null;
+}
 
 /** For a stack, whose height is the total. A flow can have several tags, so theirs would stand higher (contract/query.md). */
 export const STACKED = FIELDS.filter((f) => f.id !== 'tag');

@@ -22,6 +22,14 @@ export function timesOf(series: Series, f: Frame): (Tick & { x: number })[] {
 /** About the width of a letter of Overpass, as a share of its size. */
 const LETTER = 0.54;
 const SMALLEST = 12;
+/** The wide and the narrow ones, and capitals with figures. A name must stay in its band, so each is rather too wide. */
+const LETTERS: readonly (readonly [RegExp, number])[] = [
+	[/[MWmw@%\u{2e80}-\u{10ffff}]/u, 1],
+	[/[A-Z\d_]/, 0.68],
+	[/[ijlft.,:;'|! ()-]/, 0.38]
+];
+const widthOf = (word: string, px: number): number =>
+	Array.from(word).reduce((sum, c) => sum + (LETTERS.find(([r]) => r.test(c))?.[1] ?? 0.6), 0) * px;
 
 export interface Name {
 	key: string;
@@ -46,7 +54,7 @@ export function namesOf(
 		if (!edge || b.slot === PLAIN) return [];
 		for (const word of new Set([b.name, b.short]))
 			for (let px = Math.round(f.most * f.size); px >= SMALLEST * f.size; px--) {
-				const w = word.length * px * LETTER + px;
+				const w = widthOf(word, px) + px;
 				const spot = place(
 					edge,
 					Math.max(1, Math.ceil(w / 2 / wide)),

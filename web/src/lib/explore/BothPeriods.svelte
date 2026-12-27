@@ -5,6 +5,7 @@
 	import { troubleOf } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { exact, partOf, sameTime } from '../state/terms.ts';
+	import { DAY } from '../time.ts';
 	import { measure } from './choices.ts';
 	import { watch } from './pages.svelte.ts';
 	import { phone } from './screen.ts';
@@ -16,9 +17,14 @@
 	const mine = $derived(partOf(amounts.info));
 	const other = $derived(amounts.before ? partOf(amounts.before) : null);
 	const now = useAnswer(() => shape);
+	/**
+	 * The API takes no longer step than a day (contract/openapi/query.yaml). For periods of years it chooses one of a week by
+	 * itself, and both are equally long.
+	 */
+	const by = (step: number): { step?: number } => (step > DAY / 1000 ? {} : { step });
 	const was = useAnswer(() => {
 		const step = now.data?.info.step;
-		return other && step ? { ...shape, time: exact(other), step } : null;
+		return other && step ? { ...shape, time: exact(other), ...by(step) } : null;
 	});
 	const fresh = <T,>(q: { data: T | undefined; isPlaceholderData: boolean }): T | undefined =>
 		q.isPlaceholderData ? undefined : q.data;
@@ -28,7 +34,7 @@
 		theirs && now.data && theirs.info.step !== now.data.info.step ? theirs.info.step : undefined
 	);
 	const again = useAnswer(() =>
-		mine && longer ? { ...shape, time: exact(mine), step: longer } : null
+		mine && longer ? { ...shape, time: exact(mine), ...by(longer) } : null
 	);
 	watch(now, was, again);
 	const waits = $derived(now.isFetching || was.isFetching || again.isFetching);

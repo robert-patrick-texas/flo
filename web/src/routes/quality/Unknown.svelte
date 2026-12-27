@@ -8,7 +8,16 @@
 	import { numbered } from '#lib/admin/lists.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
-	let { rows, total }: { rows: readonly Schema['UnknownTraffic'][]; total: number } = $props();
+	interface Props {
+		rows: readonly Schema['UnknownTraffic'][];
+		total: number;
+		nothing?: string | undefined;
+	}
+	let {
+		rows,
+		total,
+		nothing = 'Every enterprise address stands in a known range, at its own site.'
+	}: Props = $props();
 	type Row = Schema['UnknownTraffic'] & { n: number };
 	const cols: Col<Row>[] = $derived([
 		{ id: 'prefix', name: 'Addresses', text: (r) => r.prefix, sort: (r) => r.prefix },
@@ -59,7 +68,7 @@
 		key={(r) => String(r.n)}
 		height={420}
 		order="-bytes"
-		nothing="Every enterprise address stands in a known range, at its own site."
+		{nothing}
 	/>
 	{#if total > rows.length}<p>The {count(rows.length)} largest of {count(total)}.</p>{/if}
 </div>

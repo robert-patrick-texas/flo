@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // TestTheQualityOfTheNetwork: S02 lost a fifth of its records in the last half hour, and the rest is well.
@@ -50,6 +51,16 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 	b := made[apitypes.Balance](w.bench, w.reader, "GET", "/quality/balance?last=2h", nil)
 	is(t, "what entered", b.Entered, all)
 	is(t, "what left", b.Left, 1000) // to the server at DC1. What S01 got back left by no router that counts
+}
+
+// TestAFloWithoutARouter does not say that every router is well: there is none.
+func TestAFloWithoutARouter(t *testing.T) {
+	if said := headline(nil, []model.Router{{Retired: true}}, 0); said != "flo has no router yet, so nothing is measured." {
+		t.Error(said)
+	}
+	if said := headline(nil, []model.Router{{}}, 0); !strings.Contains(said, "No router needs attention.") {
+		t.Error(said)
+	}
 }
 
 // TestACollectorAndItsRouters: the health that the lists, the header and Prometheus show.

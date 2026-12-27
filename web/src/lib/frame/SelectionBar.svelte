@@ -8,7 +8,7 @@
 	import { STARTED } from '../state/names.svelte.ts';
 	import { hasSize, MOST_TERMS, partOf, sameTime, type Direction } from '../state/terms.ts';
 	import { canIn, canLater } from '../state/window.ts';
-	import { length, period, points } from '../time.ts';
+	import { period, points } from '../time.ts';
 	import Icon from './Icon.svelte';
 	import PeriodPicker from './PeriodPicker.svelte';
 	import Picker from './Picker.svelte';
@@ -16,6 +16,7 @@
 	import Pop from './Pop.svelte';
 	import SearchBox from './SearchBox.svelte';
 	import ShareButton from './ShareButton.svelte';
+	import { ageOf } from './states.ts';
 
 	const DIRECTIONS: readonly [Direction, string][] = [
 		['both', 'In and out'],
@@ -69,7 +70,9 @@
 		const timer = setInterval(() => (clock = Date.now()), 10_000);
 		return () => clearInterval(timer);
 	});
-	const age = $derived((info?.age_seconds ?? 0) + Math.max(0, clock - part.dataUpdatedAt) / 1000);
+	const age = $derived(
+		(info?.age_seconds ?? 0) + Math.max(0, clock - (part.data?.came ?? clock)) / 1000
+	);
 	const share = $derived(covered(info?.coverage));
 	const mark = $derived(
 		info?.coverage.status === 'complete' ? 'ok' : info?.coverage.status === 'none' ? 'none' : 'some'
@@ -142,7 +145,7 @@
 		<p class={['note', { old: part.isPlaceholderData }]}>
 			{#if info}
 				<span>{points(info.step ?? 60)}</span>
-				<span>{length(age)} old</span>
+				<span>{ageOf(info, age)}</span>
 				<a href={focus.href('/quality')}><i class={mark}></i>{share}</a>
 			{:else if part.error}<span>The age and the coverage are not known</span>{/if}
 		</p>
@@ -175,6 +178,7 @@
 		align-items: start;
 	}
 	.two {
+		flex-wrap: wrap;
 		margin: 8px 0 12px;
 	}
 	.lost {
@@ -238,9 +242,6 @@
 		display: none;
 	}
 	@media (max-width: 1400px) {
-		.two {
-			flex-wrap: wrap;
-		}
 		.note {
 			order: 3;
 			width: 100%;

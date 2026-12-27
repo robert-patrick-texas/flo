@@ -1,10 +1,11 @@
-/** Bringing a CSV file in: read it, let flo check it, and wait for its plan. Nothing changes before the person says so. */
+/** Bringing a file in: read it, let flo check it, and wait for its plan. Nothing changes before the person says so. */
 import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
 import { readText } from '../forms/file.ts';
 
 export type Import = Schema['Import'];
 const AGAIN = 700;
-const LONGEST = 5 * 60_000;
+/** Every page waits this long for a plan. */
+export const LONGEST = 5 * 60_000;
 
 const problem = (title: string, next: string): ApiProblem =>
 	new ApiProblem({ code: 'file', status: 0, title, next });
@@ -18,7 +19,12 @@ export async function send(
 	if ('wrong' in read) throw problem(read.wrong, '');
 	return answer(
 		api.POST('/imports', {
-			body: { kind, name: file.name.slice(0, 200), content: read.text, replace }
+			body: {
+				kind,
+				name: file.name.slice(0, 200),
+				content: read.text,
+				...(replace ? { replace } : {})
+			}
 		})
 	);
 }
@@ -53,9 +59,3 @@ export const noPlan = (at: Import): ApiProblem =>
 		`flo has no plan for ${at.name}: it is ${at.state}.`,
 		'Look at the list, then try again.'
 	);
-
-/** "code: ops, name: Operations" */
-export const rowWords = (row: Record<string, string> | undefined): string =>
-	Object.entries(row ?? {})
-		.map(([k, v]) => `${k}: ${v === '' ? 'nothing' : v}`)
-		.join(', ');

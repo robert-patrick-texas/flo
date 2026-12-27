@@ -8,7 +8,11 @@
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
 
-	let { rows }: { rows: readonly Schema['RouterFault'][] } = $props();
+	interface Props {
+		rows: readonly Schema['RouterFault'][];
+		nothing?: string | undefined;
+	}
+	let { rows, nothing = 'Every router sent what flo needs in this period.' }: Props = $props();
 	type Row = Schema['RouterFault'] & { n: number };
 	const cols: Col<Row>[] = [
 		{ id: 'fault', name: 'Fault', cell: fault, sort: (r) => FAULTS[r.fault].name },
@@ -41,7 +45,7 @@
 	rows={numbered(rows)}
 	key={(r) => String(r.n)}
 	height={420}
-	nothing="Every router sent what flo needs in this period."
+	{nothing}
 />
 
 <style>
