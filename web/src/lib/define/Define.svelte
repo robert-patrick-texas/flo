@@ -14,6 +14,7 @@
 	import { session } from '../state/session.svelte.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import type { NameOf } from './facts.ts';
+	import Head from './Head.svelte';
 	import type { Input, Kind, Stored } from './kinds.ts';
 	import Thing from './Thing.svelte';
 	import Unsaved from './Unsaved.svelte';
@@ -120,8 +121,9 @@
 		dirty = false;
 		await open('');
 		await tick();
-		// Back to the row that opened it.
-		document.querySelector<HTMLElement>(`main a[href="#${was}"]`)?.focus();
+		// Back to the row that opened it, or to the box when the row is gone.
+		const row = document.querySelector<HTMLElement>(`main a[href="#${was}"]`);
+		(row ?? document.querySelector<HTMLElement>('main input[type="search"]'))?.focus();
 	}
 	/** A definition reaches names, shares and charts on every page. */
 	async function done(): Promise<void> {
@@ -133,20 +135,10 @@
 
 <svelte:head><title>{title} · flo</title></svelte:head>
 <main>
-	<div class="top">
-		<div>
-			<h1>
-				{#if headline}<span class="of">{title}:</span> {headline}{:else}{title}{/if}
-			</h1>
-			<p class="lead">{lead}</p>
-		</div>
-		<div class="actions">
-			{@render actions?.()}
-			{#if session.may(kind.role)}
-				<a class="new t-primary" href="#new">New {word}</a>
-			{/if}
-		</div>
-	</div>
+	<Head {title} {headline} {lead}>
+		{@render actions?.()}
+		{#if session.may(kind.role)}<a class="new t-primary" href="#new">New {word}</a>{/if}
+	</Head>
 	<div class="bar">
 		<label>
 			<span class="sr-only">{look}</span>
@@ -185,7 +177,7 @@
 					{#if all.cut}<p>
 							Only the first {count(all.items.length)} of {count(all.total)} are here.
 						</p>{/if}
-					{@render foot?.(all.items)}
+					{#if foot}<div class="foot">{@render foot(all.items)}</div>{/if}
 				{/snippet}
 			</Panel>
 			{@render below?.()}
@@ -212,19 +204,6 @@
 {#if leave}<Unsaved onstay={stay} onleave={leaveIt} />{/if}
 
 <style>
-	.top {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 12px 32px;
-		align-items: start;
-		margin-bottom: 18px;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		padding-top: 6px;
-	}
 	.new {
 		display: inline-flex;
 		align-items: center;
@@ -269,8 +248,13 @@
 		gap: 16px;
 		min-width: 0;
 	}
-	.list p {
+	.list p,
+	.foot {
 		color: var(--ink-secondary);
+	}
+	.foot :global(p) {
+		max-width: 90ch;
+		margin: 12px 0 0;
 	}
 	/* The mark of the open row stands at its edge, and not on its words. */
 	.list :global(tr.t-selected > td:first-child) {
@@ -283,11 +267,6 @@
 		.open {
 			order: -1;
 			min-width: 0;
-		}
-	}
-	@media (max-width: 760px) {
-		.top {
-			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

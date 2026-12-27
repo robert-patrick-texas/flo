@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { useAnswer, useGet } from '#lib/ask/ask.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
-	import { pastDay, shareOf, shownWith } from '#lib/define/day.ts';
+	import { UNKNOWN, pastDay, shareOf, shownWith } from '#lib/define/day.ts';
 	import Assign from '#lib/define/Assign.svelte';
 	import Define from '#lib/define/Define.svelte';
 	import Files from '#lib/define/Files.svelte';
@@ -109,7 +109,11 @@
 	{/snippet}
 	{#snippet found()}<Partial info={share.data?.info} />{/snippet}
 	{#snippet foot()}
-		<p>The traffic of an organization includes those below it.</p>
+		<p>
+			The traffic of an organization includes those below it. Traffic between two of them is in
+			both, so the shares can add up to more than 100%.
+			{#if items.some((o) => o.bytes_day === null)}{UNKNOWN}{/if}
+		</p>
 	{/snippet}
 	{#snippet form(draft, wrong, organization)}
 		<Field

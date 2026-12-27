@@ -140,8 +140,10 @@
 			{#snippet children(all)}
 				<p class="answer" role="status">
 					{#if near.holding[0]}
-						{typed} lies in {near.holding[0].range}, which has the label
-						<b><a href="#{near.holding[0].of.id}">{near.holding[0].of.name}</a></b>.
+						{const by = $derived(near.holding[0])}
+						{typed}
+						{by.range === typed ? 'has' : `lies in ${by.range}, which has`} the label
+						<b><a href="#{by.of.id}">{by.of.name}</a></b>.
 					{:else}No label holds all of {typed}.{/if}
 					{plural(new Set(near.within.map((w) => w.of.id)).size, 'label has', 'labels have')} smaller
 					ranges in it.

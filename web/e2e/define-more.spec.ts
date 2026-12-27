@@ -150,6 +150,19 @@ test('an address shows its label, the range that decided, and the larger ones', 
 		'No label holds all of 198.51.100.0/22. 1 label has smaller ranges in it.'
 	);
 	await expect(page.getByRole('link', { name: 'Contractors', exact: true })).toHaveCount(0);
+	await box.fill('192.0.2.0/24');
+	await expect(page.getByText('192.0.2.0/24 has the label Voice.')).toBeVisible();
+	await page.getByRole('link', { name: 'New label' }).click();
+	const ranges = form(page).getByLabel('Ranges, one on each line');
+	await ranges.fill('192.0.2.0/25\n198.51.100.0/24');
+	await expect(form(page)).toContainText(
+		'198.51.100.0/24 belongs to Voice. Take it out there first.'
+	);
+	await expect(form(page)).toContainText('Larger ranges of Voice lie around some of these.');
+	await ranges.fill('192.0.2.0/23');
+	await expect(form(page)).toContainText('Smaller ranges of Contractors, Voice, Old lie in these.');
+	await button(page, 'Cancel').click();
+	await expect(page.getByRole('link', { name: 'New label' })).toBeFocused();
 	await box.fill('contr');
 	await expect(page.getByRole('link', { name: 'Contractors', exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Voice', exact: true })).toHaveCount(0);

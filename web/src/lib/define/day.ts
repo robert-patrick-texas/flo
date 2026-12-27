@@ -3,6 +3,10 @@ import type { Answer, Question } from '../ask/ask.ts';
 import { ranked, restOf, type Ranked } from '../charts/series.ts';
 import { whole } from '../format.ts';
 
+/** Why a figure in a list says "no data" (docs/design/data-model.md, "Range numbers"). */
+export const UNKNOWN =
+	'"no data": a range of it is less than a day old, or the flow database does not answer.';
+
 /** All traffic of the past day. The selection that a person brings from another page is not a part of it. */
 export const pastDay = (field: string, limit = 500): Question => ({
 	kind: 'ranking',

@@ -195,6 +195,16 @@
 		gap: 6px;
 		font-size: 13px;
 	}
+	input::file-selector-button {
+		height: max(30px, var(--touch));
+		margin-right: 10px;
+		padding: 0 12px;
+		border: 1px solid var(--edge-control);
+		border-radius: var(--corner);
+		background: var(--surface);
+		color: var(--ink);
+		font: inherit;
+	}
 	input {
 		width: 100%;
 		min-height: max(32px, var(--touch));

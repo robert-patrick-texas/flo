@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { around, counted, holds, isAddress, net, readRanges } from './ranges.ts';
+import { around, counted, holds, isAddress, neighbors, net, readRanges } from './ranges.ts';
 
 test('a range that does not start where it says gets the right one', () => {
 	const one = readRanges('192.0.2.5/25');
@@ -55,4 +55,35 @@ test('the smallest range around an address decides', () => {
 	const found = wide && around(wide, list);
 	expect(found?.holding.map((x) => x.of)).toEqual(['wide']);
 	expect(found?.within.map((x) => x.of)).toEqual(['small']);
+});
+
+test('the same range, smaller ones inside, and larger ones around', () => {
+	const others = [
+		['192.0.2.0/24', 'Site'],
+		['192.0.2.192/27', 'Voice'],
+		['198.51.100.0/24', 'Other'],
+		['2001:db8::/32', 'Site six']
+	].flatMap(([range = '', of = '']) => {
+		const n = net(range);
+		return n ? [{ net: n, range, of }] : [];
+	});
+	expect(neighbors(['192.0.2.128/25', '198.51.100.0/24', '2001:db8:1::/48', 'x'], others)).toEqual({
+		taken: [{ range: '198.51.100.0/24', of: 'Other' }],
+		inside: ['Voice'],
+		around: ['Site', 'Site six']
+	});
+	// 0.0.0.0/8 and ::/8 begin with the same number, and are not the same.
+	expect(neighbors(['::/24'], others)).toEqual({ taken: [], inside: [], around: [] });
+});
+
+test('thousands of ranges take no time', () => {
+	const many = Array.from({ length: 40_000 }, (_, i) => `198.18.${i % 256}.${i % 251}/32`);
+	const others = many.flatMap((range) => {
+		const n = net(range);
+		return n ? [{ net: n, range, of: 'Many' }] : [];
+	});
+	const mine = Array.from({ length: 5000 }, (_, i) => `198.${18 + (i % 2)}.${i % 256}.0/24`);
+	const began = performance.now();
+	expect(neighbors(mine, others).inside).toEqual(['Many']);
+	expect(performance.now() - began).toBeLessThan(2000);
 });

@@ -211,7 +211,6 @@
 		max-width: 80ch;
 	}
 	.last {
-		margin-top: 12px;
 		color: var(--ink-secondary);
 	}
 </style>

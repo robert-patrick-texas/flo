@@ -2,12 +2,14 @@
 	/** Names for address ranges: look up an address, and change which range has which label. */
 	import { useGet } from '#lib/ask/ask.ts';
 	import Chips from '#lib/define/Chips.svelte';
+	import { UNKNOWN } from '#lib/define/day.ts';
 	import Define from '#lib/define/Define.svelte';
 	import Files from '#lib/define/Files.svelte';
 	import Import from '#lib/define/Import.svelte';
 	import { LABEL } from '#lib/define/kinds.ts';
 	import Listed from '#lib/define/Listed.svelte';
 	import Lookup from '#lib/define/Lookup.svelte';
+	import Overlaps from '#lib/define/Overlaps.svelte';
 	import Named from '#lib/define/Named.svelte';
 	import { counted, holds, net, readRanges } from '#lib/define/ranges.ts';
 	import Show from '#lib/define/Show.svelte';
@@ -75,7 +77,10 @@
 		/>
 	{/snippet}
 	{#snippet found()}<Lookup text={find} labels={all.data?.items ?? []} />{/snippet}
-	{#snippet form(draft, wrong)}
+	{#snippet foot(labels)}
+		{#if labels.some((l) => l.bytes_day === null)}<p>{UNKNOWN}</p>{/if}
+	{/snippet}
+	{#snippet form(draft, wrong, label)}
 		<Named bind:name={draft.name} bind:note={draft.note} {wrong} />
 		<Listed
 			label="Ranges, one on each line"
@@ -88,6 +93,7 @@
 			error={wrong.of('ranges')}
 			bind:value={draft.ranges}
 		/>
+		<Overlaps ranges={draft.ranges} labels={all.data?.items ?? []} own={label?.id} />
 	{/snippet}
 </Define>
 {#if importing}

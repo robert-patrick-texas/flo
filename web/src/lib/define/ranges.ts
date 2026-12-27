@@ -148,3 +148,37 @@ export function around<T>(
 		within: nets.filter((x) => x.n.bits > typed.bits && holds(typed, x.n)).map(strip)
 	};
 }
+
+export interface Neighbors {
+	/** Another one has the very same range. */
+	taken: { range: string; of: string }[];
+	/** Who has smaller ranges in these, and who has larger ones around them. */
+	inside: string[];
+	around: string[];
+}
+const place = (n: Net, bits: number): string => `${n.kind}/${bits}/${start({ ...n, bits })}`;
+
+/** How ranges stand to those of others. Each one is looked up by its start, so that thousands of them take no time. */
+export function neighbors(
+	mine: readonly string[],
+	others: readonly { net: Net; range: string; of: string }[]
+): Neighbors {
+	const nets = mine.flatMap((r) => net(r) ?? []);
+	const at = new Map(nets.map((n) => [place(n, n.bits), n]));
+	const sizes = [...new Set(nets.map((n) => n.bits))];
+	const theirs = new Map(others.map((o) => [place(o.net, o.net.bits), o]));
+	const wider = [...new Set(others.map((o) => o.net.bits))];
+	const taken = nets.flatMap((n) => theirs.get(place(n, n.bits)) ?? []);
+	const inside = others.filter((o) =>
+		sizes.some((bits) => bits < o.net.bits && at.has(place(o.net, bits)))
+	);
+	const around = nets.flatMap((n) =>
+		wider.filter((bits) => bits < n.bits).flatMap((bits) => theirs.get(place(n, bits)) ?? [])
+	);
+	const names = (list: readonly { of: string }[]): string[] => [...new Set(list.map((x) => x.of))];
+	return {
+		taken: taken.map(({ range, of }) => ({ range, of })),
+		inside: names(inside),
+		around: names(around)
+	};
+}

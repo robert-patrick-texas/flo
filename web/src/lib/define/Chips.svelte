@@ -49,6 +49,7 @@
 		padding: 0;
 		background: none;
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 	.quiet {
 		margin-left: -6px;

@@ -140,7 +140,12 @@ test('a change is checked, shown, and then saved, and only what was checked', as
 	await button(page, 'Take what flo suggests').click();
 	await expect(ranges).toHaveValue('192.0.2.128/26\n198.51.100.0/24');
 	// The second press of a double click is not a yes.
-	await button(page, 'Check').dblclick();
+	await button(page, 'Check').hover();
+	for (const clickCount of [1, 2]) {
+		await page.mouse.down({ clickCount });
+		await page.mouse.up({ clickCount });
+		await expect(button(page, 'Save')).toBeEnabled();
+	}
 	const effect = form(page).getByRole('region', { name: 'What it does' });
 	await expect(effect).toContainText('added: 198.51.100.0/24');
 	await expect(effect).toContainText('removed: 2001:db8:42:7::/64');
