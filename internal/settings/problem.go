@@ -119,6 +119,13 @@ func (m *mistakes) line(field string, s *string, least int) {
 	}
 }
 
+// isTaken says that another thing of the kind has the same value.
+func isTaken(word, field string) error {
+	return apitypes.Problem{Code: "taken", Status: http.StatusConflict,
+		Title: fmt.Sprintf("Another %s has this %s.", word, strings.ReplaceAll(field, "_", " ")), Next: "Choose another one, or change the other " + word + ".",
+		Fields: []apitypes.FieldProblem{{Field: field, Message: "is taken"}}}
+}
+
 // explain turns what PostgreSQL refuses into words. taken leads from a unique index to the field that it protects.
 func explain(err error, word string, taken map[string]string) error {
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -131,9 +138,7 @@ func explain(err error, word string, taken map[string]string) error {
 	switch pg.Code {
 	case "23505": // unique_violation
 		if field, known := taken[pg.ConstraintName]; known {
-			return apitypes.Problem{Code: "taken", Status: http.StatusConflict,
-				Title: fmt.Sprintf("Another %s has this %s.", word, strings.ReplaceAll(field, "_", " ")), Next: "Choose another one, or change the other " + word + ".",
-				Fields: []apitypes.FieldProblem{{Field: field, Message: "is taken"}}}
+			return isTaken(word, field)
 		}
 	case "23514": // check_violation
 		return apitypes.Problem{Code: "invalid", Status: http.StatusBadRequest, Title: "The request has a mistake.",

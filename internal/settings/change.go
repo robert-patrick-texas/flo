@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -72,7 +73,15 @@ type Preview struct {
 	apitypes.Effect
 	Before, After *model.Settings
 	Ranges        []uint32 // the numbers in Before whose stored flows the change touches
+	Own           []uint32 // those of them that change or go, and are not only around a new range
+	Fresh         []Fresh  // the new ranges
 	Version       uint32   // 0: nothing was published
+}
+
+// Fresh is a new range. The stored flows of its addresses have the number of the range around it.
+type Fresh struct {
+	Prefix netip.Prefix
+	Around uint32
 }
 
 // Change does the work in one transaction, and publishes the settings when they differ. With dry, nothing is kept.

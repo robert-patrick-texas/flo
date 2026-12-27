@@ -49,7 +49,7 @@ func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()
 	counters := chstore.New(chstore.Options{Options: where, Name: "counters", Keep: func() chstore.Keep { return chstore.KeepFrom(c()) }, Clock: clock, WithoutTables: true})
 
 	files := imports.New(imports.Options{DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Stop: func() int { return c().Int("worker.stop_percent") },
-		Opener: w.opener, OpenErr: w.keyless, CAFile: c().Text("network.ca_file"), Files: connect.Files, Sources: w.connectors()})
+		Opener: w.opener, OpenErr: w.keyless, CAFile: c().Text("network.ca_file"), Files: connect.Files, Sources: w.connectors(), Flows: w.flows.open})
 	flows := rebuild.New(rebuild.Options{Flows: w.flows.open, DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Collector: w.collector,
 		Search: query.New(query.Options{Settings: w.store, Directory: w.store})}) // it reads a search text, and asks no question
 	small := chores.New(chores.Options{DB: w.db, Flows: w.flows.open, Store: w.store, Imports: files, Clock: clock,

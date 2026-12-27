@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -33,6 +34,7 @@ type Options struct {
 	Files   map[string]func(ctx context.Context, content []byte) (*model.Import, error) // of files that are no CSV, by the kind of the import
 	Sources map[string]func(Source) (model.Importer, error)                             // of other systems, by the kind of the source
 	CAFile  string                                                                      // network.ca_file
+	Flows   func(context.Context) (*chpool.Pool, error)                                 // the flow database, for the figures of a plan
 }
 
 // Source is a connected system, with its secret open. It never goes into a log.

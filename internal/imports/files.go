@@ -219,7 +219,10 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 	d, err := i.parse(ctx, w)
 	var plan *apitypes.ImportPlan
 	if err == nil {
-		plan, _, err = i.run(ctx, who, w.from, choice{replace: w.replace}, d, true, nil)
+		var p *settings.Preview
+		if plan, p, err = i.run(ctx, who, w.from, choice{replace: w.replace}, d, true, nil); p != nil {
+			i.measure(ctx, p, &plan.Effect)
+		}
 	}
 	if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status < 500 { // the whole file is wrong, and not one line
 		plan, err = wrongFile(p.Text()), nil
@@ -305,6 +308,11 @@ func (i *Imports) Apply(ctx context.Context, who audit.Actor, id int64, ch apity
 		return nil, apitypes.Problem{Code: "not_possible", Status: http.StatusUnprocessableEntity, Title: "The data in flo has changed since the check, and the import does not fit it any more.", Next: "Check the file again.",
 			Fields: slices.Clone(plan.Mistakes[:min(len(plan.Mistakes), 100)])}
 	}
+	was, err := i.read(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	plan.Effect.BytesDay, plan.Effect.ShareDay, plan.Effect.RecordsChanged = was.Plan.Effect.BytesDay, was.Plan.Effect.ShareDay, was.Plan.Effect.RecordsChanged // the check measured them
 	if err := i.done(ctx, id, plan, p.Version); err != nil {
 		return nil, err
 	}

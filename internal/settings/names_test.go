@@ -33,7 +33,7 @@ func TestNamesInAnotherCase(t *testing.T) {
 	zed, _, err := b.Locations.Create(b.ctx, b.admin, apitypes.LocationInput{Name: "Zed", SiteId: site, Enabled: true}, false)
 	must(t, err)
 	_, _, err = b.Locations.Create(b.ctx, b.admin, apitypes.LocationInput{Name: "ZED", SiteId: site, Enabled: true}, false)
-	b.wants(err, "invalid")
+	b.wants(err, "taken")
 	_, _, err = b.Locations.Create(b.ctx, b.admin, apitypes.LocationInput{Name: "ZED", SiteId: other, Enabled: true}, false)
 	must(t, err)
 	_, _, err = b.Locations.Update(b.ctx, b.admin, zed.Id, zed.Revision, apitypes.LocationInput{Name: "ZED", SiteId: site, Enabled: true}, false)

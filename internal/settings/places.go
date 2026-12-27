@@ -76,14 +76,14 @@ func (s *Store) places() {
 			if old != nil {
 				self = old.Id
 			}
-			var taken bool
-			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM location WHERE site_id = $1 AND "+SameName("name", "$2")+" AND id <> $3 AND deleted_at IS NULL)", in.SiteId, in.Name, self).Scan(&taken); err != nil {
+			var twice bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM location WHERE site_id = $1 AND "+SameName("name", "$2")+" AND id <> $3 AND deleted_at IS NULL)", in.SiteId, in.Name, self).Scan(&twice); err != nil {
 				return err
 			}
-			if taken {
-				m.add("name", "is that of another location of this site")
+			if err := m.problem(); err != nil || !twice {
+				return err
 			}
-			return m.problem()
+			return isTaken("location", "name")
 		},
 		columns: func(in *apitypes.LocationInput) map[string]any {
 			return map[string]any{"name": in.Name, "site_id": in.SiteId}

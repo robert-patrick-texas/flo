@@ -226,7 +226,7 @@ func (i *Imports) apart(ctx context.Context, s *Source, said *stored, hold bool)
 func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) (text string, good bool, err error) {
 	from := origin{source: s.ID, kind: s.Kind, name: s.Name}
 	d := said.data()
-	plan, _, err := i.run(ctx, audit.System, from, choice{}, d, true, nil)
+	plan, p, err := i.run(ctx, audit.System, from, choice{}, d, true, nil)
 	if err != nil {
 		return "", false, err
 	}
@@ -246,6 +246,7 @@ func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) 
 		if hold && plan.Effect.NeedsApproval == "" {
 			plan.Effect.NeedsApproval = "A person asked to look first."
 		}
+		i.measure(ctx, p, &plan.Effect)
 		if content, err = json.Marshal(said, plainNumbers); err != nil {
 			return "", false, err
 		}
