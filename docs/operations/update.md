@@ -7,8 +7,8 @@ Two things update on this server, each in its own way:
 | flo | Signed releases on GitHub | You run `flo self-update`, or turn on its daily timer |
 | ClickHouse and PostgreSQL | The repositories of their makers | Ubuntu installs their fixes each night at 03:00, by itself |
 
-**No flow is lost.** systemd holds the sockets, so the kernel keeps what arrives while flo restarts. While a database restarts, flows wait
-in the spool.
+**No flow is lost when flo restarts.** systemd holds the sockets, so the kernel keeps what arrives: about 22 seconds of it at 100,000 records a
+second, and a restart takes less than one. While a database restarts, flows wait in the spool. A [restart of the server](#restart-the-server) loses flows.
 
 ## Update flo
 
@@ -28,7 +28,7 @@ The first command only says whether there is a newer release. The second one:
 Each day at 04:00 in your time zone, by itself: `sudo systemctl enable --now flo-update.timer`. It is off as shipped.
 
 To go back by hand: `sudo flo self-update --rollback`. This also puts back the copy of the settings database, so changes that people made after the
-update are lost. flo lists them first.
+update are lost. flo lists them first. Everybody must sign in again.
 
 To stay below a release: `update.hold_version` in `flo config edit`.
 

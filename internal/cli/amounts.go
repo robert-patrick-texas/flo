@@ -44,6 +44,9 @@ func sign(v float64) string {
 
 func showCount(v any) string { return format.Count(number(v)) }
 
+// showRate is for a small number whose title has the unit. A sender of 0.6 packets a second is no silent one.
+func showRate(v any) string { return format.Figure(number(v)) }
+
 func showPercent(v any) string { return format.Percent(number(v)) }
 
 func showYesNo(v any) string {

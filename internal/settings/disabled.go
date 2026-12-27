@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -92,8 +93,16 @@ func (s *Store) Disabled(ctx context.Context, who audit.Actor, kind string, olde
 	if err := Check(who.Viewer, "listDisabled"); err != nil {
 		return nil, err
 	}
+	kinds := s.kinds()
+	if kind != "" && !slices.ContainsFunc(kinds, func(k switchKind) bool { return k.kind == kind }) {
+		var words []string
+		for _, k := range kinds {
+			words = append(words, k.kind)
+		}
+		return nil, apitypes.Mistakes([]apitypes.FieldProblem{{Field: "kind", Message: "is one of: " + strings.Join(words, ", ")}})
+	}
 	out := []apitypes.Disabled{}
-	for _, k := range s.kinds() {
+	for _, k := range kinds {
 		if kind != "" && kind != k.kind {
 			continue
 		}

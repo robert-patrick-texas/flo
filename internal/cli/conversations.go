@@ -74,10 +74,11 @@ func conversationsOf(ctx context.Context, a *App, q apitypes.ConversationQuery, 
 func conversationTable(p apitypes.ConversationPage, in asked) Table {
 	at := showTime(in.zone)
 	bytes := showAs(apitypes.MeasureBytes)
+	// The names are those of a file of --export (internal/query/exportlists.go): a script reads both.
 	t := Table{Columns: []Column{{Name: "start", Show: at}, {Name: "end", Show: at, Data: true}, {Name: "seconds"},
-		{Name: "near"}, {Name: "near_port", Title: "PORT"}, {Name: "near_name", Data: true}, {Name: "near_site", Title: "SITE"},
-		{Name: "far"}, {Name: "far_port", Title: "PORT"}, {Name: "far_name", Data: true}, {Name: "far_site", Title: "SITE"},
-		{Name: "protocol"}, {Name: "app"}, {Name: "started_by"}, {Name: "bytes_in", Title: "IN", Show: bytes}, {Name: "bytes_out", Title: "OUT", Show: bytes},
+		{Name: "near_address", Title: "NEAR"}, {Name: "near_port", Title: "PORT"}, {Name: "near_name", Data: true}, {Name: "near_site", Title: "SITE"},
+		{Name: "far_address", Title: "FAR"}, {Name: "far_port", Title: "PORT"}, {Name: "far_name", Data: true}, {Name: "far_site", Title: "SITE"},
+		{Name: "protocol"}, {Name: "category", Title: "APP"}, {Name: "initiator", Title: "STARTED BY"}, {Name: "bytes_in", Title: "IN", Show: bytes}, {Name: "bytes_out", Title: "OUT", Show: bytes},
 		{Name: "packets_in", Data: true}, {Name: "packets_out", Data: true}, {Name: "seen_by"}}, Notes: more(len(p.Items), p.Next)}
 	for _, x := range p.Items {
 		t.Rows = append(t.Rows, []any{x.Start, x.End, seconds(x.Start, x.End), x.Near.Address, x.Near.Port, x.Near.Name, x.Near.Site.Name, x.Far.Address, x.Far.Port, x.Far.Name, x.Far.Site.Name,

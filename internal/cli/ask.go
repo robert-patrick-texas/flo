@@ -211,7 +211,7 @@ func source(r apitypes.InfoResolution) string {
 
 func age(seconds int64) string { return span(time.Duration(seconds) * time.Second) }
 
-// maxSilent is how many silent routers a table names.
+// maxSilent is how many silences a table names. A router can have several.
 const maxSilent = 10
 
 func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
@@ -228,7 +228,7 @@ func coverageNotes(c apitypes.Coverage, zone *time.Location) []string {
 		out = append(out, line)
 	}
 	if more := len(c.Silent) - maxSilent; more > 0 {
-		out = append(out, format.Plural(int64(more), "more router")+" were silent.")
+		out = append(out, "More silences that are not named here: "+format.Count(float64(more))+".")
 	}
 	return append(out, c.Notes...)
 }

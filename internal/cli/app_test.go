@@ -53,6 +53,12 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+func TestASuggestionHasNoBrokenCharacter(t *testing.T) {
+	if _, errOut, _ := runMock(t, "", "export"); !strings.HasSuffix(errOut, "Did you mean this?\n import\n\n") {
+		t.Errorf("it says %q", errOut)
+	}
+}
+
 // A command that only holds others never ends with 0: a script would go on as if the work were done.
 func TestAMistypedSubcommandIsAMistake(t *testing.T) {
 	for _, c := range []struct {

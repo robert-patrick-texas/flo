@@ -172,6 +172,9 @@ func TestTags(t *testing.T) {
 	if tag.Slug != "teams-unmarked" || !tag.From.Equal(from) || tag.Rules[0].Ports[0] != (model.PortRange{From: 3478, To: 3481}) || tag.Rules[0].Groups[0] != 100 || tag.Disabled {
 		t.Errorf("the published tag is %+v", tag)
 	}
+	if page, err := b.Tags.List(b.ctx, b.readOnly, Filter{Find: tag.Slug}); err != nil || page.Total != 1 {
+		t.Errorf("the short name that flo itself shows finds %d tags (%v)", page.Total, err)
+	}
 	in.Enabled = false
 	_, _, err = b.Tags.Update(b.ctx, b.operator, g.Id, 1, in, false)
 	must(t, err)
