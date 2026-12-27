@@ -16,6 +16,7 @@
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
+	import ToolLinks from '#lib/help/ToolLinks.svelte';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -44,6 +45,7 @@
 			{ text: 'Open in Explore', href: explore() }
 		]}
 	/>
+	{#if r}<ToolLinks of={{ kind: 'router', name: r.name }} />{/if}
 	<Hero />
 	<Partial info={router.data?.info} />
 	{#if r}<div class="tiles"><Tiles tiles={tilesOf(r.health)} /></div>{/if}

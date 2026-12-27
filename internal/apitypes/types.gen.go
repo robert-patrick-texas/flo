@@ -4179,7 +4179,7 @@ type DashboardList struct {
 
 // DemoSwitch defines model for DemoSwitch.
 type DemoSwitch struct {
-	// Enabled Every page and command then shows the made-up network, and says so
+	// Enabled Every page and command then shows the made-up network, and says so. Each answer about that network has the header "Flo-Demo: 1"
 	//
 	// Example: true
 	Enabled bool `json:"enabled"`
@@ -9452,6 +9452,11 @@ type WelcomeStep struct {
 
 	// Key Example: ranges
 	Key string `json:"key"`
+
+	// Needed flo says little without it. The first of these that is not done is the next step
+	//
+	// Example: true
+	Needed bool `json:"needed"`
 
 	// Page Where to do it
 	//

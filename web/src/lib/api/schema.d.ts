@@ -3809,7 +3809,7 @@ export interface components {
         };
         DemoSwitch: {
             /**
-             * @description Every page and command then shows the made-up network, and says so
+             * @description Every page and command then shows the made-up network, and says so. Each answer about that network has the header "Flo-Demo: 1"
              * @example true
              */
             enabled: boolean;
@@ -9245,6 +9245,11 @@ export interface components {
             detail: string;
             /** @example ranges */
             key: string;
+            /**
+             * @description flo says little without it. The first of these that is not done is the next step
+             * @example true
+             */
+            needed: boolean;
             /**
              * @description Where to do it
              * @example /admin/addresses

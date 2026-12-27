@@ -261,11 +261,13 @@ func fieldsOf(v any) (map[string]any, error) {
 }
 
 // users gives what uses a thing.
-func (t *Set[In, Out]) users(ctx context.Context, db querier, id int64) ([]apitypes.Ref, error) {
+func (t *Set[In, Out]) users(ctx context.Context, db querier, v model.Viewer, id int64) ([]apitypes.Ref, error) {
 	if t.uses == "" {
 		return nil, nil
 	}
-	return list[apitypes.Ref](ctx, db, strings.ReplaceAll(t.uses, "{id}", "@id::bigint")+" LIMIT "+strconv.Itoa(maxUsers+1), pgx.NamedArgs{"id": id})
+	args := t.args(v)
+	args["id"] = id
+	return list[apitypes.Ref](ctx, db, strings.ReplaceAll(t.uses, "{id}", "@id::bigint")+" LIMIT "+strconv.Itoa(maxUsers+1), args)
 }
 
 func plural(word string) string {

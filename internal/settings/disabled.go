@@ -12,6 +12,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
 )
 
@@ -23,7 +24,7 @@ type switchable interface {
 	disabledOnes(context.Context, audit.Actor, time.Time) ([]apitypes.Disabled, error)
 	enableIn(context.Context, *Tx, int64) error
 	DeleteIn(context.Context, *Tx, int64, int64) error
-	users(context.Context, querier, int64) ([]apitypes.Ref, error)
+	users(context.Context, querier, model.Viewer, int64) ([]apitypes.Ref, error)
 }
 
 type switchKind struct {
@@ -106,7 +107,7 @@ func (s *Store) Disabled(ctx context.Context, who audit.Actor, kind string, olde
 			if err := s.db.QueryRow(ctx, "SELECT coalesce(sum(uses), 0) FROM use_of_disabled WHERE kind = $1 AND object_id = $2 AND day > current_date - 30", d.Kind, d.Id).Scan(&d.Uses30Days); err != nil {
 				return nil, err
 			}
-			by, err := k.set.users(ctx, s.db, d.Id)
+			by, err := k.set.users(ctx, s.db, who.Viewer, d.Id)
 			if err != nil {
 				return nil, err
 			}

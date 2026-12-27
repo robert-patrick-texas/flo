@@ -9,9 +9,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/mockapi"
 )
 
-// reach are the areas that later lanes build.
-var reach = []string{"welcome"}
-
 // TestEachRouteWithEachRole asks every route of the contract as nobody, as a wall screen, and with each role. The least role of
 // a route comes from the contract, and so does the form of each answer.
 func TestEachRouteWithEachRole(t *testing.T) {
@@ -61,8 +58,8 @@ func TestEachRouteWithEachRole(t *testing.T) {
 	}
 }
 
-// TestOnlyReachIsMissing: each route of Core and Surface has a handler.
-func TestOnlyReachIsMissing(t *testing.T) {
+// TestEachRouteHasAHandler: the program answers every route of the contract, and none twice.
+func TestEachRouteHasAHandler(t *testing.T) {
 	b := newBench(t)
 	built := handlers{}
 	for _, area := range areas {
@@ -74,15 +71,11 @@ func TestOnlyReachIsMissing(t *testing.T) {
 		}
 	}
 	for _, r := range b.routes {
-		later := false
-		for _, area := range reach {
-			later = later || area == r.Area
-		}
-		if (built[r.Operation] == nil) != later {
-			t.Errorf("%s of %s: built %v", r.Operation, r.Area, built[r.Operation] != nil)
+		if built[r.Operation] == nil {
+			t.Errorf("no handler for %s of %s", r.Operation, r.Area)
 		}
 	}
-	if r := b.send(b.admin, "GET", "/welcome", nil); r.status != http.StatusNotImplemented || r.code() != "not_built" {
-		t.Errorf("a route without a handler answers %d %s", r.status, r.body)
+	if len(built) != len(b.routes) {
+		t.Errorf("%d handlers for %d routes", len(built), len(b.routes))
 	}
 }

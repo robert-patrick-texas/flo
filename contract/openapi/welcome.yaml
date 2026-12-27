@@ -45,9 +45,10 @@ components:
         title: {type: string, example: Address ranges}
         state: {type: string, enum: [done, next, later, problem], example: next}
         detail: {type: string, example: 'No range yet. Import a CSV, or connect Infoblox.'}
+        needed: {type: boolean, description: flo says little without it. The first of these that is not done is the next step, example: true}
         page: {type: string, description: Where to do it, example: /admin/addresses}
         count: {type: integer, format: int64, example: 0}
-      required: [key, title, state, detail, page]
+      required: [key, title, state, detail, needed, page]
 
     DemoSwitch:
       type: object
@@ -55,6 +56,6 @@ components:
       properties:
         enabled:
           type: boolean
-          description: Every page and command then shows the made-up network, and says so
+          description: 'Every page and command then shows the made-up network, and says so. Each answer about that network has the header "Flo-Demo: 1"'
           example: true
       required: [enabled]

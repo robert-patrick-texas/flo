@@ -18,9 +18,10 @@ func rulesOf(kind string) string {
 
 func (s *Store) categories() *Set[apitypes.CategoryInput, apitypes.Category] {
 	return &Set[apitypes.CategoryInput, apitypes.Category]{s: s, kind: "category", op: "Category", table: "category", publishes: true, history: true,
-		fields: storedFields + ", x.name, x.slug, x.note, x.slot, " + rulesOf("category") + " AS rules, '[]'::jsonb AS used_by, x.shipped IS NOT NULL AS shipped, x.shipped IS NOT NULL AND x.shipped <> " + rulesOf("category") + ` AS changed,
+		fields: storedFields + ", x.name, x.slug, x.note, x.slot, " + rulesOf("category") + " AS rules, {uses} AS used_by, x.shipped IS NOT NULL AS shipped, x.shipped IS NOT NULL AND x.shipped <> " + rulesOf("category") + ` AS changed,
 			(SELECT count(*) FROM category c WHERE c.deleted_at IS NULL AND (c.list_order, c.id) <= (x.list_order, x.id)) AS place`,
 		order: "to_char(x.list_order, 'FM0000000000')", find: "x.name",
+		uses:  inViews("app"),
 		taken: map[string]string{"category_slug_key": "name", "category_slot_key": "slot"},
 		check: func(ctx context.Context, tx *Tx, _ *apitypes.Category, in *apitypes.CategoryInput) error {
 			var m mistakes
@@ -49,8 +50,9 @@ func (s *Store) categories() *Set[apitypes.CategoryInput, apitypes.Category] {
 
 func (s *Store) tags() *Set[apitypes.TagInput, apitypes.Tag] {
 	return &Set[apitypes.TagInput, apitypes.Tag]{s: s, kind: "tag", op: "Tag", table: "tag", publishes: true, history: true,
-		fields: storedFields + `, x.name, x.slug, x.note, x.from_at AS from, x.to_at AS to, ` + rulesOf("tag") + " AS rules, '[]'::jsonb AS used_by",
+		fields: storedFields + `, x.name, x.slug, x.note, x.from_at AS from, x.to_at AS to, ` + rulesOf("tag") + " AS rules, {uses} AS used_by",
 		order:  "x.name", find: "x.name",
+		uses:  inViews("tag"),
 		taken: map[string]string{"tag_slug_key": "name"},
 		check: func(ctx context.Context, tx *Tx, _ *apitypes.Tag, in *apitypes.TagInput) error {
 			var m mistakes

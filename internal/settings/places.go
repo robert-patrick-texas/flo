@@ -57,7 +57,7 @@ func (s *Store) places() {
 		uses:    used("router", "router", "name", "o.location_id = {id}"),
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Location, in *apitypes.LocationInput) error {
 			if old != nil && old.SiteId != in.SiteId { // a router stands in a location of its own site
-				if by, err := s.Locations.users(ctx, tx, old.Id); err != nil || len(by) > 0 {
+				if by, err := s.Locations.users(ctx, tx, tx.Who.Viewer, old.Id); err != nil || len(by) > 0 {
 					return cmp.Or(err, inUse("location", old.Name, by))
 				}
 			}

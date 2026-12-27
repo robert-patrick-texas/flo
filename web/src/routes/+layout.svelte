@@ -18,6 +18,7 @@
 	import Notices from '#lib/frame/Notices.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import SelectionBar from '#lib/frame/SelectionBar.svelte';
+	import DemoNote from '#lib/help/DemoNote.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
@@ -65,6 +66,7 @@
 			<Header />
 			{#if page.data.selection}<SelectionBar />{/if}
 		{/if}
+		{#if signedIn}<DemoNote {framed} />{/if}
 		<div id="content" tabindex="-1">{@render children()}</div>
 	{/if}
 	<Notices />

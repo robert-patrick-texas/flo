@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { useStatus } from '../ask/ask.ts';
 	import { plural } from '../format.ts';
+	import HelpButton from '../help/HelpButton.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
@@ -76,7 +77,9 @@
 			{/if}
 		{/each}
 	</nav>
-	{#if session.version?.demo}<span class="demo">Demo network</span>{/if}
+	{#if session.version?.demo && session.may('admin')}
+		<a class="demo" href="/welcome">Demo network</a>
+	{:else if session.version?.demo}<span class="demo">Demo network</span>{/if}
 	<a class="icon bell" href={focus.href('/alerts')} title="Alerts">
 		<Icon name="bell" />{#if open > 0}<b aria-hidden="true">{open > 99 ? '99+' : open}</b>{/if}<span
 			class="sr-only"
@@ -84,12 +87,14 @@
 			{open === 0 ? 'No open alerts' : plural(open, 'open alert')}
 		</span>
 	</a>
+	<HelpButton />
 	<theme-menu></theme-menu>
 	<Pop kind="menu" label="Account" look="icon" caret={false}>
 		{#snippet icon()}<Icon name="person" />{/snippet}
 		{#snippet children(close)}
 			<p class="me"><b>{session.me?.name}</b><small>{session.me?.role}</small></p>
 			<hr />
+			{#if session.may('admin')}<a class="item" href="/welcome" onclick={close}>Welcome</a>{/if}
 			<a
 				class="item"
 				href="/login?password&to={encodeURIComponent(page.url.pathname + page.url.search)}"
@@ -189,6 +194,7 @@
 		font-size: 12.5px;
 		font-weight: 600;
 		white-space: nowrap;
+		text-decoration: none;
 	}
 	.group {
 		margin: 8px 10px 2px;

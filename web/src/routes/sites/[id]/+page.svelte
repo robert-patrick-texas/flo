@@ -11,6 +11,7 @@
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import Hero from '#lib/explore/Hero.svelte';
+	import ToolLinks from '#lib/help/ToolLinks.svelte';
 	import OtherEndPanel from '#lib/explore/OtherEndPanel.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
@@ -55,6 +56,7 @@
 			{ text: 'Open in Explore', href: explore() }
 		]}
 	/>
+	{#if s}<ToolLinks of={{ kind: 'site', name: s.name, code: s.code }} />{/if}
 	<Hero />
 	<Partial info={site.data?.info} />
 	<div class="grid">

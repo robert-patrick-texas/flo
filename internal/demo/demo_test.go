@@ -1,0 +1,275 @@
+package demo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/netip"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// now is a Wednesday, 23 minutes after 10 in New York.
+var now = time.Date(2026, 12, 16, 15, 23, 0, 0, time.UTC)
+
+func oneDay(t testing.TB) How {
+	return How{Days: 1, Rate: 24, Now: func() time.Time { return now }, Report: func(line string) { t.Log(line) }}
+}
+
+func filled(t *testing.T) (Place, *World) {
+	t.Helper()
+	p := place(t)
+	must(t, Fill(t.Context(), p, oneDay(t)))
+	w, err := Open(t.Context(), p)
+	must(t, err)
+	t.Cleanup(w.Close)
+	return p, w
+}
+
+// again plays the hours of a demo once more, and adds up what counts of what arrives before a time.
+func again(t *testing.T, p Place, w *World, upTo time.Time) (counted model.Amount) {
+	t.Helper()
+	wr, err := newWriter(w.DB, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: w.State.Rate, plan: network})
+	must(t, err)
+	defer wr.store.Close()
+	for at := w.State.Begin; at.Before(upTo); at = at.Add(time.Hour) {
+		h, err := wr.story.play(t.Context(), wr.crew, at)
+		must(t, err)
+		for _, f := range h.between(0, upTo.UnixMilli()) {
+			if f.Mark == model.Counted {
+				counted.Add(model.Amount{Bytes: f.Bytes, Packets: f.Packets, Flows: 1})
+			}
+		}
+	}
+	return counted
+}
+
+func settingsOf(t *testing.T) func() *config.Config {
+	t.Helper()
+	dir := t.TempDir()
+	must(t, os.WriteFile(dir+"/config.toml", nil, 0o600))
+	c, err := config.Load(dir)
+	must(t, err)
+	return func() *config.Config { return c }
+}
+
+// total asks for all traffic as a page does.
+func total(t *testing.T, w *World, c func() *config.Config, from, to time.Time) *model.Answer {
+	t.Helper()
+	a, err := w.Questions(c).Query(t.Context(), model.Viewer{Key: "test", Role: model.Admin},
+		model.Query{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindTotal, Time: model.TimeRange{From: from, To: to}})
+	must(t, err)
+	return a
+}
+
+// TestADemoOfOneDay: every total is that of the flows that were made, each answer says that it is the demo, and a silent router leaves a gap.
+func TestADemoOfOneDay(t *testing.T) {
+	p, w := filled(t)
+	want := again(t, p, w, now)
+	if want.Bytes < 1<<38 {
+		t.Fatalf("the day has %d bytes only", want.Bytes)
+	}
+	for _, table := range []string{"(SELECT bytes, packets, 1 AS flows FROM flow WHERE mark = 1)", "site_pair_1m", "site_pair_1h", "range_pair_5m", "range_pair_1h"} {
+		if got := textOf(t, w.Flows, "SELECT concat(toString(sum(bytes)), ' ', toString(sum(packets)), ' ', toString(sum(flows))) AS n FROM "+table); got != fmt.Sprintf("%d %d %d", want.Bytes, want.Packets, want.Flows) {
+			t.Errorf("%s has %s, and the hours have %+v", table, got, want)
+		}
+	}
+	a := total(t, w, settingsOf(t), w.State.Begin.Add(-2*time.Hour), now)
+	if !a.Info.Demo {
+		t.Error("the answer does not say that it is the demo")
+	}
+	if a.Info.Coverage.Share == nil || *a.Info.Coverage.Share >= 1 {
+		t.Errorf("a router was silent for half an hour, and the coverage is %v", a.Info.Coverage.Share)
+	}
+	if got := textOf(t, w.Flows, "SELECT toString(countIf(records > 0 AND packets = 0)) AS n FROM router_1m"); got != "0" {
+		t.Errorf("%s minutes have records that came in no packet", got)
+	}
+	// The night of day 350: one of the two routers of S31.
+	where := fmt.Sprintf("FROM coverage_1m FINAL WHERE site = %d AND direction = 2 AND share < 1", site(w, "S31"))
+	if got := textOf(t, w.Flows, "SELECT toString((count(), min(share), min(time), max(time))) AS n "+where); got != "(32,0.5,'2026-12-16 07:08:00','2026-12-16 07:39:00')" {
+		t.Errorf("the gap of S31 is %s", got)
+	}
+}
+
+func site(w *World, code string) uint32 {
+	for _, s := range w.Store.Current().Sites {
+		if s.Code == code {
+			return s.ID
+		}
+	}
+	return 0
+}
+
+// TestTheDemoKnowsItsFlows: flo finds for each address and each flow what the plan of the network says.
+func TestTheDemoKnowsItsFlows(t *testing.T) {
+	_, w := filled(t)
+	for what, sql := range map[string]string{
+		"flows from a place that flo does not know": "SELECT toString(countIf(src_site = 2 AND src_addr < toIPv6('::ffff:172.31.255.0') AND src_addr >= toIPv6('::ffff:198.18.0.0'))) AS n FROM flow WHERE mark = 1",
+		"records on an interface without a role":    "SELECT toString(countIf(in_role = 0)) AS n FROM flow",
+	} {
+		if got := textOf(t, w.Flows, sql); got != "0" {
+			t.Errorf("%s: %s", what, got)
+		}
+	}
+	threat := "toIPv6('::ffff:" + blockedAddress.String() + "')"
+	if got := textOf(t, w.Flows, "SELECT toString((countIf(mark = 1) > 0, countIf(mark = 3))) AS n FROM flow WHERE dst_addr = "+threat); got != "(1,0)" {
+		t.Errorf("the address on the threat list was seen inside and outside: %s", got)
+	}
+	names, err := w.Store.HostNames(t.Context(), []netip.Addr{netip.MustParseAddr("198.18.3.16"), netip.MustParseAddr("198.19.4.10")})
+	must(t, err)
+	if names[netip.MustParseAddr("198.18.3.16")] != "pc-s03-007.example.com" {
+		t.Errorf("the names are %v", names)
+	}
+	s := w.Store.Current()
+	if len(s.Providers) != 4 || len(s.Routers) != 60 || s.ASFile == "" {
+		t.Errorf("%d provider lists, %d routers, the AS data %q", len(s.Providers), len(s.Routers), s.ASFile)
+	}
+}
+
+// TestTheDemoGoesOn: each tick adds what has arrived since, once, also after a stop in the middle of a batch.
+func TestTheDemoGoesOn(t *testing.T) {
+	p, w := filled(t)
+	c, on, clock := settingsOf(t), false, now
+	k := NewKeeper(c, func(context.Context) (bool, error) { return on, nil })
+	k.place, k.now = func() (Place, error) { return p, nil }, func() time.Time { return clock }
+	defer k.Close()
+	stored := func() string { return textOf(t, w.Flows, "SELECT toString(sum(flows)) AS n FROM site_pair_1h") }
+	before := stored()
+	clock = clock.Add(time.Minute)
+	must(t, k.Tick(t.Context()))
+	if stored() != before {
+		t.Error("the demo went on while nobody showed it")
+	}
+	on = true
+	for _, step := range []time.Duration{0, time.Minute, 42 * time.Minute, 3 * time.Hour} { // over an hour of the clock too
+		clock = clock.Add(step)
+		must(t, k.Tick(t.Context()))
+		if want := fmt.Sprint(again(t, p, w, clock).Flows); stored() != want {
+			t.Errorf("at %s there are %s flows, want %s", clock.Format(time.TimeOnly), stored(), want)
+		}
+	}
+	// The batch is stored, and flo-worker stops before it can say so.
+	end := clock.Add(7 * time.Minute)
+	state := k.world.State
+	h, err := k.w.story.play(t.Context(), k.w.crew, clock.Truncate(time.Hour))
+	must(t, err)
+	earlier, err := k.w.story.play(t.Context(), k.w.crew, clock.Truncate(time.Hour).Add(-time.Hour))
+	must(t, err)
+	must(t, k.w.batch(t.Context(), []*hour{earlier, h}, end))
+	state.Next = end
+	must(t, state.write(t.Context(), w.DB))
+	k.leave()
+	clock = clock.Add(2 * time.Minute)
+	must(t, k.Tick(t.Context()))
+	if want := fmt.Sprint(again(t, p, w, end).Flows); stored() != want {
+		t.Errorf("after the stop there are %s flows, want %s", stored(), want)
+	}
+	if got := textOf(t, w.Flows, "SELECT toString(uniqExact(time)) AS n FROM collector_1m"); got != fmt.Sprint(int(end.Sub(w.State.Begin).Minutes())) {
+		t.Errorf("the collector measured %s minutes", got)
+	}
+}
+
+// TestADemoNeverTouchesOtherFlows: a flow database that flo demo did not make stays as it is.
+func TestADemoNeverTouchesOtherFlows(t *testing.T) {
+	p := place(t)
+	pool, err := chdb.Open(t.Context(), p.Flows)
+	must(t, err)
+	defer pool.Close()
+	must(t, chdb.Exec(t.Context(), pool, "CREATE TABLE flow (a UInt8) ENGINE = MergeTree ORDER BY a"))
+	if err := Fill(t.Context(), p, oneDay(t)); err == nil || !strings.Contains(err.Error(), "did not write") {
+		t.Errorf("filling it gives %v", err)
+	}
+	if err := Clear(t.Context(), p); err == nil || !strings.Contains(err.Error(), "nothing was changed") {
+		t.Errorf("clearing it gives %v", err)
+	}
+	if got := textOf(t, pool, "SELECT toString(count()) AS n FROM system.tables WHERE database = currentDatabase()"); got != "1" {
+		t.Errorf("it has %s tables", got)
+	}
+	_, err = Open(t.Context(), p)
+	if x, ok := errors.AsType[apitypes.Problem](err); !ok || !strings.Contains(x.Next, "flo demo") {
+		t.Errorf("opening it gives %v", err)
+	}
+	p.Postgres = within(p.Postgres, "flo_test_that_is_not_there")
+	if _, err = Open(t.Context(), p); err == nil || !strings.Contains(err.Error(), "no demo network yet") {
+		t.Errorf("without a database: %v", err)
+	}
+}
+
+func TestTheStory(t *testing.T) {
+	zone, err := time.LoadLocation("America/New_York")
+	must(t, err)
+	s := &story{begin: now.Truncate(time.Hour), zone: zone, rate: busiest, plan: network}
+	noon, night := time.Date(2026, 12, 16, 12, 0, 0, 0, zone), time.Date(2026, 12, 16, 2, 0, 0, 0, zone)
+	sunday := time.Date(2026, 12, 20, 12, 0, 0, 0, zone)
+	if s.load(noon) < 3*s.load(night) || s.load(noon) < 2*s.load(sunday) {
+		t.Errorf("the load is %.2f at noon, %.2f at night and %.2f on a Sunday", s.load(noon), s.load(night), s.load(sunday))
+	}
+	has := func(at time.Time, to string) bool {
+		return slices.ContainsFunc(s.hour(at).Flows, func(f flogenSpec) bool { return strings.HasPrefix(f.To, to) })
+	}
+	if has(noon, "internet 78") || !has(noon.AddDate(0, 0, 9), "internet 78") {
+		t.Error("the new server is not new on the ninth day")
+	}
+	if has(noon, "DC1 storage") || !has(night, "DC1 storage") {
+		t.Error("the backups do not run at night")
+	}
+	silence := s.trouble(map[uint32]string{1: "s07-wan-r01", 2: "s14-wan-r01"})
+	seventh := s.begin.In(zone).AddDate(0, 0, 6)
+	at := func(hour int) int64 {
+		return time.Date(seventh.Year(), seventh.Month(), seventh.Day(), hour, 10, 0, 0, zone).UnixMilli()
+	}
+	if silence(1, at(13)) != silent || silence(1, at(15)) != good || silence(1, at(12)) != good || silence(2, at(10)) != losing || silence(2, at(13)) != good {
+		t.Error("the routers are silent at other times")
+	}
+}
+
+// TestThePlacesOfTheStory: nobody asks the new server before the ninth day, and then only S05 does. Only the host at S08 calls the threat
+// range, and nothing comes back. Else the lists of new and of dangerous places would show the traffic that is made at random.
+func TestThePlacesOfTheStory(t *testing.T) {
+	p, w := filled(t)
+	wr, err := newWriter(w.DB, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: busiest, plan: network})
+	must(t, err)
+	defer wr.store.Close()
+	newServer := netip.MustParseAddr("203.0.113.248")
+	who := func(at time.Time, there func(model.Flow) bool) string {
+		h, err := wr.story.play(t.Context(), wr.crew, at)
+		must(t, err)
+		sites := map[string]bool{}
+		for _, f := range h.flows {
+			if there(f) && f.Mark == model.Counted {
+				sites[fmt.Sprintf("%s to %s", w.siteOf(f.SrcFacts.Site), w.siteOf(f.DstFacts.Site))] = true
+			}
+		}
+		return strings.Join(slices.Sorted(maps.Keys(sites)), ", ")
+	}
+	asks := func(f model.Flow) bool { return f.Src == newServer || f.Dst == newServer }
+	threat := func(f model.Flow) bool { return (f.SrcFacts.Class|f.DstFacts.Class)&model.ClassThreat != 0 }
+	day := w.State.Begin
+	if got := who(day, asks); got != "" {
+		t.Errorf("on the first day the new server has traffic: %s", got)
+	}
+	if got := who(day.AddDate(0, 0, 9), asks); got != "S05 to outside, outside to S05" {
+		t.Errorf("on the tenth day the new server has traffic: %s", got)
+	}
+	if got := who(day, threat); got != "S08 to outside" {
+		t.Errorf("the threat range has traffic: %s", got)
+	}
+}
+
+func (w *World) siteOf(id uint32) string {
+	for _, s := range w.Store.Current().Sites {
+		if s.ID == id {
+			return s.Code
+		}
+	}
+	return "outside"
+}

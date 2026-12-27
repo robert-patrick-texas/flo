@@ -53,16 +53,25 @@ func (a *App) Say(text string) error {
 	return a.Print(map[string]string{"message": text}, Table{Columns: []Column{{Name: "message"}}, Rows: [][]any{{text}}})
 }
 
+const demoNote = "This belongs to the demo network."
+
 // Print writes in the form that --output asks for. answer is what the API said: --output json prints it
 // whole. The other forms print the table. JSON Lines and CSV have no place for the notes: they go to standard error.
 func (a *App) Print(answer any, t Table) error {
+	demo := a.api != nil && a.api.Demo()
+	if demo && !slices.Contains(t.Notes, demoNote) { // an answer to a question says it by itself
+		t.Notes = append(slices.Clip(t.Notes), demoNote)
+	}
 	var write func(io.Writer) error
 	switch a.format {
 	case "json":
 		if err := json.MarshalWrite(a.Out, answer, jsontext.WithIndent("  ")); err != nil {
 			return err
 		}
-		_, err := fmt.Fprintln(a.Out)
+		if _, err := fmt.Fprintln(a.Out); err != nil || !demo {
+			return err
+		}
+		_, err := fmt.Fprintln(a.Err, demoNote)
 		return err
 	case "jsonl":
 		write = t.lines

@@ -31,6 +31,15 @@ func inRules(field string) string {
 	return union(names("category"), names("tag"))
 }
 
+// inViews gives the alert rules and the dashboards that select the thing {id}, for a viewer who may see them. An admin sees all, so
+// nothing that stops an admin is hidden from him. Only the terms of a selection count, and no words that somebody typed in a search.
+func inViews(field string) string {
+	const may = " AND (NOT o.restricted OR " + canEdit + ")"
+	selects := `jsonb_path_exists(o.content, '$.**.selection[*] ? (@.field like_regex "^((near|far)[.])?` + field + `$" && @.values[*] == $id)', jsonb_build_object('id', ({id})::text))` + may
+	return union(used("alert_rule", "alert_rule", "name", selects),
+		used("dashboard", "dashboard", "name", "(o.shared OR o.owner_id = @viewer::bigint OR @viewer_role::text = 'admin') AND "+selects))
+}
+
 // named checks a name that people also type in a search, as its slug.
 func (m *mistakes) named(name, note *string) {
 	m.text("name", name, 1)
@@ -45,7 +54,7 @@ func (s *Store) labels() *Set[apitypes.LabelInput, apitypes.Label] {
 		fields: storedFields + `, x.name, x.slug, x.note, {uses} AS used_by,
 			coalesce((SELECT jsonb_agg(l.prefix ORDER BY ` + byAddress("l.prefix") + ` COLLATE "C") FROM label_range l WHERE l.label_id = x.id), '[]') AS ranges`,
 		order: "x.name", find: "concat_ws(' ', x.name, (SELECT string_agg(l.prefix::text, ' ') FROM label_range l WHERE l.label_id = x.id))",
-		uses:  union(inGroups("labels"), inRules("labels")),
+		uses:  union(inGroups("labels"), inRules("labels"), inViews("label")),
 		taken: map[string]string{"label_slug_key": "name"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Label, in *apitypes.LabelInput) error {
 			var m mistakes
@@ -91,7 +100,7 @@ func (s *Store) groups() *Set[apitypes.GroupInput, apitypes.Group] {
 	return &Set[apitypes.GroupInput, apitypes.Group]{s: s, kind: "group", op: "Group", table: "traffic_group", publishes: true, history: true,
 		fields: storedFields + ", x.name, x.slug, x.note, x.builtin, x.rest, x.includes, x.excludes, {uses} AS used_by",
 		order:  "to_char(x.list_order, 'FM0000000000')", find: "x.name",
-		uses:  union(inGroups("groups"), inRules("groups")),
+		uses:  union(inGroups("groups"), inRules("groups"), inViews("group")),
 		taken: map[string]string{"traffic_group_slug_key": "name"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Group, in *apitypes.GroupInput) error {
 			if old != nil && old.Rest {

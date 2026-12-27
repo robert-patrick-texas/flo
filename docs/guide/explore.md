@@ -1,0 +1,50 @@
+# Explore
+
+**Explore answers one question: what uses the network, and who?** The headline is the answer for what
+you selected. The charts below say more about the same traffic.
+
+![Explore with the whole demo network](pictures/explore.png)
+
+## Find who is behind a peak
+
+1. Choose a period at the top, or drag over the peak in the chart.
+2. Click the application that is large there. All charts now show only that.
+3. Click the busiest site, then the busiest host.
+4. Open **Conversations**. It says with whom, how much, and which routers saw it.
+
+**Back** takes one step back. **Clear all** begins again.
+
+## Search
+
+Type in the box at the top:
+
+| Type | To see |
+|---|---|
+| `S03` | One site |
+| `198.18.3.16` | One address |
+| `198.18.3.0/24` | A range |
+| `app:backup` | One application |
+| `-app:backup` | All but that one |
+
+Terms of one kind add up, and terms of different kinds narrow each other: `S03 S05 app:web` is web
+traffic of both sites.
+
+## Read the charts
+
+- **Inbound is above the line, and outbound below.** A solid bar is in, and a striped one is out.
+- **A gray hatch is missing data.** It is never zero. The note above the charts says which router was
+  silent.
+- **A color belongs to an application** on every page.
+- **Each chart has a menu.** It gives the numbers, a file, a picture, or a place on a dashboard.
+
+## Compare two periods
+
+**Compare** puts two periods side by side: the one before, the same hours yesterday or last week, or
+any other. A change is sure only when both periods are complete.
+
+![What changed since the day before](pictures/compare.png)
+
+## Share what you see
+
+**Share** makes a short link to your selection and your period. The link itself shows no address.
+**Whoever opens it signs in first, and then sees what you selected,** also the address of a host.

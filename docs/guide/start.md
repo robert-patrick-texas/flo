@@ -1,0 +1,59 @@
+# First steps
+
+**Sign in as an admin and open Welcome.** It says what is set up, and what comes next. Admins
+find it in the account menu too.
+
+![The page Welcome of an empty flo](pictures/welcome.png)
+
+## Try it with the demo
+
+No router sends flows yet? See flo at work with a network that nobody has:
+
+```
+sudo flo demo
+```
+
+This takes some minutes and about 1 GB of disk. Then every page shows a company with 40 sites and
+ten days of traffic, and new traffic comes each minute. The header says **Demo network** all the time.
+
+Things to find in it:
+
+| Look for | Where |
+|---|---|
+| A person at S03 who sends far too much to a cloud every third day | Explore |
+| Backups that run at night, one site after the other | Explore, with `app:backup` |
+| A router that was silent, and the gap that it left | Data quality |
+| A host at S12 that tries hundreds of others | Explore, with the address of that host |
+| A circuit at S20 that gets fuller each day | Dashboards, Network today |
+| A host at S08 that calls an address on the threat list, and the firewall stops it | Alerts, as an operator or admin |
+| A new place on the Internet, which only a server at S05 asks, from the ninth day on | Explore, with `203.0.113.248` |
+
+**Everybody who uses flo sees the demo until you turn it off.** Your own flows are stored all the
+time. To see your own network again, press the button on Welcome, or run:
+
+```
+sudo flo demo off
+sudo flo demo remove    # takes it from the disk too
+```
+
+**After a pause, the demo makes the traffic since then first.** That takes some minutes, and the newest hours
+come last. It never makes more than ten days.
+
+What you change in the demo stays in the demo. It takes no imports, asks no other system, and makes no
+export files.
+
+## Set up your own network
+
+Do these in their order. Each is a step on Welcome.
+
+1. **Sites.** Import a CSV, or connect hirdir. [Admin](admin.md) says how.
+2. **Address ranges.** They tell flo where each address is. Without them, traffic belongs to no site.
+3. **Routers.** Let two routers send flows to this server. They appear under **Admin, Routers** as
+   waiting. Accept them there.
+4. **Roles of the interfaces.** A role says where traffic enters. flo counts a flow there, and only
+   there, so nothing counts twice.
+5. **Flows.** After some minutes the first chart is there. Open [Data quality](quality.md) before you
+   believe it.
+
+The rest makes flo say more: people, organizations, circuits with their rates, alert rules, and links to
+vakr, hirdir and sunstone.

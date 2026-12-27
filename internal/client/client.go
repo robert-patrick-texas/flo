@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -35,7 +36,11 @@ type Client struct {
 	token string
 	where string
 	http  *http.Client
+	demo  atomic.Bool
 }
+
+// Demo says that an answer came from the demo network.
+func (c *Client) Demo() bool { return c.demo.Load() }
 
 // Socket asks the API of this server over its Unix socket. root is an admin there.
 func Socket(path string) *Client {
@@ -138,6 +143,9 @@ func (c *Client) send(ctx context.Context, method, path string, in any) (*http.R
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, c.away(ctx, err)
+	}
+	if resp.Header.Get("Flo-Demo") != "" {
+		c.demo.Store(true)
 	}
 	if resp.StatusCode < 300 {
 		return resp, nil

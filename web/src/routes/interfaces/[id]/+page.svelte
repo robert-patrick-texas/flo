@@ -16,6 +16,7 @@
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
 	import { words } from '#lib/format.ts';
+	import ToolLinks from '#lib/help/ToolLinks.svelte';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -54,6 +55,7 @@
 			{ text: 'Open in Explore', href: explore() }
 		]}
 	/>
+	{#if x}<ToolLinks of={{ kind: 'interface', name: x.name, router: x.router.name }} />{/if}
 	<Hero />
 	<Partial info={line.data?.info} />
 	<div class="grid">

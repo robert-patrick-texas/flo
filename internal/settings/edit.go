@@ -214,7 +214,7 @@ func (t *Set[In, Out]) UpdateIn(ctx context.Context, tx *Tx, id, revision int64,
 		return nil, err
 	}
 	if tx.usedBy == nil {
-		if tx.usedBy, err = t.users(ctx, tx, id); err != nil {
+		if tx.usedBy, err = t.users(ctx, tx, tx.Who.Viewer, id); err != nil {
 			return nil, err
 		}
 	}
@@ -253,7 +253,7 @@ func (t *Set[In, Out]) DeleteIn(ctx context.Context, tx *Tx, id, revision int64)
 	if revision != Newest && revisionOf(old) != revision {
 		return wrongRevision(t.name())
 	}
-	by, err := t.users(ctx, tx, id)
+	by, err := t.users(ctx, tx, tx.Who.Viewer, id)
 	if err != nil {
 		return err
 	}

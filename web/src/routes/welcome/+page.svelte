@@ -1,0 +1,275 @@
+<script lang="ts">
+	/** The first page for an admin: what is set up, what is next, and the demo network. */
+	import { useQueryClient } from '@tanstack/svelte-query';
+	import { answer, api, type Schema } from '#lib/api/client.ts';
+	import { useGet } from '#lib/ask/ask.ts';
+	import { plural } from '#lib/format.ts';
+	import { Wrong } from '#lib/forms/wrong.svelte.ts';
+	import Icon from '#lib/frame/Icon.svelte';
+	import Panel from '#lib/frame/Panel.svelte';
+	import Said from '#lib/frame/Said.svelte';
+	import { guideHref } from '#lib/help/texts.ts';
+	import { session } from '#lib/state/session.svelte.ts';
+
+	type Step = Schema['WelcomeStep'];
+	const WORDS: Record<Step['state'], string> = {
+		done: 'Done',
+		next: 'Next',
+		later: 'Later',
+		problem: 'Look at this'
+	};
+	const refused = {
+		refused: true,
+		title: 'Only admins can see this.',
+		next: 'An admin can give you this role, under Admin, Users.'
+	};
+	const GUIDE = [
+		{ page: 'start', name: 'First steps', about: 'From an empty server to the first chart' },
+		{ page: 'explore', name: 'Explore', about: 'Find who uses the network, in four clicks' },
+		{ page: 'quality', name: 'Can I trust the numbers?', about: 'Gaps, roles and coverage' },
+		{ page: 'command-line', name: 'Command line', about: 'flo top, flo explain and flo tui' }
+	];
+
+	const client = useQueryClient();
+	const admin = $derived(session.may('admin'));
+	const welcome = useGet(
+		() => ['welcome'],
+		(signal) => api.GET('/welcome', { signal })
+	);
+	const steps = $derived(welcome.data?.steps ?? []);
+	const needed = $derived(steps.filter((s) => s.needed));
+	const more = $derived(steps.filter((s) => !s.needed));
+	const open = $derived(needed.filter((s) => s.state !== 'done'));
+	const next = $derived(open.find((s) => s.state === 'problem') ?? open[0]);
+	const headline = $derived(
+		!welcome.data
+			? 'Welcome to flo'
+			: open.length === 0
+				? 'flo is ready'
+				: open.length === needed.length
+					? 'Welcome to flo'
+					: `${plural(open.length, 'step')} to go`
+	);
+
+	const wrong = new Wrong();
+	async function show(enabled: boolean): Promise<void> {
+		const done = await wrong.during(async () => {
+			await answer(api.PUT('/demo', { body: { enabled } }));
+			await client.invalidateQueries({ queryKey: ['welcome'] });
+		});
+		if (done) location.reload(); // everything on the page belongs to the other network
+	}
+</script>
+
+<svelte:head><title>Welcome · flo</title></svelte:head>
+
+{#snippet row(s: Step)}
+	<li>
+		<a class={['step', s.state]} href={s.page}>
+			<span class="mark" aria-hidden="true">
+				{#if s.state === 'done'}<Icon
+						name="check"
+						size={16}
+					/>{:else if s.state === 'problem'}!{/if}
+			</span>
+			<span class="text"><b>{s.title}</b><small>{s.detail}</small></span>
+			<span class="state">{WORDS[s.state]}</span>
+		</a>
+	</li>
+{/snippet}
+
+<main>
+	{#if !admin}
+		<Said trouble={refused} height={320} />
+	{:else}
+		<div class="hero">
+			<div>
+				<h1>{headline}</h1>
+				<p class="lead">
+					{#if welcome.data?.demo}
+						The pages show the demo network. This list is about your own network, whose flows are
+						stored all the time.
+					{:else if next}
+						{next.detail}
+					{:else}
+						Flows arrive, and flo knows where they belong. The steps on the right make it say more.
+					{/if}
+				</p>
+			</div>
+			{#if next && !welcome.data?.demo}
+				<a class="t-primary go" href={next.page}>{next.title}<Icon name="right" size={16} /></a>
+			{:else if welcome.data && !welcome.data.demo}
+				<a class="t-primary go" href="/explore">Explore<Icon name="right" size={16} /></a>
+			{/if}
+		</div>
+		<div class="grid">
+			<Panel title="What flo needs" span={7} ask={welcome} height={330}>
+				<ol class="steps">
+					{#each needed as s (s.key)}{@render row(s)}{/each}
+				</ol>
+			</Panel>
+			<Panel title="What makes it better" span={5} ask={welcome} height={330}>
+				<ul class="steps">
+					{#each more as s (s.key)}{@render row(s)}{/each}
+				</ul>
+			</Panel>
+			<section class="t-panel demo" aria-labelledby="demo-title">
+				<h2 id="demo-title">Demo network</h2>
+				{#if welcome.data?.demo}
+					<p>Everybody sees the demo network now, and the header says so.</p>
+					<button class="t-primary" disabled={wrong.busy} onclick={() => show(false)}>
+						Show my own network
+					</button>
+				{:else}
+					<p>
+						A made-up company with 40 sites and ten days of traffic. Everybody who uses flo sees it
+						until you turn it off. Your own flows are stored all the time.
+					</p>
+					<button class="control" disabled={wrong.busy} onclick={() => show(true)}>
+						Show the demo
+					</button>
+				{/if}
+				{#if wrong.rest}<p class="error" role="alert">{wrong.rest}</p>{/if}
+			</section>
+			<section class="t-panel guide" aria-labelledby="guide-title">
+				<h2 id="guide-title">Guide</h2>
+				<ul>
+					{#each GUIDE as g (g.page)}
+						<li>
+							<a href={guideHref(g.page)} target="_blank" rel="noreferrer">{g.name}</a>
+							<small>{g.about}</small>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		</div>
+	{/if}
+</main>
+
+<style>
+	.go {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: max(40px, var(--touch));
+		padding: 0 14px 0 18px;
+		border-radius: var(--corner);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.steps,
+	.guide ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.step {
+		display: grid;
+		grid-template-columns: 26px minmax(0, 1fr) auto;
+		gap: 12px;
+		align-items: center;
+		min-height: max(58px, var(--touch));
+		padding: 8px 10px;
+		border-radius: var(--corner);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.step:hover {
+		background: var(--tint);
+	}
+	.mark {
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		border: 1.7px solid var(--edge-control);
+		border-radius: 50%;
+		color: var(--ink-secondary);
+		font-weight: 700;
+	}
+	.next .mark {
+		border: 7px solid var(--flow-in);
+	}
+	.done .mark {
+		border-color: transparent;
+		background: var(--tint);
+	}
+	.problem .mark {
+		border-color: var(--edge-error);
+		color: var(--ink-error);
+	}
+	.text b {
+		display: block;
+		font-weight: 600;
+	}
+	small {
+		display: block;
+		color: var(--ink-secondary);
+		font-size: 13px;
+		line-height: 18px;
+	}
+	.state {
+		color: var(--ink-secondary);
+		font-size: 12.5px;
+	}
+	.next .state {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.problem .state {
+		color: var(--ink-error);
+		font-weight: 600;
+	}
+	.demo,
+	.guide {
+		padding: 12px 16px 16px;
+	}
+	.demo {
+		grid-column: span 7;
+	}
+	.guide {
+		grid-column: span 5;
+	}
+	h2 {
+		margin: 0;
+		font-size: 15px;
+		line-height: 20px;
+		font-weight: 600;
+	}
+	.demo p {
+		max-width: 62ch;
+		margin: 6px 0 12px;
+		color: var(--ink-secondary);
+	}
+	.demo button {
+		height: max(36px, var(--touch));
+		padding: 0 16px;
+		border-radius: var(--corner);
+		font-weight: 600;
+	}
+	.demo button.t-primary {
+		border: 0;
+	}
+	.demo .error {
+		margin: 12px 0 0;
+		color: var(--ink-error);
+	}
+	.guide ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+		gap: 10px 16px;
+		margin-top: 10px;
+	}
+	@media (max-width: 1080px) {
+		.demo,
+		.guide {
+			grid-column: 1 / -1;
+		}
+		.hero {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.go {
+			justify-self: start;
+		}
+	}
+</style>

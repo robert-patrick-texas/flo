@@ -12,6 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/demo"
 	"github.com/robert-patrick-texas/flo/internal/discover"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
@@ -56,7 +57,7 @@ func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()
 		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }})
 	old := &jobs.Clean{DB: w.db, Audit: func() time.Duration { return time.Duration(c().Int("retention.audit_days")) * day }}
 
-	judge := &alerting{w: w}
+	judge, made := &alerting{w: w}, demo.NewKeeper(c, w.store.Demo)
 	routers = w.discovery(counters)
 
 	kinds := map[string]model.JobFunc{}
@@ -71,8 +72,9 @@ func (w *worker) parts() (o jobs.Options, routers *discover.Service, done func()
 			jobs.Tick{Name: "ranges that expire", Every: time.Hour, Do: func(ctx context.Context) error { _, err := w.store.Republish(ctx); return err }},
 			jobs.Tick{Name: "files and sources to import", Every: imports.BeginEvery, Do: files.Begin},
 			jobs.Tick{Name: "the alert rules", Every: alerts.Every, Do: judge.check},
+			jobs.Tick{Name: "the traffic of the demo network", Every: demo.Every, Do: made.Tick},
 			jobs.Tick{Name: "counters from vakr", Every: imports.CounterStep, Do: files.Counters(counters, clock)},
-		)}, routers, counters.Close
+		)}, routers, func() { counters.Close(); made.Close() }
 }
 
 // finish makes the published file and the newest version agree, and says what was wrong.

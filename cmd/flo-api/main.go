@@ -68,6 +68,9 @@ func run(ctx context.Context, env *service.Env) error {
 	if err != nil {
 		return err
 	}
+	if err := server.WithDemo(ctx); err != nil {
+		return err
+	}
 	web, err := net.Listen("tcp", c.Text("api.listen"))
 	if err != nil {
 		return fmt.Errorf("flo-api cannot listen on %s (api.listen): %w", c.Text("api.listen"), err)

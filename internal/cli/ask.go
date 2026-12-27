@@ -194,7 +194,7 @@ func (q asked) notes(i apitypes.Info) []string {
 		out = append(out, "This was seen outside the firewall, with translated addresses. Never add it to a total of the enterprise.")
 	}
 	if i.Demo {
-		out = append(out, "The numbers belong to the demo network.")
+		out = append(out, demoNote)
 	}
 	return append(out, coverageNotes(i.Coverage, q.zone)...)
 }
