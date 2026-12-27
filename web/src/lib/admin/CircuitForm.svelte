@@ -7,6 +7,7 @@
 	import Field from '../forms/Field.svelte';
 	import Editor from './Editor.svelte';
 	import { choices, idOf, useRouters } from './lists.ts';
+	import Supplied from './Supplied.svelte';
 	import { rateOf, rateText } from './words.ts';
 
 	let { circuit, onclose }: { circuit?: Schema['Circuit'] | undefined; onclose: () => void } =
@@ -62,6 +63,7 @@
 	}}
 >
 	{#snippet children(wrong)}
+		<Supplied source={old?.source} />
 		<Field label="Name" required maxlength={120} bind:value={name} error={wrong.of('name')} />
 		<Field
 			label="Router"

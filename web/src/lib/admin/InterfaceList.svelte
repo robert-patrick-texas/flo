@@ -92,7 +92,7 @@
 {#snippet name(r: Row)}
 	{r.name}
 	<small>
-		{#if !router}<a href="/admin/routers/{r.router.id}">{r.router.name}</a>, {r.site.name}{/if}
+		{#if !router}<a href="/admin/routers/{r.router.id}">{r.router.name}</a>, {r.site.name},{/if}
 		{r.index === null ? 'gone from the router' : `index ${r.index}`}
 	</small>
 {/snippet}

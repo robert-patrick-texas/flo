@@ -155,7 +155,7 @@
 	}
 	.charts {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(236px, 100%), 1fr));
 		gap: 18px 24px;
 		margin-top: 12px;
 		padding: 14px 16px;

@@ -7,6 +7,7 @@
 	import Field from '../forms/Field.svelte';
 	import Editor from './Editor.svelte';
 	import { choices, idOf, siteName, useSites } from './lists.ts';
+	import Supplied from './Supplied.svelte';
 	import { NAMERS, POSITIONS } from './words.ts';
 
 	let { router, onclose }: { router?: Schema['Router'] | undefined; onclose: () => void } =
@@ -66,6 +67,7 @@
 			: api.POST('/routers', { params: { query: { dry_run } }, body })}
 >
 	{#snippet children(wrong)}
+		<Supplied source={old?.source} />
 		<Field label="Name" required maxlength={120} bind:value={name} error={wrong.of('name')} />
 		<Field
 			label="Sending address"

@@ -12,9 +12,13 @@
 <script lang="ts">
 	/** Figures side by side. One that needs a look has a sign, and not only a color. */
 	let { tiles }: { tiles: readonly Tile[] } = $props();
+	/** One row where they fit, else two that are as long as each other. */
+	const across = $derived(
+		tiles.length > 8 ? Math.ceil(tiles.length / 2) : Math.max(1, tiles.length)
+	);
 </script>
 
-<dl>
+<dl style:--across={across}>
 	{#each tiles as t (t.name)}
 		<div class={['t-panel', t.tone]}>
 			<dt>{t.name}</dt>
@@ -34,7 +38,10 @@
 <style>
 	dl {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+		grid-template-columns: repeat(
+			auto-fill,
+			minmax(max(148px, (100% - (var(--across) - 1) * 12px) / var(--across)), 1fr)
+		);
 		gap: 12px;
 		margin: 0;
 	}

@@ -97,7 +97,9 @@
 				</button>
 			</div>
 		{/if}
-		{#if x.plan}<Plan plan={x.plan} />{/if}
+		{#if x.plan}<Plan plan={x.plan} />{:else}<Said
+				nothing="The plan of this import is not kept."
+			/>{/if}
 		{#if x.state === 'applied'}<p>
 				<button class="control" onclick={() => (taking = true)}>Take it back</button>
 			</p>{/if}

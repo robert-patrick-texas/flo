@@ -11,6 +11,9 @@
 	.t-badge {
 		display: inline-block;
 		padding: 1px 8px;
+		font-size: 12.5px;
+		font-weight: 400;
+		line-height: 18px;
 		white-space: nowrap;
 	}
 </style>

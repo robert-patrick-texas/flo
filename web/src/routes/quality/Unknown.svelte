@@ -50,17 +50,23 @@
 		</a>{/if}
 {/snippet}
 
-<DataTable
-	caption="Unknown traffic"
-	{cols}
-	{rows}
-	key={(r) => `${r.prefix} ${r.kind} ${r.site_of_router.id}`}
-	height={420}
-	order="-bytes"
-	nothing="Every enterprise address stands in a known range, at its own site."
-/>
+<div>
+	<DataTable
+		caption="Unknown traffic"
+		{cols}
+		{rows}
+		key={(r) => `${r.prefix} ${r.kind} ${r.site_of_router.id}`}
+		height={420}
+		order="-bytes"
+		nothing="Every enterprise address stands in a known range, at its own site."
+	/>
+</div>
 
 <style>
+	/* As in Listing.svelte: hidden words must not leave the box that scrolls. */
+	div :global(.scroll) {
+		position: relative;
+	}
 	small {
 		display: block;
 		color: var(--ink-muted);

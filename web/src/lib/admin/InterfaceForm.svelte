@@ -14,6 +14,8 @@
 	let description = $state(first.description);
 	let extranet = $state(first.class === '' ? 'none' : first.class);
 	let addresses = $state((first.addresses ?? []).join('\n'));
+	/** The API takes an empty description for one that nobody gave, so it cannot be cleared. */
+	const cleared = $derived(first.description !== '' && description.trim() === '');
 	/** Only what differs is sent. An empty field changes nothing (contract/openapi/routers.yaml). */
 	const body = $derived<Schema['InterfaceInput']>({
 		...(role === first.role ? {} : { role: role as Schema['InterfaceRole'] }),
@@ -27,7 +29,7 @@
 	title="Change {old.router.name} {old.name}"
 	said="{old.router.name} {old.name} is saved."
 	{onclose}
-	stop={Object.keys(body).length === 0}
+	stop={cleared || Object.keys(body).length === 0}
 	send={(dry_run) =>
 		api.PUT('/interfaces/{id}', {
 			params: { path: { id: first.id }, query: { revision: first.revision, dry_run } },
@@ -46,7 +48,7 @@
 				label="Description"
 				maxlength={500}
 				bind:value={description}
-				error={wrong.of('description')}
+				error={cleared ? 'A description can be changed, not cleared.' : wrong.of('description')}
 			/>{/if}
 		<Field
 			label="Its own addresses"

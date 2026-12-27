@@ -9,15 +9,17 @@
 	import { choices, usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
 	import { at } from '#lib/admin/words.ts';
-	import Field from '#lib/forms/Field.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { fromInput } from '#lib/time.ts';
 
 	type Row = Schema['AuditEntry'];
 	let find = $state('');
-	let from = $state('');
-	let to = $state('');
+	let span = $state({ from: '', to: '' });
+	const SPAN = [
+		['From', 'from'],
+		['To', 'to']
+	] as const;
 	const accounts = useGet(
 		() => ['accounts', 'choices'],
 		(signal) => api.GET('/accounts', { params: { query: { state: 'all', limit: 1000 } }, signal })
@@ -28,9 +30,10 @@
 		const time = fromInput(text);
 		return time === null ? undefined : new Date(time).toISOString();
 	};
-	const span = $derived({ from: moment(from), to: moment(to) });
+	const from = $derived(moment(span.from));
+	const to = $derived(moment(span.to));
 	const entries = usePages(
-		() => ['audit', find, action, by, span.from, span.to],
+		() => ['audit', find, action, by, from, to],
 		(page, signal) =>
 			api.GET('/audit', {
 				params: {
@@ -39,8 +42,8 @@
 						find,
 						...(action ? { action } : {}),
 						...(by ? { by } : {}),
-						...(span.from ? { from: span.from } : {}),
-						...(span.to ? { to: span.to } : {})
+						...(from ? { from } : {}),
+						...(to ? { to } : {})
 					}
 				},
 				signal
@@ -101,10 +104,12 @@
 		<Find label="Find a name" bind:value={find} />
 		<Filter label="Did" name="action" options={actions} />
 		<Filter label="Who" name="by" options={choices(accounts.data, (a) => a.name, 'Anyone')} />
-		<div class="span">
-			<Field label="From" type="datetime-local" bind:value={from} />
-			<Field label="To" type="datetime-local" bind:value={to} />
-		</div>
+		{#each SPAN as [name, id] (id)}
+			<label>
+				{name}
+				<input type="datetime-local" bind:value={span[id]} />
+			</label>
+		{/each}
 	{/snippet}
 </Listing>
 
@@ -116,9 +121,20 @@
 	small {
 		color: var(--ink-muted);
 	}
-	.span {
+	label {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 8px 12px;
+		align-items: center;
+		gap: 6px;
+		color: var(--ink-secondary);
+		font-size: 13px;
+	}
+	input {
+		height: max(32px, var(--touch));
+		padding: 0 6px;
+		border: 1px solid var(--edge-control);
+		border-radius: var(--corner);
+		background: var(--surface);
+		color: var(--ink);
+		font-size: 13.5px;
 	}
 </style>

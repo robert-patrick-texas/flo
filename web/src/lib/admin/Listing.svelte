@@ -45,16 +45,18 @@
 <Panel {title} {ask} {tools} {height} note={ask.data ? count(ask.data.total) : undefined}>
 	{#snippet children(list)}
 		{@render above?.(list.items)}
-		<DataTable
-			caption={title}
-			cols={shown}
-			rows={list.items}
-			{key}
-			{height}
-			{nothing}
-			{chosen}
-			order={all ? order : ''}
-		/>
+		<div class="list">
+			<DataTable
+				caption={title}
+				cols={shown}
+				rows={list.items}
+				{key}
+				{height}
+				{nothing}
+				{chosen}
+				order={all ? order : ''}
+			/>
+		</div>
 		{#if !all}<p class="more">
 				Showing {count(list.items.length)} of {count(list.total)}
 				<button
@@ -69,6 +71,11 @@
 </Panel>
 
 <style>
+	/* Words for the screen reader stand absolute in their cells. Without this they leave the box that scrolls, and the page
+	   grows as long as the whole list. */
+	.list :global(.scroll) {
+		position: relative;
+	}
 	.filters {
 		display: flex;
 		flex-wrap: wrap;

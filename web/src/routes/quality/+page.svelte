@@ -25,30 +25,31 @@
 	import Times from './Times.svelte';
 	import Unknown from './Unknown.svelte';
 
-	const query = $derived(periodQuery(focus.time, Date.now()));
+	/** Worked out at each request: "today" is another day after midnight. */
+	const query = () => periodQuery(focus.time, Date.now());
 	const quality = useGet(
 		() => ['quality', 'headline', { time: focus.time }],
-		(signal) => api.GET('/quality', { params: { query }, signal })
+		(signal) => api.GET('/quality', { params: { query: query() }, signal })
 	);
 	const coverage = useGet(
 		() => ['quality', 'coverage', focus.time],
-		(signal) => api.GET('/quality/coverage', { params: { query }, signal })
+		(signal) => api.GET('/quality/coverage', { params: { query: query() }, signal })
 	);
 	const loss = useGet(
 		() => ['quality', 'loss', focus.time],
-		(signal) => api.GET('/quality/loss', { params: { query }, signal })
+		(signal) => api.GET('/quality/loss', { params: { query: query() }, signal })
 	);
 	const faults = useGet(
 		() => ['quality', 'routers', focus.time],
-		(signal) => api.GET('/quality/routers', { params: { query }, signal })
+		(signal) => api.GET('/quality/routers', { params: { query: query() }, signal })
 	);
 	const unknown = useGet(
 		() => ['quality', 'unknown', focus.time],
-		(signal) => api.GET('/quality/unknown', { params: { query }, signal })
+		(signal) => api.GET('/quality/unknown', { params: { query: query() }, signal })
 	);
 	const balance = useGet(
 		() => ['quality', 'balance', focus.time],
-		(signal) => api.GET('/quality/balance', { params: { query }, signal })
+		(signal) => api.GET('/quality/balance', { params: { query: query() }, signal })
 	);
 	const imports = useGet(
 		() => ['quality', 'imports'],
@@ -160,7 +161,9 @@
 		<div>
 			<h1>{quality.data?.headline ?? 'Data quality'}</h1>
 			<p class="lead">
-				{#if info}{period(Date.parse(info.from), Date.parse(info.to))}. The newest data is {age} old.
+				{#if info}{period(Date.parse(info.from), Date.parse(info.to))}{focus.view.part
+						? ', a part of the chosen period'
+						: ''}. The newest data is {age} old.
 				{:else}Can you trust these numbers?{/if}
 			</p>
 		</div>

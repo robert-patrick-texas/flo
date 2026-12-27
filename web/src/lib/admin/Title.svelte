@@ -39,6 +39,9 @@
 		flex-wrap: wrap;
 		gap: 8px;
 	}
+	.buttons :global(a) {
+		text-decoration: none;
+	}
 	@media (max-width: 760px) {
 		h1 {
 			font-size: 24px;

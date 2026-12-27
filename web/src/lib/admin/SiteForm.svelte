@@ -7,6 +7,7 @@
 	import Field from '../forms/Field.svelte';
 	import Editor from './Editor.svelte';
 	import { choices, idOf } from './lists.ts';
+	import Supplied from './Supplied.svelte';
 	import { SITE_KINDS } from './words.ts';
 
 	let { site, onclose }: { site?: Schema['Site'] | undefined; onclose: () => void } = $props();
@@ -60,10 +61,7 @@
 	}}
 >
 	{#snippet children(wrong)}
-		{#if old && old.source !== 'flo' && old.source !== 'csv'}<p>
-				◆ This site comes from {old.source}. Change it there: the next import would take this change
-				back.
-			</p>{/if}
+		<Supplied source={old?.source} />
 		<Field
 			label="Code"
 			required
@@ -103,10 +101,3 @@
 		{#if old}<Check label="In use" bind:checked={enabled} />{/if}
 	{/snippet}
 </Editor>
-
-<style>
-	p {
-		margin: 0;
-		color: var(--ink-attention);
-	}
-</style>
