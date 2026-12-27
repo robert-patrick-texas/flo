@@ -54,7 +54,11 @@
 <main>
 	<div class="hero">
 		<div>
-			<h1>{open.data ? headline(open.data.items, open.data.total, known) : 'Alerts'}</h1>
+			<h1>
+				{open.data
+					? headline(open.data.items, open.data.total, known, session.may('operator'))
+					: 'Alerts'}
+			</h1>
 			<p class="lead">
 				{#if oldest}The oldest is from {at(oldest, now)}.{/if}
 				{#if known}{known.on === 0

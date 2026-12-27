@@ -57,11 +57,16 @@
 			{dense}
 			caption={dense && isRate(a.measure) ? 'Average rate by hour and weekday' : name}
 			rowHead={rows.name}
-			rows={g.rows.map((k) => ({ id: idOf(k), name: k.name, href: page(k.id) }))}
+			rows={g.rows.map((k) => ({
+				id: idOf(k),
+				name: k.name,
+				short: short(k.name),
+				href: page(k.id)
+			}))}
 			cols={g.cols.map((k) => ({
 				id: idOf(k),
 				name: k.name,
-				short: dense ? k.name.slice(0, 2) : short(k.name)
+				short: short(k.name)
 			}))}
 			value={g.value}
 			measure={a.measure}

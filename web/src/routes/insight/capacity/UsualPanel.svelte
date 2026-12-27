@@ -33,6 +33,7 @@
 	note="Each hour beside the same hour of the last 4 weeks"
 	{span}
 	ask={usual}
+	pin={{ source: 'getUsual', ask: () => ({ ...body }) }}
 	height={300}
 	table={(u) => ofUsual(u, MEASURE)}
 	empty={(u) => u.value.length === 0}

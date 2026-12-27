@@ -64,7 +64,10 @@ those that are not chosen. What was excluded, such as `-app:backup`, is out of e
 | `forms/`                                                   | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field. `file.ts` reads a chosen file                                    |
 | `format.ts`, `time.ts`, `csv.ts`, `links.ts`, `picture.ts` | Numbers, times in the zone of flo, files, the page of a thing, a picture of a panel                                                                                       |
 
-A panel with a list or a form has no `table`, and then no button for it.
+A panel with a form has no `table`, and then no button for it.
+
+**A panel that another route than `/query` answers** has a `pin`: the route, and what it was asked. Its menu then keeps the
+numbers in an investigation, as that of a chart does.
 
 **To add an entry to the menu of every panel,** such as "Add to dashboard", push it to `ACTIONS` in `frame/actions.ts`.
 
@@ -81,8 +84,8 @@ A panel with a list or a form has no `table`, and then no button for it.
   `useAnswer` as it is: its `asked` says the view, and so which router counted.
 - **A change is sure only when both periods are complete.** Give `Changed` both: `info={a.info} before={a.before}`.
 - **An old answer stays while the next one loads,** so the question of now is not that of the numbers. `answer.asked` is.
-- **No address of a host stands in the address of a page.** `state/own.ts` keeps it in the tab, and Share sends it. **One place breaks this
-  rule today:** `linkOf` leads to `/hosts/<address>`. The maintainer has to decide before that page is built.
+- **No address of a host stands in the address of a page.** `state/own.ts` keeps it in the tab, and Share sends it. A link to
+  `/hosts/<address>` works too: `entity/Arrive.svelte` puts a key in the place of the address.
 - **Color belongs to the application.** Bands of sites or routers take the two neutrals in turn. A page names a slot (`var(--app-1)`), never a color. `scripts/colors.js` makes `charts.css`.
 - **No `style="..."`:** the content policy refuses it. Use a class, or `style:width={...}`.
 - **A button that reaches its end is `aria-disabled`,** and its click does nothing. `disabled` would take the keyboard focus away.

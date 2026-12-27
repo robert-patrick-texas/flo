@@ -11,7 +11,6 @@
 	import { diskFull, shareIn } from '#lib/admin/words.ts';
 	import { count, percent, plural } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import PinButton from '#lib/frame/PinButton.svelte';
 	import PeriodPicker from '#lib/frame/PeriodPicker.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { ageOf, hasFlows, missing, troubleOf } from '#lib/frame/states.ts';
@@ -195,6 +194,7 @@
 				? `${count(broken)} of ${plural(sites.length, 'site')} with a gap`
 				: undefined}
 			ask={coverage}
+			pin={{ source: 'getCoverage', ask }}
 			height={320}
 			table={(g) => gapsOf(g, info)}
 			steps={[10, 20, 50, 100, 250, 1000].filter(
@@ -203,7 +203,6 @@
 			bind:step={rows}
 			stepNames={['Fewer sites', 'More sites']}
 		>
-			{#snippet tools()}<PinButton title="Coverage" source="getCoverage" {ask} />{/snippet}
 			{#snippet children(grid)}
 				{#if sites.length === 0}<Said
 						nothing="No site yet. An admin adds them under Admin, Places."
@@ -236,8 +235,7 @@
 		>
 			{#snippet children(list)}<NoRole rows={list.items} total={list.total} {nothing} />{/snippet}
 		</Panel>
-		<Panel title="Records lost on the way" span={6} ask={loss}>
-			{#snippet tools()}<PinButton title="Records lost" source="getLoss" {ask} />{/snippet}
+		<Panel title="Records lost on the way" span={6} ask={loss} pin={{ source: 'getLoss', ask }}>
 			{#snippet children(grid)}<Loss loss={grid} {info} />{/snippet}
 		</Panel>
 		<Panel

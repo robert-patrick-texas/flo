@@ -4,6 +4,7 @@
 	import type { Schema } from '../api/client.ts';
 	import { exportAll } from '../ask/exports.ts';
 	import { count } from '../format.ts';
+	import type { PanelPin } from '../frame/actions.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { period } from '../time.ts';
 	import ChartPanel from './ChartPanel.svelte';
@@ -16,6 +17,7 @@
 		pages: ReturnType<typeof usePages<P>>;
 		/** What the file is asked for. */
 		file: Parameters<typeof exportAll>[0];
+		pin: PanelPin;
 		/** The server orders the list. Sorting the rows that happen to be here would look like the order of all of them. */
 		cols: readonly Omit<Col<R>, 'sort'>[];
 		/** What a row is about. A second row about the same is left out. Without it all rows stay. */
@@ -33,6 +35,7 @@
 		note,
 		pages,
 		file,
+		pin,
 		cols,
 		same,
 		height,
@@ -52,6 +55,7 @@
 	{note}
 	height={Math.min(height, 420)}
 	ask={pages}
+	{pin}
 	info={first?.info}
 	empty={() => rows.length === 0 && !stays}
 >

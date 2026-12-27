@@ -5,10 +5,11 @@
 	 */
 	import { api } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
+	import { scopeOf } from '#lib/explore/subject.ts';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
-	import { clock } from '#lib/time.ts';
+	import { period } from '#lib/time.ts';
 	import Contacts from './Contacts.svelte';
 	import Patterns from './Patterns.svelte';
 	import Ranges from './Ranges.svelte';
@@ -57,11 +58,17 @@
 <main>
 	<div class="hero">
 		<div>
-			<h1>{title}</h1>
+			<h1>
+				{#if view !== 'ranges' && focus.terms.length > 0}<span class="of">
+						{scopeOf(focus.terms)}:
+					</span>{/if}
+				{title}
+			</h1>
 			{#if view}<p class="lead">
 					{LEAD[view]}
+					{#if view === 'ranges' && focus.terms.length > 0}The selection does not narrow it.{/if}
 					{#if now?.data}
-						As of {clock(Date.parse(now.data.info.to))}.
+						{period(Date.parse(now.data.info.from), Date.parse(now.data.info.to))}.
 						<button
 							class="quiet"
 							aria-disabled={now.isFetching}
@@ -95,7 +102,7 @@
 				</button>.
 			</p>
 		{/if}
-		<Contacts ask={contacts} />
+		<Contacts ask={contacts} pin={{ source: 'listContacts', ask: () => ({ ...body }) }} />
 	{:else if view === 'ranges'}<Ranges />
 	{:else}<Patterns {body} {hosts} />{/if}
 </main>

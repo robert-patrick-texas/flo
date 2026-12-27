@@ -76,6 +76,7 @@
 					: plural(all.length, 'circuit')
 				: undefined}
 			ask={uses}
+			pin={{ source: 'listCircuitUse', ask: () => ({ ...body }) }}
 			height={320}
 			table={(a) => ofUses(a.items)}
 			steps={STEPS.filter((s, i) => s <= all.length || (STEPS[i - 1] ?? 0) < all.length)}

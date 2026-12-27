@@ -47,6 +47,10 @@
 		font-weight: 400;
 	}
 	@media (max-width: 760px) {
+		/* An address can break anywhere, so without this a table takes nearly all of its width away. */
+		.end {
+			min-width: 92px;
+		}
 		.quiet {
 			min-height: max(24px, var(--touch));
 		}

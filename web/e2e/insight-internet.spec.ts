@@ -113,7 +113,8 @@ test('what nobody measured is no zero', async ({ page }) => {
 		name: /File exchange/
 	});
 	await expect(server).toContainText('no data');
-	await expect(server).toContainText('3 of ?');
+	await expect(server.getByRole('cell', { name: 'no data' })).not.toHaveCount(0);
+	await expect(server).not.toContainText(' of ');
 	await expect(server).toContainText('Not known');
 });
 

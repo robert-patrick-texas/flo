@@ -11,6 +11,7 @@
 	import { isChosen } from '../state/terms.ts';
 	import { ofSeries } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
+	import CircuitUse from './CircuitUse.svelte';
 	import ConversationsPanel from './ConversationsPanel.svelte';
 	import { atSite, ROLES, useLine } from './line.ts';
 	import LineHosts from './LineHosts.svelte';
@@ -42,11 +43,16 @@
 		)
 	);
 	const apps = useAnswer(() => question);
+	const circuit = $derived(line.data?.circuit);
 	/** All of the line, whatever else is chosen: a part of it would make a full line look empty. */
-	const means = useAnswer(() => ({
-		...chart({ kind: 'series', direction: 'both', measure: 'bits_per_second' }),
-		selection: focus.terms.filter((t) => t.field === kind)
-	}));
+	const means = useAnswer(() =>
+		line.data && !circuit
+			? {
+					...chart({ kind: 'series', direction: 'both', measure: 'bits_per_second' }),
+					selection: focus.terms.filter((t) => t.field === kind)
+				}
+			: null
+	);
 	/** The chart keeps all applications after a click on one. Any other choice leaves a part of the line. */
 	const part = $derived(focus.terms.some((t) => t.field !== kind && !isChosen(t, 'app')));
 	let at = $state<number | null>(null);
@@ -92,23 +98,27 @@
 		</ChartPanel>
 	{/if}
 	<div class="stack" style:--span={bare ? 12 : 3}>
-		<Panel title="How full it was" height={150} ask={usage}>
-			{#snippet children(a)}
-				{const series = $derived(seriesOf(a))}
-				{const up = $derived(useOf(series, 'in', rate?.in ?? null))}
-				{const down = $derived(useOf(series, 'out', rate?.out ?? null))}
-				<UseBars {up} {down} {rate} />
-				<p>
-					{#if overWords(up, down)}<b>{overWords(up, down)}.</b>{/if}
-					{#if part}This is all of the line, and not only what is chosen.{/if}
-					The bar is the 95th percentile of {meanWords(Math.max(series.step, MEAN))} means{series.step <
-					MEAN
-						? `, and the rest is from ${meanWords(series.step)} means`
-						: ''}. These are the packets alone: a counter of the line shows a little more, because
-					it includes framing.
-				</p>
-			{/snippet}
-		</Panel>
+		{#if circuit}<CircuitUse id={String(circuit.id)} {part} />{:else}<Panel
+				title="How full it was"
+				height={150}
+				ask={usage}
+			>
+				{#snippet children(a)}
+					{const series = $derived(seriesOf(a))}
+					{const up = $derived(useOf(series, 'in', rate?.in ?? null))}
+					{const down = $derived(useOf(series, 'out', rate?.out ?? null))}
+					<UseBars {up} {down} {rate} />
+					<p>
+						{#if overWords(up, down)}<b>{overWords(up, down)}.</b>{/if}
+						{#if part}This is all of the line, and not only what is chosen.{/if}
+						The bar is the 95th percentile of {meanWords(Math.max(series.step, MEAN))} means{series.step <
+						MEAN
+							? `, and the rest is from ${meanWords(series.step)} means`
+							: ''}. These are the packets alone: a counter of the line shows a little more, because
+						it includes framing.
+					</p>
+				{/snippet}
+			</Panel>{/if}
 		<Panel title="What it is" height={150} ask={line}>
 			{#snippet children(l)}
 				<dl>

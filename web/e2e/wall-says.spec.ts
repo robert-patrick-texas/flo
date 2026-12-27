@@ -112,3 +112,18 @@ test('numbers have a page of their own beside a map, and the map names what it i
 	await expect(shown(page)).toHaveCount(1);
 	expect(await cut(page)).toEqual([]);
 });
+
+test('a wall never says that no alert is open: it does not show those about watched ranges', async ({
+	page
+}) => {
+	await page.route('**/api/v1/wall/today', async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({
+			response,
+			json: { ...(await response.json()), open: 0, needs_a_look: [] }
+		});
+	});
+	await start(page, '/wall/100');
+	await expect(page.getByText('No open alert to show here')).toBeVisible();
+	await expect(page.getByText('No open alert', { exact: true })).toHaveCount(0);
+});

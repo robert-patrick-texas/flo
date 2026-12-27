@@ -7,7 +7,7 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import { toCells, type Numbers } from '../table/numbers.ts';
-	import { ACTIONS } from './actions.ts';
+	import { ACTIONS, OTHER, type PanelPin } from './actions.ts';
 	import Explain from './Explain.svelte';
 	import Icon from './Icon.svelte';
 	import Pop from './Pop.svelte';
@@ -18,12 +18,13 @@
 		question?: Schema['Query'] | undefined;
 		/** What the numbers on show are about: the question before, while the next answer is on its way. */
 		asked?: Schema['Query'] | undefined;
+		pin?: PanelPin | undefined;
 		full?: string | undefined;
 		node: HTMLElement | undefined;
 		info?: Schema['Info'] | undefined;
 		numbers?: (() => Numbers | null) | undefined;
 	}
-	let { title, question, asked, full, node, info, numbers }: Props = $props();
+	let { title, question, asked, pin, full, node, info, numbers }: Props = $props();
 	let explain = $state(false);
 	const actions = $derived(ACTIONS.filter((a) => session.may(a.role)));
 
@@ -45,6 +46,12 @@
 			notices.say(
 				how === 'copied' ? 'The picture is on the clipboard.' : 'The picture is in your downloads.'
 			);
+		});
+	/** The times of the answer on show are pinned, and not "the last hour" of another moment. */
+	const keep = ({ source, ask }: PanelPin): Promise<void> =>
+		attempt(() => {
+			const time = info && { time: { from: info.from, to: info.to } };
+			return OTHER.pin?.({ title, visual: 'table', source, ask: { ...ask(), ...time } });
 		});
 	function table(): void {
 		const n = numbers?.();
@@ -81,6 +88,11 @@
 					{a.name}
 				</button>
 			{/each}
+		{/if}
+		{#if pin && session.may('operator')}
+			<button class="item" onclick={() => (close(), void keep(pin))}>
+				Pin to an investigation
+			</button>
 		{/if}
 		{#if asked && info}
 			<hr />

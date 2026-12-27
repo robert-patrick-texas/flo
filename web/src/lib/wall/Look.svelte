@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** The open alerts that need a look first. */
+	import { NONE_HERE } from '../alerts/alerts.ts';
 	import { plural } from '../format.ts';
 	import Icon from '../frame/Icon.svelte';
 	import { troubleOf } from '../frame/states.ts';
@@ -34,7 +35,7 @@
 				</span>
 				<time>{since(n.opened_at)}</time>
 			</li>
-		{:else}<li class="well"><Icon name="check" size={21} /><b>No open alert</b></li>{/each}
+		{:else}<li class="none"><Icon name="bell" size={21} /><b>{NONE_HERE}</b></li>{/each}
 	</ul>
 {/if}
 
@@ -60,8 +61,8 @@
 	.critical {
 		color: var(--ink-error);
 	}
-	.well {
-		color: var(--ink-good);
+	.none {
+		color: var(--ink-muted);
 	}
 	b {
 		display: block;

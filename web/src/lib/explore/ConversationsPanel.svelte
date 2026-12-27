@@ -9,7 +9,6 @@
 	import { when } from '../time.ts';
 	import Choice from './Choice.svelte';
 	import EndCell from './EndCell.svelte';
-	import PinButton from '../frame/PinButton.svelte';
 	import ListPanel from './ListPanel.svelte';
 	import { usePages } from './pages.svelte.ts';
 	import { narrow } from './pick.ts';
@@ -134,18 +133,13 @@
 	{height}
 	pages={talks}
 	file={{ conversations: body }}
+	pin={{ source: 'listConversations', ask: () => ({ ...body }) }}
 	{cols}
 	same={keyOf}
 	stays={oneWay}
 	nothing="No conversation shows one direction only."
 >
 	{#snippet tools()}
-		<PinButton
-			title="Conversations"
-			source="listConversations"
-			ask={() => ({ ...body })}
-			info={first?.info}
-		/>
 		<Choice label="First" options={ORDERS} value={order} onchoose={(o) => (order = o)} />
 	{/snippet}
 	{#snippet above(page)}

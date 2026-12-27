@@ -3,7 +3,7 @@ import type { Schema } from '#lib/api/client.ts';
 import { heatOf, type Heat } from '#lib/charts/heat.ts';
 import { isNothing, isPlace, type Seen } from '#lib/charts/known.ts';
 import { grid, idOf, REST, type Grid, type Ranked } from '#lib/charts/series.ts';
-import { both, sum, whole, type Measure } from '#lib/format.ts';
+import { both, figure, percent, sum, whole, type Measure } from '#lib/format.ts';
 import { isChosen, type Choice, type Term } from '#lib/state/terms.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
 
@@ -157,12 +157,10 @@ export interface Pair extends Ranked {
 	near: Key;
 	far: Key;
 }
-/**
- * What two of them share, both ways together, the largest first. In is what the first one receives.
- */
-export function pairsOf(k: Kind, g: Grid): Pair[] {
+/** What each two share, both ways together, the largest first. In is what the first one receives. */
+function pairsIn(g: Grid): Pair[] {
 	const cell = cellsOf(g);
-	const all = new Map([...g.rows, ...g.cols].filter((x) => isOne(k, x)).map((x) => [x.id, x]));
+	const all = new Map([...g.rows, ...g.cols].filter((x) => !x.rest).map((x) => [x.id, x]));
 	const list = [...all.values()];
 	return list
 		.flatMap((near, i) =>
@@ -180,6 +178,17 @@ export function pairsOf(k: Kind, g: Grid): Pair[] {
 		)
 		.filter((p) => both(p) > 0)
 		.sort((a, b) => both(b) - both(a));
+}
+const isPair = (k: Kind, p: Pair): boolean => isOne(k, p.near) && isOne(k, p.far);
+/** The pairs of two sites, two regions and so on. */
+export const pairsOf = (k: Kind, g: Grid): Pair[] => pairsIn(g).filter((p) => isPair(k, p));
+
+/** "Larger, but not between two sites: S03 and Outside, with 20%." Nothing where the largest pair of all is one of those. */
+export function larger(k: Kind, answer: Seen, g: Grid): string {
+	const [p] = pairsIn(g);
+	if (!p || isPair(k, p)) return '';
+	const share = shareOf(p, answer);
+	return `Larger, but not between two ${k.many}: ${p.near.name} and ${p.far.name}, with ${share === null ? figure(p, answer.measure) : percent(share)}.`;
 }
 
 /** Whether the limit cut some off. */

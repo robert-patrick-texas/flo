@@ -6,6 +6,7 @@
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
+	import { session } from '../state/session.svelte.ts';
 	import { calm, type Looks } from './alerts.ts';
 	import Card from './Card.svelte';
 
@@ -28,7 +29,7 @@
 	{:else if !ask.data}<Waiting height={240} />
 	{:else if list.length === 0}
 		<div class="t-panel calm">
-			<Said nothing={calm(rules)} height={180} />
+			<Said nothing={calm(rules, session.may('operator'))} height={180} />
 		</div>
 	{:else}
 		{#each list as a (a.id)}

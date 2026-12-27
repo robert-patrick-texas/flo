@@ -205,3 +205,25 @@ test('a suggestion takes the place of all the words of its name', async ({ page 
 	await page.getByRole('option').click();
 	await expect(box).toHaveValue('\u{1F600} S01 label:"Field ops"');
 });
+
+test('while the status does not come, the header does not say that no alert is open', async ({
+	page
+}) => {
+	const bell = page.getByRole('banner').getByRole('link', { name: /alert/ });
+	await open(page, '/quality', { scene: 'state=failed,only=getStatus' });
+	await expect(bell).toHaveAccessibleName('The number of open alerts is not known');
+	await expect(bell).toContainText('?');
+	await accessible(page);
+});
+
+test('without an alert, the header says of whom that is known', async ({ page }) => {
+	await page.route('**/api/v1/status', async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({ response, json: { ...(await response.json()), alerts_open: 0 } });
+	});
+	const bell = page.getByRole('banner').getByRole('link', { name: /alert/ });
+	await open(page, '/quality');
+	await expect(bell).toHaveAccessibleName('No open alerts');
+	await open(page, '/quality', { scene: 'role=read-only' });
+	await expect(bell).toHaveAccessibleName('No open alert to show here');
+});

@@ -13,10 +13,7 @@
 	import { byApp } from './choices.ts';
 	import { reachOf } from './reach.ts';
 
-	type Props = ComponentProps<typeof Panel<T>> & {
-		/** Of the answer, where the data of the panel is something else. */
-		info?: Schema['Info'] | undefined;
-	};
+	type Props = ComponentProps<typeof Panel<T>>;
 	let {
 		ask,
 		info: own,
@@ -47,6 +44,7 @@
 <Panel
 	{...rest}
 	{ask}
+	{info}
 	note={words || undefined}
 	{...height ? { height } : {}}
 	bind:step

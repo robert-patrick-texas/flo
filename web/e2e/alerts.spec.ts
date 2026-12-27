@@ -94,6 +94,20 @@ test('a reader looks, and changes nothing', async ({ page }) => {
 	await accessible(page);
 });
 
+test('a reader without an alert is not told that nothing is wrong', async ({ page }) => {
+	await network(page, []);
+	await page.route('**/api/v1/alerts?*', (route) =>
+		route.fulfill({ json: { items: [], total: 0 } })
+	);
+	await open(page, '/alerts', { scene: 'role=read-only' });
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('No open alert to show here');
+	await expect(page.getByRole('main')).toContainText(
+		'Some alerts are for operators and admins only.'
+	);
+	await page.getByRole('button', { name: 'Earlier' }).click();
+	await expect(page.getByRole('main')).toContainText('No alert to show from this period.');
+});
+
 test('an admin turns the webhook on, and its address is sent once', async ({ page }) => {
 	const sent: unknown[] = [];
 	await page.route('**/api/v1/alert-channels?*', async (route) => {

@@ -43,6 +43,11 @@
 	const can = $derived((r: Head, c: Head) => onpick && r.id !== REST && c.id !== REST);
 </script>
 
+{#snippet head(h: Head)}
+	<span class="long">{h.name}</span><span class="short" aria-hidden="true">
+		{h.short ?? h.name}
+	</span>
+{/snippet}
 {#snippet inside(v: number, place: number)}
 	{#if place > 0}<b>{place}</b>{/if}
 	{#if !dense}{const a = $derived(amount(v, measure))}<span>{a.n}<small>{a.u[0]}</small></span>{/if}
@@ -54,13 +59,10 @@
 		<caption class="sr-only">{caption}</caption>
 		<thead>
 			<tr>
-				<th scope="col">{rowHead}</th>{#each cols as c (c.id)}<th
-						class={{ dim: dim(c.id) }}
-						scope="col"
-					>
-						<span class="long">{c.name}</span><span class="short" aria-hidden="true">
-							{c.short ?? c.name}
-						</span>
+				<th scope="col">
+					<span class={{ 'sr-only': dense }}>{rowHead}</span>
+				</th>{#each cols as c (c.id)}<th class={{ dim: dim(c.id) }} scope="col">
+						{@render head(c)}
 					</th>{/each}
 			</tr>
 		</thead>
@@ -68,7 +70,9 @@
 			{#each rows as r, i (r.id)}
 				<tr>
 					<th scope="row">
-						{#if r.href}<a href={r.href}>{r.name}</a>{:else}{r.name}{/if}
+						{#if r.href}<a href={r.href}>{r.name}</a>{:else if dense}{@render head(
+								r
+							)}{:else}{r.name}{/if}
 					</th>
 					{#each cols as c, k (c.id)}
 						{const v = $derived(value[i]?.[k])}
@@ -217,6 +221,15 @@
 	.short {
 		display: none;
 	}
+	.dense .long {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		overflow: hidden;
+	}
+	.dense .short {
+		display: inline;
+	}
 	@media (max-width: 760px) {
 		.long {
 			position: absolute;
@@ -245,6 +258,10 @@
 		}
 		th:first-child {
 			width: 22%;
+		}
+		.dense thead th {
+			font-size: 10px;
+			letter-spacing: -0.03em;
 		}
 		.dense th:first-child {
 			width: 30px;

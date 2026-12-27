@@ -66,9 +66,10 @@ test('a line stands against the rate of its circuit, each way by itself', async 
 	await expect(rate).toContainText('2.00 Gbps, the whole line');
 	await expect(rate).toContainText('500 Mbps, the whole line');
 	const full = panel(page, 'How full it was');
-	await expect(full).toContainText(/95th percentile of 15-minute means/);
-	await expect(full).toContainText(/▲\s*13\d%/);
-	await expect(full).toContainText(/80% or more for .*\d+ hours outbound/);
+	await expect(full).toContainText(
+		/620 Mbps of 1.00 Gbps.*95th percentile of means over 15 minutes/
+	);
+	await expect(full).toContainText(/80% or more for .*42 minutes outbound/);
 	await rate.getByRole('slider').focus();
 	await page.keyboard.press('Home');
 	await expect(rate.getByRole('slider')).toHaveAttribute('aria-valuetext', /in \d+%, .* Mbps; out/);

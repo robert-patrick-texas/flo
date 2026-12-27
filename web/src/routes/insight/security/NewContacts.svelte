@@ -4,12 +4,14 @@
 	import type { Asked } from '#lib/ask/ask.ts';
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
+	import type { PanelPin } from '#lib/frame/actions.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { pageOf } from '#lib/entity/open.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { when } from '#lib/time.ts';
+	import { newNumbers } from './numbers.ts';
 
-	let { ask }: { ask: Asked<Schema['NewContacts']> } = $props();
+	let { ask, pin }: { ask: Asked<Schema['NewContacts']>; pin: PanelPin } = $props();
 	type Row = Schema['NewContact'];
 	/** A host that is new itself has only new networks: they would hide the others. */
 	let fresh = $state(false);
@@ -46,7 +48,8 @@
 			name: 'First',
 			text: (r) => when(Date.parse(r.first)),
 			sort: (r) => r.first,
-			right: true
+			right: true,
+			minor: true
 		}
 	];
 	const since = $derived(
@@ -73,7 +76,9 @@
 	title="New destinations"
 	note={ask.data ? since : undefined}
 	{ask}
+	{pin}
 	{tools}
+	table={() => newNumbers(rows)}
 	height={300}
 	empty={(a) =>
 		a.items.length === 0 &&

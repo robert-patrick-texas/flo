@@ -5,13 +5,15 @@
 	import type { Asked } from '#lib/ask/ask.ts';
 	import EndCell from '#lib/explore/EndCell.svelte';
 	import { count, words } from '#lib/format.ts';
+	import type { PanelPin } from '#lib/frame/actions.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { at, when } from '#lib/time.ts';
-	import { KINDS, of, pairs, type Contact } from './security.ts';
+	import { contactNumbers } from './numbers.ts';
+	import { KINDS, of, tally, type Contact } from './security.ts';
 
-	let { ask }: { ask: Asked<Schema['Contacts']> } = $props();
+	let { ask, pin }: { ask: Asked<Schema['Contacts']>; pin: PanelPin } = $props();
 	const all = $derived(ask.data?.items ?? []);
 	const chosen = $derived(KINDS.find((k) => k.id === focus.option('verdict')));
 	const rows = $derived(chosen ? all.filter(chosen.has) : all);
@@ -64,15 +66,18 @@
 		aria-label="What the firewall did with threats, and the watched ranges"
 	>
 		{#each KINDS as v (v.id)}
-			{const n = $derived(pairs(all.filter(v.has)))}
+			{const { n, least } = $derived(tally(all, v))}
 			<button
 				class={['t-panel', n > 0 && v.tone]}
 				aria-pressed={chosen?.id === v.id}
 				onclick={() => focus.setOption('verdict', chosen?.id === v.id ? null : v.id)}
 			>
 				<span>{v.name}</span>
-				<b>{count(n)}</b>
-				<small>{n > 0 ? v.next : 'None'}</small>
+				<b>
+					{#if least}<small>at least</small>{/if}
+					{count(n)}
+				</b>
+				<small>{n > 0 ? v.next : least ? 'None in this list' : 'None'}</small>
 			</button>
 		{/each}
 	</div>
@@ -82,6 +87,8 @@
 		title={chosen?.name ?? 'Contacts'}
 		note="From which routers saw them: a sign, and no proof"
 		{ask}
+		{pin}
+		table={() => contactNumbers(rows)}
 		height={320}
 		empty={(a) => a.items.length === 0 && a.info.coverage.status === 'complete'}
 	>
@@ -136,6 +143,11 @@
 	.tiles [aria-pressed='true'] {
 		border-color: var(--ink);
 		box-shadow: inset 0 -3px 0 var(--ink);
+	}
+	.tiles b small {
+		display: inline;
+		font-weight: 400;
+		letter-spacing: 0;
 	}
 	small {
 		display: block;

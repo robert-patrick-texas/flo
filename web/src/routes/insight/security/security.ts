@@ -2,7 +2,6 @@
 import type { Schema } from '#lib/api/client.ts';
 import type { Tone } from '#lib/admin/words.ts';
 import { count, plural } from '#lib/format.ts';
-import type { Numbers } from '#lib/table/numbers.ts';
 
 export type Contact = Schema['Contact'];
 export type Verdict = Contact['verdict'];
@@ -50,6 +49,11 @@ export const pairs = (rows: readonly Contact[]): number => new Set(rows.map(pair
 
 /** The most rows that the API gives. */
 const MOST = 1000;
+/** How many contacts of a kind there are, or how many at least: the API gives the threats first, and cuts off what comes last. */
+export function tally(rows: readonly Contact[], kind: Kind): { n: number; least: boolean } {
+	const cut = rows.length >= MOST && (kind.id === 'watched' || rows.every(threat));
+	return { n: pairs(rows.filter(kind.has)), least: cut };
+}
 
 /** What to say of each kind, for one and for more. */
 const SAY: Record<Kind['id'], readonly [string, string]> = {
@@ -77,8 +81,8 @@ export function headline({ items, ranges, info }: Schema['Contacts']): string {
 	if (ranges === 0) return 'No range is watched yet';
 	const worst = KINDS.find((k) => items.some(k.has));
 	if (worst) {
-		const n = pairs(items.filter(worst.has));
-		return `${items.length >= MOST ? 'At least ' : ''}${count(n)} ${SAY[worst.id][n === 1 ? 0 : 1]}`;
+		const { n, least } = tally(items, worst);
+		return `${least ? 'At least ' : ''}${count(n)} ${SAY[worst.id][n === 1 ? 0 : 1]}`;
 	}
 	if (info.coverage.status === 'complete') return 'No contact with a watched or threat range';
 	return info.coverage.status === 'none'
@@ -146,12 +150,3 @@ export function searched(s: Schema['BackwardSearch'] | undefined): string {
 	}
 	return 'Not searched.';
 }
-
-export const fanNumbers = (rows: readonly Fan[]): Numbers => ({
-	columns: [
-		{ name: 'Host' },
-		{ name: 'Hosts contacted in its busiest hour', measure: 'hosts' },
-		{ name: 'Usual for that hour', measure: 'hosts' }
-	],
-	rows: rows.map((f) => ({ cells: [nameOf(f.host), f.hosts, f.usual] }))
-});

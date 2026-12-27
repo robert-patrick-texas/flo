@@ -1,7 +1,18 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '#lib/api/client.ts';
 import { missing } from '#lib/frame/states.ts';
-import { ending, headline, notesOf, pairs, times, type Contact, type Verdict } from './security.ts';
+import { contactNumbers } from './numbers.ts';
+import {
+	ending,
+	headline,
+	KINDS,
+	notesOf,
+	pairs,
+	tally,
+	times,
+	type Contact,
+	type Verdict
+} from './security.ts';
 
 const contact = (n: number, verdict: Verdict, kind = 'threat', direction = 'out'): Contact =>
 	({
@@ -28,6 +39,33 @@ test('the headline has the worst that happened with a threat', () => {
 	expect(say([contact(3, 'blocked'), contact(4, 'not-known')])).toContain('flo cannot tell');
 	expect(say(Array.from({ length: 1000 }, (_, n) => contact(n, 'tried')))).toMatch(
 		/^At least 1,000 /
+	);
+});
+
+test('a list that is cut has a count of at least so many, but for the threats, which come first', () => {
+	const kind = (id: string) => KINDS.find((k) => k.id === id)!;
+	const watched = Array.from({ length: 999 }, (_, n) => contact(n, 'through', 'watched'));
+	const list = [contact(5000, 'tried'), ...watched];
+	expect(tally(list, kind('watched'))).toEqual({ n: 999, least: true });
+	expect(tally(list, kind('tried'))).toEqual({ n: 1, least: false });
+	expect(tally(list.slice(1), kind('watched')).least).toBe(false);
+	expect(say(list)).toBe('1 contact with a threat from inside, stopped at the firewall');
+	const threats = Array.from({ length: 1000 }, (_, n) => contact(n, 'tried'));
+	expect(tally(threats, kind('watched'))).toEqual({ n: 0, least: true });
+});
+
+test('the file of the contacts says of which range each one is', () => {
+	const c = {
+		...contact(1, 'tried'),
+		host: { name: 'pc-1.example.com', address: '198.18.1.1' },
+		watch: { class: 'threat', prefix: '203.0.113.0/24', reason: 'Example' },
+		first: '2026-12-26T09:00:00Z',
+		last: '2026-12-26T14:00:00Z'
+	} as Contact;
+	const { columns, rows } = contactNumbers([c]);
+	expect(rows[0]?.cells).toHaveLength(columns.length);
+	expect(rows[0]?.cells).toEqual(
+		expect.arrayContaining(['Tried, and was stopped', '198.18.1.1', '203.0.113.0/24', 'threat'])
 	);
 });
 

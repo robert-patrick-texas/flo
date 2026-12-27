@@ -39,6 +39,12 @@ export function at(time: string, now: number): string {
 	return day(t) === day(now) && Math.abs(now - t) < 24 * HOUR ? clock(t) : `${day(t)}, ${clock(t)}`;
 }
 
+/**
+ * What a wall and a read-only account read when they have no alert. Alerts about watched ranges are not for them, so they cannot
+ * say that none is open.
+ */
+export const NONE_HERE = 'No open alert to show here';
+
 /** The rules that are on, and how many of them flo cannot judge. undefined: not known yet. */
 export type Looks = { on: number; blind: number } | undefined;
 
@@ -46,24 +52,30 @@ export type Looks = { on: number; blind: number } | undefined;
 export const looks = (rules: Looks): boolean =>
 	rules !== undefined && rules.on > 0 && rules.blind === 0;
 
-/** What stands in place of the alerts when none is open. */
-export function calm(rules: Looks): string {
+/** What stands in place of the alerts when none is open. all: this account sees every alert. */
+export function calm(rules: Looks, all: boolean): string {
 	if (!rules) return 'flo does not know yet whether every rule was looked at.';
 	const { on, blind } = rules;
 	if (on === 0)
 		return 'No rule is on, so flo would not tell you when something breaks. Add one under Rules.';
 	if (blind === 0)
-		return 'Every rule was looked at, and none has a cause. New alerts show here by themselves.';
+		return `${all ? 'Every rule was looked at, and none has a cause.' : 'Some alerts are for operators and admins only.'} New alerts show here by themselves.`;
 	const why = 'Look under Rules for the reason.';
 	return blind >= on
 		? `flo cannot judge any rule now, so it does not know whether something is wrong. ${why}`
-		: `flo cannot judge ${blind} of ${on} rules now. The others have no cause. ${why}`;
+		: `flo cannot judge ${blind} of ${on} rules now.${all ? ' The others have no cause.' : ''} ${why}`;
 }
 
 /** The headline is an answer. */
-export function headline(open: readonly Alert[], total: number, rules: Looks): string {
+export function headline(
+	open: readonly Alert[],
+	total: number,
+	rules: Looks,
+	all: boolean
+): string {
 	const critical = open.filter((a) => a.severity === 'critical').length;
-	if (total === 0) return looks(rules) ? 'Nothing is wrong now' : 'No alert is open';
+	if (total === 0)
+		return !all ? NONE_HERE : looks(rules) ? 'Nothing is wrong now' : 'No alert is open';
 	const things = total === 1 ? 'One thing is wrong now' : `${total} things are wrong now`;
 	return critical === 0
 		? things

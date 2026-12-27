@@ -1,16 +1,17 @@
 <script lang="ts">
 	/** The circuits to the Internet against their rate. */
-	import { api } from '#lib/api/client.ts';
-	import { useAnswer, useGet } from '#lib/ask/ask.ts';
+	import { api, type Schema } from '#lib/api/client.ts';
+	import { useGet } from '#lib/ask/ask.ts';
+	import { moreOf, ofCircuits } from '#lib/dashboards/circuits.ts';
 	import { everyPage, PAGE } from '#lib/define/all.ts';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { together } from '#lib/explore/pages.svelte.ts';
-	import { MEAN, meanWords } from '#lib/explore/use.ts';
+	import { MEANS, rateOf, wayOf } from '#lib/explore/use.ts';
 	import UseBars from '#lib/explore/UseBars.svelte';
-	import { count, words } from '#lib/format.ts';
+	import { count } from '#lib/format.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
-	import { internetLines, linesOf, ofLines, type Line } from './internet.ts';
+	import { internetLines } from './internet.ts';
 
 	const SHOWN = 4;
 	const list = useGet(
@@ -21,15 +22,24 @@
 			)
 	);
 	const circuits = $derived(internetLines(list.data?.items ?? [], focus.terms));
-	const question = $derived(ofLines(circuits));
-	const traffic = useAnswer(() => (circuits.length > 0 ? question : null));
-	const ask = together(traffic, list);
-	const detail = (l: Line): string =>
+	/** All of each line, whatever else is chosen: a part of it would make a full line look empty. */
+	const body = $derived({
+		time: focus.time,
+		selection: [{ field: 'circuit', op: 'is' as const, values: circuits.map((c) => String(c.id)) }]
+	});
+	const uses = useGet(
+		() => ['capacity', 'circuits', body],
+		(signal) => api.POST('/capacity/circuits', { body, signal }),
+		() => circuits.length > 0
+	);
+	const ask = together(uses, list);
+	const detail = (u: Schema['CircuitUse']): string =>
 		[
-			l.circuit.site?.name,
-			l.circuit.carrier,
-			l.circuit.backup ? 'backup' : '',
-			l.rate ? '' : 'rate not known'
+			u.site.name,
+			u.circuit.carrier,
+			u.circuit.backup ? 'backup' : '',
+			rateOf(u) ? '' : 'rate not known',
+			u.from_counters || u.coverage.status === 'none' ? '' : 'from flows: the line carries more'
 		]
 			.filter(Boolean)
 			.join(', ');
@@ -53,61 +63,32 @@
 		span={4}
 		height={380}
 		{ask}
-		question={circuits.length > 0 ? question : undefined}
-		table={(a) => ({
-			columns: [
-				{ name: 'Circuit' },
-				{ name: 'Site' },
-				...(['in', 'out'] as const).flatMap((d) =>
-					['rate', '95th percentile', 'highest'].map((n) => ({
-						name: `${n}, ${d}`,
-						measure: 'bits_per_second' as const
-					}))
-				)
-			],
-			rows: linesOf(a, circuits).map((l) => ({
-				href: focus.href('/explore/line', { is: `circuit:${l.circuit.id}` }),
-				cells: [
-					l.circuit.name,
-					l.circuit.site?.name ?? '',
-					...(['in', 'out'] as const).flatMap((d) => [l.rate?.[d] ?? null, l[d].p95, l[d].peak])
-				]
-			}))
-		})}
+		pin={{ source: 'listCircuitUse', ask: () => ({ ...body }) }}
+		table={(a) => ofCircuits(a.items)}
 	>
 		{#snippet children(a)}
-			{const lines = $derived(linesOf(a, circuits))}
-			{const step = $derived((a.info.step ?? 60) * 1000)}
 			<ul>
-				{#each lines.slice(0, SHOWN) as l (l.circuit.id)}
+				{#each a.items.slice(0, SHOWN) as u (u.circuit.id)}
 					<li>
 						<p>
 							<button
 								class="link"
-								onclick={() => focus.toggle('circuit', String(l.circuit.id), l.circuit.name)}
+								onclick={() => focus.toggle('circuit', String(u.circuit.id), u.circuit.name)}
 							>
-								{l.circuit.name}
+								{u.circuit.name}
 							</button>
-							<small>{detail(l)}</small>
+							<small>{detail(u)}</small>
 						</p>
-						<UseBars up={l.in} down={l.out} rate={l.rate} />
+						<UseBars up={wayOf(u, 'in')} down={wayOf(u, 'out')} rate={rateOf(u)} />
 					</li>
 				{/each}
 			</ul>
 			<p class="foot">
-				The bar is the 95th percentile of {meanWords(Math.max(step, MEAN))} means, and the mark the highest
-				of the {meanWords(step)} means.
-				{#if lines.length > SHOWN}{lines.length - SHOWN} more in the table, none of them as full{lines.some(
-						(l) => !l.rate
-					)
-						? ', as far as their rate is known'
-						: ''}.{/if}
+				{MEANS}
+				{#if a.items.length > SHOWN}In the table: {moreOf(a.items.slice(SHOWN))}.{/if}
 			</p>
 			{#if list.data?.cut}<p class="foot">
 					flo looked at the first {count(list.data.items.length)} of {count(list.data.total)} circuits.
-				</p>{/if}
-			{#if a.rows.length === 0}<p class="foot">
-					{words(a.info.coverage.status === 'complete' ? 0 : null)} on all of them.
 				</p>{/if}
 		{/snippet}
 	</ChartPanel>

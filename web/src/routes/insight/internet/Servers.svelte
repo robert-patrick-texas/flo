@@ -45,12 +45,20 @@
 			right: true
 		},
 		{
-			id: 'clients',
-			name: 'Clients that reached it',
-			text: (s) =>
-				`${s.inside_clients === null ? '?' : count(s.inside_clients)} of ${s.outside_clients === null ? '?' : count(s.outside_clients)}`,
+			id: 'came',
+			name: 'Clients outside',
+			text: (s) => words(s.outside_clients, 'hosts'),
 			sort: (s) => s.outside_clients,
-			right: true
+			right: true,
+			minor: true
+		},
+		{
+			id: 'reached',
+			name: 'Clients inside',
+			text: (s) => words(s.inside_clients, 'hosts'),
+			sort: (s) => s.inside_clients,
+			right: true,
+			minor: true
 		},
 		{ id: 'state', name: 'What happened', cell: state, sort: (s) => STATES[s.state] }
 	];

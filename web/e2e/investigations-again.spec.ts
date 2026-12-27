@@ -6,9 +6,10 @@ import {
 	investigation,
 	remember,
 	type Investigation,
+	type Pin,
 	type Store
 } from './investigations.ts';
-import { open } from './open.ts';
+import { noSidewaysScroll, open } from './open.ts';
 
 type PinInput = components['schemas']['PinInput'];
 const card = (page: Page, title: string) =>
@@ -136,15 +137,27 @@ test('the lists and the grids of other routes are pinned too', async ({ page }) 
 		['/explore/conversations', 'Conversations', 'listConversations'],
 		['/explore/records', 'Flow records', 'listFlows'],
 		['/quality', 'Coverage', 'getCoverage'],
-		['/quality', 'Records lost', 'getLoss']
+		['/quality', 'Records lost on the way', 'getLoss'],
+		['/insight/capacity', 'Circuits against their rate', 'listCircuitUse'],
+		['/insight/path', 'Where the two directions differ', 'listPathDifferences']
 	] as const) {
 		await open(page, `${path}?t=6h`);
 		await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-		await page.getByRole('button', { name: `Pin to an investigation: ${title}` }).click();
+		await page.getByRole('button', { name: `Menu: ${title}`, exact: true }).click();
+		await page.getByRole('button', { name: 'Pin to an investigation' }).click();
 		await page.getByRole('button', { name: 'Pin it' }).click();
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		expect(pinned(store).at(-1)).toMatchObject({ title, source, page: path });
 	}
 	const [talks, records] = pinned(store).map((p) => p.ask as { time: object });
 	for (const ask of [talks, records]) expect(Object.keys(ask?.time ?? {})).toEqual(['from', 'to']);
+});
+
+test('a title without a space does not make the page wider than a phone', async ({ page }) => {
+	const [pin] = await everyLook(page);
+	const title = 'Backup_S14_weekly_full_2026_12_26_to_dc2_storage_array_0001';
+	await remember(page, investigation({ pins: [{ ...(pin as Pin), title }] }));
+	await open(page, '/investigations/200', { width: 390 });
+	await expect(card(page, title)).toBeVisible();
+	await noSidewaysScroll(page);
 });

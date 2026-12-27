@@ -17,8 +17,10 @@
 		pair: Pair | undefined;
 		/** No other pair can be larger. */
 		sure: boolean;
+		/** The pair that has more, and is not one of two of the kind. */
+		larger: string;
 	}
-	let { kind, ask, pair, sure }: Props = $props();
+	let { kind, ask, pair, sure, larger }: Props = $props();
 	const answer = $derived(ask.data);
 	const share = $derived(answer && pair ? shareOf(pair, answer) : null);
 	const complete = $derived(answer?.info.coverage.status === 'complete');
@@ -32,8 +34,8 @@
 		{#if ask.error}no answer
 		{:else if !answer}&nbsp;
 		{:else if pair}
-			{sure ? '' : `Of the ${kind.many} shown, `}{pair.near.name} and {pair.far.name} share the most{share ===
-			null
+			{sure ? `Between ${kind.many}, ` : `Of the ${kind.many} shown, `}{pair.near.name} and {pair
+				.far.name} share the most{share === null
 				? ''
 				: `: ${percent(share)} of ${complete ? 'all traffic' : 'what was seen'}`}
 		{:else}no traffic {complete ? '' : 'seen '}between two {kind.many}
@@ -44,6 +46,7 @@
 			{figure(pair, answer.measure)}{isRate(answer.measure) ? ' on average' : ' in all'}, both ways
 			together.
 		{/if}
+		{larger}
 		Click a cell to see what the two do with each other.
 		<OneWay what="table" />
 	</p>
