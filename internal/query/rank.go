@@ -118,6 +118,10 @@ func (q *question) sizeTests(of map[string]string) []string {
 	return tests
 }
 
+// mostShared is how many rows flo asks for where fewer would do. Two panels with the same ranking, one long and one short, then ask the
+// same, and flo reads it once.
+const mostShared = 500
+
 // rank gives the first rows by the order, and what all rows hold together.
 func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, keys []column, column string, o order) ([]group, totals, error) {
 	a := &args{}
@@ -135,7 +139,7 @@ func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, key
 			"sumIf(i0, r = 0) OVER () AS ti0, sumIf(o0, r = 0) OVER () AS to0, sumIf(i1, r = 0) OVER () AS ti1, sumIf(o1, r = 0) OVER () AS to1"
 	}
 	sql := "SELECT " + strings.Join(slices.Concat(texts, sums, []string{"toUInt8(" + show + ") AS show"}), ", ") + " FROM (SELECT *, " + over + " FROM (" + inner + "))" + only +
-		" ORDER BY show DESC, " + strings.Join(append([]string{first}, names...), ", ") + " LIMIT " + itoa(max(o.limit, 1))
+		" ORDER BY show DESC, " + strings.Join(append([]string{first}, names...), ", ") + " LIMIT " + itoa(max(o.limit, mostShared))
 	cols := make([]proto.ColStr, len(keys))
 	nums := make([]proto.ColUInt64, len(sums))
 	var shown proto.ColUInt8
@@ -155,7 +159,7 @@ func (q *Querier) rank(ctx context.Context, qu *question, periods []*period, key
 			if qu.whole {
 				all.alone = &amount{nums[9].Row(r), nums[10].Row(r), nums[11].Row(r), nums[12].Row(r)}
 			}
-			if shown.Row(r) == 0 {
+			if shown.Row(r) == 0 || len(rows) == o.limit {
 				continue
 			}
 			g := group{amount: amount{nums[0].Row(r), nums[1].Row(r), nums[2].Row(r), nums[3].Row(r)}}

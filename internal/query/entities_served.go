@@ -2,11 +2,13 @@ package query
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -108,8 +110,19 @@ func (q *Querier) settledPeriod(t model.TimeRange) (*period, error) {
 }
 
 // served runs the SELECT, with one row more than the limit. With many servers, it finds the largest ones first and counts the
-// clients of those alone: the clients of every server would not fit into the memory of a question.
+// clients of those alone: the clients of every server would not fit into the memory of a question. Those of one site do, nearly always.
 func (q *Querier) served(ctx context.Context, qu *question, p *period, in Serving) ([]Served, error) {
+	twice := slices.Contains(in.By, ByServer)
+	if twice && (in.ClientSite != 0 || in.Client.IsValid()) {
+		list, err := q.servedBy(ctx, qu, p, in, false)
+		if e, ok := errors.AsType[*ch.Exception](err); !ok || !e.IsCode(proto.ErrMemoryLimitExceeded) {
+			return list, err
+		}
+	}
+	return q.servedBy(ctx, qu, p, in, twice)
+}
+
+func (q *Querier) servedBy(ctx context.Context, qu *question, p *period, in Serving, twice bool) ([]Served, error) {
 	a := &args{}
 	b := &builder{q: qu, a: a, t: flow, p: p, once: true}
 	server := func(fact string) string { return "if(initiator = 1, dst_" + fact + ", src_" + fact + ")" }
@@ -151,7 +164,7 @@ func (q *Querier) served(ctx context.Context, qu *question, p *period, in Servin
 	rows := "(" + strings.Join(parts, " UNION ALL ") + ")"
 	order := " ORDER BY sum(b) DESC, " + keys + " LIMIT " + itoa(in.Limit+1)
 	largest := ""
-	if slices.Contains(in.By, ByServer) {
+	if twice {
 		largest = " WHERE (" + keys + ") IN (SELECT " + keys + " FROM " + rows + " GROUP BY " + keys + order + ")"
 	}
 	return q.readServed(ctx, qu, a, "SELECT "+keys+", max(e) AS last, uniqExactIf(c, cs != 1) AS clients, uniqExactIf(c, cs = 1) AS outside, uniqExactIf(cs, cs >= "+itoa(model.FirstNumber)+") AS sites, sum(b) AS bytes_all, sum(f) AS flows_all"+facts+

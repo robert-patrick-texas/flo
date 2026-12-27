@@ -26,24 +26,24 @@ func (q *Querier) silent(ctx context.Context, qu *question, r covRows, p *period
 	}
 	a := &args{}
 	rows := "SELECT router, toInt64(toUnixTimestamp(time)) AS t, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l FROM router_1m FINAL WHERE " + p.minutes(a) + " AND router IN " + a.ids(routers) + " GROUP BY router, time"
+	// a and z are the first and the last minute of each silence of a router. One without any has a row too: the sums are in every row.
+	each := "SELECT router, sumIf(l, up) AS lost, sumIf(r, up) AS got, arraySort(groupArrayIf(t, NOT up)) AS s, arrayFilter((x, i) -> i = 1 OR s[i - 1] != x - 60, s, arrayEnumerate(s)) AS a, " +
+		"arrayFilter((x, i) -> i = length(s) OR s[i + 1] != x + 60, s, arrayEnumerate(s)) AS z FROM (" + rows + ") GROUP BY router"
+	var id proto.ColUInt32
+	var from, to proto.ColInt64
 	var lost, got proto.ColUInt64
 	share := 0.0
-	err := q.ask(ctx, "SELECT sum(l) AS lost, sum(r) AS got FROM ("+rows+") WHERE up", a, proto.Results{{Name: "lost", Data: &lost}, {Name: "got", Data: &got}}, func(int) error {
+	var out []apitypes.Silence
+	before := map[uint32]int{} // the routers that were silent as the period began: their place in out
+	err := q.ask(ctx, "SELECT router, run.1 AS a, run.2 + 60 AS z, lost_all, got_all FROM (SELECT router, arrayZip(a, z) AS runs, sum(lost) OVER () AS lost_all, sum(got) OVER () AS got_all FROM ("+each+
+		")) LEFT ARRAY JOIN runs AS run ORDER BY a > 0 DESC, z - a DESC, router, a LIMIT "+itoa(maxSilent), a, proto.Results{{Name: "router", Data: &id}, {Name: "a", Data: &from}, {Name: "z", Data: &to}, {Name: "lost_all", Data: &lost}, {Name: "got_all", Data: &got}}, func(n int) error {
 		if all := lost.Row(0) + got.Row(0); all > 0 {
 			share = float64(lost.Row(0)) / float64(all)
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-	var id proto.ColUInt32
-	var from, to proto.ColInt64
-	var out []apitypes.Silence
-	before := map[uint32]int{} // the routers that were silent as the period began: their place in out
-	err = q.ask(ctx, "SELECT router, min(t) AS a, max(t) + 60 AS z FROM (SELECT router, t, t - 60 * row_number() OVER (PARTITION BY router ORDER BY t) AS g FROM ("+rows+
-		") WHERE NOT up) GROUP BY router, g ORDER BY z - a DESC, router, a LIMIT "+itoa(maxSilent), a, proto.Results{{Name: "router", Data: &id}, {Name: "a", Data: &from}, {Name: "z", Data: &to}}, func(n int) error {
 		for i := range n {
+			if from.Row(i) == 0 {
+				continue
+			}
 			s := apitypes.Silence{Router: qu.ix.ref("router", id.Row(i)), Site: qu.ix.ref("site", qu.ix.siteOfRouter(id.Row(i))), From: time.UnixMilli(from.Row(i) * 1000).UTC()}
 			if from.Row(i)*1000 <= p.from {
 				before[id.Row(i)] = len(out)

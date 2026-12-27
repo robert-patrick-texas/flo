@@ -31,6 +31,8 @@ type fan struct {
 	N, Ports, Sent int64
 	one
 
+	ByHosts, ByBytes int64 // its place in each order. 0: none
+
 	at                time.Time
 	usual, usualBytes *float64
 	answered          *float64
@@ -111,17 +113,29 @@ func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr, wanted ...spa
 	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks AND ported)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ") WHERE mine GROUP BY x, c"
 }
 
+// fansSQL gives the hosts for both orders, each with its place in them: its busiest hour, and its hours with the most bytes. The page asks
+// for both at once, and this way flo reads the records once.
+func (s *sight) fansSQL(a *args) string {
+	hours := "SELECT *, row_number() OVER (PARTITION BY x ORDER BY n DESC, sent DESC, c) AS nth, row_number() OVER (PARTITION BY x ORDER BY sent DESC, n DESC, c) AS nthsent, " +
+		"max(tuple(n, sent)) OVER (PARTITION BY x) AS top, max(tuple(sent, n)) OVER (PARTITION BY x) AS topsent FROM (" + s.hours(a, s.p.from, s.p.to, nil) + ")"
+	placed := "SELECT * EXCEPT (top, topsent), dense_rank() OVER (ORDER BY top DESC, x) AS place, dense_rank() OVER (ORDER BY topsent DESC, x) AS placesent FROM (" + hours + ")"
+	return "SELECT * EXCEPT (nth, nthsent, place, placesent), if(n > 0 AND nth = 1 AND place <= " + itoa(mostFans+1) + ", place, 0) AS byhosts, if(sent > 0 AND nthsent <= " + itoa(mostHours) + " AND placesent <= " + itoa(mostHeavy+1) +
+		", placesent, 0) AS bybytes FROM (" + placed + ") WHERE byhosts > 0 OR bybytes > 0"
+}
+
 // fans finds the hosts, each in its busiest hour. heavy: in its hours with the most bytes, of which its usual values say later which one
 // to show.
 func (s *sight) fans(ctx context.Context, heavy bool) ([]*fan, error) {
-	order, limit, each := "n", mostFans+1, 1
-	if heavy {
-		order, limit, each = "sent", mostHeavy+1, mostHours
-	}
 	a := &args{}
-	sql := "SELECT * EXCEPT (top, place) FROM (SELECT *, dense_rank() OVER (ORDER BY top DESC, x) AS place FROM (SELECT *, max(tuple(" + order + ", n, sent)) OVER (PARTITION BY x) AS top FROM (" + s.hours(a, s.p.from, s.p.to, nil) +
-		") WHERE " + order + " > 0 ORDER BY " + order + " DESC, n DESC, sent DESC, c, x LIMIT " + itoa(each) + " BY x)) WHERE place <= " + itoa(limit) + " ORDER BY place, " + order + " DESC, n DESC, sent DESC, c"
-	list, err := rowsBy[*fan](ctx, s.q, sql, a)
+	list, err := rowsBy[*fan](ctx, s.q, s.fansSQL(a), a)
+	place, first := func(f *fan) int64 { return f.ByHosts }, func(f *fan) int64 { return f.N }
+	if heavy {
+		place, first = func(f *fan) int64 { return f.ByBytes }, func(f *fan) int64 { return f.Sent }
+	}
+	list = slices.DeleteFunc(list, func(f *fan) bool { return place(f) == 0 })
+	slices.SortFunc(list, func(x, y *fan) int {
+		return cmp.Or(cmp.Compare(place(x), place(y)), cmp.Compare(first(y), first(x)), cmp.Compare(y.N, x.N), cmp.Compare(y.Sent, x.Sent), cmp.Compare(x.C, y.C))
+	})
 	if heavy {
 		at := map[netip.Addr]bool{}
 		for i, f := range list {
