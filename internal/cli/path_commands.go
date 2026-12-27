@@ -115,7 +115,7 @@ func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
 	case p.Differ == nil:
 		t.Notes = append(t.Notes, "Whether the two ways use different routers is not known.")
 	case *p.Differ:
-		t.Notes = append(t.Notes, "The two ways use different routers, for all of the traffic or for most of it."+onlyThere("out", p.Out)+onlyThere("in", p.In))
+		t.Notes = append(t.Notes, "The two ways use different routers, for all of the traffic or for a large part."+onlyThere("out", p.Out)+onlyThere("in", p.In))
 	default:
 		t.Notes = append(t.Notes, "The two ways use the same routers for most of the traffic.")
 	}

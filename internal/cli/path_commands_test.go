@@ -26,7 +26,7 @@ func TestPathCommand(t *testing.T) {
 			t.Errorf("%s: exit %d %s, sent %+v", c.args, code, errOut, sent)
 		}
 		holds(t, c.args, out, "s01-wan-r01  S01", "ifIndex7", "3.00 kB", "50%", "no\n", "Way out, "+strings.Fields(c.args)[1]+" to "+strings.Fields(c.args)[2]+": From next hops", "Way in, "+strings.Fields(c.args)[2]+" to "+strings.Fields(c.args)[1]+": No router saw",
-			"out      2  dc1-hub-r01", "out      2  dc1-hub-r02", "The two ways use different routers, for all of the traffic or for most of it. Mostly on the way out: dc1-hub-r01, dc1-hub-r02.", "when the new one lasts 15m.", "from s01-wan-r01 to s01-wan-r01, dc1-hub-r01.", "100% covered")
+			"out      2  dc1-hub-r01", "out      2  dc1-hub-r02", "The two ways use different routers, for all of the traffic or for a large part. Mostly on the way out: dc1-hub-r01, dc1-hub-r02.", "when the new one lasts 15m.", "from s01-wan-r01 to s01-wan-r01, dc1-hub-r01.", "100% covered")
 	}
 	out, _, code := runOver(t, routes{"POST /path": says(http.StatusOK, strings.Replace(madeUpPath, `"differ":true`, `"differ":null`, 1))}, "", "", "path", "S01", "S02")
 	if code != 0 || !strings.Contains(out, "is not known") {

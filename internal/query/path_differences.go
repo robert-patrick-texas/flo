@@ -87,7 +87,7 @@ func (q *Querier) differing(ctx context.Context, qu *question, p *period, router
 		") GROUP BY one, two HAVING notEmpty(saw_there.1) AND notEmpty(saw_back.1)"
 	of := func(way string) string { return "arraySum((i, m) -> if(i = x, m, 0), " + way + ".1, " + way + ".2)" }
 	only := func(one, other string) string {
-		return "arrayExists((x, n) -> n * " + itoa(path.Half) + " >= arrayMax(saw_" + one + ".2) AND (" + of("saw_"+other) + " + " + of("hid_"+other) + ") * " + itoa(path.Main) + " < least(n, arrayMax(saw_" + other + ".2)), saw_" + one + ".1, saw_" + one + ".2)"
+		return "arrayExists((x, n) -> n * " + itoa(path.Main) + " >= arrayMax(saw_" + one + ".2) AND (" + of("saw_"+other) + " + " + of("hid_"+other) + ") * " + itoa(path.Main) + " < least(n, arrayMax(saw_" + other + ".2)), saw_" + one + ".1, saw_" + one + ".2)"
 	}
 	on := func(way string) string {
 		return "arrayFilter((x, n) -> n * " + itoa(path.Main) + " >= arrayMax(saw_" + way + ".2), saw_" + way + ".1, saw_" + way + ".2)"

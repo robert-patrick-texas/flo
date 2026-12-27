@@ -8,14 +8,11 @@ import (
 // Only are the routers that one way has and the other one surely does without.
 type Only struct{ Out, In []uint32 }
 
-// Half is the share of the busiest router with which a router is a main one of a way: one of so many.
-const Half = 2
-
 // Differ says whether two ways used different routers, and which ones. nil: not known, because a way has no traffic, or because a
 // router may have carried more than flo has: see Step.Silent.
 //
 // Two routers of a site can both be on both ways, and one takes most of what goes out while the other takes most of what comes back. So the
-// amounts decide: a main router of one way makes the difference when the other way does without it.
+// amounts decide: a router that is on one way with a quarter of what the busiest one saw makes the difference when the other way does without it.
 func Differ(out, in []Step) (*bool, Only) {
 	there, back := tally(out), tally(in)
 	if there.most == 0 || back.most == 0 {
@@ -41,7 +38,7 @@ type amounts struct {
 	most        uint64
 }
 
-// beside gives the main routers of a way that the other way surely does without. doubt: there may be another one.
+// beside gives the routers of a way that the other way surely does without. doubt: there may be another one.
 func (c amounts) beside(other amounts) (only []uint32, doubt bool) {
 	ids := slices.Collect(maps.Keys(c.sum))
 	ids = append(ids, without(slices.Collect(maps.Keys(c.hidden)), ids)...)
@@ -49,9 +46,9 @@ func (c amounts) beside(other amounts) (only []uint32, doubt bool) {
 	for _, id := range ids {
 		seen, all := c.sum[id], c.sum[id]+c.hidden[id]
 		switch {
-		case seen*Half >= c.most && other.lacks(id, seen, other.hidden[id]):
+		case seen*Main >= c.most && other.lacks(id, seen, other.hidden[id]):
 			only = append(only, id)
-		case all*Half >= c.most && other.lacks(id, all, 0):
+		case all*Main >= c.most && other.lacks(id, all, 0):
 			doubt = true
 		}
 	}
@@ -123,7 +120,7 @@ type Change struct {
 // turns are no change of a route.
 const Settled = 3
 
-// Main is the share of the busiest router with which a router is on the route in one step: one of so many. Below Part it is not on it.
+// Main is the share of the busiest router with which a router is on the route: one of so many. Below Part it is not on it.
 // Between the two nobody can say: one long conversation more or less by a second router is no change of a route.
 const Main = 4
 
