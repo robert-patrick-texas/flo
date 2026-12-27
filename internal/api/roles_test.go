@@ -10,7 +10,7 @@ import (
 )
 
 // reach are the areas that later lanes build.
-var reach = []string{"capacity", "entities", "internet", "investigations", "path", "relations", "security", "wall", "welcome"}
+var reach = []string{"capacity", "entities", "internet", "investigations", "path", "security", "wall", "welcome"}
 
 // TestEachRouteWithEachRole asks every route of the contract as nobody, as a wall screen, and with each role. The least role of
 // a route comes from the contract, and so does the form of each answer.

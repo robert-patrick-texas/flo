@@ -114,26 +114,27 @@ type star struct {
 
 // stars asks about each opened host by itself: in one question about two of them, what they share would show with one only.
 func (a *asker) stars(ctx context.Context, open []string, limit int64) ([]star, error) {
-	ctx, stop := context.WithCancelCause(ctx)
-	defer stop(nil)
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	out := make([]star, len(open))
 	places := make(chan struct{}, atOnce)
 	var all sync.WaitGroup
+	var once sync.Once
+	var first error
 	for i, host := range open {
 		all.Go(func() {
 			places <- struct{}{}
 			defer func() { <-places }()
-			if ctx.Err() != nil {
-				return
+			s, err := a.star(ctx, host, limit)
+			if err != nil {
+				once.Do(func() { first = err }) // the others only say that they were stopped
+				stop()
 			}
-			var err error
-			if out[i], err = a.star(ctx, host, limit); err != nil {
-				stop(err) // the first one counts, and the others end
-			}
+			out[i] = s
 		})
 	}
 	all.Wait()
-	return out, context.Cause(ctx)
+	return out, first
 }
 
 func (a *asker) star(ctx context.Context, host string, limit int64) (star, error) {

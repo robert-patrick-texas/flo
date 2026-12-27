@@ -29,6 +29,7 @@ type desk struct {
 	model.Querier
 	flows []flow
 	fail  string // a host whose question fails
+	slow  bool   // a question ends with its time, as in the question layer
 
 	mu    sync.Mutex
 	asked []model.Query
@@ -40,7 +41,7 @@ func (d *desk) Parse(_ context.Context, _ model.Viewer, text string) (*model.Par
 	return &model.Parsed{Terms: []model.Term{{Field: "router", Values: []string{text}}}}, nil
 }
 
-func (d *desk) Query(_ context.Context, _ model.Viewer, in model.Query) (*model.Answer, error) {
+func (d *desk) Query(ctx context.Context, _ model.Viewer, in model.Query) (*model.Answer, error) {
 	d.mu.Lock()
 	d.asked = append(d.asked, in)
 	d.mu.Unlock()
@@ -55,6 +56,10 @@ func (d *desk) Query(_ context.Context, _ model.Viewer, in model.Query) (*model.
 	near, far := of("near.host"), of("far.host")
 	if len(near) == 1 && near[0] == d.fail {
 		return nil, errors.New("this one fails")
+	}
+	if d.slow && len(far) == 0 && in.Time.Last == "" {
+		<-ctx.Done()
+		return nil, apitypes.Problem{Code: "too_slow", Status: 503}
 	}
 	fits := func(n, f string) bool { return slices.Contains(near, n) && (len(far) == 0 || slices.Contains(far, f)) }
 	sums, total := map[string]*model.Row{}, model.Row{In: new(0.0), Out: new(0.0)}
@@ -241,6 +246,19 @@ func TestTheQuestionsOfAGraph(t *testing.T) {
 		if _, err := Graph(t.Context(), d, model.Viewer{}, in); !errors.As(err, &p) || p.Status != 400 {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// TestAGraphThatTakesTooLong says so in the words of the question layer, and not as a fault of another part.
+func TestAGraphThatTakesTooLong(t *testing.T) {
+	d := usualFlows()
+	d.slow = true
+	ctx, stop := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	defer stop()
+	var p apitypes.Problem
+	_, err := Graph(ctx, d, model.Viewer{}, apitypes.GraphQuery{Open: []string{pc, server, dns}, Time: model.TimeRange{Last: "1h"}})
+	if !errors.As(err, &p) || p.Code != "too_slow" {
+		t.Errorf("%v", err)
 	}
 }
 
