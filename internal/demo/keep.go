@@ -6,8 +6,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/jobs/chores"
+	"github.com/robert-patrick-texas/flo/internal/jobs/rebuild"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -94,6 +100,9 @@ func (k *Keeper) step(ctx context.Context) error {
 	if err := k.world.Store.Refresh(ctx); err != nil {
 		return err
 	}
+	if err := work(ctx, k.world.DB, k.world.Flows); err != nil {
+		return err
+	}
 	now, state := k.now(), &k.world.State
 	if state.stopped() {
 		if err := k.renew(p); err != nil {
@@ -112,11 +121,11 @@ func (k *Keeper) step(ctx context.Context) error {
 	if first := now.UTC().Truncate(time.Hour).AddDate(0, 0, -state.Days); state.UpTo.Before(first) {
 		state.UpTo = first
 	}
+	if _, err := k.w.store.Tidy(ctx); err != nil { // first, as it can make the space for what comes
+		slog.Debug("old flows of the demo stay for now", "error", err)
+	}
 	if err := k.w.run(ctx, now, func(string) {}); err != nil {
 		return err
-	}
-	if _, err := k.w.store.Tidy(ctx); err != nil {
-		slog.Debug("old flows of the demo stay for now", "error", err)
 	}
 	_, err = k.alert.Check(ctx)
 	return err
@@ -132,8 +141,19 @@ func (k *Keeper) renew(p Place) error {
 	if err != nil {
 		return err
 	}
-	k.w, err = newWriter(k.world.DB, p, s, &story{begin: s.Begin, zone: zone, rate: s.Rate, plan: network})
+	k.w, err = newWriter(k.world.DB, k.world.Flows, p, s, &story{begin: s.Begin, zone: zone, rate: s.Rate, plan: network})
 	return err
+}
+
+// work does the jobs that the changes in the demo have made: flo-worker looks at those of the real network only.
+func work(ctx context.Context, db *pgxpool.Pool, flows *chpool.Pool) error {
+	small := chores.New(chores.Options{DB: db, Flows: func(context.Context) (*chpool.Pool, error) { return flows, nil }, Clock: model.SystemClock{}})
+	return jobs.New(jobs.Options{DB: db, Log: slog.With("network", "demo"), Kinds: map[string]model.JobFunc{
+		settings.SearchBackward: small.Kinds()[settings.SearchBackward],
+		rebuild.Kind: func(context.Context, []byte, func(float64)) (any, error) {
+			return jobs.Result{Summary: "The demo network corrects no stored flows. The change counts for the flows that come after it."}, nil
+		},
+	}}).Once(ctx)
 }
 
 // Questions gives the question layer of the demo. Its answers say that they are made up.

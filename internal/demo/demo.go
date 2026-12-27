@@ -38,7 +38,11 @@ type Place struct {
 	Flows    chdb.Options // of the user who writes. The user who reads has another one
 	Folder   string       // where its settings are published. No collector reads them
 	Zone     *time.Location
+	Fullest  int // percent of the flow disk: the demo writes nothing that makes it fuller. flod removes real days soon after
 }
+
+// apart is how many percent of the disk the demo stays away from retention.disk_percent, so that its own days go before real ones do.
+const apart = 2
 
 // PlaceOf reads the options. An error is a Problem, which says what is wrong with them: such as one database for the demo
 // and for the real network. read takes the user of the flow database who may only read.
@@ -55,7 +59,7 @@ func PlaceOf(c *config.Config, read bool) (Place, error) {
 	if err != nil {
 		return Place{}, err
 	}
-	return Place{Postgres: db, Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone()}, nil
+	return Place{Postgres: db, Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone(), Fullest: c.Int("retention.disk_percent") - apart}, nil
 }
 
 // ownDatabase gives the connection to the settings database of the demo, on the server of the real one. pgx reads both strings here as it

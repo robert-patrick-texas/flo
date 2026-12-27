@@ -12,15 +12,9 @@ import (
 
 // hour is the traffic of one hour of the story, in the order in which it arrives. Its last records come in the next hour.
 type hour struct {
-	from  time.Time
-	flows []model.Flow
-	lost  []lost
-}
-
-// lost is a record that a router sent and that never came.
-type lost struct {
-	router   uint32
-	received int64
+	from   time.Time
+	flows  []model.Flow
+	missed []model.Flow // those that no record tells of: their router was silent, or the record was lost on the way
 }
 
 // play makes an hour. Each record goes the way that flod gives it (package enrich), so a change of the definitions counts for what
@@ -46,9 +40,8 @@ func (s *story) play(ctx context.Context, c *crew, from time.Time) (*hour, error
 			passed++
 		}
 		switch {
-		case what == silent:
-		case what == losing && passed%losesOneIn == 0:
-			h.lost = append(h.lost, lost{f.Router, f.Received})
+		case what == silent, what == losing && passed%losesOneIn == 0:
+			h.missed = append(h.missed, f)
 		default:
 			h.flows = append(h.flows, f)
 		}

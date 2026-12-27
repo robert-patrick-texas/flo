@@ -44,7 +44,7 @@ func place(t testing.TB) Place {
 	}
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
-	return Place{Postgres: settings.InDatabase(where, nameOf(db)), Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: textOf(t, flows, "SELECT currentDatabase() AS n"), User: "default"}, Folder: t.TempDir() + "/demo", Zone: zone}
+	return Place{Postgres: settings.InDatabase(where, nameOf(db)), Flows: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: textOf(t, flows, "SELECT currentDatabase() AS n"), User: "default"}, Folder: t.TempDir() + "/demo", Zone: zone, Fullest: 99}
 }
 
 func nameOf(db *pgxpool.Pool) string { return db.Config().ConnConfig.Database }

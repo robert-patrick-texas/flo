@@ -110,6 +110,7 @@ func (b *bench) withDemo() (demo.Place, *demoSide) {
 	}
 	p, err := demo.PlaceOf(b.config, false)
 	must(b.t, err)
+	p.Fullest = 99 // the disk of this test may be fuller than that of a server
 	p.Postgres, p.Folder = where+" dbname="+name, b.t.TempDir()+"/demo"
 	p.Flows.Address, p.Flows.Database, p.Flows.User, p.Flows.Password = os.Getenv("FLO_TEST_CLICKHOUSE"), databaseOf(b, flows), "default", ""
 	d := b.s.demoFirst(b.routes)

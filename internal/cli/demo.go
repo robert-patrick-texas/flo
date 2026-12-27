@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -24,7 +25,7 @@ func newDemo(a *App) *cobra.Command {
 		Short: "Show a made-up network with ten days of traffic",
 		Long: "Fills two databases of their own with a made-up network, and shows it on every page. Each page says that it is the demo, and new\n" +
 			"traffic comes each minute. Your own network stays as it is, and its flows are stored all the time.\n\n" +
-			"The first time takes some minutes and 1 GB of disk.",
+			"The first time takes some minutes and 3 GB of disk, of which 1 GB stays in use.",
 		Example: "  sudo flo demo\n  sudo flo demo off", Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if err := a.root("flo demo"); err != nil {
@@ -72,9 +73,11 @@ func (a *App) demo(ctx context.Context) error {
 
 // fillDemo makes the settings database, as its owner may not, and lets the user flo-worker do the rest.
 func (a *App) fillDemo(ctx context.Context, h *setup.Host) error {
-	if _, err := a.demoPlace(); err != nil {
+	unlock, err := a.holdDemo()
+	if err != nil {
 		return err
 	}
+	defer unlock()
 	for _, sql := range []string{dropDemo, setup.NewDatabase(demo.Database)} {
 		if _, err := h.SQL(ctx, "postgres", sql); err != nil {
 			return fmt.Errorf("the settings database of the demo cannot be made: %w", err)
@@ -83,8 +86,27 @@ func (a *App) fillDemo(ctx context.Context, h *setup.Host) error {
 	return a.asWorker(ctx, h, "demo", "fill")
 }
 
-// demoPlace says where the demo lives. It refuses options that name the demo and the real network alike, so it comes before each command
-// that drops something.
+// holdDemo comes before each command that drops something: one at a time may make or remove the demo, and none when demoPlace refuses.
+// The lock is on the folder of the options, and goes with the program.
+func (a *App) holdDemo() (unlock func(), err error) {
+	if _, err := a.demoPlace(); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(a.ConfigDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = f.Close() // it was never used
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, errors.New("another flo demo makes or removes the demo network at this moment: wait until it is done")
+		}
+		return nil, err
+	}
+	return func() { _ = f.Close() }, nil // closing gives the lock back
+}
+
+// demoPlace says where the demo lives. It refuses options that name the demo and the real network alike.
 func (a *App) demoPlace() (demo.Place, error) {
 	options, err := a.Config()
 	if err != nil {
@@ -137,13 +159,15 @@ func demoRemove(a *App) *cobra.Command {
 }
 
 func (a *App) dropDemo(ctx context.Context, h *setup.Host) error {
-	if _, err := a.demoPlace(); err != nil {
+	unlock, err := a.holdDemo()
+	if err != nil {
 		return err
 	}
+	defer unlock()
 	if err := a.asWorker(ctx, h, "demo", "fill", "--clear"); err != nil {
 		return err
 	}
-	_, err := h.SQL(ctx, "postgres", dropDemo)
+	_, err = h.SQL(ctx, "postgres", dropDemo)
 	return err
 }
 

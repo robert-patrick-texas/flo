@@ -104,6 +104,20 @@ func (r *Runner) Run(ctx context.Context) error {
 	return nil
 }
 
+// Once does the jobs that wait, one after the other, and returns.
+func (r *Runner) Once(ctx context.Context) error {
+	if err := r.revive(ctx); err != nil {
+		return err
+	}
+	for {
+		j, err := r.next(ctx)
+		if j == nil || err != nil {
+			return err
+		}
+		r.run(ctx, j)
+	}
+}
+
 // round gives back what a dead worker left, adds what is due, and begins all that may begin.
 func (r *Runner) round(ctx context.Context) error {
 	if err := r.revive(ctx); err != nil {
