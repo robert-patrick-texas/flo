@@ -5522,9 +5522,10 @@
      {
       "properties": {
        "expired_pins": {
-        "description": "Pins whose detail is gone. Their kept answer still shows",
+        "description": "Pins whose detail is gone. Their kept answer still shows. null: not known",
         "example": 0,
         "format": "int64",
+        "nullable": true,
         "type": "integer"
        },
        "note": {
@@ -6863,7 +6864,69 @@
       "properties": {
        "answer": {
         "additionalProperties": true,
-        "description": "What the route answered then. At most 100 rows, and 300 points for each: the rest is in rest. Missing in a list of investigations",
+        "description": "What the route answered then, 500 KB at most. Missing in a list of investigations. A read-only account gets the answer that flo gave such an account",
+        "example": {
+         "columns": [
+          "app"
+         ],
+         "info": {
+          "age_seconds": 42,
+          "coverage": {
+           "lost": 0,
+           "notes": [],
+           "share": 1,
+           "silent": [],
+           "status": "complete"
+          },
+          "demo": false,
+          "from": "2026-12-26T14:00:00Z",
+          "newest": "2026-12-26T14:59:00Z",
+          "resolution": "minute",
+          "seconds_in": 3600,
+          "seconds_out": 3600,
+          "settings_version": 57,
+          "to": "2026-12-26T15:00:00Z",
+          "took_ms": 38
+         },
+         "measure": "bits_per_second",
+         "rest": {
+          "count": 6,
+          "row": {
+           "in": 22000000,
+           "key": [],
+           "out": 28000000
+          }
+         },
+         "rows": [
+          {
+           "in": 310000000,
+           "key": [
+            {
+             "id": "106",
+             "name": "Backup",
+             "slot": 1
+            }
+           ],
+           "out": 40000000
+          },
+          {
+           "in": 80000000,
+           "key": [
+            {
+             "id": "103",
+             "name": "Web browsing",
+             "slot": 2
+            }
+           ],
+           "out": 30000000
+          }
+         ],
+         "total": {
+          "in": 412000000,
+          "key": [],
+          "out": 98000000
+         }
+        },
         "type": "object"
        },
        "at": {
@@ -6877,8 +6940,14 @@
         "type": "string"
        },
        "cut": {
-        "description": "The answer had more rows or points",
+        "description": "The page showed more rows, or there were more",
         "example": false,
+        "type": "boolean"
+       },
+       "expired": {
+        "description": "The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer, or the answer does not say what it was read from",
+        "example": false,
+        "nullable": true,
         "type": "boolean"
        },
        "id": {
@@ -6890,6 +6959,7 @@
       "required": [
        "id",
        "cut",
+       "expired",
        "at",
        "by"
       ],
@@ -6941,12 +7011,21 @@
       },
       "type": "object"
      },
+     "focus": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Focus"
+       }
+      ],
+      "description": "What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get a pin whose page had a watched or threat range selected"
+     },
      "note": {
       "example": "Backup began at 10:00.",
       "maxLength": 10000,
       "type": "string"
      },
      "page": {
+      "description": "The page of flo that showed it, with its choices of how to draw. Never its selection: that is in focus",
       "example": "/explore",
       "maxLength": 200,
       "type": "string"
@@ -6956,6 +7035,7 @@
       "enum": [
        "query",
        "listConversations",
+       "listFlows",
        "listCircuitUse",
        "getUsual",
        "getInterfacePage",
@@ -6981,6 +7061,7 @@
       "type": "string"
      },
      "visual": {
+      "description": "How it was drawn",
       "example": "area",
       "maxLength": 20,
       "type": "string"
@@ -16160,16 +16241,33 @@
   },
   "/investigations": {
    "get": {
+    "description": "The open ones first, and among them the last one that changed. The pins come without their answers, their notes and what they had selected.",
     "operationId": "listInvestigations",
     "parameters": [
      {
       "$ref": "#/components/parameters/Find"
      },
      {
+      "description": "true: those that are open. false: those that are closed. Without it: all",
+      "in": "query",
+      "name": "open",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
       "$ref": "#/components/parameters/Cursor"
      },
      {
-      "$ref": "#/components/parameters/Limit"
+      "description": "50, unless said otherwise",
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
      }
     ],
     "responses": {
@@ -16423,7 +16521,7 @@
   },
   "/investigations/{id}/pins": {
    "post": {
-    "description": "flo asks the question with your rights, and keeps the answer.",
+    "description": "flo asks the question with your rights, and keeps the answer. It asks once more as a read-only account, and shows those accounts that answer. A chart that is too large is asked again for fewer rows, so that its rest stays true. When that does not help, it is refused.",
     "operationId": "addPin",
     "parameters": [
      {
@@ -16488,7 +16586,9 @@
     ],
     "x-limits": {
      "answer": "500 KB",
+     "investigation": "5 MB",
      "pins": 100,
+     "question": "50 KB",
      "running_per_account": "query.at_once_per_account",
      "seconds": "query.timeout"
     },

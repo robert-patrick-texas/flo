@@ -1000,7 +1000,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List investigations */
+        /**
+         * List investigations
+         * @description The open ones first, and among them the last one that changed. The pins come without their answers, their notes and what they had selected.
+         */
         get: operations["listInvestigations"];
         put?: never;
         /**
@@ -1047,7 +1050,7 @@ export interface paths {
         put?: never;
         /**
          * Pin a chart
-         * @description flo asks the question with your rights, and keeps the answer.
+         * @description flo asks the question with your rights, and keeps the answer. It asks once more as a read-only account, and shows those accounts that answer. A chart that is too large is asked again for fewer rows, so that its rest stays true. When that does not help, it is refused.
          */
         post: operations["addPin"];
         delete?: never;
@@ -5561,10 +5564,10 @@ export interface components {
         Investigation: components["schemas"]["Stored"] & {
             /**
              * Format: int64
-             * @description Pins whose detail is gone. Their kept answer still shows
+             * @description Pins whose detail is gone. Their kept answer still shows. null: not known
              * @example 0
              */
-            expired_pins: number;
+            expired_pins: number | null;
             /** @example What happened */
             note?: string;
             /** @example true */
@@ -6193,7 +6196,71 @@ export interface components {
         };
         /** @description A chart as it was: its question with fixed times, and its answer then. */
         Pin: components["schemas"]["PinInput"] & {
-            /** @description What the route answered then. At most 100 rows, and 300 points for each: the rest is in rest. Missing in a list of investigations */
+            /**
+             * @description What the route answered then, 500 KB at most. Missing in a list of investigations. A read-only account gets the answer that flo gave such an account
+             * @example {
+             *       "columns": [
+             *         "app"
+             *       ],
+             *       "info": {
+             *         "age_seconds": 42,
+             *         "coverage": {
+             *           "lost": 0,
+             *           "notes": [],
+             *           "share": 1,
+             *           "silent": [],
+             *           "status": "complete"
+             *         },
+             *         "demo": false,
+             *         "from": "2026-12-26T14:00:00Z",
+             *         "newest": "2026-12-26T14:59:00Z",
+             *         "resolution": "minute",
+             *         "seconds_in": 3600,
+             *         "seconds_out": 3600,
+             *         "settings_version": 57,
+             *         "to": "2026-12-26T15:00:00Z",
+             *         "took_ms": 38
+             *       },
+             *       "measure": "bits_per_second",
+             *       "rest": {
+             *         "count": 6,
+             *         "row": {
+             *           "in": 22000000,
+             *           "key": [],
+             *           "out": 28000000
+             *         }
+             *       },
+             *       "rows": [
+             *         {
+             *           "in": 310000000,
+             *           "key": [
+             *             {
+             *               "id": "106",
+             *               "name": "Backup",
+             *               "slot": 1
+             *             }
+             *           ],
+             *           "out": 40000000
+             *         },
+             *         {
+             *           "in": 80000000,
+             *           "key": [
+             *             {
+             *               "id": "103",
+             *               "name": "Web browsing",
+             *               "slot": 2
+             *             }
+             *           ],
+             *           "out": 30000000
+             *         }
+             *       ],
+             *       "total": {
+             *         "in": 412000000,
+             *         "key": [],
+             *         "out": 98000000
+             *       }
+             *     }
+             */
             answer?: {
                 [key: string]: unknown;
             };
@@ -6205,10 +6272,15 @@ export interface components {
             /** @example Example Operator */
             by: string;
             /**
-             * @description The answer had more rows or points
+             * @description The page showed more rows, or there were more
              * @example false
              */
             cut: boolean;
+            /**
+             * @description The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer, or the answer does not say what it was read from
+             * @example false
+             */
+            expired: boolean | null;
             /** @example n1 */
             id: string;
         };
@@ -6238,19 +6310,27 @@ export interface components {
             ask: {
                 [key: string]: unknown;
             };
+            /** @description What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get a pin whose page had a watched or threat range selected */
+            focus?: components["schemas"]["Focus"];
             /** @example Backup began at 10:00. */
             note?: string;
-            /** @example /explore */
+            /**
+             * @description The page of flo that showed it, with its choices of how to draw. Never its selection: that is in focus
+             * @example /explore
+             */
             page: string;
             /**
              * @description The route that answers, by its operationId
              * @example query
              * @enum {string}
              */
-            source: "query" | "listConversations" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
+            source: "query" | "listConversations" | "listFlows" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
             /** @example Traffic of S14 by application */
             title: string;
-            /** @example area */
+            /**
+             * @description How it was drawn
+             * @example area
+             */
             visual: string;
         };
         /** @description Every error. title says what happened, and next says what to do about it. */
@@ -11824,10 +11904,12 @@ export interface operations {
             query?: {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
+                /** @description true: those that are open. false: those that are closed. Without it: all */
+                open?: boolean;
                 /** @description From next of the page before */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description 200, unless said otherwise */
-                limit?: components["parameters"]["Limit"];
+                /** @description 50, unless said otherwise */
+                limit?: number;
             };
             header?: never;
             path?: never;

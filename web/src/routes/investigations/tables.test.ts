@@ -1,0 +1,165 @@
+import { expect, test } from 'vitest';
+import type { Schema } from '#lib/api/client.ts';
+import type { Numbers } from '#lib/table/numbers.ts';
+import type { Pin } from './pins.ts';
+import { tableOf } from './tables.ts';
+
+const pin = (source: Pin['source'], answer: object, ask: object = {}): Pin => ({
+	id: 'n1',
+	title: 'Chart',
+	page: '/explore',
+	visual: 'table',
+	source,
+	ask: { ...ask },
+	answer: { ...answer },
+	cut: false,
+	expired: false,
+	at: '2026-12-26T15:00:00Z',
+	by: 'Example Operator'
+});
+const heads = (t: Numbers): string[] => t.columns.map((c) => c.name);
+const cells = (t: Numbers) => t.rows.map((r) => r.cells);
+const router = { kind: 'router', id: '301', name: 's01-wan-r01' };
+const site = { kind: 'site', id: '101', name: 'S01' };
+
+test('the rows of any route are a table, and what is not known is not 0', () => {
+	const table = (items: object[], source: Pin['source'] = 'listFanOut') =>
+		tableOf(pin(source, { one_way: 1, items }));
+	const t = table([
+		{
+			bytes_in: null,
+			start: '2026-12-26T14:00:00Z',
+			bytes_out: 2_000_000,
+			note: 'new',
+			share: 0.987,
+			near: { address: '198.18.0.25', host: '', port: 50000 },
+			router: { kind: 'router', id: '301', name: 's01-wan-r01' },
+			points: [1, 2]
+		},
+		{ near: { address: '2001:db8::1', port: 0 }, bytes_in: 0, one_way: true }
+	]);
+	expect(t.columns.map((c) => c.name)).toEqual([
+		'Near',
+		'Router',
+		'Note',
+		'One way',
+		'Bytes in',
+		'Bytes out',
+		'Share',
+		'Start'
+	]);
+	expect(t.rows.map((r) => r.cells.slice(0, 7))).toEqual([
+		['198.18.0.25, port 50000', 's01-wan-r01', 'new', '', 'no data', '2.00 MB', '0.987'],
+		['2001:db8::1', '', '', 'yes', '0 bytes', '', '']
+	]);
+	expect(table([]).rows).toEqual([]);
+	const talks = table(
+		[{ bytes_in: 5, protocol: 6, near: { host: 'a.example.com', port: 1 } }],
+		'listConversations'
+	);
+	expect(talks.columns.map((c) => c.name).slice(0, 3)).toEqual([
+		'Here',
+		'Other end',
+		'Application'
+	]);
+	expect(talks.rows[0]?.cells.slice(0, 2)).toEqual(['a.example.com, port 1', '']);
+});
+
+test('flow records have the columns of their page', () => {
+	const src = { address: '198.18.1.10', name: '', port: 50000 };
+	const dst = { address: '203.0.113.5', name: 'www.example.com', port: 443 };
+	const t = tableOf(
+		pin('listFlows', {
+			items: [{ router, dst, src, bytes: 48_211, mark: 'kept', dscp: 0, tos: 0 }]
+		})
+	);
+	expect(heads(t)).toEqual([
+		'Began',
+		'From',
+		'To',
+		'Application',
+		'Protocol',
+		'Bytes',
+		'Packets',
+		'Router',
+		'Counts'
+	]);
+	expect(cells(t)[0]?.slice(1, 3)).toEqual([
+		'198.18.1.10, port 50000',
+		'www.example.com, port 443'
+	]);
+	expect(cells(t)[0]?.at(-1)).toBe('kept');
+});
+
+test('lists of numbers over time have a row for each step', () => {
+	const start = '2026-12-26T14:00:00Z';
+	const usual = tableOf(
+		pin(
+			'getUsual',
+			{ value: [1200, null], usual: [1100, 1250], low: [900], start, step: 3600, weeks: 4 },
+			{ measure: 'flows' }
+		)
+	);
+	expect(heads(usual)).toEqual(['Time', 'Value', 'Usual', 'Low']);
+	expect(usual.columns[1]?.measure).toBe('flows');
+	expect(cells(usual)).toEqual([
+		[Date.parse(start), 1200, 1100, 900],
+		[Date.parse(start) + 3600_000, null, 1250, null]
+	]);
+	const line = tableOf(
+		pin('getInterfacePage', { start, step: 300, flow_in: [5], counter_in: [], in: { p95: 5 } })
+	);
+	expect(heads(line)).toEqual(['Time', 'Flow in']);
+	expect(line.columns[1]?.measure).toBe('bits_per_second');
+});
+
+test('the hops of a path are there, for both ways', () => {
+	const hop = { router, bytes: 912_345_678, share: 1, sure: true };
+	const path = tableOf(
+		pin('getPath', {
+			out: { hops: [hop] },
+			in: { hops: [hop] },
+			differ: true,
+			changes: [{ at: 'x' }]
+		})
+	);
+	expect(cells(path).map((r) => r.slice(0, 2))).toEqual([
+		['s01-wan-r01', 'Out'],
+		['s01-wan-r01', 'In']
+	]);
+	expect(cells(path)[0]).toContain('912 MB');
+});
+
+test('a grid says the worst share of each row, and what is not known is no 0', () => {
+	const loss = tableOf(
+		pin('getLoss', {
+			routers: [
+				{ router, lost: [0, 0.02, null] },
+				{ router, lost: [null] }
+			]
+		})
+	);
+	expect(heads(loss)).toEqual(['Router', 'Most lost']);
+	expect(cells(loss)).toEqual([
+		['s01-wan-r01', '2.0%'],
+		['s01-wan-r01', 'no data']
+	]);
+	const coverage = tableOf(pin('getCoverage', { sites: [{ site, out: [1, 0.5], in: [null] }] }));
+	expect(cells(coverage)).toEqual([['S01', '50%', 'no data']]);
+});
+
+test('both sides of the firewall stand below each other, and never add up', () => {
+	const side = (out: number): Partial<Schema['Answer']> => ({
+		measure: 'bytes',
+		columns: ['far.provider'],
+		rows: [{ key: [{ id: '7', name: 'Example cloud' }], in: 1, out }],
+		rest: { count: 0, row: { key: [], in: 0, out: 0 } },
+		total: { key: [], in: 1, out }
+	});
+	const both = tableOf(pin('getBothSides', { inside: side(5), outside: side(9) }));
+	expect(heads(both).slice(0, 2)[0]).toBe('Seen');
+	expect(cells(both).map((r) => [r[0], r[1], r[3]])).toEqual([
+		['Inside', 'Example cloud', 5],
+		['Outside', 'Example cloud', 9]
+	]);
+});
