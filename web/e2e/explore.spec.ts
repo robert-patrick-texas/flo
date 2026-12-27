@@ -184,6 +184,15 @@ test('the Sankey opens the level below, and its columns can be chosen', async ({
 	expect(asked).toContain('near.site circuit');
 	expect(selection(page)).toContain('via=circuit&to=far.as');
 	await expect(sankey.getByText('Circuit', { exact: true })).toBeVisible();
+
+	await page.getByLabel('Middle').selectOption('data_center');
+	const hubs = panel(page, 'The data center on the way');
+	await expect(hubs.getByRole('button', { name: /^DC1/ })).toBeVisible();
+	await expect(page.getByLabel('Other end', { exact: true })).toHaveCount(0);
+	await accessible(page);
+	await hubs.getByRole('button', { name: /^S01/ }).click();
+	await expect(chip(page, /Site S01/)).toBeVisible();
+	await expect(hubs.getByRole('button', { name: /^S02/ })).toBeVisible();
 });
 
 test('one measure holds for every chart, and goes from view to view', async ({ page }) => {
@@ -196,13 +205,14 @@ test('one measure holds for every chart, and goes from view to view', async ({ p
 	await expect(page.locator('.lead')).toContainText(/TB in, .* TB out in all/);
 	await expect(panel(page, 'Busiest sites')).toContainText('TB');
 	await page.getByRole('link', { name: 'Rankings' }).click();
-	await expect(panel(page, 'Site')).toContainText('TB');
+	await expect(panel(page, 'Site: in and out together')).toContainText('TB');
 	await page.getByLabel('Rank').selectOption('near.host');
 	await page.getByLabel('By', { exact: true }).selectOption('hosts');
 	await expect
 		.poll(() => asked.findLast((q) => q.measure === 'hosts'))
 		.toMatchObject({ group_by: ['near.host'], direction: 'out', order: 'out' });
-	await expect(panel(page, 'Host')).not.toContainText('TB');
+	await expect(panel(page, 'Host: sent to the most hosts')).not.toContainText('TB');
+	await expect(page.getByLabel('Show')).toHaveCount(0);
 });
 
 test('a size leads to the conversations, because no chart can show it', async ({ page }) => {

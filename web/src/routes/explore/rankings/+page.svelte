@@ -14,7 +14,8 @@
 		{ id: 'by-hosts', name: 'Received from the most hosts' }
 	] as const;
 	const by = $derived(oneOf(FIELDS, focus.option('by'), 'near.site'));
-	const order = $derived(oneOf(ORDERS, focus.option('order'), 'both').id);
+	const chosen = $derived(oneOf(ORDERS, focus.option('order'), 'both'));
+	const order = $derived(chosen.id);
 	const hosts = $derived(
 		order === 'hosts' ? ('out' as const) : order === 'by-hosts' ? ('in' as const) : undefined
 	);
@@ -32,7 +33,7 @@
 <div class="grid">
 	{#key `${by.id} ${order}`}
 		<RankPanel
-			title={by.name}
+			title="{by.name}: {chosen.name.toLowerCase()}"
 			field={by.id}
 			name={by.name}
 			span={12}

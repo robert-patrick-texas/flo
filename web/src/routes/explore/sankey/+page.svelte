@@ -3,6 +3,7 @@
 	import Choice from '#lib/explore/Choice.svelte';
 	import Choices from '#lib/explore/Choices.svelte';
 	import { oneOf, some } from '#lib/explore/fields.ts';
+	import HubsPanel from '#lib/explore/HubsPanel.svelte';
 	import { levelOf } from '#lib/explore/level.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
 	import SankeyPanel from '#lib/explore/SankeyPanel.svelte';
@@ -17,17 +18,21 @@
 		'near.range',
 		'near.host'
 	);
-	const MIDDLE = some(
-		'app',
-		'service',
-		'protocol',
-		'group',
-		'router',
-		'interface',
-		'circuit',
-		'carrier',
-		'dscp'
-	);
+	const HUB = { id: 'data_center', name: 'Data center on the way' };
+	const MIDDLE = [
+		...some(
+			'app',
+			'service',
+			'protocol',
+			'group',
+			'router',
+			'interface',
+			'circuit',
+			'carrier',
+			'dscp'
+		),
+		HUB
+	];
 	const FAR = [
 		NETWORK,
 		...some('far.site', 'far.organization', 'far.range', 'far.host', 'far.provider', 'far.as')
@@ -37,31 +42,38 @@
 		oneOf(NEAR, focus.option('from'), levelOf(focus.terms, 2)?.id ?? 'near.host')
 	);
 	const middle = $derived(oneOf(MIDDLE, focus.option('via'), 'app'));
+	const hubs = $derived(middle.id === HUB.id);
 	const far = $derived(oneOf(FAR, focus.option('to'), NETWORK.id));
 </script>
 
-<Choices note={phone.current ? 'A phone has room for the middle and the other end' : undefined}>
-	<Choice
-		label="Near end"
-		options={NEAR}
-		value={near.id}
-		onchoose={(f) => focus.setOption('from', f)}
-	/>
+<Choices
+	note={phone.current && !hubs ? 'A phone has room for the middle and the other end' : undefined}
+>
+	{#if !hubs}
+		<Choice
+			label="Near end"
+			options={NEAR}
+			value={near.id}
+			onchoose={(f) => focus.setOption('from', f)}
+		/>
+	{/if}
 	<Choice
 		label="Middle"
 		options={MIDDLE}
 		value={middle.id}
 		onchoose={(f) => focus.setOption('via', f === 'app' ? null : f)}
 	/>
-	<Choice
-		label="Other end"
-		options={FAR}
-		value={far.id}
-		onchoose={(f) => focus.setOption('to', f === NETWORK.id ? null : f)}
-	/>
+	{#if !hubs}
+		<Choice
+			label="Other end"
+			options={FAR}
+			value={far.id}
+			onchoose={(f) => focus.setOption('to', f === NETWORK.id ? null : f)}
+		/>
+	{/if}
 </Choices>
 <div class="grid">
-	{#key `${near.id} ${middle.id} ${far.id}`}
-		<SankeyPanel span={12} height={680} left={near} {middle} right={far} start={12} />
-	{/key}
+	{#if hubs}<HubsPanel />{:else}{#key `${near.id} ${middle.id} ${far.id}`}
+			<SankeyPanel span={12} height={680} left={near} {middle} right={far} start={12} />
+		{/key}{/if}
 </div>
