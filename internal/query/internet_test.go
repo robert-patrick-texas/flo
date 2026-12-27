@@ -56,10 +56,10 @@ func TestReached(t *testing.T) {
 	}
 	const half = 1 << 40 // half of what the client sent, and half of the answer
 	want := []Reached{
-		{OutsideBytes: half + 2*1500 + 60, InsideBytes: half + 2*1500, OutsideClients: 4, InsideClients: 3},
-		{OutsideBytes: 14, InsideBytes: 14, OutsideClients: 1, InsideClients: 1},
-		{OutsideBytes: half + 2*1500 + 60 + 14, InsideBytes: half + 2*1500 + 14, OutsideClients: 4, InsideClients: 3},
-		{OutsideBytes: half + 2*1000, InsideBytes: half + 2*1000, OutsideClients: 2, InsideClients: 2},
+		{OutsideBytes: half + 2*1500 + 60, InsideBytes: half + 2*1500, OutsideClients: 4, InsideClients: 3, BothClients: 3},
+		{OutsideBytes: 14, InsideBytes: 14, OutsideClients: 1, InsideClients: 1, BothClients: 1},
+		{OutsideBytes: half + 2*1500 + 60 + 14, InsideBytes: half + 2*1500 + 14, OutsideClients: 4, InsideClients: 3, BothClients: 3},
+		{OutsideBytes: half + 2*1000, InsideBytes: half + 2*1000, OutsideClients: 2, InsideClients: 2, BothClients: 2},
 		{},
 	}
 	for i := range want {
@@ -105,12 +105,21 @@ func TestAllRowsAndTerms(t *testing.T) {
 			t.Errorf("%v with %d bytes is missing", k, n)
 		}
 	}
+	in := model.Query{View: apitypes.QueryViewCounted, GroupBy: []string{"src.site", "dst.site"}, Time: model.TimeRange{From: from, To: to}}
+	if a, err := q.allRows(t.Context(), reader, in, 2); err == nil || !strings.Contains(err.Error(), "too many rows") {
+		t.Errorf("a part of the rows came as all of them: %v, %v", a, err)
+	}
 	terms, err := q.Terms(t.Context(), reader, apitypes.Focus{Selection: []model.Term{is("site", "101")}, Search: "app:backup"})
 	if err != nil || len(terms) != 2 || terms[1].Field != "app" {
 		t.Errorf("the terms are %v, %v", terms, err)
 	}
 	if _, err := q.Terms(t.Context(), reader, apitypes.Focus{Search: "site:S77"}); err == nil {
 		t.Error("a name that is not there is no mistake")
+	}
+	for _, x := range []model.Term{is("nonsense", "1"), is("class", "threat")} {
+		if _, err := q.Terms(t.Context(), reader, apitypes.Focus{Selection: []model.Term{x}}); err == nil {
+			t.Errorf("%s: nobody checked it", x.Field)
+		}
 	}
 }
 
@@ -138,7 +147,7 @@ func TestMeasuredSites(t *testing.T) {
 		share float64
 		whole bool
 		cells string
-	}{{s01, model.Out, 1, true, "0123"}, {s02, model.In, 1, true, "0123"}, {s02, model.Out, 44.0 / 55, false, "03"}, {s05, model.Out, 40.0 / 55, false, "012"}, {s05, model.In, 20.0 / 55, false, "012"}} {
+	}{{s01, model.Out, 1, true, "123"}, {s02, model.In, 1, true, "123"}, {s02, model.Out, 44.0 / 55, false, "3"}, {s05, model.Out, 40.0 / 55, false, "12"}, {s05, model.In, 20.0 / 55, false, "12"}} {
 		m := got[SiteDirection{x.site, x.d}]
 		cells := ""
 		for c := range int64(4) {

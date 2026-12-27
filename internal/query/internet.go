@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -25,18 +26,23 @@ const (
 // AllRows is a ranking without the limit of a chart, for a page that works out a figure of each site from the traffic between any
 // two. It gives all rows or an error: a figure from a part of them would be wrong.
 func (q *Querier) AllRows(ctx context.Context, v model.Viewer, in model.Query) (*model.Answer, error) {
-	in.Kind, in.Limit = apitypes.QueryKindRanking, maxAllRows
-	a, err := q.query(ctx, v, in, maxAllRows, 0)
+	return q.allRows(ctx, v, in, maxAllRows)
+}
+
+func (q *Querier) allRows(ctx context.Context, v model.Viewer, in model.Query, most int) (*model.Answer, error) {
+	in.Kind, in.Limit = apitypes.QueryKindRanking, int64(most)
+	a, err := q.query(ctx, v, in, most, 0)
 	if err == nil && a.Rest.Count > 0 {
 		return nil, apitypes.NotPossible("There are too many rows to work this out.", "Select less, such as one region.")
 	}
 	return a, err
 }
 
-// Terms gives the selection and the typed text of a page as one list.
+// Terms gives the selection and the typed text of a page as one list, after the check that every question makes.
 func (q *Querier) Terms(ctx context.Context, v model.Viewer, f apitypes.Focus) ([]model.Term, error) {
+	terms := slices.Clone(f.Selection)
 	if f.Search == "" {
-		return f.Selection, nil
+		return terms, v.Check(model.Question{View: apitypes.QueryViewCounted, Terms: terms})
 	}
 	p, err := q.Parse(ctx, v, f.Search)
 	if err != nil {
@@ -45,7 +51,8 @@ func (q *Querier) Terms(ctx context.Context, v model.Viewer, f apitypes.Focus) (
 	if len(p.Mistakes) > 0 {
 		return nil, apitypes.Problem{Code: "unknown_name", Status: http.StatusUnprocessableEntity, Title: p.Mistakes[0].Message, Next: "Correct the text in the search box."}
 	}
-	return append(append([]model.Term{}, f.Selection...), p.Terms...), nil
+	terms = append(terms, p.Terms...)
+	return terms, v.Check(model.Question{View: apitypes.QueryViewCounted, Terms: terms})
 }
 
 // Published is a server behind the firewall that the Internet reaches at another address. Port 0 is all of them.
@@ -56,10 +63,11 @@ type Published struct {
 }
 
 // Reached is the traffic between a published server and outside addresses: in and out together, and the number of those
-// addresses. Outside is at the public address, and inside at the server.
+// addresses. Outside is at the public address, and inside at the server. BothClients were seen at both: two numbers of clients
+// alone don't say that they are the same ones.
 type Reached struct {
-	OutsideBytes, InsideBytes     uint64
-	OutsideClients, InsideClients uint64
+	OutsideBytes, InsideBytes                  uint64
+	OutsideClients, InsideClients, BothClients uint64
 }
 
 // Reached reads what came to each server and left it, from the records. The coverage of its Info is that of the routers
@@ -118,17 +126,12 @@ func (q *Querier) reached(ctx context.Context, p *period, list []Published, out 
 				"c_lo < c_hi", "from_ms < c_hi", "(to_ms > c_lo OR from_ms >= c_lo)")
 	}
 	var n proto.ColUInt32
-	var mark proto.ColUInt8
-	var bytes, clients proto.ColUInt64
-	return q.ask(ctx, "SELECT n, m, sum(b) AS b_all, uniqExact(client) AS c FROM ("+way("dst", "src")+" UNION ALL "+way("src", "dst")+") GROUP BY n, m", a,
-		proto.Results{{Name: "n", Data: &n}, {Name: "m", Data: &mark}, {Name: "b_all", Data: &bytes}, {Name: "c", Data: &clients}}, func(count int) error {
+	var outside, inside, came, reached, both proto.ColUInt64
+	clients := "SELECT n, client, sumIf(b, m = 3) AS b_out, sumIf(b, m = 1) AS b_in, countIf(m = 3) > 0 AS c_out, countIf(m = 1) > 0 AS c_in FROM (" + way("dst", "src") + " UNION ALL " + way("src", "dst") + ") GROUP BY n, client"
+	return q.ask(ctx, "SELECT n, sum(b_out) AS outside, sum(b_in) AS inside, countIf(c_out) AS came, countIf(c_in) AS reached, countIf(c_out AND c_in) AS both FROM ("+clients+") GROUP BY n", a,
+		proto.Results{{Name: "n", Data: &n}, {Name: "outside", Data: &outside}, {Name: "inside", Data: &inside}, {Name: "came", Data: &came}, {Name: "reached", Data: &reached}, {Name: "both", Data: &both}}, func(count int) error {
 			for i := range count {
-				r := &out[n.Row(i)]
-				if model.Mark(mark.Row(i)) == model.Outside {
-					r.OutsideBytes, r.OutsideClients = bytes.Row(i), clients.Row(i)
-				} else {
-					r.InsideBytes, r.InsideClients = bytes.Row(i), clients.Row(i)
-				}
+				out[n.Row(i)] = Reached{OutsideBytes: outside.Row(i), InsideBytes: inside.Row(i), OutsideClients: came.Row(i), InsideClients: reached.Row(i), BothClients: both.Row(i)}
 			}
 			return nil
 		})
@@ -138,7 +141,7 @@ func (q *Querier) reached(ctx context.Context, p *period, list []Published, out 
 type Measured struct {
 	Share float64        // the mean coverage of all its minutes
 	Whole bool           // each minute was measured in full
-	Cells map[int64]bool // the parts of the period, by their number, without a minute that nobody measured
+	Cells map[int64]bool // the parts, by their number, that lie whole in the period, without a minute that nobody measured
 }
 
 // SiteDirection names what Measured is about.
@@ -153,10 +156,8 @@ type SiteDirection struct {
 func (q *Querier) MeasuredSites(ctx context.Context, v model.Viewer, from, to, start time.Time, cell int64) (map[SiteDirection]Measured, error) {
 	from, to = from.Truncate(time.Minute), to.Add(time.Minute-time.Nanosecond).Truncate(time.Minute)
 	a := &Args{}
-	low, high := a.Number(from.Unix()), a.Number(to.Unix())
 	first, step := a.Number(start.Unix()), a.Number(max(cell, 60))
-	begin := first + " + c * " + step
-	sql := "SELECT site, direction, sum(s) AS total, min(w) AS worst, sum(n) AS minutes, groupArrayIf(c, w > 0 AND n * 60 >= least(" + begin + " + " + step + ", " + high + ") - greatest(" + begin + ", " + low + ")) AS good FROM (" +
+	sql := "SELECT site, direction, sum(s) AS total, min(w) AS worst, sum(n) AS minutes, groupArrayIf(c, w > 0 AND n * 60 >= " + step + ") AS good FROM (" +
 		"SELECT site, direction, intDiv(toInt64(toUnixTimestamp(time)) - " + first + ", " + step + ") AS c, sum(toFloat64(share)) AS s, min(toFloat64(share)) AS w, count() AS n FROM coverage_1m FINAL WHERE time >= " + a.Moment(from) + " AND time < " + a.Moment(to) +
 		" GROUP BY site, direction, c) GROUP BY site, direction"
 	var site proto.ColUInt32

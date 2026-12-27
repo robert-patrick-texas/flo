@@ -35,6 +35,7 @@ import (
 type world struct {
 	*Page
 	t        *testing.T
+	db       *chpool.Pool
 	settings *model.Settings
 	truth    *model.Truth
 	flows    []model.Flow // what each router sent, by the plan of the network
@@ -55,7 +56,7 @@ func newWorld(t *testing.T, minutes int64, rate int, faults ...flogen.Fault) *wo
 	t.Helper()
 	t.Parallel()
 	db := testdb.ClickHouse(t)
-	w := &world{t: t}
+	w := &world{t: t, db: db}
 	r := &flogen.Run{Scenario: &flogen.Scenario{Name: "internet", Seed: 7, From: time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC), Minutes: minutes, Clock: "traffic", Hosts: 5, Faults: faults,
 		Network: flogen.Plan{Centers: 2, Gateways: 1, SiteList: []int{1, 2, 3, 5, 10, 99}, Extras: true}, Traffic: flogen.Traffic{RecordsPerSecond: rate, IPv6: 0.25}}}
 	must(t, r.Prepare())
@@ -74,14 +75,15 @@ func newWorld(t *testing.T, minutes int64, rate int, faults ...flogen.Fault) *wo
 		must(t, st.Prepare(b)(t.Context(), false))
 	}
 	w.period = model.TimeRange{From: w.truth.From, To: w.truth.To}
-	w.Page = &Page{Settings: fake.Settings{S: w.settings}, Questions: w.questions(db)}
+	w.Page = &Page{Settings: fake.Settings{S: w.settings}, Questions: w.questions(10 * time.Minute)}
 	return w
 }
 
-func (w *world) questions(db *chpool.Pool) *query.Querier {
+// questions are asked so long after the traffic.
+func (w *world) questions(after time.Duration) *query.Querier {
 	clock := new(model.TestClock)
-	clock.Set(w.truth.To.Add(10 * time.Minute))
-	return query.New(query.Options{Pool: db, Settings: fake.Settings{S: w.settings}, Clock: clock, Directory: fake.Directory{}, Limits: func() query.Limits {
+	clock.Set(w.truth.To.Add(after))
+	return query.New(query.Options{Pool: w.db, Settings: fake.Settings{S: w.settings}, Clock: clock, Directory: fake.Directory{}, Limits: func() query.Limits {
 		return query.Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 8, PerAccount: 6, Cores: 4}
 	}})
 }

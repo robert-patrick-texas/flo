@@ -10,6 +10,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 // visits adds up what the plan of the network sent between a published server and the Internet, on one side of the firewall.
@@ -60,6 +61,7 @@ func TestServers(t *testing.T) {
 		t.Errorf("%d servers had traffic, and the first ones have %v and %v", busy, *got.Items[0].OutsideBytes, *got.Items[1].OutsideBytes)
 	}
 	w.wrongEntries(got.Items[0].Server)
+	w.sameServer(got.Items[0].Server, got.Items[1].Server)
 	w.chosen(got.Items[0].Server)
 }
 
@@ -81,6 +83,65 @@ func (w *world) wrongEntries(s apitypes.PublishedServer) {
 	}
 }
 
+// sameServer: two entries for one server, an entry that mixes two servers up, one with a server at no site, and a very long list.
+func (w *world) sameServer(s, other apitypes.PublishedServer) {
+	ask := func(list ...apitypes.PublishedServer) (*apitypes.ServersJoined, map[string]apitypes.ServerJoined) {
+		got, err := w.Servers(w.t.Context(), reader, w.focus(), list)
+		must(w.t, err)
+		by := map[string]apitypes.ServerJoined{}
+		for _, x := range got.Items {
+			by[x.Server.Name] = x
+		}
+		return got, by
+	}
+	second, mixed, lost := s, s, s
+	second.Id, second.Name, second.PublicAddress = 900, "second", "198.51.100.250"
+	mixed.Id, mixed.Name, mixed.PublicAddress, mixed.PublicPort = 901, "mixed", other.PublicAddress, other.PublicPort
+	lost.Id, lost.Name, lost.ServerAddress, lost.PublicAddress = 902, "lost", "172.31.250.9", "198.51.100.251"
+	_, by := ask(s, second)
+	if x := by["second"]; x.State != "inside-only" || !strings.Contains(x.Detail, "also published as "+s.Name) || strings.Contains(x.Detail, "wrong") {
+		w.t.Errorf("a second public address: %s, %s", x.State, x.Detail)
+	}
+	if x := by[s.Name]; x.State != "both" || !strings.Contains(x.Detail, "All clients reached the server") {
+		w.t.Errorf("the first public address: %s, %s", x.State, x.Detail)
+	}
+	_, by = ask(mixed)
+	if x := by["mixed"]; x.State == "both" && *x.InsideClients == *x.OutsideClients || strings.Contains(x.Detail, "All clients") {
+		w.t.Errorf("two different servers in one entry: %s, %s", x.State, x.Detail)
+	}
+	got, by := ask(s, lost)
+	if x := by["lost"]; x.State != "unknown" || x.InsideBytes != nil || !strings.Contains(x.Detail, "at which site") || strings.Contains(x.Detail, "report") || got.Info.Coverage.Status != apitypes.CoverageStatusComplete {
+		w.t.Errorf("a server at no site: %s, %s; %+v", x.State, x.Detail, got.Info.Coverage)
+	}
+	many := slices.Repeat([]apitypes.PublishedServer{s}, maxServers+1)
+	if got, _ := ask(many...); len(got.Items) != maxServers || got.Total != maxServers+1 {
+		w.t.Errorf("%d of %d servers", len(got.Items), got.Total)
+	}
+}
+
+func TestJoined(t *testing.T) {
+	for _, x := range []struct {
+		what          string
+		out, in, both uint64
+		outside       bool
+		unseen        gap
+		also          []string
+		state, detail string
+	}{
+		{"the same clients", 40, 40, 40, true, gap{}, nil, "both", "All clients reached the server: 40."},
+		{"a part of them", 40, 30, 30, true, gap{}, nil, "both", "30 of 40 clients reached the server. The firewall stopped or answered the others."},
+		{"others", 100, 100, 0, true, gap{}, nil, "outside-only", "100 clients came to the public address, and none of them reached the server. The firewall stopped or answered them, or this entry is wrong. 100 clients came another way."},
+		{"a part, and others", 40, 100, 30, true, gap{}, []string{"Shop"}, "both", "30 of 40 clients reached the server. The firewall stopped or answered the others. 70 clients came another way: the server is also published as Shop."},
+		{"a gap inside", 40, 3, 3, true, silent, nil, "both", "40 clients came to the public address, and flo saw 3 of them at the server. The routers inside did not report all the time, so there may be more."},
+		{"a gap outside, and nobody twice", 2, 3, 0, false, gap{}, nil, "unknown", "2 clients came to the public address, and flo saw 0 of them at the server. The routers outside did not report all the time, so there may be more. 3 clients came another way."},
+	} {
+		got := joined(apitypes.PublishedServer{}, query.Reached{OutsideBytes: 1, InsideBytes: 1, OutsideClients: x.out, InsideClients: x.in, BothClients: x.both}, x.outside, x.unseen, x.also)
+		if string(got.State) != x.state || got.Detail != x.detail {
+			t.Errorf("%s: %s, %s", x.what, got.State, got.Detail)
+		}
+	}
+}
+
 func (w *world) chosen(s apitypes.PublishedServer) {
 	count := func(terms ...model.Term) int {
 		got, err := w.Servers(w.t.Context(), reader, w.focus(terms...), w.servers)
@@ -93,12 +154,12 @@ func (w *world) chosen(s apitypes.PublishedServer) {
 		what string
 		got  int
 		want int
-	}{{"DC1", count(term("site", w.site("DC1"))), len(w.servers)}, {"S01", count(term("site", w.site("S01"))), 0}, {"not DC1", count(not), 0}, {"one address", count(term("host", s.PublicAddress)), 1}} {
+	}{{"DC1", count(term("site", w.site("DC1"))), len(w.servers)}, {"S01", count(term("site", w.site("S01"))), 0}, {"not DC1", count(not), 0}, {"one address", count(term("host", s.PublicAddress)), 1}, {"one near address", count(term("near.host", s.PublicAddress)), 1}} {
 		if x.got != x.want {
 			w.t.Errorf("with %s selected there are %d servers, and not %d", x.what, x.got, x.want)
 		}
 	}
-	for field, list := range map[string][]apitypes.PublishedServer{"app": w.servers, "provider": nil} {
+	for field, list := range map[string][]apitypes.PublishedServer{"app": w.servers, "provider": nil, "far.host": w.servers, "far.site": w.servers, "src.site": w.servers} {
 		if _, err := w.Servers(w.t.Context(), reader, w.focus(term(field, "101")), list); err == nil || !strings.Contains(err.Error(), "only a site or an address") {
 			w.t.Errorf("with %s in the selection: %v", field, err)
 		}
@@ -165,12 +226,27 @@ func TestSides(t *testing.T) {
 		{"an address of the firewall", []model.Term{term("host", server.PublicAddress)}, false, true},
 		{"a server", []model.Term{term("host", server.ServerAddress)}, true, false},
 		{"all private addresses", []model.Term{term("address", "0.0.0.0/0")}, true, false},
+		{"a private scope", []model.Term{term("scope", "private")}, true, false},
+		{"a near private scope", []model.Term{term("near.scope", "private")}, true, false},
+		{"the Internet as a scope", []model.Term{term("far.scope", "internet")}, true, true},
+		{"the addresses of the firewall", []model.Term{term("near.scope", "firewall-nat")}, false, true},
+		{"partners", []model.Term{term("class", "extranet")}, true, false},
+		{"inner addresses", []model.Term{term("near.class", "internal")}, true, false},
+		{"the class of the Internet", []model.Term{term("far.class", "internet")}, true, true},
+		{"a group", []model.Term{term("group", "103")}, true, true},
+		{"a group of the near end", []model.Term{term("near.group", "100")}, true, false},
+		{"a group of partners", []model.Term{term("group", "101")}, true, false},
+		{"a group without partners", []model.Term{term("group", "102")}, true, true},
 	} {
 		got, err := w.Sides(t.Context(), reader, w.focus(x.terms...))
 		must(t, err)
 		if (got.NoInside == "") != x.inside || (got.NoOutside == "") != x.outside || got.Inside.Info.To.IsZero() == x.inside || got.Outside.Info.To.IsZero() == x.outside {
 			t.Errorf("%s: inside %q, outside %q", x.what, got.NoInside, got.NoOutside)
 		}
+	}
+	w.settings.Groups = append(w.settings.Groups, model.Group{ID: 777, Includes: model.Members{Groups: []uint32{101}}})
+	if !w.namesPartners(777, 0) {
+		t.Error("a group with the partners in it")
 	}
 	if _, err := w.Sides(t.Context(), reader, w.focus(term("router", "301"))); err == nil {
 		t.Error("a router stands on one side only, and nobody said so")

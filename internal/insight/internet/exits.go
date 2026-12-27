@@ -17,46 +17,46 @@ import (
 const (
 	quarter   = 15 * time.Minute // a mean of the 95th percentile, as for a circuit
 	quarters  = 3 * 24 * time.Hour
-	maxExits  = 1000 // contract/openapi/internet.yaml
-	topOfSite = 5    // providers of one site
+	maxExits  = 500 // contract/openapi/internet.yaml: a series has no more rows
+	topOfSite = 5   // providers of one site
 	lastPart  = time.Hour
 )
 
 // exits is one question about them on its way. The keys of the maps are IDs of sites, as the answers write them.
 type exits struct {
-	p     *Page
-	ctx   context.Context
-	v     model.Viewer
-	focus apitypes.Focus
-	terms []model.Term
-	when  model.TimeRange // the period that was read, the same for each question
+	p        *Page
+	ctx      context.Context
+	v        model.Viewer
+	focus    apitypes.Focus
+	selected []model.Term
+	when     model.TimeRange // the period that was read, the same for each question
 
-	traffic   map[string]*siteTraffic
+	internet  map[string]float64 // bytes with the Internet, in the directions that were asked for
+	all       map[string]float64 // bytes that cross the edge of the site: what stays inside it is not in it
 	series    *model.Answer
 	providers map[string][]apitypes.ProviderShare
 	through   map[string]string // where what comes from the Internet enters: the site itself has a line of its own
-	unsure    bool              // nobody could say it
+	lastHour  map[query.SiteDirection]query.Measured
+	unsure    string // why nobody could say it
 	measured  map[query.SiteDirection]query.Measured
 }
 
-// siteTraffic is what crosses the edge of a site, without what stays inside it.
-type siteTraffic struct{ all, internet float64 }
-
 // Exits says for each field site that reaches the Internet through a data center how much of its circuit that takes. The one
-// whose circuit an exit of its own would relieve the most comes first.
+// whose circuit an exit of its own would relieve the most comes first. The selection chooses sites. Any other part would leave out
+// some of the traffic of a site, and the share is of all of it, so it is refused.
 func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*apitypes.SiteExits, error) {
 	terms, err := p.Questions.Terms(ctx, v, f)
 	if err != nil {
 		return nil, err
 	}
-	if err := noRouters(terms); err != nil {
+	if err := only(terms, "This is about all traffic of a site, so only a site, a region or a kind of site can be selected", "site", "region", "site_kind"); err != nil {
 		return nil, err
 	}
-	x := &exits{p: p, ctx: ctx, v: v, focus: f, terms: terms, when: f.Time}
-	if err := x.readTraffic(); err != nil {
+	x := &exits{p: p, ctx: ctx, v: v, focus: f, selected: terms, when: f.Time}
+	if err := x.readInternet(); err != nil { // the first: it says which period all of them are about
 		return nil, err
 	}
-	if err := together(x.readSeries, x.readProviders, x.readThrough); err != nil {
+	if err := together(x.readAll, x.readSeries, x.readThrough); err != nil {
 		return nil, err
 	}
 	from, to := x.series.Info.From, x.series.Info.To
@@ -66,38 +66,58 @@ func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 	return x.answer(), nil
 }
 
-func (x *exits) question(view apitypes.QueryView, when model.TimeRange, by []string, more ...model.Term) model.Query {
-	return model.Query{View: view, GroupBy: by, Time: when, Direction: apitypes.QueryDirection(x.focus.Direction), Selection: with(x.terms, more...)}
+// question leaves out a term with "not": it would also take the traffic with that site from the others. answer() leaves the site out.
+func (x *exits) question(when model.TimeRange, by []string, more ...model.Term) model.Query {
+	terms := slices.DeleteFunc(slices.Clone(x.selected), func(t model.Term) bool { return t.Op == apitypes.TermOpNot })
+	return model.Query{View: apitypes.QueryViewCounted, GroupBy: by, Time: when, Direction: apitypes.QueryDirection(x.focus.Direction), Selection: append(terms, more...)}
 }
 
-// readTraffic adds up what each site sends to and gets from another one. A ranking by site has traffic between two sites in the
-// row of the sender only, so it would make the Internet look larger.
-func (x *exits) readTraffic() error {
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(apitypes.QueryViewCounted, x.when, []string{"src.site", "dst.site"}))
+// asked says whether the page is about this direction.
+func (x *exits) asked(d model.Direction) bool {
+	word := string(x.focus.Direction)
+	return word == "" || word == "both" || word == d.String()
+}
+
+func (x *exits) readInternet() error {
+	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(x.when, []string{"near.site", "far.provider"}, fromOutside, notPartners, ofFields))
 	if err != nil {
 		return err
 	}
 	x.when = model.TimeRange{From: a.Info.From, To: a.Info.To}
-	x.traffic = map[string]*siteTraffic{}
-	of := func(id string) *siteTraffic {
-		if x.traffic[id] == nil {
-			x.traffic[id] = &siteTraffic{}
-		}
-		return x.traffic[id]
+	x.internet, x.providers = map[string]float64{}, map[string][]apitypes.ProviderShare{}
+	for _, r := range a.Rows {
+		x.internet[r.Key[0].Id] += known(r.In) + known(r.Out)
 	}
-	outside := strconv.Itoa(int(model.SiteOutside))
+	for _, r := range a.Rows { // the largest first
+		site, list := r.Key[0].Id, r.Key[1]
+		if list.Id == "0" || x.internet[site] == 0 || len(x.providers[site]) == topOfSite {
+			continue
+		}
+		x.providers[site] = append(x.providers[site], apitypes.ProviderShare{Provider: apitypes.Ref{Kind: "provider", Id: list.Id, Name: list.Name}, Share: (known(r.In) + known(r.Out)) / x.internet[site]})
+	}
+	return nil
+}
+
+// readAll adds up what each site sends to and gets from another one. It reads both directions also for one of them: traffic between
+// two sites is out of the sender alone, so what the other one gets is not in the answer about in.
+func (x *exits) readAll() error {
+	in := x.question(x.when, []string{"src.site", "dst.site"})
+	in.Direction = apitypes.QueryDirectionBoth
+	a, err := x.p.Questions.AllRows(x.ctx, x.v, in)
+	if err != nil {
+		return err
+	}
+	x.all = map[string]float64{}
 	for _, r := range a.Rows {
 		src, dst, n := r.Key[0].Id, r.Key[1].Id, known(r.In)+known(r.Out)
 		if src == dst {
 			continue
 		}
-		of(src).all += n
-		of(dst).all += n
-		if src == outside {
-			of(dst).internet += n
+		if x.asked(model.Out) {
+			x.all[src] += n
 		}
-		if dst == outside {
-			of(src).internet += n
+		if x.asked(model.In) {
+			x.all[dst] += n
 		}
 	}
 	return nil
@@ -105,31 +125,14 @@ func (x *exits) readTraffic() error {
 
 // readSeries reads the rate of each site over time.
 func (x *exits) readSeries() error {
-	in := x.question(apitypes.QueryViewCounted, x.when, []string{"near.site"}, fromOutside, ofFields)
-	in.Kind, in.Measure, in.Limit, in.Step = apitypes.QueryKindSeries, apitypes.MeasureBitsPerSecond, 500, int64(quarter.Seconds())
+	in := x.question(x.when, []string{"near.site"}, fromOutside, notPartners, ofFields)
+	in.Kind, in.Measure, in.Limit, in.Step = apitypes.QueryKindSeries, apitypes.MeasureBitsPerSecond, maxExits, int64(quarter.Seconds())
 	if x.when.To.Sub(x.when.From) > quarters {
 		in.Step = int64(time.Hour.Seconds())
 	}
 	var err error
 	x.series, err = x.p.Questions.Query(x.ctx, x.v, in)
 	return err
-}
-
-func (x *exits) readProviders() error {
-	a, err := x.p.Questions.AllRows(x.ctx, x.v, x.question(apitypes.QueryViewCounted, x.when, []string{"near.site", "far.provider"}, fromOutside, ofFields))
-	if err != nil {
-		return err
-	}
-	x.providers = map[string][]apitypes.ProviderShare{}
-	for _, r := range a.Rows { // the largest first
-		site, list := r.Key[0].Id, r.Key[1]
-		t := x.traffic[site]
-		if list.Id == "0" || t == nil || t.internet == 0 || len(x.providers[site]) == topOfSite {
-			continue
-		}
-		x.providers[site] = append(x.providers[site], apitypes.ProviderShare{Provider: apitypes.Ref{Kind: "provider", Id: list.Id, Name: list.Name}, Share: (known(r.In) + known(r.Out)) / t.internet})
-	}
-	return nil
 }
 
 // readThrough asks which router counted what came from the Internet: it stands at the data center on the way, or at the site itself.
@@ -139,13 +142,16 @@ func (x *exits) readThrough() error {
 	if last.From.Before(x.when.From) {
 		last.From = x.when.From
 	}
-	in := x.question(apitypes.QueryViewCounted, last, []string{"near.site", "router"}, fromOutside, ofFields)
+	in := x.question(last, []string{"near.site", "router"}, fromOutside, notPartners, ofFields)
 	in.Direction = apitypes.QueryDirectionIn
 	a, err := x.p.Questions.AllRows(x.ctx, x.v, in)
 	if err != nil {
-		if x.unsure = unavailable(x.ctx, err); x.unsure {
+		if x.unsure = unavailable(x.ctx, err); x.unsure != "" {
 			return nil
 		}
+		return err
+	}
+	if x.lastHour, err = x.p.Questions.MeasuredSites(x.ctx, x.v, last.From, last.To, last.From, int64(lastPart.Seconds())); err != nil {
 		return err
 	}
 	at, sums := sitesOfRouters(x.p.Settings.Current()), map[[2]string]float64{}
@@ -161,33 +167,50 @@ func (x *exits) readThrough() error {
 	return nil
 }
 
+// way says whether a site sends its Internet traffic over a line of its own. sure: flo knows it. A line can be there for a tunnel only,
+// so the traffic decides. While the router of the line is silent, the traffic says nothing, and the settings do.
+func (x *exits) way(site uint32, line ownLine) (own, sure bool) {
+	id := strconv.Itoa(int(site))
+	switch through := x.through[id]; {
+	case through == id:
+		return true, true
+	case line == noLine, through != "" && x.lastHour[query.SiteDirection{Site: site, Direction: model.In}].Whole:
+		return false, true
+	}
+	return line == mainLine, line != someLine
+}
+
 func (x *exits) answer() *apitypes.SiteExits {
 	now := x.p.Settings.Current()
 	out := &apitypes.SiteExits{Items: []apitypes.SiteExit{}, Own: []apitypes.Ref{}, Info: x.series.Info, MeanSeconds: x.series.Info.Step}
-	if x.unsure {
-		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), "The data center on the way is not known: its records are gone, or too many for one question.")
+	note := func(text string) {
+		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), text)
 	}
 	if n := x.series.Rest.Count; n > 0 {
-		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), format.Plural(n, "site")+" with less Internet traffic stand in no row.")
+		note(format.Plural(n, "site") + " with less Internet traffic stand in no row.")
 	}
 	lines, rates := lines(now), rates(now)
 	rows := map[string]model.Row{}
 	for _, r := range x.series.Rows {
 		rows[r.Key[0].Id] = r
 	}
+	lost := false
 	for i := range now.Sites {
 		s := &now.Sites[i]
 		id := strconv.Itoa(int(s.ID))
-		t := x.traffic[id]
-		if s.Kind != model.FieldSite || t == nil || t.internet == 0 || rows[id].Key == nil {
+		if s.Kind != model.FieldSite || !chosen(s, x.selected) || x.internet[id] == 0 || rows[id].Key == nil {
 			continue
 		}
-		// A line to the Internet can be there for a tunnel only. So the traffic decides, where there is some.
-		if through := x.through[id]; through == id || through == "" && lines[s.ID] {
+		own, sure := x.way(s.ID, lines[s.ID])
+		if own {
 			out.Own = append(out.Own, x.p.Questions.Ref("site", s.ID))
 			continue
 		}
-		out.Items = append(out.Items, x.site(s.ID, t, rows[id], rates[s.ID]))
+		lost = lost || x.through[id] == ""
+		out.Items = append(out.Items, x.site(s.ID, rows[id], rates[s.ID], sure))
+	}
+	if lost {
+		note("The data center on the way is not known. " + cmp.Or(x.unsure, "Only the records of the last hour of a period say it. They are gone, or there were none."))
 	}
 	value := func(v *float64) float64 {
 		if v == nil {
@@ -198,14 +221,13 @@ func (x *exits) answer() *apitypes.SiteExits {
 	slices.SortStableFunc(out.Items, func(a, b apitypes.SiteExit) int {
 		return cmp.Or(-cmp.Compare(value(a.CircuitShare), value(b.CircuitShare)), -cmp.Compare(value(a.InternetP95), value(b.InternetP95)), -cmp.Compare(a.InternetBytes, b.InternetBytes))
 	})
-	out.Items = out.Items[:min(len(out.Items), maxExits)]
 	return out
 }
 
 // site works out one row. A direction that nobody measured has no figure, and then the share of the two together has none.
-func (x *exits) site(id uint32, t *siteTraffic, row model.Row, rate [3]uint64) apitypes.SiteExit {
+func (x *exits) site(id uint32, row model.Row, rate [3]uint64, sure bool) apitypes.SiteExit {
 	key := strconv.Itoa(int(id))
-	e := apitypes.SiteExit{Site: x.p.Questions.Ref("site", id), InternetBytes: t.internet, Providers: x.providers[key], Measured: 1, Way: apitypes.SiteExitWayIn}
+	e := apitypes.SiteExit{Site: x.p.Questions.Ref("site", id), InternetBytes: x.internet[key], Providers: x.providers[key], Measured: 1, Way: apitypes.SiteExitWayIn}
 	if n, err := strconv.ParseUint(x.through[key], 10, 32); err == nil && n != 0 {
 		e.Through = x.p.Questions.Ref("site", uint32(n))
 	}
@@ -214,7 +236,7 @@ func (x *exits) site(id uint32, t *siteTraffic, row model.Row, rate [3]uint64) a
 	}
 	best, whole := -1.0, true
 	for _, d := range []model.Direction{model.In, model.Out} {
-		if word := x.focus.Direction; word != "" && word != "both" && string(word) != d.String() {
+		if !x.asked(d) {
 			continue
 		}
 		m := x.measured[query.SiteDirection{Site: id, Direction: d}]
@@ -226,6 +248,9 @@ func (x *exits) site(id uint32, t *siteTraffic, row model.Row, rate [3]uint64) a
 		}
 		p95 := percentile(points, m.Cells)
 		if p95 == nil {
+			if best < 0 && e.Rate == nil && rate[d] > 0 {
+				e.Way, e.Rate = way, new(int64(rate[d]))
+			}
 			continue
 		}
 		fills := *p95 / 1e18 // without a rate, the larger direction
@@ -240,10 +265,10 @@ func (x *exits) site(id uint32, t *siteTraffic, row model.Row, rate [3]uint64) a
 			e.Rate, e.CircuitShare = new(int64(rate[d])), new(fills)
 		}
 	}
-	if whole && t.all > 0 {
-		e.InternetShare = new(t.internet / t.all)
+	if whole && x.all[key] > 0 {
+		e.InternetShare = new(x.internet[key] / x.all[key])
 	}
-	e.Why = why(&e)
+	e.Why = why(&e, sure, x.series.Info.Step/60)
 	return e
 }
 
@@ -262,69 +287,26 @@ func percentile(points []*float64, measured map[int64]bool) *float64 {
 	return &list[int(math.Ceil(0.95*float64(len(list))))-1]
 }
 
-func why(e *apitypes.SiteExit) string {
-	through := cmp.Or(e.Through.Name, "a data center")
+func why(e *apitypes.SiteExit, sure bool, minutes int64) string {
 	var text string
 	switch {
 	case e.InternetShare == nil:
 		text = "One direction of its traffic was not measured, so its share is not known."
+	case !sure:
+		text = format.Percent(*e.InternetShare) + " of its traffic is with the Internet. The site has a line of its own, and flo cannot tell whether this traffic uses it."
 	default:
-		text = format.Percent(*e.InternetShare) + " of its traffic crosses " + through + " only to leave again."
+		text = format.Percent(*e.InternetShare) + " of its traffic crosses " + cmp.Or(e.Through.Name, "a data center") + " only to leave again."
 	}
 	switch {
 	case e.CircuitShare != nil:
 		text += " It takes " + format.Percent(*e.CircuitShare) + " of its circuit, " + map[apitypes.SiteExitWay]string{apitypes.SiteExitWayIn: "inbound", apitypes.SiteExitWayOut: "outbound"}[e.Way] + "."
 	case e.InternetP95 != nil:
 		text += " The rate of its circuit is not known."
+	case e.Measured > 0:
+		text += " flo has no " + strconv.FormatInt(minutes, 10) + " minutes of this period in full, so the 95th percentile is not known."
 	}
 	if e.Measured > 0 && e.Measured < 1 {
 		text += " flo measured " + format.Partly(e.Measured) + " of the period, so the amounts are too low."
 	}
 	return text
-}
-
-// lines are the sites with a line to the Internet at a router of their own.
-func lines(now *model.Settings) map[uint32]bool {
-	site := sitesOfRouters(now)
-	out := map[uint32]bool{}
-	for i := range now.Interfaces {
-		if x := &now.Interfaces[i]; x.Role == model.RoleFirewall {
-			out[site[x.Router]] = true
-		}
-	}
-	return out
-}
-
-// rates adds up the main circuits of each site to the WAN, by direction. 0: not known, also when the rate of one of them is not.
-func rates(now *model.Settings) map[uint32][3]uint64 {
-	site, router := sitesOfRouters(now), map[uint32]uint32{}
-	for i := range now.Interfaces {
-		router[now.Interfaces[i].ID] = now.Interfaces[i].Router
-	}
-	out, missing := map[uint32][3]uint64{}, map[uint32][3]bool{}
-	for _, c := range now.Circuits {
-		at := site[router[c.Interface]]
-		if at == 0 || c.Backup || c.Internet {
-			continue
-		}
-		r, m := out[at], missing[at]
-		for d, rate := range map[model.Direction]uint64{model.In: c.RateIn, model.Out: c.RateOut} {
-			m[d] = m[d] || rate == 0
-			if r[d] += rate; m[d] {
-				r[d] = 0
-			}
-		}
-		out[at], missing[at] = r, m
-	}
-	return out
-}
-
-func sitesOfRouters(now *model.Settings) map[uint32]uint32 {
-	out := map[uint32]uint32{}
-	for _, r := range now.Routers {
-		if !r.Retired {
-			out[r.ID] = r.Site
-		}
-	}
-	return out
 }

@@ -6,7 +6,7 @@ S22        58%         240 Mbps  in   1.00 Gbps    24%  DC1      Microsoft 365  
 S03        33%        88.0 Mbps  in   1.00 Gbps   8.8%  DC1      Microsoft 365           44%
 S31        82%        19.0 Mbps  in   -          -      DC1      Microsoft 365           61%
 
-INTERNET is the part of all that crosses the edge of the site. The 95th percentile is over means of 15 minutes.
+INTERNET is the part of all that crosses the edge of the site. Traffic with partners is not in it. The 95th percentile is over means of 15 minutes.
 With a line of their own to the Internet: S05.
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.
@@ -20,7 +20,7 @@ S07,0.64,31000000,in,100000000,0.31,DC1,Microsoft 365,0.52,1,120000000000,"64% o
 S22,0.58,240000000,in,1000000000,0.24,DC1,Microsoft 365,0.31,1,910000000000,"58% of its traffic crosses DC1 only to leave again. It takes 24% of its circuit, inbound."
 S03,0.33,88000000,in,1000000000,0.088,DC1,Microsoft 365,0.44,1,301000000000,"33% of its traffic crosses DC1 only to leave again. It takes 9% of its circuit, inbound."
 S31,0.82,19000000,in,,,DC1,Microsoft 365,0.61,1,71000000000,82% of its traffic crosses DC1 only to leave again. The rate of its circuit is not known.
-INTERNET is the part of all that crosses the edge of the site. The 95th percentile is over means of 15 minutes.
+INTERNET is the part of all that crosses the edge of the site. Traffic with partners is not in it. The 95th percentile is over means of 15 minutes.
 With a line of their own to the Internet: S05.
 From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from the summary by the minute. The newest data is 42s old.
 100% covered.

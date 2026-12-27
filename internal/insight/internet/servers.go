@@ -43,18 +43,27 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	outside := info.Coverage.Status == apitypes.CoverageStatusComplete
 	short := map[string]bool{}
 	for i, s := range chosen {
-		if !s.From.Before(info.To) || !s.To.IsZero() && !s.To.After(info.From) {
-			continue // it was not published in this period
+		if !during(s.PublishedServer, info) {
+			continue
 		}
-		at := s.site
-		inside := measured[query.SiteDirection{Site: at, Direction: model.In}].Whole && measured[query.SiteDirection{Site: at, Direction: model.Out}].Whole
-		if !inside {
+		at, unseen := s.site, gap{}
+		switch {
+		case at < model.FirstNumber:
+			unseen = noSite
+		case !measured[query.SiteDirection{Site: at, Direction: model.In}].Whole || !measured[query.SiteDirection{Site: at, Direction: model.Out}].Whole:
+			unseen = silent
 			short[p.Questions.Ref("site", at).Name] = true
 		}
 		if s.Site.Id == "" && at >= model.FirstNumber {
 			s.Site = p.Questions.Ref("site", at)
 		}
-		out.Items = append(out.Items, joined(s.PublishedServer, reached[i], outside, inside))
+		var also []string
+		for _, o := range s.also {
+			if during(o, info) {
+				also = append(also, o.Name)
+			}
+		}
+		out.Items = append(out.Items, joined(s.PublishedServer, reached[i], outside, unseen, also))
 	}
 	if len(short) > 0 && outside {
 		out.Info.Coverage.Status = apitypes.CoverageStatusIncomplete
@@ -70,16 +79,42 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	return out, nil
 }
 
-// placed is a published server with the site that it stands at.
+// during says whether a server was published in the period of an answer.
+func during(s apitypes.PublishedServer, info *model.Info) bool {
+	return s.From.Before(info.To) && (s.To.IsZero() || s.To.After(info.From))
+}
+
+// placed is a published server with the site that it stands at, and the other entries that lead to it.
 type placed struct {
 	apitypes.PublishedServer
 	site uint32
+	also []apitypes.PublishedServer
+}
+
+// innerPort is the one at the server. 0: all of them.
+func innerPort(s apitypes.PublishedServer) int64 { return cmp.Or(s.ServerPort, s.PublicPort) }
+
+// alsoAs finds the other entries for the same server among those with its address.
+func alsoAs(s apitypes.PublishedServer, there []apitypes.PublishedServer) (out []apitypes.PublishedServer) {
+	for _, o := range there {
+		if a, b := innerPort(s), innerPort(o); o.Id != s.Id && o.DisabledAt.IsZero() && o.Protocol == s.Protocol && (a == b || a == 0 || b == 0) {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // choose gives the servers that the selection is about, and the question for each one.
 func (p *Page) choose(terms []model.Term, list []apitypes.PublishedServer) ([]placed, []query.Published, error) {
+	if err := only(terms, "The list of published servers takes only a site or an address", "site", "host", "address"); err != nil {
+		return nil, nil, err
+	}
 	if _, err := matches(terms, 0); err != nil {
 		return nil, nil, err // also without a server
+	}
+	at := map[string][]apitypes.PublishedServer{}
+	for _, s := range list {
+		at[s.ServerAddress] = append(at[s.ServerAddress], s)
 	}
 	table := ranges.TableOf(p.Settings.Current())
 	var chosen []placed
@@ -101,31 +136,27 @@ func (p *Page) choose(terms []model.Term, list []apitypes.PublishedServer) ([]pl
 		if !fits {
 			continue
 		}
-		inner := cmp.Or(s.ServerPort, s.PublicPort) // 0: the firewall keeps the port
-		chosen = append(chosen, placed{s, site})
-		asked = append(asked, query.Published{Protocol: uint8(s.Protocol), Public: netip.AddrPortFrom(public, uint16(s.PublicPort)), Server: netip.AddrPortFrom(server, uint16(inner)), From: s.From, To: s.To})
+		chosen = append(chosen, placed{s, site, alsoAs(s, at[s.ServerAddress])})
+		asked = append(asked, query.Published{Protocol: uint8(s.Protocol), Public: netip.AddrPortFrom(public, uint16(s.PublicPort)), Server: netip.AddrPortFrom(server, uint16(innerPort(s))), From: s.From, To: s.To})
 	}
 	return chosen, asked, nil
 }
 
-// matches says that every part of the selection fits a server.
+// matches says that every part of the selection fits a server. only() let through nothing but a site or an address.
 func matches(terms []model.Term, site uint32, addrs ...netip.Addr) (bool, error) {
 	for _, t := range terms {
 		_, f, _ := model.FindField(t.Field)
 		fits := false
 		for _, value := range t.Values {
-			switch f.Name {
-			case "site":
+			if f.Name == "site" {
 				fits = fits || value == strconv.Itoa(int(site))
-			case "host", "address":
-				of, err := prefixOf(value)
-				if err != nil {
-					return false, err
-				}
-				fits = fits || slices.ContainsFunc(addrs, of.Contains)
-			default:
-				return false, apitypes.NotPossible("The list of published servers takes only a site or an address, and the selection has "+f.Name+".", "Take the "+f.Name+" out of the selection.")
+				continue
 			}
+			of, err := prefixOf(value)
+			if err != nil {
+				return false, err
+			}
+			fits = fits || slices.ContainsFunc(addrs, of.Contains)
 		}
 		if fits == (t.Op == apitypes.TermOpNot) {
 			return false, nil
@@ -144,10 +175,19 @@ func prefixOf(value string) (netip.Prefix, error) {
 	return netip.Prefix{}, apitypes.NotPossible("The list of published servers does not know host names.", "Select the host by its address.")
 }
 
+// gap is why flo did not see all that came to a server inside, and what helps. Empty: it did.
+type gap struct{ why, next string }
+
+var (
+	silent = gap{why: "The routers inside did not report all the time"}
+	noSite = gap{why: "flo does not know at which site this server is", next: " Give the entry a site, or add a range for the address of the server."}
+)
+
 // joined puts the two sides of one server side by side. Nothing seen is 0 only where the routers of that side reported all the
-// time. Else nobody knows, and flo gives no verdict.
-func joined(s apitypes.PublishedServer, r query.Reached, outside, inside bool) apitypes.ServerJoined {
-	j := apitypes.ServerJoined{Server: s}
+// time. Else nobody knows, and flo gives no verdict. also names the other entries for the server: a client that came by one of them
+// is seen inside too.
+func joined(s apitypes.PublishedServer, r query.Reached, outside bool, unseen gap, also []string) apitypes.ServerJoined {
+	j, inside := apitypes.ServerJoined{Server: s}, unseen == gap{}
 	if outside || r.OutsideBytes > 0 {
 		j.OutsideBytes, j.OutsideClients = new(float64(r.OutsideBytes)), new(int64(r.OutsideClients))
 	}
@@ -155,30 +195,54 @@ func joined(s apitypes.PublishedServer, r query.Reached, outside, inside bool) a
 		j.InsideBytes, j.InsideClients = new(float64(r.InsideBytes)), new(int64(r.InsideClients))
 	}
 	clients := func(n uint64) string { return format.Plural(int64(n), "client") }
-	out, in := r.OutsideClients, r.InsideClients
+	came := clients(r.OutsideClients) + " came to the public address"
 	switch {
 	case r.OutsideBytes > 0 && r.InsideBytes > 0:
-		j.State = apitypes.ServerJoinedStateBoth
-		switch {
-		case !outside || !inside:
-			j.Detail = clients(out) + " came to the public address, and flo saw " + format.Count(float64(in)) + " at the server. Data is missing, so more may have reached it."
-		case in < out:
-			j.Detail = format.Count(float64(in)) + " of " + clients(out) + " reached the server. The firewall stopped or answered the others."
-		default:
-			j.Detail = "All clients reached the server: " + format.Count(float64(in)) + "."
+		j.State, j.Detail = both(r, outside, unseen)
+		if n := r.InsideClients - r.BothClients; n > 0 {
+			j.Detail += " " + clients(n) + " came another way" + alsoWords(also) + "."
 		}
 	case r.OutsideBytes > 0 && inside:
-		j.State, j.Detail = apitypes.ServerJoinedStateOutsideOnly, clients(out)+" came to the public address, and none reached the server. The firewall stopped or answered them, or this entry is wrong."
+		j.State, j.Detail = apitypes.ServerJoinedStateOutsideOnly, came+", and none reached the server. The firewall stopped or answered them, or this entry is wrong."
 	case r.InsideBytes > 0 && outside:
-		j.State, j.Detail = apitypes.ServerJoinedStateInsideOnly, clients(in)+" reached the server, and none by its public address. There is another way in, or this entry is wrong."
+		j.State, j.Detail = apitypes.ServerJoinedStateInsideOnly, clients(r.InsideClients)+" reached the server, and none by this public address. There is another way in, or this entry is wrong."
+		if len(also) > 0 {
+			j.Detail = clients(r.InsideClients) + " reached the server, and none by this public address" + alsoWords(also) + "."
+		}
 	case r.OutsideBytes > 0:
-		j.State, j.Detail = apitypes.ServerJoinedStateUnknown, clients(out)+" came to the public address. The routers inside did not report all the time, so nobody knows whether they reached the server."
+		j.State, j.Detail = apitypes.ServerJoinedStateUnknown, came+". "+unseen.why+", so nobody knows whether they reached the server."+unseen.next
 	case r.InsideBytes > 0:
-		j.State, j.Detail = apitypes.ServerJoinedStateUnknown, clients(in)+" reached the server. The routers outside did not report all the time, so nobody knows how they came."
+		j.State, j.Detail = apitypes.ServerJoinedStateUnknown, clients(r.InsideClients)+" reached the server. The routers outside did not report all the time, so nobody knows how they came."
 	case outside && inside:
 		j.State, j.Detail = apitypes.ServerJoinedStateNone, "No traffic with the Internet."
 	default:
-		j.State, j.Detail = apitypes.ServerJoinedStateUnknown, "flo saw no traffic, but some routers did not report all the time."
+		why := cmp.Or(unseen.why, "The routers outside did not report all the time")
+		j.State, j.Detail = apitypes.ServerJoinedStateUnknown, "flo saw no traffic. "+why+", so nobody knows whether there was any."+unseen.next
 	}
 	return j
+}
+
+func alsoWords(also []string) string {
+	if len(also) == 0 {
+		return ""
+	}
+	return ": the server is also published as " + strings.Join(also[:min(3, len(also))], ", ")
+}
+
+// both compares the clients of the two sides, and not only their numbers: others can have come by another address or a tunnel.
+func both(r query.Reached, outside bool, unseen gap) (apitypes.ServerJoinedState, string) {
+	came, through := format.Plural(int64(r.OutsideClients), "client"), format.Count(float64(r.BothClients))
+	switch {
+	case !outside || unseen != gap{}:
+		state, why := apitypes.ServerJoinedStateBoth, cmp.Or(unseen.why, "The routers outside did not report all the time")
+		if r.BothClients == 0 {
+			state = apitypes.ServerJoinedStateUnknown
+		}
+		return state, came + " came to the public address, and flo saw " + through + " of them at the server. " + why + ", so there may be more." + unseen.next
+	case r.BothClients == 0:
+		return apitypes.ServerJoinedStateOutsideOnly, came + " came to the public address, and none of them reached the server. The firewall stopped or answered them, or this entry is wrong."
+	case r.BothClients < r.OutsideClients:
+		return apitypes.ServerJoinedStateBoth, through + " of " + came + " reached the server. The firewall stopped or answered the others."
+	}
+	return apitypes.ServerJoinedStateBoth, "All clients reached the server: " + through + "."
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -26,6 +27,25 @@ func (w *world) shareOf(code string) (share, internet float64) {
 		}
 	}
 	return internet / all, internet
+}
+
+// oneWay is the same for what enters the site, or for what leaves it.
+func (w *world) oneWay(code string, d model.Direction) float64 {
+	all, internet := 0.0, 0.0
+	for pair, n := range w.truth.SitePairs {
+		far, near, _ := strings.Cut(pair, ">")
+		if d == model.Out {
+			far, near = near, far
+		}
+		if near != code || far == code {
+			continue
+		}
+		all += float64(n.Bytes)
+		if far == "outside" {
+			internet += float64(n.Bytes)
+		}
+	}
+	return internet / all
 }
 
 // busiestQuarter gives the highest rate of the four quarters of the hour, which is the 95th percentile of four, in one direction.
@@ -121,15 +141,124 @@ func TestExits(t *testing.T) {
 	if a, b := find(t, one, "S01"), find(t, x, "S01"); len(one.Items) != 1 || *a.InternetShare != *b.InternetShare || *a.InternetP95 != *b.InternetP95 {
 		t.Errorf("with S01 selected: %+v, and not %+v", one.Items, b)
 	}
-	in := w.focus()
-	in.Direction = "in"
-	oneWay, err := w.Exits(t.Context(), reader, in)
-	must(t, err)
-	if e := find(t, oneWay, "S01"); e.Way != "in" || e.InternetShare == nil || e.InternetBytes >= find(t, x, "S01").InternetBytes {
-		t.Errorf("in alone: %+v", e)
+	for _, d := range []model.Direction{model.In, model.Out} {
+		f := w.focus()
+		f.Direction = apitypes.FocusDirection(d.String())
+		got, err := w.Exits(t.Context(), reader, f)
+		must(t, err)
+		for _, code := range []string{"S01", "S02", "S03", "S10"} {
+			if e, want := find(t, got, code), w.oneWay(code, d); string(e.Way) != d.String() || !near(e.InternetShare, want, 1e-9) || e.InternetBytes >= find(t, x, code).InternetBytes {
+				t.Errorf("%s of %s alone: %+v, and not %v", d, code, e, want)
+			}
+		}
 	}
-	if _, err := w.Exits(t.Context(), reader, w.focus(term("circuit", "5001"))); err == nil || !strings.Contains(err.Error(), "circuit") {
-		t.Errorf("a circuit in the selection: %v", err)
+	w.chosenSites(x)
+}
+
+// chosenSites: the selection leaves sites out, and never a part of the traffic of one that stays.
+func (w *world) chosenSites(all *apitypes.SiteExits) {
+	not := term("site", w.site("S01"))
+	not.Op = apitypes.TermOpNot
+	x, err := w.Exits(w.t.Context(), reader, w.focus(not))
+	must(w.t, err)
+	if len(x.Items) != len(all.Items)-1 {
+		w.t.Errorf("without S01 there are %d sites", len(x.Items))
+	}
+	for _, code := range []string{"S02", "S03", "S10"} {
+		if a, b := find(w.t, x, code), find(w.t, all, code); *a.InternetShare != *b.InternetShare || *a.InternetP95 != *b.InternetP95 {
+			w.t.Errorf("%s without S01: %+v, and not %+v", code, a, b)
+		}
+	}
+	for _, field := range []string{"far.site", "far.provider", "provider", "app", "class", "circuit", "hour", "src.site"} {
+		_, err := w.Exits(w.t.Context(), reader, w.focus(term("site", w.site("S01")), term(field, "7")))
+		if err == nil || !strings.Contains(err.Error(), "has "+field) {
+			w.t.Errorf("with %s in the selection: %v", field, err)
+		}
+	}
+	if _, err := w.Exits(w.t.Context(), reader, w.focus(term("nonsense", "7"))); err == nil || !strings.Contains(err.Error(), "nonsense") {
+		w.t.Errorf("an unknown field: %v", err)
+	}
+}
+
+// TestAPeriodThatCutsAQuarter: the rate of one minute is no mean of 15 minutes.
+func TestAPeriodThatCutsAQuarter(t *testing.T) {
+	w := newWorld(t, 60, 40)
+	for _, from := range []int{14, 29} {
+		f := w.focus()
+		f.Time.From = w.truth.From.Add(time.Duration(from) * time.Minute)
+		x, err := w.Exits(t.Context(), reader, f)
+		must(t, err)
+		skip := []int{0, 1}[:from/15+1]
+		for i := range w.settings.Sites {
+			s := &w.settings.Sites[i]
+			if !slices.Contains([]string{"S01", "S02", "S03", "S10"}, s.Code) {
+				continue
+			}
+			want := max(w.busiestQuarter(s.ID, model.In, skip...), w.busiestQuarter(s.ID, model.Out, skip...))
+			if e := find(t, x, s.Code); !near(e.InternetP95, want, 1e-4) {
+				t.Errorf("%s from minute %d: %v bit/s, and not %v", s.Code, from, *e.InternetP95, want)
+			}
+		}
+	}
+	f := w.focus()
+	f.Time = model.TimeRange{From: w.truth.From.Add(5 * time.Minute), To: w.truth.From.Add(25 * time.Minute)}
+	x, err := w.Exits(t.Context(), reader, f)
+	must(t, err)
+	if e := find(t, x, "S01"); e.InternetP95 != nil || e.CircuitShare != nil || e.Rate == nil || !strings.Contains(e.Why, "no 15 minutes") {
+		t.Errorf("without a whole quarter: %+v", e)
+	}
+}
+
+// TestTheWayIsNotKnown: records say it, and they go first. S02 has a line for its tunnel only, by the settings, and S05 a real one.
+func TestTheWayIsNotKnown(t *testing.T) {
+	w := newWorld(t, 60, 40)
+	check := func(what string, f apitypes.Focus) {
+		x, err := w.Exits(t.Context(), reader, f)
+		must(t, err)
+		if len(x.Own) != 1 || x.Own[0].Name != "S05" || len(x.Items) != 5 {
+			t.Errorf("%s: %d sites, and with a line of their own: %+v", what, len(x.Items), x.Own)
+		}
+		if e := find(t, x, "S02"); e.Through.Id != "" || !strings.Contains(e.Why, "crosses a data center") {
+			t.Errorf("%s: S02 goes through %+v: %s", what, e.Through, e.Why)
+		}
+		if notes := strings.Join(x.Info.Coverage.Notes, " "); !strings.Contains(notes, "The data center on the way is not known.") {
+			t.Errorf("%s: the notes are %q", what, notes)
+		}
+	}
+	w.Questions = w.questions(3 * time.Hour)
+	quiet := w.focus()
+	quiet.Time.To = w.truth.To.Add(90 * time.Minute)
+	check("a quiet last hour", quiet)
+	must(t, chdb.Exec(t.Context(), w.db, "TRUNCATE TABLE flow"))
+	w.Questions = w.questions(20 * 24 * time.Hour)
+	check("no records", w.focus())
+}
+
+// TestALineWhoseRouterIsSilent: without its records, the little that comes by a data center is no proof that the line is not used.
+func TestALineWhoseRouterIsSilent(t *testing.T) {
+	w := newWorld(t, 60, 40, flogen.Fault{Kind: "silent", Router: "s05-wan-r01", From: 5 * 60, To: 60 * 60})
+	x, err := w.Exits(t.Context(), reader, w.focus())
+	must(t, err)
+	if len(x.Own) != 1 || x.Own[0].Name != "S05" {
+		t.Errorf("with a line of their own: %+v; the others: %+v", x.Own, x.Items)
+	}
+	for i := range w.settings.Circuits {
+		w.settings.Circuits[i].Internet = false // nobody has said what the line is for
+	}
+	x, err = w.Exits(t.Context(), reader, w.focus())
+	must(t, err)
+	if e := find(t, x, "S05"); !strings.Contains(e.Why, "share is not known") && !strings.Contains(e.Why, "cannot tell") {
+		t.Errorf("a line that no circuit names: %s", e.Why)
+	}
+}
+
+func TestUnavailable(t *testing.T) {
+	busy := apitypes.Problem{Status: 503, Title: "The database is busy.", Next: "Try again."}
+	if got := unavailable(t.Context(), busy); got != "The database is busy. Try again." {
+		t.Errorf("busy: %q", got)
+	}
+	if got := unavailable(t.Context(), apitypes.Problem{Status: 400, Title: "Wrong."}); got != "" {
+		t.Errorf("a wrong question: %q", got)
 	}
 }
 

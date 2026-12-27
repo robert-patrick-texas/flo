@@ -6,6 +6,7 @@ package internet
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -19,11 +20,23 @@ type Page struct {
 	Settings  model.SettingsSource
 }
 
-// fromOutside holds a question to the traffic between field sites and the Internet, or to that of everybody with it.
+// fromOutside holds a question to the traffic between field sites and the Internet, or to that of everybody with it. Partners come
+// through the firewall of a data center, mostly by a VPN, so an exit of a site takes nothing of theirs off its circuit.
 var (
 	fromOutside = model.Term{Field: "far.scope", Values: []string{"internet"}}
+	notPartners = model.Term{Field: "far.class", Op: apitypes.TermOpNot, Values: []string{"extranet"}}
 	ofFields    = model.Term{Field: "near.site_kind", Values: []string{"field"}}
 )
+
+// only refuses a selection with any other field than these, or with one about the far end.
+func only(terms []model.Term, why string, fields ...string) error {
+	for _, t := range terms {
+		if end, f, _ := model.FindField(t.Field); !slices.Contains(fields, f.Name) || end != "" && end != "near" {
+			return apitypes.NotPossible(why+". The selection has "+t.Field+".", "Take "+t.Field+" out of the selection.")
+		}
+	}
+	return nil
+}
 
 // noRouters refuses a selection that names a router: these questions are about sites and servers as a whole.
 func noRouters(terms []model.Term) error {
@@ -61,8 +74,12 @@ func known(v *float64) float64 {
 	return *v
 }
 
-// unavailable says that an answer is missing for a reason that lets the rest of the page stand: too many records, or too slow.
-func unavailable(ctx context.Context, err error) bool {
+// unavailable says why an answer is missing, and what to do, where the rest of the page can stand without it: too many records, or a
+// busy database. "": it cannot.
+func unavailable(ctx context.Context, err error) string {
 	p, ok := errors.AsType[apitypes.Problem](err)
-	return ok && ctx.Err() == nil && (p.Status == 422 || p.Status == 503 || p.Status == 429)
+	if !ok || ctx.Err() != nil || p.Status != 422 && p.Status != 503 && p.Status != 429 {
+		return ""
+	}
+	return p.Title + " " + p.Next
 }

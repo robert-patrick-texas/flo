@@ -11,7 +11,9 @@ import (
 // make a 0 or a verdict of it. internal/insight/internet has the tests of the numbers.
 func TestTheInternetPage(t *testing.T) {
 	w := newWorld(t)
-	w.carry(append(usual, flow{"198.18.1.10", "203.0.113.9", "S01 hosts", 443, 9_000_000}, flow{"203.0.113.9", "198.18.1.10", "DC1 wan", 50000, 1})...)
+	made[apitypes.RangeEntry](w.bench, w.admin, "POST", "/range-entries", apitypes.RangeEntryInput{Prefix: "203.0.113.64/27", Scope: "internet", Class: "extranet", Reason: "A partner"})
+	const partner = 5_000_000 // it goes to the firewall of DC1 whatever exit S01 has
+	w.carry(append(usual, flow{"198.18.1.10", "203.0.113.70", "S01 hosts", 443, partner}, flow{"198.18.1.10", "203.0.113.9", "S01 hosts", 443, 9_000_000}, flow{"203.0.113.9", "198.18.1.10", "DC1 wan", 50000, 1})...)
 	made[apitypes.PublishedServer](w.bench, w.admin, "POST", "/published-servers", apitypes.PublishedServerInput{Name: "Shop", Protocol: 6, PublicAddress: "203.0.113.20", PublicPort: 443, ServerAddress: "198.18.3.5", ServerPort: 8443, SiteId: new(w.site["DC1"]), From: w.end.AddDate(0, 0, -7)})
 	body := model.Focus{Time: model.TimeRange{Last: "2h"}}
 
@@ -24,7 +26,7 @@ func TestTheInternetPage(t *testing.T) {
 	}
 
 	exits := made[apitypes.SiteExits](w.bench, w.reader, "POST", "/internet/exits", body)
-	if len(exits.Items) != 1 || exits.Items[0].Site.Name != "S01" || exits.Items[0].InternetBytes < 9_000_000 || *exits.Items[0].Rate != 1_000_000 || exits.Items[0].Way != "out" {
+	if len(exits.Items) != 1 || exits.Items[0].Site.Name != "S01" || exits.Items[0].InternetBytes < 9_000_000 || exits.Items[0].InternetBytes >= 9_000_000+partner || *exits.Items[0].Rate != 1_000_000 || exits.Items[0].Way != "out" {
 		t.Errorf("the exits are %+v", exits.Items)
 	}
 

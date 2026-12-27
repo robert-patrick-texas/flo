@@ -53,6 +53,9 @@ paths:
     post:
       operationId: getSiteExits
       summary: Which sites would gain from their own exit?
+      description: >-
+        The selection takes a site, a region or a kind of site. Any other part would leave out some of the traffic of a site, so
+        it is refused with 422
       tags: [internet]
       x-role: read-only
       x-limits:
@@ -76,7 +79,8 @@ components:
       type: object
       description: >-
         The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add
-        up. A side is missing where the selection means nothing there, and then the page says why
+        up. A side is missing where the selection means nothing there, such as a site, a private address or a partner outside. Then
+        the page says why
       properties:
         inside:
           allOf: [{$ref: '#/components/schemas/Answer'}]
@@ -102,11 +106,21 @@ components:
           example: 9123456
         inside_bytes: {type: number, format: double, nullable: true, description: Seen at the server, example: 9023456}
         outside_clients: {type: integer, format: int64, nullable: true, description: Far addresses at the public address, example: 340}
-        inside_clients: {type: integer, format: int64, nullable: true, description: Far addresses at the server, example: 312}
+        inside_clients:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Far addresses at the server. They need not be the ones that came to this public address: the server can have
+            another one
+          example: 312
         state:
           type: string
           enum: [both, outside-only, inside-only, none, unknown]
-          description: 'unknown: nothing was seen on a side whose routers did not report all the time'
+          description: >-
+            both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came
+            to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one
+            does not say it
           example: both
         detail: {type: string, description: In words, example: 312 of 340 clients reached the server.}
       required: [server, outside_bytes, inside_bytes, outside_clients, inside_clients, state, detail]
@@ -140,7 +154,8 @@ components:
     SiteExit:
       type: object
       description: >-
-        A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit
+        A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit.
+        Traffic with partners (class extranet) is no Internet traffic here: it goes to the firewall of the data center anyway
       properties:
         site: {$ref: '#/components/schemas/Ref'}
         internet_bytes: {type: number, format: double, description: In and out together, example: 812000000000}
@@ -156,7 +171,9 @@ components:
           type: number
           format: double
           nullable: true
-          description: 'bit/s: the 95th percentile of its Internet traffic in the direction of way'
+          description: >-
+            bit/s: the 95th percentile of its Internet traffic in the direction of way. null: not one of its means was
+            measured from end to end inside the period
           example: 210000000
         way:
           type: string
@@ -175,7 +192,9 @@ components:
           nullable: true
           description: 'internet_p95 of rate, 0 to 1. null: not known'
           example: 0.44
-        through: {$ref: '#/components/schemas/Ref'}
+        through:
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+          description: 'The data center on the way, by the records of the last hour of the period. Missing: not known'
         providers: {type: array, items: {$ref: '#/components/schemas/ProviderShare'}, maxItems: 5, description: The largest}
         measured:
           type: number
@@ -192,7 +211,7 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/SiteExit'}
-          maxItems: 1000
+          maxItems: 500
           example:
             - {"site": {"kind": "site", "id": "114", "name": "S14", "detail": "Montana"}, "internet_bytes": 812000000000, "internet_share": 0.71, "internet_p95": 210000000, "way": "in", "rate": 477000000, "circuit_share": 0.44, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.48}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "71% of its traffic crosses DC1 only to leave again. It takes 44% of its circuit, inbound."}
             - {"site": {"kind": "site", "id": "107", "name": "S07", "detail": "Idaho"}, "internet_bytes": 120000000000, "internet_share": 0.64, "internet_p95": 31000000, "way": "in", "rate": 100000000, "circuit_share": 0.31, "through": {"kind": "site", "id": "201", "name": "DC1", "detail": "Data center 1"}, "providers": [{"provider": {"kind": "provider", "id": "1301", "name": "Microsoft 365"}, "share": 0.52}, {"provider": {"kind": "provider", "id": "1302", "name": "AWS"}, "share": 0.17}], "measured": 1, "why": "64% of its traffic crosses DC1 only to leave again. It takes 31% of its circuit, inbound."}
@@ -202,8 +221,10 @@ components:
         own:
           type: array
           items: {$ref: '#/components/schemas/Ref'}
-          maxItems: 1000
-          description: Field sites with a line of their own to the Internet. They are not in items
+          maxItems: 500
+          description: >-
+            Field sites that use a line of their own to the Internet. They are not in items. A line for a tunnel only does
+            not count
           example: [{kind: site, id: '105', name: S05, detail: Florida}]
         mean_seconds:
           type: integer

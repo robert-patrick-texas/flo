@@ -36,7 +36,7 @@ func internetScope(a *App, c *cobra.Command, last string) *scope {
 func internetExits(a *App) *cobra.Command {
 	limit := 20
 	c := &cobra.Command{Use: "exits", Short: "Which sites would gain from an Internet exit of their own?", Args: cobra.NoArgs,
-		Long:    "List the field sites that reach the Internet through a data center. The one whose circuit would gain the most comes first.",
+		Long:    "List the field sites that reach the Internet through a data center. The one whose circuit would gain the most comes first. The selection takes a site, a region or a kind of site only.",
 		Example: "  flo internet exits --last 7d\n  flo internet exits --site S01,S02 -o csv"}
 	s := internetScope(a, c, "24h")
 	c.Flags().IntVar(&limit, "limit", limit, "how many `sites`")
@@ -65,7 +65,7 @@ func internetExits(a *App) *cobra.Command {
 		if len(x.Items) == 0 {
 			t.Notes = append(t.Notes, "No site here reaches the Internet through a data center.")
 		} else {
-			t.Notes = append(t.Notes, "INTERNET is the part of all that crosses the edge of the site. The 95th percentile is over means of "+strconv.FormatInt(x.MeanSeconds/60, 10)+" minutes.")
+			t.Notes = append(t.Notes, "INTERNET is the part of all that crosses the edge of the site. Traffic with partners is not in it. The 95th percentile is over means of "+strconv.FormatInt(x.MeanSeconds/60, 10)+" minutes.")
 		}
 		if n := len(x.Items); n > limit {
 			t.Notes = append(t.Notes, "These are the first "+strconv.Itoa(limit)+" of "+format.Plural(n, "site")+". For more, give a larger --limit.")
@@ -115,8 +115,12 @@ func internetServers(a *App) *cobra.Command {
 			t.Rows = append(t.Rows, []any{j.Server.Name, endpoint(j.Server.PublicAddress, j.Server.PublicPort), known(j.OutsideBytes), known(j.InsideBytes), known(j.OutsideClients), known(j.InsideClients), string(j.State),
 				endpoint(j.Server.ServerAddress, j.Server.ServerPort), word(j.Server.Site.Name), j.Detail})
 		}
-		if len(x.Items) == 0 {
-			t.Notes = append(t.Notes, "No server was published here in this period. An admin adds them, or imports them: flo import published-servers FILE.")
+		switch {
+		case len(x.Items) > 0:
+		case len(q.Focus.Selection) > 0 || q.Focus.Search != "":
+			t.Notes = append(t.Notes, "No published server has this site or address. Take it away to see all of them.")
+		default:
+			t.Notes = append(t.Notes, "No server was published in this period. An admin adds them, or imports them: flo import published-servers FILE.")
 		}
 		if x.Total > int64(len(x.Items)) {
 			t.Notes = append(t.Notes, "These are the busiest "+format.Count(float64(len(x.Items)))+" of "+format.Count(float64(x.Total))+".")

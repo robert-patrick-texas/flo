@@ -942,7 +942,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Which sites would gain from their own exit? */
+        /**
+         * Which sites would gain from their own exit?
+         * @description The selection takes a site, a region or a kind of site. Any other part would leave out some of the traffic of a site, so it is refused with 422
+         */
         post: operations["getSiteExits"];
         delete?: never;
         options?: never;
@@ -4572,7 +4575,7 @@ export interface components {
              */
             took_ms: number;
         };
-        /** @description The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, and then the page says why */
+        /** @description The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, such as a site, a private address or a partner outside. Then the page says why */
         InsideOutside: {
             /**
              * @example {
@@ -7190,7 +7193,7 @@ export interface components {
             inside_bytes: number | null;
             /**
              * Format: int64
-             * @description Far addresses at the server
+             * @description Far addresses at the server. They need not be the ones that came to this public address: the server can have another one
              * @example 312
              */
             inside_clients: number | null;
@@ -7208,7 +7211,7 @@ export interface components {
             outside_clients: number | null;
             server: components["schemas"]["PublishedServer"];
             /**
-             * @description unknown: nothing was seen on a side whose routers did not report all the time
+             * @description both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
              * @example both
              * @enum {string}
              */
@@ -7603,7 +7606,7 @@ export interface components {
              */
             share: number;
         };
-        /** @description A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit */
+        /** @description A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit. Traffic with partners (class extranet) is no Internet traffic here: it goes to the firewall of the data center anyway */
         SiteExit: {
             /**
              * Format: double
@@ -7619,7 +7622,7 @@ export interface components {
             internet_bytes: number;
             /**
              * Format: double
-             * @description bit/s: the 95th percentile of its Internet traffic in the direction of way
+             * @description bit/s: the 95th percentile of its Internet traffic in the direction of way. null: not one of its means was measured from end to end inside the period
              * @example 210000000
              */
             internet_p95: number | null;
@@ -7644,6 +7647,7 @@ export interface components {
              */
             rate: number | null;
             site: components["schemas"]["Ref"];
+            /** @description The data center on the way, by the records of the last hour of the period. Missing: not known */
             through?: components["schemas"]["Ref"];
             /**
              * @description The direction that fills the circuit more. internet_p95 and circuit_share are about it
@@ -7869,7 +7873,7 @@ export interface components {
              */
             mean_seconds: number;
             /**
-             * @description Field sites with a line of their own to the Internet. They are not in items
+             * @description Field sites that use a line of their own to the Internet. They are not in items. A line for a tunnel only does not count
              * @example [
              *       {
              *         "detail": "Florida",

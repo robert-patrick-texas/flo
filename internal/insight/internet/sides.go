@@ -16,6 +16,7 @@ const (
 	translated = "The firewall translates addresses, so what flo sees outside belongs to no one site, host or range of the enterprise. Take that part out of the selection to see the outside view."
 	byName     = "flo cannot tell on which side of the firewall a host name is. Select the host by its address."
 	onlyOut    = "This address exists only outside the firewall."
+	tunnelled  = "A partner can come through a tunnel. Outside the firewall, flo then sees only the two ends of the tunnel, and not whose traffic is in it. Take that part out of the selection to see the outside view."
 )
 
 // maxProviders is how many providers each side names. The rest is in the total.
@@ -66,8 +67,27 @@ func (p *Page) Sides(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 
 // sidesOf says why a part of the selection means nothing inside or outside. "": it does.
 func (p *Page) sidesOf(table *ranges.Table, t model.Term) (inside, outside string) {
-	_, f, _ := model.FindField(t.Field)
+	end, f, _ := model.FindField(t.Field)
 	switch f.Name {
+	case "scope":
+		for _, value := range t.Values {
+			var scope model.Scope
+			if scope.UnmarshalText([]byte(value)) == nil {
+				in, out := sideOf(scope, false)
+				inside, outside = max(inside, in), max(outside, out)
+			}
+		}
+	case "class":
+		return "", p.classOutside(t.Values)
+	case "group":
+		if end != "" && end != "far" {
+			return "", translated
+		}
+		for _, value := range t.Values {
+			if id, err := strconv.ParseUint(value, 10, 32); err == nil && p.namesPartners(uint32(id), 0) {
+				return "", tunnelled
+			}
+		}
 	case "site":
 		if slices.Equal(t.Values, []string{strconv.Itoa(int(model.SiteOutside))}) {
 			return "", ""
@@ -82,6 +102,33 @@ func (p *Page) sidesOf(table *ranges.Table, t model.Term) (inside, outside strin
 		}
 	}
 	return inside, outside
+}
+
+// classOutside says why a class means nothing outside. A list of threats has addresses of the Internet, which both sides see.
+func (p *Page) classOutside(values []string) string {
+	for _, value := range values {
+		var c model.Class
+		switch err := c.UnmarshalText([]byte(value)); {
+		case err != nil:
+		case c == model.ClassExtranet:
+			return tunnelled
+		case c == model.ClassInternal, slices.ContainsFunc(p.Settings.Current().Ranges, func(r model.Range) bool { return r.Class&c != 0 && r.Ended == nil && r.Scope.Enterprise() }):
+			return translated
+		}
+	}
+	return ""
+}
+
+// namesPartners says whether a traffic group holds the class extranet, also through a group inside it. Publishing refuses a circle
+// of groups, and the depth is a limit all the same.
+func (p *Page) namesPartners(id uint32, depth int) bool {
+	groups := p.Settings.Current().Groups
+	i := slices.IndexFunc(groups, func(g model.Group) bool { return g.ID == id })
+	if i < 0 || depth > 10 {
+		return false
+	}
+	in := groups[i].Includes
+	return in.Classes&model.ClassExtranet != 0 || slices.ContainsFunc(in.Groups, func(id uint32) bool { return p.namesPartners(id, depth+1) })
 }
 
 func sideOf(scope model.Scope, named bool) (inside, outside string) {

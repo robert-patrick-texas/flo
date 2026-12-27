@@ -5135,7 +5135,7 @@ type Info struct {
 // Example: minute
 type InfoResolution string
 
-// InsideOutside The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, and then the page says why
+// InsideOutside The same traffic with the Internet, seen on both sides of the firewall, by provider and over time. The two never add up. A side is missing where the selection means nothing there, such as a site, a private address or a partner outside. Then the page says why
 type InsideOutside struct {
 	// Inside Example: {"columns":["far.provider"],"covered":[1,1,1,1,1,1,1,1,1,1,1,1],"info":{"age_seconds":42,"coverage":{"lost":0,"notes":[],"share":1,"silent":[],"status":"complete"},"demo":false,"from":"2026-12-26T14:00:00Z","newest":"2026-12-26T14:59:18Z","resolution":"5-minutes","seconds_in":3600,"seconds_out":3600,"settings_version":57,"step":300,"to":"2026-12-26T15:00:00Z","took_ms":38},"measure":"bits_per_second","points":12,"rest":{"count":0,"row":{"in":0,"key":[],"out":0}},"rows":[{"in":625416666,"key":[{"id":"1301","name":"Microsoft 365"}],"out":98666666,"points_in":[620000000,671000000,711000000,730000000,725000000,697000000,651000000,599000000,551000000,518000000,509000000,523000000],"points_out":[94000000,100000000,106000000,109000000,111000000,110000000,107000000,101000000,95000000,89000000,83000000,79000000]},{"in":208583333,"key":[{"id":"1302","name":"AWS"}],"out":152333333,"points_in":[241000000,247000000,246000000,236000000,221000000,203000000,187000000,176000000,172000000,177000000,190000000,207000000],"points_out":[169000000,175000000,177000000,175000000,170000000,162000000,152000000,142000000,133000000,126000000,123000000,124000000]},{"in":157166666,"key":[{"id":"1303","name":"Google"}],"out":29083333,"points_in":[187000000,180000000,168000000,155000000,142000000,134000000,131000000,135000000,144000000,157000000,171000000,182000000],"points_out":[35000000,35000000,34000000,32000000,30000000,28000000,27000000,25000000,25000000,25000000,26000000,27000000]},{"in":88916666,"key":[{"id":"1304","name":"Cloudflare"}],"out":11416666,"points_in":[95000000,87000000,80000000,75000000,74000000,76000000,81000000,89000000,96000000,102000000,106000000,106000000],"points_out":[14000000,13000000,12000000,11000000,11000000,10000000,10000000,10000000,10000000,11000000,12000000,13000000]},{"in":240750000,"key":[{"id":"0","name":"No provider"}],"out":57916666,"points_in":[213000000,201000000,197000000,203000000,217000000,236000000,256000000,273000000,282000000,282000000,273000000,256000000],"points_out":[62000000,58000000,54000000,51000000,50000000,50000000,52000000,56000000,60000000,64000000,68000000,70000000]}],"start":"2026-12-26T14:00:00Z","total":{"in":1320833333,"key":[],"out":349416666,"points_in":[1356000000,1386000000,1402000000,1399000000,1379000000,1346000000,1306000000,1272000000,1245000000,1236000000,1249000000,1274000000],"points_out":[374000000,381000000,383000000,378000000,372000000,360000000,348000000,334000000,323000000,315000000,312000000,313000000]}}
 	Inside Answer `json:"inside,omitempty,omitzero"`
@@ -7622,7 +7622,7 @@ type ServerJoined struct {
 	// Example: 9023456
 	InsideBytes *float64 `json:"inside_bytes"`
 
-	// InsideClients Far addresses at the server
+	// InsideClients Far addresses at the server. They need not be the ones that came to this public address: the server can have another one
 	//
 	// Example: 312
 	InsideClients *int64 `json:"inside_clients"`
@@ -7640,13 +7640,13 @@ type ServerJoined struct {
 	// Server PublishedServerInput as stored.
 	Server PublishedServer `json:"server"`
 
-	// State unknown: nothing was seen on a side whose routers did not report all the time
+	// State both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
 	//
 	// Example: both
 	State ServerJoinedState `json:"state"`
 }
 
-// ServerJoinedState unknown: nothing was seen on a side whose routers did not report all the time
+// ServerJoinedState both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
 //
 // Example: both
 type ServerJoinedState string
@@ -7954,7 +7954,7 @@ type SiteBusy struct {
 // SiteBusyDirection Example: in
 type SiteBusyDirection string
 
-// SiteExit A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit
+// SiteExit A field site that reaches the Internet through a data center, and what an exit of its own would take off its circuit. Traffic with partners (class extranet) is no Internet traffic here: it goes to the firewall of the data center anyway
 type SiteExit struct {
 	// CircuitShare internet_p95 of rate, 0 to 1. null: not known
 	//
@@ -7966,7 +7966,7 @@ type SiteExit struct {
 	// Example: 812000000000
 	InternetBytes float64 `json:"internet_bytes"`
 
-	// InternetP95 bit/s: the 95th percentile of its Internet traffic in the direction of way
+	// InternetP95 bit/s: the 95th percentile of its Internet traffic in the direction of way. null: not one of its means was measured from end to end inside the period
 	//
 	// Example: 210000000
 	InternetP95 *float64 `json:"internet_p95"`
@@ -7992,7 +7992,7 @@ type SiteExit struct {
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
 
-	// Through A thing with its name, so that a page can link to it.
+	// Through The data center on the way, by the records of the last hour of the period. Missing: not known
 	Through Ref `json:"through,omitempty,omitzero"`
 
 	// Way The direction that fills the circuit more. internet_p95 and circuit_share are about it
@@ -8022,7 +8022,7 @@ type SiteExits struct {
 	// Example: 900
 	MeanSeconds int64 `json:"mean_seconds"`
 
-	// Own Field sites with a line of their own to the Internet. They are not in items
+	// Own Field sites that use a line of their own to the Internet. They are not in items. A line for a tunnel only does not count
 	//
 	// Example: [{"detail":"Florida","id":"105","kind":"site","name":"S05"}]
 	Own []Ref `json:"own"`
