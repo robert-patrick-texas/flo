@@ -5,6 +5,10 @@ package investigate
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"net/netip"
+	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -15,8 +19,10 @@ import (
 
 // The limits of the contract, in bytes of JSON.
 const (
-	MostAnswer  = 500_000
-	MostAnswers = 5_000_000 // of all pins of one investigation
+	MostAnswer   = 500_000
+	MostQuestion = 50_000    // with what the page had selected
+	MostPinned   = 5_000_000 // of all pins of one investigation
+	mostPins     = 100
 )
 
 // Check refuses what the contract cannot say in a schema.
@@ -34,6 +40,8 @@ func Check(in *apitypes.PinInput) error {
 	}
 	if raw, err := json.Marshal(in); err != nil || strings.Contains(string(raw), `\u0000`) { // PostgreSQL takes none
 		bad("ask", "holds a control character")
+	} else if len(raw)-len(in.Note) > MostQuestion {
+		bad("ask", fmt.Sprintf("has more than %d KB with the selection of the page: select a site or a label in place of many addresses", MostQuestion/1000))
 	}
 	return apitypes.Mistakes(wrong)
 }
@@ -43,7 +51,7 @@ func Check(in *apitypes.PinInput) error {
 func Fix(source apitypes.PinInputSource, ask map[string]any, now time.Time, zone *time.Location) error {
 	end := model.Settled(now)
 	switch source {
-	case "listConversations": // a list goes up to the newest record (contract/query.md)
+	case "listConversations", "listFlows": // a list goes up to the newest record (contract/query.md)
 		end = now
 	case "getCoverage", "getLoss": // these take the parts of a time beside each other
 		if ask["last"] == nil && ask["from"] == nil {
@@ -118,30 +126,49 @@ func TooLarge(size int) error {
 	return apitypes.NotPossible(fmt.Sprintf("This chart has %d KB of numbers, and a pin holds %d KB.", size/1000, MostAnswer/1000), "Choose a shorter period, or fewer rows.")
 }
 
-// Full refuses one more answer when the investigation has no room for it.
-func Full(x *apitypes.Investigation, more int) error {
-	all := more
-	for _, p := range x.Pins {
-		raw, err := json.Marshal(p.Answer)
+// Full refuses one more pin when the investigation has no room for it.
+func Full(x *apitypes.Investigation, more *apitypes.Pin) error {
+	if len(x.Pins) >= mostPins {
+		return apitypes.NotPossible(fmt.Sprintf("The investigation has %d pins, and no more are allowed.", mostPins), "Take one away, or begin another investigation.")
+	}
+	all := 0
+	for _, p := range append(slices.Clip(x.Pins), *more) {
+		raw, err := json.Marshal(p)
 		if err != nil {
 			return err
 		}
 		all += len(raw)
 	}
-	if all > MostAnswers {
-		return apitypes.NotPossible(fmt.Sprintf("The pins of this investigation have %d MB of numbers with this one, and no more than %d MB are kept.", (all+999_999)/1_000_000, MostAnswers/1_000_000), "Take a pin away, or begin another investigation.")
+	if all > MostPinned {
+		return apitypes.NotPossible(fmt.Sprintf("The pins of this investigation have %d MB with this one, and no more than %d MB are kept.", (all+999_999)/1_000_000, MostPinned/1_000_000), "Take a pin away, or begin another investigation.")
 	}
 	return nil
 }
 
-// Answered reads the info of a kept answer: of its period, and of the one that it was compared with.
-func Answered(p *apitypes.Pin) (now, before model.Info) {
-	var a struct{ Info, Before model.Info }
-	raw, err := json.Marshal(map[string]any{"info": p.Answer["info"], "before": p.Answer["before"]})
-	if err == nil {
-		_ = json.Unmarshal(raw, &a) // an answer of another form has none
+// Period is a stretch of time that an answer is about.
+type Period struct {
+	model.Info
+	Outside bool // seen outside the firewall, in an answer that shows both sides
+}
+
+// Periods gives each period that a kept answer was read for: its own, the one that it was compared with, and those of the
+// answers inside it. None: the answer does not say it.
+func Periods(p *apitypes.Pin) (out []Period) {
+	add := func(part map[string]any, outside bool) {
+		for _, name := range []string{"info", "before"} {
+			var i model.Info
+			if raw, err := json.Marshal(part[name]); err == nil && json.Unmarshal(raw, &i) == nil && !i.From.IsZero() {
+				out = append(out, Period{i, outside})
+			}
+		}
 	}
-	return a.Info, a.Before
+	add(p.Answer, false)
+	for name, v := range p.Answer {
+		if part, ok := v.(map[string]any); ok {
+			add(part, name == "outside")
+		}
+	}
+	return out
 }
 
 // Asked reads the question of a pin as one about flows. Fields that it does not have stay out.
@@ -152,35 +179,79 @@ func Asked(p *apitypes.Pin) (q model.Query) {
 	return q
 }
 
-// aboutNew are in the notes of the question layer about a range that is new. The answer of an operator counts the ranges that
-// only the watch list names too.
-var aboutNew = []string{"newer than the start of this period", "around each new range"}
+// ForReaders is the place in a kept answer for the one that a read-only account gets to the same question, where that is
+// another one: an operator's counts the ranges that only the list of watched and threat ranges names (D-26). nil: such an
+// account may not ask it. It stands inside the answer, so the settings store looks through it too.
+const ForReaders = "for_readers"
 
-// CountsRanges says that a pin ranks ranges, and that its rest says how many more there are. The answer of an operator counts those
-// that only the watch list names, and a read-only account could compare it with its own.
-func CountsRanges(p *apitypes.Pin) bool {
-	columns, _ := p.Answer["columns"].([]any)
-	rest, _ := p.Answer["rest"].(map[string]any)
-	count, _ := rest["count"].(float64)
-	return count > 0 && slices.ContainsFunc(columns, func(c any) bool {
-		name, _ := c.(string)
-		_, f, _ := model.FindField(name)
-		return f.Name == "range"
+// Keep puts an answer into a pin, and beside it the one of a read-only account. reader is nil when that may not ask.
+func Keep(p *apitypes.Pin, answer, reader []byte) error {
+	if err := json.Unmarshal(answer, &p.Answer); err != nil {
+		return err
+	}
+	if p.Answer["next"] != nil { // a list with more pages. Its cursor means nothing later on
+		p.Cut = true
+	}
+	delete(p.Answer, "next")
+	if reader == nil {
+		p.Answer[ForReaders] = nil
+		return nil
+	}
+	var own map[string]any
+	if err := json.Unmarshal(reader, &own); err != nil {
+		return err
+	}
+	delete(own, "next")
+	if !same(p.Answer, own) {
+		p.Answer[ForReaders] = own
+	}
+	return nil
+}
+
+// same compares two answers, but for what says how the question went.
+func same(a, b map[string]any) bool {
+	return maps.EqualFunc(a, b, func(x, y any) bool {
+		one, both := x.(map[string]any)
+		two, ok := y.(map[string]any)
+		if both && ok {
+			return same(timeless(one), timeless(two))
+		}
+		return reflect.DeepEqual(x, y)
 	})
 }
 
-// ForReader takes out of a pin what would tell a read-only account that a range is watched (P-17). The settings store has
-// already taken away each pin whose question or answer names one.
-func ForReader(p *apitypes.Pin) {
-	p.Focus = apitypes.Focus{}
-	for _, name := range []string{"info", "before"} {
-		info, _ := p.Answer[name].(map[string]any)
-		coverage, _ := info["coverage"].(map[string]any)
-		if notes, ok := coverage["notes"].([]any); ok {
-			coverage["notes"] = slices.DeleteFunc(notes, func(n any) bool {
-				text, _ := n.(string)
-				return slices.ContainsFunc(aboutNew, func(words string) bool { return strings.Contains(text, words) })
-			})
-		}
+func timeless(part map[string]any) map[string]any {
+	if part["took_ms"] == nil {
+		return part
 	}
+	part = maps.Clone(part)
+	for _, name := range []string{"took_ms", "age_seconds", "newest"} {
+		delete(part, name)
+	}
+	return part
+}
+
+// Show leaves in a pin the answer that a viewer may see. False: a read-only account does not get this pin.
+func Show(p *apitypes.Pin, reader bool) bool {
+	own, another := p.Answer[ForReaders]
+	delete(p.Answer, ForReaders)
+	if reader && another {
+		p.Answer, another = own.(map[string]any)
+		return another
+	}
+	return true
+}
+
+// Names says that the page of a pin, or what the page had selected, names one of these ranges as it is written, or the one
+// address that it has.
+func Names(p *apitypes.Pin, ranges []netip.Prefix) bool {
+	page, err := url.QueryUnescape(p.Page)
+	raw, wrong := json.Marshal(p.Focus)
+	if err != nil || wrong != nil {
+		return len(ranges) > 0
+	}
+	text := strings.ToLower(page + " " + string(raw))
+	return slices.ContainsFunc(ranges, func(r netip.Prefix) bool {
+		return strings.Contains(text, r.String()) || r.IsSingleIP() && strings.Contains(text, r.Addr().String())
+	})
 }

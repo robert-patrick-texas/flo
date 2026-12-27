@@ -26,12 +26,12 @@
 	const x = $derived(one.data);
 	const may = $derived(session.may('operator'));
 	let editing = $state(false);
-	let words = $state<Pin>();
-	let gone = $state<Pin>();
+	/** The form begins with the words that were there, and saves only while they still are. */
+	let words = $state.raw<{ pin: Pin; of: Investigation }>();
+	let gone = $state.raw<Pin>();
 	let deleting = $state(false);
 	let busy = $state(false);
-
-	/** A click that changes something at once. A second one waits until the first is done. */
+	/** A click that changes something at once. A second one waits for it. */
 	async function now(what: Partial<Schema['InvestigationInput']>, said?: string): Promise<void> {
 		if (busy || !x) return;
 		busy = true;
@@ -41,13 +41,10 @@
 		} catch (e) {
 			if (!(e instanceof ApiProblem)) throw e;
 			notices.say(e.message, { bad: true });
-			void one.refetch();
 		} finally {
 			busy = false;
 		}
 	}
-	const move = (of: Investigation, i: number, by: 1 | -1): void =>
-		void now({ keep_pins: moved(of.pins, i, by).map(changeOf) });
 	async function link(): Promise<void> {
 		const url = new URL(page.url.pathname, location.href).href;
 		notices.say(
@@ -126,12 +123,17 @@
 									class="quiet"
 									aria-label="{by < 0 ? 'Up' : 'Down'}: {p.title}"
 									aria-disabled={busy || (by < 0 ? i === 0 : i === x.pins.length - 1)}
-									onclick={() => x.pins[i + by] && move(x, i, by)}
+									onclick={() =>
+										x.pins[i + by] && void now({ keep_pins: moved(x.pins, i, by).map(changeOf) })}
 								>
 									{by < 0 ? 'Up' : 'Down'}
 								</button>
 							{/each}
-							<button class="quiet" aria-label="Change: {p.title}" onclick={() => (words = p)}>
+							<button
+								class="quiet"
+								aria-label="Change: {p.title}"
+								onclick={() => (words = { pin: p, of: x })}
+							>
 								Change
 							</button>
 							<button class="quiet" aria-label="Take away: {p.title}" onclick={() => (gone = p)}>
@@ -152,12 +154,13 @@
 	{/if}
 </main>
 {#if editing && x}<CaseForm of={x} onclose={() => (editing = false)} />{/if}
-{#if words && x}
+{#if words}
+	{const { pin, of } = $derived(words)}
 	<PinForm
-		pin={words}
+		{pin}
 		save={async (to) => {
-			const keep_pins = x.pins.map((p) => changeOf(p.id === words?.id ? { ...p, ...to } : p));
-			await change(x, inputOf(x, { keep_pins }));
+			const keep_pins = of.pins.map((p) => changeOf(p.id === pin.id ? { ...p, ...to } : p));
+			await change(of, inputOf(of, { keep_pins }));
 		}}
 		onclose={() => (words = undefined)}
 	/>

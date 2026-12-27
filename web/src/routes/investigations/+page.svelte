@@ -24,18 +24,26 @@
 	] as const;
 	let which = $state<(typeof STATES)[number][0]>('open');
 	let find = $state('');
+	/** What the list is asked for: the text, once the typing stops. */
+	let words = $state('');
+	const PAUSE = 250;
+	$effect(() => {
+		const text = find.trim();
+		const wait = setTimeout(() => (words = text), PAUSE);
+		return () => clearTimeout(wait);
+	});
 	let most = $state(PAGE);
 	let making = $state(false);
 	const may = $derived(session.may('operator'));
 	const list = useList(() => ({
 		limit: most,
 		...(which ? { open: which === 'open' } : {}),
-		...(find.trim() ? { find: find.trim() } : {})
+		...(words ? { find: words } : {})
 	}));
 	const items = $derived(list.data?.items ?? []);
 	const nothing = $derived(
-		find.trim()
-			? `No investigation has "${find.trim()}" in its title, its ticket or its notes.`
+		words
+			? `No investigation has "${words}" in its title, its ticket or its notes.`
 			: which === 'closed'
 				? 'No investigation is closed.'
 				: may

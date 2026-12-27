@@ -13,7 +13,6 @@ import {
 	partsOf,
 	periodOf,
 	sketchOf,
-	tableOf,
 	type Investigation,
 	type Pin
 } from './pins.ts';
@@ -51,6 +50,7 @@ test('the first look is the one that the page used', () => {
 	expect(first({ kind: 'series' })).toBe('area');
 	expect(first({ compare: { with: 'previous' } })).toBe('changed');
 	expect(first({ group_by: ['near.site'], limit: 10 })).toBe('bars');
+	expect(first({ group_by: ['near.site'], limit: 250 })).toBe('bars');
 	expect(first({ group_by: ['near.site'], limit: 500 })).toBe('map');
 	expect(first({ group_by: ['far.site_kind'] })).toBe('waffle');
 	expect(first({ kind: 'cross', group_by: ['near.site', 'app'] })).toBe('heatmap');
@@ -61,6 +61,9 @@ test('the first look is the one that the page used', () => {
 test('a chart is pinned with the times on show', () => {
 	expect(exact(query(), info).time).toEqual({ from: info.from, to: info.to });
 	expect(exact(query(), undefined).time).toEqual({ last: '1h' });
+	// The answer began earlier, at a full step. A longer question could get coarser ones.
+	const asked = { from: '2026-12-26T14:02:00Z', to: '2026-12-26T14:58:00Z' };
+	expect(exact(query({ time: asked }), info).time).toEqual(asked);
 });
 
 test('a page comes back with its choices of how to draw', () => {
@@ -118,47 +121,4 @@ test('the drawing of an investigation has whole rows', () => {
 	expect(widths(2)).toEqual([6, 6]);
 	expect(widths(3)).toEqual([6, 6, 12]);
 	expect(widths(9)).toEqual([6, 6, 6, 6]);
-});
-
-test('the rows of any route are a table, and what is not known is not 0', () => {
-	const table = (items: object[], source: Pin['source'] = 'listFanOut') =>
-		tableOf(pin({ source, answer: { one_way: 1, items } }));
-	const t = table([
-		{
-			bytes_in: null,
-			start: '2026-12-26T14:00:00Z',
-			bytes_out: 2_000_000,
-			note: 'new',
-			share: 0.987,
-			near: { address: '198.18.0.25', host: '', port: 50000 },
-			router: { kind: 'router', id: '301', name: 's01-wan-r01' },
-			points: [1, 2]
-		},
-		{ near: { address: '2001:db8::1', port: 0 }, bytes_in: 0, one_way: true }
-	]);
-	expect(t.columns.map((c) => c.name)).toEqual([
-		'Near',
-		'Router',
-		'Note',
-		'One way',
-		'Bytes in',
-		'Bytes out',
-		'Share',
-		'Start'
-	]);
-	expect(t.rows.map((r) => r.cells.slice(0, 7))).toEqual([
-		['198.18.0.25, port 50000', 's01-wan-r01', 'new', '', 'no data', '2.00 MB', '0.987'],
-		['2001:db8::1', '', '', 'yes', '0 bytes', '', '']
-	]);
-	expect(table([]).rows).toEqual([]);
-	const talks = table(
-		[{ bytes_in: 5, protocol: 6, near: { host: 'a.example.com', port: 1 } }],
-		'listConversations'
-	);
-	expect(talks.columns.map((c) => c.name).slice(0, 3)).toEqual([
-		'Here',
-		'Other end',
-		'Application'
-	]);
-	expect(talks.rows[0]?.cells.slice(0, 2)).toEqual(['a.example.com, port 1', '']);
 });

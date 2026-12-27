@@ -4,7 +4,7 @@ import { mount, unmount } from 'svelte';
 import type { Schema } from '#lib/api/client.ts';
 import { ACTIONS } from '#lib/frame/actions.ts';
 import { focus } from '#lib/state/focus.svelte.ts';
-import { exact, looksOf, pageOf } from './pins.ts';
+import { exact, looksOf, pageOf, pinOf } from './pins.ts';
 
 const NAME = 'Pin to an investigation';
 
@@ -17,16 +17,23 @@ export type Draft = Omit<Schema['PinInput'], 'note' | 'page' | 'focus'>;
  *
  * `looks` are the ways to draw it, for a choice.
  */
-export async function pinChart(
+export const pinChart = (
 	chart: Draft,
 	looks: readonly { id: string; name: string }[] = []
+): Promise<void> =>
+	ask(
+		{
+			...chart,
+			page: pageOf(page.url.pathname, focus.options(), focus.view.direction === 'total'),
+			focus: focus.ask()
+		},
+		looks
+	);
+
+async function ask(
+	draft: Omit<Schema['PinInput'], 'note'>,
+	looks: readonly { id: string; name: string }[]
 ): Promise<void> {
-	const { direction } = focus.view;
-	const draft = {
-		...chart,
-		page: pageOf(page.url.pathname, focus.options(), direction === 'total'),
-		focus: focus.ask()
-	};
 	// The window loads when someone opens it: each page has this file, and few people need the rest.
 	const { default: AddPin } = await import('./AddPin.svelte');
 	const box = mount(AddPin, {
@@ -42,6 +49,14 @@ if (!ACTIONS.some((a) => a.name === NAME))
 		role: 'operator',
 		run: ({ title, question, info }) => {
 			const looks = looksOf(question);
+			const first = pinOf.get(question);
+			if (first) {
+				const { visual, page, source, ask: asked, focus: had } = first;
+				return ask(
+					{ title, visual, page, source, ask: asked, ...(had ? { focus: had } : {}) },
+					looks
+				);
+			}
 			return pinChart(
 				{
 					title,

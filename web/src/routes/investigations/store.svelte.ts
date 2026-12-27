@@ -37,23 +37,30 @@ export async function create(body: Input): Promise<Investigation> {
 	turn.n++;
 	return made as Investigation;
 }
+/** When someone else was faster, the page needs their state for the next try. So it asks again after a change that failed too. */
 export async function change(x: Investigation, body: Input): Promise<Investigation> {
-	const saved = await answer(
-		api.PUT('/investigations/{id}', {
-			params: { path: { id: x.id }, query: { revision: x.revision } },
-			body
-		})
-	);
-	turn.n++;
-	return saved as Investigation;
+	try {
+		const saved = await answer(
+			api.PUT('/investigations/{id}', {
+				params: { path: { id: x.id }, query: { revision: x.revision } },
+				body
+			})
+		);
+		return saved as Investigation;
+	} finally {
+		turn.n++;
+	}
 }
 export async function remove(x: Investigation): Promise<void> {
-	await answer(
-		api.DELETE('/investigations/{id}', {
-			params: { path: { id: x.id }, query: { revision: x.revision } }
-		})
-	);
-	turn.n++;
+	try {
+		await answer(
+			api.DELETE('/investigations/{id}', {
+				params: { path: { id: x.id }, query: { revision: x.revision } }
+			})
+		);
+	} finally {
+		turn.n++;
+	}
 }
 
 /** A new pin takes nothing from what someone else changed in the meantime, so it goes to the newest state. */

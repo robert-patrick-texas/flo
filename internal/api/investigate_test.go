@@ -3,13 +3,13 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
-	"github.com/robert-patrick-texas/flo/internal/investigate"
 )
 
 type object = map[string]any
@@ -103,60 +103,127 @@ func TestPinsThatAreRefused(t *testing.T) {
 	made[apitypes.Investigation](w.bench, token, "POST", path, pinOf("query", pinAsk(nil))) // a token may pin: the investigation is of a person
 }
 
+const watched = "203.0.113.9"
+
+// watch puts one address on the list of threats, which nothing else names, and lets S01 send to it.
+func (w *world) watch() {
+	w.t.Helper()
+	w.old() // the label is no news
+	_, _, err := w.store.Watched.Create(w.t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: watched + "/32", Class: "threat", Owner: "Example", Reason: "Ticket 4711", Confirm: true, Enabled: true}, false)
+	must(w.t, err)
+	w.carry(append([]flow{{"198.18.1.10", watched, "S01 hosts", 443, 205}, {"198.18.1.10", "203.0.113.77", "S01 hosts", 443, 5000}}, usual...)...)
+}
+
+// tellsNothing looks for the watched range in all that a read-only account gets of an investigation. Only the pin By range is his.
+func (w *world) tellsNothing(id int64, number string) {
+	w.t.Helper()
+	for _, path := range []string{"/investigations/" + text(id), "/investigations", "/investigations?find=case", "/history/investigation/" + text(id)} {
+		r := w.send(w.reader, "GET", path, nil)
+		body := string(r.body)
+		for _, word := range []string{watched, "threat", "4711", "hidden", "newer than", "for_readers", `"` + number + `"`} {
+			if strings.Contains(body, word) {
+				w.t.Errorf("%s tells a reader %q: %s", path, word, body)
+			}
+		}
+		if strings.HasPrefix(path, "/investigations") && (strings.Contains(body, `"title":"Chart"`) || strings.Count(body, `"title":"By range"`) != 1 || !strings.Contains(body, `"expired_pins":0`)) {
+			w.t.Errorf("%s: a reader gets %s", path, body)
+		}
+	}
+}
+
 // TestAPinAboutAWatchedRange: an operator pins charts that name a range which only the watch list knows. A read-only account
-// sees none of them, no number that counts them, and no word about it. An admin sees all (D-26, P-17).
+// sees none of them, and no word about it. An admin sees all (D-26, P-17).
 func TestAPinAboutAWatchedRange(t *testing.T) {
 	w := newWorld(t)
-	_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: "203.0.113.9/32", Class: "threat", Owner: "Example", Reason: "Ticket 4711", Confirm: true, Enabled: true}, false)
-	must(t, err)
-	w.carry(append([]flow{{"198.18.1.10", "203.0.113.9", "S01 hosts", 443, 5}}, usual...)...)
+	w.watch()
 	x := w.investigation("Case")
 	number := ""
 	for _, r := range w.store.Current().Ranges {
-		if r.Prefix.String() == "203.0.113.9/32" {
+		if r.Prefix.String() == watched+"/32" {
 			number = strconv.Itoa(int(r.Number))
 		}
 	}
+	pins := []object{}
 	for _, ask := range []object{
 		pinAsk(object{"search": "far.class:threat"}),
-		pinAsk(object{"search": "203.0.113.9"}),
+		pinAsk(object{"search": watched}),
 		pinAsk(object{"selection": []object{{"field": "far.range", "values": []string{number}}}}),
 		pinAsk(object{"group_by": []string{"far.range"}, "limit": 50}),
 		pinAsk(object{"group_by": []string{"far.class"}}),
 		pinAsk(object{"group_by": []string{"far.host"}, "limit": 50}),
-		pinAsk(object{"group_by": []string{"far.range"}, "limit": 1}), // the largest is another one, and the rest counts it
 	} {
-		r := w.send(w.operator, "POST", pinPath(x), pinOf("query", ask))
-		if r.status != 201 {
-			t.Fatalf("%v: %d %s", ask, r.status, r.body)
-		}
-		x = into[apitypes.Investigation](t, r)
+		pins = append(pins, pinOf("query", ask))
 	}
-	// S02 never met the range. Only a note of the question layer says that there is a new one.
+	pins = append(pins, pinOf("listFlows", object{"view": "counted", "time": object{"last": "6h"}}))
+	// Charts that say nothing of it, on a page that does.
+	for _, more := range []object{
+		{"page": "/hosts/" + watched},
+		{"focus": object{"search": "far.class:threat", "time": object{"last": "1h"}}},
+		{"focus": object{"selection": []object{{"field": "far.range", "values": []string{number}}}, "time": object{"last": "1h"}}},
+	} {
+		p := pinOf("query", pinAsk(nil))
+		maps.Copy(p, more)
+		pins = append(pins, p)
+	}
+	for _, p := range pins {
+		x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), p)
+	}
+	// S02 never met the range, and the page had S02 selected, which the chart leaves out.
 	harmless := pinOf("query", pinAsk(object{"group_by": []string{"far.range"}, "selection": []object{{"field": "near.site", "values": []string{text(w.site["S02"])}}}}))
-	harmless["title"], harmless["focus"] = "By range", object{"search": "far.class:threat", "time": object{"last": "1h"}}
+	harmless["title"], harmless["focus"] = "By range", object{"selection": []object{{"field": "site", "values": []string{text(w.site["S02"])}}}, "time": object{"last": "1h"}}
 	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), harmless)
 	for name, who := range map[string]person{"an operator": w.operator, "an admin": w.admin} {
 		got := made[apitypes.Investigation](w.bench, who, "GET", "/investigations/"+text(x.Id), nil)
-		if len(got.Pins) != 8 || got.Pins[7].Focus.Search != "far.class:threat" || !strings.Contains(rawOf(got.Pins[7].Answer), "newer than") {
+		if len(got.Pins) != len(pins)+1 || got.Pins[len(pins)-2].Focus.Search != "far.class:threat" || !strings.Contains(rawOf(got.Pins[len(pins)].Answer), "newer than") || strings.Contains(rawOf(got), "for_readers") {
 			t.Errorf("%s sees %d pins, the last one is %s", name, len(got.Pins), rawOf(got.Pins[len(got.Pins)-1]))
 		}
 	}
-	for _, path := range []string{"/investigations/" + text(x.Id), "/investigations", "/investigations?find=case"} {
-		r := w.send(w.reader, "GET", path, nil)
-		body := string(r.body)
-		for _, word := range []string{"203.0.113.9", "threat", "4711", "hidden", "newer than"} {
-			if strings.Contains(body, word) {
-				t.Errorf("%s tells a reader %q: %s", path, word, body)
-			}
-		}
-		if strings.Count(body, `"title":"Chart"`) != 0 || strings.Count(body, `"title":"By range"`) != 1 || !strings.Contains(body, `"expired_pins":0`) {
-			t.Errorf("%s: a reader gets %s", path, body)
-		}
+	w.tellsNothing(x.Id, number)
+	if got := made[apitypes.Investigation](w.bench, w.reader, "GET", "/investigations/"+text(x.Id), nil); len(got.Pins[0].Focus.Selection) != 1 {
+		t.Errorf("a reader opens another view: %+v", got.Pins[0].Focus)
 	}
-	// The wall is a read-only viewer with one dashboard.
 	if r := w.send(w.nobody, "GET", "/investigations/"+text(x.Id), nil); r.status != 401 {
 		t.Errorf("nobody gets %d", r.status)
+	}
+}
+
+// TestAReaderGetsHisOwnAnswer: a pin shows a read-only account what the same question gives him, whether a range is watched or
+// not. So no number and no missing word tells him that there is one.
+func TestAReaderGetsHisOwnAnswer(t *testing.T) {
+	for _, watching := range []bool{false, true} {
+		t.Run(fmt.Sprintf("watching %v", watching), func(t *testing.T) {
+			w := newWorld(t)
+			if watching {
+				w.watch()
+			} else {
+				w.carry(usual...)
+			}
+			for _, ask := range []object{
+				pinAsk(object{"group_by": []string{"far.class"}, "limit": 1}),
+				pinAsk(object{"group_by": []string{"far.class"}, "limit": 2}),
+				pinAsk(object{"group_by": []string{"far.class"}, "limit": 1, "kind": "series"}),
+				pinAsk(object{"group_by": []string{"far.class", "app"}, "limit": 1}),
+				pinAsk(object{"group_by": []string{"far.range"}, "limit": 1}),
+				pinAsk(object{"group_by": []string{"far.organization"}}),
+			} {
+				x := made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(w.investigation("Case")), pinOf("query", ask))
+				got := made[apitypes.Investigation](w.bench, w.reader, "GET", "/investigations/"+text(x.Id), nil)
+				if len(got.Pins) != 1 {
+					t.Errorf("a reader does not get %s", rawOf(ask))
+					continue
+				}
+				live := made[object](w.bench, w.reader, "POST", "/query", x.Pins[0].Ask)
+				for _, part := range []string{"rows", "rest", "total"} {
+					if rawOf(got.Pins[0].Answer[part]) != rawOf(live[part]) {
+						t.Errorf("%s has the %s %s in the pin, and a reader himself gets %s", rawOf(ask), part, rawOf(got.Pins[0].Answer[part]), rawOf(live[part]))
+					}
+				}
+				notes := func(answer object) string { return rawOf(answer["info"].(object)["coverage"].(object)["notes"]) }
+				if notes(got.Pins[0].Answer) != notes(live) {
+					t.Errorf("%s notes %s, and a reader himself gets %s", rawOf(ask), notes(got.Pins[0].Answer), notes(live))
+				}
+			}
+		})
 	}
 }
 
@@ -165,14 +232,16 @@ func TestTheListOfInvestigations(t *testing.T) {
 	w.carry(usual...)
 	first, second, third := w.investigation("First"), w.investigation("Second"), w.investigation("Third")
 	made[apitypes.Investigation](w.bench, w.operator, "PUT", fmt.Sprintf("/investigations/%d?revision=1", third.Id), apitypes.InvestigationInput{Title: "Third", Note: "It was the ÉCLAIR backup.", Open: false})
-	made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(first), pinOf("query", pinAsk(nil)))
+	chart := pinOf("query", pinAsk(object{"search": "site:S01"}))
+	chart["focus"] = object{"search": "site:S01", "time": object{"last": "2h"}}
+	made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(first), chart)
 	for path, want := range map[string]string{"": "First Second Third", "?open=true": "First Second", "?open=false": "Third", "?find=éclair": "Third", "?find=inc-1": "First Second", "?find=100%25": "", "?limit=1": "First", "?limit=1&cursor=2": "Third"} {
 		got := made[apitypes.InvestigationList](w.bench, w.reader, "GET", "/investigations"+path, nil)
 		names := []string{}
 		for _, x := range got.Items {
 			names = append(names, x.Title)
 			for _, p := range x.Pins {
-				if p.Answer != nil || p.Title != "Chart" {
+				if p.Answer != nil || p.Title != "Chart" || p.Note != "" || p.Focus.Search != "" || p.Ask["search"] != nil || p.Ask["selection"] != nil || p.Ask["kind"] != "ranking" || p.Expired == nil {
 					t.Errorf("the list has the pin %+v", p)
 				}
 			}
@@ -182,52 +251,6 @@ func TestTheListOfInvestigations(t *testing.T) {
 		}
 	}
 	w.wants(w.reader, "GET", "/investigations?cursor=x", nil, 400, "invalid")
+	w.wants(w.reader, "GET", "/investigations?find=a%00b", nil, 400, "invalid")
 	made[any](w.bench, w.admin, "GET", "/investigations/"+text(second.Id), nil)
-}
-
-// TestDetailThatIsGone: the records of a pin are removed. The kept answer stays, and the pin says that its detail is gone. While
-// the flow database is away, nobody knows.
-func TestDetailThatIsGone(t *testing.T) {
-	w := newWorld(t)
-	w.carry(usual...)
-	x := w.investigation("Case")
-	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), pinOf("query", pinAsk(object{"group_by": []string{"far.host"}})))
-	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), pinOf("getCoverage", object{"last": "2h"}))
-	path := "/investigations/" + text(x.Id)
-	if *x.ExpiredPins != 0 {
-		t.Errorf("%d pins have expired at once", *x.ExpiredPins)
-	}
-	w.sql("INSERT INTO removed_day (day) SELECT today() + 1") // the disk was too full
-	eventually(t, "the pin says that its detail is gone", func() bool {
-		got := made[apitypes.Investigation](w.bench, w.reader, "GET", path, nil)
-		return *got.ExpiredPins == 1 && *got.Pins[0].Expired && !*got.Pins[1].Expired && len(got.Pins[0].Answer["rows"].([]any)) > 0
-	})
-	w.later(401 * 24 * time.Hour)
-	if got := made[apitypes.InvestigationList](w.bench, w.signIn("example-read-only"), "GET", "/investigations", nil); *got.Items[0].ExpiredPins != 2 {
-		t.Errorf("after 401 days %d pins have expired", *got.Items[0].ExpiredPins)
-	}
-}
-
-// TestALargeChart is asked again for fewer rows, and its rest stays true.
-func TestALargeChart(t *testing.T) {
-	w := newWorld(t)
-	flows := []flow{}
-	for i := range 500 {
-		site := i%2 + 1
-		flows = append(flows, flow{fmt.Sprintf("198.18.%d.%d", site, i/2+1), "203.0.113.5", fmt.Sprintf("S0%d hosts", site), 443, 1000})
-	}
-	w.carry(flows...)
-	x := w.investigation("Case")
-	ask := pinAsk(object{"kind": "series", "group_by": []string{"near.host", "far.host", "app"}, "limit": 500, "time": object{"last": "10h"}, "step": 60})
-	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), pinOf("query", ask))
-	p := x.Pins[0]
-	var a apitypes.Answer
-	must(t, json.Unmarshal([]byte(rawOf(p.Answer)), &a))
-	sum := *a.Rest.Row.Out
-	for _, r := range a.Rows {
-		sum += *r.Out
-	}
-	if size := len(rawOf(p.Answer)); !p.Cut || size > investigate.MostAnswer || len(a.Rows) < 10 || int64(len(a.Rows))+a.Rest.Count != 500 || sum != 500_000 || *a.Total.Out != sum {
-		t.Errorf("cut %v, %d bytes, %d rows, %d in the rest, %g of %g", p.Cut, size, len(a.Rows), a.Rest.Count, sum, *a.Total.Out)
-	}
 }

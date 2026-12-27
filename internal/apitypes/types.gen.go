@@ -1117,6 +1117,7 @@ const (
 	PinSourceListContacts        PinSource = "listContacts"
 	PinSourceListConversations   PinSource = "listConversations"
 	PinSourceListFanOut          PinSource = "listFanOut"
+	PinSourceListFlows           PinSource = "listFlows"
 	PinSourceListNewDestinations PinSource = "listNewDestinations"
 	PinSourceListPathDifferences PinSource = "listPathDifferences"
 	PinSourceListRarePorts       PinSource = "listRarePorts"
@@ -1152,6 +1153,8 @@ func (e PinSource) Valid() bool {
 		return true
 	case PinSourceListFanOut:
 		return true
+	case PinSourceListFlows:
+		return true
 	case PinSourceListNewDestinations:
 		return true
 	case PinSourceListPathDifferences:
@@ -1180,6 +1183,7 @@ const (
 	PinInputSourceListContacts        PinInputSource = "listContacts"
 	PinInputSourceListConversations   PinInputSource = "listConversations"
 	PinInputSourceListFanOut          PinInputSource = "listFanOut"
+	PinInputSourceListFlows           PinInputSource = "listFlows"
 	PinInputSourceListNewDestinations PinInputSource = "listNewDestinations"
 	PinInputSourceListPathDifferences PinInputSource = "listPathDifferences"
 	PinInputSourceListRarePorts       PinInputSource = "listRarePorts"
@@ -1214,6 +1218,8 @@ func (e PinInputSource) Valid() bool {
 	case PinInputSourceListConversations:
 		return true
 	case PinInputSourceListFanOut:
+		return true
+	case PinInputSourceListFlows:
 		return true
 	case PinInputSourceListNewDestinations:
 		return true
@@ -6142,7 +6148,7 @@ type PeakDirection string
 
 // Pin A chart as it was: its question with fixed times, and its answer then.
 type Pin struct {
-	// Answer What the route answered then, 500 KB at most. Missing in a list of investigations
+	// Answer What the route answered then, 500 KB at most. Missing in a list of investigations. A read-only account gets the answer that flo gave such an account
 	//
 	// Example: {"columns":["app"],"info":{"age_seconds":42,"coverage":{"lost":0,"notes":[],"share":1,"silent":[],"status":"complete"},"demo":false,"from":"2026-12-26T14:00:00Z","newest":"2026-12-26T14:59:00Z","resolution":"minute","seconds_in":3600,"seconds_out":3600,"settings_version":57,"to":"2026-12-26T15:00:00Z","took_ms":38},"measure":"bits_per_second","rest":{"count":6,"row":{"in":22000000,"key":[],"out":28000000}},"rows":[{"in":310000000,"key":[{"id":"106","name":"Backup","slot":1}],"out":40000000},{"in":80000000,"key":[{"id":"103","name":"Web browsing","slot":2}],"out":30000000}],"total":{"in":412000000,"key":[],"out":98000000}}
 	Answer map[string]any `json:"answer,omitempty,omitzero"`
@@ -6163,12 +6169,12 @@ type Pin struct {
 	// Example: false
 	Cut bool `json:"cut"`
 
-	// Expired The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer
+	// Expired The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer, or the answer does not say what it was read from
 	//
 	// Example: false
 	Expired *bool `json:"expired"`
 
-	// Focus What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get it
+	// Focus What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get a pin whose page had a watched or threat range selected
 	Focus Focus `json:"focus,omitempty,omitzero"`
 
 	// Id Example: n1
@@ -6220,7 +6226,7 @@ type PinInput struct {
 	// Example: {"group_by":["app"],"kind":"ranking","time":{"last":"1h"},"view":"counted"}
 	Ask map[string]any `json:"ask"`
 
-	// Focus What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get it
+	// Focus What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get a pin whose page had a watched or threat range selected
 	Focus Focus `json:"focus,omitempty,omitzero"`
 
 	// Note Example: Backup began at 10:00.

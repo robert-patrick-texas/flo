@@ -20,7 +20,7 @@
 	import NumberView from '#lib/dashboards/NumberView.svelte';
 	import { numbersOf } from '#lib/dashboards/numbers.ts';
 	import { rowsOf } from '#lib/dashboards/panels.ts';
-	import { whole } from '#lib/format.ts';
+	import { plural, whole, words } from '#lib/format.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { gapWords, troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
@@ -81,14 +81,32 @@
 	/** A site without a row sent nothing. That is only known when no row was cut and no data is missing. */
 	const without = $derived(a.rest.count === 0 && a.info.coverage.status === 'complete' ? 0 : null);
 	const values = $derived(new Map(a.rows.map((r) => [r.key[0]?.id ?? '', whole(r, a.measure)])));
+	/** Nobody knew these sites when the chart was pinned, so nothing is known of their traffic then. */
+	const later = $derived(
+		new Set(
+			(places.data?.items ?? [])
+				.filter((s) => Date.parse(s.created_at) > Date.parse(pin.at))
+				.map((s) => s.id)
+		)
+	);
 	const value = (id: number): number | null => {
 		const v = values.get(String(id));
-		return v === undefined ? without : v;
+		return v !== undefined ? v : later.has(id) ? null : without;
 	};
+	/** Why a ranking has no rows. What is missing is not nothing. */
+	const nothing = $derived(
+		a.rest.count > 0
+			? `Nothing larger than ${words((pin.ask as { minimum?: number }).minimum ?? 0, 'bytes')}, in this period or the other one. ${plural(a.rest.count, 'smaller row')} left out.`
+			: a.info.coverage.status === 'complete'
+				? 'No traffic matched, in this period.'
+				: a.info.coverage.status === 'none'
+					? 'Nothing is known of this period.'
+					: 'No traffic in the part of the period that is known.'
+	);
 </script>
 
 {#if look.kind === 'ranking' && look.id !== 'count' && a.rows.length === 0}
-	<Said nothing="No traffic matched, in this period." height={120} />
+	<Said {nothing} height={120} />
 {:else if series}
 	<Readout {series} {at} {mode} />
 	<FlowChart

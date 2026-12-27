@@ -126,7 +126,7 @@
 				label="Note"
 				rows={3}
 				maxlength={MOST_PIN_NOTE}
-				help="What does it show? Everyone who signs in can read it."
+				help="What does it show? Everyone who signs in can read these words. Name no watched or threat range in them."
 				bind:value={note}
 				error={wrong.of('note')}
 			/>

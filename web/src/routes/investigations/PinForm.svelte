@@ -30,7 +30,7 @@
 			label="Note"
 			rows={6}
 			maxlength={MOST_PIN_NOTE}
-			help="What does it show? Everyone who signs in can read it."
+			help="What does it show? Everyone who signs in can read the title and the note. Name no watched or threat range in them."
 			bind:value={note}
 		/>
 		<Buttons main="Save" {wrong} oncancel={onclose} />

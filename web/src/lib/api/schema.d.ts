@@ -976,7 +976,7 @@ export interface paths {
         };
         /**
          * List investigations
-         * @description The open ones first, and among them the last one that changed. The pins come without their answers.
+         * @description The open ones first, and among them the last one that changed. The pins come without their answers, their notes and what they had selected.
          */
         get: operations["listInvestigations"];
         put?: never;
@@ -1024,7 +1024,7 @@ export interface paths {
         put?: never;
         /**
          * Pin a chart
-         * @description flo asks the question with your rights, and keeps the answer. A chart that is too large is asked again for fewer rows, so that its rest stays true. When that does not help, it is refused.
+         * @description flo asks the question with your rights, and keeps the answer. It asks once more as a read-only account, and shows those accounts that answer. A chart that is too large is asked again for fewer rows, so that its rest stays true. When that does not help, it is refused.
          */
         post: operations["addPin"];
         delete?: never;
@@ -5394,7 +5394,7 @@ export interface components {
         /** @description A chart as it was: its question with fixed times, and its answer then. */
         Pin: components["schemas"]["PinInput"] & {
             /**
-             * @description What the route answered then, 500 KB at most. Missing in a list of investigations
+             * @description What the route answered then, 500 KB at most. Missing in a list of investigations. A read-only account gets the answer that flo gave such an account
              * @example {
              *       "columns": [
              *         "app"
@@ -5474,7 +5474,7 @@ export interface components {
              */
             cut: boolean;
             /**
-             * @description The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer
+             * @description The detail that it was read from is gone, so the same question gives a coarser answer now, or none. null: not known, because the flow database does not answer, or the answer does not say what it was read from
              * @example false
              */
             expired: boolean | null;
@@ -5507,7 +5507,7 @@ export interface components {
             ask: {
                 [key: string]: unknown;
             };
-            /** @description What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get it */
+            /** @description What the page had selected, to open it again as it was. A chart about sites leaves the chosen sites out of its own question. A read-only account does not get a pin whose page had a watched or threat range selected */
             focus?: components["schemas"]["Focus"];
             /** @example Backup began at 10:00. */
             note?: string;
@@ -5521,7 +5521,7 @@ export interface components {
              * @example query
              * @enum {string}
              */
-            source: "query" | "listConversations" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
+            source: "query" | "listConversations" | "listFlows" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
             /** @example Traffic of S14 by application */
             title: string;
             /**

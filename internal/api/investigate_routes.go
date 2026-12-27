@@ -3,44 +3,66 @@ package api
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/investigate"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/pgjson"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 func init() { add((*Server).investigateRoutes) }
 
 func (s *Server) investigateRoutes() handlers {
-	h := handlers{"addPin": s.addPin}
-	crud(h, "Investigation", "Investigations", s.Settings.Investigations, kind[apitypes.Investigation]{list: s.investigations, fill: func(c *call, list []*apitypes.Investigation) error {
+	h, seen := handlers{"addPin": s.addPin}, &shownPins{}
+	list := func(c *call) (*listOf[apitypes.Investigation], error) { return s.investigations(c, seen) }
+	crud(h, "Investigation", "Investigations", s.Settings.Investigations, kind[apitypes.Investigation]{list: list, fill: func(c *call, list []*apitypes.Investigation) error {
 		s.dressPins(c, list...)
 		return nil
 	}})
 	return h
 }
 
-// investigations gives a page of the list. It reads one after the other, and lets the answers of its pins go: all of a page at
-// once could be hundreds of megabytes.
-func (s *Server) investigations(c *call) (*listOf[apitypes.Investigation], error) {
+// inList reads an investigation without what its list does not show: the notes, and the answers but for their periods. An answer
+// can have 500 KB, and a page of the list 10,000 of them.
+const inList = `SELECT jsonb_build_object('id', x.id, 'revision', x.revision, 'created_at', x.created_at, 'updated_at', x.updated_at, 'enabled', true,
+	'updated_by', (SELECT a.name FROM account a WHERE a.id = x.updated_by), 'owner', coalesce((SELECT a.name FROM account a WHERE a.id = x.owner_id), 'flo'),
+	'title', x.title, 'ticket', x.ticket, 'open', x.content->'open', 'note', x.content->'note', 'pins', coalesce((SELECT jsonb_agg(p - 'answer' - 'focus' - 'note' || jsonb_build_object('answer',
+		(SELECT jsonb_object_agg(name, CASE WHEN name IN ('info', 'before') THEN part ELSE jsonb_build_object('info', part->'info', 'before', part->'before') END)
+			FROM jsonb_each(CASE WHEN @reader::boolean AND jsonb_typeof(p->'answer'->@theirs::text) = 'object' THEN p->'answer'->@theirs::text ELSE p->'answer' END) AS a (name, part)
+			WHERE name <> @theirs::text AND jsonb_typeof(part) = 'object')) ORDER BY place)
+		FROM jsonb_array_elements(x.content->'pins') WITH ORDINALITY AS l (p, place)), '[]'))
+	FROM investigation x WHERE x.id = @id AND x.deleted_at IS NULL`
+
+// investigations gives a page of the list. It reads one after the other: all of a page at once could be hundreds of megabytes.
+func (s *Server) investigations(c *call, seen *shownPins) (*listOf[apitypes.Investigation], error) {
 	from, err := c.place()
 	if err != nil {
 		return nil, err
 	}
-	args := pgx.NamedArgs{"find": norm.NFC.String(strings.ReplaceAll(c.text("find"), "\x00", "")), "open": nil}
+	if strings.Contains(c.text("find"), "\x00") {
+		return nil, apitypes.Invalid("The text to search for has a character that no text has.", "Type it again.")
+	}
+	args := pgx.NamedArgs{"find": norm.NFC.String(c.text("find")), "open": nil}
 	if c.text("open") != "" {
 		args["open"] = c.yes("open")
 	}
@@ -61,61 +83,124 @@ func (s *Server) investigations(c *call) (*listOf[apitypes.Investigation], error
 		out.Next = fmt.Sprint(to)
 	}
 	for _, id := range ids[from:to] {
-		x, err := s.Settings.Investigations.Get(c.ctx(), c.actor(), id)
-		if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status == http.StatusNotFound {
+		rows, err := s.DB.Query(c.ctx(), inList, pgx.NamedArgs{"id": id, "reader": c.reader(), "theirs": investigate.ForReaders})
+		if err != nil {
+			return nil, err
+		}
+		x, err := pgx.CollectExactlyOneRow(rows, pgjson.Row[apitypes.Investigation])
+		if err == nil && c.reader() {
+			err = s.onlyShown(c, &x, seen)
+		}
+		if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status == http.StatusNotFound || errors.Is(err, pgx.ErrNoRows) {
 			continue // somebody deleted it in this moment
 		}
 		if err != nil {
 			return nil, err
 		}
-		s.dressPins(c, x)
+		s.dressPins(c, &x)
 		for i := range x.Pins {
-			x.Pins[i].Answer = nil
+			p := &x.Pins[i]
+			p.Answer = nil
+			delete(p.Ask, "selection")
+			delete(p.Ask, "search")
 		}
-		out.Items = append(out.Items, *x)
+		out.Items = append(out.Items, x)
 	}
 	return out, nil
 }
 
-// dressPins says which pins are about detail that is gone, and takes out what a read-only account must not learn.
+// shownPins remembers which pins of each investigation a read-only account gets. To know it, flo reads every kept answer, and
+// the settings of the moment say which ranges are watched.
+type shownPins struct {
+	mu  sync.Mutex
+	of  *model.Settings
+	ids map[[2]int64][]string // by the ID of the investigation and its revision
+}
+
+// maxShown is how many investigations it remembers. Then it begins again.
+const maxShown = 2000
+
+// onlyShown takes the pins away that a read-only account does not get.
+func (s *Server) onlyShown(c *call, x *apitypes.Investigation, seen *shownPins) error {
+	now, key := s.Settings.Current(), [2]int64{x.Id, x.Revision}
+	seen.mu.Lock()
+	if seen.of != now || len(seen.ids) >= maxShown {
+		seen.of, seen.ids = now, map[[2]int64][]string{}
+	}
+	ids, known := seen.ids[key]
+	seen.mu.Unlock()
+	if !known {
+		whole, err := s.Settings.Investigations.Get(c.ctx(), c.actor(), x.Id)
+		if err != nil {
+			return err
+		}
+		s.dressPins(c, whole)
+		for _, p := range whole.Pins {
+			ids = append(ids, p.Id)
+		}
+		seen.mu.Lock()
+		if seen.of == now && whole.Revision == x.Revision {
+			seen.ids[key] = ids
+		}
+		seen.mu.Unlock()
+	}
+	x.Pins = slices.DeleteFunc(x.Pins, func(p apitypes.Pin) bool { return !slices.Contains(ids, p.Id) })
+	return nil
+}
+
+// dressPins leaves in each pin what the viewer may see, and says which pins are about detail that is gone.
 func (s *Server) dressPins(c *call, list ...*apitypes.Investigation) {
 	reach, err := s.Questions.Reach(c.ctx())
 	if err != nil {
 		s.Log.Debug("it is not known which pins have expired", "error", err)
 	}
-	for _, x := range list {
-		if c.reader() {
-			x.Pins = slices.DeleteFunc(x.Pins, func(p apitypes.Pin) bool { return investigate.CountsRanges(&p) })
+	var secret []netip.Prefix
+	for _, r := range s.Settings.Current().Ranges {
+		if r.WatchOnly {
+			secret = append(secret, r.Prefix)
 		}
-		n := int64(0)
-		x.ExpiredPins = nil
-		for i := range x.Pins {
-			p := &x.Pins[i]
+	}
+	for _, x := range list {
+		gone, pins := int64(0), []apitypes.Pin{}
+		for _, p := range x.Pins {
+			// The settings store has taken the pins away whose question or answer names what a read-only account must not know.
+			if !investigate.Show(&p, c.reader()) || c.reader() && (investigate.Names(&p, secret) || s.Questions.Secret(c.ctx(), p.Focus.Selection, p.Focus.Search)) {
+				continue
+			}
 			if p.Expired = nil; reach != nil {
-				p.Expired = new(s.expired(reach, p))
+				p.Expired = s.expired(c.ctx(), reach, &p)
 			}
 			if p.Expired != nil && *p.Expired {
-				n++
+				gone++
 			}
-			if c.reader() {
-				investigate.ForReader(p)
-			}
+			pins = append(pins, p)
 		}
-		if reach != nil {
-			x.ExpiredPins = &n
+		if x.Pins, x.ExpiredPins = pins, nil; reach != nil {
+			x.ExpiredPins = &gone
 		}
 	}
 }
 
-func (s *Server) expired(reach *query.Reach, p *apitypes.Pin) bool {
+// expired says whether the detail behind a pin is gone. nil: its answer does not say what it was read from.
+func (s *Server) expired(ctx context.Context, reach *query.Reach, p *apitypes.Pin) *bool {
 	if p.Source == "getCoverage" || p.Source == "getLoss" { // they come from the measures of the routers
 		from, _ := p.Ask["from"].(string)
 		began, err := time.Parse(time.RFC3339, from)
-		return err == nil && began.Before(s.Now().AddDate(0, 0, -s.Config().Int("retention.health_days")))
+		return new(err == nil && began.Before(s.Now().AddDate(0, 0, -s.Config().Int("retention.health_days"))))
 	}
 	in := investigate.Asked(p)
-	now, before := investigate.Answered(p)
-	return reach.Gone(in, now) || reach.Gone(in, before)
+	if p.Source == "listCircuitUse" || p.Source == "getInterfacePage" {
+		in.View = apitypes.QueryViewInterface
+	}
+	var gone *bool
+	for _, period := range investigate.Periods(p) {
+		of := in
+		if period.Outside {
+			of.View = apitypes.QueryViewOutside
+		}
+		gone = new(gone != nil && *gone || reach.Gone(ctx, of, period.Info))
+	}
+	return gone
 }
 
 // addPin asks the question of a chart again, with fixed times, and keeps the answer. So nobody can store numbers that flo never
@@ -137,9 +222,11 @@ func (s *Server) addPin(c *call) (any, error) {
 	}
 	pin := apitypes.Pin{Title: in.Title, Page: in.Page, Visual: in.Visual, Focus: in.Focus, Source: apitypes.PinSource(in.Source), Ask: in.Ask, Note: in.Note}
 	if x.Revision == c.number("revision") { // else AddPin refuses, and the question would be asked for nothing
-		size, err := s.answerPin(c, &pin)
+		if err = investigate.Full(x, &pin); err == nil {
+			err = s.answerPin(c, &pin)
+		}
 		if err == nil {
-			err = investigate.Full(x, size)
+			err = investigate.Full(x, &pin)
 		}
 		if err != nil {
 			return nil, err
@@ -155,95 +242,108 @@ func (s *Server) addPin(c *call) (any, error) {
 // asksOfPin is how often flo asks for fewer rows, until an answer has room.
 const asksOfPin = 4
 
-// answerPin asks the question of a pin, and gives the size of its answer.
-func (s *Server) answerPin(c *call, p *apitypes.Pin) (size int, err error) {
+// answerPin asks the question of a pin as the person, and as a read-only account.
+func (s *Server) answerPin(c *call, p *apitypes.Pin) error {
+	reader := *c.who
+	reader.Role, reader.Me.Role = model.ReadOnly, model.ReadOnly
 	for n := 1; ; n++ {
-		raw, err := s.askAs(c, string(p.Source), p.Ask)
+		raw, err := s.askAs(c, c.who, string(p.Source), p.Ask)
 		if err != nil {
-			return 0, err
+			return err
 		}
-		if len(raw) <= investigate.MostAnswer {
-			if err := json.Unmarshal(raw, &p.Answer); err != nil {
-				return 0, err
+		size := len(raw)
+		var theirs []byte
+		if size <= investigate.MostAnswer {
+			theirs, err = s.askAs(c, &reader, string(p.Source), p.Ask)
+			if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status < 500 && p.Status != http.StatusTooManyRequests {
+				theirs, err = nil, nil // such an account may not ask it
 			}
-			if p.Answer["next"] != nil { // a list with more pages. Its cursor means nothing later on
-				delete(p.Answer, "next")
-				p.Cut = true
+			if err != nil {
+				return err
 			}
-			return len(raw), nil
+			size = max(size, len(theirs))
 		}
-		if n == asksOfPin || !investigate.Fewer(p.Ask, len(raw)) {
-			return 0, investigate.TooLarge(len(raw))
+		if size <= investigate.MostAnswer {
+			return investigate.Keep(p, raw, theirs)
+		}
+		if n == asksOfPin || !investigate.Fewer(p.Ask, size) {
+			return investigate.TooLarge(size)
 		}
 		p.Cut = true
 	}
 }
 
-// askAs sends a question to another route of this server as if the page of the person had sent it: the same rights, the same
-// checks and the same limits hold, for each route that there is.
-func (s *Server) askAs(c *call, operation string, ask map[string]any) ([]byte, error) {
-	r, err := s.requestFor(c.r, operation, ask)
-	if err != nil {
-		return nil, err
-	}
-	w := &written{header: http.Header{}, status: http.StatusOK}
-	s.ServeHTTP(w, r)
-	if w.status == http.StatusOK {
-		return w.body.Bytes(), nil
-	}
-	var p apitypes.Problem
-	if err := json.Unmarshal(w.body.Bytes(), &p); err != nil || p.Code == "" {
-		return nil, fmt.Errorf("%s answered %d without a problem: %w", operation, w.status, err)
-	}
-	return nil, p
-}
-
-// requestFor puts each part of a question where its route takes it: in the path, in the query, and the others in the body.
-func (s *Server) requestFor(from *http.Request, operation string, ask map[string]any) (*http.Request, error) {
+// askAs sends a question to another route of this server, for a person: the same rights, the same checks and the same limits hold
+// as for a page, for each route that there is.
+func (s *Server) askAs(c *call, who *auth.Identity, operation string, ask map[string]any) ([]byte, error) {
 	routes, err := contract.Routes()
 	if err != nil {
 		return nil, err
 	}
-	for _, route := range routes {
-		if route.Operation != operation {
-			continue
-		}
-		op := s.doc.Paths.Value(route.Path).GetOperation(route.Method)
-		path, params, body := route.Path, url.Values{}, map[string]any{}
-		for name, value := range ask {
-			body[name] = value
-		}
-		for _, p := range op.Parameters {
-			value, given := body[p.Value.Name]
-			if delete(body, p.Value.Name); !given {
-				continue
-			}
-			if p.Value.In == "path" {
-				path = strings.ReplaceAll(path, "{"+p.Value.Name+"}", url.PathEscape(inPath(value)))
-			} else {
-				params.Set(p.Value.Name, inPath(value))
-			}
-		}
-		if op.RequestBody == nil && len(body) > 0 || strings.Contains(path, "{") {
-			return nil, apitypes.Invalid("This chart cannot be asked again as it was given.", "ask has the fields that "+operation+" takes: contract/openapi has them.")
-		}
-		to, err := url.Parse("/api/v1" + path + "?" + params.Encode())
-		if err != nil {
-			return nil, err
-		}
-		r := from.Clone(from.Context())
-		r.Method, r.URL, r.Body, r.ContentLength = route.Method, to, http.NoBody, 0
-		r.GetBody = nil // the check of the contract left the body of the other request there
-		if op.RequestBody != nil {
-			raw, err := json.Marshal(body)
-			if err != nil {
-				return nil, err
-			}
-			r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(raw)), int64(len(raw))
-		}
-		return r, nil
+	i := slices.IndexFunc(routes, func(r contract.Route) bool { return r.Operation == operation })
+	if i < 0 {
+		return nil, apitypes.Invalid("flo has no route "+operation+".", "Pin a chart of a page of flo.")
 	}
-	return nil, apitypes.Invalid("flo has no route "+operation+".", "Pin a chart of a page of flo.")
+	op, err := s.operation(routes[i])
+	if err != nil {
+		return nil, err
+	}
+	r, err := requestFor(c.r, op, ask)
+	if err != nil {
+		return nil, err
+	}
+	to := &call{s: s, w: c.w, r: r, op: op, who: who, from: c.from}
+	if err := allowed(to); err != nil {
+		return nil, err
+	}
+	if err := s.check(to); err != nil {
+		return nil, err
+	}
+	h := handler(notBuilt)
+	for _, area := range areas {
+		if found := area(s)[operation]; found != nil {
+			h = found
+		}
+	}
+	v, err := h(to)
+	if err != nil {
+		return nil, err
+	}
+	var raw bytes.Buffer
+	err = apitypes.Write(&raw, v)
+	return raw.Bytes(), err
+}
+
+// requestFor puts each part of a question where its route takes it: in the path, in the query, and the others in the body.
+func requestFor(from *http.Request, op *operation, ask map[string]any) (*http.Request, error) {
+	r := from.Clone(from.Context())
+	params, body := url.Values{}, maps.Clone(ask)
+	missing := false
+	for _, p := range op.at.Operation.Parameters {
+		value, given := body[p.Value.Name]
+		delete(body, p.Value.Name)
+		switch {
+		case p.Value.In == openapi3.ParameterInPath:
+			r.SetPathValue(p.Value.Name, inPath(value))
+			missing = missing || !given
+		case given:
+			params.Set(p.Value.Name, inPath(value))
+		}
+	}
+	if op.at.Operation.RequestBody == nil && len(body) > 0 || missing {
+		return nil, apitypes.Invalid("This chart cannot be asked again as it was given.", "ask has the fields that "+op.Operation+" takes: contract/openapi has them.")
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	r.Method, r.URL = op.Method, &url.URL{Path: "/api/v1" + op.Path, RawQuery: params.Encode()}
+	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(raw)), int64(len(raw))
+	if op.at.Operation.RequestBody == nil {
+		r.Body, r.ContentLength = http.NoBody, 0
+	}
+	r.GetBody = nil // the check of the contract left the body of the other request there
+	return r, nil
 }
 
 // inPath writes a value of JSON for an address: a number as it is, and not as 1e+06.
@@ -254,14 +354,3 @@ func inPath(value any) string {
 	raw, _ := json.Marshal(value) // it was JSON
 	return string(raw)
 }
-
-// written keeps an answer in place of sending it. The routes that a pin may ask hold their own size.
-type written struct {
-	header http.Header
-	status int
-	body   bytes.Buffer
-}
-
-func (w *written) Header() http.Header         { return w.header }
-func (w *written) WriteHeader(status int)      { w.status = status }
-func (w *written) Write(p []byte) (int, error) { return w.body.Write(p) }

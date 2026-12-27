@@ -10,9 +10,10 @@
 	import { need } from '#lib/state/names.svelte.ts';
 	import NumbersTable from '#lib/table/NumbersTable.svelte';
 	import { at } from '#lib/time.ts';
-	import { answerOf, infoOf, isQuery, lookOfPin, periodOf, tableOf, type Pin } from './pins.ts';
+	import { answerOf, infoOf, isQuery, lookOfPin, periodOf, pinOf, type Pin } from './pins.ts';
 	import PinPicture from './PinPicture.svelte';
 	import { reopen } from './store.svelte.ts';
+	import { tableOf } from './tables.ts';
 
 	interface Props {
 		pin: Pin;
@@ -36,6 +37,7 @@
 	const terms = $derived((pin.ask as Partial<Schema['Focus']>).selection ?? []);
 	const search = $derived((pin.ask as Partial<Schema['Focus']>).search);
 	$effect(() => need(terms));
+	$effect(() => void pinOf.set(pin.ask, pin));
 </script>
 
 <article id={pin.id}>

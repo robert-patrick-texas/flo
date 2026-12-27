@@ -14,9 +14,10 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import NumbersTable from '#lib/table/NumbersTable.svelte';
 	import { full, at } from '#lib/time.ts';
-	import { captionOf, focusOf, infoOf, lookOfPin, tableOf } from '../../pins.ts';
+	import { captionOf, focusOf, infoOf, lookOfPin } from '../../pins.ts';
 	import PinPicture from '../../PinPicture.svelte';
 	import { useOne } from '../../store.svelte.ts';
+	import { tableOf } from '../../tables.ts';
 
 	const id = $derived(idIn(page.params['id']));
 	const one = useOne(() => id);
