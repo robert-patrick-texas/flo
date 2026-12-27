@@ -179,6 +179,7 @@ test('the Sankey opens the level below, and its columns can be chosen', async ({
 	await expect(chip(page, /Region West/)).toBeVisible();
 	await expect(sankey.getByText('Site', { exact: true })).toBeVisible();
 	await page.getByLabel('Middle').selectOption('circuit');
+	await page.getByRole('button', { name: 'Show all WAN interfaces' }).click();
 	await page.getByLabel('Other end', { exact: true }).selectOption('far.as');
 	await expect.poll(() => asked).toContain('circuit far.as');
 	expect(asked).toContain('near.site circuit');

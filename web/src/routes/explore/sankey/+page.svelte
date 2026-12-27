@@ -6,6 +6,7 @@
 	import HubsPanel from '#lib/explore/HubsPanel.svelte';
 	import { levelOf } from '#lib/explore/level.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
+	import OfRouters from '#lib/explore/OfRouters.svelte';
 	import SankeyPanel from '#lib/explore/SankeyPanel.svelte';
 	import { phone } from '#lib/explore/screen.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -73,7 +74,11 @@
 	{/if}
 </Choices>
 <div class="grid">
-	{#if hubs}<HubsPanel />{:else}{#key `${near.id} ${middle.id} ${far.id}`}
-			<SankeyPanel span={12} height={680} left={near} {middle} right={far} start={12} />
-		{/key}{/if}
+	{#if hubs}<HubsPanel />{:else}
+		<OfRouters fields={[middle.id]}>
+			{#key `${near.id} ${middle.id} ${far.id}`}
+				<SankeyPanel span={12} height={680} left={near} {middle} right={far} start={12} />
+			{/key}
+		</OfRouters>
+	{/if}
 </div>

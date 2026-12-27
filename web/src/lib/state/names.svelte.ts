@@ -104,6 +104,14 @@ export function learn(field: string, id: string, name: string): void {
 	known.set(key, name);
 }
 
+/** The API answers a search with a label such as "Label Contractors": then nobody has to ask for the name. */
+export function learnFrom(term: Term, label = ''): void {
+	const title = `${FIELDS[term.field] ?? ''} `;
+	const [id, ...more] = term.values;
+	if (id && more.length === 0 && GET[term.field] && label.startsWith(title))
+		learn(term.field, id, label.slice(title.length));
+}
+
 type Get = (id: number) => Promise<string | undefined>;
 const params = (id: number) => ({ params: { path: { id } } });
 const GET: Record<string, Get> = {

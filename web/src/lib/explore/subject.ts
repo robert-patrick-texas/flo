@@ -62,6 +62,8 @@ const PLACES = [
 	'site_kind'
 ];
 
+/** What the traffic is about while no place is chosen. */
+export const ALL = 'All sites';
 /** "S14 Georgia", "192.0.2.77 and 198.51.100.14", or "All sites". */
 export function scopeOf(terms: readonly Term[]): string {
 	const subject = subjectOf(terms);
@@ -70,7 +72,7 @@ export function scopeOf(terms: readonly Term[]): string {
 		const term = terms.find((t) => plain(t.field) === field && (t.op ?? 'is') === 'is');
 		if (term) return chipText(term).value;
 	}
-	return 'All sites';
+	return ALL;
 }
 
 const SITES = ['site', 'region', 'site_kind'];

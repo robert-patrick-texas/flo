@@ -52,6 +52,16 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 	is(t, "what left", b.Left, 1000) // to the server at DC1. What S01 got back left by no router that counts
 }
 
+// TestAFloWithoutARouter does not say that every router is well: there is none.
+func TestAFloWithoutARouter(t *testing.T) {
+	if said := headline(nil, false, 0); said != "flo has no router yet, so nothing is measured." {
+		t.Error(said)
+	}
+	if said := headline(nil, true, 0); !strings.Contains(said, "No router needs attention.") {
+		t.Error(said)
+	}
+}
+
 // TestACollectorAndItsRouters: the health that the lists, the header and Prometheus show.
 func TestACollectorAndItsRouters(t *testing.T) {
 	w := newWorld(t)

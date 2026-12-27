@@ -7,7 +7,12 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
-	let { rows, total }: { rows: readonly Schema['Interface'][]; total: number } = $props();
+	interface Props {
+		rows: readonly Schema['Interface'][];
+		total: number;
+		nothing?: string | undefined;
+	}
+	let { rows, total, nothing = 'Every interface has a role.' }: Props = $props();
 	type Row = Schema['Interface'];
 	const cols: Col<Row>[] = [
 		{
@@ -44,7 +49,7 @@
 	key={(r) => String(r.id)}
 	height={420}
 	order="-bytes"
-	nothing="Every interface has a role."
+	{nothing}
 />
 {#if rows.length > 0}
 	<p>

@@ -4,7 +4,7 @@ import { whole, words, type Measure } from '../format.ts';
 import { linkOf } from '../links.ts';
 import { ranked, restOf, type Grid, type Ranked, type Series } from '../charts/series.ts';
 import type { Cell } from '../csv.ts';
-import { full, stamp } from '../time.ts';
+import { full } from '../time.ts';
 
 export interface Column {
 	name: string;
@@ -45,7 +45,7 @@ export function toCells(n: Numbers): Cell[][] {
 		return unit ? `${c.name}, ${unit}` : c.name;
 	});
 	const cell = (v: Cell, i: number): Cell =>
-		n.columns[i]?.time && typeof v === 'number' ? stamp(v) : v;
+		n.columns[i]?.time && typeof v === 'number' ? new Date(v).toISOString().replace('.000', '') : v;
 	return [head, ...n.rows.map((r) => r.cells.map(cell))];
 }
 

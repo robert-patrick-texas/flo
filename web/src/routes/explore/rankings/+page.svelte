@@ -3,6 +3,7 @@
 	import Choice from '#lib/explore/Choice.svelte';
 	import Choices from '#lib/explore/Choices.svelte';
 	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
+	import OfRouters from '#lib/explore/OfRouters.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
@@ -40,17 +41,19 @@
 	/>
 </Choices>
 <div class="grid">
-	{#key `${by.id} ${order}`}
-		<RankPanel
-			title="{by.name}: {chosen.name.toLowerCase()}"
-			field={by.id}
-			name={by.name}
-			span={12}
-			height={600}
-			steps={[10, 25, 50, 100, 250, 500]}
-			start={25}
-			trend={!hosts}
-			{...hosts ? { of: 'hosts' as const, direction: hosts, order: hosts } : one}
-		/>
-	{/key}
+	<OfRouters fields={[by.id]}>
+		{#key `${by.id} ${order}`}
+			<RankPanel
+				title="{by.name}: {chosen.name.toLowerCase()}"
+				field={by.id}
+				name={by.name}
+				span={12}
+				height={600}
+				steps={[10, 25, 50, 100, 250, 500]}
+				start={25}
+				trend={!hosts}
+				{...hosts ? { of: 'hosts' as const, direction: hosts, order: hosts } : one}
+			/>
+		{/key}
+	</OfRouters>
 </div>

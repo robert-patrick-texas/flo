@@ -9,7 +9,7 @@ import type { Ranked } from '../charts/series.ts';
 const { changeOf, shareWords } = await import('../charts/change.ts');
 const { compareOf, readStart, usual, wayFor, writeStart } = await import('./compare.ts');
 const { hasSize } = await import('../state/terms.ts');
-const { FIELDS, oneOf, worded } = await import('./fields.ts');
+const { FIELDS, limitOf, oneOf, worded } = await import('./fields.ts');
 const { headlineOf } = await import('./headline.ts');
 const { levelOf } = await import('./level.ts');
 const { lineOf } = await import('./line.ts');
@@ -250,4 +250,16 @@ test('a size has no chart, an old link with a field that is gone has the usual o
 		undefined,
 		'46, EF'
 	]);
+});
+
+test('a chart by circuit needs a chosen router, and one by router says what it counts', () => {
+	const role = { field: 'role', values: ['wan'] };
+	for (const f of ['interface', 'circuit', 'carrier']) {
+		expect(limitOf([f], []), f).toBe('refused');
+		expect(limitOf(['app', f], [{ field: 'site', values: ['101'] }]), f).toBe('refused');
+		expect(limitOf([f], [role]), f).toBeNull();
+	}
+	expect(limitOf(['router'], [])).toBe('noted');
+	expect(limitOf(['router'], [role])).toBeNull();
+	expect(limitOf(['near.site', 'app'], [])).toBeNull();
 });

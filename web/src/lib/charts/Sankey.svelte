@@ -79,6 +79,25 @@
 		e.preventDefault();
 	}
 	const end = $derived((k: number) => k === 0);
+	/** Up to the edge of the panel, or to the next column. */
+	const EDGE = 10;
+	const room = $derived((n: Node): number =>
+		n.col === 0
+			? left - 9 + EDGE
+			: n.col === last
+				? right - 19 + EDGE + BAR
+				: (xs[n.col + 1] ?? 0) - n.x - 19 - EDGE
+	);
+	/** Writes a name and its amount, and cuts the name until both fit. Only the browser knows how wide its letters are. */
+	const written = (name: string, value: string, wide: number) => (el: SVGTextElement) => {
+		const [first, second] = el.children;
+		if (!first || !second) return;
+		first.textContent = name;
+		second.textContent = value;
+		const letters = Array.from(name);
+		for (let n = letters.length - 1; n > 0 && el.getComputedTextLength() > wide; n--)
+			first.textContent = `${letters.slice(0, n).join('').trimEnd()}…`;
+	};
 </script>
 
 <div class="wrap" bind:clientWidth={width} style:height="{height}px">
@@ -108,6 +127,7 @@
 		{#each drawn.nodes as n (n.id)}
 			{const a = $derived(amount(n.value, measure))}
 			{const middle = $derived(n.y + n.h / 2)}
+			{const value = $derived(`${a.n}${small ? (a.u[0] ?? '') : ' ' + a.u}`)}
 			<g
 				class={['node', { can: onpick && n.key !== REST }]}
 				role="button"
@@ -131,14 +151,13 @@
 					style:fill={n.slot === undefined ? 'var(--ink)' : fill(n.slot)}
 				/>
 				<text
+					{@attach written(small ? n.short : n.name, value, room(n))}
 					x={end(n.col) ? n.x - 9 : n.x + 19}
 					y={middle}
 					dy=".35em"
 					text-anchor={end(n.col) ? 'end' : 'start'}
 				>
-					{small ? n.short : n.name}&#32;<tspan class="v" dx="2">
-						{a.n}{small ? (a.u[0] ?? '') : ' ' + a.u}
-					</tspan>
+					<tspan></tspan>&#32;<tspan class="v" dx="2"></tspan>
 				</text>
 				<rect
 					class="hit"

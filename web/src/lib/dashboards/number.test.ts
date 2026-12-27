@@ -47,6 +47,12 @@ test('a number of another day has its day, and an old period is not now', () => 
 	expect(asked({ last: '1h' }, '2026-12-26')[1]).toBe('14:02 to 14:03, on average 4.00 Gbps');
 });
 
+test('the newest point ends with the data, and not after it', () => {
+	const points = { points_in: [1e9, 2e9, 5e9], points_out: [1e9, 1e9, 1e9] };
+	const cut = { ...info(), to: '2026-12-26T14:12:00Z', step: 300 };
+	expect(numberOf('now', answer(points, { info: cut })).below[1]).toMatch(/^14:10 to 14:12,/);
+});
+
 test('without a newest point nobody knows how much it is now', () => {
 	const n = numberOf('now', answer({ points_in: [1e9, 2e9, null], points_out: [1e9, 1e9, null] }));
 	expect(n).toMatchObject({ text: 'no data', known: false });

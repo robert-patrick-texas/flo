@@ -5,13 +5,14 @@
 	import { count, plural, words } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Col } from '../table/DataTable.svelte';
-	import { length, when } from '../time.ts';
+	import { when } from '../time.ts';
 	import Choice from './Choice.svelte';
 	import EndCell from './EndCell.svelte';
 	import ListPanel from './ListPanel.svelte';
 	import { usePages } from './pages.svelte.ts';
 	import { narrow } from './pick.ts';
 	import { phone } from './screen.ts';
+	import { appOf, lasted, STARTED } from './records.ts';
 	import SeenBy from './SeenBy.svelte';
 
 	type Talk = Schema['Conversation'];
@@ -51,15 +52,13 @@
 	const first = $derived(talks.data?.pages[0]);
 	const amount = (v: number | null | undefined): string =>
 		v == null ? 'not seen' : words(v, 'bytes');
-	const seconds = (c: Talk): number => (Date.parse(c.end) - Date.parse(c.start)) / 1000;
-	const STARTED = { near: 'here', far: 'other end', unknown: 'not known' };
 	const wide: Col<Talk>[] = [
 		{ id: 'near', name: 'Here', cell: near },
 		{ id: 'far', name: 'Other end', cell: far },
 		{
 			id: 'app',
 			name: 'Application',
-			text: (c) => `${c.category.name}, ${c.protocol_name}`
+			text: appOf
 		},
 		{
 			id: 'by',
@@ -82,7 +81,7 @@
 		{
 			id: 'long',
 			name: 'Lasted',
-			text: (c) => length(seconds(c)),
+			text: lasted,
 			right: true,
 			minor: true
 		},
@@ -94,7 +93,7 @@
 		},
 		{ id: 'seen', name: 'Seen by', cell: routers }
 	];
-	/** A phone has room for both ends below each other, and the two amounts. */
+	/** A phone has room for both ends and the application below each other, and the two amounts. The window has the rest. */
 	const narrowed: Col<Talk>[] = [
 		{ id: 'ends', name: 'Here, and the other end', cell: ends },
 		...wide.filter((c) => ['in', 'out', 'seen'].includes(c.id))
@@ -108,7 +107,9 @@
 
 {#snippet near(c: Talk)}<EndCell end={c.near} />{/snippet}
 {#snippet far(c: Talk)}<EndCell end={c.far} />{/snippet}
-{#snippet ends(c: Talk)}<EndCell end={c.near} /><EndCell end={c.far} />{/snippet}
+{#snippet ends(c: Talk)}
+	<EndCell end={c.near} /><EndCell end={c.far} /><small>{appOf(c)}</small>
+{/snippet}
 {#snippet routers(c: Talk)}
 	<button class="quiet" onclick={() => (seen = c)}>
 		{plural(new Set(c.seen_by.map((s) => s.router.id)).size, 'router')}

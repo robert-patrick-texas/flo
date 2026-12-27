@@ -35,7 +35,7 @@
 	/** Which data center is on the way is seen by the hubs. A chosen router is another one, so then there are no lines. */
 	const routed = $derived(viewFor('counted', focus.terms) === 'interface');
 	const hubs = useAnswer(() =>
-		routed
+		routed || places.data?.total === 0
 			? null
 			: chart({
 					kind: 'ranking',

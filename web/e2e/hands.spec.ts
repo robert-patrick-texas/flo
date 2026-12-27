@@ -1,5 +1,7 @@
 /** What hands do: a drag that ends past the edge, another button, a key that is held, and typing before the answer is here. */
 import { expect, test, type Page } from '@playwright/test';
+import type { components } from '../src/lib/api/schema.d.ts';
+import { changes } from './admin.ts';
 import { answers, live, noSidewaysScroll, open } from './open.ts';
 
 const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
@@ -245,6 +247,9 @@ test('a press that begins in a form does not close it', async ({ page }) => {
 });
 
 test('a mistake after an emoji is the right word', async ({ page }) => {
+	await changes<components['schemas']['Parsed']>(page, '/search/parse', (p) => {
+		for (const m of p.mistakes) m.message = 'This cannot be turned around.';
+	});
 	await open(page, '/parts');
 	const box = page.getByRole('combobox', { name: 'Search' });
 	await box.fill('S14 \u{1F600} nosuch');

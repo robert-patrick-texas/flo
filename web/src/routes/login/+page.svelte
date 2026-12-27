@@ -11,7 +11,6 @@
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
-	const LEAST = 15;
 	const wrong = new Wrong();
 	let name = $state('');
 	let password = $state('');
@@ -70,9 +69,8 @@
 					type="password"
 					autocomplete="new-password"
 					required
-					minlength={LEAST}
 					maxlength={256}
-					help="{LEAST} characters or more. A few words that only you would put together are good."
+					help="A few words that only you would put together are good."
 					bind:value={next}
 					error={wrong.of('new')}
 				/>

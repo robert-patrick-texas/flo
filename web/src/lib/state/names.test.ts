@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import { api } from '../api/client.ts';
-import { chipText, forgetNames, learn, nameOf, need } from './names.svelte.ts';
+import { chipText, forgetNames, learn, learnFrom, nameOf, need } from './names.svelte.ts';
 
 test('a chip says its field, its end and its values in words', () => {
 	learn('site', '101', 'S01 Alabama');
@@ -79,4 +79,14 @@ test('a name that failed once is asked again', async () => {
 	expect(get).toHaveBeenCalledTimes(2);
 	forgetNames();
 	expect(nameOf('router', '302')).toBe('number 302');
+});
+
+test('the answer of a search names what it found', () => {
+	forgetNames();
+	learnFrom({ field: 'label', values: ['105'] }, 'Label Contractors');
+	learnFrom({ field: 'far.site', values: ['101'] }, 'Far site S01');
+	learnFrom({ field: 'site', values: ['102', '103'] }, 'Site S02 or S03');
+	expect(nameOf('label', '105')).toBe('Contractors');
+	expect(nameOf('site', '101')).toBe('number 101');
+	expect(nameOf('site', '102')).toBe('number 102');
 });

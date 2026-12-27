@@ -106,7 +106,7 @@
 
 <Title
 	title="Sources"
-	lead="flo reads these by itself. A routine change is published at once. One that would remove more than 5% waits under Imports for a yes."
+	lead="flo reads these by itself. A routine change is published at once. One that would remove a large part waits under Imports for a yes."
 >
 	<button class="control" onclick={() => (editing = 'new')}>Add a source</button>
 </Title>

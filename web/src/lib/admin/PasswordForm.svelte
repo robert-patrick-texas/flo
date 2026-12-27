@@ -6,10 +6,8 @@
 	import Editor from './Editor.svelte';
 
 	let { account, onclose }: { account: Schema['Account']; onclose: () => void } = $props();
-	const LEAST = 15;
 	let password = $state('');
 	let change = $state(true);
-	const short = $derived(password !== '' && password.length < LEAST);
 </script>
 
 <Editor
@@ -18,7 +16,7 @@
 	main="Set the password"
 	said="{account.name} has a new password."
 	{onclose}
-	stop={password.length < LEAST}
+	stop={password === ''}
 	send={() =>
 		api.PUT('/accounts/{id}/password', {
 			params: { path: { id: account.id } },
@@ -33,8 +31,8 @@
 			required
 			maxlength={256}
 			bind:value={password}
-			error={short ? `Give at least ${LEAST} characters.` : wrong.of('password')}
-			help="At least {LEAST} characters. The open sessions of this person end."
+			error={wrong.of('password')}
+			help="Several words are good. The open sessions of this person end."
 		/>
 		<Check label="Ask for another one at the next sign-in" bind:checked={change} />
 	{/snippet}

@@ -30,7 +30,9 @@ test('a rate is what people write, and never a guess', () => {
 });
 
 test('traffic that is not known is not called none', () => {
-	expect(touches({ bytes_day: null, share_day: null })).toContain('not known');
+	expect(touches({ bytes_day: null, share_day: null })).toBe(
+		'How much traffic it touches is not known.'
+	);
 	expect(touches({ bytes_day: 0, share_day: 0 })).toBe('It touches no traffic of the past day.');
 	expect(touches({ bytes_day: 1.2e12, share_day: 0.034 })).toBe(
 		'It touches 1.20 TB of the past day, 3.4% of all counted traffic.'
@@ -51,10 +53,12 @@ test('name=value lines come back as they were, and a bad line has its number', (
 });
 
 test('figures of a machine', () => {
-	expect(size(134_217_728)).toBe('128 MiB');
+	expect(size(134_217_728)).toBe('128 MB');
 	expect(size(0)).toBe('0 bytes');
 	expect(size(1000)).toBe('1000 bytes');
-	expect(size(1024)).toBe('1 KiB');
+	expect(size(1024)).toBe('1 KB');
+	expect(size(107_374_182_400)).toBe('100 GB');
+	expect(milliseconds(0)).toBe('Not measured');
 	expect(milliseconds(210)).toBe('210 ms');
 	expect(milliseconds(4100)).toBe('4.1 s');
 	expect(perSecond(null)).toBe('no data');
@@ -70,8 +74,9 @@ test('figures of a machine', () => {
 test('the days until the disk is full are whole, and null is not "never"', () => {
 	expect(diskFull(1.3)).toMatchObject({ value: '1 day', tone: 'error' });
 	expect(diskFull(0.4)).toMatchObject({ value: 'Less than a day', tone: 'error' });
-	expect(diskFull(13.9)).toMatchObject({ value: '13 days', tone: 'error' });
-	expect(diskFull(14)).toEqual({ name: 'Disk full in', value: '14 days' });
+	// The same limit as in flo doctor and in the warnings of the API.
+	expect(diskFull(6.9)).toMatchObject({ value: '6 days', tone: 'error' });
+	expect(diskFull(7)).toEqual({ name: 'Disk full in', value: '7 days' });
 	expect(diskFull(null).value).toBe('Not known');
 });
 

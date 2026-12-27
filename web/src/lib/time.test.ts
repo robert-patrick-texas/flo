@@ -129,3 +129,17 @@ test('a full time tells the hour that comes twice apart', () => {
 	setZone('Asia/Kolkata');
 	expect(stamp(at('2026-12-26T00:00:00Z'))).toBe('2026-12-26T05:30:00+05:30');
 });
+
+test('the ticks of more than a year say which one it is', () => {
+	setZone('UTC');
+	const to = at('2026-12-27T00:00:00Z');
+	const names = (days: number, most = 8): string[] =>
+		ticks(to - days * 86_400_000, to, most).map((t) => t.text);
+	for (const days of [500, 800, 3000]) {
+		const all = names(days);
+		expect(new Set(all).size, all.join(' ')).toBe(all.length);
+		expect(all[0]).toMatch(/, 20\d\d$/);
+	}
+	expect(names(500).filter((t) => t.includes(', '))).toHaveLength(2);
+	expect(names(30).some((t) => t.includes(','))).toBe(false);
+});

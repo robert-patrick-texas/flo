@@ -26,7 +26,7 @@ export function moment(text: string): string | undefined {
 export const shareIn = (q: Pick<Schema['Quality'], 'coverage'>, share: number | null): string =>
 	q.coverage === null || share === null ? 'Not known' : percent(share);
 
-/** The days until the disk of the flows is full. Below two weeks it needs a look. */
+/** The days until the disk of the flows is full. Below a week it needs a look, as in flo doctor and in the API. */
 export function diskFull(days: number | null): {
 	name: string;
 	value: string;
@@ -41,7 +41,7 @@ export function diskFull(days: number | null): {
 	return {
 		name,
 		value: whole < 1 ? 'Less than a day' : plural(whole, 'day'),
-		...(days < 14 ? { tone: 'error' as const } : {})
+		...(days < 7 ? { tone: 'error' as const } : {})
 	};
 }
 
@@ -160,8 +160,8 @@ export function rateText(rate: number): string {
 
 /** How much traffic a change touches. What is not known is not 0. */
 export function touches(e: Pick<Schema['Effect'], 'bytes_day' | 'share_day'>): string {
-	if (e.bytes_day === null)
-		return 'How much traffic it touches is not known: the flow database does not answer.';
+	// The API works it out for address ranges only. When the flow database is away it says so among the warnings.
+	if (e.bytes_day === null) return 'How much traffic it touches is not known.';
 	if (e.bytes_day === 0) return 'It touches no traffic of the past day.';
 	const share = e.share_day === null ? '' : `, ${percent(e.share_day)} of all counted traffic`;
 	return `It touches ${words(e.bytes_day, 'bytes')} of the past day${share}.`;
@@ -171,8 +171,8 @@ export function touches(e: Pick<Schema['Effect'], 'bytes_day' | 'share_day'>): s
 export const perSecond = (n: number | null | undefined): string =>
 	n == null ? 'no data' : `${n > 0 && n < 10 ? n.toFixed(1) : count(n)} a second`;
 
-const SIZES = ['bytes', 'KiB', 'MiB', 'GiB', 'TiB'];
-/** Memory and disk count in 1,024: "128 MiB". */
+const SIZES = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+/** Memory and disk count in 1,024, and have the units of the options: "128 MB". */
 export function size(bytes: number): string {
 	let v = bytes;
 	let k = 0;
@@ -183,13 +183,15 @@ export function size(bytes: number): string {
 	return `${k === 0 || v >= 100 ? Math.round(v) : Number(v.toFixed(1))} ${SIZES[k] ?? ''}`;
 }
 
-/** "210 ms", "4.1 s" */
+/** "210 ms", "4.1 s". The collector gives 0 for a minute in which it stored nothing: then nobody measured it. */
 export const milliseconds = (ms: number): string =>
-	ms < 1000
-		? `${Math.round(ms)} ms`
-		: ms < 120_000
-			? `${(ms / 1000).toFixed(1)} s`
-			: length(ms / 1000);
+	ms <= 0
+		? 'Not measured'
+		: ms < 1000
+			? `${Math.round(ms)} ms`
+			: ms < 120_000
+				? `${(ms / 1000).toFixed(1)} s`
+				: length(ms / 1000);
 
 /** One "name=value" for each line of a field. A line without "=" is a mistake, and its number is given. */
 export function pairs(text: string): { map: Record<string, string>; bad: number | null } {

@@ -95,13 +95,29 @@ test('a new user gets a password in the next step', async ({ page }) => {
 	await dialog(page).getByLabel('Sign-in name').fill('example-person');
 	await dialog(page).getByRole('button', { name: 'Next: the password' }).click();
 	const next = page.getByRole('dialog', { name: 'Set the password of Example Person' });
-	await next.getByLabel('New password').fill('too short');
-	await expect(next.getByText('Give at least 15 characters.')).toBeVisible();
 	await expect(next.getByRole('button', { name: 'Set the password' })).toBeDisabled();
+	// The server knows how long it must be: it is an option.
+	await page.route('**/api/v1/accounts/100/password', (route) =>
+		route.fulfill({
+			status: 422,
+			contentType: 'application/problem+json',
+			json: {
+				code: 'invalid',
+				status: 422,
+				title: 'The new password is not strong enough.',
+				next: 'Take several words.',
+				fields: [{ field: 'password', message: 'A password has at least 20 characters.' }]
+			}
+		})
+	);
+	await next.getByLabel('New password').fill('too short');
+	await next.getByRole('button', { name: 'Set the password' }).click();
+	await expect(next.getByText('A password has at least 20 characters.')).toBeVisible();
+	await page.unroute('**/api/v1/accounts/100/password');
 	await next.getByLabel('New password').fill('a made-up long password');
 	await next.getByRole('button', { name: 'Set the password' }).click();
 	await expect(page.getByText('Example Person has a new password.')).toBeVisible();
-	expect(bodies[0]?.body).toEqual({ password: 'a made-up long password', must_change: true });
+	expect(bodies.at(-1)?.body).toEqual({ password: 'a made-up long password', must_change: true });
 });
 
 test('delete all shows the list first, and asks for a reason', async ({ page }) => {

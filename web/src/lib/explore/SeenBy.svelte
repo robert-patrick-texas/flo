@@ -4,7 +4,8 @@
 	import Dialog from '../forms/Dialog.svelte';
 	import { count, words } from '../format.ts';
 	import { linkTo } from '../links.ts';
-	import { MARKS, toAddress } from './records.ts';
+	import { when } from '../time.ts';
+	import { appOf, lasted, MARKS, STARTED, toAddress } from './records.ts';
 
 	let { talk, onclose }: { talk: Schema['Conversation']; onclose: () => void } = $props();
 	const WAYS = [
@@ -15,6 +16,11 @@
 </script>
 
 <Dialog title="{name(talk.near)} and {name(talk.far)}" {onclose}>
+	<p>
+		<b>{appOf(talk)}</b>. Began {when(Date.parse(talk.start))}, lasted {lasted(talk)}. Started: {STARTED[
+			talk.initiator
+		]}.
+	</p>
 	{#each WAYS as [way, title] (way)}
 		{const rows = $derived(talk.seen_by.filter((s) => s.direction === way))}
 		<h3>{title}</h3>
