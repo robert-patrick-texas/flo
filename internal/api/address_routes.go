@@ -92,7 +92,11 @@ func (s *Server) runSource(c *call) (any, error) {
 	if kind == "csv" || address == "" {
 		return nil, apitypes.NotPossible("The source "+name+" has no address, so flo cannot read it.", "Give it an address, or import a file.")
 	}
-	return s.enqueue(c, "read-source", map[string]any{"source": c.id(), "hold": c.yes("hold")}, strconv.FormatInt(c.id(), 10))
+	key := strconv.FormatInt(c.id(), 10) // as for the run that flo-worker begins by itself
+	if c.yes("hold") {
+		key += " hold" // that one would publish
+	}
+	return s.enqueue(c, "read-source", map[string]any{"source": c.id(), "hold": c.yes("hold")}, key)
 }
 
 // chosen gives the merged ranges in force that match the filters and that this person sees, in the order of their addresses.
@@ -105,6 +109,9 @@ func (s *Server) chosen(c *call) ([]*model.Range, error) {
 			return nil, apitypes.Invalid("This is not a range.", "Write one such as 192.0.2.0/24.", apitypes.FieldProblem{Field: "within", Message: "is not a range"})
 		}
 		within = within.Masked()
+	}
+	if c.text("state") == "disabled" {
+		return nil, nil // nobody can disable a merged range: it is what the sources say
 	}
 	of, quiet, err := map[netip.Prefix]bool(nil), map[uint32]bool(nil), error(nil)
 	if id := c.number("source"); id != 0 {
@@ -190,7 +197,10 @@ func (s *Server) listRanges(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	some := page(c, list)
+	some, err := page(c, list)
+	if err != nil {
+		return nil, err
+	}
 	prefixes := make([]netip.Prefix, len(some.Items))
 	for i, r := range some.Items {
 		prefixes[i] = r.Prefix

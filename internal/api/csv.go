@@ -71,7 +71,9 @@ func (s *Server) getCSV(c *call) (any, error) {
 	_ = w.Write(strings.Split(sheet.columns, ", ")) // w keeps the first error
 	for _, row := range rows {
 		for i := range row {
-			row[i] = safetext.Cell(row[i])
+			if _, err := strconv.ParseFloat(row[i], 64); err != nil { // a longitude can begin with a minus
+				row[i] = safetext.Cell(row[i])
+			}
 		}
 		_ = w.Write(row)
 	}

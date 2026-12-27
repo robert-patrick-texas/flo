@@ -89,13 +89,22 @@ func (s *Server) createExport(c *call) (any, error) {
 		if err != nil {
 			return err
 		}
-		return audit.Write(c.ctx(), tx, audit.Entry{Who: who, Action: audit.Exported, Kind: exportKind, ObjectID: strconv.FormatInt(id, 10), Name: name, After: map[string]any{"question": in}})
+		return audit.Write(c.ctx(), tx, audit.Entry{Who: who, Action: audit.Exported, Kind: exportKind, ObjectID: strconv.FormatInt(id, 10), Name: name, After: map[string]any{"question": question(in)}})
 	})
 	if err != nil {
 		return nil, err
 	}
 	s.exports.look()
 	return s.export(c, id)
+}
+
+// question is what the audit keeps of an export. A selection can have thousands of values.
+func question(in apitypes.ExportRequest) any {
+	const most = 4096
+	if raw, err := json.Marshal(in); err != nil || len(raw) > most {
+		return "too large for the audit"
+	}
+	return in
 }
 
 // roomForExport refuses a third export of one person, and any when the files use up their space.

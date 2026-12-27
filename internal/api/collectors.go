@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -127,8 +128,12 @@ func (s *Server) period(c *call) (from, to time.Time, err error) {
 }
 
 // page cuts a list that is made in memory. The cursor is the place in it.
-func page[T any](c *call, all []T) *listOf[T] {
-	from := min(max(0, int(c.number("cursor"))), len(all))
+func page[T any](c *call, all []T) (*listOf[T], error) {
+	from, err := c.place()
+	if err != nil {
+		return nil, err
+	}
+	from = min(from, len(all))
 	limit := int(c.number("limit"))
 	if limit < 1 {
 		limit = usualPage
@@ -138,7 +143,20 @@ func page[T any](c *call, all []T) *listOf[T] {
 	if to < len(all) {
 		out.Next = fmt.Sprint(to)
 	}
-	return out
+	return out, nil
+}
+
+// place reads a cursor that is a place in a list. Without one it is the start.
+func (c *call) place() (int, error) {
+	text := c.text("cursor")
+	if text == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseUint(text, 10, 31)
+	if err != nil {
+		return 0, apitypes.BadCursor()
+	}
+	return int(n), nil
 }
 
 const usualPage = 200

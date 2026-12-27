@@ -18,9 +18,10 @@ func TestTheCSVFiles(t *testing.T) {
 		_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: p, Class: "threat", Owner: "Example", Reason: "Ticket 1234", Enabled: true}, false)
 		must(t, err)
 	}
+	made[apitypes.Site](w.bench, w.admin, "POST", "/sites", apitypes.SiteInput{Code: "S03", Name: "Example S03", Kind: "field", Latitude: new(33.5), Longitude: new(-84.25), Enabled: true})
 	made[apitypes.PublishedServer](w.bench, w.admin, "POST", "/published-servers", apitypes.PublishedServerInput{Name: "Shop", Protocol: 6, PublicAddress: "203.0.113.20", PublicPort: 443, ServerAddress: "198.18.3.5", ServerPort: 8443, SiteId: new(w.site["DC1"])})
 	for kind, want := range map[string][]string{
-		"sites":             {"code,name,region,kind,latitude,longitude", "S01,Example S01,West,field,,"},
+		"sites":             {"code,name,region,kind,latitude,longitude", "S01,Example S01,West,field,,", "S03,Example S03,,field,33.5,-84.25"},
 		"routers":           {"name,address,site,location,position,interfaces_from", "S01-r01,192.0.2.1,S01,,,router"},
 		"interfaces":        {"router,name,index,description,speed,role,class,addresses", "S01-r01,Gi1,1,users LAN,,hosts,,"},
 		"circuits":          {"name,router,interface,rate_in,rate_out,carrier,backup,internet", "S01 main,S01-r01,Te2,1000000,1000000,Example carrier,no,no"},

@@ -30,6 +30,13 @@ func TestTheContractHolds(t *testing.T) {
 	b.wants(b.admin, "GET", "/labels/zero", nil, 400, "invalid")
 	b.wants(b.admin, "PUT", "/labels/100", map[string]any{"name": "a", "ranges": []string{}, "enabled": true}, 400, "invalid") // without a revision
 	b.wants(b.admin, "GET", "/nothing", nil, 404, "not_found")
+	for _, list := range []string{"/labels", "/ranges", "/router-events", "/jobs", "/audit", "/interfaces?order=traffic"} {
+		sign := "?"
+		if strings.Contains(list, "?") {
+			sign = "&"
+		}
+		b.wants(b.admin, "GET", list+sign+"cursor=made-up", nil, 400, "invalid")
+	}
 	r = b.wants(b.admin, "PATCH", "/labels", nil, 405, "wrong_method")
 	if r.header.Get("Allow") != "GET, POST" {
 		t.Errorf("Allow: %s", r.header.Get("Allow"))

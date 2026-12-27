@@ -135,13 +135,17 @@ func (s *Server) routerEvents(c *call) (any, error) {
 	if id := c.number("router"); id != 0 {
 		where += " AND router = " + a.Number(id)
 	}
-	skip := c.number("cursor")
+	place, err := c.place()
+	if err != nil {
+		return nil, err
+	}
+	skip := int64(place)
 	rows, err := rowsOf[struct {
 		Router, Domain uint32
 		At, Total      int64
 		Kind, Detail   string
 	}](c.ctx(), s, c.who.Viewer, "SELECT router AS Router, domain AS Domain, toUnixTimestamp(time) AS At, kind AS Kind, detail AS Detail, count() OVER () AS Total FROM router_event FINAL WHERE "+where+
-		" ORDER BY time DESC, router, domain, kind LIMIT "+a.Number(int64(limit))+" OFFSET "+a.Number(max(0, skip)), a)
+		" ORDER BY time DESC, router, domain, kind LIMIT "+a.Number(int64(limit))+" OFFSET "+a.Number(skip), a)
 	if err != nil {
 		return nil, err
 	}

@@ -3,6 +3,8 @@ package api
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -38,7 +40,7 @@ func (s *Server) networkRoutes() handlers {
 		if err := s.fillRouters(c, pointers(routers)); err != nil {
 			return nil, err
 		}
-		return page(c, slices.DeleteFunc(routers, func(r apitypes.Router) bool { return r.Health.State == "reporting" && len(r.Health.Faults) == 0 })), nil
+		return page(c, slices.DeleteFunc(routers, func(r apitypes.Router) bool { return r.Health.State == "reporting" && len(r.Health.Faults) == 0 }))
 	}})
 	crud(h, "Interface", "Interfaces", st.Interfaces, kind[apitypes.Interface]{skip: "create delete", by: filters(numbers("router", "site"), texts("role")), fill: s.fillInterfaces, list: s.busyInterfaces})
 	s.networkActions(h)
@@ -72,7 +74,8 @@ func (s *Server) networkActions(h handlers) {
 		if len(in.Routers) == 0 {
 			return nil, apitypes.Invalid("The request names no router.", "Choose one or more.")
 		}
-		return s.enqueue(c, "discover", in, "")
+		// The key is that of internal/discover: the same routers twice are one job.
+		return s.enqueue(c, "discover", in, fmt.Sprintf("%x", sha256.Sum256(fmt.Append(nil, in.Routers))))
 	}
 	h["listSenders"] = func(c *call) (any, error) {
 		items, err := s.senders(c.ctx(), c.who.Viewer, c.yes("ignored"))
@@ -216,7 +219,7 @@ func (s *Server) busyInterfaces(c *call) (*listOf[apitypes.Interface], error) {
 		return *x.BytesDay
 	}
 	slices.SortStableFunc(items, func(a, b apitypes.Interface) int { return cmp.Compare(amount(b), amount(a)) })
-	return page(c, items), nil
+	return page(c, items)
 }
 
 const maxSorted = 5000
