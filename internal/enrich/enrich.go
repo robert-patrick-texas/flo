@@ -35,6 +35,7 @@ type rules struct {
 	ranges   *ranges.Table
 	counting *counting.Rules
 	category *category.Rules
+	fault    string // why the AS data is not that of these settings
 }
 
 // New makes an Enricher with its first settings. The log gets a warning when the AS data cannot be used.
@@ -53,11 +54,14 @@ func newEnricher(s *model.Settings, log *slog.Logger, conversations int) (*Enric
 // Use puts new settings in force, without a stop. After an error, those from before stay in force.
 //
 // AS data that cannot be read is no error: it only names networks outside, and must not hold back a correction of
-// what counts. The data from before stays in use, and the log says so.
+// what counts. The data from before stays in use, and Faults says so.
 func (e *Enricher) Use(s *model.Settings) error {
 	e.loading.Lock()
 	defer e.loading.Unlock()
-	e.as.load(s.ASFile, e.log)
+	fault := e.as.load(s.ASFile)
+	if fault != "" {
+		e.log.Warn(fault)
+	}
 	addresses, err := ranges.NewTable(s, e.as.data)
 	if err != nil {
 		return fmt.Errorf("version %d of the settings cannot be used: %w", s.Version, err)
@@ -66,7 +70,15 @@ func (e *Enricher) Use(s *model.Settings) error {
 	if err != nil {
 		return fmt.Errorf("version %d of the settings cannot be used: %w", s.Version, err)
 	}
-	e.inForce.Store(&rules{version: s.Version, ranges: addresses, counting: counting.New(s), category: what})
+	e.inForce.Store(&rules{version: s.Version, ranges: addresses, counting: counting.New(s), category: what, fault: fault})
+	return nil
+}
+
+// Faults says what a person should know of the settings in force.
+func (e *Enricher) Faults() []string {
+	if fault := e.inForce.Load().fault; fault != "" {
+		return []string{fault}
+	}
 	return nil
 }
 
@@ -108,22 +120,27 @@ type asData struct {
 	since time.Time
 }
 
-func (a *asData) load(path string, log *slog.Logger) {
+// load says what is wrong with the file, or "".
+func (a *asData) load(path string) (fault string) {
 	if path == "" {
 		*a = asData{}
-		return
+		return ""
 	}
 	about, err := os.Stat(path)
 	if err == nil && path == a.path && about.Size() == a.size && about.ModTime().Equal(a.since) {
-		return
+		return ""
 	}
 	var read *ranges.AS
 	if err == nil {
 		read, err = ranges.ReadAS(path)
 	}
 	if err != nil {
-		log.Warn("AS numbers stay as they were: get the AS data again", "error", err)
-		return
+		use := "flod uses the AS data from before"
+		if a.data == nil {
+			use = "flod has no AS data, and uses the AS numbers that the routers send"
+		}
+		return fmt.Sprintf("%s: get the AS data again: %v", use, err)
 	}
 	*a = asData{read, path, about.Size(), about.ModTime()}
+	return ""
 }

@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -182,6 +183,14 @@ func TestSettingsThatFailAtFirst(t *testing.T) {
 	if s.look(accept); len(s.faults()) != 0 || s.Current().Version != 2 {
 		t.Errorf("version %d, %q", s.Current().Version, s.faults())
 	}
+	p.publish(t, 1, 2) // a copy that was put back by hand
+	if s.look(accept); len(s.faults()) != 1 || !strings.Contains(s.faults()[0], "no change reaches flod before version 3") || s.Current().Version != 2 {
+		t.Errorf("an older version: %d stays, %q", s.Current().Version, s.faults())
+	}
+	p.publish(t, 3, 2)
+	if s.look(accept); len(s.faults()) != 0 || s.Current().Version != 3 {
+		t.Errorf("version %d, %q", s.Current().Version, s.faults())
+	}
 }
 
 func TestSamePorts(t *testing.T) {
@@ -313,6 +322,25 @@ func TestADrainThatFails(t *testing.T) {
 	err := flod.Drain(t.Context(), time.Second)
 	if err == nil || !strings.Contains(err.Error(), "4 flows still wait in the spool. flod receives no flows now: systemctl restart flod starts it again") {
 		t.Errorf("the drain says %v", err)
+	}
+}
+
+// Damaged AS data stops nothing, and the status says what to do.
+func TestDamagedASData(t *testing.T) {
+	p := newPlace(t, "127.0.0.1:0", 1, 1)
+	folder := filepath.Join(p.dir, "published")
+	if err := os.WriteFile(filepath.Join(folder, "as-data.csv"), []byte("prefix,as\n203.0.113.0/24,645\x00\x00"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.WriteSettings(filepath.Join(folder, model.SettingsFile), &model.Settings{Version: 7, ASFile: "as-data.csv"}); err != nil {
+		t.Fatal(err)
+	}
+	flod, _ := p.start(t)
+	s, err := flod.Status(t.Context())
+	if err != nil || s.Settings != 7 || !slices.ContainsFunc(s.Faults, func(f string) bool {
+		return strings.Contains(f, "flod has no AS data") && strings.Contains(f, "get the AS data again")
+	}) {
+		t.Errorf("settings %d with the faults %q (%v)", s.Settings, s.Faults, err)
 	}
 }
 

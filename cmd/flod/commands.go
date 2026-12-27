@@ -40,6 +40,7 @@ func (f *collector) faults() []string {
 	default:
 	}
 	out = append(append(append(out, f.storage.Faults()...), f.routers.Faults()...), f.settings.faults()...)
+	out = append(out, f.enricher.Faults()...)
 	if f.settings.Current().Version == 0 {
 		out = append(out, "no settings are published yet, so no router is accepted")
 	}
