@@ -7,7 +7,7 @@
 #            and a new column in the settings database
 #   90.3.0   the same, and its flo-worker ends right after its start
 #
-#   KEEP=1   leaves the container, to look into it
+#   KEEP=1   leaves the container and its image, to look into it. Remove both by name: flo-pt14-N, flo-package-test:pt14-N
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
