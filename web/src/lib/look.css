@@ -148,7 +148,9 @@ h1 mark {
 }
 
 /* Controls */
-.t-menu-button {
+theme-menu .t-menu-button {
+	display: grid;
+	place-items: center;
 	min-width: var(--touch);
 	min-height: var(--touch);
 }

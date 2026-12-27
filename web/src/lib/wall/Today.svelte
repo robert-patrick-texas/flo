@@ -153,12 +153,16 @@
 		min-height: 0;
 		overflow: hidden;
 	}
+	/* A list that has no room below the other one goes to a column out of sight: a title without its rows says nothing. */
 	.side {
 		display: flex;
-		flex-direction: column;
+		flex-flow: column wrap;
 		gap: 22px;
 		min-height: 0;
 		overflow: hidden;
+	}
+	.side section {
+		width: 100%;
 	}
 	/* What the two lists have in common. */
 	.side :global(h3) {
@@ -189,6 +193,7 @@
 		gap: 16px 24px;
 	}
 	.tall .side section {
+		width: auto;
 		flex: 1 1 260px;
 	}
 </style>

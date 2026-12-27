@@ -22,7 +22,7 @@
 	<h1>{name}</h1>
 	<span class="about">{about}</span>
 	<time datetime={new Date(now).toISOString()} aria-label={full(now)} title={day(now)}>
-		<b>{clock(now)}</b>{date}
+		<b>{clock(now)}</b><span class="date">{date}</span>
 	</time>
 </header>
 
@@ -69,7 +69,8 @@
 		font-variant-numeric: tabular-nums;
 	}
 	@media (max-width: 760px) {
-		.about {
+		.about,
+		.date {
 			display: none;
 		}
 	}

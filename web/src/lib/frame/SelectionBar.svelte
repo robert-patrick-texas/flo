@@ -130,9 +130,12 @@
 			</button>
 		</div>
 		<span class="time">
-			{now ? period(now.from, now.to) : ''}
-			{#if focus.view.part}<button class="quiet" onclick={() => focus.zoom(null)}>
-					Whole period
+			{now ? period(now.from, now.to) : ''}{#if focus.view.part}&nbsp;<button
+					class="icon-button"
+					title="Whole period"
+					onclick={() => focus.zoom(null)}
+				>
+					<span aria-hidden="true">×</span><span class="sr-only">Whole period</span>
 				</button>{/if}
 		</span>
 		<p class={['note', { old: part.isPlaceholderData }]}>
@@ -189,6 +192,9 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
+	}
+	.time button {
+		display: inline-grid;
 	}
 	.note {
 		display: flex;

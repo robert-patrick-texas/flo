@@ -40,9 +40,10 @@
 			name: 'Site',
 			text: (r) => r.site?.name ?? 'Not known',
 			href: (r) => (r.site ? linkTo(r.site) : undefined),
-			sort: (r) => r.site?.name
+			sort: (r) => r.site?.name,
+			minor: true
 		},
-		{ id: 'where', name: 'Interface', cell: where, sort: (r) => r.router?.name },
+		{ id: 'where', name: 'Interface', cell: where, sort: (r) => r.router?.name, minor: true },
 		{
 			id: 'in',
 			name: 'Rate in',

@@ -31,7 +31,7 @@ for (const [name, width, height, theme] of [
 				await noSidewaysScroll(page);
 				expect(
 					await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
-				).toBeLessThanOrEqual(1);
+				).toBeLessThanOrEqual(0);
 				await accessible(page);
 				await page.keyboard.press('ArrowRight');
 			}

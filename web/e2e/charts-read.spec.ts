@@ -123,7 +123,9 @@ test('a ranking shows the end of a long name when that tells the rows apart', as
 	expect(await cut(names)).toEqual([]);
 });
 
-test('a small gap is said in quiet ink, and a large one in amber', async ({ page }) => {
+test('a change is not sure when enough is missing to matter, and a small gap is said in quiet ink', async ({
+	page
+}) => {
 	let share = 0.999;
 	await answers(page, (a) => {
 		for (const info of [a.info, a.before])
@@ -131,11 +133,12 @@ test('a small gap is said in quiet ink, and a large one in amber', async ({ page
 	});
 	await open(page, '/parts');
 	const said = panel(page, 'What changed').locator('p').first();
-	await expect(said).toContainText('Not sure: this period is 99.9% covered');
+	await expect(said).toHaveText(/^This period is 99\.9% covered/);
+	await expect(panel(page, 'What changed')).not.toContainText(/not sure/i);
 	await expect(said).not.toHaveClass(/unsure/);
 	share = 0.9;
 	await page.reload();
-	await expect(said).toContainText('90.0% covered');
+	await expect(said).toContainText('Not sure: this period is 90.0% covered');
 	await expect(said).toHaveClass(/unsure/);
 });
 
