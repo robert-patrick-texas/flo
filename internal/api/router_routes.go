@@ -87,7 +87,7 @@ func (s *Server) routerReport(c *call) (any, error) {
 			return nil, fmt.Errorf("the state of the router %d is damaged: %w", r.Id, err)
 		}
 		d := apitypes.RouterDomain{Domain: int64(st.Domain), Format: apitypes.RouterDomainFormat(st.Format), First: st.First.UTC(), Last: st.Last.UTC(), Sampling: int64(st.Sampling), Egress: st.Egress,
-			ActiveSeconds: seconds(float64(st.ActiveMs) / 1000), IdleSeconds: seconds(float64(st.IdleMs) / 1000), TemplateSeconds: seconds(float64(st.TemplateS)),
+			ActiveSeconds: model.OrNil(float64(st.ActiveMs) / 1000), IdleSeconds: model.OrNil(float64(st.IdleMs) / 1000), TemplateSeconds: model.OrNil(float64(st.TemplateS)),
 			Missing: orEmpty(st.Missing), Options: orEmpty(st.Options), Unknown: fieldNames(st.Unknown), Templates: []apitypes.TemplateReport{}}
 		for _, t := range st.Templates {
 			d.Templates = append(d.Templates, apitypes.TemplateReport{Id: int64(t.ID), Since: t.Since.UTC(), Fields: fieldNames(t.Fields)})
@@ -100,14 +100,6 @@ func (s *Server) routerReport(c *call) (any, error) {
 		out.Domains = append(out.Domains, d)
 	}
 	return out, nil
-}
-
-// seconds is nil for 0: the router has not shown it yet.
-func seconds(n float64) *float64 {
-	if n == 0 {
-		return nil
-	}
-	return &n
 }
 
 func fieldNames(fields []model.FieldSeen) []string {

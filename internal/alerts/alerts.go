@@ -74,8 +74,8 @@ func New(o Options) *Engine {
 	return &Engine{o: o, usual: map[usualKey]*float64{}, limits: usualLimits}
 }
 
-// Jobs gives the work of this package for the runner of jobs.
-func (e *Engine) Jobs() map[string]model.JobFunc {
+// Kinds gives the work of this package for the runner of jobs.
+func (e *Engine) Kinds() map[string]model.JobFunc {
 	return map[string]model.JobFunc{TestJob: func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return nil, e.sendTest(ctx) }}
 }
 
@@ -136,7 +136,7 @@ func (e *Engine) one(run, ctx context.Context, r *rule, now time.Time) (opened, 
 	case err != nil && run.Err() != nil && time.Since(began) >= e.judging/2:
 		return 0, 0, tooSlow, e.note(ctx, r, now, time.Time{}, tooSlow)
 	case err != nil && run.Err() != nil:
-		return 0, 0, noTurn, e.note(ctx, r, later(r.checked, time.Unix(0, 0)), time.Time{}, noTurn)
+		return 0, 0, noTurn, e.note(ctx, r, model.Later(r.checked, time.Unix(0, 0)), time.Time{}, noTurn)
 	case err != nil:
 		problem = problemWords(err)
 		return 0, 0, problem, e.note(ctx, r, now, time.Time{}, problem)
@@ -213,13 +213,6 @@ func (e *Engine) judge(ctx context.Context, r *rule, now time.Time) (*found, err
 		return nil, err
 	}
 	return f, nil
-}
-
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
 }
 
 func sentences(parts ...string) string {

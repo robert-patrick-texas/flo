@@ -278,7 +278,7 @@ func TestTheTest(t *testing.T) {
 				continue
 			}
 			state, problem := "done", ""
-			if _, err = b.Jobs()[TestJob](t.Context(), nil, nil); err != nil {
+			if _, err = b.Kinds()[TestJob](t.Context(), nil, nil); err != nil {
 				state, problem = "failed", err.Error()
 			}
 			_, _ = b.pg.Exec(t.Context(), "UPDATE job SET state = $2, error = $3 WHERE id = $1", id, state, problem)

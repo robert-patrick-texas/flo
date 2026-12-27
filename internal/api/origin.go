@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 type peerKey struct{}
@@ -61,10 +63,10 @@ func (s *Server) originOf(r *http.Request) origin {
 // addressIn reads an address, as some proxies write it too: with a port, or in brackets. The zero address: it is none.
 func addressIn(text string) netip.Addr {
 	if at, err := netip.ParseAddrPort(text); err == nil {
-		return at.Addr().Unmap().WithZone("")
+		return model.PlainAddress(at.Addr())
 	}
 	a, _ := netip.ParseAddr(strings.Trim(text, "[]"))
-	return a.Unmap().WithZone("")
+	return model.PlainAddress(a)
 }
 
 func (s *Server) proxy(a netip.Addr) bool {

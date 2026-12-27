@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -169,7 +170,7 @@ func (l *live) look(ctx context.Context) {
 		l.version = v
 		l.tell(event{kind: "settings", data: fmt.Sprintf("{\"version\":%d}", v)})
 	}
-	if all, err := l.s.openAlerts(ctx); err == nil {
+	if all, err := alerts.CountOpen(ctx, l.s.DB); err == nil {
 		for i, n := range all {
 			if n != l.alerts[i] {
 				l.alerts[i] = n

@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/healthcheck"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 func init() { add((*Server).systemRoutes) }
@@ -36,13 +38,13 @@ func (s *Server) systemRoutes() handlers {
 			if err != nil {
 				return nil, err
 			}
-			alerts, err := s.openAlerts(c.ctx())
+			open, err := alerts.CountOpen(c.ctx(), s.DB)
 			if err != nil {
 				return nil, err
 			}
-			st.AlertsOpen = alerts[1]
+			st.AlertsOpen = open[1]
 			if c.reader() {
-				st.AlertsOpen = alerts[0]
+				st.AlertsOpen = open[0]
 			}
 			return st, nil
 		},
@@ -59,7 +61,7 @@ func commit() string {
 
 // mayMeasure says that an address may read the figures without a token.
 func (s *Server) mayMeasure(from origin) bool {
-	for _, p := range prefixes(s.Config().List("api.metrics_from")) {
+	for _, p := range ranges.Prefixes(s.Config().List("api.metrics_from")...) {
 		if p.Contains(from.address) {
 			return true
 		}
@@ -84,12 +86,6 @@ func (s *Server) health(ctx context.Context) (bool, error) {
 	}
 	c, err := s.collectors(ctx, own)
 	return err == nil && len(c) > 0 && s.Now().Sub(c[0].Newest) < silentAfter+time.Minute, nil
-}
-
-// openAlerts counts the open alerts: those that everybody sees, and all of them.
-func (s *Server) openAlerts(ctx context.Context) (n [2]int64, err error) {
-	err = s.DB.QueryRow(ctx, "SELECT count(*) FILTER (WHERE NOT (a.restricted OR r.restricted)), count(*) FROM alert a JOIN alert_rule r ON r.id = a.rule_id WHERE a.closed_at IS NULL").Scan(&n[0], &n[1])
-	return n, err
 }
 
 // status gives a copy of what the header shows, without the alerts.
@@ -192,10 +188,10 @@ func (s *Server) metrics(c *call) (any, error) {
 	} else if f.Collector, err = s.lastMinute(c.ctx()); err != nil {
 		s.Log.Warn("the figures for Prometheus lack those of the collector", "error", err)
 	}
-	if alerts, err := s.openAlerts(c.ctx()); err == nil {
-		f.Alerts = &alerts[0]
+	if open, err := alerts.CountOpen(c.ctx(), s.DB); err == nil {
+		f.Alerts = &open[0]
 		if c.who != nil && !c.reader() {
-			f.Alerts = &alerts[1]
+			f.Alerts = &open[1]
 		}
 	}
 	c.w.Header().Set("Content-Type", healthcheck.ContentType)

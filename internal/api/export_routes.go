@@ -41,13 +41,6 @@ func (c *call) token() int64 {
 	return id
 }
 
-func orNil(n int64) *int64 {
-	if n == 0 {
-		return nil
-	}
-	return &n
-}
-
 // exportName is what the browser calls the file. words says what is in it.
 func exportName(in apitypes.ExportRequest, now time.Time) (string, error) {
 	what, asked := "", 0
@@ -85,7 +78,7 @@ func (s *Server) createExport(c *call) (any, error) {
 		}
 		err := tx.QueryRow(c.ctx(), `WITH j AS (INSERT INTO job (kind, created_by, actor) VALUES ($1, $2, $4) RETURNING id)
 			INSERT INTO export (account_id, token_id, actor, job_id, request, file_name) SELECT $2, $3, $4, j.id, $5, $6 FROM j RETURNING id`,
-			exportKind, who.ID(), orNil(c.token()), who.Shown(), order, name).Scan(&id)
+			exportKind, who.ID(), model.OrNil(c.token()), who.Shown(), order, name).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -136,7 +129,7 @@ const ownExport = "x.account_id IS NOT DISTINCT FROM @account AND x.token_id IS 
 
 func (c *call) owner() pgx.NamedArgs {
 	who := c.actor()
-	return pgx.NamedArgs{"account": who.ID(), "token": orNil(c.token()), "actor": who.Shown(), "id": c.id()}
+	return pgx.NamedArgs{"account": who.ID(), "token": model.OrNil(c.token()), "actor": who.Shown(), "id": c.id()}
 }
 
 func (s *Server) getExport(c *call) (any, error) { return s.export(c, c.id()) }

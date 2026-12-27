@@ -13,7 +13,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
-	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // closedPool is a flow database that went away.
@@ -59,16 +58,14 @@ func TestAReaderLearnsNothing(t *testing.T) {
 	if l, err := List(t.Context(), b.pg, reader, apitypes.ListAlertsParams{Kind: "contact"}); err != nil || l.Total != 0 {
 		t.Errorf("the kind contact gives a reader %+v %v", l, err)
 	}
-	for who, want := range map[*model.Viewer]int64{&reader: 1, &operator: 2} {
-		if n, err := CountOpen(t.Context(), b.pg, *who); err != nil || n != want {
-			t.Errorf("the bell of %s shows %d, want %d: %v", who.Name, n, want, err)
-		}
+	if n, err := CountOpen(t.Context(), b.pg); err != nil || n != [2]int64{1, 2} {
+		t.Errorf("the bell shows a reader %d, want 1, and an operator %d, want 2: %v", n[0], n[1], err)
 	}
 	// The range of a rule that everyone saw is watched from now on: its old alerts go too.
 	_, err := b.pg.Exec(t.Context(), "UPDATE alert_rule SET restricted = true WHERE id = $1", plain)
 	must(t, err)
-	if n, err := CountOpen(t.Context(), b.pg, reader); err != nil || n != 0 {
-		t.Errorf("a reader still sees %d: %v", n, err)
+	if n, err := CountOpen(t.Context(), b.pg); err != nil || n[0] != 0 {
+		t.Errorf("a reader still sees %d: %v", n[0], err)
 	}
 	// And a range that is watched no more does not show what was said of it.
 	_, err = b.pg.Exec(t.Context(), "UPDATE alert_rule SET restricted = false, kind = 'router'")

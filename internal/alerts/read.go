@@ -22,7 +22,10 @@ import (
 
 // mine is the condition for the alerts that a role may see. The rule counts too: what it is about can be watched since the
 // alert opened (D-26).
-const mine = "($1 OR NOT (a.restricted OR r.restricted))"
+const (
+	mine     = "($1 OR " + everyone + ")"
+	everyone = "NOT (a.restricted OR r.restricted)"
+)
 
 func seesAll(v model.Viewer) bool { return v.Role.Allows(model.Operator) }
 
@@ -130,9 +133,9 @@ func readCursor(text string) (string, error) {
 	return string(raw), nil
 }
 
-// CountOpen gives the number for the bell: only what this person may see.
-func CountOpen(ctx context.Context, db *pgxpool.Pool, v model.Viewer) (n int64, err error) {
-	err = db.QueryRow(ctx, "SELECT count(*) FROM alert a JOIN alert_rule r ON r.id = a.rule_id WHERE a.closed_at IS NULL AND "+mine, seesAll(v)).Scan(&n)
+// CountOpen gives the numbers for the bell: the open alerts that everyone sees, and all of them.
+func CountOpen(ctx context.Context, db *pgxpool.Pool) (n [2]int64, err error) {
+	err = db.QueryRow(ctx, "SELECT count(*) FILTER (WHERE "+everyone+"), count(*) FROM alert a JOIN alert_rule r ON r.id = a.rule_id WHERE a.closed_at IS NULL").Scan(&n[0], &n[1])
 	return n, away(err)
 }
 

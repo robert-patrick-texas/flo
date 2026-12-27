@@ -32,6 +32,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/auth"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/query"
+	"github.com/robert-patrick-texas/flo/internal/ranges"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -88,7 +89,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("contract/openapi.json: %w", err)
 	}
-	s := &Server{Options: o, doc: doc, started: o.Now(), proxies: prefixes(o.Config().List("api.trusted_proxies"))}
+	s := &Server{Options: o, doc: doc, started: o.Now(), proxies: ranges.Prefixes(o.Config().List("api.trusted_proxies")...)}
 	s.searches, s.figures = newSearches(s), &figures{s: s}
 	s.figures.tagged.keep, s.figures.counted.keep, s.figures.there.keep = figuresKept, figuresKept, statusKept
 	s.state.keep, s.healthy.keep = statusKept, statusKept
@@ -158,14 +159,6 @@ func (s *Server) noRoute(routes []contract.Route) http.HandlerFunc {
 		}
 		s.refuse(w, r, p)
 	}
-}
-
-func prefixes(texts []string) []netip.Prefix {
-	out := make([]netip.Prefix, len(texts))
-	for i, t := range texts {
-		out[i] = netip.MustParsePrefix(t) // the config has checked it
-	}
-	return out
 }
 
 // Limits of a connection. An answer that streams sets its own deadline.
