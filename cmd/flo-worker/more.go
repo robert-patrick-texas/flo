@@ -56,7 +56,6 @@ func (a *alerting) check(ctx context.Context) error {
 			return err
 		}
 		o, c := a.options(), a.w.env.Config
-		o.Flows = flows
 		o.Query = query.New(query.Options{Pool: flows, Settings: a.w.store, Directory: a.w.store, Limits: func() query.Limits { return query.LimitsFrom(c()) }, Zone: c().Zone})
 		a.engine = alerts.New(o)
 	}

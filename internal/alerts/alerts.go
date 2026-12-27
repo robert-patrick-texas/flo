@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
@@ -36,7 +35,6 @@ const (
 // Options is what an Engine works with.
 type Options struct {
 	DB       *pgxpool.Pool // the settings database
-	Flows    *chpool.Pool
 	Query    *query.Querier
 	Settings model.SettingsSource
 	Channels func(context.Context) (*settings.Channels, error) // settings.Store has it

@@ -139,14 +139,12 @@ func TestTheFlowDatabaseIsAway(t *testing.T) {
 	if r := b.check(minutes(20)); r.Opened != 1 {
 		t.Fatalf("%+v", r)
 	}
-	flows := b.o.Flows
-	gone, stop := closedPool(t)
-	defer stop()
-	b.o.Flows = gone
+	flows := b.o.Query
+	b.o.Query = b.questions(closedPool(t), fake.Directory{})
 	if r := b.check(minutes(21)); r.Closed != 0 || r.Problems != 1 || b.problem(id) == "" {
 		t.Errorf("%+v %q", r, b.problem(id))
 	}
-	b.o.Flows = flows
+	b.o.Query = flows
 	if r := b.check(minutes(22)); r.Closed != 0 || r.Problems != 0 || len(b.list(operator, "open")) != 1 {
 		t.Errorf("%+v", r)
 	}

@@ -50,7 +50,7 @@ func (q *Querier) Conversations(ctx context.Context, v model.Viewer, in model.Co
 		return nil, err
 	}
 	page := &model.ConversationPage{Items: []apitypes.Conversation{}}
-	err = q.Gate(ctx, v, func(ctx context.Context) error {
+	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
 		k, err := q.open(ctx, &listing{qu: qu, p: p})
 		if err != nil {
 			return err

@@ -16,12 +16,12 @@ import (
 )
 
 // closedPool is a flow database that went away.
-func closedPool(t *testing.T) (*chpool.Pool, func()) {
+func closedPool(t *testing.T) *chpool.Pool {
 	t.Helper()
 	p, err := chdb.Open(context.Background(), chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: "default", User: "default", Conns: 1})
 	must(t, err)
 	p.Close()
-	return p, func() {}
+	return p
 }
 
 // open plants an alert of a rule without any flows.

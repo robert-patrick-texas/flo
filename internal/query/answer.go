@@ -57,7 +57,7 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 	if err != nil {
 		return nil, err
 	}
-	err = q.gated(ctx, v, cmp.Or(timeout, q.o.Limits().Timeout), func(ctx context.Context) error {
+	err = q.gated(ctx, v, timeout, func(ctx context.Context) error {
 		if err := j.plan(ctx, times); err != nil {
 			return err
 		}

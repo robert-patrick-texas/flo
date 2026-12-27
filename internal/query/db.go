@@ -17,10 +17,10 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// Settings give the limits of one SQL query: time, memory, rows read and cores. The time is what ctx has left. The
+// settings give the limits of one SQL query: time, memory, rows read and cores. The time is what ctx has left. The
 // database refuses a query that would read too much before it starts. So the user of clickhouse.read_user needs the right to
 // change settings: readonly = 2, or no readonly at all and only GRANT SELECT.
-func (q *Querier) Settings(ctx context.Context) []ch.Setting {
+func (q *Querier) settings(ctx context.Context) []ch.Setting {
 	l := q.o.Limits()
 	left := l.Timeout
 	if end, ok := ctx.Deadline(); ok {
@@ -45,7 +45,7 @@ func (q *Querier) ask(ctx context.Context, sql string, a *args, result proto.Res
 	begin := time.Now()
 	for tries := q.o.Pool.Stat().MaxResources(); ; tries-- {
 		heard := false // the database said something: it works on the question
-		err := q.do(ctx, ch.Query{Body: a.sql(sql), Parameters: a.list, Settings: q.Settings(ctx), Result: result,
+		err := q.do(ctx, ch.Query{Body: a.sql(sql), Parameters: a.list, Settings: q.settings(ctx), Result: result,
 			OnProgress: func(context.Context, proto.Progress) error { heard = true; return nil },
 			OnResult: func(_ context.Context, b proto.Block) error {
 				heard = true

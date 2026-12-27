@@ -29,7 +29,7 @@ func (a *Args) Texts(list []string) string {
 // list with figures of the past day. each is called for every block of the result. The error is a Problem where a person can
 // act on it.
 func (q *Querier) Read(ctx context.Context, v model.Viewer, sql string, a *Args, result proto.Results, each func(rows int) error) error {
-	return q.Gate(ctx, v, func(ctx context.Context) error { return q.ask(ctx, sql, &a.a, result, each) })
+	return q.gated(ctx, v, 0, func(ctx context.Context) error { return q.ask(ctx, sql, &a.a, result, each) })
 }
 
 // Newest is the newest data that can be searched. The zero time: there is none yet. It costs next to nothing, so it needs no

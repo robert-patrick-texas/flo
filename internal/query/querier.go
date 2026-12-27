@@ -6,6 +6,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"sync/atomic"
@@ -74,13 +75,8 @@ func New(o Options) *Querier {
 	return &Querier{o: o}
 }
 
-// Gate runs work that reads the flow database, inside the limits of the question layer: it waits in line, and ctx ends
-// with query.timeout. Every other reader of the flow database uses it: a page of Data quality, a list with figures of
-// the past day, a dry run. Settings gives what each query of such work must carry.
-func (q *Querier) Gate(ctx context.Context, v model.Viewer, work func(context.Context) error) error {
-	return q.gated(ctx, v, q.o.Limits().Timeout, work)
-}
-
+// gated runs work that reads the flow database: it waits in line, and ctx ends after a time. 0: the one of query.timeout. Other
+// packages come through Read.
 func (q *Querier) gated(ctx context.Context, v model.Viewer, timeout time.Duration, work func(context.Context) error) error {
 	l := q.o.Limits()
 	wait, stop := context.WithTimeout(ctx, l.Timeout)
@@ -90,7 +86,7 @@ func (q *Querier) gated(ctx context.Context, v model.Viewer, timeout time.Durati
 		return err
 	}
 	defer leave()
-	run, end := context.WithTimeout(ctx, timeout)
+	run, end := context.WithTimeout(ctx, cmp.Or(timeout, l.Timeout))
 	defer end()
 	return problemOf(run, work(run))
 }

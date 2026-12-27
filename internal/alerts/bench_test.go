@@ -43,6 +43,7 @@ type bench struct {
 	clock    *model.TestClock
 	settings *model.Settings
 	flows    *chstore.Store
+	pool     *chpool.Pool // reads them
 	batch    uint64
 }
 
@@ -83,13 +84,12 @@ func newBench(t *testing.T) *bench {
 	t.Parallel()
 	places <- struct{}{}
 	t.Cleanup(func() { <-places })
-	b := &bench{t: t, pg: testdb.Postgres(t), clock: new(model.TestClock), settings: network()}
-	ch := testdb.ClickHouse(t)
+	b := &bench{t: t, pg: testdb.Postgres(t), clock: new(model.TestClock), settings: network(), pool: testdb.ClickHouse(t)}
 	b.clock.Set(noon.Add(late))
 	b.flows = chstore.New(chstore.Options{Name: "main", Clock: b.clock, Keep: func() chstore.Keep {
 		return chstore.Keep{Flows: 60, Minutes: 60, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 	},
-		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: databaseOf(t, ch), User: "default"}})
+		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: databaseOf(t, b.pool), User: "default"}})
 	t.Cleanup(b.flows.Close)
 	private, public, err := secret.NewKey()
 	must(t, err)
@@ -101,12 +101,15 @@ func newBench(t *testing.T) *bench {
 	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
 	must(t, err)
 	b.store = settings.New(b.pg, settings.Options{Directory: t.TempDir(), Sealer: sealer})
-	now := fake.Settings{S: b.settings}
-	b.Engine = New(Options{DB: b.pg, Flows: ch, Settings: now, Channels: b.store.Channels, Opener: opener, Clock: b.clock,
-		Query: query.New(query.Options{Pool: ch, Settings: now, Clock: b.clock, Directory: fake.Directory{Hosts: map[netip.Addr]string{addr("198.18.0.10"): "s01-ws-010.example.com"}}, Limits: func() query.Limits {
-			return query.Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 8, PerAccount: 6, Cores: 4}
-		}})})
+	b.Engine = New(Options{DB: b.pg, Settings: fake.Settings{S: b.settings}, Channels: b.store.Channels, Opener: opener, Clock: b.clock,
+		Query: b.questions(b.pool, fake.Directory{Hosts: map[netip.Addr]string{addr("198.18.0.10"): "s01-ws-010.example.com"}})})
 	return b
+}
+
+func (b *bench) questions(flows *chpool.Pool, names model.Directory) *query.Querier {
+	return query.New(query.Options{Pool: flows, Settings: fake.Settings{S: b.settings}, Clock: b.clock, Directory: names, Limits: func() query.Limits {
+		return query.Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 8, PerAccount: 6, Cores: 4}
+	}})
 }
 
 func databaseOf(t *testing.T, p *chpool.Pool) string {

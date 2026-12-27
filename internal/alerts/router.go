@@ -5,15 +5,14 @@ import (
 	"context"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 // health is what flod measured of one router in some minutes.
@@ -118,10 +117,10 @@ func (e *Engine) clock(t, now time.Time) string {
 func (e *Engine) measured(ctx context.Context, from, to time.Time) (map[uint32]health, error) {
 	var router proto.ColUInt32
 	var minutes, reported, last, records, lost proto.ColUInt64
-	out := map[uint32]health{}
+	out, a := map[uint32]health{}, &query.Args{}
 	err := e.read(ctx, `SELECT router, uniqExact(time) AS minutes, uniqExactIf(time, reporting) AS reported, toUInt64(maxIf(time, reporting)) AS last,
 			sum(records) AS records, sum(lost_records + no_template + broken) AS lost
-		FROM router_1m FINAL WHERE time >= {from:DateTime} AND time < {to:DateTime} GROUP BY router`, period(from, to),
+		FROM router_1m FINAL WHERE time >= `+a.Moment(from)+` AND time < `+a.Moment(to)+` GROUP BY router`, a,
 		proto.Results{{Name: "router", Data: &router}, {Name: "minutes", Data: &minutes}, {Name: "reported", Data: &reported}, {Name: "last", Data: &last}, {Name: "records", Data: &records}, {Name: "lost", Data: &lost}},
 		func(i int) {
 			out[router[i]] = health{minutes[i], reported[i], minuteAfter(last[i]), records[i], lost[i]}
@@ -141,10 +140,10 @@ const longSilence = 31 * 24 * time.Hour
 
 // heard adds when the routers that were quiet all the time sent for the last time.
 func (e *Engine) heard(ctx context.Context, all map[uint32]health, to time.Time) error {
-	var ids []string
+	var ids []uint32
 	for id, h := range all {
 		if h.reported == 0 {
-			ids = append(ids, strconv.FormatUint(uint64(id), 10))
+			ids = append(ids, id)
 		}
 	}
 	if len(ids) == 0 {
@@ -152,9 +151,9 @@ func (e *Engine) heard(ctx context.Context, all map[uint32]health, to time.Time)
 	}
 	var router proto.ColUInt32
 	var last proto.ColUInt64
+	a := &query.Args{}
 	return e.read(ctx, `SELECT router, toUInt64(max(time)) AS last FROM router_1m FINAL
-			WHERE router IN {routers:Array(UInt32)} AND time >= {from:DateTime} AND time < {to:DateTime} AND reporting GROUP BY router`,
-		append(period(to.Add(-longSilence), to), proto.Parameter{Key: "routers", Value: "'[" + strings.Join(ids, ",") + "]'"}),
+			WHERE router IN `+a.Numbers(ids)+` AND time >= `+a.Moment(to.Add(-longSilence))+` AND time < `+a.Moment(to)+` AND reporting GROUP BY router`, a,
 		proto.Results{{Name: "router", Data: &router}, {Name: "last", Data: &last}},
 		func(i int) {
 			h := all[router[i]]
@@ -168,33 +167,22 @@ func (e *Engine) heard(ctx context.Context, all map[uint32]health, to time.Time)
 func (e *Engine) moved(ctx context.Context, silent, to time.Time) (string, error) {
 	const around = 10 * time.Minute
 	var n proto.ColUInt64
-	count := uint64(0)
+	count, a := uint64(0), &query.Args{}
 	err := e.read(ctx, `SELECT toUInt64(count()) AS n FROM (SELECT address, min(time) AS first FROM sender_1m FINAL
-			WHERE time >= {before:DateTime} AND time < {to:DateTime} GROUP BY address HAVING first >= {from:DateTime})`,
-		append(period(silent.Add(-around), to), moment("before", silent.Add(-24*time.Hour))), proto.Results{{Name: "n", Data: &n}}, func(i int) { count = n[i] })
+			WHERE time >= `+a.Moment(silent.Add(-24*time.Hour))+` AND time < `+a.Moment(to)+` GROUP BY address HAVING first >= `+a.Moment(silent.Add(-around))+`)`, a,
+		proto.Results{{Name: "n", Data: &n}}, func(i int) { count = n[i] })
 	if err != nil || count == 0 {
 		return "", err
 	}
 	return "A sender that flo does not know began at about the same time: the router may send from another address now. An admin sees it in the list of waiting senders.", nil
 }
 
-func moment(name string, t time.Time) proto.Parameter {
-	return proto.Parameter{Key: name, Value: "'" + strconv.FormatInt(max(t.Unix(), 0), 10) + "'"}
-}
-
-func period(from, to time.Time) []proto.Parameter {
-	return []proto.Parameter{moment("from", from), moment("to", to)}
-}
-
-// read runs one SELECT inside the limits of the query layer. each is called for every row.
-func (e *Engine) read(ctx context.Context, sql string, params []proto.Parameter, result proto.Results, each func(i int)) error {
-	return e.o.Query.Gate(ctx, model.Viewer{Key: "alerts"}, func(ctx context.Context) error {
-		return e.o.Flows.Do(ctx, ch.Query{Body: sql, Parameters: params, Settings: e.o.Query.Settings(ctx), Result: result,
-			OnResult: func(_ context.Context, b proto.Block) error {
-				for i := range b.Rows {
-					each(i)
-				}
-				return nil
-			}})
+// read runs one SELECT with the limits and the line of every question. each is called for every row.
+func (e *Engine) read(ctx context.Context, sql string, a *query.Args, result proto.Results, each func(i int)) error {
+	return e.o.Query.Read(ctx, model.Viewer{Key: "alerts"}, sql, a, result, func(rows int) error {
+		for i := range rows {
+			each(i)
+		}
+		return nil
 	})
 }

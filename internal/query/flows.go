@@ -69,7 +69,7 @@ func (q *Querier) Flows(ctx context.Context, v model.Viewer, in model.FlowQuery)
 		return nil, err
 	}
 	page := &model.FlowPage{Items: []apitypes.FlowRecord{}}
-	err = q.Gate(ctx, v, func(ctx context.Context) error {
+	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
 		k, err := q.open(ctx, l)
 		if err != nil {
 			return err

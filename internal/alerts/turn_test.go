@@ -10,7 +10,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
-	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
 // slowNames is a DNS server that answers after the end of every question.
@@ -26,9 +25,7 @@ func TestASlowRuleStopsNoOther(t *testing.T) {
 	b := newBench(t)
 	slow, fast := b.rule("fan-out", apitypes.RuleContent{Contacts: 2}), b.rule("router", apitypes.RuleContent{SilentMinutes: 5})
 	b.put(b.healthy(noon.Add(-time.Hour), last, silentFrom(10, 90, r01)), b.scan(user, "198.18.1.", 5, minutes(9)))
-	b.o.Query = query.New(query.Options{Pool: b.o.Flows, Settings: b.o.Settings, Clock: b.clock, Directory: slowNames{}, Limits: func() query.Limits {
-		return query.Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 8, PerAccount: 6, Cores: 4}
-	}})
+	b.o.Query = b.questions(b.pool, slowNames{})
 	b.judging = 1500 * time.Millisecond
 	opened, _ := b.watch(minutes(20), minutes(23), time.Minute)
 	if len(opened) != 1 {

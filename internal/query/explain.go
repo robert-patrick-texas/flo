@@ -54,7 +54,7 @@ func (q *Querier) ExplainAddress(ctx context.Context, v model.Viewer, a netip.Ad
 	if err := q.sources(ctx, a, v.Role, out); err != nil {
 		return nil, err
 	}
-	err := q.Gate(ctx, v, func(ctx context.Context) error { return q.sighted(ctx, a, out) })
+	err := q.gated(ctx, v, 0, func(ctx context.Context) error { return q.sighted(ctx, a, out) })
 	var p apitypes.Problem
 	if errors.As(err, &p) {
 		slog.WarnContext(ctx, "an address is explained without the times when it was seen", "reason", p.Title)
@@ -137,7 +137,7 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 	}
 	out.Index = int64(x.Indexes[i].Index)
 	from := at.Truncate(time.Hour).Unix()
-	return out, q.Gate(ctx, v, func(ctx context.Context) error {
+	return out, q.gated(ctx, v, 0, func(ctx context.Context) error {
 		a := &args{}
 		var share proto.ColFloat64
 		var n proto.ColUInt64
