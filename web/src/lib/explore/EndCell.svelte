@@ -19,7 +19,7 @@
 		{short || end.address}
 	</button>
 	<small>
-		{short ? end.address : ''}<b>{colon && !short ? ' port ' : ':'}{end.port}</b>
+		{short ? end.address : ''}<b>{colon ? ' port ' : ':'}{end.port}</b>
 		{place}
 	</small>
 </span>

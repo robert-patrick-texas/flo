@@ -6,6 +6,7 @@
 	import { levelOf } from '#lib/explore/level.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
 	import SankeyPanel from '#lib/explore/SankeyPanel.svelte';
+	import { phone } from '#lib/explore/screen.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
 	const NEAR = some(
@@ -39,7 +40,7 @@
 	const far = $derived(oneOf(FAR, focus.option('to'), NETWORK.id));
 </script>
 
-<Choices>
+<Choices note={phone.current ? 'A phone has room for the middle and the other end' : undefined}>
 	<Choice
 		label="Near end"
 		options={NEAR}

@@ -7,6 +7,7 @@
 	import Hero from '#lib/explore/Hero.svelte';
 	import '#lib/explore/records.ts';
 	import { scopeOf } from '#lib/explore/subject.ts';
+	import { titleOf } from '#lib/explore/tabs.ts';
 	import Tabs from '#lib/explore/Tabs.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -19,7 +20,7 @@
 	const apps = useAnswer(() => (sized ? null : byApp()));
 </script>
 
-<svelte:head><title>{scopeOf(focus.terms)} · Explore · flo</title></svelte:head>
+<svelte:head><title>{titleOf(focus.terms, page.url.pathname)}</title></svelte:head>
 <main>
 	{#if sized}
 		<h1><span class="of">{scopeOf(focus.terms)}:</span> conversations by size</h1>

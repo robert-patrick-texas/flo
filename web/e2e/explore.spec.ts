@@ -71,7 +71,7 @@ test('from the headline to the conversation, and no address stands in the addres
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
 		/All sites:\s+Backup is \d+% of traffic/
 	);
-	await expect(page).toHaveTitle('All sites · Explore · flo');
+	await expect(page).toHaveTitle('Overview · All sites · flo');
 	expect((await panel(page, 'Traffic by application').boundingBox())?.y).toBe(top);
 
 	await panel(page, 'Busiest hosts')
@@ -96,6 +96,7 @@ test('from the headline to the conversation, and no address stands in the addres
 	await expect(panel(page, '203.0.113.1')).toBeVisible();
 	await settled(page);
 	expect(page.url()).toMatch(/\/explore\/address\?own=\w+$/);
+	await expect(page).toHaveTitle('These two · flo');
 	await page.goBack();
 	await expect(page.getByRole('link', { name: 'This address', exact: true })).toBeVisible();
 });

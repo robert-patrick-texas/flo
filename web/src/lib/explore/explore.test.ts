@@ -16,6 +16,7 @@ const { lineOf } = await import('./line.ts');
 const { narrow } = await import('./pick.ts');
 const { behind } = await import('./records.ts');
 const { scopeOf, startsAt, subjectOf } = await import('./subject.ts');
+const { tabsFor, titleOf, viewOf } = await import('./tabs.ts');
 const { overWords, stepFor, useOf } = await import('./use.ts');
 const { page } = await import('$app/state');
 const { goto } = await import('$app/navigation');
@@ -56,6 +57,17 @@ test('the words before the headline name the closest thing that is chosen', () =
 	expect(startsAt([is('host', '192.0.2.77'), is('site', '1')])).toBe('at the site');
 	expect(startsAt([is('host', '192.0.2.77')])).toBe('here');
 	expect(startsAt([is('far.host', '192.0.2.77')])).toBe('at the site');
+});
+
+test('a view has a title of its own, and no address stands in it', () => {
+	expect(viewOf('/explore')).toBe('');
+	expect(titleOf([], '/explore/map')).toBe('Map · All sites · flo');
+	expect(titleOf([is('site', '1')], '/explore')).toBe('Overview · outside · flo');
+	const pair = [is('near.host', '192.0.2.77'), is('far.host', '198.51.100.14')];
+	expect(titleOf(pair, '/explore/address')).toBe('These two · flo');
+	expect(titleOf([is('site', '1'), is('host', '192.0.2.77')], '/explore')).toBe('Overview · flo');
+	expect(tabsFor([], '').map(([, name]) => name)).not.toContain('This address');
+	expect(tabsFor([is('circuit', '801')], '')[1]).toEqual(['/line', 'This line']);
 });
 
 const answer = (total: number | null, ...values: (number | null)[]): Answer =>

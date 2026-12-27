@@ -4,29 +4,10 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { explore, measure, MEASURES } from './choices.ts';
 	import Choice from './Choice.svelte';
-	import { subjectOf } from './subject.ts';
+	import { tabsFor, viewOf } from './tabs.ts';
 
-	const TABS = [
-		['', 'Overview'],
-		['/conversations', 'Conversations'],
-		['/compare', 'Compare'],
-		['/time', 'Over time'],
-		['/map', 'Map'],
-		['/sankey', 'Sankey'],
-		['/heatmap', 'Heatmap'],
-		['/shares', 'Shares'],
-		['/rankings', 'Rankings'],
-		['/records', 'Flow records']
-	] as const;
-	const at = $derived(page.url.pathname.replace(/^\/explore\/?/, '/').replace(/^\/$/, ''));
-	/** The view of what is chosen stands beside the overview, only while there is such a thing. */
-	const own = $derived.by((): [string, string] | null => {
-		const { kind } = subjectOf(focus.terms);
-		if (kind === 'pair') return ['/address', 'These two'];
-		if (kind === 'address' || at === '/address') return ['/address', 'This address'];
-		return kind !== 'none' || at === '/line' ? ['/line', 'This line'] : null;
-	});
-	const tabs = $derived(own ? [TABS[0], own, ...TABS.slice(1)] : TABS);
+	const at = $derived(viewOf(page.url.pathname));
+	const tabs = $derived(tabsFor(focus.terms, at));
 	/** The lists have amounts of their own, in bytes. */
 	const measured = $derived(!['/conversations', '/records', '/line'].includes(at));
 </script>
