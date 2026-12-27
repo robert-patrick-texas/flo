@@ -93,7 +93,7 @@ test('the headline can fail while the blocks go on', async ({ page }) => {
 test('empty says what is good, and a slow page keeps its place', async ({ page }) => {
 	await open(page, '/quality', { scene: 'state=empty' });
 	await expect(block(page, 'Routers that need attention')).toContainText(
-		'Every router sends what flo needs.'
+		'Every router sent what flo needs in this period.'
 	);
 	await expect(block(page, 'Interfaces with no role')).toContainText('Every interface has a role.');
 	await accessible(page);

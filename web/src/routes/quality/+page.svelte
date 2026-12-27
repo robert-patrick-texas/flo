@@ -100,6 +100,7 @@
 						{
 							name: 'Routers sending',
 							value: `${count(s.routers_reporting)} of ${count(s.routers_expected)}`,
+							note: 'now, and not in the period',
 							tone: s.routers_reporting < s.routers_expected ? ('attention' as const) : undefined
 						}
 					]
