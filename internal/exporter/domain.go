@@ -102,6 +102,15 @@ func (d *domain) at(ms int64) *counts {
 	return c
 }
 
+// heard notes a packet, and how long the router was quiet before it.
+func (d *domain) heard(at int64) {
+	idle := at - d.Last
+	d.quiet(idle)
+	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
+		d.Pause += (float64(idle) - d.Pause) / 16
+	}
+}
+
 // usual is the number of records that so many bytes hold, 1 at least.
 func (d *domain) usual(bytes int) uint64 {
 	if bytes == 0 {

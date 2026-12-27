@@ -238,12 +238,12 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 			rec[f.ID], b = b[:l], b[l:]
 		}
 		n++
-		if came := fmt.Sprint(from.Name, boot, whole[:len(whole)-len(b)]); r.known[came] {
+		came := fmt.Sprint(from.Name, boot, whole[:len(whole)-len(b)])
+		if r.known[came] {
 			r.count(from.Name, "twice")
 			continue
-		} else {
-			r.known[came] = true
 		}
+		r.known[came] = true
 		if rec[22] == nil {
 			rec[152] = be.AppendUint64(nil, num(rec[152])+uint64(shift))
 			rec[153] = be.AppendUint64(nil, num(rec[153])+uint64(shift))
@@ -262,9 +262,8 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 		start, end := int64(num(rec[152])), int64(num(rec[153]))
 		flow := fmt.Sprint(from.Name, rec[8], rec[12], rec[27], rec[28], rec[7], rec[11], rec[4], rec[5], rec[10], rec[14], rec[61], start)
 		if last := r.ends[flow]; last > start && end > last && end-start >= 30_000 && rec[4][0] != esp { // the start of the whole flow. A tunnel has many records here that are one in a router
-			start = last
+			start, rec[152] = last, be.AppendUint64(nil, uint64(last))
 			r.count(from.Name, "starts")
-			rec[152] = be.AppendUint64(nil, uint64(start))
 		}
 		r.ends[flow] = end
 		r.most(from.Name, "longest", (end-start+999)/1000)

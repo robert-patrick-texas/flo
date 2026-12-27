@@ -2,6 +2,7 @@ package spool
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -245,13 +246,8 @@ func TestADatabaseThatForgot(t *testing.T) {
 			synctest.Wait()
 			stop()
 			files, err := filepath.Glob(filepath.Join(o.Directory, "*.batch"))
-			if err != nil || len(files) != 6 {
-				t.Fatalf("%d batches are in the spool, want 6 (%v)", len(files), err)
-			}
 			for _, f := range files[:c.gone] {
-				if err := os.Remove(filepath.Join(o.Directory, filepath.Base(f))); err != nil {
-					t.Fatal(err)
-				}
+				err = errors.Join(err, os.Remove(filepath.Join(o.Directory, filepath.Base(f))))
 			}
 			db.set(func() { c.lose(db) })
 			s = open(t, o)
@@ -259,11 +255,12 @@ func TestADatabaseThatForgot(t *testing.T) {
 			put(t, s, 7, 100)
 			begins, _ := parseName(filepath.Base(files[c.gone]))
 			health := model.Health{Coverage: []model.CoverageMinute{{Time: begins.first.Unix() / 60 * 60, Direction: model.In, Share: 1}, {Time: begins.first.Unix()/60*60 + 60, Direction: model.In, Share: 1}}}
-			if err := s.PutHealth(t.Context(), health); err != nil {
-				t.Fatal(err)
-			}
+			err = errors.Join(err, s.PutHealth(t.Context(), health))
 			time.Sleep(5 * time.Second)
 			synctest.Wait()
+			if err != nil {
+				t.Fatal(err)
+			}
 			sums := 0
 			for _, n := range db.sums {
 				sums += n

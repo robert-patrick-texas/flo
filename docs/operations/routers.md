@@ -12,10 +12,11 @@ outside your busy hours, and compare its totals with its interface counters. A c
 | Format | NetFlow v9 to UDP 2055, or IPFIX to UDP 4739 | flo reads no NetFlow v5 and no sFlow |
 | Metering | **Arriving traffic only**, on every routed interface, IPv4 and IPv6 | With both directions, traffic counts twice inside one router |
 | Sampling | **Off** | flo never multiplies what it was sent. Totals from samples are wrong, and flo says so |
+| Byte and packet counters | 8 bytes, such as `counter bytes long` | One with 4 bytes begins again after 4.3 GB |
 | Active timeout | 60 seconds | A page cannot be newer than this |
 | Inactive timeout | 15 seconds | |
 | Templates | Again every 60 seconds | flo cannot read a flow before its template |
-| Sending address | A loopback that never changes | flo knows a router by it |
+| Sending address | A loopback that never changes, and one of its own for each router | flo knows a router by it. Two routers behind one address (NAT) are one router to flo |
 | Clock | NTP | flo stores a flow at the time that the router says |
 | Destination | The service address of flo | It moves along when flo moves to another server |
 | Flow table | Large enough: new flows a second, times 15 seconds and the life of a flow | A flow that finds no room is never reported, and flo cannot see that |
@@ -137,6 +138,32 @@ set interfaces ge-0/0/0 unit 0 family inet6 sampling input
   may start again when you commit that**. Do it in a maintenance window.
 
 Look at it on the router: `show services accounting flow inline-jflow fpc-slot 0` and `show services accounting errors inline-jflow fpc-slot 0`.
+
+## What flo says when a router sends something else
+
+flo does not repair what a router sends. It stores the records, takes the coverage of the router down, and names the setting on the page of the
+router, once for each case, as **Setting to change**. A total that such a router touches says that it is incomplete.
+
+| The router | What flo does | What to change |
+|---|---|---|
+| Leaves out an address, or sends only a prefix | It cannot store the records. They count as missing | Send the full source and destination address |
+| Leaves out the input interface or the bytes | It stores the records and counts none | Send both |
+| Sends the input interface 0 in most records | The same, while that is so | Send the interface that the traffic arrived on |
+| Has a 4-byte counter, and a flow with more than 2.8 million packets | That record does not count | Use 8-byte counters |
+| Says an amount that cannot be, such as 18 exabytes in 3 packets | That record is stored, and is in no sum | Look for a newer version of its software |
+| Puts both ways of a conversation in one record | It counts the way out. The way back is missing | Send a record for each way |
+| Takes samples, and says the rate | The coverage is 1 divided by the rate | Turn sampling off |
+| Names a sampler, and does not say its rate | The coverage is 0: nobody knows what is missing | Turn sampling off |
+| Has an active timeout above 60 seconds | A period is incomplete until its long transfers are reported, and the time before a gap too | Set 60 seconds |
+| Adds up the bytes of a long flow from record to record | The coverage is 0 | Send the bytes since the last record |
+| Shares its address with another router | The coverage is 0. flo sees it in NetFlow v9 only: an IPFIX packet does not say when the router started | Give each router an address of its own |
+
+Three things need no change:
+
+- **A flow that comes twice counts once,** from two exporters or two monitors. flo names it as **Sent twice**. Remove one of the two: a monitor with other
+  timeouts makes other records, and those count twice.
+- **A long flow that names its first start in each record,** as the standard allows. flo begins each record where the one before ended.
+- **A clock that is wrong by more than 5 seconds.** flo corrects the times and names the router. Set NTP all the same.
 
 ## Accept a router
 

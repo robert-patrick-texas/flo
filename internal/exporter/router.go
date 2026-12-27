@@ -168,11 +168,7 @@ func (r *Router) read(q *queued) {
 	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
 	p := &r.packet
 	order := r.sequence(d, s, c, at)
-	idle := at - d.Last
-	d.quiet(idle)
-	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
-		d.Pause += (float64(idle) - d.Pause) / 16
-	}
+	d.heard(at)
 	c.Packets++
 	d.boots(c, &h)
 	c.Clock = d.measureClock(at-p.Exported, at/minute, r.group.traffic != nil)

@@ -55,7 +55,7 @@ with a line of its own.
   `hosts` from an address of DC1, and counts it again. It shows as `wrong-site`. The role alone decides (D-04): with a rule on the
   source, each wrong range in the address data would take real traffic out of the totals.
 - Two flow monitors of one router with different timeouts that both send to flo: their records differ, so each packet counts twice.
-  Two exporters that send the same records count once, and flo names the router.
+  Two exporters or two monitors that send the same records count once, and flo names the router.
 - A packet and its copy, when `flod` restarts between the two. A router sends each packet once, so a copy is a fault of the network, and flo
   says so. It knows the last packets of each router only while it runs.
 
@@ -66,6 +66,9 @@ S01, out, once.
 60 seconds. The router sends two records, so it is two flows. A record from 10:00:30 to 10:01:30 with 3,000,001 bytes gives
 1,500,000 to the minute of 10:00 with the flow, and 1,500,001 to 10:01. In `range_pair_5m` and `site_pair_1h` it is one row with all
 3,000,001 bytes.
+
+A router can name the start of the whole flow in both records. The second one then says 10:00:30 to 10:02:30, and flo begins it where the
+first one ended: `before_ms` is 60,000. The start stays as it was sent.
 
 ## What flogen sends beside these
 

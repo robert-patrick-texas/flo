@@ -173,6 +173,9 @@ row of spikes.
   length in ms does not fit in 64, and ClickHouse gives a wrong number without an error.
 - **A total from the records takes only the part inside the period.** So it reads from one hour
   before the period on, and equals the total of the summaries.
+- **A record can begin later than it says.** Some routers name the start of the whole flow in each record. The column
+  `before_ms` has the time that the record before covers, and the amounts go to the time after it. `flod` knows the
+  last record of a flow for 20 to 40 minutes, and only while it runs.
 - A record longer than one hour is spread over its last hour, counts its flow in the first
   minute of that hour, and is reported. It means a wrong timeout or a wrong clock.
 
@@ -276,15 +279,18 @@ this, so a page can show a gap as a gap.
   sends templates, so quiet is not silent. When the 3 minutes have passed, the collector writes
   them again as silent: else each outage would begin with 3 minutes that look complete. A router that was silent when the
   collector stopped stays silent after the start, until a packet comes.
+- **A pause that ends with a restart is a time without reports,** by the second: the numbers of the router begin again, so they
+  do not say what is missing. flo takes it for what the router usually sent in such a time, in the minutes before.
 - **A router is one router,** however many observation domains it has, such as one for each line card. It reports when one
   of them does, and its share is that of all its records together. **When one of 4 domains is silent, a quarter of the
   router is missing,** and an event says so: nobody knows what the domain had to say. A domain that never brought a flow, or
-  brings only what another one brings too, is never missed. A domain that was silent for a day is forgotten, with an event.
+  whose last records another domain brought too, is never missed. A domain that was silent for a day is forgotten, with an event.
 - **These lower the share too:** records without a template, packets that cannot be read, records without the input
   interface or without the bytes (flo stores them, and nothing can count them), records
   given up because the spool was full, records from an interface without a role, and sampling. A record
   that also holds the way back of its conversation (RFC 5103) counts as two, one of them missing: flo reads the way out only. A
-  router that meters traffic only as it leaves has the share 0.
+  router that meters traffic only as it leaves has the share 0. `internal/exporter/lacks.go` has all that flo cannot count as a router
+  sends it.
 - **When the clock of the collector goes ahead at once,** nobody measured the minutes in between. They get no row, and the rows
   that an earlier run wrote for them stay.
 - **A minute without a row has no coverage:** the collector did not run, its measures still wait in the spool, or the site had
