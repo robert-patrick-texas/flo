@@ -50,6 +50,9 @@ func TestTheFirstPage(t *testing.T) {
 	if next != 1 || steps["places"].State != "next" || steps["flows"].State != "later" || all.Demo {
 		t.Errorf("an empty flo: %+v", all)
 	}
+	if steps["alerts"].Page != "/alerts?view=rules" || steps["links"].Page != "/admin/settings?show=links" { // where the step is done
+		t.Errorf("the steps lead to %s and %s", steps["alerts"].Page, steps["links"].Page)
+	}
 	b.wants(b.operator, "GET", "/welcome", nil, 403, "refused")
 	b.wants(b.operator, "PUT", "/demo", apitypes.DemoSwitch{Enabled: true}, 403, "refused")
 	b.wants(b.admin, "PUT", "/demo", apitypes.DemoSwitch{Enabled: true}, 422, "not_possible") // nobody has filled it

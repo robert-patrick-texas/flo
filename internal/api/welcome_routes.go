@@ -65,7 +65,7 @@ func (s *Server) steps(ctx context.Context) ([]apitypes.WelcomeStep, error) {
 		counted("organizations", "Organizations", "/organizations", int64(len(now.Organizations)), "organization", "organizations", "None yet. With them, flo says which part of the company uses the network.", false),
 		counted("circuits", "Circuits", "/admin/circuits", int64(len(now.Circuits)), "circuit with its rate", "circuits with their rates", "None yet. With their rates, flo says how full each line is.", false),
 		counted("sources", "Other systems", "/admin/sources", sources, "system is connected", "systems are connected", "None is connected. hirdir, vakr and Infoblox can keep places, interfaces and addresses up to date.", false),
-		counted("alerts", "Alert rules", "/alerts", rules, "rule", "rules", "None yet. A rule tells you when a router is silent or a circuit is full.", false),
+		counted("alerts", "Alert rules", "/alerts?view=rules", rules, "rule", "rules", "None yet. A rule tells you when a router is silent or a circuit is full.", false),
 		linkStep(links))
 	// flo says little without the needed ones. So the first of them that is not done is the next one, and it is the only one.
 	if i := slices.IndexFunc(out, func(x apitypes.WelcomeStep) bool { return x.Needed && x.State == stepLater }); i >= 0 {
@@ -160,5 +160,5 @@ func linkStep(l *apitypes.ToolLinks) apitypes.WelcomeStep {
 			n++
 		}
 	}
-	return counted("links", "Links to your other tools", "/admin/settings", n, "link", "links", "None yet. flo can lead from a router or a site to vakr, hirdir and sunstone.", false)
+	return counted("links", "Links to your other tools", "/admin/settings?show=links", n, "link", "links", "None yet. flo can lead from a router or a site to vakr, hirdir and sunstone.", false)
 }
