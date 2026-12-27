@@ -4,6 +4,7 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import Circuit from '#lib/charts/Circuit.svelte';
 	import { detailOf, fullOf } from '#lib/dashboards/circuits.ts';
+	import LineHosts from '#lib/explore/LineHosts.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import RateChart from '#lib/explore/RateChart.svelte';
 	import { phone } from '#lib/explore/screen.ts';
@@ -89,8 +90,10 @@
 	{#snippet children(f)}<TrendChart forecast={f} dir={shown} />{/snippet}
 </Panel>
 <RankPanel title="Applications on it" field="app" name="Application" of="bits_per_second" />
-<RankPanel title="Hosts here" field="near.host" name="Host" of="bits_per_second" />
-<RankPanel title="Hosts at the other end" field="far.host" name="Host" of="bits_per_second" />
+{#if forecast.data?.use.site.id}<LineHosts
+		site={forecast.data.use.site}
+		of="bits_per_second"
+	/>{/if}
 {#if forecast.data && forecast.data.beside.length > 0}
 	<Panel
 		title="Circuits of the same site"

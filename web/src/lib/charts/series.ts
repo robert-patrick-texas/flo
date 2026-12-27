@@ -102,6 +102,17 @@ export const insideOf =
 	(i: number): number =>
 		Math.max(0, Math.min(time(i + 1), to) - Math.max(time(i), from));
 
+/** The times of steps that are all as long, in seconds. */
+export function evenly(
+	begin: string,
+	seconds: number,
+	info: { from: string; to: string }
+): Pick<Series, 'time' | 'step' | 'inside'> {
+	const [start, step] = [Date.parse(begin), seconds * 1000];
+	const time = (i: number): number => start + i * step;
+	return { time, step, inside: insideOf(time, Date.parse(info.from), Date.parse(info.to)) };
+}
+
 /** A series by application, by anything else, or of the whole. */
 export function seriesOf(answer: Answer): Series {
 	const n = answer.points ?? answer.total.points_in?.length ?? 0;

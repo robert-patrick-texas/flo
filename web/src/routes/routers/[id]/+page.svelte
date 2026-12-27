@@ -13,7 +13,8 @@
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import Hero from '#lib/explore/Hero.svelte';
-	import RankPanel from '#lib/explore/RankPanel.svelte';
+	import { atSite } from '#lib/explore/line.ts';
+	import LineHosts from '#lib/explore/LineHosts.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
 	import ToolLinks from '#lib/help/ToolLinks.svelte';
@@ -60,8 +61,7 @@
 		<Panel title="What it sends to flo" span={4} height={280} ask={router}>
 			{#snippet children(a)}<RouterReport report={a.report} />{/snippet}
 		</Panel>
-		<RankPanel title="Hosts here" field="near.host" name="Host" span={6} height={300} />
-		<RankPanel title="Hosts at the other end" field="far.host" name="Host" span={6} height={300} />
+		{#if r}<LineHosts site={r.site} span={6} height={300} />{/if}
 		<Panel title="What happened to it" note="In this period" height={120} ask={router}>
 			{#snippet children(a)}
 				<DataTable
@@ -77,7 +77,7 @@
 					</p>{/if}
 			{/snippet}
 		</Panel>
-		<ConversationsPanel height={480} />
+		{#if r}<ConversationsPanel height={480} {...atSite(r.site)} />{/if}
 	</div>
 </main>
 

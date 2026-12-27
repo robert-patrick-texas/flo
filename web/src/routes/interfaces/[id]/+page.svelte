@@ -11,7 +11,8 @@
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import Hero from '#lib/explore/Hero.svelte';
-	import { ROLES } from '#lib/explore/line.ts';
+	import { atSite, ROLES } from '#lib/explore/line.ts';
+	import LineHosts from '#lib/explore/LineHosts.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { scopeOf } from '#lib/explore/subject.ts';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
@@ -29,6 +30,7 @@
 		(signal) => api.POST('/interfaces/{id}/page', { params: { path: { id } }, body, signal })
 	);
 	const x = $derived(line.data?.interface);
+	const site = $derived(x?.site);
 	const circuit = $derived(line.data?.circuit);
 	const chosen = $derived(focus.terms.length > 1);
 </script>
@@ -88,10 +90,9 @@
 			{/snippet}
 		</Panel>
 		<TrafficPanel span={12} height={340} full={explore('/time')} />
-		<RankPanel title="Hosts here" field="near.host" name="Host" span={4} height={320} />
-		<RankPanel title="Hosts at the other end" field="far.host" name="Host" span={4} height={320} />
+		{#if site}<LineHosts {site} span={4} height={320} />{/if}
 		<RankPanel title="By service" field="service" name="Service" span={4} height={320} />
-		<ConversationsPanel height={480} />
+		{#if site}<ConversationsPanel height={480} {...atSite(site)} />{/if}
 	</div>
 </main>
 

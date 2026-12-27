@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { changes } from './admin.ts';
+import { capacity } from './capacity.ts';
 import { answers, noSidewaysScroll, open } from './open.ts';
 
 type Schema = components['schemas'];
@@ -54,18 +55,34 @@ test('hosts by their contacts come from every kind of site', async ({ page }) =>
 	await expect(panel(page, 'Host: received from the most hosts')).toBeVisible();
 });
 
-test('the page of a line says which hosts are here, and where a row goes', async ({ page }) => {
-	const asked: Schema['ConversationQuery'][] = [];
-	page.on('request', (r) => {
-		if (r.url().endsWith('/conversations'))
-			asked.push(r.postDataJSON() as Schema['ConversationQuery']);
+for (const path of [
+	'/explore/line?is=interface:501',
+	'/interfaces/501',
+	'/routers/301',
+	'/insight/capacity?is=circuit:1'
+])
+	test(`${path} says which hosts are here, and where a row goes`, async ({ page }) => {
+		const asked: Schema['ConversationQuery'][] = [];
+		const ranked: Schema['Query'][] = [];
+		page.on('request', (r) => {
+			if (r.url().endsWith('/conversations'))
+				asked.push(r.postDataJSON() as Schema['ConversationQuery']);
+			if (r.url().endsWith('/query')) ranked.push(r.postDataJSON() as Schema['Query']);
+		});
+		if (path.startsWith('/insight')) await capacity(page);
+		await open(page, path);
+		const hosts = page.getByRole('region', { name: /^Hosts at / });
+		await expect(hosts).toContainText(/Traffic with an end at S\d+/);
+		await expect(page.getByRole('region', { name: /^Hosts that S\d+ talks to$/ })).toBeVisible();
+		await expect(page.getByRole('region', { name: 'Hosts here' })).toHaveCount(0);
+		const near = expect.objectContaining({ field: 'near.site', op: 'is' }) as Schema['Term'];
+		for (const by of ['near.host', 'far.host'])
+			expect(ranked.findLast((q) => q.group_by?.[0] === by)?.selection).toContainEqual(near);
+		if (path.startsWith('/insight')) return;
+		const talks = panel(page, 'Conversations');
+		await expect(talks.getByRole('columnheader', { name: '↑ To here' })).toBeVisible();
+		expect(asked.at(-1)?.selection).toContainEqual(near);
 	});
-	await open(page, '/explore/line?is=interface:501');
-	await expect(panel(page, 'Hosts at S01')).toContainText('Traffic with an end at S01');
-	const talks = panel(page, 'Conversations');
-	await expect(talks.getByRole('columnheader', { name: '↑ To here' })).toBeVisible();
-	expect(asked.at(-1)?.selection).toContainEqual({ field: 'near.site', op: 'is', values: ['101'] });
-});
 
 test('a direction that a router did report is not called unreported', async ({ page }) => {
 	const routers = [{ kind: 'router', id: '322', name: 's22-wan-r01' }];

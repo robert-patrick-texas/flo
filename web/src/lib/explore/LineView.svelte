@@ -8,11 +8,12 @@
 	import { gapWords } from '../frame/states.ts';
 	import { pageOf } from '../entity/open.ts';
 	import { focus } from '../state/focus.svelte.ts';
-	import { isChosen, type Term } from '../state/terms.ts';
+	import { isChosen } from '../state/terms.ts';
 	import { ofSeries } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import ConversationsPanel from './ConversationsPanel.svelte';
-	import { ROLES, useLine } from './line.ts';
+	import { atSite, ROLES, useLine } from './line.ts';
+	import LineHosts from './LineHosts.svelte';
 	import { together } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 	import RankPanel from './RankPanel.svelte';
@@ -55,11 +56,6 @@
 	const ask = together(apps, line);
 	const usage = together(means, line);
 	const site = $derived(line.data?.site);
-	/** Near and far do not follow the line (contract/query.md), so "here" is the site of its router, as people read it. */
-	const here = $derived<Term | undefined>(
-		site && { field: 'near.site', op: 'is', values: [site.id] }
-	);
-	const note = $derived(site && `Traffic with an end at ${site.name}`);
 </script>
 
 <div class="grid">
@@ -142,23 +138,7 @@
 			{/snippet}
 		</Panel>
 	</div>
-	{#if here && site}
-		<RankPanel
-			title="Hosts at {site.name}"
-			{note}
-			field="near.host"
-			name="Host"
-			of="bits_per_second"
-			also={here}
-		/>
-		<RankPanel
-			title="Hosts that {site.name} talks to"
-			field="far.host"
-			name="Host"
-			of="bits_per_second"
-			also={here}
-		/>
-	{/if}
+	{#if site}<LineHosts {site} of="bits_per_second" />{/if}
 	<RankPanel
 		title="Marking"
 		note="DSCP of the packets"
@@ -166,7 +146,7 @@
 		name="DSCP"
 		of="bits_per_second"
 	/>
-	{#if here}<ConversationsPanel limit={20} height={420} {note} also={here} />{/if}
+	{#if site}<ConversationsPanel limit={20} height={420} {...atSite(site)} />{/if}
 </div>
 
 <style>

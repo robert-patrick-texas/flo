@@ -15,6 +15,12 @@ export interface Line {
 	of: 'circuit' | 'port';
 }
 
+/** Near and far do not follow a line or a router (contract/query.md), so "here" is the site of its router, as people read it. */
+export const atSite = (site: Schema['Ref']): { also: Schema['Term']; note: string } => ({
+	also: { field: 'near.site', op: 'is', values: [site.id] },
+	note: `Traffic with an end at ${site.name}`
+});
+
 /** The rate of a circuit is what was bought. The speed of its port can be ten times that, and then says little. */
 export function lineOf(i: Schema['Interface'] | undefined, c: Schema['Circuit'] | undefined): Line {
 	const router = i?.router ?? c?.router;
