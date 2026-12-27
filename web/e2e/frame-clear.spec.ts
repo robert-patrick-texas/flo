@@ -134,7 +134,7 @@ test('no data steps back with its column', async ({ page }) => {
 	});
 	await open(page, '/explore?is=app:106');
 	const heat = panel(page, 'Networks by application');
-	const away = heat.locator('td.dim .void.hatched').first();
+	const away = heat.locator('td.dim .hatched').first();
 	await expect(away).toBeVisible();
 	expect(Number(await away.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(0.6);
 });

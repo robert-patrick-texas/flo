@@ -36,6 +36,8 @@
 	let button: HTMLButtonElement;
 	let panel = $state<HTMLDivElement>();
 	let shift = $state(0);
+	/** What a menu may take of the window below its button. */
+	let below = $state(0);
 
 	/** Measured first, out of the way: a panel that starts too far right would make the page wider. */
 	let placed = $state(false);
@@ -47,7 +49,8 @@
 		await tick();
 		if (!panel) return;
 		// It stays inside the window, also on a phone.
-		const left = root.getBoundingClientRect().left;
+		const { left, bottom } = root.getBoundingClientRect();
+		below = window.innerHeight - bottom - EDGE;
 		const room = document.documentElement.clientWidth - EDGE - panel.offsetWidth;
 		shift = Math.max(EDGE, Math.min(left, room)) - left;
 		placed = true;
@@ -110,6 +113,7 @@
 			role={kind === 'dialog' ? 'dialog' : undefined}
 			aria-label={kind === 'dialog' ? (text ?? label) : undefined}
 			style:left="{placed ? shift : 0}px"
+			style:--below={kind === 'menu' ? `${below}px` : undefined}
 		>
 			{@render children(close)}
 		</div>
@@ -127,12 +131,17 @@
 		top: calc(100% + 6px);
 		min-width: 180px;
 		max-width: calc(100vw - 28px);
-		max-height: min(70vh, 560px);
+		max-height: max(min(70vh, 560px), var(--below, 0px));
 		overflow: auto;
 		padding: 6px;
 		border: 1px solid var(--border);
 		border-radius: min(var(--radius-small), 8px);
-		background: var(--surface);
+		/* A shade at the foot says that there is more. The end of the content covers it. */
+		background:
+			linear-gradient(var(--surface), var(--surface)) bottom / 100% 14px no-repeat local,
+			linear-gradient(transparent, color-mix(in srgb, var(--ink) 22%, transparent)) bottom / 100%
+				14px no-repeat scroll,
+			var(--surface);
 		color: var(--ink);
 		box-shadow: var(--shadow);
 	}

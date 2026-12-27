@@ -259,7 +259,7 @@ func TestACommaInAName(t *testing.T) {
 func TestNamesOfValues(t *testing.T) {
 	ix := offline().current()
 	for _, x := range []struct{ field, id, want string }{{"dscp", "46", "46, EF"}, {"dscp", "38", "38, AF43"}, {"dscp", "0", "0, best effort"}, {"dscp", "7", "7"},
-		{"site_kind", itoa(model.DataCenter), "Data center or cloud"}, {"site_kind", itoa(model.Gateway), "Gateway to the Internet"}, {"site_kind", itoa(model.FieldSite), "Field site"},
+		{"site_kind", itoa(model.DataCenter), "Data center or cloud"}, {"site_kind", itoa(model.Gateway), "Data center with Internet access"}, {"site_kind", itoa(model.FieldSite), "Field site"},
 		{"site_kind", itoa(kindNone), "Multicast or local"}, {"site", itoa(model.SiteNone), "Multicast or local"}} {
 		if k := ix.key(x.field, x.id, nil, nil); k.Name != x.want {
 			t.Errorf("%s %s is %q, want %q", x.field, x.id, k.Name, x.want)

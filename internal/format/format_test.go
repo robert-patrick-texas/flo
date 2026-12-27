@@ -135,3 +135,28 @@ func TestDaysLeft(t *testing.T) {
 		}
 	}
 }
+
+func TestALittleMissingLeavesAChangeSure(t *testing.T) {
+	is := func(status apitypes.CoverageStatus, share, lost float64) apitypes.Coverage {
+		return apitypes.Coverage{Status: status, Share: &share, Lost: lost}
+	}
+	whole, some := is(apitypes.CoverageStatusComplete, 1, 0), apitypes.CoverageStatusIncomplete
+	for _, c := range []struct {
+		name        string
+		now, before apitypes.Coverage
+		want        bool
+	}{
+		{"both complete", whole, whole, false},
+		{"99.9% covered", is(some, 0.999, 0), is(some, 0.99, 0.001), false},
+		{"98.9% covered", is(some, 0.989, 0), whole, true},
+		{"98.9% of the other one", whole, is(some, 0.989, 0), true},
+		{"2% lost", is(some, 0.999, 0.02), whole, true},
+		{"another site was silent, and nobody knows how much is missing", is(some, 1, 0), whole, true},
+		{"not known", whole, apitypes.Coverage{Status: some}, true},
+		{"none", is(apitypes.CoverageStatusNone, 0, 0), whole, true},
+	} {
+		if got := Unsure(c.now, c.before); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}

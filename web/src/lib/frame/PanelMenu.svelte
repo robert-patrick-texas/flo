@@ -3,7 +3,7 @@
 	import type { Schema } from '../api/client.ts';
 	import { exportAll } from '../ask/exports.ts';
 	import { csv, fileName, save } from '../csv.ts';
-	import { copyPicture } from '../picture.ts';
+	import { takePicture } from '../picture.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import { toCells, type Numbers } from '../table/numbers.ts';
@@ -35,10 +35,12 @@
 			notices.say(e instanceof Error ? e.message : 'This did not work. Try again.', { bad: true });
 		}
 	}
-	const picture = (): Promise<void> =>
+	/** A picture has a line that says so. A file of numbers has only its name for it. */
+	const file = $derived(fileName(session.version?.demo ? `demo ${title}` : title));
+	const picture = (asFile: boolean): Promise<void> =>
 		attempt(async () => {
 			if (!node) return;
-			const how = await copyPicture(node, fileName(title), captionOf(asked ?? pin?.ask(), info));
+			const how = await takePicture(node, file, captionOf(asked ?? pin?.ask(), info), asFile);
 			notices.say(
 				how === 'copied' ? 'The picture is on the clipboard.' : 'The picture is in your downloads.'
 			);
@@ -51,18 +53,15 @@
 		});
 	function table(): void {
 		const n = numbers?.();
-		if (n)
-			save(
-				new Blob([csv(toCells(n))], { type: 'text/csv;charset=utf-8' }),
-				`${fileName(title)}.csv`
-			);
+		if (n) save(new Blob([csv(toCells(n))], { type: 'text/csv;charset=utf-8' }), `${file}.csv`);
 	}
 </script>
 
 <Pop kind="menu" look="icon-button" label="Menu: {title}" caret={false}>
 	{#snippet icon()}<Icon name="more" size={16} />{/snippet}
 	{#snippet children(close)}
-		<button class="item" onclick={() => (close(), void picture())}>Copy as picture</button>
+		<button class="item" onclick={() => (close(), void picture(false))}>Copy as picture</button>
+		<button class="item" onclick={() => (close(), void picture(true))}>Save as picture</button>
 		{#if numbers}
 			<button class="item" onclick={() => (table(), close())}>Save these numbers as CSV</button>
 		{/if}

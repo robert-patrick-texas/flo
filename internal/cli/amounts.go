@@ -109,12 +109,3 @@ func bytesOf(s string) (float64, error) {
 	}
 	return n * times, nil
 }
-
-// enough says that so little of a period is missing that a change is sure (P-20 in docs/DECISIONS.md). The pages have the same rule: slight
-// in web/src/lib/frame/states.ts. A share of 1 with a gap: nobody knows how much is missing.
-func enough(c apitypes.Coverage) bool {
-	if c.Status != apitypes.CoverageStatusIncomplete {
-		return c.Status == apitypes.CoverageStatusComplete
-	}
-	return c.Share != nil && *c.Share >= .99 && *c.Share < 1 && c.Lost <= .01
-}

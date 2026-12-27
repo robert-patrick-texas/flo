@@ -3084,7 +3084,7 @@ type AlertRuleList struct {
 
 // Answer defines model for Answer.
 type Answer struct {
-	// Before The same about the other period, with compare. A change is sure only when both are complete
+	// Before The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered
 	Before Info `json:"before,omitempty,omitzero"`
 
 	// Columns group_by again
@@ -8690,7 +8690,9 @@ type SourceInput struct {
 	// EveryMinutes Example: 60
 	EveryMinutes int64 `json:"every_minutes"`
 
-	// Kind Example: infoblox
+	// Kind palo-alto holds what an imported file of a firewall says. It has no address: a person approves what the rules of a firewall suggest, so flo reads none by itself
+	//
+	// Example: infoblox
 	Kind SourceInputKind `json:"kind"`
 
 	// Name Example: Infoblox
@@ -8708,7 +8710,9 @@ type SourceInput struct {
 	User string `json:"user,omitempty,omitzero"`
 }
 
-// SourceInputKind Example: infoblox
+// SourceInputKind palo-alto holds what an imported file of a firewall says. It has no address: a person approves what the rules of a firewall suggest, so flo reads none by itself
+//
+// Example: infoblox
 type SourceInputKind string
 
 // SourceList A page of sources.
@@ -9069,7 +9073,7 @@ type TokenList struct {
 	Total int64 `json:"total"`
 }
 
-// ToolLinks Where the other tools are, for links. {name} and {code} stand for the router and the site.
+// ToolLinks Where the other tools are, for links. {name} stands for the router, {interface} for the interface, and {code} for the site.
 type ToolLinks struct {
 	// HirdirRouter Example: https://hirdir.example.com/devices?name={name}
 	HirdirRouter string `json:"hirdir_router,omitempty,omitzero"`
@@ -9078,8 +9082,10 @@ type ToolLinks struct {
 	// Revision For the next change
 	//
 	// Example: 3
-	Revision      int64  `json:"revision,omitempty,omitzero"`
-	SunstoneSite  string `json:"sunstone_site,omitempty,omitzero"`
+	Revision     int64  `json:"revision,omitempty,omitzero"`
+	SunstoneSite string `json:"sunstone_site,omitempty,omitzero"`
+
+	// VakrInterface Example: https://vakr.example.com/devices?name={name}&interface={interface}
 	VakrInterface string `json:"vakr_interface,omitempty,omitzero"`
 
 	// VakrRouter Example: https://vakr.example.com/devices?name={name}

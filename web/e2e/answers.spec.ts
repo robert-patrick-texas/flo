@@ -87,8 +87,8 @@ test('a cell without data is hatched, and never a measured 0', async ({ page }) 
 	});
 	await open(page, '/parts');
 	const table = panel(page, 'Networks by application');
-	await expect(table.locator('.void.hatched')).toHaveCount(1);
-	await expect(panel(page, 'By hour and weekday').locator('.void.hatched')).toHaveCount(0);
+	await expect(table.locator('td .hatched')).toHaveCount(1);
+	await expect(panel(page, 'By hour and weekday').locator('td .hatched')).toHaveCount(0);
 });
 
 test('nobody can narrow to what was cut from a cross', async ({ page }) => {

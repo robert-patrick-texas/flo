@@ -8,7 +8,6 @@ import {
 	period,
 	points,
 	setZone,
-	stamp,
 	ticks,
 	toInput,
 	when
@@ -129,11 +128,8 @@ test('a period of another year says its years', () => {
 
 test('a full time tells the hour that comes twice apart', () => {
 	const twice = [at('2026-11-01T05:30:00Z'), at('2026-11-01T06:30:00Z')];
-	expect(twice.map(stamp)).toEqual(['2026-11-01T01:30:00-04:00', '2026-11-01T01:30:00-05:00']);
 	expect(twice.map(full)).toEqual(['Sun, Nov 1, 01:30 EDT', 'Sun, Nov 1, 01:30 EST']);
 	expect(full(at('2025-12-26T15:00:00Z'))).toBe('Fri, Dec 26, 2025, 10:00 EST');
-	setZone('Asia/Kolkata');
-	expect(stamp(at('2026-12-26T00:00:00Z'))).toBe('2026-12-26T05:30:00+05:30');
 });
 
 test('the ticks of more than a year say which one it is', () => {

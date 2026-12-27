@@ -119,6 +119,8 @@ test('where the other end is: four kinds, and what has no place is said apart', 
 	]);
 	// No name says "other": the site itself is among them.
 	expect(placesOf(ranking, kinds).find((p) => p.id === 'site')?.name).toBe('Field sites');
+	// The clouds are on the Internet too, so the rest of it has the name that the other charts give it.
+	expect(placesOf(ranking, kinds).find((p) => p.id === 'internet')?.name).toBe('Other Internet');
 	expect(stayed(ranking, '101')).toBe(20);
 	expect(stayed(ranking, '102')).toBeNull();
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Shares of a whole: one square is 1%. Tone and pattern tell the kinds apart, never the color of an application. */
-	import { words, type Measure } from '../format.ts';
+	import { percent, sum, words, type Measure } from '../format.ts';
 	import { isOff } from './pick.ts';
 	import { squares } from './squares.ts';
 
@@ -18,6 +18,9 @@
 	}
 	let { parts, measure = 'bits_per_second', picked = [], onpick }: Props = $props();
 	const count = $derived(squares(parts.map((p) => p.value)));
+	/** The squares are whole. The figure is not: 0% is a zero that was measured. */
+	const all = $derived(sum(parts.map((p) => p.value)));
+	const share = $derived((p: Part): string => (all ? percent((p.value ?? 0) / all) : ''));
 	const cells = $derived((count ?? []).flatMap((n, k) => new Array<number>(n).fill(k)));
 	const dim = $derived((k: number) => isOff(picked, parts[k]?.id ?? ''));
 </script>
@@ -27,7 +30,7 @@
 		<div
 			class="squares"
 			role="img"
-			aria-label={parts.map((p, i) => `${p.name} ${count[i]}%`).join(', ')}
+			aria-label={parts.map((p) => `${p.name} ${share(p)}`).join(', ')}
 		>
 			{#each cells as k, i (i)}<i class={[`k${k}`, { off: dim(k) }]}></i>{/each}
 		</div>
@@ -42,7 +45,7 @@
 					>
 						{p.name}
 					</button>{:else}<span>{p.name}</span>{/if}
-				<b>{count ? `${count[k]}%` : ''}</b>
+				<b>{share(p)}</b>
 				<small>{words(p.value, measure)}</small>
 			</li>
 		{/each}

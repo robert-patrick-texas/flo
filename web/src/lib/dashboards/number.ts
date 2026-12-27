@@ -2,7 +2,7 @@
 import { moves, type Answer, type Question } from '../ask/ask.ts';
 import { seriesOf, type Values } from '../charts/series.ts';
 import { figure, inAndOut, percent, sum, whole, words } from '../format.ts';
-import { slight, unsure } from '../frame/states.ts';
+import { unsure } from '../frame/states.ts';
 import { clock, DAY, day, period } from '../time.ts';
 import type { LookId } from './looks.ts';
 
@@ -14,8 +14,8 @@ export interface BigNumber {
 	below: string[];
 	/** The shape of the period. */
 	line?: Values;
-	/** "↑ 12% against the period before", why that is not sure, and whether little is missing. */
-	change?: { text: string; unsure?: string; slight?: boolean };
+	/** "↑ 12% against the period before", and why that is not sure. */
+	change?: { text: string; unsure?: string };
 }
 
 /** With its question an answer can tell whether its period follows the clock. */
@@ -78,10 +78,7 @@ function overall(a: Answer): BigNumber {
 				: now === was
 					? 'No change'
 					: `${now < was ? '↓' : '↑'} ${percent(Math.abs(now - was) / was)} from ${words(was, a.measure)}`;
-	return {
-		...out,
-		change: { text, ...(doubt ? { unsure: doubt, slight: slight(a.info, a.before) } : {}) }
-	};
+	return { ...out, change: { text, ...(doubt ? { unsure: doubt } : {}) } };
 }
 
 /** The terms that say which end is near (contract/query.md). Only then the hosts at the other end are not counted. */

@@ -26,7 +26,7 @@ s14-wan-r01 (S14) was silent from 2026-12-26 09:22:00 to 2026-12-26 09:28:00.
 The averages leave the gap out.
 Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 Before: from 2026-12-25 08:58:00 to 2026-12-25 09:58:00. 100% covered.
-The changes are not sure: too much of one of the two periods is missing, or nobody knows how much.
+The changes are not sure: less than 99% of one of the two periods is covered, or nobody knows how much.
 
 (exit 0)
 

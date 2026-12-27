@@ -100,6 +100,9 @@ func OwnFile(path string) bool {
 // sourceAddress checks where a source is read. Only a list that its provider publishes at a fixed place needs none (internal/connect).
 func (m *mistakes) sourceAddress(in *apitypes.SourceInput) {
 	m.link("address", in.Address, true)
+	if in.Kind == apitypes.SourceInputKindPaloAlto && in.Address != "" { // the source of its imported files has none
+		m.add("address", "is not possible: a person approves what the rules of a firewall suggest. Import the file of flo firewall extract")
+	}
 	if list := in.Options["list"]; in.Kind == apitypes.SourceInputKindProvider && in.Address == "" && (list == "azure" || list == "plain") {
 		m.add("address", "is missing: flo knows no fixed one for this list. Give a URL, or the path of a file on this server")
 	}

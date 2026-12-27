@@ -157,14 +157,16 @@ export async function pictureOf(node: HTMLElement, caption = ''): Promise<Blob> 
 	);
 }
 
-/** To the clipboard, or as a file where the browser gives pages no clipboard. Says which. */
-export async function copyPicture(
+/** To the clipboard, or as a file: when `asFile` asks for it, and where the browser gives pages no clipboard. Says which. */
+export async function takePicture(
 	node: HTMLElement,
 	name: string,
-	caption: string
+	caption: string,
+	asFile: boolean
 ): Promise<'copied' | 'saved'> {
 	const picture = pictureOf(node, caption);
 	try {
+		if (asFile) throw new Error('A file is wanted.');
 		await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
 		return 'copied';
 	} catch {

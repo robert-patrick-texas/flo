@@ -2,6 +2,7 @@
 	/** Which cloud each site depends on: each provider's part of what the site has with the Internet. */
 	import { useAnswer } from '#lib/ask/ask.ts';
 	import { heatOf } from '#lib/charts/heat.ts';
+	import { UNSEEN } from '#lib/charts/known.ts';
 	import { REST } from '#lib/charts/series.ts';
 	import ChartPanel from '#lib/explore/ChartPanel.svelte';
 	import { narrow } from '#lib/explore/pick.ts';
@@ -52,9 +53,15 @@
 						<tr>
 							<th scope="row"><a href={pageAt('site', r.id)}>{r.name}</a></th>
 							{#each s.cols as c, k (c.id)}
-								{const v = $derived(s.value[i]?.[k] ?? null)}
+								{const v = $derived(s.value[i]?.[k])}
 								<td class={{ dim: picked.length > 0 && !picked.includes(c.id) }}>
-									{#if v === null}<span class="cell hatched" title="{r.name}, {c.name}: no data">
+									{#if v === undefined}<span class="cell" title="{r.name}, {c.name}: {UNSEEN}">
+											<span class="sr-only">{UNSEEN}</span>
+										</span>
+									{:else if v === null}<span
+											class="cell hatched"
+											title="{r.name}, {c.name}: no data"
+										>
 											<span class="sr-only">no data</span>
 										</span>
 									{:else if v === 0}<span class="cell none"><span class="sr-only">0%</span></span>

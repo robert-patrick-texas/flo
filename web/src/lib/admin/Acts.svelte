@@ -11,7 +11,7 @@
 	let { name, onchange, ondelete, children }: Props = $props();
 </script>
 
-<span>
+<span class={{ many: children }}>
 	{@render children?.()}
 	{#if onchange}<button class="quiet" onclick={onchange}>
 			Change<span class="sr-only"> {name}</span>
@@ -24,5 +24,10 @@
 <style>
 	span {
 		white-space: nowrap;
+	}
+	@media (max-width: 760px) {
+		.many {
+			white-space: normal;
+		}
 	}
 </style>

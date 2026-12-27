@@ -603,7 +603,13 @@ components:
       type: object
       description: ''
       properties:
-        kind: {type: string, enum: [infoblox, hirdir, vakr, provider, as-data, palo-alto], example: infoblox}
+        kind:
+          type: string
+          enum: [infoblox, hirdir, vakr, provider, as-data, palo-alto]
+          example: infoblox
+          description: >-
+            palo-alto holds what an imported file of a firewall says. It has no address: a person approves
+            what the rules of a firewall suggest, so flo reads none by itself
         name: {type: string, maxLength: 120, example: Infoblox}
         address:
           type: string

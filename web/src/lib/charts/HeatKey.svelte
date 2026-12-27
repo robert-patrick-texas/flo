@@ -2,6 +2,7 @@
 	/** What the colors and the signs of a heatmap mean. */
 	import { words, type Measure } from '../format.ts';
 	import type { Heat } from './heat.ts';
+	import { UNSEEN } from './known.ts';
 
 	interface Props {
 		/** Missing: each row has a scale of its own. */
@@ -9,10 +10,18 @@
 		measure?: Measure;
 		/** Says what a hatch is. */
 		hatch?: boolean;
+		/** Says what an empty cell is. */
+		empty?: boolean;
 		/** Says what a plain cell is. */
 		plain?: boolean;
 	}
-	let { heat, measure = 'bits_per_second', hatch = false, plain = false }: Props = $props();
+	let {
+		heat,
+		measure = 'bits_per_second',
+		hatch = false,
+		empty = false,
+		plain = false
+	}: Props = $props();
 </script>
 
 <p>
@@ -22,6 +31,7 @@
 	<span>{heat ? `High, ${words(heat.high, measure)}` : 'High in its row'}</span>
 	{#if heat?.times}<span>Each color is {+heat.times.toPrecision(2)} times the one before</span>{/if}
 	{#if hatch}<span><i class="hatched"></i> no data</span>{/if}
+	{#if empty}<span>Empty: {UNSEEN}</span>{/if}
 	{#if plain}<span><i class="plain"></i> nothing</span>{/if}
 	<span class="rank"><b>1</b> to <b>5</b> mark the highest</span>
 </p>

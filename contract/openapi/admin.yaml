@@ -627,10 +627,10 @@ components:
 
     ToolLinks:
       type: object
-      description: Where the other tools are, for links. {name} and {code} stand for the router and the site.
+      description: Where the other tools are, for links. {name} stands for the router, {interface} for the interface, and {code} for the site.
       properties:
         vakr_router: {type: string, maxLength: 500, example: 'https://vakr.example.com/devices?name={name}'}
-        vakr_interface: {type: string, maxLength: 500}
+        vakr_interface: {type: string, maxLength: 500, example: 'https://vakr.example.com/devices?name={name}&interface={interface}'}
         hirdir_router: {type: string, maxLength: 500, example: 'https://hirdir.example.com/devices?name={name}'}
         hirdir_site: {type: string, maxLength: 500}
         sunstone_site: {type: string, maxLength: 500}

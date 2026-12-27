@@ -25,7 +25,11 @@ func (b *bench) outside(source, prefix, site string) {
 
 func (b *bench) source(kind, name string) *apitypes.Source {
 	b.t.Helper()
-	s, _, err := b.Sources.Create(b.ctx, b.admin, apitypes.SourceInput{Kind: apitypes.SourceInputKind(kind), Name: name, Address: "https://" + kind + ".example.com", EveryMinutes: 60, Enabled: true}, false)
+	in := apitypes.SourceInput{Kind: apitypes.SourceInputKind(kind), Name: name, Address: "https://" + kind + ".example.com", EveryMinutes: 60, Enabled: true}
+	if kind == "palo-alto" { // only its files are imported
+		in.Address = ""
+	}
+	s, _, err := b.Sources.Create(b.ctx, b.admin, in, false)
 	must(b.t, err)
 	return s
 }
@@ -158,6 +162,19 @@ func TestTheScopeOfTheFirewallWins(t *testing.T) {
 	if r := rangeOf(b.published(), "198.51.100.0/26"); r.Scope.String() != "firewall-nat" || r.Function != "web" {
 		t.Errorf("the range is %+v", r)
 	}
+}
+
+// The files of a firewall need a source of their own, which can be disabled and deleted. flo never reads a firewall by itself.
+func TestAFirewallComesByFile(t *testing.T) {
+	b := newBench(t)
+	in := apitypes.SourceInput{Kind: "palo-alto", Name: "Firewall", Address: "https://firewall.example.com", EveryMinutes: 60, Enabled: true}
+	_, _, err := b.Sources.Create(b.ctx, b.admin, in, false)
+	b.wants(err, "invalid")
+	s := b.source("palo-alto", "Firewall")
+	in.Address, in.Enabled = "", false
+	_, _, err = b.Sources.Update(b.ctx, b.admin, s.Id, 1, in, false)
+	must(t, err)
+	must(t, b.Sources.Delete(b.ctx, b.admin, s.Id, 2))
 }
 
 // Without an address flo reads a list where its provider publishes it. For a list that has no such place, an admin gives one.

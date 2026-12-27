@@ -1,5 +1,6 @@
 /** What a panel and a pin draw alike from an answer. */
 import type { Answer } from '../ask/ask.ts';
+import { absentSite } from '../charts/known.ts';
 import { flowsOf } from '../charts/sankey.ts';
 import { grid, idOf, PLAIN, restOf, short, type Grid, type Ranked } from '../charts/series.ts';
 import { whole } from '../format.ts';
@@ -41,11 +42,17 @@ export function streamsOf(a: Answer, from: number) {
 }
 
 /**
- * The traffic of a site on a map. One without a row sent nothing. That is only known when no row was cut and no data is missing,
- * and not of a site that is `later` than the answer.
+ * The traffic of a site on a map. Of one without a row, `absentSite` says what is known, and nobody knows it of a site that is
+ * `later` than the answer.
  */
-export function trafficOf(a: Answer, later?: ReadonlySet<number>): (id: number) => number | null {
+export function trafficOf(
+	a: Answer,
+	later?: ReadonlySet<number>
+): (id: number) => number | null | undefined {
 	const rows = new Map(a.rows.map((r) => [r.key[0]?.id ?? '', whole(r, a.measure)]));
-	const without = a.rest.count === 0 && a.info.coverage.status === 'complete' ? 0 : null;
-	return (id) => rows.get(String(id)) ?? (rows.has(String(id)) || later?.has(id) ? null : without);
+	const without = absentSite(a);
+	return (id) => {
+		const row = rows.get(String(id));
+		return row !== undefined ? row : later?.has(id) ? null : without(String(id));
+	};
 }

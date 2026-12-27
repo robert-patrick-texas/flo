@@ -81,9 +81,10 @@ numbers in an investigation, as that of a chart does.
 - **A point of a series begins at `series.time(i)`.** Never add up steps: when the clocks change, a day has 23 or 25 hours.
 - **An hour or a weekday without a row is not 0.** `grid` gives null, unless the period has that hour and is complete.
 - **A cell that a silent router could have filled is not 0.** `grid` gives null there (`charts/known.ts`). Give it the answer of
-  `useAnswer` as it is: its `asked` says the view, and so which router counted.
-- **A change is sure only when both periods are complete.** Give `Changed` both: `info={a.info} before={a.before}`.
-  Where `slight(...)` says that very little is missing, the words stay and the amber goes.
+  `useAnswer` as it is: its `asked` says the view, and so which router counted. When 99% or more is covered, it gives `undefined`
+  for a cell that names no silent site or router: "none seen", and no hatch.
+- **A change is not sure when less than 99% of one of the two periods is covered** (P-20). Give `Changed` both: `info={a.info}
+before={a.before}`. `unsure(...)` says why, and `sure(...)` how much there is.
 - **An old answer stays while the next one loads,** so the question of now is not that of the numbers. `answer.asked` is.
 - **No address of a host stands in the address of a page.** `state/own.ts` keeps it in the tab, and Share sends it. A link to
   `/hosts/<address>` works too: `entity/Arrive.svelte` puts a key in the place of the address.

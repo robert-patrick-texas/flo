@@ -225,11 +225,15 @@
 	/* Missing data leans left, as in every chart. The words stand on the plain surface. */
 	ol .silent {
 		--c: var(--ink-muted);
-		background: repeating-linear-gradient(
-			45deg,
-			color-mix(in srgb, var(--ink) 18%, var(--surface)) 0 1.5px,
-			var(--surface) 1.5px 6px
-		);
+		--hatch: color-mix(in srgb, var(--ink) 18%, var(--surface));
+		background: linear-gradient(
+				45deg,
+				var(--hatch) 0 12.5%,
+				var(--surface) 12.5% 50%,
+				var(--hatch) 50% 62.5%,
+				var(--surface) 62.5%
+			)
+			0 0 / 8px 8px;
 	}
 	ol .silent :is(b, .says) {
 		justify-self: start;

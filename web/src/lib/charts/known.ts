@@ -3,6 +3,7 @@
  * counted nothing. So a cell that it could have filled is null, and never 0.
  */
 import type { Schema } from '../api/client.ts';
+import { slight } from '../frame/states.ts';
 import { hoursOfWeek } from '../time.ts';
 
 type Key = Schema['Key'];
@@ -102,4 +103,40 @@ export function isNothing(
 			(s) => s !== undefined && !sites.has(s) && (!own || own.has(s))
 		);
 	};
+}
+
+/** No traffic was seen, and so little is missing that a hatch would say too much. It is still no 0. */
+export const UNSEEN = 'none seen';
+/** What stands in the place of a row that is not there. undefined: `UNSEEN`. null: not known. */
+export type Absent = 0 | null | undefined;
+const SITE = /^((near|far|src|dst)\.)?site$|^data_center$/;
+/** A site or a router that was silent keeps its hatch: what it sent then is not known (docs/DECISIONS.md, P-20). */
+export function absent(
+	answer: Seen,
+	fields: readonly string[]
+): (...keys: readonly Key[]) => Absent {
+	const nothing = isNothing(answer, fields);
+	if (
+		answer.info.coverage.status !== 'incomplete' ||
+		!slight(answer.info) ||
+		fields.some((f) => BY_NUMBER.has(f))
+	)
+		return (...keys) => (nothing(...keys) ? 0 : null);
+	const silent = new Set(
+		answer.info.coverage.silent.flatMap((s) => [`site ${s.site.id}`, `router ${s.router.id}`])
+	);
+	const was = (key: Key, i: number): boolean => {
+		const field = fields[i] ?? '';
+		const kind = SITE.test(field) ? 'site' : field;
+		return silent.has(`${kind} ${key.id.replace(field + ':', '')}`);
+	};
+	return (...keys) => (nothing(...keys) ? 0 : keys.some(was) ? null : undefined);
+}
+/** The same for a site in a ranking of all sites. A row that was cut had traffic. */
+export function absentSite({ info, rest }: Schema['Answer']): (id: string) => Absent {
+	if (rest.count > 0) return () => null;
+	if (info.coverage.status === 'complete') return () => 0;
+	if (!slight(info)) return () => null;
+	const silent = new Set(info.coverage.silent.map((s) => s.site.id));
+	return (id) => (silent.has(id) ? null : undefined);
 }

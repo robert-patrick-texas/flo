@@ -172,10 +172,11 @@ export function area(
 				top.push(p(i, e.hi[i] ?? 0));
 				low.push(p(i, e.lo[i] ?? 0));
 			}
-			// One point alone would have no width.
+			// One point alone would have no width. The only one there is lasts for the whole period.
 			if (a === b) {
-				top.push(`${(x(a) + 1.5).toFixed(1)},${y(e.hi[a] ?? 0).toFixed(1)}`);
-				low.push(`${(x(a) + 1.5).toFixed(1)},${y(e.lo[a] ?? 0).toFixed(1)}`);
+				const end = (e.hi.length === 1 ? x(1) : x(a) + 1.5).toFixed(1);
+				top.push(`${end},${y(e.hi[a] ?? 0).toFixed(1)}`);
+				low.push(`${end},${y(e.lo[a] ?? 0).toFixed(1)}`);
 			}
 			return 'M' + top.join('L') + 'L' + low.reverse().join('L') + 'Z';
 		})
