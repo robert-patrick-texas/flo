@@ -45,7 +45,8 @@ type Options struct {
 	Collector control.Collector
 	Search    model.Querier // reads the text of tag-add
 
-	poll time.Duration // between two looks at flod. 0: a second
+	poll   time.Duration // between two looks at flod. 0: a second
+	copies uint64        // see usualCopies. A test asks for more than any disk has
 }
 
 // Store is what a rebuild needs of the settings. Package settings has it.
@@ -60,7 +61,7 @@ type Rebuilder struct{ o Options }
 
 // New makes a Rebuilder.
 func New(o Options) *Rebuilder {
-	o.poll = cmp.Or(o.poll, time.Second)
+	o.poll, o.copies = cmp.Or(o.poll, time.Second), cmp.Or(o.copies, usualCopies)
 	return &Rebuilder{o}
 }
 
@@ -297,7 +298,7 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 	if err := w.empty(ctx, "flow"); err != nil { // it may still hold what the day before had
 		return 0, err
 	}
-	if err := w.room(ctx, d.partition); err != nil {
+	if err := w.room(ctx, d.partition, o.copies); err != nil {
 		return 0, err
 	}
 	// Batches come in order. So all but the newest one of each collector are stored whole, and most of the day is copied while flod
