@@ -10293,139 +10293,129 @@
    "WallNote": {
     "description": "",
     "properties": {
-     "about": {
-      "$ref": "#/components/schemas/Ref"
+     "opened_at": {
+      "example": "2026-12-26T14:50:00Z",
+      "format": "date-time",
+      "type": "string"
      },
      "severity": {
       "enum": [
-       "good",
        "warning",
        "critical"
       ],
       "example": "warning",
       "type": "string"
      },
-     "text": {
-      "example": "S14 main is 96% full",
+     "title": {
+      "example": "S14 main is 96% full, inbound",
+      "type": "string"
+     },
+     "why": {
+      "example": "963 Mbps of 1 Gbps for 7 minutes.",
       "type": "string"
      }
     },
     "required": [
-     "about",
      "severity",
-     "text"
+     "title",
+     "why",
+     "opened_at"
     ],
     "type": "object"
    },
    "WallSite": {
     "description": "",
     "properties": {
-     "direction": {
-      "enum": [
-       "in",
-       "out"
-      ],
-      "example": "in",
+     "code": {
+      "example": "S01",
       "type": "string"
      },
-     "load": {
-      "description": "Busiest circuit against its rate, 0 to 1. null: no circuit is known",
-      "example": 0.62,
+     "id": {
+      "example": 101,
+      "format": "int64",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "field",
+       "data-center",
+       "gateway"
+      ],
+      "example": "field",
+      "type": "string"
+     },
+     "latitude": {
+      "example": 41.88,
       "format": "double",
       "nullable": true,
       "type": "number"
      },
-     "site": {
-      "$ref": "#/components/schemas/Site"
+     "longitude": {
+      "example": -87.63,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
      },
-     "state": {
-      "enum": [
-       "good",
-       "warning",
-       "critical",
-       "no-data"
-      ],
-      "example": "good",
+     "name": {
+      "example": "Example City",
       "type": "string"
      },
-     "trend": {
-      "description": "The shape of its day",
-      "example": [
-       0.2,
-       0.3,
-       null
-      ],
-      "items": {
-       "format": "double",
-       "nullable": true,
-       "type": "number"
-      },
-      "maxItems": 60,
-      "type": "array"
+     "routers": {
+      "description": "0: nothing measures it",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
      }
     },
     "required": [
-     "site",
-     "load",
-     "state",
-     "trend"
+     "id",
+     "code",
+     "name",
+     "kind",
+     "latitude",
+     "longitude",
+     "routers"
     ],
     "type": "object"
    },
    "WallSites": {
     "description": "",
     "properties": {
-     "headline": {
-      "example": "S14 and S61 are full",
-      "type": "string"
-     },
-     "info": {
-      "$ref": "#/components/schemas/Info"
-     },
      "sites": {
-      "description": "Worst first",
+      "description": "By code",
       "items": {
        "$ref": "#/components/schemas/WallSite"
       },
-      "maxItems": 1000,
+      "maxItems": 5000,
       "type": "array"
      }
     },
     "required": [
-     "headline",
-     "sites",
-     "info"
+     "sites"
     ],
     "type": "object"
    },
    "WallToday": {
     "description": "",
     "properties": {
-     "category": {
-      "$ref": "#/components/schemas/Ref"
-     },
-     "headline": {
-      "example": "30% of traffic is backup",
-      "type": "string"
-     },
-     "info": {
-      "$ref": "#/components/schemas/Info"
-     },
-     "largest_change": {
-      "$ref": "#/components/schemas/WallNote"
-     },
      "needs_a_look": {
+      "description": "Open alerts: critical ones first, then the newest",
       "items": {
        "$ref": "#/components/schemas/WallNote"
       },
       "maxItems": 3,
       "type": "array"
+     },
+     "open": {
+      "description": "All open alerts, not only these",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
      }
     },
     "required": [
-     "headline",
      "needs_a_look",
-     "info"
+     "open"
     ],
     "type": "object"
    },
@@ -20775,7 +20765,7 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "Every site in one picture",
+    "summary": "Every site with its place, for the map and the page of all sites",
     "tags": [
      "wall"
     ],
@@ -20785,6 +20775,7 @@
   },
   "/wall/today": {
    "get": {
+    "description": "For whoever stands before the screen, so everyone gets what a read-only account sees, also an operator: no alert about a watched or threat range (D-26).",
     "operationId": "getWallToday",
     "responses": {
      "200": {
@@ -20810,7 +20801,7 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "The words of Network today",
+    "summary": "What needs a look now",
     "tags": [
      "wall"
     ],
