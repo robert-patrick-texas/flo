@@ -16,6 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/network"
 	"github.com/robert-patrick-texas/flo/internal/setup"
 	"github.com/robert-patrick-texas/flo/internal/update"
 )
@@ -125,7 +126,7 @@ func github(ctx context.Context, s *Server) []Finding {
 }
 
 func reach(ctx context.Context, c *config.Config, address string) error {
-	web, err := update.Client(c)
+	web, err := network.Client(c)
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -12,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -22,6 +20,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/network"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -315,20 +314,11 @@ func (i *Imports) caller(s Source) (*caller, error) {
 	}
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.Proxy = nil
-	if i.o.CAFile != "" {
-		pem, err := os.ReadFile(i.o.CAFile)
-		if err != nil {
-			return nil, fmt.Errorf("the certificate of network.ca_file cannot be read: %w", err)
-		}
-		pool, err := x509.SystemCertPool()
-		if err != nil {
-			return nil, err
-		}
-		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("%s holds no certificate: look at network.ca_file", i.o.CAFile)
-		}
-		t.TLSClientConfig = &tls.Config{RootCAs: pool}
+	roots, err := network.Roots(i.o.CAFile)
+	if err != nil {
+		return nil, err
 	}
+	t.TLSClientConfig = &tls.Config{RootCAs: roots}
 	return &caller{base: base, token: s.Secret, http: &http.Client{Transport: t, Timeout: 2 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if r.URL.Host != base.Host || r.URL.Scheme != base.Scheme || len(via) > 3 {
 			return errors.New("it sends flo to another address, and the token goes to no other")

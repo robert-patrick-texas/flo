@@ -10,8 +10,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/discover"
 	"github.com/robert-patrick-texas/flo/internal/imports"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/network"
 	"github.com/robert-patrick-texas/flo/internal/query"
-	"github.com/robert-patrick-texas/flo/internal/update"
 )
 
 // connectors gives the readers of the other systems, by the kind of the source. hirdir and vakr are in package imports.
@@ -19,7 +19,7 @@ func (w *worker) connectors() map[string]func(imports.Source) (model.Importer, e
 	out := map[string]func(imports.Source) (model.Importer, error){}
 	for _, kind := range connect.Kinds {
 		out[kind] = func(s imports.Source) (model.Importer, error) {
-			web, err := update.Client(w.env.Config())
+			web, err := network.Client(w.env.Config())
 			if err != nil {
 				return nil, err
 			}
@@ -39,7 +39,7 @@ type alerting struct {
 // options are those of an engine. The webhook leaves the server as everything else does: with the proxy and the certificate.
 func (a *alerting) options() alerts.Options {
 	c := a.w.env.Config
-	web, err := update.Client(c())
+	web, err := network.Client(c())
 	if err != nil {
 		a.w.env.Log.Error("alerts go out without the proxy and the certificate of the options network.*", "error", err)
 		web = http.DefaultClient

@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/network"
 	"github.com/robert-patrick-texas/flo/internal/safetext"
 	"github.com/robert-patrick-texas/flo/internal/update"
 )
@@ -144,7 +145,7 @@ func (a *App) updater(ctx context.Context, f *updateFlags) (*update.Updater, upd
 		}
 		q.Version = &v
 	}
-	client, err := update.Client(c)
+	client, err := network.Client(c)
 	if err != nil && f.rollback { // it needs GitHub only without a package on the disk
 		client, err = &http.Client{Transport: noWay{err}}, nil
 	}

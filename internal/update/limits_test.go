@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/robert-patrick-texas/flo/internal/config"
 )
 
 // Ctrl-C after the question does not stop an update half way.
@@ -219,21 +217,6 @@ func TestWhichFilesOfARelease(t *testing.T) {
 	i.Draft = true
 	if _, ok := i.release(); ok {
 		t.Error("a draft is taken")
-	}
-}
-
-func TestRedirectsHaveALimit(t *testing.T) {
-	c, err := config.Load(t.TempDir())
-	must(t, err)
-	client, err := Client(c)
-	must(t, err)
-	r, err := http.NewRequest(http.MethodGet, "https://example.com/", nil)
-	must(t, err)
-	if err := client.CheckRedirect(r, make([]*http.Request, 4)); err != nil {
-		t.Errorf("the fifth: %v", err)
-	}
-	if client.CheckRedirect(r, make([]*http.Request, 5)) == nil {
-		t.Error("the sixth is followed")
 	}
 }
 

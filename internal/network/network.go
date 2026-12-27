@@ -1,4 +1,5 @@
-package update
+// Package network makes the HTTP client for what leaves this server, from the options network.*.
+package network
 
 import (
 	"crypto/tls"
@@ -15,21 +16,12 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 )
 
-// Client makes the client for GitHub from the options network.*: the proxy with its password, what goes without it, and
-// the certificate of the company beside those of the system.
+// Client goes through the proxy with its password, but for what goes without it, and trusts the certificate of the company beside
+// those of the system.
 func Client(c *config.Config) (*http.Client, error) {
-	roots, err := x509.SystemCertPool()
+	roots, err := Roots(c.Text("network.ca_file"))
 	if err != nil {
 		return nil, err
-	}
-	if file := c.Text("network.ca_file"); file != "" {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			return nil, fmt.Errorf("the certificate of the option network.ca_file cannot be read: %w", err)
-		}
-		if !roots.AppendCertsFromPEM(data) {
-			return nil, fmt.Errorf("the option network.ca_file: %s holds no certificate in the form PEM", file)
-		}
 	}
 	proxy, err := proxyOf(c)
 	if err != nil {
@@ -58,6 +50,22 @@ func Client(c *config.Config) (*http.Client, error) {
 			return nil
 		},
 	}, nil
+}
+
+// Roots are the certificates of the system, and that of the company from the file of the option network.ca_file. "": there is none.
+func Roots(file string) (*x509.CertPool, error) {
+	roots, err := x509.SystemCertPool()
+	if err != nil || file == "" {
+		return roots, err
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("the certificate of the option network.ca_file cannot be read: %w", err)
+	}
+	if !roots.AppendCertsFromPEM(data) {
+		return nil, fmt.Errorf("the option network.ca_file: %s holds no certificate in the form PEM", file)
+	}
+	return roots, nil
 }
 
 func proxyOf(c *config.Config) (*url.URL, error) {
