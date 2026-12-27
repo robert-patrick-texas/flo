@@ -31,7 +31,7 @@ type question struct {
 	need      map[string]bool // the facts of a flow that the question reads
 	family    family
 	strangers bool           // traffic between two outside addresses is in the period: see eitherEnd
-	hidden    pairs          // for a reader: from each watched or threat range to the range around it that shows in its place
+	hidden    pairs          // for a reader: from each range that he does not see to the one that shows in its place
 	fresh     []*model.Range // new ranges, the smallest first: older records carry the number of a larger one
 	until     int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
 	notes     []string
@@ -207,7 +207,7 @@ func (q *question) heldOutside() bool {
 // question about a scope that it can answer is "the far end is outside". It has a flow of a known range inside a published
 // list under no list.
 func (q *question) outside() bool {
-	if q.need["provider"] && q.ix.listed() || q.strangers && q.eitherEnd() {
+	if q.need["provider"] && q.ix.inLists() || q.strangers && q.eitherEnd() {
 		return false
 	}
 	need := q.need

@@ -1,12 +1,13 @@
 package query
 
 import (
+	"maps"
+	"net/netip"
 	"slices"
 	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
 // builder writes the SQL that reads one table for one period. Its names in the SQL begin with c_:
@@ -135,6 +136,11 @@ func (b *builder) end(t term, side string) string {
 				all = append(all, id)
 			}
 		}
+		for i, shown := range b.q.hidden.to {
+			if slices.Contains(t.ids, shown) {
+				all = append(all, b.q.hidden.from[i])
+			}
+		}
 		return in(b.col("range", side), b.a.ids(all))
 	case "scope", "as", "port":
 		return in(b.col(t.field, side), b.a.ids(t.ids))
@@ -153,10 +159,28 @@ func (b *builder) end(t term, side string) string {
 		}
 		return is
 	}
-	var any []string // address
-	for _, p := range t.prefixes {
-		low, high := p.Masked().Addr(), ranges.Last(p)
-		any = append(any, "("+side+"_addr BETWEEN "+b.a.address(low)+" AND "+b.a.address(high)+")")
+	return b.inPrefixes(side+"_addr", t.prefixes)
+}
+
+// inPrefixes is the condition that an address is in one of some prefixes. It has one part for each length: with one for each
+// prefix, a few hundred of them make a statement that ClickHouse refuses.
+func (b *builder) inPrefixes(column string, prefixes []netip.Prefix) string {
+	const v4 = 96 // the table has IPv4 as ::ffff:a.b.c.d
+	lengths := map[int][]netip.Addr{}
+	for _, p := range prefixes {
+		n := p.Bits() + v4
+		if p.Addr().Is6() {
+			n = p.Bits()
+		}
+		lengths[n] = append(lengths[n], p.Masked().Addr())
+	}
+	var any []string
+	for _, n := range slices.Sorted(maps.Keys(lengths)) {
+		is := in("tupleElement(IPv6CIDRToRange("+column+", "+itoa(n)+"), 1)", b.a.addresses(lengths[n]))
+		if n < v4 {
+			is = "(" + is + " AND tupleElement(IPv6CIDRToRange(" + column + ", 96), 1) != toIPv6('::ffff:0:0'))"
+		}
+		any = append(any, is)
 	}
 	return or(any...)
 }

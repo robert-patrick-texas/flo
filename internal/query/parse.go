@@ -105,10 +105,10 @@ func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*mode
 			left, last = last, -1
 			continue
 		}
-		if lower := strings.ToLower(w.text); i+1 < len(words) && (lower == "port" || lower == "-port" || w.text == ">" || w.text == "<") { // the next word belongs to it
-			join := ""
-			if strings.HasSuffix(lower, "port") {
-				join = ":"
+		for i+1 < len(words) {
+			join, goes := goesOn(w.text, words[i+1].text)
+			if !goes {
+				break
 			}
 			i++
 			w = word{w.text + join + words[i].text, w.start, words[i].end}
@@ -126,6 +126,19 @@ func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*mode
 		left = -1
 	}
 	return p.out, nil
+}
+
+// goesOn says that the next word belongs to this one, and what to write between the two: port 443, > 1 GB.
+func goesOn(text, next string) (join string, goes bool) {
+	if lower := strings.ToLower(text); lower == "port" || lower == "-port" {
+		return ":", true
+	}
+	sign := text == ">" || text == "<"
+	if sign || text == "" || text[0] != '>' && text[0] != '<' {
+		return "", sign
+	}
+	_, unit := units[strings.ToLower(next)]
+	return "", unit && strings.Trim(text[1:], "0123456789.") == ""
 }
 
 const oneAtEachSide = "Write one address, site or range at each side of <->, such as S01 <-> S02."
@@ -235,6 +248,9 @@ func (p *parser) meaning(ctx context.Context, w string) (model.Term, string, err
 	if a, err := netip.ParseAddr(w); err == nil && a.Zone() == "" {
 		return model.Term{Field: "host", Values: []string{a.Unmap().String()}}, a.Unmap().String(), nil
 	}
+	if x, err := netip.ParseAddrPort(w); err == nil {
+		return model.Term{}, "", mistake("Write the port as a word of its own: " + x.Addr().String() + " port:" + itoa(x.Port()))
+	}
 	if x, err := netip.ParsePrefix(w); err == nil {
 		return model.Term{Field: "address", Values: []string{x.Masked().String()}}, x.Masked().String(), nil
 	}
@@ -259,15 +275,19 @@ func splitValues(s string) []string {
 	return list
 }
 
+// unit is what a size or a duration is counted in: its field, and how many bytes or seconds it has.
+type unit struct {
+	field string
+	times float64
+}
+
+var units = map[string]unit{"b": {"bytes", 1}, "kb": {"bytes", 1e3}, "mb": {"bytes", 1e6}, "gb": {"bytes", 1e9}, "tb": {"bytes", 1e12}, "pb": {"bytes", 1e15},
+	"s": {"seconds", 1}, "m": {"seconds", 60}, "h": {"seconds", 3600}, "d": {"seconds", 86400}}
+
 // size reads >1GB, <10KB, >1h and <5s.
 func size(w string) (model.Term, string, error) {
 	digits := strings.TrimLeft(w[1:], "0123456789.")
 	n, err := strconv.ParseFloat(w[1:len(w)-len(digits)], 64)
-	units := map[string]struct {
-		field string
-		times float64
-	}{"b": {"bytes", 1}, "kb": {"bytes", 1e3}, "mb": {"bytes", 1e6}, "gb": {"bytes", 1e9}, "tb": {"bytes", 1e12}, "pb": {"bytes", 1e15},
-		"s": {"seconds", 1}, "m": {"seconds", 60}, "h": {"seconds", 3600}, "d": {"seconds", 86400}}
 	u, ok := units[strings.ToLower(digits)]
 	if err != nil || !ok || n*u.times >= 1<<63 {
 		return model.Term{}, "", mistake("Write a size or a time with its unit, such as >1GB or >5m.")
@@ -374,7 +394,7 @@ func (p *parser) value(field, v string) (id, label string, err error) {
 func (p *parser) rangeValue(v string) (id, label string, err error) {
 	x, err := netip.ParsePrefix(v)
 	for i := range p.ix.s.Ranges {
-		if r := &p.ix.s.Ranges[i]; err == nil && r.Prefix == x.Masked() && r.Ended == nil && (!r.Class.Restricted() || p.v.Role.Allows(model.Operator)) {
+		if r := &p.ix.s.Ranges[i]; err == nil && r.Prefix == x.Masked() && r.Ended == nil && (p.v.Role.Allows(model.Operator) || !p.ix.hides(r)) {
 			return itoa(r.Number), r.Prefix.String(), nil
 		}
 	}

@@ -23,8 +23,8 @@ func (ix *index) listOf(r *model.Range) uint32 {
 	return ix.table().ListOf(r.Prefix)
 }
 
-// listed says that a known range lies whole inside a published list.
-func (ix *index) listed() bool {
+// inLists says that a known range lies whole inside a published list.
+func (ix *index) inLists() bool {
 	for i := range ix.s.Ranges {
 		if ix.listOf(&ix.s.Ranges[i]) != 0 {
 			return true

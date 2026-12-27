@@ -8354,6 +8354,11 @@ type Suggestion struct {
 	// Ref A thing with its name, so that a page can link to it.
 	Ref Ref `json:"ref"`
 
+	// Start The place in the typed text from which on text takes its place, from 0, counted in characters. A name can have several words
+	//
+	// Example: 0
+	Start int64 `json:"start"`
+
 	// Text What to put in the search box
 	//
 	// Example: site:S14

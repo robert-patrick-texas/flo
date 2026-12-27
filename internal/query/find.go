@@ -2,7 +2,10 @@ package query
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -192,7 +195,12 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 	}
 	m := "flo does not know " + w + "."
 	sites, _ := p.things("site")
-	if near := nearest(sites, w); near != "" {
+	as, isAS := strings.CutPrefix(strings.ToLower(w), "as")
+	if _, err := strconv.ParseUint(as, 10, 32); err == nil && isAS {
+		m += " For an AS number, write as:" + as + "."
+	} else if err == nil {
+		m += " For a port, write port:" + as + "."
+	} else if near := nearest(sites, w); near != "" {
 		m = "There is no site " + w + ". Did you mean " + near + "?"
 	}
 	return model.Term{}, "", mistake(m)
@@ -200,17 +208,16 @@ func (p *parser) bare(ctx context.Context, w string) (model.Term, string, error)
 
 const maxSuggestions = 20
 
-// Suggest gives names for the last word of the text: those that begin with it come before those that hold it.
+// Suggest gives names for the last word of the text: those that begin with it come before those that hold it. Words before it
+// that are in the name too belong to it: a suggestion says from which character on it takes the place of the text.
 func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*model.Suggestions, error) {
 	p := &parser{q: q, ix: q.current(), v: v}
 	out := &model.Suggestions{Items: []apitypes.Suggestion{}}
-	last := text
-	if open := strings.Count(text, `"`)%2 == 1; !open {
-		last = text[strings.LastIndexAny(text, " \t")+1:]
-	} else {
-		last = text[strings.LastIndexAny(text[:strings.LastIndex(text, `"`)], " \t")+1:]
+	at := strings.LastIndexAny(text, " \t") + 1
+	if open := strings.Count(text, `"`)%2 == 1; open {
+		at = strings.LastIndexAny(text[:strings.LastIndex(text, `"`)], " \t") + 1
 	}
-	last, minus := strings.CutPrefix(strings.ReplaceAll(last, `"`, ""), "-")
+	last, minus := strings.CutPrefix(strings.ReplaceAll(text[at:], `"`, ""), "-")
 	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "interface"}
 	name, begin, given := strings.Cut(last, ":")
 	lead := ""
@@ -245,11 +252,15 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 				if starts != first || (!starts && !held) || len(out.Items) == maxSuggestions {
 					continue
 				}
-				out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: field, Id: t.id, Name: t.name, Detail: t.detail}, Text: lead + spelled(field) + ":" + quoted(t.typed)})
+				start := at
+				if !given && !minus {
+					start = begins(text, at, shown)
+				}
+				out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: field, Id: t.id, Name: t.name, Detail: t.detail}, Text: lead + spelled(field) + ":" + quoted(t.typed), Start: int64(utf8.RuneCountInString(text[:start]))})
 			}
 		}
 	}
-	err := p.suggestHosts(ctx, begin, given, out)
+	err := p.suggestHosts(ctx, begin, given, int64(utf8.RuneCountInString(text[:at])), out)
 	for i := range out.Items {
 		if minus {
 			out.Items[i].Text = "-" + out.Items[i].Text // the page puts it in the place of the whole word
@@ -258,8 +269,21 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 	return out, err
 }
 
+// begins gives where a name begins in the text: at the last word, or before it, as far back as each word is one of the name.
+func begins(text string, at int, name string) int {
+	words := strings.Fields(name)
+	for {
+		before := strings.TrimRight(text[:at], " \t")
+		from := strings.LastIndexAny(before, " \t") + 1
+		if from == len(before) || !slices.Contains(words, strings.ToLower(before[from:])) {
+			return at
+		}
+		at = from
+	}
+}
+
 // suggestHosts fills the room that is left with host names.
-func (p *parser) suggestHosts(ctx context.Context, begin string, given bool, out *model.Suggestions) error {
+func (p *parser) suggestHosts(ctx context.Context, begin string, given bool, start int64, out *model.Suggestions) error {
 	if given || p.q.o.Directory == nil || len(begin) < 3 || len(out.Items) >= maxSuggestions {
 		return nil
 	}
@@ -271,7 +295,7 @@ func (p *parser) suggestHosts(ctx context.Context, begin string, given bool, out
 	names, _ := p.q.names(ctx, found, nil)
 	for _, a := range found {
 		if n := names[a]; n != "" {
-			out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: "host", Id: a.String(), Name: n, Detail: a.String()}, Text: a.String()})
+			out.Items = append(out.Items, apitypes.Suggestion{Ref: apitypes.Ref{Kind: "host", Id: a.String(), Name: n, Detail: a.String()}, Text: a.String(), Start: start})
 		}
 	}
 	return nil

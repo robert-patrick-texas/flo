@@ -89,7 +89,7 @@ func (q *Querier) values(ctx context.Context, ix *index, v model.Viewer, r *term
 }
 
 // addresses reads the values of host and address. A prefix that is a known range becomes that range, so that a summary
-// can answer. For a reader, a watched or threat range stays a prefix: nothing may tell that there is such a range. A host
+// can answer. For a reader, a range that he does not see stays a prefix: nothing may tell that there is such a range. A host
 // name stands for all of its addresses.
 func (q *Querier) addresses(ctx context.Context, ix *index, reader bool, r *term, values []string) error {
 	var ranges []uint32
@@ -102,7 +102,7 @@ func (q *Querier) addresses(ctx context.Context, ix *index, reader bool, r *term
 			p = p.Masked()
 			r.prefixes = append(r.prefixes, p)
 			for i := range ix.s.Ranges {
-				if x := &ix.s.Ranges[i]; x.Prefix == p && x.Ended == nil && !(reader && x.Class.Restricted()) {
+				if x := &ix.s.Ranges[i]; x.Prefix == p && x.Ended == nil && !(reader && ix.hides(x)) {
 					ranges = append(ranges, x.Number)
 				}
 			}
@@ -165,31 +165,37 @@ func wordOf(field string, n uint8) string {
 	return string(w)
 }
 
+// oneOf takes the list of words from the error of a value of internal/model.
+func oneOf(err error) string {
+	_, words, _ := strings.Cut(err.Error(), "use one of ")
+	return "Use one of " + words + "."
+}
+
 // valueOf turns the text of a value into a number.
 func valueOf(field, w string) (uint32, error) {
 	switch field {
 	case "initiator":
 		i := slices.Index(starters, w)
 		if i < 0 {
-			return 0, badValue(field, w, "Use one of near, far, unknown.")
+			return 0, badValue(field, w, "Use one of "+strings.Join(starters, ", ")+".")
 		}
 		return uint32(i + 1), nil
 	case "site_kind":
 		var k model.SiteKind
 		if err := k.UnmarshalText([]byte(w)); err != nil {
-			return 0, badValue(field, w, "Use one of field, data-center, gateway.")
+			return 0, badValue(field, w, oneOf(err))
 		}
 		return uint32(k), nil
 	case "scope":
 		var s model.Scope
 		if err := s.UnmarshalText([]byte(w)); err != nil {
-			return 0, badValue(field, w, "Use a scope of the address list, such as private or internet.")
+			return 0, badValue(field, w, oneOf(err))
 		}
 		return uint32(s), nil
 	case "role":
 		var r model.Role
 		if err := r.UnmarshalText([]byte(w)); err != nil {
-			return 0, badValue(field, w, "Use the role of an interface, such as wan or hosts.")
+			return 0, badValue(field, w, oneOf(err))
 		}
 		return uint32(r), nil
 	case "class":
@@ -249,7 +255,7 @@ func (ix *index) exists(v model.Viewer, field string, n uint32, text string) err
 	case "range":
 		r := ix.ranges[n]
 		found = r != nil || ix.providers[n] != nil || (n >= model.RangeInternet && n <= model.RangeNone)
-		if r != nil && r.Class.Restricted() && !v.Role.Allows(model.Operator) {
+		if r != nil && ix.hides(r) && !v.Role.Allows(model.Operator) {
 			found = false // a refusal would say that there is such a range
 		}
 	case "provider":
