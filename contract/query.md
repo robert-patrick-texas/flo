@@ -204,8 +204,9 @@ comes from the range around it, and a note says so.
   had nothing before is new. `change_percent` goes by how many times larger or smaller a row is now: a fall to a tenth stands
   beside a growth to ten times. What is new, and what is gone, comes first, the largest of it at the top. It leaves out rows that
   were below `minimum` in both periods.
-- **`before` says of the other period what `info` says of the first.** A page never shows a change as sure when either one is
-  incomplete.
+- **`before` says of the other period what `info` says of the first.** When either one is
+  incomplete, a page says beside the change how much is covered. It calls the change not sure when less than 99% is covered, when more than
+  1% of the records was lost, or when the share is not known (P-20). A row for a site that had a gap says so.
 - **Questions over a limit wait in line,** up to `query.timeout`. A page sends all of its questions at once, and never tries
   again by itself. Only when 50 of one account wait does it get 429.
 - **What several panels or people ask at the same time, flo reads once,** and it gives that answer again for a minute at most. Not when
