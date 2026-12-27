@@ -81,11 +81,12 @@ export const rule = (id: number, more: Partial<Schema['AlertRule']>): Schema['Al
 	...more
 });
 
-/** Gives the page these alerts and rules, and keeps what it sends. */
+/** Gives the page these alerts and rules, and keeps what it sends. warnings: what flo says of a rule before it is saved. */
 export async function network(
 	page: Page,
 	alerts = SOME,
-	rules = [rule(101, {})]
+	rules = [rule(101, {})],
+	warnings: string[] = []
 ): Promise<unknown[]> {
 	const sent: unknown[] = [];
 	await page.route('**/api/v1/alerts?*', (route) => {
@@ -96,6 +97,11 @@ export async function network(
 	await page.route(/\/api\/v1\/alert-rules(\/\d+)?(\?.*)?$/, async (route) => {
 		const method = route.request().method();
 		if (method === 'GET') return route.fulfill({ json: { items: rules, total: rules.length } });
+		if (route.request().url().includes('dry_run=true'))
+			return route.fulfill({
+				status: 202,
+				json: { summary: 'It will be saved.', warnings, used_by: [] }
+			});
 		const response = await route.fetch();
 		if (response.ok()) sent.push(method === 'DELETE' ? 'deleted' : route.request().postDataJSON());
 		return route.fulfill({ response });

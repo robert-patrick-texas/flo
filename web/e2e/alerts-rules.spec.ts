@@ -72,6 +72,24 @@ test('each kind of rule has its own fields', async ({ page }) => {
 	expect((sent[0] as Schema['AlertRuleInput']).content.circuits).toHaveLength(1);
 });
 
+test('a rule that opens many alerts is saved with the second press', async ({ page }) => {
+	const many = '87 things are wrong now by this rule, and each one is an alert.';
+	const sent = await network(page, [], [], [many]);
+	await open(page, '/alerts?view=rules');
+	await page.getByRole('button', { name: 'Add a rule' }).click();
+	const form = page.getByRole('dialog', { name: 'Add a rule' });
+	await form.getByLabel('Kind').selectOption('fan-out');
+	await form.getByLabel('Name').fill('Scans');
+	await form.getByLabel('Other hosts in an hour').fill('5');
+	await form.getByRole('button', { name: 'Add the rule' }).click();
+	await expect(form.getByRole('status')).toContainText(many);
+	expect(sent).toHaveLength(0);
+	await accessible(page);
+	await form.getByRole('button', { name: 'Add the rule' }).click();
+	await expect(form).toBeHidden();
+	expect(sent).toHaveLength(1);
+});
+
 test('a switch changes nothing but whether the rule is on', async ({ page }) => {
 	const content = { measure: 'bytes', over: 5e8, for_minutes: 5 } as const;
 	const sent = await network(page, [], [rule(101, { kind: 'traffic', content })]);

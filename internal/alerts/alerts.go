@@ -19,6 +19,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/alerts/words"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/secret"
@@ -77,6 +78,25 @@ func (e *Engine) Kinds() map[string]model.JobFunc {
 	return map[string]model.JobFunc{TestJob: func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return nil, e.sendTest(ctx) }}
 }
 
+// wouldTime is how long a person waits to hear what his rule finds.
+const wouldTime = 10 * time.Second
+
+// Would says how many alerts there are by a rule now, for the person who writes it, or why some of it is not known. It keeps nothing. The
+// caller has checked that he may write one, so it asks as an operator.
+func (e *Engine) Would(ctx context.Context, in apitypes.AlertRuleInput) (alerts int, problem string) {
+	run, stop := context.WithTimeout(ctx, wouldTime)
+	defer stop()
+	r := &rule{kind: string(in.Kind), restricted: true, c: in.Content}
+	f, err := e.judge(run, r, e.o.Clock.Now())
+	if err != nil && run.Err() != nil {
+		return 0, "It takes longer than " + format.Length(wouldTime) + " to find out."
+	}
+	if err != nil {
+		return 0, problemWords(err)
+	}
+	return len(e.room(r, f)), f.problem
+}
+
 // Result says what one run did, for the log and the tests.
 type Result struct {
 	Rules, Opened, Closed, Sent int
@@ -123,7 +143,7 @@ const (
 // one judges a rule and keeps what it found. run ends before ctx: then the rule stays as it is until a later minute. An
 // error is one of the settings database, and ends the run: any other one is the problem of the rule alone.
 func (e *Engine) one(run, ctx context.Context, r *rule, now time.Time) (opened, closed int, problem string, err error) {
-	if r.kind == "fan-out" && now.Sub(r.checked) < fanEvery {
+	if r.kind == "fan-out" && now.Sub(r.checked).Abs() < fanEvery { // a check that lies far ahead is from a time when the clock was
 		return 0, 0, "", nil
 	}
 	began := time.Now()
