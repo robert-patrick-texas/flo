@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -103,9 +104,9 @@ func (m *mistakes) add(field, format string, args ...any) {
 
 func (m *mistakes) problem() error { return apitypes.Mistakes(*m) }
 
-// text brings a name or a note into its normal form. How long it may be is in the contract: see within.
+// text brings a name or a note into its normal form: é is one character, and not an e with an accent. How long it may be is in the contract: see within.
 func (m *mistakes) text(field string, s *string, least int) {
-	*s = strings.TrimSpace(*s)
+	*s = norm.NFC.String(strings.TrimSpace(*s))
 	if len(*s) < least {
 		m.add(field, "is missing")
 	}

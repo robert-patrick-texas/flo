@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -181,7 +182,7 @@ func (t *Set[In, Out]) conditions(v model.Viewer, f Filter) (string, pgx.NamedAr
 		return "", nil, err
 	}
 	if f.Find != "" {
-		args["find"] = f.Find
+		args["find"] = norm.NFC.String(f.Find) // as mistakes.text stores it
 		where += ` AND position(lower(@find::text COLLATE "pg_c_utf8") IN lower((` + t.find + `) COLLATE "pg_c_utf8")) > 0`
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.By)) {
