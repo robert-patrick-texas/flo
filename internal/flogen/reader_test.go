@@ -128,7 +128,7 @@ func times(p Packet, format uint16) (at, boot, shift int64) {
 		boot = at - int64(be.Uint32(p.Data[4:]))
 	}
 	shift = p.Seconds*1000 - at
-	if max(shift, -shift) < 60_000 {
+	if max(shift, -shift) < 59_000 {
 		shift = 0 // the packet took its time
 	}
 	return at, boot, shift

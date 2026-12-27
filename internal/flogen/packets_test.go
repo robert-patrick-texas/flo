@@ -57,7 +57,7 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 	const s01, s03, hub, inside = "s01-wan-r01", "s03-wan-r01", "dc1-hub-r01", "dc1-inside-r01"
 	want := map[string]map[string]string{
 		"case-clock-ahead":     {s03: "clock -600"},
-		"case-clock-behind":    {s03: "clock 7200", inside: "clock 300"},
+		"case-clock-behind":    {s03: "clock 7200", inside: "clock 300", "dc2-hub-r01": "clock 59"},
 		"case-copies":          {s01: "copies", hub: "copies"},
 		"case-domains":         {hub: "4 domains", inside: "2 domains"},
 		"case-egress":          {hub: "leaving too", s03: "leaving too"},

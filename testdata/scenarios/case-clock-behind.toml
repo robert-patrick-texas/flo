@@ -1,4 +1,4 @@
-about = "The clock of a router is two hours behind"
+about = "The clocks of three routers are behind: by two hours, by five minutes and by 59 seconds"
 seed = 1
 from = 2026-12-14T10:00:00Z
 minutes = 10
@@ -22,3 +22,8 @@ value = 7200000
 kind = "clock"
 router = "dc1-inside-r01"
 value = 300000
+
+[[fault]]
+kind = "clock"
+router = "dc2-hub-r01"
+value = 59000
