@@ -3,9 +3,7 @@ package fake
 import (
 	"cmp"
 	"context"
-	"encoding/csv"
 	"fmt"
-	"io"
 	"math"
 	"net/netip"
 	"slices"
@@ -343,23 +341,4 @@ func (q Querier) host(n int) apitypes.FlowEnd {
 func outsideHost(n int) apitypes.FlowEnd {
 	return apitypes.FlowEnd{Address: fmt.Sprintf("203.0.113.%d", 1+n%200), Port: 443, Scope: "internet", Class: "internet", AsNumber: 64500, AsName: "Example Cloud",
 		Site: ref("site", int64(model.SiteOutside), "Outside"), Range: ref("range", 1301, "Microsoft 365")}
-}
-
-// Export writes the rows of a query as CSV. The other forms are left to the real one.
-func (q Querier) Export(ctx context.Context, v model.Viewer, in apitypes.ExportRequest, w io.Writer) (int64, error) {
-	a, err := q.Query(ctx, v, in.Query)
-	if err != nil {
-		return 0, err
-	}
-	out := csv.NewWriter(w)
-	_ = out.Write(append(slices.Clone(a.Columns), "in", "out"))
-	for _, r := range a.Rows {
-		var line []string
-		for _, k := range r.Key {
-			line = append(line, k.Name)
-		}
-		_ = out.Write(append(line, fmt.Sprint(*r.In), fmt.Sprint(*r.Out)))
-	}
-	out.Flush()
-	return int64(len(a.Rows)), out.Error()
 }

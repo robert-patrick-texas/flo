@@ -3,11 +3,8 @@ package model
 import (
 	"context"
 	"errors"
-	"io"
 	"net/netip"
 	"time"
-
-	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
 
 // The interfaces between the parts. The package that is named after each one implements it, and the
@@ -104,8 +101,6 @@ type Querier interface {
 	Query(context.Context, Viewer, Query) (*Answer, error)
 	Flows(context.Context, Viewer, FlowQuery) (*FlowPage, error)
 	Conversations(context.Context, Viewer, ConversationQuery) (*ConversationPage, error)
-	// Export writes all rows that match, as CSV or JSON, up to the limit of the options query.export_*.
-	Export(context.Context, Viewer, apitypes.ExportRequest, io.Writer) (rows int64, err error)
 	Parse(context.Context, Viewer, string) (*Parsed, error)
 	Suggest(context.Context, Viewer, string) (*Suggestions, error)
 	ExplainAddress(context.Context, Viewer, netip.Addr) (*AddressExplained, error)
