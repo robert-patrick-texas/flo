@@ -88,7 +88,10 @@ func (p *patient) do(_ context.Context, c *exec.Cmd) error {
 	if answer == "fails" {
 		return errors.New("exit status 1")
 	}
-	_, err := io.WriteString(c.Stdout, answer)
+	_, err := io.WriteString(c.Stdout, answer+"\n")
+	if strings.HasPrefix(line, "systemd-detect-virt") && answer == "none" || strings.HasPrefix(line, "dpkg --verify") && answer != "" {
+		return errors.New("exit status 1") // as they do, and the answer counts all the same
+	}
 	return err
 }
 
@@ -197,6 +200,14 @@ func TestEachThingThatBreaks(t *testing.T) {
 		} else if found > 103 {
 			t.Errorf("%s: %d findings for one cause", name, found-100)
 		}
+	}
+}
+
+func TestTheClockOfAContainer(t *testing.T) {
+	p := newPatient(t)
+	p.answers["systemd-detect-virt"], p.answers["timedatectl"] = "lxc", "no"
+	if f := clock(t.Context(), p.Server); f[0].State != OK {
+		t.Errorf("a container cannot set its clock, and doctor says %+v", f)
 	}
 }
 

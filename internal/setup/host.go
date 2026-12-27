@@ -56,7 +56,7 @@ func (h *Host) start(ctx context.Context, name string, args []string, set func(*
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	set(cmd)
 	if err := h.Do(ctx, cmd); err != nil {
-		return out.String(), fmt.Errorf("%s: %w%s", filepath.Base(name), err, lastLines(errOut.String()+out.String()))
+		return strings.TrimSpace(out.String()), fmt.Errorf("%s: %w%s", filepath.Base(name), err, lastLines(errOut.String()+out.String()))
 	}
 	return strings.TrimSpace(out.String()), nil
 }

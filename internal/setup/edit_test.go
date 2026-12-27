@@ -1,35 +1,34 @@
 package setup
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestSave(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "config.toml")
+	m := newMachine(t)
+	const dir, path = "/etc/flo", "/etc/flo/config.toml"
 	const first, second = "[time]\nzone = \"Europe/Berlin\"\n", "[time]\nzone = \"Europe/Paris\"\n"
-	if err := os.WriteFile(file, []byte(first), 0o600); err != nil {
-		t.Fatal(err)
+	m.put(path, first)
+	err := m.Save(dir, "config.toml", first, "[time]\nzone = \"Mars/Base\"\n")
+	if err == nil || !strings.Contains(err.Error(), path+":2: time.zone") || m.text(path) != first {
+		t.Errorf("a mistake gives %v, and the file is %q", err, m.text(path))
 	}
-	read := func(path string) string {
-		data, _ := os.ReadFile(path) // not there: ""
-		return string(data)
-	}
-	h := &Host{Root: "", Out: func(string) {}}
-	err := h.Save(dir, "config.toml", first, "[time]\nzone = \"Mars/Base\"\n")
-	if err == nil || !strings.Contains(err.Error(), file+":2: time.zone") || read(file) != first {
-		t.Errorf("a mistake gives %v, and the file is %q", err, read(file))
-	}
-	if err := h.Save(dir, "config.toml", "what the editor began with", second); err == nil || read(file) != first {
+	if err := m.Save(dir, "config.toml", "what the editor began with", second); err == nil || m.text(path) != first {
 		t.Errorf("the change of somebody else is gone (%v)", err)
 	}
 	for _, name := range []string{"../passwd", "conf.d/../../x.toml", "conf.d/x.txt", "worker.key"} {
-		if err := h.Save(dir, name, "", first); err == nil {
+		if err := m.Save(dir, name, "", first); err == nil {
 			t.Errorf("%s was saved", name)
 		}
+	}
+	m.put("/etc/flo/conf.d/50-site.toml", "[spool]\nmax_size = 1\n")
+	if err := m.Save(dir, "config.toml", first, second); err == nil || !strings.Contains(err.Error(), "50-site.toml:2") {
+		t.Errorf("another file has a mistake, and saving gives %v", err)
+	}
+	m.put("/etc/flo/conf.d/50-site.toml", "")
+	if err := m.Save(dir, "config.toml", first, second); err != nil || m.text(path) != second || m.text(path+".old") != first {
+		t.Errorf("a right file gives %v, %q and %q", err, m.text(path), m.text(path+".old"))
 	}
 }
 
