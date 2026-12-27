@@ -54,7 +54,7 @@ Registration does not tell flo how to treat an address. Two facts do: is the ran
 These scopes need three rules:
 
 - **Check enterprise prefixes before public ASN data.** Otherwise a registered range used only inside shows up as an Internet destination.
-- **Alert when an internal-only range appears untranslated at the Internet edge.** It means a NAT gap, a route leak or a spoofed source.
+- **Show when an internal-only range appears untranslated at the Internet edge.** The page Data quality does, and no alert rule. It means a NAT gap, a route leak or a spoofed source.
 - **Import published server mappings.** Inbound server NAT is firewall configuration, not a log. A Palo Alto configuration extract or a CSV lets flo join both sides for those servers. Outbound user traffic still cannot be joined.
 
 A separate class marks ranges as threat, watched or extranet. Prefixes, sites, classes and tags come from ranked sources, with CSV highest. The design is in [addresses](addresses.md).

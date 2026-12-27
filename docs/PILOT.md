@@ -33,6 +33,7 @@ wrong. So the order of the build is fixed: right totals, then use, then reach.
 | Single sign-on, and identity of people | The other tools have none yet. Local accounts |
 | NetBox, Nautobot, cloud flow logs | Not used today |
 | Archive, and output to a SIEM | Export to CSV and JSON |
+| Scripts that make an Incus container for flo (D-19) | The [guide](operations/install.md#in-an-incus-container) says what differs there |
 
 **Built, but not proven on the real thing:** Infoblox, Palo Alto, Junos, and each Cisco
 model are tested against made-up answers only. The first use in a network proves them, and

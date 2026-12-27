@@ -396,7 +396,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 
 - **Jobs are safe to repeat.** Each is recorded in PostgreSQL with its state, so a restart resumes it and never runs it twice at once.
 - **It does not publish settings directly.** Imports go through the same validation and versioning as a person’s change.
-- **Failures are visible.** The data quality page shows the last good run of every job.
+- **Failures are visible.** The page Data quality shows the last good run of every source. An admin sees every job under Admin, Jobs.
 
 ## Parts to reuse
 

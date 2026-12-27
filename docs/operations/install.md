@@ -15,7 +15,8 @@ order.
 | UDP 2055 and 4739 open from your routers to the server | NetFlow v9 and IPFIX |
 
 **Give flo a service address:** a second IPv4 and IPv6 address on the server, only for flows. All routers send to it. When
-flo moves to another server later, the address moves along, and no router changes.
+flo moves to another server later, the address moves along, and no router changes. Put it on the server so that it stays after a restart: on Ubuntu, one more
+line under `addresses` in `/etc/netplan/`, and then `sudo netplan apply`. Name it in `collector.listen`. `flo doctor` says when the server does not have it.
 
 ## 1. Get the package
 
@@ -108,7 +109,7 @@ proxy, and then nobody ever waits. `flo doctor` finds this mistake.
 
 flo saves the file only without a mistake, and offers to put it in force. [All options](configuration.md). Before `flo setup` has run, it only saves the file.
 
-flo opens the editor of Ubuntu, or that of `SUDO_EDITOR`. A small server may have none: `sudo apt-get install nano`.
+flo opens the editor of Ubuntu. For another one: `sudo EDITOR=vim flo config edit`. A small server may have none: `sudo apt-get install nano`.
 
 **A folder on a disk of its own,** such as `spool.directory`: mount the disk first. flo makes a folder that is not there. One that is there must belong to
 the service that writes in it, and `flo config edit` says to whom.
@@ -172,7 +173,8 @@ flo downloads nothing by itself: only `apt` does.
   a list of its own gets no nightly fixes: `flo doctor` says so.
 - **With a folder.** The same files in a folder work too: `URIs: file:/srv/mirror/...`. Each patch of ClickHouse is about 250 MB.
 - The server also needs its Ubuntu packages, from your mirror of Ubuntu.
-- Carry each release of flo with `SHA256SUMS` and `SHA256SUMS.sig`. Check the first one as in step 1. From then on, [`flo self-update --file`](update.md#from-a-file) does it.
+- Carry each release of flo with `SHA256SUMS` and `SHA256SUMS.sig`. Check the first one as in step 1, and keep its three files: the first
+  update needs them for the way back. From then on, [`flo self-update --file`](update.md#from-a-file) does it.
 
 ## A proxy, or a company certificate
 

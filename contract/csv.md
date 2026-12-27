@@ -44,5 +44,5 @@ In `ranges`, the word `none` clears a value on purpose.
 
 **A row of AS data** has 64 KB at most, and an IPv4 prefix stands in its own form, not mapped to IPv6.
 
-**AS data does not go through `flo import`:** a full table has over a million rows. Make a source of the kind `as-data` with a path
+**AS data comes from a source, and never as a file for `flo import`:** a full table has over a million rows. `flo import as-data` reads the source now. Make a source of the kind `as-data` with a path
 or a URL, 3,000,000 rows at most. The collector reads the same file beside the published settings (`as_file`).

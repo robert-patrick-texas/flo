@@ -86,7 +86,7 @@ The collector should report the signs that it is time to move: dropped packets, 
 
 ### Local retention and later archive
 
-- **Make retention one setting.** Partition detail by day and offer 10, 15 or 30 days. If the disk passes a set limit, drop the oldest day early and raise an alert.
+- **Make retention one setting.** Partition detail by day and offer 10, 15 or 30 days. If the disk passes a set limit, drop the oldest day early. `flo status`, `flo check health` and the header of the pages say so as a fault. No alert rule does.
 - **Keep summaries longer than detail.** The [data model](data-model.md#summaries) lists them with their periods. They are small enough to keep locally for a year or more, which preserves trends after detail expires. Interface summaries must include every record a router sent, not only counted ones, so that a pair of routers can be combined quickly. Routers in a row need the stored records, so that view reaches back only as far as detail is kept.
 - **Reserve the archive hook now, build it later.** Because days are separate partitions, a later job can write each closed day to Parquet files or send it to a SIEM without changing the collector.
 - **Watch SIEM volume.** At an assumed 400 bytes per JSON event, 10,000 records per second is about 350 GB a day, and 50,000 is about 1.7 TB. If the SIEM is licensed by volume, send counted records or summaries to it and keep full detail in files.
