@@ -27,7 +27,7 @@ type question struct {
 	same map[string]string
 }
 
-// ranked are the amounts of a ranking. The IDs say which row of the page is meant.
+// ranked are the amounts of a ranking. The IDs say which row of the page is meant. A column has the name of its field, as in a file of --export.
 func ranked(keys ...string) map[string]string {
 	out := map[string]string{"in": "in", "out": "out"}
 	for i, k := range keys {
@@ -41,15 +41,15 @@ const ranking = "/query" // every chart asks there
 // questions has every one, in the order of the page. {S03} and the like stand for the ID of the thing.
 var questions = []question{
 	{"Who and what uses the capacity of this site?", ranking, `{"view":"counted","kind":"ranking","group_by":["near.host"],"limit":8,"measure":"bytes","selection":[{"field":"site","values":["{S03}"]}]}`,
-		"top hosts --site S03 --limit 8", "", "rows", map[string]string{"host": "=key.0.id", "in": "in", "out": "out"}},
+		"top hosts --site S03 --limit 8", "", "rows", map[string]string{"near.host_id": "=key.0.id", "in": "in", "out": "out"}},
 	{"Who and what uses the capacity of this site?", ranking, `{"view":"counted","kind":"ranking","group_by":["app"],"limit":8,"measure":"bytes","selection":[{"field":"site","values":["{S03}"]}]}`,
 		"top apps --site S03 --limit 8", "", "rows", ranked("app")},
 	{"What changed when this circuit filled up?", ranking, `{"view":"interface","kind":"ranking","group_by":["near.host"],"limit":12,"order":"change","measure":"bytes","compare":{"with":"day-before"},"selection":[{"field":"circuit","values":["{S03 main}"]}]}`,
-		"compare hosts --circuit 'S03 main' --with yesterday --limit 12", "busy", "rows", map[string]string{"host": "=key.0.id", "both": "in+out", "before": "before_in+before_out"}},
+		"compare hosts --circuit 'S03 main' --with yesterday --limit 12", "busy", "rows", map[string]string{"near.host_id": "=key.0.id", "both": "in+out", "before": "before_in+before_out"}},
 	{"Which sites talk to each other most?", ranking, `{"view":"counted","kind":"cross","group_by":["src.site","dst.site"],"limit":50,"measure":"bytes","direction":"both"}`,
-		"top src.site,dst.site --limit 12", "", "rows", ranked("src_site", "dst_site")},
+		"top src.site,dst.site --limit 12", "", "rows", ranked("src.site", "dst.site")},
 	{"What crosses each data center?", ranking, `{"view":"interface","kind":"cross","group_by":["near.site","data_center"],"limit":100,"measure":"bytes"}`,
-		"top sites,data-centers --limit 50", "", "rows", ranked("site", "data_center")},
+		"top sites,data-centers --limit 50", "", "rows", ranked("near.site", "data_center")},
 	{"Which traffic uses the main circuit, and which the backup?", "/capacity/circuits", `{}`,
 		"capacity --limit 2000", "", "items", map[string]string{"id": "=circuit.id", "backup": "circuit.backup", "in": "in.p95/in.rate", "out": "out.p95/out.rate", "peak_in": "in.peak/in.rate"}},
 	{"Which traffic uses the main circuit, and which the backup?", ranking, `{"view":"interface","kind":"ranking","group_by":["app"],"limit":8,"measure":"bytes","selection":[{"field":"circuit","values":["{S01 backup}"]}]}`,
@@ -58,7 +58,7 @@ var questions = []question{
 		"path", "", "items", map[string]string{"near": "near.name", "far": "far.name", "bytes": "bytes"}},
 
 	{"How much traffic goes from site to site?", ranking, `{"view":"counted","kind":"cross","group_by":["src.site","dst.site"],"limit":100,"measure":"bytes","direction":"both"}`,
-		"top src.site,dst.site --limit 500", "", "rows", ranked("src_site", "dst_site")},
+		"top src.site,dst.site --limit 500", "", "rows", ranked("src.site", "dst.site")},
 	// What goes to the Internet by way of a data center. In the demo, no site reaches another one through a data center: sites,data-centers with
 	// near.site_kind:field and far.site_kind:field would show that.
 	{"How much crosses a data center with no need to?", "/internet/exits", `{}`,
@@ -68,13 +68,13 @@ var questions = []question{
 	{"Which sites would gain from their own Internet exit?", "/internet/exits", `{}`,
 		"internet exits --limit 100", "week", "items", map[string]string{"site": "site.name", "internet_p95": "internet_p95", "circuit_share": "circuit_share", "largest_provider": "providers.0.provider.name", "provider_share": "providers.0.share"}},
 	{"What would a routing change affect?", ranking, `{"view":"interface","kind":"ranking","group_by":["near.site"],"limit":20,"measure":"bytes","selection":[{"field":"router","values":["{dc1-hub-r01}"]}]}`,
-		"top sites --router dc1-hub-r01 --limit 20", "", "rows", ranked("site")},
+		"top sites --router dc1-hub-r01 --limit 20", "", "rows", ranked("near.site")},
 	{"What would a routing change affect?", "/path", `{"near":"site/{S03}","far":"site/{DC1}"}`,
 		"path S03 DC1", "", "out.hops", map[string]string{"router": "router.name", "bytes": "bytes", "share": "share"}},
 	{"Which organization uses the network, and to reach what?", ranking, `{"view":"counted","kind":"cross","group_by":["near.organization","app"],"limit":100,"measure":"bytes"}`,
-		"top organizations,apps --limit 60", "", "rows", ranked("organization", "app")},
+		"top organizations,apps --limit 60", "", "rows", ranked("near.organization", "app")},
 	{"Which organization uses the network, and to reach what?", ranking, `{"view":"counted","kind":"cross","group_by":["near.organization","far.site"],"limit":100,"measure":"bytes"}`,
-		"top organizations,far.site --limit 60", "", "rows", ranked("organization", "far_site")},
+		"top organizations,far.site --limit 60", "", "rows", ranked("near.organization", "far.site")},
 
 	{"Which hosts contact unusually many others?", "/security/fan-out", `{"order":"hosts"}`,
 		"security fan-out", "", "items", map[string]string{"host": "host.address", "hosts": "hosts", "usual_hosts": "usual", "ports": "ports", "answered": "answered"}},
@@ -86,11 +86,11 @@ var questions = []question{
 		"security rare-ports", "week", "items", map[string]string{"port": "port", "hosts": "hosts", "client": "client.address", "bytes": "bytes"}},
 
 	{"Where does traffic grow?", ranking, `{"view":"counted","kind":"ranking","group_by":["near.site"],"limit":12,"order":"grew","measure":"bytes","compare":{"with":"previous"}}`,
-		"compare sites --with previous --order grew --limit 12", "", "rows", map[string]string{"site_id": "=key.0.id", "both": "in+out", "before": "before_in+before_out"}},
+		"compare sites --with previous --order grew --limit 12", "", "rows", map[string]string{"near.site_id": "=key.0.id", "both": "in+out", "before": "before_in+before_out"}},
 	{"Which sites need a larger circuit?", "/capacity/circuits", `{}`,
 		"capacity --order soonest --limit 2000", "week", "items", map[string]string{"id": "=circuit.id", "full_on": "full_on", "business_in": "in.business_p95/in.rate", "minutes_over_80_in": "in.minutes_over_80"}},
 	{"How much depends on each cloud provider?", ranking, `{"view":"counted","kind":"ranking","group_by":["far.provider"],"limit":20,"measure":"bytes"}`,
-		"top providers --limit 20", "", "rows", ranked("far_provider")},
+		"top providers --limit 20", "", "rows", ranked("far.provider")},
 }
 
 // TestPT12Questions is PT-12. Each question of docs/design/requirements.md has an answer on the demo network, and flo prints the same numbers as
