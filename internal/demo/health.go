@@ -15,41 +15,32 @@ const (
 	settling      = 2 * 60_000 // ms: a record comes up to so long after its traffic. A silence hides that traffic too
 )
 
-// crew is what the story needs of the settings in force: the routers that are there, and which of them count for a site by the
-// rule of model.CoverageMinute.
+// crew is what the story needs of the settings in force: the routers that are there, and what each of them counts.
 type crew struct {
 	settings  *model.Settings
 	enricher  *enrich.Enricher
 	routers   map[uint32]uint32 // from the number of package flogen to that of the database
 	names     map[uint32]string // of package flogen, by the number of the database. Only of routers that are there
-	entry     map[uint32]bool   // with an interface where traffic enters
-	center    map[uint32]bool   // those of them at a data center or gateway
-	line      map[uint32]bool   // those of a field site with a line of its own to the Internet
+	parts     map[uint32]model.RouterPart
 	reporting []model.Router
 }
 
 // newCrew makes it. planned are the names of package flogen, by the numbers of the database.
 func newCrew(s *model.Settings, e *enrich.Enricher, routers map[uint32]uint32, planned map[uint32]string) *crew {
-	c := &crew{settings: s, enricher: e, routers: routers, names: map[uint32]string{}, entry: map[uint32]bool{}, center: map[uint32]bool{}, line: map[uint32]bool{}}
-	field, at := map[uint32]bool{}, map[uint32]uint32{}
+	c := &crew{settings: s, enricher: e, routers: routers, names: map[uint32]string{}, parts: map[uint32]model.RouterPart{}}
+	kinds, counts, line := map[uint32]model.SiteKind{}, map[uint32]bool{}, map[uint32]bool{}
 	for _, x := range s.Sites {
-		field[x.ID] = x.Kind == model.FieldSite
+		kinds[x.ID] = x.Kind
+	}
+	for _, f := range s.Interfaces {
+		counts[f.Router] = counts[f.Router] || f.Role.Entry()
+		line[f.Router] = line[f.Router] || f.Role == model.RoleFirewall
 	}
 	for _, r := range s.Routers {
-		at[r.ID] = r.Site
 		if name := planned[r.ID]; name != "" && !r.Retired {
 			c.names[r.ID] = name
+			c.parts[r.ID] = model.PartOf(r.Site, kinds[r.Site], counts[r.ID], line[r.ID])
 			c.reporting = append(c.reporting, r)
-		}
-	}
-	for _, f := range s.Interfaces {
-		if f.Role.Entry() {
-			c.entry[f.Router], c.center[f.Router] = true, !field[at[f.Router]]
-		}
-	}
-	for _, f := range s.Interfaces {
-		if f.Role == model.RoleFirewall && c.entry[f.Router] && field[at[f.Router]] {
-			c.line[f.Router] = true
 		}
 	}
 	return c
@@ -58,12 +49,14 @@ func newCrew(s *model.Settings, e *enrich.Enricher, routers map[uint32]uint32, p
 // health makes the measures of the minutes in a time, in ms, from the flows that arrive in it.
 func (s *story) health(c *crew, flows []model.Flow, gone []lost, from, to int64) []model.Health {
 	first, minutes := from/60_000, (to-from)/60_000
-	records, missing := make([]map[uint32]uint64, minutes), make([]map[uint32]uint64, minutes)
+	records, missing, sent := make([]map[uint32]uint64, minutes), make([]map[uint32]uint64, minutes), make([]map[uint32]bool, minutes)
 	for i := range records {
-		records[i], missing[i] = map[uint32]uint64{}, map[uint32]uint64{}
+		records[i], missing[i], sent[i] = map[uint32]uint64{}, map[uint32]uint64{}, map[uint32]bool{}
 	}
 	for i := range flows {
-		records[flows[i].Received/60_000-first][flows[i].Router]++
+		m := flows[i].Received/60_000 - first
+		records[m][flows[i].Router]++
+		sent[m][flows[i].SrcFacts.Site] = true
 	}
 	for _, l := range gone {
 		if m := l.received/60_000 - first; l.received >= from && m < minutes {
@@ -75,6 +68,7 @@ func (s *story) health(c *crew, flows []model.Flow, gone []lost, from, to int64)
 	for i := range minutes {
 		at := (first + i) * 60_000
 		h, all := model.Health{}, uint64(0)
+		rows := make([]model.RouterRows, 0, len(c.reporting))
 		for _, r := range c.reporting {
 			n := records[i][r.ID]
 			m := model.RouterMinute{Time: at / 1000, Router: r.ID, Site: r.Site, Reporting: true, Records: n, Packets: 1 + n/20, LostRecords: missing[i][r.ID], LostPackets: (missing[i][r.ID] + 19) / 20,
@@ -87,63 +81,12 @@ func (s *story) health(c *crew, flows []model.Flow, gone []lost, from, to int64)
 			}
 			all += n
 			h.Routers = append(h.Routers, m)
+			rows = append(rows, model.RouterRows{RouterPart: c.parts[r.ID], Rows: []model.RouterMinute{m}})
 		}
-		h.Coverage = c.cover(h.Routers)
+		h.Coverage = model.SiteCoverage(at/1000, c.settings.Sites, rows, sent[i])
 		h.Collector = s.collector(at, all, c.settings.Version)
 		h.Senders = waiting(at / 1000)
 		out = append(out, h)
-	}
-	return out
-}
-
-// share is the mean coverage of some routers.
-type share struct {
-	expected, reporting uint16
-	sum                 float64
-}
-
-func (s share) with(m *model.RouterMinute) share {
-	s.expected++
-	if m.Reporting {
-		s.reporting++
-	}
-	s.sum += model.RouterCoverage([]model.RouterMinute{*m})
-	return s
-}
-
-func (s share) row(at int64, site uint32, d model.Direction) model.CoverageMinute {
-	x := model.CoverageMinute{Time: at, Site: site, Direction: d, Expected: s.expected, Reporting: s.reporting}
-	if s.expected > 0 {
-		x.Share = float32(s.sum / float64(s.expected))
-	}
-	return x
-}
-
-func (c *crew) cover(routers []model.RouterMinute) (out []model.CoverageMinute) {
-	own, lines, centers := map[uint32]share{}, map[uint32]share{}, share{}
-	for i := range routers {
-		m := &routers[i]
-		if c.entry[m.Router] {
-			own[m.Site] = own[m.Site].with(m)
-		}
-		if c.center[m.Router] {
-			centers = centers.with(m)
-		}
-		if c.line[m.Router] {
-			lines[m.Site] = lines[m.Site].with(m)
-		}
-	}
-	at := int64(0)
-	if len(routers) > 0 {
-		at = routers[0].Time
-	}
-	for _, x := range c.settings.Sites {
-		in, line := centers, lines[x.ID]
-		in.expected, in.reporting, in.sum = in.expected+line.expected, in.reporting+line.reporting, in.sum+line.sum
-		out = append(out, in.row(at, x.ID, model.In))
-		if o := own[x.ID]; o.expected > 0 {
-			out = append(out, o.row(at, x.ID, model.Out))
-		}
 	}
 	return out
 }

@@ -3,7 +3,7 @@ package rebuild
 import (
 	"context"
 	"fmt"
-	"math"
+	"maps"
 	"slices"
 	"time"
 
@@ -116,9 +116,6 @@ func (w *work) unmetered(ctx context.Context, begin, end time.Time) (*minutesOf,
 	return list, err
 }
 
-// part is what a router measures in the coverage (model.CoverageMinute has the rules).
-type part struct{ out, in, line bool }
-
 type minuteOf struct {
 	collector uint16
 	minute    int64
@@ -147,7 +144,15 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
 		if rows[month] == nil {
 			rows[month] = new(coverageRows)
 		}
-		w.minute(at, all, first, parts, seen[at.minute], rows[month])
+		var there []model.RouterRows
+		for _, id := range slices.Sorted(maps.Keys(all)) {
+			if first[id] < at.minute { // else it was registered in this minute, and not from its start
+				there = append(there, model.RouterRows{RouterPart: parts(id, all[id][0].Site, at.minute), Rows: all[id]})
+			}
+		}
+		for _, c := range model.SiteCoverage(at.minute*60, w.settings.Sites, there, seen[at.minute]) {
+			rows[month].add(at.collector, c)
+		}
 	}
 	list := "0"
 	for m := range covered {
@@ -175,67 +180,8 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
 	return nil
 }
 
-// share is the mean of the coverage of some routers.
-type share struct {
-	expected, reporting uint16
-	sum                 float64
-}
-
-func (s *share) add(rows []model.RouterMinute) {
-	s.expected++
-	if slices.ContainsFunc(rows, func(m model.RouterMinute) bool { return m.Reporting }) {
-		s.reporting++
-	}
-	s.sum += model.RouterCoverage(rows)
-}
-
-// of gives the mean. One that is nearly 1 stays below it: one lost record in a billion is a loss too.
-func (s share) of() float32 {
-	if s.expected == 0 {
-		return 0
-	}
-	mean := s.sum / float64(s.expected)
-	if out := float32(mean); out < 1 || mean >= 1 {
-		return out
-	}
-	return math.Nextafter32(1, 0)
-}
-
-func (w *work) minute(at minuteOf, routers map[uint32][]model.RouterMinute, first map[uint32]int64, parts func(router, site uint32, minute int64) part, seen map[uint32]bool, to *coverageRows) {
-	out, in, lines := map[uint32]share{}, share{}, map[uint32]share{}
-	for id, rows := range routers {
-		if first[id] >= at.minute {
-			continue // it was registered in this minute, and not from its start
-		}
-		p := parts(id, rows[0].Site, at.minute)
-		if p.out {
-			s := out[rows[0].Site]
-			s.add(rows)
-			out[rows[0].Site] = s
-		}
-		if p.in {
-			in.add(rows)
-		}
-		if p.line {
-			s := lines[rows[0].Site]
-			s.add(rows)
-			lines[rows[0].Site] = s
-		}
-	}
-	for _, s := range w.settings.Sites {
-		if s.ID < model.FirstNumber {
-			continue
-		}
-		own := lines[s.ID]
-		to.add(at, s.ID, model.In, share{in.expected + own.expected, in.reporting + own.reporting, in.sum + own.sum})
-		if o := out[s.ID]; o.expected > 0 || seen[s.ID] {
-			to.add(at, s.ID, model.Out, o)
-		}
-	}
-}
-
-// partsOf says what a router measures in a minute, by the roles of now.
-func (w *work) partsOf() func(router, site uint32, minute int64) part {
+// partsOf says what a router counts in a minute, by the roles of now.
+func (w *work) partsOf() func(router, site uint32, minute int64) model.RouterPart {
 	entries, kinds := map[uint32][]model.Interface{}, map[uint32]model.SiteKind{}
 	for _, x := range w.settings.Interfaces {
 		if x.Role.Entry() {
@@ -252,16 +198,14 @@ func (w *work) partsOf() func(router, site uint32, minute int64) part {
 		first, last := time.Unix(minute*60, 0), time.UnixMilli(minute*60_000+59_999)
 		return len(x.Indexes) == 0 || slices.ContainsFunc(x.Indexes, func(p model.IndexPeriod) bool { return holds(p, first) || holds(p, last) })
 	}
-	return func(router, site uint32, minute int64) (p part) {
-		line := false
+	return func(router, site uint32, minute int64) model.RouterPart {
+		counts, line := false, false
 		for _, x := range entries[router] {
 			if covers(x, minute) {
-				p.out, line = true, line || x.Role == model.RoleFirewall
+				counts, line = true, line || x.Role == model.RoleFirewall
 			}
 		}
-		p.in = p.out && (kinds[site] == model.DataCenter || kinds[site] == model.Gateway)
-		p.line = p.out && !p.in && line
-		return p
+		return model.PartOf(site, kinds[site], counts, line)
 	}
 }
 
@@ -332,14 +276,14 @@ type coverageRows struct {
 	share               proto.ColFloat32
 }
 
-func (c *coverageRows) add(at minuteOf, site uint32, direction model.Direction, s share) {
-	c.time.Append(time.Unix(at.minute*60, 0))
-	c.site.Append(site)
-	c.direction.Append(uint8(direction))
-	c.collector.Append(at.collector)
-	c.expected.Append(s.expected)
-	c.reporting.Append(s.reporting)
-	c.share.Append(s.of())
+func (c *coverageRows) add(collector uint16, m model.CoverageMinute) {
+	c.time.Append(time.Unix(m.Time, 0))
+	c.site.Append(m.Site)
+	c.direction.Append(uint8(m.Direction))
+	c.collector.Append(collector)
+	c.expected.Append(m.Expected)
+	c.reporting.Append(m.Reporting)
+	c.share.Append(m.Share)
 }
 
 func (c *coverageRows) input() proto.Input {

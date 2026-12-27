@@ -94,15 +94,6 @@ func TestLossCopiesAndLatePackets(t *testing.T) {
 	r.wantShare(s01, model.Out, 0, 1, 1, 1)
 }
 
-// Loss of one record in a hundred million is not complete, although a number of 32 bits would round it to 1.
-func TestAShareNearOneStaysBelowIt(t *testing.T) {
-	s := share{}
-	s.add([]model.RouterMinute{{Reporting: true, Records: 100_000_000, LostRecords: 1, Sampling: 1}})
-	if c := s.row(coverageKey{}); c.Share >= 1 {
-		t.Errorf("share %v", c.Share)
-	}
-}
-
 // The first 3 minutes of a silence are sent again as silent. A shorter pause is quiet, and not silent.
 func TestSilence(t *testing.T) {
 	r := newRig(t)

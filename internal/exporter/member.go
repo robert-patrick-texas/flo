@@ -10,16 +10,9 @@ import (
 type membership struct {
 	since int64 // ms: accepted from then on, or with this address
 	gone  bool  // no longer registered. It stays here until its minutes cannot change any more
-	parts map[int64]part
-}
-
-// part is what a router was in one minute. In a minute in which it was accepted, or taken out, it counts nowhere: flo
-// dropped the rest of its flows, and the coverage must not call them complete.
-type part struct {
-	Site uint32 `json:"site"`
-	Out  bool   `json:"out,omitempty"`  // it counts what its site sends
-	In   bool   `json:"in,omitempty"`   // and what all sites get: it stands at a data center or a gateway
-	Line bool   `json:"line,omitempty"` // and what its own site gets from the Internet: a field site with a line of its own
+	// In a minute in which it was accepted, or taken out, it counts nowhere: flo dropped the rest of its flows, and the
+	// coverage must not call them complete.
+	parts map[int64]model.RouterPart
 }
 
 // mark writes down what the router is in the minutes up to one. A minute that has its part keeps it.
@@ -33,11 +26,7 @@ func (r *Router) mark(p *plan, from, to int64) {
 			continue
 		}
 		counts, line := p.counting(r.id, w)
-		x := part{Site: m.Site, Out: r.since <= w*minute && counts}
-		kind := p.kinds[m.Site]
-		x.In = x.Out && (kind == model.DataCenter || kind == model.Gateway)
-		x.Line = x.Out && !x.In && line
-		r.parts[w] = x
+		r.parts[w] = model.PartOf(m.Site, p.kinds[m.Site], counts && r.since <= w*minute, line)
 	}
 }
 
@@ -48,7 +37,7 @@ func (r *Router) leave(p *plan, now int64) {
 	open := now / minute
 	r.mark(p, open-kept, open-1)
 	if _, had := r.parts[open]; !had && now > max(open*minute, r.since) {
-		r.parts[open] = part{Site: p.routers[r.id].Site}
+		r.parts[open] = model.RouterPart{Site: p.routers[r.id].Site}
 	}
 	r.gone = true
 }

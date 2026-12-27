@@ -33,16 +33,16 @@ type savedGroup struct {
 }
 
 type savedRouter struct {
-	Since   int64                     `json:"since_ms"`
-	Address netip.Addr                `json:"address"`
-	Gone    bool                      `json:"gone"`
-	Parts   map[int64]part            `json:"parts"`
-	Silent  bool                      `json:"silent"`
-	Domains []*domain                 `json:"domains"`
-	From    map[int64]map[uint32]bool `json:"from"`
-	Events  []model.RouterEvent       `json:"events"` // of the open minute
-	Uses    map[uint32]*use           `json:"uses"`   // ports.uses
-	Missed  map[int64]bool            `json:"unmetered"`
+	Since   int64                      `json:"since_ms"`
+	Address netip.Addr                 `json:"address"`
+	Gone    bool                       `json:"gone"`
+	Parts   map[int64]model.RouterPart `json:"parts"`
+	Silent  bool                       `json:"silent"`
+	Domains []*domain                  `json:"domains"`
+	From    map[int64]map[uint32]bool  `json:"from"`
+	Events  []model.RouterEvent        `json:"events"` // of the open minute
+	Uses    map[uint32]*use            `json:"uses"`   // ports.uses
+	Missed  map[int64]bool             `json:"unmetered"`
 }
 
 // savedTemplates is the file of one router.
@@ -219,7 +219,7 @@ func (g *Group) loadGone() {
 				last = max(last, m)
 			}
 			for m := last + 1; last > 0 && m <= g.before.Minute; m++ {
-				r.parts[m] = part{Site: r.parts[last].Site}
+				r.parts[m] = model.RouterPart{Site: r.parts[last].Site}
 			}
 			r.gone = true
 		}

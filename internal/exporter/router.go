@@ -56,7 +56,7 @@ type tally struct {
 
 // newRouter makes a router that is accepted from a time in ms on.
 func (g *Group) newRouter(id uint32, since int64) *Router {
-	return &Router{id: id, membership: membership{since: since, parts: map[int64]part{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
+	return &Router{id: id, membership: membership{since: since, parts: map[int64]model.RouterPart{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
 		copies: newCopies(), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
 		batch: make([]model.Flow, 0, batchFlows)}
 }
