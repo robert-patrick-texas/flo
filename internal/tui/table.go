@@ -10,7 +10,9 @@ type column struct {
 	title string
 	width int // 0: what is left. Only one column has it
 	right bool
+	spare bool // it goes when the window is too narrow, the last one first
 	look  func(string) string
+	cell  int // its place in a row
 }
 
 // table draws rows with one of them marked, and keeps that one in sight.
@@ -41,13 +43,12 @@ func (t *table) heading(title string, rows, room, w int) string {
 
 // draw gives the titles of the columns, unless none has one, and then the rows that fit in h lines.
 func (t *table) draw(columns []column, rows [][]string, w, h int) []string {
+	var out, titles []string
+	for _, c := range columns {
+		titles = append(titles, c.title)
+	}
 	columns = fitted(columns, w)
-	var out []string
-	if slices.ContainsFunc(columns, func(c column) bool { return c.title != "" }) {
-		var titles []string
-		for _, c := range columns {
-			titles = append(titles, c.title)
-		}
+	if slices.ContainsFunc(titles, func(t string) bool { return t != "" }) {
 		out = append(out, faint(line(columns, titles, "  ", false)))
 	}
 	room := max(1, h-len(out))
@@ -63,12 +64,23 @@ func (t *table) draw(columns []column, rows [][]string, w, h int) []string {
 	return out
 }
 
-// fitted gives the open column the cells that the others leave.
+// leastOpen is what the open column needs to be of use.
+const leastOpen = 14
+
+// fitted gives the open column the cells that the others leave, and takes spare columns out until that is enough.
 func fitted(columns []column, w int) []column {
 	columns = slices.Clone(columns)
 	free := w - 2 - (len(columns) - 1)
-	for _, c := range columns {
+	for i, c := range columns {
+		columns[i].cell = i
 		free -= c.width
+	}
+	open := slices.IndexFunc(columns, func(c column) bool { return c.width == 0 })
+	for i := len(columns) - 1; i >= 0 && (free < 0 || open >= 0 && free < leastOpen); i-- {
+		if columns[i].spare {
+			free += columns[i].width + 1
+			columns = slices.Delete(columns, i, i+1)
+		}
 	}
 	for i := range columns {
 		if columns[i].width == 0 {
@@ -84,9 +96,9 @@ func line(columns []column, cells []string, start string, looks bool) string {
 		if i > 0 {
 			out += " "
 		}
-		cell := left(cells[i], c.width)
+		cell := left(cells[c.cell], c.width)
 		if c.right {
-			cell = right(cells[i], c.width)
+			cell = right(cells[c.cell], c.width)
 		}
 		if looks && c.look != nil {
 			cell = c.look(cell)

@@ -145,7 +145,10 @@ func (m *Model) note(w int) string {
 			worst = i
 		}
 	}
-	read := resolutionWords[infos[0].Resolution] + ", data to " + m.exact(infos[0].Newest)
+	read := resolutionWords[infos[0].Resolution]
+	if newest := infos[0].Newest; !newest.IsZero() {
+		read += ", data to " + m.exact(newest)
+	}
 	words := covered(worst.Coverage)
 	if why := m.why(worst.Coverage); len(why) > 0 {
 		words += ": " + why[0]

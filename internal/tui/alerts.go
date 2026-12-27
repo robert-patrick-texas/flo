@@ -124,6 +124,6 @@ func (d *disabled) draw(m *Model, w, h int) []string {
 		users = append(users, r.Kind+" "+r.Name)
 	}
 	foot := []string{cut(cmp.Or(x.Still, "It does nothing now."), w), cut("Used by: "+cmp.Or(strings.Join(users, ", "), "nothing"), w)}
-	columns := []column{{title: "Since", width: 12}, {title: "Kind", width: 13}, {title: "Name"}, {title: "By", width: 18}, {title: "Uses, 30 days", width: 13, right: true}}
+	columns := []column{{title: "Since", width: 12}, {title: "Kind", width: 13}, {title: "Name"}, {title: "By", width: 18, spare: true}, {title: "Uses, 30 days", width: 13, right: true}}
 	return m.listAndFoot(&d.table, title, columns, rows, foot, w, h)
 }

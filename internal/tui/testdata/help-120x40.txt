@@ -31,7 +31,7 @@ Keys of one screen
   a               Alerts: open ones, or all
 
 Signs
-  ≥ one direction has no data, so the true number is this or more
+  ≥ one direction has no data, so the truth is this or more
   × no data at this time. It is never 0
   ! something is missing or wrong
 

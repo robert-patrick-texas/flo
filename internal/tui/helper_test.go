@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"bytes"
 	"flag"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +11,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,19 +29,44 @@ var update = flag.Bool("update", false, "write the screens in testdata again")
 type rig struct {
 	*Model
 	t     *testing.T
-	scene string   // the header X-Flo-Mock of the next questions
-	asked []string // each request, such as POST /query
+	scene string // the header X-Flo-Mock of the next questions
+	// instead answers a request in place of the mock. false: the mock answers.
+	instead func(w http.ResponseWriter, path string) bool
+
+	lock  sync.Mutex
+	asked []string // each request with its body
 }
+
+// since gives the requests after the last call, and forgets them.
+func (r *rig) since() string {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	out := strings.Join(r.asked, "\n")
+	r.asked = nil
+	return out
+}
+
+// theMock is shared: it stores nothing, and it takes long to make.
+var theMock = sync.OnceValues(mockapi.New)
 
 func newRig(t *testing.T, scene string, w, h int) *rig {
 	t.Helper()
-	mock, err := mockapi.New()
+	mock, err := theMock()
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := &rig{t: t, scene: scene}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		req.Header.Set("X-Flo-Mock", r.scene)
+		body, _ := io.ReadAll(req.Body)
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		path := strings.TrimPrefix(req.URL.RequestURI(), "/api/v1")
+		r.lock.Lock()
+		r.asked = append(r.asked, req.Method+" "+path+" "+string(body))
+		r.lock.Unlock()
+		if r.instead != nil && r.instead(w, path) {
+			return
+		}
 		mock.ServeHTTP(w, req)
 	}))
 	t.Cleanup(server.Close)
@@ -135,7 +163,7 @@ func (r *rig) same(name string) {
 	}
 }
 
-func (r *rig) wants(parts ...string) {
+func (r *rig) wants(parts ...string) *rig {
 	r.t.Helper()
 	text := r.text()
 	for _, part := range parts {
@@ -143,6 +171,7 @@ func (r *rig) wants(parts ...string) {
 			r.t.Errorf("the screen does not say %q:\n%s", part, text)
 		}
 	}
+	return r
 }
 
 func (r *rig) lacks(parts ...string) {

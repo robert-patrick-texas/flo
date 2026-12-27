@@ -150,7 +150,7 @@ func (m *Model) help(w int) []string {
 		{"w", "Conversations: only those seen in one direction"},
 		{"a", "Alerts: open ones, or all"},
 	})
-	return append(out, "", strong("Signs"), "  ≥ one direction has no data, so the true number is this or more", "  × no data at this time. It is never 0", "  ! something is missing or wrong")
+	return append(out, "", strong("Signs"), "  ≥ one direction has no data, so the truth is this or more", "  × no data at this time. It is never 0", "  ! something is missing or wrong")
 }
 
 // about is the page of the key i.

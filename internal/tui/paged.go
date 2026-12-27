@@ -113,7 +113,7 @@ func (c *conversations) draw(m *Model, w, h int) []string {
 	if a == nil {
 		return append([]string{strong(left(title, w)), ""}, wrap(words, w)...)
 	}
-	columns := []column{{title: "Near end"}, {title: "Other end", width: (w - 40) / 2}, {title: "Application", width: 14}, {title: "In", width: 9, right: true}, {title: "Out", width: 9, right: true}}
+	columns := []column{{title: "Near end"}, {title: "Other end", width: (w - 40) / 2}, {title: "Application", width: 14, spare: true}, {title: "In", width: 9, right: true}, {title: "Out", width: 9, right: true}}
 	var rows [][]string
 	for _, x := range a.Items {
 		rows = append(rows, []string{endWords(x.Near), endWords(x.Far), x.Category.Name, seen(x.BytesIn), seen(x.BytesOut)})
@@ -230,7 +230,7 @@ func (f *flows) draw(m *Model, w, h int) []string {
 	if a == nil {
 		return append([]string{strong(left(title, w)), ""}, wrap(words, w)...)
 	}
-	columns := []column{{title: "End", width: 8}, {title: "From"}, {title: "To", width: (w - 41) / 2}, {title: "Application", width: 14}, {title: "Bytes", width: 9, right: true}, {title: "Mark", width: 7}}
+	columns := []column{{title: "End", width: 8}, {title: "From"}, {title: "To", width: (w - 41) / 2}, {title: "Application", width: 14, spare: true}, {title: "Bytes", width: 9, right: true}, {title: "Mark", width: 7}}
 	var rows [][]string
 	for _, x := range a.Items {
 		rows = append(rows, []string{m.exact(x.End), endWords(x.Src), endWords(x.Dst), x.Category.Name, seen(&x.Bytes), string(x.Mark)})

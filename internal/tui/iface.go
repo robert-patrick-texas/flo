@@ -79,7 +79,7 @@ func figures(a *apitypes.InterfacePage, w int) []string {
 		}
 		return amount(v, apitypes.MeasureBitsPerSecond)
 	}
-	columns := []column{{width: 4}, {title: "Circuit", width: 10, right: true}, {title: "Port", width: 10, right: true}, {title: "Measured", width: 10, right: true}, {title: "By flows", width: 9, right: true}, {title: "95th perc.", width: 10, right: true}, {title: "Of circuit", width: 10, right: true}, {}}
+	columns := []column{{width: 4}, {title: "Circuit", width: 10, right: true}, {title: "Port", width: 10, right: true, spare: true}, {title: "Measured", width: 10, right: true}, {title: "By flows", width: 9, right: true}, {title: "95th perc.", width: 10, right: true}, {title: "Of circuit", width: 10, right: true, spare: true}}
 	row := func(name string, f apitypes.FiveFigures) []string {
 		explained, full := "-", "-"
 		if f.Explained != nil {
@@ -88,7 +88,7 @@ func figures(a *apitypes.InterfacePage, w int) []string {
 		if f.P95 != nil && f.CircuitRate != nil && *f.CircuitRate > 0 {
 			full = percent(*f.P95 / float64(*f.CircuitRate))
 		}
-		return []string{name, bits(f.CircuitRate), bits(f.PortSpeed), mean(f.Measured), explained, mean(f.P95), full, ""}
+		return []string{name, bits(f.CircuitRate), bits(f.PortSpeed), mean(f.Measured), explained, mean(f.P95), full}
 	}
 	t := table{}
 	return t.draw(columns, [][]string{row("In", a.In), row("Out", a.Out)}, w, 3)

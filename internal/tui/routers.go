@@ -94,9 +94,9 @@ func (r *routers) draw(m *Model, w, h int) []string {
 		title += fmt.Sprintf(", %d of %d", len(a.Items), a.Total)
 	}
 	if len(a.Items) == 0 {
-		return append(out, strong(left(title, w)), "  No router. An admin accepts new senders on the web, or with a CSV file.")
+		return append(out, strong(left(title, w)), "  No router. An admin adds them on the web, or by CSV.")
 	}
-	columns := []column{{width: 1, look: alarm}, {title: "Router", width: 15}, {title: "Site", width: 6}, {title: "State", width: 9}, {title: "Rec/s", width: 7, right: true}, {title: "Lost", width: 6, right: true}, {title: "Past day", width: 12, look: cyan}, {title: "Wrong"}}
+	columns := []column{{width: 1, look: alarm}, {title: "Router", width: 15}, {title: "Site", width: 6, spare: true}, {title: "State", width: 9}, {title: "Rec/s", width: 7, right: true}, {title: "Lost", width: 6, right: true}, {title: "Past day", width: 12, look: cyan, spare: true}, {title: "Wrong"}}
 	if w >= roomy {
 		columns[1].width, columns[6].width = 24, 30
 	}
@@ -230,7 +230,7 @@ func (m *Model) sends(d apitypes.RouterDomain) string {
 
 func (r *router) interfaces(items []apitypes.Interface, w, room int) []string {
 	out := []string{r.heading("Interfaces", len(items), room, w)}
-	columns := []column{{title: "Interface", width: 14}, {title: "Role", width: 10}, {title: "Circuit", width: 14}, {title: "In, past day", width: 12, right: true}, {title: "Counted", width: 7, right: true}, {title: "Description"}}
+	columns := []column{{title: "Interface", width: 14}, {title: "Role", width: 10}, {title: "Circuit", width: 14, spare: true}, {title: "In, past day", width: 12, right: true}, {title: "Counted", width: 7, right: true}, {title: "Description"}}
 	var rows [][]string
 	for _, x := range items {
 		counted := "-"

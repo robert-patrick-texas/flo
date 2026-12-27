@@ -152,11 +152,24 @@ func (s *search) draw(_ *Model, w, h int) []string {
 		out = append(out, cut(mark+x.Text+"  "+x.Ref.Kind+" "+x.Ref.Detail, w))
 	}
 	if len(s.found) == 0 {
-		out = append(out, "", "  S01                      a site, a router or a host by name", "  192.0.2.0/24             an address or a range", "  port 445   tcp/443       a port",
-			"  app:backup  -app:mail    an application, or not this one", "  far.site:DC1             the other end is there", "  label:contractors  org:ops-field  group:internet-business", "  >1GB  >1h                size or duration of a conversation",
-			"", "Several words narrow it together.")
+		out = append(out, "")
+		for _, x := range examples {
+			out = append(out, cut(x, w))
+		}
 	}
 	return out[:min(len(out), h)]
+}
+
+var examples = []string{
+	"  S01                      a site, router or host by name",
+	"  192.0.2.0/24             an address or a range",
+	"  port 445   tcp/443       a port",
+	"  app:backup  -app:mail    an application, or not this one",
+	"  far.site:DC1             the other end is there",
+	"  label:contractors  org:ops-field  group:internet-business",
+	"  >1GB  >1h                size or time of a conversation",
+	"",
+	"Several words narrow it together.",
 }
 
 // under marks a part of the text above it.

@@ -162,7 +162,7 @@ func (r *ranking) usual(m *Model, a *apitypes.Answer, w int) ([]column, cells) {
 		bars = w - used - columns[0].width - line - 2
 		columns = append(columns, column{width: bars, look: blue})
 	}
-	columns = append(columns, column{title: "Over time", width: line, look: cyan})
+	columns = append(columns, column{title: "Over time", width: line, look: cyan, spare: true})
 	top := 0.0
 	for _, row := range a.Rows {
 		if v, _ := both(row.In, row.Out, d); v != nil {
@@ -195,7 +195,7 @@ func (r *ranking) compared(m *Model, a *apitypes.Answer, w int) ([]column, cells
 	if w >= roomy {
 		name, line = longName, w-longName-2-10-10-11-7-5
 	}
-	columns := []column{{title: r.by.title, width: name}, {title: "Now", width: 10, right: true}, {title: "Before", width: 10, right: true}, {title: change, width: 11, right: true}, {title: "", width: 7, right: true}, {title: "Over time", width: line, look: cyan}}
+	columns := []column{{title: r.by.title, width: name}, {title: "Now", width: 10, right: true}, {title: "Before", width: 10, right: true}, {title: change, width: 11, right: true}, {title: "", width: 7, right: true}, {title: "Over time", width: line, look: cyan, spare: true}}
 	return columns, func(name string, row apitypes.Row) []string {
 		by, percent := changed(row, d)
 		return []string{name, figure(row.In, row.Out, d, a.Measure), figure(row.BeforeIn, row.BeforeOut, d, a.Measure), signed(by, a.Measure), percent, small(row.Trend, line)}

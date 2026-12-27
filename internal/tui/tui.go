@@ -25,9 +25,13 @@ type Options struct {
 
 // Run shows the screens until the person leaves or ctx ends.
 func Run(ctx context.Context, o Options, in io.Reader, out io.Writer) error {
+	return run(ctx, o, tea.WithInput(in), tea.WithOutput(out))
+}
+
+func run(ctx context.Context, o Options, options ...tea.ProgramOption) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	_, err := tea.NewProgram(newModel(ctx, o), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out)).Run()
+	_, err := tea.NewProgram(newModel(ctx, o), append(options, tea.WithContext(ctx))...).Run()
 	return err
 }
 
