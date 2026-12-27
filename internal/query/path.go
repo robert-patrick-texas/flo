@@ -133,6 +133,9 @@ func (q *Querier) passing(ctx context.Context, qu *question, p *period) (*kept, 
 	}
 	qu.renumber(max(p.from, k.begin))
 	*p = *qu.plan(k, time.UnixMilli(p.from), time.UnixMilli(p.to))
+	if p.first = k.begin; k.begin == 0 {
+		p.first = p.to
+	}
 	return k, nil
 }
 

@@ -72,6 +72,7 @@ func (q *Querier) differing(ctx context.Context, qu *question, p *period, router
 	if p.from >= p.to {
 		return []apitypes.PathDifference{}, nil
 	}
+	p = p.filled()
 	a, c := &args{}, cut(p, 0, 0, pairSteps, qu.zone)
 	from := qu.passed(a, p, shape{cells: c, more: []string{"src_site", "dst_site", "mark"}}, true)
 	nowhere := a.ids([]uint32{model.SiteUnknown, model.SiteNone})

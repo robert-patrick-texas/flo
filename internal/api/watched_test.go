@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -22,7 +23,7 @@ func TestWhoSawAThreat(t *testing.T) {
 	w.carry(usual...)
 	w.older("198.18.1.10", "198.51.100.9", 3, 1) // so that flo can tell which network is new
 	views := func() []string {
-		rows, err := w.db.Query(t.Context(), "SELECT name FROM audit WHERE action = 'viewed' AND kind = 'watch' ORDER BY id")
+		rows, err := w.db.Query(t.Context(), "SELECT coalesce(name, '') FROM audit WHERE action = 'viewed' AND kind = 'watch' ORDER BY id")
 		must(t, err)
 		list, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		must(t, err)
@@ -32,6 +33,14 @@ func TestWhoSawAThreat(t *testing.T) {
 	const prefix, threat = "203.0.113.0/24", "the class threat"
 	pinned := w.investigation("INC-0042")
 	pinned = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(pinned), pinOf("query", pinAsk(object{"selection": class})))
+	contacts, talks := w.investigation("INC-0043"), w.investigation("INC-0044")
+	made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(contacts), pinOf("listContacts", object{"time": object{"last": "24h"}}))
+	made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(talks), pinOf("listConversations", object{"view": "counted", "time": object{"last": "24h"}}))
+	w.s.Alerts.List = alerts.List
+	_, err = w.db.Exec(t.Context(), `WITH r AS (INSERT INTO alert_rule (name, kind, restricted, content) VALUES ('Contact', 'contact', true, '{}') RETURNING id)
+		INSERT INTO alert (rule_id, cause_key, restricted, severity, opened_at, last_at, title, detail) SELECT r.id, 'range:203.0.113.0/24', true, 'critical', now(), now(), 'Contact with the threat range 203.0.113.0/24',
+		'{"why":"It is on the list because: Ticket 1234.","about":[{"kind":"range","id":"203.0.113.0/24","name":"203.0.113.0/24"}]}' FROM r`)
+	must(t, err)
 	for _, x := range []struct {
 		name, method, path string
 		in                 any
@@ -51,6 +60,9 @@ func TestWhoSawAThreat(t *testing.T) {
 		{"the graph of a host", "POST", "/relations/graph", apitypes.GraphQuery{Open: []string{"203.0.113.9"}, Time: when}, []string{prefix}},
 		{"new networks", "POST", "/security/new-destinations", apitypes.Focus{Time: apitypes.TimeRange{From: w.end.Add(-2 * time.Hour), To: w.end}}, []string{prefix}},
 		{"an investigation", "GET", "/investigations/" + text(pinned.Id), nil, []string{threat}},
+		{"pinned contacts", "GET", "/investigations/" + text(contacts.Id), nil, []string{prefix}},
+		{"pinned conversations", "GET", "/investigations/" + text(talks.Id), nil, []string{prefix}},
+		{"the list of alerts", "GET", "/alerts", nil, []string{prefix}},
 		{"other traffic", "POST", "/query", model.Query{View: "counted", Kind: "total", Time: when}, nil},
 	} {
 		w.clock.Add(time.Hour)

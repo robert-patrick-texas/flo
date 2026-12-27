@@ -11,6 +11,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
 // shareOf works the share of the Internet out from the truth file: of all that crosses the edge of a site.
@@ -320,5 +321,43 @@ func TestPercentile(t *testing.T) {
 	}
 	if got := percentile(points, nil); got != nil {
 		t.Errorf("nothing was measured, and it is %v", *got)
+	}
+}
+
+// TestALineThatIsLittleUsed: the settings have a main line at S01, and its traffic comes by the data center. So nobody orders a second one.
+func TestALineThatIsLittleUsed(t *testing.T) {
+	w := newWorld(t, 60, 40)
+	now := *w.settings
+	now.Circuits = slices.Clone(now.Circuits)
+	for i := range now.Circuits {
+		if now.Circuits[i].Name == "S01 main" {
+			more := now.Circuits[i]
+			more.ID, more.Name, more.Internet = 9999, "S01 Internet", true
+			now.Circuits = append(now.Circuits, more)
+			break
+		}
+	}
+	w.Page = &Page{Settings: fake.Settings{S: &now}, Questions: w.Questions}
+	x, err := w.Exits(t.Context(), reader, w.focus())
+	must(t, err)
+	if e := find(t, x, "S01"); !strings.Contains(e.Why, "has a line of its own, but most of this traffic crosses DC1") || !slices.ContainsFunc(x.Own, func(r apitypes.Ref) bool { return r.Name == "S01" }) {
+		t.Errorf("%s With a line: %+v", e.Why, x.Own)
+	}
+}
+
+// TestAPeriodToCome: nothing is known of it, and it is no mistake to ask.
+func TestAPeriodToCome(t *testing.T) {
+	w := newWorld(t, 60, 40)
+	f := w.focus()
+	f.Time = model.TimeRange{From: w.truth.To.AddDate(3, 0, 0), To: w.truth.To.AddDate(3, 0, 1)}
+	x, err := w.Exits(t.Context(), reader, f)
+	must(t, err)
+	if len(x.Items) != 0 || x.Info.Coverage.Status != apitypes.CoverageStatusNone {
+		t.Errorf("exits: %+v", x)
+	}
+	both, err := w.Sides(t.Context(), reader, f)
+	must(t, err)
+	if both.Inside.Info.Coverage.Status != apitypes.CoverageStatusNone || both.Outside.Info.Coverage.Status != apitypes.CoverageStatusNone {
+		t.Errorf("sides: %+v", both)
 	}
 }

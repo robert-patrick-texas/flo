@@ -2,9 +2,11 @@ package query
 
 import (
 	"bytes"
+	"errors"
 	"math"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/ClickHouse/ch-go/chpool"
@@ -260,4 +262,54 @@ func TestARateByTheHourWithoutCoverage(t *testing.T) {
 	if len(a.Rows) != 1 || a.Rows[0].Out != nil {
 		t.Errorf("%+v", a.Rows)
 	}
+}
+
+// TestMeasuredSitesOverAClockChange: steps of two hours begin at another hour of UTC after the change. The minute that nobody measured
+// takes away the step that it is in, and no other one.
+func TestMeasuredSitesOverAClockChange(t *testing.T) {
+	p, s := database(t), settings()
+	zone, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, to := time.Date(2026, 10, 31, 0, 0, 0, 0, zone), time.Date(2026, 11, 3, 0, 0, 0, 0, zone)
+	gap := time.Date(2026, 11, 2, 9, 30, 0, 0, zone)
+	healthy(t, p, from, to, func(_ uint32, _ model.Direction, m time.Time) float64 {
+		if m.Equal(gap) {
+			return 0
+		}
+		return 1
+	})
+	q := querier(p, s, inZone(t, "America/New_York", now))
+	a := ask(t, q, model.Query{View: "counted", Kind: "series", Step: 7200, Time: model.TimeRange{From: from, To: to}})
+	got, err := q.MeasuredSites(t.Context(), reader, from, to, a.Starts, a.Info.Step)
+	if err != nil || len(a.Starts) != 36 {
+		t.Fatalf("%d steps, %v", len(a.Starts), err)
+	}
+	cells := got[SiteDirection{s01, model.Out}].Cells
+	for i, at := range a.Starts {
+		if want := at.After(gap) || !at.Add(2*time.Hour).After(gap); cells[int64(i)] != want {
+			t.Errorf("the step from %s is whole: %v", at.In(zone), cells[int64(i)])
+		}
+	}
+}
+
+// TestASilentDatabase: who waits for a turn learns after 5 seconds that the database does not answer, and not that the question was slow.
+func TestASilentDatabase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q, begin := New(Options{}), time.Now()
+		q.turn <- struct{}{} // somebody asks, and gets no answer
+		_, err := q.Newest(t.Context())
+		if p, ok := errors.AsType[apitypes.Problem](err); !ok || p.Code != "database_away" {
+			t.Errorf("%v", err)
+		}
+		if took := time.Since(begin); took != newestTime {
+			t.Errorf("after %s", took)
+		}
+		<-q.turn
+		q.fault, q.read = away, time.Now()
+		if _, err := q.Newest(t.Context()); err == nil || time.Since(begin) != newestTime {
+			t.Errorf("the fault is kept for a moment: %v after %s", err, time.Since(begin))
+		}
+	})
 }

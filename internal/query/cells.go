@@ -26,13 +26,8 @@ func (c cells) at(ms int64) era {
 // number gives the step of a moment as SQL. t is the SQL of the moment, in seconds.
 func (c cells) number(a *args, t string) string {
 	origin := a.number(c.eras[0].origin / 1000)
-	if len(c.eras) > 1 { // 57 years have 114 changes: an if for each one is too long where this stands many times
-		var from, origins []string
-		for _, e := range c.eras {
-			from, origins = append(from, itoa(e.from/1000)), append(origins, itoa(e.origin/1000))
-		}
-		eras := a.array("Int64", from)
-		origin = "transform(roundDown(toInt64(" + t + "), " + eras + "), " + eras + ", " + a.array("Int64", origins) + ", toInt64(0))"
+	for _, e := range c.eras[1:] {
+		origin = "if(" + t + " >= " + a.number(e.from/1000) + ", " + a.number(e.origin/1000) + ", " + origin + ")"
 	}
 	return "toUInt32(greatest(intDiv(" + t + " - " + origin + ", " + a.number(c.step/1000) + "), 0))"
 }

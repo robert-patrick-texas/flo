@@ -237,3 +237,40 @@ func TestNewDestinationsStepsBack(t *testing.T) {
 		t.Errorf("%+v, from %s, and with no limit from %s: %v", got, got.ComparedFrom, all.ComparedFrom, err)
 	}
 }
+
+// TestPeriodsOfThePageSecurity: the last minutes are whole ones, as on every other page, and of a period to come nothing is known.
+func TestPeriodsOfThePageSecurity(t *testing.T) {
+	p, s := database(t), settings()
+	store(t, p, counted(conversed(s, "198.18.1.10", "198.18.200.5", 443, at(14, 58), 700, 100)))
+	healthy(t, p, at(0, 0), at(15, 0), func(site uint32, _ model.Direction, when time.Time) float64 {
+		if when.Equal(at(3, 0)) {
+			return 0 // before the period: it matters only when something new is in the list
+		}
+		return 1
+	})
+	q := querier(p, s)
+	asks := map[string]func(model.TimeRange) (model.Info, error){
+		"new destinations": func(when model.TimeRange) (model.Info, error) {
+			x, err := q.NewDestinations(t.Context(), reader, apitypes.Focus{Time: when, Selection: []model.Term{is("site", itoa(s05))}})
+			return x.Info, err
+		},
+		"rare ports": func(when model.TimeRange) (model.Info, error) {
+			x, err := q.RarePorts(t.Context(), reader, apitypes.Focus{Time: when})
+			return x.Info, err
+		},
+		"fan-out": func(when model.TimeRange) (model.Info, error) {
+			x, err := q.FanOut(t.Context(), reader, apitypes.FanOutQuery{Time: when})
+			return x.Info, err
+		},
+	}
+	for name, ask := range asks {
+		info, err := ask(model.TimeRange{Last: "2m"})
+		if err != nil || !info.To.Equal(at(15, 0)) || name != "fan-out" && !info.From.Equal(at(14, 58)) || info.Coverage.Status != "complete" || noted(info, "need not be new") {
+			t.Errorf("%s of the last 2 minutes: %+v %v", name, info, err)
+		}
+		info, err = ask(model.TimeRange{From: now.AddDate(3, 0, 0), To: now.AddDate(3, 0, 1)})
+		if err != nil || !info.From.Equal(info.To) || info.Coverage.Status != "none" || !noted(info, NotYet) {
+			t.Errorf("%s of a period to come: %+v %v", name, info, err)
+		}
+	}
+}

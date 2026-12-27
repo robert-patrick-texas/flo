@@ -32,15 +32,16 @@ func (t *trail) walk(ctx context.Context, routers, blind []uint32) error {
 	if t.p.from >= t.p.to {
 		return nil
 	}
-	t.cells = cut(t.p, 0, 0, maxSteps, t.qu.zone)
+	p := t.p.filled()
+	t.cells = cut(p, 0, 0, maxSteps, t.qu.zone)
 	if len(t.ways[model.In].Hops)+len(t.ways[model.Out].Hops) == 0 {
 		return nil
 	}
-	silent := make([][]uint32, t.cells.count(t.p.to))
+	silent := make([][]uint32, t.cells.count(p.to))
 	a := &args{}
 	var way proto.ColUInt8
 	var cell, router proto.ColUInt32
-	err := t.q.ask(ctx, t.q.doubts(a, routers, blind, t.p, t.cells), a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &cell}}, func(count int) error {
+	err := t.q.ask(ctx, t.q.doubts(a, routers, blind, p, t.cells), a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &cell}}, func(count int) error {
 		for i := range count {
 			if at := int(cell.Row(i)); at < len(silent) {
 				silent[at] = append(silent[at], router.Row(i))
@@ -57,7 +58,7 @@ func (t *trail) walk(ctx context.Context, routers, blind []uint32) error {
 		}
 	}
 	a = &args{}
-	from := t.qu.passed(a, t.p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e"}}, t.place)
+	from := t.qu.passed(a, p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e"}}, t.place)
 	var bytes proto.ColUInt64
 	var first, last proto.ColInt64
 	return t.q.ask(ctx, "SELECT d, c, router, sum(b) AS bytes_all, min(s) AS begun, max(e) AS ended FROM "+from+" AND b > 0 GROUP BY d, c, router", a, proto.Results{{Name: "d", Data: &way}, {Name: "c", Data: &cell}, {Name: "router", Data: &router},

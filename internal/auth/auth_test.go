@@ -160,6 +160,13 @@ func TestTheEndOfASession(t *testing.T) {
 	b.wantCookie(cookie, "not_signed_in", "idle for 30 minutes")
 
 	cookie, _ = b.signedIn()
+	b.clock.Add(29 * time.Minute)
+	_, err := b.Cookie(t.Context(), cookie, false)
+	must(t, err)
+	b.clock.Add(2 * time.Minute)
+	b.wantCookie(cookie, "not_signed_in", "only looked at by flo")
+
+	cookie, _ = b.signedIn()
 	for range 24 {
 		b.clock.Add(29 * time.Minute)
 		b.wantCookie(cookie, "", "within 12 hours")
@@ -173,7 +180,7 @@ func TestTheEndOfASession(t *testing.T) {
 	b.wantCookie("", "not_signed_in", "no cookie")
 
 	first, _ := b.signedIn()
-	_, _, err := b.SignIn(t.Context(), apitypes.SignIn{SignIn: "example-operator", Password: password}, desk, first)
+	_, _, err = b.SignIn(t.Context(), apitypes.SignIn{SignIn: "example-operator", Password: password}, desk, first)
 	must(t, err)
 	b.wantCookie(first, "not_signed_in", "signed in again in the same browser")
 	for range maxSessions {

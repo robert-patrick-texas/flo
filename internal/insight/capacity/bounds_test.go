@@ -103,7 +103,7 @@ func (p *played) limits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(u.Value) < 24*24-1 || len(u.Value) > 24*24 || !strings.Contains(strings.Join(u.Info.Coverage.Notes, " "), "24 days at most") {
+	if len(u.Value) != 24*24 || !strings.Contains(strings.Join(u.Info.Coverage.Notes, " "), "24 days at most") {
 		t.Errorf("40 days have %d hours, %q", len(u.Value), u.Info.Coverage.Notes)
 	}
 }

@@ -163,13 +163,33 @@ type piece struct {
 type period struct {
 	from, to int64
 	pieces   []piece
-	uneven   bool // not of the length of the period that it is compared with
+	uneven   bool  // not of the length of the period that it is compared with
+	first    int64 // when the oldest data begins: see filled
 	notes    []string
 	cov      *coverage
 }
 
 // NotYet says of a period why nothing is known of it.
 const NotYet = "This period begins after the newest full minute, so no amount of it is known yet."
+
+// filled is the part of a period that can have data. A question that reads each step by itself has a SELECT for each change of the clocks:
+// with those of 56 years it is too long for the database.
+func (p *period) filled() *period {
+	x := *p
+	x.from, x.pieces = max(p.from, min(p.first, p.to-minute)), nil
+	for _, at := range p.pieces {
+		var spans []span
+		for _, s := range at.spans {
+			if s.from = max(s.from, x.from); s.from < s.to {
+				spans = append(spans, s)
+			}
+		}
+		if len(spans) > 0 {
+			x.pieces = append(x.pieces, piece{at.t, spans})
+		}
+	}
+	return &x
+}
 
 type planner struct {
 	family family
