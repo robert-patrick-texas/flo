@@ -177,7 +177,7 @@ type CollectorMinute struct {
 	Time             int64
 	Name, Version    string // of the server and of flod
 	Settings         uint32 // version of the settings in use
-	Packets, Records uint64
+	Packets, Records uint64 // of registered routers only: Unknown is no part of Packets
 	Peak10s          uint32 // records in the busiest 10 seconds
 	KernelDrops      uint64 // packets that found the socket's buffer full
 	Unknown          uint64 // packets from senders that are not registered

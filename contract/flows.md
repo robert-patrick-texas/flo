@@ -54,6 +54,8 @@ with a line of its own.
 - The way back of number 7: r01 gets traffic from DC1 on `wan` and passes it over the LAN to a subnet behind r02. r02 gets it on
   `hosts` from an address of DC1, and counts it again. It shows as `wrong-site`. The role alone decides (D-04): with a rule on the
   source, each wrong range in the address data would take real traffic out of the totals.
+- Two flow monitors of one router with different timeouts that both send to flo: their records differ, so each packet counts twice.
+  Two exporters that send the same records count once, and the status of flod names the router.
 
 **One selection changes the view, never the total.** Number 5 with S02 selected: near S02, in. With S01 and S02 selected: near
 S01, out, once.
