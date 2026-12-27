@@ -90,7 +90,7 @@ func (s *Service) discover(ctx context.Context, input []byte, progress func(floa
 			return nil, err
 		}
 	}
-	r.sum(list)
+	r.sum(list, len(in.Routers))
 	return r, nil
 }
 
@@ -275,8 +275,8 @@ func count(n int, what string) string {
 	return fmt.Sprintf("%d %ss", n, what)
 }
 
-// sum says in words what the job did.
-func (r *Result) sum(list []target) {
+// sum says in words what the job did with the routers that it was given.
+func (r *Result) sum(list []target, given int) {
 	what := count(r.Answered, "router")
 	if len(list) == 1 {
 		what = list[0].Name
@@ -290,8 +290,8 @@ func (r *Result) sum(list []target) {
 	} else if len(r.Failed) > 1 {
 		words = append(words, fmt.Sprintf("%d routers gave no answer that flo can use.", len(r.Failed)))
 	}
-	if words == nil {
-		words = []string{"There was no router to ask."}
+	if gone := given - len(list); gone > 0 {
+		words = append(words, fmt.Sprintf("Not asked, because disabled or deleted: %s.", count(gone, "router")))
 	}
 	r.Failed = r.Failed[:min(len(r.Failed), maxFailed)]
 	r.Summary = strings.Join(words, " ")

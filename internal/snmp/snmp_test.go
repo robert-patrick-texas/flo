@@ -180,7 +180,9 @@ func TestFaults(t *testing.T) {
 			}
 			a := snmptest.Start(t, o, interfaces...)
 			r := at(a, x.ask)
-			r.Timeout = 200 * time.Millisecond
+			if name == "community" { // the only silent one
+				r.Timeout = 100 * time.Millisecond
+			}
 			got, err := Interfaces(t.Context(), r)
 			if err == nil {
 				t.Fatalf("no error, and %+v", got)

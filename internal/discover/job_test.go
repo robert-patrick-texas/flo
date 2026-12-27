@@ -135,6 +135,20 @@ func TestManyRouters(t *testing.T) {
 	}
 }
 
+func TestARouterThatIsGone(t *testing.T) {
+	b := newBench(t)
+	b.v2c()
+	id := b.router("s01-wan-r01", "snmp", snmptest.Start(t, snmptest.Options{Community: community}, snmptest.Interface{Index: 1, Name: "Gi0/1"}))
+	b.exec("UPDATE router SET state = 'retired' WHERE id = $1", id)
+	input, err := json.Marshal(apitypes.Discover{Routers: []int64{id, id + 1}})
+	must(t, err)
+	out, err := b.discover(b.ctx, input, func(float64) {})
+	must(t, err)
+	if r := out.(*Result); r.Asked != 0 || r.Summary != "Not asked, because disabled or deleted: 2 routers." {
+		t.Errorf("got %+v", r)
+	}
+}
+
 // Whoever changes a router while flo asks it wins.
 func TestTheSourceChangesMeanwhile(t *testing.T) {
 	b := newBench(t)
