@@ -18,8 +18,8 @@ func Amount(v float64, m apitypes.Measure) string {
 	return format.Amount(v, m)
 }
 
-// limit writes the limit of a rule: 1 Gbps, and not 1.00 Gbps.
-func limit(v float64, m apitypes.Measure) string {
+// Limit writes a number that a person typed, such as the limit of a rule: 1 Gbps, and not 1.00 Gbps.
+func Limit(v float64, m apitypes.Measure) string {
 	number, unit, _ := strings.Cut(Amount(v, m), " ")
 	if strings.Contains(number, ".") {
 		number = strings.TrimRight(strings.TrimRight(number, "0"), ".")
@@ -62,7 +62,7 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 	case "unusual":
 		s := "When " + traffic(c) + " is over " + times(c.Times) + " the usual value of this hour and weekday" + lasts
 		if c.Minimum > 0 {
-			s += ", and at least " + limit(c.Minimum, MeasureOf(c))
+			s += ", and at least " + Limit(c.Minimum, MeasureOf(c))
 		}
 		return s
 	case "circuit":
@@ -77,7 +77,7 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 	case "fan-out":
 		s := "When a host" + where(c) + " starts conversations with " + format.Count(float64(c.Contacts)) + " other hosts or more in an hour"
 		if c.Minimum > 0 {
-			s += ", and sends at least " + limit(c.Minimum, apitypes.MeasureBytes)
+			s += ", and sends at least " + Limit(c.Minimum, apitypes.MeasureBytes)
 		}
 		return s
 	}
@@ -116,11 +116,11 @@ func limits(c *apitypes.RuleContent) string {
 	m := MeasureOf(c)
 	switch {
 	case c.Over > 0 && c.Under > 0:
-		return "over " + limit(c.Over, m) + " or under " + limit(c.Under, m)
+		return "over " + Limit(c.Over, m) + " or under " + Limit(c.Under, m)
 	case c.Over > 0:
-		return "over " + limit(c.Over, m)
+		return "over " + Limit(c.Over, m)
 	}
-	return "under " + limit(c.Under, m)
+	return "under " + Limit(c.Under, m)
 }
 
 func traffic(c *apitypes.RuleContent) string {

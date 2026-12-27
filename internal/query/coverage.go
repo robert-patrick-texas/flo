@@ -39,7 +39,8 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	if err != nil {
 		return nil, err
 	}
-	if !seen.perfect && seen.any {
+	long := (p.to+999)/1000 - p.from/1000
+	if slices.ContainsFunc(cov.seconds[:], func(s int64) bool { return s > 0 && s < long }) {
 		a, cell := &args{}, "toUInt32(0)"
 		if c.step > 0 {
 			cell = c.number(a, "t")

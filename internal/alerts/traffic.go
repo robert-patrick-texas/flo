@@ -74,7 +74,7 @@ func (e *Engine) traffic(ctx context.Context, r *rule, f *found) error {
 			return
 		}
 		c, m := e.cause(r, key, t, limit, f.to), words.MeasureOf(&r.c)
-		c.why = words.Amount(c.value, m) + ", " + word + " the limit of " + words.Amount(limit, m) + " for " + lasted(r.since(key, c.since), f.to) + "."
+		c.why = words.Amount(c.value, m) + ", " + word + " the limit of " + words.Limit(limit, m) + " for " + lasted(r.since(key, c.since), f.to) + "."
 		f.causes = append(f.causes, c)
 	}
 	side("over", r.c.Over, func(p point) verdict { return over(p, r.c.Over) })
