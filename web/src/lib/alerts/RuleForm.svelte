@@ -89,7 +89,7 @@
 			maxlength={120}
 			bind:value={f.name}
 			error={wrong.of('name')}
-			help="It stands before each of its alerts"
+			help="It stands beside each of its alerts"
 		/>
 		{#if selects}
 			{#if f.selection.length > 0}<Selected bind:selection={f.selection} />{/if}
