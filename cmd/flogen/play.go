@@ -131,11 +131,15 @@ needs collector.clock = "traffic". With --now it begins with this minute and tak
 			if s.now {
 				rate = max(rate, r.Scenario.Busiest()*5/4) // each second's packets go in the first 0.8 of it
 			}
-			send := &flogen.Sender{To: ports, Rate: rate, Live: s.now}
+			from := r.Scenario.From.Unix()
+			send := &flogen.Sender{To: ports, Rate: rate, Live: s.now, Judged: [2]int64{from + 30, from + 60*r.Scenario.Minutes - 1}}
 			defer send.Close()
 			r.OnPacket = func(p flogen.Packet) error { return send.Send(c.Context(), p) }
 			if err := s.play(c.Context(), r, c.OutOrStdout()); err != nil {
 				return err
+			}
+			if s.now {
+				fmt.Fprintf(c.OutOrStdout(), "The sender was at most %.1f s late\n", send.Late.Seconds())
 			}
 			if send.Refused > 0 {
 				return fmt.Errorf("nobody listened for %d packets on %s: they are lost, and the truth does not know it", send.Refused, to)
