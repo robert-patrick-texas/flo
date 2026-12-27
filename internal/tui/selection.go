@@ -110,6 +110,7 @@ var periods = []struct {
 	{"Last 24 hours", apitypes.TimeRange{Last: "24h"}},
 	{"Last 7 days", apitypes.TimeRange{Last: "7d"}},
 	{"Last 30 days", apitypes.TimeRange{Last: "30d"}},
+	{"Last 90 days", apitypes.TimeRange{Last: "90d"}},
 	{"Today", apitypes.TimeRange{Preset: apitypes.TimeRangePresetToday}},
 	{"Yesterday", apitypes.TimeRange{Preset: apitypes.TimeRangePresetYesterday}},
 	{"Today and yesterday", apitypes.TimeRange{Preset: apitypes.TimeRangePresetTodayAndYesterday}},

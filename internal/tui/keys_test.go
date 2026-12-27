@@ -20,9 +20,9 @@ func TestNarrowPivotAndBack(t *testing.T) {
 	// A step back takes the choice back, with the row that was marked. The period stays.
 	r.press("esc", "esc").wants("All traffic", "Applications, largest first", "> Microsoft 365", "03:58 to 09:58")
 	r.press("right").wants("Sites, largest first")
-	r.press("g", "end", "enter").wants("Circuits, largest first")
-	r.press("s").wants("Circuits, most in first")
-	r.press("c").wants("Circuits, largest change first, against the period before", "Before", "+4.2%")
+	r.press("g", "end", "up", "up", "enter").wants("Routers, largest first")
+	r.press("s").wants("Routers, most in first")
+	r.press("c").wants("Routers, largest change first, against the period before", "Before", "+4.2%")
 	r.press("X").wants("All traffic")
 }
 
