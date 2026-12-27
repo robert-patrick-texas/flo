@@ -23,6 +23,12 @@ test('partial names the router and the time', () => {
 		'Lost on the way: 2.0% of the records.',
 		'A note.'
 	]);
+	const [one] = silent;
+	const long = { ...one, from: '2026-12-24T09:00:00Z' };
+	expect(missing(info('incomplete', { silent: [long, { ...long, to: undefined }] }))).toEqual([
+		's14-wan-r01 at S14 was silent from Dec 24, 09:00 to Dec 26, 10:20.',
+		's14-wan-r01 at S14 has been silent since Dec 24, 09:00.'
+	]);
 	expect(missing(info('incomplete', { lost: 0.304 }))).toEqual([
 		'Lost on the way: 30% of the records.'
 	]);

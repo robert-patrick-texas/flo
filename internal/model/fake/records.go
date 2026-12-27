@@ -137,12 +137,13 @@ func (q Querier) Parse(_ context.Context, _ model.Viewer, text string) (*model.P
 // Suggest gives the sites whose code begins with the last word.
 func (q Querier) Suggest(_ context.Context, _ model.Viewer, text string) (*model.Suggestions, error) {
 	s := new(model.Suggestions)
-	last := strings.ToLower(text[strings.LastIndex(text, " ")+1:])
+	at := strings.LastIndex(text, " ") + 1
+	last := strings.ToLower(text[at:])
 	for _, x := range q.S.Sites {
 		if last != "" && strings.HasPrefix(strings.ToLower(x.Code), last) && len(s.Items) < 20 {
 			r := ref("site", int64(x.ID), x.Code)
 			r.Detail = x.Name
-			s.Items = append(s.Items, apitypes.Suggestion{Ref: r, Text: "site:" + x.Code})
+			s.Items = append(s.Items, apitypes.Suggestion{Ref: r, Text: "site:" + x.Code, Start: int64(utf8.RuneCountInString(text[:at]))})
 		}
 	}
 	return s, nil

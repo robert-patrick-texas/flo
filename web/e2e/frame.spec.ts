@@ -184,3 +184,24 @@ test('Change password and Cancel lead back to the page and its selection', async
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page).toHaveURL(/\/parts\?is=site(:|%3A)114&t=6h$/);
 });
+
+test('a suggestion takes the place of all the words of its name', async ({ page }) => {
+	await page.route('**/api/v1/search/suggest', (route) =>
+		route.fulfill({
+			json: {
+				items: [
+					{
+						text: 'label:"Field ops"',
+						start: 6,
+						ref: { kind: 'label', id: '1', name: 'Field ops' }
+					}
+				]
+			}
+		})
+	);
+	await open(page, '/parts');
+	const box = page.getByRole('combobox', { name: 'Search' });
+	await box.fill(' \u{1F600} S01 field op');
+	await page.getByRole('option').click();
+	await expect(box).toHaveValue('\u{1F600} S01 label:"Field ops"');
+});

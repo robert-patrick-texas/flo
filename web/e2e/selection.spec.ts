@@ -257,8 +257,7 @@ test('a part of a period that has moved on still shows, and can be brought back'
 test('suggestions that change under the arrow keys never cost a word', async ({ page }) => {
 	const item = (text: string) => ({
 		text,
-		start: 0,
-		end: 0,
+		start: 11,
 		ref: { kind: 'site', id: '1', name: text }
 	});
 	let go = (): void => undefined;

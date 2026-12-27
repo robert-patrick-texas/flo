@@ -34,10 +34,10 @@ export function nothing(terms: readonly Term[]): string {
 type Silence = Schema['Silence'];
 const time = (at: number, long: boolean): string => (long ? `${day(at)}, ${clock(at)}` : clock(at));
 
-/** "s14-wan-r01 at S14 was silent from 10:10 to 10:20." */
-export function silence(s: Silence, long: boolean): string {
+/** "s14-wan-r01 at S14 was silent from 10:10 to 10:20." It can begin long before the period: then it has its day. */
+function silence(s: Silence, span: { from: number; to: number }): string {
 	const start = Date.parse(s.from);
-	const from = time(start, long);
+	const from = time(start, span.to - span.from > DAY || day(start) !== day(span.to));
 	const where = s.site.name ? ` at ${s.site.name}` : '';
 	return s.to
 		? `${s.router.name}${where} was silent from ${from} to ${time(Date.parse(s.to), day(start) !== day(Date.parse(s.to)))}.`
@@ -48,8 +48,8 @@ export function silence(s: Silence, long: boolean): string {
 export function missing(info: Schema['Info'] | undefined): string[] {
 	if (!info || info.coverage.status === 'complete') return [];
 	const c = info.coverage;
-	const long = Date.parse(info.to) - Date.parse(info.from) > DAY;
-	const out = c.silent.map((s) => silence(s, long));
+	const span = { from: Date.parse(info.from), to: Date.parse(info.to) };
+	const out = c.silent.map((s) => silence(s, span));
 	if (c.status === 'none') out.unshift('No router reported in this period.');
 	if (c.lost > 0) out.push(`Lost on the way: ${percent(c.lost)} of the records.`);
 	return [...out, ...c.notes];

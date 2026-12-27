@@ -12,6 +12,7 @@
 	import Icon from './Icon.svelte';
 
 	type Mistake = Schema['SearchMistake'];
+	type Suggestion = Schema['Suggestion'];
 	const id = $props.id();
 	const WAIT = 150;
 	const HOSTS = new Set(['host', 'address']);
@@ -77,13 +78,14 @@
 		}
 		if (more) await use(text);
 	}
-	/** A suggestion is about the last word. The words before it stay. */
-	const withLast = (word: string): string => text.replace(/(?:"[^"]*"?|[^\s"])*$/, '') + word;
+	/** A suggestion says from which character on it takes the place of the text. The words before it stay. */
+	const taking = (s: Suggestion): string =>
+		Array.from(text.trimStart()).slice(0, s.start).join('') + s.text;
 	function key(e: KeyboardEvent): void {
 		const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
 		if (by !== undefined && items.length > 0) {
 			marked = items[Math.min(items.length - 1, at + by)]?.text ?? '';
-		} else if (e.key === 'Enter') void use(at >= 0 ? withLast(marked) : text);
+		} else if (e.key === 'Enter') void use(items[at] ? taking(items[at]) : text);
 		else if (e.key === 'Escape' && open) open = false;
 		else if (e.key === 'Backspace' && text === '' && !e.repeat && focus.terms.length > 0) {
 			const last = focus.terms.at(-1);
@@ -166,7 +168,7 @@
 				role="option"
 				aria-selected={i === at}
 				onpointerdown={(e) => e.preventDefault()}
-				onclick={() => use(withLast(s.text))}
+				onclick={() => use(taking(s))}
 			>
 				{s.ref.name}{#if s.ref.detail}<small>{s.ref.detail}</small>{/if}<small class="kind">
 					{s.ref.kind.replace('_', ' ')}
