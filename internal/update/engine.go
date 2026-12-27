@@ -15,10 +15,10 @@ func (u *Updater) install(ctx context.Context, q Request, r release, files Files
 	back, noBack := u.kept(ctx, u.Current, all)
 	if noBack != nil {
 		noBack = fmt.Errorf("there is no package of %s for the way back: %w", u.Current, noBack)
-		if q.Unattended {
-			return u.outcome(Refused, r, noBack.Error()), nil
+		if q.Unattended || q.Yes {
+			return u.outcome(Refused, r, noBack.Error()+"\nFirst give flo that package: "+bring(u.Current.String())), nil
 		}
-		question = "If the update fails, flo cannot go back by itself: " + noBack.Error() + "\n" + question
+		question = "If the update fails, flo cannot go back by itself: " + noBack.Error() + "\nTo have a way back, say no, and first give flo that package: " + bring(u.Current.String()) + "\n" + question
 	}
 	if r.Version.Compare(u.Current) < 0 {
 		warning := fmt.Sprintf("flo %s is older than %s, and may not know its settings. Then flo-api does not start, or flod accepts no router and flows are lost.", r.Version, u.Current)
@@ -39,7 +39,7 @@ func (u *Updater) install(ctx context.Context, q Request, r release, files Files
 	u.Say(fmt.Sprintf("Installing %s.", r.Version))
 	failure := u.replace(ctx, r.Version, files, state, before)
 	if failure == nil {
-		return u.done(ctx, r, state)
+		return u.done(ctx, r, state, noBack)
 	}
 	if noBack != nil {
 		return u.stays(ctx, r, state, failure, noBack)
@@ -162,18 +162,22 @@ func (u *Updater) failed(r release, state State, why error) (Outcome, State) {
 func (u *Updater) stays(ctx context.Context, r release, state State, why, noBack error) (Outcome, error) {
 	out, state := u.failed(r, state, why)
 	down := u.startAgain(ctx, state, nil)
-	out.Message += fmt.Sprintf("\nWhat is installed now stays, because %v\nCorrect the fault, and then install it again: flo self-update --version %s, or with --file", noBack, r.Version)
+	out.Message += fmt.Sprintf("\nWhat is installed now stays, because %v\nCorrect the fault, and then install it again: flo self-update --version %s, or with --file\nOr go back. First give flo the package: %s\nThen: sudo flo self-update --rollback", noBack, r.Version, bring(state.From))
 	state.Result, state.Message, state.Unfinished = out.Status, out.Message, false
 	return out, errors.Join(down, u.save(state))
 }
 
-func (u *Updater) done(ctx context.Context, r release, state State) (Outcome, error) {
+func (u *Updater) done(ctx context.Context, r release, state State, noBack error) (Outcome, error) {
 	from, err := ParseVersion(state.From) // after a stop the installed version can be the new one already
 	if err != nil {
 		return Outcome{}, err
 	}
 	state.Failed = without(state.Failed, r.Version)
-	message := []string{fmt.Sprintf("flo %s runs. Before it was %s. To go back: sudo flo self-update --rollback", r.Version, from)}
+	first := ""
+	if noBack != nil {
+		first = bring(state.From) + ", and then "
+	}
+	message := []string{fmt.Sprintf("flo %s runs. Before it was %s. To go back: %ssudo flo self-update --rollback", r.Version, from, first)}
 	if r.Version.Compare(from) < 0 {
 		state.Failed = with(state.Failed, from.String())
 		message = append(message, notAgain(from))

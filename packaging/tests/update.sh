@@ -39,4 +39,11 @@ check "dpkg-reconfigure finishes it" bash -c '! dpkg-reconfigure flo 2>&1 | grep
 await 20 running
 check "flod runs what is installed" is "$(running)" "$(version flo)"
 check "every flow is stored once: $(flows_truth)" flows_end 200
+
+section "an older release over a newer one"
+pg "INSERT INTO migration (number, name) VALUES (9999, '9999_later.sql')"
+flo doctor >/root/doctor 2>&1
+check "doctor does not send a person to flo setup" bash -c "grep -q '^fault.*older than its settings database' /root/doctor && grep -q 'about settings database: Put back the backup' /root/doctor"
+refused "flo setup says the same" flo setup --yes
+check "in the same words" grep -q 'Put back the backup from before the newer release' /root/refused.log
 finish

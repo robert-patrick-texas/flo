@@ -15,6 +15,7 @@ type Request struct {
 	Hold       *Version // never past this one, unless a person names a version
 	Version    *Version // this one, also an older one. nil: the newest
 	IfNewer    bool     // with Version or files: only when it is newer
+	Yes        bool     // nobody reads the question
 	Unattended bool     // the timer: it asks nothing, and the rules are strict
 }
 

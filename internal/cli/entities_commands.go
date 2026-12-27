@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"net/http"
-	"net/netip"
 	"net/url"
 
 	"github.com/spf13/cobra"
@@ -23,23 +22,23 @@ func newServer(a *App) *cobra.Command {
 		Use:   "server ADDRESS",
 		Short: "Say who uses a server, and what an outage would touch",
 		Long: "Show who uses a server, from which sites, what it offers, and which other servers it needs. A client is the end that started the conversation.\n" +
-			"The page Server has the same numbers.",
+			"The page Server has the same numbers. A host name in place of the address works too.",
 		Example: "  flo server 198.18.200.5\n  flo server 198.18.200.5 --list needs --period yesterday\n  flo server 198.18.200.5 --list services -o csv",
 		Args:    cobra.ExactArgs(1),
 	}
 	p.flags(c, "24h")
 	oneOf(c, &by, "list", "what to `list` (default sites): who uses it by site, the services that it offers, or the servers that it needs", "sites", "services", "needs")
 	c.RunE = func(c *cobra.Command, args []string) error {
-		if _, err := netip.ParseAddr(args[0]); err != nil {
-			return usage("%q is not an address. Write one such as 192.0.2.73 or 2001:db8::1", args[0])
+		address, err := a.address(c.Context(), args[0])
+		if err != nil {
+			return err
 		}
 		in := asked{}
-		var err error
 		if in.Time, _, _, err = p.read(c.Context(), a); err != nil {
 			return err
 		}
 		in.zone = a.tz
-		x, err := do[apitypes.ServerPage](c.Context(), a, http.MethodPost, "/servers/"+url.PathEscape(args[0]), in.Focus)
+		x, err := do[apitypes.ServerPage](c.Context(), a, http.MethodPost, "/servers/"+url.PathEscape(address), in.Focus)
 		if err != nil {
 			return err
 		}

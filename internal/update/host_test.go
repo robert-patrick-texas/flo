@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -130,7 +131,7 @@ func (h *host) releaseSigned(version, notes, breaks, key string, spoil func(file
 	}
 	var assets []map[string]string
 	for name, data := range files {
-		served := notOnGitHub.ReplaceAllString(name, ".") // as GitHub names it
+		served := regexp.MustCompile(`[^A-Za-z0-9._-]`).ReplaceAllString(name, ".") // as GitHub names it
 		h.files["/get/"+v.Tag()+"/"+served] = data
 		assets = append(assets, map[string]string{"name": served, "browser_download_url": h.web.URL + "/get/" + v.Tag() + "/" + served})
 	}

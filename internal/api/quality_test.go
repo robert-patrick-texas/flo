@@ -68,6 +68,21 @@ func TestAFloWithoutARouter(t *testing.T) {
 	}
 }
 
+// TestTheFirstMinutesOfANetwork: the newest minutes count, and have no coverage yet. A coverage of 0 says that nothing counts.
+func TestTheFirstMinutesOfANetwork(t *testing.T) {
+	for name, flows := range map[string][]flow{"counts": usual, "counts nothing": {{"198.18.3.10", "198.18.1.10", "S01 wan", 443, 1000}}} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.carry(flows...)
+			w.sql("ALTER TABLE coverage_1m UPDATE share = 0, reporting = 0 WHERE 1")
+			st := made[apitypes.Status](w.bench, w.reader, "GET", "/status", nil)
+			if name == "counts" && st.CoverageHour != nil || name != "counts" && (st.CoverageHour == nil || *st.CoverageHour != 0) {
+				t.Errorf("%+v", st)
+			}
+		})
+	}
+}
+
 // TestACollectorAndItsRouters: the health that the lists, the header and Prometheus show.
 func TestACollectorAndItsRouters(t *testing.T) {
 	w := newWorld(t)

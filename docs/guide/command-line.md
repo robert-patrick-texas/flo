@@ -18,6 +18,13 @@ that it is the demo. `sudo flo demo off` ends it.
 
 ## From another computer
 
+`flo` is one file that needs nothing else, on Linux with an amd64 processor. Copy it from the server. Do not install the package there: that is the whole server.
+After an update of flo, copy it again.
+
+```
+scp flo.example.com:/opt/flo/bin/flo ~/.local/bin/
+```
+
 An admin makes a service token under **Admin, Tokens**. Put it in a file that only you can read:
 
 ```

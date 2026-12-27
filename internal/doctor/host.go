@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/backup"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/demo"
@@ -113,6 +115,8 @@ func settingsDatabase(ctx context.Context, s *Server) []Finding {
 	switch {
 	case err != nil:
 		return one(name, Unknown, err.Error(), "")
+	case setup.Behind(rows[1]) != "":
+		return one(name, Fault, setup.Behind(rows[1]), setup.GoBack)
 	case rows[1] != fmt.Sprint(len(files)):
 		return one(name, Fault, fmt.Sprintf("Its tables are of another release: %s of %d changes are in it.", rows[1], len(files)), "sudo flo setup")
 	case rows[2] == "0":
@@ -121,6 +125,20 @@ func settingsDatabase(ctx context.Context, s *Server) []Finding {
 		return one(name, Warning, fmt.Sprintf("PostgreSQL %s runs, and %s is installed: a fix is not in force.", rows[0], installed), "sudo systemctl restart postgresql")
 	}
 	return one(name, OK, "PostgreSQL "+rows[0]+" runs, with the tables of this release.", "")
+}
+
+// lastBackup says when the last flo backup failed: at night nobody reads its error. One that began less than an hour ago may still run.
+func lastBackup(_ context.Context, s *Server) []Finding {
+	const name = "last backup"
+	at, err := s.Host.Time(backup.Failed)
+	if err != nil || s.Now.Sub(at) < time.Hour {
+		return one(name, OK, "No flo backup has failed since the last good one.", "")
+	}
+	why, err := s.Host.Read(backup.Failed)
+	if err != nil {
+		return one(name, Unknown, err.Error(), "")
+	}
+	return one(name, Warning, fmt.Sprintf("The flo backup of %s failed: %s", at.In(s.Config.Zone()).Format("2006-01-02 15:04"), why), "Correct the cause, and run it again: sudo flo backup, with the folder that the nightly one has.")
 }
 
 // credential finds routers that wait for names by SNMP, and nothing can ask them. Then no interface gets a name or a suggested role.
@@ -186,10 +204,10 @@ func reach(ctx context.Context, c *config.Config, address string) error {
 
 // lastUpdate says when the last update did not end well. A failed night shows nowhere else. It is never a fault: an update asks for the
 // health before it is finished, and would go back each time.
-func lastUpdate(_ context.Context, _ *Server) []Finding {
+func lastUpdate(ctx context.Context, s *Server) []Finding {
 	const name = "last update"
-	last, err := update.ReadState(update.Folder)
-	why, _, _ := strings.Cut(last.Message, "\n")
+	last, err := update.ReadState(filepath.Join(s.Host.Root, update.Folder))
+	why, next, _ := strings.Cut(last.Message, "\n")
 	switch {
 	case errors.Is(err, fs.ErrPermission):
 		return nil // only root can read it
@@ -198,7 +216,9 @@ func lastUpdate(_ context.Context, _ *Server) []Finding {
 	case last.Unfinished:
 		return one(name, Warning, "An update to flo "+last.To+" began and did not end.", "When none runs now: sudo flo self-update --rollback")
 	case last.Result == update.Failed || last.Result == update.Refused:
-		return one(name, Warning, "The update to flo "+last.To+" did not work. "+why, "journalctl -u flo-update, or sudo flo self-update --check")
+		return one(name, Warning, "The update to flo "+last.To+" did not work. "+why, next)
+	case !last.Unreached.IsZero() && s.Now.Sub(last.Unreached) > 2*day && s.Host.Active(ctx, "flo-update.timer"):
+		return one(name, Warning, "The daily update of flo has reached no GitHub since "+s.date(last.Unreached)+".", "sudo flo self-update --check says why. To update by hand: sudo systemctl disable --now flo-update.timer")
 	}
 	return one(name, OK, "Nothing is left of an update.", "")
 }

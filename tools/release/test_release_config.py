@@ -65,7 +65,8 @@ def test_placeholders_expand_to_each_version_form() -> None:
     """
     cfg = load_config(SHIPPED, Path("/repo"))
     version = ReleaseVersion.parse("7.3.0-rc.2")
-    assert cfg.expand(cfg.artifacts[0], version) == "dist/flo_7.3.0~rc.2_amd64.deb"
+    assert cfg.expand(cfg.artifacts[0], version) == "dist/flo_7.3.0-rc.2_amd64.deb"
+    assert cfg.expand("{deb_version}", version) == "7.3.0~rc.2"
     assert cfg.expand(cfg.output_dir, version) == "dist/release/v7.3.0-rc.2"
     assert cfg.expand("{pep440}/{version}", version) == "7.3.0rc2/7.3.0-rc.2"
     with pytest.raises(ConfigError, match="placeholder"):

@@ -22,7 +22,7 @@ ci_ignore_checks = ["Dependabot"]
 # A release takes the newest version of everything. tools/release/held.toml names what stays older, and why.
 update_check = ["uv", "run", "tools/release/outdated.py"]
 artifacts = [
-    "dist/{package}_{deb_version}_amd64.deb",
+    "dist/{package}_{version}_amd64.deb",
     "dist/{package}-sbom.cdx.json",
 ]
 optional_artifacts = []
@@ -33,7 +33,7 @@ prerelease = "rc-or-major-zero"
 
 # What the package must hold. The migrations, the pages and the options are inside the programs.
 [contents]
-deb = "dist/{package}_{deb_version}_amd64.deb"
+deb = "dist/{package}_{version}_amd64.deb"
 members = [
     "./opt/flo/bin/flo",
     "./opt/flo/bin/flod",

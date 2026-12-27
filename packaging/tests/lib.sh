@@ -19,8 +19,10 @@ as_flo() { runuser -u flo-worker -- psql -XqAt "host=/var/run/postgresql dbname=
 ch() { env CLICKHOUSE_USER=flo CLICKHOUSE_PASSWORD="$(cat /etc/flo/clickhouse.password)" clickhouse-client --host 127.0.0.1 --port "${CH_PORT:-9000}" "$@"; }
 
 # guide PAGE BLOCK runs the commands of a guide, word for word: the block after the line <!-- test: BLOCK -->. The input is
-# what a person would type. A server has sudo, and this container is root already.
-printf '#!/bin/sh\nexec env "$@"\n' >/usr/local/bin/sudo
+# what a person would type. A server has sudo, and this container is root already. As sudo does, it drops the variables of the
+# person, such as EDITOR.
+# shellcheck disable=SC2016 # the script expands it
+printf '#!/bin/sh\nexec env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 "$@"\n' >/usr/local/bin/sudo
 chmod 755 /usr/local/bin/sudo
 guide() {
     awk -v mark="<!-- test: $2 -->" '$0 == mark {p = 1; next} p == 1 && /^```/ {p = 2; next} p == 2 && /^```/ {exit} p == 2' "/guides/$1.md" >"/root/step-$2.sh"

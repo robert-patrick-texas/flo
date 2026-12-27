@@ -157,7 +157,7 @@ func (e *Engine) contact(r *rule, w *watched, from, to time.Time) cause {
 		c.why += " It is on the list because: " + strings.TrimSuffix(w.reason, ".") + "."
 	}
 	c.more = func(ctx context.Context) (string, error) {
-		who, err := e.partners(ctx, r, w, about, from, to)
+		who, err := e.partners(ctx, r, about, from, to)
 		if err != nil || w.class != "threat" {
 			return who, err
 		}
@@ -169,7 +169,7 @@ func (e *Engine) contact(r *rule, w *watched, from, to time.Time) cause {
 }
 
 // partners names the hosts that had the most contact with a range.
-func (e *Engine) partners(ctx context.Context, r *rule, w *watched, about apitypes.Focus, from, to time.Time) (string, error) {
+func (e *Engine) partners(ctx context.Context, r *rule, about apitypes.Focus, from, to time.Time) (string, error) {
 	a, err := e.ask(ctx, r, model.Query{Selection: about.Selection, Time: apitypes.TimeRange{From: from, To: to},
 		View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindRanking, GroupBy: []string{"far.host"}, Limit: 3})
 	if err != nil || len(a.Rows) == 0 {

@@ -52,7 +52,7 @@ func (v Viewer) checkTerm(t Term, whole bool) error {
 		return apitypes.Invalid(fmt.Sprintf("%q does not go with %q.", t.Op, t.Field), "over and under are for bytes, packets and seconds.")
 	}
 	if size && !whole {
-		return apitypes.NotPossible("A size or a duration belongs to one conversation.", "Open Conversations to search by it.")
+		return apitypes.NotPossible("A size or a duration belongs to one conversation.", "Open Conversations to search by it. On the command line: flo conversations")
 	}
 	if f.Name == "class" && !v.Role.Allows(Operator) && slices.ContainsFunc(t.Values, restricted) {
 		return apitypes.HiddenRanges()

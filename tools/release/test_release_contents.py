@@ -271,7 +271,7 @@ def test_flo_release_requires_its_assets_and_package_members() -> None:
     here = Path(__file__).resolve().parent
     cfg = load_config(here / "release.toml", here.parents[1])
     assert cfg.artifacts == (
-        "dist/{package}_{deb_version}_amd64.deb",
+        "dist/{package}_{version}_amd64.deb",
         "dist/{package}-sbom.cdx.json",
     )
     assert cfg.contents is not None

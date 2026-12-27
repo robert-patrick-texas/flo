@@ -217,13 +217,18 @@ func silentWords(names []string) string {
 	return said + " routers are silent."
 }
 
-// coverageHour is the coverage of the total of the enterprise in the past hour.
+// coverageHour is the coverage of the total of the enterprise in the past hour. Coverage leaves out the newest minutes. So while only
+// they hold flows that count, as in a new network, it is not known yet, and not 0: 0 would say that nothing counts.
 func (s *Server) coverageHour(ctx context.Context) (*float64, error) {
 	a, err := s.Questions.Query(ctx, own, model.Query{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindTotal, Time: model.TimeRange{Last: "1h"}})
 	if err != nil {
 		return nil, err
 	}
-	return a.Info.Coverage.Share, nil
+	share, some := a.Info.Coverage.Share, func(v *float64) bool { return v != nil && *v > 0 }
+	if !some(share) && (some(a.Total.In) || some(a.Total.Out)) {
+		return nil, nil
+	}
+	return share, nil
 }
 
 // metrics writes the figures in the text form of Prometheus. What is not known is left out, and never 0.

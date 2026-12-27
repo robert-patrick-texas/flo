@@ -117,7 +117,7 @@ func (a *App) selfUpdate(ctx context.Context, f *updateFlags) error {
 // updater reads the options and the flags. A mistake in a settings file does not stop --check: Update itself refuses it.
 // Nor does it stop --rollback, which puts the older settings back: perhaps only this release calls it a mistake.
 func (a *App) updater(ctx context.Context, f *updateFlags) (*update.Updater, update.Request, error) {
-	q := update.Request{Channel: f.channel, IfNewer: f.ifNewer, Unattended: f.unattended}
+	q := update.Request{Channel: f.channel, IfNewer: f.ifNewer, Yes: f.yes, Unattended: f.unattended}
 	c, err := a.Config()
 	if err != nil && (c == nil || !f.check && !f.rollback) {
 		return nil, q, err

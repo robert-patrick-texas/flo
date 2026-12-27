@@ -153,15 +153,9 @@ func (g *github) get(ctx context.Context, url, accept string) (*http.Response, e
 	return resp, nil
 }
 
-// notOnGitHub is each character that GitHub replaces with a dot in the name of a file, such as the ~ of a candidate.
-var notOnGitHub = regexp.MustCompile(`[^A-Za-z0-9._-]`)
-
 // download writes one file of a release to a new file.
 func (g *github) download(ctx context.Context, r release, name, to string, limit int64) error {
 	url := r.files[name]
-	if url == "" {
-		url = r.files[notOnGitHub.ReplaceAllString(name, ".")]
-	}
 	if url == "" {
 		return fmt.Errorf("release %s has no file %s", r.Version, name)
 	}

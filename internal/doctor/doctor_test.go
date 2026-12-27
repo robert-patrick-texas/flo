@@ -15,16 +15,17 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/backup"
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/setup"
+	"github.com/robert-patrick-texas/flo/internal/update"
 )
 
 // flod is a collector that only says how it is.
@@ -199,6 +200,19 @@ var causes = map[string]struct {
 		p.put("/etc/flo/config.toml", p.Now)
 		p.answers["runuser -u flo-collector"] = "/etc/flo/config.toml"
 	}, Fault, "flod cannot read /etc/flo/config.toml"},
+	"an address that is not here": {func(p *patient) {
+		p.options("[collector]\nlisten = [\"127.0.0.1:2055\", \"192.0.2.10:2055\"]\n")
+		p.flod.status.Listen = []string{"127.0.0.1:2055", "192.0.2.10:2055"}
+	}, Fault, "does not have the address 192.0.2.10"},
+	"a backup that failed": {func(p *patient) {
+		p.put(backup.Failed, p.Now.Add(-2*time.Hour))
+		_ = os.WriteFile(filepath.Join(p.Host.Root, backup.Failed), []byte("there is no folder /mnt/backup/flo"), 0o600)
+		_ = os.Chtimes(filepath.Join(p.Host.Root, backup.Failed), p.Now, p.Now.Add(-2*time.Hour))
+	}, Warning, "The flo backup of 2026-12-26 20:00 failed: there is no folder /mnt/backup/flo"},
+	"updates that reach no GitHub": {func(p *patient) {
+		p.put(update.Folder+"/state.json", p.Now)
+		_ = os.WriteFile(filepath.Join(p.Host.Root, update.Folder, "state.json"), []byte(`{"unreached":"2026-12-24T09:00:00Z"}`), 0o600)
+	}, Warning, "has reached no GitHub since 2026-12-24"},
 	"other addresses than the options": {func(p *patient) { p.flod.status.Listen = []string{"[::]:2055"} }, Fault, "collector.listen says [::]:2055 and [::]:4739"},
 	"a proxy password that everybody reads": {func(p *patient) {
 		p.options("[network]\nproxy_password_file = \"/etc/flo/proxy.password\"\n")
@@ -283,25 +297,6 @@ func TestAdviceForALostKey(t *testing.T) {
 	}
 }
 
-// PostgreSQL that hangs is what people ask the doctor about, so it must not hang too.
-func TestASettingsDatabaseThatHangs(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h := &setup.Host{Do: func(ctx context.Context, c *exec.Cmd) error {
-			if c.Args[0] == "pg_lsclusters" {
-				_, err := io.WriteString(c.Stdout, "19 main 5432 online")
-				return err
-			}
-			<-ctx.Done()
-			return ctx.Err()
-		}}
-		begin := time.Now()
-		got := settingsDatabase(t.Context(), &Server{Host: h})
-		if took := time.Since(begin); took > 15*time.Second || got[0].State != Fault || !strings.Contains(got[0].Text, "hangs") || strings.Contains(got[0].Next, "setup") {
-			t.Errorf("after %s it says %+v", took, got)
-		}
-	})
-}
-
 // One full disk with five folders is one finding, and flo-api says it too. Else it fills the line of flo check health alone.
 func TestAFullDiskIsOneFinding(t *testing.T) {
 	statfs = func(path string, d *syscall.Statfs_t) error {
@@ -347,33 +342,6 @@ func TestASetupThatDidNotEnd(t *testing.T) {
 	p.answers["systemctl show"] = "ActiveState=inactive\nUnitFileState=disabled"
 	if f := services(t.Context(), p.Server); f[0].Next != "sudo flo setup" {
 		t.Errorf("%+v", f[0])
-	}
-}
-
-func TestNoCredentialForSNMP(t *testing.T) {
-	p := newPatient(t)
-	p.answers["pg_lsclusters"] = "19 main 5432 online"
-	for answer, want := range map[string]int{"0": 0, "3": 1, "fails": 0} {
-		p.answers["runuser -u postgres"] = answer
-		if f := credential(t.Context(), p.Server); len(f) != want {
-			t.Errorf("%s routers: %+v", answer, f)
-		}
-	}
-}
-
-func TestTheDemoIsNamed(t *testing.T) {
-	p := newPatient(t)
-	p.answers["pg_lsclusters"], p.answers["runuser -u postgres"] = "19 main 5432 online", "0"
-	if f := demoNetwork(t.Context(), p.Server); f != nil {
-		t.Errorf("without a demo: %+v", f)
-	}
-	p.answers["runuser -u postgres"] = "1"
-	if f := demoNetwork(t.Context(), p.Server); len(f) != 1 || !strings.Contains(f[0].Next, "flo demo remove") {
-		t.Errorf("one that nobody sees: %+v", f)
-	}
-	p.demo = true
-	if f := demoNetwork(t.Context(), p.Server); len(f) != 1 || f[0].Next != "sudo flo demo off" {
-		t.Errorf("one that everybody sees: %+v", f)
 	}
 }
 

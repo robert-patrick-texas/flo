@@ -133,8 +133,8 @@ func routersHealth(a *App) *cobra.Command {
 
 func healthTable(routers []apitypes.Router, zone *time.Location, trouble bool) Table {
 	at := showTime(zone)
-	t := Table{Columns: []Column{{Name: "router"}, {Name: "site"}, {Name: "state"}, {Name: "last", Title: "LAST PACKET", Show: at}, {Name: "records_per_second", Title: "RECORDS/S", Show: showCount},
-		{Name: "average", Title: "DAY", Show: showCount}, {Name: "peak", Show: showCount}, {Name: "low", Show: showCount, Data: true}, {Name: "peak_at", Data: true}, {Name: "lost", Show: showPercent}, {Name: "clock_ms", Title: "CLOCK MS", Show: showCount}, {Name: "faults"}}}
+	t := Table{Columns: []Column{{Name: "router"}, {Name: "site"}, {Name: "state"}, {Name: "last", Title: "LAST PACKET", Show: at}, {Name: "records_per_second", Title: "RECORDS/S", Show: showRate},
+		{Name: "average", Title: "DAY", Show: showRate}, {Name: "peak", Show: showRate}, {Name: "low", Show: showRate, Data: true}, {Name: "peak_at", Data: true}, {Name: "lost", Show: showPercent}, {Name: "clock_ms", Title: "CLOCK MS", Show: showCount}, {Name: "faults"}}}
 	states := map[apitypes.RouterHealthState]int64{}
 	for _, r := range routers {
 		h := r.Health

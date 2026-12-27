@@ -33,6 +33,8 @@ type State struct {
 	Running []string `json:"running"`
 	Faulty  []string `json:"faulty"`
 	Health  int      `json:"health"`
+	// Unreached is when the timer began to get no answer from GitHub.
+	Unreached time.Time `json:"unreached,omitzero"`
 }
 
 const stateFile = "state.json"

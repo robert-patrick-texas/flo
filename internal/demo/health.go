@@ -86,6 +86,9 @@ func (s *story) health(c *crew, flows []model.Flow, missed []model.Flow, from, t
 		h.Coverage = model.SiteCoverage(at/1000, c.settings.Sites, rows, sent[i])
 		h.Collector = s.collector(at, all, c.settings.Version)
 		h.Senders = waiting(at / 1000)
+		for _, x := range h.Senders {
+			h.Collector.Unknown += x.Packets
+		}
 		out = append(out, h)
 	}
 	return out

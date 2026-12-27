@@ -25,7 +25,11 @@ The first command only says whether there is a newer release. The second one:
 4. installs the release, and brings the databases to its form;
 5. checks that flo works. **If it does not, the release before comes back by itself.**
 
+As shipped, `update.channel` is `prerelease`. flo then takes release candidates too, such as 1.2.3-rc.1. With `stable` it leaves out what GitHub marks
+as a preview, and each 0.x release is one.
+
 Each day at 04:00 in your time zone, by itself: `sudo systemctl enable --now flo-update.timer`. It is off as shipped.
+`flo check health` warns when an update failed, and when the timer has reached no GitHub for two days.
 
 To go back by hand: `sudo flo self-update --rollback`. This also puts back the copy of the settings database, so changes that people made after the
 update are lost. flo lists them first. Everybody must sign in again.
@@ -42,8 +46,24 @@ sudo flo self-update --file flo_1.2.3_amd64.deb --sums SHA256SUMS --sig SHA256SU
 
 This does all that an update from GitHub does: it checks the signature, saves the settings, checks that flo works, and goes back by itself when it does not.
 
+**The first time, give flo the package of the installed release before the new one.** `apt` installed it, so flo has no copy, and could not go back:
+
+```sh
+sudo flo self-update --file flo_1.2.2_amd64.deb --sums SHA256SUMS --sig SHA256SUMS.sig   # the three files of the installed release
+```
+
+This installs the same release again and keeps its package. From then on flo keeps each package by itself. Without this step flo says that it cannot go back, and
+asks. With `--yes` it refuses.
+
 **`apt-get install` works too,** and is the second choice: it checks no signature, does not look at flo afterward, and has no way back by itself. Run `sudo flo backup`
 before it, and `sudo flo doctor` after it. The package restarts what ran before, and starts nothing that you had stopped.
+
+To go back after that, install the older package, and restore the backup from before. A backup of a newer flo does not work, and `flo setup` cannot repair the database:
+
+```sh
+sudo apt-get install --allow-downgrades ./flo_1.2.2_amd64.deb
+sudo flo restore /var/backups/flo/flo-SERVER-20260102T030405Z.tar.gz
+```
 
 **When it says `NOT FINISHED`,** the new release cannot use a settings file or the settings database. The old programs run on, and would not start again. So do not restart them:
 

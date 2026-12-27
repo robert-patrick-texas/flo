@@ -87,6 +87,11 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{name, Fault, fmt.Sprintf("flod receives flows on %s, and collector.listen says %s.", strings.Join(st.Listen, " and "), strings.Join(want.List("collector.listen"), " and ")),
 			"sudo flo setup opens the addresses of the options."})
 	}
+	if s.Config != nil {
+		if err := setup.NotHere(s.Config); err != nil {
+			out = append(out, Finding{name, Fault, err.Error() + ".", "Give the server this address, so that it stays after a restart (netplan). Or correct the option: sudo flo config edit"})
+		}
+	}
 	switch {
 	case st.Last.Time == 0:
 		out = append(out, Finding{name, OK, "flod has started less than a minute ago.", ""})

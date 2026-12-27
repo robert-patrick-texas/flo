@@ -45,7 +45,7 @@ In this guide, “host” means the system that runs Incus, whether that is a ph
 
 ### Testing the guide
 
-Scripts in the repository provision the test systems and follow the guide. This is an **optional step in the release process**, chosen for some major releases. It never blocks a release that skips it, and the release notes say when it was last run.
+**Not built yet:** the pilot has the guide alone. Later, scripts in the repository provision the test systems and follow the guide. This is an **optional step in the release process**, chosen for some major releases. It never blocks a release that skips it, and the release notes say when it was last run.
 
 1. Create an Incus VM with Ubuntu 26.04 and install the `.deb` in it. This covers the direct install.
 2. Create a second Incus VM, set up Incus inside it, and create the flo container there. This covers a container in a VM. The buffer setting is changed in that VM, so the real host is not touched.
@@ -53,7 +53,7 @@ Scripts in the repository provision the test systems and follow the guide. This 
 4. Optionally, add a small container that runs FRR as the router, and check that the service address is announced and withdrawn.
 5. Remove everything the scripts created.
 
-Administrators can use the same provisioning scripts for a real installation. The guide then describes what the scripts do, so the two are less likely to drift apart.
+Administrators can then use the same provisioning scripts for a real installation. The guide describes what the scripts do, so the two are less likely to drift apart.
 
 ## Use a service address from the first day
 
