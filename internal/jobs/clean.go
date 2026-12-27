@@ -32,7 +32,18 @@ func (c *Clean) Kinds() map[string]model.JobFunc {
 	return map[string]model.JobFunc{CleanJob: func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { return c.run(ctx) }}
 }
 
+// clockIsSure says whether the job also ran about a day ago. By a clock that is far ahead every row would be too old, and only a backup
+// would bring it back: so nothing goes before flo has worked for a day at that time. docs/design/data-model.md has the same for flows.
+const clockIsSure = "SELECT EXISTS (SELECT FROM job WHERE kind = $1 AND ended_at BETWEEN now() - interval '2 days' AND now() - interval '12 hours')"
+
 func (c *Clean) run(ctx context.Context) (any, error) {
+	var sure bool
+	if err := c.DB.QueryRow(ctx, clockIsSure, CleanJob).Scan(&sure); err != nil {
+		return nil, Again(err, 10*time.Minute)
+	}
+	if !sure {
+		return Result{Summary: "Nothing was removed, because this job did not run yesterday: flo was off or is new, or the clock of this server was wrong. The run of tomorrow removes old rows."}, nil
+	}
 	audit := c.Audit()
 	rows := int64(0)
 	for _, x := range []struct {

@@ -25,6 +25,7 @@ const (
 	atOnce      = 8           // jobs of all kinds together. Of one kind only one runs
 	usualLimit  = time.Hour   // how long a job may run
 	stale       = time.Minute // a beat that is older belongs to a worker that is gone
+	longestWait = time.Hour   // before a job begins. One that would wait for longer was made while the clock was ahead
 	lost        = 45 * time.Second
 	oneTick     = 5 * time.Minute
 )
@@ -145,20 +146,21 @@ func (r *Runner) revive(ctx context.Context) error {
 	r.mu.Unlock()
 	_, err := r.o.DB.Exec(ctx, `UPDATE job SET state = CASE WHEN attempts >= $1 THEN 'failed' ELSE 'waiting' END, ended_at = CASE WHEN attempts >= $1 THEN now() END,
 		error = 'flo-worker stopped while this job ran, ' || attempts || CASE WHEN attempts = 1 THEN ' time.' ELSE ' times.' END || CASE WHEN attempts >= $1 THEN ' Look at journalctl -u flo-worker, then start the job again.' ELSE '' END
-		WHERE state = 'running' AND coalesce(beat_at, started_at, created_at) < now() - $2::interval AND id <> ALL($3)`, maxAttempts, stale, mine)
+		WHERE state = 'running' AND coalesce(beat_at, started_at, created_at) NOT BETWEEN now() - $2::interval AND now() + $2::interval AND id <> ALL($3)`, maxAttempts, stale, mine)
 	return err
 }
 
 // repeated is the key of a job that repeats: one of its kind waits or runs at most.
 const repeated = "repeat"
 
+// repeat adds a job whose time has come. One from the future does not count: the clock was ahead when it was made.
 func (r *Runner) repeat(ctx context.Context, x Repeat) error {
 	every := x.Every()
 	if every <= 0 {
 		return nil
 	}
 	_, err := r.o.DB.Exec(ctx, `INSERT INTO job (kind, unique_key) SELECT $1, $2 WHERE NOT EXISTS (SELECT FROM job
-		WHERE kind = $1 AND unique_key = $2 AND (state IN ('waiting', 'running') OR created_at > now() - $3::interval)) ON CONFLICT DO NOTHING`, x.Kind, repeated, every)
+		WHERE kind = $1 AND unique_key = $2 AND (state IN ('waiting', 'running') OR created_at BETWEEN now() - $3::interval AND now())) ON CONFLICT DO NOTHING`, x.Kind, repeated, every)
 	return err
 }
 
@@ -185,8 +187,8 @@ func (r *Runner) next(ctx context.Context) (*job, error) {
 	}
 	j := new(job)
 	err := r.o.DB.QueryRow(ctx, `UPDATE job SET state = 'running', attempts = attempts + 1, progress = 0, error = NULL, started_at = now(), beat_at = now()
-		WHERE id = (SELECT id FROM job WHERE state = 'waiting' AND run_at <= now() AND kind = ANY($1) ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-		RETURNING id, kind, input, attempts, now() - created_at`, free).Scan(&j.id, &j.kind, &j.input, &j.attempts, &j.age)
+		WHERE id = (SELECT id FROM job WHERE state = 'waiting' AND (run_at <= now() OR run_at > now() + $2::interval) AND kind = ANY($1) ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
+		RETURNING id, kind, input, attempts, now() - created_at`, free, longestWait).Scan(&j.id, &j.kind, &j.input, &j.attempts, &j.age)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

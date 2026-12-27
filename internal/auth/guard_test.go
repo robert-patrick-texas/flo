@@ -46,6 +46,25 @@ func TestTheWaitGrows(t *testing.T) {
 	}
 }
 
+// Failures from a time when the clock was ahead do not lock a name until that date, and never for longer than the longest wait.
+func TestFailuresOfAClockThatWasAhead(t *testing.T) {
+	for ahead, code := range map[time.Duration]string{30 * 24 * time.Hour: "", 10 * time.Second: "too_many"} {
+		t.Run(ahead.String(), func(t *testing.T) {
+			b := newBench(t)
+			b.clock.Add(ahead)
+			for range 12 {
+				_, _, _ = b.try("example-operator", "wrong", desk)
+				b.clock.Add(b.limits().LongestWait)
+			}
+			b.clock.Add(-ahead - b.limits().LongestWait)
+			_, _, err := b.try("example-operator", password, other)
+			if w, _ := errors.AsType[Waiting](err); word(err) != code || w.After > b.limits().LongestWait {
+				t.Errorf("got %v after %v", err, w.After)
+			}
+		})
+	}
+}
+
 // Failures in a row count for a name wherever they come from, until its right password. A quiet hour does not end them.
 func TestManyAddressesTryOneName(t *testing.T) {
 	b := newBench(t)
