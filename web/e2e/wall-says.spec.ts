@@ -149,3 +149,24 @@ test('a wall never says that no alert is open: it does not show those about watc
 	await expect(page.getByText('No open alert to show here')).toBeVisible();
 	await expect(page.getByText('No open alert', { exact: true })).toHaveCount(0);
 });
+
+test('on a phone the wall shows as many rows as fit whole', async ({ page }) => {
+	await network(page, { backup: true });
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const id of [100, 101]) {
+		await start(page, `/wall/${id}`);
+		const pages = page.getByRole('list', { name: 'Pages of this screen' }).locator('li');
+		for (let i = await pages.count(); i > 0; i--) {
+			await quiet(page);
+			expect(await cut(page), (await shown(page).getAttribute('aria-label')) ?? '').toEqual([]);
+			await page.keyboard.press('ArrowRight');
+			await expect(shown(page)).toHaveCount(1);
+		}
+	}
+	await start(page, '/wall/100');
+	await page.keyboard.press('ArrowRight');
+	await expect(shown(page)).toHaveCount(1);
+	const foot = shown(page).locator('.every > p');
+	await expect(foot).toContainText('against its rate');
+	expect(await foot.evaluate((p) => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(0);
+});

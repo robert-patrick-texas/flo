@@ -104,11 +104,9 @@ test('what nobody measured is no zero', async ({ page }) => {
 	});
 	await open(page, PAGE);
 	await ready(page);
-	const site = panel(page, 'Sites that would gain from their own Internet exit').getByRole('row', {
-		name: /S14/
-	});
-	await expect(site).toContainText('Measured for 62% of the period');
-	await expect(site).toContainText('not known');
+	const exits = panel(page, 'Sites that would gain from their own Internet exit');
+	await expect(exits.getByRole('row', { name: /S14/ })).toContainText('not known');
+	await expect(exits.getByRole('row', { name: 'Measured for 62% of the period.' })).toBeVisible();
 	const server = panel(page, 'Published servers across the firewall').getByRole('row', {
 		name: /File exchange/
 	});
@@ -168,4 +166,37 @@ test('one part that fails leaves the others', async ({ page }) => {
 		'Partner portal'
 	);
 	await expect(panel(page, 'Circuits to the Internet')).toContainText('No circuit is marked');
+});
+
+test('a sentence about a site has a line of its own, and an empty share is explained', async ({
+	page
+}) => {
+	await change<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+		const [one] = json.items;
+		if (one)
+			json.items = [
+				{ ...one, own_line: 'part', measured: 0.8 },
+				{ ...one, site: { ...one.site, id: '199', name: 'S99' }, own_line: 'none', measured: 1 }
+			];
+	});
+	await change<Schema['Answer']>(page, 'query', (a) => {
+		if (a.columns.join() !== 'near.site,far.provider') return;
+		const [r] = a.rows;
+		const key = (...ids: string[]) => ids.map((id) => ({ id, name: `Name ${id}` }));
+		if (r)
+			a.rows = [key('101', '7'), key('101', '8'), key('102', '7')].map((k) => ({ ...r, key: k }));
+		a.info.coverage = { status: 'incomplete', share: 0.999, lost: 0, notes: [], silent: [] };
+		a.info.coverage.silent = ['199'].map((id) => ({
+			router: { kind: 'router', id: '399', name: 's99-wan-r01' },
+			site: { kind: 'site', id, name: 'S99' },
+			from: '2026-12-26T07:08:00Z'
+		}));
+	});
+	await open(page, PAGE, { width: 390 });
+	const exits = panel(page, 'Sites that would gain from their own Internet exit');
+	const note = exits.getByRole('cell', { name: /^Measured for 80% of the period/ });
+	await expect(note).toContainText('The site has a line of its own');
+	expect((await note.boundingBox())?.height).toBeLessThan(80);
+	await expect(exits.locator('tr.note')).toHaveCount(1);
+	await expect(panel(page, 'Each provider’s share by site')).toContainText('Empty: none seen');
 });

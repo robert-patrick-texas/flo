@@ -29,6 +29,7 @@
 		{
 			id: 'used',
 			name: 'Last used',
+			whole: true,
 			text: (r) => at(r.last_used_at),
 			sort: (r) => r.last_used_at,
 			minor: true

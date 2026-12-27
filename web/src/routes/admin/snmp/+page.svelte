@@ -42,6 +42,7 @@
 		{
 			id: 'at',
 			name: 'Changed',
+			whole: true,
 			text: (r) => at(r.updated_at),
 			sort: (r) => r.updated_at,
 			minor: true

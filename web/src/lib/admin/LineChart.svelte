@@ -5,6 +5,7 @@
 	 */
 	import Lines, { type Line } from '../charts/Lines.svelte';
 	import { gridOf } from '../charts/lines.ts';
+	import { textWidth } from '../charts/labels.ts';
 	import Reading from '../charts/Reading.svelte';
 	import { ticks, when } from '../time.ts';
 
@@ -15,13 +16,15 @@
 		step: number;
 		lines: readonly Line[];
 		say: (value: number | null | undefined) => string;
+		/** The words of a line of the grid. */
+		mark: (value: number) => string;
 		/** The top of the scale. Without it the largest value. */
 		top?: number;
 		/** Draws a line where it becomes a problem. */
 		limit?: number;
 		height?: number;
 	}
-	let { label, start, step, lines, say, top, limit, height = 150 }: Props = $props();
+	let { label, start, step, lines, say, mark, top, limit, height = 150 }: Props = $props();
 	const FOOT = 18;
 	const HEAD = 6;
 	let width = $state(400);
@@ -29,11 +32,14 @@
 
 	const n = $derived(Math.max(0, ...lines.map((l) => l.values.length)));
 	const most = $derived(top ?? Math.max(1, ...lines.flatMap((l) => l.values.map((v) => v ?? 0))));
-	const x = $derived((i: number) => (i / Math.max(1, n - 1)) * width);
+	const grid = $derived(gridOf(most, 3).map((v) => ({ v, text: mark(v) })));
+	/** The figures of the grid stand at the left of the lines. */
+	const left = $derived(Math.ceil(Math.max(...grid.map((g) => textWidth(g.text, 11.5)))) + 8);
+	const x = $derived((i: number) => left + (i / Math.max(1, n - 1)) * (width - left));
 	const y = $derived((v: number) => HEAD + (1 - v / most) * (height - HEAD - FOOT));
 	const time = $derived((i: number) => start + i * step * 1000);
 	const marks = $derived(
-		n > 1 ? ticks(start, time(n - 1), Math.max(2, Math.floor(width / 110))) : []
+		n > 1 ? ticks(start, time(n - 1), Math.max(2, Math.floor((width - left) / 110))) : []
 	);
 	/** The newest point that is known, while nobody points at one. */
 	const last = $derived(lines[0]?.values.findLastIndex((v) => v != null) ?? -1);
@@ -46,7 +52,8 @@
 
 	function point(e: PointerEvent): void {
 		const box = (e.currentTarget as Element).getBoundingClientRect();
-		at = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - box.left) / box.width) * (n - 1))));
+		const part = (e.clientX - box.left - left) / (box.width - left);
+		at = Math.max(0, Math.min(n - 1, Math.round(part * (n - 1))));
 	}
 	function key(e: KeyboardEvent): void {
 		const by = { ArrowLeft: -1, ArrowRight: 1, PageUp: 12, PageDown: -12 }[e.key];
@@ -75,13 +82,16 @@
 		onkeydown={key}
 	>
 		<svg viewBox="0 0 {width} {height}" {height} aria-hidden="true">
-			{#each gridOf(most, 3) as v (v)}<path class="grid" d="M0,{y(v)}H{width}" />{/each}
+			{#each grid as { v, text } (v)}
+				<path class="grid" d="M{left},{y(v)}H{width}" />
+				<text x={left - 6} y={y(v)} dy=".35em" text-anchor="end">{text}</text>
+			{/each}
 			{#each marks as m (m.at)}
-				{const mx = $derived(((m.at - start) / (step * 1000) / Math.max(1, n - 1)) * width)}
+				{const mx = $derived(x((m.at - start) / (step * 1000)))}
 				{#if mx < width - 30}<text x={mx} y={height - 4}>{m.text}</text>{/if}
 			{/each}
 			<Lines {lines} {x} {y} />
-			{#if limit !== undefined}<path class="limit" d="M0,{y(limit)}H{width}" />{/if}
+			{#if limit !== undefined}<path class="limit" d="M{left},{y(limit)}H{width}" />{/if}
 			{#if at !== null}
 				<path class="at" d="M{x(at)},{HEAD}V{height - FOOT}" />
 				{#each lines as l (l.name)}

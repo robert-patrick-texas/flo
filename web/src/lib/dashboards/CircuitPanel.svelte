@@ -26,8 +26,8 @@
 	const fits = $derived.by(() => {
 		let used = AROUND;
 		const over = high.slice(0, most).findIndex((h) => (used += h) > height);
-		const measured = over < 0 ? Math.min(most, high.length) : over;
-		return Math.max(1, Math.floor((height - AROUND) / ROW), measured);
+		if (high.length === 0) return Math.max(1, Math.floor((height - AROUND) / ROW));
+		return Math.max(1, over < 0 ? Math.min(most, high.length) : over);
 	});
 	const note = $derived(noteOf(panel, uses.data?.info));
 	type Use = Schema['CircuitUse'];

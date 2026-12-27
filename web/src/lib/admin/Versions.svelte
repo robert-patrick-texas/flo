@@ -16,8 +16,8 @@
 	);
 	const cols: Col<Row>[] = [
 		{ id: 'version', name: 'Version', cell: version, right: true },
-		{ id: 'at', name: 'When', text: (r) => at(r.at) },
-		{ id: 'by', name: 'By', text: (r) => r.by },
+		{ id: 'at', name: 'When', whole: true, text: (r) => at(r.at) },
+		{ id: 'by', name: 'By', text: (r) => r.by, minor: true },
 		{ id: 'summary', name: 'What', cell: summary },
 		{ id: 'do', name: 'Do', cell: act }
 	];

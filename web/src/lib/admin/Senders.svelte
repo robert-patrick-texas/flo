@@ -52,6 +52,7 @@
 		{
 			id: 'first',
 			name: 'First seen',
+			whole: true,
 			text: (r) => at(r.first),
 			sort: (r) => r.first,
 			minor: true

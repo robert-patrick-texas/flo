@@ -45,15 +45,26 @@
 	const cols: Col<Row>[] = [
 		{ id: 'what', name: 'Job', cell: what },
 		{ id: 'state', name: 'State', cell: state },
-		{ id: 'created', name: 'Asked for', text: (r) => at(r.created_at), minor: true },
-		{ id: 'ended', name: 'Ended', text: (r) => at(r.ended_at, 'Not yet') },
-		{ id: 'good', name: 'Last good run', text: (r) => at(r.last_good_at, ''), minor: true },
+		{ id: 'created', name: 'Asked for', whole: true, text: (r) => at(r.created_at), minor: true },
+		{ id: 'ended', name: 'Ended', whole: true, text: (r) => at(r.ended_at, 'Not yet') },
+		{
+			id: 'good',
+			name: 'Last good run',
+			whole: true,
+			text: (r) => at(r.last_good_at, ''),
+			minor: true
+		},
 		{ id: 'do', name: 'Do', cell: act }
 	];
 </script>
 
 {#snippet what(r: Row)}
-	{r.summary || r.kind}
+	<!-- A line does not end inside a date. -->
+	{#each (r.summary || r.kind).split(/(\d{4}-\d\d-\d\d)/) as part, i (i)}{#if i % 2}<span
+				class="date"
+			>
+				{part}
+			</span>{:else}{part}{/if}{/each}
 	<small class="second">{r.kind}{r.by ? `, by ${r.by}` : ''}</small>
 	{#if r.error}<small class="second bad">▲ {r.error}</small>{/if}
 {/snippet}
@@ -97,6 +108,9 @@
 	}
 	p {
 		margin: 0 0 8px;
+	}
+	.date {
+		white-space: nowrap;
 	}
 	progress {
 		display: block;
