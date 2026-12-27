@@ -229,8 +229,8 @@ comes from the range around it, and a note says so.
   incomplete with a share near 1, and the page shows both.
 - **Loss counts.** One lost record in a million is incomplete too, and `lost` says how little it is.
 
-- **A minute without a row** counts as 0 in `share`. A note says why: no collector ran, or what it measured still waits in its
-  spool; or a collector ran, and flo had no router yet that measures this traffic.
+- **A minute without a row** counts as 0 in `share`. A note says why: it is before the first record of flo; no collector ran, or
+  what it measured still waits in its spool; or a collector ran, and flo had no router yet that measures this traffic.
 - **A router with an active timeout over a minute** reports a long transfer late. A period that ends less than that time ago is
   incomplete, and a note names the router.
 - **`silent` gives the true beginning of a silence,** also when it is before the period, up to 31 days back.
