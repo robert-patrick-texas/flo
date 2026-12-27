@@ -1,3 +1,8 @@
+<script module lang="ts">
+	const STATES = ['All', 'In use', 'Disabled'] as const;
+	export type Which = (typeof STATES)[number];
+</script>
+
 <script lang="ts" generics="T extends Stored, I extends Input">
 	/**
 	 * A page of definitions: the list, one place to look things up, and the open one beside it. The address says which one is
@@ -33,10 +38,13 @@
 		/** What the box looks up, and which rows it leaves. */
 		look: string;
 		find?: string;
+		which?: Which;
 		matches: (thing: T, text: string) => boolean;
 		/** Its order in the list. */
 		order?: string;
 		arrange?: (all: T[]) => T[];
+		/** The page has a change of its own that is not saved. */
+		pending?: boolean;
 		form: Snippet<[draft: I, wrong: Wrong, thing: T | undefined]>;
 		about?: Snippet<[thing: T]>;
 		actions?: Snippet;
@@ -56,9 +64,11 @@
 		name,
 		look,
 		find = $bindable(''),
+		which = $bindable('All'),
 		matches,
 		order = $bindable(''),
 		arrange = (all) => all,
+		pending = false,
 		form,
 		about,
 		actions,
@@ -73,8 +83,6 @@
 		() => [kind.path],
 		(signal) => kind.list(signal)
 	);
-	const STATES = ['All', 'In use', 'Disabled'] as const;
-	let which = $state<(typeof STATES)[number]>('All');
 	const shown = $derived((all: T[]) =>
 		arrange(all).filter(
 			(t) =>
@@ -86,6 +94,8 @@
 	/** The one that is open. The address asks for one, and a change that is not saved holds it back. */
 	let at = $state('');
 	let dirty = $state(false);
+	/** The person said yes to leaving the page. */
+	let going = false;
 	let leave = $state.raw<{ go: () => void } | null>(null);
 	const id = $derived(/^\d+$/.test(at) ? Number(at) : null);
 	const isOpen = $derived(id !== null || (at === 'new' && session.may(kind.role)));
@@ -100,11 +110,18 @@
 		});
 	});
 	beforeNavigate(({ to, cancel, willUnload }) => {
-		if (!dirty || to?.url.pathname === page.url.pathname) return;
+		if (going || !(dirty || pending) || to?.url.pathname === page.url.pathname) return;
 		cancel();
 		// Without a page to go to, the tab closes, and the browser asks by itself.
 		const url = to?.url;
-		if (url) leave = { go: () => (willUnload ? location.assign(url) : void goto(url)) };
+		if (url)
+			leave = {
+				go: () => {
+					going = true;
+					if (willUnload) location.assign(url);
+					else void goto(url);
+				}
+			};
 	});
 	function stay(): void {
 		leave = null;

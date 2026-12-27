@@ -9,7 +9,7 @@
 	import Checked from '#lib/define/Checked.svelte';
 	import Chips from '#lib/define/Chips.svelte';
 	import { pastDay, shareOf } from '#lib/define/day.ts';
-	import Define from '#lib/define/Define.svelte';
+	import Define, { type Which } from '#lib/define/Define.svelte';
 	import { CATEGORY } from '#lib/define/kinds.ts';
 	import Named from '#lib/define/Named.svelte';
 	import { useNames } from '#lib/define/names.svelte.ts';
@@ -40,14 +40,17 @@
 	const share = useAnswer(() => question);
 	const none = $derived(shareOf(share.data, UNCLASSIFIED));
 	let find = $state('');
+	let which = $state<Which>('All');
 
 	/** The new order, until it is saved. null: as stored. */
 	let order = $state.raw<number[] | null>(null);
 	let said = $state('');
 	const ids = $derived(order ?? items.map((c) => c.id));
 	const stored = $derived(items.map((c) => c.id).join());
-	/** A list with holes cannot be put in order. */
-	const mayMove = $derived(session.may('operator') && find.trim() === '' && !all.data?.cut);
+	/** A list that shows only some of them cannot be put in order. */
+	const mayMove = $derived(
+		session.may('operator') && find.trim() === '' && which === 'All' && !all.data?.cut
+	);
 	async function move(c: Category, by: 1 | -1): Promise<void> {
 		const next = moved(ids, c.id, by);
 		order = next.join() === stored ? null : next;
@@ -129,7 +132,9 @@
 			.includes(text.toLowerCase())}
 	name={names.of}
 	arrange={(list) => inOrder(list, ids)}
+	pending={order !== null}
 	bind:find
+	bind:which
 >
 	{#snippet found()}
 		<Partial info={share.data?.info} />

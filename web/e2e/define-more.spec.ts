@@ -29,6 +29,10 @@ test('the order changes by keyboard, and all of it is sent', async ({ page }) =>
 	await page.keyboard.press('Enter');
 	const box = page.getByRole('region', { name: 'New order' });
 	await accessible(page);
+	// Another page would lose it.
+	await page.getByRole('link', { name: 'Data quality' }).click();
+	await page.getByRole('button', { name: 'Go back to the form' }).click();
+	await expect(page).toHaveURL(/\/applications$/);
 	await box.getByRole('button', { name: 'Check' }).click();
 	await expect(box).toContainText('What it does');
 	await box.getByRole('button', { name: 'Save the order' }).click();
@@ -42,6 +46,10 @@ test('the order changes by keyboard, and all of it is sent', async ({ page }) =>
 	await expect(box).toHaveCount(0);
 	// A list that shows only some of them cannot be put in order.
 	await page.getByRole('searchbox').first().fill('voice');
+	await expect(down).toHaveCount(0);
+	await page.getByRole('searchbox').first().fill('');
+	await expect(down).toBeVisible();
+	await page.getByRole('button', { name: 'In use' }).click();
 	await expect(down).toHaveCount(0);
 });
 
@@ -187,6 +195,7 @@ test('a group takes members by keyboard, and not one that holds it', async ({ pa
 	await page.keyboard.press('Enter');
 	await expect(inside.getByRole('searchbox')).toBeFocused();
 	const pick = inside.getByRole('dialog');
+	await accessible(page);
 	await expect(pick.getByRole('button', { name: /^Internet holds this group/ })).toHaveAttribute(
 		'aria-disabled',
 		'true'

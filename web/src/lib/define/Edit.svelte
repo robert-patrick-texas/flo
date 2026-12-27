@@ -3,6 +3,7 @@
 	import { untrack, type Snippet } from 'svelte';
 	import { answer } from '../api/client.ts';
 	import type { Wrong } from '../forms/wrong.svelte.ts';
+	import { learn } from '../state/names.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import Checked from './Checked.svelte';
@@ -51,6 +52,7 @@
 	async function save(): Promise<void> {
 		const saved = await answer(kind.save(JSON.parse(text) as I, base));
 		notices.say(`${saved.name} is saved.`);
+		learn(kind.field, String(saved.id), saved.name);
 		dirty = false;
 		ondone();
 	}
