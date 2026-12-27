@@ -12,7 +12,7 @@
 - **Sources:** connect hirdir, vakr, Infoblox, or the address lists of cloud providers. What a source
   supplies is changed there.
 - **Users and Tokens:** three roles. Everybody can look, operators change definitions and dashboards, and
-  admins do all.
+  admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
 - **Settings:** where vakr, hirdir and sunstone are. Then the page of a router or a site has a link to
   them.
 - **Audit:** who changed what, and when.

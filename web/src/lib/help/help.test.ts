@@ -35,6 +35,10 @@ describe('the help of a page', () => {
 		expect(helpFor('/explore/compare')?.title).toBe('Two periods');
 		expect(helpFor('/made-up')).toBeUndefined();
 	});
+	it('says how to put a dashboard on a wall', () => {
+		for (const word of ['`/wall`', 'Admin, Tokens', 'A wall screen', '20 seconds', 'space bar'])
+			expect(readFileSync(`${guide}dashboards.md`, 'utf8')).toContain(word);
+	});
 	it('shows each picture that the guide has', () => {
 		for (const file of readdirSync(guide).filter((f) => f.endsWith('.md')))
 			for (const [, picture] of readFileSync(guide + file, 'utf8').matchAll(
