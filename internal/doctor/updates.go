@@ -11,6 +11,8 @@ import (
 
 const day = 24 * time.Hour
 
+func (s *Server) date(t time.Time) string { return t.In(s.Config.Zone()).Format(time.DateOnly) }
+
 // lines says when patches stop to come. Nothing else on the server would say so: apt simply finds no new one.
 func lines(_ context.Context, s *Server) []Finding {
 	const name = "database updates"
@@ -22,7 +24,7 @@ func lines(_ context.Context, s *Server) []Finding {
 		return one(name, Warning, fmt.Sprintf("ClickHouse %s gets no more fixes from about %s on.", setup.ClickHouse, setup.ClickHouseEnds), "Update flo to a release that names the next line, and follow its notes.")
 	}
 	if at, err := s.Host.Time("/var/lib/dpkg/info/clickhouse-server.list"); err == nil && s.Now.Sub(at) > 30*day {
-		return one(name, Warning, fmt.Sprintf("No patch of ClickHouse was installed since %s. They come almost daily.", at.Format(time.DateOnly)), "sudo flo doctor finds what holds them back.")
+		return one(name, Warning, fmt.Sprintf("No patch of ClickHouse was installed since %s. They come almost daily.", s.date(at)), "sudo flo doctor finds what holds them back.")
 	}
 	return one(name, OK, "Patches of ClickHouse "+setup.ClickHouse+" come.", "")
 }
@@ -115,7 +117,7 @@ func lastNight(ctx context.Context, s *Server) []Finding {
 		since = at
 	}
 	if !since.IsZero() && s.Now.Sub(since) > 3*day { // without the list of flo there is another finding
-		return one("database updates", Fault, fmt.Sprintf("No nightly update ran since %s.", since.Format(time.DateOnly)), "systemctl status apt-daily-upgrade.timer, and the log in /var/log/unattended-upgrades")
+		return one("database updates", Fault, fmt.Sprintf("No nightly update ran since %s.", s.date(since)), "systemctl status apt-daily-upgrade.timer, and the log in /var/log/unattended-upgrades")
 	}
 	if !s.Host.Active(ctx, "apt-daily-upgrade.timer") || !s.Host.Active(ctx, "apt-daily.timer") {
 		return one("database updates", Fault, "A timer of apt is off, so no nightly update runs.", "sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer")

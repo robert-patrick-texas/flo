@@ -64,7 +64,7 @@ func (h *Host) Save(dir, name, before, text string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := Try(dir, name, text); err != nil {
+	if _, err := Try(h.path(dir), name, text); err != nil {
 		return err
 	}
 	now, err := h.Read(path)
@@ -92,13 +92,9 @@ var Renames []Rename
 // Upgrade gives the options in the files the names of this release, and says what it did. Nothing is saved unless this
 // release takes the result.
 func (h *Host) Upgrade(dir string, renames []Rename) (did []string, err error) {
-	parts, err := filepath.Glob(filepath.Join(h.Root, dir, "conf.d", "*.toml"))
-	if err != nil {
-		return nil, err
-	}
-	for _, path := range append(parts, filepath.Join(h.Root, dir, "config.toml")) {
-		name := strings.TrimPrefix(path, filepath.Join(h.Root, dir)+"/")
-		old, err := h.Read(filepath.Join(dir, name))
+	for _, path := range append(h.Glob(dir+"/conf.d/*.toml"), dir+"/config.toml") {
+		name := strings.TrimPrefix(path, dir+"/")
+		old, err := h.Read(path)
 		if err != nil {
 			return did, err
 		}
@@ -106,7 +102,7 @@ func (h *Host) Upgrade(dir string, renames []Rename) (did []string, err error) {
 		if len(said) == 0 {
 			continue
 		}
-		if err := h.Save(filepath.Join(h.Root, dir), name, old, text); err != nil {
+		if err := h.Save(dir, name, old, text); err != nil {
 			return did, fmt.Errorf("%s cannot be upgraded, and stays as it was: %w", path, err)
 		}
 		for _, s := range said {

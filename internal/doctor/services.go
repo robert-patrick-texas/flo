@@ -30,8 +30,7 @@ func services(ctx context.Context, s *Server) (out []Finding) {
 	for _, u := range units {
 		text, err := s.Host.Run(ctx, "systemctl", "show", "-p", "ActiveState,SubState,Result,UnitFileState", u.name)
 		if err != nil {
-			out = append(out, Finding{"services", Unknown, fmt.Sprintf("systemd does not say how %s is: %v", u.name, err), ""})
-			continue
+			return append(out, Finding{"services", Unknown, fmt.Sprintf("systemd does not say how %s is: %v", u.name, err), ""}) // nor the others
 		}
 		p := properties(text)
 		if p["ActiveState"] == "active" {

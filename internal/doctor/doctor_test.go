@@ -1,0 +1,208 @@
+package doctor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo"
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/client"
+	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/setup"
+)
+
+// flod is a collector that only says how it is.
+type flod struct {
+	control.Collector
+	status control.Status
+	err    error
+}
+
+func (f *flod) Status(context.Context) (*control.Status, error) { return &f.status, f.err }
+
+// patient is a made-up server that is well. A test breaks one thing of it.
+type patient struct {
+	*Server
+	t       *testing.T
+	flod    *flod
+	api     apitypes.Status
+	answers map[string]string // by the first words of a command. "fails" is an error
+}
+
+func newPatient(t *testing.T) *patient {
+	t.Helper()
+	p := &patient{t: t, flod: &flod{status: control.Status{Version: flo.Version(), Listen: []string{"[::]:2055"},
+		Last: model.CollectorMinute{Time: 1, Packets: 100, Records: 2000}, Spool: control.SpoolStatus{Bytes: 1, Limit: 100}}},
+		api: apitypes.Status{RoutersReporting: 3, RoutersExpected: 3, Faults: []string{}},
+		answers: map[string]string{
+			"systemctl show":      "ActiveState=active\nSubState=running\nResult=success\nUnitFileState=enabled",
+			"systemctl is-active": "active",
+			"systemd-detect-virt": "none",
+			"timedatectl":         "yes",
+			"dpkg-query":          "installed 26.8.77.10",
+			"apt-cache policy":    "clickhouse-server:\n  Installed: 26.8.77.10\n  Candidate: 26.8.77.10\n",
+			"apt-config dump":     "APT::Periodic::Unattended-Upgrade \"1\";\nUnattended-Upgrade::Origins-Pattern:: \"origin=apt.postgresql.org,codename=x-pgdg\";\nUnattended-Upgrade::Origins-Pattern:: \"origin=ClickHouse,codename=lts\";\n",
+			"dpkg --verify":       "",
+			"apt-mark showhold":   "",
+		}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = apitypes.Write(w, &p.api)
+	}))
+	t.Cleanup(server.Close)
+	c, err := config.Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Server = &Server{Host: &setup.Host{Root: t.TempDir(), Out: func(string) {}, Do: p.do}, Dir: "/etc/flo", Config: c, Collector: p.flod,
+		API: client.Server(server.URL, ""), Now: time.Date(2026, 12, 27, 3, 0, 0, 0, time.UTC)}
+	p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now.Add(-day))
+	p.put("/var/lib/apt/periodic/unattended-upgrades-stamp", p.Now.Add(-day))
+	p.put("/etc/apt/apt.conf.d/52flo-unattended-upgrades", p.Now.Add(-90*day))
+	for _, f := range []string{"clickhouse.password", "clickhouse-read.password", "worker.key"} {
+		p.put("/etc/flo/"+f, p.Now)
+	}
+	return p
+}
+
+func (p *patient) do(_ context.Context, c *exec.Cmd) error {
+	line, longest := strings.Join(c.Args, " "), ""
+	for words := range p.answers {
+		if strings.HasPrefix(line, words) && len(words) > len(longest) {
+			longest = words
+		}
+	}
+	answer := p.answers[longest]
+	if answer == "fails" {
+		return errors.New("exit status 1")
+	}
+	_, err := io.WriteString(c.Stdout, answer)
+	return err
+}
+
+func (p *patient) put(path string, changed time.Time) {
+	p.t.Helper()
+	to := filepath.Join(p.Host.Root, path)
+	if err := errors.Join(os.MkdirAll(filepath.Dir(to), 0o755), os.WriteFile(to, nil, 0o600), os.Chtimes(to, changed, changed)); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func (p *patient) options(text string) {
+	p.t.Helper()
+	dir := p.t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600); err != nil {
+		p.t.Fatal(err)
+	}
+	p.Config, p.Broken = config.Load(dir)
+	if p.Broken != nil {
+		p.Config = nil
+	}
+}
+
+func (p *patient) look() []Finding {
+	out := p.Quick(p.t.Context())
+	if p.Config != nil {
+		out = append(out, p.run(p.t.Context(), secrets, nightlyUpdates)...)
+	}
+	return out
+}
+
+func TestAServerThatIsWell(t *testing.T) {
+	for _, f := range newPatient(t).look() {
+		if f.State != OK {
+			t.Errorf("%+v", f)
+		}
+	}
+}
+
+func TestEachThingThatBreaks(t *testing.T) {
+	seven := 7.0 - 1
+	for name, c := range map[string]struct {
+		breaks func(*patient)
+		state  State
+		says   string
+	}{
+		"a mistake in the settings": {func(p *patient) { p.options("[spool]\nmax_size = 1\n") }, Fault, "config.toml:2: spool.max_size"},
+		"a proxy that is trusted":   {func(p *patient) { p.options("[auth]\ntrusted_sources = [\"127.0.0.1/32\"]\n") }, Fault, "auth.trusted_sources holds"},
+		"the clock of tests":        {func(p *patient) { p.options("[collector]\nclock = \"traffic\"\nlisten = [\"[::]:2055\"]\n") }, Fault, "collector.clock"},
+		"a service that fails": {func(p *patient) {
+			p.answers["systemctl show -p ActiveState,SubState,Result,UnitFileState flod.service"] = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code"
+		}, Fault, "flod.service is failing"},
+		"a service that was stopped": {func(p *patient) {
+			p.answers["systemctl show -p ActiveState,SubState,Result,UnitFileState flo-api.service"] = "ActiveState=inactive"
+		}, Fault, "flo-api.service is inactive"},
+		"systemd that says nothing":   {func(p *patient) { p.answers["systemctl show"] = "fails" }, Unknown, "systemd does not say"},
+		"flod that does not answer":   {func(p *patient) { p.flod.err = errors.New("the collector does not answer") }, Fault, "does not answer"},
+		"an older flod that runs on":  {func(p *patient) { p.flod.status.Version = "0.0.1" }, Warning, "flod 0.0.1 runs"},
+		"a fault that flod names":     {func(p *patient) { p.flod.status.Faults = []string{"the kernel dropped 5 packets"} }, Warning, "dropped 5"},
+		"no packets":                  {func(p *patient) { p.flod.status.Last = model.CollectorMinute{Time: 1} }, Warning, "No packet came"},
+		"only unknown senders":        {func(p *patient) { p.flod.status.Last.Unknown = 100 }, Warning, "not registered"},
+		"a spool that fills":          {func(p *patient) { p.flod.status.Spool.Bytes = 60 }, Warning, "60% full"},
+		"a spool that is nearly full": {func(p *patient) { p.flod.status.Spool.Bytes = 95 }, Fault, "new flows are lost"},
+		"flows that wait for long":    {func(p *patient) { p.flod.status.Spool.Records, p.flod.status.Spool.Oldest = 5, p.Now.Add(-time.Hour) }, Warning, "5 flows wait"},
+		"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
+		"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
+		"an open alert":               {func(p *patient) { p.api.AlertsOpen = 2 }, Warning, "2 alerts are open"},
+		"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = &seven }, Warning, "full in 6 days"},
+		"the end of the line": {func(p *patient) {
+			p.Now = time.Date(2027, 7, 15, 0, 0, 0, 0, time.UTC)
+			p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now)
+			p.put("/var/lib/apt/periodic/unattended-upgrades-stamp", p.Now)
+		}, Warning, "no more fixes"},
+		"no patch for a month":       {func(p *patient) { p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now.Add(-31*day)) }, Warning, "No patch of ClickHouse"},
+		"a restart that waits":       {func(p *patient) { p.put("/run/reboot-required", p.Now) }, Warning, "waits for a restart"},
+		"a clock that nobody sets":   {func(p *patient) { p.answers["timedatectl"] = "no" }, Warning, "not synchronized"},
+		"a clock that nobody knows":  {func(p *patient) { p.answers["timedatectl"] = "fails" }, Unknown, "clock"},
+		"a key that everybody reads": {func(p *patient) { _ = os.Chmod(filepath.Join(p.Host.Root, "/etc/flo/worker.key"), 0o644) }, Fault, "Everybody"},
+		"a password that is gone":    {func(p *patient) { _ = os.Remove(filepath.Join(p.Host.Root, "/etc/flo/clickhouse.password")) }, Fault, "clickhouse.password_file"},
+		"a pin that is gone":         {func(p *patient) { p.answers["apt-cache policy"] = "  Candidate: 26.12.8.12\n" }, Fault, "would install ClickHouse 26.12.8.12"},
+		"a repository that is gone":  {func(p *patient) { p.answers["apt-cache policy"] = "" }, Fault, "(none)"},
+		"a list without PostgreSQL": {func(p *patient) {
+			p.answers["apt-config dump"] = strings.ReplaceAll(p.answers["apt-config dump"], "-pgdg", "")
+		}, Fault, "fixes of PostgreSQL"},
+		"updates that are off":   {func(p *patient) { p.answers["apt-config dump"] += "APT::Periodic::Enable \"0\";\n" }, Fault, "are off"},
+		"restarts by themselves": {func(p *patient) { p.answers["apt-config dump"] += "Unattended-Upgrade::Automatic-Reboot \"true\";\n" }, Warning, "restarts this server by itself"},
+		"no night for days":      {func(p *patient) { p.put("/var/lib/apt/periodic/unattended-upgrades-stamp", p.Now.Add(-4*day)) }, Fault, "No nightly update ran since 2026-12-22"},
+		"an edit of config.xml":  {func(p *patient) { p.answers["dpkg --verify"] = "??5?????? c /etc/clickhouse-server/config.xml" }, Fault, "edited /etc/clickhouse-server/config.xml"},
+		"a package that is held": {func(p *patient) { p.answers["apt-mark showhold"] = "clickhouse-server\nvim" }, Warning, "clickhouse-server is held"},
+	} {
+		p := newPatient(t)
+		c.breaks(p)
+		found := 0
+		for _, f := range p.look() {
+			if f.State != OK {
+				found++
+			}
+			if f.State == c.state && strings.Contains(f.Text, c.says) {
+				found += 100
+			}
+		}
+		if found < 100 {
+			t.Errorf("%s: no %s says %q: %+v", name, c.state, c.says, p.look())
+		} else if found > 103 {
+			t.Errorf("%s: %d findings for one cause", name, found-100)
+		}
+	}
+}
+
+func TestTheOptionsAreWrongAndFlowsStillCome(t *testing.T) {
+	p := newPatient(t)
+	p.options("[spool]\nmax_size = 1\n")
+	text, err := json.Marshal(p.All(t.Context()))
+	if err != nil || !strings.Contains(string(text), "2000 flow records came") {
+		t.Errorf("nobody says whether flows still come: %s (%v)", text, err)
+	}
+}

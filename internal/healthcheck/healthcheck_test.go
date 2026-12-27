@@ -1,0 +1,63 @@
+package healthcheck
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/doctor"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+func finding(s doctor.State, text string) doctor.Finding {
+	return doctor.Finding{Check: "part", State: s, Text: text}
+}
+
+func TestLine(t *testing.T) {
+	ok, warning, fault, unknown := finding(doctor.OK, "fine."), finding(doctor.Warning, "look."), finding(doctor.Fault, "broken."), finding(doctor.Unknown, "who knows.")
+	for _, c := range []struct {
+		findings []doctor.Finding
+		line     string
+		code     int
+	}{
+		{[]doctor.Finding{ok, ok}, "FLO OK - 2 checks are right", 0},
+		{[]doctor.Finding{ok, warning}, "FLO WARNING - part: look", 1},
+		{[]doctor.Finding{warning, unknown, fault}, "FLO CRITICAL - part: broken; part: look; part: who knows", 2},
+		{[]doctor.Finding{ok, unknown}, "FLO UNKNOWN - part: who knows", 3},
+		{[]doctor.Finding{unknown, warning}, "FLO WARNING - part: look; part: who knows", 1},
+		{[]doctor.Finding{finding(doctor.Warning, "a | b\n  c.")}, "FLO WARNING - part: a / b c", 1},
+		{nil, "FLO UNKNOWN - nothing was checked", 3},
+		{[]doctor.Finding{warning, warning, warning, warning, warning, warning, fault}, "FLO CRITICAL - part: broken; part: look; part: look; part: look; part: look; and 2 more", 2},
+	} {
+		if line, code := Line(c.findings); line != c.line || code != c.code {
+			t.Errorf("%q with %d, want %q with %d", line, code, c.line, c.code)
+		}
+	}
+}
+
+func TestMetrics(t *testing.T) {
+	var b strings.Builder
+	left := 41.5
+	s := &apitypes.Status{Newest: time.Unix(1, 0), AgeSeconds: 42, RecordsPerSecond: 8120, DiskDaysLeft: &left}
+	if err := Metrics(&b, "1.2.3", s, &model.CollectorMinute{Records: 1 << 40, CPUPercent: 25}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"flo_info{version=\"1.2.3\"} 1\n", "\nflo_newest_flow_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("%q is not in\n%s", want, b.String())
+		}
+	}
+	if strings.Contains(b.String(), "coverage") {
+		t.Error("the coverage is not known, and there is a figure for it")
+	}
+	for line := range strings.Lines(b.String()) {
+		if !strings.HasPrefix(line, "# HELP flo_") && !strings.HasPrefix(line, "# TYPE flo_") && len(strings.Fields(line)) != 2 {
+			t.Errorf("%q is no line that Prometheus reads", line)
+		}
+	}
+	b.Reset()
+	if err := Metrics(&b, "1.2.3", nil, nil); err != nil || strings.Count(b.String(), "\n") != 3 {
+		t.Errorf("nothing is known, and it says (%v)\n%s", err, b.String())
+	}
+}

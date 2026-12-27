@@ -1,0 +1,69 @@
+package setup
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSave(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "config.toml")
+	const first, second = "[time]\nzone = \"Europe/Berlin\"\n", "[time]\nzone = \"Europe/Paris\"\n"
+	if err := os.WriteFile(file, []byte(first), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func(path string) string {
+		data, _ := os.ReadFile(path) // not there: ""
+		return string(data)
+	}
+	h := &Host{Root: "", Out: func(string) {}}
+	err := h.Save(dir, "config.toml", first, "[time]\nzone = \"Mars/Base\"\n")
+	if err == nil || !strings.Contains(err.Error(), file+":2: time.zone") || read(file) != first {
+		t.Errorf("a mistake gives %v, and the file is %q", err, read(file))
+	}
+	if err := h.Save(dir, "config.toml", "what the editor began with", second); err == nil || read(file) != first {
+		t.Errorf("the change of somebody else is gone (%v)", err)
+	}
+	for _, name := range []string{"../passwd", "conf.d/../../x.toml", "conf.d/x.txt", "worker.key"} {
+		if err := h.Save(dir, name, "", first); err == nil {
+			t.Errorf("%s was saved", name)
+		}
+	}
+}
+
+func TestUpgradeGivesNewNames(t *testing.T) {
+	m := newMachine(t)
+	const text = "# ours\n[time]\n  timezone = \"Europe/Berlin\"   # Berlin\n\n[node]\ntimezone = 1\n"
+	m.put("/etc/flo/config.toml", "[time]\nzone = \"Europe/Paris\"\n")
+	m.put("/etc/flo/conf.d/50-site.toml", strings.Replace(text, "[node]\ntimezone = 1\n", "", 1))
+	renames := []Rename{{"time.timezone", "time.zone"}}
+	did, err := m.Upgrade("/etc/flo", renames)
+	if err != nil || len(did) != 1 || !strings.Contains(did[0], "conf.d/50-site.toml") {
+		t.Fatalf("%q, %v", did, err)
+	}
+	if got := m.text("/etc/flo/conf.d/50-site.toml"); got != "# ours\n[time]\n  zone = \"Europe/Berlin\"   # Berlin\n\n" {
+		t.Errorf("the file is\n%s", got)
+	}
+	if old := m.text("/etc/flo/conf.d/50-site.toml.old"); !strings.Contains(old, "timezone") {
+		t.Errorf("the old file is %q", old)
+	}
+	if did, err := m.Upgrade("/etc/flo", renames); len(did) > 0 || err != nil {
+		t.Errorf("a second time: %q, %v", did, err)
+	}
+	if got, said := rename(text, renames); strings.Count(got, "timezone") != 1 || len(said) != 1 {
+		t.Errorf("a key with the same name in another table changed too:\n%s", got)
+	}
+}
+
+func TestNewer(t *testing.T) {
+	order := []string{"", "0.1.0", "0.2.0-rc.1", "0.2.0-rc.2", "0.2.0", "0.10.0", "1.0.0"}
+	for i, a := range order {
+		for j, b := range order {
+			if Newer(a, b) != (i > j) {
+				t.Errorf("%q is newer than %q: %v", a, b, Newer(a, b))
+			}
+		}
+	}
+}
