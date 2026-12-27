@@ -2754,6 +2754,8 @@ export interface components {
              * @example 4
              */
             opened_week: number;
+            /** @description Why flo cannot judge the rule now, in words. Missing while it can */
+            problem?: string;
             /** @example false */
             restricted: boolean;
             /**

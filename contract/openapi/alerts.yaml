@@ -268,6 +268,7 @@ components:
             revision: {type: integer, format: int64, example: 3}
             in_words: {type: string, example: When a circuit is over 90% of its rate for 5 minutes}
             restricted: {type: boolean, example: false}
+            problem: {type: string, description: 'Why flo cannot judge the rule now, in words. Missing while it can'}
             open: {type: integer, format: int64, example: 1}
             opened_week:
               type: integer

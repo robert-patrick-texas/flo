@@ -2957,6 +2957,9 @@ type AlertRule struct {
 	// Example: 4
 	OpenedWeek int64 `json:"opened_week"`
 
+	// Problem Why flo cannot judge the rule now, in words. Missing while it can
+	Problem string `json:"problem,omitempty,omitzero"`
+
 	// Restricted Example: false
 	Restricted bool `json:"restricted"`
 

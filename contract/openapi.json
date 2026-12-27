@@ -700,6 +700,10 @@
         "format": "int64",
         "type": "integer"
        },
+       "problem": {
+        "description": "Why flo cannot judge the rule now, in words. Missing while it can",
+        "type": "string"
+       },
        "restricted": {
         "example": false,
         "type": "boolean"
