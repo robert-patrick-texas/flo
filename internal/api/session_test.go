@@ -130,6 +130,23 @@ func TestTheCookie(t *testing.T) {
 	b.wants(who, "GET", "/session", nil, 401, "not_signed_in")
 }
 
+// TestADeskThatSomebodyLeft: a page that nobody touches asks for new data each minute, and that is no use of the session.
+func TestADeskThatSomebodyLeft(t *testing.T) {
+	b := newBench(t)
+	who := b.signIn("example-operator")
+	idle := func() int {
+		return b.count("SELECT count(*) FROM session WHERE token_hash = (SELECT token_hash FROM session ORDER BY created_at DESC LIMIT 1) AND seen_at < now() - interval '9 minutes'")
+	}
+	_, err := b.db.Exec(t.Context(), "UPDATE session SET seen_at = seen_at - interval '10 minutes'")
+	must(t, err)
+	if r := b.from(who, "GET", "/status", nil, map[string]string{unattended: "1"}); r.status != 200 || idle() != 1 {
+		t.Errorf("the page alone: %d, idle %d", r.status, idle())
+	}
+	if r := b.send(who, "GET", "/status", nil); r.status != 200 || idle() != 0 {
+		t.Errorf("a person: %d, idle %d", r.status, idle())
+	}
+}
+
 // TestAPasswordThatMustChange: with a password that an admin set, a person changes it first.
 func TestAPasswordThatMustChange(t *testing.T) {
 	b := newBench(t)

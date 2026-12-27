@@ -24,7 +24,8 @@ import (
 
 const (
 	cookieName = "flo_session"
-	usualBody  = 1 << 20 // contract/README.md
+	unattended = "X-Flo-Unattended" // a page that nobody touches asks for new data by itself: that is no use of the session either
+	usualBody  = 1 << 20            // contract/README.md
 	readTime   = 2 * time.Minute
 	admitTime  = 10 * time.Second // to find who sends a request. A settings database that hangs says nothing, and no error either
 	changeTime = 20 * time.Minute // for a request that changes something, such as a large import. The command line waits a little longer
@@ -134,7 +135,7 @@ func (s *Server) admit(c *call) error {
 	case c.op.Operation == "getMetrics" && cookie == "" && s.mayMeasure(c.from):
 		return nil
 	default:
-		if c.who, err = s.Auth.Cookie(c.ctx(), cookie, !c.idle); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
+		if c.who, err = s.Auth.Cookie(c.ctx(), cookie, !c.idle && c.r.Header.Get(unattended) == ""); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
 			err = auth.CheckCSRF(cookie, c.r.Header.Get("X-CSRF-Token"))
 		}
 	}

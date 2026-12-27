@@ -114,7 +114,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
-| `idle_timeout` | `"30m"` | 5m to 24h | A session ends after this time without a request. |
+| `idle_timeout` | `"30m"` | 5m to 24h | A session ends after this time without use. What an open page asks by itself while nobody touches it is no use. |
 | `lifetime` | `"12h"` | 10m to 7d | A session ends after this time in any case. |
 | `password_length` | `15` | 8 to 128 | Fewest characters of a new password. |
 | `wait_after` | `5` | 1 to 100 | After this many failed sign-ins in a row for one name, from all addresses together, each try for it waits: 1 second, then twice as long each time, up to auth.longest_wait. The right password ends the count. After ten times as many from one address over all names, that address waits too. |

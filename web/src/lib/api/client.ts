@@ -27,9 +27,20 @@ export function setCsrfToken(token: string): void {
 	csrf = token;
 }
 
+/**
+ * A page that stands open asks for new data by itself, each minute or so. When nobody has touched it for longer, the API hears
+ * that, so that the session of a desk that somebody left ends.
+ */
+const THERE = 120_000;
+let touched = Date.now();
+if (typeof document !== 'undefined')
+	for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel'])
+		document.addEventListener(kind, () => (touched = Date.now()), { capture: true, passive: true });
+
 export const api = createClient<paths>({ baseUrl: '/api/v1', credentials: 'same-origin' });
 api.use({
 	onRequest({ request }) {
+		if (Date.now() - touched > THERE) request.headers.set('X-Flo-Unattended', '1');
 		if (request.method !== 'GET' && csrf !== '') request.headers.set('X-CSRF-Token', csrf);
 		return request;
 	}
