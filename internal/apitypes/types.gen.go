@@ -4964,11 +4964,21 @@ type HealthStatus string
 
 // Hop defines model for Hop.
 type Hop struct {
+	// Beside It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic
+	//
+	// Example: false
+	Beside bool `json:"beside"`
+
 	// Bytes Example: 912345678
 	Bytes float64 `json:"bytes"`
 
 	// InInterface A thing with its name, so that a page can link to it.
 	InInterface Ref `json:"in_interface"`
+
+	// Only The other way does not have this router. This is what differ rests on, so it is false while that is not known
+	//
+	// Example: false
+	Only bool `json:"only"`
 
 	// OutInterface A thing with its name, so that a page can link to it.
 	OutInterface Ref `json:"out_interface"`
@@ -4976,7 +4986,7 @@ type Hop struct {
 	// Router A thing with its name, so that a page can link to it.
 	Router Ref `json:"router"`
 
-	// Share Of the busiest hop, 0 to 1. Parallel ways share the traffic
+	// Share Of the busiest hop, 0 to 1
 	//
 	// Example: 1
 	Share float64 `json:"share"`
@@ -6277,22 +6287,30 @@ type PasswordChange struct {
 
 // PathAnswer defines model for PathAnswer.
 type PathAnswer struct {
+	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
-	// Differ The two ways use different routers
+	// Differ The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives
 	//
 	// Example: true
-	Differ bool    `json:"differ"`
+	Differ *bool   `json:"differ"`
 	In     PathWay `json:"in"`
 
 	// Info Stands on every answer that has numbers.
 	Info Info    `json:"info"`
 	Out  PathWay `json:"out"`
+
+	// SettlesSeconds How long a new route must last to count as a change: three steps of time with traffic. A longer period has longer steps. 0: the period is empty
+	//
+	// Example: 180
+	SettlesSeconds int64 `json:"settles_seconds"`
 }
 
 // PathChange defines model for PathChange.
 type PathChange struct {
-	// At Example: 2026-12-26T11:20:00Z
+	// At When a new router saw its first traffic, or with a little before, its first in the step in which it took over. Where none is new, when the last traffic passed one that is gone
+	//
+	// Example: 2026-12-26T11:20:00Z
 	At time.Time `json:"at"`
 
 	// Direction Example: out
@@ -6304,9 +6322,9 @@ type PathChange struct {
 // PathChangeDirection Example: out
 type PathChangeDirection string
 
-// PathDifference Two sites whose traffic goes out by other routers than it comes back by.
+// PathDifference Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.
 type PathDifference struct {
-	// Bytes Both directions
+	// Bytes Both directions, as counted
 	//
 	// Example: 912345678
 	Bytes float64 `json:"bytes"`
@@ -6314,13 +6332,13 @@ type PathDifference struct {
 	// Far A thing with its name, so that a page can link to it.
 	Far Ref `json:"far"`
 
-	// In Routers from far to near
+	// In Routers from far to near, in the order of their sites
 	In []Ref `json:"in"`
 
 	// Near A thing with its name, so that a page can link to it.
 	Near Ref `json:"near"`
 
-	// Out Routers from near to far
+	// Out Routers from near to far, in the order of their sites
 	Out []Ref `json:"out"`
 }
 
@@ -6329,25 +6347,26 @@ type PathDifferences struct {
 	// Info Stands on every answer that has numbers.
 	Info Info `json:"info"`
 
-	// Items Most traffic first
+	// Items Most traffic first. A note says when there are more
 	Items []PathDifference `json:"items"`
 }
 
-// PathQuery A conversation, or two sites.
+// PathQuery A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none.
 type PathQuery struct {
 	// Direction both, unless said otherwise
 	//
 	// Example: both
 	Direction PathQueryDirection `json:"direction,omitempty,omitzero"`
 
-	// Far Example: site/101
+	// Far A host, or site/ID. site/1 is all that is outside
+	//
+	// Example: site/101
 	Far string `json:"far"`
 
 	// Near A host, or site/ID
 	//
 	// Example: site/114
 	Near string `json:"near"`
-	Port int64  `json:"port,omitempty,omitzero"`
 
 	// Search And this text, in the words of the search box. An unknown name is an error
 	//

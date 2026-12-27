@@ -1,0 +1,113 @@
+package query
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"time"
+
+	"github.com/ClickHouse/ch-go/proto"
+
+	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/insight/path"
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
+
+// doubts is SQL for the steps in which a router may have seen more than flo has: router and c. It was silent for a part of the step.
+// Or its active timeout is so long that a transfer of that time can still be missing. Or it is one of blind, which never report all
+// that arrives.
+func (q *Querier) doubts(a *args, routers, blind []uint32, p *period, c cells) string {
+	these, count := " AND router IN "+a.ids(routers), "toUInt32("+a.number(c.count(p.to))+")"
+	now := model.Settled(q.o.Clock.Now()).UnixMilli()
+	silent := "SELECT router, toInt64(toUnixTimestamp(time)) AS t FROM router_1m FINAL WHERE " + p.minutes(a) + these + " GROUP BY router, time HAVING NOT max(reporting)"
+	late := "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS ms, greatest(intDiv(" + a.number(now) + " - ms, 1000), " + a.number(p.from/1000) + ") AS t FROM router_state FINAL WHERE true" + these +
+		" GROUP BY router HAVING ms > " + a.number(onTime) + " AND t < " + a.number(p.to/1000)
+	return "SELECT DISTINCT router, c FROM (SELECT router, " + c.number(a, "t") + " AS c FROM (" + silent + ")" +
+		" UNION ALL SELECT router, arrayJoin(range(" + c.number(a, "t") + ", " + count + ")) AS c FROM (" + late + ")" +
+		" UNION ALL SELECT arrayJoin(" + a.ids(blind) + ") AS router, arrayJoin(range(" + count + ")) AS c)"
+}
+
+// walk reads what each router saw in each step of time, and what it may have seen without a word.
+func (t *trail) walk(ctx context.Context, routers, blind []uint32) error {
+	if t.p.from >= t.p.to {
+		return nil
+	}
+	t.cells = cut(t.p, 0, 0, maxSteps, t.qu.zone)
+	if len(t.ways[model.In].Hops)+len(t.ways[model.Out].Hops) == 0 {
+		return nil
+	}
+	silent := make([][]uint32, t.cells.count(t.p.to))
+	a := &args{}
+	var way proto.ColUInt8
+	var cell, router proto.ColUInt32
+	err := t.q.ask(ctx, t.q.doubts(a, routers, blind, t.p, t.cells), a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &cell}}, func(count int) error {
+		for i := range count {
+			if at := int(cell.Row(i)); at < len(silent) {
+				silent[at] = append(silent[at], router.Row(i))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for d := range t.steps {
+		for _, ids := range silent {
+			t.steps[d] = append(t.steps[d], path.Step{Seen: map[uint32]path.Seen{}, Silent: ids})
+		}
+	}
+	a = &args{}
+	from := t.qu.passed(a, t.p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e"}}, t.place)
+	var bytes proto.ColUInt64
+	var first, last proto.ColInt64
+	return t.q.ask(ctx, "SELECT d, c, router, sum(b) AS bytes_all, min(s) AS begun, max(e) AS ended FROM "+from+" AND b > 0 GROUP BY d, c, router", a, proto.Results{{Name: "d", Data: &way}, {Name: "c", Data: &cell}, {Name: "router", Data: &router},
+		{Name: "bytes_all", Data: &bytes}, {Name: "begun", Data: &first}, {Name: "ended", Data: &last}}, func(count int) error {
+		for i := range count {
+			if list, at := t.steps[way.Row(i)], int(cell.Row(i)); at < len(list) {
+				list[at].Seen[router.Row(i)] = path.Seen{Bytes: bytes.Row(i), First: first.Row(i), Last: last.Row(i)}
+			}
+		}
+		return nil
+	})
+}
+
+// changes names the moments when a route changed.
+func (t *trail) changes() []apitypes.PathChange {
+	out := []apitypes.PathChange{}
+	for d, word := range map[model.Direction]apitypes.PathChangeDirection{model.In: apitypes.PathChangeDirectionIn, model.Out: apitypes.PathChangeDirectionOut} {
+		for _, x := range path.Changes(t.steps[d]) {
+			out = append(out, apitypes.PathChange{At: time.UnixMilli(x.At).UTC(), Direction: word, From: t.inPlace(x.From, d), To: t.inPlace(x.To, d)})
+		}
+	}
+	slices.SortFunc(out, func(a, b apitypes.PathChange) int {
+		return cmp.Or(a.At.Compare(b.At), -cmp.Compare(a.Direction, b.Direction))
+	})
+	if over := len(out) - maxChanges; over > 0 {
+		t.p.cov.note("The routes changed " + itoa(len(out)) + " times. The list has the last " + itoa(maxChanges) + ".")
+		out = out[over:]
+	}
+	return out
+}
+
+// inPlace names routers in the order of the way.
+func (t *trail) inPlace(routers []uint32, d model.Direction) []apitypes.Ref {
+	place := func(id uint32) int {
+		at := slices.IndexFunc(t.ways[d].Hops, func(h path.Hop) bool { return h.Router == id })
+		if at < 0 {
+			return path.MaxHops
+		}
+		return at
+	}
+	routers = slices.Clone(routers)
+	slices.SortStableFunc(routers, func(a, b uint32) int { return cmp.Compare(place(a), place(b)) })
+	return t.qu.ix.routersAt(routers)
+}
+
+// routersAt names routers, as many as a way shows.
+func (ix *index) routersAt(ids []uint32) []apitypes.Ref {
+	out := []apitypes.Ref{}
+	for _, id := range ids[:min(len(ids), path.MaxHops)] {
+		out = append(out, ix.ref("router", id))
+	}
+	return out
+}

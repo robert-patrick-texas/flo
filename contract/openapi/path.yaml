@@ -47,13 +47,16 @@ components:
   schemas:
     PathDifference:
       type: object
-      description: Two sites whose traffic goes out by other routers than it comes back by.
+      description: >-
+        Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a
+        twentieth of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that
+        differ may have carried more than flo has, as with differ of a path.
       properties:
         near: {$ref: '#/components/schemas/Ref'}
         far: {$ref: '#/components/schemas/Ref'}
-        out: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: Routers from near to far}
-        in: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: Routers from far to near}
-        bytes: {type: number, format: double, description: Both directions, example: 912345678}
+        out: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers from near to far, in the order of their sites'}
+        in: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers from far to near, in the order of their sites'}
+        bytes: {type: number, format: double, description: 'Both directions, as counted', example: 912345678}
       required: [near, far, out, in, bytes]
 
     PathDifferences:
@@ -64,19 +67,20 @@ components:
           type: array
           items: {$ref: '#/components/schemas/PathDifference'}
           maxItems: 200
-          description: Most traffic first
+          description: Most traffic first. A note says when there are more
         info: {$ref: '#/components/schemas/Info'}
       required: [items, info]
 
     PathQuery:
-      description: A conversation, or two sites.
+      description: >-
+        A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the
+        selection names none.
       allOf:
         - {$ref: '#/components/schemas/Focus'}
         - type: object
           properties:
-            near: {type: string, maxLength: 64, description: 'A host, or site/ID', example: site/114}
-            far: {type: string, maxLength: 64, example: site/101}
-            port: {type: integer, format: int64, minimum: 0, maximum: 65535}
+            near: {type: string, minLength: 1, maxLength: 64, description: 'A host, or site/ID', example: site/114}
+            far: {type: string, minLength: 1, maxLength: 64, description: 'A host, or site/ID. site/1 is all that is outside', example: site/101}
           required: [near, far]
 
     PathAnswer:
@@ -85,10 +89,31 @@ components:
       properties:
         out: {$ref: '#/components/schemas/PathWay'}
         in: {$ref: '#/components/schemas/PathWay'}
-        differ: {type: boolean, description: The two ways use different routers, example: true}
-        changes: {type: array, items: {$ref: '#/components/schemas/PathChange'}, maxItems: 50}
+        differ:
+          type: boolean
+          nullable: true
+          description: >-
+            The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one
+            saw. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was
+            silent, it reports long transfers late, or it does not report all that arrives
+          example: true
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/PathChange'}
+          maxItems: 50
+          description: >-
+            When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts
+            when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Of more than
+            50, the last ones
+        settles_seconds:
+          type: integer
+          format: int64
+          description: >-
+            How long a new route must last to count as a change: three steps of time with traffic. A longer period has longer steps.
+            0: the period is empty
+          example: 180
         info: {$ref: '#/components/schemas/Info'}
-      required: [out, in, differ, changes, info]
+      required: [out, in, differ, changes, settles_seconds, info]
 
     PathWay:
       type: object
@@ -113,16 +138,30 @@ components:
         share:
           type: number
           format: double
-          description: Of the busiest hop, 0 to 1. Parallel ways share the traffic
+          description: Of the busiest hop, 0 to 1
           example: 1
         sure: {type: boolean, description: 'false: its place in the order is a guess', example: true}
-      required: [router, site, in_interface, out_interface, bytes, share, sure]
+        beside:
+          type: boolean
+          description: It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic
+          example: false
+        only:
+          type: boolean
+          description: The other way does not have this router. This is what differ rests on, so it is false while that is not known
+          example: false
+      required: [router, site, in_interface, out_interface, bytes, share, sure, beside, only]
 
     PathChange:
       type: object
       description: ''
       properties:
-        at: {type: string, format: date-time, example: '2026-12-26T11:20:00Z'}
+        at:
+          type: string
+          format: date-time
+          description: >-
+            When a new router saw its first traffic, or with a little before, its first in the step in which it took over. Where
+            none is new, when the last traffic passed one that is gone
+          example: '2026-12-26T11:20:00Z'
         direction: {type: string, enum: [in, out], example: out}
         from: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}
         to: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20}

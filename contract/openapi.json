@@ -3888,6 +3888,11 @@
    "Hop": {
     "description": "",
     "properties": {
+     "beside": {
+      "description": "It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic",
+      "example": false,
+      "type": "boolean"
+     },
      "bytes": {
       "example": 912345678,
       "format": "double",
@@ -3896,6 +3901,11 @@
      "in_interface": {
       "$ref": "#/components/schemas/Ref"
      },
+     "only": {
+      "description": "The other way does not have this router. This is what differ rests on, so it is false while that is not known",
+      "example": false,
+      "type": "boolean"
+     },
      "out_interface": {
       "$ref": "#/components/schemas/Ref"
      },
@@ -3903,7 +3913,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "share": {
-      "description": "Of the busiest hop, 0 to 1. Parallel ways share the traffic",
+      "description": "Of the busiest hop, 0 to 1",
       "example": 1,
       "format": "double",
       "type": "number"
@@ -3924,7 +3934,9 @@
      "out_interface",
      "bytes",
      "share",
-     "sure"
+     "sure",
+     "beside",
+     "only"
     ],
     "type": "object"
    },
@@ -6618,6 +6630,7 @@
     "description": "",
     "properties": {
      "changes": {
+      "description": "When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Of more than 50, the last ones",
       "items": {
        "$ref": "#/components/schemas/PathChange"
       },
@@ -6625,8 +6638,9 @@
       "type": "array"
      },
      "differ": {
-      "description": "The two ways use different routers",
+      "description": "The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was silent, it reports long transfers late, or it does not report all that arrives",
       "example": true,
+      "nullable": true,
       "type": "boolean"
      },
      "in": {
@@ -6637,6 +6651,12 @@
      },
      "out": {
       "$ref": "#/components/schemas/PathWay"
+     },
+     "settles_seconds": {
+      "description": "How long a new route must last to count as a change: three steps of time with traffic. A longer period has longer steps. 0: the period is empty",
+      "example": 180,
+      "format": "int64",
+      "type": "integer"
      }
     },
     "required": [
@@ -6644,6 +6664,7 @@
      "in",
      "differ",
      "changes",
+     "settles_seconds",
      "info"
     ],
     "type": "object"
@@ -6652,6 +6673,7 @@
     "description": "",
     "properties": {
      "at": {
+      "description": "When a new router saw its first traffic, or with a little before, its first in the step in which it took over. Where none is new, when the last traffic passed one that is gone",
       "example": "2026-12-26T11:20:00Z",
       "format": "date-time",
       "type": "string"
@@ -6688,10 +6710,10 @@
     "type": "object"
    },
    "PathDifference": {
-    "description": "Two sites whose traffic goes out by other routers than it comes back by.",
+    "description": "Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a twentieth of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has, as with differ of a path.",
     "properties": {
      "bytes": {
-      "description": "Both directions",
+      "description": "Both directions, as counted",
       "example": 912345678,
       "format": "double",
       "type": "number"
@@ -6700,7 +6722,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "in": {
-      "description": "Routers from far to near",
+      "description": "Routers from far to near, in the order of their sites",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
@@ -6711,7 +6733,7 @@
       "$ref": "#/components/schemas/Ref"
      },
      "out": {
-      "description": "Routers from near to far",
+      "description": "Routers from near to far, in the order of their sites",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
@@ -6735,7 +6757,7 @@
       "$ref": "#/components/schemas/Info"
      },
      "items": {
-      "description": "Most traffic first",
+      "description": "Most traffic first. A note says when there are more",
       "items": {
        "$ref": "#/components/schemas/PathDifference"
       },
@@ -6757,21 +6779,18 @@
      {
       "properties": {
        "far": {
+        "description": "A host, or site/ID. site/1 is all that is outside",
         "example": "site/101",
         "maxLength": 64,
+        "minLength": 1,
         "type": "string"
        },
        "near": {
         "description": "A host, or site/ID",
         "example": "site/114",
         "maxLength": 64,
+        "minLength": 1,
         "type": "string"
-       },
-       "port": {
-        "format": "int64",
-        "maximum": 65535,
-        "minimum": 0,
-        "type": "integer"
        }
       },
       "required": [
@@ -6781,7 +6800,7 @@
       "type": "object"
      }
     ],
-    "description": "A conversation, or two sites."
+    "description": "A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none."
    },
    "PathWay": {
     "description": "",
