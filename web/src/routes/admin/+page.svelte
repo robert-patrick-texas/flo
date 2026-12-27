@@ -91,7 +91,7 @@
 </Title>
 {#if status.data && status.data.faults.length > 0}
 	<ul class="faults">
-		{#each status.data.faults as f (f)}<li><span aria-hidden="true">▲</span> {f}</li>{/each}
+		{#each status.data.faults as f, i (i)}<li><span aria-hidden="true">▲</span> {f}</li>{/each}
 	</ul>
 {/if}
 {#if collectors.error}

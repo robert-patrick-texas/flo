@@ -10,7 +10,7 @@
 	<div>
 		<b>{title}</b>
 		<ul>
-			{#each refs as r (`${r.kind}/${r.id}`)}
+			{#each refs as r, i (i)}
 				{const href = $derived(linkTo(r))}
 				<li>
 					{#if href}<a {href}>{r.name}</a>{:else}{r.name}{/if}

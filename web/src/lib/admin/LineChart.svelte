@@ -101,7 +101,8 @@
 		aria-valuenow={Math.max(0, shown)}
 		aria-valuetext={shown < 0 ? 'no data' : `${when(time(shown))}: ${said}`}
 		onpointermove={point}
-		onpointerleave={() => (at = null)}
+		onpointerdown={point}
+		onpointerleave={(e) => e.pointerType !== 'touch' && (at = null)}
 		onkeydown={key}
 	>
 		<svg viewBox="0 0 {width} {height}" {height} aria-hidden="true">

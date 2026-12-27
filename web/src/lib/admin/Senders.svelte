@@ -85,7 +85,7 @@
 	title={ignored ? 'Ignored senders' : 'Senders that wait'}
 	ask={senders}
 	{cols}
-	key={(r) => `${r.address} ${r.domain}`}
+	key={(r) => `${r.address} ${r.domain} ${r.format}`}
 	order="-rate"
 	height={300}
 	nothing={ignored ? 'No sender is ignored.' : 'No unknown address sends to flo.'}

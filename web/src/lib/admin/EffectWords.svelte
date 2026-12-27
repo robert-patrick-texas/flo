@@ -15,7 +15,7 @@
 		</p>{/if}
 	{#if effect.warnings.length > 0}
 		<ul>
-			{#each effect.warnings as w (w)}<li><span aria-hidden="true">◆</span> {w}</li>{/each}
+			{#each effect.warnings as w, i (i)}<li><span aria-hidden="true">◆</span> {w}</li>{/each}
 		</ul>
 	{/if}
 	<UsedBy refs={effect.used_by} />

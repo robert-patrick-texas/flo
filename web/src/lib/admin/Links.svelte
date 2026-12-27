@@ -25,6 +25,13 @@
 	);
 	/** Only what a person typed. All else shows what is stored. */
 	let typed = $state<Partial<Record<Key, string>>>({});
+	/** The one that the typing began with. */
+	let revision = 0;
+	const touched = $derived(Object.keys(typed).length > 0);
+	function type(key: Key, text: string): void {
+		if (!touched) revision = links.data?.revision ?? 0;
+		typed[key] = text;
+	}
 	const value = (key: Key): string => typed[key] ?? links.data?.[key] ?? '';
 
 	async function save(e: SubmitEvent): Promise<void> {
@@ -32,9 +39,7 @@
 		const body: Schema['ToolLinks'] = {};
 		for (const [key] of FIELDS) if (value(key).trim()) body[key] = value(key).trim();
 		const done = await wrong.during(async () => {
-			await answer(
-				api.PUT('/tool-links', { params: { query: { revision: links.data?.revision ?? 0 } }, body })
-			);
+			await answer(api.PUT('/tool-links', { params: { query: { revision } }, body }));
 			await client.invalidateQueries({ queryKey: ['tool-links'] });
 		});
 		if (!done) return;
@@ -51,11 +56,16 @@
 				label={name}
 				type="url"
 				maxlength={500}
-				bind:value={() => value(key), (v) => (typed[key] = v)}
+				bind:value={() => value(key), (v) => type(key, v)}
 				error={wrong.of(key)}
 			/>
 		{/each}
-		<Buttons main="Save" {wrong} disabled={Object.keys(typed).length === 0} />
+		<Buttons
+			main="Save"
+			{wrong}
+			disabled={!touched}
+			{...touched ? { oncancel: () => (typed = {}) } : {}}
+		/>
 	</form>
 </Panel>
 

@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { changes, sent } from './admin.ts';
-import { accessible, open } from './open.ts';
+import { accessible, live, open } from './open.ts';
 
 type Schema = components['schemas'];
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -137,4 +137,44 @@ test('CSV stays first in the ranking, and the others move by keyboard', async ({
 	await dialog(page).getByRole('button', { name: 'Check' }).click();
 	expect(bodies[0]?.body).toMatchObject({ addresses: ['csv', 'hirdir', 'infoblox'] });
 	expect(bodies[0]?.dry).toBe(true);
+});
+
+test('a change names the revision that it began with, not the newest one', async ({ page }) => {
+	const say = await live(page);
+	let revision = 3;
+	await page.route('**/api/v1/source-ranking*', async (route) => {
+		if (route.request().method() !== 'GET') return route.continue();
+		const response = await route.fetch();
+		await route.fulfill({ response, json: { ...(await response.json()), revision } });
+	});
+	const asked: string[] = [];
+	page.on('request', (r) => r.method() === 'PUT' && asked.push(r.url()));
+	await open(page, '/admin/sources');
+	await page.getByRole('button', { name: 'Down: Infoblox' }).first().click();
+	revision = 4;
+	const again = page.waitForResponse('**/api/v1/source-ranking');
+	await say('settings');
+	await again;
+	await page.getByRole('button', { name: 'See what it changes' }).click();
+	await dialog(page).getByRole('button', { name: 'Check' }).click();
+	await expect(dialog(page).getByRole('button', { name: 'Save' })).toBeVisible();
+	expect(new URL(asked[0] ?? '').searchParams.get('revision')).toBe('3');
+});
+
+test('a link to another tool is saved, and a half typed one can be taken back', async ({
+	page
+}) => {
+	const bodies = sent(page, 'PUT', '/tool-links');
+	await open(page, '/admin/settings?show=links');
+	const field = page.getByLabel('A router in vakr');
+	const before = await field.inputValue();
+	const save = page.getByRole('button', { name: 'Save' });
+	await expect(save).toBeDisabled();
+	await field.fill('https://vakr.example.com/routers/{name}');
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(field).toHaveValue(before);
+	await field.fill('https://vakr.example.com/routers/{name}');
+	await save.click();
+	await expect(page.getByText('The links are saved.')).toBeVisible();
+	expect(bodies[0]?.body).toMatchObject({ vakr_router: 'https://vakr.example.com/routers/{name}' });
 });

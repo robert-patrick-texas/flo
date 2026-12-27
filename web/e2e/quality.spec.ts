@@ -162,6 +162,28 @@ test('In against out does not hide that more left than entered', async ({ page }
 	await expect(block(page, 'In against out')).toContainText('More left than entered, by 80%.');
 });
 
+test('two faults that are the same in every field are two rows', async ({ page }) => {
+	const twice = <T>(list: { items: T[]; total: number }): void => {
+		list.items = [...list.items, ...list.items];
+		list.total = list.items.length;
+	};
+	await changes<Schema['RouterFaultList']>(page, '/quality/routers*', twice);
+	await changes<Schema['UnknownTrafficList']>(page, '/quality/unknown*', twice);
+	await open(page, '/quality');
+	await expect(block(page, 'Routers that need attention').locator('tbody tr')).toHaveCount(2);
+	await expect(block(page, 'Unknown traffic').locator('tbody tr')).toHaveCount(2);
+});
+
+test('a finger reads a cell, and it stays', async ({ browser }) => {
+	const context = await browser.newContext({ hasTouch: true, isMobile: true });
+	const page = await context.newPage();
+	await says(page, '/quality/coverage*', coverage());
+	await open(page, '/quality', { width: 390 });
+	await block(page, 'Coverage').getByRole('img', { name: /^S14/ }).tap();
+	await expect(block(page, 'Coverage')).toContainText(/S14, Dec \d+, \d\d:00 to /);
+	await context.close();
+});
+
 for (const theme of ['light', 'dark', 'federal'])
 	for (const width of [390, 768, 1440])
 		test(`Data quality in ${theme} at ${width}`, async ({ page }) => {

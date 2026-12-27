@@ -19,6 +19,8 @@
 	);
 	/** The lists as a person moved them. null: as they are stored. */
 	let moved = $state.raw<Lists | null>(null);
+	/** The one that the moves began with: someone else can change the order in the meantime. */
+	let revision = 0;
 	let saving = $state(false);
 	const now = $derived(moved ?? ranking.data);
 	/** The first one never moves, and nothing moves above it. */
@@ -26,6 +28,7 @@
 
 	function move(list: keyof Lists, i: number, by: -1 | 1): void {
 		if (!now || !can(i, by, now[list].length)) return;
+		if (!moved) revision = ranking.data?.revision ?? 0;
 		const all = [...now[list]];
 		const [one] = all.splice(i, 1);
 		if (one !== undefined) all.splice(i + by, 0, one);
@@ -83,7 +86,7 @@
 		onsaved={() => (moved = null)}
 		send={(dry_run) =>
 			api.PUT('/source-ranking', {
-				params: { query: { revision: ranking.data?.revision ?? 0, dry_run } },
+				params: { query: { revision, dry_run } },
 				body
 			})}
 	>

@@ -56,7 +56,8 @@
 			role="img"
 			aria-label="{row.site.name}: {gaps(row) === 0 ? 'complete' : `${gaps(row)} cells with a gap`}"
 			onpointermove={(e) => move(e, row)}
-			onpointerleave={() => (over = null)}
+			onpointerdown={(e) => move(e, row)}
+			onpointerleave={(e) => e.pointerType !== 'touch' && (over = null)}
 		>
 			{#each LANES as lane (lane)}
 				<span class={['lane', lane]}>

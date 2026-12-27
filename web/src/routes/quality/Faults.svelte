@@ -2,12 +2,13 @@
 	/** Routers whose flows cannot be trusted as they are: what is wrong, since when, and what to do. */
 	import type { Schema } from '#lib/api/client.ts';
 	import Badge from '#lib/admin/Badge.svelte';
+	import { numbered } from '#lib/admin/lists.ts';
 	import { at, FAULTS } from '#lib/admin/words.ts';
 	import { linkTo } from '#lib/links.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
 	let { rows }: { rows: readonly Schema['RouterFault'][] } = $props();
-	type Row = Schema['RouterFault'];
+	type Row = Schema['RouterFault'] & { n: number };
 	const cols: Col<Row>[] = [
 		{ id: 'fault', name: 'Fault', cell: fault, sort: (r) => FAULTS[r.fault].name },
 		{
@@ -36,8 +37,8 @@
 <DataTable
 	caption="Routers that need attention"
 	{cols}
-	{rows}
-	key={(r) => `${r.router.id} ${r.fault} ${r.since}`}
+	rows={numbered(rows)}
+	key={(r) => String(r.n)}
 	height={420}
 	nothing="Every router sends what flo needs."
 />

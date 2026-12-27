@@ -5,10 +5,11 @@
 	import { count, words } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
 	import { session } from '#lib/state/session.svelte.ts';
+	import { numbered } from '#lib/admin/lists.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
 	let { rows }: { rows: readonly Schema['UnknownTraffic'][] } = $props();
-	type Row = Schema['UnknownTraffic'];
+	type Row = Schema['UnknownTraffic'] & { n: number };
 	const cols: Col<Row>[] = $derived([
 		{ id: 'prefix', name: 'Addresses', text: (r) => r.prefix, sort: (r) => r.prefix },
 		{ id: 'kind', name: 'What is wrong', cell: kind, sort: (r) => UNKNOWN[r.kind] },
@@ -54,8 +55,8 @@
 	<DataTable
 		caption="Unknown traffic"
 		{cols}
-		{rows}
-		key={(r) => `${r.prefix} ${r.kind} ${r.site_of_router.id}`}
+		rows={numbered(rows)}
+		key={(r) => String(r.n)}
 		height={420}
 		order="-bytes"
 		nothing="Every enterprise address stands in a known range, at its own site."

@@ -81,5 +81,8 @@ export function choices<T extends { id: number }>(
 	];
 }
 export const siteName = (s: { code: string; name: string }): string => `${s.code} ${s.name}`;
+/** Rows of a list whose things have no ID. Two of them can be the same in every field, and each needs a key of its own. */
+export const numbered = <T extends object>(rows: readonly T[]): (T & { n: number })[] =>
+	rows.map((row, n) => ({ ...row, n }));
 /** The ID that a choice stands for, or null for none. */
 export const idOf = (value: string): number | null => (value === '' ? null : Number(value));

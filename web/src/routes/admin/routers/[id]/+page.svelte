@@ -7,6 +7,7 @@
 	import Badge from '#lib/admin/Badge.svelte';
 	import { Change } from '#lib/admin/change.svelte.ts';
 	import InterfaceList from '#lib/admin/InterfaceList.svelte';
+	import { numbered } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import RouterReport from '#lib/admin/RouterReport.svelte';
@@ -98,7 +99,7 @@
 	<p class="state">
 		{#if r.enabled}<Badge tone={STATES[h.state].tone} text={STATES[h.state].name} />
 		{:else}<Badge tone="neutral" text="Disabled" />{/if}
-		{#each h.faults as f (f)}<span class="bad">▲ {f}</span>{/each}
+		{#each h.faults as f, i (i)}<span class="bad">▲ {f}</span>{/each}
 		{#if r.discover_error}<span class="bad">▲ {r.discover_error}</span>{/if}
 		{#if change.rest}<span class="bad" role="alert">▲ {change.rest}</span>{/if}
 		<a href="/routers/{r.id}">Its traffic</a>
@@ -111,9 +112,9 @@
 		<Panel title="What happened to it" span={5} ask={events}>
 			{#snippet children(list)}<DataTable
 					caption="What happened to it"
-					rows={list.items}
+					rows={numbered(list.items)}
 					height={420}
-					key={(e) => `${e.at} ${e.kind} ${e.detail}`}
+					key={(e) => String(e.n)}
 					cols={[
 						{ id: 'at', name: 'When', text: (e) => at(e.at), sort: (e) => e.at },
 						{ id: 'kind', name: 'What', text: (e) => EVENT[e.kind] ?? e.kind },

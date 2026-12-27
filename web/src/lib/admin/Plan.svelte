@@ -5,11 +5,12 @@
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import EffectWords from './EffectWords.svelte';
 	import { changed } from './imports.ts';
+	import { numbered } from './lists.ts';
 	import Tiles from './Tiles.svelte';
 
 	let { plan }: { plan: Schema['ImportPlan'] } = $props();
-	type Row = Schema['ImportRow'];
-	type Mistake = Schema['FieldProblem'];
+	type Row = Schema['ImportRow'] & { n: number };
+	type Mistake = Schema['FieldProblem'] & { n: number };
 	const WORD: Record<Row['change'], string> = {
 		added: '+ New',
 		changed: '± Changed',
@@ -60,8 +61,8 @@
 		<DataTable
 			caption="Mistakes"
 			cols={mistakes}
-			rows={plan.mistakes}
-			key={(r) => `${r.line ?? ''} ${r.field} ${r.message}`}
+			rows={numbered(plan.mistakes)}
+			key={(r) => String(r.n)}
 			height={420}
 		/>
 	</div>
@@ -83,8 +84,8 @@
 		<DataTable
 			caption="Changes"
 			{cols}
-			rows={plan.rows}
-			key={(r) => `${r.change} ${r.object} ${r.line ?? ''}`}
+			rows={numbered(plan.rows)}
+			key={(r) => String(r.n)}
 			height={520}
 			nothing="This file changes nothing."
 		/>
