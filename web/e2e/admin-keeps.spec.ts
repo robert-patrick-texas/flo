@@ -151,8 +151,9 @@ test('a key that is held or pressed twice checks, and saves nothing', async ({ p
 	for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
 	await page.keyboard.up('Enter');
 	await page.keyboard.press('Enter');
-	await expect(form.getByRole('status')).toBeFocused();
+	await expect(form.getByRole('button', { name: 'Save' })).toBeEnabled();
 	expect(all.map((r) => r.dry)).toEqual([true]);
+	await expect(form.getByRole('status')).toBeFocused();
 	await form.getByRole('button', { name: 'Save' }).focus();
 	await page.keyboard.press('Enter');
 	await expect(form).toHaveCount(0);
