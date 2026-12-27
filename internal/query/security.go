@@ -169,7 +169,7 @@ func (b *builder) marked(with, columns []string, where string) string {
 
 // mine is the condition that the source is at the end that the selection is about. "": it is about no end.
 func (b *builder) mine() string {
-	if len(b.q.anchors()) > 0 || slices.ContainsFunc(b.q.terms, func(t term) bool { return !t.not && !t.narrows && (t.end == "near" || t.end == "far") }) {
+	if b.q.namesEnd() {
 		return "c_o"
 	}
 	return ""

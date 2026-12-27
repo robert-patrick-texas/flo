@@ -245,13 +245,11 @@ func (e *Engine) fanOut(ctx context.Context, r *rule, f *found) error {
 	return nil
 }
 
-// ends are the hosts that can begin conversations: those of field sites, those of data centers, and those outside or at a place
-// that nobody knows. Each question has only one of them as its near end: a server in a data center that looks at every site is the
-// far end for all of them, unless the question says otherwise.
+// ends are the hosts that can begin conversations: those of the enterprise, and those outside. A flow stands at both of its ends in
+// the enterprise when hosts are counted, and at the one outside only for a question about it.
 var ends = []apitypes.Term{
-	{Field: "near.site_kind", Values: []string{"field"}},
-	{Field: "near.site_kind", Values: []string{"data-center", "gateway"}},
-	{Field: "near.site", Values: []string{refOf("", model.SiteOutside, "").Id, refOf("", model.SiteUnknown, "").Id}},
+	{Field: "near.site", Op: apitypes.TermOpNot, Values: []string{refOf("", model.SiteOutside, "").Id}},
+	{Field: "near.site", Values: []string{refOf("", model.SiteOutside, "").Id}},
 }
 
 // scanners gives the hosts with enough contacts, the most first.

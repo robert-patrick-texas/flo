@@ -206,6 +206,10 @@ func (b *builder) grouped(ids []uint32, side string) string {
 // Where near. and far. fit both ways, and where nothing is selected, the site with the higher rank is near. Where the
 // selection names one end and both fit it, or the ranks are equal, the source is near.
 func (b *builder) orient() (near, tie, keep string) {
+	if b.q.eachEnd() {
+		inside := func(side string) string { return b.col("site", side) + " NOT IN (1, 3)" }
+		return "arrayJoin([1, 0])", "0", "if(c_o, " + inside("src") + " OR NOT " + inside("dst") + ", " + inside("dst") + ")"
+	}
 	anchors := b.q.anchors()
 	var fitS, fitD, scoreS, scoreD []string
 	for _, t := range anchors {
@@ -239,6 +243,17 @@ func (b *builder) orient() (near, tie, keep string) {
 		return s + " >= " + d, s + " = " + d, ""
 	}
 	return fs + " AND (NOT " + fd + " OR " + s + " >= " + d + ")", fs + " AND " + fd + " AND " + s + " = " + d, "(" + fs + " OR " + fd + ")"
+}
+
+// eachEnd says that a flow stands at both of its ends, so far as they are in the enterprise: different hosts are counted, and nothing
+// says which end is near. With one end alone, a server that sends to all field sites would be the far end of each, and have no row.
+func (q *question) eachEnd() bool {
+	return q.hosts && q.view != apitypes.QueryViewOutside && !q.pairs && !q.centers && !q.namesEnd()
+}
+
+// namesEnd says that the selection is about one end.
+func (q *question) namesEnd() bool {
+	return len(q.anchors()) > 0 || slices.ContainsFunc(q.terms, func(t term) bool { return !t.not && !t.narrows && (t.end == "near" || t.end == "far") })
 }
 
 // standing ranks an end when nothing is selected: a field site, then a data center, then an enterprise address with no

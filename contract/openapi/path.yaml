@@ -49,7 +49,7 @@ components:
       type: object
       description: >-
         Two sites whose traffic goes out by other routers than it comes back by. A router belongs to a way when it saw at least a
-        twentieth of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that
+        twentieth of what the busiest one saw, or when it belongs to the other way and saw any of this one. Two sites are not here when one direction has no traffic, and when the routers that
         differ may have carried more than flo has, as with differ of a path.
       properties:
         near: {$ref: '#/components/schemas/Ref'}
@@ -94,7 +94,8 @@ components:
           nullable: true
           description: >-
             The two ways use different routers. A router belongs to a way when it saw at least a twentieth of what the busiest one
-            saw. null: not known, because one way has no traffic, or because a router may have carried more than flo has: it was
+            saw, or when it belongs to the other way and saw any of this one. null: not known, because one way has no traffic,
+            because a router saw next to nothing of one way, or because a router may have carried more than flo has: it was
             silent, it reports long transfers late, or it does not report all that arrives
           example: true
         changes:

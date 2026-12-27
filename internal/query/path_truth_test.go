@@ -17,7 +17,8 @@ import (
 func TestPathAgainstTheTruth(t *testing.T) {
 	p := database(t)
 	from := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
-	// One large transfer leaves S01 by its second router and is answered by the first.
+	// One large transfer leaves S01 by its second router and is answered by the first. Other traffic passes both routers both ways, so nobody
+	// can say that one of them is on one way only. An hour later the transfer is alone.
 	odd := flogen.Spec{From: "S01 users 3", To: "DC2 servers 1", Start: 10, Length: 200, Bytes: 6_000_000_000, Packets: 5_000_000, Via: []string{"second"}, ReplyBytes: 900_000_000, ReplyPackets: 700_000}
 	run := &flogen.Run{Scenario: &flogen.Scenario{Flows: []flogen.Spec{odd}, Name: "path", Seed: 7, From: from, Minutes: 6, Network: flogen.Plan{Centers: 2, Gateways: 1, Sites: 6}, Traffic: flogen.Traffic{RecordsPerSecond: 60, IPv6: 0.25}}}
 	if err := run.Prepare(); err != nil {
@@ -28,6 +29,12 @@ func TestPathAgainstTheTruth(t *testing.T) {
 	truth, err := run.Play(t.Context())
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, f := range flows {
+		if ends := []uint32{f.SrcFacts.Site, f.DstFacts.Site}; f.Bytes > 100_000_000 && slices.Contains(ends, siteOf(run, "S01")) && slices.Contains(ends, siteOf(run, "DC2")) {
+			f.Start, f.End, f.Exported, f.Received = f.Start+hour, f.End+hour, f.Exported+hour, f.Received+hour
+			flows = append(flows, f)
+		}
 	}
 	store(t, p, flows)
 	s := run.Network.Settings
@@ -67,28 +74,19 @@ func TestPathAgainstTheTruth(t *testing.T) {
 		}
 	}
 	slices.Sort(listed)
-	if !slices.Equal(differ, listed) || !slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
+	if !slices.Equal(differ, listed) || slices.Contains(differ, "DC2 S01") || asked < 25 || len(differ)*2 >= asked {
 		t.Errorf("of %d ways, these pairs differ one by one:\n%q\nand in the list:\n%q", asked, differ, listed)
 	}
+	when = model.TimeRange{From: from.Add(time.Hour), To: from.Add(66 * time.Minute)}
+	x := trace(t, q, apitypes.PathQuery{Near: "site/" + codes["S01"], Far: "site/" + codes["DC2"], Time: when})
+	if d, err = q.PathDifferences(t.Context(), reader, model.Focus{Time: when}); err != nil || len(d.Items) != 1 || d.Items[0].Near.Name != "S01" || x.Differ == nil || !*x.Differ {
+		t.Errorf("the transfer alone: %v, and the list has %+v, %v", x.Differ, d, err)
+	}
+}
+
+func siteOf(run *flogen.Run, code string) uint32 {
+	all := run.Network.Settings.Sites
+	return all[slices.IndexFunc(all, func(s model.Site) bool { return s.Code == code })].ID
 }
 
 func pairOf(a, b string) string { return min(a, b) + " " + max(a, b) }
-
-// entered adds up what the hops got where traffic enters the network. A router that passes it on over the LAN of the hosts does not count.
-func entered(s *model.Settings, w apitypes.PathWay, outside bool) (sum uint64) {
-	role := func(r apitypes.Ref) model.Role {
-		for i := range s.Interfaces {
-			if itoa(s.Interfaces[i].ID) == r.Id {
-				return s.Interfaces[i].Role
-			}
-		}
-		return 0
-	}
-	for _, h := range w.Hops {
-		in, out := role(h.InInterface), role(h.OutInterface)
-		if outside && in == model.RoleFirewall || !outside && (in == model.RoleHosts && out != model.RoleHosts || in == model.RoleCloud) {
-			sum += uint64(h.Bytes)
-		}
-	}
-	return sum
-}

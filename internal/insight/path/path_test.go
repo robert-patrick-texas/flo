@@ -255,6 +255,9 @@ func TestDiffer(t *testing.T) {
 		{"silent for a moment", "13" + strings.Repeat(" 13", 30) + " 1!3", "1" + strings.Repeat(" 1", 30) + " 1!3", "yes, only 3 and "},
 		{"another one was silent for a moment", "13" + strings.Repeat(" 13", 30) + " 13!4", "13" + strings.Repeat(" 13", 30) + " 13!4", "no"},
 		{"silent while nothing was sent", "13 -!4", "13 -!4", "no"},
+		{"a tunnel beside a large transfer", "123'" + strings.Repeat(" 12", 30), "123'", "no"},
+		{"a tunnel both ways, and another hub", "123'" + strings.Repeat(" 12", 30), "1243'", "yes, only  and 4"},
+		{"hubs that see next to nothing of the other way", "13 13'4" + strings.Repeat(" 13", 30), "14 143'" + strings.Repeat(" 14", 30), "not known"},
 		{"no traffic back", "13", "-", "not known"},
 		{"no traffic", "-", "-", "not known"},
 	} {
