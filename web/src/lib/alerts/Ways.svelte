@@ -8,6 +8,7 @@
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { notices } from '../state/notices.svelte.ts';
+	import { number } from './rules.ts';
 
 	type Ways = Schema['AlertChannels'];
 	const stored = useGet(
@@ -46,7 +47,7 @@
 					body: {
 						webhook_enabled: f.webhook,
 						syslog_enabled: f.syslog,
-						per_hour: Number(f.hour),
+						per_hour: number(f.hour) || 0, // 0 is refused, and the API says why
 						revision: w.revision ?? 0,
 						...(f.url.trim() ? { webhook_url: f.url.trim() } : {}),
 						...(f.secret ? { webhook_secret: f.secret } : {}),
@@ -127,7 +128,7 @@
 					inputmode="numeric"
 					bind:value={() => f.hour, (hour) => set({ hour })}
 					error={wrong.of('per_hour')}
-					help="For both ways together. What does not fit in an hour is not sent"
+					help="By each way. What does not fit in an hour is not sent"
 				/>
 			</fieldset>
 			<div class="foot">

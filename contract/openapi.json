@@ -599,7 +599,7 @@
       "type": "string"
      },
      "per_hour": {
-      "description": "At most this many messages an hour",
+      "description": "At most this many messages an hour by each way. Each try counts",
       "example": 60,
       "format": "int64",
       "maximum": 1000,

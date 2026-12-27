@@ -342,7 +342,7 @@ components:
           format: int64
           minimum: 1
           maximum: 1000
-          description: At most this many messages an hour
+          description: At most this many messages an hour by each way. Each try counts
           example: 60
         last_error: {type: string}
         revision: {type: integer, format: int64, description: For the next change, example: 3}

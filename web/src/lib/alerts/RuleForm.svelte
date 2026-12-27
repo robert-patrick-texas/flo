@@ -213,7 +213,7 @@
 		<div class="row">
 			{#if lasts && (f.kind !== 'router' || f.percent.trim() !== '')}
 				<Field
-					label={f.kind === 'router' ? 'Loss over, minutes' : 'For, minutes'}
+					label={f.kind === 'router' ? 'Measure loss for, minutes' : 'For, minutes'}
 					inputmode="numeric"
 					bind:value={f.minutes}
 					error={of('minutes', 'for_minutes')}

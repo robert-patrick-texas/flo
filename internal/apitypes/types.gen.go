@@ -2866,7 +2866,7 @@ type AlertChannels struct {
 	HasWebhookSecret bool   `json:"has_webhook_secret,omitempty,omitzero"`
 	LastError        string `json:"last_error,omitempty,omitzero"`
 
-	// PerHour At most this many messages an hour
+	// PerHour At most this many messages an hour by each way. Each try counts
 	//
 	// Example: 60
 	PerHour int64 `json:"per_hour"`

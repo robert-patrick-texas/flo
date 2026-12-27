@@ -6,6 +6,7 @@
 	import { count } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
+	import { chipText, need } from '../state/names.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
@@ -14,8 +15,8 @@
 		FIRST,
 		formOf,
 		fresh,
-		inputOf,
 		kindName,
+		termsOf,
 		type Form,
 		type Input,
 		type Rule
@@ -28,6 +29,7 @@
 		(signal) =>
 			api.GET('/alert-rules', { params: { query: { state: 'all', limit: 1000 } }, signal })
 	);
+	$effect(() => need((list.data?.items ?? []).flatMap(termsOf)));
 	const may = $derived(session.may('operator'));
 	let form = $state.raw<{ start: Form; rule?: Rule } | null>(null);
 	/** The rule whose switch waits for the server. */
@@ -75,7 +77,13 @@
 				answer(
 					api.PUT('/alert-rules/{id}', {
 						params: { path: { id: r.id }, query: { revision: r.revision } },
-						body: { ...inputOf(formOf(r)), enabled: !r.enabled }
+						body: {
+							name: r.name,
+							kind: r.kind,
+							severity: r.severity,
+							content: r.content, // as it is stored: a form can hold less
+							enabled: !r.enabled
+						}
 					})
 				),
 			r.enabled ? `${r.name} is off. Its open alerts close.` : `${r.name} is on.`
@@ -112,6 +120,12 @@
 			{r.name}<span class="sr-only">, change</span>
 		</button>{:else}<b>{r.name}</b>{/if}
 	<p>{r.in_words}{r.restricted ? '. Only operators and admins see it.' : '.'}</p>
+	{#if termsOf(r).length > 0}<p>
+			Chosen: {termsOf(r)
+				.map(chipText)
+				.map((c) => `${c.kind} ${c.value}`)
+				.join(', ')}
+		</p>{/if}
 	{#if r.problem}<p class="problem"><span aria-hidden="true">▲</span> {r.problem}</p>{/if}
 {/snippet}
 {#snippet severity(r: Rule)}<Severity of={r.severity} />{/snippet}

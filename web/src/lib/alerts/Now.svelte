@@ -6,14 +6,14 @@
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
+	import { calm, type Looks } from './alerts.ts';
 	import Card from './Card.svelte';
 
 	interface Props {
 		ask: Asked<Schema['AlertList']>;
 		now: number;
 		called: string | null;
-		/** How many rules are on. undefined: not known yet. */
-		rules: number | undefined;
+		rules: Looks;
 	}
 	let { ask, now, called, rules }: Props = $props();
 	const worst = { critical: 0, warning: 1 };
@@ -28,12 +28,7 @@
 	{:else if !ask.data}<Waiting height={240} />
 	{:else if list.length === 0}
 		<div class="t-panel calm">
-			<Said
-				nothing={rules === 0
-					? 'No rule is on, so flo would not tell you when something breaks. Add one under Rules.'
-					: 'Every rule was looked at, and none has a cause. New alerts show here by themselves.'}
-				height={180}
-			/>
+			<Said nothing={calm(rules)} height={180} />
 		</div>
 	{:else}
 		{#each list as a (a.id)}

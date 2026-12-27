@@ -39,10 +39,31 @@ export function at(time: string, now: number): string {
 	return day(t) === day(now) && Math.abs(now - t) < 24 * HOUR ? clock(t) : `${day(t)}, ${clock(t)}`;
 }
 
+/** The rules that are on, and how many of them flo cannot judge. undefined: not known yet. */
+export type Looks = { on: number; blind: number } | undefined;
+
+/** Whether somebody looks at everything. Only then is no alert good news. */
+export const looks = (rules: Looks): boolean =>
+	rules !== undefined && rules.on > 0 && rules.blind === 0;
+
+/** What stands in place of the alerts when none is open. */
+export function calm(rules: Looks): string {
+	if (!rules) return 'flo does not know yet whether every rule was looked at.';
+	const { on, blind } = rules;
+	if (on === 0)
+		return 'No rule is on, so flo would not tell you when something breaks. Add one under Rules.';
+	if (blind === 0)
+		return 'Every rule was looked at, and none has a cause. New alerts show here by themselves.';
+	const why = 'Look under Rules for the reason.';
+	return blind >= on
+		? `flo cannot judge any rule now, so it does not know whether something is wrong. ${why}`
+		: `flo cannot judge ${blind} of ${on} rules now. The others have no cause. ${why}`;
+}
+
 /** The headline is an answer. */
-export function headline(open: readonly Alert[], total: number): string {
+export function headline(open: readonly Alert[], total: number, rules: Looks): string {
 	const critical = open.filter((a) => a.severity === 'critical').length;
-	if (total === 0) return 'Nothing is wrong now';
+	if (total === 0) return looks(rules) ? 'Nothing is wrong now' : 'No alert is open';
 	const things = total === 1 ? 'One thing is wrong now' : `${total} things are wrong now`;
 	return critical === 0
 		? things

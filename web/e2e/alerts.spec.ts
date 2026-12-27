@@ -48,10 +48,10 @@ test('the link opens the chart of the cause, and a name its page', async ({ page
 	await expect.poll(() => seen).toBe(1);
 });
 
-test('nothing is wrong: the page says whether anybody looks', async ({ page }) => {
+test('no alert is open: the page says whether anybody looks', async ({ page }) => {
 	await network(page, [], []);
 	await open(page, '/alerts');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing is wrong now');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('No alert is open');
 	await expect(page.getByText('No rule is on, so flo would not tell you')).toBeVisible();
 	await accessible(page);
 });
@@ -60,6 +60,10 @@ test('a rule that cannot be judged does not look like calm', async ({ page }) =>
 	await network(page, [], [rule(101, { problem: 'The flow database does not answer.' })]);
 	await open(page, '/alerts');
 	await expect(page.getByText('One rule cannot be judged now: look under Rules.')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('No alert is open');
+	await expect(page.getByText('flo cannot judge any rule now')).toBeVisible();
+	await expect(page.getByText('Every rule was looked at')).toHaveCount(0);
+	await expect(page.getByText('flo looks each minute')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Rules' }).click();
 	await expect(page.getByRole('region', { name: 'Rules', exact: true })).toContainText(
 		'▲ The flow database does not answer.'
@@ -108,11 +112,13 @@ test('an admin turns the webhook on, and its address is sent once', async ({ pag
 		.fill('https://chat.example.com/made-up');
 	await accessible(page);
 	await page.screenshot({ path: 'test-results/alerts-messages.png', fullPage: true });
+	await page.getByLabel('Messages an hour, at most').fill('1,000');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('It is saved.')).toBeVisible();
 	expect(sent).toEqual([
 		expect.objectContaining({
 			webhook_enabled: true,
+			per_hour: 1000,
 			webhook_url: 'https://chat.example.com/made-up'
 		})
 	]);

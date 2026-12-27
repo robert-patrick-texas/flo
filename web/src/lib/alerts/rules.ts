@@ -92,6 +92,15 @@ export const fresh = (kind: Kind, selection: Term[] = []): Form => ({
 	direction: 'both'
 });
 
+/** What a rule is about, as terms: the page can name each one. */
+export const termsOf = ({ content: c }: Rule): Term[] => [
+	...(c.focus?.selection ?? []),
+	...(['circuit', 'router'] as const).flatMap((field) => {
+		const ids = c[`${field}s`] ?? [];
+		return ids.length > 0 ? [{ field, values: ids.map(String) }] : [];
+	})
+];
+
 const text = (n: number | undefined, per = 1): string =>
 	n === undefined || n === 0 ? '' : String(Number((n / per).toPrecision(12)));
 const things = (ids: number[] | undefined): Thing[] =>
@@ -118,6 +127,9 @@ const MB = 1e6;
 export function formOf(r: Rule): Form {
 	const c = r.content;
 	const unit = unitOf(c);
+	// A measure that the form does not have: its limits would say something else in another one.
+	const same = unit.startsWith((c.measure ?? 'bits_per_second') + ' ');
+	const limit = (n: number | undefined): string => (same ? text(n, per(unit)) : '');
 	return {
 		name: r.name,
 		kind: r.kind,
@@ -125,10 +137,10 @@ export function formOf(r: Rule): Form {
 		enabled: r.enabled,
 		minutes: text(c.for_minutes) || '1',
 		unit,
-		over: text(c.over, per(unit)),
-		under: text(c.under, per(unit)),
+		over: limit(c.over),
+		under: limit(c.under),
 		times: text(c.times),
-		minimum: text(c.minimum, r.kind === 'fan-out' ? MB : per(unit)),
+		minimum: r.kind === 'fan-out' ? text(c.minimum, MB) : limit(c.minimum),
 		percent: text(c.percent),
 		silent: text(c.silent_minutes),
 		contacts: text(c.contacts),
@@ -163,6 +175,13 @@ export function mistakes(f: Form): Partial<Record<keyof Form, string>> {
 		'contacts'
 	] as const)
 		if (Number.isNaN(number(f[field]) ?? 0)) out[field] = 'is not a number';
+	if (
+		f.kind === 'router' &&
+		f.percent.trim() !== '' &&
+		!out.minutes &&
+		(number(f.minutes) ?? 5) < 5
+	)
+		out.minutes = 'is 5 or more';
 	return out;
 }
 

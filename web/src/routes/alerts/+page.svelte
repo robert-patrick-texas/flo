@@ -2,7 +2,7 @@
 	/** What is wrong now, what was, the rules, and for admins where the messages go. The bell of the header leads here. */
 	import { api } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
-	import { at, headline } from '#lib/alerts/alerts.ts';
+	import { at, headline, type Looks } from '#lib/alerts/alerts.ts';
 	import Earlier from '#lib/alerts/Earlier.svelte';
 	import Now from '#lib/alerts/Now.svelte';
 	import Rules from '#lib/alerts/Rules.svelte';
@@ -26,7 +26,9 @@
 	$effect(() => {
 		const timer = setInterval(() => {
 			now = Date.now();
-			if (!document.hidden) void open.refetch();
+			if (document.hidden) return;
+			void open.refetch();
+			void rules.refetch();
 		}, MINUTE);
 		return () => clearInterval(timer);
 	});
@@ -39,20 +41,25 @@
 		(signal) => api.GET('/alert-rules', { params: { query: { state: 'on', limit: 1000 } }, signal })
 	);
 	const oldest = $derived(open.data?.items.map((a) => a.opened_at).sort()[0]);
-	/** A rule that cannot be judged must not look like calm. */
-	const blind = $derived((rules.data?.items ?? []).filter((r) => r.problem).length);
+	/** A rule that cannot be judged must not look like calm, and neither must an answer that did not come. */
+	const known = $derived<Looks>(
+		rules.data && !rules.error
+			? { on: rules.data.total, blind: rules.data.items.filter((r) => r.problem).length }
+			: undefined
+	);
+	const blind = $derived(known?.blind ?? 0);
 </script>
 
 <svelte:head><title>Alerts · flo</title></svelte:head>
 <main>
 	<div class="hero">
 		<div>
-			<h1>{open.data ? headline(open.data.items, open.data.total) : 'Alerts'}</h1>
+			<h1>{open.data ? headline(open.data.items, open.data.total, known) : 'Alerts'}</h1>
 			<p class="lead">
 				{#if oldest}The oldest is from {at(oldest, now)}.{/if}
-				{#if rules.data}{rules.data.total === 0
+				{#if known}{known.on === 0
 						? 'No rule is on.'
-						: `${plural(rules.data.total, 'rule')} ${rules.data.total === 1 ? 'is' : 'are'} on, and flo looks each minute.`}{/if}
+						: `${plural(known.on, 'rule')} ${known.on === 1 ? 'is' : 'are'} on${blind === 0 ? ', and flo looks each minute' : ''}.`}{/if}
 				{#if blind > 0}<b>
 						<span aria-hidden="true">▲</span>
 						{blind === 1 ? 'One rule cannot' : `${blind} rules cannot`} be judged now: look under Rules.
@@ -71,7 +78,7 @@
 		</div>
 	</div>
 	{#if view === 'now'}
-		<Now ask={open} {now} called={focus.option('alert')} rules={rules.data?.total} />
+		<Now ask={open} {now} called={focus.option('alert')} rules={known} />
 	{:else if view === 'earlier'}<Earlier {now} />
 	{:else if view === 'rules'}<Rules />
 	{:else}<Ways />{/if}

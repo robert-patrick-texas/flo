@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { FIRST, formOf, fresh, inputOf, mistakes, number, type Rule } from './rules.ts';
+import { FIRST, formOf, fresh, inputOf, mistakes, number, termsOf, type Rule } from './rules.ts';
 
 const stored = (input: ReturnType<typeof inputOf>): Rule => ({
 	...input,
@@ -52,6 +52,34 @@ test('a limit shows in the unit that a person would write', () => {
 	expect(show(2.5e9)).toBe('2.5 bits_per_second 1e9');
 	expect(show(200)).toBe('0.2 bits_per_second 1e3');
 	expect(show(1200, 'flows')).toBe('1200 flows 1');
+});
+
+test('a measure that the form does not have is never taken for another one', () => {
+	const f = formOf(
+		stored({ ...inputOf(fresh('traffic')), content: { over: 5e8, measure: 'bytes' } })
+	);
+	expect(f.over).toBe('');
+});
+
+test('the page can name what a rule is about', () => {
+	const r = stored({
+		...inputOf(fresh('circuit')),
+		content: {
+			circuits: [801, 802],
+			focus: { time: {}, selection: [{ field: 'site', values: ['101'] }] }
+		}
+	});
+	expect(termsOf(r)).toEqual([
+		{ field: 'site', values: ['101'] },
+		{ field: 'circuit', values: ['801', '802'] }
+	]);
+});
+
+test('loss is measured over 5 minutes or more', () => {
+	const f = { ...fresh('router'), percent: '5', minutes: '2' };
+	expect(mistakes(f)).toEqual({ minutes: 'is 5 or more' });
+	expect(mistakes({ ...f, minutes: '5' })).toEqual({});
+	expect(mistakes({ ...f, percent: '' })).toEqual({});
 });
 
 test('what is no number is said, and a comma between thousands is one', () => {

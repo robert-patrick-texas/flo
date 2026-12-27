@@ -1,6 +1,6 @@
 /** The rules of the alerts page, and their form. */
 import { expect, test } from '@playwright/test';
-import { network, type Schema } from './alerts.ts';
+import { network, rule, type Schema } from './alerts.ts';
 import { accessible, open } from './open.ts';
 
 test('an operator adds a rule about the selection, and a mistake stands at its field', async ({
@@ -70,6 +70,21 @@ test('each kind of rule has its own fields', async ({ page }) => {
 	await form.getByRole('button', { name: 'Add the rule' }).click();
 	await expect(form).toBeHidden();
 	expect((sent[0] as Schema['AlertRuleInput']).content.circuits).toHaveLength(1);
+});
+
+test('a switch changes nothing but whether the rule is on', async ({ page }) => {
+	const content = { measure: 'bytes', over: 5e8, for_minutes: 5 } as const;
+	const sent = await network(page, [], [rule(101, { kind: 'traffic', content })]);
+	await open(page, '/alerts?view=rules');
+	await page.getByRole('switch', { name: 'Circuit nearly full' }).click();
+	await expect.poll(() => sent.length).toBe(1);
+	expect(sent[0]).toEqual({
+		name: 'Circuit nearly full',
+		kind: 'traffic',
+		severity: 'warning',
+		content,
+		enabled: false
+	});
 });
 
 test('a switch turns a rule off, and an admin deletes it in two steps', async ({ page }) => {
