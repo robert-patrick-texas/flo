@@ -216,9 +216,11 @@ func TestAFailedCaptureIsNoErrorAtTheEnd(t *testing.T) {
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 100, Max: all.Max}); err != nil { // in place of a full disk
 		t.Fatal(err)
 	}
-	err := r.Start(Request{File: "a.pcap", Bytes: 1 << 20})
-	for range 10 {
-		r.See(v4)
+	err := r.Start(Request{File: "a.pcap", Bytes: 1 << 30})
+	large := v4
+	large.Data = make([]byte, 60_000)
+	for range 40 { // more than waits in memory: it fails while the capture runs
+		r.See(large)
 	}
 	stopped := r.Stop()
 	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &all); err != nil || back != nil {

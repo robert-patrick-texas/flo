@@ -75,6 +75,9 @@ func play(t *testing.T, program, file string) {
 	}
 	flogen("files")
 	flod, stop := p.start(t)
+	if s, err := flod.Status(t.Context()); err != nil || s.Clock != "traffic" || strings.Contains(strings.Join(s.Faults, "\n"), "collector.clock") {
+		t.Errorf("flo doctor reads the clock, so it is no fault beside it: %+v (%v)", s, err)
+	}
 	to := address(t, flod)
 	flogen("send", "--to", to+","+to)
 	data, err := os.ReadFile(filepath.Join(out, "truth.json"))
