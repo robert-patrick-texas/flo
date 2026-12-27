@@ -35,6 +35,7 @@ export function amount(value: number, measure: Measure = 'bits_per_second'): Amo
 
 function three(v: number, whole: boolean): string {
 	if (v === 0) return '0';
+	if (v < 0.005) return '<0.01';
 	if (whole && Number.isInteger(v)) return String(v);
 	return v >= 99.95 ? v.toFixed(0) : v >= 9.995 ? v.toFixed(1) : v.toFixed(2);
 }
@@ -51,10 +52,15 @@ export function signed(value: number, measure: Measure = 'bits_per_second'): str
 	return (value < 0 ? '−' : '+') + words(value, measure);
 }
 
-/** 0.304 is "30%", and 0.029 is "2.9%". */
+/** A part is never all: it is rounded down to 99.9. */
+const partly = (share: number): string =>
+	Math.min(99.9, Math.floor(share * 1000 + 1e-9) / 10).toFixed(1);
+
+/** 0.304 is "30%", 0.029 is "2.9%", and 0.9996 is "99.9%". */
 export function percent(share: number): string {
 	const p = share * 100;
 	if (p > 0 && p < 0.1) return 'under 0.1%';
+	if (p >= 99.5 && p < 100) return partly(share) + '%';
 	return (p >= 9.95 || p === 0 ? Math.round(p).toLocaleString('en-US') : p.toFixed(1)) + '%';
 }
 
@@ -66,7 +72,7 @@ export function covered(c: Schema['Coverage'] | undefined): string {
 	if (c?.status === 'none') return 'No data';
 	if (c?.share == null) return 'Coverage not known';
 	if (c.share >= 1) return c.status === 'complete' ? '100% covered' : 'Not complete';
-	return `${Math.min(99.9, Math.floor(c.share * 1000 + 1e-9) / 10).toFixed(1)}% covered`;
+	return `${partly(c.share)}% covered`;
 }
 
 export const count = (n: number): string => Math.round(n).toLocaleString('en-US');

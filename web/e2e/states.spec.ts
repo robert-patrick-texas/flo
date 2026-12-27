@@ -84,3 +84,16 @@ test('a page that is not there leads back', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'There is no such page' })).toBeVisible();
 	await accessible(page);
 });
+
+test('a short link that does not answer can be tried again', async ({ page }) => {
+	await page.route('**/api/v1/shares/*', (route) => route.abort());
+	await open(page, '/s/k7m2p9');
+	await expect(page.getByRole('alert')).toContainText('flo does not answer.');
+	await page.unroute('**/api/v1/shares/*');
+	await page.route('**/api/v1/shares/*', async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({ response, json: { ...(await response.json()), page: '/parts' } });
+	});
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page).toHaveURL(/\/parts\?/);
+});

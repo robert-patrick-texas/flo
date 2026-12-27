@@ -3,9 +3,9 @@
 	 * Traffic over time: inbound above the line, outbound below it, on one scale. Or two charts on one time axis, or
 	 * one direction, or both added up. The pointer or the arrow keys show one moment, and the readout beside it says it.
 	 */
-	import { HOUR, ticks } from '../time.ts';
+	import { HOUR } from '../time.ts';
 	import FlowSide from './FlowSide.svelte';
-	import { chosen, peakSpot, saying } from './labels.ts';
+	import { chosen, peakSpot, saying, timesOf } from './labels.ts';
 	import { motion } from './motion.svelte.ts';
 	import { adds, grabs, keyUnder } from './pick.ts';
 	import type { Series } from './series.ts';
@@ -69,15 +69,9 @@
 	const x = $derived((i: number) => x0 + (i / Math.max(1, n - 1)) * (x1 - x0));
 	const drawn = $derived(modeOf(series, mode));
 	const all = $derived(sides(moving.bands, n, drawn, split, top, bottom, height < 320 ? 5 : 8));
-	const end = $derived(series.start + Math.max(1, n - 1) * series.step);
-	const times = $derived(
-		ticks(series.start, end, Math.max(2, Math.floor((x1 - x0) / (96 * size))))
-			.map((t) => ({ ...t, x: x0 + ((t.at - series.start) / (end - series.start)) * (x1 - x0) }))
-			.filter((t) => t.x < x1 - 18 * size)
-	);
-	const peak = $derived(
-		live || width < 520 || n === 0 ? null : peakSpot(series, all, { x, x0, x1, size })
-	);
+	const frame = $derived({ x, x0, x1, size });
+	const times = $derived(timesOf(series, frame));
+	const peak = $derived(live || width < 520 || n === 0 ? null : peakSpot(series, all, frame));
 
 	/** After a zoom the points are others. */
 	$effect(() => void (at !== null && at >= n && (at = null)));
@@ -91,6 +85,13 @@
 		const part = chosen(series, a, b);
 		onrange?.(part.from, part.to);
 	}
+	/** A finger has no hover, so it only reads: the moment that it touches stays on show. */
+	function down(e: PointerEvent): void {
+		at = near(e);
+		(e.currentTarget as SVGElement).focus({ preventScroll: true });
+		if (e.pointerType !== 'touch' && grabs(e)) from = at;
+	}
+	const leave = (): void => void (at = from = null);
 	function up(e: PointerEvent): void {
 		if (e.button !== 0 || from === null) return;
 		const b = near(e);
@@ -122,7 +123,6 @@
 		} else return;
 		e.preventDefault();
 	}
-	const say = $derived(saying(series, all, at, from));
 </script>
 
 <div
@@ -143,12 +143,13 @@
 		aria-valuemin={0}
 		aria-valuemax={Math.max(0, n - 1)}
 		aria-valuenow={at ?? Math.max(0, n - 1)}
-		aria-valuetext={say}
+		aria-valuetext={saying(series, all, at, from)}
 		tabindex="0"
-		onblur={() => ((pressed = false), (from = null), (at = null))}
+		onblur={() => ((pressed = false), leave())}
 		onpointermove={(e) => (at = near(e))}
-		onpointerleave={() => ((at = null), (from = null))}
-		onpointerdown={(e) => ((pressed = true), grabs(e) && (from = near(e)))}
+		onpointerleave={(e) => e.pointerType !== 'touch' && leave()}
+		onpointercancel={leave}
+		onpointerdown={(e) => ((pressed = true), down(e))}
 		onpointerup={up}
 		onkeydown={key}
 	>

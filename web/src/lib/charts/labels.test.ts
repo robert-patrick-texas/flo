@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { gapSpot, namesOf, peakSpot, saying } from './labels.ts';
-import type { Band, Series } from './series.ts';
+import { setZone } from '../time.ts';
+import { chosen, gapSpot, namesOf, peakSpot, saying } from './labels.ts';
+import { seriesOf, type Band, type Series } from './series.ts';
 import { meet, sides } from './stack.ts';
 
 const n = 200;
@@ -18,7 +19,7 @@ const bands = [band('a', 'Backup', 50e6), band('b', 'Tiny', 0.2e6)];
 const frame = { x: (i: number) => 40 + i * 4, x0: 40, x1: 40 + 199 * 4, size: 1, n, most: 22 };
 const all = sides(bands, n, 'both', false, 24, 350, 8);
 const series = (at: number): Series => ({
-	start: 0,
+	time: (i) => i * 60_000,
 	step: 60_000,
 	n,
 	measure: 'bits_per_second',
@@ -88,4 +89,41 @@ test('the dot of the peak stands on the point that holds it', () => {
 		peak: { at: 10 * 60_000 + 50_000, dir: 'in' as const, value: 50.2e6 }
 	};
 	expect(peakSpot(late, all, frame)!.x).toBe(frame.x(10));
+});
+
+/** A series by the day in New York, whose days begin at these hours of UTC. */
+const daily = (days: readonly string[], end: string, peak: string): Series => {
+	const points = days.map(() => 5e6);
+	return seriesOf({
+		measure: 'bits_per_second',
+		columns: [],
+		rows: [],
+		rest: { count: 0, row: {} },
+		points: days.length,
+		start: days[0],
+		starts: days,
+		info: { step: 86_400, from: days[0], to: end },
+		peak: { at: peak, direction: 'in', value: 5e6 },
+		total: { in: 5e6, out: 5e6, points_in: points, points_out: points }
+	} as never);
+};
+
+test('after a change of the clocks a day is still that day: what is said, chosen and marked', () => {
+	setZone('America/New_York');
+	const autumn = ['10-31T04', '11-01T04', '11-02T05', '11-03T05'].map((t) => `2026-${t}:00:00Z`);
+	const back = daily(autumn, '2026-11-04T05:00:00Z', autumn[2]!);
+	expect(saying(back, [], 2, null)).toMatch(/^Mon, Nov 2, 00:00/);
+	const day = (i: number) => {
+		const part = chosen(back, i, i);
+		return [part.from, part.to].map((t) => new Date(t).toISOString().slice(0, 13));
+	};
+	expect(day(1)).toEqual(['2026-11-01T04', '2026-11-02T05']);
+	expect(day(3)).toEqual(['2026-11-03T05', '2026-11-04T05']);
+	const spring = ['03-07T05', '03-08T05', '03-09T04', '03-10T04'].map((t) => `2026-${t}:00:00Z`);
+	const ahead = daily(spring, '2026-03-11T04:00:00Z', spring[3]!);
+	expect(peakSpot(ahead, sides(ahead.bands, 4, 'both', false, 24, 350, 8), frame)).toMatchObject({
+		x: frame.x(3),
+		text: '5.00 Mbps at Mar 10, 00:00'
+	});
+	setZone('UTC');
 });

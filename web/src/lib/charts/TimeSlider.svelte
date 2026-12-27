@@ -2,7 +2,7 @@
 	/** The whole period, always in view, with the part on show. The strip below it is the coverage. */
 	import { HOUR, period, ticks, when } from '../time.ts';
 	import { grabs } from './pick.ts';
-	import type { Series } from './series.ts';
+	import { placeOf, type Series } from './series.ts';
 	import { sides, stretches, yOf, area } from './stack.ts';
 	import type { Part } from '../state/terms.ts';
 	import { clamp, LEAST } from '../state/window.ts';
@@ -33,11 +33,11 @@
 	});
 	$effect(() => () => clearTimeout(timer));
 
-	const start = $derived(series.start);
+	const start = $derived(series.time(0));
 	const least = $derived(Math.min(end - start, Math.max(LEAST, series.step)));
 	/** A bookmark can hold a part that a period such as "today" has left behind: it stands at the edge. */
 	const x = $derived((t: number) => clamp((t - start) / Math.max(1, end - start), 0, 1) * width);
-	const mid = $derived((i: number) => x(start + (i + 0.5) * series.step));
+	const mid = $derived((i: number) => x((series.time(i) + series.time(i + 1)) / 2));
 	const both = $derived(sides([series.total], series.n, 'both', false, 2, H - 2, 4));
 	const times = $derived(ticks(start, end, Math.max(2, Math.floor(width / 110))));
 	/** Stretches with less than everything: a part is missing, all is missing, or nobody knows. */
@@ -51,12 +51,12 @@
 		).flatMap(([kind, holds]) =>
 			stretches(series.n, (i) => holds(series.covered[i])).map(([a, b]) => ({
 				kind,
-				a: x(start + a * series.step),
-				b: x(start + (b + 1) * series.step)
+				a: x(series.time(a)),
+				b: x(series.time(b + 1))
 			}))
 		)
 	);
-	const round = (t: number): number => start + Math.round((t - start) / series.step) * series.step;
+	const round = (t: number): number => series.time(Math.round(placeOf(series, t)));
 
 	function moved(what: 'from' | 'to' | 'all', p: Part, by: number): Part {
 		if (what === 'from') return { ...p, from: clamp(round(p.from + by), start, p.to - least) };

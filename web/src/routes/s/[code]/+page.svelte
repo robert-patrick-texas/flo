@@ -12,9 +12,8 @@
 	import type { Choice } from '#lib/state/terms.ts';
 
 	let failed = $state.raw<Error | null>(null);
-	$effect(() => {
-		void show(page.params['code'] ?? '');
-	});
+	const start = (): void => void show(page.params['code'] ?? '');
+	$effect(start);
 
 	/** The terms of the search text that some stored views have. */
 	async function typed(text: string | undefined): Promise<Choice[]> {
@@ -59,5 +58,5 @@
 
 <svelte:head><title>Shared view · flo</title></svelte:head>
 <main>
-	{#if failed}<Said trouble={troubleOf(failed)} height={320} />{:else}<Waiting />{/if}
+	{#if failed}<Said trouble={troubleOf(failed)} height={320} again={start} />{:else}<Waiting />{/if}
 </main>

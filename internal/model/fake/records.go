@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -105,6 +106,7 @@ func (q Querier) conversation(i int, end time.Time) apitypes.Conversation {
 // Parse knows "field:value" and site codes. Any other word is a mistake.
 func (q Querier) Parse(_ context.Context, _ model.Viewer, text string) (*model.Parsed, error) {
 	p := new(model.Parsed)
+	place := func(i int) int64 { return int64(utf8.RuneCountInString(text[:i])) } // in characters, as flo-api
 	at := 0
 	for _, w := range strings.Fields(text) {
 		start := at + strings.Index(text[at:], w)
@@ -123,7 +125,7 @@ func (q Querier) Parse(_ context.Context, _ model.Viewer, text string) (*model.P
 			}
 		}
 		if _, _, known := model.FindField(field); !known || id == "" {
-			p.Mistakes = append(p.Mistakes, apitypes.SearchMistake{Start: int64(start), End: int64(at), Message: fmt.Sprintf("flo does not know %q.", w)})
+			p.Mistakes = append(p.Mistakes, apitypes.SearchMistake{Start: place(start), End: place(at), Message: fmt.Sprintf("flo does not know %q.", w)})
 			continue
 		}
 		p.Terms = append(p.Terms, model.Term{Field: field, Values: []string{id}})

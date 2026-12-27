@@ -13,12 +13,16 @@
 	let open = $state(false);
 	let find = $state('');
 	let at = $state(0);
+	/** Enter was pressed before the list of what is typed was here. */
+	let early = $state(false);
 	const list = createQuery(() => ({
 		queryKey: ['pick', of.field, find.trim()],
 		enabled: open,
 		queryFn: ({ signal }: { signal: AbortSignal }) => of.load(find.trim(), signal)
 	}));
 	const options = $derived(list.data?.options ?? []);
+	/** Until then the rows are those of the text before. */
+	const ready = $derived(list.data !== undefined && !list.isPlaceholderData);
 	const picked = $derived(focus.picked(of.field));
 	const more = $derived((list.data?.total ?? 0) - options.length);
 
@@ -27,11 +31,17 @@
 		learn(of.field, o.id, o.detail && of.field !== 'interface' ? `${o.name} ${o.detail}` : o.name);
 		focus.toggle(of.field, o.id, undefined, true);
 	}
+	$effect(() => {
+		if (!early || (open && !ready)) return;
+		early = false;
+		if (open) choose(options[0]);
+	});
 	function key(e: KeyboardEvent): void {
 		const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-		if (by !== undefined) at = Math.max(0, Math.min(options.length - 1, at + by));
-		else if (e.key === 'Enter') choose(options[at]);
-		else return;
+		if (by === undefined && e.key !== 'Enter') return;
+		if (!ready) early ||= e.key === 'Enter';
+		else if (by === undefined) choose(options[at]);
+		else at = Math.max(0, Math.min(options.length - 1, at + by));
 		e.preventDefault();
 		document.getElementById(`${id}-${at}`)?.scrollIntoView({ block: 'nearest' });
 	}
@@ -52,7 +62,7 @@
 			spellcheck="false"
 			maxlength="200"
 			bind:value={find}
-			oninput={() => (at = 0)}
+			oninput={() => ((at = 0), (early = false))}
 			onkeydown={key}
 		/>
 		{#if list.error}
@@ -69,6 +79,7 @@
 					role="option"
 					class={{ at: i === at }}
 					aria-selected={picked.includes(o.id)}
+					onpointerdown={(e) => e.preventDefault()}
 					onclick={() => ((at = i), choose(o))}
 				>
 					<span class="mark">

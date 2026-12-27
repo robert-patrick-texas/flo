@@ -3,6 +3,7 @@
 	 * Every shared part on one page, fed by the API: for the browser tests, and for whoever builds a page and wants to see how
 	 * a part is used. No page leads here.
 	 */
+	import { MediaQuery } from 'svelte/reactivity';
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
 	import Changed from '#lib/charts/Changed.svelte';
 	import FlowChart from '#lib/charts/FlowChart.svelte';
@@ -19,6 +20,8 @@
 	import { ofRanking, ofSeries } from '#lib/table/numbers.ts';
 	import More from './More.svelte';
 
+	/** A finger reads the time chart, and does not zoom it. */
+	const finger = new MediaQuery('(pointer: coarse)');
 	let at = $state<number | null>(null);
 	let wide = $state(1440);
 	let sites = $state(18);
@@ -94,7 +97,7 @@
 	<div class="grid">
 		<Panel
 			title="Traffic by application"
-			note="Drag across to zoom in"
+			note={finger.current ? 'Touch it to read a moment' : 'Drag across to zoom in'}
 			span={9}
 			height={460}
 			ask={apps}

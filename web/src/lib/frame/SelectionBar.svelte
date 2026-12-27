@@ -6,8 +6,8 @@
 	import { covered } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { STARTED } from '../state/names.svelte.ts';
-	import { MOST_TERMS, sameTime, type Direction } from '../state/terms.ts';
-	import { canIn, canLater, type Windows } from '../state/window.ts';
+	import { MOST_TERMS, partOf, sameTime, type Direction } from '../state/terms.ts';
+	import { canIn, canLater } from '../state/window.ts';
 	import { length, period, points } from '../time.ts';
 	import Icon from './Icon.svelte';
 	import PeriodPicker from './PeriodPicker.svelte';
@@ -44,24 +44,22 @@
 	});
 	const known = $derived(whole.data && sameTime(whole.data.asked.time, focus.view.whole));
 	const series = $derived(whole.data ? seriesOf(whole.data) : null);
-	const windows = $derived<Windows | null>(
-		whole.data
-			? {
-					whole: { from: Date.parse(whole.data.info.from), to: Date.parse(whole.data.info.to) },
-					// A period that follows the clock already ends with the newest full minute.
-					newest: moves(['query', { time: focus.view.whole }])
-						? Date.parse(whole.data.info.to)
-						: Math.max(
-								Date.parse(whole.data.info.newest),
-								Date.parse(status.data?.newest ?? '') || 0
-							) - SETTLED
-				}
-			: null
-	);
-	const now = $derived(focus.view.part ?? (known ? windows?.whole : null) ?? null);
+	/** The period of the slider: while another one loads, still the one before. */
+	const slid = $derived(whole.data ? partOf(whole.data.info) : null);
+	/** The period that the address asks for. Two exact times are known before the answer is here. */
+	const all = $derived(known ? slid : partOf(focus.view.whole));
+	const windows = $derived.by(() => {
+		if (!all) return null;
+		// A period that follows the clock already ends with the newest full minute.
+		if (moves(['query', { time: focus.view.whole }])) return { whole: all, newest: all.to };
+		const at = [whole.data?.info.newest, status.data?.newest].map((t) => Date.parse(t ?? '') || 0);
+		return { whole: all, newest: Math.max(...at) - SETTLED };
+	});
+	const now = $derived(focus.view.part ?? all);
+	const later = $derived(now !== null && windows !== null && canLater(now, windows));
 	const started = $derived(focus.picked('initiator')[0] ?? '');
 	const move = (by: 'earlier' | 'later' | 'in' | 'out') => (): void => {
-		if (now && windows && known) focus.moved(by, now, windows);
+		if (now && windows) focus.moved(by, now, windows);
 	};
 	/** The age grows while the page is open. The clock of the browser only measures how long that is. */
 	let clock = $state(Date.now());
@@ -125,16 +123,16 @@
 		</div>
 		<div class="when"><PeriodPicker {now} /></div>
 		<div class="seg move" role="group" aria-label="Move in time">
-			<button disabled={!now} onclick={move('earlier')}>
+			<button aria-disabled={!windows} onclick={move('earlier')}>
 				<Icon name="left" size={15} /><span class="sr-only">Earlier</span>
 			</button>
-			<button disabled={!now} onclick={move('out')}>
+			<button aria-disabled={!windows} onclick={move('out')}>
 				<span aria-hidden="true">−</span><span class="sr-only">Zoom out</span>
 			</button>
-			<button disabled={!now || !canIn(now)} onclick={move('in')}>
+			<button aria-disabled={!windows || !now || !canIn(now)} onclick={move('in')}>
 				<span aria-hidden="true">+</span><span class="sr-only">Zoom in</span>
 			</button>
-			<button disabled={!now || !windows || !canLater(now, windows)} onclick={move('later')}>
+			<button aria-disabled={!later} onclick={later ? move('later') : undefined}>
 				<Icon name="right" size={15} /><span class="sr-only">Later</span>
 			</button>
 		</div>
@@ -150,13 +148,12 @@
 			<ShareButton exact={times} />
 		</div>
 	</div>
-	{#if series && windows}
+	{#if series && slid}
 		<TimeSlider
 			{series}
-			end={windows.whole.to}
-			part={now ?? windows.whole}
-			onmove={(p) =>
-				known && focus.zoom(p.from <= windows.whole.from && p.to >= windows.whole.to ? null : p)}
+			end={slid.to}
+			part={focus.view.part ?? slid}
+			onmove={(p) => known && focus.zoom(p.from <= slid.from && p.to >= slid.to ? null : p)}
 		/>
 	{:else}<div class="wait"></div>{/if}
 </section>

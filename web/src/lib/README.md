@@ -69,10 +69,14 @@ A panel with a list or a form has no `table`, and then no button for it.
 - **What has no row in a ranking** is `restOf(answer)`, and `restWords(answer)` in words.
 - **Different hosts are never added up:** one host can stand on both sides. With the measure `hosts`, ask about one direction. A
   time chart then has the total and no bands, and `whole(row, measure)` gives null for two directions.
+- **A point of a series begins at `series.time(i)`.** Never add up steps: when the clocks change, a day has 23 or 25 hours.
+- **An hour or a weekday without a row is not 0.** `grid` gives null, unless the period has that hour and is complete.
 - **A change is sure only when both periods are complete.** Give `Changed` both: `info={a.info} before={a.before}`.
 - **An old answer stays while the next one loads,** so the question of now is not that of the numbers. `answer.asked` is.
 - **No address of a host stands in the address of a page.** `state/own.ts` keeps it in the tab, and Share sends it. **One place breaks this
   rule today:** `linkOf` leads to `/hosts/<address>`. The maintainer has to decide before that page is built.
 - **Color belongs to the application.** Bands of sites or routers take the two neutrals in turn. A page names a slot (`var(--app-1)`), never a color. `scripts/colors.js` makes `charts.css`.
 - **No `style="..."`:** the content policy refuses it. Use a class, or `style:width={...}`.
+- **A button that reaches its end is `aria-disabled`,** and its click does nothing. `disabled` would take the keyboard focus away.
+- **A finger reads the time chart.** It has no hover, so it neither zooms nor narrows there: the slider and the key do.
 - A chart stands on `--surface`. What a finger touches is `max(..., var(--touch))` high.

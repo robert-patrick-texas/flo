@@ -70,7 +70,7 @@ test('different hosts in and out have no sum', () => {
 	expect(n.columns.map((c) => c.name)).toEqual(['Site', 'Detail', 'In', 'Out']);
 });
 
-const night = (total: object) =>
+const night = (total: object, more: object = {}) =>
 	seriesOf({
 		measure: 'bits_per_second',
 		columns: [],
@@ -79,7 +79,8 @@ const night = (total: object) =>
 		points: 3,
 		start: '2026-11-01T05:30:00Z',
 		info: { step: 3600 },
-		total
+		total,
+		...more
 	} as never);
 
 test('the times of a chart sort as times, and are whole in the file', () => {
@@ -93,6 +94,21 @@ test('the times of a chart sort as times, and are whole in the file', () => {
 	]);
 	expect(shown(n.rows[1]!.cells[0], n.columns[0])).toMatch(/01:30 EST$/);
 	expect(sorted(n.rows, (r) => r.cells[0], true).map((r) => r.cells[1])).toEqual([3, 2, 1]);
+	setZone('UTC');
+});
+
+test('the days of a table begin at midnight after a change of the clocks', () => {
+	setZone('America/New_York');
+	const starts = ['2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z', '2026-11-03T05:00:00Z'];
+	const total = { in: 1, points_in: [1, 2, 3] };
+	const info = { step: 86_400, to: '2026-11-04T05:00:00Z' };
+	const n = ofSeries(night(total, { start: starts[0], starts, info }));
+	expect(toCells(n).map((r) => r[0])).toEqual([
+		'Time',
+		'2026-11-01T00:00:00-04:00',
+		'2026-11-02T00:00:00-05:00',
+		'2026-11-03T00:00:00-05:00'
+	]);
 	setZone('UTC');
 });
 

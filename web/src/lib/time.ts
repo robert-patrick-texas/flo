@@ -46,6 +46,16 @@ export function fromWall(shown: number): number {
 	return wall(b) === shown ? b : Math.max(a, b);
 }
 
+/** The hours of the week that a period touches: Monday is 1, as in the API. */
+export function hoursOfWeek(from: number, to: number): { weekday: number; hour: number }[] {
+	// Eight days have them all.
+	const end = Math.min(to - 1, from + 8 * DAY);
+	return Array.from({ length: Math.max(0, Math.ceil((end - from) / HOUR)) + 1 }, (_, i) => {
+		const shown = new Date(wall(Math.min(from + i * HOUR, end)));
+		return { weekday: shown.getUTCDay() || 7, hour: shown.getUTCHours() };
+	});
+}
+
 /** "10:10" */
 export const clock = (at: number): string =>
 	format('clock', { hour: '2-digit', minute: '2-digit' }).format(at);

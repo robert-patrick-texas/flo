@@ -8,8 +8,10 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import { chipText, need } from '../state/names.svelte.ts';
 	import { plain } from '../state/terms.ts';
+	import BackButton from './BackButton.svelte';
 	import Icon from './Icon.svelte';
 
+	type Mistake = Schema['SearchMistake'];
 	const id = $props.id();
 	const WAIT = 150;
 	const HOSTS = new Set(['host', 'address']);
@@ -20,7 +22,7 @@
 	let marked = $state('');
 	let open = $state(false);
 	/** Each with the word that it is about: the text can have grown since. */
-	let mistakes = $state.raw<(Schema['SearchMistake'] & { word: string })[]>([]);
+	let mistakes = $state.raw<(Mistake & { word: string })[]>([]);
 	let failed = $state('');
 	let busy = false;
 	/** Enter was pressed again before the answer came. */
@@ -56,7 +58,9 @@
 		failed = '';
 		try {
 			const parsed = await answer(api.POST('/search/parse', { body: { text: words } }));
-			mistakes = parsed.mistakes.map((m) => ({ ...m, word: words.slice(m.start, m.end) }));
+			// The API counts characters, and an emoji is one.
+			const word = (m: Mistake): string => Array.from(words).slice(m.start, m.end).join('');
+			mistakes = parsed.mistakes.map((m) => ({ ...m, word: word(m) }));
 			if (mistakes.length > 0) return;
 			const added = focus.add(
 				parsed.terms.map((term, i) => ({
@@ -141,11 +145,7 @@
 			onkeydown={key}
 			onblur={() => (open = false)}
 		/>
-		{#if focus.steps > 0}
-			<button class="quiet" onclick={() => focus.back()}>
-				<Icon name="back" size={15} /><span class="long">Back one step</span>
-			</button>
-		{/if}
+		<BackButton onlast={() => input.focus()} />
 		{#if !focus.empty || focus.view.part}
 			<button class="quiet" onclick={() => (focus.clear(), input.focus())}>Clear all</button>
 		{/if}
@@ -290,7 +290,6 @@
 	}
 	@media (max-width: 760px) {
 		kbd,
-		.long,
 		.chip span:first-child {
 			display: none;
 		}

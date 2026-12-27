@@ -2,6 +2,7 @@
 import { both, figure, sum, whole, type Measure, type Value } from '../format.ts';
 import type { Answer } from '../ask/ask.ts';
 import type { Schema } from '../api/client.ts';
+import { hoursOfWeek } from '../time.ts';
 
 export type Values = readonly (number | null)[];
 type Row = Schema['Row'];
@@ -31,8 +32,9 @@ export interface Band {
 	mean: { in: number | null; out: number | null };
 }
 export interface Series {
-	/** The first point, and the length of one, in milliseconds. */
-	start: number;
+	/** When a point begins, in milliseconds. That of `n` is the end of the last one. */
+	time: (i: number) => number;
+	/** The length of a point. When the clocks change, one can be an hour longer or shorter: add no steps up, ask `time`. */
 	step: number;
 	n: number;
 	measure: Measure;
@@ -87,6 +89,8 @@ function band(key: string, name: string, slot: number, rows: readonly Row[], n: 
 export function seriesOf(answer: Answer): Series {
 	const n = answer.points ?? answer.total.points_in?.length ?? 0;
 	const step = (answer.info.step ?? 60) * 1000;
+	const start = Date.parse(answer.start ?? answer.info.from);
+	const starts = answer.starts && [...answer.starts, answer.info.to].map((t) => Date.parse(t));
 	const isApp = answer.columns[0] === 'app';
 	// Bands that stand on each other are a sum, and different hosts have none.
 	const hosts = answer.measure === 'hosts';
@@ -103,7 +107,7 @@ export function seriesOf(answer: Answer): Series {
 	if (rest.length > 0) own.push(band('other', 'Other', OTHER, rest, n));
 	const total = band('total', 'Total', PLAIN, [answer.total], n);
 	return {
-		start: Date.parse(answer.start ?? answer.info.from),
+		time: (i) => starts?.[i] ?? start + i * step,
 		step,
 		n,
 		measure: answer.measure,
@@ -116,6 +120,13 @@ export function seriesOf(answer: Answer): Series {
 				? { at: Date.parse(answer.peak.at), dir: answer.peak.direction, value: answer.peak.value }
 				: null
 	};
+}
+/** Where a moment stands among the points: 2.5 is half way through the third. */
+export function placeOf({ time, step, n }: Series, at: number): number {
+	let i = Math.max(0, Math.min(n - 1, Math.floor((at - time(0)) / step)));
+	while (i > 0 && time(i) > at) i--;
+	while (i < n - 1 && time(i + 1) <= at) i++;
+	return i + (at - time(i)) / (time(i + 1) - time(i));
 }
 const place = (slot: number): number => (ORDER as readonly number[]).indexOf(slot);
 
@@ -173,9 +184,23 @@ export interface Grid {
 	/** value[row][column]. null: not known. 0: nothing. */
 	value: (number | null)[][];
 }
+type InWeek = ReturnType<typeof hoursOfWeek>[number];
 
 /** Fields whose values have an order of their own. */
 const BY_NUMBER = new Set(['hour', 'weekday']);
+
+/**
+ * What it means that the API has no row for a cell: nothing. But an hour can also be outside the period, or have no data, and
+ * the API does not say which. So an hour is only 0 when the period has it and is complete.
+ */
+function without(answer: Answer, fields: readonly (string | undefined)[]) {
+	const clocks = fields.map((f) => (BY_NUMBER.has(f ?? '') ? (f as keyof InWeek) : null));
+	if (!clocks.some(Boolean)) return () => 0;
+	const { from, to, coverage } = answer.info;
+	const hours = coverage.status === 'complete' ? hoursOfWeek(Date.parse(from), Date.parse(to)) : [];
+	return (...keys: Key[]) =>
+		hours.some((h) => clocks.every((c, i) => !c || h[c] === Number(keys[i]?.id))) ? 0 : null;
+}
 
 /**
  * The two columns of a cross as a table, the largest first. Applications keep the order of the stack, and hours that of the
@@ -208,9 +233,10 @@ export function grid(answer: Answer, rowAt = 0, colAt = 1): Grid {
 		(weight.get(side + idOf(b)) ?? 0) - (weight.get(side + idOf(a)) ?? 0);
 	const R = [...rows.values()].sort(order('r', answer.columns[rowAt]));
 	const C = [...cols.values()].sort(order('c', answer.columns[colAt]));
+	const none = without(answer, [answer.columns[rowAt], answer.columns[colAt]]);
 	const value = (r: Key, c: Key): number | null => {
 		const v = cells.get(idOf(r) + '\n' + idOf(c));
-		return v === undefined ? 0 : v;
+		return v === undefined ? none(r, c) : v;
 	};
 	return { rows: R, cols: C, value: R.map((r) => C.map((c) => value(r, c))) };
 }

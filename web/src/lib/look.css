@@ -156,8 +156,8 @@ h1 mark {
 .control:hover {
 	background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
-.control:disabled,
-.seg button:disabled {
+/* A button that reaches its end keeps the focus: it is aria-disabled, and its click does nothing. */
+:is(.control, .seg button):is(:disabled, [aria-disabled='true']) {
 	color: var(--ink-muted);
 	opacity: 0.55;
 }
@@ -182,7 +182,7 @@ h1 mark {
 	color: var(--on-brand);
 	background: var(--action);
 }
-.icon-button:disabled {
+.icon-button:is(:disabled, [aria-disabled='true']) {
 	opacity: 0.4;
 }
 .quiet {
@@ -226,7 +226,7 @@ h1 mark {
 	font-size: 12.5px;
 	line-height: 1;
 }
-.seg button:hover:not(:disabled) {
+.seg button:hover:not(:disabled, [aria-disabled='true']) {
 	color: var(--ink);
 }
 .seg button[aria-pressed='true'] {
