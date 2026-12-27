@@ -35,6 +35,12 @@ func TestTheLastAdmin(t *testing.T) {
 	b.wants(err, "not_possible")
 	_, err = b.db.Exec(b.ctx, "UPDATE account SET password_hash = 'made-up' WHERE id = $1", other.Id)
 	must(t, err)
+	// Now there is another one, and still nobody takes the role from himself.
+	for _, change := range []apitypes.AccountInput{demoted, disabled} {
+		_, _, err = b.Accounts.Update(b.ctx, b.admin, me, 1, change, false)
+		b.wants(err, "not_possible")
+	}
+	b.wants(b.Accounts.Delete(b.ctx, b.admin, me, 1), "not_possible")
 	// The two demote each other at one moment: one of them wins.
 	two := audit.Actor{Viewer: model.Viewer{Account: other.Id, Name: "Two", Role: model.Admin}}
 	var all sync.WaitGroup

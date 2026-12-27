@@ -74,8 +74,9 @@ the firewall disagree on a range, the firewall wins. An admin can turn that arou
 
 ## Watched and threat ranges
 
-A row with `watched` or `threat` in the column `class` goes to the page Security. Only operators and admins see it. A read-only account learns nothing of it,
-also not from a total. Import such a list as an operator or an admin.
+A row with `watched` or `threat` in the column `class` goes to the page Security. Only operators and admins see this class and its reason. For a
+read-only account the range does not exist, and no total tells. That holds while the row has only `prefix`, `class`, `reason` and `expires`. When it gives
+a site, a scope or another fact too, everybody sees the range, without the class. The import names such ranges.
 
 ## See what is missing
 

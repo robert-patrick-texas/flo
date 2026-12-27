@@ -147,6 +147,36 @@ func TestNoSecretIsStored(t *testing.T) {
 			}
 		}
 	}
+	for table, secret := range map[string]string{"session": cookie, "token": made.Secret} { // above, a bytea is written in hexadecimal
+		if b.count("SELECT count(*) FROM "+table+" WHERE position(convert_to($1, 'UTF8') IN token_hash) > 0", secret) > 0 {
+			t.Errorf("the table %s holds a secret as it is", table)
+		}
+	}
+}
+
+// While flo checks a password, an admin may give the account another one, or disable it. Then the old one opens nothing.
+func TestAnAccountChangesDuringItsSignIn(t *testing.T) {
+	b := newBench(t)
+	who := audit.Actor{Viewer: model.Viewer{Account: b.id, Name: "example-operator"}, Address: desk}
+	begin := func(stored string) error {
+		_, err := b.begin(t.Context(), who, "example-operator", stored, stored, "")
+		return err
+	}
+	stored := func() (hash string) {
+		must(t, b.db.QueryRow(t.Context(), "SELECT password_hash FROM account WHERE id = $1", b.id).Scan(&hash))
+		return hash
+	}
+	old := stored()
+	must(t, begin(old))
+	must(t, b.SetPassword(t.Context(), root, b.id, apitypes.NewPassword{Password: "five other words of mine"}))
+	if err := begin(old); word(err) != "wrong_sign_in" {
+		t.Errorf("with the password of before: %v", err)
+	}
+	_, err := b.db.Exec(t.Context(), "UPDATE account SET disabled_at = now() WHERE id = $1", b.id)
+	must(t, err)
+	if err := begin(stored()); word(err) != "wrong_sign_in" || b.count("SELECT count(*) FROM session") != 0 {
+		t.Errorf("a disabled account: %v", err)
+	}
 }
 
 func TestTheEndOfASession(t *testing.T) {

@@ -106,4 +106,7 @@ func TestAnASHasOneCleanName(t *testing.T) {
 	if got := r.rows[3].Name; got != "First\ufffd[31m" || r.names[1] != got {
 		t.Errorf("the name is %q", got)
 	}
+	if err := r.add(2, strings.Repeat("é", 150), netip.MustParsePrefix("198.51.100.0/24")); err != nil || len(r.names[2]) != maxASName {
+		t.Errorf("a long name has %d bytes, %v", len(r.names[2]), err)
+	}
 }

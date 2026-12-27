@@ -3,6 +3,7 @@ package connect
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 // The lists in the form in which each provider publishes them, with made-up ranges.
@@ -234,6 +236,42 @@ func TestAFileHasALimit(t *testing.T) {
 			if (err == nil) != fits || int64(len(got)) > most || fits && !slices.Equal(got, text) {
 				t.Errorf("a limit of %d gives %d bytes and %v", most, len(got), err)
 			}
+		}
+	}
+}
+
+// The largest file that flo reads. The disk holds none of it: the file is one hole.
+func TestALargeFileIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "large")
+	if err := errors.Join(os.WriteFile(path, nil, 0o600), os.Truncate(path, maxFile+1)); err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	read, err := newFile(Source{Name: "x", Address: path}, nil, func(in io.Reader) (_ *model.Import, err error) {
+		n, err = io.Copy(io.Discard, in)
+		return nil, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := read(t.Context()); err == nil || !strings.Contains(err.Error(), "larger than 512 MB") || n != maxFile {
+		t.Errorf("%v after %d bytes", err, n)
+	}
+}
+
+// A link must not lead a source to the keys of flo.
+func TestALinkToFlosOwnFiles(t *testing.T) {
+	folder := t.TempDir()
+	own := filepath.Join(folder, "own")
+	ownFile = func(path string) bool { return strings.HasPrefix(path, own) }
+	defer func() { ownFile = settings.OwnFile }()
+	key, link := filepath.Join(own, "key"), filepath.Join(folder, "list.txt")
+	if err := errors.Join(os.Mkdir(own, 0o700), os.WriteFile(key, []byte("192.0.2.0/24"), 0o600), os.Symlink(key, link)); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{key, link} {
+		if f, err := OpenFile(path); err == nil || !strings.Contains(err.Error(), "belongs to flo itself") {
+			t.Errorf("%s: %v, %v", path, f, err)
 		}
 	}
 }

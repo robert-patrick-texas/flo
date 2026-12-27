@@ -5,9 +5,11 @@
 -- SummingMergeTree has no list of columns on purpose: with a list, a merge would keep any batch number
 -- and not the highest one.
 --
--- A rebuild fills a table beside this one and swaps a partition. Four rules, or it loses or doubles flows:
+-- A rebuild fills a table beside this one, and the two change their names. Five rules, or it loses or doubles flows:
 --   * it holds the delivery of flod (internal/control, Hold), and asks right before each swap whether its hold is still
 --     in force. A batch that arrives between the copy and the swap would be gone;
+--   * it changes the names with EXCHANGE TABLES, and never replaces a partition: that is no single step, and after a kill the
+--     old rows and the new ones both count;
 --   * it keeps the highest batch number of each collector in each partition, or flod sends a stored batch again;
 --   * a partition by month holds more than the rebuilt period: it copies all other rows as they are, also those whose
 --     flow records are gone;

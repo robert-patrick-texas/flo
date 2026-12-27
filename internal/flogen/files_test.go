@@ -75,6 +75,12 @@ func TestTheFiles(t *testing.T) {
 		if x.Site < model.FirstNumber {
 			site = "none"
 		}
+		if x.WatchOnly { // with a site or a scope everybody would see it
+			if row["class"] != x.Class.String() || row["site"]+row["scope"]+row["organization"]+row["function"]+row["tags"] != "" {
+				t.Errorf("the row %v, and the range %+v", row, x)
+			}
+			continue
+		}
 		if row["site"] != site || row["scope"] != x.Scope.String() || row["class"] != x.Class.String() || (row["organization"] == "none") != (x.Organization == 0) {
 			t.Errorf("the row %v, and the range %+v", row, x)
 		}

@@ -301,6 +301,18 @@ func TestTooManyInterfaces(t *testing.T) {
 	}
 }
 
+func TestTooManyAddresses(t *testing.T) {
+	t.Parallel()
+	port := snmptest.Interface{Index: 1, Name: "Lo0"}
+	for a := netip.MustParseAddr("10.0.0.1"); len(port.Addresses) <= maxAddresses; a = a.Next() {
+		port.Addresses = append(port.Addresses, a)
+	}
+	a := snmptest.Start(t, snmptest.Options{Community: "made-up", Largest: 60000}, port)
+	if _, err := Interfaces(t.Context(), at(a, v2c)); err == nil || !strings.Contains(err.Error(), "more than 20000 rows") {
+		t.Errorf("got %v", err)
+	}
+}
+
 // A router that restarts between two talks has new numbers of v3, and flo meets it as new.
 func TestRestartWithV3(t *testing.T) {
 	t.Parallel()
