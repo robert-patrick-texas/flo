@@ -166,19 +166,43 @@ components:
         last_seen: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
         in: {type: number, format: double, nullable: true, description: Bytes of the period, example: 9123456789}
         out: {type: number, format: double, nullable: true, example: 812345678}
-        hosts: {type: integer, format: int64, description: Different far hosts, example: 41}
+        hosts: {type: integer, format: int64, description: How many different hosts it talks to, example: 41}
         serves:
           type: array
           items: {$ref: '#/components/schemas/ServiceUse'}
           maxItems: 50
-          description: Ports on which it answers
+          description: Ports on which it answers, the busiest first
+        more_serves: {type: boolean, description: It answers on more ports than these, example: false}
+        unstarted: {$ref: '#/components/schemas/Unstarted'}
         new:
           type: array
           items: {$ref: '#/components/schemas/Ref'}
           maxItems: 50
-          description: Networks that it contacts for the first time
+          description: >-
+            Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or
+            a range. The selection narrows them, and the direction does not
+        new_since:
+          type: string
+          format: date-time
+          description: 'How far back flo looked for them. Missing: nobody knows what is new'
+          example: '2026-12-16T00:00:00Z'
+        new_note:
+          type: string
+          description: >-
+            Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo
+            could not read that much. Missing: all of that time was seen, or flo has nothing from before the period
+          example: 'flo saw 62% of the traffic before this period, so a network in this list need not be new.'
         info: {$ref: '#/components/schemas/Info'}
-      required: [about, in, out, hosts, serves, new, info]
+      required: [about, in, out, hosts, serves, more_serves, unstarted, new, info]
+
+    Unstarted:
+      type: number
+      format: double
+      nullable: true
+      description: >-
+        Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers.
+        null: not known
+      example: 0.02
 
     ServiceUse:
       type: object
@@ -187,16 +211,26 @@ components:
         protocol: {type: integer, format: int64, example: 6}
         port: {type: integer, format: int64, example: 443}
         category: {$ref: '#/components/schemas/Ref'}
-        clients: {type: integer, format: int64, example: 212}
-        bytes: {type: number, format: double, example: 8123456789}
-      required: [protocol, port, category, clients, bytes]
+        clients: {type: integer, format: int64, description: 'Different hosts that used it, also those outside', example: 212}
+        outside: {type: integer, format: int64, description: How many of them are outside, example: 0}
+        bytes: {type: number, format: double, description: Both ways together, example: 8123456789}
+      required: [protocol, port, category, clients, outside, bytes]
 
     ServerPage:
       type: object
-      description: ''
+      description: A client is the end that started a conversation, and the server is the other one.
       properties:
         about: {$ref: '#/components/schemas/AddressExplained'}
-        services: {type: array, items: {$ref: '#/components/schemas/ServiceUse'}, maxItems: 50}
+        clients: {type: integer, format: int64, nullable: true, description: 'Different enterprise hosts that used it. null: no router reported', example: 212}
+        outside: {type: integer, format: int64, nullable: true, description: Different clients outside, example: 0}
+        used_from: {type: integer, format: int64, nullable: true, description: Number of sites of those hosts, example: 14}
+        bytes: {type: number, format: double, nullable: true, description: 'Traffic of all their conversations with it, both ways together', example: 912345678901}
+        services:
+          type: array
+          items: {$ref: '#/components/schemas/ServiceUse'}
+          maxItems: 50
+          description: What it offers, the busiest first
+        more_services: {type: boolean, description: It offers more than these, example: false}
         sites:
           type: array
           items: {$ref: '#/components/schemas/ServerSite'}
@@ -207,19 +241,21 @@ components:
           items: {$ref: '#/components/schemas/ServiceNeed'}
           maxItems: 100
           description: 'What it needs to work: other servers that it starts conversations with'
+        more_needs: {type: boolean, description: There are more than these, example: false}
+        unstarted: {$ref: '#/components/schemas/Unstarted'}
         outage:
           type: string
-          description: What an outage would touch, in words
+          description: 'What an outage would touch, in words. "At least" when a part of the traffic is missing'
           example: 212 hosts at 14 sites used it in this period.
         info: {$ref: '#/components/schemas/Info'}
-      required: [about, services, sites, needs, outage, info]
+      required: [about, clients, outside, used_from, bytes, services, more_services, sites, needs, more_needs, unstarted, outage, info]
 
     ServerSite:
       type: object
       description: ''
       properties:
         site: {$ref: '#/components/schemas/Ref'}
-        clients: {type: integer, format: int64, example: 31}
+        clients: {type: integer, format: int64, description: Different hosts there, example: 31}
         bytes: {type: number, format: double, example: 912345678}
         last: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
       required: [site, clients, bytes, last]
@@ -229,14 +265,20 @@ components:
       description: ''
       properties:
         server: {$ref: '#/components/schemas/FlowEnd'}
+        protocol: {type: integer, format: int64, description: The port is that of the server, example: 6}
         category: {$ref: '#/components/schemas/Ref'}
-        bytes: {type: number, format: double, example: 91234567}
+        clients: {type: integer, format: int64, description: Different hosts that used it, example: 31}
+        bytes: {type: number, format: double, description: Both ways together, example: 91234567}
         flows: {type: integer, format: int64, example: 1200}
-      required: [server, category, bytes, flows]
+        last: {type: string, format: date-time, example: '2026-12-26T14:59:00Z'}
+      required: [server, protocol, category, clients, bytes, flows, last]
 
     InterfacePage:
       type: object
-      description: R-19. Counters hold framing and flows do not (R-10).
+      description: >-
+        R-19. Counters hold framing and flows do not (R-10), so flo adds 18 bytes to each packet of the flows, as on Ethernet.
+        Everything here is about the whole interface: of the question it takes the period, and leaves out the selection and the
+        direction.
       properties:
         interface: {$ref: '#/components/schemas/Interface'}
         circuit: {$ref: '#/components/schemas/Circuit'}
@@ -244,6 +286,19 @@ components:
         out: {$ref: '#/components/schemas/FiveFigures'}
         start: {type: string, format: date-time, example: '2026-12-25T15:00:00Z'}
         step: {type: integer, format: int64, example: 300}
+        starts:
+          type: array
+          items: {type: string, format: date-time}
+          maxItems: 600
+          description: When each step begins, as in Answer. It is there only when the clocks changed and a step is longer than an hour
+        counter_share:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody
+            reads them
+          example: 0.98
         counter_in:
           type: array
           items: {type: number, format: double, nullable: true}
@@ -266,11 +321,16 @@ components:
           items: {type: number, format: double, nullable: true}
           maxItems: 600
           example: [108000000]
+        from_counters:
+          type: boolean
+          description: 'true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more'
+          example: true
+        p95_step: {type: integer, format: int64, description: The 95th percentile is of means over this many seconds, example: 900}
         errors:
           type: integer
           format: int64
           nullable: true
-          description: 'null: nobody reads the counters'
+          description: 'In and out together. null: nobody reads the counters'
           example: 0
         drops: {type: integer, format: int64, nullable: true, example: 12}
         note:
@@ -285,10 +345,13 @@ components:
         - out
         - start
         - step
+        - counter_share
         - counter_in
         - counter_out
         - flow_in
         - flow_out
+        - from_counters
+        - p95_step
         - errors
         - drops
         - note
@@ -310,7 +373,9 @@ components:
           type: number
           format: double
           nullable: true
-          description: Share of it that flows explain, 0 to 1
+          description: >-
+            Share of it that the flows explain, over the steps that both cover whole. 0 to 1, and a little over 1 where the clocks of
+            the two differ. null: there is no such step, or nothing was counted
           example: 0.97
         p95: {type: number, format: double, nullable: true, example: 620000000}
       required: [circuit_rate, port_speed, measured, explained, p95]
@@ -321,10 +386,12 @@ components:
       properties:
         router: {$ref: '#/components/schemas/Router'}
         report: {$ref: '#/components/schemas/RouterReport'}
-        interfaces: {type: array, items: {$ref: '#/components/schemas/Interface'}, maxItems: 500}
-        events: {type: array, items: {$ref: '#/components/schemas/RouterEvent'}, maxItems: 100}
+        interfaces: {type: array, items: {$ref: '#/components/schemas/Interface'}, maxItems: 5000}
+        more_interfaces: {type: boolean, description: It has more than these, example: false}
+        events: {type: array, items: {$ref: '#/components/schemas/RouterEvent'}, maxItems: 100, description: The newest of the period}
+        more_events: {type: boolean, description: There are older ones in this period, example: false}
         info: {$ref: '#/components/schemas/Info'}
-      required: [router, report, interfaces, events, info]
+      required: [router, report, interfaces, more_interfaces, events, more_events, info]
 
     SitePage:
       type: object
@@ -337,34 +404,38 @@ components:
           maxItems: 10
           description: The line under the headline
           example: [2 routers, 8 ranges, 212 active hosts]
-        circuits: {type: array, items: {$ref: '#/components/schemas/CircuitUse'}, maxItems: 50}
         hosts: {type: integer, format: int64, nullable: true, description: Active hosts in the period, example: 212}
         depends_on:
           type: array
           items: {$ref: '#/components/schemas/ServiceNeed'}
           maxItems: 20
-          description: Servers elsewhere that it uses most
-        gaps: {type: array, items: {$ref: '#/components/schemas/Silence'}, maxItems: 50}
+          description: Enterprise servers at other sites that it uses most
         info: {$ref: '#/components/schemas/Info'}
-      required: [site, facts, circuits, hosts, depends_on, gaps, info]
+      required: [site, facts, hosts, depends_on, info]
 
     ApplicationPage:
       type: object
       description: ''
       properties:
         category: {$ref: '#/components/schemas/Category'}
-        sites: {type: integer, format: int64, example: 98}
-        hosts: {type: integer, format: int64, nullable: true, example: 4100}
-        servers: {type: array, items: {$ref: '#/components/schemas/ServerUse'}, maxItems: 100}
+        sites: {type: integer, format: int64, nullable: true, description: From how many sites it is used, example: 98}
+        hosts: {type: integer, format: int64, nullable: true, description: Different enterprise hosts that use it, example: 4100}
+        outside: {type: integer, format: int64, nullable: true, description: Different clients outside, example: 0}
+        servers:
+          type: array
+          items: {$ref: '#/components/schemas/ServerUse'}
+          maxItems: 100
+          description: Who answers, the busiest first
+        more_servers: {type: boolean, description: There are more than these, example: false}
         info: {$ref: '#/components/schemas/Info'}
-      required: [category, sites, hosts, servers, info]
+      required: [category, sites, hosts, outside, servers, more_servers, info]
 
     ServerUse:
       type: object
       description: ''
       properties:
         server: {$ref: '#/components/schemas/FlowEnd'}
-        clients: {type: integer, format: int64, example: 212}
+        clients: {type: integer, format: int64, description: 'Different hosts that used it, also those outside', example: 212}
         sites: {type: integer, format: int64, example: 14}
         bytes: {type: number, format: double, example: 8123456789}
       required: [server, clients, sites, bytes]

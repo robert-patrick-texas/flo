@@ -898,6 +898,7 @@
       "$ref": "#/components/schemas/Category"
      },
      "hosts": {
+      "description": "Different enterprise hosts that use it",
       "example": 4100,
       "format": "int64",
       "nullable": true,
@@ -906,7 +907,20 @@
      "info": {
       "$ref": "#/components/schemas/Info"
      },
+     "more_servers": {
+      "description": "There are more than these",
+      "example": false,
+      "type": "boolean"
+     },
+     "outside": {
+      "description": "Different clients outside",
+      "example": 0,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
      "servers": {
+      "description": "Who answers, the busiest first",
       "items": {
        "$ref": "#/components/schemas/ServerUse"
       },
@@ -914,8 +928,10 @@
       "type": "array"
      },
      "sites": {
+      "description": "From how many sites it is used",
       "example": 98,
       "format": "int64",
+      "nullable": true,
       "type": "integer"
      }
     },
@@ -923,7 +939,9 @@
      "category",
      "sites",
      "hosts",
+     "outside",
      "servers",
+     "more_servers",
      "info"
     ],
     "type": "object"
@@ -3079,7 +3097,7 @@
       "type": "integer"
      },
      "explained": {
-      "description": "Share of it that flows explain, 0 to 1",
+      "description": "Share of it that the flows explain, over the steps that both cover whole. 0 to 1, and a little over 1 where the clocks of the two differ. null: there is no such step, or nothing was counted",
       "example": 0.97,
       "format": "double",
       "nullable": true,
@@ -3921,7 +3939,7 @@
       "type": "string"
      },
      "hosts": {
-      "description": "Different far hosts",
+      "description": "How many different hosts it talks to",
       "example": 41,
       "format": "int64",
       "type": "integer"
@@ -3941,13 +3959,29 @@
       "format": "date-time",
       "type": "string"
      },
+     "more_serves": {
+      "description": "It answers on more ports than these",
+      "example": false,
+      "type": "boolean"
+     },
      "new": {
-      "description": "Networks that it contacts for the first time",
+      "description": "Networks with which it started a conversation in this period, and never before: an AS number outside, a published list or a range. The selection narrows them, and the direction does not",
       "items": {
        "$ref": "#/components/schemas/Ref"
       },
       "maxItems": 50,
       "type": "array"
+     },
+     "new_note": {
+      "description": "Why a network in the list need not be new, or why nobody knows what is new: a part of the time before is missing, or flo could not read that much. Missing: all of that time was seen, or flo has nothing from before the period",
+      "example": "flo saw 62% of the traffic before this period, so a network in this list need not be new.",
+      "type": "string"
+     },
+     "new_since": {
+      "description": "How far back flo looked for them. Missing: nobody knows what is new",
+      "example": "2026-12-16T00:00:00Z",
+      "format": "date-time",
+      "type": "string"
      },
      "out": {
       "example": 812345678,
@@ -3956,12 +3990,15 @@
       "type": "number"
      },
      "serves": {
-      "description": "Ports on which it answers",
+      "description": "Ports on which it answers, the busiest first",
       "items": {
        "$ref": "#/components/schemas/ServiceUse"
       },
       "maxItems": 50,
       "type": "array"
+     },
+     "unstarted": {
+      "$ref": "#/components/schemas/Unstarted"
      }
     },
     "required": [
@@ -3970,6 +4007,8 @@
      "out",
      "hosts",
      "serves",
+     "more_serves",
+     "unstarted",
      "new",
      "info"
     ],
@@ -4676,7 +4715,7 @@
     "type": "object"
    },
    "InterfacePage": {
-    "description": "R-19. Counters hold framing and flows do not (R-10).",
+    "description": "R-19. Counters hold framing and flows do not (R-10), so flo adds 18 bytes to each packet of the flows, as on Ethernet. Everything here is about the whole interface: of the question it takes the period, and leaves out the selection and the direction.",
     "properties": {
      "circuit": {
       "$ref": "#/components/schemas/Circuit"
@@ -4706,6 +4745,13 @@
       "maxItems": 600,
       "type": "array"
      },
+     "counter_share": {
+      "description": "Share of the period that the counters cover, 0 to 1. Measured is of that part, and so is the 95th percentile. null: nobody reads them",
+      "example": 0.98,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
      "drops": {
       "example": 12,
       "format": "int64",
@@ -4713,7 +4759,7 @@
       "type": "integer"
      },
      "errors": {
-      "description": "null: nobody reads the counters",
+      "description": "In and out together. null: nobody reads the counters",
       "example": 0,
       "format": "int64",
       "nullable": true,
@@ -4744,6 +4790,11 @@
       "maxItems": 600,
       "type": "array"
      },
+     "from_counters": {
+      "description": "true: the interface measured the 95th percentile. false: it is from the flows, so the line carries a little more",
+      "example": true,
+      "type": "boolean"
+     },
      "in": {
       "$ref": "#/components/schemas/FiveFigures"
      },
@@ -4761,10 +4812,25 @@
      "out": {
       "$ref": "#/components/schemas/FiveFigures"
      },
+     "p95_step": {
+      "description": "The 95th percentile is of means over this many seconds",
+      "example": 900,
+      "format": "int64",
+      "type": "integer"
+     },
      "start": {
       "example": "2026-12-25T15:00:00Z",
       "format": "date-time",
       "type": "string"
+     },
+     "starts": {
+      "description": "When each step begins, as in Answer. It is there only when the clocks changed and a step is longer than an hour",
+      "items": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "maxItems": 600,
+      "type": "array"
      },
      "step": {
       "example": 300,
@@ -4781,10 +4847,13 @@
      "out",
      "start",
      "step",
+     "counter_share",
      "counter_in",
      "counter_out",
      "flow_in",
      "flow_out",
+     "from_counters",
+     "p95_step",
      "errors",
      "drops",
      "note",
@@ -7836,6 +7905,7 @@
     "description": "",
     "properties": {
      "events": {
+      "description": "The newest of the period",
       "items": {
        "$ref": "#/components/schemas/RouterEvent"
       },
@@ -7849,8 +7919,18 @@
       "items": {
        "$ref": "#/components/schemas/Interface"
       },
-      "maxItems": 500,
+      "maxItems": 5000,
       "type": "array"
+     },
+     "more_events": {
+      "description": "There are older ones in this period",
+      "example": false,
+      "type": "boolean"
+     },
+     "more_interfaces": {
+      "description": "It has more than these",
+      "example": false,
+      "type": "boolean"
      },
      "report": {
       "$ref": "#/components/schemas/RouterReport"
@@ -7863,7 +7943,9 @@
      "router",
      "report",
      "interfaces",
+     "more_interfaces",
      "events",
+     "more_events",
      "info"
     ],
     "type": "object"
@@ -8509,13 +8591,37 @@
     "type": "object"
    },
    "ServerPage": {
-    "description": "",
+    "description": "A client is the end that started a conversation, and the server is the other one.",
     "properties": {
      "about": {
       "$ref": "#/components/schemas/AddressExplained"
      },
+     "bytes": {
+      "description": "Traffic of all their conversations with it, both ways together",
+      "example": 912345678901,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "clients": {
+      "description": "Different enterprise hosts that used it. null: no router reported",
+      "example": 212,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
      "info": {
       "$ref": "#/components/schemas/Info"
+     },
+     "more_needs": {
+      "description": "There are more than these",
+      "example": false,
+      "type": "boolean"
+     },
+     "more_services": {
+      "description": "It offers more than these",
+      "example": false,
+      "type": "boolean"
      },
      "needs": {
       "description": "What it needs to work: other servers that it starts conversations with",
@@ -8526,11 +8632,19 @@
       "type": "array"
      },
      "outage": {
-      "description": "What an outage would touch, in words",
+      "description": "What an outage would touch, in words. \"At least\" when a part of the traffic is missing",
       "example": "212 hosts at 14 sites used it in this period.",
       "type": "string"
      },
+     "outside": {
+      "description": "Different clients outside",
+      "example": 0,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
      "services": {
+      "description": "What it offers, the busiest first",
       "items": {
        "$ref": "#/components/schemas/ServiceUse"
       },
@@ -8544,13 +8658,30 @@
       },
       "maxItems": 500,
       "type": "array"
+     },
+     "unstarted": {
+      "$ref": "#/components/schemas/Unstarted"
+     },
+     "used_from": {
+      "description": "Number of sites of those hosts",
+      "example": 14,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
      }
     },
     "required": [
      "about",
+     "clients",
+     "outside",
+     "used_from",
+     "bytes",
      "services",
+     "more_services",
      "sites",
      "needs",
+     "more_needs",
+     "unstarted",
      "outage",
      "info"
     ],
@@ -8565,6 +8696,7 @@
       "type": "number"
      },
      "clients": {
+      "description": "Different hosts there",
       "example": 31,
       "format": "int64",
       "type": "integer"
@@ -8595,6 +8727,7 @@
       "type": "number"
      },
      "clients": {
+      "description": "Different hosts that used it, also those outside",
       "example": 212,
       "format": "int64",
       "type": "integer"
@@ -8640,6 +8773,7 @@
     "description": "",
     "properties": {
      "bytes": {
+      "description": "Both ways together",
       "example": 91234567,
       "format": "double",
       "type": "number"
@@ -8647,8 +8781,25 @@
      "category": {
       "$ref": "#/components/schemas/Ref"
      },
+     "clients": {
+      "description": "Different hosts that used it",
+      "example": 31,
+      "format": "int64",
+      "type": "integer"
+     },
      "flows": {
       "example": 1200,
+      "format": "int64",
+      "type": "integer"
+     },
+     "last": {
+      "example": "2026-12-26T14:59:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "protocol": {
+      "description": "The port is that of the server",
+      "example": 6,
       "format": "int64",
       "type": "integer"
      },
@@ -8658,9 +8809,12 @@
     },
     "required": [
      "server",
+     "protocol",
      "category",
+     "clients",
      "bytes",
-     "flows"
+     "flows",
+     "last"
     ],
     "type": "object"
    },
@@ -8668,6 +8822,7 @@
     "description": "",
     "properties": {
      "bytes": {
+      "description": "Both ways together",
       "example": 8123456789,
       "format": "double",
       "type": "number"
@@ -8676,7 +8831,14 @@
       "$ref": "#/components/schemas/Ref"
      },
      "clients": {
+      "description": "Different hosts that used it, also those outside",
       "example": 212,
+      "format": "int64",
+      "type": "integer"
+     },
+     "outside": {
+      "description": "How many of them are outside",
+      "example": 0,
       "format": "int64",
       "type": "integer"
      },
@@ -8696,6 +8858,7 @@
      "port",
      "category",
      "clients",
+     "outside",
      "bytes"
     ],
     "type": "object"
@@ -9138,15 +9301,8 @@
    "SitePage": {
     "description": "",
     "properties": {
-     "circuits": {
-      "items": {
-       "$ref": "#/components/schemas/CircuitUse"
-      },
-      "maxItems": 50,
-      "type": "array"
-     },
      "depends_on": {
-      "description": "Servers elsewhere that it uses most",
+      "description": "Enterprise servers at other sites that it uses most",
       "items": {
        "$ref": "#/components/schemas/ServiceNeed"
       },
@@ -9166,13 +9322,6 @@
       "maxItems": 10,
       "type": "array"
      },
-     "gaps": {
-      "items": {
-       "$ref": "#/components/schemas/Silence"
-      },
-      "maxItems": 50,
-      "type": "array"
-     },
      "hosts": {
       "description": "Active hosts in the period",
       "example": 212,
@@ -9190,10 +9339,8 @@
     "required": [
      "site",
      "facts",
-     "circuits",
      "hosts",
      "depends_on",
-     "gaps",
      "info"
     ],
     "type": "object"
@@ -10255,6 +10402,13 @@
      "total"
     ],
     "type": "object"
+   },
+   "Unstarted": {
+    "description": "Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known",
+    "example": 0.02,
+    "format": "double",
+    "nullable": true,
+    "type": "number"
    },
    "UseOneWay": {
     "description": "",
