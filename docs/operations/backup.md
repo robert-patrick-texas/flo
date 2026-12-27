@@ -20,13 +20,14 @@ yourself.
 sudo flo backup
 ```
 
-The file goes to `/var/backups/flo`. Name another folder after the command, such as a mounted share. The name of the file has the name of the
+The file goes to `/var/backups/flo`. Name another folder after the command, such as one on a mounted share. It must be there: flo does not make it. The name of the file has the name of the
 server in it, so several servers can use one share. flo keeps the newest 14 of this server there: `--keep 30` keeps 30.
 
-**Each night:** put this line in `/etc/cron.d/flo-backup`. The time is before the nightly updates of the databases.
+**Each night, to a share:** make a folder on the share, such as `/mnt/backup/flo`, and name that one. When the share is not mounted, the folder is not there. `flo
+backup` then fails and says so, and does not fill the disk of this server. Put this line in `/etc/cron.d/flo-backup`. The time is before the nightly updates of the databases.
 
 ```text
-30 1 * * * root /usr/bin/flo backup /mnt/backup
+30 1 * * * root /usr/bin/flo backup /mnt/backup/flo
 ```
 
 `flo self-update` makes its own copy before each update.
@@ -51,7 +52,9 @@ sudo flo restore /var/backups/flo/flo-SERVER-20260102T030405Z.tar.gz
 5. It puts the settings, the accounts and the keys back. A settings file in `conf.d` that the backup does not have goes out of force: it gets the ending `.old`.
    **Everybody must sign in again,** also on wall screens. A token that somebody ended after the backup stays ended. An account that was disabled or deleted
    after the backup can sign in again, with its password of then: flo names each one. The audit gets a line for the restore.
-6. It publishes the settings again, and starts what ran before.
+6. It publishes the settings again, starts what ran before, and gives the nightly updates the time zone of the backup.
+
+The [demo network](../guide/start.md#try-it-with-the-demo) does not come back by a restore: when the pages show your own network now, they still do afterward.
 
 When the backup has other addresses in `collector.listen`, flo opens them, and flows of one or two seconds are lost.
 

@@ -78,7 +78,7 @@ func (s *Server) All(ctx context.Context) []Finding {
 	if s.Config == nil {
 		return out
 	}
-	return append(out, s.run(ctx, system, buffer, pages, demoNetwork, secrets, flowDatabase, settingsDatabase, nightlyUpdates, github)...)
+	return append(out, s.run(ctx, system, buffer, pages, demoNetwork, secrets, flowDatabase, settingsDatabase, credential, nightlyUpdates, github)...)
 }
 
 func (s *Server) run(ctx context.Context, checks ...check) (out []Finding) {

@@ -37,10 +37,10 @@ func (h *Host) SocketsDiffer(c *config.Config) (bool, error) {
 	return have != socketFile(c).text, err
 }
 
-// Ready says that flo setup came as far as the sockets. Before that, nothing of flo runs.
-func (h *Host) Ready() (bool, error) {
-	have, err := h.Read(dropIn)
-	return have != "", err
+// On says that flo is turned on, which is the last step of flo setup. Before that, nothing of flo runs.
+func (h *Host) On(ctx context.Context) bool {
+	_, err := h.Run(ctx, "systemctl", "is-enabled", "-q", "flo.target")
+	return err == nil
 }
 
 // OpenSockets brings the sockets of flows to the options. Flows that arrive in the second between are lost, so it does nothing

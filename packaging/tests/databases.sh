@@ -31,8 +31,13 @@ flo doctor >/root/doctor 2>&1
 check "doctor finds no fault" bash -c "! grep -E '^ *fault' /root/doctor | grep -v 'flo-api'"
 section "a night with the suite stable, as a site may have it"
 sed -i 's/^Suites: lts$/Suites: stable/' /etc/apt/sources.list.d/flo-clickhouse.sources
-{ apt-get update && apt-get install -y -q --allow-downgrades clickhouse-server=26.8.66.20 clickhouse-client=26.8.66.20 clickhouse-common-static=26.8.66.20 </dev/null; } >/root/stable.log 2>&1 || tail -5 /root/stable.log
+apt-get update >/root/stable.log 2>&1 || tail -5 /root/stable.log
+back_as_the_guide_says() { (unset DEBIAN_FRONTEND; guide update patch-back) </dev/null; }
+check "a patch goes back, as the guide says" timeout 300 bash -c "$(declare -f guide back_as_the_guide_says); back_as_the_guide_says"
 check "the older ClickHouse is installed" is "$(version clickhouse-server)" 26.8.66.20
+nightly
+check "the hold keeps the night from taking it again" is "$(version clickhouse-server)" 26.8.66.20
+apt-mark unhold clickhouse-server clickhouse-client clickhouse-common-static >/dev/null
 nightly
 check "it takes the fix, and stays in its line" is "$(version clickhouse-server)" 26.8.77.10
 await 60 ch -q 'SELECT 1'

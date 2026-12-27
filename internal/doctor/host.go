@@ -123,6 +123,18 @@ func settingsDatabase(ctx context.Context, s *Server) []Finding {
 	return one(name, OK, "PostgreSQL "+rows[0]+" runs, with the tables of this release.", "")
 }
 
+// credential finds routers that wait for names by SNMP, and nothing can ask them. Then no interface gets a name or a suggested role.
+func credential(ctx context.Context, s *Server) []Finding {
+	ctx, stop := context.WithTimeout(ctx, patience)
+	defer stop()
+	n, err := s.Host.SQL(ctx, setup.Database, `SELECT count(*) FROM router WHERE interfaces_from = 'snmp' AND snmp_credential_id IS NULL AND state = 'accepted' AND deleted_at IS NULL
+		AND NOT EXISTS (SELECT FROM setting WHERE name = 'snmp-default' AND value->>'id' IS NOT NULL)`)
+	if err != nil || n == "0" { // the check of the settings database says what is wrong with it
+		return nil
+	}
+	return one("SNMP", Warning, "flo should ask routers for their interfaces by SNMP, and has no credential for that. Routers without one: "+n+".", "Add one on the page Admin, SNMP credentials, and make it the default.")
+}
+
 // demoNetwork says what else nobody may know: that all people look at a made-up network, or that one lies on the disk and nobody sees it.
 func demoNetwork(ctx context.Context, s *Server) []Finding {
 	const name = "demo network"

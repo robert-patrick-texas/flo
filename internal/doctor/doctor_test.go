@@ -348,6 +348,17 @@ func TestASetupThatDidNotEnd(t *testing.T) {
 	}
 }
 
+func TestNoCredentialForSNMP(t *testing.T) {
+	p := newPatient(t)
+	p.answers["pg_lsclusters"] = "19 main 5432 online"
+	for answer, want := range map[string]int{"0": 0, "3": 1, "fails": 0} {
+		p.answers["runuser -u postgres"] = answer
+		if f := credential(t.Context(), p.Server); len(f) != want {
+			t.Errorf("%s routers: %+v", answer, f)
+		}
+	}
+}
+
 func TestTheDemoIsNamed(t *testing.T) {
 	p := newPatient(t)
 	p.answers["pg_lsclusters"], p.answers["runuser -u postgres"] = "19 main 5432 online", "0"

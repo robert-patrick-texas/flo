@@ -34,15 +34,16 @@ To stay below a release: `update.hold_version` in `flo config edit`.
 
 ## From a file
 
-On a server without GitHub, carry the package there, [check it](install.md#1-get-the-package), and install it:
+On a server without GitHub, carry the package there with `SHA256SUMS` and `SHA256SUMS.sig` of the same release:
 
 ```sh
-sudo flo backup
-sudo apt-get install -y ./flo_*_amd64.deb
+sudo flo self-update --file flo_1.2.3_amd64.deb --sums SHA256SUMS --sig SHA256SUMS.sig
 ```
 
-The package restarts what ran before, and starts nothing that you had stopped. There is no check afterward and no way back by itself: that is what
-`flo self-update` adds. Look with `sudo flo doctor`.
+This does all that an update from GitHub does: it checks the signature, saves the settings, checks that flo works, and goes back by itself when it does not.
+
+**`apt-get install` works too,** and is the second choice: it checks no signature, does not look at flo afterward, and has no way back by itself. Run `sudo flo backup`
+before it, and `sudo flo doctor` after it. The package restarts what ran before, and starts nothing that you had stopped.
 
 **When it says `NOT FINISHED`,** the new release cannot use a settings file or the settings database. The old programs run on, and would not start again. So do not restart them:
 
@@ -50,6 +51,9 @@ The package restarts what ran before, and starts nothing that you had stopped. T
 2. `sudo dpkg-reconfigure flo` finishes the installation.
 
 After an update, `flo config new-options --since 1.2.3` lists the options that came after that release. Nothing must be done: each has a default.
+
+**An update turns the demo network off:** its traffic belongs to the version that made it. `sudo flo demo` makes it again, and `sudo flo demo remove` takes it from the
+disk. Your own network is not touched.
 
 ## The databases
 
@@ -65,13 +69,14 @@ Pages show no numbers in that time.
 
 ### Take a bad patch back
 
+<!-- test: patch-back -->
 ```sh
 v=26.8.66.20   # the version before
-sudo apt-get install -y --allow-downgrades clickhouse-server=$v clickhouse-client=$v clickhouse-common-static=$v
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades clickhouse-server=$v clickhouse-client=$v clickhouse-common-static=$v
 sudo apt-mark hold clickhouse-server clickhouse-client clickhouse-common-static
 ```
 
-Without the hold, the next night takes the bad patch again. `flo doctor` reminds you of the hold. End it when a later patch is there:
+`DEBIAN_FRONTEND=noninteractive` is needed: else ClickHouse asks for the password of a user that flo has removed, and `apt` waits for you. Without the hold, the next night takes the bad patch again. `flo doctor` reminds you of the hold. End it when a later patch is there:
 `sudo apt-mark unhold` with the same three names.
 
 ## Restart the server

@@ -11,7 +11,7 @@ order.
 | A processor with AVX2 | ClickHouse needs it. In a virtual machine, choose the processor type of the host |
 | 16 processor cores, 64 GB of memory and 2 TB of NVMe disk to begin | [Sizing](../design/architecture.md#sizing) says when that is too small |
 | HTTPS to `apt.postgresql.org` and `packages.clickhouse.com` | flo gets both databases from their makers. [Without the Internet](#a-server-without-the-internet) there is another way |
-| HTTPS to `github.com` | For the releases of flo. You can also carry the file by hand |
+| HTTPS to `github.com`, `api.github.com`, `raw.githubusercontent.com` and `release-assets.githubusercontent.com` | For the releases of flo: GitHub sends each download on to the last one. You can also [carry the files by hand](update.md#from-a-file) |
 | UDP 2055 and 4739 open from your routers to the server | NetFlow v9 and IPFIX |
 
 **Give flo a service address:** a second IPv4 and IPv6 address on the server, only for flows. All routers send to it. When
@@ -47,6 +47,14 @@ Nothing starts yet. The programs are in `/opt/flo`, the settings in `/etc/flo`, 
 
 `flo setup` shows what it will do and asks once. Then it adds the two databases, makes the first admin, and starts flo. It
 asks for a sign-in name and for a password of 15 or more characters.
+
+**Not in the time zone of New York? Say so first.** Each day on the pages begins at midnight of `time.zone`, and the nightly updates of both databases run at
+03:00 there. Run `sudo flo config edit`, and write:
+
+```toml
+[time]
+zone = "Europe/Berlin"
+```
 
 <!-- test: setup -->
 ```sh
@@ -98,7 +106,9 @@ trusted_sources = ["192.0.2.0/24", "2001:db8:42::/48"]
 Never put the address of your web proxy there. When the proxy does not say who a person is, everybody looks like the
 proxy, and then nobody ever waits. `flo doctor` finds this mistake.
 
-flo saves the file only without a mistake, and offers to put it in force. [All options](configuration.md).
+flo saves the file only without a mistake, and offers to put it in force. [All options](configuration.md). Before `flo setup` has run, it only saves the file.
+
+flo opens the editor of Ubuntu, or that of `SUDO_EDITOR`. A small server may have none: `sudo apt-get install nano`.
 
 **A folder on a disk of its own,** such as `spool.directory`: mount the disk first. flo makes a folder that is not there. One that is there must belong to
 the service that writes in it, and `flo config edit` says to whom.
@@ -157,11 +167,12 @@ flo downloads nothing by itself: only `apt` does.
 
 - **With a mirror.** Mirror the suite `resolute-pgdg` of `https://apt.postgresql.org/pub/repos/apt` and the suite `lts` of
   `https://packages.clickhouse.com/deb`, with their signed lists. Give the server your lines for them in `/etc/apt/sources.list.d` before `flo
-  setup`. It then uses yours and adds none. The keys are in `/opt/flo/share/keys`. Ubuntu knows a repository by the name in its signed list, so a mirror that signs
+  setup`. It then uses yours and adds none. The keys are in `/opt/flo/share/keys`. **Copy them to `/etc/apt/keyrings` first, and name the copies in your lines:** the folder
+  `/opt/flo` goes when you remove flo, and then neither database gets a fix. Ubuntu knows a repository by the name in its signed list, so a mirror that signs
   a list of its own gets no nightly fixes: `flo doctor` says so.
 - **With a folder.** The same files in a folder work too: `URIs: file:/srv/mirror/...`. Each patch of ClickHouse is about 250 MB.
 - The server also needs its Ubuntu packages, from your mirror of Ubuntu.
-- Carry each release of flo with `SHA256SUMS` and `SHA256SUMS.sig`, and check it as in step 1.
+- Carry each release of flo with `SHA256SUMS` and `SHA256SUMS.sig`. Check the first one as in step 1. From then on, [`flo self-update --file`](update.md#from-a-file) does it.
 
 ## A proxy, or a company certificate
 

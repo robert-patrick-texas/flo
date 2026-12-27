@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -53,8 +52,8 @@ func (a *App) putInForce(c *cobra.Command, old *config.Config) error {
 		return err
 	}
 	a.warn(now)
-	if ready, err := h.Ready(); err != nil || !ready {
-		return errors.Join(err, a.Say("Saved. sudo flo setup puts it in force: it has not run on this server yet."))
+	if !h.On(ctx) {
+		return a.Say("Saved. flo is not turned on yet: sudo flo setup does that, with these options.")
 	}
 	if err := h.Folders(ctx, now); err != nil {
 		return fmt.Errorf("saved, and not in force: %w", err)
