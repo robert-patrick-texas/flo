@@ -237,6 +237,7 @@ func TestExports(t *testing.T) {
 				r.FieldsPerRecord = -1
 				lines, err := r.ReadAll()
 				told := strings.Contains(file.String(), "The export stopped at its limit")
+				lines = slices.DeleteFunc(lines, func(l []string) bool { return strings.HasPrefix(l[0], "In no row of this file: ") })
 				if err != nil || rows == 0 || rows > most || told != (most == 4) || len(lines) != int(rows)+1+map[bool]int{true: 1}[told] {
 					t.Errorf("%d rows, %d lines, told %v, %v", rows, len(lines), told, err)
 				}

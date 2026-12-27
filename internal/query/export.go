@@ -189,8 +189,24 @@ func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Quer
 			return s.end(err)
 		}
 	}
+	if !series && len(a.Columns) > 0 {
+		s.leftOut(a)
+	}
 	s.stopped = a.Rest.Count > 0 && len(a.Rows) == most
 	return s.end(nil)
+}
+
+// leftOut notes the traffic that no row has, such as that of outside hosts in a ranking of enterprise hosts.
+func (s *sheet) leftOut(a *model.Answer) {
+	var parts []string
+	for i, n := range []*float64{a.Rest.Row.In, a.Rest.Row.Out} {
+		if n != nil && *n > 0 {
+			parts = append(parts, amountText(n)+[]string{" in", " out"}[i])
+		}
+	}
+	if len(parts) > 0 {
+		s.note = "In no row of this file: " + strings.Join(parts, " and ") + " (" + string(a.Measure) + ")."
+	}
 }
 
 // lines writes one row of an answer, or one for each point of it.
@@ -202,6 +218,9 @@ func (s *sheet) lines(a *model.Answer, r model.Row, series, compare bool) error 
 	if series {
 		for i := range r.PointsIn {
 			at := a.Start.Add(time.Duration(int64(i)*a.Info.Step) * time.Second)
+			if i < len(a.Starts) {
+				at = a.Starts[i] // the clocks change in this period
+			}
 			cells := append(append([]string{at.Format(time.RFC3339)}, keys...), amountText(r.PointsIn[i]), amountText(r.PointsOut[i]))
 			if err := s.add(cells, map[string]any{"time": at, "key": r.Key, "in": r.PointsIn[i], "out": r.PointsOut[i]}); err != nil {
 				return err

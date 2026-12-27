@@ -123,6 +123,10 @@ The query layer chooses, and `info.resolution` says what it read. The first one 
 | `interface` | `interface` | router, interface, role, circuit, carrier, app, dscp |
 | `flow` | all | everything |
 
+**Traffic between two outside addresses** has the provider and the AS number of its destination only in `outside`. So a question
+about the provider, the AS number or the group of another end than the far one first looks whether there is such traffic in the
+period. If there is, `range_pair` or the records answer, also when they reach back less far.
+
 **`outside` knows the numbers of published lists only.** A known range that lies whole inside a list keeps its own number, and stands
 there under no list. While there is such a range, a question about lists is answered from `range_pair`, or in the view
 `outside` from the records, which reach back less far.
@@ -147,6 +151,10 @@ stood for two interfaces. When the minutes are gone, a note says that the hour m
 **A day of records can go early,** because the disk was too full. The table `removed_day` names it. A few late records can fill a
 part of such a day again, so no answer comes from them: the summaries answer, or a note says that the records are gone.
 
+**The first hour of the oldest day of records is not whole.** A record is stored in the day in which it begins, and lasts up to an
+hour. When a day goes, so do the parts of its records that belong to the next day. So flo reads records from one hour after the
+start of the oldest day on.
+
 For a period up to 3 days the steps are the finest ones of the table: minutes for `site_pair` and `interface`, 5 minutes for
 the others. Beyond that they are hours, or the next ones that are still kept.
 
@@ -162,14 +170,19 @@ comes from the range around it, and a note says so.
 ## Numbers
 
 - `rows` and `rest` add up to `total`, but for `tag`, for `hosts`, because different hosts cannot be added, and for a rate by
-  `hour` or `weekday`.
+  `hour` or `weekday`. An export says how much is in no row of its file.
+- **Two periods compare over the same length.** Where one of them has only whole hours or minutes left, both are cut to the whole
+  steps in them, and a note says so. Where that is not possible, the answer is incomplete. A rate compares anyhow.
 - A rate of in is over `info.seconds_in`, and one of out over `info.seconds_out`: the minutes whose coverage in that direction is
   above 0. So a gap in all that the question reads never lowers a rate. A gap in a part of it does: when one site is silent, its
   row in a ranking of several sites is too low, and when one of two routers that count the traffic from the Internet is silent,
   that rate is too low. The answer is incomplete then. A rate of both is the sum of the two rates.
 - **A rate by `hour` or `weekday`** is over the minutes of that hour of the day or that day of the week, and `total` is over the
-  whole period. When the limit cuts rows off, `rest` is null. Their points have no rate: a series or a trend is refused with 422.
-- A point is null by the same rule. `covered` gives the coverage of each point.
+  whole period. The rows are ranked by that rate. When the limit cuts rows off, `rest` is null. Their points have no rate: a series or a trend is refused with 422.
+- A point is null by the same rule. `covered` gives the coverage of each point. In it, a minute without any row counts as 0, as it
+  does in `share`. A point of `trend` is in and out together, so it is null when one of the two is not known.
+- **A field site with a line of its own to the Internet:** a point of in is null too when the router of that line was silent for all
+  of it. `silent` and a note name that router. The rate of the whole period is too low then, and the answer is incomplete.
 - `hosts` counts the different hosts at the other end of each row. With `group_by: ["near.host"]` and `limit: 1`,
   `rest.count` plus 1 is the number of active hosts.
 - `change` is by the amount of in and out together against the other period, up or down. `grew` is by growth only. A row that
@@ -188,7 +201,7 @@ comes from the range around it, and a note says so.
 |---|---|
 | Out | `out` of the near sites |
 | In, when a term names far sites | `out` of those sites: it is counted where it enters |
-| In, else | `in` of the near sites. When a data center or gateway is selected: also `out` of every field site, because those send to it |
+| In, else | `in` of the near sites. For a field site with a line of its own to the Internet, the row has the routers of that line too. When a data center or gateway is selected: also `out` of every field site, because those send to it |
 
 - **The near sites** come from any term: the site itself, those of the region, the site of the range of a host, or the sites of all
   ranges of a label or an organization. With nothing selected they are all sites that have a row.
@@ -199,6 +212,12 @@ comes from the range around it, and a note says so.
   notes ("What S77 sent here from 10:10 to 10:20 is missing"), and not `share`. So a small gap in a long period shows as
   incomplete with a share near 1, and the page shows both.
 - **Loss counts.** One lost record in a million is incomplete too, and `lost` says how little it is.
+
+- **A minute without a row** counts as 0 in `share`. A note says why: no collector ran, or what it measured still waits in its
+  spool; or a collector ran, and flo had no router yet that measures this traffic.
+- **A router with an active timeout over a minute** reports a long transfer late. A period that ends less than that time ago is
+  incomplete, and a note names the router.
+- **`silent` gives the true beginning of a silence,** also when it is before the period, up to 31 days back.
 
 **For `interface` and `outside`** it comes from `router_1m`, by `model.RouterCoverage`, for the routers that the question reads.
 
@@ -220,9 +239,13 @@ Words are joined by "and". Upper and lower case are the same.
 | `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `as:64500` | |
 | `threat`, `watched`, `extranet`, `internal`, `internet` | A class. The first two need an operator |
 | `started:here`, `started:there` | Who started it, seen from the near end |
-| `>1GB`, `<10KB`, `>1h`, `<5s` | Size or duration of a conversation. 1 GB is 1,000,000,000 bytes |
+| `>1GB`, `<10KB`, `>1h`, `<5s`, `> 1 GB` | Size or duration of a conversation. 1 GB is 1,000,000,000 bytes |
 | `-app:backup`, `-S01` | Not |
 | `192.0.2.111 <-> 198.51.100.14` | Only traffic between the two. The left one is the near end |
+
+A prefix of IPv6 never holds IPv4 traffic: `::/0` is all of IPv6.
+
+A suggestion has `start`: the place in the typed text from which on it takes the place of the text. A name can have several words.
 
 A thing that is disabled is not found by its name. A query that still names it by its ID, such as a panel of a
 dashboard, is refused with 422 and the code `disabled`: the page says so, and never shows a zero.

@@ -7773,7 +7773,9 @@ type SignIn struct {
 
 // Silence A router that sent nothing for a time.
 type Silence struct {
-	// From Example: 2026-12-26T10:10:00Z
+	// From It can be before the period
+	//
+	// Example: 2026-12-26T10:10:00Z
 	From time.Time `json:"from"`
 
 	// Router A thing with its name, so that a page can link to it.
@@ -8353,6 +8355,11 @@ type Stored struct {
 type Suggestion struct {
 	// Ref A thing with its name, so that a page can link to it.
 	Ref Ref `json:"ref"`
+
+	// Start The place in the typed text from which on text takes its place, from 0, counted in characters. A name can have several words
+	//
+	// Example: 0
+	Start int64 `json:"start"`
 
 	// Text What to put in the search box
 	//

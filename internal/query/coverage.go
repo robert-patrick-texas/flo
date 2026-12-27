@@ -2,7 +2,6 @@ package query
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -51,6 +50,11 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	if err != nil {
 		return nil, err
 	}
+	late, err := q.late(ctx, qu, r, p, now)
+	if err != nil {
+		return nil, err
+	}
+	gaps = slices.Concat(qu.lineGaps(r, p, silent), gaps, late)
 	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, qu.doubles(r))
 	cov.out.Notes = cov.out.Notes[:min(len(cov.out.Notes), maxNotes)]
 	switch {
@@ -70,16 +74,31 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 
 // seen is what the rows of coverage say together.
 type seen struct {
-	any     bool // a router reported in some minute
-	perfect bool // every row is exactly 1 and no minute is missing
-	missing int64
+	any     bool  // a router reported in some minute
+	perfect bool  // every row is exactly 1 and no minute is missing
+	off     int64 // seconds without a word from any collector
+	early   int64 // seconds in which one ran, and no router measured this traffic
 }
 
-func (s seen) notes() []string {
-	if s.missing == 0 || !s.any {
-		return nil
+func (s seen) notes() (out []string) {
+	if s.off > 0 {
+		out = append(out, "For "+duration(s.off)+" of this period no collector ran, or what it measured still waits in its spool.")
 	}
-	return []string{fmt.Sprintf("For %s of this period no collector ran.", duration(s.missing))}
+	if s.early > 0 {
+		out = append(out, "For "+duration(s.early)+" of this period flo had no router that measures this traffic.")
+	}
+	return out
+}
+
+// ran gives the seconds of a period in which a collector ran and what it measured has arrived.
+func (q *Querier) ran(ctx context.Context, p *period) (int64, error) {
+	a := &args{}
+	var sum proto.ColInt64
+	err := q.ask(ctx, "SELECT toInt64(sum("+p.inside(a)+")) AS s FROM (SELECT DISTINCT toInt64(toUnixTimestamp(time)) AS t FROM collector_1m WHERE "+p.minutes(a)+")", a, proto.Results{{Name: "s", Data: &sum}}, func(int) error { return nil })
+	if err != nil || sum.Rows() == 0 {
+		return 0, err
+	}
+	return sum.Row(0), nil
 }
 
 func duration(seconds int64) string {
@@ -94,12 +113,13 @@ func duration(seconds int64) string {
 	return itoa(seconds/86400) + " days"
 }
 
-// sideRows gives the SELECT of the rows for one direction, with the columns side, t and share.
+// sideRows gives the SELECT of the rows for one direction, with the columns side, t, share and known. A share above 0 is known,
+// but for what a site gets by a line of its own to the Internet while the router of that line is silent.
 func (qu *question) sideRows(a *args, r covRows, d model.Direction, p *period) string {
 	when := p.minutes(a)
 	head := "SELECT " + itoa(d) + " AS side, toInt64(toUnixTimestamp(time)) AS t, "
 	if r.routers != nil {
-		return head + routerShare + " AS share FROM router_1m FINAL WHERE " + when + " AND router IN " + a.ids(r.routers) + " GROUP BY router, time"
+		return head + routerShare + " AS share, share > 0 AS known FROM router_1m FINAL WHERE " + when + " AND router IN " + a.ids(r.routers) + " GROUP BY router, time"
 	}
 	sites := func(list []uint32) string {
 		if list == nil {
@@ -117,7 +137,16 @@ func (qu *question) sideRows(a *args, r covRows, d model.Direction, p *period) s
 			which = or(which, and("direction = 2", "site NOT IN "+a.ids(qu.ix.centers)))
 		}
 	}
-	return head + "toFloat64(share) AS share FROM coverage_1m FINAL WHERE " + when + " AND " + which
+	known := "share > 0"
+	if lines := qu.ownLines(r); d == model.In && len(lines) > 0 {
+		known += " AND (direction, site, time) NOT IN (SELECT toUInt8(1), site, time FROM router_1m FINAL WHERE " + when + " AND router IN " + a.ids(lines) + " GROUP BY router, site, time HAVING NOT max(reporting))"
+	}
+	return head + "toFloat64(share) AS share, " + known + " AS known FROM coverage_1m FINAL WHERE " + when + " AND " + which
+}
+
+// inside is how many seconds of the minute t are in the period.
+func (p *period) inside(a *args) string {
+	return "greatest(0, least(t + 60, " + a.number((p.to+999)/1000) + ") - greatest(t, " + a.number(p.from/1000) + "))"
 }
 
 // minutes is the condition that a row of health or coverage is for a minute of the period.
@@ -137,17 +166,18 @@ func (qu *question) directions() []model.Direction {
 	return []model.Direction{model.In, model.Out}
 }
 
-type mean struct{ sum, n float64 }
+// mean is that of the rows of a time. had is how many seconds of it have a row, for each direction one after the other.
+type mean struct{ sum, n, had float64 }
 
-// fill gives each cell its share. One without a row has none: not known.
-func (c *coverage) fill(means []mean) {
-	for i, m := range means {
-		if m.n > 0 {
-			v := m.sum / m.n
-			c.cells[i].share = &v
-		}
+// of gives the share of a time of so many seconds. A second without any row has none: nobody measured it. nil: not known.
+func (m mean) of(seconds int64) *float64 {
+	if m.n == 0 || seconds <= 0 {
+		return nil
 	}
+	return new(m.sum / m.n * m.had / float64(seconds))
 }
+
+func (m *mean) add(x mean) { m.sum, m.n, m.had = m.sum+x.sum, m.n+x.n, m.had+x.had }
 
 // minuteRows gives the SELECT of each minute and direction: how much of it is in the period, and what its rows say.
 func (qu *question) minuteRows(a *args, r covRows, p *period) string {
@@ -155,7 +185,7 @@ func (qu *question) minuteRows(a *args, r covRows, p *period) string {
 	for _, d := range qu.directions() {
 		parts = append(parts, qu.sideRows(a, r, d, p))
 	}
-	return "SELECT side, t, greatest(0, least(t + 60, " + a.number((p.to+999)/1000) + ") - greatest(t, " + a.number(p.from/1000) + ")) AS len, max(share) AS best, min(share) AS worst, sum(share) AS total, count() AS rows FROM (" +
+	return "SELECT side, t, " + p.inside(a) + " AS len, max(share) AS best, max(known) AS clear, min(share) AS worst, sum(share) AS total, count() AS rows FROM (" +
 		strings.Join(parts, " UNION ALL ") + ") GROUP BY side, t"
 }
 
@@ -190,26 +220,28 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	if c.step > 0 {
 		cell = c.number(a, "t")
 	}
-	sql := "SELECT toUInt8(side) AS d, " + cell + " AS c, sum(len) AS have, sumIf(len, best > 0) AS good, sum(total) AS s, toUInt64(sum(rows)) AS n, min(worst) AS w FROM (" + qu.minuteRows(a, r, p) + ") GROUP BY d, c"
+	sql := "SELECT toUInt8(side) AS d, " + cell + " AS c, sum(len) AS have, sumIf(len, best > 0) AS good, sumIf(len, clear) AS clear, sum(total) AS s, toUInt64(sum(rows)) AS n, min(worst) AS w FROM (" + qu.minuteRows(a, r, p) + ") GROUP BY d, c"
 	var side proto.ColUInt8
 	var at proto.ColUInt32
-	var have, good proto.ColInt64
+	var have, good, clear proto.ColInt64
 	var sum, worst proto.ColFloat64
 	var n proto.ColUInt64
-	had, shares, rows := int64(0), 0.0, 0.0
+	var all mean
+	had := [3]int64{}
 	s := seen{perfect: true}
 	means := make([]mean, len(cov.cells))
-	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "c", Data: &at}, {Name: "have", Data: &have}, {Name: "good", Data: &good}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}, {Name: "w", Data: &worst}}, func(count int) error {
+	err := q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &side}, {Name: "c", Data: &at}, {Name: "have", Data: &have}, {Name: "good", Data: &good}, {Name: "clear", Data: &clear}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}, {Name: "w", Data: &worst}}, func(count int) error {
 		for i := range count {
 			d := side.Row(i)
 			cov.seconds[d] += good.Row(i)
-			had += have.Row(i)
-			shares, rows = shares+sum.Row(i), rows+float64(n.Row(i))
+			had[d] += have.Row(i)
+			m := mean{sum.Row(i), float64(n.Row(i)), float64(have.Row(i))}
+			all.add(m)
 			s.any = s.any || good.Row(i) > 0
 			s.perfect = s.perfect && worst.Row(i) == 1
 			if j := int(at.Row(i)); j < len(cov.cells) {
-				cov.cells[j].seconds[d] = good.Row(i)
-				means[j].sum, means[j].n = means[j].sum+sum.Row(i), means[j].n+float64(n.Row(i))
+				cov.cells[j].seconds[d] = clear.Row(i)
+				means[j].add(m)
 			}
 		}
 		return nil
@@ -217,19 +249,26 @@ func (q *Querier) shares(ctx context.Context, qu *question, r covRows, p *period
 	if err != nil {
 		return s, err
 	}
-	cov.fill(means)
 	sides := int64(len(qu.directions()))
-	all := sides * ((p.to+999)/1000 - p.from/1000)
-	if rows > 0 && all > 0 {
-		// A minute without any row counts as a minute without data: the collector did not run.
-		v := shares / rows * float64(had) / float64(all)
-		s.missing = (all - had) / sides
-		s.perfect = s.perfect && had == all
-		if !s.perfect {
-			v = min(v, math.Nextafter(1, 0))
-		}
-		cov.out.Share = &v
+	for i, m := range means {
+		from, to := max(c.begin(i).UnixMilli(), p.from), min(c.begin(i+1).UnixMilli(), p.to)
+		cov.cells[i].share = m.of(sides * ((to+999)/1000 - from/1000))
 	}
-	s.perfect = s.perfect && rows > 0
+	long, missing := (p.to+999)/1000-p.from/1000, int64(0)
+	for _, d := range qu.directions() {
+		missing = max(missing, long-had[d])
+	}
+	if missing > 0 {
+		ran, err := q.ran(ctx, p)
+		if err != nil {
+			return s, err
+		}
+		s.off = min(long-ran, missing)
+		s.early = missing - s.off
+	}
+	s.perfect = s.perfect && missing == 0 && all.n > 0
+	if cov.out.Share = all.of(sides * long); cov.out.Share != nil && !s.perfect {
+		*cov.out.Share = min(*cov.out.Share, math.Nextafter(1, 0))
+	}
 	return s, nil
 }

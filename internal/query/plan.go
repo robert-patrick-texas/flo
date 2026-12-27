@@ -104,12 +104,15 @@ func (q *Querier) horizon(ctx context.Context) (*kept, error) {
 			}
 		}
 	}
-	k.since[flow.name] = max(k.since[flow.name], removed)
+	if removed > 0 {
+		k.since[flow.name] = max(k.since[flow.name], removed+longest)
+	}
 	q.kept, q.read = k, time.Now()
 	return k, nil
 }
 
-// since is the start of the oldest partition, or 0 when nothing older was ever there. hours is the oldest row of the same
+// since is the start of the oldest partition, or 0 when nothing older was ever there. A record stands in the day in which it
+// begins. So the first hour of the oldest day lacks what the day before took with it. hours is the oldest row of the same
 // summary by the hour, which is kept longer. Where that one is empty too, there never was such traffic.
 func since(t *table, first, hours int64, k *kept) int64 {
 	switch {
@@ -122,6 +125,9 @@ func since(t *table, first, hours int64, k *kept) int64 {
 	case t.month:
 		at := time.UnixMilli(first).UTC()
 		return time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC).UnixMilli()
+	}
+	if t == flow {
+		return first/day*day + longest
 	}
 	return first / day * day
 }

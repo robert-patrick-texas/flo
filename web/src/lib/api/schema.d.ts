@@ -6809,6 +6809,7 @@ export interface components {
         Silence: {
             /**
              * Format: date-time
+             * @description It can be before the period
              * @example 2026-12-26T10:10:00Z
              */
             from: string;
@@ -7272,6 +7273,12 @@ export interface components {
         };
         Suggestion: {
             ref: components["schemas"]["Ref"];
+            /**
+             * Format: int64
+             * @description The place in the typed text from which on text takes its place, from 0, counted in characters. A name can have several words
+             * @example 0
+             */
+            start: number;
             /**
              * @description What to put in the search box
              * @example site:S14

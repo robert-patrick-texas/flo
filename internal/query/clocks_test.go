@@ -1,6 +1,9 @@
 package query
 
 import (
+	"bytes"
+	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -186,5 +189,75 @@ func TestCompareEqualLengths(t *testing.T) {
 	// No whole hour is in it: the amounts do not compare, and the answer says so.
 	if a := query(d(0, 9, 10), d(0, 9, 50), "bytes"); a.Before.Coverage.Status != "incomplete" || len(a.Before.Coverage.Notes) == 0 {
 		t.Errorf("%+v", a.Before)
+	}
+}
+
+// TestTheBusiestHour: a rate is ranked by the time that each hour of the day has. In 25 hours, 14:00 is there twice.
+func TestTheBusiestHour(t *testing.T) {
+	p, s := database(t), settings()
+	from, to := at(14, 0).AddDate(0, 0, -1), at(15, 0)
+	var list []talk
+	for h := from; h.Before(to); h = h.Add(time.Hour) {
+		n := uint64(1000)
+		if h.Hour() == 3 {
+			n = 1500
+		}
+		x := between(s, "198.18.1.10", "198.18.200.5", h, n)
+		x.to = x.from + 1000
+		list = append(list, x)
+	}
+	store(t, p, counted(list))
+	healthy(t, p, from, to, nil)
+	q := querier(p, s)
+	in := model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"hour"}, Limit: 1, Time: model.TimeRange{From: from, To: to}}
+	for measure, want := range map[apitypes.Measure]string{"bits_per_second": "03:00", "bytes": "14:00"} {
+		for _, order := range []apitypes.QueryOrder{"", "out"} {
+			in.Measure, in.Order = measure, order
+			if a := ask(t, q, in); len(a.Rows) != 1 || a.Rows[0].Key[0].Name != want {
+				t.Errorf("by %s, order %q: %+v, want %s", measure, order, a.Rows, want)
+			}
+		}
+	}
+	in.Measure, in.Order, in.GroupBy, in.Limit = "bits_per_second", "", []string{"weekday", "near.site", "hour"}, 50
+	last := math.Inf(1)
+	for _, r := range ask(t, q, in).Rows {
+		if *r.Out > last {
+			t.Errorf("%s %s has %v, after %v", r.Key[0].Name, r.Key[2].Name, *r.Out, last)
+		}
+		last = *r.Out
+	}
+}
+
+// TestAnExportOverAClockChange: the file has the times of the answer.
+func TestAnExportOverAClockChange(t *testing.T) {
+	p, s := database(t), settings()
+	zone, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := func(month time.Month, d int) time.Time { return time.Date(2026, month, d, 0, 0, 0, 0, zone) }
+	steady(t, p, s, day(10, 30), day(11, 4), time.Hour)
+	q := querier(p, s, inZone(t, "America/New_York", now))
+	in := model.Query{View: "counted", Kind: "series", Step: 86400, Selection: []model.Term{is("site", "101")}, Time: model.TimeRange{From: day(10, 30), To: day(11, 4)}}
+	for _, format := range []apitypes.ExportRequestFormat{"csv", "json"} {
+		var file bytes.Buffer
+		if _, err := q.Export(t.Context(), operator, apitypes.ExportRequest{Format: format, Query: in}, &file); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z", "2026-11-03T05:00:00Z"} {
+			if !strings.Contains(file.String(), want) {
+				t.Errorf("%s lacks %s: %s", format, want, file.String())
+			}
+		}
+	}
+}
+
+// TestARateByTheHourWithoutCoverage: no minute has data, so no row has a rate.
+func TestARateByTheHourWithoutCoverage(t *testing.T) {
+	p, s := database(t), settings()
+	store(t, p, counted([]talk{between(s, "198.18.1.10", "198.18.200.5", at(12, 0), 1000)}))
+	a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "ranking", Measure: "bits_per_second", GroupBy: []string{"hour"}, Time: lastHours(6)})
+	if len(a.Rows) != 1 || a.Rows[0].Out != nil {
+		t.Errorf("%+v", a.Rows)
 	}
 }

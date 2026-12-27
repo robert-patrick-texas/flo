@@ -53,20 +53,13 @@ func TestANewRange(t *testing.T) {
 			t.Errorf("%+v", r.Key)
 		}
 	}
-	// The day before is gone from the records: their partition has expired.
+	// The day before is gone from the records: their partition has expired. The first hour of today lacks what began before midnight.
 	if err := chdb.Exec(t.Context(), p, "ALTER TABLE flow DROP PARTITION 20261225"); err != nil {
 		t.Fatal(err)
 	}
-	today := label.truth(list, at(0, 0).UnixMilli(), when.To.UnixMilli())
-	a = ask(t, querier(p, s), in)
-	lost := uint64(0) // records that began before midnight are gone too
-	for _, x := range list {
-		if out, shown := label.direction(x); shown && out && x.from < at(0, 0).UnixMilli() {
-			lost += x.within(at(0, 0).UnixMilli(), when.To.UnixMilli()).Bytes
-		}
-	}
-	if number(a.Total.Out) != today.Out.Bytes-lost || !strings.Contains(strings.Join(a.Info.Coverage.Notes, " "), "are counted in the range around each new range") {
-		t.Errorf("out is %v, want %d less %d. Notes %q", *a.Total.Out, today.Out.Bytes, lost, a.Info.Coverage.Notes)
+	today := label.truth(list, at(1, 0).UnixMilli(), when.To.UnixMilli())
+	if a = ask(t, querier(p, s), in); number(a.Total.Out) != today.Out.Bytes || !hasNote(a, "Flows from before December 26, 01:00 are counted in the range around each new range") {
+		t.Errorf("out is %v, want %d. Notes %q", *a.Total.Out, today.Out.Bytes, a.Info.Coverage.Notes)
 	}
 }
 
@@ -241,5 +234,51 @@ func TestPlan(t *testing.T) {
 				t.Errorf("notes %q", p.notes)
 			}
 		})
+	}
+}
+
+// TestANewRangeInAList: the page of a published list has the total of its row, also when a known range inside it is new.
+func TestANewRangeInAList(t *testing.T) {
+	p, s := database(t), settings()
+	before := settings()
+	s.Ranges = append(s.Ranges, model.Range{Number: 1023, Prefix: prefix("203.0.113.4/30"), Parent: model.RangeInternet, Since: at(13, 0), Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet, Label: contractors},
+		model.Range{Number: 1024, Prefix: prefix("203.0.113.128/25"), Parent: model.RangeInternet, Since: at(13, 0), Site: model.SiteOutside, Scope: model.ScopeInternet, Class: model.ClassInternet})
+	store(t, p, counted([]talk{between(before, "198.18.1.10", "203.0.113.5", at(12, 30), 1000), between(before, "198.18.1.10", "203.0.113.9", at(12, 30), 7), between(s, "198.18.1.10", "203.0.113.5", at(14, 30), 500),
+		between(before, "198.18.1.10", "203.0.113.200", at(12, 30), 90), between(before, "198.18.1.10", "203.0.113.99", at(12, 30), 3)}))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	q := querier(p, s)
+	when := model.TimeRange{From: at(12, 0), To: at(15, 0)}
+	want := map[string]uint64{"1301": 7, "1023": 1500, "1024": 90, "1": 3}
+	rows := ask(t, q, model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"far.range"}, Time: when}).Rows
+	if len(rows) != len(want) {
+		t.Errorf("%+v", rows)
+	}
+	for _, r := range rows {
+		id := r.Key[0].Id
+		page := ask(t, q, model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("far.range", id)}, Time: when})
+		if number(r.Out) != want[id] || number(page.Total.Out) != want[id] {
+			t.Errorf("range %s has %d in its row and %d on its page, want %d", id, number(r.Out), number(page.Total.Out), want[id])
+		}
+	}
+}
+
+// TestVeryManyRanges: with as many ranges as an import may have, each with a label and an organization, a question about both
+// stays inside the memory of one question.
+func TestVeryManyRanges(t *testing.T) {
+	p, s := database(t), settings()
+	for i := range uint32(200_000) {
+		a := netip.AddrFrom4([4]byte{100, byte(64 + i>>13), byte(i >> 5), byte(i << 3)})
+		s.Ranges = append(s.Ranges, model.Range{Number: 10_000 + i, Prefix: netip.PrefixFrom(a, 29), Parent: model.RangeUnassigned, Since: begin.AddDate(-1, 0, 0), Site: s01, Scope: model.ScopePrivate, Class: model.ClassInternal, Organization: field, Label: contractors})
+	}
+	store(t, p, counted([]talk{between(s, "198.18.1.10", "198.18.200.5", at(12, 30), 1000), between(s, "100.64.0.9", "198.18.200.5", at(12, 30), 70)}))
+	healthy(t, p, at(8, 0), at(15, 0), nil)
+	selection := []model.Term{is("label", "101"), is("organization", "101")}
+	a := ask(t, querier(p, s), model.Query{View: "counted", Kind: "ranking", GroupBy: []string{"near.label", "near.organization"}, Selection: selection, Time: lastHours(3), Compare: apitypes.Compare{With: "previous"}})
+	if len(a.Rows) != 1 || a.Rows[0].Key[0].Name != "Contractors" || number(a.Rows[0].Out) != 70 {
+		t.Errorf("%+v", a.Rows)
+	}
+	page, err := querier(p, s).Flows(t.Context(), operator, model.FlowQuery{View: "counted", Selection: selection, Time: lastHours(3)})
+	if err != nil || len(page.Items) != 1 {
+		t.Errorf("%+v %v", page, err)
 	}
 }

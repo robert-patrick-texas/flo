@@ -261,7 +261,8 @@ this, so a page can show a gap as a gap.
 
 - **Outbound traffic of a site** is counted by the site's own counting routers.
 - **Inbound traffic** is counted where it entered: nearly all of it at data centers and
-  gateways. So its coverage is that of their counting routers, the site's own too when it is one.
+  gateways. So its coverage is that of their counting routers, the site's own too when it is one. For a field site with a line
+  of its own to the Internet, it is also that of its routers with an interface of the role firewall.
   The part that comes from other field sites follows those sites, and their own rows say so.
   [`contract/query.md`](../../contract/query.md#coverage) says which rows an answer reads.
 - **A router reports** when any packet came from it in the last 3 minutes. A quiet router still
@@ -273,7 +274,8 @@ this, so a page can show a gap as a gap.
 - **These lower the share too:** records without a template, packets that cannot be read, records
   given up because the spool was full, records from an interface without a role, and sampling. A
   router that meters traffic only as it leaves has the share 0.
-- **A minute without a row has no coverage:** the collector did not run.
+- **A minute without a row has no coverage:** the collector did not run, its measures still wait in the spool, or the site had
+  no counting router yet. `collector_1m` tells the last one from the other two.
 - A site without a counting router has an outbound row only while some router sees traffic from
   it: 0 routers expected, share 0. So a total says that it lacks the sites that are not
   connected yet. The page of the site says that nothing measures what leaves it.

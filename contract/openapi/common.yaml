@@ -211,7 +211,7 @@ components:
       properties:
         router: {$ref: '#/components/schemas/Ref'}
         site: {$ref: '#/components/schemas/Ref'}
-        from: {type: string, format: date-time, example: '2026-12-26T10:10:00Z'}
+        from: {type: string, format: date-time, description: 'It can be before the period', example: '2026-12-26T10:10:00Z'}
         to: {type: string, format: date-time, description: 'Missing: still silent'}
       required: [router, site, from]
 
