@@ -23,6 +23,10 @@ socket() { curl -sf --unix-socket /run/flo/api.sock -H 'Content-Type: applicatio
 check "a source of AS data" socket -d '{"kind":"as-data","name":"AS data","address":"/srv/as-data.csv","every_minutes":1440,"enabled":true}' http://flo/api/v1/sources
 check "flo-worker reads it" await 60 bash -c 'compgen -G "/var/lib/flo/published/as-data-*.csv"'
 check "the collector has the newest settings" await 90 settings_in_force
+# The roles in the files make flo-worker count the stored flows again. That job takes the first minute of a router for the one in which it
+# was registered. Here that is the first minute of the hour, which is whole: so the job must end before the flows come.
+jobs_done() { is "$(pg "SELECT count(*) FROM job WHERE kind = 'rebuild' AND state IN ('waiting', 'running')")" 0; }
+check "nothing waits to be counted again" await 120 jobs_done
 check "a rule about all traffic" socket -d '{"name":"All traffic","kind":"traffic","severity":"warning","enabled":true,"content":{"over":1}}' http://flo/api/v1/alert-rules
 
 section "an hour of flows"
