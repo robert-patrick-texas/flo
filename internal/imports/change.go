@@ -44,6 +44,8 @@ type change struct {
 	conflicts []clash
 	approval  []string
 	noted     map[string][]string // kind of remark to the things that it is about
+
+	leftBehind []string // why some routers got nothing
 }
 
 // clash is a value that a source of a lower rank says, and that flo does not take.
@@ -104,7 +106,7 @@ func (c *change) mistake(line int, field, format string, args ...any) {
 	}
 }
 
-// note collects things about which one sentence is enough. remark has a %s for their names.
+// note collects things about which one sentence is enough. remark has a %s for their names, behind everything else.
 func (c *change) note(remark, thing string) { c.noted[remark] = append(c.noted[remark], thing) }
 
 // names lists some things, and says how many more there are.
@@ -238,11 +240,19 @@ func all[T any](ctx context.Context, tx pgx.Tx, key func(*T) string, sql string,
 
 // tooMany asks for an admin when an import takes away more than a part of what the source supplies. The limit is
 // worker.stop_percent.
-func (c *change) tooMany(removed, had int, what string) {
-	if removed > 0 && removed*100 > had*c.stop {
-		c.approval = append(c.approval, fmt.Sprintf("It would remove %d of %d %s, and the limit is %d%%.", removed, had, what, c.stop))
+func (c *change) tooMany(removed, had int, what string) { c.beyond("remove", removed, had, what) }
+
+// tooManyEnd does the same for what a source retires. flo takes no flows from a retired router any more.
+func (c *change) tooManyEnd(ended, had int, what string) { c.beyond("retire", ended, had, what) }
+
+func (c *change) beyond(does string, n, had int, what string) {
+	if n > 0 && n*100 > had*c.stop {
+		c.approval = append(c.approval, fmt.Sprintf("It would %s %d of %d %s, and the limit is %d%%.", does, n, had, what, c.stop))
 	}
 }
+
+// supplies says whether a thing is one of those that this source supplies: it made it, or a key pairs the two.
+func (c *change) supplies(owner, key string) bool { return owner == c.from.kind || key != "" }
 
 // text gives what is said, else what is there.
 func text(said, there string) string { return cmp.Or(said, there) }

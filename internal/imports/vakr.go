@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -87,19 +89,60 @@ type vakrReader struct {
 	i    *Imports
 }
 
-func (i *Imports) vakr(s Source) (model.Importer, error) {
+func (i *Imports) vakr(s Source) (reader, error) {
 	c, err := i.caller(s)
 	return vakrReader{c, i}, err
 }
 
-// ReadSource gives the interfaces of each router that is paired with a device of vakr, and proposes the missing pairs.
-func (v vakrReader) ReadSource(ctx context.Context) (*model.Import, error) {
-	d, err := v.read(ctx)
+// tokenEnds is how long before its end flo warns about the token of vakr. That is a kiosk token, and lives for 30 days by default.
+const tokenEnds = 10 * 24 * time.Hour
+
+// token warns before the token of flo ends. Without an answer there is no warning: the run itself shows a token that is refused.
+func (v vakrReader) token(ctx context.Context) string {
+	body, err := v.from.get(ctx, "/api/v1/auth/session", nil)
 	if err != nil {
-		return nil, err
+		return ""
 	}
-	return &d.Import, nil
+	var session struct {
+		Ends time.Time `json:"expires_at"`
+	}
+	if json.Unmarshal(body, &session) != nil || session.Ends.IsZero() || time.Until(session.Ends) > tokenEnds {
+		return ""
+	}
+	return fmt.Sprintf("The token of flo in vakr ends on %s UTC. Make a new one there, and put it in the source before then.", session.Ends.UTC().Format("2006-01-02 15:04"))
 }
+
+// speeds remembers which interfaces have no speed in vakr, such as a loopback, so that flo does not ask for the same ones in each run
+// and never gets to the others.
+type speeds struct {
+	mu      sync.Mutex
+	most    int                  // questions in one run
+	without map[string]time.Time // ID in vakr, and when it was asked
+}
+
+// askAgain is how long flo takes it that an interface has no speed.
+const askAgain = 24 * time.Hour
+
+func (s *speeds) forget() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.without, func(_ string, at time.Time) bool { return time.Since(at) > askAgain })
+}
+
+func (s *speeds) none(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, none := s.without[id]
+	return none
+}
+
+func (s *speeds) remember(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.without[id] = time.Now()
+}
+
+// read gives the interfaces of each router that is paired with a device of vakr, and proposes the missing pairs.
 
 type paired struct {
 	Name, Address, HirdirID, VakrID string
@@ -118,7 +161,7 @@ func (v vakrReader) read(ctx context.Context) (*data, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := new(data)
+	d := &data{warning: v.token(ctx)}
 	ready := map[string]string{} // ID of the device to the name of the router
 	var unknown []string
 	for _, r := range routers {
@@ -147,10 +190,11 @@ func (v vakrReader) read(ctx context.Context) (*data, error) {
 
 // interfaces reads those of each device that is paired with a router.
 func (v vakrReader) interfaces(ctx context.Context, devices []vakrDevice, ready map[string]string) (out []model.ImportedInterface, err error) {
-	speeds, err := v.speeds(ctx)
+	have, err := v.withSpeed(ctx)
 	if err != nil {
 		return nil, err
 	}
+	v.i.speeds.forget()
 	asked := 0
 	for _, x := range devices {
 		router, there := ready[x.ID]
@@ -163,10 +207,13 @@ func (v vakrReader) interfaces(ctx context.Context, devices []vakrDevice, ready 
 		}
 		for _, p := range ports {
 			in := p.imported(router, x.restart())
-			if !speeds[portKey(router, p.Ref.Name)] && asked < vakrDetails {
+			if !have[portKey(router, p.Ref.Name)] && asked < v.i.speeds.most && !v.i.speeds.none(p.Ref.ID) {
 				asked++
 				if in.Speed, err = v.speed(ctx, p.Ref.ID); err != nil {
 					return nil, err
+				}
+				if in.Speed == 0 {
+					v.i.speeds.remember(p.Ref.ID)
 				}
 			}
 			out = append(out, in)
@@ -214,8 +261,8 @@ func (p *vakrPort) imported(router string, since time.Time) model.ImportedInterf
 	return out
 }
 
-// speeds are the interfaces whose speed flo knows. vakr gives a speed only in the answer about one interface, so flo asks once.
-func (v vakrReader) speeds(ctx context.Context) (map[string]bool, error) {
+// withSpeed are the interfaces whose speed flo knows. vakr gives a speed only in the answer about one interface, so flo asks once.
+func (v vakrReader) withSpeed(ctx context.Context) (map[string]bool, error) {
 	rows, err := v.i.o.DB.Query(ctx, "SELECT r.name, i.name FROM interface i JOIN router r ON r.id = i.router_id WHERE i.speed > 0 AND i.deleted_at IS NULL AND r.interfaces_from = 'vakr'")
 	if err != nil {
 		return nil, err

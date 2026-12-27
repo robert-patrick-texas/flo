@@ -2,6 +2,7 @@ package chores
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -32,18 +33,26 @@ func (c *Chores) Interfaces(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var refused error // for some routers: the others go on
 	if len(said) > 0 {
-		if err := c.o.Imports.Observe(ctx, "router", said); err != nil {
-			return fmt.Errorf("the interfaces that the routers name cannot be saved: %w", err)
-		}
-		for _, x := range said {
-			c.told[toldKey(x.Router, x.Index)] = x.Name + "\x00" + x.Description
+		if refused = c.o.Imports.Observe(ctx, "router", said); refused != nil {
+			refused = fmt.Errorf("the interfaces that the routers name cannot be saved: %w", refused)
 		}
 		now = c.o.Store.Current()
+		numbers := map[string]uint32{}
+		for _, r := range now.Routers {
+			numbers[r.Name] = r.ID
+		}
+		have := inForce(now)
+		for _, x := range said {
+			if is := have[[2]uint32{numbers[x.Router], x.Index}]; is != nil {
+				c.told[toldKey(x.Router, x.Index)] = taken{x.Name + "\x00" + x.Description, is.ID}
+			}
+		}
 	}
 	missing, err := c.nameless(ctx, now)
 	if err != nil || len(missing) == 0 {
-		return err
+		return errors.Join(refused, err)
 	}
 	_, err = c.o.Store.Change(ctx, audit.System, false, func(ctx context.Context, tx *settings.Tx) error {
 		tx.Say("Flows name interfaces that nothing else names yet.")
@@ -54,7 +63,7 @@ func (c *Chores) Interfaces(ctx context.Context) error {
 		}
 		return nil
 	})
-	return err
+	return errors.Join(refused, err)
 }
 
 // inForce gives the interface that each index of a router means now.
@@ -130,7 +139,7 @@ func (c *Chores) tables(ctx context.Context, s *model.Settings) (out []model.Imp
 		}
 		for _, x := range newest(list) {
 			is := have[[2]uint32{id, x.index}]
-			if is != nil && is.Name == x.name && (x.description == "" || is.Description == x.description) || c.told[toldKey(router, x.index)] == x.name+"\x00"+x.description {
+			if is != nil && is.Name == x.name && (x.description == "" || is.Description == x.description) || is != nil && c.told[toldKey(router, x.index)] == (taken{x.name + "\x00" + x.description, is.ID}) {
 				continue
 			}
 			in := model.ImportedInterface{Router: router, Index: x.index, Name: x.name, Description: x.description}

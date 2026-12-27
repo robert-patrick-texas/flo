@@ -35,12 +35,15 @@ func (c *change) allRouters(ctx context.Context) (map[string]*router, error) {
 }
 
 // known finds a router by the key of the other tool, else by its name, else by an address. first says that nobody has
-// confirmed the pair yet.
+// confirmed the pair yet. What the other tool retired is found by its key alone: it keeps old records under a name that is in use again.
 func known(have map[string]*router, r model.ImportedRouter) (old *router, first bool) {
 	for _, x := range have {
 		if r.HirdirID != "" && x.HirdirID == r.HirdirID || r.VakrID != "" && x.VakrID == r.VakrID {
 			return x, false
 		}
+	}
+	if r.Ended {
+		return nil, false
 	}
 	if x := have[strings.ToLower(r.Name)]; x != nil {
 		return x, r.HirdirID+r.VakrID != ""
@@ -67,19 +70,28 @@ func (c *change) routers(ctx context.Context, list []model.ImportedRouter) error
 	if err != nil {
 		return err
 	}
-	named := map[int64]bool{}
+	named, ended, supplied := map[int64]bool{}, 0, 0
+	for _, x := range have {
+		if x.Enabled && c.supplies(x.Source, x.HirdirID) {
+			supplied++
+		}
+	}
 	for _, r := range list {
 		old, first := known(have, r)
 		if old != nil {
 			named[old.ID] = true
-			if first && !r.Ended {
+			if first {
 				c.first = append(c.first, "router "+old.Name)
+			}
+			if r.Ended && old.Enabled {
+				ended++
 			}
 		}
 		if err := c.router(ctx, r, old, sites); err != nil {
 			return err
 		}
 	}
+	c.tooManyEnd(ended, supplied, "routers")
 	return c.leftOut(ctx, len(have), "routers", func(yield func(gone) bool) {
 		for _, r := range have {
 			if r.Source == c.from.kind && !named[r.ID] && !yield(gone{"router", r.Name, r.ID, c.store.Routers.DeleteIn}) {

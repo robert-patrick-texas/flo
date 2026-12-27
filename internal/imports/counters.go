@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"slices"
@@ -19,7 +20,7 @@ const (
 	// CounterStep is the time of one value (R-10).
 	CounterStep  = 5 * time.Minute
 	counterDelay = 2 * time.Minute // vakr polls each minute, so a step is whole a little later
-	CounterSteps = 2               // the last ones, so that a run that failed leaves no hole
+	counterSteps = 2               // the last ones, so that a run that failed leaves no hole
 	volumeAtOnce = 12              // interfaces in one question: the most that vakr takes
 )
 
@@ -31,6 +32,7 @@ func (i *Imports) Counters(sink model.CounterSink, clock model.Clock) func(conte
 
 type metered struct {
 	Router int64
+	Called string // the router
 	Device string
 	Name   string
 	Index  int64
@@ -38,14 +40,14 @@ type metered struct {
 }
 
 func (i *Imports) counters(ctx context.Context, sink model.CounterSink, now time.Time) error {
-	rows, err := i.o.DB.Query(ctx, `SELECT DISTINCT r.id, r.vakr_id, x.name, p.index FROM circuit c JOIN interface x ON x.id = c.interface_id JOIN router r ON r.id = x.router_id
+	rows, err := i.o.DB.Query(ctx, `SELECT DISTINCT r.id, r.name, r.vakr_id, x.name, p.index FROM circuit c JOIN interface x ON x.id = c.interface_id JOIN router r ON r.id = x.router_id
 		JOIN interface_index p ON p.interface_id = x.id AND upper_inf(p.valid)
 		WHERE c.deleted_at IS NULL AND c.disabled_at IS NULL AND x.deleted_at IS NULL AND r.deleted_at IS NULL AND r.state = 'accepted' AND r.interfaces_from = 'vakr' AND r.vakr_id IS NOT NULL ORDER BY r.vakr_id, x.name`)
 	if err != nil {
 		return err
 	}
 	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (m metered, err error) {
-		return m, row.Scan(&m.Router, &m.Device, &m.Name, &m.Index)
+		return m, row.Scan(&m.Router, &m.Called, &m.Device, &m.Name, &m.Index)
 	})
 	if err != nil || len(all) == 0 {
 		return err // no interface with a circuit takes its counters from vakr
@@ -66,15 +68,16 @@ func (i *Imports) counters(ctx context.Context, sink model.CounterSink, now time
 	if err != nil {
 		return err
 	}
-	known, err := nameInVakr(ctx, from, all)
+	failed := map[string]error{} // by router: one that vakr refuses does not stop the others
+	known, err := nameInVakr(ctx, from, all, failed)
 	if err != nil {
 		return err
 	}
 	last := now.Add(-counterDelay).Truncate(CounterStep)
-	for step := range CounterSteps {
+	for step := range counterSteps {
 		begin := last.Add(-time.Duration(step+1) * CounterStep)
 		for some := range slices.Chunk(known, volumeAtOnce) {
-			out, err := volumes(ctx, from, some, begin)
+			out, err := volumesOf(ctx, from, some, begin, failed)
 			if err != nil {
 				return err
 			}
@@ -83,20 +86,26 @@ func (i *Imports) counters(ctx context.Context, sink model.CounterSink, now time
 			}
 		}
 	}
-	return nil
+	if len(failed) == 0 {
+		return nil
+	}
+	routers := slices.Sorted(maps.Keys(failed))
+	return fmt.Errorf("vakr gives no counters for %s. Look whether they are still in vakr. The first: %w", names(routers), failed[routers[0]])
 }
 
 // nameInVakr finds the ID that each interface has in vakr. One that vakr does not know is left out.
-func nameInVakr(ctx context.Context, from *caller, all []metered) (known []metered, err error) {
+func nameInVakr(ctx context.Context, from *caller, all []metered, failed map[string]error) (known []metered, err error) {
 	ids, device := map[string]string{}, ""
 	for _, m := range all {
 		if m.Device != device {
-			ports, err := vakrPorts(ctx, from, m.Device)
-			if err != nil {
-				return nil, err
-			}
 			device = m.Device
 			clear(ids)
+			ports, err := vakrPorts(ctx, from, m.Device)
+			if _, refused := errors.AsType[refusal](err); refused {
+				failed[m.Called] = err
+			} else if err != nil {
+				return nil, err
+			}
 			for _, p := range ports {
 				ids[nameKey(p.Ref.Name)] = p.Ref.ID
 			}
@@ -111,6 +120,26 @@ func nameInVakr(ctx context.Context, from *caller, all []metered) (known []meter
 type volumeSide struct {
 	Octets  *uint64 `json:"octets"`
 	Minutes float64 `json:"measured_minutes"`
+}
+
+// volumesOf asks for some interfaces at once. When vakr refuses that, it asks for each one alone.
+func volumesOf(ctx context.Context, from *caller, some []metered, begin time.Time, failed map[string]error) ([]model.InterfaceCounters, error) {
+	out, err := volumes(ctx, from, some, begin)
+	if _, refused := errors.AsType[refusal](err); !refused {
+		return out, err
+	}
+	if len(some) == 1 {
+		failed[some[0].Called] = err
+		return nil, nil
+	}
+	for i := range some {
+		one, err := volumesOf(ctx, from, some[i:i+1], begin, failed)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, one...)
+	}
+	return out, nil
 }
 
 // volumes asks what some interfaces carried in one step. Each position of vakr polls by itself, and flo takes the one that measured

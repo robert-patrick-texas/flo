@@ -37,7 +37,7 @@ func routerRow(d *data, r *row) {
 func interfaceRow(d *data, r *row) {
 	x := model.ImportedInterface{Line: r.line, Router: r.needed("router"), Name: r.needed("name"), Index: uint32(r.number("index", math.MaxUint32)),
 		Description: r.text("description"), Speed: r.rate("speed")}
-	r.once("name", x.Router, x.Name)
+	r.once("name", x.Router, nameKey(x.Name)) // Gi0/0/1 and GigabitEthernet0/0/1 are one interface
 	if role := r.text("role"); role != "" {
 		if err := x.Role.UnmarshalText([]byte(role)); err != nil {
 			r.bad("role", "%s", err)

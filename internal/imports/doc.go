@@ -17,6 +17,9 @@ type data struct {
 	watched  []watched
 	replaces map[string]string // hirdir: the key of old hardware to that of the new one
 	notes    []string          // what a person should know of the file
+	warning  string            // what a person should know of the source itself, such as that its token ends
+
+	leftBehind []string // after a run: why some routers got nothing. Everybody else did
 }
 
 type entry struct {

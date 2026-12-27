@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"slices"
@@ -29,7 +30,8 @@ const (
 	mostNames  = 5000               // and asks for: the others wait for the next one
 	askAtOnce  = 20
 	askTime    = 3 * time.Second
-	giveUp     = 40 // questions in a row without any answer
+	giveUp     = 400           // questions in a row without any answer: a minute
+	failedKept = 2 * time.Hour // a host that gets no name because its server fails is not asked for so long: others get their turn
 )
 
 // names looks up the hosts with traffic in the last hour. It never asks about an address outside the enterprise: its owner could see that
@@ -47,17 +49,23 @@ func (c *Chores) names(ctx context.Context, _ []byte, progress func(float64)) (a
 	}
 	left := max(0, len(hosts)-mostNames)
 	hosts = hosts[:len(hosts)-left]
-	named, silent := 0, 0
+	named, silent, failed := 0, 0, 0
 	for some := range slices.Chunk(hosts, askAtOnce) {
-		found, failed := c.askAll(ctx, some)
+		found, unanswered := c.askAll(ctx, some)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if silent += failed; failed < len(some) {
+		for _, a := range some {
+			if _, there := found[a]; !there {
+				failed++
+				c.failed[a] = c.o.Clock.Now()
+			}
+		}
+		if silent += unanswered; unanswered < len(some) {
 			silent = 0
 		}
 		if silent >= giveUp {
-			return nil, errors.New("the name servers do not answer. Look at worker.dns_servers, or turn worker.reverse_dns off")
+			return nil, fmt.Errorf("the name servers gave no answer for %d hosts in a row, such as %s. Look at worker.dns_servers and at the servers of that reverse zone, or turn worker.reverse_dns off", silent, some[0])
 		}
 		if err := c.keep(ctx, found); err != nil {
 			return nil, err
@@ -70,6 +78,9 @@ func (c *Chores) names(ctx context.Context, _ []byte, progress func(float64)) (a
 		progress(float64(named) / float64(len(hosts)))
 	}
 	text := fmt.Sprintf("%d of %d hosts have a name.", named, len(hosts))
+	if failed > 0 {
+		text += fmt.Sprintf(" For %d the name servers failed: flo asks again in %d hours.", failed, int(failedKept.Hours()))
+	}
 	if left > 0 {
 		text += fmt.Sprintf(" %d more wait for the next run.", left)
 	}
@@ -97,7 +108,7 @@ func (c *Chores) active(ctx context.Context) (out []netip.Addr, err error) {
 	return out, err
 }
 
-// unknown leaves out the hosts whose name is still fresh.
+// unknown leaves out the hosts whose name is still fresh, and those whose server failed a short time ago.
 func (c *Chores) unknown(ctx context.Context, hosts []netip.Addr) ([]netip.Addr, error) {
 	rows, err := c.o.DB.Query(ctx, "SELECT address FROM host_name WHERE address = ANY($1::inet[]) AND looked_up_at > $2::timestamptz - CASE WHEN name IS NULL THEN $3::interval ELSE $4::interval END", hosts, c.o.Clock.Now(), noneKept, nameKept)
 	if err != nil {
@@ -108,12 +119,13 @@ func (c *Chores) unknown(ctx context.Context, hosts []netip.Addr) ([]netip.Addr,
 	if _, err := pgx.ForEachRow(rows, []any{&a}, func() error { fresh[a] = true; return nil }); err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(hosts, func(a netip.Addr) bool { return fresh[a] }), nil
+	maps.DeleteFunc(c.failed, func(_ netip.Addr, at time.Time) bool { return !at.Add(failedKept).After(c.o.Clock.Now()) })
+	return slices.DeleteFunc(hosts, func(a netip.Addr) bool { _, failed := c.failed[a]; return failed || fresh[a] }), nil
 }
 
-// askAll asks for some hosts at the same time. A host without a name is found too, with an empty one. failed counts those that no
-// server answered for.
-func (c *Chores) askAll(ctx context.Context, some []netip.Addr) (found map[netip.Addr]string, failed int) {
+// askAll asks for some hosts at the same time. A host without a name is found too, with an empty one. silent counts those that no
+// server answered for. A server that says that it cannot tell did answer.
+func (c *Chores) askAll(ctx context.Context, some []netip.Addr) (found map[netip.Addr]string, silent int) {
 	found = map[netip.Addr]string{}
 	var mu sync.Mutex
 	var all sync.WaitGroup
@@ -126,15 +138,20 @@ func (c *Chores) askAll(ctx context.Context, some []netip.Addr) (found map[netip
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil && !(isDNS && missing.IsNotFound) {
-				failed++
+				if !isDNS || missing.Err != cannotTell {
+					silent++
+				}
 				return
 			}
 			found[a] = hostName(names)
 		})
 	}
 	all.Wait()
-	return found, failed
+	return found, silent
 }
+
+// cannotTell is what package net says when a server answers with SERVFAIL, such as for a zone whose own servers are gone.
+const cannotTell = "server misbehaving"
 
 // ask is the question to the name servers of the options, or to those of this server.
 func (c *Chores) ask(ctx context.Context, a netip.Addr) ([]string, error) {

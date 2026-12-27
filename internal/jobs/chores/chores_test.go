@@ -8,9 +8,11 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +26,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/imports"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/spool"
@@ -91,11 +94,30 @@ func (b *bench) pg(sql string, args ...any) (out string) {
 func (b *bench) flow(at time.Time, src, dst string, scope model.Scope, in uint32, health ...model.Health) {
 	b.t.Helper()
 	b.batch++
-	f := model.Flow{Record: model.Record{Router: uint32(b.router), Start: at.UnixMilli(), End: at.UnixMilli() + 1000, Exported: at.UnixMilli() + 1000, Received: at.UnixMilli() + 1000,
+	b.keepAll(health, b.record(at, src, dst, scope, in))
+}
+
+func (b *bench) keepAll(health []model.Health, flows ...model.Flow) {
+	b.t.Helper()
+	must(b.t, b.keep.Prepare(&spool.Batch{Number: b.batch, Collector: 1, Flows: flows, Health: health})(b.t.Context(), false))
+}
+
+func (b *bench) record(at time.Time, src, dst string, scope model.Scope, in uint32) model.Flow {
+	return model.Flow{Record: model.Record{Router: uint32(b.router), Start: at.UnixMilli(), End: at.UnixMilli() + 1000, Exported: at.UnixMilli() + 1000, Received: at.UnixMilli() + 1000,
 		Src: netip.MustParseAddr(src), Dst: netip.MustParseAddr(dst), Protocol: 6, SrcPort: 50000, DstPort: 443, Bytes: 1000, Packets: 2, InIf: in, OutIf: 9},
 		SrcFacts: model.Facts{Range: 2, Site: 100, Scope: scope, Class: model.ClassInternal}, DstFacts: model.Facts{Range: 1, Site: 1, Scope: model.ScopeInternet, Class: model.ClassInternet},
 		InRole: model.RoleHosts, Mark: model.Counted, Category: 1, Rule: 1, Initiator: 1, Settings: 1}
-	must(b.t, b.keep.Prepare(&spool.Batch{Number: b.batch, Collector: 1, Flows: []model.Flow{f}, Health: health})(b.t.Context(), false))
+}
+
+// hosts stores one record for each of n hosts of a /16.
+func (b *bench) hosts(at time.Time, begin string, n int) {
+	b.t.Helper()
+	var list []model.Flow
+	for i := range n {
+		list = append(list, b.record(at, fmt.Sprintf("%s.%d.%d", begin, i/250, i%250+1), "203.0.113.9", model.ScopePrivate, 1))
+	}
+	b.batch++
+	b.keepAll(nil, list...)
 }
 
 // Only enterprise hosts get a name: a question about any other address would tell its owner that somebody looks.
@@ -140,19 +162,79 @@ func TestNamesOfHosts(t *testing.T) {
 	if got := b.pg("SELECT string_agg(host(address) || ' ' || coalesce(name, '-'), ', ' ORDER BY address) FROM host_name"); got != "198.18.0.1 b.example.com, 198.18.0.2 -, 198.18.0.3 -" {
 		t.Error(got)
 	}
-	// Later only those that nobody answered for, and after a day those without a name.
+	// Two hours later only those that nobody answered for, and after a day those without a name.
+	_, err = run()
+	must(t, err)
+	if len(asked) != 0 {
+		t.Errorf("asked at once again for %v", asked)
+	}
+	b.clock.Add(failedKept)
+	for _, src := range []string{"198.18.0.1", "198.18.0.2", "198.18.0.4"} {
+		b.flow(b.clock.Now().Add(-time.Minute), src, "203.0.113.9", model.ScopePrivate, 1)
+	}
 	_, err = run()
 	must(t, err)
 	if strings.Join(asked, " ") != "198.18.0.4" {
 		t.Errorf("asked again for %v", asked)
 	}
 	b.clock.Add(25 * time.Hour)
-	for i := range giveUp + 5 {
-		b.flow(b.clock.Now().Add(-time.Minute), fmt.Sprintf("198.18.7.%d", i), "203.0.113.9", model.ScopePrivate, 1)
-	}
+	b.hosts(b.clock.Now().Add(-time.Minute), "198.18", giveUp+askAtOnce)
 	fault = errors.New("no server")
-	if _, err := run(); err == nil || len(asked) >= giveUp+askAtOnce {
+	if _, err := run(); err == nil || len(asked) != giveUp || !strings.Contains(err.Error(), "no answer for 400 hosts") {
 		t.Errorf("no server answers, and %d questions were asked: %v", len(asked), err)
+	}
+}
+
+// A zone whose servers are broken holds nobody else up, and the next run asks others first.
+func TestABrokenZone(t *testing.T) {
+	b := newBench(t)
+	_, _, err := b.store.Entries.Create(t.Context(), audit.System, apitypes.RangeEntryInput{Prefix: "198.18.0.0/15", Site: "S01", Scope: "private"}, false)
+	must(t, err)
+	for range 2 { // the busiest hosts are in the broken zone
+		b.hosts(ten.Add(-10*time.Minute), "198.18", 60)
+	}
+	b.hosts(ten.Add(-10*time.Minute), "198.19", 30)
+	fault := error(&net.DNSError{Err: cannotTell, IsTemporary: true})
+	asked := atomic.Int32{}
+	b.o.lookup = func(_ context.Context, a netip.Addr) ([]string, error) {
+		if asked.Add(1); strings.HasPrefix(a.String(), "198.18.") {
+			return nil, fault
+		}
+		return []string{"h.example.com."}, nil
+	}
+	out, err := b.names(t.Context(), nil, func(float64) {})
+	must(t, err)
+	if got := b.pg("SELECT count(*) FROM host_name WHERE name = 'h.example.com'"); got != "30" || !strings.Contains(fmt.Sprint(out), "For 60 the name servers failed") {
+		t.Errorf("%s of 30 hosts have a name: %v", got, out)
+	}
+	for _, x := range []struct {
+		wait time.Duration
+		want int32
+	}{{10 * time.Minute, 0}, {failedKept - 10*time.Minute, 60}} {
+		b.clock.Add(x.wait)
+		b.hosts(b.clock.Now().Add(-time.Minute), "198.18", 60)
+		asked.Store(0)
+		_, err = b.names(t.Context(), nil, func(float64) {})
+		must(t, err)
+		if asked.Load() != x.want {
+			t.Errorf("%s later flo asked for %d hosts, want %d", x.wait, asked.Load(), x.want)
+		}
+	}
+	// A server that is silent for the busiest hosts gives the others their turn in the next run.
+	fault = &net.DNSError{Err: "i/o timeout", IsTimeout: true, IsTemporary: true}
+	b.clock.Add(48 * time.Hour)
+	for range 2 {
+		b.hosts(b.clock.Now().Add(-time.Minute), "198.18", giveUp)
+	}
+	b.hosts(b.clock.Now().Add(-time.Minute), "198.19", 50)
+	if _, err = b.names(t.Context(), nil, func(float64) {}); err == nil {
+		t.Error("nobody answers, and nobody learns of it")
+	}
+	b.clock.Add(10 * time.Minute)
+	_, err = b.names(t.Context(), nil, func(float64) {})
+	must(t, err)
+	if got := b.pg("SELECT count(*) FROM host_name WHERE name = 'h.example.com'"); got != "50" {
+		t.Errorf("%s of 50 hosts have a name", got)
 	}
 }
 
@@ -184,6 +266,19 @@ func TestEarlierContact(t *testing.T) {
 	if got := search(add("2001:db8:bad::/48"), "2001:db8:bad::/48"); !strings.Contains(got, "No stored flow has contact") || !strings.Contains(got, "go back to 2026-12-24") {
 		t.Error(got)
 	}
+	// A day can have more hosts than flo looks at by name. Their records count all the same.
+	must(t, chdb.Exec(t.Context(), b.flows, fmt.Sprintf(`INSERT INTO flow (time, start, end, received, exported, router, src_addr, dst_addr, ip_version, protocol, in_if, out_if, in_role, mark, bytes, packets, batch, collector, settings)
+		SELECT toDateTime(%[1]d), toDateTime64(%[1]d, 3), toDateTime64(%[1]d, 3), toDateTime64(%[1]d, 3), toDateTime64(%[1]d, 3), 1, toIPv6(IPv4NumToString(toUInt32(3323068416 + number))), toIPv6('203.0.113.60'), 4, 6, 1, 2, 1, 1, 1, 1, 9, 1, 1 FROM numbers(%[2]d)`, ten.Add(-time.Hour).Unix(), mostADay+1000)))
+	if got := search(add("203.0.113.60/32"), "203.0.113.60/32"); !strings.Contains(got, `"summary":"101000 records show contact with 203.0.113.60/32, of at least 100000 hosts, from`) || !strings.Contains(got, `"at_least":true`) {
+		t.Errorf("%.400s", got)
+	}
+	flows := b.o.Flows
+	b.o.Flows = func(context.Context) (*chpool.Pool, error) { return nil, errors.New("connection refused") }
+	raw, _ := json.Marshal(map[string]any{"watch_range": id, "prefix": "203.0.113.8/31"})
+	if _, err := b.backward(t.Context(), raw, func(float64) {}); err == nil || err != jobs.IfAway(err) || reflect.TypeOf(err) != reflect.TypeOf(jobs.Away(err, 0)) {
+		t.Errorf("the search does not wait for the flow database: %v", err)
+	}
+	b.o.Flows = flows
 	if got := search(id, "203.0.113.0/31"); !strings.Contains(got, "this search ended") {
 		t.Errorf("the range has another prefix by now: %s", got)
 	}
@@ -234,6 +329,56 @@ func TestInterfacesThatFlowsName(t *testing.T) {
 	if got := b.pg("SELECT to_char((input->>'from')::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') FROM job WHERE kind = 'rebuild' ORDER BY id DESC LIMIT 1"); got != restart.Format(time.DateTime) {
 		t.Errorf("the flows since the restart at %s are counted again from %q on", restart.Format(time.DateTime), got)
 	}
+}
+
+// A module is taken out and put back: its interface gets another index, and then the first one again.
+func TestAnIndexThatComesBack(t *testing.T) {
+	b := newBench(t)
+	must(t, second(b.db.Exec(t.Context(), "UPDATE router SET created_at = now() - interval '2 days'")))
+	now := time.Now().UTC().Truncate(time.Second)
+	b.clock.Set(now)
+	say := func(ago time.Duration, index uint32) {
+		t.Helper()
+		at := now.Add(-ago)
+		b.flow(at, "198.18.0.1", "203.0.113.9", model.ScopePrivate, index, model.Health{Interfaces: []model.RouterInterface{{Router: uint32(b.router), Time: at.Unix(), Index: index, Name: "Te0/0/1", Description: "Users"}},
+			Events: []model.RouterEvent{{Time: at.Add(-time.Minute).Unix(), Router: uint32(b.router), Kind: model.EventRestart}}})
+		for range 2 {
+			must(t, b.store.Refresh(t.Context()))
+			must(t, b.Interfaces(t.Context()))
+		}
+	}
+	say(40*time.Minute, 3)
+	must(t, second(b.store.SetRoles(t.Context(), audit.System, apitypes.RoleChange{Interfaces: []int64{mustID(b, "Te0/0/1")}, Role: "hosts"}, false)))
+	say(20*time.Minute, 43)
+	say(2*time.Minute, 3)
+	if got := b.pg("SELECT string_agg(i.name || ' ' || i.role, ', ') FROM interface i JOIN interface_index p ON p.interface_id = i.id WHERE p.index = 3 AND upper_inf(p.valid)"); got != "Te0/0/1 hosts" {
+		t.Errorf("the index 3 is that of %q", got)
+	}
+}
+
+// A router with more interfaces than flo keeps is left out, and the others get their names.
+func TestOneRouterTooMany(t *testing.T) {
+	b := newBench(t)
+	site := mustSite(b)
+	other, _, err := b.store.Routers.Create(t.Context(), audit.System, apitypes.RouterInput{Name: "s01-wan-r02", Address: "192.0.2.2", SiteId: site, InterfacesFrom: "router", Enabled: true}, false)
+	must(t, err)
+	h := model.Health{Interfaces: []model.RouterInterface{{Router: uint32(other.Id), Time: ten.Unix(), Index: 1, Name: "Gi1"}}}
+	for i := range uint32(5001) {
+		h.Interfaces = append(h.Interfaces, model.RouterInterface{Router: uint32(b.router), Time: ten.Unix(), Index: i + 1, Name: fmt.Sprint("Vi", i)})
+	}
+	b.flow(ten, "198.18.0.1", "203.0.113.9", model.ScopePrivate, 3, h)
+	must(t, b.store.Refresh(t.Context()))
+	if err := b.Interfaces(t.Context()); err == nil || !strings.Contains(err.Error(), "s01-wan-r01") {
+		t.Errorf("nobody learns of it: %v", err)
+	}
+	if got := b.pg("SELECT string_agg(r.name || ' ' || i.name, ', ' ORDER BY r.name, i.name) FROM interface i JOIN router r ON r.id = i.router_id"); got != "s01-wan-r01 ifIndex3, s01-wan-r01 ifIndex9, s01-wan-r02 Gi1" {
+		t.Error(got)
+	}
+}
+
+func mustSite(b *bench) (id int64) {
+	must(b.t, b.db.QueryRow(b.t.Context(), "SELECT id FROM site WHERE code = 'S01'").Scan(&id))
+	return id
 }
 
 func second[T any](_ T, err error) error { return err }

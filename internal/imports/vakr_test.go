@@ -27,6 +27,9 @@ type fakeVakr struct {
 	devices []obj
 	ports   map[string][]obj // by device
 	speed   int
+	slow    map[string]bool // interfaces without a speed
+	refuses string          // an interface about whose volume it says nothing
+	ends    time.Time       // of the token
 	asked   []string
 	bad     map[string]error // answers that do not fit the document of vakr, when a test has it
 }
@@ -76,25 +79,35 @@ func (f *fakeVakr) answer(r *http.Request) (schema string, out obj) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/")
 	parts := strings.Split(path, "/")
 	switch {
+	case path == "auth/session":
+		return "SessionInfo", obj{"csrf_token": nil, "expires_at": f.ends.Format(time.RFC3339), "idle_timeout_s": nil, "inventory_source": nil, "kind": "kiosk", "name": "flo", "role": "viewer", "timezone": "UTC", "user_id": nil}
 	case path == "devices":
 		return "DeviceListPage", vakrList(r, f.devices, obj{"counts": obj{}, "operators": []any{}, "health": obj{"metadata": says("ok"), "telemetry": says("ok")}})
+	case parts[0] == "devices" && len(parts) == 3 && parts[2] == "interfaces" && f.ports[parts[1]] == nil:
+		return "", nil // vakr has no such device
 	case parts[0] == "devices" && len(parts) == 3 && parts[2] == "interfaces":
 		return "InterfaceListPage", vakrList(r, f.ports[parts[1]], obj{"collector_id": nil, "position": "east", "telemetry": says("ok"), "next_offset": nil, "unknown": nil})
 	case path == "interfaces/history/volume":
 		var list []obj
 		for _, id := range r.URL.Query()["interface"] {
+			if id == f.refuses {
+				return "", nil
+			}
 			side := func(octets any, minutes float64) obj {
 				return obj{"octets": octets, "measured_minutes": minutes, "unmeasured_minutes": 5 - minutes}
 			}
 			position := func(name string, in, out obj) obj {
 				return obj{"collector_id": uuid(90), "position": name, "exact_from": nil, "inbound": in, "outbound": out}
 			}
-			list = append(list, obj{"interface_id": id, "subject": "x", "positions": []obj{position("west", side(10, 1), side(20, 1)), position("east", side(1000, 4.5), side(2000, 4.5)), position("north", side(nil, 0), side(nil, 0))}})
+			list = append(list, obj{"interface_id": id, "subject": "x", "positions": []obj{position("east", side(1000, 4.5), side(2000, 4.5)), position("west", side(10, 1), side(20, 1)), position("north", side(nil, 0), side(nil, 0))}})
 		}
 		return "VolumeBatchView", obj{"window": obj{"start": r.URL.Query().Get("start"), "end": r.URL.Query().Get("end"), "preset": nil, "timezone": "America/New_York"}, "interfaces": list, "missing": []any{}, "available": true, "reason": nil, "generated_at": at}
 	case parts[0] == "interfaces" && len(parts) == 2:
 		one := obj{"id": parts[1], "device_id": uuid(1), "if_index": 1, "if_name": "Te0", "if_descr": "Te0", "if_alias": "", "if_type": 6, "if_speed": 4294967295, "if_high_speed": f.speed, "addresses": []any{}, "lifecycle": "active", "managed_by": "vakr", "interest": "high",
 			"sticky": false, "is_wan_circuit": false, "comment": "", "created_at": at, "updated_at": at}
+		if f.slow[parts[1]] {
+			one["if_speed"], one["if_high_speed"] = 0, 0
+		}
 		for _, k := range []string{"mac", "circuit_hid", "carrier", "carrier_hid", "carrier_circuit_id", "enterprise_circuit_id", "circuit_type", "port_mbps", "down_mbps", "up_mbps", "capacity_override_bps", "display_rank"} {
 			one[k] = nil
 		}
@@ -104,7 +117,7 @@ func (f *fakeVakr) answer(r *http.Request) (schema string, out obj) {
 }
 
 func newVakr(t *testing.T) *fakeVakr {
-	f := &fakeVakr{speed: 10_000, ports: map[string][]obj{}, bad: map[string]error{}}
+	f := &fakeVakr{speed: 10_000, ports: map[string][]obj{}, slow: map[string]bool{}, ends: time.Now().Add(300 * 24 * time.Hour), bad: map[string]error{}}
 	var doc *openapi3.T
 	if path := os.Getenv("FLO_TEST_VAKR_API"); path != "" { // docs/api/openapi.json of vakr: is this stand-in like the real one?
 		var err error

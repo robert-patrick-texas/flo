@@ -96,6 +96,10 @@ func (b *bench) planOf(who audit.Actor, kind, content string, replace bool) *api
 	return i
 }
 
+func inputOf(kind, content string) apitypes.ImportInput {
+	return apitypes.ImportInput{Kind: apitypes.ImportInputKind(kind), Name: kind + ".csv", Content: content}
+}
+
 // load imports a file that has to be right.
 func (b *bench) load(kind, content string) *apitypes.Import {
 	b.t.Helper()

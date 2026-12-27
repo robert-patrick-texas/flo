@@ -67,6 +67,9 @@ func (i *Imports) Run(ctx context.Context, who audit.Actor, id int64, hold bool)
 		if err == nil {
 			job, err = tx.Enqueue(ctx, readJob, map[string]any{"source": id, "hold": hold}, fmt.Sprint(id))
 		}
+		if err == nil { // one that waits already gets the wish of this person
+			_, err = tx.Exec(ctx, "UPDATE job SET input = jsonb_build_object('source', $2::bigint, 'hold', $3::boolean) WHERE id = $1 AND state = 'waiting'", job, id, hold)
+		}
 		return err
 	})
 	return job, err
@@ -76,27 +79,41 @@ func (i *Imports) Run(ctx context.Context, who audit.Actor, id int64, hold bool)
 func (i *Imports) readSource(ctx context.Context, input []byte, progress func(float64)) (any, error) {
 	var in struct {
 		Source int64 `json:"source"`
-		Hold   bool  `json:"hold"`
+		Hold   *bool `json:"hold"` // what a person said. nil: the clock began this run
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, err
 	}
 	s, err := i.source(ctx, in.Source)
 	if err != nil {
-		return nil, i.ran(ctx, in.Source, false, err)
+		return nil, i.ran(ctx, in.Source, false, "", err)
 	}
 	limited, stop := context.WithTimeout(ctx, readLimit)
 	defer stop()
 	said, err := i.ask(limited, s)
 	if err != nil {
-		return nil, i.ran(ctx, s.ID, false, fmt.Errorf("%s was not read, and what it said last stays in use: %w", s.Name, err))
+		return nil, i.ran(ctx, s.ID, false, "", fmt.Errorf("%s was not read, and what it said last stays in use: %w", s.Name, err))
 	}
 	progress(0.5)
-	text, good, err := i.apart(ctx, s, said, in.Hold)
-	if err = i.ran(ctx, s.ID, good, err); err != nil {
+	hold, err := i.holds(ctx, s.ID, in.Hold)
+	if err != nil {
+		return nil, i.ran(ctx, s.ID, false, "", err)
+	}
+	text, good, err := i.apart(ctx, s, said, hold)
+	if err = i.ran(ctx, s.ID, good, said.warning, err); err != nil {
 		return nil, err
 	}
-	return jobs.Result{Summary: text}, nil
+	return jobs.Result{Summary: strings.TrimSpace(text + " " + said.warning)}, nil
+}
+
+// holds says whether a run only shows what it finds. While a plan waits that a person asked to look at, the runs of the clock apply
+// nothing either.
+func (i *Imports) holds(ctx context.Context, source int64, wish *bool) (hold bool, err error) {
+	if wish != nil {
+		return *wish, nil
+	}
+	err = i.o.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM import WHERE source_id = $1 AND kind = $2 AND state = 'planned' AND hold)", source, sourceRun).Scan(&hold)
+	return hold, err
 }
 
 // stored is what a source said, for as long as it waits for an admin.
@@ -104,6 +121,7 @@ type stored struct {
 	Import   *model.Import
 	Replaces map[string]string
 	Notes    []string
+	warning  string
 }
 
 func (s *stored) data() *data {
@@ -113,25 +131,46 @@ func (s *stored) data() *data {
 }
 
 func (i *Imports) ask(ctx context.Context, s *Source) (*stored, error) {
+	r, err := i.reader(*s)
+	if err != nil {
+		return nil, err
+	}
+	d, err := r.read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &stored{Import: &d.Import, Replaces: d.replaces, Notes: d.notes, warning: d.warning}, nil
+}
+
+// reader reads one source.
+type reader interface {
+	read(context.Context) (*data, error)
+}
+
+// other is a reader of another package.
+type other struct{ model.Importer }
+
+func (o other) read(ctx context.Context) (*data, error) {
+	in, err := o.ReadSource(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &data{Import: *in}, nil
+}
+
+func (i *Imports) reader(s Source) (reader, error) {
+	switch s.Kind {
+	case hirdirKind:
+		return i.hirdir(s)
+	case vakrKind:
+		return i.vakr(s)
+	}
 	from := i.o.Sources[s.Kind]
 	if from == nil {
 		return nil, apitypes.NotPossible("flo reads no source of the kind "+s.Kind+" by itself.", "Import its file instead.")
 	}
-	reader, err := from(*s)
-	if err != nil {
-		return nil, err
-	}
-	if own, ok := reader.(interface {
-		read(context.Context) (*data, error)
-	}); ok {
-		d, err := own.read(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return &stored{Import: &d.Import, Replaces: d.replaces, Notes: d.notes}, nil
-	}
-	in, err := reader.ReadSource(ctx)
-	return &stored{Import: in}, err
+	in, err := from(s)
+	return other{in}, err
 }
 
 func (i *Imports) source(ctx context.Context, id int64) (*Source, error) {
@@ -156,9 +195,10 @@ func (i *Imports) source(ctx context.Context, id int64) (*Source, error) {
 	return s, nil
 }
 
-// ran notes how a run ended. good: what the source says is in use now. It gives back the error of the run.
-func (i *Imports) ran(ctx context.Context, id int64, good bool, failed error) error {
-	text := ""
+// ran notes how a run ended. good: what the source says is in use now. The page of the source shows a warning in the place of an error.
+// It gives back the error of the run.
+func (i *Imports) ran(ctx context.Context, id int64, good bool, warning string, failed error) error {
+	text := warning
 	if failed != nil {
 		text = strings.ToValidUTF8(strings.ReplaceAll(failed.Error(), "\x00", ""), "")
 		text = text[:min(len(text), 1000)]
@@ -168,12 +208,14 @@ func (i *Imports) ran(ctx context.Context, id int64, good bool, failed error) er
 }
 
 // apart takes the interfaces of vakr by themselves: a new pair waits for a person, and the names of the routers that are paired already
-// do not.
+// do not. A person who wants to look first gets one plan with both.
 func (i *Imports) apart(ctx context.Context, s *Source, said *stored, hold bool) (text string, good bool, err error) {
-	if s.Kind != "vakr" || len(said.Import.Routers) == 0 {
+	if s.Kind != vakrKind || len(said.Import.Routers) == 0 || hold {
 		return i.take(ctx, s, said, hold)
 	}
-	text, good, err = i.take(ctx, s, &stored{Import: &model.Import{Interfaces: said.Import.Interfaces}}, hold)
+	ports := &stored{Import: &model.Import{Interfaces: said.Import.Interfaces}}
+	text, good, err = i.take(ctx, s, ports, hold)
+	said.warning = strings.TrimSpace(said.warning + " " + ports.warning)
 	if err != nil {
 		return text, good, err
 	}
@@ -189,6 +231,7 @@ func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) 
 	if err != nil {
 		return "", false, err
 	}
+	said.warning = strings.TrimSpace(said.warning + " " + strings.Join(d.leftBehind[:min(len(d.leftBehind), maxNamed)], " "))
 	numbers := fmt.Sprintf("%s: %d to add, %d to change, %d to remove, %d the same.", s.Name, plan.Added, plan.Changed, plan.Removed, plan.Same)
 	content, state := []byte(nil), "planned"
 	switch {
@@ -211,7 +254,7 @@ func (i *Imports) take(ctx context.Context, s *Source, said *stored, hold bool) 
 			return "", false, apitypes.NotPossible("What "+s.Name+" says is too large to wait for an admin.", "Run it with a smaller part of its data.")
 		}
 	}
-	if err := i.wait(ctx, s, state, plan, content); err != nil {
+	if err := i.wait(ctx, s, state, plan, content, hold); err != nil {
 		return "", false, err
 	}
 	if state == "refused" {
@@ -237,20 +280,20 @@ func (i *Imports) publish(ctx context.Context, s *Source, from origin, d *data) 
 }
 
 // wait keeps a plan for an admin. The one of an earlier run is out of date then. The same plan again is no news.
-func (i *Imports) wait(ctx context.Context, s *Source, state string, plan *apitypes.ImportPlan, content []byte) error {
+func (i *Imports) wait(ctx context.Context, s *Source, state string, plan *apitypes.ImportPlan, content []byte, hold bool) error {
 	raw, err := json.Marshal(plan, json.Deterministic(true))
 	if err != nil {
 		return err
 	}
 	return pgx.BeginFunc(ctx, i.o.DB, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE import SET at = now(), content = $4 WHERE id = (SELECT max(id) FROM import WHERE source_id = $1 AND kind = $5) AND state = $2 AND plan = $3::jsonb`, s.ID, state, raw, content, sourceRun)
+		tag, err := tx.Exec(ctx, `UPDATE import SET at = now(), content = $4, hold = $6 WHERE id = (SELECT max(id) FROM import WHERE source_id = $1 AND kind = $5) AND state = $2 AND plan = $3::jsonb`, s.ID, state, raw, content, sourceRun, hold)
 		if err != nil || tag.RowsAffected() > 0 {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "UPDATE import SET state = 'dropped', content = NULL WHERE source_id = $1 AND kind = $2 AND state = 'planned'", s.ID, sourceRun); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "INSERT INTO import (kind, source_id, name, state, plan, needs_approval, content) VALUES ($1, $2, $3, $4, $5, nullif($6, ''), $7)", sourceRun, s.ID, s.Name, state, raw, plan.Effect.NeedsApproval, content)
+		_, err = tx.Exec(ctx, "INSERT INTO import (kind, source_id, name, state, plan, needs_approval, content, hold) VALUES ($1, $2, $3, $4, $5, nullif($6, ''), $7, $8)", sourceRun, s.ID, s.Name, state, raw, plan.Effect.NeedsApproval, content, hold)
 		return err
 	})
 }
@@ -324,14 +367,22 @@ func (c *caller) get(ctx context.Context, path string, query url.Values) ([]byte
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, apitypes.NotPossible(fmt.Sprintf("%s refuses the token of flo (%d).", c.base.Host, answer.StatusCode), "It may have ended. Make a new one there, and put it in the source.")
 	default:
-		return nil, fmt.Errorf("%s answers %s to %s", c.base.Host, answer.Status, u.Path)
+		return nil, refusal{fmt.Errorf("%s answers %s to %s", c.base.Host, answer.Status, u.Path)}
 	}
-	body, err := io.ReadAll(io.LimitReader(answer.Body, maxAnswer+1))
+	return whole(answer.Body, "the answer of "+c.base.Host)
+}
+
+// whole reads everything, or says that it is too much: a part of it would look like a damaged file.
+func whole(from io.Reader, what string) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(from, maxAnswer+1))
 	if err != nil {
-		return nil, fmt.Errorf("the answer of %s broke off: %w", c.base.Host, err)
+		return nil, fmt.Errorf("%s broke off: %w", what, err)
 	}
 	if len(body) > maxAnswer {
-		return nil, fmt.Errorf("the answer of %s has more than %d MB", c.base.Host, maxAnswer>>20)
+		return nil, fmt.Errorf("%s has more than %d MB", what, maxAnswer>>20)
 	}
 	return body, nil
 }
+
+// refusal is an answer that says no to one question. The next one may get what it asks for.
+type refusal struct{ error }

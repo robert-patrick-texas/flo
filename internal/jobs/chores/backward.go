@@ -19,7 +19,11 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
 
-const mostContacts = 50 // hosts that a result names
+const (
+	mostContacts = 50      // hosts that a result names
+	mostADay     = 100_000 // hosts of one day that are looked at by name. Beyond, only their number is known
+	mostKept     = 500_000 // of all days
+)
 
 // Contact is a host that had to do with the range.
 type Contact struct {
@@ -40,11 +44,17 @@ type Contacts struct {
 	Last    time.Time `json:"last,omitzero"`
 	Hosts   []Contact `json:"hosts"`
 	More    int       `json:"more_hosts"` // beside those that are named
+	AtLeast bool      `json:"at_least"`   // there are more hosts than flo counted
 }
 
 // backward looks for flows of the past with a range that is watched now, one day after the other, the newest first. Its result is for
 // admins, as every job.
 func (c *Chores) backward(ctx context.Context, input []byte, progress func(float64)) (any, error) {
+	out, err := c.searchBack(ctx, input, progress)
+	return out, jobs.IfAway(err)
+}
+
+func (c *Chores) searchBack(ctx context.Context, input []byte, progress func(float64)) (any, error) {
 	var in struct {
 		Range  int64  `json:"watch_range"`
 		Prefix string `json:"prefix"`
@@ -102,7 +112,11 @@ func (o *Contacts) finish(hosts map[netip.Addr]*Contact) {
 	case o.Records == 0:
 		o.Summary = fmt.Sprintf("No stored flow has contact with %s. The records go back to %s.", o.Prefix, o.Since.Format(day))
 	default:
-		o.Summary = fmt.Sprintf("%d records show contact with %s, of %d hosts, from %s to %s UTC. The records go back to %s.", o.Records, o.Prefix, len(o.Hosts)+o.More, o.First.Format(minute), o.Last.Format(minute), o.Since.Format(day))
+		few := ""
+		if o.AtLeast {
+			few = "at least "
+		}
+		o.Summary = fmt.Sprintf("%d records show contact with %s, of %s%d hosts, from %s to %s UTC. The records go back to %s.", o.Records, o.Prefix, few, len(o.Hosts)+o.More, o.First.Format(minute), o.Last.Format(minute), o.Since.Format(day))
 	}
 }
 
@@ -110,7 +124,7 @@ func (o *Contacts) finish(hosts map[netip.Addr]*Contact) {
 func (c *Chores) days(ctx context.Context) (out []uint32, err error) {
 	db, err := c.o.Flows(ctx)
 	if err != nil {
-		return nil, err
+		return nil, jobs.Away(err, time.Minute)
 	}
 	var n proto.ColUInt32
 	err = db.Do(ctx, ch.Query{Body: "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow' ORDER BY n DESC",
@@ -118,35 +132,47 @@ func (c *Chores) days(ctx context.Context) (out []uint32, err error) {
 	return out, err
 }
 
-// contacts adds what one day has. The host is the other end of the flow.
+// contacts adds what one day has. The host is the other end of the flow. The numbers of the day are those of all hosts, also where the
+// list of hosts ends before.
 func (c *Chores) contacts(ctx context.Context, p netip.Prefix, day uint32, out *Contacts, hosts map[netip.Addr]*Contact) error {
 	db, err := c.o.Flows(ctx)
 	if err != nil {
-		return err
+		return jobs.Away(err, time.Minute)
 	}
 	address := func(key string, a netip.Addr) proto.Parameter {
 		return proto.Parameter{Key: key, Value: "'" + netip.AddrFrom16(a.As16()).String() + "'"} // as the table has IPv4
 	}
 	const inside = "BETWEEN toIPv6({from:String}) AND toIPv6({to:String})"
 	var host proto.ColIPv6
-	var records proto.ColUInt64
-	var first, last proto.ColDateTime
-	return db.Do(ctx, ch.Query{Body: fmt.Sprintf(`SELECT if(src_addr %[1]s, dst_addr, src_addr) AS host, count() AS records, min(time) AS first, max(time) AS last FROM flow
-		WHERE toYYYYMMDD(time) = %[2]d AND (src_addr %[1]s OR dst_addr %[1]s) AND ip_version = %[3]d GROUP BY host ORDER BY records DESC LIMIT 100000`, inside, day, version(p)),
+	var records, allRecords, allHosts proto.ColUInt64
+	var first, last, begin, end proto.ColDateTime
+	added := false
+	return db.Do(ctx, ch.Query{Body: fmt.Sprintf(`SELECT *, sum(records) OVER () AS all_records, count() OVER () AS all_hosts, min(first) OVER () AS begin, max(last) OVER () AS end FROM
+		(SELECT if(src_addr %[1]s, dst_addr, src_addr) AS host, count() AS records, min(time) AS first, max(time) AS last FROM flow
+			WHERE toYYYYMMDD(time) = %[2]d AND (src_addr %[1]s OR dst_addr %[1]s) AND ip_version = %[3]d GROUP BY host) ORDER BY records DESC, host LIMIT %[4]d`, inside, day, version(p), mostADay),
 		Parameters: []proto.Parameter{address("from", p.Addr()), address("to", ranges.Last(p))}, Settings: []ch.Setting{ch.SettingInt("priority", 10)},
-		Result: proto.Results{{Name: "host", Data: &host}, {Name: "records", Data: &records}, {Name: "first", Data: &first}, {Name: "last", Data: &last}},
+		Result: proto.Results{{Name: "host", Data: &host}, {Name: "records", Data: &records}, {Name: "first", Data: &first}, {Name: "last", Data: &last},
+			{Name: "all_records", Data: &allRecords}, {Name: "all_hosts", Data: &allHosts}, {Name: "begin", Data: &begin}, {Name: "end", Data: &end}},
 		OnResult: func(context.Context, proto.Block) error {
+			if !added && host.Rows() > 0 { // each row has them
+				added = true
+				out.Records += allRecords[0]
+				out.First, out.Last = earlier(out.First, begin.Row(0).UTC()), later(out.Last, end.Row(0).UTC())
+				out.AtLeast = out.AtLeast || allHosts[0] > mostADay
+			}
 			for i := range host.Rows() {
-				a, begin, end := host.Row(i).ToIP().Unmap(), first.Row(i).UTC(), last.Row(i).UTC()
+				a, since, until := host.Row(i).ToIP().Unmap(), first.Row(i).UTC(), last.Row(i).UTC()
 				h := hosts[a]
 				if h == nil {
-					h = &Contact{Host: a.String(), First: begin, Last: end}
+					if len(hosts) >= mostKept {
+						out.AtLeast = true
+						continue
+					}
+					h = &Contact{Host: a.String()}
 					hosts[a] = h
 				}
 				h.Records += records[i]
-				out.Records += records[i]
-				h.First, h.Last = earlier(h.First, begin), later(h.Last, end)
-				out.First, out.Last = earlier(out.First, begin), later(out.Last, end)
+				h.First, h.Last = earlier(h.First, since), later(h.Last, until)
 			}
 			return nil
 		}})

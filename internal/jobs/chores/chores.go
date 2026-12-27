@@ -32,12 +32,20 @@ type Options struct {
 type Chores struct {
 	o Options
 	// told has what was taken in already. flo may write a name in another way than the router, and would else take it for news each minute.
-	told map[string]string
+	told map[string]taken
+	// failed has the hosts whose name server failed, and when. Only the job of the names uses it, and one of those runs at a time.
+	failed map[netip.Addr]time.Time
+}
+
+// taken is what a router said of an index, and the interface that got it. When the index leaves that interface, the same words are news.
+type taken struct {
+	said string
+	to   uint32
 }
 
 // New makes the chores.
 func New(o Options) *Chores {
-	c := &Chores{o: o, told: map[string]string{}}
+	c := &Chores{o: o, told: map[string]taken{}, failed: map[netip.Addr]time.Time{}}
 	if c.o.lookup == nil {
 		c.o.lookup = c.ask
 	}

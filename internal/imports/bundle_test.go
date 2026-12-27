@@ -3,6 +3,7 @@ package imports
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 const examples = "../../contract/netops/contract/examples"
@@ -169,8 +172,89 @@ func TestHirdirOverItsAddress(t *testing.T) {
 	// What is missing stays, and what is retired ends.
 	h.body.Store(strings.Replace(example(t, "01"), `"name": "exb-rtr-01"`, `"record_status": "retired", "name": "exb-rtr-01"`, 1))
 	must(t, b.runs(id))
+	if i = b.newest(); i.State != "planned" || !strings.Contains(i.NeedsApproval, "It would retire 1 of 2 routers, and the limit is 5%.") || b.text("SELECT state FROM router WHERE name = 'exb-rtr-01'") != "accepted" {
+		t.Fatalf("half of the routers end, and nobody is asked: %s %q", i.State, i.NeedsApproval)
+	}
+	_, err := b.Apply(b.ctx, b.admin, i.Id, apitypes.ImportChoice{})
+	must(t, err)
 	if b.text("SELECT state FROM router WHERE name = 'exb-rtr-01'") != "retired" {
 		t.Error("a retired router is not")
+	}
+}
+
+// paired gives a hirdir whose bundle was applied once.
+func (b *bench) paired() (h *fakeTool, id int64) {
+	b.t.Helper()
+	h = newTool(b.t, "made-up-token")
+	h.body.Store(example(b.t, "01"))
+	id = b.source("hirdir", h.URL, "made-up-token")
+	must(b.t, b.runs(id))
+	must(b.t, second(b.Apply(b.ctx, b.admin, b.newest().Id, apitypes.ImportChoice{})))
+	return h, id
+}
+
+// hirdir keeps old records under a name that is in use again. They end nothing.
+func TestAnOldRecordWithTheNameOfANewOne(t *testing.T) {
+	b := newBench(t)
+	h, id := b.paired()
+	body := example(t, "01")
+	for list, old := range map[string]string{
+		`"devices": [`: `{"id":"0193a8e2-6c1f-7a10-8b2c-3d4e5f00aaaa","hid":"0193a8e2-6c1f-7a10-8b2c-3d4e5f00aaaa","record_status":"retired","name":"exa-rtr-01","management_addresses":[]},`,
+	} {
+		if !strings.Contains(body, list) {
+			t.Fatalf("the example has no %s", list)
+		}
+		body = strings.Replace(body, list, list+old, 1)
+	}
+	h.body.Store(body)
+	must(t, b.runs(id))
+	if got := b.text("SELECT string_agg(name || ' ' || state, ', ' ORDER BY name) FROM router"); got != "exa-rtr-01 accepted, exb-rtr-01 accepted" {
+		t.Error(got)
+	}
+	code := b.text("SELECT min(code) FROM site")
+	must(t, second(b.db.Exec(b.ctx, "UPDATE router SET state = 'retired'"))) // then nothing keeps a site
+	plan, _, err := b.run(b.ctx, audit.System, origin{source: id, kind: "hirdir", name: "x"}, choice{}, &data{Import: model.Import{Sites: []model.ImportedSite{{Code: code, HirdirID: "another-key", Ended: true}}}}, true, nil)
+	must(t, err)
+	if plan.Changed != 0 {
+		t.Errorf("an old site ends the one that has its code now: %+v", plan.Rows)
+	}
+}
+
+// All sites and circuits that a source retires count for the limit too.
+func TestRetiredSitesAndCircuits(t *testing.T) {
+	b := newBench(t)
+	_, id := b.paired()
+	from := origin{source: id, kind: "hirdir", name: "x"}
+	in := model.Import{Circuits: []model.ImportedCircuit{}}
+	key := b.text("SELECT min(split_part(hirdir_id, '/', 1)) FROM circuit")
+	in.Circuits = append(in.Circuits, model.ImportedCircuit{HirdirID: key, Ended: true})
+	plan, _, err := b.run(b.ctx, audit.System, from, choice{}, &data{Import: in}, true, nil)
+	must(t, err)
+	if !strings.Contains(plan.Effect.NeedsApproval, "It would retire 2 of 2 circuits") {
+		t.Errorf("%q", plan.Effect.NeedsApproval)
+	}
+	must(t, second(b.db.Exec(b.ctx, "UPDATE router SET state = 'retired'")))
+	in = model.Import{Sites: []model.ImportedSite{{HirdirID: b.text("SELECT min(hirdir_id) FROM site"), Ended: true}}}
+	plan, _, err = b.run(b.ctx, audit.System, from, choice{}, &data{Import: in}, true, nil)
+	must(t, err)
+	if !strings.Contains(plan.Effect.NeedsApproval, "It would retire 1 of 2 sites") {
+		t.Errorf("%q", plan.Effect.NeedsApproval)
+	}
+}
+
+// The name of a source can have any character, and a file above the limit is not called damaged.
+func TestWordsAboutASource(t *testing.T) {
+	b := newBench(t)
+	plan, _, err := b.run(b.ctx, audit.System, origin{kind: "hirdir", name: "hirdir (100% of %s)"}, choice{}, &data{Import: model.Import{Routers: []model.ImportedRouter{{Name: "r1", HirdirID: "k", Propose: []netip.Addr{netip.MustParseAddr("192.0.2.1")}}}}}, true, nil)
+	must(t, err)
+	if got := strings.Join(plan.Effect.Warnings, " "); !strings.Contains(got, "Without a site in hirdir (100% of %s), so flo leaves them out: r1.") {
+		t.Error(got)
+	}
+	path := filepath.Join(t.TempDir(), "bundle.json")
+	must(t, os.WriteFile(path, nil, 0o600))
+	must(t, os.Truncate(path, maxAnswer+1))
+	if _, err := (hirdirReader{path: path}).read(b.ctx); err == nil || !strings.Contains(err.Error(), "more than 256 MB") {
+		t.Errorf("got %v", err)
 	}
 }
 

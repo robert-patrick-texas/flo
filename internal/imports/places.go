@@ -58,21 +58,30 @@ func (c *change) sites(ctx context.Context, list []model.ImportedSite) error {
 	if err != nil {
 		return err
 	}
-	named := map[int64]bool{}
+	named, ended, supplied := map[int64]bool{}, 0, 0
+	for _, x := range codes {
+		if x.Enabled && c.supplies(x.Source, x.HirdirID) {
+			supplied++
+		}
+	}
 	for _, s := range list {
 		old := keys[s.HirdirID]
-		if old == nil {
-			if old = codes[strings.ToUpper(s.Code)]; old != nil && s.HirdirID != "" && !s.Ended {
+		if old == nil && !s.Ended { // an old record may have a code that is in use again
+			if old = codes[strings.ToUpper(s.Code)]; old != nil && s.HirdirID != "" {
 				c.first = append(c.first, "site "+old.Code)
 			}
 		}
 		if old != nil {
 			named[old.ID] = true
+			if s.Ended && old.Enabled && !old.InUse {
+				ended++
+			}
 		}
 		if err := c.site(ctx, s, old, regions); err != nil {
 			return err
 		}
 	}
+	c.tooManyEnd(ended, supplied, "sites")
 	return c.leftOut(ctx, len(codes), "sites", func(yield func(gone) bool) {
 		for _, s := range codes {
 			if s.Source == c.from.kind && !named[s.ID] && !yield(gone{"site", s.Code, s.ID, c.store.Sites.DeleteIn}) {

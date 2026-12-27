@@ -75,8 +75,8 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 	if err != nil {
 		return err
 	}
-	changed, late := map[int64][]model.ImportedInterface{}, map[int64]time.Time{}
-	var order []*router
+	looks := map[int64]*look{}
+	var order []*look
 	for _, i := range list {
 		r := routers[strings.ToLower(i.Router)]
 		if r == nil {
@@ -97,50 +97,89 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 			i.Name = old.Name // Gi0/0/1 and GigabitEthernet0/0/1 are one interface, and the router's own word stays
 			before, after = differ(old.values(), after)
 		}
-		c.row(i.Line, r.Name+" "+i.Name, old != nil, before, after)
+		row := func() { c.row(i.Line, r.Name+" "+i.Name, old != nil, before, after) }
 		if old != nil && len(after) == 0 {
+			row()
 			continue
 		}
-		if after["index"] != "" && old != nil && old.Role != model.RoleNotSet.String() && !i.Since.IsZero() && (late[r.ID].IsZero() || i.Since.Before(late[r.ID])) {
-			late[r.ID] = i.Since // until now nobody knew the new index, so its flows since the restart have no role
+		l := looks[r.ID]
+		if l == nil {
+			l = &look{router: r}
+			looks[r.ID] = l
+			order = append(order, l)
 		}
-		if changed[r.ID] == nil {
-			order = append(order, r)
+		if after["index"] != "" && old != nil && old.Role != model.RoleNotSet.String() {
+			l.late = earliest(l.late, i.Since) // until now nobody knew the new index, so its flows since the restart have no role
 		}
-		changed[r.ID] = append(changed[r.ID], i)
+		l.list, l.rows = append(l.list, i), append(l.rows, row)
 	}
-	for _, r := range order {
-		if c.from.file && r.InterfacesFrom != "csv" {
-			c.note("These routers name their interfaces themselves or by another source, so an index, a description and a speed from the file last until the next look: %s.", r.Name)
+	var routersLate []int64
+	var since time.Time
+	for _, l := range order {
+		if c.from.file && l.router.InterfacesFrom != "csv" {
+			c.note("These routers name their interfaces themselves or by another source, so an index, a description and a speed from the file last until the next look: %s.", l.router.Name)
 		}
-		if err := c.observe(ctx, r, changed[r.ID], late[r.ID]); err != nil {
+		if err := c.observe(ctx, l); err != nil {
 			return err
 		}
+		if !l.late.IsZero() {
+			routersLate, since = append(routersLate, l.router.ID), earliest(since, l.late)
+		}
+	}
+	return Late(ctx, c.tx, routersLate, since)
+}
+
+// look is what a source says of the interfaces of one router.
+type look struct {
+	router *router
+	list   []model.ImportedInterface
+	rows   []func()  // of the plan
+	late   time.Time // since when an index had another meaning. Zero: none had
+}
+
+// earliest gives the first of two times. A zero one does not count.
+func earliest(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+	return a
+}
+
+// observe takes in one look. What a router or a tool says of one router must not hold up the others: flo leaves that router out, and
+// says so. In a file it is a mistake.
+func (c *change) observe(ctx context.Context, l *look) error {
+	seen, before := new(settings.Observed), len(c.plan.Mistakes)
+	err := c.try(ctx, l.list[0].Line, l.router.Name, func() (err error) {
+		seen, err = c.tx.Observe(ctx, l.router.ID, c.from.kind, l.list)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if len(c.plan.Mistakes) > before && !c.from.file {
+		c.leftBehind = append(c.leftBehind, c.plan.Mistakes[before].Message)
+		c.plan.Mistakes, l.late = c.plan.Mistakes[:before], time.Time{}
+		return nil
+	}
+	l.late = earliest(l.late, seen.RebuildFrom)
+	if seen.Added+seen.Changed == 0 && !slices.ContainsFunc(l.list, func(i model.ImportedInterface) bool { return i.Role != 0 || i.Class != 0 }) {
+		c.plan.Same += int64(len(l.list)) // flo keeps the text in another form, such as without a space at its end
+		return nil
+	}
+	for _, row := range l.rows {
+		row()
 	}
 	return nil
 }
 
-func (c *change) observe(ctx context.Context, r *router, list []model.ImportedInterface, late time.Time) error {
-	return c.try(ctx, list[0].Line, r.Name, func() error {
-		seen, err := c.tx.Observe(ctx, r.ID, c.from.kind, list)
-		if err != nil {
-			return err
-		}
-		if from := seen.RebuildFrom; late.IsZero() || !from.IsZero() && from.Before(late) {
-			late = from
-		}
-		return Late(ctx, c.tx, r.ID, late)
-	})
-}
-
-// Late starts the rebuild that a late index needs: the flows since then have the role of the interface that had the index
-// before. It begins when the collector has the new settings. from zero: there is nothing to do.
-func Late(ctx context.Context, tx *settings.Tx, router int64, from time.Time) error {
-	if from.IsZero() {
+// Late starts the one rebuild that late indexes need: the flows since then have the role of the interface that had the index
+// before. The rebuild itself goes on to the time when the collector has the new settings. Without a router there is nothing to do.
+func Late(ctx context.Context, tx *settings.Tx, routers []int64, from time.Time) error {
+	if len(routers) == 0 {
 		return nil
 	}
 	var ports []int64
-	if err := tx.QueryRow(ctx, "SELECT coalesce(array_agg(id ORDER BY id), '{}') FROM interface WHERE router_id = $1 AND deleted_at IS NULL", router).Scan(&ports); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT coalesce(array_agg(id ORDER BY id), '{}') FROM interface WHERE router_id = ANY($1) AND deleted_at IS NULL", routers).Scan(&ports); err != nil {
 		return err
 	}
 	to := time.Now().UTC().Add(jobs.Ahead)
@@ -213,8 +252,11 @@ func (c *change) circuits(ctx context.Context, list []model.ImportedCircuit) err
 	if err != nil {
 		return err
 	}
-	keys, named := map[string]*circuit{}, map[int64]bool{}
+	keys, named, ended, supplied := map[string]*circuit{}, map[int64]bool{}, 0, 0
 	for _, x := range have {
+		if x.Enabled && c.supplies(x.Source, x.HirdirID) {
+			supplied++
+		}
 		if x.HirdirID != "" {
 			keys[x.HirdirID] = x
 		}
@@ -223,6 +265,9 @@ func (c *change) circuits(ctx context.Context, list []model.ImportedCircuit) err
 		if x.Ended { // each end of it is a circuit in flo, and the key of an end begins with that of the whole
 			for _, old := range have {
 				if x.HirdirID != "" && strings.HasPrefix(old.HirdirID, x.HirdirID+"/") {
+					if old.Enabled {
+						ended++
+					}
 					if err := c.circuit(ctx, x, old, ports); err != nil {
 						return err
 					}
@@ -243,6 +288,7 @@ func (c *change) circuits(ctx context.Context, list []model.ImportedCircuit) err
 			return err
 		}
 	}
+	c.tooManyEnd(ended, supplied, "circuits")
 	return c.leftOut(ctx, len(have), "circuits", func(yield func(gone) bool) {
 		for _, x := range have {
 			if x.Source == c.from.kind && !named[x.ID] && !yield(gone{"circuit", x.Name, x.ID, c.store.Circuits.DeleteIn}) {
@@ -334,11 +380,16 @@ func (c *change) saveCircuit(ctx context.Context, x model.ImportedCircuit, was, 
 	})
 }
 
-// Observe takes in what a source says of the interfaces of some routers. source is router, vakr or snmp.
+// Observe takes in what a source says of the interfaces of some routers. source is router, vakr or snmp. An error of single routers is one
+// of those only: the others have their interfaces then.
 func (i *Imports) Observe(ctx context.Context, source string, list []model.ImportedInterface) error {
-	plan, _, err := i.run(ctx, audit.System, origin{kind: source, name: "interfaces from " + source}, choice{}, &data{Import: model.Import{Interfaces: list}}, false, nil)
+	d := &data{Import: model.Import{Interfaces: list}}
+	plan, _, err := i.run(ctx, audit.System, origin{kind: source, name: "interfaces from " + source}, choice{}, d, false, nil)
 	if err == nil && len(plan.Mistakes) > 0 {
 		err = errors.New(plan.Mistakes[0].Message)
+	}
+	if err == nil && len(d.leftBehind) > 0 {
+		err = errors.New(names(d.leftBehind))
 	}
 	return err
 }

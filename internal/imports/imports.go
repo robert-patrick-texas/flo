@@ -9,10 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/secret"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -41,14 +43,16 @@ type Source struct {
 }
 
 // Imports plans and applies. It is safe for several goroutines.
-type Imports struct{ o Options }
+type Imports struct {
+	o      Options
+	speeds speeds
+}
 
 // New makes one that also reads hirdir and vakr.
 func New(o Options) *Imports {
-	i := &Imports{o: o}
-	sources := map[string]func(Source) (model.Importer, error){"hirdir": i.hirdir, "vakr": i.vakr}
-	maps.Copy(sources, o.Sources)
-	i.o.Sources = sources
+	i := &Imports{o: o, speeds: speeds{most: vakrDetails, without: map[string]time.Time{}}}
+	i.o.Sources = map[string]func(Source) (model.Importer, error){}
+	maps.Copy(i.o.Sources, o.Sources)
 	return i
 }
 
@@ -95,6 +99,7 @@ func (i *Imports) run(ctx context.Context, who audit.Actor, from origin, ch choi
 		return nil, nil, err
 	}
 	c.finish(p, d)
+	d.leftBehind = c.leftBehind
 	return plan, p, nil
 }
 
@@ -133,7 +138,11 @@ func (c *change) finish(p *settings.Preview, d *data) {
 		warn(text)
 	}
 	for _, remark := range slices.Sorted(maps.Keys(c.noted)) {
-		warn(fmt.Sprintf(remark, names(c.noted[remark])))
+		at := strings.LastIndex(remark, "%s") // before it the name of a source may stand, with any character
+		warn(remark[:at] + names(c.noted[remark]) + remark[at+2:])
+	}
+	for _, why := range c.leftBehind {
+		warn(why)
 	}
 	if p.After != nil {
 		warn(outsiders(d.entries, p.After))
@@ -178,7 +187,10 @@ func (c *change) keepConflicts(ctx context.Context) error {
 
 // Kinds gives the jobs of this package.
 func (i *Imports) Kinds() map[string]model.JobFunc {
-	return map[string]model.JobFunc{checkJob: i.check, readJob: i.readSource}
+	return map[string]model.JobFunc{readJob: i.readSource, checkJob: func(ctx context.Context, input []byte, progress func(float64)) (any, error) {
+		out, err := i.check(ctx, input, progress)
+		return out, jobs.IfAway(err)
+	}}
 }
 
 const (
@@ -189,16 +201,42 @@ const (
 // Begin adds a job for each file that waits for its check, and for each source whose time has come. flo-worker calls it again and
 // again. A source without an address is only for files.
 func (i *Imports) Begin(ctx context.Context) error {
+	if err := i.refuse(ctx); err != nil {
+		return err
+	}
 	if _, err := i.o.DB.Exec(ctx, `INSERT INTO job (kind, input, unique_key, created_by) SELECT $1, jsonb_build_object('import', id), id::text, account_id FROM import WHERE state = 'checking' ON CONFLICT DO NOTHING`, checkJob); err != nil {
 		return err
 	}
-	kinds := []string{}
+	kinds := []string{hirdirKind, vakrKind}
 	for kind := range i.o.Sources {
 		kinds = append(kinds, kind)
 	}
 	_, err := i.o.DB.Exec(ctx, `INSERT INTO job (kind, input, unique_key) SELECT $1, jsonb_build_object('source', id), id::text FROM source
 		WHERE deleted_at IS NULL AND disabled_at IS NULL AND kind = ANY($2) AND address <> '' AND (last_run_at IS NULL OR last_run_at + make_interval(mins => every_minutes) <= now()) ON CONFLICT DO NOTHING`, readJob, kinds)
 	return err
+}
+
+// refuse ends the imports whose check failed for good, whatever the cause: else the same check would begin again and again.
+func (i *Imports) refuse(ctx context.Context) error {
+	rows, err := i.o.DB.Query(ctx, `SELECT DISTINCT ON (i.id) i.id, coalesce(j.error, 'Someone stopped the check of this file.') FROM import i JOIN job j ON j.kind = $1 AND j.unique_key = i.id::text AND j.state IN ('failed', 'cancelled')
+		WHERE i.state = 'checking' ORDER BY i.id, j.id DESC`, checkJob)
+	if err != nil {
+		return err
+	}
+	type failed struct {
+		ID    int64
+		Error string
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[failed])
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		if err := i.save(ctx, x.ID, "refused", wrongFile(x.Error)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // BeginEvery is how often flo-worker calls Begin: a person waits for the check of a file.

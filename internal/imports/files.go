@@ -76,7 +76,7 @@ func (i *Imports) sourceOf(ctx context.Context, who audit.Actor, kind string, is
 }
 
 const importFields = `SELECT to_jsonb(q) FROM (SELECT i.id, i.kind, i.name, jsonb_build_object('kind', 'source', 'id', s.id::text, 'name', s.name, 'detail', s.kind) AS source, i.state, i.needs_approval,
-	i.plan, i.at, coalesce(a.name, CASE WHEN s.kind = 'csv' THEN 'root' ELSE 'flo' END) AS by, i.applied_at, i.settings_version FROM import i JOIN source s ON s.id = i.source_id LEFT JOIN account a ON a.id = i.account_id WHERE `
+	i.plan, i.at, coalesce(a.name, CASE WHEN i.kind = 'source' THEN 'flo' ELSE 'root' END) AS by, i.applied_at, i.settings_version FROM import i JOIN source s ON s.id = i.source_id LEFT JOIN account a ON a.id = i.account_id WHERE `
 
 func (i *Imports) read(ctx context.Context, id int64) (*apitypes.Import, error) {
 	rows, err := i.o.DB.Query(ctx, importFields+"i.id = $1) q", id)
@@ -188,8 +188,11 @@ func (i *Imports) parse(w *waiting) (*data, error) {
 	return dataOf(in), nil
 }
 
-// hirdirKind is the kind of hirdir's bundle, as an import and as a source.
-const hirdirKind = "hirdir"
+// hirdirKind is the kind of hirdir's bundle, as an import and as a source. vakrKind is a source only.
+const (
+	hirdirKind = "hirdir"
+	vakrKind   = "vakr"
+)
 
 // sourceRun is the kind of an import that came from a run of a source, and not from a file.
 const sourceRun = "source"
@@ -219,9 +222,7 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 		plan, _, err = i.run(ctx, who, w.from, choice{replace: w.replace}, d, true, nil)
 	}
 	if p, ok := errors.AsType[apitypes.Problem](err); ok && p.Status < 500 { // the whole file is wrong, and not one line
-		plan, err = newPlan(), nil
-		plan.Mistakes = []apitypes.FieldProblem{{Field: "file", Message: p.Text()}}
-		plan.Effect.Summary = "Nothing changes."
+		plan, err = wrongFile(p.Text()), nil
 	}
 	if err != nil {
 		return nil, err
@@ -234,6 +235,14 @@ func (i *Imports) check(ctx context.Context, input []byte, _ func(float64)) (any
 		return nil, err
 	}
 	return jobs.Result{Summary: fmt.Sprintf("%s: %d to add, %d to change, %d to remove, %d mistakes.", w.from.name, plan.Added, plan.Changed, plan.Removed, len(plan.Mistakes))}, nil
+}
+
+// wrongFile is the plan of a file that cannot be read at all.
+func wrongFile(why string) *apitypes.ImportPlan {
+	plan := newPlan()
+	plan.Mistakes = []apitypes.FieldProblem{{Field: "file", Message: why}}
+	plan.Effect.Summary = "Nothing changes."
+	return plan
 }
 
 func (i *Imports) save(ctx context.Context, id int64, state string, plan *apitypes.ImportPlan) error {
