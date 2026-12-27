@@ -121,6 +121,14 @@
 						Make a copy
 					</a>
 				{/if}
+				{#if !old && d.enabled}
+					<a
+						class="control"
+						href={focus.href(`/wall/${d.id}`, { ...(alone ? { panel: alone.id } : {}), ...AS_NOW })}
+					>
+						Fill the window
+					</a>
+				{/if}
 				<Actions
 					of={d}
 					onpage

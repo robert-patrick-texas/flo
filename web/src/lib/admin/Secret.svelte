@@ -15,7 +15,10 @@
 </script>
 
 <Dialog title="The token of {made.token.name}" {onclose}>
-	<p>Copy it now. flo shows it only once.</p>
+	<p>
+		Copy it now. flo shows it only once.
+		{#if made.token.kind === 'display'}On the screen, open <b>/wall</b> and type this token.{/if}
+	</p>
 	<div>
 		<input readonly aria-label="Token" value={made.secret} bind:this={field} />
 		<button class="control" onclick={() => void copy()}>Copy</button>

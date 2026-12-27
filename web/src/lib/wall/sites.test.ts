@@ -17,6 +17,7 @@ const site = (id: number, more: Partial<WallSite> = {}): WallSite => ({
 const way = (p95: number | null, rate = 1000): Schema['UseOneWay'] => ({
 	rate,
 	p95,
+	average: p95,
 	peak: p95,
 	business_p95: p95,
 	minutes_over_80: 0,

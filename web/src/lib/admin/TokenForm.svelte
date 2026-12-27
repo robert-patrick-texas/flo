@@ -12,9 +12,10 @@
 	let kind = $state<string>('service');
 	let name = $state('');
 	let role = $state<string>('read-only');
-	let days = $state('90');
 	let dashboard = $state('');
 	const wall = $derived(kind === 'display');
+	/** docs/design/operations.md: the token of a wall screen ends after 30 days, if nobody says more. */
+	let days = $derived(wall ? '30' : '90');
 	const dashboards = useGet(
 		() => ['dashboards', 'choices'],
 		(signal) =>
