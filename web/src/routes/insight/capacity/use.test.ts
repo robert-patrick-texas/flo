@@ -3,6 +3,7 @@ import {
 	facts,
 	growthWords,
 	headline,
+	ORDERS,
 	overWords,
 	pairs,
 	seriesFrom,
@@ -84,9 +85,37 @@ test('the figures say "not known" where nothing is', () => {
 		'not known',
 		'1'
 	]);
-	const soon = (on: string) => use('S01 main', way(1), way(1), { grows: 0.1, full_on: on });
+	const soon = (on: string) =>
+		use('S01 main', way(1), way(1), { fills: 'in', grows: 0.1, full_on: on });
 	expect(facts([soon('2027-03-25')], to)[1]?.value).toBe('1');
 	expect(facts([soon('2027-03-28')], to)[1]?.value).toBe('0');
+});
+
+test('minutes that nobody knows are never said to be none', () => {
+	const to = Date.parse('2026-12-26T15:00:00Z');
+	const long = (...all: Use[]) => facts(all, to)[2]?.value;
+	const lost = way(9.7e8, { peak: null, minutes_over_80: null, minutes_over_95: null });
+	const calm = use('S02 main', way(1), way(1));
+	expect(long(use('S01 main', lost, lost))).toBe('not known');
+	expect(long(use('S01 main', lost, way(1)))).toBe('not known');
+	expect(overWords(use('S01 main', lost, way(1)))).toBe('not known');
+	expect(long(calm, use('S01 main', lost, lost))).toBe('none seen');
+	expect(long(calm, calm)).toBe('none');
+	expect(long(calm, use('S01 main', way(1), way(1), { coverage: { status: 'incomplete' } }))).toBe(
+		'none seen'
+	);
+	expect(long(calm, use('S01 main', lost, way(1, { minutes_over_80: 60 })))).toBe('60 minutes');
+});
+
+test('noise does not stand above a circuit that grows, and an idle one has its days', () => {
+	const noise = use('S01 main', way(1), way(1), { fills: 'in', grows: 1.33, steady: true });
+	const more = use('S02 main', way(1), way(1), { fills: 'in', grows: 0.2, steady: false });
+	expect(ORDERS.grows?.(noise)).toBe(0);
+	expect(ORDERS.grows?.(more)).toBe(0.2);
+	expect(ORDERS.grows?.(use('S03 main', way(1), way(1)))).toBeNull();
+	const idle = use('S01 backup', way(0), way(0), { fills: 'in', grows: 0, steady: true });
+	expect(growthWords(idle)).toBe('about the same');
+	expect(facts([idle], 0)[1]?.value).toBe('0');
 });
 
 test('main and backup are held side by side, and an unknown part gives no share', () => {
@@ -148,7 +177,12 @@ test('the outcome says a date, or why there is none', () => {
 	);
 });
 
-const usual = (value: (number | null)[], low: (number | null)[], high: (number | null)[]): Usual =>
+const usual = (
+	value: (number | null)[],
+	low: (number | null)[],
+	high: (number | null)[],
+	sound = value.map(() => true)
+): Usual =>
 	({
 		start: '2026-12-25T15:00:00Z',
 		step: 3600,
@@ -156,12 +190,13 @@ const usual = (value: (number | null)[], low: (number | null)[], high: (number |
 		usual: low,
 		low,
 		high,
+		sound,
 		weeks: 4
 	}) as unknown as Usual;
 
 test('only an hour that can be compared is above or below', () => {
 	const u = usual([10, null, 1, 5, 9], [3, 3, 3, 3, null], [7, 7, 7, 7, null]);
-	expect(outside(u)).toEqual({ above: 1, below: 1, compared: 3 });
+	expect(outside(u)).toEqual({ above: 1, below: 1, compared: 3, poor: 0 });
 	expect(verdict(u)).toBe(
 		'Against the range of the last 4 weeks: above it for 1 hour, and below it for 1 hour, of 3'
 	);
@@ -169,4 +204,14 @@ test('only an hour that can be compared is above or below', () => {
 	expect(verdict(usual([5], [null], [null]))).toBe('Nothing to compare with yet');
 	expect(hourWords(u, 1, 'bits_per_second')).toMatch(/^no data\. Usual/);
 	expect(hourWords(u, 4, 'bits_per_second')).toContain('What is usual is not known');
+});
+
+test('less traffic while routers were silent is not below the usual', () => {
+	const u = usual([5, 1, 1], [3, 3, 3], [7, 7, 7], [true, false, false]);
+	expect(outside(u)).toEqual({ above: 0, below: 0, compared: 1, poor: 2 });
+	expect(verdict(u)).toBe(
+		'Within the range of the last 4 weeks. 2 hours not compared: routers were silent'
+	);
+	expect(verdict(usual([1], [3], [7], [false]))).toBe('Not known: routers were silent');
+	expect(hourWords(u, 1, 'bits_per_second')).toContain('at least, because routers were silent');
 });

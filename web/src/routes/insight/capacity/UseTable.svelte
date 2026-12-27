@@ -2,6 +2,7 @@
 	/** One row for each circuit. The bar is the 95th percentile, the mark the highest mean of 5 minutes, the end of the track the rate. */
 	import Load from '#lib/charts/Load.svelte';
 	import { load } from '#lib/charts/circuit.ts';
+	import { rateOf } from '#lib/dashboards/circuits.ts';
 	import { words } from '#lib/format.ts';
 	import { linkOf, linkTo } from '#lib/links.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -29,12 +30,6 @@
 	/** A click on the only chosen one takes the choice back. */
 	const pick = (u: Use) => (e: MouseEvent) =>
 		focus.toggle('circuit', idOf(u), u.circuit.name, e.ctrlKey || e.metaKey);
-	const rateOf = (u: Use): string =>
-		u.in.rate <= 0 && u.out.rate <= 0
-			? 'rate not known'
-			: u.in.rate === u.out.rate
-				? words(u.in.rate)
-				: `${words(u.in.rate)} in, ${words(u.out.rate)} out`;
 	const cols: Col<Use>[] = [
 		{ id: 'name', name: 'Circuit', cell: name, ...sortBy('name') },
 		{
@@ -115,7 +110,7 @@
 {/snippet}
 {#snippet full(u: Use)}
 	{#if u.full_on}{dateWords(u.full_on)}{:else}<span class="none">
-			{u.grows === null ? 'too few days' : 'no date'}
+			{u.fills ? 'no date' : 'too few days'}
 		</span>{/if}
 {/snippet}
 

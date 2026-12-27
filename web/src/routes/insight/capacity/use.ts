@@ -3,6 +3,7 @@ import type { Schema } from '#lib/api/client.ts';
 import { FULL, load, NEARLY } from '#lib/charts/circuit.ts';
 import type { Band, Series, Values } from '#lib/charts/series.ts';
 import { PLAIN } from '#lib/charts/series.ts';
+import { over80 } from '#lib/dashboards/circuits.ts';
 import { percent, plural } from '#lib/format.ts';
 import type { Numbers } from '#lib/table/numbers.ts';
 import type { SortValue } from '#lib/table/sort.ts';
@@ -28,7 +29,11 @@ export function worst(u: Use, of: (w: Way) => number | null): { share: number; d
 }
 export const fullness = (u: Use) => worst(u, (w) => shareOf(w.p95, w));
 export const inBusiness = (u: Use) => worst(u, (w) => shareOf(w.business_p95, w));
-export const over80 = (u: Use) => worst(u, (w) => w.minutes_over_80);
+/** The way that was over 80% for longer. "none": neither was. Null: not known. */
+function longest(u: Use): { minutes: number; dir: Dir } | 'none' | null {
+	const over = over80(u);
+	return over && (over.sort((a, b) => b.minutes - a.minutes)[0] ?? 'none');
+}
 
 /** Days of the API have no time and no zone. */
 const DATE = new Intl.DateTimeFormat('en-US', {
@@ -50,11 +55,14 @@ export function growthWords(u: Pick<Use, 'grows' | 'steady'>): string {
 
 /** "42 minutes in". "none" only where all of the period was seen. */
 export function overWords(u: Use): string {
-	const most = over80(u);
+	const most = longest(u);
 	if (!most) return 'not known';
-	if (most.share > 0) return `${length(most.share * 60)} ${most.dir}`;
+	if (most !== 'none') return `${length(most.minutes * 60)} ${most.dir}`;
 	return u.coverage.status === 'complete' ? 'none' : 'none seen';
 }
+
+/** No more than the usual ups and downs is no growth, so it does not stand above a circuit that grows. */
+const growth = (u: Use): number | null => (u.grows !== null && u.steady ? 0 : u.grows);
 
 export const ORDERS: Record<string, (u: Use) => SortValue> = {
 	name: (u) => u.circuit.name,
@@ -62,8 +70,11 @@ export const ORDERS: Record<string, (u: Use) => SortValue> = {
 	in: (u) => shareOf(u.in.p95, u.in),
 	out: (u) => shareOf(u.out.p95, u.out),
 	business: (u) => inBusiness(u)?.share,
-	over: (u) => over80(u)?.share,
-	grows: (u) => u.grows,
+	over: (u) => {
+		const most = longest(u);
+		return most === 'none' ? 0 : most?.minutes;
+	},
+	grows: growth,
 	full: (u) => u.full_on
 };
 
@@ -103,16 +114,15 @@ export function facts(all: readonly Use[], to: number): Fact[] {
 		.flatMap((u) => (u.full_on ? [{ name: u.circuit.name, on: u.full_on }] : []))
 		.filter((s) => moment(s.on) - to < SOON * DAY)
 		.sort((a, b) => a.on.localeCompare(b.on));
-	const long = all
-		.flatMap((u) => {
-			const o = over80(u);
-			return o && o.share > 0 ? [{ name: u.circuit.name, ...o }] : [];
-		})
-		.sort((a, b) => b.share - a.share)[0];
+	const overs = all.map((u) => ({ name: u.circuit.name, over: longest(u), words: overWords(u) }));
+	const long = overs
+		.flatMap(({ name, over }) => (over && over !== 'none' ? [{ name, ...over }] : []))
+		.sort((a, b) => b.minutes - a.minutes)[0];
+	const calm = overs.some((o) => o.over === 'none');
 	const grows = all
-		.filter((u) => !u.steady && u.grows !== null && u.grows > 0)
-		.sort((a, b) => (b.grows ?? 0) - (a.grows ?? 0))[0];
-	const lines = all.some((u) => u.grows !== null);
+		.filter((u) => (growth(u) ?? 0) > 0)
+		.sort((a, b) => (growth(b) ?? 0) - (growth(a) ?? 0))[0];
+	const lines = all.some((u) => u.fills);
 	const blind = all.length - known.length;
 	return [
 		{
@@ -133,7 +143,13 @@ export function facts(all: readonly Use[], to: number): Fact[] {
 		},
 		{
 			name: 'Longest over 80%',
-			value: long ? length(long.share * 60) : known.length > 0 ? 'none' : 'not known',
+			value: long
+				? length(long.minutes * 60)
+				: !calm
+					? 'not known'
+					: overs.every((o) => o.words === 'none')
+						? 'none'
+						: 'none seen',
 			note: long ? `${long.name}, ${long.dir}` : 'by means of 5 minutes'
 		},
 		{
