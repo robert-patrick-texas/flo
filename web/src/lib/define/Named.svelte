@@ -6,9 +6,8 @@
 		name: string;
 		note: string | undefined;
 		wrong: Wrong;
-		help?: string;
 	}
-	let { name = $bindable(), note = $bindable(), wrong, help }: Props = $props();
+	let { name = $bindable(), note = $bindable(), wrong }: Props = $props();
 </script>
 
 <Field
@@ -18,7 +17,6 @@
 	autocomplete="off"
 	bind:value={name}
 	error={wrong.of('name')}
-	{...help ? { help } : {}}
 />
 <Field
 	label="Note"

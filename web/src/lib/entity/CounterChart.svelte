@@ -12,9 +12,9 @@
 	interface Props {
 		page: Schema['InterfacePage'];
 		way: 'in' | 'out';
-		height?: number;
 	}
-	let { page, way, height = 140 }: Props = $props();
+	let { page, way }: Props = $props();
+	const height = 140;
 	const id = $props.id();
 	const TOP = 6;
 	const FOOT = 24;
