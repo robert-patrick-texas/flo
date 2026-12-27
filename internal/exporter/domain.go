@@ -55,7 +55,9 @@ type domain struct {
 	Sampling uint32             `json:"sampling"`
 	Egress   bool               `json:"egress"`
 	ClockOff bool               `json:"clock_off"`
-	Clocks   []int64            `json:"clocks"` // of the last packets
+	Clocks   []int64            `json:"clocks"`  // of the last packets
+	Behind   int64              `json:"behind"`  // how far its clock is behind, in ms
+	OneWay   bool               `json:"one_way"` // its records also have the way back, which flo does not read
 	Options  []string           `json:"options"`
 	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
 	Away     bool               `json:"away"`     // it was silent before flod began to measure
@@ -175,6 +177,10 @@ func (d *domain) count(records int) {
 	}
 }
 
+// clockStep is by how much the measure of a clock can move without a change of the clock, in ms: a packet has the full second in
+// which the router sent it. Following each move would shift records over the edge of a minute.
+const clockStep = 1000
+
 // measureClock keeps how far the router's clock is behind, from the last 5 packets. The middle one counts, so that one
 // late packet does not move the time of the records.
 func (d *domain) measureClock(ms int64) int64 {
@@ -182,16 +188,11 @@ func (d *domain) measureClock(ms int64) int64 {
 		d.Clocks = d.Clocks[1:]
 	}
 	d.Clocks = append(d.Clocks, ms)
-	return d.clock()
-}
-
-func (d *domain) clock() int64 {
-	if len(d.Clocks) == 0 {
-		return 0
+	s := slices.Sorted(slices.Values(d.Clocks))
+	if middle := s[(len(s)-1)/2]; len(s) == 1 || max(middle-d.Behind, d.Behind-middle) > clockStep {
+		d.Behind = middle
 	}
-	s := slices.Clone(d.Clocks)
-	slices.Sort(s)
-	return s[(len(s)-1)/2]
+	return d.Behind
 }
 
 // reporting says whether the domain was there in a minute. closed is the newest full minute, and begin the first one that
@@ -216,7 +217,7 @@ func (d *domain) reporting(m, closed, begin int64) bool {
 func (d *domain) row(m, closed, begin int64) model.RouterMinute {
 	c := d.Minutes[m]
 	if c == nil {
-		c = &counts{Clock: d.clock(), Sampling: d.Sampling}
+		c = &counts{Clock: d.Behind, Sampling: d.Sampling}
 	}
 	sampling := c.Sampling
 	if sampling == 0 {

@@ -74,6 +74,8 @@ type Spool struct {
 	feeds []*feed
 	flush func(*os.File) error // of a batch, before it goes to a database
 
+	lacking func(directory string) int64
+
 	flushing sync.Mutex // for Flush, before mu: one call must not close the file of another
 
 	mu       sync.Mutex
@@ -121,7 +123,7 @@ func Open(ctx context.Context, o Options) (*Spool, error) {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return nil, errors.Join(fmt.Errorf("another flod uses the spool %s: stop it first", o.Directory), lock.Close())
 	}
-	s := &Spool{o: o, lock: lock, flush: (*os.File).Sync, changed: make(chan struct{}), next: 1}
+	s := &Spool{o: o, lock: lock, flush: (*os.File).Sync, lacking: lacking, changed: make(chan struct{}), next: 1}
 	if err := s.read(); err != nil {
 		return nil, errors.Join(fmt.Errorf("the spool %s cannot be read: %w", o.Directory, err), lock.Close())
 	}

@@ -59,7 +59,8 @@ type Group struct {
 	mu      sync.RWMutex
 	routers map[uint32]*Router
 	closed  bool
-	used    bool // the first settings are in force
+	saved   atomic.Bool // after Close: what a new flod needs is on disk
+	used    bool        // the first settings are in force
 
 	ticking  sync.Mutex // for the rest
 	done     int64      // the newest minute that went out
@@ -270,20 +271,24 @@ func (g *Group) beginAt(m int64) {
 	}
 }
 
-// Close ends the work after the last packet: every flow is with the spool, and all that a new flod needs is on disk.
+// Close ends the work after the last packet: every flow is with the spool, and all that a new flod needs is on disk. When that
+// could not be written, call it again: it tries to write it once more.
 func (g *Group) Close() error {
 	g.mu.Lock()
-	if g.closed {
-		g.mu.Unlock()
-		return nil
-	}
-	g.closed = true
-	for _, r := range g.routers {
-		r.in.close()
+	if !g.closed {
+		g.closed = true
+		for _, r := range g.routers {
+			r.in.close()
+		}
 	}
 	g.mu.Unlock()
 	g.workers.Wait()
-	return g.save()
+	if g.saved.Load() {
+		return nil
+	}
+	err := g.save()
+	g.saved.Store(err == nil)
+	return err
 }
 
 // Settle waits until every packet that was received is counted.

@@ -302,10 +302,12 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 	}
 	cursor := f.stored
 	s.tell()
-	s.mu.Unlock()
 	if err != nil || d.load == nil {
+		s.mu.Unlock()
 		return
 	}
+	s.clean() // first: on a full disk this makes the place for the cursor
+	s.mu.Unlock()
 	if f.losses = d.losses; d.damage != nil {
 		s.keepLosses(f)
 	}
@@ -315,9 +317,7 @@ func (s *Spool) end(f *feed, d delivery, err error) {
 	if err != nil {
 		// Without it flod asks the database at its next start, and sends nothing twice.
 		s.blame("the spool cannot write down what is stored", err)
-		return
 	}
-	s.clean()
 }
 
 func (s *Spool) tidy(ctx context.Context, f *feed) {

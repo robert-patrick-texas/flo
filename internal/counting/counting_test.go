@@ -72,7 +72,8 @@ func TestInputWithoutARole(t *testing.T) {
 	}{
 		{"before the restart", model.Record{Router: 301, InIf: 1, Exported: at - 1}, 501, model.RoleHosts},
 		{"after it", model.Record{Router: 301, InIf: 1, Exported: at}, 502, model.RoleWAN},
-		{"after it, by a clock that is behind", model.Record{Router: 301, InIf: 1, Exported: at - 90_000, ClockShift: 90_000}, 502, model.RoleWAN},
+		{"after it, by a clock that is behind", model.Record{Router: 301, InIf: 1, Exported: at - 90_000, ClockShift: 90_000, Clock: 90_000}, 502, model.RoleWAN},
+		{"after it, by a clock that is behind too little for a shift", model.Record{Router: 301, InIf: 1, Exported: at - 45_000, Clock: 45_000}, 502, model.RoleWAN},
 		{"before the first period", model.Record{Router: 301, InIf: 1, Exported: at - 7_200_000}, 0, model.RoleNotSet},
 		{"an index that nobody knows", model.Record{Router: 301, InIf: 9, Exported: at}, 0, model.RoleNotSet},
 		{"the router itself", model.Record{Router: 301, Exported: at}, 0, model.RoleUnused},

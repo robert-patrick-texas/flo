@@ -1,8 +1,11 @@
 package exporter
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
 	"hash/maphash"
 	"net/netip"
+	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -17,7 +20,7 @@ const remembered = 2048
 // their own.
 type copies struct {
 	seed    maphash.Seed
-	packets recent[struct{}]
+	packets recent[struct{}] // by a hash that lives through a clean stop of flod: the copy can come after it
 	records recent[origin]
 }
 
@@ -33,7 +36,8 @@ func newCopies() copies {
 }
 
 func (c *copies) seen(b []byte) bool {
-	_, had := c.packets.keep(maphash.Bytes(c.seed, b), struct{}{})
+	h := sha256.Sum256(b)
+	_, had := c.packets.keep(binary.LittleEndian.Uint64(h[:]), struct{}{})
 	return had
 }
 
@@ -66,6 +70,9 @@ type recent[V any] struct {
 	ring []uint64
 	next int
 }
+
+// hashes gives those of all values, the oldest first.
+func (c *recent[V]) hashes() []uint64 { return slices.Concat(c.ring[c.next:], c.ring[:c.next]) }
 
 // keep adds a value, or gives the one that is there.
 func (c *recent[V]) keep(h uint64, v V) (had V, is bool) {

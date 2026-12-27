@@ -61,7 +61,7 @@ func FuzzRouter(f *testing.F) {
 				}
 			}
 		}
-		if s := w.marshal(); s.err != nil {
+		if s := w.marshal(false); s.err != nil {
 			t.Fatal(s.err)
 		}
 	})
