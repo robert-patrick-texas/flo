@@ -55,13 +55,17 @@ export function motion(series: () => Series, wide: () => number) {
 			out: now.slice((k * 2 + 1) * n, (k * 2 + 2) * n)
 		}));
 	});
+	/** The same values can come again, in another list. That is no move. */
+	const moves = $derived(
+		values.current.length === flat.length && values.current.some((v, i) => v !== flat[i])
+	);
 	return {
 		get bands() {
 			return bands;
 		},
 		/** Whether the bands are on their way. */
 		get moves() {
-			return values.current !== flat;
+			return moves;
 		},
 		get slide() {
 			return slide.current;

@@ -153,6 +153,30 @@ test('names in the time chart do not run about after a click', async ({ page }) 
 	expect(Math.max(...looks.map((l) => l.length))).toBeLessThanOrEqual(2);
 });
 
+test('names in the time chart do not go when the same answer comes again', async ({ page }) => {
+	await page.addInitScript(() => {
+		const seen = { names: 0, hidden: 0 };
+		Object.assign(window, { seen });
+		const look = (): void => {
+			const names = [...document.querySelectorAll('text.name')];
+			if (names.length > 0) seen.names++;
+			if (names.some((el) => getComputedStyle(el).opacity !== '1')) seen.hidden++;
+			requestAnimationFrame(look);
+		};
+		look();
+	});
+	for (const path of ['/explore/time', '/explore', '/insight/internet', '/dashboards/100']) {
+		await open(page, path);
+		await expect(page.locator('text.name').first()).toBeVisible();
+		await page.waitForTimeout(800);
+		const seen = await page.evaluate(
+			() => (window as unknown as { seen: { names: number; hidden: number } }).seen
+		);
+		expect(seen.names, path).toBeGreaterThan(5);
+		expect(seen.hidden, path).toBe(0);
+	}
+});
+
 test('a drag across the time chart says the period', async ({ page }) => {
 	await open(page, '/parts?t=6h');
 	const chart = page.getByRole('slider', { name: 'Traffic by application.' });
