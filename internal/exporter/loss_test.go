@@ -264,8 +264,8 @@ func TestTemplatesDoNotOutliveARestart(t *testing.T) {
 	}
 }
 
-// A packet from before a restart that comes after the first new one is late, and no gap.
-func TestALatePacketFromBeforeARestart(t *testing.T) {
+// Packets from before a restart that come after the first new one are late, and no gap.
+func TestLatePacketsFromBeforeARestart(t *testing.T) {
 	r := newRig(t)
 	send := func(seconds float64, uptime, seq uint32, exported float64) {
 		r.at(seconds)
@@ -274,12 +274,13 @@ func TestALatePacketFromBeforeARestart(t *testing.T) {
 		r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1))))
 	}
 	send(10, 900_000, 4998, 10)
-	send(11, 901_000, 4999, 11)
+	send(11, 901_000, 5000, 11)
 	send(14, 1000, 0, 14)
-	send(14, 902_000, 5000, 12)
+	send(14, 900_500, 4999, 11)
+	send(14, 902_000, 5001, 12)
 	send(15, 2000, 1, 15)
 	r.at(62.5)
-	if got := r.row(r01, 0); got.Records != 50 || got.LostPackets != 0 || got.Late != 1 {
+	if got := r.row(r01, 0); got.Records != 60 || got.LostPackets != 0 || got.Late != 2 {
 		t.Errorf("%+v", got)
 	}
 	if got := r.events(r01); !slices.Equal(got, []model.EventKind{model.EventRestart}) {

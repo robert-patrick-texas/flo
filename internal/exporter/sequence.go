@@ -69,7 +69,9 @@ func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
 		s.Newest = max(s.Newest, h.Exported)
 		return verdict{order: aside}
 	case d > 0 && s.Old > 0 && h.Exported < s.Newest && h.Sequence-s.Old+onTheWay < 2*onTheWay:
-		return verdict{order: late} // from before the restart
+		v.order = late // from before the restart
+		v.filled, v.minute = s.fill(h.Sequence, step, minute)
+		return v
 	case d > 0 && int64(d) > s.farthest(h.Sequence, idle):
 		v.order = restarted
 	case d > 0:
@@ -88,7 +90,7 @@ func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
 		}
 	}
 	if v.order == restarted {
-		s.Holes, s.Old = nil, s.Next
+		s.Old = s.Next
 	}
 	s.Next, s.Newest, s.Uptime = h.Sequence+step, h.Exported, h.Uptime
 	s.Broken, s.Waits, s.Most = 0, 0, 0
