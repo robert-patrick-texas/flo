@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -126,28 +124,62 @@ func (s *Server) status(ctx context.Context) (*state, error) {
 	return &out, nil
 }
 
+// readStatus asks all at once: each of these questions waits in the line of the flow database, and everybody waits for the last of them.
 func (s *Server) readStatus(ctx context.Context) (*state, error) {
-	newest, err := s.Questions.Newest(ctx)
+	now, st := s.Now(), &state{Status: apitypes.Status{Faults: []string{}}}
+	var all []apitypes.Collector
+	var health map[uint32]*apitypes.RouterHealth
+	var stopped, failed string
+	var waiting []apitypes.Sender
+	err := query.Together(ctx,
+		func(ctx context.Context) (err error) { st.Newest, err = s.Questions.Newest(ctx); return err },
+		func(ctx context.Context) (err error) {
+			if all, err = s.collectors(ctx, own); err == nil && len(all) > 0 {
+				st.held, err = s.held(ctx, all[0].Newest)
+			}
+			return err
+		},
+		func(ctx context.Context) (err error) { health, err = s.routerHealth(ctx, own, nil); return err },
+		func(ctx context.Context) (err error) { stopped, err = jobs.Stopped(ctx, s.DB); return err },
+		func(ctx context.Context) (err error) { failed, err = jobs.Failed(ctx, s.DB); return err },
+		func(ctx context.Context) (err error) {
+			st.AlertRulesOn, st.AlertsCheckedSeconds, err = alerts.LastLook(ctx, s.DB)
+			return err
+		},
+		func(ctx context.Context) (err error) { st.CoverageHour, err = s.coverageHour(ctx); return err },
+		func(ctx context.Context) (err error) { waiting, err = s.senders(ctx, own, false); return err })
 	if err != nil {
 		return nil, err
 	}
-	now, st := s.Now(), &state{Status: apitypes.Status{Newest: newest, Faults: []string{}}}
+	st.SendersWaiting = int64(len(waiting))
 	fault := func(format string, args ...any) { st.Faults = append(st.Faults, fmt.Sprintf(format, args...)) }
-	if newest.IsZero() {
+	if st.Newest.IsZero() {
 		fault("No flow has arrived yet.")
 	} else {
-		st.AgeSeconds = new(max(0, int64(now.Sub(newest).Seconds())))
+		st.AgeSeconds = new(max(0, int64(now.Sub(st.Newest).Seconds())))
 	}
 	st.Faults = append(st.Faults, s.FullDisks()...) // the collector's own warning comes by the database, which then takes nothing
-	all, err := s.collectors(ctx, own)
-	if err != nil {
-		return nil, err
-	}
 	if len(all) == 0 {
 		fault("The collector has not measured anything yet. On the server: systemctl status flod.")
-	} else if st.held, err = s.held(ctx, all[0].Newest); err != nil {
-		return nil, err
 	}
+	st.add(all)
+	s.lookAtRouters(health, st)
+	for _, text := range []string{stopped, failed} {
+		if text != "" {
+			st.Faults = append(st.Faults, text)
+		}
+	}
+	if st.RecordsPerSecond > 0 && st.CoverageHour != nil && *st.CoverageHour == 0 { // flo works, and is of no use yet
+		fault("Flows come, and none of the past hour counts in a total. Most often no interface has a role yet: Admin, Interfaces.")
+	}
+	if len(st.Faults) > maxFaults {
+		st.Faults = st.Faults[:maxFaults]
+	}
+	return st, nil
+}
+
+// add sums up what the collectors measured.
+func (st *state) add(all []apitypes.Collector) {
 	for _, c := range all {
 		st.RecordsPerSecond += c.RecordsPerSecond
 		st.SpoolRecords += c.SpoolRecords
@@ -159,49 +191,10 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 		}
 		st.Faults = append(st.Faults, c.Warnings...)
 	}
-	if err := s.lookAtRouters(ctx, st); err != nil {
-		return nil, err
-	}
-	if err := s.lookAtJobs(ctx, st); err != nil {
-		return nil, err
-	}
-	if st.AlertRulesOn, st.AlertsCheckedSeconds, err = alerts.LastLook(ctx, s.DB); err != nil {
-		return nil, err
-	}
-	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {
-		return nil, err
-	}
-	if st.RecordsPerSecond > 0 && st.CoverageHour != nil && *st.CoverageHour == 0 { // flo works, and is of no use yet
-		fault("Flows come, and none of the past hour counts in a total. Most often no interface has a role yet: Admin, Interfaces.")
-	}
-	waiting, err := s.senders(ctx, own, false)
-	st.SendersWaiting = int64(len(waiting))
-	if len(st.Faults) > maxFaults {
-		st.Faults = st.Faults[:maxFaults]
-	}
-	return st, err
-}
-
-// lookAtJobs says what is wrong with the work of flo-worker.
-func (s *Server) lookAtJobs(ctx context.Context, st *state) error {
-	for _, ask := range []func(context.Context, *pgxpool.Pool) (string, error){jobs.Stopped, jobs.Failed} {
-		text, err := ask(ctx, s.DB)
-		if err != nil {
-			return err
-		}
-		if text != "" {
-			st.Faults = append(st.Faults, text)
-		}
-	}
-	return nil
 }
 
 // lookAtRouters counts the routers that report, and names the others.
-func (s *Server) lookAtRouters(ctx context.Context, st *state) error {
-	health, err := s.routerHealth(ctx, own, nil)
-	if err != nil {
-		return err
-	}
+func (s *Server) lookAtRouters(health map[uint32]*apitypes.RouterHealth, st *state) {
 	for _, r := range s.Settings.Current().Routers {
 		if r.Retired {
 			continue
@@ -216,7 +209,6 @@ func (s *Server) lookAtRouters(ctx context.Context, st *state) error {
 	if len(st.silent) > 0 {
 		st.Faults = append(st.Faults, silentWords(st.silent))
 	}
-	return nil
 }
 
 const maxFaults = 20

@@ -2,11 +2,9 @@ package query
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"io/fs"
 	"maps"
 	"math"
 	"regexp"
@@ -17,8 +15,6 @@ import (
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
-
-	"github.com/robert-patrick-texas/flo/contract"
 )
 
 // memory keeps what the database said for a short time. The panels of a page ask for the same coverage within a second, and people who
@@ -26,8 +22,9 @@ import (
 //
 // It never gives an old answer. ClickHouse never changes a part of a table: an insert, a correction, a rebuild, a removal and a merge
 // each make parts with new names. So each question reads the names of the parts first (nextLook), and an answer counts only while
-// every table in its SQL is the same one, with the same parts. A part that begins after the period of the SQL does not matter, because no row of it is in the
-// answer: else each batch of new flows would end all answers. The SQL with its values holds all else that an answer of the database
+// every table in its SQL is the same one, with the same parts. A part that begins after the period of the SQL does not matter, because no
+// row of it is in the answer: else each batch of new flows would end all answers. Nor does a merge that only joins parts which flo
+// knew: see grown. The SQL with its values holds all else that an answer of the database
 // depends on: the period, the sites, the ranges that a reader may not see. Names and words are added to it later, from the settings of
 // the moment. One thing it does not notice: a part that came and went between the look and a later one. That is a late record in a
 // month or a day that flod removes in the same minute.
@@ -37,7 +34,8 @@ type memory struct {
 	kept []*said // of said, those that are complete: the oldest first
 	size int     // bytes of kept
 	next *reading
-	turn sync.Mutex // held by who reads the names of the parts
+	turn sync.Mutex        // held by who reads the names of the parts
+	grew map[string]*grown // by table, for the next look. turn holds it
 }
 
 // said is one answer, or one that is on its way.
@@ -67,34 +65,6 @@ func (q *Querier) arrived(ctx context.Context) context.Context {
 	return context.WithValue(ctx, momentKey{}, q.nextLook(ctx))
 }
 
-// tablePart is a piece of a table that never changes. since is its oldest row, in seconds. 0: the table does not go by time.
-type tablePart struct {
-	name        string
-	rows, since uint64
-}
-
-// tables are all those that have parts: true for those whose parts know their oldest time.
-var tables = tablesOf(contract.ClickHouse)
-
-func tablesOf(files fs.FS) map[string]bool {
-	made := regexp.MustCompile(`(?s)CREATE TABLE IF NOT EXISTS (\w+)\n.*?ENGINE = (\w+)([^;]*);`)
-	out := map[string]bool{}
-	list, err := fs.Glob(files, "clickhouse/*.sql")
-	for _, name := range list {
-		text, fault := fs.ReadFile(files, name)
-		err = cmp.Or(err, fault)
-		for _, m := range made.FindAllStringSubmatch(string(text), -1) {
-			if strings.HasSuffix(m[2], "MergeTree") {
-				out[m[1]] = regexp.MustCompile(`PARTITION BY toYYYYMM(DD)?\(time\)`).MatchString(m[3])
-			}
-		}
-	}
-	if err != nil {
-		panic(err) // the files are inside the program
-	}
-	return out
-}
-
 var (
 	// inSQL finds each table of a statement. heldTo finds those that are read up to a moment only: the condition stands right behind the
 	// table. Its second group begins with what follows the condition.
@@ -107,7 +77,7 @@ func reads(sql string, a *args) map[string]uint64 {
 	out := map[string]uint64{}
 	for _, at := range inSQL.FindAllStringIndex(sql, -1) {
 		name, rest, until := sql[at[0]:at[1]], sql[at[1]:], uint64(math.MaxUint64)
-		if m := heldTo.FindStringSubmatchIndex(rest); m != nil && tables[name] && always(rest[m[6]:], m[3]-m[2]) {
+		if m := heldTo.FindStringSubmatchIndex(rest); m != nil && tables[name].byTime && always(rest[m[6]:], m[3]-m[2]) {
 			if i, err := strconv.Atoi(rest[m[4]:m[5]]); err == nil && i < len(a.list) {
 				if n, err := strconv.ParseUint(strings.Trim(a.list[i].Value, "'"), 10, 64); err == nil {
 					until = n
@@ -157,7 +127,7 @@ func (q *Querier) keyOf(ctx context.Context, sql string, a *args, result proto.R
 	case <-came.done:
 	case <-ctx.Done():
 	}
-	if came.err != nil || ctx.Err() != nil {
+	if ctx.Err() != nil || came.err != nil { // in this order: the look is still being written when the person left before its end
 		return key, false // the question itself will say what is wrong
 	}
 	h := sha256.New()
@@ -170,21 +140,26 @@ func (q *Querier) keyOf(ctx context.Context, sql string, a *args, result proto.R
 		write(c.Name + " " + string(c.Data.Type()))
 	}
 	for _, table := range slices.Sorted(maps.Keys(used)) {
-		write(table)
+		var held mark128
 		for _, p := range came.parts[table] {
 			if p.since < used[table] {
-				write(p.name + " " + strconv.FormatUint(p.rows, 10))
+				held.add(p.mark)
 			}
 		}
+		write(fmt.Sprint(table, held))
 	}
 	return [32]byte(h.Sum(nil)), true
 }
 
-// reading is one look at the names of all parts.
+// reading is one look at all parts.
 type reading struct {
 	done  chan struct{}
 	parts map[string][]tablePart
 	err   error
+
+	times   map[string]span // the oldest and the newest row of each table that has some, in ms
+	removed int64           // the end of the days of records that went early. 0: none did
+	half    []span          // whose records are corrected, and their totals not yet
 }
 
 // nextLook gives a look that has not begun. The one on its way can have missed what was stored since it began, so those who come
@@ -198,39 +173,6 @@ func (q *Querier) nextLook(ctx context.Context) *reading {
 		go q.readParts(context.WithoutCancel(ctx), m.next)
 	}
 	return m.next
-}
-
-// readParts reads the names. The database knows them, and the number of rows of each part, without reading a row.
-func (q *Querier) readParts(ctx context.Context, r *reading) {
-	defer close(r.done)
-	m := &q.memory
-	m.turn.Lock()
-	defer m.turn.Unlock()
-	m.mu.Lock()
-	m.next = nil
-	m.mu.Unlock()
-	ctx, stop := context.WithTimeout(ctx, newestTime)
-	defer stop()
-	var all []string
-	for _, t := range slices.Sorted(maps.Keys(tables)) {
-		since := "toUInt64(0)"
-		if tables[t] {
-			since = "toUInt64(toUnixTimestamp(min(time)))"
-		}
-		all = append(all, "SELECT '"+t+"' AS name, CAST(_part, 'String') AS part, count() AS n, "+since+" AS since FROM "+t+" GROUP BY part")
-	}
-	// A new table counts its parts from 1 again. Its own number stands beside them, as a part without a time.
-	all = append(all, "SELECT name, 'table ' || toString(uuid), toUInt64(0), toUInt64(0) FROM system.tables WHERE database = currentDatabase()")
-	var name, id proto.ColStr
-	var rows, since proto.ColUInt64
-	r.parts = map[string][]tablePart{}
-	r.err = q.run(ctx, "SELECT name, part, n, since FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part SETTINGS max_threads = 1", &args{},
-		proto.Results{{Name: "name", Data: &name}, {Name: "part", Data: &id}, {Name: "n", Data: &rows}, {Name: "since", Data: &since}}, func(n int) error {
-			for i := range n {
-				r.parts[name.Row(i)] = append(r.parts[name.Row(i)], tablePart{id.Row(i), rows.Row(i), since.Row(i)})
-			}
-			return nil
-		})
 }
 
 // enter gives the answer for a key, and true to the one who has to ask the database for it.

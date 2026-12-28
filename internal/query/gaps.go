@@ -49,10 +49,12 @@ func (q *Querier) gone(ctx context.Context, qu *question, r covRows, p *period, 
 	last, end := a.number((p.to+999)/1000), a.number((wide.to+999)/1000)
 	rows := "SELECT router, toInt64(toUnixTimestamp(time)) AS t, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l, if(up, 1 - sum(lost_records + no_template + broken + not_stored) / greatest(1, sum(records + lost_records + no_template + broken)), 0) AS share FROM router_1m FINAL WHERE " +
 		wide.minutes(a) + " AND router IN " + a.ids(routers) + " GROUP BY router, time"
-	// a and z are the first and the last minute of each silence of a router. cuts are the first minutes of each gap after a whole minute: a
+	// a and z are the first and the last minute of each silence of a router. g has the last minute of each time that is whole, and every minute
+	// that is not: with all minutes of all routers in it, this would take twice as long. cuts are the first minutes of each gap after a whole minute: a
 	// silence, a loss or no row at all. A router without any has a row too: the sums are in every row.
 	each := "SELECT router, sumIf(l, up AND t < " + last + ") AS lost, sumIf(r, up AND t < " + last + ") AS got, arraySort(groupArrayIf(t, NOT up AND t < " + last + ")) AS s, arrayFilter((x, i) -> i = 1 OR s[i - 1] != x - 60, s, arrayEnumerate(s)) AS a, " +
-		"arrayFilter((x, i) -> i = length(s) OR s[i + 1] != x + 60, s, arrayEnumerate(s)) AS z, arraySort(groupArray((t, share))) AS g, " +
+		"arrayFilter((x, i) -> i = length(s) OR s[i + 1] != x + 60, s, arrayEnumerate(s)) AS z, arraySort(groupArrayIf(t, share >= 1)) AS w, " +
+		"arraySort(arrayConcat(arrayMap(x -> (x, toFloat64(1)), arrayFilter((x, i) -> i = length(w) OR w[i + 1] != x + 60, w, arrayEnumerate(w))), groupArrayIf((t, toFloat64(share)), share < 1))) AS g, " +
 		"arrayFilter(x -> x.3 > 0, arrayMap((x, i) -> (x.1 + 60, toInt64(-60), if(x.2 < 1 OR x.1 + 60 >= " + end + ", 0, 1 - if(g[i + 1].1 = x.1 + 60, g[i + 1].2, 0))), g, arrayEnumerate(g))) AS cuts FROM (" + rows + ") GROUP BY router"
 	var id proto.ColUInt32
 	var from, to proto.ColInt64
