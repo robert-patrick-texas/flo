@@ -1,6 +1,7 @@
 /** The words of the pages Data quality and Admin for what the API gives as a fixed word, a time or an amount. */
 import type { Schema } from '../api/client.ts';
 import { count, percent, plural, words } from '../format.ts';
+import { nameOf } from '../state/names.svelte.ts';
 import { fromInput, length } from '../time.ts';
 
 export type Tone = 'good' | 'attention' | 'error' | 'neutral';
@@ -45,8 +46,20 @@ export function diskFull(days: number | null): {
 	};
 }
 
-/** The IP protocols that a published server can have. */
-export const PROTOCOL: Record<number, string> = { 6: 'TCP', 17: 'UDP', 132: 'SCTP', 50: 'ESP' };
+/** "GRE", or "protocol 253" where nobody knows a name. */
+export function protocolName(protocol: number): string {
+	const name = nameOf('protocol', String(protocol));
+	return name === String(protocol) ? `protocol ${name}` : name;
+}
+/** The IP protocols that the form of a published server offers. Each ICMP exists in one IP version only. */
+export const SERVER_PROTOCOLS: readonly Choice[] = [1, 6, 17, 50, 58, 132].map((n) => ({
+	value: String(n),
+	name: protocolName(n) + (n === 1 ? ' (IPv4)' : n === 58 ? ' (IPv6)' : '')
+}));
+/** How many of the newest published versions "Go back" can use: versionsWhole in internal/settings/publish.go. */
+export const VERSIONS_WHOLE = 50;
+/** The API takes no port of a published server with any other protocol. */
+export const hasPorts = (protocol: number): boolean => [6, 17, 132].includes(protocol);
 
 export const FORMATS: Record<Schema['Sender']['format'], string> = {
 	'netflow-v9': 'NetFlow 9',

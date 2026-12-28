@@ -112,8 +112,8 @@
 			{#snippet children(a)}
 				<RankBars rows={ranked(a)} measure="bytes" href={(id) => linkOf('group', id)} />
 				<p>
-					A conversation in several groups shows in the first one of the list. So these add up to
-					all traffic, and a group can be larger in the list than here.
+					Each conversation shows only in its first group of the list, so these add up to all
+					traffic. A group can be larger in the list.
 				</p>
 			{/snippet}
 		</Panel>

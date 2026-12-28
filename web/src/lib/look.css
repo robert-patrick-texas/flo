@@ -111,7 +111,11 @@ h1 mark {
 	color: var(--ink-secondary);
 	font-size: 14.5px;
 	line-height: 21px;
-	max-width: 72ch;
+	max-width: 120ch;
+}
+/* No single word stays behind on the last line. */
+p {
+	text-wrap: pretty;
 }
 .hero {
 	display: grid;

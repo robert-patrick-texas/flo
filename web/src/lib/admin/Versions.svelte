@@ -6,6 +6,7 @@
 	import Editor from './Editor.svelte';
 	import Listing from './Listing.svelte';
 	import { usePages } from './lists.ts';
+	import { VERSIONS_WHOLE } from './words.ts';
 	import { at } from '../time.ts';
 
 	type Row = Schema['SettingsVersion'];
@@ -14,6 +15,12 @@
 		() => ['settings-versions'],
 		(page, signal) => api.GET('/settings-versions', { params: { query: page }, signal })
 	);
+	/** The last version that still has its content, when older ones have lost theirs. */
+	const end = $derived.by(() => {
+		const rows = versions.data?.items ?? [];
+		const gone = rows.findIndex((r) => !r.can_restore);
+		return rows[gone - 1]?.version;
+	});
 	const cols: Col<Row>[] = [
 		{ id: 'version', name: 'Version', cell: version, right: true },
 		{ id: 'at', name: 'When', whole: true, text: (r) => at(r.at) },
@@ -23,6 +30,9 @@
 	];
 </script>
 
+{#snippet above()}<p class="how">
+		Every version stays in this list. "Go back" works for the newest {VERSIONS_WHOLE}.
+	</p>{/snippet}
 {#snippet version(r: Row)}{r.version}{/snippet}
 {#snippet summary(r: Row)}
 	{r.summary}
@@ -41,6 +51,9 @@
 	{cols}
 	key={(r) => String(r.version)}
 	nothing="Nothing is published yet."
+	{above}
+	note={(r) =>
+		r.version === end ? '"Go back" ends here. The versions below are only a record.' : ''}
 />
 {#if going}
 	{const r = $derived(going)}
@@ -64,5 +77,10 @@
 <style>
 	p {
 		margin: 0;
+	}
+	.how {
+		margin-bottom: 10px;
+		color: var(--ink-secondary);
+		font-size: 13px;
 	}
 </style>

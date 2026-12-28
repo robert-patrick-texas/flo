@@ -9,11 +9,13 @@ import {
 	pairs,
 	KINDS_AUDIT,
 	perSecond,
+	protocolName,
 	rateOf,
 	rateText,
 	shareIn,
 	size,
 	touches,
+	VERSIONS_WHOLE,
 	whoSays
 } from './words.ts';
 
@@ -119,4 +121,14 @@ test('the filter of the audit has every kind that the server writes', () => {
 	expect(written).toContain('label');
 	const known = KINDS_AUDIT.map((k) => k.value);
 	expect([...new Set(written)].filter((k) => !known.includes(k ?? ''))).toEqual([]);
+});
+
+test('a protocol without a name says that its number is one', () => {
+	expect(protocolName(47)).toBe('GRE');
+	expect(protocolName(253)).toBe('protocol 253');
+});
+
+test('the page says as many versions for Go back as flo keeps whole', () => {
+	const go = new URL('../../../../internal/settings/publish.go', import.meta.url);
+	expect(readFileSync(go, 'utf8')).toContain(`const versionsWhole = ${VERSIONS_WHOLE}\n`);
 });

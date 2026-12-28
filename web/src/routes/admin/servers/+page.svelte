@@ -8,7 +8,9 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import ServerForm from '#lib/admin/ServerForm.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { PROTOCOL } from '#lib/admin/words.ts';
+	import { hasPorts, protocolName } from '#lib/admin/words.ts';
+	import { toHost } from '#lib/entity/open.ts';
+	import { phone } from '#lib/explore/screen.ts';
 	import { rooted } from '#lib/root.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
@@ -22,15 +24,17 @@
 		(page, signal) =>
 			api.GET('/published-servers', { params: { query: { ...page, find } }, signal })
 	);
-	const end = (address: string, port: number): string =>
-		`${address.includes(':') ? `[${address}]` : address} ${port === 0 ? 'all ports' : port}`;
+	const end = (r: Row, address: string, port: number): string =>
+		!hasPorts(r.protocol)
+			? address
+			: `${address.includes(':') ? `[${address}]` : address} ${port === 0 ? 'all ports' : port}`;
 	const cols: Col<Row>[] = [
 		{ id: 'name', name: 'Application', text: (r) => r.name, sort: (r) => r.name },
 		{ id: 'public', name: 'Public', cell: outside, sort: (r) => r.public_address },
 		{
 			id: 'inside',
 			name: 'Server',
-			text: (r) => end(r.server_address, r.server_port),
+			cell: inside,
 			sort: (r) => r.server_address,
 			minor: true
 		},
@@ -54,8 +58,22 @@
 	];
 </script>
 
-{#snippet outside(r: Row)}{end(r.public_address, r.public_port)}
-	<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>{/snippet}
+<!-- A phone has no room for the column of the server: there it stands below its public address. -->
+{#snippet outside(r: Row)}<div class="ends">
+		{end(r, r.public_address, r.public_port)}
+		<small>{protocolName(r.protocol)}</small>
+		{#if phone.current}<div class="to">
+				<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
+				{@render inside(r)}
+			</div>{/if}
+	</div>{/snippet}
+{#snippet inside(r: Row)}<button
+		class="quiet inside"
+		title="Open its page in Insight"
+		onclick={() => toHost(r.server_address, '/servers')}
+	>
+		{end(r, r.server_address, r.server_port)}
+	</button>{/snippet}
 {#snippet act(r: Row)}<Acts
 		name={r.name}
 		onchange={() => (editing = r)}
@@ -102,5 +120,25 @@
 <style>
 	small {
 		color: var(--ink-muted);
+	}
+	.inside {
+		min-height: max(20px, var(--touch));
+		margin-left: -6px;
+		white-space: normal;
+		text-align: left;
+	}
+	/* A long IPv6 address breaks anywhere. The least width keeps each IPv4 address in one piece. */
+	.ends {
+		min-width: 106px;
+		overflow-wrap: anywhere;
+	}
+	/* The same, and its padding. */
+	.inside {
+		min-width: 118px;
+		overflow-wrap: anywhere;
+	}
+	.to {
+		display: flex;
+		gap: 4px;
 	}
 </style>

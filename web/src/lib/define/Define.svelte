@@ -278,7 +278,7 @@
 		color: var(--ink-secondary);
 	}
 	.foot :global(p) {
-		max-width: 90ch;
+		max-width: 120ch;
 		margin: 12px 0 0;
 	}
 	/* The mark of the open row stands at its edge, and not on its words. */

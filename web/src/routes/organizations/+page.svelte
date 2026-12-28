@@ -175,7 +175,7 @@
 					measure="bytes"
 					href={(id) => linkOf('organization', id)}
 				/>
-				<p>Here each one has only its own ranges, so all of them add up to all traffic.</p>
+				<p>Each has its own ranges only, so they add up to all traffic.</p>
 			{/snippet}
 		</Panel>
 		<section class="t-panel gap">

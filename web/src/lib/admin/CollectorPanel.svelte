@@ -26,6 +26,8 @@
 				signal
 			})
 	);
+	/** The time that all five graphs mark. */
+	let moment = $state<number | null>(null);
 	const pct = (v: number | null | undefined): string =>
 		v == null ? 'no data' : `${Math.round(v)}%`;
 	const bad = (n: number): Tile['tone'] => (n > 0 ? 'error' : undefined);
@@ -105,6 +107,7 @@
 					{start}
 					{step}
 					height={190}
+					bind:at={moment}
 					say={perSecond}
 					mark={count}
 					lines={[
@@ -120,6 +123,7 @@
 					{step}
 					top={100}
 					limit={FULL}
+					bind:at={moment}
 					say={pct}
 					mark={pct}
 					lines={[{ name: m.name, values: m.values }]}

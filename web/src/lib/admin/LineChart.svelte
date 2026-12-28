@@ -23,12 +23,24 @@
 		/** Draws a line where it becomes a problem. */
 		limit?: number;
 		height?: number;
+		/** The time that a person points at. Graphs that share it mark the same moment. */
+		at?: number | null;
 	}
-	let { label, start, step, lines, say, mark, top, limit, height = 150 }: Props = $props();
+	let {
+		label,
+		start,
+		step,
+		lines,
+		say,
+		mark,
+		top,
+		limit,
+		height = 150,
+		at = $bindable(null)
+	}: Props = $props();
 	const FOOT = 18;
 	const HEAD = 6;
 	let width = $state(400);
-	let at = $state<number | null>(null);
 
 	const n = $derived(Math.max(0, ...lines.map((l) => l.values.length)));
 	const most = $derived(top ?? Math.max(1, ...lines.flatMap((l) => l.values.map((v) => v ?? 0))));
@@ -41,25 +53,30 @@
 	const marks = $derived(
 		n > 1 ? ticks(start, time(n - 1), Math.max(2, Math.floor((width - left) / 110))) : []
 	);
+	/** A point stands for the time from its start to the next one, also when another period has longer steps. */
+	const near = $derived(at === null ? -1 : Math.floor((at - start) / (step * 1000)));
+	/** null: nobody points at a moment, or it is not in this period. */
+	const spot = $derived(near >= 0 && near < n ? near : null);
 	/** The newest point that is known, while nobody points at one. */
 	const last = $derived(lines[0]?.values.findLastIndex((v) => v != null) ?? -1);
-	const shown = $derived(Math.min(n - 1, at ?? last));
+	const shown = $derived(spot ?? last);
 	const said = $derived(
 		shown < 0
 			? 'no data'
 			: lines.map((l) => (lines.length > 1 ? `${l.name} ` : '') + say(l.values[shown])).join(', ')
 	);
 
+	const go = (i: number): void => void (at = time(Math.max(0, Math.min(n - 1, i))));
 	function point(e: PointerEvent): void {
 		const box = (e.currentTarget as Element).getBoundingClientRect();
 		const part = (e.clientX - box.left - left) / (box.width - left);
-		at = Math.max(0, Math.min(n - 1, Math.round(part * (n - 1))));
+		go(Math.round(part * (n - 1)));
 	}
 	function key(e: KeyboardEvent): void {
 		const by = { ArrowLeft: -1, ArrowRight: 1, PageUp: 12, PageDown: -12 }[e.key];
-		if (e.key === 'Home') at = 0;
-		else if (e.key === 'End') at = n - 1;
-		else if (by) at = Math.max(0, Math.min(n - 1, shown + by));
+		if (e.key === 'Home') go(0);
+		else if (e.key === 'End') go(n - 1);
+		else if (by) go(shown + by);
 		else return;
 		e.preventDefault();
 	}
@@ -92,11 +109,11 @@
 			{/each}
 			<Lines {lines} {x} {y} />
 			{#if limit !== undefined}<path class="limit" d="M{left},{y(limit)}H{width}" />{/if}
-			{#if at !== null}
-				<path class="at" d="M{x(at)},{HEAD}V{height - FOOT}" />
+			{#if spot !== null}
+				<path class="at" d="M{x(spot)},{HEAD}V{height - FOOT}" />
 				{#each lines as l (l.name)}
-					{const v = $derived(l.values[at])}
-					{#if v != null}<circle cx={x(at)} cy={y(v)} r="3.5" />{/if}
+					{const v = $derived(l.values[spot])}
+					{#if v != null}<circle cx={x(spot)} cy={y(v)} r="3.5" />{/if}
 				{/each}
 			{/if}
 		</svg>
