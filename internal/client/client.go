@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -74,7 +75,7 @@ func (c *Client) Do(ctx context.Context, method, path string, in, out any) error
 		return nil
 	}
 	if err := apitypes.Read(io.LimitReader(resp.Body, maxAnswer), out, false); err != nil {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || errors.Is(err, io.ErrUnexpectedEOF) {
 			return c.away(ctx, err)
 		}
 		return fmt.Errorf("the answer to %s %s has another form than this program knows. Is the server of another version? %w", method, path, err)
@@ -164,6 +165,9 @@ func (c *Client) away(ctx context.Context, err error) error {
 	}
 	if slow, ok := errors.AsType[net.Error](err); ok && slow.Timeout() {
 		return fmt.Errorf("%w in time at %s: look at systemctl status flo-api there", ErrAway, c.where)
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) {
+		return fmt.Errorf("%w any more at %s: it ended before its answer was whole. After a change, look whether it was saved before you repeat it", ErrAway, c.where)
 	}
 	return fmt.Errorf("%w at %s: %w", ErrAway, c.where, err)
 }

@@ -92,6 +92,24 @@ func TestAway(t *testing.T) {
 	}
 }
 
+// flo-api is killed while it answers a change. The person learns that the change may be saved.
+func TestAServerThatEndsInItsAnswer(t *testing.T) {
+	for name, says := range map[string]string{"before a word of it": "", "in the middle": `{"version":`} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if says != "" {
+				_, _ = io.WriteString(w, says)
+				_ = http.NewResponseController(w).Flush()
+			}
+			panic(http.ErrAbortHandler)
+		}))
+		err := Server(s.URL, "").Do(t.Context(), "POST", "/labels", struct{}{}, new(apitypes.Version))
+		s.Close()
+		if !errors.Is(err, ErrAway) || !strings.Contains(err.Error(), "look whether it was saved") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // No question waits for ever. Each has the time that query.timeout can give it: in line, and then to run.
 func TestAServerThatNeverAnswers(t *testing.T) {
 	options := config.Options()

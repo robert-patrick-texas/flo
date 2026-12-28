@@ -54,9 +54,9 @@ func same(a, b *model.Settings) (bool, error) {
 	return bytes.Equal(one, two), err
 }
 
-// make publishes what the change gives, when it differs from what is there. The order is that of the contract: the row,
-// the file, and then the commit. A power cut between the last two leaves a file that is newer than the database, and
-// Finish repairs that.
+// make adds the version that the change gives, when it differs from what is there. Its file is written beside the published one: so
+// a disk without space stops the change. It gets into its place only when the change is saved (putFile): the collector must never count flows
+// by settings that nobody has, or give them numbers that go to another thing later.
 func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	n, conflicts, err := tx.build(ctx)
 	if err != nil {
@@ -104,7 +104,8 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 	if err := tx.keep(ctx, n.Version, raw); err != nil {
 		return err
 	}
-	if err := model.WriteFile(tx.s.file(), raw, 0o640); err != nil {
+	tx.raw = raw
+	if _, err := model.WriteBeside(tx.s.file(), raw, 0o640); err != nil {
 		why := "the file cannot be written"
 		if n, ok := errors.AsType[syscall.Errno](err); ok {
 			why = n.Error() // without the path
@@ -113,6 +114,20 @@ func (tx *Tx) make(ctx context.Context, p *Preview, dry bool) error {
 			Next: "Someone who runs the server must put that right. Then try again."}, err)
 	}
 	return nil
+}
+
+// putFile publishes a version that is saved. A newer one is published by its own change.
+func (s *Store) putFile(ctx context.Context, version uint32, raw []byte) error {
+	return pgx.BeginFunc(ctx, s.db, func(db pgx.Tx) error {
+		if _, err := lock(ctx, db); err != nil {
+			return err
+		}
+		var newest uint32
+		if err := db.QueryRow(ctx, "SELECT max(version) FROM settings_version").Scan(&newest); err != nil || newest != version {
+			return err
+		}
+		return model.WriteFile(s.file(), raw, 0o640)
+	})
 }
 
 // keep stores the content of a version, and drops that of the oldest one.

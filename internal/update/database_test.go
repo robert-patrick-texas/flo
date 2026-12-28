@@ -1,7 +1,10 @@
 package update
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,10 +17,24 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-// asMe runs the programs of PostgreSQL as the person who tests: the role may make databases.
+// asMe runs the programs of PostgreSQL as the person who tests: the role may make databases. It may not stop the server while that cleans up
+// in one of them (autovacuum), so the removal of that one waits for its end. The user postgres of a real server may.
 func asMe(ctx context.Context, c Command) (string, error) {
 	c.Args = c.Args[4:] // runuser -u postgres --
-	return Exec(ctx, c)
+	if c.Args[0] != "psql" {
+		return Exec(ctx, c)
+	}
+	statements, err := io.ReadAll(c.In)
+	if err != nil {
+		return "", err
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		c.In = bytes.NewReader(statements)
+		said, err := Exec(ctx, c)
+		if err == nil || !strings.Contains(err.Error(), "permission denied to terminate process") || time.Now().After(end) {
+			return said, err
+		}
+	}
 }
 
 func testDatabase(t *testing.T) (database, *pgxpool.Pool) {
@@ -26,7 +43,7 @@ func testDatabase(t *testing.T) (database, *pgxpool.Pool) {
 	c := pool.Config().ConnConfig
 	d := database{c.Host, strconv.Itoa(int(c.Port)), c.Database, asMe}
 	t.Cleanup(func() { // when a test ends half way
-		if _, err := d.sql(context.WithoutCancel(t.Context()), "postgres", d.drop(d.newer())); err != nil {
+		if _, err := d.sql(context.WithoutCancel(t.Context()), "postgres", d.drop(d.newer())+d.drop(d.older())); err != nil {
 			t.Error(err)
 		}
 	})
@@ -81,9 +98,9 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 		t.Errorf("after half a dump there are %d sites", n)
 	}
 
-	// The power went in the middle of a way back: the newer database is aside, and a half-made one in its place.
-	must(t, d.setAside(t.Context()))
-	_, err = d.sql(t.Context(), "postgres", "CREATE DATABASE "+name(d.name)+";")
+	// The power went twice in a way back: while it filled the older database, and while PostgreSQL removed the newer one. Nobody can open what
+	// is left of that.
+	_, err = d.sql(t.Context(), "postgres", "CREATE DATABASE "+name(d.older())+"; CREATE DATABASE "+name(d.newer())+"; ALTER DATABASE "+name(d.newer())+" ALLOW_CONNECTIONS false;")
 	must(t, err)
 
 	must(t, d.restore(t.Context(), dump))
@@ -99,8 +116,41 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 	if next := add("S03"); next <= last {
 		t.Errorf("the next site gets the number %d, and %d was given out already", next, last)
 	}
-	if n := one[int](t, pool, "SELECT count(*) FROM pg_database WHERE datname = "+text(d.newer())); n != 0 {
-		t.Error("the newer database was not removed")
+	if n := one[int](t, pool, "SELECT count(*) FROM pg_database WHERE datname IN ("+text(d.newer())+", "+text(d.older())+")"); n != 0 {
+		t.Error("a database that nobody needs any more is still there")
+	}
+}
+
+// The power goes after each step of a way back, and the server starts again: the settings database is a whole one then, and the way back that
+// begins again ends.
+func TestAWholeDatabaseIsAlwaysInPlace(t *testing.T) {
+	d, pool := testDatabase(t)
+	dump := filepath.Join(t.TempDir(), "dump")
+	must(t, d.dump(t.Context(), dump))
+	_, err := pool.Exec(t.Context(), "INSERT INTO site (code, name) VALUES ('S01', 'Example')")
+	must(t, err)
+	sites := func() int { return one[int](t, pool, "SELECT count(*) FROM site") }
+	for steps, cut := 0, true; cut; steps++ {
+		done := 0
+		cut = false
+		half := d
+		half.run = func(ctx context.Context, c Command) (string, error) {
+			if done++; done > steps {
+				cut = true
+				return "", errors.New("the power went")
+			}
+			return d.run(ctx, c)
+		}
+		if err := half.restore(t.Context(), dump); (err != nil) != cut {
+			t.Fatalf("after %d steps: %v", steps, err)
+		}
+		if n := sites(); n > 1 || !cut && n != 0 {
+			t.Errorf("after %d steps there are %d sites", steps, n)
+		}
+	}
+	must(t, d.restore(t.Context(), dump))
+	if n := sites(); n != 0 {
+		t.Errorf("%d sites are left of the newer database", n)
 	}
 }
 

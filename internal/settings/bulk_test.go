@@ -152,8 +152,7 @@ func TestRebuiltRanges(t *testing.T) {
 	}
 }
 
-// PostgreSQL refuses at the very end, after the file is in its place. The person is told that nothing was saved, and the
-// collector gets the right settings with a higher number.
+// PostgreSQL refuses at the very end. The person is told that nothing was saved, and the collector never gets the settings.
 func TestTheCommitFails(t *testing.T) {
 	b := newBench(t)
 	b.site("S01")
@@ -164,13 +163,8 @@ func TestTheCommitFails(t *testing.T) {
 	if err == nil || len(b.Current().Sites) != 1 {
 		t.Fatalf("the change that was not saved is in force: %v", err)
 	}
-	half := b.published()
-	if len(half.Sites) != 2 {
-		t.Fatal("this test no longer stops between the file and the commit")
-	}
-	_, err = b.Finish(b.ctx)
-	must(t, err)
-	if s := b.published(); len(s.Sites) != 1 || s.Version <= half.Version || b.Current().Version != s.Version {
-		t.Errorf("version %d after %d, with %d sites", s.Version, half.Version, len(s.Sites))
+	did, err := b.Finish(b.ctx)
+	if s := b.published(); err != nil || did != "" || len(s.Sites) != 1 || b.Current().Version != s.Version {
+		t.Errorf("version %d with %d sites is published, and flo-worker did %q, %v", s.Version, len(s.Sites), did, err)
 	}
 }

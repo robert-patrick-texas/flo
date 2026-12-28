@@ -30,8 +30,9 @@ type Tx struct {
 
 	s         *Store
 	dry       bool
-	publish   bool // the published file may differ
-	force     bool // publish again, also when nothing differs
+	publish   bool   // the published file may differ
+	force     bool   // publish again, also when nothing differs
+	raw       []byte // the file of the new version
 	restores  *uint32
 	later     []func(context.Context) error                   // the history of what a restore changed
 	published func(ctx context.Context, version uint32) error // see AtEnd
@@ -112,7 +113,7 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 			return nil, err
 		}
 	}
-	if p.Version > 0 { // the collector may have the file already, so a browser that goes away stops nothing any more
+	if p.Version > 0 { // a version that is saved is published too, so a browser that goes away stops nothing any more
 		var stop context.CancelFunc
 		ctx, stop = context.WithTimeout(context.WithoutCancel(ctx), longestEnd)
 		defer stop()
@@ -135,6 +136,9 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 	}
 	if p.Version > 0 {
 		s.use(p.After)
+		if s.putFile(ctx, p.Version, tx.raw) != nil {
+			p.Warnings = append(p.Warnings, "The change is saved, and the collector gets it a little later: flo-worker publishes it within a minute, when the settings database answers.")
+		}
 	}
 	return p, nil
 }
@@ -161,7 +165,7 @@ func (s *Store) saved(ctx context.Context, number string) (yes bool, err error) 
 	return yes, err
 }
 
-// longestEnd is how long the work after the file and the commit may take.
+// longestEnd is how long the end of a change may take, from its file on.
 const longestEnd = 30 * time.Second
 
 func (p *Preview) describe(tx *Tx, dry bool) {

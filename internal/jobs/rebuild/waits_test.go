@@ -140,7 +140,7 @@ func ends(t *testing.T, db *pgxpool.Pool, r *Rebuilder) (state, text string, att
 	return "", "", 0
 }
 
-// What is away for a while costs no attempt: the flow database, and a flod that cannot hold its delivery now.
+// What is away for a while costs no attempt: the flow database, a flod that cannot hold its delivery now, and space on a full disk.
 func TestARebuildOutlivesWhatIsAway(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
@@ -169,7 +169,9 @@ func TestARebuildOutlivesWhatIsAway(t *testing.T) {
 	away, f.refuses = false, true
 	again("does not take flows")
 	again("does not take flows")
-	f.refuses = false
+	f.refuses, r.o.copies = false, 1<<40
+	again("of free space to correct this day")
+	r.o.copies = usualCopies
 	if state, text, _ := ends(t, db, r); state != "done" {
 		t.Errorf("%s: %s", state, text)
 	}

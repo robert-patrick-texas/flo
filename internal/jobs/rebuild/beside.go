@@ -30,8 +30,9 @@ func clear(ctx context.Context, flows *chpool.Pool, tables ...string) error {
 	return nil
 }
 
-// room refuses a day whose copy would not leave space for the flows that arrive: they go first.
-func (w *work) room(ctx context.Context, partition uint32) error {
+// room refuses a day whose copy would not leave space for the flows that arrive: they go first. The job waits then. It may have corrected
+// the records of the day already and not their totals, so it must go on by itself when there is space.
+func (w *work) room(ctx context.Context, partition uint32, copies uint64) error {
 	size, err := chdb.Number(ctx, w.flows, fmt.Sprintf("SELECT sum(bytes_on_disk) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow' AND partition = '%d'", partition))
 	if err != nil {
 		return err
@@ -41,13 +42,13 @@ func (w *work) room(ctx context.Context, partition uint32) error {
 		return err
 	}
 	if need := copies * size; free < need {
-		return errInput(fmt.Sprintf("The flow database needs %d MB of free space to correct this day, and has %d MB.", need>>20, free>>20), "Make space on its disk, or keep fewer days (retention.flow_days).")
+		return jobs.Away(errInput(fmt.Sprintf("The flow database needs %d MB of free space to correct this day, and has %d MB.", need>>20, free>>20), "Make space on its disk, or keep fewer days (retention.flow_days). The correction then goes on by itself."), 10*time.Minute)
 	}
 	return nil
 }
 
-// copies is how much space a day needs, in times of its records: the copy, the summaries beside it, and as much again for new flows.
-const copies = 3
+// usualCopies is how much space a day needs, in times of its records: the copy, the summaries beside it, and as much again for new flows.
+const usualCopies = 3
 
 // empty makes the table beside t, without rows. After a swap it is the table that t was before.
 func (w *work) empty(ctx context.Context, t string) error {
