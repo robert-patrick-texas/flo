@@ -49,6 +49,20 @@ Summaries, merge space and replicas are extra. Load is concentrated in business 
 
 **Start with one VM.** Capacity is unlikely to force a split within the planned range. Outages are the better reason to use a second host.
 
+### Measured at full size
+
+On one server with 64 cores and 377 GB of memory, with made-up flows (`make load`, December 28, 2026):
+
+| Load | Result |
+| --- | --- |
+| 100,000 records a second for an hour | 363 million records, none lost, each total exact. `flod` used 0.6 cores and ClickHouse 0.7. 95 of 100 flows could be searched within 3 seconds |
+| 250,000 a second for 15 minutes | None lost, each total exact. In the busiest minute `flod` used 1.3 cores and ClickHouse 2.4, and the spool held 30 MB at most |
+| 100,000 a second, while two people search 10 days with a billion records again and again | None lost. ClickHouse used up to 32 cores. The largest services took 1.5 seconds, and all conversations on one port 5.6 |
+| Pages for 25 people, 100 million records | 95 of 100 pages in 1.7 seconds |
+| Pages for 25 people, a billion records | 95 of 100 pages in 7 seconds, half of them in 2: too slow ([O-15](../DECISIONS.md)) |
+
+A record took 31 bytes with all its summaries. So collecting needs few cores, and people who search need many.
+
 ### How far one VM goes
 
 | Peak records per second | One VM [ESTIMATE] | Confidence |
