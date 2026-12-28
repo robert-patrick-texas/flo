@@ -119,6 +119,14 @@ components:
           description: 'Days until the flow disk is full. null: it does not grow, or there is less than a day of measures'
           example: 41
         alerts_open: {type: integer, format: int64, description: Only those that your role may see, example: 2}
+        alerts_checked_seconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Seconds since flo last judged an alert rule that is on. null: it never did, or no rule is on. It judges the slowest rules every 5
+            minutes. So after 10 minutes nobody looks, and that no alert is open says nothing
+          example: 20
         senders_waiting: {type: integer, format: int64, example: 1}
         faults:
           type: array
@@ -137,5 +145,6 @@ components:
         - spool_share
         - disk_days_left
         - alerts_open
+        - alerts_checked_seconds
         - senders_waiting
         - faults

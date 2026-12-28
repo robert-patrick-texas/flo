@@ -74,6 +74,14 @@ type SpoolStatus struct {
 	Batch     uint64    `json:"batch"`           // newest number
 	Databases []Feed    `json:"databases"`
 	Hold      *Hold     `json:"hold"` // nil: delivery goes on
+	Again     *Again    `json:"again,omitempty"`
+}
+
+// Again is the last time that a flow database had lost flows, so that the spool sent them once more, as they were on their arrival. What was
+// corrected in them since then is gone.
+type Again struct {
+	At   time.Time `json:"at"`
+	From time.Time `json:"from"` // the arrival of the first one
 }
 
 // Feed is the delivery to one database.

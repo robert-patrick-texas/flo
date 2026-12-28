@@ -1,6 +1,6 @@
 /** Signing in, the header, and what each role sees. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, HOME, open } from './open.ts';
+import { accessible, HOME, open, status } from './open.ts';
 
 test('signing in leads to the page that was asked for', async ({ page, context }) => {
 	await open(page, '/parts?is=site:114', { scene: 'state=signed-out' });
@@ -217,13 +217,26 @@ test('while the status does not come, the header does not say that no alert is o
 });
 
 test('without an alert, the header says of whom that is known', async ({ page }) => {
-	await page.route('**/api/v1/status', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), alerts_open: 0 } });
-	});
+	await status(page, { alerts_open: 0 });
 	const bell = page.getByRole('banner').getByRole('link', { name: /alert/ });
 	await open(page, '/quality');
 	await expect(bell).toHaveAccessibleName('No open alerts');
 	await open(page, '/quality', { scene: 'role=read-only' });
 	await expect(bell).toHaveAccessibleName('No open alert to show here');
 });
+
+for (const [alerts_checked_seconds, alerts_open, name, badge] of [
+	[5 * 3600, 0, 'Alerts are not checked', '?'],
+	[null, 0, 'Alerts are not checked', '?'],
+	[5 * 3600, 2, '2 open alerts. Alerts are not checked', '2']
+] as const)
+	test(`with ${alerts_open} alerts and the last look ${alerts_checked_seconds} s ago, the bell says "${name}"`, async ({
+		page
+	}) => {
+		await status(page, { alerts_open, alerts_checked_seconds });
+		await open(page, '/quality');
+		const bell = page.getByRole('banner').getByRole('link', { name: /alert/i });
+		await expect(bell).toHaveAccessibleName(name);
+		await expect(bell.locator('b')).toHaveText(badge);
+		await accessible(page);
+	});

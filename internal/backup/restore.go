@@ -241,7 +241,7 @@ func (r *restoring) prepare(ctx context.Context) (err error) {
 	return err
 }
 
-// keepEnded ends in the copy what has ended in the database of now: sessions and tokens.
+// keepEnded ends in the copy what has ended in the database of now: sessions and tokens. A rebuild that has begun comes along.
 func (r *restoring) keepEnded(ctx context.Context) error {
 	statements, err := r.h.SQL(ctx, setup.Database, auth.AfterOlder("flo restore of the backup of "+r.m.At.Format(time.RFC3339)))
 	if err != nil {

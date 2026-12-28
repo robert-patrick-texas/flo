@@ -139,6 +139,13 @@ func CountOpen(ctx context.Context, db *pgxpool.Pool) (n [2]int64, err error) {
 	return n, away(err)
 }
 
+// LastLook gives the seconds since a rule that is on was judged last. nil: none ever was, or no rule is on.
+func LastLook(ctx context.Context, db *pgxpool.Pool) (seconds *int64, err error) {
+	err = db.QueryRow(ctx, `SELECT abs(extract(epoch FROM now() - max(c.checked_at)))::bigint FROM alert_check c JOIN alert_rule r ON r.id = c.rule_id
+		WHERE r.deleted_at IS NULL AND r.disabled_at IS NULL`).Scan(&seconds)
+	return seconds, away(err)
+}
+
 // Seen says that a person looks at an alert, so that the others need not.
 func Seen(ctx context.Context, db *pgxpool.Pool, who audit.Actor, id int64) error {
 	if err := settings.Check(who.Viewer, "markAlertSeen"); err != nil {

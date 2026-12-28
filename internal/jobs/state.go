@@ -37,3 +37,12 @@ func Stopped(ctx context.Context, db *pgxpool.Pool) (string, error) {
 	}
 	return "flo-worker has done nothing for " + format.Length(long) + ": no alert rule is judged, and no import runs. On the server: systemctl status flo-worker.", nil
 }
+
+// Failed says in words that a correction of stored flows failed, or nothing. One that ran later over the same time ends it.
+func Failed(ctx context.Context, db *pgxpool.Pool) (string, error) {
+	var text string
+	err := db.QueryRow(ctx, `SELECT coalesce((SELECT 'The correction of stored flows failed (job ' || j.id || '), so totals can be wrong: start it again. ' || coalesce(j.error, '') FROM job j WHERE j.kind = 'rebuild' AND j.state = 'failed'
+		AND NOT EXISTS (SELECT FROM job n WHERE n.kind = 'rebuild' AND n.state = 'done' AND n.ended_at > j.ended_at AND (n.input->>'from')::timestamptz <= (j.input->>'from')::timestamptz AND (n.input->>'to')::timestamptz >= (j.input->>'to')::timestamptz)
+		ORDER BY j.id DESC LIMIT 1), '')`).Scan(&text)
+	return text, err
+}

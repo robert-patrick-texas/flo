@@ -8741,6 +8741,11 @@ type Status struct {
 	// Example: 42
 	AgeSeconds *int64 `json:"age_seconds"`
 
+	// AlertsCheckedSeconds Seconds since flo last judged an alert rule that is on. null: it never did, or no rule is on. It judges the slowest rules every 5 minutes. So after 10 minutes nobody looks, and that no alert is open says nothing
+	//
+	// Example: 20
+	AlertsCheckedSeconds *int64 `json:"alerts_checked_seconds"`
+
 	// AlertsOpen Only those that your role may see
 	//
 	// Example: 2

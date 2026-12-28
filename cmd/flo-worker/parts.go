@@ -74,6 +74,7 @@ func (w *worker) parts(ctx context.Context) (o jobs.Options, routers *discover.S
 		Limits:  map[string]time.Duration{rebuild.Kind: rebuild.Longest},
 		Repeats: append(small.Repeats(), jobs.Repeat{Kind: jobs.CleanJob, Every: func() time.Duration { return day }}),
 		Ticks: append(small.Ticks(),
+			jobs.Tick{Name: "corrections that the flow database lost", Every: time.Minute, Do: flows.Again},
 			jobs.Tick{Name: "the published settings", Every: time.Minute, Do: w.finish},
 			jobs.Tick{Name: "ranges that expire", Every: time.Hour, Do: func(ctx context.Context) error { _, err := w.store.Republish(ctx); return err }},
 			jobs.Tick{Name: "files and sources to import", Every: imports.BeginEvery, Do: files.Begin},

@@ -23,13 +23,13 @@ const maxUnsaid = 10_000
 
 // gone is what did not arrive from the routers of an answer.
 type gone struct {
-	timeouts map[uint32]int64   // the active timeout of each router, in ms. 0: not known
-	silent   []apitypes.Silence // when one of them sent nothing
-	lost     float64            // the share of records that were lost on the way from the others
+	timeouts map[uint32][2]int64 // the active and the inactive timeout of each router, in ms. 0: not known
+	silent   []apitypes.Silence  // when one of them sent nothing
+	lost     float64             // the share of records that were lost on the way from the others
 	unsaid   []unsaidTime
 }
 
-// unsaidTime is the time of one active timeout before a gap of a router: its long transfers of that time were to be reported in the gap.
+// unsaidTime is the time before a gap of a router whose long transfers were to be reported in the gap: see reach.
 type unsaidTime struct {
 	span
 	router uint32
@@ -43,8 +43,8 @@ func (q *Querier) gone(ctx context.Context, qu *question, r covRows, p *period, 
 		return out, err
 	}
 	a, wide := &args{}, *p // a gap soon after the period took something from it
-	for _, ms := range out.timeouts {
-		wide.to = max(wide.to, min(p.to+reach(ms), now))
+	for _, t := range out.timeouts {
+		wide.to = max(wide.to, min(p.to+reach(t), now))
 	}
 	last, end := a.number((p.to+999)/1000), a.number((wide.to+999)/1000)
 	rows := "SELECT router, toInt64(toUnixTimestamp(time)) AS t, max(reporting) AS up, sum(records) AS r, sum(lost_records) AS l, if(up, 1 - sum(lost_records + no_template + broken + not_stored) / greatest(1, sum(records + lost_records + no_template + broken)), 0) AS share FROM router_1m FINAL WHERE " +
@@ -186,26 +186,27 @@ func (qu *question) lineGaps(r covRows, p *period, silent []apitypes.Silence) (n
 // onTime is the longest active timeout that model.Settled allows for: 60 seconds, which can show as a little more.
 const onTime = minute * 3 / 2
 
-// reach is an active timeout in whole minutes: how long before a gap a router began what it did not report. One that flo does not know
-// is a minute, as the guide sets it.
-func reach(timeout int64) int64 { return max(minute, (timeout+minute/2)/minute*minute) }
+// reach is how long before a gap a router began what it did not report: the active timeout, and the inactive one too, because a transfer
+// that ends just before the first waits for the second. One that flo does not know, or that is shorter, counts as the guide sets it: 60
+// and 15 seconds.
+func reach(t [2]int64) int64 { return max(minute, t[0]) + max(15_000, t[1]) }
 
-// timeouts gives the active timeout of each of these routers, in ms. 0: flo does not know it.
-func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32]int64, error) {
-	out := map[uint32]int64{}
+// timeouts gives the active and the inactive timeout of each of these routers, in ms. 0: flo does not know it.
+func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32][2]int64, error) {
+	out := map[uint32][2]int64{}
 	if len(routers) == 0 {
 		return out, nil
 	}
 	for _, id := range routers {
-		out[id] = 0
+		out[id] = [2]int64{}
 	}
 	a := &args{}
 	var id proto.ColUInt32
-	var ms proto.ColInt64
-	return out, q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS ms FROM router_state FINAL WHERE router IN "+a.ids(routers)+" GROUP BY router ORDER BY router",
-		a, proto.Results{{Name: "router", Data: &id}, {Name: "ms", Data: &ms}}, func(n int) error {
+	var active, inactive proto.ColInt64
+	return out, q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS active, toInt64(max(JSONExtractInt(state, 'idle_ms'))) AS inactive FROM router_state FINAL WHERE router IN "+a.ids(routers)+" GROUP BY router ORDER BY router",
+		a, proto.Results{{Name: "router", Data: &id}, {Name: "active", Data: &active}, {Name: "inactive", Data: &inactive}}, func(n int) error {
 			for i := range n {
-				out[id.Row(i)] = ms.Row(i)
+				out[id.Row(i)] = [2]int64{active.Row(i), inactive.Row(i)}
 			}
 			return nil
 		})
@@ -214,16 +215,18 @@ func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32]in
 // late notes the routers that report a long transfer so seldom that the end of the period still lacks a part of it.
 func (g *gone) late(qu *question, p *period, now int64) []string {
 	var names []string
-	routers := slices.SortedFunc(maps.Keys(g.timeouts), func(a, b uint32) int { return cmp.Or(cmp.Compare(g.timeouts[b], g.timeouts[a]), cmp.Compare(a, b)) })
+	routers := slices.SortedFunc(maps.Keys(g.timeouts), func(a, b uint32) int {
+		return cmp.Or(cmp.Compare(g.timeouts[b][0], g.timeouts[a][0]), cmp.Compare(a, b))
+	})
 	for _, id := range routers {
-		if now-p.to <= longest && g.timeouts[id] > now-p.to+onTime {
+		if now-p.to <= longest && g.timeouts[id][0] > now-p.to+onTime {
 			names = append(names, qu.ix.ref("router", id).Name)
 		}
 	}
 	if len(names) == 0 {
 		return nil
 	}
-	return []string{fmt.Sprintf("A long transfer shows up to %s late, because of the active timeout of %s. So the newest amounts are too low.", duration(g.timeouts[routers[0]]/1000), format.Some(names, few))}
+	return []string{fmt.Sprintf("A long transfer shows up to %s late, because of the active timeout of %s. So the newest amounts are too low.", duration(g.timeouts[routers[0]][0]/1000), format.Some(names, few))}
 }
 
 // gaps names the field sites whose own traffic is missing in part. What they sent to the near sites is missing too, and

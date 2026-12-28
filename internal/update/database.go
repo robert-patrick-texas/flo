@@ -137,7 +137,7 @@ func (d database) keepNumbers(ctx context.Context) error {
 	return err
 }
 
-// keepEnded ends in the older database what has ended in the newer one: sessions and tokens.
+// keepEnded ends in the older database what has ended in the newer one: sessions and tokens. A rebuild that has begun comes along.
 func (d database) keepEnded(ctx context.Context) error {
 	statements, err := d.sql(ctx, d.newer(), auth.AfterOlder("flo self-update, back to the version before"))
 	if err != nil {

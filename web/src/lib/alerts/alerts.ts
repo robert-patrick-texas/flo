@@ -45,6 +45,13 @@ export function at(time: string, now: number): string {
  */
 export const NONE_HERE = 'No open alert to show here';
 
+/** What the bell, a wall and the page say while flo-worker is away, or no rule is on. */
+export const UNCHECKED = 'Alerts are not checked';
+
+/** Whether nobody looks at the rules. The slowest ones have a turn every 5 minutes, so 10 are too long. */
+export const unchecked = (status: Schema['Status'] | undefined): boolean =>
+	status !== undefined && (status.alerts_checked_seconds ?? Infinity) >= 600;
+
 /** The rules that are on, and how many of them flo cannot judge. undefined: not known yet. */
 export type Looks = { on: number; blind: number } | undefined;
 

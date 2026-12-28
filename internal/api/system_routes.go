@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/alerts"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -160,12 +162,11 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	if err := s.lookAtRouters(ctx, st); err != nil {
 		return nil, err
 	}
-	stopped, err := jobs.Stopped(ctx, s.DB)
-	if err != nil {
+	if err := s.lookAtJobs(ctx, st); err != nil {
 		return nil, err
 	}
-	if stopped != "" {
-		fault("%s", stopped)
+	if st.AlertsCheckedSeconds, err = alerts.LastLook(ctx, s.DB); err != nil {
+		return nil, err
 	}
 	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {
 		return nil, err
@@ -179,6 +180,20 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 		st.Faults = st.Faults[:maxFaults]
 	}
 	return st, err
+}
+
+// lookAtJobs says what is wrong with the work of flo-worker.
+func (s *Server) lookAtJobs(ctx context.Context, st *state) error {
+	for _, ask := range []func(context.Context, *pgxpool.Pool) (string, error){jobs.Stopped, jobs.Failed} {
+		text, err := ask(ctx, s.DB)
+		if err != nil {
+			return err
+		}
+		if text != "" {
+			st.Faults = append(st.Faults, text)
+		}
+	}
+	return nil
 }
 
 // lookAtRouters counts the routers that report, and names the others.

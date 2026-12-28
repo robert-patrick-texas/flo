@@ -211,7 +211,11 @@ func (f *flod) Held(_ context.Context, id string) (*control.Hold, error) {
 	return h, nil
 }
 
-func (f *flod) Release(context.Context, string) error { f.holding = false; return nil }
+func (f *flod) Release(context.Context, string) error {
+	f.see("release")
+	f.holding = false
+	return nil
+}
 
 type published struct {
 	fake.Settings

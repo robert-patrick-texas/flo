@@ -50,6 +50,7 @@ The daily timer is off until someone turns it on. `--check` only reports, `--rol
 - **`flod` starts on the settings file of the release before.** So each release reads that format and its own. The same holds for the files of the spool, in both directions.
 - **A restored PostgreSQL copy does not know the newest numbers.** A rollback and `flo restore` raise them before any service starts ([rule](../../contract/README.md#numbers-after-a-restore)).
 - **It does not know either who has signed out.** So both also end all sessions in the copy, and each token that an admin ended since. The audit of the copy gets a line that says that it came back.
+- **Nor does it know a rebuild that has changed records already.** Both put its job into the copy, and it ends there with the settings in force. When the copy does not have the interface or the range, the records stay as they are, and only their totals are made again.
 - **A rollback also restores the PostgreSQL copy.** Labels, groups and dashboards changed after the update would be lost. flo should list them before it rolls back by hand, and in the record after an automatic rollback.
 - **With two VMs, update the backup first.** Check it, switch to it, then update the other. The two versions run side by side for a while, so each release must work with the one before it.
 - **The daily timer must not run on both VMs together.** With two VMs, the timer updates only the backup, and a person does the switch.

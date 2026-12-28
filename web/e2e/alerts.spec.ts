@@ -1,7 +1,7 @@
 /** The alerts page: what is wrong, what was, and where the messages go. */
 import { expect, test } from '@playwright/test';
 import { network, rule } from './alerts.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, noSidewaysScroll, open, status } from './open.ts';
 
 for (const [theme, width] of [
 	['light', 1440],
@@ -70,6 +70,16 @@ test('a rule that cannot be judged does not look like calm', async ({ page }) =>
 	);
 	await accessible(page);
 });
+
+for (const role of ['admin', 'read-only'])
+	test(`while nobody looks at the rules, the page says so to ${role}`, async ({ page }) => {
+		await network(page, [], [rule(101, { problem: 'flo judged this rule last 5 hours ago.' })]);
+		await status(page, { alerts_checked_seconds: 5 * 3600 });
+		await open(page, '/alerts', { scene: `role=${role}` });
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Alerts are not checked');
+		await expect(page.getByText('flo cannot judge any rule now')).toBeVisible();
+		await accessible(page);
+	});
 
 test('what was wrong, with its end', async ({ page }) => {
 	await network(page);

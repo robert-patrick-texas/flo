@@ -33,8 +33,7 @@ const maxNotes = 20
 // coverage reads how complete a period is. now is the end of the newest full minute, in ms.
 func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells, now int64) (*coverage, error) {
 	r := qu.covRows()
-	cov := &coverage{}
-	cov.cells = make([]covCell, c.count(p.to))
+	cov := &coverage{cells: make([]covCell, c.count(p.to))}
 	seen, err := q.shares(ctx, qu, r, p, c, cov)
 	if err != nil {
 		return nil, err
@@ -71,7 +70,11 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	if err != nil {
 		return nil, err
 	}
-	gaps = slices.Concat(qu.lineGaps(r, p, gone.silent), gaps, gone.before(qu), gone.late(qu, p, now))
+	k, err := q.horizon(ctx)
+	if err != nil {
+		return nil, err
+	}
+	gaps = slices.Concat(qu.half(k, p), qu.lineGaps(r, p, gone.silent), gaps, gone.before(qu), gone.late(qu, p, now))
 	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, qu.doubles(r))
 	cov.out.Notes = cov.out.Notes[:min(len(cov.out.Notes), maxNotes)]
 	switch {
@@ -87,6 +90,16 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 		cov.out.Notes = append([]string{"flo could not read two periods of the same length, so their amounts do not compare. Choose whole hours, or compare a rate."}, cov.out.Notes...)
 	}
 	return cov, nil
+}
+
+// half names the times of a period in which the totals do not agree with the records.
+func (qu *question) half(k *kept, p *period) (notes []string) {
+	for _, x := range k.half {
+		if x.from < p.to && x.to > p.from {
+			notes = append(notes, "A correction of the flows "+qu.between(max(x.from, p.from), min(x.to, p.to))+" is not finished, so totals of that time can be wrong. The page Jobs shows it.")
+		}
+	}
+	return notes
 }
 
 // thin lowers the share of the times before a gap. A transfer that goes on is missing there from its last report to the gap. That is half
