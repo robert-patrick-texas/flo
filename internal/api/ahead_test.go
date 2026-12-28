@@ -49,8 +49,7 @@ func TestLiveAfterAClockThatWasAhead(t *testing.T) {
 	must(t, err)
 	w.end = right
 	w.carry(usual...)
-	eventually(t, "the pages hear of the new flows", func() bool {
-		w.s.live.look(t.Context())
+	eventually(t, "the pages hear of the new flows", func() bool { // the server looks by itself now: somebody reads
 		for {
 			select {
 			case e := <-to:

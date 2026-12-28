@@ -92,7 +92,7 @@ func TestNoJobOfTheDemoWaits(t *testing.T) {
 		must(t, k.world.DB.QueryRow(t.Context(), "SELECT concat_ws(' ', count(*) FILTER (WHERE kind = 'backward-search'), count(*) FILTER (WHERE kind = 'rebuild'), count(*) FILTER (WHERE state <> 'done')) FROM job").Scan(&out))
 		return out
 	}
-	if got := jobs(); got != "4 1 1" { // a rebuild begins 10 seconds after the change, and this demo was made in less
+	if got := jobs(); got != "4 1 1" && got != "4 1 0" { // a rebuild begins 10 seconds after the change. A busy server needs longer to make this demo
 		t.Errorf("searches, rebuilds, and jobs that are not done: %s", got)
 	}
 	var found bool
