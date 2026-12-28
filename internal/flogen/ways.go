@@ -35,6 +35,7 @@ var ways = map[string]way{
 
 func (e *End) second() bool { return e.at != nil && e.at.second != nil }
 func (e *End) tunnel() bool { return e.at != nil && e.at.tunnel }
+func (e *End) dmz() bool    { return e.at.walled() && e.at.Kind != model.FieldSite }
 func (e *End) line() bool   { return e.at != nil && e.at.edge != nil && e.at.zones["public"] != nil }
 func (e *End) internet() bool {
 	return e.at == nil && e.Scope == model.ScopeInternet && e.name != "partner"
@@ -64,7 +65,9 @@ func (s *Site) translated(zone string) bool {
 
 // possible refuses two ends between which no router of the network sees such a flow.
 func (n *Network) possible(client, server *End, s *Spec) error {
-	bare := func(e *End) bool { return e.at != nil && e.at.Kind == model.FieldSite && e.at.edge == nil }
+	bare := func(e *End) bool {
+		return e.at != nil && e.at.Kind == model.FieldSite && e.at.edge == nil && !e.at.walled()
+	}
 	switch {
 	case client == server:
 		return errors.New("a flow needs two ends")
@@ -76,6 +79,12 @@ func (n *Network) possible(client, server *End, s *Spec) error {
 		return errors.New("a multicast group does not answer: leave the reply out")
 	case bare(client) && bare(server):
 		return errors.New("no router of flo sees it")
+	case client.at.walled() && server.Scope == model.ScopeNone:
+		return errors.New("a firewall passes no multicast on")
+	case client.at.walled() && server.at.walled() && client.at.home == server.at.home:
+		return errors.New("the firewall passes it on itself, and no router sees it")
+	case client.dmz() && server.at == nil || server.dmz() && client.at == nil:
+		return errors.New("the firewall passes it on itself, and no router inside sees it")
 	case s.Split && !client.second():
 		return errors.New("split needs a client at a site with a second router")
 	}

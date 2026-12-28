@@ -1,0 +1,149 @@
+about = "A DMZ and a VPN behind the firewall of each of two gateways, both ways. The firewall of DC2 turns back what comes from those of DC1"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 5
+
+[network]
+centers = 2
+gateways = 2
+site_list = [1, 2, 5, 10, 99]
+behind = true
+
+[[flow]]
+from = "VPN1 users 1"
+to = "DC1 servers 1"
+start = 5
+length = 70
+bytes = 600001
+packets = 601
+count = 10
+reply_bytes = 990000
+reply_packets = 900
+
+[[flow]]
+from = "S01 users 5"
+to = "DMZ1 servers 1"
+start = 6
+length = 70
+bytes = 600002
+packets = 601
+count = 10
+reply_bytes = 990001
+reply_packets = 900
+
+[[flow]]
+from = "S02 users 5"
+to = "DMZ1 servers 2"
+start = 7
+length = 70
+bytes = 600003
+packets = 601
+count = 10
+reply_bytes = 990002
+reply_packets = 900
+
+[[flow]]
+from = "S99 users 5"
+to = "DMZ1 servers 3"
+start = 8
+length = 70
+bytes = 600004
+packets = 601
+count = 5
+reply_bytes = 990003
+reply_packets = 900
+
+[[flow]]
+from = "DMZ1 servers 3"
+to = "DC2 servers 2"
+start = 9
+length = 70
+bytes = 600005
+packets = 601
+count = 10
+reply_bytes = 990004
+reply_packets = 900
+
+[[flow]]
+from = "DMZ1 servers 4"
+to = "CLOUD2 servers 2"
+start = 10
+length = 70
+bytes = 600006
+packets = 601
+count = 10
+reply_bytes = 990005
+reply_packets = 900
+
+[[flow]]
+from = "VPN2 users 1"
+to = "S10 users 1"
+start = 11
+length = 70
+bytes = 600007
+packets = 601
+count = 10
+reply_bytes = 990006
+reply_packets = 900
+
+[[flow]]
+from = "VPN1 users 30"
+to = "DMZ2 servers 1"
+start = 12
+length = 70
+bytes = 600008
+packets = 601
+count = 10
+reply_bytes = 990007
+reply_packets = 900
+
+[[flow]]
+from = "VPN1 users 40"
+to = "internet 1"
+start = 13
+length = 70
+bytes = 600009
+packets = 601
+count = 10
+reply_bytes = 990008
+reply_packets = 900
+
+[[flow]]
+from = "VPN1 users 60"
+to = "DC2 servers 1"
+start = 14
+length = 70
+bytes = 600010
+packets = 601
+count = 10
+via = ["published"]
+
+[[flow]]
+from = "DMZ1 servers 10"
+to = "DC2 servers 2"
+start = 15
+length = 70
+bytes = 600011
+packets = 601
+count = 5
+via = ["published"]
+
+[[flow]]
+from = "DMZ2 servers 1"
+to = "DC2 servers 1"
+start = 16
+length = 70
+bytes = 600012
+packets = 601
+count = 5
+via = ["published"]
+
+[[flow]]
+from = "S01 users 60"
+to = "DC1 servers 1"
+start = 17
+length = 70
+bytes = 600013
+packets = 601
+count = 10
+via = ["published"]

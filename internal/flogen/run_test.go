@@ -62,7 +62,7 @@ func TestEveryCase(t *testing.T) {
 	}
 }
 
-// flows are the twenty of contract/flows.md, and the marks that each router's records must get, in IPv4 and in IPv6.
+// flows are those of contract/flows.md, and the marks that each router's records must get, in IPv4 and in IPv6.
 var flows = map[string]struct {
 	row   string // "" : no router counts it
 	marks map[string]int
@@ -87,9 +87,12 @@ var flows = map[string]struct {
 	"flow-18": {"S02>DC1", map[string]int{"s02-wan-r01 counted": 1, "dc1-inet-r01 outside": 1, "dc1-inside-r01 kept": 1, "dc1-hub-r01 kept": 2}},
 	"flow-19": {"outside>DC1", map[string]int{"dc1-inside-r01 counted": 1, "dc1-inet-r01 outside": 1, "dc1-inet-r02 kept": 1, "dc1-hub-r01 kept": 1}},
 	"flow-20": {"", map[string]int{"dc1-hub-r01 kept": 1}},
+	"flow-21": {"VPN1>DC1", map[string]int{"dc1-inside-r01 counted": 1, "dc1-hub-r01 kept": 1}},
+	"flow-22": {"DMZ1>S01", map[string]int{"dc1-inside-r01 counted": 1, "dc1-hub-r01 kept": 1, "s01-wan-r01 kept": 1}},
+	"flow-23": {"VPN1>outside", map[string]int{"dc1-inside-r01 counted": 1, "dc1-inet-r01 outside": 1}},
 }
 
-func TestTheTwentyFlows(t *testing.T) {
+func TestTheWorkedFlows(t *testing.T) {
 	for name, f := range flows {
 		_, want, c, _ := play(t, load(t, name))
 		marks := map[string]int{}

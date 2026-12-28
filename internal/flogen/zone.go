@@ -17,6 +17,8 @@ import (
 //	198.18.S.0/24        2001:db8:S::/48      field site S
 //	198.19.4C.0/22       2001:db8:d00C::/48   data center C
 //	198.19.(64+4C).0/24  2001:db8:d10C::/48   the cloud behind gateway C
+//	198.19.(32+C).0/24   2001:db8:d20C::/48   the DMZ behind the firewall of gateway C
+//	198.19.(40+C).0/24   2001:db8:d30C::/48   the people on the VPN of gateway C
 //	198.19.100.0/24      2001:db8:e000::/48   a partner behind a VPN to the firewall
 //	198.19.96.0/22                            the addresses that routers send from
 //	198.19.128.0/17      2001:db8:c000::/48   links between routers
@@ -199,6 +201,14 @@ func (n *Network) centerZones(s *Site, gateway bool) {
 func (n *Network) cloudZones(s *Site) {
 	n.pair(s, Zone{name: "servers", Facts: model.Facts{Scope: model.ScopePrivate}, label: "Cloud servers", function: "servers", hosts: 100},
 		netip.PrefixFrom(v4(198, 19, 64+4*s.number, 0), 24), netip.PrefixFrom(v6(0x2001, 0xdb8, 0xd100+uint16(s.number)), 48))
+}
+
+func (n *Network) behindZones(s *Site) {
+	z, four, six := Zone{name: "users", Facts: model.Facts{Scope: model.ScopePrivate}, org: orgField, function: "users", hosts: 110}, 40, 0xd300
+	if s.Kind != model.FieldSite {
+		z.name, z.function, z.org, four, six = "servers", "servers", orgOps, 32, 0xd200
+	}
+	n.pair(s, z, netip.PrefixFrom(v4(198, 19, four+s.number, 0), 24), netip.PrefixFrom(v6(0x2001, 0xdb8, uint16(six+s.number)), 48))
 }
 
 // finishRanges sorts the ranges by number and gives each one the range around it.

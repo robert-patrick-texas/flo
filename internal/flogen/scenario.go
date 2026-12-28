@@ -39,6 +39,7 @@ type Plan struct {
 	Gateways int   `toml:"gateways"` // the first of them that lead to the Internet and to a cloud
 	Sites    int   `toml:"sites"`    // S01 and up
 	SiteList []int `toml:"site_list"`
+	Behind   bool  `toml:"behind"` // a DMZ and a VPN behind the firewall of each gateway: DMZ1 and VPN1 behind DC1
 	Extras   bool  `toml:"extras"` // what no CSV file brings: address lists of providers, and a group and a rule that use them
 }
 

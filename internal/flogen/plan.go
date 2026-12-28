@@ -97,6 +97,12 @@ func NewNetwork(p Plan) *Network {
 	for _, i := range list {
 		n.addField(i)
 	}
+	for _, g := range n.Centers[:n.gateways] {
+		if p.Behind {
+			n.addBehind(g, "DMZ", "DMZ", model.DataCenter)
+			n.addBehind(g, "VPN", "People on the VPN", model.FieldSite)
+		}
+	}
 	n.addOutside(p.Extras)
 	n.finishRanges()
 	return n
@@ -227,6 +233,17 @@ func (n *Network) addCenter(i int, gateway bool) {
 	n.Clouds = append(n.Clouds, c)
 	n.cloudZones(c)
 }
+
+// addBehind adds a site that lies behind the firewall of a gateway. It has no router.
+func (n *Network) addBehind(g *Site, code, name string, kind model.SiteKind) {
+	s := n.addSite(fmt.Sprintf("%s%d", code, g.number), fmt.Sprintf("%s of data center %d", name, g.number), g.number, kind)
+	s.home, s.Behind = g, g.ID
+	n.Settings.Sites[len(n.Settings.Sites)-1].Behind = g.ID
+	n.behindZones(s)
+}
+
+// walled says that a site lies behind the firewall of its gateway. nil is the Internet.
+func (s *Site) walled() bool { return s != nil && s.Behind != 0 }
 
 func (n *Network) addCircuit(name string, f *Interface, rate uint64, backup, internet bool) {
 	n.next.circuit++

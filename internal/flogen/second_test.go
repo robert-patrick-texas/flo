@@ -133,7 +133,8 @@ func (c *second) flow(r *model.Router, at int64, rec map[uint16][]byte) {
 			mark = model.Kept
 		}
 	case model.RoleFirewall:
-		if s.scope == model.ScopeInternet {
+		behind := slices.ContainsFunc(c.s.Sites, func(x model.Site) bool { return x.ID == s.site && x.Behind == r.Site }) // no site of these networks has a router behind a firewall
+		if s.scope == model.ScopeInternet || behind {
 			mark = model.Counted
 		}
 	case model.RoleOutside:

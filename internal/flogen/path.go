@@ -78,7 +78,22 @@ func (n *Network) path(src, dst *End, via Via) []Hop {
 		return w.hops
 	case from == nil:
 		w.fromOutside(to)
+		if to.walled() {
+			return w.hops
+		}
 		from = to.home
+	case from.walled():
+		if via.Public != nil && to.home == from.home { // its own firewall translates
+			w.dst = via.Server
+		}
+		w.enter(from.home.inside.ifs["firewall"], model.Counted)
+		if to == nil { // the gateway of the VPN gives it to the inside router, which sends it on to the Internet
+			w.toInternet(from.home)
+			return w.hops
+		}
+		w.leave(from.home.inside.ifs["hub"], from.home.hub.ifs["inside"])
+		w.enter(from.home.hub.ifs["inside"], model.Kept)
+		from = from.home
 	case from.Kind == model.FieldSite:
 		if done := w.fromField(from, to); done {
 			return w.hops
@@ -103,7 +118,7 @@ func (w *walk) onward(from, to *Site) {
 		target = from.home // multicast goes to the servers of the gateway
 	case to == nil:
 		target = from.home
-	case to.cloudEdge != nil:
+	case to.cloudEdge != nil, to.walled():
 		target = to.home
 	}
 	exit := w.hops[len(w.hops)-1].In.r
@@ -131,6 +146,10 @@ func (w *walk) finish(at, to *Site) {
 	switch {
 	case to == nil && w.dst.Scope != model.ScopeNone:
 		w.toOutside(at)
+	case to.walled():
+		w.leave(hub.ifs["inside"], at.inside.ifs["hub"])
+		w.enter(at.inside.ifs["hub"], model.Kept)
+		w.leave(at.inside.ifs["firewall"], nil)
 	case to != nil && to.cloudEdge != nil:
 		w.leave(hub.ifs["cloud"], to.cloudEdge.ifs["hub"])
 		w.enter(to.cloudEdge.ifs["hub"], model.Kept)
@@ -157,6 +176,8 @@ func (w *walk) fromField(s, to *Site) (done bool) {
 		target := to
 		if to == nil || to.cloudEdge != nil {
 			target = s.home
+		} else if to.walled() {
+			target = to.home
 		}
 		if target.Kind == model.FieldSite {
 			w.arrive(target)

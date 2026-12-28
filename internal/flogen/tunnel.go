@@ -28,6 +28,10 @@ func (w *walk) fromOutside(to *Site) {
 		w.dst = real
 	}
 	w.enter(g.inside.ifs["firewall"], model.Counted)
+	if to.walled() { // the inside router gives it to the gateway of the VPN, on the same side
+		w.leave(g.inside.ifs["firewall"], nil)
+		return
+	}
 	w.leave(g.inside.ifs["hub"], g.hub.ifs["inside"])
 	w.enter(g.hub.ifs["inside"], model.Kept)
 }
@@ -35,6 +39,11 @@ func (w *walk) fromOutside(to *Site) {
 func (w *walk) toOutside(g *Site) {
 	w.leave(g.hub.ifs["inside"], g.inside.ifs["hub"])
 	w.enter(g.inside.ifs["hub"], model.Kept)
+	w.toInternet(g)
+}
+
+// toInternet goes on from the inside router, whose hop is open.
+func (w *walk) toInternet(g *Site) {
 	w.leave(g.inside.ifs["firewall"], nil)
 	if w.dst.Zone == w.n.partner[w.f] {
 		return
