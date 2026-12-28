@@ -33,7 +33,11 @@ type counts struct {
 	NotStored   uint64    `json:"not_stored,omitempty"`
 	NotSet      uint64    `json:"not_set,omitempty"`
 	Extra       uint64    `json:"extra,omitempty"`
-	Tens        [6]uint32 `json:"tens"` // records in each 10 seconds
+	NoInput     uint64    `json:"no_input,omitempty"` // records with the input interface 0
+	Boots       int       `json:"boots,omitempty"`    // how often the start time before the last one came back
+	Totals      bool      `json:"totals,omitempty"`   // the amounts of long flows are those of the whole flow
+	Sampler     bool      `json:"sampler,omitempty"`  // a record named a sampler, and not its rate
+	Tens        [6]uint32 `json:"tens"`               // records in each 10 seconds
 	Clock       int64     `json:"clock,omitempty"`
 	Sampling    uint32    `json:"sampling,omitempty"`
 }
@@ -55,14 +59,17 @@ type domain struct {
 	Sampling uint32             `json:"sampling"`
 	Egress   bool               `json:"egress"`
 	ClockOff bool               `json:"clock_off"`
-	Clocks   []int64            `json:"clocks"`  // of the last packets
-	Behind   int64              `json:"behind"`  // how far its clock is behind, in ms
-	OneWay   bool               `json:"one_way"` // its records also have the way back, which flo does not read
+	Clocks   []int64            `json:"clocks"` // of the last packets
+	Lows     map[int64]int64    `json:"lows"`   // the best measure of the clock in each of the last minutes
+	Behind   int64              `json:"behind"` // how far its clock is behind, in ms
+	Lacks    uint32             `json:"lacks"`  // a bit for each decode.Lack that was reported
+	Boots    [2]int64           `json:"boots"`  // the last two times at which it started, by NetFlow v9
 	Options  []string           `json:"options"`
 	Timeouts [2]int64           `json:"timeouts"` // active and inactive in ms, as last given out
 	Away     bool               `json:"away"`     // it was silent before flod began to measure
 	Silent   bool               `json:"silent"`   // while others of the router send
-	Twice    bool               `json:"twice"`    // another exporter of the router sends the same records
+	Twice    int64              `json:"twice_ms"` // when another domain of the router last had the same record
+	Grown    int                `json:"grown"`    // how many records of long flows in a row had more than the one before, in proportion to their time
 	Told     int64              `json:"-"`        // minute in which its state was last given out
 	News     bool               `json:"-"`
 
@@ -95,6 +102,15 @@ func (d *domain) at(ms int64) *counts {
 	return c
 }
 
+// heard notes a packet, and how long the router was quiet before it.
+func (d *domain) heard(at int64) {
+	idle := at - d.Last
+	d.quiet(idle)
+	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
+		d.Pause += (float64(idle) - d.Pause) / 16
+	}
+}
+
 // usual is the number of records that so many bytes hold, 1 at least.
 func (d *domain) usual(bytes int) uint64 {
 	if bytes == 0 {
@@ -112,32 +128,67 @@ func (d *domain) lose(from, to int64, n uint32, v9 bool, oldest func(m int64) in
 		d.Part = records - math.Floor(records)
 		records = math.Floor(records)
 	}
-	add := func(m int64, share float64, left *[2]uint64) {
-		c := d.at(oldest(m) * minute)
-		p, r := min(left[0], uint64(math.Round(float64(n)*share))), min(left[1], uint64(math.Round(records*share)))
-		if v9 {
-			c.LostPackets += p
-			if d.Mean == 0 {
-				c.Unpriced += p
-			}
-		}
-		c.LostRecords += r
-		left[0], left[1] = left[0]-p, left[1]-r
-	}
-	left := [2]uint64{uint64(n), uint64(math.Round(records))}
+	left := missing{uint64(n), uint64(math.Round(records))}
 	if to-from <= longSilence {
-		add(to/minute, 1, &left)
+		d.book(oldest(to/minute), left, v9)
 		return
 	}
-	// The router was quiet for a moment before it went, and after it came back: that is no loss.
-	usual := int64(min(3*d.Pause, 10_000))
-	from, to = from+usual, to-usual
+	d.spread(from, to, left, v9, oldest)
+}
+
+// missing are packets, and the records in them.
+type missing struct{ packets, records uint64 }
+
+// book counts what is missing in a minute. The packets count in NetFlow v9 only.
+func (d *domain) book(m int64, x missing, v9 bool) {
+	c := d.at(m * minute)
+	if v9 {
+		c.LostPackets += x.packets
+		if d.Mean == 0 {
+			c.Unpriced += x.packets
+		}
+	}
+	c.LostRecords += x.records
+}
+
+// quietFor is how long the router can be quiet without a loss: it was so before it went, and after it came back.
+func (d *domain) quietFor() int64 { return int64(min(3*d.Pause, 10_000)) }
+
+// spread gives the minutes of a silence what is missing, by their length.
+func (d *domain) spread(from, to int64, all missing, v9 bool, oldest func(m int64) int64) {
+	from, to = from+d.quietFor(), to-d.quietFor()
+	left := all
 	for t := from; t < to; {
 		end := min((t/minute+1)*minute, to)
-		add(t/minute, float64(end-t)/float64(to-from), &left)
+		share := float64(end-t) / float64(to-from)
+		x := missing{min(left.packets, uint64(math.Round(float64(all.packets)*share))), min(left.records, uint64(math.Round(float64(all.records)*share)))}
+		d.book(oldest(t/minute), x, v9)
+		left.packets, left.records = left.packets-x.packets, left.records-x.records
 		t = end
 	}
-	add(from/minute+1, 1, &left) // what the rounding left: the first minute of the silence
+	d.book(oldest(from/minute+1), left, v9) // what the rounding left: the first minute of the silence
+}
+
+// away books a time in which the router sent nothing, and after which its numbers began again: they do not say what is missing. flo
+// takes it for what the router sends in such a time as a rule.
+func (d *domain) away(from, to int64, oldest func(m int64) int64) {
+	if quiet := to - from - 2*d.quietFor(); quiet > 0 && d.Mean > 0 {
+		d.spread(from, to, missing{records: uint64(math.Ceil(d.rate(from) * float64(quiet)))}, false, oldest)
+	}
+}
+
+// rate is how many records the router sent in a ms, in the minutes before a time.
+func (d *domain) rate(before int64) float64 {
+	from, n := max(d.First, (before/minute-2)*minute), uint64(0)
+	for m := from / minute; m <= before/minute; m++ {
+		if c := d.Minutes[m]; c != nil {
+			n += c.Records + c.Broken + c.NoTemplate
+		}
+	}
+	if n == 0 { // it is too long ago
+		return d.Mean / max(1, d.Pause)
+	}
+	return float64(n) / float64(max(before-from, minute/6))
 }
 
 // unlose takes back what a late packet brought. In NetFlow v9 it takes the same part of the records as of the packets: so
@@ -177,20 +228,47 @@ func (d *domain) count(records int) {
 	}
 }
 
-// clockStep is by how much the measure of a clock can move without a change of the clock, in ms: a packet has the full second in
-// which the router sent it. Following each move would shift records over the edge of a minute.
-const clockStep = 1000
+const (
+	clockStep = 2000 // ms: a packet has the full second in which the router sent it, and it can be late. What is further off is another clock
+	lowKept   = 5    // minutes
+)
 
-// measureClock keeps how far the router's clock is behind, from the last 5 packets. The middle one counts, so that one
-// late packet does not move the time of the records.
-func (d *domain) measureClock(ms int64) int64 {
+// measureClock keeps how far the router's clock is behind: the smallest measure of the last minutes. The delay of a packet only adds
+// to it, and so does the part of a second that the header leaves out. So one late packet moves the time of no record. When the middle one
+// of the last 5 packets is far from it, the router has another clock.
+//
+// The clock of the traffic is no clock: it stands until another router sends, up to a second too early. So with it the largest measure holds.
+func (d *domain) measureClock(ms, m int64, traffic bool) int64 {
+	best := func(a, b int64) int64 {
+		if (a < b) != traffic {
+			return a
+		}
+		return b
+	}
 	if len(d.Clocks) == 5 {
 		d.Clocks = d.Clocks[1:]
 	}
 	d.Clocks = append(d.Clocks, ms)
 	s := slices.Sorted(slices.Values(d.Clocks))
-	if middle := s[(len(s)-1)/2]; len(s) == 1 || max(middle-d.Behind, d.Behind-middle) > clockStep {
-		d.Behind = middle
+	off := func(x int64) bool { return max(x-d.Behind, d.Behind-x) > clockStep }
+	if middle := s[(len(s)-1)/2]; len(s) == 1 || off(middle) {
+		d.Lows, ms = nil, middle
+	} else if off(ms) {
+		return d.Behind
+	}
+	if d.Lows == nil {
+		d.Lows = map[int64]int64{}
+	}
+	if low, had := d.Lows[m]; had {
+		ms = best(ms, low)
+	}
+	d.Lows[m], d.Behind = ms, ms
+	for k, low := range d.Lows {
+		if k <= m-lowKept || k > m {
+			delete(d.Lows, k)
+			continue
+		}
+		d.Behind = best(d.Behind, low)
 	}
 	return d.Behind
 }
@@ -214,7 +292,7 @@ func (d *domain) reporting(m, closed, begin int64) bool {
 }
 
 // row gives the measures of one minute.
-func (d *domain) row(m, closed, begin int64) model.RouterMinute {
+func (d *domain) row(m, closed, begin int64) (model.RouterMinute, *counts) {
 	c := d.Minutes[m]
 	if c == nil {
 		c = &counts{Clock: d.Behind, Sampling: d.Sampling}
@@ -225,5 +303,5 @@ func (d *domain) row(m, closed, begin int64) model.RouterMinute {
 	}
 	return model.RouterMinute{Time: m * 60, Domain: d.ID, Reporting: d.reporting(m, closed, begin), Packets: c.Packets, Records: c.Records,
 		LostPackets: c.LostPackets, LostRecords: c.LostRecords, Copies: c.Copies, Late: c.Late, NoTemplate: c.NoTemplate, BadTime: c.BadTime,
-		Broken: c.Broken, NotStored: c.NotStored, NotSet: c.NotSet, Extra: c.Extra, Peak10s: slices.Max(c.Tens[:]), ClockMs: c.Clock, Sampling: sampling}
+		Broken: c.Broken, NotStored: c.NotStored, NotSet: c.NotSet, Extra: c.Extra, Peak10s: slices.Max(c.Tens[:]), ClockMs: c.Clock, Sampling: sampling}, c
 }

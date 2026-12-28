@@ -69,6 +69,8 @@ func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
 		disk.Notes = append(disk.Notes, fmt.Sprintf("There are no flow records of the two days before %s: no router sent any, or the clock of this server may be wrong. "+
 			"flo removes no old data until there are, also when it is older than the options retention.* say. If the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly)))
 	}
+	damaged, err := damagedParts(ctx, db)
+	disk.Notes, errs = append(disk.Notes, damaged...), append(errs, err)
 	if disk.Used, disk.All, err = s.disk(ctx, db); err != nil || disk.All == 0 {
 		return disk, errors.Join(append(errs, err)...)
 	}
@@ -204,6 +206,26 @@ func drop(ctx context.Context, db *chpool.Pool, table string, partition uint32) 
 		return fmt.Errorf("the partition %d of %s cannot be removed: %w", partition, table, err)
 	}
 	return nil
+}
+
+// damagedParts gives the words for each part of a table that ClickHouse could not read at a start, and put away. The spool sends again what
+// it still holds. A part can also have older rows, and nothing else says that they are missing.
+func damagedParts(ctx context.Context, db *chpool.Pool) (notes []string, err error) {
+	var name, part proto.ColStr
+	err = db.Do(ctx, ch.Query{
+		Body:   "SELECT table, name FROM system.detached_parts WHERE database = currentDatabase() AND startsWith(reason, 'broken') ORDER BY table, name LIMIT 5",
+		Result: proto.Results{{Name: "table", Data: &name}, {Name: "name", Data: &part}},
+		OnResult: func(context.Context, proto.Block) error {
+			for i := range name.Rows() {
+				notes = append(notes, fmt.Sprintf("ClickHouse could not read a part of the table %s and put it away: %s. The spool sends again what it still holds. Older rows of that time can be missing: take them from a backup. "+
+					"Then remove the part from the folder detached of the table, and this fault goes.", name.Row(i), part.Row(i)))
+			}
+			return nil
+		}})
+	if ch.IsErr(err, proto.ErrAccessDenied) {
+		return nil, nil // the user of an older installation may not ask
+	}
+	return notes, err
 }
 
 // disk gives the disk that holds the flows, in bytes.

@@ -17,15 +17,44 @@ func (r *Run) expect() []model.Expect {
 		if f.Kind == "template-change" {
 			to = min(to, from+moment)
 		}
-		e := model.Expect{Kind: kind, Router: f.Router, Site: r.Network.codes[x.Site], From: time.Unix(from, 0).UTC(), To: time.Unix(to, 0).UTC(), Share: r.share(x, from, to)}
-		if kind != "" || e.Share != nil {
-			out = append(out, e)
+		if f.Kind == "silent" && to-from < quiet {
+			kind = ""
+		}
+		// Where another fault of the site begins or ends inside it, the share is another one: so each part has its own.
+		for _, part := range r.parts(x.Site, from, to) {
+			e := model.Expect{Kind: kind, Router: f.Router, Site: r.Network.codes[x.Site], From: time.Unix(part[0], 0).UTC(), To: time.Unix(part[1], 0).UTC(), Share: r.share(x, part[0], part[1])}
+			if kind != "" || e.Share != nil {
+				out = append(out, e)
+			}
+		}
+	}
+	for _, x := range s.Routers {
+		if x.Active > nominalActive/1000*3/2 {
+			out = append(out, model.Expect{Kind: model.EventSetting, Router: x.Name, Site: r.Network.codes[r.Network.routers[x.Name].Site], From: s.From, To: s.to()})
 		}
 	}
 	for _, x := range r.Network.Fields {
 		if x.edge == nil {
 			out = append(out, model.Expect{Site: x.Code, From: s.From, To: s.to(), Share: new(float64)})
 		}
+	}
+	return out
+}
+
+// parts cuts a time where a fault of a site begins or ends.
+func (r *Run) parts(site uint32, from, to int64) (out [][2]int64) {
+	edges := []int64{from, to}
+	for _, f := range r.Scenario.Faults {
+		for _, edge := range []int64{f.From, f.end(r.Scenario)} {
+			if at := r.Scenario.From.Unix() + edge; r.Network.routers[f.Router].Site == site && at > from && at < to {
+				edges = append(edges, at)
+			}
+		}
+	}
+	slices.Sort(edges)
+	edges = slices.Compact(edges)
+	for i := range edges[1:] {
+		out = append(out, [2]int64{edges[i], edges[i+1]})
 	}
 	return out
 }

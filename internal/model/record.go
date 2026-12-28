@@ -12,6 +12,7 @@ type Record struct {
 	Exported   int64 // when the router sent the packet
 	Received   int64 // when it arrived here: the kernel's time, not the time it was read
 	ClockShift int64 // ms to add to Start and End. 0 when the router's clock is good; see ShiftFor
+	Before     int64 // ms after Start that the record before covers: the router names the start of the whole flow in each record. 0 as a rule
 	Clock      int64 // ms that the router's clock is behind the collector's, as measured, also when it is good; see Sent
 
 	Src, Dst         netip.Addr // IPv4 stays IPv4 (Unmap): the store maps it to ::ffff:0:0/96
@@ -33,7 +34,18 @@ type Record struct {
 // Sent is when the router sent the record, in ms by the collector's clock. It says what an interface index meant. The column
 // sent_ms of the table flow repeats it. Its arrival is not the same: a late packet can come after a restart of the router. But
 // nothing arrives before it was sent, and the clock is right to a second only.
-func (r *Record) Sent() int64 { return min(r.Exported+r.Clock, r.Received) }
+//
+// Exported has the full second, and Clock leaves out its part: so this is the last moment at which the router can have sent it.
+func (r *Record) Sent() int64 { return min(r.Exported+999+r.Clock, r.Received) }
+
+// mostInPacket is above the bytes of any packet: its length has 16 bits, and that of IPv6 leaves out the header.
+const mostInPacket = 1 << 17
+
+// Impossible says that no router can have seen such an amount, as when a counter ran below zero. Such a record is stored and gets the mark
+// Extra: in a sum its bytes could run over.
+func (r *Record) Impossible() bool {
+	return r.Bytes > 0 && r.Packets > 0 && (r.Bytes < r.Packets || r.Bytes/r.Packets > mostInPacket)
+}
 
 // Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse table
 // flow have the same names (contract/clickhouse). src_as and dst_as are Facts.AS, not what the router sent:
@@ -64,19 +76,20 @@ type Facts struct {
 const maxSpan = 3_600_000
 
 // Span gives the time that a record covers in every summary and page, in ms: its own times, moved by
-// the clock shift. A record longer than one hour covers its last hour. The column "time" of the table
+// the clock shift, without what the record before covers. A record longer than one hour covers its last hour. The column "time" of the table
 // flow is from, in seconds, and the ALIAS columns from_ms and to_ms repeat this rule in SQL. A test
 // compares the two.
 func (r *Record) Span() (from, to int64) {
 	to = max(r.End, r.Start) + r.ClockShift
-	return max(r.Start+r.ClockShift, to-maxSpan), to
+	return max(r.Start+r.Before+r.ClockShift, to-maxSpan), to
 }
 
 // Limits for a router's clock and for the times in a record, in ms.
 const (
-	clockTolerance = 60_000     // a smaller difference is not corrected
-	clockGood      = 50_000     // and a clock that was off is good again below this one. Between the two the flows would jump
+	clockTolerance = 5000       // a smaller difference is not corrected
+	clockGood      = 4000       // and a clock that was off is good again below this one. Between the two the flows would jump
 	oldest         = 86_400_000 // a record that ended longer before its arrival has a wrong time
+	newest         = 60_000     // and one that ended longer after it, too
 )
 
 // ClockIsOff says whether flo corrects the times of a router. clock is how far its clock is behind the collector's, in ms,
@@ -97,7 +110,7 @@ func (r *Record) ShiftFor(clock int64, off bool) (shift int64, bad bool) {
 		shift = clock
 	}
 	end := max(r.End, r.Start) + shift
-	if end > r.Received+clockTolerance || end < r.Received-oldest {
+	if end > r.Received+newest || end < r.Received-oldest {
 		return r.Received - max(r.End, r.Start), true
 	}
 	return shift, false

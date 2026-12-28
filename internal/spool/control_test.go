@@ -2,6 +2,10 @@ package spool
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -212,30 +216,69 @@ func TestAReplayDuringADelivery(t *testing.T) {
 	})
 }
 
-// The database lost its newest batches, such as with its disk. The spool sees it and sends them again.
+// The database lost batches that it had: its newest ones, those of a summary alone, or more than the spool still holds. The spool sees it at
+// the next start and sends them again. What it does not hold is missing, and the coverage of the minutes until then says so.
 func TestADatabaseThatForgot(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		db := newMemory()
-		o := options(t.TempDir(), small, db)
-		s := open(t, o)
-		stop := run(t, s)
-		for i := range uint64(6) {
-			put(t, s, i, 100)
-		}
-		time.Sleep(time.Second)
-		synctest.Wait()
-		stop()
-		db.set(func() { delete(db.flows, 4); delete(db.flows, 5); delete(db.flows, 6) })
-		s = open(t, o)
-		stop = run(t, s)
-		put(t, s, 7, 100)
-		time.Sleep(5 * time.Second)
-		synctest.Wait()
-		if faults := strings.Join(s.Faults(), " "); db.stored() != 700 || !strings.Contains(faults, "lost 3 batches") {
-			t.Errorf("the database has %d flows, want 700, and the faults are %q", db.stored(), faults)
-		}
-		stop()
-	})
+	for _, c := range []struct {
+		name        string
+		lose        func(*memory)
+		gone        int // batches that are no longer in the spool
+		flows, sums int
+		says        string
+		share       float32 // of the minute in which the spool begins now
+	}{
+		{"nothing", func(*memory) {}, 0, 700, 700, "", 1},
+		{"the newest three", func(m *memory) { lose(m.flows, 4); lose(m.sums, 4) }, 0, 700, 700, "lost 3 batches", 1},
+		{"one, of a summary", func(m *memory) { lose(m.sums, 6) }, 0, 700, 700, "lost 1 batch ", 1},
+		{"one, and two of a summary", func(m *memory) { lose(m.flows, 6); lose(m.sums, 5) }, 0, 700, 700, "lost 2 batches", 1},
+		{"all that the spool holds", func(m *memory) { lose(m.flows, 4); lose(m.sums, 4) }, 3, 700, 700, "lost 3 batches", 1},
+		{"more than the spool holds", func(m *memory) { lose(m.flows, 1); lose(m.sums, 1) }, 3, 400, 400, "It does not hold older ones", 0},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			db := newMemory()
+			o := options(t.TempDir(), small, db)
+			s := open(t, o)
+			stop := run(t, s)
+			for i := range uint64(6) {
+				put(t, s, i, 100)
+			}
+			time.Sleep(time.Second)
+			synctest.Wait()
+			stop()
+			files, err := filepath.Glob(filepath.Join(o.Directory, "*.batch"))
+			for _, f := range files[:c.gone] {
+				err = errors.Join(err, os.Remove(filepath.Join(o.Directory, filepath.Base(f))))
+			}
+			db.set(func() { c.lose(db) })
+			s = open(t, o)
+			stop = run(t, s)
+			put(t, s, 7, 100)
+			begins, _ := parseName(filepath.Base(files[c.gone]))
+			health := model.Health{Coverage: []model.CoverageMinute{{Time: begins.first.Unix() / 60 * 60, Direction: model.In, Share: 1}, {Time: begins.first.Unix()/60*60 + 60, Direction: model.In, Share: 1}}}
+			err = errors.Join(err, s.PutHealth(t.Context(), health))
+			time.Sleep(5 * time.Second)
+			synctest.Wait()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sums := 0
+			for _, n := range db.sums {
+				sums += n
+			}
+			if faults := strings.Join(s.Faults(), " "); db.stored() != c.flows || sums != c.sums || !strings.Contains(faults, c.says) || (c.says == "") != (faults == "") {
+				t.Errorf("%s: the database has %d and %d flows, want %d and %d, and the faults are %q", c.name, db.stored(), sums, c.flows, c.sums, faults)
+			}
+			if got := db.measures[len(db.measures)-1].Coverage; got[0].Share != c.share || got[1].Share != 1 {
+				t.Errorf("%s: the measures of the minutes around the first batch are %+v, want %v and 1", c.name, got, c.share)
+			}
+			stop()
+		})
+	}
+}
+
+// lose takes the batches from a number on.
+func lose(batches map[uint64]int, from uint64) {
+	maps.DeleteFunc(batches, func(n uint64, _ int) bool { return n >= from })
 }
 
 func TestMeasure(t *testing.T) {

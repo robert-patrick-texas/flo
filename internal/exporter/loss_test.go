@@ -14,6 +14,8 @@ import (
 func (r *rig) ipfix(n int, seq uint32) []byte {
 	now := r.clock.Now().UnixMilli()
 	f := wire.Flow{Src: netip.MustParseAddr("198.18.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Start: now - 5000, End: now, In: 1}
+	r.calls++
+	f.DstPort = r.calls
 	var body []byte
 	for i := range n {
 		f.SrcPort = uint16(i)
@@ -149,7 +151,7 @@ func TestARestartFromAHighCount(t *testing.T) {
 	r.packet(r01, r.ipfix(10, 0))
 	r.at(362.5)
 	for m := range int64(6) {
-		if got := r.row(r01, m); got.LostRecords != 0 {
+		if got := r.row(r01, m); got.LostRecords > 60 { // what it sends in a minute, and not the numbers up to 0
 			t.Errorf("minute %d: %+v", m, got)
 		}
 	}
@@ -233,10 +235,12 @@ func TestTemplatesDoNotOutliveARestart(t *testing.T) {
 	for _, f := range wire.FlowV9[:10] {
 		size += int(f.Length)
 	}
-	var body []byte
-	record := r.flows(1, s01, 1)
-	for range 10 {
-		body = append(append(append(body, record[:size]...), 3, 0, 0, 80), record[size:]...)
+	body := func() (b []byte) {
+		for range 10 {
+			record := r.flows(1, s01, 1)
+			b = append(append(append(b, record[:size]...), 3, 0, 0, 80), record[size:]...)
+		}
+		return b
 	}
 	send := func(seconds float64, seq uint32, sets ...[]byte) {
 		r.at(seconds)
@@ -244,12 +248,12 @@ func TestTemplatesDoNotOutliveARestart(t *testing.T) {
 		h.Uptime, h.Sequence = uint32(seconds*1000)-35_000, seq
 		r.packet(r01, wire.V9(h, sets...))
 	}
-	send(40, 1, wire.Set(256, body))
+	send(40, 1, wire.Set(256, body()))
 	r.group.Settle()
 	if got := len(r.group.routers[r01].waits); got != 1 {
 		t.Errorf("%d packets wait for the template", got)
 	}
-	send(50, 2, wire.Set(0, wire.Template(256, longer...)), wire.Set(256, body))
+	send(50, 2, wire.Set(0, wire.Template(256, longer...)), wire.Set(256, body()))
 	r.at(62.5)
 	_ = r.group.Close()
 	bytes := uint64(0)

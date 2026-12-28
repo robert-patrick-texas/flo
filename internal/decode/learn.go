@@ -2,6 +2,7 @@ package decode
 
 import (
 	"bytes"
+	"math"
 
 	nf "github.com/netsampler/goflow2/v2/decoders/netflow"
 
@@ -109,9 +110,14 @@ func (d *Decoder) learn(p *Packet, rec *nf.OptionsDataRecord) {
 }
 
 // sampling is what the fields of a flow record or of option data say of the packets that a router left out.
-type sampling struct{ every, taken, skipped uint64 }
+type sampling struct {
+	every                        uint64
+	taken, skipped               uint64
+	span, gap, size, all, chance float64 // time taken and time left out, packets taken of all, and the chance of one
+}
 
-func (s *sampling) field(id uint16, n uint64) {
+func (s *sampling) field(id uint16, b []byte) {
+	n := num(b)
 	switch id {
 	case 34, 50:
 		s.every = max(s.every, n)
@@ -119,17 +125,36 @@ func (s *sampling) field(id uint16, n uint64) {
 		s.taken = n
 	case 306:
 		s.skipped = n
+	case 307:
+		s.span = float64(n)
+	case 308:
+		s.gap = float64(n)
+	case 309:
+		s.size = float64(n)
+	case 310:
+		s.all = float64(n)
+	case 311:
+		if s.chance = math.Float64frombits(n); len(b) == 4 {
+			s.chance = float64(math.Float32frombits(uint32(n)))
+		}
 	}
 }
 
 // rate is N for "one packet in N", and 0 when no field says it. A part counts as a whole one: a router that skips
 // packets never looks complete. A router that does not say how many it skips means N by the packets that it takes.
 func (s *sampling) rate() uint32 {
+	const most = 1 << 31
 	n := s.taken
 	if n > 0 && s.skipped > 0 {
-		n = 2 + min((s.skipped-1)/n, 1<<31)
+		n = 2 + min((s.skipped-1)/n, most)
 	}
-	return uint32(min(max(s.every, n), 1<<31))
+	n = max(n, s.every)
+	for _, part := range []float64{s.span / (s.span + s.gap), s.size / s.all, s.chance} {
+		if part > 0 && part <= 1 { // not when a field is missing: that is no number, or without end
+			n = max(n, uint64(math.Ceil(min(1/part, most))))
+		}
+	}
+	return uint32(min(n, most))
 }
 
 func (d *Decoder) optionField(p *Packet, o *option, f *nf.DataField) {
@@ -150,8 +175,8 @@ func (d *Decoder) optionField(p *Packet, o *option, f *nf.DataField) {
 		o.appName = text(b)
 	case 48, 302:
 		o.sampler = num(b)
-	case 34, 50, 305, 306:
-		o.sampling.field(f.Type, num(b))
+	case 34, 50, 305, 306, 307, 308, 309, 310, 311:
+		o.sampling.field(f.Type, b)
 	case bootTime:
 		d.Names.boot(p.Domain, int64(num(b)))
 		p.Booted = true

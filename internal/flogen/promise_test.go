@@ -14,12 +14,15 @@ func shares(t *testing.T, s *Scenario) map[string]float64 {
 	t.Helper()
 	r := &Run{Scenario: s}
 	x := played(t, r)
-	out := map[string]float64{}
+	out, sums, times := map[string]float64{}, map[string]float64{}, map[string]float64{}
 	for _, e := range x.Expect {
 		if e.Router != "" {
-			out[e.Router+" "+string(e.Kind)] = -1
-			if e.Share != nil {
-				out[e.Router+" "+string(e.Kind)] = *e.Share
+			k := e.Router + " " + string(e.Kind)
+			if out[k] = -1; e.Share != nil {
+				sums[k], times[k] = sums[k]+*e.Share*e.To.Sub(e.From).Seconds(), times[k]+e.To.Sub(e.From).Seconds()
+			}
+			if times[k] > 0 {
+				out[k] = sums[k] / times[k]
 			}
 		}
 		if e.To.After(x.To) || !e.From.Before(e.To) {
@@ -39,7 +42,7 @@ func TestTheShareOfASite(t *testing.T) {
 	}{
 		"one of two":       {[]Fault{{Kind: "silent", Router: r01}}, map[string]float64{r01 + " " + silent: 0.5}},
 		"both":             {[]Fault{{Kind: "silent", Router: r01}, {Kind: "silent", Router: r02}}, map[string]float64{r01 + " " + silent: 0, r02 + " " + silent: 0}},
-		"half of the time": {[]Fault{{Kind: "silent", Router: r01}, {Kind: "silent", Router: r02, To: 150}}, map[string]float64{r01 + " " + silent: 0.25, r02 + " " + silent: 0}},
+		"some of the time": {[]Fault{{Kind: "silent", Router: r01}, {Kind: "silent", Router: r02, To: 180}}, map[string]float64{r01 + " " + silent: 0.2, r02 + " " + silent: 0}},
 		"beside a restart": {[]Fault{{Kind: "restart", Router: r01, From: 280}, {Kind: "silent", Router: r02}}, map[string]float64{r01 + " " + string(model.EventRestart): 0.5, r02 + " " + silent: 0.5}},
 		"sampled, silent":  {[]Fault{{Kind: "sampled", Router: r01, Value: 4}, {Kind: "silent", Router: r02}}, map[string]float64{r01 + " " + string(model.EventSampled): 0.125, r02 + " " + silent: 0.125}},
 		"does not count":   {[]Fault{{Kind: "silent", Router: "dc1-inet-r01"}}, map[string]float64{"dc1-inet-r01 " + silent: -1}},

@@ -1474,6 +1474,7 @@ const (
 	RouterEventKindSilent           RouterEventKind = "silent"
 	RouterEventKindTemplateChanged  RouterEventKind = "template-changed"
 	RouterEventKindUnknownInterface RouterEventKind = "unknown-interface"
+	RouterEventKindWrongSetting     RouterEventKind = "wrong-setting"
 )
 
 // Valid indicates whether the value is a known member of the RouterEventKind enum.
@@ -1498,6 +1499,8 @@ func (e RouterEventKind) Valid() bool {
 	case RouterEventKindTemplateChanged:
 		return true
 	case RouterEventKindUnknownInterface:
+		return true
+	case RouterEventKindWrongSetting:
 		return true
 	default:
 		return false
@@ -7416,7 +7419,7 @@ type RouterEvent struct {
 	// Detail Example: The router restarted. Its interface numbers may have changed.
 	Detail string `json:"detail"`
 
-	// Kind domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once
+	// Kind domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once. wrong-setting: flo cannot count what the router sends, and the detail says what to change
 	//
 	// Example: restarted
 	Kind RouterEventKind `json:"kind"`
@@ -7425,7 +7428,7 @@ type RouterEvent struct {
 	Router Ref `json:"router"`
 }
 
-// RouterEventKind domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once
+// RouterEventKind domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once. wrong-setting: flo cannot count what the router sends, and the detail says what to change
 //
 // Example: restarted
 type RouterEventKind string

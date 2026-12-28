@@ -35,7 +35,7 @@ export function tilesOf(h: Schema['RouterHealth']): Tile[] {
 					? 'Right'
 					: `${length(off / 1000)} ${h.clock_ms > 0 ? 'behind' : 'ahead'}`,
 			note: heard && !sends ? 'when it last sent' : undefined,
-			tone: heard && off > 60_000 ? 'attention' : undefined
+			tone: heard && off > 5000 ? 'attention' : undefined
 		}
 	];
 }
@@ -51,7 +51,8 @@ const EVENTS: Record<Event['kind'], string> = {
 	clock: 'Clock changed',
 	'unknown-interface': 'Unknown interface',
 	'domain-gone': 'A part of it is silent',
-	'sent-twice': 'Sent twice'
+	'sent-twice': 'Sent twice',
+	'wrong-setting': 'Setting to change'
 };
 /** For rows of numbered(): two events can be the same in every field, such as one for each part of a router that restarts. */
 export const eventCols: Col<Event & { n: number }>[] = [

@@ -51,13 +51,13 @@ func TestEachFaultOfARouter(t *testing.T) {
 	w.measure(func(code string, ago int, m *model.RouterMinute) {
 		switch code {
 		case "S01":
-			m.Sampling, m.Unmetered, m.Extra, m.ClockMs, m.BadTime, m.Copies = 100, true, 5, 60_001, 3, 2
+			m.Sampling, m.Unmetered, m.Extra, m.ClockMs, m.BadTime, m.Copies = 100, true, 5, 5001, 3, 2
 		case "S02":
 			if ago < 20 {
 				m.Reporting, m.Packets, m.Records = false, 0, 0
 			}
 		default:
-			m.ClockMs = 60_000 // flo does not correct it, so it is no fault
+			m.ClockMs = 5000 // flo does not correct it, so it is no fault
 		}
 	})
 	if model.ClockIsOff(clockOff.Milliseconds(), false) || !model.ClockIsOff(clockOff.Milliseconds()+1, false) {

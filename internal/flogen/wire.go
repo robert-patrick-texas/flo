@@ -21,25 +21,37 @@ const (
 	variable      = 65535 // the length of a field that says its own, in IPFIX only
 )
 
-// flowFields gives the fields of a flow template. changed is the form after someone changed the router. vendor adds one
-// field that nobody knows and one of variable length.
-func flowFields(format uint16, family int, changed, vendor bool) []wire.Field {
+// form is how a router lays out its records.
+type form struct {
+	format  uint16
+	changed bool // someone changed its template
+	vendor  bool // with a field that nobody knows and one of variable length. In IPFIX only
+	sampler bool // with the number of a sampler
+}
+
+func (x form) vendors() bool { return x.vendor && x.format == 10 }
+
+// flowFields gives the fields of a flow template.
+func (x form) flowFields(family int) []wire.Field {
 	src, dst, next, size := uint16(8), uint16(12), uint16(15), uint16(4)
 	if family == 1 {
 		src, dst, next, size = 27, 28, 62, 16
 	}
 	f := []wire.Field{{ID: src, Length: size}, {ID: dst, Length: size}, {ID: 7, Length: 2}, {ID: 11, Length: 2}, {ID: 4, Length: 1}, {ID: 5, Length: 1}, {ID: 6, Length: 1}}
-	if changed {
+	if x.changed {
 		f = append(f, wire.Field{ID: 60, Length: 1})
 	}
 	f = append(f, wire.Field{ID: 10, Length: 4}, wire.Field{ID: 14, Length: 4}, wire.Field{ID: next, Length: size}, wire.Field{ID: 1, Length: 8}, wire.Field{ID: 2, Length: 8})
-	if format == 9 {
+	if x.format == 9 {
 		f = append(f, wire.Field{ID: 22, Length: 4}, wire.Field{ID: 21, Length: 4})
 	} else {
 		f = append(f, wire.Field{ID: 152, Length: 8}, wire.Field{ID: 153, Length: 8})
 	}
 	f = append(f, wire.Field{ID: 61, Length: 1}, wire.Field{ID: 234, Length: 4}, wire.Field{ID: 16, Length: 4}, wire.Field{ID: 17, Length: 4})
-	if vendor {
+	if x.sampler {
+		f = append(f, wire.Field{ID: 48, Length: 2})
+	}
+	if x.vendors() {
 		f = append(f, wire.Field{ID: 1001, Length: 4, Vendor: exampleVendor}, wire.Field{ID: 1002, Length: variable, Vendor: exampleVendor})
 	}
 	return f
@@ -59,41 +71,45 @@ type record struct {
 }
 
 // put appends the record in the order of flowFields. boot is the router's start: v9 counts its times from there.
-func (r *record) put(b []byte, format uint16, boot int64, changed, vendor bool) []byte {
+func (r *record) put(b []byte, x form, boot int64) []byte {
 	b = append(append(b, r.src.AsSlice()...), r.dst.AsSlice()...)
 	b = be.AppendUint16(be.AppendUint16(b, r.srcPort), r.dstPort)
 	b = append(b, r.protocol, r.tos, r.flags)
-	if changed {
+	if x.changed {
 		b = append(b, byte(4+2*b2i(r.src.Is6())))
 	}
 	b = be.AppendUint32(be.AppendUint32(b, r.in), r.out)
 	b = append(b, r.next.AsSlice()...)
 	b = be.AppendUint64(be.AppendUint64(b, r.bytes), r.packets)
-	if format == 9 {
+	if x.format == 9 {
 		b = be.AppendUint32(be.AppendUint32(b, uint32(r.start-boot)), uint32(r.end-boot))
 	} else {
 		b = be.AppendUint64(be.AppendUint64(b, uint64(r.start)), uint64(r.end))
 	}
 	b = be.AppendUint32(append(b, r.leaving), 0)
 	b = be.AppendUint32(be.AppendUint32(b, r.srcAS), r.dstAS)
-	if vendor {
+	if x.sampler {
+		b = append(b, 0, 1)
+	}
+	if x.vendors() {
 		b = append(be.AppendUint32(b, 7), 5, 'h', 'e', 'l', 'l', 'o')
 	}
 	return b
 }
 
-func templateSet(format uint16, changed, vendor bool) []byte {
+func (x form) templateSet() []byte {
 	var body []byte
 	for family, id := range []uint16{setFlow4, setFlow6} {
-		body = append(body, wire.Template(id, flowFields(format, family, changed, vendor && format == 10)...)...)
+		body = append(body, wire.Template(id, x.flowFields(family)...)...)
 	}
-	if format == 9 {
+	if x.format == 9 {
 		return wire.Set(0, body)
 	}
 	return wire.Set(2, body)
 }
 
-// optionTemplates describe the two tables that a router sends beside its flows: interface names, and sampling.
+// optionTemplates describe the two tables that a router sends beside its flows: interface names, and sampling. One that does not say how it
+// samples leaves out the rows of the second one.
 func optionTemplates(format uint16) []byte {
 	if format == 9 {
 		names := wire.OptionsV9(setInterfaces, []wire.Field{{ID: 2, Length: 4}}, []wire.Field{{ID: 82, Length: 32}, {ID: 83, Length: 64}})                                               // scope: interface
@@ -103,7 +119,7 @@ func optionTemplates(format uint16) []byte {
 	return wire.Set(3, append(names, wire.OptionsIPFIX(setSampling, []wire.Field{{ID: 149, Length: 4}}, []wire.Field{{ID: 304, Length: 2}, {ID: 305, Length: 4}, {ID: 306, Length: 4}})...))
 }
 
-// optionData gives both tables. records counts their rows.
+// optionData gives both tables. records counts their rows. sampling 0: the router does not say it.
 func optionData(r *Router, format uint16, domain, renumber, sampling uint32) (b []byte, records int) {
 	var names []byte
 	for _, f := range r.list {
@@ -114,6 +130,9 @@ func optionData(r *Router, format uint16, domain, renumber, sampling uint32) (b 
 			names = append(append(names, byte(len(f.Name))), f.Name...)
 			names = append(append(names, byte(len(f.Description))), f.Description...)
 		}
+	}
+	if sampling == 0 {
+		return wire.Set(setInterfaces, names), len(r.list)
 	}
 	rate := be.AppendUint32(nil, domain)
 	if format == 9 {

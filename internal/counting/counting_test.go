@@ -55,6 +55,9 @@ func TestRoles(t *testing.T) {
 		if got := c.Mark(&leaving, role, model.ScopeInternet); got != model.Extra {
 			t.Errorf("%s, metered on leaving: %s", role, got)
 		}
+		if got := c.Mark(&model.Record{Bytes: 1<<64 - 1500, Packets: 3}, role, model.ScopeInternet); got != model.Extra {
+			t.Errorf("%s, with more bytes than its packets can have: %s", role, got)
+		}
 	}
 }
 
@@ -71,7 +74,7 @@ func TestInputWithoutARole(t *testing.T) {
 		id   uint32
 		role model.Role
 	}{
-		{"before the restart", model.Record{Router: 301, InIf: 1, Exported: at - 1}, 501, model.RoleHosts},
+		{"before the restart", model.Record{Router: 301, InIf: 1, Exported: at - 1000}, 501, model.RoleHosts},
 		{"after it", model.Record{Router: 301, InIf: 1, Exported: at}, 502, model.RoleWAN},
 		{"after it, by a clock that is behind", model.Record{Router: 301, InIf: 1, Exported: at - 90_000, ClockShift: 90_000, Clock: 90_000}, 502, model.RoleWAN},
 		{"after it, by a clock that is behind too little for a shift", model.Record{Router: 301, InIf: 1, Exported: at - 45_000, Clock: 45_000}, 502, model.RoleWAN},

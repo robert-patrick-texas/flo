@@ -81,6 +81,7 @@ func (w *writer) flow(f *model.Flow, base int64) {
 		w.uint(uint64(t))
 	}
 	w.int(f.Clock - f.ClockShift) // at the end: a batch of an older release has none, and that reads as 0
+	w.int(f.Before)
 }
 
 // encodeFlows makes the payload of a frame of flows.
@@ -203,6 +204,9 @@ func (r *reader) flow(f *model.Flow, base int64) {
 	f.Clock = f.ClockShift
 	if len(r.b) > 0 {
 		f.Clock += r.int()
+	}
+	if len(r.b) > 0 {
+		f.Before = r.int()
 	}
 }
 

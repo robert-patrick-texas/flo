@@ -154,6 +154,8 @@ func flags(f uint16) string {
 func whyMark(f *model.Flow) string {
 	m, r := f.Mark, f.InRole
 	switch {
+	case m == model.Extra && f.Impossible():
+		return "Its bytes do not fit its packets: no router can have seen that. So it is in no total."
 	case m == model.Extra:
 		return "The router metered it as it left. The record of its arrival decides what counts."
 	case m == model.Outside:

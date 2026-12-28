@@ -16,8 +16,8 @@ import (
 const (
 	silentAfter = 3 * time.Minute // as flod says it
 	trendCells  = 48
-	clockOff    = time.Minute // a clock that is further off is a fault. From there on flo corrects its times: model.ClockIsOff
-	lossFault   = 0.001       // so much loss is one
+	clockOff    = 5 * time.Second // a clock that is further off is a fault. From there on flo corrects its times: model.ClockIsOff
+	lossFault   = 0.001           // so much loss is one
 )
 
 // measured is what the collector measured of a router in a period. Data quality and the lists of routers show the same faults.

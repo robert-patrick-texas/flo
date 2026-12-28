@@ -93,7 +93,7 @@ Each service has a system user, so that a fault in the one that reads packets fr
 - `flo-listen.socket` needs `ReceiveBuffer=128M` and `TriggerLimitIntervalSec=0`. An update restarts `flod.service` only: the socket
   keeps what arrives in that time.
 - In ClickHouse, the user of `flod` and `flo-worker` needs all rights on the database of flo, and `SELECT` on `system.parts`,
-  `system.disks` and `system.processes` (`chstore.Rights`).
+  `system.disks`, `system.processes` and `system.detached_parts` (`chstore.Rights`).
 - `clickhouse.read_user` needs `readonly = 2`, or no `readonly` and only `GRANT SELECT` on the database. With `readonly = 1` every
   question fails, because each one sets its own limits of time and memory.
 - A stored secret goes through `internal/secret`: `flo-api` seals it, and only `flo-worker` opens it.

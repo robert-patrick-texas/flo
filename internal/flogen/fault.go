@@ -14,7 +14,7 @@ type Fault struct {
 	From     int64  `toml:"from"`     // seconds from the start: when it begins. Not for the kinds in whole
 	To       int64  `toml:"to"`       // and ends. 0: with the scenario. Not for a restart and a template-change
 	Every    int    `toml:"every"`    // copy, drop, late: each so many packets with flows
-	Value    int64  `toml:"value"`    // sampled: one packet in so many. clock: ms that it is behind, below 0 ahead
+	Value    int64  `toml:"value"`    // sampled and unrated: one packet in so many. clock: ms that it is behind, below 0 ahead
 	Renumber bool   `toml:"renumber"` // restart: the interfaces have other indexes afterward
 }
 
@@ -29,6 +29,9 @@ var faultKinds = map[string]model.EventKind{
 	"restart":         model.EventRestart,
 	"template-change": model.EventTemplate,
 	"sampled":         model.EventSampled,
+	"unrated":         model.EventSetting, // it samples, its records name a sampler, and nothing says the rate
+	"same-start":      "",                 // each record of a long flow has the start of the whole flow
+	"sent-twice":      model.EventTwice,   // a second monitor of the same exporter sends each flow again
 	"clock":           model.EventClock,
 	"egress":          model.EventEgress, // it meters what leaves too
 	"egress-only":     model.EventEgress, // it meters only what leaves
@@ -37,10 +40,13 @@ var faultKinds = map[string]model.EventKind{
 }
 
 // whole are the kinds that last for the whole scenario: the settings say them, or the first packet does.
-var whole = []string{"template-late", "vendor-fields", "sampled", "clock", "not-set", "unregistered"}
+var whole = []string{"template-late", "vendor-fields", "sampled", "clock", "not-set", "unregistered", "unrated", "same-start", "sent-twice"}
 
 // moment is how long flo may take to report what happens in one second, such as a restart.
 const moment = 60
+
+// quiet is how many seconds without a packet flo calls a silence. A shorter time has no event, but the coverage falls.
+const quiet = 180
 
 func has(faults []Fault, kind, router string) *Fault {
 	for i := range faults {
@@ -94,7 +100,7 @@ func (f *Fault) check(s *Scenario) error {
 		return fmt.Errorf("there is no fault %q", f.Kind)
 	case slices.Contains([]string{"copy", "drop", "late"}, f.Kind) && f.Every < 1:
 		return fmt.Errorf("fault %s needs every, 1 or more", f.Kind)
-	case f.Kind == "sampled" && (f.Value < 2 || f.Value > 1_000_000), f.Kind == "clock" && (f.Value == 0 || f.Value%1000 != 0):
+	case (f.Kind == "sampled" || f.Kind == "unrated") && (f.Value < 2 || f.Value > 1_000_000), f.Kind == "clock" && (f.Value == 0 || f.Value%1000 != 0):
 		return fmt.Errorf("fault %s needs a value: a rate of 2 to 1000000, or whole seconds in ms", f.Kind)
 	case f.Kind == "clock" && f.Value < 0 && s.Clock == "traffic":
 		return fmt.Errorf("a clock that is ahead needs clock = \"system\"")

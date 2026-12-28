@@ -32,6 +32,7 @@ type Router struct {
 	packet     decode.Packet
 	domains    map[uint32]*domain
 	copies     copies
+	long       recent[longRecord] // of the flows that can go on
 	waits      []*waiting
 	waitBytes  int                       // with what each packet and set costs
 	from       map[int64]map[uint32]bool // by minute: the sites that records came from
@@ -58,7 +59,7 @@ type tally struct {
 // newRouter makes a router that is accepted from a time in ms on.
 func (g *Group) newRouter(id uint32, since int64) *Router {
 	return &Router{id: id, membership: membership{since: since, parts: map[int64]model.RouterPart{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
-		copies: newCopies(), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
+		copies: newCopies(), long: newRecent[longRecord](longKept, mostLong), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
 		batch: make([]model.Flow, 0, batchFlows)}
 }
 
@@ -152,7 +153,7 @@ func (r *Router) read(q *queued) {
 		r.group.strange(r.group.nameOf(r.id), h.Version)
 		return
 	}
-	if r.copies.seen(b) {
+	if r.copies.seen(b, at) {
 		c.Copies++
 		r.group.fault(faultCopies, "packets of the router "+r.group.nameOf(r.id)+" come twice, and flo counts each one once. A router sends a packet once: look for a mirror port, a device that copies flow packets, or a loop")
 		return
@@ -167,13 +168,10 @@ func (r *Router) read(q *queued) {
 	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
 	p := &r.packet
 	order := r.sequence(d, s, c, at)
-	idle := at - d.Last
-	d.quiet(idle)
-	if d.Last = max(d.Last, at); idle >= 0 && idle <= longSilence {
-		d.Pause += (float64(idle) - d.Pause) / 16
-	}
+	d.heard(at)
 	c.Packets++
-	c.Clock = d.measureClock(at - p.Exported)
+	d.boots(c, &h)
+	c.Clock = d.measureClock(at-p.Exported, at/minute, r.group.traffic != nil)
 	r.checkClock(d, at)
 	if n := len(p.Flows); n > 0 {
 		d.Size += (float64(len(b))/float64(n) - d.Size) / 16
@@ -182,8 +180,9 @@ func (r *Router) read(q *queued) {
 	c.Broken += broken
 	w, bytes := r.hold(d, s, at)
 	if w == nil {
-		d.count(len(p.Flows))
+		d.count(len(p.Flows) + p.Lacks[decode.LackAddress])
 	}
+	c.Sampler = c.Sampler || p.Sampler
 	if p.Version == decode.IPFIX && (broken > 0 || w != nil) {
 		if order != late {
 			s.note(w, broken, bytes)
@@ -226,7 +225,13 @@ func (r *Router) domain(h *decode.Header, at int64, broken bool) (d *domain, own
 
 // sequence gives the packet just read to the count of its stream, and books what is missing before it.
 func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
-	v9 := d.Version == decode.V9
+	v9, first := d.Version == decode.V9, !s.On
+	oldest := func(m int64) int64 {
+		if m <= r.stopped { // it goes out late, with the minutes before it
+			return max(m, r.stopped-kept+1, d.First/minute)
+		}
+		return max(m, at/minute-kept+1, d.First/minute)
+	}
 	v := s.see(&r.packet.Header, uint32(r.packet.Records), at-s.Last, at/minute)
 	if v.exact && s.open != nil {
 		s.open.correct(v, at)
@@ -240,13 +245,11 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 		d.unlose(v.filled, v.minute, v9)
 	case v.order == restarted:
 		r.event(d, at, model.EventRestart, "The router restarted, or its export did. Its interface numbers may have changed.")
+		d.away(s.Last, at, oldest)
+	case first && r.packet.Sequence < portNear: // it began again, and from another port
+		d.away(d.Last, at, oldest)
 	case v.lost > 0:
-		d.lose(s.Last, at, v.lost, v9, func(m int64) int64 {
-			if m <= r.stopped { // it goes out late, with the minutes before it
-				return max(m, r.stopped-kept+1, d.First/minute)
-			}
-			return max(m, at/minute-kept+1, d.First/minute)
-		})
+		d.lose(s.Last, at, v.lost, v9, oldest)
 	}
 	s.Last = max(s.Last, at)
 	return v.order
@@ -271,17 +274,18 @@ func (r *Router) restart(d *domain, s *stream, h *decode.Header) {
 // take gives the records of the packet just read what they lack, and puts them in the batch.
 func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	flows := r.packet.Flows
-	if len(flows) == 0 {
-		return
+	clock, before, boot := d.Behind, len(r.batch), int64(0)
+	if r.packet.Version == decode.V9 {
+		boot = r.packet.Exported - int64(r.packet.Uptime)
 	}
-	clock, before := d.Behind, len(r.batch)
 	for i := range flows {
 		rec := &flows[i]
-		if other, twice := r.copies.record(rec, d.ID, s.Port); twice {
+		if other, twice := r.copies.record(rec, d.ID, s.Port, boot, at); twice {
 			r.twice(at, d, r.domains[other])
 			continue
 		}
 		rec.Router, rec.Received, rec.Clock = r.id, at, clock
+		r.goesOn(d, rec, boot, at)
 		d.times.see(rec)
 		shift, bad := rec.ShiftFor(clock, d.ClockOff)
 		rec.ClockShift = shift
@@ -297,28 +301,21 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	if n < len(flows) {
 		c.Copies++
 	}
-	lacking := min(n, r.packet.Lacking)
-	c.Records += uint64(n - lacking)
-	c.Broken += uint64(lacking + min(n, r.packet.OneWay))
-	if r.packet.OneWay > 0 && !d.OneWay {
-		d.OneWay = true
-		r.event(d, at, model.EventTemplate, "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.")
+	r.records(d, c, n, at)
+	if n == 0 {
+		return
 	}
 	c.Tens[at%minute/10_000] += uint32(n)
 	r.tally = append(r.tally, tally{c, n})
 }
 
-// twice reports two exporters that send the same. When one of them ends, nothing is missing.
-func (r *Router) twice(at int64, domains ...*domain) {
-	if d := domains[0]; !d.Twice {
-		r.event(d, at, model.EventTwice, "Two exporters of the router send the same flows. flo counts each flow once: remove one of the two from the settings of the router.")
+// twice reports a flow that came before. When it was from another domain, nothing is missing when one of the two ends soon after.
+func (r *Router) twice(at int64, d, other *domain) {
+	r.once(d, at, sentTwice, model.EventTwice, "The router sends the same flows twice, from two exporters or two monitors. flo counts each flow once: remove one of the two from the settings of the router.")
+	if other != nil && other != d {
+		d.Twice, other.Twice = at, at
 	}
-	for _, d := range domains {
-		if d != nil {
-			d.Twice = true
-		}
-	}
-	r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows from two exporters: flo counts each flow once. Remove one of the two from its settings")
+	r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows twice, from two exporters or two monitors: flo counts each flow once. Remove one of the two from its settings")
 }
 
 // look counts what a stored flow says about the router and its settings.
@@ -333,6 +330,9 @@ func (r *Router) look(d *domain, c *counts, f *model.Flow, at int64) {
 	} else {
 		if f.InRole == model.RoleNotSet {
 			c.NotSet++
+		}
+		if f.InIf == 0 {
+			c.NoInput++
 		}
 		r.ports.arrive(f.InIf, at)
 	}

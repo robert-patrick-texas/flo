@@ -68,7 +68,8 @@ func TestIPFIXKnowsHowManyRecordsWait(t *testing.T) {
 	now := r.clock.Now().UnixMilli()
 	f := wire.Flow{Src: netip.MustParseAddr("198.18.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Start: now - 5000, End: now, In: 1}
 	var body []byte
-	for range 7 {
+	for i := range uint16(7) {
+		f.SrcPort = i
 		body = f.Record(body, 0)
 	}
 	head := wire.Head{Time: uint32(now / 1000), Sequence: 1000}
@@ -151,20 +152,20 @@ func TestClocks(t *testing.T) {
 	r := newRig(t)
 	send := func(router uint32, behind int64) {
 		now := r.clock.Now().UnixMilli() - behind*1000
-		f := wire.Flow{Src: netip.MustParseAddr("198.18.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Start: now - 5000, End: now - 1000, In: 1}
+		f := wire.Flow{Src: netip.MustParseAddr("198.18.101.1"), Dst: netip.MustParseAddr("203.0.113.1"), NextHop: netip.MustParseAddr("192.0.2.99"), Start: now - 5000, End: now - 1000, In: 1, SrcPort: uint16(r.seq[router])}
 		r.packet(router, wire.IPFIX(wire.Head{Time: uint32(now / 1000), Sequence: r.seq[router]}, wire.Set(2, wire.Template(256, wire.FlowIPFIX...)), wire.Set(256, f.Record(nil, 0))))
 		r.seq[router]++
 	}
 	r.at(10)
 	send(r01, 7200) // behind
 	send(r02, -900) // ahead
-	send(r03, 30)   // near enough
+	send(r03, 4)    // near enough
 	for range 5 {   // one late packet does not move the clock
 		send(hub, 0)
 	}
 	send(hub, 300)
 	r.at(62.5)
-	for router, ms := range map[uint32]int64{r01: 7_200_000, r02: -900_000, r03: 30_000, hub: 0} {
+	for router, ms := range map[uint32]int64{r01: 7_200_000, r02: -900_000, r03: 4000, hub: 0} {
 		if got := r.row(router, 0); got.ClockMs != ms || got.BadTime != 0 {
 			t.Errorf("router %d: %+v, want %d ms", router, got, ms)
 		}

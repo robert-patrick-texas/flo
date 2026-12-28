@@ -87,6 +87,7 @@ func (m *maker) underway(l *layer, begins float64) {
 	for range int(begins * draws) {
 		t := m.talk()
 		for n := float64(t.Length) / 1000 / draws; n > m.rng.Float64(); n-- {
+			t.ClientPort = firstClientPort + (t.ClientPort-firstClientPort+2)%clientPorts // each has its own, as two at one time have
 			c := *t
 			c.Start = from - m.rng.Int64N(t.Length)
 			// Its router would end the next record here. Cut there, the records keep coming evenly, and not all at one time.

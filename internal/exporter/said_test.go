@@ -226,15 +226,18 @@ func TestTimeoutsAfterARestart(t *testing.T) {
 	}
 }
 
-// The export time has whole seconds, so the measure of a clock moves by up to a second. The clock of the router did not: no record may
-// have another shift than the one before it, and a clock near the limit is news once at most.
+// The export time has whole seconds, and some packets are late. The clock of the router did not change: after some packets each record has
+// the same shift, right to some ms, and a clock near the limit is news once at most.
 func TestAClockThatStandsStill(t *testing.T) {
-	for behind, want := range map[int64][]model.EventKind{59_300: nil, 60_100: {model.EventClock}, 300_000: {model.EventClock}} {
+	for behind, want := range map[int64][]model.EventKind{3900: nil, 5100: {model.EventClock}, 300_000: {model.EventClock}} {
 		r := newRig(t)
 		for i := range 300 {
 			r.at(10 + float64(i)*0.373)
 			h := r.head(r01)
 			h.Time = uint32((r.clock.Now().UnixMilli() - behind) / 1000)
+			if i%7 == 0 { // it is late
+				h.Time = uint32((r.clock.Now().UnixMilli() - behind - 990) / 1000)
+			}
 			r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(1, s01, 1))))
 			r.seq[r01]++
 		}
@@ -248,8 +251,13 @@ func TestAClockThatStandsStill(t *testing.T) {
 			t.Fatalf("%d flows are stored", len(flows))
 		}
 		for _, f := range flows {
-			if first := flows[0]; f.ClockShift != first.ClockShift || f.Clock != first.Clock || f.Clock < behind || f.Clock > behind+1000 {
-				t.Fatalf("%d ms behind: the shift is %d and the clock %d, after %d and %d", behind, f.ClockShift, f.Clock, first.ClockShift, first.Clock)
+			if f.Clock < behind || f.Clock > behind+2000 || (f.ClockShift != 0) != (want != nil) || (f.ClockShift != 0 && f.ClockShift != f.Clock) {
+				t.Fatalf("%d ms behind: the shift is %d and the clock %d", behind, f.ClockShift, f.Clock)
+			}
+		}
+		for _, f := range flows[60:] {
+			if f.Clock > behind+30 {
+				t.Fatalf("%d ms behind: the clock is %d", behind, f.Clock)
 			}
 		}
 	}

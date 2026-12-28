@@ -148,8 +148,8 @@ func TestBothWaysInOneRecord(t *testing.T) {
 	for back, want := range map[byte]int{0: 0, 9: 1} {
 		list := append(slices.Clone(wire.FlowIPFIX), wire.Field{ID: 1, Length: 4, Vendor: reverse}, wire.Field{ID: 2, Length: 4, Vendor: reverse})
 		p := decodeAll(t, new(Decoder), wire.IPFIX(head, wire.Set(2, wire.Template(256, list...)), wire.Set(256, append(flow.Record(nil, 0), 0, 0, 0, back, 0, 0, 0, 1))))
-		if !whole(p, 1) || p.OneWay != want {
-			t.Errorf("%d bytes back: %d flows, %d of them one way, want %d", back, len(p.Flows), p.OneWay, want)
+		if !whole(p, 1) || p.Lacks[LackBack] != want {
+			t.Errorf("%d bytes back: %d flows, %d of them one way, want %d", back, len(p.Flows), p.Lacks[LackBack], want)
 		}
 	}
 }

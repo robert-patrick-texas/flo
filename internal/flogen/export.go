@@ -2,6 +2,7 @@ package flogen
 
 import (
 	"math/rand/v2"
+	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -26,11 +27,20 @@ type exporter struct {
 	behind   int64 // ms that its clock is behind
 	boot     int64 // ms, by a right clock
 	renumber uint32
-	changed  bool // someone changed its template
-	vendor   bool
-	rng      *rand.Rand
-	give     func(Packet) error
-	minutes  map[int64]*[2]uint64 // records sent and dropped, for the coverage. nil: the router has no fault "drop"
+	form
+	starts  map[passage]int64 // of the flows that go on, by the clock of the router. nil: each record has a start of its own
+	second  int64
+	same    map[record]bool // of this second
+	twice   bool            // a second monitor sends each packet again, with a number of its own
+	rng     *rand.Rand
+	give    func(Packet) error
+	minutes map[int64]*[2]uint64 // records sent and dropped, for the coverage. nil: the router has no fault "drop"
+}
+
+// passage is a flow at one interface of the router.
+type passage struct {
+	leg *Leg
+	hop *Hop
 }
 
 // stream is one observation domain with a sequence of its own.
@@ -48,7 +58,7 @@ type stream struct {
 const payload = 1400
 
 func newExporter(r *Router, s *Scenario, give func(Packet) error) *exporter {
-	x := &exporter{r: r, from: s.From.Unix(), sampling: 1, give: give, rng: rand.New(rand.NewPCG(s.Seed, uint64(r.ID)))}
+	x := &exporter{r: r, from: s.From.Unix(), form: form{format: r.format}, sampling: 1, give: give, rng: rand.New(rand.NewPCG(s.Seed, uint64(r.ID)))}
 	x.boot = (x.from - 3600 - 97*int64(r.ID%100)) * 1000
 	domains := 1
 	for _, set := range s.Routers {
@@ -67,6 +77,12 @@ func newExporter(r *Router, s *Scenario, give func(Packet) error) *exporter {
 		switch f.Kind {
 		case "sampled":
 			x.sampling = uint32(f.Value)
+		case "unrated":
+			x.sampling, x.sampler = uint32(f.Value), true
+		case "same-start":
+			x.starts = map[passage]int64{}
+		case "sent-twice":
+			x.twice = true
 		case "clock":
 			x.behind = f.Value
 		case "vendor-fields":
@@ -119,6 +135,21 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 	if h.Out != nil {
 		r.out = h.Out.index + x.renumber
 	}
+	if x.starts != nil {
+		if first, goesOn := x.starts[passage{l, h}]; goesOn {
+			r.start = first
+		} else {
+			x.starts[passage{l, h}] = r.start
+		}
+	}
+	// Two flows that look the same to a router are one in its cache, with the amount of both. Here the second one begins a ms before the first.
+	if x.second != sec {
+		x.second, x.same = sec, map[record]bool{}
+	}
+	for x.same[r] {
+		r.start--
+	}
+	x.same[r] = true
 	for _, f := range x.faults {
 		if counted && takes(f.Kind) && f.at(sec-x.from) {
 			s.lack(a)
@@ -140,13 +171,13 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 func (x *exporter) put(sec int64, s *stream, r *record, a model.Amount, counted bool) error {
 	f := b2i(r.src.Is6())
 	before := len(s.body[f])
-	s.body[f] = r.put(s.body[f], x.r.format, x.boot-x.behind, x.changed, x.vendor && x.r.format == 10)
+	s.body[f] = r.put(s.body[f], x.form, x.boot-x.behind)
 	s.count[f]++
 	s.amount[f].Add(a)
 	if counted {
 		s.counted[f].Add(a)
 	}
-	if size := len(s.body[f]) - before; headerSize(x.r.format)+4+len(s.body[f])+size+3 > payload {
+	if size := len(s.body[f]) - before; headerSize(x.format)+4+len(s.body[f])+size+3 > payload {
 		return x.flush(sec, s, f)
 	}
 	return nil
@@ -158,7 +189,7 @@ func (x *exporter) flush(sec int64, s *stream, f int) error {
 		return nil
 	}
 	n, amount, counted := s.count[f], s.amount[f], s.counted[f]
-	data := append(make([]byte, headerSize(x.r.format), payload), wire.Set(uint16(setFlow4+f), s.body[f])...)
+	data := append(make([]byte, headerSize(x.format), payload), wire.Set(uint16(setFlow4+f), s.body[f])...)
 	s.body[f], s.count[f], s.amount[f], s.counted[f] = s.body[f][:0], 0, model.Amount{}, model.Amount{}
 	p := x.packet(sec, s, data, n, n)
 	s.flowPackets++
@@ -192,6 +223,13 @@ func (x *exporter) flush(sec int64, s *stream, f int) error {
 			return err
 		}
 	}
+	if x.twice {
+		again := x.packet(sec, s, slices.Clone(data), n, n)
+		if err := x.send(sec, s, p); err != nil {
+			return err
+		}
+		p = again
+	}
 	return x.send(sec, s, p)
 }
 
@@ -222,8 +260,8 @@ func (x *exporter) release(sec int64, s *stream) error {
 
 // packet fills the header and moves the sequence on: NetFlow v9 counts packets, and IPFIX the data records in them.
 func (x *exporter) packet(sec int64, s *stream, data []byte, count, dataRecords int) Packet {
-	header(data, x.r.format, sec*1000-x.behind, x.boot-x.behind, s.sequence, s.domain, count)
-	if x.r.format == 9 {
+	header(data, x.format, sec*1000-x.behind, x.boot-x.behind, s.sequence, s.domain, count)
+	if x.format == 9 {
 		s.sequence++
 	} else {
 		s.sequence += uint32(dataRecords)
@@ -234,11 +272,15 @@ func (x *exporter) packet(sec int64, s *stream, data []byte, count, dataRecords 
 // templates sends what flo needs to read the flows, and the two tables.
 func (x *exporter) templates(sec int64, tables bool) error {
 	for _, s := range x.streams {
-		data := append(make([]byte, headerSize(x.r.format), payload), templateSet(x.r.format, x.changed, x.vendor)...)
+		data := append(make([]byte, headerSize(x.format), payload), x.templateSet()...)
 		p := x.packet(sec, s, data, 2, 0)
 		if tables {
-			head := append(make([]byte, headerSize(x.r.format), payload), optionTemplates(x.r.format)...)
-			rows, n := optionData(x.r, x.r.format, s.domain, x.renumber, x.sampling)
+			head := append(make([]byte, headerSize(x.format), payload), optionTemplates(x.format)...)
+			said := x.sampling
+			if x.sampler {
+				said = 0
+			}
+			rows, n := optionData(x.r, x.format, s.domain, x.renumber, said)
 			q := x.packet(sec, s, append(head, rows...), n+2, n)
 			if x.fault("silent", sec) != nil {
 				s.sent.Dropped += 2
@@ -274,7 +316,7 @@ func (x *exporter) covers(sec int64) float64 {
 		f := &x.faults[i]
 		switch {
 		case !f.at(sec - x.from):
-		case f.Kind == "silent", takes(f.Kind):
+		case f.Kind == "silent", f.Kind == "unrated", takes(f.Kind):
 			return 0
 		case f.Kind == "sampled":
 			share /= float64(f.Value)

@@ -7030,11 +7030,11 @@ export interface components {
             /** @example The router restarted. Its interface numbers may have changed. */
             detail: string;
             /**
-             * @description domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once
+             * @description domain-gone: a part of the router, such as a line card, was silent for a day. sent-twice: two exporters of the router send the same records, and flo counts each one once. wrong-setting: flo cannot count what the router sends, and the detail says what to change
              * @example restarted
              * @enum {string}
              */
-            kind: "template-changed" | "restarted" | "silent" | "back" | "sampled" | "egress-metering" | "clock" | "unknown-interface" | "domain-gone" | "sent-twice";
+            kind: "template-changed" | "restarted" | "silent" | "back" | "sampled" | "egress-metering" | "clock" | "unknown-interface" | "domain-gone" | "sent-twice" | "wrong-setting";
             router: components["schemas"]["Ref"];
         };
         /** @description A page of events. */

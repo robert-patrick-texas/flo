@@ -158,6 +158,58 @@ func TestAServerThatIsKilledAndStopped(t *testing.T) {
 	}
 }
 
+// A part of a summary is damaged on the disk, and ClickHouse puts it away at its next start. The spool sends its batch again, and flo names
+// the part: it can have had older rows.
+func TestADamagedPart(t *testing.T) {
+	container := os.Getenv("FLO_TEST_CONTAINER")
+	if container == "" {
+		t.Skip("FLO_TEST_CONTAINER names no container of ClickHouse whose files the test may change")
+	}
+	db, o := database(t)
+	dir, store := t.TempDir(), newStore(t, o)
+	s, err := spool.Open(t.Context(), spoolOptions(dir, store))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := runSpool(t, s)
+	put := func(seed uint64) {
+		t.Helper()
+		if err := s.Put(t.Context(), madeup.Flows(seed, 500, midnight)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := execute(t, db, "SYSTEM STOP MERGES site_pair_1h"); err != nil {
+		t.Fatal(err)
+	}
+	for seed := range uint64(3) {
+		put(seed)
+	}
+	stop()
+	if disk, err := store.Tidy(t.Context()); err != nil || strings.Contains(strings.Join(disk.Notes, " "), "could not read") {
+		t.Fatalf("before the damage: %q, %v", disk.Notes, err)
+	}
+	part := text(t, db, "SELECT argMax(path, max_block_number) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'site_pair_1h'")
+	docker(t, "exec", container, "find", part, "-name", "*.bin", "-exec", "truncate", "-s", "10", "{}", ";")
+	for _, word := range []string{"DETACH", "ATTACH"} {
+		if err := execute(t, db, word+" TABLE site_pair_1h"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s, err = spool.Open(t.Context(), spoolOptions(dir, store)); err != nil {
+		t.Fatal(err)
+	}
+	stop = runSpool(t, s)
+	put(77)
+	stop()
+	if faults := strings.Join(s.Faults(), " "); !strings.Contains(faults, "lost 1 batch ") || !strings.Contains(faults, "a part of the table site_pair_1h") {
+		t.Errorf("the faults are %q", faults)
+	}
+	checkSummaries(t, db)
+}
+
 // BenchmarkDelivery stores 5 million flows that wait in the spool: what a database can take after an outage. Run it with
 // -benchtime 1x.
 func BenchmarkDelivery(b *testing.B) {

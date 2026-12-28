@@ -85,17 +85,17 @@ func said(c *model.Coverage) string {
 	return fmt.Sprintf("%s, share %s, lost %.4f, silent %d, %q", c.Status, share, c.Lost, len(c.Silent), c.Notes)
 }
 
-// share is the mean over the whole scenario of what the faults of one site leave.
+// share is the mean over the whole scenario of what the faults of one site leave. At each moment every fault gives that of all of them.
 func (p *played) share(planted []model.Expect) float64 {
 	all, sum := p.truth.To.Unix()-p.truth.From.Unix(), 0.0
-	for at := p.truth.From; at.Before(p.truth.To); at = at.Add(time.Minute) {
+	for at := p.truth.From; at.Before(p.truth.To); at = at.Add(time.Second) {
 		share := 1.0
 		for _, e := range planted {
 			if !at.Before(e.From) && at.Before(e.To) {
 				share = min(share, *e.Share)
 			}
 		}
-		sum += share * 60
+		sum += share
 	}
 	return sum / float64(all)
 }

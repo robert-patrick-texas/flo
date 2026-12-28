@@ -9,9 +9,6 @@ import (
 // latest is in the year 2109, in ms.
 const latest = 1 << 42
 
-// mostInPacket is above the bytes of any packet: its length has 16 bits, and that of IPv6 leaves out the header.
-const mostInPacket = 1 << 17
-
 // reverse is the vendor number of the fields that hold the way back of a conversation (RFC 5103).
 const reverse = 29305
 
@@ -69,13 +66,15 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) (fits bool) {
 		}
 		p.Records++
 		if !t.flow {
+			if t.bytes && !w.r.Leaving {
+				p.Lacks[LackAddress]++
+			}
 			p.Flows = p.Flows[:len(p.Flows)-1] // such as a table of NAT events: no flow between two addresses
 			continue
 		}
-		if w.finish(p, base); t.lacking && !w.r.Leaving {
-			p.Lacking++
-		} else if w.back && !w.r.Leaving {
-			p.OneWay++
+		w.finish(p, base)
+		if l, ok := w.lack(t); ok {
+			p.Lacks[l]++
 		}
 		fits = fits && !w.odd
 	}
@@ -98,8 +97,10 @@ type work struct {
 	boot, lasted     int64
 	sampling         sampling
 	icmp             uint16
-	back             bool // it has bytes of the way back
-	odd              bool // no router can have seen this
+	after            uint64 // bytes as counted after the router worked on the packets
+	sampler          uint64 // the number of a sampler
+	back             bool   // it has bytes of the way back
+	odd              bool   // no router can have seen this
 }
 
 func (w *work) field(id uint16, b []byte) {
@@ -175,9 +176,7 @@ func (w *work) rare(id uint16, b []byte) {
 	case 161:
 		w.lasted = n
 	case outBytes:
-		if w.r.Bytes == 0 {
-			w.r.Bytes = uint64(n)
-		}
+		w.after = uint64(n)
 	case 24:
 		if w.r.Packets == 0 {
 			w.r.Packets = uint64(n)
@@ -188,8 +187,10 @@ func (w *work) rare(id uint16, b []byte) {
 		w.icmp |= uint16(n) << 8
 	case 177, 179:
 		w.icmp |= uint16(n) & 0xff
-	case 34, 50, 305, 306:
-		w.sampling.field(id, uint64(n))
+	case 48, 302:
+		w.sampler = uint64(n)
+	case 34, 50, 305, 306, 307, 308, 309, 310, 311:
+		w.sampling.field(id, b)
 	}
 }
 
@@ -226,6 +227,9 @@ func ntp(v uint64) int64 {
 // finish settles the times, and what depends on the protocol. base is when the router started, 0: not known.
 func (w *work) finish(p *Packet, base int64) {
 	r := w.r
+	if r.Bytes == 0 {
+		r.Bytes = w.after
+	}
 	sameFamily(r)
 	if w.boot != 0 {
 		base = w.boot
@@ -250,14 +254,13 @@ func (w *work) finish(p *Packet, base int64) {
 	if min(w.start, w.end) < 0 || max(w.start, w.end) > latest {
 		w.start, w.end, w.odd = 0, 0, true // no clock says so. Such numbers would also run over in a sum
 	}
-	if r.Bytes > 0 && r.Packets > 0 && (r.Bytes < r.Packets || r.Bytes/r.Packets > mostInPacket) {
-		w.odd = true
-	}
+	w.odd = w.odd || r.Impossible()
 	r.Start, r.End = w.start, w.end // 0 and 0 when the record has no time: ShiftFor reports it
 	if (r.Protocol == 1 || r.Protocol == 58) && w.icmp != 0 {
 		r.DstPort = w.icmp
 	}
-	p.Rate = max(p.Rate, w.sampling.rate())
+	rate := w.sampling.rate()
+	p.Rate, p.Sampler = max(p.Rate, rate), p.Sampler || w.sampler > 0 && rate == 0
 }
 
 // since turns ms after the start of the router into a time. That count begins again every 49 days, so it is read against

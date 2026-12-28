@@ -24,7 +24,7 @@ type RouterMinute struct {
 	Late             uint64 // packets that came out of order, taken
 	NoTemplate       uint64 // records dropped because their template never came
 	BadTime          uint64 // records with a time of no use; see Record.ShiftFor
-	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too. Also those without the input interface or the bytes: they are stored, and cannot count
+	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too. Also those that flo cannot count as the router sends them: internal/exporter/lacks.go
 	NotStored        uint64 // of Records: given up because the spool was full, or lost with a damaged file of it
 	NotSet           uint64 // of Records: arrived on an interface whose role nobody has set, so a total may miss them
 	Extra            uint64 // of Records: metered on leaving
@@ -260,6 +260,7 @@ const (
 	EventNewIndex EventKind = "unknown-interface" // a flow names an interface that is not in the settings. Never for 0
 	EventDomain   EventKind = "domain-gone"       // an observation domain was silent for a day and is forgotten
 	EventTwice    EventKind = "sent-twice"        // two exporters of the router send the same records
+	EventSetting  EventKind = "wrong-setting"     // flo cannot count what the router sends, and says what to change
 )
 
 // RouterInterface is one row of the interface table that a router sent as option data.

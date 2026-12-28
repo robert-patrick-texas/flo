@@ -42,6 +42,9 @@ func (r *reader) signs() map[string]string {
 		add(s["sampling"] > 1, "sampling %d", s["sampling"])
 		add(domains > 1, "%d domains", domains)
 		add(s["longest"] > 60, "over 60 s")
+		add(s["twice"] > 0, "twice")
+		add(s["starts"] > 0, "one start")
+		add(s["sampler"] > 0, "a sampler")
 		if len(words) > 0 {
 			out[router] = strings.Join(words, ", ")
 		}
@@ -54,7 +57,7 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 	const s01, s03, hub, inside = "s01-wan-r01", "s03-wan-r01", "dc1-hub-r01", "dc1-inside-r01"
 	want := map[string]map[string]string{
 		"case-clock-ahead":     {s03: "clock -600"},
-		"case-clock-behind":    {s03: "clock 7200", inside: "clock 300"},
+		"case-clock-behind":    {s03: "clock 7200", inside: "clock 300", "dc2-hub-r01": "clock 59"},
 		"case-copies":          {s01: "copies", hub: "copies"},
 		"case-domains":         {hub: "4 domains", inside: "2 domains"},
 		"case-egress":          {hub: "leaving too", s03: "leaving too"},
@@ -62,6 +65,10 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 		"case-late":            {s01: "late", hub: "late", inside: "late"},
 		"case-late-template":   {s03: "late, 2 changes"},
 		"case-lost":            {s03: "gaps", inside: "gaps"},
+		"case-pause":           {s03: "1 restarts"},
+		"case-same-start":      {s03: "one start", "s04-wan-r01": "one start"},
+		"case-sent-twice":      {s03: "twice", "s04-wan-r01": "twice"},
+		"case-unrated":         {s03: "a sampler"},
 		"case-renumber":        {s01: "1 restarts"},
 		"case-restart":         {s03: "1 restarts", inside: "1 restarts"},
 		"case-sampled":         {s03: "sampling 100"},
