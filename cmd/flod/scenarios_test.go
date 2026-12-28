@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -112,13 +111,10 @@ func play(t *testing.T, program, file string) {
 			want.Add(s.Amount)
 		}
 	}
-	size, since := int64(0), time.Now()
-	waitFor(t, "the end of the journal", func() bool {
-		if info, err := os.Stat(p.journal); err == nil && info.Size() != size {
-			size, since = info.Size(), time.Now()
-		}
-		return time.Since(since) > 500*time.Millisecond
-	})
+	// Without it flod leaves in the kernel what it has not read, for the next flod.
+	if err := flod.Drain(t.Context(), deadline); err != nil {
+		t.Fatal(err)
+	}
 	stop()
 	c.told = readJournal(t, p.journal)
 	if got := (model.Amount{Bytes: c.bytes, Packets: c.told.packets, Flows: c.flows}); got != want {

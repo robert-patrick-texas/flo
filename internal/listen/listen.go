@@ -145,7 +145,7 @@ func (s *Sockets) Read(ctx context.Context, f func(capture.Datagram)) error {
 	})
 	for i, c := range s.conns {
 		wait.Go(func() {
-			errs[i] = read(ctx, c, f)
+			errs[i] = read(c, func() bool { return ctx.Err() == nil }, f)
 			cancel() // a socket that broke ends flod, and systemd starts it again
 		})
 	}
@@ -158,15 +158,13 @@ func (s *Sockets) Read(ctx context.Context, f func(capture.Datagram)) error {
 // Empty gives f what the kernel still holds from before a time. Call it after Read has ended.
 func (s *Sockets) Empty(before time.Time, f func(capture.Datagram)) error {
 	for _, c := range s.conns {
-		ctx, stop := context.WithCancel(context.Background())
-		_ = c.SetReadDeadline(time.Now().Add(100 * time.Millisecond)) // each packet that waits is there at once
-		err := read(ctx, c, func(d capture.Datagram) {
-			if f(d); d.At.After(before) {
-				stop() // routers never stop, so the socket may never be empty
-			}
-			_ = c.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+		// No deadline: on a busy host it is over before the read begins, and the socket then looks empty.
+		_ = c.SetReadDeadline(time.Time{})
+		late := false // routers never stop, so the socket may never be empty
+		err := read(c, func() bool { return !late && waits(c) }, func(d capture.Datagram) {
+			f(d)
+			late = d.At.After(before)
 		})
-		stop()
 		if err != nil {
 			return err
 		}
@@ -174,18 +172,19 @@ func (s *Sockets) Empty(before time.Time, f func(capture.Datagram)) error {
 	return nil
 }
 
-func read(ctx context.Context, c *net.UDPConn, f func(capture.Datagram)) error {
+// read gives f one packet after another while more says so, or until a deadline.
+func read(c *net.UDPConn, more func() bool, f func(capture.Datagram)) error {
 	to, _ := netip.ParseAddrPort(c.LocalAddr().String())
 	data, control := make([]byte, 1<<16), make([]byte, 128)
-	for ctx.Err() == nil {
-		n, more, _, from, err := c.ReadMsgUDPAddrPort(data, control)
+	for more() {
+		n, extra, _, from, err := c.ReadMsgUDPAddrPort(data, control)
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			return nil
 		}
 		if err != nil {
 			return fmt.Errorf("reading from %s: %w", to, err)
 		}
-		f(capture.Datagram{At: arrival(control[:more]), From: from, To: to, Data: data[:n]})
+		f(capture.Datagram{At: arrival(control[:extra]), From: from, To: to, Data: data[:n]})
 	}
 	return nil
 }

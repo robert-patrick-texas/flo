@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/service"
 )
 
@@ -137,18 +138,6 @@ func (h *held) told(t *testing.T) told {
 	return out
 }
 
-// settle waits until no new flows come.
-func (h *held) settle(t *testing.T) {
-	t.Helper()
-	last, since := uint64(0), time.Now()
-	waitFor(t, "an end of the flows", func() bool {
-		if n := readJournal(t, h.journal).flows; n != last {
-			last, since = n, time.Now()
-		}
-		return time.Since(since) > 500*time.Millisecond
-	})
-}
-
 // TestRates is step 1 of docs/PHASE-0.md: the records sent are the records read.
 func TestRates(t *testing.T) {
 	for _, rate := range []int{50_000, 100_000, 250_000} {
@@ -206,7 +195,9 @@ func TestRestartUnderLoad(t *testing.T) {
 			waitFor(t, "flows after the restart", func() bool { return readJournal(t, h.journal).flows > before+20_000 })
 			time.Sleep(seconds() / 2)
 			records, _ := stop()
-			h.settle(t)
+			if err := control.Dial(h.socket).Drain(t.Context(), deadline); err != nil { // reads what the kernel still holds
+				t.Fatal(err)
+			}
 			h.end(t, syscall.SIGTERM)
 			got := h.told(t)
 			lost, sum := records-got.flows, got.sum()

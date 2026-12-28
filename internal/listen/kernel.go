@@ -45,6 +45,20 @@ func cookie(c *net.UDPConn) (id uint64) {
 	return id
 }
 
+// waits says whether the kernel holds a packet now. It leaves the packet there.
+func waits(c *net.UDPConn) (there bool) {
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return false
+	}
+	err = raw.Read(func(fd uintptr) bool {
+		_, _, failed := syscall.Recvfrom(int(fd), make([]byte, 1), syscall.MSG_PEEK|syscall.MSG_DONTWAIT)
+		there = failed == nil
+		return true // the answer is there, so nothing waits for a packet
+	})
+	return err == nil && there
+}
+
 // arrival gives the time when the kernel got a packet. A packet that waited during a restart keeps its own time.
 func arrival(control []byte) time.Time {
 	list, err := syscall.ParseSocketControlMessage(control)
