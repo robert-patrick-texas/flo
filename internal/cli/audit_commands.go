@@ -84,7 +84,7 @@ func (a *App) clearAudit(c *cobra.Command, o clearing) error {
 		return err
 	}
 	if a.people() {
-		return a.Say("Gone: "+bothLogs(done)+". The audit says who cleared it.")
+		return a.Say("Gone: " + bothLogs(done) + ". The audit says who cleared it.")
 	}
 	return a.Print(done, a.clearedTable(done))
 }
