@@ -72,16 +72,17 @@ func (d *domain) quiet(idle int64) {
 	}
 }
 
-// rated says whether the router told the rate of a sampler. Some say it in one domain for all of them.
-func (r *Router) rated(id uint64) bool {
+// rated gives the samplers whose rate the router told, in any domain. Number 0 stands for all of them.
+func (r *Router) rated() map[uint64]bool {
+	out := map[uint64]bool{}
 	for _, d := range r.domains {
 		for key, s := range d.Samplers {
-			if key != fromFlows && (s.ID == id || s.ID == 0) {
-				return true
+			if key != fromFlows {
+				out[s.ID] = true
 			}
 		}
 	}
-	return false
+	return out
 }
 
 // highest settles the rate that holds for the domain. changed says that it is another one.

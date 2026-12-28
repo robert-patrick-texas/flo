@@ -265,23 +265,29 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 		if rec[48] != nil {
 			r.count(from.Name, "sampler")
 		}
-		start, end := int64(num(rec[152])), int64(num(rec[153]))
-		flow := fmt.Sprint(from.Name, rec[8], rec[12], rec[27], rec[28], rec[7], rec[11], rec[4], rec[5], rec[10], rec[14], rec[61], start)
-		more := rec[136] != nil && rec[136][0] == 2
-		if last := r.ends[flow]; last.to > start && end-start >= 30_000 && rec[4][0] != esp { // the start of the whole flow. A tunnel has many records here that are one in a router
-			if start = last.to; end <= last.to || last.over || more && end-last.to < 30_000 { // another chip has a part of the same flow
-				start = last.from
-				r.count(from.Name, "parts")
-			}
-			rec[152] = be.AppendUint64(nil, uint64(start))
-			r.count(from.Name, "starts")
-		}
-		r.ends[flow] = piece{start, max(end, r.ends[flow].to), rec[136] != nil && !more}
+		start, end := r.begins(from.Name, rec)
 		r.most(from.Name, "longest", (end-start+999)/1000)
 		r.most(from.Name, "waited", (at-end)/1000)
 		r.flows(from, at, rec)
 	}
 	return n, true
+}
+
+// begins gives the time that a record covers. When it has the start of the whole flow, it begins where the one before ended.
+func (r *reader) begins(router string, rec map[uint16][]byte) (start, end int64) {
+	start, end = int64(num(rec[152])), int64(num(rec[153]))
+	flow := fmt.Sprint(router, rec[8], rec[12], rec[27], rec[28], rec[7], rec[11], rec[4], rec[5], rec[10], rec[14], rec[61], start)
+	more, last := rec[136] != nil && rec[136][0] == 2, r.ends[flow]
+	if last.to > start && end-start >= 30_000 && rec[4][0] != esp { // a tunnel has many records here that are one in a router
+		if start = last.to; end <= last.to || last.over || more && end-last.to < 30_000 { // another chip has a part of the same flow
+			start = last.from
+			r.count(router, "parts")
+		}
+		rec[152] = be.AppendUint64(nil, uint64(start))
+		r.count(router, "starts")
+	}
+	r.ends[flow] = piece{start, max(end, last.to), rec[136] != nil && !more}
+	return start, end
 }
 
 // again reads the packets that waited for a template.

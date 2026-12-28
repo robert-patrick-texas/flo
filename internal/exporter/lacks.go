@@ -126,8 +126,8 @@ func (d *domain) noInputs(m int64) bool {
 }
 
 // uncounted gives how many of the records of a minute do not count, for what the router did in it. What was said of a minute is never taken
-// back. But the rate of a sampler can still come. A minute that is over by some minutes also gives the event.
-func (r *Router) uncounted(d *domain, m int64, c *counts, over bool) uint64 {
+// back. But the rate of a sampler can still come: rated has those that are known. A minute that is over by some minutes also gives the event.
+func (r *Router) uncounted(d *domain, m int64, c *counts, rated map[uint64]bool, over bool) uint64 {
 	l := c.Lack
 	switch {
 	case c.Both && d.changes(m) >= fewBoots:
@@ -135,7 +135,7 @@ func (r *Router) uncounted(d *domain, m int64, c *counts, over bool) uint64 {
 	case l == decode.None && d.noInputs(m):
 		l = lackInputs
 	}
-	if c.Lack = l; slices.ContainsFunc(c.Unrated, func(id uint64) bool { return !r.rated(id) }) {
+	if c.Lack = l; !rated[0] && slices.ContainsFunc(c.Unrated, func(id uint64) bool { return !rated[id] }) {
 		l = lackRate
 	}
 	if l != decode.None && l != lackStart && over {

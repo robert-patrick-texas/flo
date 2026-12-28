@@ -137,6 +137,7 @@ func (r *Router) collect(t *round) {
 		}
 		sampling = max(sampling, d.Sampling)
 	}
+	rated := r.rated()
 	for _, w := range t.window {
 		if _, there := r.parts[w]; !there {
 			continue
@@ -144,7 +145,7 @@ func (r *Router) collect(t *round) {
 		if r.ports.unmetered(w, now) {
 			r.unmetered[w] = true
 		}
-		r.rows(t, ids, w, sampling)
+		r.rows(t, ids, w, sampling, rated)
 		for s := range r.from[w] {
 			t.from[w][s] = true
 		}
@@ -175,7 +176,7 @@ func (r *Router) collect(t *round) {
 }
 
 // rows adds the rows of one minute. The newest one says whether the router went silent.
-func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
+func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32, rated map[uint64]bool) {
 	x := r.parts[w]
 	mine := model.RouterRows{RouterPart: x}
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id uint32) bool { return w < r.domains[id].First/minute })
@@ -192,7 +193,7 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 		if row.Sampling == 0 {
 			row.Sampling = sampling // some routers say it in one domain for all of them
 		}
-		lacking := r.uncounted(d, w, c, w <= t.minute-silent)
+		lacking := r.uncounted(d, w, c, rated, w <= t.minute-silent)
 		row.Records, row.Broken = row.Records-min(row.Records, lacking), row.Broken+lacking
 		t.add(&mine, row, &d.sent)
 	}

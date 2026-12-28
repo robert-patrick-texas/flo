@@ -166,7 +166,7 @@ router as **Setting to change**: once for each case, and again when it comes bac
 | Names a sampler, and does not say the rate of that one | The coverage is 0: nobody knows what is missing | Turn sampling off |
 | Has an active timeout above 60 seconds | A period is incomplete until its long transfers are reported, and the time before a gap too | Set 60 seconds |
 | Adds up the bytes of a long flow from record to record | The coverage is 0. flo knows it after 40 such records over five minutes or more, and then says it of the minutes before too, up to 12 of them | Send the bytes since the last record |
-| Has a clock that jumps by more than 5 seconds, such as when NTP corrects it | The coverage of some minutes around it is 0: nobody knows the times of the flows that began before. The event is **Clock** | Set NTP. Nothing more when it was the first time |
+| Has a clock that jumps by more than 5 seconds, such as when NTP corrects it | The coverage of some minutes around it is 0: nobody knows the times of the flows that began before. The event is **Clock changed** | Set NTP. Nothing more when it was the first time |
 | Shares its address with another router | The coverage is 0. flo sees it in NetFlow v9 only: an IPFIX packet does not say when the router started | Give each router an address of its own |
 
 Three things need no change:
