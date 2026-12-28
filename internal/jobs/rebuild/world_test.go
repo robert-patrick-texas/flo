@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,18 +17,16 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/robert-patrick-texas/flo/internal/capture"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/control"
-	"github.com/robert-patrick-texas/flo/internal/enrich"
-	"github.com/robert-patrick-texas/flo/internal/exporter"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
+	"github.com/robert-patrick-texas/flo/tests/rig"
 )
 
 var must = testdb.Must
@@ -87,38 +83,8 @@ func collected(t *testing.T, r *flogen.Run, s *model.Settings) *world {
 	t.Helper()
 	clock := new(model.TestClock)
 	w := empty(t, clock)
-	rules, err := enrich.New(s, slog.New(slog.DiscardHandler))
-	must(t, err)
-	sink := new(fake.Sink)
-	clock.Set(r.Scenario.From.Add(-150 * time.Second)) // the routers are registered in the middle of a minute
-	group := exporter.New(exporter.Config{Clock: clock, Log: slog.New(slog.DiscardHandler), Enricher: rules, Flows: sink, Health: sink, Limits: exporter.Limits{TemplateWait: 90 * time.Second, Senders: 10}})
-	group.Use(s)
-	pass := func(to time.Time) {
-		for clock.Now().Before(to) {
-			group.Settle()
-			clock.Add(time.Second)
-			group.Tick()
-		}
-	}
-	r.OnPacket = func(p flogen.Packet) error {
-		pass(time.Unix(p.Seconds, 0))
-		group.Receive(capture.Datagram{At: clock.Now(), From: netip.AddrPortFrom(p.Router.Address, 5000), Data: slices.Clone(p.Data)})
-		group.Settle()
-		return nil
-	}
-	_, err = r.Play(t.Context())
-	must(t, err)
-	pass(clock.Now().Add(15 * time.Minute))
-	must(t, group.Close()) // it gives away the flows that it still holds
-	var lists []uint32
-	for _, p := range s.Providers {
-		lists = append(lists, p.Number)
-	}
-	for some := range slices.Chunk(sink.Flows(), 5000) {
-		w.number++
-		w.waiting = append(w.waiting, &spool.Batch{Number: w.number, Collector: 1, Flows: some, Lists: lists})
-	}
-	w.waiting[0].Health = sink.Health()
+	w.waiting, _ = rig.Collect(t, r, s, clock)
+	w.number = uint64(len(w.waiting))
 	return w
 }
 

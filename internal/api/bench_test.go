@@ -29,7 +29,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
-	"github.com/robert-patrick-texas/flo/internal/secret"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
@@ -73,10 +72,6 @@ func newBench(t *testing.T, options ...string) *bench {
 	for _, folder := range []string{"published", "export", "conf.d"} {
 		must(t, os.Mkdir(filepath.Join(dir, folder), 0o700))
 	}
-	private, public, err := secret.NewKey()
-	must(t, err)
-	must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
-	must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
 	if !strings.Contains(strings.Join(options, "\n"), "time.zone") {
 		options = append([]string{`time.zone = "UTC"`}, options...)
 	}
@@ -86,8 +81,7 @@ func newBench(t *testing.T, options ...string) *bench {
 	must(t, err)
 	b := &bench{t: t, db: fewConnections(t, testdb.Postgres(t)), flows: testdb.ClickHouse(t), clock: new(model.TestClock)}
 	b.clock.Set(time.Now())
-	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
-	must(t, err)
+	sealer, _ := testdb.Keys(t)
 	b.store = settings.New(b.db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer})
 	_, err = b.store.Finish(t.Context())
 	must(t, err)

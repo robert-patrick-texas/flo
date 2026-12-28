@@ -20,7 +20,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
-	"github.com/robert-patrick-texas/flo/internal/secret"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/snmp/snmptest"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
@@ -85,15 +84,7 @@ func newBench(t *testing.T) *bench {
 	benches <- struct{}{}
 	t.Cleanup(func() { <-benches })
 	b := &bench{t: t, ctx: t.Context(), db: testdb.Postgres(t), sink: &fake.Sink{}, log: &logged{}, ports: map[netip.Addr]uint16{}}
-	private, public, err := secret.NewKey()
-	must(t, err)
-	dir := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
-	must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
-	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
-	must(t, err)
-	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
-	must(t, err)
+	sealer, opener := testdb.Keys(t)
 	b.store = settings.New(b.db, settings.Options{Directory: t.TempDir(), Sealer: sealer})
 	// The daily turn is half a day away, whenever the tests run: only a test of the turn itself may meet it.
 	turn := time.Now().UTC().Add(12 * time.Hour).Format("15:04")

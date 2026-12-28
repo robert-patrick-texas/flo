@@ -2,11 +2,8 @@ package internet
 
 import (
 	"encoding/csv"
-	"log/slog"
-	"net/netip"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -17,17 +14,14 @@ import (
 	"github.com/ClickHouse/ch-go"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
-	"github.com/robert-patrick-texas/flo/internal/capture"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
-	"github.com/robert-patrick-texas/flo/internal/enrich"
-	"github.com/robert-patrick-texas/flo/internal/exporter"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/query"
-	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
+	"github.com/robert-patrick-texas/flo/tests/rig"
 )
 
 // world is the made-up network of flogen after the collector took its flows: S01 and S03 are small, S02 has a line for a backup
@@ -59,7 +53,8 @@ func newWorld(t *testing.T, minutes int64, rate int, faults ...flogen.Fault) *wo
 	w.settings.ASFile = ""
 	w.servers = publishedServers(t, r.Network)
 	r.OnFlow = func(f *model.Flow) error { w.flows = append(w.flows, *f); return nil }
-	batches := w.collect(r)
+	batches, truth := rig.Collect(t, r, w.settings, new(model.TestClock))
+	w.truth = truth
 	var name proto.ColStr
 	must(t, db.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}}))
 	keep := chstore.Keep{Flows: 10, Minutes: 30, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
@@ -82,43 +77,6 @@ func (w *world) questions(after time.Duration) *query.Querier {
 	return query.New(query.Options{Pool: w.db, Settings: fake.Settings{S: w.settings}, Clock: clock, Directory: fake.Directory{}, Limits: func() query.Limits {
 		return query.Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 8, PerAccount: 6, Cores: 4}
 	}})
-}
-
-// collect plays the packets to the collector, as flod takes them.
-func (w *world) collect(r *flogen.Run) (batches []*spool.Batch) {
-	w.t.Helper()
-	quiet, clock, sink := slog.New(slog.DiscardHandler), new(model.TestClock), new(fake.Sink)
-	rules, err := enrich.New(w.settings, quiet)
-	must(w.t, err)
-	clock.Set(r.Scenario.From.Add(-150 * time.Second))
-	group := exporter.New(exporter.Config{Clock: clock, Log: quiet, Enricher: rules, Flows: sink, Health: sink, Limits: exporter.Limits{TemplateWait: 90 * time.Second, Senders: 10}})
-	group.Use(w.settings)
-	pass := func(to time.Time) {
-		for clock.Now().Before(to) {
-			group.Settle()
-			clock.Add(time.Second)
-			group.Tick()
-		}
-	}
-	r.OnPacket = func(p flogen.Packet) error {
-		pass(time.Unix(p.Seconds, 0))
-		group.Receive(capture.Datagram{At: clock.Now(), From: netip.AddrPortFrom(p.Router.Address, 5000), Data: slices.Clone(p.Data)})
-		group.Settle()
-		return nil
-	}
-	w.truth, err = r.Play(w.t.Context())
-	must(w.t, err)
-	pass(clock.Now().Add(15 * time.Minute))
-	must(w.t, group.Close())
-	var lists []uint32
-	for _, p := range w.settings.Providers {
-		lists = append(lists, p.Number)
-	}
-	for some := range slices.Chunk(sink.Flows(), 5000) {
-		batches = append(batches, &spool.Batch{Number: uint64(len(batches) + 1), Collector: 1, Flows: some, Lists: lists})
-	}
-	batches[0].Health = sink.Health()
-	return batches
 }
 
 // publishedServers reads them from the file that flogen writes for flo import.

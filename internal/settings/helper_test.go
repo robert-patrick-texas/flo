@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/netip"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -31,15 +29,7 @@ func newBench(t *testing.T) *bench {
 	benches <- struct{}{}
 	t.Cleanup(func() { <-benches })
 	db := testdb.Postgres(t)
-	private, public, err := secret.NewKey()
-	must(t, err)
-	dir := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
-	must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
-	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
-	must(t, err)
-	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
-	must(t, err)
+	sealer, opener := testdb.Keys(t)
 	b := &bench{t: t, ctx: t.Context(), opener: opener,
 		Store: New(db, Options{Directory: t.TempDir(), Sealer: sealer, Keep: func() time.Duration { return 100 * 24 * time.Hour }})}
 	root := audit.Actor{Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}}

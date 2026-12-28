@@ -3,7 +3,6 @@ package alerts
 import (
 	"net/netip"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -17,7 +16,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/query"
-	"github.com/robert-patrick-texas/flo/internal/secret"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
@@ -92,15 +90,7 @@ func newBench(t *testing.T) *bench {
 	},
 		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: databaseOf(t, b.pool), User: "default"}})
 	t.Cleanup(b.flows.Close)
-	private, public, err := secret.NewKey()
-	must(t, err)
-	dir := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
-	must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
-	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
-	must(t, err)
-	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
-	must(t, err)
+	sealer, opener := testdb.Keys(t)
 	b.store = settings.New(b.pg, settings.Options{Directory: t.TempDir(), Sealer: sealer})
 	b.Engine = New(Options{DB: b.pg, Settings: fake.Settings{S: b.settings}, Channels: b.store.Channels, Opener: opener, Clock: b.clock,
 		Query: b.questions(b.pool, fake.Directory{Hosts: map[netip.Addr]string{addr("198.18.0.10"): "s01-ws-010.example.com"}})})

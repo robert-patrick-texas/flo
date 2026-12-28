@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/migrate"
+	"github.com/robert-patrick-texas/flo/internal/secret"
 )
 
 // prefix begins the name of every test database. Nothing without it is ever dropped.
@@ -49,6 +51,21 @@ func Must(t testing.TB, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Keys gives the two ends of stored secrets, from a new pair of keys.
+func Keys(t testing.TB) (*secret.Sealer, *secret.Opener) {
+	t.Helper()
+	private, public, err := secret.NewKey()
+	Must(t, err)
+	dir := t.TempDir()
+	Must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
+	Must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
+	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
+	Must(t, err)
+	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
+	Must(t, err)
+	return sealer, opener
 }
 
 // place connects to the server when there is room for one more test, over all programs that test at this moment. The server allows so many

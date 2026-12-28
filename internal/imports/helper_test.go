@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/netip"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -14,7 +13,6 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/secret"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
@@ -39,19 +37,11 @@ func newBench(t *testing.T) *bench {
 	benches <- struct{}{}
 	t.Cleanup(func() { <-benches })
 	db := testdb.Postgres(t)
-	dir := t.TempDir()
-	private, public, err := secret.NewKey()
-	must(t, err)
-	must(t, os.WriteFile(filepath.Join(dir, "key"), private, 0o600))
-	must(t, os.WriteFile(filepath.Join(dir, "pub"), public, 0o600))
-	sealer, err := secret.NewSealer(filepath.Join(dir, "pub"))
-	must(t, err)
-	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
-	must(t, err)
+	sealer, opener := testdb.Keys(t)
 	b := &bench{t: t, ctx: t.Context(), db: db, folder: t.TempDir()}
 	b.store = settings.New(db, settings.Options{Directory: b.folder, Sealer: sealer})
 	b.Imports = New(Options{DB: db, Store: b.store, Folder: b.folder, Stop: func() int { return 5 }, Opener: opener})
-	_, err = b.store.Finish(b.ctx)
+	_, err := b.store.Finish(b.ctx)
 	must(t, err)
 	root := audit.Actor{Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}}
 	for name, to := range map[string]*audit.Actor{"admin": &b.admin, "operator": &b.operator} {
