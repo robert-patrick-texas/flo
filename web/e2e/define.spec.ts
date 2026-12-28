@@ -1,7 +1,7 @@
 /** The pages of definitions: who may do what, and that nothing is saved before its effect was shown. */
 import { expect, test, type Page } from '@playwright/test';
 import { alter, button, form } from './define.ts';
-import { accessible, noSidewaysScroll, open, problem } from './open.ts';
+import { accessible, noSidewaysScroll, open, problem, untilTheEnd } from './open.ts';
 
 const PAGES = {
 	labels: 'Labels',
@@ -194,22 +194,25 @@ test('when someone was faster, what was typed stays and meets the newest version
 	page
 }) => {
 	const revisions: (string | null)[] = [];
-	await page.route(/\/labels\/101(\?|$)/, async (route) => {
-		const url = new URL(route.request().url());
-		if (route.request().method() === 'PUT') {
-			revisions.push(url.searchParams.get('revision'));
-			if (revisions.length === 1)
-				return problem(route, 409, {
-					code: 'wrong_revision',
-					title: 'Someone changed this label while you worked on it.'
-				});
-			return route.fallback();
-		}
-		const response = await route.fetch();
-		const json = (await response.json()) as object;
-		const newer = revisions.length > 0 ? { revision: 9, ranges: ['192.0.2.64/26'] } : {};
-		await route.fulfill({ response, json: { ...json, ...newer } });
-	});
+	await page.route(
+		/\/labels\/101(\?|$)/,
+		untilTheEnd(async (route) => {
+			const url = new URL(route.request().url());
+			if (route.request().method() === 'PUT') {
+				revisions.push(url.searchParams.get('revision'));
+				if (revisions.length === 1)
+					return problem(route, 409, {
+						code: 'wrong_revision',
+						title: 'Someone changed this label while you worked on it.'
+					});
+				return route.fallback();
+			}
+			const response = await route.fetch();
+			const json = (await response.json()) as object;
+			const newer = revisions.length > 0 ? { revision: 9, ranges: ['192.0.2.64/26'] } : {};
+			await route.fulfill({ response, json: { ...json, ...newer } });
+		})
+	);
 	await open(page, '/labels#101');
 	await form(page).getByLabel('Name').fill('Guests');
 	await button(page, 'Check').click();

@@ -33,6 +33,14 @@ export interface Scene {
 	width?: number;
 }
 
+/** A test can end while an answer is on its way. Nobody waits for it any more, so that is no mistake of the test. */
+export const untilTheEnd =
+	(handle: (route: Route) => Promise<void>) =>
+	(route: Route): Promise<void> =>
+		handle(route).catch((e: unknown) => {
+			if (!/has been (disposed|closed)|context disposed|Test ended/i.test(String(e))) throw e;
+		});
+
 export async function open(
 	page: Page,
 	path: string,
@@ -49,13 +57,13 @@ export async function open(
 	await page.route(
 		// Below a path, the mock sends the policy of that page itself.
 		(url) => !/^\/(api|_app|themes|fonts|flo)\/|\.svg$/.test(url.pathname),
-		async (route) => {
+		untilTheEnd(async (route) => {
 			const response = await route.fetch();
 			await route.fulfill({
 				response,
 				headers: { ...response.headers(), 'content-security-policy': POLICY }
 			});
-		}
+		})
 	);
 	page.on('pageerror', (e) => {
 		throw e;
@@ -93,12 +101,15 @@ export const changes = <T extends object>(
 	path: string,
 	change: (answer: T, asked: Request) => void
 ) =>
-	page.route(`**/api/v1${path}`, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		change(json, route.request());
-		await route.fulfill({ response, json });
-	});
+	page.route(
+		`**/api/v1${path}`,
+		untilTheEnd(async (route) => {
+			const response = await route.fetch();
+			const json = (await response.json()) as T;
+			change(json, route.request());
+			await route.fulfill({ response, json });
+		})
+	);
 /** Changes each answer about flows. */
 export const answers = (page: Page, change: (a: Schema['Answer'], q: Schema['Query']) => void) =>
 	changes<Schema['Answer']>(page, '/query', (a, asked) =>

@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { sent } from './admin.ts';
-import { accessible, changes, live, open, says } from './open.ts';
+import { accessible, changes, live, open, says, untilTheEnd } from './open.ts';
 
 type Schema = components['schemas'];
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -158,11 +158,14 @@ test('CSV stays first in the ranking, and the others move by keyboard', async ({
 test('a change names the revision that it began with, not the newest one', async ({ page }) => {
 	const say = await live(page);
 	let revision = 3;
-	await page.route('**/api/v1/source-ranking*', async (route) => {
-		if (route.request().method() !== 'GET') return route.continue();
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), revision } });
-	});
+	await page.route(
+		'**/api/v1/source-ranking*',
+		untilTheEnd(async (route) => {
+			if (route.request().method() !== 'GET') return route.continue();
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), revision } });
+		})
+	);
 	const asked: string[] = [];
 	page.on('request', (r) => r.method() === 'PUT' && asked.push(r.url()));
 	await open(page, '/admin/sources');

@@ -1,7 +1,7 @@
 /** CSV files of labels and organizations: the plan first, then the change. */
 import { expect, test, type Page } from '@playwright/test';
 import { alter, type Json } from './define.ts';
-import { accessible, changes, facts, open } from './open.ts';
+import { accessible, changes, facts, open, untilTheEnd } from './open.ts';
 
 const effect = {
 	summary: '15 changes.',
@@ -83,14 +83,17 @@ test('a CSV file shows its plan, asks about edits, and is applied only then', as
 });
 
 test('a file with mistakes names each line, and nothing can be applied', async ({ page }) => {
-	await page.route('**/api/v1/imports', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Json;
-		await route.fulfill({
-			response,
-			json: { ...json, state: 'refused', plan: { ...plan, rows: [], mistakes: [mistake] } }
-		});
-	});
+	await page.route(
+		'**/api/v1/imports',
+		untilTheEnd(async (route) => {
+			const response = await route.fetch();
+			const json = (await response.json()) as Json;
+			await route.fulfill({
+				response,
+				json: { ...json, state: 'refused', plan: { ...plan, rows: [], mistakes: [mistake] } }
+			});
+		})
+	);
 	await open(page, '/labels', { scene: 'role=operator' });
 	await page.getByRole('button', { name: 'Import CSV' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Import labels' });

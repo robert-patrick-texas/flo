@@ -9,7 +9,7 @@ import {
 	type Investigation,
 	type Pin
 } from './investigations.ts';
-import { noSidewaysScroll, open } from './open.ts';
+import { noSidewaysScroll, open, untilTheEnd } from './open.ts';
 
 test('after someone else was faster, the form opens with their words and saves', async ({
 	page
@@ -101,19 +101,22 @@ test('what a picture cannot show is said, and never drawn as nothing', async ({ 
 			]
 		})
 	);
-	await page.route(/\/api\/v1\/sites\?/, async (route) => {
-		const answer = await route.fetch();
-		const sites = (await answer.json()) as { items: { created_at: string }[] };
-		await route.fulfill({
-			json: {
-				...sites,
-				items: sites.items.map((s, i) => ({
-					...s,
-					created_at: i === 1 ? '2000-01-01T00:00:00Z' : '2026-12-01T00:00:00Z'
-				}))
-			}
-		});
-	});
+	await page.route(
+		/\/api\/v1\/sites\?/,
+		untilTheEnd(async (route) => {
+			const answer = await route.fetch();
+			const sites = (await answer.json()) as { items: { created_at: string }[] };
+			await route.fulfill({
+				json: {
+					...sites,
+					items: sites.items.map((s, i) => ({
+						...s,
+						created_at: i === 1 ? '2000-01-01T00:00:00Z' : '2026-12-01T00:00:00Z'
+					}))
+				}
+			});
+		})
+	);
 	await open(page, '/investigations/200');
 	await expect(card(page, 'What changed')).toContainText('Nothing larger than 1.00 MB');
 	await expect(card(page, 'What changed')).toContainText('12 smaller rows left out');

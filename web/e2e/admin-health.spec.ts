@@ -1,7 +1,7 @@
 /** Collector health: is every router still sending, and what the collector could not know. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes, live, open } from './open.ts';
+import { changes, live, open, untilTheEnd } from './open.ts';
 
 type Schema = components['schemas'];
 
@@ -118,25 +118,28 @@ test('the page asks again each minute, also when the server sends no word', asyn
 });
 
 test('with more routers than one page, a silent one still stands on top', async ({ page }) => {
-	await page.route('**/api/v1/routers?*', async (route) => {
-		const url = new URL(route.request().url());
-		const response = await route.fetch();
-		const { items } = (await response.json()) as Schema['RouterList'];
-		const [one] = items;
-		if (!one) return;
-		const make = (id: number): Schema['Router'] => ({
-			...one,
-			id,
-			name: `r${id}`,
-			health: { ...one.health, state: 'reporting', faults: [] }
-		});
-		const last = make(9);
-		silent(last);
-		const json: Schema['RouterList'] = url.searchParams.get('trouble')
-			? { items: [last], total: 1 }
-			: { items: [make(1), make(2)], total: 3, next: 'more' };
-		await route.fulfill({ response, json });
-	});
+	await page.route(
+		'**/api/v1/routers?*',
+		untilTheEnd(async (route) => {
+			const url = new URL(route.request().url());
+			const response = await route.fetch();
+			const { items } = (await response.json()) as Schema['RouterList'];
+			const [one] = items;
+			if (!one) return;
+			const make = (id: number): Schema['Router'] => ({
+				...one,
+				id,
+				name: `r${id}`,
+				health: { ...one.health, state: 'reporting', faults: [] }
+			});
+			const last = make(9);
+			silent(last);
+			const json: Schema['RouterList'] = url.searchParams.get('trouble')
+				? { items: [last], total: 1 }
+				: { items: [make(1), make(2)], total: 3, next: 'more' };
+			await route.fulfill({ response, json });
+		})
+	);
 	await open(page, '/admin');
 	await expect(routers(page).getByRole('row').nth(1)).toContainText('r9');
 	await expect(routers(page).getByRole('row')).toHaveCount(4);

@@ -1,7 +1,7 @@
 /** An API that remembers the dashboards that it was sent. The mock API forgets each change. */
 import type { Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { problem } from './open.ts';
+import { problem, untilTheEnd } from './open.ts';
 
 type Dashboard = components['schemas']['Dashboard'];
 type Input = components['schemas']['DashboardInput'];
@@ -56,43 +56,46 @@ export const board = (more: Partial<Dashboard> = {}): Dashboard => ({
 /** Answers for one dashboard as flo-api does: with a revision that grows, and 409 for an old one. */
 export async function remember(page: Page, first = board()): Promise<Store> {
 	const store: Store = { boards: [first], saved: [], history: [] };
-	await page.route(/\/api\/v1\/(dashboards|history\/dashboard)(\/\d+)?(\?.*)?$/, async (route) => {
-		const r = route.request();
-		const url = new URL(r.url());
-		const id = Number(/\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
-		const at = store.boards.findIndex((b) => b.id === id);
-		const old = store.boards[at];
-		if (url.pathname.includes('/history/'))
-			return route.fulfill({ json: { items: store.history, total: store.history.length } });
-		if (r.method() === 'GET' && id === 0) {
-			await store.slow;
-			const response = await route.fetch();
-			const list = (await response.json()) as { items: Dashboard[]; total: number };
-			return route.fulfill({
-				json: { items: [...store.boards, ...list.items], total: list.total + 1 }
-			});
-		}
-		if (!old && id !== 0) return route.fallback();
-		if (r.method() === 'GET') return route.fulfill({ json: old });
-		const revision = url.searchParams.get('revision');
-		if (old && revision !== String(old.revision))
-			return problem(route, 409, {
-				code: 'conflict',
-				title: 'Someone changed this dashboard.',
-				next: 'Open it again.'
-			});
-		if (r.method() === 'DELETE') {
-			store.boards.splice(at, 1);
-			return route.fulfill({ status: 204 });
-		}
-		const body = r.postDataJSON() as Input;
-		store.saved.push({ method: r.method(), revision, body });
-		const now = { ...(old ?? board({ id: 201, revision: 0 })), ...body };
-		now.revision++;
-		if (old) store.boards[at] = now;
-		else store.boards.push(now);
-		return route.fulfill({ status: old ? 200 : 201, json: now });
-	});
+	await page.route(
+		/\/api\/v1\/(dashboards|history\/dashboard)(\/\d+)?(\?.*)?$/,
+		untilTheEnd(async (route) => {
+			const r = route.request();
+			const url = new URL(r.url());
+			const id = Number(/\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
+			const at = store.boards.findIndex((b) => b.id === id);
+			const old = store.boards[at];
+			if (url.pathname.includes('/history/'))
+				return route.fulfill({ json: { items: store.history, total: store.history.length } });
+			if (r.method() === 'GET' && id === 0) {
+				await store.slow;
+				const response = await route.fetch();
+				const list = (await response.json()) as { items: Dashboard[]; total: number };
+				return route.fulfill({
+					json: { items: [...store.boards, ...list.items], total: list.total + 1 }
+				});
+			}
+			if (!old && id !== 0) return route.fallback();
+			if (r.method() === 'GET') return route.fulfill({ json: old });
+			const revision = url.searchParams.get('revision');
+			if (old && revision !== String(old.revision))
+				return problem(route, 409, {
+					code: 'conflict',
+					title: 'Someone changed this dashboard.',
+					next: 'Open it again.'
+				});
+			if (r.method() === 'DELETE') {
+				store.boards.splice(at, 1);
+				return route.fulfill({ status: 204 });
+			}
+			const body = r.postDataJSON() as Input;
+			store.saved.push({ method: r.method(), revision, body });
+			const now = { ...(old ?? board({ id: 201, revision: 0 })), ...body };
+			now.revision++;
+			if (old) store.boards[at] = now;
+			else store.boards.push(now);
+			return route.fulfill({ status: old ? 200 : 201, json: now });
+		})
+	);
 	return store;
 }
 export const order = (page: Page): Promise<string[]> =>

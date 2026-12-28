@@ -1,6 +1,7 @@
 /** Alerts and rules for the tests of their page: the mock API has only one of each. */
 import type { Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { untilTheEnd } from './open.ts';
 
 export type Schema = components['schemas'];
 const at = (minutes: number): string =>
@@ -94,17 +95,21 @@ export async function network(
 		const items = all ? [...alerts, ENDED] : alerts;
 		return route.fulfill({ json: { items, total: items.length } });
 	});
-	await page.route(/\/api\/v1\/alert-rules(\/\d+)?(\?.*)?$/, async (route) => {
-		const method = route.request().method();
-		if (method === 'GET') return route.fulfill({ json: { items: rules, total: rules.length } });
-		if (route.request().url().includes('dry_run=true'))
-			return route.fulfill({
-				status: 202,
-				json: { summary: 'It will be saved.', warnings, used_by: [] }
-			});
-		const response = await route.fetch();
-		if (response.ok()) sent.push(method === 'DELETE' ? 'deleted' : route.request().postDataJSON());
-		return route.fulfill({ response });
-	});
+	await page.route(
+		/\/api\/v1\/alert-rules(\/\d+)?(\?.*)?$/,
+		untilTheEnd(async (route) => {
+			const method = route.request().method();
+			if (method === 'GET') return route.fulfill({ json: { items: rules, total: rules.length } });
+			if (route.request().url().includes('dry_run=true'))
+				return route.fulfill({
+					status: 202,
+					json: { summary: 'It will be saved.', warnings, used_by: [] }
+				});
+			const response = await route.fetch();
+			if (response.ok())
+				sent.push(method === 'DELETE' ? 'deleted' : route.request().postDataJSON());
+			return route.fulfill({ response });
+		})
+	);
 	return sent;
 }

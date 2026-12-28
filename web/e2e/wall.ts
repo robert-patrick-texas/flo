@@ -1,7 +1,7 @@
 /** A network for the wall: the mock API has one site and one circuit in these answers. */
 import { expect, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { HOME, open } from './open.ts';
+import { HOME, open, untilTheEnd } from './open.ts';
 
 type Schema = components['schemas'];
 /** The header is stronger than the cookie: a wall screen may not ask for what is here only made up. */
@@ -46,39 +46,42 @@ export async function network(page: Page, n: Network = {}): Promise<void> {
 	await page.route('**/api/v1/wall/today', (route) =>
 		route.fulfill({ json: { needs_a_look: notes, open: n.open ?? notes.length } })
 	);
-	await page.route('**/api/v1/capacity/circuits', async (route) => {
-		const response = await route.fetch();
-		const answer = (await response.json()) as Schema['CircuitUses'];
-		const [one] = answer.items;
-		if (!one) return route.fulfill({ response });
-		answer.items = sites.map((s, i) => {
-			const wish = n.full?.[s.code];
-			const share = wish === undefined ? 0.2 + ((i * 37) % 56) / 100 : wish;
-			const way = (part: number): Schema['UseOneWay'] => ({
-				...one.in,
-				rate: 1e9,
-				p95: share === null ? null : share * part * 1e9,
-				peak: share === null ? null : Math.min(1, share * part * 1.1) * 1e9,
-				minutes_over_80: share === null ? null : share * part > 0.8 ? 42 : 0
+	await page.route(
+		'**/api/v1/capacity/circuits',
+		untilTheEnd(async (route) => {
+			const response = await route.fetch();
+			const answer = (await response.json()) as Schema['CircuitUses'];
+			const [one] = answer.items;
+			if (!one) return route.fulfill({ response });
+			answer.items = sites.map((s, i) => {
+				const wish = n.full?.[s.code];
+				const share = wish === undefined ? 0.2 + ((i * 37) % 56) / 100 : wish;
+				const way = (part: number): Schema['UseOneWay'] => ({
+					...one.in,
+					rate: 1e9,
+					p95: share === null ? null : share * part * 1e9,
+					peak: share === null ? null : Math.min(1, share * part * 1.1) * 1e9,
+					minutes_over_80: share === null ? null : share * part > 0.8 ? 42 : 0
+				});
+				return {
+					...one,
+					circuit: { ...one.circuit, id: 800 + i, name: `${s.code} main` },
+					site: { kind: 'site', id: String(s.id), name: s.code },
+					in: way(1),
+					out: way(0.4),
+					coverage: { status: 'complete' as const, share: 1, lost: 0, silent: [], notes: [] }
+				};
 			});
-			return {
-				...one,
-				circuit: { ...one.circuit, id: 800 + i, name: `${s.code} main` },
-				site: { kind: 'site', id: String(s.id), name: s.code },
-				in: way(1),
-				out: way(0.4),
-				coverage: { status: 'complete' as const, share: 1, lost: 0, silent: [], notes: [] }
-			};
-		});
-		if (n.backup)
-			for (const u of [...answer.items]) {
-				const none = { ...u.in, p95: null, peak: null };
-				const circuit = { ...u.circuit, id: u.circuit.id + 5000, name: `${u.site.name} backup` };
-				answer.items.push({ ...u, circuit, in: none, out: none });
-			}
-		answer.items.sort((a, b) => (b.in.p95 ?? 0) - (a.in.p95 ?? 0));
-		await route.fulfill({ response, json: answer });
-	});
+			if (n.backup)
+				for (const u of [...answer.items]) {
+					const none = { ...u.in, p95: null, peak: null };
+					const circuit = { ...u.circuit, id: u.circuit.id + 5000, name: `${u.site.name} backup` };
+					answer.items.push({ ...u, circuit, in: none, out: none });
+				}
+			answer.items.sort((a, b) => (b.in.p95 ?? 0) - (a.in.p95 ?? 0));
+			await route.fulfill({ response, json: answer });
+		})
+	);
 }
 
 export const shown = (page: Page) => page.locator('.page:not(.ahead)');
