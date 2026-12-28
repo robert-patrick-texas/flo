@@ -62,7 +62,7 @@
 {#snippet outside(r: Row)}<div class="ends">
 		{end(r, r.public_address, r.public_port)}
 		<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>
-		{#if phone.current}<div>
+		{#if phone.current}<div class="to">
 				<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
 				{@render inside(r)}
 			</div>{/if}
@@ -127,6 +127,10 @@
 		white-space: normal;
 		overflow-wrap: anywhere;
 		text-align: left;
+	}
+	.to {
+		display: flex;
+		gap: 10px;
 	}
 	@media (max-width: 760px) {
 		/* Without a least width, an address that can break anywhere takes one letter a line. */
