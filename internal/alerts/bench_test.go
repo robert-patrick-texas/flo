@@ -2,7 +2,6 @@ package alerts
 
 import (
 	"net/netip"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -11,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
-	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
@@ -88,7 +86,7 @@ func newBench(t *testing.T) *bench {
 	b.flows = chstore.New(chstore.Options{Name: "main", Clock: b.clock, Keep: func() chstore.Keep {
 		return chstore.Keep{Flows: 60, Minutes: 60, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 	},
-		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: databaseOf(t, b.pool), User: "default"}})
+		Options: testdb.Reach(t, b.pool)})
 	t.Cleanup(b.flows.Close)
 	sealer, opener := testdb.Keys(t)
 	b.store = settings.New(b.pg, settings.Options{Directory: t.TempDir(), Sealer: sealer})
@@ -101,11 +99,6 @@ func (b *bench) questions(flows *chpool.Pool, names model.Directory) *query.Quer
 	return query.New(query.Options{Pool: flows, Settings: fake.Settings{S: b.settings}, Clock: b.clock, Directory: names, Limits: func() query.Limits {
 		return query.Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 8, PerAccount: 6, Cores: 4}
 	}})
-}
-
-func databaseOf(t *testing.T, p *chpool.Pool) string {
-	t.Helper()
-	return textOf(t, p, "SELECT currentDatabase() AS n")
 }
 
 var must = testdb.Must

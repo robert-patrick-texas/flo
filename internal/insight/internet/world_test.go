@@ -9,12 +9,8 @@ import (
 	"time"
 
 	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
-
-	"github.com/ClickHouse/ch-go"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
-	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -55,11 +51,9 @@ func newWorld(t *testing.T, minutes int64, rate int, faults ...flogen.Fault) *wo
 	r.OnFlow = func(f *model.Flow) error { w.flows = append(w.flows, *f); return nil }
 	batches, truth := rig.Collect(t, r, w.settings, new(model.TestClock))
 	w.truth = truth
-	var name proto.ColStr
-	must(t, db.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}}))
 	keep := chstore.Keep{Flows: 10, Minutes: 30, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 	st := chstore.New(chstore.Options{Name: "main", Clock: model.SystemClock{}, WithoutTables: true, Keep: func() chstore.Keep { return keep },
-		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: name.Row(0), User: "default"}})
+		Options: testdb.Reach(t, db)})
 	defer st.Close()
 	for _, b := range batches {
 		must(t, st.Prepare(b)(t.Context(), false))

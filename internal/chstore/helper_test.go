@@ -1,17 +1,13 @@
 package chstore
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -39,28 +35,13 @@ func database(t testing.TB) (*chpool.Pool, Options) {
 	t.Helper()
 	pool := testdb.ClickHouse(t)
 	return pool, Options{Name: "main", Keep: keepAll, Clock: testClock(ten),
-		Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: text(t, pool, "SELECT currentDatabase() AS n"), User: "default"}}
+		Options: testdb.Reach(t, pool)}
 }
 
 func newStore(t testing.TB, o Options) *Store {
 	s := New(o)
 	t.Cleanup(s.Close)
 	return s
-}
-
-func text(t testing.TB, db *chpool.Pool, sql string) (out string) {
-	t.Helper()
-	var n proto.ColStr
-	err := db.Do(t.Context(), ch.Query{Body: sql, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		for i := range n.Rows() {
-			out += n.Row(i)
-		}
-		return nil
-	}})
-	if err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-	return out
 }
 
 func count(t testing.TB, db *chpool.Pool, sql string) uint64 {
@@ -186,5 +167,5 @@ func contents(t *testing.T, db *chpool.Pool, table string) string {
 	if err := execute(t, db, "OPTIMIZE TABLE "+table+" FINAL"); err != nil {
 		t.Fatal(err)
 	}
-	return text(t, db, "SELECT concat(toString(count()), ' rows, ', toString(groupBitXor(cityHash64(*)))) AS n FROM "+table)
+	return testdb.Text(t, db, "SELECT concat(toString(count()), ' rows, ', toString(groupBitXor(cityHash64(*)))) AS n FROM "+table)
 }

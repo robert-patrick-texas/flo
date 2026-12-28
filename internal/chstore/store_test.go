@@ -16,6 +16,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // midnight splits each batch over two days and two months, so that each table gets two inserts.
@@ -196,7 +197,7 @@ func TestARecordKeepsItsFields(t *testing.T) {
 	if err := newStore(t, o).Prepare(b)(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
-	got := text(t, db, `SELECT toString(tuple(router, domain, collector, batch, toUnixTimestamp64Milli(start), toUnixTimestamp64Milli(end), toUnixTimestamp64Milli(exported),
+	got := testdb.Text(t, db, `SELECT toString(tuple(router, domain, collector, batch, toUnixTimestamp64Milli(start), toUnixTimestamp64Milli(end), toUnixTimestamp64Milli(exported),
 		toUnixTimestamp64Milli(received), toUnixTimestamp(stored), clock_shift, src_port, dst_port, src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class,
 		src_as, dst_as, ip_version, protocol, tcp_flags, dscp, vrf, bytes, packets, in_if, out_if, in_role, category, rule, router_app, initiator, tags, mark, settings)) AS n FROM flow`)
 	s, d := f.SrcFacts, f.DstFacts
@@ -206,7 +207,7 @@ func TestARecordKeepsItsFields(t *testing.T) {
 	if got != want {
 		t.Errorf("the record is\n%s\nwant\n%s", got, want)
 	}
-	if got, want := text(t, db, "SELECT IPv6NumToString(src_addr) AS n FROM flow"), "::ffff:"+f.Src.String(); got != want {
+	if got, want := testdb.Text(t, db, "SELECT IPv6NumToString(src_addr) AS n FROM flow"), "::ffff:"+f.Src.String(); got != want {
 		t.Errorf("the source is %s, want %s", got, want)
 	}
 }
@@ -235,7 +236,7 @@ func TestAMeasureReplacesItself(t *testing.T) {
 			t.Errorf("%s has %d rows, want 1", table, n)
 		}
 	}
-	if got := text(t, db, "SELECT concat(toString(reporting), ' ', toString(share)) AS n FROM router_1m AS r FINAL, (SELECT share FROM coverage_1m FINAL) AS c"); got != "false 0" {
+	if got := testdb.Text(t, db, "SELECT concat(toString(reporting), ' ', toString(share)) AS n FROM router_1m AS r FINAL, (SELECT share FROM coverage_1m FINAL) AS c"); got != "false 0" {
 		t.Errorf("the correction is %q, want the later row", got)
 	}
 }
@@ -253,7 +254,7 @@ func TestCounters(t *testing.T) {
 	if err := s.PutCounters(t.Context(), nil); err != nil {
 		t.Error(err)
 	}
-	if got := text(t, db, "SELECT toString(tuple(router, interface, seconds, in_bytes, out_bytes, source)) AS n FROM interface_counter FINAL"); got != "(100,3,300,7,NULL,'snmp')" {
+	if got := testdb.Text(t, db, "SELECT toString(tuple(router, interface, seconds, in_bytes, out_bytes, source)) AS n FROM interface_counter FINAL"); got != "(100,3,300,7,NULL,'snmp')" {
 		t.Errorf("the counters are %s", got)
 	}
 }
@@ -301,7 +302,7 @@ func TestAReplayLeavesCorrectedCoverage(t *testing.T) {
 		}
 	}
 	coverage := func() string {
-		return text(t, db, "SELECT concat(toString(expected), ' expected, share ', toString(share)) AS n FROM coverage_1m FINAL")
+		return testdb.Text(t, db, "SELECT concat(toString(expected), ' expected, share ', toString(share)) AS n FROM coverage_1m FINAL")
 	}
 	if got := coverage(); got != "0 expected, share 0" {
 		t.Fatalf("flod wrote %q", got)

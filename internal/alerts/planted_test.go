@@ -1,31 +1,14 @@
 package alerts
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
-
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
-
-func textOf(t *testing.T, p *chpool.Pool, sql string) (out string) {
-	t.Helper()
-	var n proto.ColStr
-	must(t, p.Do(t.Context(), ch.Query{Body: sql, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		for i := range n.Rows() {
-			out += n.Row(i)
-		}
-		return nil
-	}}))
-	return out
-}
 
 func minutes(n int) time.Time { return noon.Add(time.Duration(n) * time.Minute) }
 

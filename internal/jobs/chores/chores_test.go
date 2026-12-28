@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -16,9 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -57,7 +54,7 @@ func newBench(t *testing.T) *bench {
 	b.store = settings.New(b.db, settings.Options{Directory: folder})
 	b.Chores = New(Options{DB: b.db, Flows: func(context.Context) (*chpool.Pool, error) { return b.flows, nil }, Store: b.store, Clock: b.clock, ByName: func() bool { return true },
 		Imports: imports.New(imports.Options{DB: b.db, Store: b.store, Folder: folder, Stop: func() int { return 5 }})})
-	b.keep = chstore.New(chstore.Options{Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: b.text("SELECT currentDatabase() AS n"), User: "default"}, Clock: b.clock, WithoutTables: true, Keep: func() chstore.Keep { return chstore.Keep{} }})
+	b.keep = chstore.New(chstore.Options{Options: testdb.Reach(t, b.flows), Clock: b.clock, WithoutTables: true, Keep: func() chstore.Keep { return chstore.Keep{} }})
 	t.Cleanup(b.keep.Close)
 	site, _, err := b.store.Sites.Create(t.Context(), audit.System, apitypes.SiteInput{Code: "S01", Name: "Example", Kind: "field", Enabled: true}, false)
 	must(t, err)
@@ -67,17 +64,7 @@ func newBench(t *testing.T) *bench {
 	return b
 }
 
-func (b *bench) text(sql string) (out string) {
-	b.t.Helper()
-	var n proto.ColStr
-	must(b.t, b.flows.Do(b.t.Context(), ch.Query{Body: sql, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		for i := range n.Rows() {
-			out += n.Row(i)
-		}
-		return nil
-	}}))
-	return out
-}
+func (b *bench) text(sql string) string { b.t.Helper(); return testdb.Text(b.t, b.flows, sql) }
 
 func (b *bench) pg(sql string, args ...any) (out string) {
 	b.t.Helper()

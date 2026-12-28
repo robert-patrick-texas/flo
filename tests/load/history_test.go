@@ -266,7 +266,7 @@ func (h *history) report(t *testing.T) {
 func (n *network) hour(t *testing.T) *traffic {
 	t.Helper()
 	r := &traffic{flows: testdb.ClickHouse(t)}
-	r.database = rig.Database(t, r.flows)
+	r.database = testdb.Reach(t, r.flows).Database
 	dir := t.TempDir()
 	flod := rig.Flod{Dir: dir, Settings: n.published, Database: r.database, Clock: "traffic"}.Start(t)
 	out, err := exec.CommandContext(t.Context(), filepath.Join(rig.Bin, "flogen"), "send", n.scenario, "--loopback", "--out", filepath.Join(dir, "flogen"), "--to", flod.Address, "--rate", "50000").CombinedOutput()

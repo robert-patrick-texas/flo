@@ -12,11 +12,12 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/spool"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 func partitionsOf(t *testing.T, db *chpool.Pool, table string) string {
 	t.Helper()
-	return text(t, db, "SELECT arrayStringConcat(arraySort(groupUniqArray(partition)), ' ') AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"'")
+	return testdb.Text(t, db, "SELECT arrayStringConcat(arraySort(groupUniqArray(partition)), ' ') AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"'")
 }
 
 func TestTidy(t *testing.T) {
@@ -254,7 +255,7 @@ func TestARemovedDayStaysAway(t *testing.T) {
 	if got := partitionsOf(t, db, "flow"); got != "20261226" {
 		t.Errorf("these days are left: %s", got)
 	}
-	if got := text(t, db, "SELECT concat(toString(day), ' ', toString(removed), ' ', toString(disk_percent > 0)) AS n FROM removed_day FINAL"); got != "2026-12-25 2026-12-26 10:00:00 1" {
+	if got := testdb.Text(t, db, "SELECT concat(toString(day), ' ', toString(removed), ' ', toString(disk_percent > 0)) AS n FROM removed_day FINAL"); got != "2026-12-25 2026-12-26 10:00:00 1" {
 		t.Errorf("the table removed_day says %q", got)
 	}
 }
@@ -332,10 +333,10 @@ func TestTheStateOfAClockThatWasAhead(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(3, ten.Add(5*time.Minute), 1_800_000, "Te0/0/9")
-	if got := text(t, db, "SELECT toString(JSONExtractInt(state, 'active_ms')) AS n FROM router_state FINAL"); got != "1800000" {
+	if got := testdb.Text(t, db, "SELECT toString(JSONExtractInt(state, 'active_ms')) AS n FROM router_state FINAL"); got != "1800000" {
 		t.Errorf("the active timeout is %s", got)
 	}
-	if got := text(t, db, "SELECT argMax(name, time) AS n FROM router_interface FINAL"); got != "Te0/0/9" {
+	if got := testdb.Text(t, db, "SELECT argMax(name, time) AS n FROM router_interface FINAL"); got != "Te0/0/9" {
 		t.Errorf("the name of the interface is %s", got)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/spread"
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // load puts flows and measures into a spool at a steady rate, and remembers what the database must hold in the end.
@@ -191,7 +192,7 @@ func TestADamagedPart(t *testing.T) {
 	if disk, err := store.Tidy(t.Context()); err != nil || strings.Contains(strings.Join(disk.Notes, " "), "could not read") {
 		t.Fatalf("before the damage: %q, %v", disk.Notes, err)
 	}
-	part := text(t, db, "SELECT argMax(path, max_block_number) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'site_pair_1h'")
+	part := testdb.Text(t, db, "SELECT argMax(path, max_block_number) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'site_pair_1h'")
 	docker(t, "exec", container, "find", part, "-name", "*.bin", "-exec", "truncate", "-s", "10", "{}", ";")
 	for _, word := range []string{"DETACH", "ATTACH"} {
 		if err := execute(t, db, word+" TABLE site_pair_1h"); err != nil {

@@ -14,9 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/proto"
-
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/client"
@@ -64,9 +61,7 @@ func start(t *testing.T, options string) (c *config.Config, stop func() error) {
 // TestFloAPI starts the program with the user of the flow database who may only read, asks it over both ways, and stops it.
 func TestFloAPI(t *testing.T) {
 	db, flows := testdb.Postgres(t), testdb.ClickHouse(t)
-	var name proto.ColStr
-	must(t, flows.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}}))
-	database := name.Row(0)
+	database := testdb.Reach(t, flows).Database
 	user, secret := database+"_read", filepath.Join(t.TempDir(), "password")
 	must(t, os.WriteFile(secret, []byte("made-up\n"), 0o600))
 	for _, sql := range []string{"CREATE USER " + user + " IDENTIFIED BY 'made-up' SETTINGS readonly = 2", "GRANT SELECT ON " + database + ".* TO " + user} {

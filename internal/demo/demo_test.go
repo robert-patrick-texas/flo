@@ -18,6 +18,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // now is a Wednesday, 23 minutes after 10 in New York.
@@ -81,7 +82,7 @@ func TestADemoOfOneDay(t *testing.T) {
 		t.Fatalf("the day has %d bytes only", want.Bytes)
 	}
 	for _, table := range []string{"(SELECT bytes, packets, 1 AS flows FROM flow WHERE mark = 1)", "site_pair_1m", "site_pair_1h", "range_pair_5m", "range_pair_1h"} {
-		if got := textOf(t, w.Flows, "SELECT concat(toString(sum(bytes)), ' ', toString(sum(packets)), ' ', toString(sum(flows))) AS n FROM "+table); got != fmt.Sprintf("%d %d %d", want.Bytes, want.Packets, want.Flows) {
+		if got := testdb.Text(t, w.Flows, "SELECT concat(toString(sum(bytes)), ' ', toString(sum(packets)), ' ', toString(sum(flows))) AS n FROM "+table); got != fmt.Sprintf("%d %d %d", want.Bytes, want.Packets, want.Flows) {
 			t.Errorf("%s has %s, and the hours have %+v", table, got, want)
 		}
 	}
@@ -92,16 +93,16 @@ func TestADemoOfOneDay(t *testing.T) {
 	if a.Info.Coverage.Share == nil || *a.Info.Coverage.Share >= 1 {
 		t.Errorf("a router was silent for half an hour, and the coverage is %v", a.Info.Coverage.Share)
 	}
-	if got := textOf(t, w.Flows, "SELECT toString(countIf(intDiv(buffer_got, 2) < buffer_asked)) AS n FROM collector_1m"); got != "0" { // the kernel tells twice what it gives
+	if got := testdb.Text(t, w.Flows, "SELECT toString(countIf(intDiv(buffer_got, 2) < buffer_asked)) AS n FROM collector_1m"); got != "0" { // the kernel tells twice what it gives
 		t.Errorf("in %s minutes the collector says that its receive buffer is too small", got)
 	}
-	if got := textOf(t, w.Flows, "SELECT toString(countIf(records > 0 AND packets = 0)) AS n FROM router_1m"); got != "0" {
+	if got := testdb.Text(t, w.Flows, "SELECT toString(countIf(records > 0 AND packets = 0)) AS n FROM router_1m"); got != "0" {
 		t.Errorf("%s minutes have records that came in no packet", got)
 	}
 	w.whole(t, now)
 	// The night of day 350: one of the two routers of S31.
 	where := fmt.Sprintf("FROM coverage_1m FINAL WHERE site = %d AND direction = 2 AND share < 1", site(w, "S31"))
-	if got := textOf(t, w.Flows, "SELECT toString((count(), min(share), min(time), max(time))) AS n "+where); got != "(32,0.5,'2026-12-16 07:08:00','2026-12-16 07:39:00')" {
+	if got := testdb.Text(t, w.Flows, "SELECT toString((count(), min(share), min(time), max(time))) AS n "+where); got != "(32,0.5,'2026-12-16 07:08:00','2026-12-16 07:39:00')" {
 		t.Errorf("the gap of S31 is %s", got)
 	}
 }
@@ -120,12 +121,12 @@ func (w *World) whole(t *testing.T, upTo time.Time) {
 			ports++
 		}
 	}
-	if got := textOf(t, w.Flows, "SELECT toString((count(), uniqExact(router, interface))) AS n FROM interface_counter FINAL"); got != fmt.Sprintf("(%d,%d)", ports*int(steps), ports) {
+	if got := testdb.Text(t, w.Flows, "SELECT toString((count(), uniqExact(router, interface))) AS n FROM interface_counter FINAL"); got != fmt.Sprintf("(%d,%d)", ports*int(steps), ports) {
 		t.Errorf("%d interfaces have counted in %d steps, and there are (rows, interfaces) %s", ports, steps, got)
 	}
 	const flows = "(SELECT toStartOfFiveMinutes(time) AS time, router, interface, sumIf(bytes + 18 * packets, direction = 1) AS i, sumIf(bytes + 18 * packets, direction = 2) AS o FROM interface_1m GROUP BY ALL) AS f"
 	const missing = "router IN (SELECT router FROM router_1m WHERE NOT reporting OR lost_records > 0)"
-	if got := textOf(t, w.Flows, "SELECT toString((countIf(NOT "+missing+" AND (in_bytes != i OR out_bytes != o)), countIf("+missing+" AND (in_bytes < i OR out_bytes < o)), countIf("+missing+" AND in_bytes > i) > 0)) AS n FROM interface_counter AS c FINAL LEFT JOIN "+flows+" USING (time, router, interface)"); got != "(0,0,1)" {
+	if got := testdb.Text(t, w.Flows, "SELECT toString((countIf(NOT "+missing+" AND (in_bytes != i OR out_bytes != o)), countIf("+missing+" AND (in_bytes < i OR out_bytes < o)), countIf("+missing+" AND in_bytes > i) > 0)) AS n FROM interface_counter AS c FINAL LEFT JOIN "+flows+" USING (time, router, interface)"); got != "(0,0,1)" {
 		t.Errorf("counters that do not fit the flows, counters below the flows where records are missing, and whether any is above: %s", got)
 	}
 }
@@ -146,12 +147,12 @@ func TestTheDemoKnowsItsFlows(t *testing.T) {
 		"flows from a place that flo does not know": "SELECT toString(countIf(src_site = 2 AND src_addr < toIPv6('::ffff:172.31.255.0') AND src_addr >= toIPv6('::ffff:198.18.0.0'))) AS n FROM flow WHERE mark = 1",
 		"records on an interface without a role":    "SELECT toString(countIf(in_role = 0)) AS n FROM flow",
 	} {
-		if got := textOf(t, w.Flows, sql); got != "0" {
+		if got := testdb.Text(t, w.Flows, sql); got != "0" {
 			t.Errorf("%s: %s", what, got)
 		}
 	}
 	threat := "toIPv6('::ffff:" + blockedAddress.String() + "')"
-	if got := textOf(t, w.Flows, "SELECT toString((countIf(mark = 1) > 0, countIf(mark = 3))) AS n FROM flow WHERE dst_addr = "+threat); got != "(1,0)" {
+	if got := testdb.Text(t, w.Flows, "SELECT toString((countIf(mark = 1) > 0, countIf(mark = 3))) AS n FROM flow WHERE dst_addr = "+threat); got != "(1,0)" {
 		t.Errorf("the address on the threat list was seen inside and outside: %s", got)
 	}
 	names, err := w.Store.HostNames(t.Context(), []netip.Addr{netip.MustParseAddr("198.18.3.16"), netip.MustParseAddr("198.19.4.10")})
@@ -178,7 +179,7 @@ func TestTheDemoGoesOn(t *testing.T) {
 	k := NewKeeper(c, func(context.Context) (bool, error) { return on, nil })
 	k.place, k.now = func() (Place, error) { return p, nil }, func() time.Time { return clock }
 	defer k.Close()
-	stored := func() string { return textOf(t, w.Flows, "SELECT toString(sum(flows)) AS n FROM site_pair_1h") }
+	stored := func() string { return testdb.Text(t, w.Flows, "SELECT toString(sum(flows)) AS n FROM site_pair_1h") }
 	before := stored()
 	clock = clock.Add(time.Minute)
 	must(t, k.Tick(t.Context()))
@@ -210,7 +211,7 @@ func TestTheDemoGoesOn(t *testing.T) {
 	if want := fmt.Sprint(again(t, p, w, end).Flows); stored() != want {
 		t.Errorf("after the stop there are %s flows, want %s", stored(), want)
 	}
-	if got := textOf(t, w.Flows, "SELECT toString(uniqExact(time)) AS n FROM collector_1m"); got != fmt.Sprint(int(end.Sub(w.State.Begin).Minutes())) {
+	if got := testdb.Text(t, w.Flows, "SELECT toString(uniqExact(time)) AS n FROM collector_1m"); got != fmt.Sprint(int(end.Sub(w.State.Begin).Minutes())) {
 		t.Errorf("the collector measured %s minutes", got)
 	}
 }
@@ -228,7 +229,7 @@ func TestADemoNeverTouchesOtherFlows(t *testing.T) {
 	if err := Clear(t.Context(), p); err == nil || !strings.Contains(err.Error(), "nothing was changed") {
 		t.Errorf("clearing it gives %v", err)
 	}
-	if got := textOf(t, pool, "SELECT toString(count()) AS n FROM system.tables WHERE database = currentDatabase()"); got != "1" {
+	if got := testdb.Text(t, pool, "SELECT toString(count()) AS n FROM system.tables WHERE database = currentDatabase()"); got != "1" {
 		t.Errorf("it has %s tables", got)
 	}
 	_, err = Open(t.Context(), p)
@@ -360,7 +361,7 @@ func (w *World) alert(t *testing.T) {
 	line := n.Circuits[slices.IndexFunc(n.Circuits, func(c model.Circuit) bool { return c.Name == "S27 main" })]
 	port := n.Interfaces[slices.IndexFunc(n.Interfaces, func(x model.Interface) bool { return x.ID == line.Interface })]
 	from, to := w.State.Begin.Add(5*time.Minute), now.Add(-5*time.Minute) // the first and the last flows come in part
-	got := textOf(t, w.Flows, fmt.Sprintf(`SELECT toString((count(), min(rate) > 0.8, quantile(0.95)(rate) <= 1)) AS n FROM (SELECT sumIf(bytes, direction = 1) * 8 / 60 / %d AS rate
+	got := testdb.Text(t, w.Flows, fmt.Sprintf(`SELECT toString((count(), min(rate) > 0.8, quantile(0.95)(rate) <= 1)) AS n FROM (SELECT sumIf(bytes, direction = 1) * 8 / 60 / %d AS rate
 		FROM interface_1m WHERE router = %d AND interface = %d AND time >= %d AND time < %d GROUP BY time)`, line.RateIn, port.Router, port.Indexes[0].Index, from.Unix(), to.Unix()))
 	if want := fmt.Sprintf("(%.0f,1,1)", to.Sub(from).Minutes()); got != want {
 		t.Errorf("the circuit has (minutes, nearly full, seldom more than full) %s, want %s", got, want)

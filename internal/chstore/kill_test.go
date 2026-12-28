@@ -14,6 +14,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/spool"
 	"github.com/robert-patrick-texas/flo/internal/spread/madeup"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 const eachPut = 500
@@ -104,7 +105,7 @@ func TestKills(t *testing.T) {
 	}
 	stop()
 	stored := map[string]string{}
-	for _, put := range strings.Fields(text(t, db, "SELECT concat(toString(domain), '=', toString(count()), ' ') AS n FROM flow GROUP BY domain")) {
+	for _, put := range strings.Fields(testdb.Text(t, db, "SELECT concat(toString(domain), '=', toString(count()), ' ') AS n FROM flow GROUP BY domain")) {
 		number, n, _ := strings.Cut(put, "=")
 		stored[number] = n
 	}

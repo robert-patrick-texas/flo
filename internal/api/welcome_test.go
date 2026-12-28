@@ -14,8 +14,6 @@ import (
 	"time"
 
 	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -143,7 +141,7 @@ func (b *bench) withDemo() (demo.Place, *demoSide) {
 	must(b.t, err)
 	p.Fullest = 99 // the disk of this test may be fuller than that of a server
 	p.Postgres, p.Folder = where+" dbname="+name, b.t.TempDir()+"/demo"
-	p.Flows.Address, p.Flows.Database, p.Flows.User, p.Flows.Password = os.Getenv("FLO_TEST_CLICKHOUSE"), databaseOf(b, flows), "default", ""
+	p.Flows = testdb.Reach(b.t, flows)
 	d := b.s.demoFirst(b.routes)
 	d.open = func(ctx context.Context) (*demo.World, error) { return demo.Open(ctx, p) }
 	b.s.handler = d.handler
@@ -365,18 +363,6 @@ func TestEveryRouteOfTheDemoIsThere(t *testing.T) {
 			t.Errorf("the contract has no route %s", name)
 		}
 	}
-}
-
-func databaseOf(b *bench, p *chpool.Pool) (name string) {
-	b.t.Helper()
-	var n proto.ColStr
-	must(b.t, p.Do(b.t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		if n.Rows() > 0 {
-			name = n.Row(0)
-		}
-		return nil
-	}}))
-	return name
 }
 
 // listenTo opens the live updates of a person, and says when the page should ask again.

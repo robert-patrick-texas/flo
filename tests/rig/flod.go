@@ -1,9 +1,8 @@
-// Package rig runs the program flod for the tests that need the whole of flo: tests/e2e and tests/load.
+// Package rig runs the program flod for the tests that need the whole of flo, tests/e2e and tests/load, and its collector alone for others.
 package rig
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,10 +13,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/control"
 )
@@ -179,20 +174,4 @@ func (o *output) String() string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return strings.TrimSpace(o.text.String())
-}
-
-// Database is the name of the flow database behind a pool of testdb.
-func Database(t *testing.T, p *chpool.Pool) (name string) {
-	t.Helper()
-	var n proto.ColStr
-	err := p.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		if n.Rows() > 0 {
-			name = n.Row(0)
-		}
-		return nil
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return name
 }

@@ -62,7 +62,7 @@ func play(t *testing.T, name string) *played {
 func newPlay(t *testing.T, name string) *played {
 	t.Helper()
 	p := &played{flows: testdb.ClickHouse(t), dir: t.TempDir(), file: filepath.Join(scenarios, name+".toml")}
-	p.database = rig.Database(t, p.flows)
+	p.database = testdb.Reach(t, p.flows).Database
 	scenario, err := flogen.Load(p.file)
 	if err != nil {
 		t.Fatal(err)

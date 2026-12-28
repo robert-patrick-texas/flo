@@ -10,9 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/proto"
-
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 	"github.com/robert-patrick-texas/flo/internal/update"
@@ -134,13 +131,9 @@ func TestTheDatabaseStepsOfAnUpdate(t *testing.T) {
 	if err := chdb.Exec(t.Context(), flows, "INSERT INTO site_pair_1h (time, src_site, dst_site) VALUES (now(), 140, 1)"); err != nil {
 		t.Fatal(err)
 	}
-	var database string
-	if err := flows.Do(t.Context(), databaseOf(&database)); err != nil {
-		t.Fatal(err)
-	}
-	p := pool.Config().ConnConfig
+	p, reach := pool.Config().ConnConfig, testdb.Reach(t, flows)
 	config := fmt.Sprintf("[postgres]\nconnection = \"host=%s port=%d dbname=%s\"\n[clickhouse]\naddress = %q\ndatabase = %q\nuser = \"default\"\npassword_file = \"\"\n[settings]\ndirectory = %q\n",
-		p.Host, p.Port, p.Database, os.Getenv("FLO_TEST_CLICKHOUSE"), database, t.TempDir())
+		p.Host, p.Port, p.Database, reach.Address, reach.Database, t.TempDir())
 	for range 2 { // safe to repeat
 		for _, command := range []string{"upgrade-database", "raise-numbers"} {
 			if out, errOut, code := runUpdate(t, config, "", command); code != ExitOK || out+errOut != "" {
@@ -152,15 +145,4 @@ func TestTheDatabaseStepsOfAnUpdate(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "INSERT INTO site (code, name) VALUES ('S01', 'Example') RETURNING id").Scan(&next); err != nil || next != 141 {
 		t.Errorf("the next site has the number %d, want 141: %v", next, err)
 	}
-}
-
-// databaseOf asks for the name of the test's own database.
-func databaseOf(name *string) ch.Query {
-	var n proto.ColStr
-	return ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		if n.Rows() > 0 {
-			*name = n.Row(0)
-		}
-		return nil
-	}}
 }

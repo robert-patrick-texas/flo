@@ -19,7 +19,7 @@ import (
 func (w *world) reopen() {
 	w.t.Helper()
 	for end := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
-		p, err := chdb.Open(w.t.Context(), chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: w.name, User: "default"})
+		p, err := chdb.Open(w.t.Context(), w.reach)
 		if err == nil {
 			if _, err = chdb.Number(w.t.Context(), p, "SELECT toUInt64(1) AS n"); err == nil {
 				w.t.Cleanup(p.Close)

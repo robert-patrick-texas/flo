@@ -12,6 +12,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // keeper is flo-worker while the demo is shown.
@@ -48,13 +49,13 @@ func TestABatchEndsAsItBegan(t *testing.T) {
 	clock = clock.Add(2 * time.Minute)
 	must(t, k.Tick(t.Context()))
 	const sum = "SELECT toString((sum(bytes), sum(packets))) AS n FROM "
-	records, summary := textOf(t, k.world.Flows, sum+"flow WHERE mark = 1"), textOf(t, k.world.Flows, sum+"site_pair_1m")
+	records, summary := testdb.Text(t, k.world.Flows, sum+"flow WHERE mark = 1"), testdb.Text(t, k.world.Flows, sum+"site_pair_1m")
 	if records != summary {
 		t.Errorf("the records have %s, and the summary %s", records, summary)
 	}
 	// What came after the batch counts by the new roles.
 	end := clock.Add(-2 * time.Minute).UnixMilli()
-	if got := textOf(t, k.world.Flows, fmt.Sprintf("SELECT toString((countIf(received < fromUnixTimestamp64Milli(%d)) > 0, countIf(received >= fromUnixTimestamp64Milli(%[1]d)))) AS n FROM flow WHERE in_role = %d", end, model.RoleHosts)); got != "(1,0)" {
+	if got := testdb.Text(t, k.world.Flows, fmt.Sprintf("SELECT toString((countIf(received < fromUnixTimestamp64Milli(%d)) > 0, countIf(received >= fromUnixTimestamp64Milli(%[1]d)))) AS n FROM flow WHERE in_role = %d", end, model.RoleHosts)); got != "(1,0)" {
 		t.Errorf("records from hosts before and after the change: %s", got)
 	}
 }
@@ -72,7 +73,7 @@ func TestTheDemoComesBackAfterAMonth(t *testing.T) {
 		t.Errorf("it is at %s, and now is %s", k.world.State.UpTo, clock)
 	}
 	from := clock.Truncate(time.Hour).AddDate(0, 0, -small.Days)
-	if got, want := textOf(t, k.world.Flows, fmt.Sprintf("SELECT toString((min(time), uniqExact(time))) AS n FROM collector_1m WHERE time >= toDateTime(%d)", now.Unix())), fmt.Sprintf("('%s',%d)", from.Format(time.DateTime), int(clock.Sub(from).Minutes())); got != want {
+	if got, want := testdb.Text(t, k.world.Flows, fmt.Sprintf("SELECT toString((min(time), uniqExact(time))) AS n FROM collector_1m WHERE time >= toDateTime(%d)", now.Unix())), fmt.Sprintf("('%s',%d)", from.Format(time.DateTime), int(clock.Sub(from).Minutes())); got != want {
 		t.Errorf("after the pause the collector measured %s, want %s", got, want)
 	}
 }
@@ -150,7 +151,7 @@ func TestTheDemoLeavesTheDiskToRealFlows(t *testing.T) {
 		pool, err := chdb.Open(t.Context(), p.Flows)
 		must(t, err)
 		defer pool.Close()
-		return textOf(t, pool, "SELECT toString(count()) AS n FROM system.tables WHERE database = '"+p.Flows.Database+"'")
+		return testdb.Text(t, pool, "SELECT toString(count()) AS n FROM system.tables WHERE database = '"+p.Flows.Database+"'")
 	}
 	noSpace(t, Fill(t.Context(), full, small))
 	if got := left(); got != "0" {

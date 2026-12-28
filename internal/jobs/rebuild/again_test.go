@@ -208,7 +208,7 @@ func TestAnExchangeThatComesLate(t *testing.T) {
 	a.waiting = a.waiting[:len(a.waiting)-1]
 	a.deliver(0)
 	p := lateExchange(t)
-	db, err := chdb.Open(t.Context(), chdb.Options{Address: p.Addr().String(), Database: a.name, User: "default"})
+	db, err := chdb.Open(t.Context(), chdb.Options{Address: p.Addr().String(), Database: a.reach.Database, User: "default"})
 	must(t, err)
 	defer db.Close()
 	f := &flod{world: a, version: right.Version}

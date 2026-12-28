@@ -2,22 +2,18 @@ package api
 
 import (
 	"context"
-	"os"
 	"strconv"
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/proto"
-
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
-	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/enrich"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/spool"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // world is a small network that was made through the API: two field sites and a data center, each with a router that counts.
@@ -138,9 +134,7 @@ func (w *world) carry(flows ...flow) {
 
 func (w *world) put(batch *spool.Batch) {
 	w.t.Helper()
-	var name proto.ColStr
-	must(w.t, w.flows.Do(w.t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}}))
-	st := chstore.New(chstore.Options{Name: "main", Clock: model.SystemClock{}, Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: name.Row(0), User: "default"},
+	st := chstore.New(chstore.Options{Name: "main", Clock: model.SystemClock{}, Options: testdb.Reach(w.t, w.flows),
 		Keep: func() chstore.Keep {
 			return chstore.Keep{Flows: 10, Minutes: 30, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 		}})

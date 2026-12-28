@@ -60,7 +60,7 @@ func scenario(t *testing.T, dir, name string, change map[string]string) string {
 func send(t *testing.T, dir, file string) *traffic {
 	t.Helper()
 	r := &traffic{flows: testdb.ClickHouse(t)}
-	r.database = rig.Database(t, r.flows)
+	r.database = testdb.Reach(t, r.flows).Database
 	published := filepath.Join(dir, "published")
 	r.settings = settingsOf(t, file, published)
 	flod := rig.Flod{Dir: dir, Settings: published, Database: r.database, Clock: "system"}.Start(t)

@@ -37,7 +37,7 @@ func TestTheRightsAfterAnUpdate(t *testing.T) {
 
 func TestLacksRights(t *testing.T) {
 	flows := testdb.EmptyClickHouse(t)
-	name := nameOf(t, flows)
+	name := testdb.Reach(t, flows).Database
 	do := func(sql string) {
 		t.Helper()
 		testdb.Must(t, chdb.Exec(t.Context(), flows, sql))

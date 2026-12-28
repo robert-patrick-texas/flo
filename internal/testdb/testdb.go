@@ -16,7 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
+	"github.com/ClickHouse/ch-go/proto"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -181,6 +183,29 @@ func EmptyClickHouse(t testing.TB) *chpool.Pool {
 		pool.Close()
 	})
 	return pool
+}
+
+// Reach says how a program reaches the flow database behind a pool.
+func Reach(t testing.TB, pool *chpool.Pool) chdb.Options {
+	t.Helper()
+	return chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: Text(t, pool, "SELECT currentDatabase() AS n"), User: "default"}
+}
+
+// Text gives the column n of a question to the flow database, one line for each row.
+func Text(t testing.TB, pool *chpool.Pool, sql string) string {
+	t.Helper()
+	var n proto.ColStr
+	var lines []string
+	err := pool.Do(t.Context(), ch.Query{Body: sql, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
+		for i := range n.Rows() {
+			lines = append(lines, n.Row(i))
+		}
+		return nil
+	}})
+	if err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // ClickHouse makes a flow database with the tables of this version.

@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
-	"github.com/ClickHouse/ch-go/proto"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -55,10 +53,8 @@ func options(t *testing.T, folder, address string) (*config.Config, *pgxpool.Poo
 func optionsWith(t *testing.T, folder, address, connection string) *config.Config {
 	t.Helper()
 	flows := testdb.ClickHouse(t)
-	var name proto.ColStr
-	must(t, flows.Do(t.Context(), ch.Query{Body: "SELECT currentDatabase() AS n", Result: proto.Results{{Name: "n", Data: &name}}, OnResult: func(context.Context, proto.Block) error { return nil }}))
 	text := fmt.Sprintf("[settings]\ndirectory = %q\n[postgres]\nconnection = %q\n[clickhouse]\naddress = %q\ndatabase = %q\nuser = \"default\"\npassword_file = \"\"\n[worker]\nsecret_key_file = %q\nreverse_dns = false\n",
-		folder, connection, address, name.Row(0), filepath.Join(folder, "none"))
+		folder, connection, address, testdb.Reach(t, flows).Database, filepath.Join(folder, "none"))
 	dir := t.TempDir()
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)

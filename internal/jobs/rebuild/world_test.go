@@ -5,16 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/chpool"
-	"github.com/ClickHouse/ch-go/proto"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
@@ -58,7 +55,7 @@ func clone(t *testing.T, s *model.Settings) *model.Settings {
 type world struct {
 	t       *testing.T
 	db      *chpool.Pool
-	name    string
+	reach   chdb.Options
 	store   *chstore.Store
 	waiting []*spool.Batch // not delivered yet
 	number  uint64         // the newest batch
@@ -69,8 +66,8 @@ type world struct {
 func empty(t *testing.T, clock model.Clock) *world {
 	t.Helper()
 	w := &world{t: t, db: testdb.ClickHouse(t)}
-	w.name = w.text("SELECT currentDatabase() AS n")
-	w.store = chstore.New(chstore.Options{Options: chdb.Options{Address: os.Getenv("FLO_TEST_CLICKHOUSE"), Database: w.name, User: "default"}, Name: "main", Clock: clock, WithoutTables: true,
+	w.reach = testdb.Reach(t, w.db)
+	w.store = chstore.New(chstore.Options{Options: w.reach, Name: "main", Clock: clock, WithoutTables: true,
 		Keep: func() chstore.Keep {
 			return chstore.Keep{Flows: 10, Minutes: 30, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 		}})
@@ -97,20 +94,7 @@ func (w *world) deliver(but int) {
 	}
 }
 
-func (w *world) text(sql string) (out string) {
-	w.t.Helper()
-	var n proto.ColStr
-	err := w.db.Do(w.t.Context(), ch.Query{Body: sql, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		for i := range n.Rows() {
-			out += n.Row(i) + "\n"
-		}
-		return nil
-	}})
-	if err != nil {
-		w.t.Fatalf("%s: %v", sql, err)
-	}
-	return strings.TrimSuffix(out, "\n")
-}
+func (w *world) text(sql string) string { w.t.Helper(); return testdb.Text(w.t, w.db, sql) }
 
 func (w *world) count(sql string) uint64 {
 	w.t.Helper()
@@ -231,7 +215,7 @@ func (w *world) same(other *world) {
 			continue
 		}
 		sql = strings.ReplaceAll(sql, "TABLE", table)
-		one, two := fmt.Sprintf(sql, w.name), fmt.Sprintf(sql, other.name)
+		one, two := fmt.Sprintf(sql, w.reach.Database), fmt.Sprintf(sql, other.reach.Database)
 		if n := w.count("SELECT count() AS n FROM (" + two + ")"); n == 0 {
 			w.t.Errorf("%s: there is nothing to compare", table)
 		}
@@ -245,7 +229,7 @@ func (w *world) same(other *world) {
 
 func (w *world) differs(other *world, table string) bool {
 	sql := strings.ReplaceAll(contents[table], "TABLE", table)
-	one, two := fmt.Sprintf(sql, w.name), fmt.Sprintf(sql, other.name)
+	one, two := fmt.Sprintf(sql, w.reach.Database), fmt.Sprintf(sql, other.reach.Database)
 	return w.count("SELECT count() AS n FROM (("+one+" EXCEPT ALL "+two+") UNION ALL ("+two+" EXCEPT ALL "+one+"))") > 0
 }
 
