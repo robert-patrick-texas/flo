@@ -3,6 +3,7 @@ package exporter
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -102,6 +103,9 @@ func TestAClockThatJumps(t *testing.T) {
 		step            int64 // seconds
 		events          []model.EventKind
 	}{
+		{"a small site, Cisco", false, false, 600, []model.EventKind{model.EventClock, model.EventClock}},
+		{"a small site, Juniper", true, false, 32, []model.EventKind{model.EventClock, model.EventClock}},
+		{"a small site, Cisco", false, false, -50, []model.EventKind{model.EventClock, model.EventClock}},
 		{"Cisco", false, false, 6, []model.EventKind{model.EventClock, model.EventClock}},
 		{"Cisco", false, false, 32, []model.EventKind{model.EventClock, model.EventClock}},
 		{"Cisco", false, false, 600, []model.EventKind{model.EventClock, model.EventClock}},
@@ -117,12 +121,16 @@ func TestAClockThatJumps(t *testing.T) {
 		if s.uptime, s.skew = c.uptime, -c.step*1000; c.events == nil {
 			s.slack = 2 // flo lets a clock pass that is wrong by some seconds
 		}
-		s.older(100)
+		flows, older := 3.0, 100
+		if strings.HasPrefix(c.name, "a small site") {
+			flows, older = 0.05, 2
+		}
+		s.older(older)
 		for sec := range int64(minutes * 60) {
 			if sec == at {
 				s.skew = 0
 			}
-			s.random(start+sec*1000, 3)
+			s.random(start+sec*1000, flows)
 			s.second(start + sec*1000 + 1000)
 		}
 		s.right(fmt.Sprintf("%s, %d seconds", c.name, c.step), minutes, func(m int64) (from, to float32) {

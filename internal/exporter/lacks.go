@@ -43,7 +43,7 @@ var lackWords = [allLacks]string{
 const (
 	enough      = 20     // records by which a minute speaks for itself
 	fewInputs   = 10     // records in the minutes around it: some of a router itself are normal
-	fewBoots    = 6      // changes between two start times. Late packets from before a restart make some
+	fewBoots    = 6      // times that a start time came back. Late packets from before a restart make some
 	sameBoot    = 10_000 // ms between two measures of one start time
 	onTime      = 90_000 // ms: an active timeout of 60 seconds can show as a little more. The query layer has the same limit
 	sureTimeout = 3      // minutes in which it cut a flow
@@ -84,25 +84,26 @@ func (r *Router) lack(d *domain, c *counts, l decode.Lack, at int64) {
 }
 
 // boots notes when the router started, as each header of NetFlow v9 tells it. After a restart there is another time once. With two routers
-// behind one address the two take turns.
+// behind one address the one before comes back again and again.
 func (d *domain) boots(c *counts, h *decode.Header) {
 	if h.Version != decode.V9 {
 		return
 	}
 	boot := h.Exported - int64(h.Uptime)
-	if max(d.Boot-boot, boot-d.Boot) < sameBoot {
+	near := func(x int64) bool { return max(x-boot, boot-x) < sameBoot }
+	if near(d.Boots[0]) {
 		return
 	}
-	if d.Boot != 0 {
+	if near(d.Boots[1]) {
 		c.Boots++
-		c.Both = c.Both || c.Packets > 1 // the packet before came in this minute, too
 	}
-	d.Boot = boot
+	c.Both = c.Both || c.Packets > 1 // the packet before came in this minute, too
+	d.Boots = [2]int64{boot, d.Boots[0]}
 }
 
-// changes counts how often the start time changed in the minutes around one, as far as each of them has a change.
+// changes counts how often the start time before came back in a minute, and in those around it as far as each of them has a change.
 func (d *domain) changes(m int64) (n int) {
-	from, has := m, func(m int64) bool { return d.Minutes[m] != nil && d.Minutes[m].Boots > 0 }
+	from, has := m, func(m int64) bool { return d.Minutes[m] != nil && (d.Minutes[m].Both || d.Minutes[m].Boots > 0) }
 	for has(from - 1) {
 		from--
 	}

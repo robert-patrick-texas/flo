@@ -38,8 +38,8 @@ type counts struct {
 	Old         bool        `json:"old,omitempty"`      // a flow began long before, and flo did not know yet whether the router repeats the start
 	Twice       uint64      `json:"twice,omitempty"`    // records that came before, and are left out
 	Shared      uint64      `json:"shared,omitempty"`   // records that another domain of the router had too
-	Boots       int         `json:"boots,omitempty"`    // how often the time at which the router started changed
-	Both        bool        `json:"both,omitempty"`     // and it did so within this minute
+	Boots       int         `json:"boots,omitempty"`    // how often the start time before the last one came back
+	Both        bool        `json:"both,omitempty"`     // packets of this minute have more than one start time
 	Unrated     []uint64    `json:"unrated,omitempty"`  // samplers that records named without a rate
 	Lack        decode.Lack `json:"lack,omitempty"`     // what flo cannot count of the minute
 	Tens        [6]uint32   `json:"tens"`               // records in each 10 seconds
@@ -71,7 +71,7 @@ type domain struct {
 	Jump      int64                 `json:"jump"`   // when the clock had jumped
 	Dated     bool                  `json:"dated"`  // its records tell their times by its clock
 	Lacked    map[decode.Lack]int64 `json:"lacked"` // when each thing in lacks.go last showed, in ms
-	Boot      int64                 `json:"boot"`   // when it started, by NetFlow v9
+	Boots     [2]int64              `json:"boots"`  // the last two times at which it started, by NetFlow v9
 	Options   []string              `json:"options"`
 	Timeouts  [2]int64              `json:"timeouts"`   // active and inactive in ms, as last given out
 	Away      bool                  `json:"away"`       // it was silent before flod began to measure
@@ -305,6 +305,7 @@ func (d *domain) jumped(at, back int64) {
 	if d.Jump = at; !d.Dated {
 		return
 	}
+	d.times = timeouts{} // the first packets by the new clock told wrong times
 	for _, by := range []int64{0, max(0, back)} {
 		for m := max(d.First, min(d.Steady, at)-d.across()-by) / minute; m <= (at-by)/minute; m++ {
 			c := d.at(m * minute)

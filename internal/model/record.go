@@ -12,7 +12,7 @@ type Record struct {
 	Exported   int64 // when the router sent the packet
 	Received   int64 // when it arrived here: the kernel's time, not the time it was read
 	ClockShift int64 // ms to add to Start and End. 0 when the router's clock is good; see ShiftFor
-	Before     int64 // ms after Start that the record before covers: the router names the start of the whole flow in each record. 0 as a rule
+	Before     int64 // ms after Start that belong to the records before this one: the router names the start of the whole flow in each record. 0 as a rule
 	Clock      int64 // ms that the router's clock is behind the collector's, as measured, also when it is good; see Sent
 
 	Src, Dst         netip.Addr // IPv4 stays IPv4 (Unmap): the store maps it to ::ffff:0:0/96

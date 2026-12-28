@@ -239,6 +239,22 @@ func TestTwoRoutersWithOneAddress(t *testing.T) {
 	}
 }
 
+// The header of a router says each time that it started a moment ago. That is one router.
+func TestARouterWithoutAnUptime(t *testing.T) {
+	r := newRig(t)
+	for i := range 90 {
+		r.at(float64(10*i) + 5)
+		h := r.head(r01)
+		h.Uptime = 0
+		r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1))))
+		r.seq[r01]++
+	}
+	r.at(15*60 + 2.5)
+	if said := r.details(r01); len(said) > 0 {
+		t.Errorf("the page of the router says %q", said)
+	}
+}
+
 // The active timeout shows by the longest records, up to an hour. One longer than 60 seconds is reported, and it is known until the next
 // long record can come, also after a restart of flod.
 func TestALongActiveTimeout(t *testing.T) {
