@@ -48,6 +48,19 @@ func TestARebuildIsAsIfTheSiteHadLainThere(t *testing.T) {
 			}
 			return out
 		},
+		"its addresses had another site, and nobody had said where it lies": func(s *model.Settings) []settings.RoleRebuild {
+			for i := range s.Ranges {
+				if slices.ContainsFunc(s.Sites, func(x model.Site) bool { return x.ID == s.Ranges[i].Site && x.Behind != 0 }) {
+					s.Ranges[i].Site = numbered(s, "S01")
+				}
+			}
+			return lies(s, func(model.Site) uint32 { return 0 })
+		},
+		"it had no range at all": func(s *model.Settings) []settings.RoleRebuild {
+			dmz := numbered(s, "DMZ1")
+			s.Ranges = slices.DeleteFunc(s.Ranges, func(x model.Range) bool { return x.Site == dmz })
+			return []settings.RoleRebuild{{Rebuild: apitypes.Rebuild{Kind: "site", Id: int64(dmz)}}}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

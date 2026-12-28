@@ -25,7 +25,7 @@ DC1,Data center 1,Central,gateway,41.88,-87.63
 S01,Site 1,East,field,40.71,-74.01
 ```
 
-`kind` is `field`, `data-center`, or `gateway`: a data center that leads to the Internet.
+`kind` is `field`, `data-center`, or `gateway`: a data center that leads to the Internet. [A DMZ and a VPN](#a-dmz-and-a-vpn) have one more column.
 
 `organizations.csv`:
 
@@ -49,6 +49,34 @@ prefix,site,scope,organization,function,tags
 - **Name IPv6 too.** Else IPv6 traffic has no site.
 - **`scope` decides what is outside.** `firewall-nat` is for the public addresses of your firewall. `internet` is for a range that belongs to somebody else,
   whatever it looks like, such as a partner behind a VPN.
+
+### A DMZ and a VPN
+
+A DMZ, and the people on a VPN, are sites of their own. The column `behind` names the site whose firewall they lie behind. Then what they send counts
+[where it arrives from that firewall](routers.md#a-dmz-or-a-vpn-behind-the-firewall).
+
+`sites.csv`:
+
+```csv
+code,name,region,kind,behind
+DC1,Data center 1,Central,gateway,
+DMZ-EAST,DMZ of data center 1,Central,data-center,DC1
+VPN-EAST,People on the VPN of data center 1,Central,field,DC1
+```
+
+`ranges.csv`:
+
+```csv
+prefix,site,scope,organization,function,tags
+192.0.2.0/26,DMZ-EAST,private,OPS,servers,
+2001:db8:d1::/48,DMZ-EAST,registered-internal,OPS,servers,
+192.0.2.64/26,VPN-EAST,private,OPS-FIELD,users,
+2001:db8:f1::/48,VPN-EAST,registered-internal,OPS-FIELD,users,
+```
+
+- **These are the inside addresses:** those that the servers have themselves, and the pool that the VPN gives to people. Their public addresses belong to the firewall.
+- **A range that no row gives to the site stays with the site around it,** and what comes from it does not count at the firewall. Name each network, in IPv4 and IPv6.
+- `none` in the column `behind` takes a site out again. An empty field leaves it as it is.
 
 ## Import
 

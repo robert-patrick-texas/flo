@@ -973,7 +973,7 @@ components:
         id:
           type: integer
           format: int64
-          description: 'Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories'
+          description: 'Tag, interface, range or site. site: the addresses of its ranges, and what came from it through a firewall, by the settings of now. Without it: all categories'
           example: 101
         match: {type: string, maxLength: 500, description: 'For tag-add: a search', example: 'site:S01 port:445'}
         from: {type: string, format: date-time, example: '2026-12-14T00:00:00Z'}

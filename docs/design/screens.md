@@ -67,7 +67,7 @@ quality, Admin.** Insight and Definitions open a menu.
 | Coverage | One row for each site, one cell for each hour: complete, part, none |
 | Routers | Silent, losing records, wrong clock, sampled, missing a needed field, not metered on arrival; a site with two routers whose interfaces have no addresses |
 | Interfaces with no role | Each one with its traffic, largest first, and a link to set the role |
-| Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization; what enterprise addresses send from behind the firewall, which nothing counts; traffic at another site than its range says |
+| Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization; what enterprise addresses send from a firewall that their site does not lie behind, which does not count there; traffic at another site than its range says |
 | In against out | Bytes that entered the network against bytes that left it |
 | Imports | Last good run of each source |
 

@@ -30,7 +30,7 @@ as CSV files for `flo import`, and at the end `truth.json`.
 |---|---|
 | `hour`, `day` | The whole network: 5 data centers, 100 sites, 128 routers |
 | `import` | The hour without what no CSV file brings: address lists of providers, and a group and a rule that use them |
-| `flow-01` to `flow-20` | The flows of [`contract/flows.md`](../../contract/flows.md), each in IPv4 and in IPv6 |
+| `flow-01` to `flow-23` | The flows of [`contract/flows.md`](../../contract/flows.md), each in IPv4 and in IPv6 |
 | `flow-in-time` | Its last example: one transfer in two records and three minutes |
 | `case-*` | The hard cases of [the requirements](../../docs/design/requirements.md#test-flows-with-a-known-answer) |
 | `case-outage` | Steady traffic. The test itself stops the database, or changes to a backup collector |
@@ -66,6 +66,7 @@ The last digit of a site's number says what it has. Every site has users, phones
 | S99, S199 | No router in flo. Nothing counts what it sends |
 | DC1, DC2 | A hub, an inside router, two Internet edge routers, and a cloud edge router |
 | DC3 to DC5 | A hub |
+| DMZ1, VPN1, DMZ2, VPN2 | Only with `behind = true` under `[network]`. No router: they lie behind the firewall of DC1 or DC2 |
 | CLOUD1, CLOUD2 | A cloud network behind DC1 or DC2. The cloud edge router belongs to this site |
 
 ## Write one
@@ -74,8 +75,8 @@ A named flow has a client, a server and what each of them sends:
 
 ```toml
 [[flow]]
-from = "S01 users 3"        # or "internet 5", "partner 1", "threat 1", "unknown 1"
-to = "DC1 servers 1"        # or "multicast 1"
+from = "S01 users 3"        # or "VPN1 users 3", "internet 5", "partner 1", "threat 1", "unknown 1"
+to = "DC1 servers 1"        # or "DMZ1 servers 1", "multicast 1"
 app = "web"                 # a word of internal/flogen/apps.go
 start = 5                   # seconds
 length = 8

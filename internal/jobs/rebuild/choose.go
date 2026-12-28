@@ -29,7 +29,7 @@ func (r *Rebuilder) choose(ctx context.Context, w *work, in settings.RoleRebuild
 	case apitypes.RebuildKindRange:
 		return r.oneRange(w, uint32(in.Id))
 	case apitypes.RebuildKindSite:
-		return w.oneSite(uint32(in.Id))
+		return r.oneSite(w, uint32(in.Id))
 	case apitypes.RebuildKindCategory:
 		return w.categories()
 	case apitypes.RebuildKindTag:
@@ -171,16 +171,60 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 	if i < 0 || w.settings.Ranges[i].Ended != nil {
 		return apitypes.NotFound("range")
 	}
+	one := w.settings.Ranges[i : i+1]
+	return r.restate(w, one, "", func(a netip.Addr, _ *ranges.End) bool { return one[0].Prefix.Contains(a) })
+}
+
+// oneSite does the same for all ranges of a site. It can also lie behind the firewall of another site now, or of none (D-64), so what came
+// from it through a firewall gets its mark again, whatever range it has.
+func (r *Rebuilder) oneSite(w *work, id uint32) error {
+	if !slices.ContainsFunc(w.settings.Sites, func(x model.Site) bool { return x.ID == id }) {
+		return apitypes.NotFound("site")
+	}
+	mine := slices.DeleteFunc(slices.Clone(w.settings.Ranges), func(x model.Range) bool { return x.Site != id || x.Ended != nil })
+	return r.restate(w, mine, fmt.Sprintf("src_site = %d AND in_role = %d", id, model.RoleFirewall), func(_ netip.Addr, now *ranges.End) bool { return now.Site == id })
+}
+
+// mostRanges is how many ranges a statement names. With more, every record of the time is looked at.
+const mostRanges = 500
+
+// restate gives the facts of now to the addresses in some ranges for which belongs says so, and the mark that follows to each record that
+// has one, or for which also holds.
+func (r *Rebuilder) restate(w *work, list []model.Range, also string, belongs func(netip.Addr, *ranges.End) bool) error {
 	table, err := w.table()
 	if err != nil {
 		return err
 	}
-	one, rules := w.settings.Ranges[i], counting.New(w.settings)
 	wide := func(a netip.Addr) string { return "toIPv6('" + netip.AddrFrom16(a.As16()).String() + "')" } // as the table has IPv4
-	inside := "BETWEEN " + wide(one.Prefix.Addr()) + " AND " + wide(ranges.Last(one.Prefix))
-	w.where = "src_addr " + inside + " OR dst_addr " + inside
+	var where []string
+	if also != "" {
+		where = append(where, also)
+	}
+	for _, x := range list {
+		inside := "BETWEEN " + wide(x.Prefix.Addr()) + " AND " + wide(ranges.Last(x.Prefix))
+		where = append(where, "src_addr "+inside, "dst_addr "+inside)
+	}
+	if len(list) <= mostRanges {
+		w.where = strings.Join(where, " OR ")
+	}
 	w.sums, w.coverage = true, true
-	w.change = func(b *block) (n int) {
+	w.change = restating(table, counting.New(w.settings), belongs)
+	w.known = func(ctx context.Context, from time.Time) error {
+		for _, x := range list {
+			if w.to.Before(x.Since) {
+				continue // flows between the end of the period and the first ones with the number still have the old one
+			}
+			if err := r.o.Store.NoteRebuilt(ctx, x.Number, from.Add(2*hour-time.Second).Truncate(hour)); err != nil { // a flow from before can last into the first hour
+				return err
+			}
+		}
+		return nil
+	}
+	return nil
+}
+
+func restating(table *ranges.Table, rules *counting.Rules, belongs func(netip.Addr, *ranges.End) bool) func(*block) int {
+	return func(b *block) (n int) {
 		marks, roles := b.u8("mark"), b.u8("in_role")
 		for i := range b.rows {
 			r, differs := b.record(i), false
@@ -188,10 +232,10 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 				end string
 				a   netip.Addr
 			}{{"src", r.Src}, {"dst", r.Dst}} {
-				if !one.Prefix.Contains(x.a) {
+				was, now := b.facts(x.end, i), table.Find(x.a)
+				if !belongs(x.a, &now) {
 					continue
 				}
-				was, now := b.facts(x.end, i), table.Find(x.a)
 				if now.AS == 0 && now.Scope.Outside() {
 					now.AS = was.AS // the router said it
 				}
@@ -213,36 +257,6 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 		}
 		return n
 	}
-	w.known = func(ctx context.Context, from time.Time) error {
-		if w.to.Before(one.Since) {
-			return nil // flows between the end of the period and the first ones with the number still have the old one
-		}
-		return r.o.Store.NoteRebuilt(ctx, number, from.Add(2*hour-time.Second).Truncate(hour)) // a flow from before can last into the first hour
-	}
-	return nil
-}
-
-// oneSite gives the marks again of what came from the addresses of a site through a firewall: it can lie behind another one now, or behind
-// none (D-64). Nothing else counts by that.
-func (w *work) oneSite(id uint32) error {
-	if !slices.ContainsFunc(w.settings.Sites, func(x model.Site) bool { return x.ID == id }) {
-		return apitypes.NotFound("site")
-	}
-	rules := counting.New(w.settings)
-	w.where = fmt.Sprintf("src_site = %d AND in_role = %d", id, model.RoleFirewall)
-	w.sums, w.coverage = true, true
-	w.change = func(b *block) (n int) {
-		marks := b.u8("mark")
-		for i := range b.rows {
-			r := b.record(i)
-			if mark := rules.Mark(&r, model.RoleFirewall, b.facts("src", i)); uint8(mark) != marks[i] {
-				marks[i] = uint8(mark)
-				n++
-			}
-		}
-		return n
-	}
-	return nil
 }
 
 // ends gives both ends as they were on arrival, with the label and the list of now: those are not stored.

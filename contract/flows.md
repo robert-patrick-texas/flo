@@ -11,6 +11,7 @@ these. [counting.md](../docs/design/counting.md) has the rules.
 `firewall`), two Internet edge routers (`outside` toward the firewall and toward the Internet, and `router` on the link between
 the two) and a cloud edge router (`cloud`, and `router` toward the hub). The cloud edge router stands in DC1 and belongs to the
 site of the cloud: the coverage of what a site sends comes from the counting routers of that site. S99 has no router in flo.
+DMZ1 and VPN1 lie behind the firewall of DC1, and their sites say so (D-64). They have no router: DMZ1 has servers, and VPN1 the people on a VPN.
 
 "Counts" is the one record with the mark *counted*. The others are *kept*, unless the last column says otherwise. "Row" is the
 row of `site_pair`.
@@ -19,6 +20,18 @@ row of `site_pair`.
 the role `hosts` or `cloud` on another accepted router of the same site. Only then does that router count the packet. This holds
 for `firewall` too: a site with a line of its own to the Internet can have a second router on its user LAN. A next hop on an interface with another role changes nothing: S10's core sends to its edge, and the hub of DC1 to the
 inside router, and neither of those counts it. A retired router is no peer.
+
+**The rule of the firewall.** Three things arrive on an interface with the role `firewall`, and the source tells them apart:
+
+| Source | What it is | Mark |
+|---|---|---|
+| Outside | An answer of the Internet, or a partner | counted |
+| At a site that lies behind the firewall of the site of this router | Traffic of a DMZ or a VPN | counted |
+| At any other site, or at none | Traffic that the firewall turned back. It has counted at its entry | kept |
+
+- **It must be that very gateway.** With a yes or no alone, what DMZ1 sends to DC2, and the firewall of DC2 turns back, would count twice.
+- **A router of the site itself goes first.** When a DMZ has a router with `hosts` or `cloud`, that one counts what crosses it. The same packet then arrives from
+  the firewall, so the gateway keeps it. What reaches the firewall without that router counts nowhere: give the site no `hosts` router, or all of its networks one.
 
 | # | Traffic | Counts, and where it arrived | Row | Nothing selected | Other records |
 |---|---|---|---|---|---|
@@ -42,6 +55,13 @@ inside router, and neither of those counts it. A retired router is no peer.
 | 18 | S02 sends through a backup tunnel over the Internet to the hub, behind the firewall of DC1 | s02-r01, `hosts`, the inner packet | S02 > DC1 | near S02, out | Internet edge: *outside*, the outer packet. inside: `firewall`, but its source is S02's public address, a range `registered-no-nat` with the site S02: kept. hub: the outer packet on `router`, the inner one on `tunnel` |
 | 19 | The Internet to a server in DC1, in by one Internet edge router and out by the other | inside, `firewall` | outside > DC1 | near DC1, in | the first Internet edge router: *outside*, once. The second one: `router`, kept |
 | 20 | A PC in S99 to DC1 | nobody | none | not in the total | hub: `wan`, kept. S99 has a row in `coverage_1m` for out with `expected` 0, so each total says that it lacks S99 |
+| 21 | A person on VPN1 to a server in DC1 | inside, `firewall`, source behind it | VPN1 > DC1 | near VPN1, out | hub: `router`. The tunnel of the VPN is in the outside totals, by its outside addresses |
+| 22 | The answer of a server in DMZ1 to S01 | inside, `firewall`, source behind it | DMZ1 > S01 | near S01, in | hub: `router`. s01-r01: `wan`. What S01 sent before counted at s01-r01, and left inside by `firewall` |
+| 23 | A person on VPN1 to the Internet: the gateway of the VPN gives it to the inside router, which sends it out by the firewall | inside, `firewall`, source behind it | VPN1 > outside | near VPN1, out | Internet edge: *outside* |
+
+**Number 23 needs the inside router on the way.** Where the firewall ends the VPN itself and sends the traffic straight to the Internet, no router inside sees it.
+Then it is in the outside totals only, by the address of the firewall. The same holds for what a DMZ and the Internet send each other. flo counts what a router
+reports (D-42).
 
 **The address of a far tunnel end is an enterprise range.** Without the range of number 18, S02's public address is outside, and
 the inside router counts the outer packet as well: 1,000 bytes would be 2,056. The same holds for the public address of a site
@@ -56,6 +76,10 @@ with a line of its own.
   source, each wrong range in the address data would take real traffic out of the totals.
 - Two flow monitors of one router with different timeouts that both send to flo: their records differ, so each packet counts twice.
   Two exporters or two monitors that send the same records count once, and flo names the router.
+- What comes in through a firewall, goes out through that firewall again and is turned back once more: it enters twice, by its source. Only a loop of
+  the routes does that. It holds for the Internet and for a site behind the firewall.
+- What two routers of one gateway pass to each other over the network of their firewall. Both have the role `firewall` there, and the peer router rule looks at
+  `hosts` and `cloud` only. Give the two a link of their own.
 - A packet and its copy, when `flod` restarts between the two. A router sends each packet once, so a copy is a fault of the network, and flo
   says so. It knows the last packets of each router only while it runs.
 

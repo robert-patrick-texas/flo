@@ -86,13 +86,15 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 	return m.problem()
 }
 
-// warnRole says where a role makes totals wrong: these two mistakes count traffic twice.
+// warnRole says where a role makes totals wrong: two mistakes count traffic twice, and one takes a site behind a firewall from its gateway.
 func (tx *Tx) warnRole(ctx context.Context, old *apitypes.Interface, role model.Role) error {
 	var position string
 	var peers int
+	var gateway *string
 	err := tx.QueryRow(ctx, `SELECT r.position, (SELECT count(DISTINCT o.id) FROM router o JOIN interface i ON i.router_id = o.id
-		WHERE o.site_id = r.site_id AND o.id <> r.id AND o.state = 'accepted' AND o.deleted_at IS NULL AND i.deleted_at IS NULL AND i.role IN ('hosts', 'cloud'))
-		FROM router r WHERE r.id = $1`, refID(old.Router)).Scan(&position, &peers)
+		WHERE o.site_id = r.site_id AND o.id <> r.id AND o.state = 'accepted' AND o.deleted_at IS NULL AND i.deleted_at IS NULL AND i.role IN ('hosts', 'cloud')),
+		(SELECT b.code FROM site s JOIN site b ON b.id = s.behind_id WHERE s.id = r.site_id)
+		FROM router r WHERE r.id = $1`, refID(old.Router)).Scan(&position, &peers, &gateway)
 	if err != nil {
 		return err
 	}
@@ -101,6 +103,9 @@ func (tx *Tx) warnRole(ctx context.Context, old *apitypes.Interface, role model.
 	}
 	if (role == model.RoleHosts || role == model.RoleCloud) && peers > 0 && len(old.Addresses) == 0 {
 		tx.Warn("%s of %s has no addresses, and another router of the site counts too. Give the addresses, or traffic between the two counts twice.", old.Name, old.Router.Name)
+	}
+	if (role == model.RoleHosts || role == model.RoleCloud) && gateway != nil {
+		tx.Warn("%s lies behind the firewall of %s. With this role its own router counts what it sends, and the routers of %[2]s do not any more. What reaches %[2]s without this router is in no total.", old.Site.Name, *gateway)
 	}
 	return nil
 }

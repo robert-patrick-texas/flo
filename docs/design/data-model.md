@@ -245,7 +245,7 @@ One list for the collector, the pages and the CSV:
 |---|---|---|
 | `hosts` | Users or servers | Counted |
 | `cloud` | A cloud network | Counted |
-| `firewall` | The Internet firewall, seen from inside | Counted when the source is outside the enterprise |
+| `firewall` | The Internet firewall, seen from inside | Counted when the source is outside the enterprise, or at a site that lies behind this firewall |
 | `wan` | The WAN | Kept |
 | `router` | Another router of the enterprise: a core, a hub, a peer | Kept |
 | `tunnel` | The far end of a tunnel that this router ends. Its outer packets arrive on another interface | Kept |
@@ -281,7 +281,10 @@ For every site, minute and direction, flo stores whether the routers that count 
 were reporting, and the share of records lost on the way. Each answer to a query carries
 this, so a page can show a gap as a gap.
 
-- **Outbound traffic of a site** is counted by the site's own counting routers.
+- **Outbound traffic of a site** is counted by the site's own counting routers. For a site behind the firewall of another
+  one, such as a DMZ or a VPN, it is counted by the routers there with an interface of the role `firewall`, as long as no router of the
+  site itself has `hosts` or `cloud`. When that gateway has no such interface, 0 routers are expected. A minute keeps the sites that it had: a new
+  setting does not change it.
 - **Inbound traffic** is counted where it entered: nearly all of it at data centers and
   gateways. So its coverage is that of their counting routers, the site's own too when it is one. For a field site with a line
   of its own to the Internet, it is also that of its routers with an interface of the role firewall.
@@ -310,15 +313,15 @@ this, so a page can show a gap as a gap.
 - A site without a counting router has an outbound row only while some router sees traffic from
   it: 0 routers expected, share 0. So a total says that it lacks the sites that are not
   connected yet. The page of the site says that nothing measures what leaves it.
-- **After a role is set and old flows are counted again,** the worker writes the coverage of that
-  time again too.
+- **After a role is set, or a firewall for a site, and old flows are counted again,** the worker writes the coverage of that
+  time again too, for all sites by the settings of now.
 
 ## Settings (PostgreSQL)
 
 | Entity | Main fields |
 |---|---|
 | Region | name, code, hirdir key |
-| Site | code, name, region, kind (field site, data center, Internet gateway), latitude, longitude, hirdir key |
+| Site | code, name, region, kind (field site, data center, Internet gateway), latitude, longitude, the site whose firewall it lies behind, hirdir key |
 | Location | site, name. Information only |
 | Router | name, sending address, site, location, position, hirdir key, vakr ID, where its interface names come from, state (accepted, ignored, retired). A waiting sender is not here: the flow database lists it |
 | Interface | router, name, description, speed, role, default class. Its index has rows of its own, **each with valid from and valid to**: the interface stays the same when the router renumbers |

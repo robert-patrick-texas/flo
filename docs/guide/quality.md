@@ -10,6 +10,7 @@
 | A router that loses records | Packets are lost on the way, or here | Look at its line, then at **Admin, Collector health** |
 | Interfaces with no role | What arrives there may count nowhere | Set the role. The list begins with the busiest one |
 | Unknown ranges | An address of yours is in no range | Add the range |
+| From a firewall, not counted | A DMZ or a VPN whose site does not say where it lies, or traffic that the firewall sent back | Tell an admin: **Admin, Places**, "Behind the firewall of". What was sent back has counted already |
 | No category | No rule fits | Add a rule under **Definitions, Applications** |
 
 **A flow counts once:** where it enters the network. Several routers see the same transfer, and flo

@@ -7160,7 +7160,7 @@ type Rebuild struct {
 	// From Example: 2026-12-14T00:00:00Z
 	From time.Time `json:"from"`
 
-	// Id Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories
+	// Id Tag, interface, range or site. site: the addresses of its ranges, and what came from it through a firewall, by the settings of now. Without it: all categories
 	//
 	// Example: 101
 	Id int64 `json:"id,omitempty,omitzero"`
@@ -10526,7 +10526,7 @@ type CreateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 
-	// RebuildFrom Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+	// RebuildFrom Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
 	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 
@@ -10544,7 +10544,7 @@ type UpdateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 
-	// RebuildFrom Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+	// RebuildFrom Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
 	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 

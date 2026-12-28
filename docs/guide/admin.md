@@ -7,6 +7,8 @@
 - **Collector health:** flows a second, memory, disk, and how each router sends.
 - **Routers:** a router that sends flows and is not known waits here. Accept it, or ignore it. Then set
   the roles of its interfaces: flo suggests one from the description.
+- **A DMZ or a VPN is a site of its own.** Say under Places whose firewall it lies behind, or what it sends counts nowhere
+  ([how](../operations/routers.md#a-dmz-or-a-vpn-behind-the-firewall)).
 - **Places and Address data:** import a CSV. flo first shows what the file changes, and changes nothing
   until you apply it. You can take an import back. [The files](../../contract/csv.md) have their own page.
   The page of a past import has "Save the file": change it, and import it again. flo keeps the file and the plan of the newest

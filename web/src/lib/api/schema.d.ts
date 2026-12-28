@@ -6934,7 +6934,7 @@ export interface components {
             from: string;
             /**
              * Format: int64
-             * @description Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories
+             * @description Tag, interface, range or site. site: the addresses of its ranges, and what came from it through a firewall, by the settings of now. Without it: all categories
              * @example 101
              */
             id?: number;
@@ -9594,7 +9594,7 @@ export interface components {
          */
         Revision: number;
         /**
-         * @description Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+         * @description Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
          * @example 2026-12-14T00:00:00Z
          */
         SiteRebuildFrom: string;
@@ -15163,7 +15163,7 @@ export interface operations {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
                 /**
-                 * @description Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+                 * @description Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
                  * @example 2026-12-14T00:00:00Z
                  */
                 rebuild_from?: components["parameters"]["SiteRebuildFrom"];
@@ -15242,7 +15242,7 @@ export interface operations {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
                 /**
-                 * @description Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+                 * @description Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
                  * @example 2026-12-14T00:00:00Z
                  */
                 rebuild_from?: components["parameters"]["SiteRebuildFrom"];

@@ -78,7 +78,13 @@ func TestWarningsOfASiteBehindAFirewall(t *testing.T) {
 	if len(p.Warnings) != 0 {
 		t.Errorf("nothing is wrong, and it warns: %q", p.Warnings)
 	}
-	b.observe(own.Id, "csv", model.ImportedInterface{Name: "Te0/0/0", Index: 1, Role: model.RoleHosts})
+	b.observe(own.Id, "csv", model.ImportedInterface{Name: "Te0/0/0", Index: 1})
+	page, err := b.Interfaces.List(b.ctx, b.admin, Filter{By: map[string]any{"router": own.Id}})
+	must(t, err)
+	p, err = b.SetRoles(b.ctx, b.admin, apitypes.RoleChange{Interfaces: []int64{page.Items[0].Id}, Role: "hosts"}, false)
+	if err != nil || len(p.Warnings) != 1 || !strings.HasPrefix(p.Warnings[0], "DMZ-EAST lies behind the firewall of DC1.") || strings.Contains(p.Warnings[0], "%") {
+		t.Errorf("the role hosts at the DMZ: %v, %q", err, p.Warnings)
+	}
 	_, _, err = b.behind(dmz, nil)
 	must(t, err)
 	if _, p, err = b.behind(dmz, &dc1); err != nil || len(p.Warnings) != 1 || !strings.HasPrefix(p.Warnings[0], "DMZ-EAST has a router of its own") {

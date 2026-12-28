@@ -27,7 +27,7 @@ Every record is stored. The `counted` flag is set at ingest, so summary tables o
 | Site edge without a core | Users and local servers | WAN, peer router |
 | Data center edge hub | Data center servers | WAN, inside router, cloud edge router |
 | Cloud edge router | Cloud networks | WAN, data center edge hub |
-| Inside router at the firewall | Internet firewall | Data center and WAN |
+| Inside router at the firewall | Internet firewall: sources outside, and sites behind it | Data center and WAN |
 | Internet edge router | Feeds the outside totals only | Never adds to inside totals |
 
 The second row is the easiest to get wrong. If the edge interface facing a site core keeps an entry role, and flo has no address of that interface, all outbound traffic from that site counts twice. With its address in the settings, the peer router rule keeps the record of the core, and only the count moves to the edge.
@@ -96,9 +96,34 @@ Traffic that never crosses a monitored router: local traffic at a site without a
 router, traffic within one subnet, switched data center traffic, and remote users who go
 straight to a cloud service. The pages say so where it matters.
 
-**Seen, but counted nowhere:** what a server in a DMZ, or a person on a VPN that ends at the
-firewall, sends to the inside. It arrives from the firewall with an enterprise address, and the
-role `firewall` counts only sources outside. They are to count as enterprise (D-41), and D-64 says how. Data quality shows its volume.
+**What a firewall handles alone** crosses no router inside: a DMZ and the Internet, and a person on a VPN whose tunnel ends at the
+firewall and who goes on to the Internet from there. It is in the outside totals.
+
+## Sites behind a firewall
+
+**A DMZ and the people on a VPN are sites of their own,** such as "DMZ East" and "VPN East". Each says whose firewall it lies behind
+(D-64). What its addresses send counts where it arrives from that firewall: on an interface with the role `firewall` of a router of
+that gateway, once.
+
+An example, with the address of a person on the VPN, 198.51.100.10 (VPN East, behind DC1), and a server in DC1, 192.0.2.20:
+
+| Step | The router sees | It counts |
+| --- | --- | --- |
+| 1. The person asks the server | The inside router of DC1, on `firewall`, source 198.51.100.10 | Yes: VPN East lies behind DC1 |
+| 2. The hub gets it | The hub of DC1, on `router` | No |
+| 3. The server answers | The hub, on `hosts`, source 192.0.2.20 | Yes, as for each server |
+| 4. The answer leaves to the firewall | The inside router, on `router` | No |
+| 5. The person asks for a server of DC2 by its public address, and the firewall of DC2 turns that back | The inside router of DC1 first, on `firewall` | Yes |
+| 6. It comes back from the firewall of DC2 | The inside router of DC2, on `firewall`, source 198.51.100.10 | No: VPN East does not lie behind DC2 |
+
+- **The gateway is a name, and not a yes or no.** Else step 6 would count the packet of step 5 again.
+- **A site behind a firewall has no site behind it,** and lies behind one firewall only. People who can come in at several places need a pool of
+  addresses for each place, and so a site for each.
+- **A router inside the DMZ counts for itself.** When it has the role `hosts`, it counts what its servers send, and the gateway does not count
+  that again. Both cannot count: the same packet crosses the two.
+- **Data quality lists the rest** of what comes from a firewall with an enterprise address and does not count.
+
+[flows.md](../../contract/flows.md) has the cases 21 to 23, and 11 for what a firewall turns back.
 
 ## Where matching flows still helps
 
@@ -124,7 +149,7 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 | --- | --- |
 | Two routers at a site pass traffic to each other over the user LAN | Keep, and do not count, a record that arrives on `hosts` or `cloud` when its next hop is an address of an interface with the role `hosts` or `cloud` on another router of the site. Only then does that router count it: a next hop on a `router` interface, such as from a core to its edge, changes nothing. It needs the addresses of the interfaces, link-local and shared ones too: from vakr, SNMP or a CSV. Where they are missing, Data quality and the coverage say so |
 | A second router passes traffic from the WAN on over the user LAN, or both report one multicast packet | Counts twice. A known limit, on Data quality as `wrong-site` where the source shows it ([why](../../contract/flows.md)) |
-| Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise |
+| Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise, and those of [sites behind that firewall](#sites-behind-a-firewall) |
 | Proxy or load balancer rewrites addresses | Both legs count: each one is traffic that crossed the network. Give the address a label, so that a page can say so. Leaving one leg out of totals is open (O-13) |
 | A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported. Where the interface that the traffic entered by is not metered at all, nothing counts, so the coverage of the router is 0 |
 | A router samples | Its records are stored as sent and never multiplied. Its coverage is 1 divided by the rate, so each total that it touches is incomplete, and says so |
@@ -135,6 +160,6 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 | Each record of a long flow has the start of the whole flow | flo learns that once for each router. A record then begins where the one before ended (`before_ms`), or one active timeout before its end when that one is not known. The start stays as it was sent. When the amounts grew in 40 such records in a row, over five timeouts at least, they are those of the whole flow, and nothing counts: the coverage is 0 |
 | A router sends something else that flo cannot count | The coverage falls, and the page of the router says what to change ([list](../operations/routers.md#what-flo-says-when-a-router-sends-something-else)). `internal/exporter/lacks.go` has each case |
 
-**Outside means the scope `internet`,** and nothing else (`Scope.Outside`). The role `firewall` counts by it. A NAT address of the firewall, a multicast group and a link-local address are not outside.
+**Outside means the scope `internet`,** and nothing else (`Scope.Outside`). The role `firewall` counts by it, and by the site of the source. A NAT address of the firewall, a multicast group and a link-local address are not outside.
 
 **Built-in check:** bytes entering the monitored network should roughly equal bytes leaving it. Leave out what goes to a peer router of the same site, and to a NAT address of the firewall: it comes back. A persistent gap means a wrong role, a missing exporter or real packet loss.

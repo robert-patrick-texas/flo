@@ -60,7 +60,7 @@ func (m *mistakes) checkGateway(ctx context.Context, tx *Tx, old *apitypes.Site,
 	return err
 }
 
-// UpdateSite changes a site, and counts again from a time on what came from its addresses through a firewall.
+// UpdateSite changes a site, and counts its stored flows again from a time on: those of its addresses, and what came from it through a firewall.
 func (s *Store) UpdateSite(ctx context.Context, who audit.Actor, id, revision int64, in apitypes.SiteInput, from time.Time, dry bool) (*apitypes.Site, *Preview, error) {
 	if revision < 1 {
 		return nil, nil, wrongRevision("site")

@@ -203,7 +203,7 @@ suggests no roles. `sudo flo doctor` says when it is missing. `sudo flo routers 
 |---|---|---|
 | `hosts` | People or servers | Counts |
 | `cloud` | A cloud network | Counts |
-| `firewall` | The Internet firewall, seen from inside. Also a site's own line to the Internet | Counts when it comes from outside the enterprise |
+| `firewall` | The Internet firewall, seen from inside. Also a site's own line to the Internet | Counts when it comes from outside the enterprise, or from [a site behind this firewall](#a-dmz-or-a-vpn-behind-the-firewall) |
 | `wan` | The WAN | Is kept, and counted elsewhere |
 | `router` | Another router of the enterprise | The same |
 | `tunnel` | The far end of a tunnel that this router ends | The same |
@@ -234,6 +234,30 @@ One router can carry the WAN and the Internet at once. That is no problem, becau
 - **Give the far end of each tunnel a range,** with the scope `registered-no-nat` and a site. Else its encrypted packets count too, beside what is in them.
 - **Give the public address of the router a range** of the same kind, with the site. Answers on this line can carry that address and not that of the person: then they count for the site, and for no single host.
 - **The outside totals do not have this traffic.** They come from Internet edge routers only, whose interfaces all have the role `outside`.
+
+- **People who come in through such a service,** such as with its client on a laptop, arrive on that tunnel with an address of yours. Make them a site, such as
+  "Remote East", with their pool of addresses, and say that it lies behind the site of this router. Else what they send counts nowhere.
+
+### A DMZ or a VPN behind the firewall
+
+Traffic of a DMZ, and of people on a VPN that ends at the firewall, arrives on the interface with the role `firewall`, with an address of yours. The role
+alone does not count it, because the firewall also turns back traffic that has counted already. So say which networks lie there:
+
+1. **Make a site for each,** such as `DMZ-EAST` and `VPN-EAST`. People on a VPN are the kind `field`, and servers in a DMZ `data-center`.
+2. **Say whose firewall it lies behind:** the field "Behind the firewall of" under Admin, Places, or the column `behind` of
+   [`sites.csv`](organizations.md#a-dmz-and-a-vpn).
+3. **Give the site its address ranges.**
+4. **Count the past again,** if you want: "Count stored flows again too" in the form, or `sudo flo site rebuild DMZ-EAST --from 2026-12-14 --to 2026-12-15 --reason "Behind DC1"`.
+   That also gives the stored flows of its addresses this site, when they had another one or none.
+
+- **Where the DMZ or the gateway of the VPN has an interface of its own on a router,** give that interface the role `hosts`, and leave the site as it is.
+- **Do not do both.** When a router of the DMZ itself has the role `hosts`, it counts what crosses it, and the router at the firewall does not count that site any
+  more. Else each packet would count twice.
+- **People who can come in at several sites need a pool for each,** and so a site for each: a site lies behind one firewall. With one pool for two gateways, what
+  comes in at the second one does not count.
+- **The gateway needs an interface with the role `firewall`.** Until it has one, each total says that it lacks the site.
+- **What the firewall handles alone, no router sees:** a DMZ and the Internet, or a person on the VPN who goes on to the Internet from the firewall. That is in the
+  outside totals.
 
 [Counting](../design/counting.md) has the whole rule. The names of the interfaces come from vakr, from SNMP, from the router or from a CSV: `interfaces_from`
 says it for each router.
