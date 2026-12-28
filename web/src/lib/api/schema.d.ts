@@ -6934,7 +6934,7 @@ export interface components {
             from: string;
             /**
              * Format: int64
-             * @description Tag, interface or range. Without it: all categories
+             * @description Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories
              * @example 101
              */
             id?: number;
@@ -6942,7 +6942,7 @@ export interface components {
              * @example tag
              * @enum {string}
              */
-            kind: "category" | "tag" | "tag-add" | "tag-remove" | "role" | "range";
+            kind: "category" | "tag" | "tag-add" | "tag-remove" | "role" | "range" | "site";
             /**
              * @description For tag-add: a search
              * @example site:S01 port:445
@@ -8109,6 +8109,7 @@ export interface components {
         };
         /** @description SiteInput as stored. */
         Site: components["schemas"]["SiteInput"] & components["schemas"]["Stored"] & {
+            behind?: components["schemas"]["Ref"];
             busiest?: components["schemas"]["SiteBusy"];
             /**
              * Format: int64
@@ -8437,6 +8438,12 @@ export interface components {
             own: components["schemas"]["Ref"][];
         };
         SiteInput: {
+            /**
+             * Format: int64
+             * @description The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
+             * @example null
+             */
+            behind_id?: number | null;
             /**
              * @description What people type, and what a CSV names
              * @example S01
@@ -9067,7 +9074,7 @@ export interface components {
              */
             hosts: number;
             /**
-             * @description wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there
+             * @description wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry
              * @example no-range
              * @enum {string}
              */
@@ -9579,6 +9586,11 @@ export interface components {
          * @example 3
          */
         Revision: number;
+        /**
+         * @description Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+         * @example 2026-12-14T00:00:00Z
+         */
+        SiteRebuildFrom: string;
         /** @description on, unless said otherwise */
         State: "on" | "disabled" | "all";
     };
@@ -15143,6 +15155,11 @@ export interface operations {
             query?: {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
+                /**
+                 * @description Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+                 * @example 2026-12-14T00:00:00Z
+                 */
+                rebuild_from?: components["parameters"]["SiteRebuildFrom"];
             };
             header?: never;
             path?: never;
@@ -15217,6 +15234,11 @@ export interface operations {
                 revision: components["parameters"]["Revision"];
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
+                /**
+                 * @description Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+                 * @example 2026-12-14T00:00:00Z
+                 */
+                rebuild_from?: components["parameters"]["SiteRebuildFrom"];
             };
             header?: never;
             path: {

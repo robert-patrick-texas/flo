@@ -394,6 +394,15 @@ components:
       schema: {type: integer, format: int64, minimum: 1, maximum: 1000}
     DryRun: {name: dry_run, in: query, description: Change nothing. Answer with the effect, schema: {type: boolean}}
 
+    SiteRebuildFrom:
+      name: rebuild_from
+      in: query
+      description: >-
+        Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new
+        flows count by a new behind_id
+      schema: {type: string, format: date-time}
+      example: '2026-12-14T00:00:00Z'
+
     Revision:
       name: revision
       in: query

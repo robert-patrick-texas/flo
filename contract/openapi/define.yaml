@@ -969,11 +969,11 @@ components:
       type: object
       description: 'Correct stored flows. Raw fields never change. Command line only: the web has no page for it.'
       properties:
-        kind: {type: string, enum: [category, tag, tag-add, tag-remove, role, range], example: tag}
+        kind: {type: string, enum: [category, tag, tag-add, tag-remove, role, range, site], example: tag}
         id:
           type: integer
           format: int64
-          description: 'Tag, interface or range. Without it: all categories'
+          description: 'Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories'
           example: 101
         match: {type: string, maxLength: 500, description: 'For tag-add: a search', example: 'site:S01 port:445'}
         from: {type: string, format: date-time, example: '2026-12-14T00:00:00Z'}

@@ -21,7 +21,7 @@ import (
 // sheets are the files of contract/csv.md: their columns, and the query that gives them as text. An import takes each one as it
 // is. NULL is an empty field: not said.
 var sheets = map[string]struct{ columns, from string }{
-	"sites": {"code, name, region, kind, latitude, longitude", `SELECT s.code, s.name, r.name, s.kind, s.latitude::text, s.longitude::text FROM site s LEFT JOIN region r ON r.id = s.region_id AND r.deleted_at IS NULL WHERE s.deleted_at IS NULL AND s.disabled_at IS NULL ORDER BY s.code`},
+	"sites": {"code, name, region, kind, latitude, longitude, behind", `SELECT s.code, s.name, r.name, s.kind, s.latitude::text, s.longitude::text, b.code FROM site s LEFT JOIN region r ON r.id = s.region_id AND r.deleted_at IS NULL LEFT JOIN site b ON b.id = s.behind_id WHERE s.deleted_at IS NULL AND s.disabled_at IS NULL ORDER BY s.code`},
 	"routers": {"name, address, site, location, position, interfaces_from", `SELECT r.name, host(r.address), s.code, l.name, nullif(r.position, ''), r.interfaces_from FROM router r JOIN site s ON s.id = r.site_id LEFT JOIN location l ON l.id = r.location_id
 		WHERE r.deleted_at IS NULL AND r.state = 'accepted' ORDER BY r.name`},
 	"interfaces": {"router, name, index, description, speed, role, class, addresses", `SELECT r.name, i.name, (SELECT p.index::text FROM interface_index p WHERE p.interface_id = i.id AND upper_inf(p.valid) ORDER BY lower(p.valid) DESC LIMIT 1), nullif(i.description, ''), i.speed::text,

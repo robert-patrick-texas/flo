@@ -59,6 +59,16 @@
      "type": "integer"
     }
    },
+   "SiteRebuildFrom": {
+    "description": "Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id",
+    "example": "2026-12-14T00:00:00Z",
+    "in": "query",
+    "name": "rebuild_from",
+    "schema": {
+     "format": "date-time",
+     "type": "string"
+    }
+   },
    "State": {
     "description": "on, unless said otherwise",
     "in": "query",
@@ -8001,7 +8011,7 @@
       "type": "string"
      },
      "id": {
-      "description": "Tag, interface or range. Without it: all categories",
+      "description": "Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories",
       "example": 101,
       "format": "int64",
       "type": "integer"
@@ -8013,7 +8023,8 @@
        "tag-add",
        "tag-remove",
        "role",
-       "range"
+       "range",
+       "site"
       ],
       "example": "tag",
       "type": "string"
@@ -10096,6 +10107,9 @@
      },
      {
       "properties": {
+       "behind": {
+        "$ref": "#/components/schemas/Ref"
+       },
        "busiest": {
         "$ref": "#/components/schemas/SiteBusy"
        },
@@ -10516,6 +10530,13 @@
    "SiteInput": {
     "description": "",
     "properties": {
+     "behind_id": {
+      "description": "The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself",
+      "example": null,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
      "code": {
       "description": "What people type, and what a CSV names",
       "example": "S01",
@@ -11653,7 +11674,7 @@
       "type": "integer"
      },
      "kind": {
-      "description": "wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there",
+      "description": "wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry",
       "enum": [
        "no-range",
        "wrong-site",
@@ -21297,6 +21318,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/DryRun"
+     },
+     {
+      "$ref": "#/components/parameters/SiteRebuildFrom"
      }
     ],
     "requestBody": {
@@ -21448,6 +21472,9 @@
      },
      {
       "$ref": "#/components/parameters/DryRun"
+     },
+     {
+      "$ref": "#/components/parameters/SiteRebuildFrom"
      }
     ],
     "requestBody": {

@@ -1389,6 +1389,7 @@ const (
 	RebuildKindCategory  RebuildKind = "category"
 	RebuildKindRange     RebuildKind = "range"
 	RebuildKindRole      RebuildKind = "role"
+	RebuildKindSite      RebuildKind = "site"
 	RebuildKindTag       RebuildKind = "tag"
 	RebuildKindTagAdd    RebuildKind = "tag-add"
 	RebuildKindTagRemove RebuildKind = "tag-remove"
@@ -1402,6 +1403,8 @@ func (e RebuildKind) Valid() bool {
 	case RebuildKindRange:
 		return true
 	case RebuildKindRole:
+		return true
+	case RebuildKindSite:
 		return true
 	case RebuildKindTag:
 		return true
@@ -7157,7 +7160,7 @@ type Rebuild struct {
 	// From Example: 2026-12-14T00:00:00Z
 	From time.Time `json:"from"`
 
-	// Id Tag, interface or range. Without it: all categories
+	// Id Tag, interface, range or site. site: what came from its addresses through a firewall counts by what the site says now (behind_id). Without it: all categories
 	//
 	// Example: 101
 	Id int64 `json:"id,omitempty,omitzero"`
@@ -8266,7 +8269,12 @@ type Silence struct {
 
 // Site SiteInput as stored.
 type Site struct {
-	Busiest SiteBusy `json:"busiest,omitempty,omitzero"`
+	// Behind A thing with its name, so that a page can link to it.
+	Behind Ref `json:"behind,omitempty,omitzero"`
+
+	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
+	BehindId *int64   `json:"behind_id"`
+	Busiest  SiteBusy `json:"busiest,omitempty,omitzero"`
 
 	// Code What people type, and what a CSV names
 	//
@@ -8447,6 +8455,9 @@ type SiteExits struct {
 
 // SiteInput defines model for SiteInput.
 type SiteInput struct {
+	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
+	BehindId *int64 `json:"behind_id"`
+
 	// Code What people type, and what a CSV names
 	//
 	// Example: S01
@@ -9175,7 +9186,7 @@ type UnknownTraffic struct {
 	// Hosts Example: 12
 	Hosts int64 `json:"hosts"`
 
-	// Kind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there
+	// Kind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry
 	//
 	// Example: no-range
 	Kind UnknownTrafficKind `json:"kind"`
@@ -9189,7 +9200,7 @@ type UnknownTraffic struct {
 	SiteOfRouter Ref `json:"site_of_router"`
 }
 
-// UnknownTrafficKind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there
+// UnknownTrafficKind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry
 //
 // Example: no-range
 type UnknownTrafficKind string
@@ -9589,6 +9600,9 @@ type Limit = int64
 
 // Revision defines model for Revision.
 type Revision = int64
+
+// SiteRebuildFrom defines model for SiteRebuildFrom.
+type SiteRebuildFrom = time.Time
 
 // State defines model for State.
 type State string
@@ -10506,6 +10520,9 @@ type ListSitesParamsKind string
 type CreateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+
+	// RebuildFrom Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 
 // DeleteSiteParams defines parameters for DeleteSite.
@@ -10521,6 +10538,9 @@ type UpdateSiteParams struct {
 
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+
+	// RebuildFrom Count again from here on what came from the addresses of this site through a firewall, and the coverage. Without it, only new flows count by a new behind_id
+	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 
 // ListSnmpCredentialsParams defines parameters for ListSnmpCredentials.

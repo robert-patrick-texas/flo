@@ -4,7 +4,7 @@ package model
 // CSVNeeded, must be there; a file can leave out any other. contract/csv.md explains them, and a test keeps
 // the two equal. The importer, the export and flogen all use this list.
 var CSVColumns = map[string][]string{
-	"sites":             {"code", "name", "region", "kind", "latitude", "longitude"},
+	"sites":             {"code", "name", "region", "kind", "latitude", "longitude", "behind"},
 	"routers":           {"name", "address", "site", "location", "position", "interfaces_from"},
 	"interfaces":        {"router", "name", "index", "description", "speed", "role", "class", "addresses"},
 	"circuits":          {"name", "router", "interface", "rate_in", "rate_out", "carrier", "backup", "internet"},

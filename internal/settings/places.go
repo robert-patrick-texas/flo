@@ -129,19 +129,25 @@ func (tx *Tx) suppliedElsewhere(source, word string) error {
 
 func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 	return &Set[apitypes.SiteInput, apitypes.Site]{s: s, kind: "site", op: "Site", table: "site", publishes: true, sourced: true,
-		fields: storedFields + `, x.code, x.name, x.kind, x.latitude, x.longitude, x.region_id, x.source, ` + ref("region", "r.id", "r.name", "NULL") + ` AS region,
+		fields: storedFields + `, x.code, x.name, x.kind, x.latitude, x.longitude, x.region_id, x.behind_id, x.source, ` + ref("region", "r.id", "r.name", "NULL") + ` AS region, ` + ref("site", "b.id", "b.code", "b.name") + ` AS behind,
 			(SELECT count(*) FROM router o WHERE o.site_id = x.id AND o.deleted_at IS NULL AND o.state = 'accepted') AS routers,
 			(SELECT count(DISTINCT e.prefix) FROM range_entry e WHERE upper(e.site) = upper(x.code)) AS ranges`,
-		from: "LEFT JOIN region r ON r.id = x.region_id", order: "x.code", find: "concat_ws(' ', x.code, x.name)",
+		from: "LEFT JOIN region r ON r.id = x.region_id LEFT JOIN site b ON b.id = x.behind_id", order: "x.code", find: "concat_ws(' ', x.code, x.name)",
 		filters: map[string]string{"region": "x.region_id = @region", "kind": "x.kind = @kind"},
 		uses: union(used("router", "router", "name", "o.site_id = {id}"), used("location", "location", "name", "o.site_id = {id}"),
-			used("published-server", "published_server", "name", "o.site_id = {id}"), inGroups("sites"), inRules("sites"),
+			used("published-server", "published_server", "name", "o.site_id = {id}"), used("site", "site", "code", "o.behind_id = {id}"), inGroups("sites"), inRules("sites"),
 			"SELECT "+ref("range", "e.id", "e.prefix::text", "NULL")+" FROM range_entry e JOIN site o ON upper(o.code) = upper(e.site) WHERE o.id = {id}"),
 		taken: map[string]string{"site_code_key": "code"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Site, in *apitypes.SiteInput) error {
 			if old != nil {
-				if err := tx.suppliedElsewhere(old.Source, "site"); err != nil {
+				others := *in
+				others.BehindId = old.BehindId // no other tool knows it, so it is said here for every site
+				if same, err := s.Sites.same(old, &others); err != nil {
 					return err
+				} else if !same {
+					if err := tx.suppliedElsewhere(old.Source, "site"); err != nil {
+						return err
+					}
 				}
 			}
 			var m mistakes
@@ -156,10 +162,13 @@ func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 			if err := m.exists(ctx, tx, "region_id", "region", "region", in.RegionId); err != nil {
 				return err
 			}
+			if err := m.checkBehind(ctx, tx, old, in); err != nil {
+				return err
+			}
 			return m.problem()
 		},
 		columns: func(in *apitypes.SiteInput) map[string]any {
-			return map[string]any{"code": in.Code, "name": in.Name, "kind": string(in.Kind), "latitude": in.Latitude, "longitude": in.Longitude, "region_id": in.RegionId}
+			return map[string]any{"code": in.Code, "name": in.Name, "kind": string(in.Kind), "latitude": in.Latitude, "longitude": in.Longitude, "region_id": in.RegionId, "behind_id": in.BehindId}
 		},
 		// The entries name a site by its code, so they follow it.
 		after: func(ctx context.Context, tx *Tx, _ int64, old *apitypes.Site, in *apitypes.SiteInput) error {

@@ -66,6 +66,27 @@ func (s *Server) networkActions(h handlers) {
 		}
 		return e, nil
 	}
+	plain := h["updateSite"]
+	h["updateSite"] = func(c *call) (any, error) {
+		from := c.moment("rebuild_from")
+		if from.IsZero() {
+			return plain(c)
+		}
+		in, err := read[apitypes.SiteInput](c)
+		if err != nil {
+			return nil, err
+		}
+		if !from.Before(s.Now()) {
+			return nil, apitypes.Mistakes([]apitypes.FieldProblem{{Field: "rebuild_from", Message: "is in the future"}})
+		}
+		out, p, err := st.UpdateSite(c.ctx(), c.actor(), c.id(), c.number("revision"), in, from, c.dry())
+		if err != nil || !c.dry() {
+			return out, err
+		}
+		e := c.effect(p)
+		e.Warnings = append(e.Warnings, knownLater)
+		return e, nil
+	}
 	h["discoverRouters"] = func(c *call) (any, error) {
 		in, err := read[apitypes.Discover](c)
 		if err != nil {

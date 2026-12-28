@@ -76,7 +76,11 @@ func (n *Network) tables() map[string][][]string {
 	add := func(kind string, row ...string) { t[kind] = append(t[kind], row) }
 	router := map[uint32]string{}
 	for i, x := range s.Sites {
-		add("sites", append([]string{x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String()}, place(i)...)...)
+		gateway := ""
+		if x.Behind != 0 {
+			gateway = n.codes[x.Behind]
+		}
+		add("sites", append(append([]string{x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String()}, place(i)...), gateway)...)
 	}
 	for _, r := range s.Routers {
 		router[r.ID] = r.Name

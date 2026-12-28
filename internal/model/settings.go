@@ -42,6 +42,7 @@ type Site struct {
 	Name   string   `json:"name"`
 	Region uint32   `json:"region"`
 	Kind   SiteKind `json:"kind"`
+	Behind uint32   `json:"behind,omitempty"` // the site whose firewall it lies behind, such as a DMZ or a VPN (D-64). 0: none
 }
 
 type Router struct {

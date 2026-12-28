@@ -8,7 +8,7 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 	{
 		value: 'sites',
 		name: 'Sites',
-		columns: 'code, name, region, kind, latitude, longitude'
+		columns: 'code, name, region, kind, latitude, longitude, behind'
 	},
 	{
 		value: 'routers',

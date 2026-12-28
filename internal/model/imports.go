@@ -35,6 +35,7 @@ type ImportedSite struct {
 	Code, Name, Region  string
 	Kind                SiteKind // 0: not said
 	Latitude, Longitude *float64
+	Behind              string // the code of the site whose firewall it lies behind. none takes it away
 	HirdirID            string
 	Ended               bool
 }

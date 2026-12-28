@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -127,18 +126,7 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		if in.RebuildFrom.IsZero() {
 			return nil
 		}
-		// Until the collector has the new roles, it stores flows with the old ones. So the rebuild ends after that moment, and
-		// begins only then.
-		tx.AtEnd(func(ctx context.Context, _ uint32) error {
-			to := time.Now().UTC().Add(ahead)
-			id, err := tx.Enqueue(ctx, "rebuild", RoleRebuild{Interfaces: in.Interfaces,
-				Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, To: to, Reason: "New role: " + string(in.Role)}}, "")
-			if err != nil {
-				return err
-			}
-			_, err = tx.Exec(ctx, "UPDATE job SET run_at = $2 WHERE id = $1", id, to)
-			return err
-		})
+		tx.countAgain(RoleRebuild{Interfaces: in.Interfaces, Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, Reason: "New role: " + string(in.Role)}})
 		return nil
 	})
 }

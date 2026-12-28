@@ -12,7 +12,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 
 | File | Columns |
 |---|---|
-| `sites` | **`code`**, `name`, `region`, `kind`, `latitude`, `longitude` |
+| `sites` | **`code`**, `name`, `region`, `kind`, `latitude`, `longitude`, `behind` |
 | `routers` | **`name`**, **`address`**, **`site`**, `location`, `position`, `interfaces_from` |
 | `interfaces` | **`router`**, **`name`**, `index`, `description`, `speed`, `role`, `class`, `addresses` |
 | `circuits` | **`name`**, **`router`**, **`interface`**, **`rate_in`**, **`rate_out`**, `carrier`, `backup`, `internet` |
@@ -25,6 +25,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | Column | Value |
 |---|---|
 | `kind` | `field` (the default), `data-center` or `gateway`: a data center or place that leads to the Internet. A cloud network is a site of the kind `data-center` |
+| `behind` | The code of the site whose firewall this one lies behind, such as `DC1` for a DMZ or a VPN there. What comes from its addresses then [counts where it arrives from that firewall](flows.md). That site lies behind none itself. `none` takes it away. The other site can have a later line |
 | `address` of a router | The one that it sends flows from |
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
 | `interfaces_from` | `vakr`, `snmp`, `router` or `csv`. `snmp` takes the default credential |
@@ -40,7 +41,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `expires` | `2027-06-30`: the last day. It ends at midnight in the time zone of flo (`time.zone`) |
 | `protocol` | `tcp`, `udp` or a number |
 
-In `ranges`, the word `none` clears a value on purpose.
+In `ranges`, the word `none` clears a value on purpose, and in the column `behind` of `sites` too.
 
 **A row of AS data** has 64 KB at most, and an IPv4 prefix stands in its own form, not mapped to IPv6.
 

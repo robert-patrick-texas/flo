@@ -323,8 +323,9 @@ components:
           enum: [no-range, wrong-site, nat-gap, spoofed, from-firewall]
           description: >-
             wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a
-            second router that counted it again. from-firewall: enterprise addresses that came from the
-            firewall, such as a DMZ or a VPN. No router counts them there
+            second router that counted it again. from-firewall: enterprise addresses that came from a
+            firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site
+            does not say so, or traffic that the firewall turned back, which has counted at its entry
           example: no-range
         detail: {type: string, example: Private addresses that no range covers}
       required: [prefix, bytes, hosts, site_of_router, kind, detail]

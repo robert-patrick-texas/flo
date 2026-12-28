@@ -124,6 +124,7 @@ paths:
       x-role: admin
       parameters:
         - {$ref: '#/components/parameters/DryRun'}
+        - {$ref: '#/components/parameters/SiteRebuildFrom'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SiteInput'}}}}
       responses:
         '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}
@@ -161,6 +162,7 @@ paths:
         - {$ref: '#/components/parameters/Id'}
         - {$ref: '#/components/parameters/Revision'}
         - {$ref: '#/components/parameters/DryRun'}
+        - {$ref: '#/components/parameters/SiteRebuildFrom'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SiteInput'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}
@@ -348,6 +350,15 @@ components:
           example: field
         latitude: {type: number, format: double, nullable: true, example: 32.8}
         longitude: {type: number, format: double, nullable: true, example: -96.8}
+        behind_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then
+            counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site
+            lies behind none itself
+          example: null
         enabled:
           type: boolean
           description: false disables it; docs/design/addresses.md says what still works then
@@ -363,6 +374,7 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             region: {$ref: '#/components/schemas/Ref'}
+            behind: {$ref: '#/components/schemas/Ref'}
             source: {type: string, description: 'flo, csv, hirdir or vakr', example: flo}
             routers: {type: integer, format: int64, example: 2}
             ranges: {type: integer, format: int64, example: 8}

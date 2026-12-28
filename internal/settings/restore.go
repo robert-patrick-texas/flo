@@ -27,7 +27,7 @@ type part struct {
 
 var parts = []part{
 	{"region", "name, code, hirdir_id", true},
-	{"site", "code, name, region_id, kind, latitude, longitude, hirdir_id, source", true},
+	{"site", "code, name, region_id, kind, latitude, longitude, behind_id, hirdir_id, source", true},
 	{"location", "name, site_id", false},
 	{"organization", "code, name, parent_id", true},
 	{"router", "state, name, address, site_id, location_id, position, interfaces_from, snmp_address, snmp_credential_id, hirdir_id, vakr_id, source, note", true},

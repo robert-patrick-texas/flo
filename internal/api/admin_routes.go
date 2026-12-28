@@ -14,6 +14,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -173,10 +174,10 @@ func (s *Server) createRebuild(c *call) (any, error) {
 			wrong = append(wrong, apitypes.FieldProblem{Field: field, Message: message})
 		}
 	}
-	needsID := slices.Contains([]apitypes.RebuildKind{"tag", "tag-add", "tag-remove", "role", "range"}, in.Kind)
+	needsID := slices.Contains([]apitypes.RebuildKind{"tag", "tag-add", "tag-remove", "role", "range", "site"}, in.Kind)
 	bad(!in.From.Before(in.To), "to", "comes before from")
 	bad(in.To.After(s.Now()), "to", "is in the future")
-	bad(needsID && in.Id == 0, "id", "is missing: which tag, interface or range?")
+	bad(needsID && in.Id == 0, "id", "is missing: which tag, interface, range or site?")
 	bad(in.Kind == "tag-add" && strings.TrimSpace(in.Match) == "", "match", "is missing: write a search that finds the flows")
 	bad(!c.dry() && strings.TrimSpace(in.Reason) == "", "reason", "is missing: the audit keeps it")
 	if err := apitypes.Mistakes(wrong); err != nil {
@@ -204,11 +205,16 @@ func (s *Server) createRebuild(c *call) (any, error) {
 	return apitypes.JobRef{JobId: id}, err
 }
 
+const knownLater = "How many records change is known only when the job is done."
+
 func (s *Server) rebuildEffect(c *call, in apitypes.Rebuild) (any, error) {
 	zone := s.Config().Zone()
 	e := &apitypes.Effect{Summary: fmt.Sprintf("Stored flows from %s to %s are looked at again.", in.From.In(zone).Format("2006-01-02 15:04"), in.To.In(zone).Format("2006-01-02 15:04 MST")), Warnings: []string{}, UsedBy: []apitypes.Ref{}}
+	if in.Kind == "site" && !!slices.ContainsFunc(s.Settings.Current().Sites, func(x model.Site) bool { return int64(x.ID) == in.Id }) {
+		return nil, apitypes.NotFound("site")
+	}
 	if in.Kind != "role" {
-		e.Warnings = append(e.Warnings, "How many records change is known only when the job is done.")
+		e.Warnings = append(e.Warnings, knownLater)
 		return e, nil
 	}
 	for _, x := range s.Settings.Current().Interfaces {

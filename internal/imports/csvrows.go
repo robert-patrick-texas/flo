@@ -13,7 +13,7 @@ import (
 )
 
 func siteRow(d *data, r *row) {
-	s := model.ImportedSite{Line: r.line, Code: r.needed("code"), Name: r.text("name"), Region: r.text("region"), Latitude: r.degrees("latitude", 90), Longitude: r.degrees("longitude", 180)}
+	s := model.ImportedSite{Line: r.line, Code: r.needed("code"), Name: r.text("name"), Region: r.text("region"), Latitude: r.degrees("latitude", 90), Longitude: r.degrees("longitude", 180), Behind: r.text("behind")}
 	r.once("code", s.Code)
 	if kind := r.text("kind"); kind != "" {
 		if err := s.Kind.UnmarshalText([]byte(kind)); err != nil {
