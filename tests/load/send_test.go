@@ -68,6 +68,7 @@ func send(t *testing.T, dir, file string) *traffic {
 	t.Logf("the flows begin at %s", rig.NextMinute(t).Format(time.TimeOnly))
 	var out bytes.Buffer
 	flogen := exec.CommandContext(t.Context(), filepath.Join(rig.Bin, "flogen"), "send", file, "--now", "--loopback", "--out", published, "--to", flod.Address)
+	flogen.Env = append(os.Environ(), "GOGC=400") // it holds 40 GB, and to look through them for what is free takes it out of step at the full rate
 	flogen.Stdout, flogen.Stderr = &out, &out
 	if err := flogen.Start(); err != nil {
 		t.Fatal(err)
