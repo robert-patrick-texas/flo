@@ -197,12 +197,28 @@ func TestTheLastGoodRunOfFiles(t *testing.T) {
 // The first file of a firewall makes the source that holds what it says.
 func TestAFileOfAFirewall(t *testing.T) {
 	b := newBench(t)
-	b.o.Files = map[string]func(context.Context, []byte) (*model.Import, error){"palo-alto": func(context.Context, []byte) (*model.Import, error) {
+	b.o.Files = map[string]func(context.Context, []byte) (*model.Import, error){"palo-alto": func(_ context.Context, content []byte) (*model.Import, error) {
+		if string(content) != "{}" {
+			t.Errorf("the file came as %q", content)
+		}
 		return &model.Import{Ranges: []model.SourceRange{{Prefix: netip.MustParsePrefix("198.51.100.0/26"), Scope: new(model.ScopeFirewallNAT)}}}, nil
 	}}
 	b.load("palo-alto", "{}")
-	b.load("palo-alto", "{}")
+	b.load("palo-alto", "\ufeff{}") // from an editor that marks a file as UTF-8
 	if got := b.text("SELECT string_agg(s.name || ' ' || s.address || e.prefix, ', ') FROM range_entry e JOIN source s ON s.id = e.source_id"); got != "palo-alto (files) 198.51.100.0/26" {
 		t.Errorf("the firewall brought %q", got)
+	}
+}
+
+// An editor can put the mark of UTF-8 before the JSON of hirdir. flo keeps it in the file, and reads what is behind it.
+func TestABundleWithTheMarkOfAnEditor(t *testing.T) {
+	b := newBench(t)
+	content := "\ufeff" + example(t, "01")
+	i := b.planOf(b.admin, "hirdir", content, false)
+	if i.State != "planned" {
+		t.Errorf("it is %s: %+v", i.State, i.Plan)
+	}
+	if _, got, err := b.File(b.ctx, b.admin, i.Id); err != nil || string(got) != content {
+		t.Errorf("the file came back changed: %v", err)
 	}
 }

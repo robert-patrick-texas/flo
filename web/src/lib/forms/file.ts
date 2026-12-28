@@ -6,12 +6,15 @@ const LARGE = 'Split it, then import each part.';
 export const tooLarge = (text: string, most = MOST_BYTES): boolean =>
 	new Blob([JSON.stringify(text)]).size > most;
 
-/** Text that is not UTF-8 is refused: a browser would put a question mark in the place of each letter it cannot read. */
+/**
+ * Text that is not UTF-8 is refused: a browser would put a question mark in the place of each letter it cannot read. The mark at the start
+ * of a file stays: without it a spreadsheet reads the file wrong when a person saves it from flo again.
+ */
 export async function readText(file: Blob): Promise<{ text: string } | { wrong: string }> {
 	if (file.size === 0) return { wrong: 'This file is empty.' };
 	if (file.size > MOST_BYTES) return { wrong: `This file is larger than 32 MB. ${LARGE}` };
 	try {
-		const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+		const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
 		return tooLarge(text)
 			? { wrong: `This file is larger than 32 MB as it is sent: each quote counts twice. ${LARGE}` }
 			: { text };

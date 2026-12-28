@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -179,6 +180,7 @@ func (i *Imports) parse(ctx context.Context, w *waiting) (*data, error) {
 	if w.from.file {
 		return readCSV(w.kind, w.content), nil
 	}
+	w.content = bytes.TrimPrefix(w.content, []byte("\ufeff")) // some editors write this mark, and JSON has no place for it
 	if w.kind == hirdirKind {
 		return readBundle(w.content)
 	}
