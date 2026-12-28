@@ -10,7 +10,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 |---|---|
 | At a billion stored records, 25 people at once wait up to 7 seconds for 95 of 100 pages (O-15) | Up to about 100 million records all pages are fast. With more, choose shorter periods |
 | One server. A restart can lose flows when the buffer is too small | `flo doctor` checks the buffer. What was lost is counted and shown |
-| VPN users and servers behind the firewall count nowhere (O-12) | Data quality lists them |
+| VPN users and servers behind the firewall count nowhere (O-16) | Data quality lists them |
 | Both legs of a proxied connection count (O-13) | |
 | A router that adds up the bytes of its long flows is known after 40 such records in a row. flo then corrects the last 12 minutes. At a site with one or two long flows, the time before that stays too high and says "complete" | [Set each router](operations/routers.md) as the guide says, and look at its page after the first hour |
 | Two flow monitors of one router with different timeouts count each packet twice, and nothing says so. Their records look like the parts of one flow that a Juniper router sends from two chips | Have one monitor on each interface, as the [guide](operations/routers.md) does |
@@ -47,6 +47,21 @@ From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touc
 | F-14 | How many jobs stay | 30 days after their end, and the last good run of each routine job for good. Where name lookups are on, they alone write 144 a day, about 4,300 in 30 days, and bury the rest | Show the jobs that people asked for and those that failed first. Put the routine runs of one kind into one row | Middle |
 
 **A good order:** first F-05, F-09 and F-14, which change the same lists. Then F-01 and F-02. F-06 last: it needs its design first.
+
+## Wishes from the first answers about a real network
+
+From the maintainer, 2026-12-28. Each needs its design first.
+
+| No. | Wish | What flo does today | What to do | Size |
+|---|---|---|---|---|
+| F-15 | Networks behind the firewall count as enterprise (D-41) | The role `firewall` counts only sources outside, so what a DMZ or a VPN gateway sends to the inside counts nowhere. Data quality shows its volume | A site can say that it lies behind the firewall (O-16) | Middle |
+| F-16 | VPN and zero trust access by pool | The tunnel is in the outside totals, and the people in it are a range inside. Nothing joins the two | A list of gateways, each with its outside addresses and its inside pools. A page sets the volume of both beside each other, and never adds them. Where an outside address also carries other traffic, such as outbound NAT, the page says that the outside part is not known | Middle |
+| F-17 | Ranges by VRF (O-11) | The VRF of each flow is stored and can be searched. Ranges do not know it | A range can name its VRF. Routers number their VRFs each in their own way, so flo needs the names from them | Large |
+| F-18 | Proxies, forward and reverse (O-13) | Both legs count. A label can name a proxy, and a published server its public address | A list of proxies with front and back addresses. A page says what went through one | Middle, with F-06 |
+| F-19 | Cloud networks | A cloud network is a site, and the role `cloud` counts what comes from it. Address lists of providers name the far end | Provider, region and account for each network, and how it is connected: a private line, a tunnel over the Internet, or not at all. Then the flow logs of the clouds, for what no router sees (D-42) | Large |
+| F-20 | Pass summaries on to long-term storage (D-43) | Alerts go out by webhook and syslog. Flows and summaries stay in flo | Send summaries by syslog or HTTP to a system such as Splunk. Off as shipped. A receiver that is slow or away never costs a flow | Middle |
+
+**A good order:** F-15 first, because totals are too low without it. Then F-20 and F-16. F-17 before a guest or tenant network is counted.
 
 ## Smaller things that were put aside
 
