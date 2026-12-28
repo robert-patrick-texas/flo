@@ -125,7 +125,7 @@ func (qu *question) record(s *stored, hosts map[netip.Addr]string, as map[uint32
 	r := apitypes.FlowRecord{Start: at(s.Start), End: at(s.End), Exported: at(s.Exported), Received: at(s.Received), Stored: at(s.at * 1000), ClockShiftMs: s.ClockShift,
 		Router: ix.ref("router", s.Router), Domain: int64(s.Domain), Src: qu.end(s.Src, s.SrcPort, s.SrcFacts, hosts, as), Dst: qu.end(s.Dst, s.DstPort, s.DstFacts, hosts, as),
 		Protocol: int64(s.Protocol), ProtocolName: protocolName(s.Protocol), TcpFlags: flags(s.TCPFlags), Dscp: int64(s.DSCP), Vrf: int64(s.VRF), Bytes: int64(s.Bytes), Packets: int64(s.Packets),
-		InInterface: ix.port(s.Router, s.InIf, sent), OutInterface: ix.port(s.Router, s.OutIf, sent), InRole: s.InRole.String(), Mark: apitypes.FlowRecordMark(s.Mark.String()), WhyMark: whyMark(&s.Flow),
+		InInterface: ix.port(s.Router, s.InIf, sent), OutInterface: ix.port(s.Router, s.OutIf, sent), InRole: s.InRole.String(), Mark: apitypes.FlowRecordMark(s.Mark.String()), WhyMark: ix.whyMark(&s.Flow),
 		Category: ix.ref("category", uint32(s.Category)), WhyCategory: ix.whyCategory(&s.Flow), Initiator: apitypes.FlowRecordInitiator(s.Initiator.String()), RouterApp: s.App, SettingsVersion: int64(s.Settings), Tags: []apitypes.Ref{}}
 	if !s.NextHop.IsUnspecified() {
 		r.NextHop = s.NextHop.String()
@@ -151,8 +151,9 @@ func flags(f uint16) string {
 	return out
 }
 
-func whyMark(f *model.Flow) string {
+func (ix *index) whyMark(f *model.Flow) string {
 	m, r := f.Mark, f.InRole
+	source := ix.sites[f.SrcFacts.Site]
 	switch {
 	case m == model.Extra && f.Impossible():
 		return "Its bytes do not fit its packets: no router can have seen that. So it is in no total."
@@ -160,16 +161,20 @@ func whyMark(f *model.Flow) string {
 		return "The router metered it as it left. The record of its arrival decides what counts."
 	case m == model.Outside:
 		return "It was seen outside the firewall. It adds to the outside totals only."
-	case m == model.Counted && r == model.RoleFirewall:
+	case m == model.Counted && r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
 		return "It arrived from the firewall, and its source is outside the enterprise."
+	case m == model.Counted && r == model.RoleFirewall:
+		return "It arrived from the firewall that the site of its source lies behind. So it enters the network here."
 	case m == model.Counted && r == model.RoleCloud:
 		return "It arrived on an interface that faces a cloud network."
 	case m == model.Counted:
 		return "It arrived on an interface that faces hosts."
 	case r == model.RoleHosts || r == model.RoleCloud || r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
 		return "Its next hop is another router of this site, and that one counts it."
+	case r == model.RoleFirewall && source != nil && source.Behind != 0 && source.Behind == ix.siteOfRouter(f.Router):
+		return "It arrived from the firewall that " + source.Code + " lies behind, and did not count here. A router on its way counts it, or nobody had said yet where " + source.Code + " lies."
 	case r == model.RoleFirewall:
-		return "It arrived from the firewall, but its source is inside the enterprise."
+		return "It arrived from the firewall, but its source is inside the enterprise, at a site that does not lie behind this firewall. What a firewall turns back has counted where it entered."
 	case r == model.RoleWAN:
 		return "It arrived from the WAN. The router where it entered counts it."
 	case r == model.RoleRouter:

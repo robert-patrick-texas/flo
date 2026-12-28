@@ -8,7 +8,9 @@
 	import { at } from '../time.ts';
 	import { pageOf } from './open.ts';
 
-	let { rows }: { rows: readonly Schema['Router'][] } = $props();
+	/** behind: the site whose firewall this one lies behind. */
+	let { rows, behind }: { rows: readonly Schema['Router'][]; behind?: string | undefined } =
+		$props();
 	type Row = Schema['Router'];
 	const cols: Col<Row>[] = [
 		{
@@ -40,7 +42,9 @@
 	{rows}
 	key={(r) => String(r.id)}
 	height={300}
-	nothing="No router of this site is in flo, so nobody measures what leaves it."
+	nothing={behind
+		? `It has no router of its own. The routers of ${behind} at the firewall count what it sends.`
+		: 'No router of this site is in flo, so nobody measures what leaves it.'}
 />
 
 <style>

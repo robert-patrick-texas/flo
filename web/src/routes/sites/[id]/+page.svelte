@@ -5,6 +5,7 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import CircuitPanel from '#lib/dashboards/CircuitPanel.svelte';
 	import Needs from '#lib/entity/Needs.svelte';
+	import { pageOf } from '#lib/entity/open.ts';
 	import Routers from '#lib/entity/Routers.svelte';
 	import Thing from '#lib/entity/Thing.svelte';
 	import ThingPage from '#lib/entity/ThingPage.svelte';
@@ -51,7 +52,13 @@
 <ThingPage error={site.error}>
 	<Thing
 		kind={s ? KINDS[s.kind] : 'Site'}
-		facts={[{ text: s?.region?.name ?? '' }, ...(site.data?.facts ?? []).map((text) => ({ text }))]}
+		facts={[
+			{ text: s?.region?.name ?? '' },
+			...(s?.behind
+				? [{ text: `Behind the firewall of ${s.behind.name}`, href: pageOf(s.behind) }]
+				: []),
+			...(site.data?.facts ?? []).map((text) => ({ text }))
+		]}
 		links={[
 			{ text: 'On the map', href: explore('/map') },
 			{ text: 'Open in Explore', href: explore() }
@@ -95,7 +102,7 @@
 		/>
 		<OtherEndPanel />
 		<Panel title="Its routers" height={120} ask={routers}>
-			{#snippet children(a)}<Routers rows={a.items} />{/snippet}
+			{#snippet children(a)}<Routers rows={a.items} behind={s?.behind?.name} />{/snippet}
 		</Panel>
 		<ConversationsPanel height={480} />
 	</div>

@@ -57,6 +57,9 @@ var flows = []flow{
 	{"19 in by one Internet edge, out by the other", "net", "dc", "outside > DC1", []seen{{router: "edge1", in: 2, out: 3, next: "edge2", via: 3, dst: "published", want: outsideOnly}, {router: "edge2", in: 3, out: 1, dst: "published", want: kept},
 		{router: "inside", in: 2, out: 1, want: counted}, {router: "hub", in: 3, out: 1, want: kept}}},
 	{"20 a site without a router", "s99", "dc", "", []seen{{router: "hub", in: 2, out: 1, want: kept}}},
+	{"21 a person on the VPN to a server in DC1", "vpn", "dc", "VPN1 > DC1", []seen{{router: "inside", in: 2, out: 1, next: "hub", via: 3, want: counted}, {router: "hub", in: 3, out: 1, want: kept}}},
+	{"22 the answer of a server in the DMZ to S01", "dmz", "s01", "DMZ1 > S01", []seen{{router: "inside", in: 2, out: 1, next: "hub", via: 3, want: counted}, {router: "hub", in: 3, out: 2, want: kept}, {router: "s01-r01", in: 2, out: 1, want: kept}}},
+	{"23 a person on the VPN to the Internet", "vpn", "net", "VPN1 > outside", []seen{{router: "inside", in: 2, out: 2, want: counted}, {router: "edge1", in: 1, out: 2, src: "nat", want: outsideOnly}}},
 }
 
 func pick(name, otherwise string, six bool) netip.Addr {
@@ -191,6 +194,11 @@ func TestMistakesInRolesAndRanges(t *testing.T) {
 		"no addresses of interfaces":                     role("hub", 5, tunnel),
 		"the far end of a tunnel has no range":           scope("192.0.2.2", model.ScopeInternet),
 		"the partner behind a VPN is private":            scope("198.18.240.9", model.ScopePrivate),
+		"nobody says where the DMZ and the VPN lie": func(s *model.Settings) {
+			for i := range s.Sites {
+				s.Sites[i].Behind = 0
+			}
+		},
 	} {
 		s := network(t)
 		change(s)

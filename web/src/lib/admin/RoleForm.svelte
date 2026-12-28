@@ -2,10 +2,10 @@
 	/** Gives several interfaces one role, for new flows or also for those that are stored. */
 	import { untrack } from 'svelte';
 	import { api, type Schema } from '../api/client.ts';
-	import Check from '../forms/Check.svelte';
 	import Field from '../forms/Field.svelte';
 	import { plural } from '../format.ts';
-	import { DAY, fromInput, toInput } from '../time.ts';
+	import { Again } from './again.svelte.ts';
+	import CountAgain from './CountAgain.svelte';
 	import Editor from './Editor.svelte';
 	import { roleChoices } from './words.ts';
 
@@ -17,10 +17,7 @@
 	}
 	let { rows, role: first, onclose, onsaved }: Props = $props();
 	let role = $state<string>(untrack(() => first));
-	let again = $state(false);
-	let from = $state(toInput(Date.now() - DAY));
-	const since = $derived(fromInput(from));
-	const stop = $derived(again && since === null);
+	const again = new Again();
 	/** The first few by name: a list of 300 says nothing. */
 	const NAMED = 4;
 	const names = $derived(
@@ -36,14 +33,14 @@
 	said="{plural(rows.length, 'interface')} changed."
 	{onclose}
 	{onsaved}
-	{stop}
+	stop={again.wrong !== undefined}
 	send={(dry_run) =>
 		api.POST('/interfaces/roles', {
 			params: { query: { dry_run } },
 			body: {
 				interfaces: rows.map((r) => r.id),
 				role: role as Schema['InterfaceRole'],
-				...(again && since !== null ? { rebuild_from: new Date(since).toISOString() } : {})
+				...(again.since === undefined ? {} : { rebuild_from: again.since })
 			}
 		})}
 >
@@ -56,18 +53,7 @@
 			error={wrong.of('role')}
 			help="The role decides whether the traffic that arrives counts. A wrong one counts it twice, or not at all."
 		/>
-		<Check
-			label="Count stored flows again too"
-			bind:checked={again}
-			help="Without it only new flows change, and older totals stay as they are."
-		/>
-		{#if again}<Field
-				label="From"
-				type="datetime-local"
-				required
-				bind:value={from}
-				error={stop ? 'Give a day and a time.' : wrong.of('rebuild_from')}
-			/>{/if}
+		<CountAgain {again} error={wrong.of('rebuild_from')} />
 	{/snippet}
 </Editor>
 

@@ -45,6 +45,13 @@
 			sort: (r) => r.region?.name
 		},
 		{
+			id: 'behind',
+			name: 'Behind the firewall of',
+			text: (r) => r.behind?.name ?? '',
+			sort: (r) => r.behind?.name,
+			minor: true
+		},
+		{
 			id: 'routers',
 			name: 'Routers',
 			text: (r) => count(r.routers),

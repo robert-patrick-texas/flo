@@ -1,0 +1,145 @@
+$ flo site list
+SITE  NAME           KIND         REGION   BEHIND  ROUTERS  RANGES
+S01   Alabama        field        West                   2       8
+S02   Arizona        field        Central                2       8
+S03   Arkansas       field        East                   2       8
+S04   Colorado       field        South                  2       8
+S05   Florida        field        West                   2       8
+S06   Georgia        field        Central                2       8
+S07   Idaho          field        East                   2       8
+S08   Illinois       field        South                  2       8
+S09   Iowa           field        West                   2       8
+S10   Kansas         field        Central                2       8
+S11   Kentucky       field        East                   2       8
+S12   Maine          field        South                  2       8
+S13   Michigan       field        West                   2       8
+S14   Montana        field        Central                2       8
+S15   Nevada         field        East                   2       8
+S16   Ohio           field        South                  2       8
+S17   Oregon         field        West                   2       8
+S18   Texas          field        Central                2       8
+S19   Utah           field        East                   2       8
+S20   Virginia       field        South                  2       8
+S21   Alabama        field        West                   2       8
+S22   Arizona        field        Central                2       8
+S23   Arkansas       field        East                   2       8
+S24   Colorado       field        South                  2       8
+S25   Florida        field        West                   2       8
+S26   Georgia        field        Central                2       8
+S27   Idaho          field        East                   2       8
+S28   Illinois       field        South                  2       8
+S29   Iowa           field        West                   2       8
+S30   Kansas         field        Central                2       8
+S31   Kentucky       field        East                   2       8
+S32   Maine          field        South                  2       8
+S33   Michigan       field        West                   2       8
+S34   Montana        field        Central                2       8
+S35   Nevada         field        East                   2       8
+S36   Ohio           field        South                  2       8
+S37   Oregon         field        West                   2       8
+S38   Texas          field        Central                2       8
+S39   Utah           field        East                   2       8
+S40   Virginia       field        South                  2       8
+S41   Alabama        field        West                   2       8
+S42   Arizona        field        Central                2       8
+S43   Arkansas       field        East                   2       8
+S44   Colorado       field        South                  2       8
+S45   Florida        field        West                   2       8
+S46   Georgia        field        Central                2       8
+S47   Idaho          field        East                   2       8
+S48   Illinois       field        South                  2       8
+S49   Iowa           field        West                   2       8
+S50   Kansas         field        Central                2       8
+S51   Kentucky       field        East                   2       8
+S52   Maine          field        South                  2       8
+S53   Michigan       field        West                   2       8
+S54   Montana        field        Central                2       8
+S55   Nevada         field        East                   2       8
+S56   Ohio           field        South                  2       8
+S57   Oregon         field        West                   2       8
+S58   Texas          field        Central                2       8
+S59   Utah           field        East                   2       8
+S60   Virginia       field        South                  2       8
+S61   Alabama        field        West                   2       8
+S62   Arizona        field        Central                2       8
+S63   Arkansas       field        East                   2       8
+S64   Colorado       field        South                  2       8
+S65   Florida        field        West                   2       8
+S66   Georgia        field        Central                2       8
+S67   Idaho          field        East                   2       8
+S68   Illinois       field        South                  2       8
+S69   Iowa           field        West                   2       8
+S70   Kansas         field        Central                2       8
+S71   Kentucky       field        East                   2       8
+S72   Maine          field        South                  2       8
+S73   Michigan       field        West                   2       8
+S74   Montana        field        Central                2       8
+S75   Nevada         field        East                   2       8
+S76   Ohio           field        South                  2       8
+S77   Oregon         field        West                   2       8
+S78   Texas          field        Central                2       8
+S79   Utah           field        East                   2       8
+S80   Virginia       field        South                  2       8
+S81   Alabama        field        West                   2       8
+S82   Arizona        field        Central                2       8
+S83   Arkansas       field        East                   2       8
+S84   Colorado       field        South                  2       8
+S85   Florida        field        West                   2       8
+S86   Georgia        field        Central                2       8
+S87   Idaho          field        East                   2       8
+S88   Illinois       field        South                  2       8
+S89   Iowa           field        West                   2       8
+S90   Kansas         field        Central                2       8
+S91   Kentucky       field        East                   2       8
+S92   Maine          field        South                  2       8
+S93   Michigan       field        West                   2       8
+S94   Montana        field        Central                2       8
+S95   Nevada         field        East                   2       8
+S96   Ohio           field        South                  2       8
+S97   Oregon         field        West                   2       8
+S98   Texas          field        Central                2       8
+S99   Utah           field        East                   2       8
+S100  Virginia       field        South                  2       8
+DC1   Data center 1  gateway      West                   2       8
+DC2   Data center 2  gateway      Central                2       8
+DC3   Data center 3  data-center  East                   2       8
+DC4   Data center 4  data-center  South                  2       8
+DC5   Data center 5  data-center  West                   2       8
+
+(exit 0)
+
+$ flo site rebuild S01 --from 2026-12-14 --to 2026-12-15 --dry-run
+FROM                   2026-12-14 00:00:00
+TO                     2026-12-15 00:00:00
+FLOWS THAT CHANGE      0
+BYTES OF THE PAST DAY  81.2 GB
+
+12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+Look at this: The range 192.0.2.64/26 leaves Internet business.
+Nothing is changed.
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo site rebuild S01 --from 2026-12-14 --to 2026-12-15 --reason It~lies~behind~DC1
+FROM                   2026-12-14 00:00:00
+TO                     2026-12-15 00:00:00
+FLOWS THAT CHANGE      0
+BYTES OF THE PAST DAY  81.2 GB
+
+12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+Look at this: The range 192.0.2.64/26 leaves Internet business.
+Times are in America/New_York.
+JOB  STATE  SUMMARY
+ 41  done   6 interfaces found on s01-wan-r01
+(standard error)
+
+Change these stored flows? [y/N] 
+(exit 0)
+
+$ flo site rebuild S0X --from 2026-12-14 --to 2026-12-15 --dry-run
+(standard error)
+flo: there is no site S0X
+
+(exit 2)
+

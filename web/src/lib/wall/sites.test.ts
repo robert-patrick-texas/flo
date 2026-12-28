@@ -124,6 +124,13 @@ describe('the cell of a site', () => {
 		const [cut] = cellsOf([site(101, { routers: 2 })], answer({}, [{ id: 101 }]), undefined);
 		expect(cut?.state).toBe('unknown');
 	});
+	it('goes by the routers of the gateway when it lies behind a firewall', () => {
+		const vpn = site(110, { counted_by: [401] });
+		const of = (silent: Stop[]) => cellsOf([vpn], answer({ 110: trend }, silent), undefined)[0];
+		expect(of([{ id: 201, router: 401 }])).toMatchObject({ state: 'silent', says: 'Silent' });
+		expect(of([{ id: 201, router: 402 }])?.state).not.toBe('silent'); // the hub there counts nothing of it
+		expect(of([{ id: 201, router: 401 }])?.trend).toEqual([5, 5, null, null, null, null]);
+	});
 	it('draws no zero for the time in which nothing counted it', () => {
 		expect(one([{ id: 101 }])?.trend).toEqual([5, 5, null, null, null, null]);
 		expect(one([{ id: 101, to: '13:00' }])?.trend).toEqual([5, 5, null, null, 0, 0]);

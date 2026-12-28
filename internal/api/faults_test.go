@@ -130,7 +130,7 @@ func TestTrafficAroundTheFirewall(t *testing.T) {
 	w := newWorld(t)
 	w.carry(flow{"198.18.1.10", "203.0.113.9", "S01 hosts", 443, 200}, flow{"198.18.1.200", "203.0.113.9", "S01 hosts", 443, 300})
 	w.sql("INSERT INTO flow SELECT * REPLACE (toUInt8(%d) AS mark) FROM flow WHERE bytes = 200", model.Outside)
-	w.sql("ALTER TABLE flow UPDATE in_role = %d WHERE bytes = 300", model.RoleFirewall)
+	w.sql("INSERT INTO flow SELECT * REPLACE (toUInt8(%d) AS mark, toUInt8(%d) AS in_role) FROM flow WHERE bytes = 300", model.Kept, model.RoleFirewall)
 	got := map[string]float64{}
 	for _, x := range made[listOf[apitypes.UnknownTraffic]](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
 		got[string(x.Kind)] += x.Bytes

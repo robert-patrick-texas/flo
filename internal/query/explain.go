@@ -12,6 +12,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
@@ -115,12 +116,27 @@ var countsWords = map[model.Role]string{
 	model.RoleNotSet:   "Nobody has set its role. So nothing that arrives here is counted, and Data quality lists it.",
 	model.RoleHosts:    "Every record that arrives here is counted, but those whose next hop faces the hosts at another router of this site.",
 	model.RoleCloud:    "Every record that arrives here is counted, but those whose next hop faces the hosts at another router of this site.",
-	model.RoleFirewall: "A record that arrives here is counted when its source is outside the enterprise, but not one whose next hop faces the hosts at another router of this site.",
+	model.RoleFirewall: "A record that arrives here is counted when its source is outside the enterprise, or at a site that lies behind this firewall, but not one whose next hop faces the hosts at another router of this site.",
 	model.RoleWAN:      "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleRouter:   "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleTunnel:   "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleOutside:  "What arrives here is seen outside the firewall. It adds to the outside totals only.",
 	model.RoleUnused:   "This interface should carry nothing. What arrives here is kept, not counted, and reported.",
+}
+
+// whoLiesBehind names the sites behind the firewall of a site.
+func (ix *index) whoLiesBehind(gateway uint32) string {
+	var codes []string
+	for i := range ix.s.Sites {
+		if s := &ix.s.Sites[i]; s.Behind == gateway {
+			codes = append(codes, s.Code)
+		}
+	}
+	if len(codes) == 0 {
+		return " No site says that it lies there."
+	}
+	slices.Sort(codes)
+	return " Behind it: " + format.Some(codes, few) + "."
 }
 
 // ExplainInterface says how flo treats what arrives on an interface, and which part of it was counted in that hour.
@@ -134,6 +150,9 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 		at = q.o.Clock.Now()
 	}
 	out := &model.InterfaceExplained{Interface: ix.ref("interface", x.ID), Router: ix.ref("router", x.Router), At: at.UTC(), Role: x.Role.String(), Source: x.Source, Counts: countsWords[x.Role]}
+	if x.Role == model.RoleFirewall {
+		out.Counts += ix.whoLiesBehind(ix.siteOfRouter(x.Router))
+	}
 	i := slices.IndexFunc(x.Indexes, func(p model.IndexPeriod) bool { return !at.Before(p.From) && (p.To == nil || at.Before(*p.To)) })
 	if i < 0 {
 		out.Counts += " The settings know no index of it at this time."

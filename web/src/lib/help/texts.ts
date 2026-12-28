@@ -158,7 +158,8 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Admin',
 		'How the server is, and everything that flo knows of your network.',
 		'Each import shows what it changes before you apply it.',
-		'What another system supplies is changed there, and not here.'
+		'What another system supplies is changed there, and not here.',
+		'A DMZ or a VPN is a site of its own. Say whose firewall it lies behind, or nothing counts what it sends.'
 	),
 	'/hosts': help(
 		'explore',

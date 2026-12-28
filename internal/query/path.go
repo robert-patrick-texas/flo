@@ -196,6 +196,12 @@ func (t *trail) follow(ctx context.Context) error {
 // can have been on the way, and those that do not report all that arrives.
 func (t *trail) cover(ctx context.Context) (all, blind []uint32, err error) {
 	ix, set, others := t.qu.ix, map[uint32]bool{}, map[uint32]bool{}
+	ends := slices.Concat(t.from, t.to)
+	for _, id := range ends {
+		if s := ix.sites[id]; s != nil && s.Behind != 0 { // its traffic crosses the routers there
+			ends = append(ends, s.Behind)
+		}
+	}
 	for _, w := range t.ways {
 		for _, h := range w.Hops {
 			set[h.Router] = true
@@ -204,7 +210,7 @@ func (t *trail) cover(ctx context.Context) (all, blind []uint32, err error) {
 	for i := range ix.s.Routers {
 		switch r := &ix.s.Routers[i]; {
 		case r.Retired || set[r.ID]:
-		case slices.Contains(t.from, r.Site) || slices.Contains(t.to, r.Site):
+		case slices.Contains(ends, r.Site):
 			set[r.ID] = true
 		case slices.Contains(ix.centers, r.Site):
 			others[r.ID] = true

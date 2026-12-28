@@ -9372,6 +9372,11 @@ type WallSite struct {
 	// Code Example: S01
 	Code string `json:"code"`
 
+	// CountedBy Only for a site behind the firewall of another one: the routers there that count what it sends
+	//
+	// Example: [311]
+	CountedBy []int64 `json:"counted_by,omitempty,omitzero"`
+
 	// Id Example: 101
 	Id int64 `json:"id"`
 

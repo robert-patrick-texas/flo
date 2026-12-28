@@ -76,13 +76,19 @@ export function cellsOf(
 	whole = true
 ): Cell[] {
 	const rows = new Map(traffic?.rows.map((r) => [r.key[0]?.id ?? '', r]));
-	const silences = Map.groupBy(traffic?.info.coverage.silent ?? [], (x) => x.site.id);
+	const silent = traffic?.info.coverage.silent ?? [];
+	const bySilent = Map.groupBy(silent, (x) => x.site.id);
+	/** Those of a site behind a firewall belong to the routers of another one. */
+	const silencesOf = (s: WallSite): readonly Silence[] =>
+		s.counted_by
+			? silent.filter((x) => s.counted_by?.includes(Number(x.router.id)))
+			: (bySilent.get(String(s.id)) ?? []);
 	const bySite = Map.groupBy(uses ?? [], (u) => u.site.id);
 	/** A circuit that ends nowhere yet can be that of any site. */
 	const placed = whole && uses !== undefined && !bySite.has('0') && !bySite.has('');
 	return sites.toSorted(byCode).map((s) => {
 		const id = String(s.id);
-		const past = silences.get(id) ?? [];
+		const past = silencesOf(s);
 		const now = past.filter((x) => !x.to);
 		const bare = placed && !bySite.has(id);
 		const { share, lacks } = busiest(bySite.get(id) ?? []);

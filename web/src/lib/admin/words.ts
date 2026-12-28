@@ -86,7 +86,7 @@ export const UNKNOWN: Record<Schema['UnknownTraffic']['kind'], string> = {
 	'wrong-site': 'At another site than its range says',
 	'nat-gap': 'Inside address at the Internet edge',
 	spoofed: 'Address that cannot be real',
-	'from-firewall': 'From behind the firewall, not counted'
+	'from-firewall': 'From a firewall, not counted'
 };
 
 export const IMPORTS: Record<Schema['ImportHealth']['state'], { name: string; tone: Tone }> = {
@@ -113,7 +113,10 @@ export const ROLES: Record<Role, { name: string; does: string }> = {
 	'not-set': { name: 'Not set', does: 'Kept, in no total' },
 	hosts: { name: 'Users and servers', does: 'Counted' },
 	cloud: { name: 'Cloud network', does: 'Counted' },
-	firewall: { name: 'Internet firewall, from inside', does: 'Counted when it comes from outside' },
+	firewall: {
+		name: 'Internet firewall, from inside',
+		does: 'Counted from outside, and from sites behind it'
+	},
 	wan: { name: 'WAN', does: 'Kept, in no total' },
 	router: { name: 'Another router', does: 'Kept, in no total' },
 	tunnel: { name: 'Far end of a tunnel', does: 'Kept, in no total' },

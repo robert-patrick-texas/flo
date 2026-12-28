@@ -20,7 +20,7 @@ var unknownWords = map[apitypes.UnknownTrafficKind]string{
 	"wrong-site":    "It entered at another site than its range says: the range is wrong, or a second router counted it again.",
 	"nat-gap":       "Inside addresses that were seen outside the firewall, without translation.",
 	"spoofed":       "Outside addresses that came in where hosts are: a public range that nobody entered, or a false source.",
-	"from-firewall": "Enterprise addresses that came from the firewall, such as a DMZ or a VPN. No router counts them there.",
+	"from-firewall": "A DMZ or a VPN? Say at its site whose firewall it lies behind, or give its link the role hosts. The rest was turned back there, and has counted already.",
 }
 
 // unknownTraffic finds traffic whose source does not fit the address data, by networks of 256 addresses, or a /64 of IPv6.
@@ -41,7 +41,7 @@ func (s *Server) unknownTraffic(c *call) (any, error) {
 	n := func(x uint32) string { return a.Number(int64(x)) }
 	hosts := "in_role IN (" + n(uint32(model.RoleHosts)) + ", " + n(uint32(model.RoleCloud)) + ")"
 	inside := "src_scope BETWEEN " + n(uint32(model.ScopePrivate)) + " AND " + n(uint32(model.ScopeRegisteredRaw))
-	kind := "multiIf(mark = " + n(uint32(model.Outside)) + " AND src_scope IN (" + n(uint32(model.ScopePrivate)) + ", " + n(uint32(model.ScopeRegistered)) + "), 'nat-gap', in_role = " + n(uint32(model.RoleFirewall)) + " AND " + inside + ", 'from-firewall', " +
+	kind := "multiIf(mark = " + n(uint32(model.Outside)) + " AND src_scope IN (" + n(uint32(model.ScopePrivate)) + ", " + n(uint32(model.ScopeRegistered)) + "), 'nat-gap', mark = " + n(uint32(model.Kept)) + " AND in_role = " + n(uint32(model.RoleFirewall)) + " AND " + inside + ", 'from-firewall', " +
 		"mark = " + n(uint32(model.Counted)) + " AND " + s.Questions.KnownRange(a, "src_range") + " = " + n(model.RangeUnassigned) + ", 'no-range', mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_scope = " + n(uint32(model.ScopeInternet)) + ", 'spoofed', " +
 		"mark = " + n(uint32(model.Counted)) + " AND " + hosts + " AND src_site >= " + n(model.FirstNumber) + " AND src_site != " + at + ", 'wrong-site', '')"
 	rows, err := query.Rows[struct {

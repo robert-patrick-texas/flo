@@ -97,6 +97,11 @@ func TestWorkedFlows(t *testing.T) {
 		{"flow-17", "outside > S05", "s05-wan-r01", "", ""},
 		{"flow-18", "S02 > DC1", way(s02, inet+"?", inside+"?", hub+"?", hub), "", ""},
 		{"flow-20", "S99 > DC1", hub, "", ""},
+		{"flow-21", "VPN1 > DC1", way(inside, hub), "", ""},
+		{"flow-22", "DMZ1 > S01", way(inside, hub, s01), "", ""},
+		{"flow-23", "VPN1 > outside", inside, "", ""},
+		{"case-behind", "S01 > DMZ1", way(s01, hub, inside), "", ""},
+		{"case-behind", "DMZ2 > VPN1", way("dc2-inside-r01", "dc2-hub-r01", hub, inside), "", way("dc2-inside-r01", "dc2-hub-r01?", hub+"?", inside)},
 		{"case-two-ways", "S01 > DC1", way(s01b, hub), "", ""},
 		{"case-two-ways", "DC1 > S01", way(hub, s01), "", ""},
 	} {

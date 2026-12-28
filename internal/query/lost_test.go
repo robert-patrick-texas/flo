@@ -142,7 +142,7 @@ func TestAMadeUpCursor(t *testing.T) {
 func TestWhyAFirewallRecordIsKept(t *testing.T) {
 	for scope, want := range map[model.Scope]string{model.ScopeInternet: "Its next hop is another router", model.ScopePrivate: "its source is inside"} {
 		f := model.Flow{SrcFacts: model.Facts{Scope: scope}, InRole: model.RoleFirewall, Mark: model.Kept}
-		if got := whyMark(&f); !strings.Contains(got, want) {
+		if got := newIndex(settings()).whyMark(&f); !strings.Contains(got, want) {
 			t.Errorf("a source that is %s: %s", scope, got)
 		}
 	}

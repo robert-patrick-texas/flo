@@ -58,6 +58,8 @@
 			href={rooted(`/admin/addresses?show=entries&add=${encodeURIComponent(r.prefix)}`)}
 		>
 			Add a range<span class="sr-only">: {r.prefix}</span>
+		</a>{:else if r.kind === 'from-firewall'}<a href={rooted('/admin/places')}>
+			Its site<span class="sr-only">: {r.prefix}</span>
 		</a>{/if}
 {/snippet}
 

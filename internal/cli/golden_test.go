@@ -45,6 +45,8 @@ var kept = map[string][]one{
 		{args: "tag remove teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Renamed"}, {args: "tag remove teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Renamed --yes --no-wait -o jsonl"},
 		{args: "tag add teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason x"}, {args: "tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15"}, {args: "tag rebuild teams-unmarked --from 2026-12-15 --to 2026-12-14 --dry-run"},
 		{args: "tag rebuild none --from 2026-12-14 --to 2026-12-15 --dry-run"}, {scene: "role=operator", args: "tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --dry-run"}},
+	"site": {{args: "site list"}, {args: "site rebuild S01 --from 2026-12-14 --to 2026-12-15 --dry-run"}, {in: "y\n", args: "site rebuild S01 --from 2026-12-14 --to 2026-12-15 --reason It~lies~behind~DC1"},
+		{args: "site rebuild S0X --from 2026-12-14 --to 2026-12-15 --dry-run"}},
 	"category": {{args: "category list"}, {args: "category list -o csv"}, {args: "category rebuild --from 2026-12-14 --to 2026-12-15 --dry-run -o json"}},
 	"alerts":   {{args: "alerts list"}, {args: "alerts list --state all --last 7d --kind circuit -o csv"}, {scene: "state=empty", args: "alerts list"}, {args: "alerts seen 81"}, {scene: "role=read-only", args: "alerts seen 81"}, {args: "alerts rules"}},
 	"security": {{args: "security contacts"}, {args: "security contacts -o csv"}, {scene: "state=empty", args: "security contacts"}, {scene: "role=read-only", args: "security contacts"}, {args: "security contacts --view outside"}, {args: "security fan-out --order bytes"}, {args: "security new-destinations"}, {args: "security rare-ports"}},

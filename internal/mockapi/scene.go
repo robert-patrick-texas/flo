@@ -69,7 +69,7 @@ var refs = map[string]map[string]any{
 	"range": ref("range", 1000, "198.18.0.0/24"), "network": ref("range", 1301, "Microsoft 365"), "new": ref("range", 1301, "Microsoft 365"), "provider": ref("provider", 1301, "Microsoft 365"),
 	"organization": ref("organization", 102, "Field operations"), "parent": ref("organization", 101, "Operations"), "label": ref("label", 101, "Contractors"),
 	"groups": ref("group", 101, "Internet business"), "changed": ref("group", 101, "Internet business"), "used_by": ref("group", 101, "Internet business"),
-	"region": ref("region", 101, "West"), "dashboard": ref("dashboard", 100, "Network today"), "rule": ref("alert_rule", 101, "Circuit nearly full"),
+	"region": ref("region", 101, "West"), "behind": ref("site", 201, "DC1"), "dashboard": ref("dashboard", 100, "Network today"), "rule": ref("alert_rule", 101, "Circuit nearly full"),
 	"propose": ref("router", 303, "s03-wan-r01"), "gone": ref("router", 303, "s03-wan-r01"),
 }
 

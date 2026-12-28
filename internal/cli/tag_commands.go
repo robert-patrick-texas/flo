@@ -92,11 +92,15 @@ type correction struct {
 }
 
 func (a *App) rebuild(o correction) *cobra.Command {
+	what := "tag"
+	if o.kind == apitypes.RebuildKindSite {
+		what = "site"
+	}
 	named := strings.Contains(o.use, " ")
 	c := &cobra.Command{Use: o.use, Short: o.short, Example: o.example, Args: cobra.NoArgs,
 		Long: o.short + ".\n\nflo shows the period, and asks. How many flows change is known when the work is done. It goes on in the background, and the summaries follow. Flows that have expired stay as they are in the summaries."}
 	if named {
-		c.Args, c.ValidArgsFunction = cobra.ExactArgs(1), suggestions(a, "tag")
+		c.Args, c.ValidArgsFunction = cobra.ExactArgs(1), suggestions(a, what)
 	}
 	f := c.Flags()
 	f.StringVar(&o.from, "from", "", "start `time`, such as "+timeForm)
@@ -145,7 +149,13 @@ func (o *correction) question(c *cobra.Command, a *App, args []string) (apitypes
 	if !q.From.Before(q.To) {
 		return q, usage("--from must be before --to")
 	}
-	if len(args) > 0 {
+	if len(args) > 0 && o.kind == apitypes.RebuildKindSite {
+		site, err := a.site(c.Context(), args[0])
+		if err != nil {
+			return q, err
+		}
+		q.Id = site.Id
+	} else if len(args) > 0 {
 		tag, err := byName(c.Context(), a, "/tags", url.Values{"state": {"all"}}, "tag", args[0], func(t apitypes.Tag) []string { return []string{t.Slug, t.Name} })
 		if err != nil {
 			return q, err

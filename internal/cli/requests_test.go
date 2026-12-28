@@ -47,6 +47,7 @@ var asks = []string{
 	"tag list", "tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait", "tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15 --dry-run",
 	"tag add teams-unmarked --match site:S01 --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait", "tag add teams-unmarked --match site:S01 --from 2026-12-14 --to 2026-12-15 --dry-run",
 	"tag remove teams-unmarked --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait", "tag remove teams-unmarked --from 08:00 --to 09:00 --dry-run",
+	"site list", "site rebuild S01 --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait", "site rebuild S01 --from 2026-12-14 --to 2026-12-15 --dry-run",
 	"category list", "category rebuild --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait", "category rebuild --from 2026-12-14 --to 2026-12-15 --dry-run",
 	"alerts list", "alerts list --state closed --kind circuit --limit 5 --last 7d", "alerts list --state all --period yesterday", "alerts list --from 08:00 --to 09:00", "alerts seen 81", "alerts rules",
 	"security contacts --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --last 24h", "security contacts --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --direction in --period yesterday", "security contacts --from 08:00 --to 09:00",

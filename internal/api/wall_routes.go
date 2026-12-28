@@ -65,7 +65,13 @@ func (s *Server) wallSites(c *call) (any, error) {
 	routers := s.Questions.RoutersThatCount()
 	out := &apitypes.WallSites{Sites: make([]apitypes.WallSite, len(sites))}
 	for i, x := range sites {
-		out.Sites[i] = apitypes.WallSite{Id: x.Id, Code: x.Code, Name: x.Name, Kind: apitypes.WallSiteKind(x.Kind), Latitude: x.Latitude, Longitude: x.Longitude, Routers: routers[uint32(x.Id)]}
+		by := routers[uint32(x.Id)]
+		out.Sites[i] = apitypes.WallSite{Id: x.Id, Code: x.Code, Name: x.Name, Kind: apitypes.WallSiteKind(x.Kind), Latitude: x.Latitude, Longitude: x.Longitude, Routers: int64(len(by))}
+		if x.BehindId != nil {
+			for _, id := range by[:min(len(by), 100)] {
+				out.Sites[i].CountedBy = append(out.Sites[i].CountedBy, int64(id))
+			}
+		}
 	}
 	return out, nil
 }

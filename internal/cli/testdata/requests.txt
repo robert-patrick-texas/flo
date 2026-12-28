@@ -297,6 +297,18 @@ $ flo tag remove teams-unmarked --from 08:00 --to 09:00 --dry-run
 GET /tags?find=teams-unmarked&limit=1000&state=all
 POST /rebuilds?dry_run=true {"from":"2026-12-26T13:00:00Z","id":101,"kind":"tag-remove","to":"2026-12-26T14:00:00Z"}
 
+$ flo site list
+GET /sites?limit=1000&state=all
+
+$ flo site rebuild S01 --from 2026-12-14 --to 2026-12-15 --reason Why --yes --no-wait
+GET /sites?find=S01&limit=1000
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"site","reason":"Why","to":"2026-12-15T05:00:00Z"}
+POST /rebuilds {"from":"2026-12-14T05:00:00Z","id":101,"kind":"site","reason":"Why","to":"2026-12-15T05:00:00Z"}
+
+$ flo site rebuild S01 --from 2026-12-14 --to 2026-12-15 --dry-run
+GET /sites?find=S01&limit=1000
+POST /rebuilds?dry_run=true {"from":"2026-12-14T05:00:00Z","id":101,"kind":"site","to":"2026-12-15T05:00:00Z"}
+
 $ flo category list
 GET /categories?limit=1000&state=all
 

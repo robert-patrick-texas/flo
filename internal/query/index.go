@@ -2,6 +2,7 @@ package query
 
 import (
 	"net/netip"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -29,6 +30,7 @@ type index struct {
 
 	circuitOf map[uint32]*model.Circuit // by interface
 	centers   []uint32                  // data centers and gateways
+	counters  map[uint32][]uint32       // by site: the routers that count what it sends
 	carriers  []string                  // each one once; a carrier's number is its place, from 1
 	entries   []entry
 
@@ -98,7 +100,44 @@ func newIndex(s *model.Settings) *index {
 		}
 	}
 	ix.entries = entriesOf(s)
+	ix.counters = countersOf(s)
 	return ix
+}
+
+// countersOf gives the routers that count what each site sends: its own, and for a site behind the firewall of another one those there
+// that face it, as long as none of its own has hosts on its far side. It is the rule of package counting, by the roles of now.
+func countersOf(s *model.Settings) map[uint32][]uint32 {
+	entry, wall, at := map[uint32]bool{}, map[uint32]bool{}, map[uint32]uint32{}
+	for i := range s.Routers {
+		if r := &s.Routers[i]; !r.Retired {
+			at[r.ID] = r.Site
+		}
+	}
+	hosts := map[uint32]bool{} // by site
+	for i := range s.Interfaces {
+		x := &s.Interfaces[i]
+		entry[x.Router] = entry[x.Router] || x.Role.Entry()
+		wall[x.Router] = wall[x.Router] || x.Role == model.RoleFirewall
+		if x.Role == model.RoleHosts || x.Role == model.RoleCloud {
+			hosts[at[x.Router]] = true
+		}
+	}
+	out, walls := map[uint32][]uint32{}, map[uint32][]uint32{}
+	for i := range s.Routers {
+		id := s.Routers[i].ID
+		if site, there := at[id]; there && entry[id] {
+			out[site] = append(out[site], id)
+			if wall[id] {
+				walls[site] = append(walls[site], id)
+			}
+		}
+	}
+	for i := range s.Sites {
+		if x := &s.Sites[i]; x.Behind != 0 && !hosts[x.ID] {
+			out[x.ID] = append(out[x.ID], walls[x.Behind]...)
+		}
+	}
+	return out
 }
 
 // siteOf leads from a site to its region or its kind.
@@ -203,21 +242,16 @@ func (ix *index) family(id uint32) []uint32 {
 	return out
 }
 
-// countingRouters gives the routers of some sites that count traffic. nil: of all sites.
+// countingRouters gives the routers that count what some sites send. nil: of all sites.
 func (ix *index) countingRouters(sites map[uint32]bool) []uint32 {
-	entry := map[uint32]bool{}
-	for i := range ix.s.Interfaces {
-		if x := &ix.s.Interfaces[i]; x.Role.Entry() {
-			entry[x.Router] = true
-		}
-	}
 	var out []uint32
-	for i := range ix.s.Routers {
-		if r := &ix.s.Routers[i]; entry[r.ID] && !r.Retired && (sites == nil || sites[r.Site]) {
-			out = append(out, r.ID)
+	for site, routers := range ix.counters {
+		if sites == nil || sites[site] {
+			out = append(out, routers...)
 		}
 	}
-	return out
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func itoa[T ~int | ~int64 | ~uint32 | ~uint16 | ~uint8 | ~uint64](n T) string {

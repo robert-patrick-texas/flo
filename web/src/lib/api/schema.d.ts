@@ -9250,6 +9250,13 @@ export interface components {
             /** @example S01 */
             code: string;
             /**
+             * @description Only for a site behind the firewall of another one: the routers there that count what it sends
+             * @example [
+             *       311
+             *     ]
+             */
+            counted_by?: number[];
+            /**
              * Format: int64
              * @example 101
              */

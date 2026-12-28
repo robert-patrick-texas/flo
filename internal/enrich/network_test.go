@@ -19,7 +19,7 @@ const at = 1_798_279_200_000 // 2026-12-26 10:00:00 UTC
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-var sites = []string{"outside", "unknown", "none", "S01", "S02", "S05", "S10", "DC1", "CLOUD", "S99"}
+var sites = []string{"outside", "unknown", "none", "S01", "S02", "S05", "S10", "DC1", "CLOUD", "S99", "DMZ1", "VPN1"}
 
 func siteID(code string) uint32 {
 	i := slices.Index(sites, code)
@@ -41,6 +41,7 @@ var hosts = map[string][2]string{
 	"s01": {"198.18.1.9", "2001:db8:1::9"}, "s01b": {"198.18.1.130", "2001:db8:1:2::9"}, "s02": {"198.18.2.9", "2001:db8:2::9"},
 	"s10": {"198.18.10.9", "2001:db8:10::9"}, "dc": {"198.18.200.9", "2001:db8:200::9"}, "cloud": {"198.18.220.9", "2001:db8:220::9"},
 	"s99": {"198.18.99.9", "2001:db8:99::9"}, "net": {"203.0.113.9", "2001:db8:ffff::9"}, "partner": {"198.18.240.9", "fd00:240::9"},
+	"dmz": {"198.18.201.9", "2001:db8:201::9"}, "vpn": {"198.18.202.9", "2001:db8:202::9"},
 	"stray": {"198.19.200.9", "fd00:99::9"}, "group": {"239.1.2.3", "ff05::123"},
 	"nat": {"198.51.100.9", "2001:db8:f::9"}, "published": {"198.51.100.80", "2001:db8:f::80"}, "s05pub": {"192.0.2.5", "2001:db8:a5::5"},
 	"s02pub": {"192.0.2.2", "2001:db8:a2::2"}, "s02tunnel": {"198.18.2.1", "2001:db8:2::1"}, "dctunnel": {"198.18.200.1", "2001:db8:200::1"},
@@ -80,7 +81,11 @@ func network(t testing.TB) *model.Settings {
 	t.Helper()
 	s := &model.Settings{Format: model.SettingsFormat, Version: 57}
 	for _, code := range sites[3:] {
-		s.Sites = append(s.Sites, model.Site{ID: siteID(code), Code: code, Kind: model.FieldSite})
+		x := model.Site{ID: siteID(code), Code: code, Kind: model.FieldSite}
+		if code == "DMZ1" || code == "VPN1" {
+			x.Behind = siteID("DC1")
+		}
+		s.Sites = append(s.Sites, x)
 	}
 	for _, d := range devices {
 		id := routerID(d.name)
@@ -96,6 +101,7 @@ func network(t testing.TB) *model.Settings {
 		{"198.18.1.0/24", "S01", ""}, {"2001:db8:1::/48", "S01", ""}, {"198.18.2.0/24", "S02", ""}, {"2001:db8:2::/48", "S02", ""},
 		{"198.18.5.0/24", "S05", ""}, {"198.18.10.0/24", "S10", ""}, {"2001:db8:10::/48", "S10", ""}, {"198.18.99.0/24", "S99", ""}, {"2001:db8:99::/48", "S99", ""},
 		{"198.18.200.0/24", "DC1", ""}, {"2001:db8:200::/48", "DC1", ""}, {"198.18.220.0/24", "CLOUD", ""}, {"2001:db8:220::/48", "CLOUD", ""},
+		{"198.18.201.0/24", "DMZ1", ""}, {"2001:db8:201::/48", "DMZ1", ""}, {"198.18.202.0/24", "VPN1", ""}, {"2001:db8:202::/48", "VPN1", ""},
 		{"192.0.2.5/32", "S05", "registered-no-nat"}, {"2001:db8:a5::/48", "S05", "registered-no-nat"},
 		{"192.0.2.2/32", "S02", "registered-no-nat"}, {"2001:db8:a2::/48", "S02", "registered-no-nat"},
 		{"198.51.100.0/24", "DC1", "firewall-nat"}, {"2001:db8:f::/48", "DC1", "firewall-nat"},
