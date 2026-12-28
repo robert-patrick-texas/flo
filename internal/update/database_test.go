@@ -1,8 +1,10 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,10 +17,24 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-// asMe runs the programs of PostgreSQL as the person who tests: the role may make databases.
+// asMe runs the programs of PostgreSQL as the person who tests: the role may make databases. It may not stop the server while that cleans up
+// in one of them (autovacuum), so the removal of that one waits for its end. The user postgres of a real server may.
 func asMe(ctx context.Context, c Command) (string, error) {
 	c.Args = c.Args[4:] // runuser -u postgres --
-	return Exec(ctx, c)
+	if c.Args[0] != "psql" {
+		return Exec(ctx, c)
+	}
+	statements, err := io.ReadAll(c.In)
+	if err != nil {
+		return "", err
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		c.In = bytes.NewReader(statements)
+		said, err := Exec(ctx, c)
+		if err == nil || !strings.Contains(err.Error(), "permission denied to terminate process") || time.Now().After(end) {
+			return said, err
+		}
+	}
 }
 
 func testDatabase(t *testing.T) (database, *pgxpool.Pool) {
