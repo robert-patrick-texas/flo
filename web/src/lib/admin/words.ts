@@ -54,6 +54,8 @@ export const PROTOCOL: Record<number, string> = {
 	58: 'ICMPv6',
 	132: 'SCTP'
 };
+/** How many of the newest published versions "Go back" can use: versionsWhole in internal/settings/publish.go. */
+export const VERSIONS_WHOLE = 50;
 /** The API takes no port of a published server with any other protocol. */
 export const hasPorts = (protocol: number): boolean => [6, 17, 132].includes(protocol);
 

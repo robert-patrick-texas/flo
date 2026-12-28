@@ -23,6 +23,8 @@
 		tools?: Snippet;
 		/** Under the filters: what to do with the chosen rows. */
 		above?: Snippet<[R[]]>;
+		/** A sentence about a row, on a line of its own below it. */
+		note?: (row: R) => string;
 	}
 	let {
 		title,
@@ -35,7 +37,8 @@
 		chosen,
 		filters,
 		tools,
-		above
+		above,
+		note
 	}: Props = $props();
 	const all = $derived(!ask.hasNextPage);
 	const shown = $derived(all ? cols : (cols.map((c) => ({ ...c, sort: undefined })) as Col<R>[]));
@@ -54,6 +57,7 @@
 				{height}
 				{nothing}
 				{chosen}
+				{note}
 				order={all ? order : ''}
 			/>
 		</div>
