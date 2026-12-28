@@ -1,7 +1,7 @@
 /** Explore: from the headline to one conversation, two periods, one line, and the records behind a chart. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, answers, noSidewaysScroll, open } from './open.ts';
+import { accessible, answers, changes, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
 const VIEWS = [
@@ -23,7 +23,6 @@ const LOOKS = [
 	{ theme: 'dark', width: 768 },
 	{ theme: 'lightcb', width: 390 }
 ];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const chip = (page: Page, name: RegExp) => page.getByRole('button', { name });
 const selection = (page: Page): string => decodeURIComponent(new URL(page.url()).search);
 const settled = (page: Page) => expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
@@ -105,12 +104,9 @@ test('conversations say how many show one direction only, and another router can
 	page
 }) => {
 	const asked: Schema['ConversationQuery'][] = [];
-	await page.route('**/api/v1/conversations', async (route) => {
-		asked.push(route.request().postDataJSON() as Schema['ConversationQuery']);
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['ConversationPage'];
+	await changes<Schema['ConversationPage']>(page, '/conversations', (json, r) => {
+		asked.push(r.postDataJSON() as Schema['ConversationQuery']);
 		json.add_router = [{ kind: 'router', id: '302', name: 's02-wan-r01' }];
-		await route.fulfill({ response, json });
 	});
 	await open(page, '/explore/conversations?is=router:301');
 	const list = panel(page, 'Conversations');

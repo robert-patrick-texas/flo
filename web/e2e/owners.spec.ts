@@ -1,12 +1,10 @@
 /** Whose numbers a page shows, over which time, and what it does not know: found on a whole flo with a truth file. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes } from './admin.ts';
 import { capacity } from './capacity.ts';
-import { answers, noSidewaysScroll, open } from './open.ts';
+import { answers, changes, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const head = (page: Page) => page.getByRole('heading', { level: 1 });
 
 test('in and out of the sites never stand under the name of the other end', async ({ page }) => {

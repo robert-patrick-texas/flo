@@ -1,10 +1,9 @@
 /** Explore, the deeper views: two periods, one line against its rate, and the records behind a chart. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, open } from './open.ts';
+import { accessible, facts, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const selection = (page: Page): string => decodeURIComponent(new URL(page.url()).search);
 
 test('two periods: another time is as long as this one, and both are read at one place', async ({
@@ -48,18 +47,8 @@ test('a change says that it is not sure when a period has a gap', async ({ page 
 
 test('a line stands against the rate of its circuit, each way by itself', async ({ page }) => {
 	const circuit = { rate_in: 2_000_000_000, rate_out: 500_000_000, name: 'S01 main', carrier: 'C' };
-	await page.route('**/api/v1/interfaces/501', async (route) => {
-		const response = await route.fetch();
-		const json = {
-			...(await response.json()),
-			circuit: { kind: 'circuit', id: '801', name: 'S01' }
-		};
-		await route.fulfill({ response, json });
-	});
-	await page.route('**/api/v1/circuits/801', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), ...circuit } });
-	});
+	await facts(page, '/interfaces/501', { circuit: { kind: 'circuit', id: '801', name: 'S01' } });
+	await facts(page, '/circuits/801', circuit);
 	await open(page, '/explore?is=interface:501');
 	await page.getByRole('link', { name: 'This line' }).click();
 	const rate = panel(page, 'Against its rate');
@@ -77,20 +66,10 @@ test('a line stands against the rate of its circuit, each way by itself', async 
 });
 
 /** A port without a circuit, and its own page. */
-const port = (page: Page) =>
-	page.route('**/api/v1/interfaces/501/page', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['InterfacePage'];
-		delete json.circuit;
-		await route.fulfill({ response, json });
-	});
+const port = (page: Page) => facts(page, '/interfaces/501/page', { circuit: undefined });
 
 test('a port without a circuit has the 95th percentile of its own page', async ({ page }) => {
-	await page.route('**/api/v1/interfaces/501', async (route) => {
-		const response = await route.fetch();
-		const json = { ...(await response.json()), circuit: undefined };
-		await route.fulfill({ response, json });
-	});
+	await facts(page, '/interfaces/501', { circuit: undefined });
 	await port(page);
 	await open(page, '/explore/line?is=interface:501');
 	const full = panel(page, 'How full it was');
@@ -101,11 +80,7 @@ test('a port without a circuit has the 95th percentile of its own page', async (
 });
 
 test('a line whose speed nobody knows has amounts, and no share of nothing', async ({ page }) => {
-	await page.route('**/api/v1/interfaces/501', async (route) => {
-		const response = await route.fetch();
-		const json = { ...(await response.json()), speed: null, circuit: undefined };
-		await route.fulfill({ response, json });
-	});
+	await facts(page, '/interfaces/501', { speed: null, circuit: undefined });
 	await port(page);
 	await open(page, '/explore/line?is=interface:501');
 	await expect(panel(page, 'How full it was')).toContainText('Mbps');

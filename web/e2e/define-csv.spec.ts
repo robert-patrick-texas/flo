@@ -1,7 +1,7 @@
 /** CSV files of labels and organizations: the plan first, then the change. */
 import { expect, test, type Page } from '@playwright/test';
 import { alter, type Json } from './define.ts';
-import { accessible, open } from './open.ts';
+import { accessible, changes, facts, open } from './open.ts';
 
 const effect = {
 	summary: '15 changes.',
@@ -45,29 +45,16 @@ test('a CSV file shows its plan, asks about edits, and is applied only then', as
 		if (r.url().endsWith('/apply')) applied.push(r.postDataJSON());
 	});
 	let asked = 0;
-	await page.route('**/api/v1/imports', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Json;
-		await route.fulfill({ response, json: { ...json, state: 'checking' } });
-	});
-	await page.route(/\/imports\/42$/, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Json;
-		await route.fulfill({
-			response,
-			json:
-				asked++ === 0
-					? { ...json, state: 'checking' }
-					: { ...json, state: 'planned', needs_approval: 'It is a large change.', plan }
-		});
-	});
-	await page.route(/\/imports\/42\/apply$/, async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({
-			response,
-			json: { ...((await response.json()) as Json), state: 'applied' }
-		});
-	});
+	await facts(page, '/imports', { state: 'checking' });
+	await changes(page, '/imports/42', (json) =>
+		Object.assign(
+			json,
+			asked++ === 0
+				? { state: 'checking' }
+				: { state: 'planned', needs_approval: 'It is a large change.', plan }
+		)
+	);
+	await facts(page, '/imports/42/apply', { state: 'applied' });
 	await open(page, '/organizations');
 	await page.getByRole('button', { name: 'Import CSV' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Import organizations' });

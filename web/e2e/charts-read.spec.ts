@@ -3,10 +3,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { board, remember, text } from './boards.ts';
 import { graphs } from './relations.ts';
-import { accessible, answers, open } from './open.ts';
+import { accessible, answers, block, open } from './open.ts';
 
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
-const networks = (page: Page) => panel(page, 'Networks by application');
+const networks = (page: Page) => block(page, 'Networks by application');
 
 /** The words on the screen that run out of their box. */
 const cut = (all: Locator): Promise<string[]> =>
@@ -117,7 +116,7 @@ test('a ranking shows the end of a long name when that tells the rows apart', as
 		});
 	});
 	await open(page, '/parts');
-	const names = panel(page, 'Busiest sites').locator('.name');
+	const names = block(page, 'Busiest sites').locator('.name');
 	await expect(names.first()).toContainText('AS64496');
 	await expect(names.first()).toHaveAttribute('title', /^Example network AS64496$/);
 	expect(await cut(names)).toEqual([]);
@@ -132,9 +131,9 @@ test('a change is not sure when enough is missing to matter, and a small gap is 
 			if (info) Object.assign(info.coverage, { status: 'incomplete', share });
 	});
 	await open(page, '/parts');
-	const said = panel(page, 'What changed').locator('p').first();
+	const said = block(page, 'What changed').locator('p').first();
 	await expect(said).toHaveText(/^This period is 99\.9% covered/);
-	await expect(panel(page, 'What changed')).not.toContainText(/not sure/i);
+	await expect(block(page, 'What changed')).not.toContainText(/not sure/i);
 	await expect(said).not.toHaveClass(/unsure/);
 	share = 0.9;
 	await page.reload();
@@ -144,7 +143,7 @@ test('a change is not sure when enough is missing to matter, and a small gap is 
 
 /** Copies a panel as a picture. Gives the file, and the drawing that it was made from. */
 async function picture(page: Page, title: string): Promise<{ png: Buffer; svg: string }> {
-	const own = panel(page, title);
+	const own = block(page, title);
 	await own.getByRole('button', { name: `Menu: ${title}` }).click();
 	const file = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Copy as picture' }).click();
@@ -171,8 +170,8 @@ test.describe('a copied picture', () => {
 	test('has the graph of hosts in it', async ({ page }) => {
 		await graphs(page);
 		await open(page, '/insight/relationships?view=hosts');
-		await panel(page, 'Busiest hosts').locator('li button').first().click();
-		const canvas = panel(page, 'Who talks to whom').locator('canvas').first();
+		await block(page, 'Busiest hosts').locator('li button').first().click();
+		const canvas = block(page, 'Who talks to whom').locator('canvas').first();
 		await expect(canvas).toBeVisible();
 		/** The share of the points in a part of an image that are not of its most common color. */
 		const inked = (url: string, box: { x: number; y: number; width: number; height: number }) =>
@@ -197,7 +196,7 @@ test.describe('a copied picture', () => {
 			);
 		const { png } = await picture(page, 'Who talks to whom');
 		const [own, at] = [
-			await panel(page, 'Who talks to whom').boundingBox(),
+			await block(page, 'Who talks to whom').boundingBox(),
 			await canvas.boundingBox()
 		];
 		if (!own || !at) throw new Error('nothing is drawn');
@@ -213,7 +212,7 @@ test.describe('a copied picture', () => {
 	test('has the arrows of a way', async ({ page }) => {
 		await open(page, '/insight/path?is=site:101&is=far.site:201');
 		const title = 'The way each direction took';
-		await expect(panel(page, title)).toBeVisible();
+		await expect(block(page, title)).toBeVisible();
 		const { svg } = await picture(page, title);
 		expect(svg).toContain('>→</span>');
 		expect(svg).toContain('>←</span>');
@@ -223,7 +222,7 @@ test.describe('a copied picture', () => {
 		const long = { ...text('p1', 'Notes'), text: 'Call the provider first.\n'.repeat(40) };
 		await remember(page, board({ content: { ...board().content, panels: [long] } }));
 		await open(page, '/dashboards/200');
-		const own = panel(page, 'Notes');
+		const own = block(page, 'Notes');
 		await expect(own).toContainText('Call the provider');
 		const [height, more] = await own.evaluate((el) => {
 			const body = el.querySelector('.body');

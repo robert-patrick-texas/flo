@@ -1,6 +1,6 @@
 /** The five states of a page, and who may see it. */
 import { expect, test } from '@playwright/test';
-import { accessible, open } from './open.ts';
+import { accessible, facts, open } from './open.ts';
 
 const panel = 'Traffic by application';
 
@@ -90,10 +90,7 @@ test('a short link that does not answer can be tried again', async ({ page }) =>
 	await open(page, '/s/k7m2p9');
 	await expect(page.getByRole('alert')).toContainText('flo does not answer.');
 	await page.unroute('**/api/v1/shares/*');
-	await page.route('**/api/v1/shares/*', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), page: '/parts' } });
-	});
+	await facts(page, '/shares/*', { page: '/parts' });
 	await page.getByRole('button', { name: 'Try again' }).click();
 	await expect(page).toHaveURL(/\/parts\?/);
 });

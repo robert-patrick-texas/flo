@@ -1,18 +1,9 @@
 /** What a person must be able to read at once: whole names, one zero, the open view, and figures beside a graph. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { answers, open } from './open.ts';
+import { answers, changes, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-/** Changes one answer on its way to the page. */
-const change = <T>(page: Page, path: string, how: (json: T) => void) =>
-	page.route(`**/api/v1/${path}`, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		how(json);
-		await route.fulfill({ response, json });
-	});
 /** So little is missing that it changes nothing: one router was silent. */
 const slight = (info: Schema['Info'], site: string, name = `S${site}`): void => {
 	info.coverage = {
@@ -143,7 +134,7 @@ test('Try again stays inside the low panels of a dashboard', async ({ page }) =>
 });
 
 test('the graphs of the collector have figures at their grid', async ({ page }) => {
-	await change<Schema['CollectorSeries']>(page, 'collectors/*/series*', (s) => {
+	await changes<Schema['CollectorSeries']>(page, '/collectors/*/series*', (s) => {
 		s.records = s.records.map((_, i) => 4000 + i);
 		s.peak = s.peak.map(() => 30_000);
 	});
@@ -163,7 +154,7 @@ test('the graphs of the collector have figures at their grid', async ({ page }) 
 });
 
 test('no time breaks inside on a phone', async ({ page }) => {
-	await change<Schema['SettingsVersionList']>(page, 'settings-versions?*', (list) => {
+	await changes<Schema['SettingsVersionList']>(page, '/settings-versions?*', (list) => {
 		const [one] = list.items;
 		if (one)
 			list.items = [15, 16, 17].map((n) => ({

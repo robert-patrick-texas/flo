@@ -1,7 +1,7 @@
 /** Insight, Path: the routers of both ways in their order, what is a guess, and what is not known. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, changes, headline, noSidewaysScroll, open } from './open.ts';
 
 type Schema = components['schemas'];
 type Path = Schema['PathAnswer'];
@@ -44,16 +44,12 @@ const twoWays = (p: Path): void => {
 /** Changes the answers about a path on their way, and gives the questions. */
 async function paths(page: Page, change: (p: Path) => void): Promise<Schema['PathQuery'][]> {
 	const asked: Schema['PathQuery'][] = [];
-	await page.route('**/api/v1/path', async (route) => {
-		asked.push(route.request().postDataJSON() as Schema['PathQuery']);
-		const response = await route.fetch();
-		const json = (await response.json()) as Path;
+	await changes<Path>(page, '/path', (json, r) => {
+		asked.push(r.postDataJSON() as Schema['PathQuery']);
 		change(json);
-		await route.fulfill({ response, json });
 	});
 	return asked;
 }
-const headline = (page: Page) => page.getByRole('heading', { level: 1 });
 const hops = (page: Page, way: string) =>
 	page.getByRole('region', { name: new RegExp(`^${way}: `) }).locator('.hop > a');
 

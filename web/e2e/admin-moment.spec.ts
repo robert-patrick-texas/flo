@@ -1,8 +1,7 @@
 /** Collector health: the five graphs of a collector mark one moment, and each says its own value at it. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes } from './admin.ts';
-import { open } from './open.ts';
+import { changes, open } from './open.ts';
 
 type Schema = components['schemas'];
 const GRAPHS = ['Records a second', 'Processor', 'Memory', 'Disk', 'Spool'];
@@ -129,7 +128,7 @@ test('another period marks the step that holds the moment, and none when it ends
 	await two(page);
 	await changes<Schema['CollectorSeries']>(page, '/collectors/*/series*', (s, asked) => {
 		Object.assign(s, VALUES);
-		const last = asked.searchParams.get('last');
+		const last = new URL(asked.url()).searchParams.get('last');
 		if (last === '24h') return;
 		// Five points: the newest begins at 10:00 with steps of 30 minutes, and at 08:00 with steps of 2 hours.
 		const [step, newest] = last === '7d' ? [1800, 0] : [7200, -7_200_000];

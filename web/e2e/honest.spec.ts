@@ -1,11 +1,9 @@
 /** What a page may not say: a ranking that leaves most out, the totals of something else, and nothing as good news. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes } from './admin.ts';
-import { accessible, answers, noSidewaysScroll, open } from './open.ts';
+import { accessible, answers, changes, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const FIRST = 'Choose a router first.';
 
 test('circuits are ranked by what their routers saw, and never by counted traffic', async ({
@@ -126,13 +124,9 @@ test('a name of eighty letters stays in its panel', async ({ page }) => {
 
 test('two periods of years ask for no step that the API refuses', async ({ page }) => {
 	const steps: (number | undefined)[] = [];
-	await page.route('**/api/v1/query', async (route) => {
-		const q = route.request().postDataJSON() as Schema['Query'];
+	await answers(page, (a, q) => {
 		steps.push(q.step);
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['Answer'];
-		if (q.kind === 'series') json.info.step = 604_800;
-		await route.fulfill({ response, json });
+		if (q.kind === 'series') a.info.step = 604_800;
 	});
 	await open(page, '/explore/compare?t=3000d', { width: 1440 });
 	await expect(panel(page, 'Two periods').locator('path.was').first()).toBeVisible();

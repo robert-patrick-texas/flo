@@ -103,4 +103,3 @@ export const order = (page: Page): Promise<string[]> =>
 	page
 		.locator('[data-panel]')
 		.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset['panel'] ?? ''));
-export const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });

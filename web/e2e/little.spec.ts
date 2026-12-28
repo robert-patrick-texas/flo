@@ -1,10 +1,9 @@
 /** What little is missing, a small screen, and the demo do to a page: nothing that misleads, and nothing out of sight. */
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { answers, noSidewaysScroll, open } from './open.ts';
+import { answers, block, noSidewaysScroll, open } from './open.ts';
 import { network, quiet, start } from './wall.ts';
 
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 /** As a network of many routers is nearly always. */
 const nearly = (page: Page, more?: Parameters<typeof answers>[1]) =>
 	answers(page, (a, q) => {
@@ -63,7 +62,7 @@ test('a cell without a row is none seen when little is missing, and no hatch', a
 		if (q.kind === 'cross') a.rows = a.rows.filter((_, i) => i % 7 > 0);
 	});
 	await open(page, '/explore');
-	const heat = panel(page, 'Networks by application');
+	const heat = block(page, 'Networks by application');
 	await expect(heat.locator('td .hatched')).toHaveCount(0);
 	await expect(heat.locator('td').getByText('none seen').first()).toBeAttached();
 	await expect(heat).toContainText('Empty: none seen');
@@ -71,7 +70,7 @@ test('a cell without a row is none seen when little is missing, and no hatch', a
 
 test('an empty panel names only what a person chose', async ({ page }) => {
 	await open(page, '/explore?is=app:106', { scene: 'state=empty,only=query' });
-	const own = panel(page, 'Hosts contacting the most hosts');
+	const own = block(page, 'Hosts contacting the most hosts');
 	await expect(own).toContainText('No traffic matches. Remove Application');
 	await expect(page.getByText('Remove Started')).toHaveCount(0);
 });
@@ -178,7 +177,7 @@ test('the data centers on the way are those of the chosen site', async ({ page }
 
 test('each row of a heatmap can have a scale of its own', async ({ page }) => {
 	await open(page, '/explore/heatmap');
-	const heat = panel(page, 'Networks by application');
+	const heat = block(page, 'Networks by application');
 	await expect(heat).toContainText(/High, /);
 	await page.getByLabel('Color scale').selectOption('row');
 	await expect(heat).toContainText('High in its row');
@@ -203,7 +202,7 @@ test('a file of the demo says so in its name, and a picture can be a file', asyn
 		await page.getByRole('button', { name: item }).click();
 		return file;
 	};
-	await expect(panel(page, 'Busiest sites').locator('li').first()).toBeVisible();
+	await expect(block(page, 'Busiest sites').locator('li').first()).toBeVisible();
 	expect((await save('Save these numbers as CSV')).suggestedFilename()).toBe(
 		'flo-demo-busiest-sites.csv'
 	);

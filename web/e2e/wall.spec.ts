@@ -1,7 +1,7 @@
 /** Wall screens: a dashboard fills the window, turns its pages, and heals by itself. */
 import { expect, test } from '@playwright/test';
 import { board, remember, text } from './boards.ts';
-import { accessible, live, noSidewaysScroll, open } from './open.ts';
+import { accessible, facts, live, noSidewaysScroll, open } from './open.ts';
 import { cut, network, note, pageNow, quiet, shown, start } from './wall.ts';
 
 const FULL = { S14: 0.99, S61: 0.96, S22: 0.81, S70: null };
@@ -103,10 +103,7 @@ for (const [width, height] of [
 	[3840, 2160]
 ] as const)
 	test(`at ${width} the mark of the demo is as large as the last line`, async ({ page }) => {
-		await page.route('**/api/v1/version', async (route) => {
-			const response = await route.fetch();
-			await route.fulfill({ response, json: { ...(await response.json()), demo: true } });
-		});
+		await facts(page, '/version', { demo: true });
 		await page.setViewportSize({ width, height });
 		await start(page, '/wall/100');
 		const mark = page.getByText('Demo network', { exact: true });

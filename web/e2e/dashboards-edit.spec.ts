@@ -1,7 +1,7 @@
 /** Making and changing the panels of a dashboard, by mouse and by keyboard. */
 import { expect, test } from '@playwright/test';
-import { order, panel, remember } from './boards.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { order, remember } from './boards.ts';
+import { accessible, noSidewaysScroll, open, panel } from './open.ts';
 
 test('panels move, grow and go by keyboard, and the focus stays', async ({ page }) => {
 	const store = await remember(page);

@@ -1,11 +1,10 @@
 /** Data quality: a gap is a gap, "not known" is not a zero, and each block can fail alone. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes, coverage, says } from './admin.ts';
-import { accessible, live, noSidewaysScroll, open } from './open.ts';
+import { coverage, says } from './admin.ts';
+import { accessible, block, changes, live, noSidewaysScroll, open } from './open.ts';
 
 type Schema = components['schemas'];
-const block = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 
 test('silence, a part and not known are three things, and the worst stands first', async ({
 	page

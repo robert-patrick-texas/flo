@@ -1,7 +1,6 @@
 /** Dashboards: opening, narrowing, the states and the roles. dashboards-edit.spec.ts and dashboards-keep.spec.ts change them. */
 import { expect, test, type Page } from '@playwright/test';
-import { panel } from './boards.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, answers, noSidewaysScroll, open, panel } from './open.ts';
 
 /** Every question that the page asks. */
 function questions(page: Page): Record<string, unknown>[] {
@@ -154,12 +153,9 @@ test('partial is said on the page and beside each number that it touches', async
 });
 
 test('a panel that misses more than the page says so itself', async ({ page }) => {
-	await page.route('**/api/v1/query', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as { info: { coverage: object } };
-		if ((route.request().postData() ?? '').includes('far.scope'))
-			Object.assign(json.info.coverage, { status: 'incomplete', share: 0.8 });
-		await route.fulfill({ response, json });
+	await answers(page, (a, q) => {
+		if (JSON.stringify(q).includes('far.scope'))
+			Object.assign(a.info.coverage, { status: 'incomplete', share: 0.8 });
 	});
 	await open(page, '/dashboards/100');
 	await expect(panel(page, 'Internet now')).toContainText('internet, 80.0% covered');

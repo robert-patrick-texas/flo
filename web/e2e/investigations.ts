@@ -14,6 +14,14 @@ export interface Store {
 	/** Someone else changes each one between two requests, this many times. */
 	faster: number;
 }
+/** An investigation, or a pin in one. */
+export const card = (page: Page, title: string) =>
+	page
+		.getByRole('article')
+		.filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+/** The pins that were sent. */
+export const pinned = (store: Store): Schemas['PinInput'][] =>
+	store.sent.filter((s) => s.path.endsWith('/pins')).map((s) => s.body as Schemas['PinInput']);
 const TIME = { from: '2026-12-26T09:00:00Z', to: '2026-12-26T15:00:00Z' };
 
 export const investigation = (more: Partial<Investigation> = {}): Investigation => ({

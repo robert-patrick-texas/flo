@@ -1,20 +1,11 @@
 /** The page of each kind of thing: a host, a server, an application, a router, an interface and a site. */
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, changes, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const address = (page: Page): string => decodeURIComponent(page.url().replace(/^.*?:\d+/, ''));
 const more = (page: Page) => page.getByRole('navigation', { name: 'More about it' });
-/** Changes the answer of one route on its way to the page. */
-const answer = <T>(page: Page, path: string, change: (a: T) => void) =>
-	page.route(`**/api/v1${path}`, async (route: Route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		change(json);
-		await route.fulfill({ response, json });
-	});
 
 const PAGES = [
 	{ path: '/sites/101', says: 'Servers at other sites that it uses most', of: 'getSitePage' },
@@ -101,7 +92,7 @@ test('a server says what an outage would stop: what others did with it, and what
 	page
 }) => {
 	const needs = (more: boolean, bytes: number | null) =>
-		answer<Schema['ServerPage']>(page, '/servers/192.0.2.77', (a) => {
+		changes<Schema['ServerPage']>(page, '/servers/192.0.2.77', (a) => {
 			const [need] = a.needs;
 			a.bytes = bytes;
 			a.needs = need
@@ -125,7 +116,7 @@ test('a server says what an outage would stop: what others did with it, and what
 });
 
 test('a server says who uses it, and each name leads on', async ({ page }) => {
-	await answer<Schema['ServerPage']>(page, '/servers/192.0.2.77', (a) => {
+	await changes<Schema['ServerPage']>(page, '/servers/192.0.2.77', (a) => {
 		const [site] = a.sites;
 		if (!site) return;
 		a.sites = [3, 9, 1].map((clients, i) => ({
@@ -158,7 +149,7 @@ test('an interface shows its counters beside the flows, and a gap stays one', as
 	page.on('request', (r) => {
 		if (r.url().endsWith('/interfaces/501/page')) bodies.push(r.postDataJSON() as Schema['Focus']);
 	});
-	await answer<Schema['InterfacePage']>(page, '/interfaces/501/page', (a) => {
+	await changes<Schema['InterfacePage']>(page, '/interfaces/501/page', (a) => {
 		a.start = '2026-12-26T14:00:00Z';
 		a.step = 21_600;
 		// The clocks changed in the third step.
@@ -197,7 +188,7 @@ test('an interface shows its counters beside the flows, and a gap stays one', as
 });
 
 test('without counters the page says so, and shows no 0 for them', async ({ page }) => {
-	await answer<Schema['InterfacePage']>(page, '/interfaces/501/page', (a) => {
+	await changes<Schema['InterfacePage']>(page, '/interfaces/501/page', (a) => {
 		for (const f of [a.in, a.out]) Object.assign(f, { measured: null, explained: null });
 		Object.assign(a, { counter_in: [], counter_out: [], errors: null, drops: null });
 		a.from_counters = false;
@@ -212,7 +203,7 @@ test('without counters the page says so, and shows no 0 for them', async ({ page
 
 test('nothing is new where flo has nothing older', async ({ page }) => {
 	const first = panel(page, 'Networks it contacts for the first time');
-	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
+	await changes<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
 		a.new = [{ kind: 'as', id: '64500', name: 'Example Cloud', detail: 'AS64500' }];
 	});
 	await open(page, '/hosts/192.0.2.77?t=1h');
@@ -220,7 +211,7 @@ test('nothing is new where flo has nothing older', async ({ page }) => {
 	await first.getByRole('button', { name: 'Example Cloud' }).click();
 	await expect(page).toHaveURL(/is=far\.as%3A64500/);
 	await page.unrouteAll({ behavior: 'wait' });
-	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
+	await changes<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
 		a.new = [];
 		delete a.new_since;
 		a.new_note = 'What is new is not known now: The answer would read too many flows.';
@@ -228,7 +219,7 @@ test('nothing is new where flo has nothing older', async ({ page }) => {
 	await open(page, '/hosts/192.0.2.77?t=1h');
 	await expect(first).toHaveText(/What is new is not known now: The answer would read too many/);
 	await page.unrouteAll({ behavior: 'wait' });
-	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
+	await changes<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
 		a.new = [];
 		delete a.new_since;
 		delete a.new_note;
@@ -238,7 +229,7 @@ test('nothing is new where flo has nothing older', async ({ page }) => {
 });
 
 test('a router says what happened to it, also twice in one second', async ({ page }) => {
-	await answer<Schema['RouterPage']>(page, '/routers/301/page', (a) => {
+	await changes<Schema['RouterPage']>(page, '/routers/301/page', (a) => {
 		Object.assign(a.router.health, { state: 'silent', lost: 0, records_per_second: 0 });
 		const [event] = a.events;
 		if (!event) throw new Error('the mock has no event');
@@ -257,7 +248,7 @@ test('a router says what happened to it, also twice in one second', async ({ pag
 });
 
 test('a service with port 0 is chosen as the search box takes it', async ({ page }) => {
-	await answer<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
+	await changes<Schema['HostPage']>(page, '/hosts/192.0.2.77', (a) => {
 		const [use] = a.serves;
 		if (use) a.serves = [{ ...use, protocol: 17, port: 0 }];
 	});

@@ -1,23 +1,15 @@
 /** Investigations: what came after the first two reviews. */
-import { expect, test, type Page } from '@playwright/test';
-import type { components } from '../src/lib/api/schema.d.ts';
+import { expect, test } from '@playwright/test';
 import {
+	card,
 	everyLook,
 	investigation,
+	pinned,
 	remember,
 	type Investigation,
-	type Pin,
-	type Store
+	type Pin
 } from './investigations.ts';
 import { noSidewaysScroll, open } from './open.ts';
-
-type PinInput = components['schemas']['PinInput'];
-const card = (page: Page, title: string) =>
-	page
-		.getByRole('article')
-		.filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-const pinned = (store: Store): PinInput[] =>
-	store.sent.filter((s) => s.path.endsWith('/pins')).map((s) => s.body as PinInput);
 
 test('after someone else was faster, the form opens with their words and saves', async ({
 	page

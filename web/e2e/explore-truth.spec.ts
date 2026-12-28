@@ -1,37 +1,20 @@
 /** Explore never says more than it knows: missing data, old data, a part of a line, and lists that move while they are read. */
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { answers, open } from './open.ts';
+import { answers, bodies, changes, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const GONE = 'What this page needs is kept only since December 26, 01:00. It begins there.';
 
-/** Every question of one kind, as the page sent it. */
-function asked<T>(page: Page, path: string): T[] {
-	const all: T[] = [];
-	page.on('request', (r) => {
-		if (r.url().endsWith(`/api/v1/${path}`)) all.push(r.postDataJSON() as T);
-	});
-	return all;
-}
-async function change<T>(route: Route, how: (json: T) => void): Promise<void> {
-	const response = await route.fetch();
-	const json = (await response.json()) as T;
-	how(json);
-	await route.fulfill({ response, json });
-}
 const later = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 test('a conversation that comes again on the next page stands there once', async ({ page }) => {
 	let last: Schema['Conversation'] | undefined;
-	await page.route('**/api/v1/conversations', (route) =>
-		change<Schema['ConversationPage']>(route, (json) => {
-			const again = last;
-			last = json.items.at(-1);
-			if (again) json.items = [again, ...json.items.slice(0, -1)];
-		})
-	);
+	await changes<Schema['ConversationPage']>(page, '/conversations', (json) => {
+		const again = last;
+		last = json.items.at(-1);
+		if (again) json.items = [again, ...json.items.slice(0, -1)];
+	});
 	await open(page, '/explore/conversations');
 	const list = panel(page, 'Conversations');
 	await expect(list).toContainText('50 shown');
@@ -42,7 +25,7 @@ test('a conversation that comes again on the next page stands there once', async
 });
 
 test('the records of a chart of networks are those of the chosen provider', async ({ page }) => {
-	const flows = asked<Schema['FlowQuery']>(page, 'flows');
+	const flows = bodies<Schema['FlowQuery']>(page, '/flows');
 	for (const name of ['Networks by application', 'Where the other end is', 'Who talks to what']) {
 		await open(page, '/explore?is=far.provider:1301');
 		await page.getByRole('button', { name: `Menu: ${name}` }).click();
@@ -57,7 +40,7 @@ test('the records of a chart of networks are those of the chosen provider', asyn
 test('two periods have points of one length, also when the minutes of one are gone', async ({
 	page
 }) => {
-	const series = asked<Schema['Query']>(page, 'query');
+	const series = bodies<Schema['Query']>(page, '/query');
 	await page.route('**/api/v1/query', async (route) => {
 		const q = route.request().postDataJSON() as Schema['Query'];
 		const old = q.kind === 'series' && q.time.to && Date.parse(q.time.to) < Date.UTC(2026, 11, 26);
@@ -162,13 +145,11 @@ test('how full a line was is about all of it, and a click on a host keeps the pa
 });
 
 test('flow records that are gone are not traffic that does not match', async ({ page }) => {
-	await page.route('**/api/v1/flows', (route) =>
-		change<Schema['FlowPage']>(route, (json) => {
-			json.items = [];
-			delete json.next;
-			json.info.coverage = { ...json.info.coverage, status: 'none', share: null, notes: [GONE] };
-		})
-	);
+	await changes<Schema['FlowPage']>(page, '/flows', (json) => {
+		json.items = [];
+		delete json.next;
+		json.info.coverage = { ...json.info.coverage, status: 'none', share: null, notes: [GONE] };
+	});
 	await open(page, '/explore/records?is=site:114');
 	const list = panel(page, 'Flow records');
 	await expect(list).toContainText(GONE);
@@ -206,7 +187,7 @@ test('a panel from the flow records says when it begins, where that is later tha
 });
 
 test('"Most sent" is what was sent, also where the page shows inbound alone', async ({ page }) => {
-	const all = asked<Schema['Query']>(page, 'query');
+	const all = bodies<Schema['Query']>(page, '/query');
 	await open(page, '/explore/rankings?by=near.site&order=out&dir=in');
 	await expect(panel(page, 'Site: most sent')).toContainText('S01');
 	expect(all.find((q) => q.order === 'out')?.direction).toBe('out');
@@ -215,7 +196,7 @@ test('"Most sent" is what was sent, also where the page shows inbound alone', as
 test('both halves of the Sankey are about the same traffic, and come together', async ({
 	page
 }) => {
-	const all = asked<Schema['Query']>(page, 'query');
+	const all = bodies<Schema['Query']>(page, '/query');
 	let slow = false;
 	await page.route('**/api/v1/query', async (route) => {
 		const q = route.request().postDataJSON() as Schema['Query'];
@@ -257,7 +238,7 @@ test('the headline of a host never has the place of the host before it', async (
 });
 
 test('"What changed" opens the comparison that it shows', async ({ page }) => {
-	const all = asked<Schema['Query']>(page, 'query');
+	const all = bodies<Schema['Query']>(page, '/query');
 	await open(page, '/explore');
 	await panel(page, 'What changed').getByRole('link', { name: 'Compare any two periods' }).click();
 	await expect(panel(page, 'Two periods')).toContainText('This period');

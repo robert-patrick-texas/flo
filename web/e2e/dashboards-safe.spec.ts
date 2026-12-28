@@ -1,7 +1,7 @@
 /** Changes that cross each other: a slow answer, a second click, another person, and a selection that is stored as text. */
 import { expect, test, type Page } from '@playwright/test';
-import { board, panel, remember, text } from './boards.ts';
-import { open } from './open.ts';
+import { board, remember, text } from './boards.ts';
+import { open, panel } from './open.ts';
 
 const parse = '**/api/v1/search/parse';
 const inText = {

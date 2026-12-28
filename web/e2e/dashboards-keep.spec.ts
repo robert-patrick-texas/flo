@@ -1,8 +1,8 @@
 /** Saving, versions, sharing and files: nothing that a person made is lost without a word. */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { board, panel, remember, text } from './boards.ts';
-import { accessible, open } from './open.ts';
+import { board, remember, text } from './boards.ts';
+import { accessible, open, panel } from './open.ts';
 
 test('when someone was faster, nothing is lost', async ({ page }) => {
 	const store = await remember(page);

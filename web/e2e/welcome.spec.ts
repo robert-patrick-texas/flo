@@ -1,6 +1,6 @@
 /** The first page for an admin, the help behind the question mark, and the demo switch. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, headline, noSidewaysScroll, open } from './open.ts';
 
 const NEEDED = ['places', 'ranges', 'routers', 'roles', 'flows'];
 const step = (key: string, title: string, state: string, page = '/admin/places', count = 0) => ({
@@ -26,7 +26,6 @@ const READY = EMPTY.map((s) => ({ ...s, state: 'done' }));
 async function given(page: Page, steps: object[], demo = false): Promise<void> {
 	await page.route('**/api/v1/welcome', (r) => r.fulfill({ json: { steps, demo } }));
 }
-const headline = (page: Page) => page.getByRole('heading', { level: 1 });
 
 for (const [theme, width] of [
 	['light', 1440],

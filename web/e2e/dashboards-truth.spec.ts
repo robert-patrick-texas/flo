@@ -1,8 +1,8 @@
 /** What a panel may not claim: a number that is about other traffic or another time, and a zero that nobody measured. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { board, panel, remember } from './boards.ts';
-import { answers, open } from './open.ts';
+import { board, remember } from './boards.ts';
+import { answers, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
 type Panel = Schema['Panel'];

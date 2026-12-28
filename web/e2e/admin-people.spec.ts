@@ -1,8 +1,8 @@
 /** Senders, secrets, people, disabled objects and the ranking of the sources: what an admin sends to the API, exactly. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes, sent } from './admin.ts';
-import { accessible, live, open } from './open.ts';
+import { sent } from './admin.ts';
+import { accessible, changes, live, open } from './open.ts';
 
 type Schema = components['schemas'];
 const dialog = (page: Page) => page.getByRole('dialog');

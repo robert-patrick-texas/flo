@@ -1,21 +1,11 @@
 /** Insight: Security. What it is about, how many contacts there are, and what a person keeps of them. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { investigation, remember } from './investigations.ts';
-import { accessible, answers, noSidewaysScroll, open } from './open.ts';
+import { accessible, answers, changes, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
 const HERE = '/insight/security';
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-
-/** Changes one answer on its way to the page. */
-const change = <T>(page: Page, path: string, how: (json: T) => void) =>
-	page.route(`**/api/v1/${path}`, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		how(json);
-		await route.fulfill({ response, json });
-	});
 
 test('the page shows its selection and its period, and both can be changed there', async ({
 	page
@@ -33,7 +23,7 @@ test('the page shows its selection and its period, and both can be changed there
 });
 
 test('a list that is cut has no exact count of what came last', async ({ page }) => {
-	await change<Schema['Contacts']>(page, 'security/contacts', (json) => {
+	await changes<Schema['Contacts']>(page, '/security/contacts', (json) => {
 		const [one] = json.items;
 		if (!one) throw new Error('the mock API has no contact');
 		const at = (n: number, kind: 'threat' | 'watched'): Schema['Contact'] => ({
@@ -95,8 +85,8 @@ test('a silent router is no "nothing happened"', async ({ page }) => {
 		json.items = [];
 		json.info.coverage = { ...json.info.coverage, status: 'incomplete', share: 0.5 };
 	};
-	await change(page, 'security/fan-out', lost);
-	await change(page, 'security/new-destinations', lost);
+	await changes(page, '/security/fan-out', lost);
+	await changes(page, '/security/new-destinations', lost);
 	await open(page, `${HERE}?view=patterns&is=site:107`);
 	const known = 'No traffic in the part of the period that is known.';
 	for (const name of ['Hosts that contact many others', 'Hosts that send unusually much'])
@@ -109,7 +99,7 @@ test('a silent router is no "nothing happened"', async ({ page }) => {
 test('a long list shows its first rows, so that the keyboard soon comes to the next one', async ({
 	page
 }) => {
-	await change<Schema['FanOuts']>(page, 'security/fan-out', (json) => {
+	await changes<Schema['FanOuts']>(page, '/security/fan-out', (json) => {
 		const [one] = json.items;
 		if (!one) throw new Error('the mock API has no host');
 		json.items = Array.from({ length: 120 }, (_, n) => ({

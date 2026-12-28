@@ -1,10 +1,9 @@
 /** How a person begins: with the last period, with examples in the search box, and without a question that flo refuses. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, answers, open } from './open.ts';
+import { accessible, answers, changes, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const search = (page: Page) => page.getByRole('combobox', { name: 'Search' });
 
 test('flo begins with the period that was chosen last, and one click forgets it', async ({
@@ -96,11 +95,8 @@ for (const routers of [0, 2])
 	test(`with ${routers} routers in each data center, the map asks for lines only when one can see them`, async ({
 		page
 	}) => {
-		await page.route('**/api/v1/sites?*', async (route) => {
-			const response = await route.fetch();
-			const json = (await response.json()) as Schema['SiteList'];
+		await changes<Schema['SiteList']>(page, '/sites?*', (json) => {
 			for (const s of json.items) if (s.kind === 'data-center') s.routers = routers;
-			await route.fulfill({ response, json });
 		});
 		const lines: Schema['Query'][] = [];
 		page.on('request', (r) => {

@@ -1,13 +1,12 @@
 /** Insight: Relationships. The matrices, a pair, and the graph that opens one host at a time. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, answers, noSidewaysScroll, open } from './open.ts';
+import { accessible, answers, noSidewaysScroll, open, panel } from './open.ts';
 import { investigation, remember } from './investigations.ts';
 import { graphs, sites } from './relations.ts';
 
 type Schema = components['schemas'];
 const HERE = '/insight/relationships';
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const selection = (page: Page): string => decodeURIComponent(new URL(page.url()).search);
 
 test('a hundred sites by a hundred: read a cell, choose a pair, and one step back', async ({

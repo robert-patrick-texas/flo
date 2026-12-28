@@ -1,7 +1,7 @@
 /** What a wall screen says of itself: it stands alone, so nobody can look up what is missing. */
 import { expect, test } from '@playwright/test';
 import { board, remember } from './boards.ts';
-import { accessible, answers, status } from './open.ts';
+import { accessible, answers, facts, status } from './open.ts';
 import { cut, network, note, quiet, shown, start } from './wall.ts';
 
 test('without the circuits the page of all sites does not say that all is well', async ({
@@ -131,13 +131,7 @@ test('numbers have a page of their own beside a map, and the map names what it i
 test('a wall never says that no alert is open: it does not show those about watched ranges', async ({
 	page
 }) => {
-	await page.route('**/api/v1/wall/today', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({
-			response,
-			json: { ...(await response.json()), open: 0, needs_a_look: [] }
-		});
-	});
+	await facts(page, '/wall/today', { open: 0, needs_a_look: [] });
 	await start(page, '/wall/100');
 	await expect(page.getByText('No open alert to show here')).toBeVisible();
 	await expect(page.getByText('No open alert', { exact: true })).toHaveCount(0);

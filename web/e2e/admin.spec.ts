@@ -1,8 +1,8 @@
 /** What an admin does: each change is checked first, says what it would do, and only then is saved. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes, says, sent } from './admin.ts';
-import { accessible, open } from './open.ts';
+import { says, sent } from './admin.ts';
+import { accessible, changes, open } from './open.ts';
 
 type Schema = components['schemas'];
 const EFFECT: Schema['Effect'] = {

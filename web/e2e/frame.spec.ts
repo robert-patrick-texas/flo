@@ -1,6 +1,6 @@
 /** Signing in, the header, and what each role sees. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, HOME, open, status } from './open.ts';
+import { accessible, changes, HOME, open, status } from './open.ts';
 
 test('signing in leads to the page that was asked for', async ({ page, context }) => {
 	await open(page, '/parts?is=site:114', { scene: 'state=signed-out' });
@@ -38,10 +38,7 @@ test('a wrong password is said, and what was typed stays', async ({ page }) => {
 
 test('a first password must be changed before anything else', async ({ page }) => {
 	let must = true;
-	await page.route('**/api/v1/session', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), must_change: must } });
-	});
+	await changes(page, '/session', (json) => Object.assign(json, { must_change: must }));
 	await open(page, '/parts');
 	await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
 	await accessible(page);

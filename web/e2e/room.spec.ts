@@ -2,12 +2,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { capacity } from './capacity.ts';
-import { answers, noSidewaysScroll, open } from './open.ts';
+import { answers, changes, headline, noSidewaysScroll, open, panel, quiet } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const headline = (page: Page) => page.getByRole('heading', { level: 1 });
-const quiet = (page: Page) => expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 /** How much longer the content of a panel is than its place. */
 const hidden = (page: Page, name: string) =>
 	panel(page, name)
@@ -162,11 +159,8 @@ test('no list of changes scrolls inside its panel', async ({ page }) => {
 });
 
 test('a name of a host is never cut to the name of another one', async ({ page }) => {
-	await page.route('**/api/v1/sites/*/page', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['SitePage'];
+	await changes<Schema['SitePage']>(page, '/sites/*/page', (json) => {
 		for (const d of json.depends_on) d.server.name = 'backup-dc4-warehouse-001.example.com';
-		await route.fulfill({ response, json });
 	});
 	await open(page, '/sites/101', { width: 390 });
 	const name = panel(page, 'Servers at other sites that it uses most').locator('td button').first();
@@ -208,12 +202,9 @@ test('a period without data reads as not known, and never as a quiet network', a
 		await expect(headline(page), path).toContainText('nothing is known of this period');
 		await expect(page.locator('.lead'), path).not.toContainText(/no data|Click/);
 	}
-	await page.route('**/api/v1/path/differences', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['PathDifferences'];
+	await changes<Schema['PathDifferences']>(page, '/path/differences', (json) => {
 		json.items = [];
 		json.info.coverage.status = 'none';
-		await route.fulfill({ response, json });
 	});
 	await open(page, '/insight/path');
 	await expect(headline(page)).toHaveText('Nothing is known of this period');
@@ -236,14 +227,11 @@ test('two periods without data are hatched, and no line stands for either', asyn
 test('a column of Capacity without any answer is left out, and a phone shows another one', async ({
 	page
 }) => {
-	await page.route('**/api/v1/capacity/circuits', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['CircuitUses'];
+	await changes<Schema['CircuitUses']>(page, '/capacity/circuits', (json) => {
 		for (const u of json.items) {
 			u.in.business_p95 = u.out.business_p95 = u.grows = u.full_on = null;
 			delete u.fills;
 		}
-		await route.fulfill({ response, json });
 	});
 	await open(page, '/insight/capacity');
 	const heads = panel(page, 'Circuits against their rate').locator('th:visible');

@@ -1,9 +1,8 @@
 /** What the frame of the charts makes clear: the bar above them, the tables, what is missing, and a copied picture. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { graphs, sites } from './relations.ts';
-import { answers, open } from './open.ts';
+import { answers, block, open } from './open.ts';
 
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 const TRAFFIC = 'Traffic by application';
 
 test('a table on a phone fades where more of it stands at the right', async ({ page }) => {
@@ -47,8 +46,8 @@ test.describe('with a finger', () => {
 	test('the graph of hosts fills its picture, and says what a finger can do', async ({ page }) => {
 		await graphs(page);
 		await open(page, '/insight/relationships?view=hosts');
-		await panel(page, 'Busiest hosts').locator('li button').first().click();
-		const own = panel(page, 'Who talks to whom');
+		await block(page, 'Busiest hosts').locator('li button').first().click();
+		const own = block(page, 'Who talks to whom');
 		const canvas = own.locator('canvas').first();
 		await expect(canvas).toBeVisible();
 		await expect(own).not.toContainText('wheel');
@@ -115,12 +114,12 @@ test('the page does not move when the data gets older', async ({ page }) => {
 
 test('a time in a table stays on one line, and What changed has its change', async ({ page }) => {
 	await open(page, '/explore');
-	const traffic = panel(page, TRAFFIC);
+	const traffic = block(page, TRAFFIC);
 	await traffic.getByRole('button', { name: `Table: ${TRAFFIC}` }).click();
 	const cell = traffic.locator('tbody td').first();
 	await expect(cell).toContainText('Dec 2');
 	expect((await cell.boundingBox())?.height).toBeLessThan(45);
-	const changed = panel(page, 'What changed');
+	const changed = block(page, 'What changed');
 	await changed.getByRole('button', { name: 'Table: What changed' }).click();
 	const heads = changed.getByRole('columnheader');
 	await expect(heads.filter({ hasText: /^\s*Percent\s*$/ })).toHaveCount(1);
@@ -133,7 +132,7 @@ test('no data steps back with its column', async ({ page }) => {
 			for (const row of a.rows.slice(0, 40).filter((_, i) => i % 2)) row.in = row.out = null;
 	});
 	await open(page, '/explore?is=app:106');
-	const heat = panel(page, 'Networks by application');
+	const heat = block(page, 'Networks by application');
 	const away = heat.locator('td.dim .hatched').first();
 	await expect(away).toBeVisible();
 	expect(Number(await away.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(0.6);
@@ -144,7 +143,7 @@ test('the matrix says what an empty cell is, and its hatch leans as in the key',
 }) => {
 	await answers(page, sites(12, '103'));
 	await open(page, '/insight/relationships');
-	const matrix = panel(page, 'From site to site');
+	const matrix = block(page, 'From site to site');
 	await expect(matrix.getByRole('application')).toBeVisible();
 	await expect(matrix.locator('pattern')).toHaveAttribute('patternTransform', 'rotate(-45)');
 	await expect(matrix.getByText('no data')).toBeVisible();
@@ -165,7 +164,7 @@ test('a copied picture says when, and which way, and nothing of how to use the p
 		};
 	});
 	const copy = async (title: string): Promise<string> => {
-		await panel(page, title)
+		await block(page, title)
 			.getByRole('button', { name: `Menu: ${title}` })
 			.click();
 		const file = page.waitForEvent('download');
@@ -174,17 +173,17 @@ test('a copied picture says when, and which way, and nothing of how to use the p
 		return page.evaluate(() => (window as unknown as { said: string[] }).said.at(-1) ?? '');
 	};
 	await open(page, '/insight/capacity');
-	await expect(panel(page, 'Is this usual?').locator('svg').first()).toBeVisible();
+	await expect(block(page, 'Is this usual?').locator('svg').first()).toBeVisible();
 	expect(await copy('Is this usual?')).toMatch(
 		/^Everything {2}· {2}Inbound {2}· {2}Dec .*, 2026, .* covered$/
 	);
 	expect(await copy('Circuits against their rate')).toMatch(/Dec \d+, 2026/);
 	await open(page, '/quality');
-	await expect(panel(page, 'Imports')).toBeVisible();
+	await expect(block(page, 'Imports')).toBeVisible();
 	expect(await copy('Imports')).toMatch(/^Copied .*Dec 26/);
 	await open(page, '/explore');
-	await expect(panel(page, TRAFFIC).locator('svg').first()).toBeVisible();
-	await expect(panel(page, TRAFFIC).locator('.note', { hasText: 'Drag across' })).toHaveAttribute(
+	await expect(block(page, TRAFFIC).locator('svg').first()).toBeVisible();
+	await expect(block(page, TRAFFIC).locator('.note', { hasText: 'Drag across' })).toHaveAttribute(
 		'data-not-in-picture',
 		''
 	);

@@ -1,22 +1,11 @@
 /** What a page says of itself is about what was chosen, about the period that was asked for, and about a flo that has just begun. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { capacity } from './capacity.ts';
-import { answers, open } from './open.ts';
+import { answers, changes, headline, open, panel, quiet } from './open.ts';
 import { sites } from './relations.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const headline = (page: Page) => page.getByRole('heading', { level: 1 });
-const quiet = (page: Page) => expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-/** Changes the answer of one route on its way to the page. */
-const answer = <T>(page: Page, path: string, change: (a: T) => void) =>
-	page.route(`**/api/v1/${path}`, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		change(json);
-		await route.fulfill({ response, json });
-	});
 
 test('the headline is about the applications that were chosen, also without traffic', async ({
 	page
@@ -38,7 +27,7 @@ test('the headline is about the applications that were chosen, also without traf
 test('Path says that it compares a long period as a whole, and offers the last hour', async ({
 	page
 }) => {
-	await answer<Schema['PathDifferences']>(page, 'path/differences', (json) => {
+	await changes<Schema['PathDifferences']>(page, '/path/differences', (json) => {
 		json.items = [];
 		json.info.coverage.status = 'complete';
 		json.info.from = '2026-12-19T15:00:00Z';
@@ -68,7 +57,7 @@ test('Capacity shows the highest mean, what the mark is, and both ways over 80%'
 	page
 }) => {
 	await capacity(page);
-	await answer<Schema['CircuitUses']>(page, 'capacity/circuits', (json) => {
+	await changes<Schema['CircuitUses']>(page, '/capacity/circuits', (json) => {
 		const [first] = json.items;
 		if (!first) return;
 		first.in.peak = 1.02 * first.in.rate;
@@ -85,7 +74,7 @@ test('Capacity shows the highest mean, what the mark is, and both ways over 80%'
 });
 
 test('no page of charts opens before the first flow, and the others do', async ({ page }) => {
-	await answer<Schema['Status']>(page, 'status', (s) => (s.newest = '0001-01-01T00:00:00Z'));
+	await changes<Schema['Status']>(page, '/status', (s) => (s.newest = '0001-01-01T00:00:00Z'));
 	for (const path of [
 		'/explore',
 		'/explore/map',
@@ -150,7 +139,7 @@ test('Address data has its import and its new range on the page that Welcome ope
 	page
 }) => {
 	const csv = 'CSV and edits in flo';
-	await answer<Schema['RangeList']>(page, 'ranges?*', (json) => {
+	await changes<Schema['RangeList']>(page, '/ranges?*', (json) => {
 		for (const r of json.items)
 			r.sources = { class: csv, site: 'Infoblox', scope: csv, organization: csv };
 	});
@@ -167,7 +156,7 @@ test('Address data has its import and its new range on the page that Welcome ope
 
 test('a site with a line of its own says why it is in the list of exits', async ({ page }) => {
 	const says = 'The site has a line of its own, but most of this traffic crosses DC2.';
-	await answer<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+	await changes<Schema['SiteExits']>(page, '/internet/exits', (json) => {
 		const [first] = json.items;
 		if (!first) return;
 		first.own_line = 'part';

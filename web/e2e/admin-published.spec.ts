@@ -1,8 +1,8 @@
 /** Published servers and published settings: the way to a server in Insight, protocols without ports, and where Go back ends. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes, sent } from './admin.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { sent } from './admin.ts';
+import { accessible, changes, noSidewaysScroll, open } from './open.ts';
 
 type Schema = components['schemas'];
 const dialog = (page: Page) => page.getByRole('dialog');

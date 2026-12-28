@@ -38,14 +38,6 @@ export const says = (page: Page, path: string, json: unknown, status = 200) =>
 			json
 		})
 	);
-/** Changes the answer of a route on its way to the page. */
-export const changes = <T>(page: Page, path: string, change: (answer: T, asked: URL) => void) =>
-	page.route(`**/api/v1${path}`, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		change(json, new URL(route.request().url()));
-		await route.fulfill({ response, json });
-	});
 
 /** The bodies that the page sends to a route. The mock API answers them. */
 export function sent(page: Page, method: string, path: string): { body: unknown; dry: boolean }[] {

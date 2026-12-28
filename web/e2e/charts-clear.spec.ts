@@ -1,10 +1,9 @@
 /** What a chart makes clear: which band is whose, how high it is, and what a person is on. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { answers, open } from './open.ts';
+import { answers, block, open } from './open.ts';
 
 type Schema = components['schemas'];
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 const TRAFFIC = 'Traffic by application';
 const twice = (all: string[]): string[] => all.filter((t, i) => all.indexOf(t) !== i);
 
@@ -23,7 +22,7 @@ const spike = (a: Schema['Answer'], q: Schema['Query']): void => {
 test('a spike of one point is as high as its value', async ({ page }) => {
 	await answers(page, spike);
 	await open(page, '/parts?t=24h');
-	const band = panel(page, TRAFFIC).locator('path.band').first();
+	const band = block(page, TRAFFIC).locator('path.band').first();
 	await expect(band).toBeVisible();
 	// The bands are still after their motion.
 	await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -96,7 +95,7 @@ for (const width of [390, 1440])
 						k.name = `Example network with a long name 198.18.${k.id}.0/24`;
 		});
 		await open(page, '/explore', { width });
-		const names = panel(page, 'Who talks to what').locator('.node');
+		const names = block(page, 'Who talks to what').locator('.node');
 		await expect(names.first()).toBeVisible();
 		const seen = await names.locator('tspan:first-child').allTextContents();
 		expect(seen.filter((t) => t.includes('…')).length).toBeGreaterThan(3);
@@ -124,7 +123,7 @@ test('names in the time chart do not run about after a click', async ({ page }) 
 				r[way] = r[way]?.map((v) => v && v * (i % 2 ? 9 : 0.2));
 	});
 	await open(page, '/explore');
-	const chart = panel(page, TRAFFIC);
+	const chart = block(page, TRAFFIC);
 	await expect(chart.locator('text.name').first()).toBeVisible();
 	await page.evaluate(() => {
 		const seen: Record<string, string[]> = {};
@@ -143,7 +142,7 @@ test('names in the time chart do not run about after a click', async ({ page }) 
 		};
 		look();
 	});
-	await panel(page, 'Busiest sites').locator('li button').nth(1).click();
+	await block(page, 'Busiest sites').locator('li button').nth(1).click();
 	await expect(page).toHaveURL(/is=/);
 	await page.waitForTimeout(1200);
 	const looks = await page.evaluate(() =>
@@ -203,7 +202,7 @@ test('the map and the Sankey show what the keyboard is on', async ({ page }) => 
 	const sankey = page.getByRole('group', { name: 'Who talks to what' });
 	await sankey.getByRole('button', { name: /^Voice and video/ }).focus();
 	await page.keyboard.press('ArrowRight');
-	const said = panel(page, 'Who talks to what').getByRole('status');
+	const said = block(page, 'Who talks to what').getByRole('status');
 	await expect(said).toContainText('Enter narrows to it.');
 	expect((await said.boundingBox())?.width).toBeGreaterThan(100);
 });

@@ -1,10 +1,9 @@
 /** Capacity: how full each circuit is, when it will be full, main beside backup, and what is usual. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { capacity, CIRCUITS, type Use } from './capacity.ts';
 import { investigation, remember } from './investigations.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, block, facts, noSidewaysScroll, open } from './open.ts';
 
-const block = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 const PAGE = '/insight/capacity';
 
 test('the page begins with the answer, and the fullest circuit stands first', async ({ page }) => {
@@ -186,10 +185,8 @@ for (const theme of ['light', 'dark', 'light-cb'])
 test('Explore and Internet have the figures of Capacity for a circuit', async ({ page }) => {
 	const main = CIRCUITS[1] as Use;
 	await capacity(page, { items: [main] });
-	await page.route('**/api/v1/interfaces/501', async (route) => {
-		const response = await route.fetch();
-		const circuit = { kind: 'circuit', id: '2', name: 'S02 main' };
-		await route.fulfill({ response, json: { ...(await response.json()), circuit } });
+	await facts(page, '/interfaces/501', {
+		circuit: { kind: 'circuit', id: '2', name: 'S02 main' }
 	});
 	await page.route('**/api/v1/circuits/2', (route) => route.fulfill({ json: main.circuit }));
 	await page.route('**/api/v1/circuits?*', (route) =>

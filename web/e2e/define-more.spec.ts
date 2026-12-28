@@ -1,7 +1,7 @@
 /** More of the definitions: order, versions, disable and delete, looking up, groups and rules. */
 import { expect, test } from '@playwright/test';
-import { button, form, list, type Json } from './define.ts';
-import { accessible, open } from './open.ts';
+import { button, form, list } from './define.ts';
+import { accessible, facts, open } from './open.ts';
 
 test('the order changes by keyboard, and all of it is sent', async ({ page }) => {
 	const orders: number[][] = [];
@@ -103,10 +103,7 @@ test('disable says what it does first, and what is in use is not deleted', async
 });
 
 test('delete asks once more, and says that nobody can take it back', async ({ page }) => {
-	await page.route(/\/tags\/101$/, async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...((await response.json()) as Json), used_by: [] } });
-	});
+	await facts(page, '/tags/101', { used_by: [] });
 	const gone = page.waitForRequest((r) => r.method() === 'DELETE');
 	await open(page, '/tags#101');
 	await button(page, 'Delete').click();
@@ -125,10 +122,8 @@ test('an address shows its label, the range that decided, and the larger ones', 
 		{ ...b, ranges: ['192.0.2.0/24', '198.51.100.0/24'] },
 		{ ...b, id: 103, name: 'Old', enabled: false, ranges: ['192.0.2.128/27'] }
 	]);
-	await page.route('**/api/v1/explain/address/*', async (route) => {
-		const response = await route.fetch();
-		const label = { kind: 'label', id: '101', name: 'Contractors' };
-		await route.fulfill({ response, json: { ...((await response.json()) as Json), label } });
+	await facts(page, '/explain/address/*', {
+		label: { kind: 'label', id: '101', name: 'Contractors' }
 	});
 	await open(page, '/labels');
 	const box = page.getByRole('searchbox', { name: 'Look up an address, a range or a label' });

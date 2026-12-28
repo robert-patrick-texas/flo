@@ -1,18 +1,11 @@
 /** Investigations: pinning a chart, the words around it, opening its page again, paper, the states and the roles. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { everyLook, investigation, remember, type Store } from './investigations.ts';
+import { card, everyLook, investigation, pinned, remember } from './investigations.ts';
 import { accessible, noSidewaysScroll, open } from './open.ts';
 
-type PinInput = components['schemas']['PinInput'];
 type Input = components['schemas']['InvestigationInput'];
 
-const card = (page: Page, title: string) =>
-	page
-		.getByRole('article')
-		.filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-const pinned = (store: Store): PinInput[] =>
-	store.sent.filter((s) => s.path.endsWith('/pins')).map((s) => s.body as PinInput);
 const drawn = async (page: Page): Promise<void> => {
 	await expect(page.getByRole('heading', { name: /Conversations$/ })).toBeVisible();
 	await expect(page.getByText('Loading', { exact: true })).toHaveCount(0);

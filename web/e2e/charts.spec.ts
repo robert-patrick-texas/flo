@@ -1,11 +1,10 @@
 /** Each chart by keyboard, and the numbers, the file, the picture and the explanation behind it. */
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { accessible, answers, open } from './open.ts';
+import { accessible, answers, block, open } from './open.ts';
 
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 const menu = async (page: Page, title: string, item: string): Promise<void> => {
-	await panel(page, title)
+	await block(page, title)
 		.getByRole('button', { name: `Menu: ${title}` })
 		.click();
 	await page.getByRole('button', { name: item }).click();
@@ -60,7 +59,7 @@ test('the Sankey by keyboard: a name, its streams, and Enter narrows', async ({ 
 	const voice = sankey.getByRole('button', { name: /^Voice and video/ });
 	await voice.focus();
 	await page.keyboard.press('ArrowRight');
-	await expect(panel(page, 'Who talks to what').getByRole('status')).toHaveText(
+	await expect(block(page, 'Who talks to what').getByRole('status')).toHaveText(
 		/ to .*: .*bps\. Enter narrows to it\.$/
 	);
 	await expect(sankey.locator('path.link.on')).toHaveCount(1);
@@ -72,7 +71,7 @@ test('the Sankey by keyboard: a name, its streams, and Enter narrows', async ({ 
 
 test('two charts have a scale each', async ({ page }) => {
 	await open(page, '/parts');
-	const chart = panel(page, 'Traffic by application');
+	const chart = block(page, 'Traffic by application');
 	await expect(chart.locator('.zero')).toHaveCount(2);
 	const same = await chart
 		.locator('.zero')
@@ -90,7 +89,7 @@ test('two charts have a scale each', async ({ page }) => {
 
 test('every chart has its numbers as a table and as a file', async ({ page }) => {
 	await open(page, '/parts');
-	const sites = panel(page, 'Busiest sites');
+	const sites = block(page, 'Busiest sites');
 	await sites.getByRole('button', { name: 'Fewer rows: Busiest sites' }).click();
 	await expect(sites.locator('ol > li')).toHaveCount(10);
 	await sites.getByRole('button', { name: 'Table: Busiest sites' }).click();
@@ -114,7 +113,7 @@ test('every chart has its numbers as a table and as a file', async ({ page }) =>
 
 test('all rows come as a file of the server', async ({ page }) => {
 	await open(page, '/parts');
-	await expect(panel(page, 'Busiest sites').locator('ol')).toBeVisible();
+	await expect(block(page, 'Busiest sites').locator('ol')).toBeVisible();
 	await menu(page, 'Busiest sites', 'Save all rows as CSV');
 	const button = page.getByRole('button', { name: 'Download' });
 	await expect(button).toBeVisible();
@@ -133,11 +132,11 @@ for (const title of ['Traffic by application', 'Networks by application'])
 			Object.defineProperty(navigator, 'clipboard', { value: undefined })
 		);
 		await open(page, '/parts', { theme: 'dark' });
-		await expect(panel(page, title).locator('svg, table').first()).toBeVisible();
+		await expect(block(page, title).locator('svg, table').first()).toBeVisible();
 		const file = page.waitForEvent('download');
 		await menu(page, title, 'Copy as picture');
 		const png = readFileSync(await (await file).path());
-		const size = await panel(page, title).boundingBox();
+		const size = await block(page, title).boundingBox();
 		expect(png.readUInt32BE(16)).toBeCloseTo(2 * (Math.ceil(size?.width ?? 0) + 32), -1);
 		// The panel, its edge, and the line that says what it shows.
 		expect(png.readUInt32BE(20)).toBeCloseTo(2 * (Math.ceil(size?.height ?? 0) + 46), -1);
@@ -215,7 +214,7 @@ test('days after a change of the clocks stand at their own midnight', async ({ p
 	const chart = page.getByRole('slider', { name: 'Traffic by application.' });
 	await chart.focus();
 	await page.keyboard.press('ArrowLeft');
-	const panels = panel(page, 'Traffic by application');
+	const panels = block(page, 'Traffic by application');
 	await expect(panels.getByRole('group', { name: 'Values' })).toContainText('Mon, Nov 2, 00:00');
 	const tick = await panels.locator('text.tick', { hasText: 'Nov 2' }).getAttribute('x');
 	expect(Number(tick)).toBeCloseTo(

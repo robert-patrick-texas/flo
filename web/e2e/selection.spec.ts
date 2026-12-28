@@ -1,6 +1,6 @@
 /** The one selection: search, pickers, period, a click in a chart, one step back, and the address of the page. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, live, open } from './open.ts';
+import { accessible, facts, live, open } from './open.ts';
 
 const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
 const part = (page: Page) => page.getByRole('region', { name: 'Traffic by application' });
@@ -208,16 +208,9 @@ test('a short link keeps the view, and no address is in it', async ({ page }) =>
 		.poll(() => stored)
 		.toMatchObject({ exact: false, focus: { time: { preset: 'today-and-yesterday' } } });
 
-	await page.route('**/api/v1/shares/*', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({
-			response,
-			json: {
-				...(await response.json()),
-				...(stored as object),
-				changed: [{ kind: 'group', id: '101', name: 'Internet business' }]
-			}
-		});
+	await facts(page, '/shares/*', {
+		...(stored as object),
+		changed: [{ kind: 'group', id: '101', name: 'Internet business' }]
 	});
 	await page.goto('/s/k7m2p9');
 	await expect(page).toHaveURL(/\/parts\?/);

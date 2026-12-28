@@ -1,11 +1,10 @@
 /** Answers that are old, late, or not whole: the page never says more than it knows. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { answers, live, open } from './open.ts';
+import { answers, block, live, open } from './open.ts';
 
 type Schema = components['schemas'];
 const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true }).first();
 /** Holds back all answers from now on. The function lets them go. */
 async function hold(page: Page): Promise<() => void> {
 	let go = (): void => undefined;
@@ -17,7 +16,7 @@ async function hold(page: Page): Promise<() => void> {
 	return go;
 }
 const explain = async (page: Page, title: string) => {
-	await panel(page, title)
+	await block(page, title)
 		.getByRole('button', { name: `Menu: ${title}` })
 		.click();
 	await page.getByRole('button', { name: 'Explain these numbers' }).click();
@@ -34,7 +33,7 @@ test('the day the clock goes forward is drawn', async ({ page }) => {
 	await open(page, '/parts?t=6h');
 	await expect(chart(page)).toBeVisible();
 	await expect(
-		panel(page, 'Traffic by application').locator('text.tick', { hasText: '03:00' })
+		block(page, 'Traffic by application').locator('text.tick', { hasText: '03:00' })
 	).toBeVisible();
 });
 
@@ -70,7 +69,7 @@ test('nothing is said about a selection before its answer is here', async ({ pag
 		if (q.selection?.length) a.rows = [];
 	});
 	await open(page, '/parts?is=site:114');
-	const text = panel(page, 'Traffic by application').getByText('No traffic matches.');
+	const text = block(page, 'Traffic by application').getByText('No traffic matches.');
 	await expect(text).toContainText('Remove Site S14');
 	const go = await hold(page);
 	await page.getByRole('button', { name: /Site S14 .*, remove/ }).click();
@@ -86,9 +85,9 @@ test('a cell without data is hatched, and never a measured 0', async ({ page }) 
 		if (row) row.in = row.out = null;
 	});
 	await open(page, '/parts');
-	const table = panel(page, 'Networks by application');
+	const table = block(page, 'Networks by application');
 	await expect(table.locator('td .hatched')).toHaveCount(1);
-	await expect(panel(page, 'By hour and weekday').locator('td .hatched')).toHaveCount(0);
+	await expect(block(page, 'By hour and weekday').locator('td .hatched')).toHaveCount(0);
 });
 
 test('nobody can narrow to what was cut from a cross', async ({ page }) => {
@@ -103,7 +102,7 @@ test('nobody can narrow to what was cut from a cross', async ({ page }) => {
 	await expect(name).toHaveAttribute('aria-disabled', 'true');
 	await name.focus();
 	await page.keyboard.press('Enter');
-	const row = panel(page, 'Networks by application').locator('tbody tr').first();
+	const row = block(page, 'Networks by application').locator('tbody tr').first();
 	await expect(row.locator('td').last().locator('button')).toHaveCount(0);
 	await expect(row.locator('td button').first()).toBeVisible();
 	expect(new URL(page.url()).search).toBe('');
@@ -115,7 +114,7 @@ test('hours stand in the order of the day', async ({ page }) => {
 		for (const row of a.rows) row.in = row.out = 1e9 / (1 + Math.abs(14 - Number(row.key[1]?.id)));
 	});
 	await open(page, '/parts');
-	const heads = panel(page, 'By hour and weekday').locator('thead th .long');
+	const heads = block(page, 'By hour and weekday').locator('thead th .long');
 	await expect(heads).toHaveCount(24);
 	const names = (await heads.allTextContents()).map(Number);
 	expect(names).toEqual([...names].sort((a, b) => a - b));
@@ -127,8 +126,8 @@ test('a rest and a site that nobody knows are no zeros', async ({ page }) => {
 		if (q.limit === 500) for (const row of a.rows.slice(0, 2)) row.in = row.out = null;
 	});
 	await open(page, '/parts');
-	await expect(panel(page, 'Busiest sites').locator('.key b')).toHaveText(/more, no data$/);
-	const map = panel(page, 'Sites and data centers');
+	await expect(block(page, 'Busiest sites').locator('.key b')).toHaveText(/more, no data$/);
+	const map = block(page, 'Sites and data centers');
 	await expect(map.locator('.place.none')).toHaveCount(2);
 	await expect(map.getByText('No data', { exact: true })).toBeVisible();
 });
@@ -140,7 +139,7 @@ test('a direction that nobody asked for is not there, and is no gap', async ({ p
 	await expect(started).toContainText('Inbound');
 	await expect(started).not.toContainText(/Outbound|no data/);
 	await expect(started).toContainText('Started at the other end');
-	const row = panel(page, 'Busiest sites').locator('li button').first();
+	const row = block(page, 'Busiest sites').locator('li button').first();
 	await expect(row).toHaveAttribute('title', /^[\d.]+ \wbps in$/);
 	const go = await hold(page);
 	await page.getByRole('button', { name: 'In and out', exact: true }).click();
@@ -152,7 +151,7 @@ test('a direction that nobody asked for is not there, and is no gap', async ({ p
 
 test('each change says what it was before, and whether it is sure', async ({ page }) => {
 	await open(page, '/parts');
-	const changed = panel(page, 'What changed');
+	const changed = block(page, 'What changed');
 	await expect(changed).toContainText('Both periods are complete.');
 	await expect(changed.locator('.was').first()).toHaveText(/bps before, .*bps now$/);
 	await page.goto('about:blank');
@@ -169,7 +168,7 @@ test('old numbers keep the name of their own traffic and period', async ({ page 
 	let shares = 0;
 	page.on('request', (r) => void (shares += Number(r.url().endsWith('/shares'))));
 	const go = await hold(page);
-	await panel(page, 'Busiest sites').locator('li button').first().click();
+	await block(page, 'Busiest sites').locator('li button').first().click();
 	await expect(page.getByRole('button', { name: /Site .*, remove/ })).toBeVisible();
 	const dialog = await explain(page, 'Traffic by application');
 	await expect(dialog).toContainText('Everything');

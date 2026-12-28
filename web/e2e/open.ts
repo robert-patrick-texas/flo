@@ -3,7 +3,7 @@
  * policy refuses, fails the test.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { components } from '../src/lib/api/schema.d.ts';
 
@@ -67,22 +67,45 @@ export async function open(
 	await page.goto(path);
 }
 
+export const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+/** The same where a table in the panel can have its name too: the panel comes first. */
+export const block = (page: Page, name: string) => panel(page, name).first();
+export const headline = (page: Page) => page.getByRole('heading', { level: 1 });
+/** Waits until nothing loads any more. */
+export const quiet = (page: Page) => expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+
 type Schema = components['schemas'];
-/** Changes each answer about flows on its way to the page. */
-export const answers = (page: Page, change: (a: Schema['Answer'], q: Schema['Query']) => void) =>
-	page.route('**/api/v1/query', async (route) => {
+/** Changes the answer of a route on its way to the page. */
+export const changes = <T extends object>(
+	page: Page,
+	path: string,
+	change: (answer: T, asked: Request) => void
+) =>
+	page.route(`**/api/v1${path}`, async (route) => {
 		const response = await route.fetch();
-		const json = (await response.json()) as Schema['Answer'];
-		change(json, route.request().postDataJSON() as Schema['Query']);
+		const json = (await response.json()) as T;
+		change(json, route.request());
 		await route.fulfill({ response, json });
 	});
+/** Changes each answer about flows. */
+export const answers = (page: Page, change: (a: Schema['Answer'], q: Schema['Query']) => void) =>
+	changes<Schema['Answer']>(page, '/query', (a, asked) =>
+		change(a, asked.postDataJSON() as Schema['Query'])
+	);
+/** Puts these facts in the place of those that the mock API gives. */
+export const facts = (page: Page, path: string, some: object) =>
+	changes(page, path, (json) => Object.assign(json, some));
+/** The status with these facts. */
+export const status = (page: Page, some: Partial<Schema['Status']>) => facts(page, '/status', some);
 
-/** The status with these facts in place of those of the mock. */
-export const status = (page: Page, facts: Partial<Schema['Status']>) =>
-	page.route('**/api/v1/status', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), ...facts } });
+/** Every body that the page sends to a route. */
+export function bodies<T>(page: Page, path: string): T[] {
+	const all: T[] = [];
+	page.on('request', (r) => {
+		if (r.url().endsWith(`/api/v1${path}`)) all.push(r.postDataJSON() as T);
 	});
+	return all;
+}
 
 /** A line to GET /live that stays open. An answer of page.route would end, and the page asks all again after each break. */
 export async function live(page: Page): Promise<(event: string, data?: object) => Promise<void>> {

@@ -1,34 +1,16 @@
 /** Internet and cloud: what it asks, what a click does, and that no gap reads as nothing. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, bodies, changes, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
 const PAGE = '/insight/internet';
-const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
-/** Changes one answer on its way to the page. */
-async function change<T>(page: Page, path: string, how: (json: T) => void): Promise<void> {
-	await page.route(`**/api/v1/${path}`, async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as T;
-		how(json);
-		await route.fulfill({ response, json });
-	});
-}
 /** The mock API marks no circuit as one to the Internet. */
 const lines = (page: Page, most = 2) =>
-	change<Schema['CircuitList']>(page, 'circuits?*', (json) => {
+	changes<Schema['CircuitList']>(page, '/circuits?*', (json) => {
 		json.items.slice(0, most).forEach((c) => (c.internet = true));
 	});
-/** Every body that the page sent to a route. */
-function sent<T>(page: Page, path: string): T[] {
-	const all: T[] = [];
-	page.on('request', (r) => {
-		if (r.url().endsWith(`/api/v1/${path}`)) all.push(r.postDataJSON() as T);
-	});
-	return all;
-}
 async function ready(page: Page): Promise<void> {
 	await expect(panel(page, 'Both sides of the firewall')).toContainText('Total');
 	await expect(panel(page, 'Published servers across the firewall')).toContainText(
@@ -57,8 +39,8 @@ for (const [theme, width] of [
 	});
 
 test('each question is about the Internet, and a click goes to all of them', async ({ page }) => {
-	const queries = sent<Schema['Query']>(page, 'query');
-	const exits = sent<Schema['Focus']>(page, 'internet/exits');
+	const queries = bodies<Schema['Query']>(page, '/query');
+	const exits = bodies<Schema['Focus']>(page, '/internet/exits');
 	await open(page, PAGE);
 	await ready(page);
 	const online = queries.filter((q) => q.selection?.some((t) => t.field === 'far.scope'));
@@ -82,7 +64,7 @@ test('each question is about the Internet, and a click goes to all of them', asy
 });
 
 test('a site has no outside view, and the page says why', async ({ page }) => {
-	await change<Schema['InsideOutside']>(page, 'internet/both-sides', (json) => {
+	await changes<Schema['InsideOutside']>(page, '/internet/both-sides', (json) => {
 		delete json.outside;
 		json.no_outside = 'The firewall translates addresses.';
 	});
@@ -98,7 +80,7 @@ test('a site has no outside view, and the page says why', async ({ page }) => {
 });
 
 test('what nobody measured is no zero', async ({ page }) => {
-	await change<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+	await changes<Schema['SiteExits']>(page, '/internet/exits', (json) => {
 		const [first] = json.items;
 		if (first) Object.assign(first, { measured: 0.62, internet_share: null });
 	});
@@ -119,18 +101,18 @@ test('what nobody measured is no zero', async ({ page }) => {
 test('published servers take only the site of the selection, and the panel says so', async ({
 	page
 }) => {
-	const bodies = sent<Schema['Focus']>(page, 'internet/servers');
+	const all = bodies<Schema['Focus']>(page, '/internet/servers');
 	await open(page, `${PAGE}?is=site:201&is=app:104`);
 	const servers = panel(page, 'Published servers across the firewall');
 	await expect(servers).toContainText('Only the site and the address of the selection count here');
-	expect(bodies.at(-1)?.selection).toMatchObject([{ field: 'site', values: ['201'] }]);
+	expect(all.at(-1)?.selection).toMatchObject([{ field: 'site', values: ['201'] }]);
 });
 
 test('what the selection leaves out is no missing setting', async ({ page }) => {
-	await change<Schema['ServersJoined']>(page, 'internet/servers', (json) => {
+	await changes<Schema['ServersJoined']>(page, '/internet/servers', (json) => {
 		Object.assign(json, { items: [], total: 0 });
 	});
-	await change<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+	await changes<Schema['SiteExits']>(page, '/internet/exits', (json) => {
 		for (const e of json.items) delete e.through;
 		json.info.coverage.notes = ['The data center on the way is not known.'];
 	});
@@ -144,14 +126,11 @@ test('what the selection leaves out is no missing setting', async ({ page }) => 
 });
 
 test('a circuit on the second page of the list is there', async ({ page }) => {
-	await page.route('**/api/v1/circuits?*', async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as Schema['CircuitList'];
-		if (route.request().url().includes('cursor=second')) {
+	await changes<Schema['CircuitList']>(page, '/circuits?*', (json, asked) => {
+		if (asked.url().includes('cursor=second')) {
 			json.items = json.items.slice(0, 1).map((c) => ({ ...c, internet: true }));
 			delete json.next;
 		} else Object.assign(json, { items: json.items.slice(1), next: 'second' });
-		await route.fulfill({ response, json });
 	});
 	await open(page, PAGE);
 	await expect(panel(page, 'Circuits to the Internet')).toContainText('S01 main');
@@ -171,7 +150,7 @@ test('one part that fails leaves the others', async ({ page }) => {
 test('a sentence about a site has a line of its own, and an empty share is explained', async ({
 	page
 }) => {
-	await change<Schema['SiteExits']>(page, 'internet/exits', (json) => {
+	await changes<Schema['SiteExits']>(page, '/internet/exits', (json) => {
 		const [one] = json.items;
 		if (one)
 			json.items = [
@@ -179,7 +158,7 @@ test('a sentence about a site has a line of its own, and an empty share is expla
 				{ ...one, site: { ...one.site, id: '199', name: 'S99' }, own_line: 'none', measured: 1 }
 			];
 	});
-	await change<Schema['Answer']>(page, 'query', (a) => {
+	await changes<Schema['Answer']>(page, '/query', (a) => {
 		if (a.columns.join() !== 'near.site,far.provider') return;
 		const [r] = a.rows;
 		const key = (...ids: string[]) => ids.map((id) => ({ id, name: `Name ${id}` }));

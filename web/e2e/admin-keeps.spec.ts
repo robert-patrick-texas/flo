@@ -1,8 +1,8 @@
 /** A change of one field changes that field alone, and no key that is held saves what nobody has read. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes, sent } from './admin.ts';
-import { accessible, open } from './open.ts';
+import { sent } from './admin.ts';
+import { accessible, changes, open } from './open.ts';
 
 type Schema = components['schemas'];
 const dialog = (page: Page) => page.getByRole('dialog');

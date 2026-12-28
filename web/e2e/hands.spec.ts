@@ -1,8 +1,7 @@
 /** What hands do: a drag that ends past the edge, another button, a key that is held, and typing before the answer is here. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes } from './admin.ts';
-import { answers, live, noSidewaysScroll, open } from './open.ts';
+import { answers, changes, live, noSidewaysScroll, open } from './open.ts';
 
 const chart = (page: Page) => page.getByRole('slider', { name: 'Traffic by application.' });
 const selection = (page: Page): string => decodeURIComponent(new URL(page.url()).search);
@@ -97,10 +96,7 @@ test('holding Backspace clears the text, and only a new press takes a chip', asy
 
 test('Later follows the newest data, also from a period that does not', async ({ page }) => {
 	let newest = '2026-12-26T15:00:20Z';
-	await page.route('**/api/v1/status', async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({ response, json: { ...(await response.json()), newest } });
-	});
+	await changes(page, '/status', (json) => Object.assign(json, { newest }));
 	const send = await live(page);
 	await open(page, '/parts?t=6h');
 	const later = page.getByRole('button', { name: 'Later' });

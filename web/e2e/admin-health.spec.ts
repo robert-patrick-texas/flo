@@ -1,8 +1,7 @@
 /** Collector health: is every router still sending, and what the collector could not know. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { changes } from './admin.ts';
-import { live, open } from './open.ts';
+import { changes, live, open } from './open.ts';
 
 type Schema = components['schemas'];
 
