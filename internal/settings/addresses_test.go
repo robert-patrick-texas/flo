@@ -310,7 +310,7 @@ func TestPublishedServers(t *testing.T) {
 		protocol, public, port int64
 		server                 string
 		want                   string
-	}{{6, 443, 0, "192.0.2.215", "invalid"}, {47, 5, 5, "192.0.2.215", "invalid"}, {0, 0, 0, "192.0.2.215", "invalid"}, {6, 443, 443, "2001:db8::1", "invalid"}, {47, 0, 0, "192.0.2.215", ""}, {17, 0, 0, "192.0.2.215", ""}} {
+	}{{6, 443, 0, "192.0.2.215", "invalid"}, {47, 5, 5, "192.0.2.215", "invalid"}, {0, 0, 0, "192.0.2.215", "invalid"}, {6, 443, 443, "2001:db8::1", "invalid"}, {47, 0, 0, "192.0.2.215", ""}, {17, 0, 0, "192.0.2.215", ""}, {1, 0, 0, "192.0.2.215", ""}, {58, 0, 0, "192.0.2.215", "invalid"}} {
 		_, _, err := b.Servers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "x", Protocol: x.protocol, PublicAddress: "203.0.113.9", PublicPort: x.public, ServerAddress: x.server, ServerPort: x.port}, true)
 		b.wants(err, x.want)
 	}

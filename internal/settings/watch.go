@@ -147,6 +147,12 @@ func (m *mistakes) mapping(in *apitypes.PublishedServerInput) {
 	if public.Is4() != server.Is4() {
 		m.add("server_address", "is of another IP version than the public one")
 	}
+	switch {
+	case in.Protocol == 1 && !public.Is4():
+		m.add("protocol", "1 is ICMP, which only IPv4 has: for an IPv6 address give 58, ICMPv6")
+	case in.Protocol == 58 && public.Is4():
+		m.add("protocol", "58 is ICMPv6, which only IPv6 has: for an IPv4 address give 1, ICMP")
+	}
 }
 
 func period(from, to time.Time) pgtype.Range[pgtype.Timestamptz] {
