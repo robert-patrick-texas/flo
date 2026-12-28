@@ -42,7 +42,29 @@ test('the text under a title uses the width, and carries no few words over', asy
 			expect(Math.round(height / 21), `${path} at ${width}`).toBe(1);
 		}
 		expect(await linesOf(page, /^The traffic of an organization includes/)).toBe(1);
+		expect(await linesOf(page, /^Each has its own ranges only/)).toBe(1);
+		await open(page, '/groups', { width });
+		await quiet(page);
+		expect(await linesOf(page, /^\s*Each conversation shows only in its first group/)).toBe(2);
 	}
+});
+
+test('no single word stays behind on the last line of a text', async ({ page }) => {
+	await open(page, '/groups', { width: 390 });
+	await quiet(page);
+	const last = await page.locator('.lead').evaluate((e) => {
+		const text = e.firstChild;
+		const lines = new Map<number, string[]>();
+		for (const word of (text?.nodeValue ?? '').matchAll(/\S+/g)) {
+			const range = document.createRange();
+			range.setStart(text as Node, word.index);
+			range.setEnd(text as Node, word.index + word[0].length);
+			const y = Math.round(range.getBoundingClientRect().y);
+			lines.set(y, [...(lines.get(y) ?? []), word[0]]);
+		}
+		return [...lines.values()].at(-1);
+	});
+	expect(last?.length, last?.join(' ')).toBeGreaterThan(1);
 });
 
 test('a long text under a title leaves the buttons beside it', async ({ page }) => {
