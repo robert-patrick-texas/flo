@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -70,6 +71,9 @@ func newPlay(t *testing.T, name string) *played {
 	p.late = 15 * time.Second
 	for _, x := range scenario.Routers {
 		p.late = max(p.late, time.Duration(max(60, x.Active)-60+max(15, x.Inactive))*time.Second)
+	}
+	if slices.ContainsFunc(scenario.Faults, func(f flogen.Fault) bool { return f.Kind == "same-start" }) {
+		p.late += time.Minute // such a router reports with the next full minute after the timeout
 	}
 	run(t, nil, filepath.Join(bin, "flogen"), "files", p.file, "--out", p.published(), "--loopback")
 	return p

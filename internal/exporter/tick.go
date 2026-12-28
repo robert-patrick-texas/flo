@@ -279,7 +279,7 @@ func drop[V any](m map[int64]V, oldest int64) {
 // state says what flo learned about one domain until a time.
 func (r *Router) state(d *domain, at int64) model.RouterState {
 	s := model.RouterState{Router: r.id, Domain: d.ID, Format: decode.FormatName(d.Version), First: time.UnixMilli(d.First).UTC(), Last: time.UnixMilli(d.Last).UTC(),
-		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, Options: append([]string{}, d.Options...)}
+		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, Repeats: d.repeats(), Options: append([]string{}, d.Options...)}
 	s.ActiveMs, s.IdleMs = d.times.seen(d.repeats())
 	if d.times.young(at, d.Timeouts[0]) { // the values from before hold
 		s.ActiveMs, s.IdleMs = max(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])

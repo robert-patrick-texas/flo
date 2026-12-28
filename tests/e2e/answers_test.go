@@ -54,7 +54,7 @@ func (p *played) minutes(t *testing.T, seconds uint64) {
 	t.Helper()
 	touched := func(at time.Time) bool {
 		return slices.ContainsFunc(p.truth.Expect, func(e model.Expect) bool {
-			return e.Share != nil && at.Before(e.To) && at.Add(time.Minute).After(e.From.Add(-unsaid))
+			return e.Share != nil && at.Before(e.To) && at.Add(time.Minute).After(e.From.Add(-p.unsaid()))
 		})
 	}
 	a := p.ask(t, model.Query{Kind: "series", View: "counted", Measure: "bytes", Step: 60})
@@ -110,9 +110,8 @@ func said(c *model.Coverage) string {
 	return fmt.Sprintf("%s, share %s, lost %.4f, silent %d, %q", c.Status, share, c.Lost, len(c.Silent), c.Notes)
 }
 
-// unsaid is how long before a gap the last reports of a router are missing too: its two timeouts, as contract/query.md says. No scenario
-// has a gap of a router with longer ones.
-const unsaid = 75 * time.Second
+// unsaid is how long before a gap the last reports of a router are missing too: its two timeouts, as contract/query.md says.
+func (p *played) unsaid() time.Duration { return time.Minute + p.late }
 
 // share is the mean over the whole scenario of what the faults of one site leave. At each moment every fault gives that of all of them.
 // The time before a gap counts as half, for the part that the gap took.
@@ -124,7 +123,7 @@ func (p *played) share(planted []model.Expect) float64 {
 			switch {
 			case !at.Before(e.From) && at.Before(e.To):
 				share = min(share, *e.Share)
-			case at.Before(e.From) && !at.Before(e.From.Add(-unsaid)):
+			case at.Before(e.From) && !at.Before(e.From.Add(-p.unsaid())):
 				share = min(share, (1+*e.Share)/2)
 			}
 		}

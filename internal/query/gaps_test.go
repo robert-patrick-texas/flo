@@ -179,6 +179,26 @@ func TestBeforeAGap(t *testing.T) {
 	}
 }
 
+// TestBeforeAGapOfARouterThatRepeatsTheStart: it reports a new flow with the next full minute after the timeout, so up to a minute later.
+func TestBeforeAGapOfARouterThatRepeatsTheStart(t *testing.T) {
+	p, s := database(t), settings()
+	silent := during(at(10, 5), at(10, 10))
+	healthy(t, p, at(8, 0), at(15, 0), func(site uint32, d model.Direction, when time.Time) float64 {
+		if d == model.Out && site == s01 && silent(when) {
+			return 0
+		}
+		return 1
+	})
+	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(r01, 0, 1, at(15, 0).Unix(), `{"active_ms":60000,"idle_ms":15000,"repeats":true}`)})
+	q := querier(p, s)
+	for minute, share := range map[int]float64{4: 0.5, 3: 0.5, 2: 0.875, 1: 1} {
+		a := ask(t, q, model.Query{View: "counted", Kind: "total", Direction: "out", Selection: []model.Term{is("site", "101")}, Time: model.TimeRange{From: at(10, minute), To: at(10, minute+1)}})
+		if v := a.Info.Coverage; math.Abs(*v.Share-share) > 1e-9 || (v.Status == "complete") != (share == 1) {
+			t.Errorf("10:0%d: %s, share %v, want %v", minute, v.Status, *v.Share, share)
+		}
+	}
+}
+
 // TestSilentSince: a silence has its true beginning, however short the period is.
 func TestSilentSince(t *testing.T) {
 	p, s := database(t), settings()

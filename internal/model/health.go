@@ -222,6 +222,7 @@ type RouterState struct {
 	IdleMs    int64          `json:"idle_ms"`
 	TemplateS int64          `json:"template_seconds"` // time between two templates
 	Egress    bool           `json:"egress"`           // it also meters leaving traffic: totals would double
+	Repeats   bool           `json:"repeats"`          // each record of a long flow has the start of the whole flow. Such a router reports with the next full minute after a timeout
 	Options   []string       `json:"options"`          // option data that it sends: "interfaces", "applications", "sampling"
 }
 

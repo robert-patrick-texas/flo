@@ -23,9 +23,9 @@ const maxUnsaid = 10_000
 
 // gone is what did not arrive from the routers of an answer.
 type gone struct {
-	timeouts map[uint32][2]int64 // the active and the inactive timeout of each router, in ms. 0: not known
-	silent   []apitypes.Silence  // when one of them sent nothing
-	lost     float64             // the share of records that were lost on the way from the others
+	timeouts map[uint32]timeouts
+	silent   []apitypes.Silence // when one of them sent nothing
+	lost     float64            // the share of records that were lost on the way from the others
 	unsaid   []unsaidTime
 }
 
@@ -191,24 +191,38 @@ const onTime = minute * 3 / 2
 // reach is how long before a gap a router began what it did not report: the active timeout, and the inactive one too, because a transfer
 // that ends just before the first waits for the second. One that flo does not know, or that is shorter, counts as the guide sets it: 60
 // and 15 seconds.
-func reach(t [2]int64) int64 { return max(minute, t[0]) + max(15_000, t[1]) }
+//
+// A router that names the start of the whole flow in each record waits for the next full minute after the timeout.
+func reach(t timeouts) int64 {
+	if t.repeats {
+		t.active = max(minute, t.active) + minute
+	}
+	return max(minute, t.active) + max(15_000, t.idle)
+}
 
-// timeouts gives the active and the inactive timeout of each of these routers, in ms. 0: flo does not know it.
-func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32][2]int64, error) {
-	out := map[uint32][2]int64{}
+// timeouts are those of a router, in ms. 0: not known.
+type timeouts struct {
+	active, idle int64
+	repeats      bool
+}
+
+// timeouts gives those of each of these routers.
+func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32]timeouts, error) {
+	out := map[uint32]timeouts{}
 	if len(routers) == 0 {
 		return out, nil
 	}
 	for _, id := range routers {
-		out[id] = [2]int64{}
+		out[id] = timeouts{}
 	}
 	a := &args{}
 	var id proto.ColUInt32
 	var active, inactive proto.ColInt64
-	return out, q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS active, toInt64(max(JSONExtractInt(state, 'idle_ms'))) AS inactive FROM router_state FINAL WHERE router IN "+a.ids(routers)+" GROUP BY router ORDER BY router",
-		a, proto.Results{{Name: "router", Data: &id}, {Name: "active", Data: &active}, {Name: "inactive", Data: &inactive}}, func(n int) error {
+	var repeats proto.ColUInt8
+	return out, q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS active, toInt64(max(JSONExtractInt(state, 'idle_ms'))) AS inactive, max(JSONExtractBool(state, 'repeats')) AS repeats FROM router_state FINAL WHERE router IN "+a.ids(routers)+" GROUP BY router ORDER BY router",
+		a, proto.Results{{Name: "router", Data: &id}, {Name: "active", Data: &active}, {Name: "inactive", Data: &inactive}, {Name: "repeats", Data: &repeats}}, func(n int) error {
 			for i := range n {
-				out[id.Row(i)] = [2]int64{active.Row(i), inactive.Row(i)}
+				out[id.Row(i)] = timeouts{active.Row(i), inactive.Row(i), repeats.Row(i) == 1}
 			}
 			return nil
 		})
@@ -218,17 +232,17 @@ func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32][2
 func (g *gone) late(qu *question, p *period, now int64) []string {
 	var names []string
 	routers := slices.SortedFunc(maps.Keys(g.timeouts), func(a, b uint32) int {
-		return cmp.Or(cmp.Compare(g.timeouts[b][0], g.timeouts[a][0]), cmp.Compare(a, b))
+		return cmp.Or(cmp.Compare(g.timeouts[b].active, g.timeouts[a].active), cmp.Compare(a, b))
 	})
 	for _, id := range routers {
-		if now-p.to <= longest && g.timeouts[id][0] > now-p.to+onTime {
+		if now-p.to <= longest && g.timeouts[id].active > now-p.to+onTime {
 			names = append(names, qu.ix.ref("router", id).Name)
 		}
 	}
 	if len(names) == 0 {
 		return nil
 	}
-	return []string{fmt.Sprintf("A long transfer shows up to %s late, because of the active timeout of %s. So the newest amounts are too low.", duration(g.timeouts[routers[0]][0]/1000), format.Some(names, few))}
+	return []string{fmt.Sprintf("A long transfer shows up to %s late, because of the active timeout of %s. So the newest amounts are too low.", duration(g.timeouts[routers[0]].active/1000), format.Some(names, few))}
 }
 
 // gaps names the field sites whose own traffic is missing in part. What they sent to the near sites is missing too, and

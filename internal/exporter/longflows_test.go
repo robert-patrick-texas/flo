@@ -95,7 +95,7 @@ func TestTheTimeoutOfARouterThatRepeatsTheStart(t *testing.T) {
 			last = s
 		}
 	}
-	if last.ActiveMs > 61_000 || len(r.details(r01)) > 0 {
+	if !last.Repeats || last.ActiveMs > 61_000 || len(r.details(r01)) > 0 {
 		t.Errorf("the active timeout is %d ms: %q", last.ActiveMs, r.details(r01))
 	}
 }
