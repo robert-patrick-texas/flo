@@ -6,7 +6,7 @@
 	import { toInput } from '../time.ts';
 	import Editor from './Editor.svelte';
 	import { choices, idOf, siteName, useSites } from './lists.ts';
-	import { moment, PROTOCOL } from './words.ts';
+	import { hasPorts, moment, PROTOCOL } from './words.ts';
 
 	let { server, onclose }: { server?: Schema['PublishedServer'] | undefined; onclose: () => void } =
 		$props();
@@ -26,6 +26,7 @@
 	let site = $state(old?.site_id == null ? '' : String(old.site_id));
 	let from = $state(time(old?.from));
 	let to = $state(time(old?.to));
+	const ports = $derived(hasPorts(Number(protocol)));
 	const protocols = $derived(
 		PROTOCOLS.some((p) => p.value === protocol)
 			? PROTOCOLS
@@ -43,9 +44,9 @@
 			name: name.trim(),
 			protocol: Number(protocol),
 			public_address: publicAddress.trim(),
-			public_port: Number(publicPort),
+			public_port: ports ? Number(publicPort) : 0,
 			server_address: serverAddress.trim(),
-			server_port: Number(serverPort),
+			server_port: ports ? Number(serverPort) : 0,
 			site_id: idOf(site),
 			...(a ? { from: a } : {}),
 			...(b ? { to: b } : {})
@@ -79,16 +80,16 @@
 			bind:value={publicAddress}
 			error={wrong.of('public_address')}
 		/>
-		<Field
-			label="Public port"
-			required
-			type="number"
-			min={0}
-			max={65535}
-			bind:value={() => publicPort, (v) => (publicPort = String(v ?? ''))}
-			error={wrong.of('public_port')}
-			help="0 means all of them."
-		/>
+		{#if ports}<Field
+				label="Public port"
+				required
+				type="number"
+				min={0}
+				max={65535}
+				bind:value={() => publicPort, (v) => (publicPort = String(v ?? ''))}
+				error={wrong.of('public_port')}
+				help="0 means all of them."
+			/>{/if}
 		<Field
 			label="Server address, inside"
 			required
@@ -96,15 +97,15 @@
 			bind:value={serverAddress}
 			error={wrong.of('server_address')}
 		/>
-		<Field
-			label="Server port"
-			required
-			type="number"
-			min={0}
-			max={65535}
-			bind:value={() => serverPort, (v) => (serverPort = String(v ?? ''))}
-			error={wrong.of('server_port')}
-		/>
+		{#if ports}<Field
+				label="Server port"
+				required
+				type="number"
+				min={0}
+				max={65535}
+				bind:value={() => serverPort, (v) => (serverPort = String(v ?? ''))}
+				error={wrong.of('server_port')}
+			/>{/if}
 		<Field
 			label="Site"
 			bind:value={site}

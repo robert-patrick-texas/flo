@@ -46,7 +46,16 @@ export function diskFull(days: number | null): {
 }
 
 /** The IP protocols that a published server can have. */
-export const PROTOCOL: Record<number, string> = { 6: 'TCP', 17: 'UDP', 132: 'SCTP', 50: 'ESP' };
+export const PROTOCOL: Record<number, string> = {
+	1: 'ICMP',
+	6: 'TCP',
+	17: 'UDP',
+	50: 'ESP',
+	58: 'ICMPv6',
+	132: 'SCTP'
+};
+/** The API takes no port of a published server with any other protocol. */
+export const hasPorts = (protocol: number): boolean => [6, 17, 132].includes(protocol);
 
 export const FORMATS: Record<Schema['Sender']['format'], string> = {
 	'netflow-v9': 'NetFlow 9',
