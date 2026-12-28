@@ -14,6 +14,7 @@ who run flo are in [`docs/operations`](../docs/operations/install.md).
 | `keys/` | The keys of the repositories of PostgreSQL and ClickHouse. `flo setup` gives them to `apt` |
 | `release-signers` | The keys that may sign a release of flo |
 | `nginx/flo.conf` | The example of a proxy with TLS |
+| `nginx/flo-path.conf` | The same below a path of a site that is there already |
 | `container/` | The image for the tests: Ubuntu with systemd, and a part of the three package repositories on its disk |
 | `tests/` | The tests. `run.sh` runs them all, each in a container of its own without a network |
 

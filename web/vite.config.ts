@@ -12,7 +12,7 @@ export default defineConfig({
 		announcerWithoutStyle(),
 		sveltekit({
 			adapter: adapter({ fallback: 'index.html', precompress: true }),
-			paths: { relative: false },
+			paths: { relative: true },
 			// Two builds of one commit are the same, byte for byte.
 			version: { name: process.env['SOURCE_DATE_EPOCH'] ?? 'dev', pollInterval: 0 },
 			compilerOptions: { runes: true }

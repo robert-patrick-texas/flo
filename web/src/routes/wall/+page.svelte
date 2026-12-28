@@ -10,12 +10,13 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
 	const display = $derived(session.me?.display === true);
 	$effect(() => {
-		if (display) void goto(`/wall/${session.me?.dashboard_id}`, { replace: true });
+		if (display) void goto(rooted(`/wall/${session.me?.dashboard_id}`), { replace: true });
 	});
 	const boards = useGet(
 		() => ['dashboards', 'wall', turns()],

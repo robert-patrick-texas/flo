@@ -107,7 +107,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `listen` | `"127.0.0.1:8480"` | address:port | Where the web pages and the API answer, without TLS. Put nginx or another proxy with TLS before it. *Needs a restart.* |
 | `address` | `""` | http:// or https:// | The address at which people open flo, such as https://flo.example.com. A message about an alert has a link with it. Empty: no link. *Needs a restart.* |
 | `socket` | `"/run/flo/api.sock"` | a path | The API for commands on this server. root is an admin there. *Needs a restart.* |
-| `trusted_proxies` | `["127.0.0.1/32", "::1/128"]` | a prefix | Proxies whose X-Forwarded-For and X-Forwarded-Proto flo believes. *Needs a restart.* |
+| `trusted_proxies` | `["127.0.0.1/32", "::1/128"]` | a prefix | Proxies whose X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Prefix flo believes. *Needs a restart.* |
 | `metrics_from` | `["127.0.0.1/32", "::1/128"]` | a prefix | Who may read /api/v1/metrics without a token. |
 
 ## [auth]

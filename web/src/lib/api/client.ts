@@ -5,6 +5,7 @@
  *     const page = await answer(api.GET('/sites', { params: { query: { limit: 50 } } }));
  */
 import createClient from 'openapi-fetch';
+import { rooted } from '../root.ts';
 import type { components, paths } from './schema.d.ts';
 
 /** The types of the contract by name: Schema['Site'], Schema['Query']. */
@@ -37,7 +38,7 @@ if (typeof document !== 'undefined')
 	for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel'])
 		document.addEventListener(kind, () => (touched = Date.now()), { capture: true, passive: true });
 
-export const api = createClient<paths>({ baseUrl: '/api/v1', credentials: 'same-origin' });
+export const api = createClient<paths>({ baseUrl: rooted('/api/v1'), credentials: 'same-origin' });
 api.use({
 	onRequest({ request }) {
 		if (Date.now() - touched > THERE) request.headers.set('X-Flo-Unattended', '1');

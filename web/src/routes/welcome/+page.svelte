@@ -9,6 +9,7 @@
 	import Panel from '#lib/frame/Panel.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { guideHref } from '#lib/help/texts.ts';
+	import { rooted } from '#lib/root.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
 	type Step = Schema['WelcomeStep'];
@@ -56,6 +57,9 @@
 	const more = $derived(steps.filter((s) => !s.needed));
 	const open = $derived(needed.filter((s) => s.state !== 'done'));
 	const next = $derived(open.find((s) => s.state === 'problem') ?? open[0]);
+	const demo = $derived(welcome.data?.demo === true);
+	const explore = $derived({ page: '/explore', title: demo ? 'Explore the demo' : 'Explore' });
+	const first = $derived(next && !demo ? next : welcome.data && explore);
 	const headline = $derived(
 		!welcome.data
 			? 'Welcome to flo'
@@ -81,7 +85,7 @@
 {#snippet row(s: Step)}
 	<li>
 		<!-- While the demo is shown, that page has the demo, and what a person adds there goes with it. -->
-		<a class={['step', s.state]} href={welcome.data?.demo ? undefined : s.page}>
+		<a class={['step', s.state]} href={welcome.data?.demo ? undefined : rooted(s.page)}>
 			<span class="mark" aria-hidden="true">
 				{#if s.state === 'done'}<Icon
 						name="check"
@@ -112,13 +116,9 @@
 					{/if}
 				</p>
 			</div>
-			{#if next && !welcome.data?.demo}
-				<a class="t-primary go" href={next.page}>{next.title}<Icon name="right" size={16} /></a>
-			{:else if welcome.data}
-				<a class="t-primary go" href="/explore">
-					{welcome.data.demo ? 'Explore the demo' : 'Explore'}<Icon name="right" size={16} />
-				</a>
-			{/if}
+			{#if first}<a class="t-primary go" href={rooted(first.page)}>
+					{first.title}<Icon name="right" size={16} />
+				</a>{/if}
 		</div>
 		<div class="grid">
 			<Panel title="What flo needs" span={7} ask={welcome} height={330}>
@@ -137,7 +137,7 @@
 					<p>Everybody sees the demo network now, and the header says so. Look at these first:</p>
 					<ul class="links">
 						{#each DEMO as d (d.href)}
-							<li><a href={d.href}>{d.name}</a><small>{d.about}</small></li>
+							<li><a href={rooted(d.href)}>{d.name}</a><small>{d.about}</small></li>
 						{/each}
 					</ul>
 					<button class="control" disabled={wrong.busy} onclick={() => show(false)}>

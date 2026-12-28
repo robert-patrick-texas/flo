@@ -6,6 +6,7 @@
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
+	import { rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import Badge from './Badge.svelte';
 	import LineChart from './LineChart.svelte';
@@ -48,7 +49,7 @@
 			name: 'Unknown senders',
 			value: count(c.unknown_hour),
 			note: 'packets in the past hour',
-			href: '/admin/routers'
+			href: rooted('/admin/routers')
 		},
 		{
 			name: 'Spool',

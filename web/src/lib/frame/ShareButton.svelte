@@ -7,6 +7,7 @@
 	import { untrack } from 'svelte';
 	import { answer, api } from '../api/client.ts';
 	import { copyText } from '../copy.ts';
+	import { pathIn, rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import Icon from './Icon.svelte';
 	import Pop from './Pop.svelte';
@@ -39,7 +40,7 @@
 	});
 	async function make(): Promise<void> {
 		const body = {
-			page: page.url.pathname,
+			page: pathIn(page.url.pathname),
 			focus: { ...focus.ask(), time: isFixed && exact ? exact : focus.view.whole },
 			exact: isFixed,
 			options: { ...focus.options(), total: focus.view.direction === 'total' }
@@ -49,7 +50,7 @@
 		if (link) return;
 		try {
 			const share = await answer(api.POST('/shares', { body }));
-			const url = new URL(share.url, location.href).href;
+			const url = new URL(rooted(share.url), location.href).href;
 			if (made.size >= MOST) made.clear();
 			made.set(key, url);
 			if (key === wanted) link = url;

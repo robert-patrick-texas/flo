@@ -19,6 +19,7 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import DataTable from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
@@ -76,7 +77,7 @@
 		{#each h.faults as f, i (i)}<span class="bad">▲ {f}</span>{/each}
 		{#if r.discover_error}<span class="bad">▲ {r.discover_error}</span>{/if}
 		{#if change.rest}<span class="bad" role="alert">▲ {change.rest}</span>{/if}
-		<a href="/routers/{r.id}">Its traffic</a>
+		<a href={rooted(`/routers/${r.id}`)}>Its traffic</a>
 	</p>
 	<Tiles {tiles} />
 	<div class="grid">
@@ -99,7 +100,7 @@
 	{#if open === 'delete'}<Remove
 			name={r.name}
 			onclose={() => (open = null)}
-			onsaved={() => void goto('/admin/routers')}
+			onsaved={() => void goto(rooted('/admin/routers'))}
 			send={() =>
 				api.DELETE('/routers/{id}', { params: { ...path, query: { revision: r.revision } } })}
 		>

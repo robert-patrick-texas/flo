@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { answer, api } from '#lib/api/client.ts';
+import { rooted } from '#lib/root.ts';
 import { session } from '#lib/state/session.svelte.ts';
 
 /** flo begins with Explore. An admin of a flo that is not set up begins with Welcome. */
@@ -12,5 +13,5 @@ export const load = async ({ url }: { url: URL }): Promise<never> => {
 		const found = await answer(api.GET('/welcome')).catch(() => null);
 		if (found && !found.demo && found.steps.some((s) => s.state === 'next')) start = '/welcome';
 	}
-	redirect(307, start + url.search);
+	redirect(307, rooted(start) + url.search);
 };

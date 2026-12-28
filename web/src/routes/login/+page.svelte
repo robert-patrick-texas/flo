@@ -8,6 +8,7 @@
 	import Field from '#lib/forms/Field.svelte';
 	import { Wrong } from '#lib/forms/wrong.svelte.ts';
 	import { inside } from '#lib/inside.ts';
+	import { rooted } from '#lib/root.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
@@ -20,7 +21,8 @@
 	const change = $derived(
 		session.me !== null && (session.me.must_change || page.url.searchParams.has('password'))
 	);
-	const go = (): Promise<void> => goto(inside(page.url.searchParams.get('to')), { replace: true });
+	const go = (): Promise<void> =>
+		goto(rooted(inside(page.url.searchParams.get('to'))), { replace: true });
 	$effect(() => {
 		if (session.me && !change) void go();
 	});

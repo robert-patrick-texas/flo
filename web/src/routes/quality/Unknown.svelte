@@ -6,6 +6,7 @@
 	import { pageOf } from '#lib/entity/open.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { numbered } from '#lib/admin/lists.ts';
+	import { rooted } from '#lib/root.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
 	interface Props {
@@ -54,7 +55,7 @@
 {/snippet}
 {#snippet add(r: Row)}
 	{#if r.kind === 'no-range'}<a
-			href="/admin/addresses?show=entries&add={encodeURIComponent(r.prefix)}"
+			href={rooted(`/admin/addresses?show=entries&add=${encodeURIComponent(r.prefix)}`)}
 		>
 			Add a range<span class="sr-only">: {r.prefix}</span>
 		</a>{/if}

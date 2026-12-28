@@ -9,6 +9,7 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { Schema } from '../api/client.ts';
+import { rooted } from '../root.ts';
 import { learn, learnFrom } from './names.svelte.ts';
 import { notices } from './notices.svelte.ts';
 import * as own from './own.ts';
@@ -191,15 +192,15 @@ class Focus {
 		);
 	}
 
-	/** The address of another page with this selection. */
+	/** The address of another page with this selection. `path` is the one inside flo. */
 	href(path: string, options: Record<string, string> = {}): string {
-		return path + tail(this.view, options);
+		return rooted(path) + tail(this.view, options);
 	}
 
 	/** The address that shows a stored view, such as that of a share or an investigation. */
 	hrefOf(path: string, stored: Schema['Focus'], more: Stored = {}): string {
 		return (
-			path +
+			rooted(path) +
 			tail(
 				{
 					choices: [...(stored.selection ?? []).map((term) => ({ term })), ...(more.extra ?? [])],

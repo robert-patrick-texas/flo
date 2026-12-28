@@ -6,13 +6,15 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Waiting from '../frame/Waiting.svelte';
+	import { rooted } from '../root.ts';
 	import * as own from '../state/own.ts';
 	import { held } from './thing.ts';
 
 	let { path }: { path: '/hosts' | '/servers' } = $props();
 	$effect(() => {
 		const address = page.params['address'] ?? '';
-		void goto(held(page.url, path, 'host', address, own.keep, own.find) ?? path, { replace: true });
+		const to = rooted(path);
+		void goto(held(page.url, to, 'host', address, own.keep, own.find) ?? to, { replace: true });
 	});
 </script>
 

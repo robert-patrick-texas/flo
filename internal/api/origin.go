@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/robert-patrick-texas/flo/internal/front"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -33,7 +34,7 @@ func (s *Server) peer(ctx context.Context, conn net.Conn) context.Context {
 	return context.WithValue(ctx, peerKey{}, id)
 }
 
-// originOf says where a request came from. X-Forwarded-For and X-Forwarded-Proto count only from a proxy that flo
+// originOf says where a request came from. X-Forwarded-For, -Proto and -Prefix count only from a proxy that flo
 // trusts: anybody else could write there what he likes. The last address that is no proxy is that of the person. One that flo
 // cannot read is not known: it is never that of the proxy, which may do more.
 func (s *Server) originOf(r *http.Request) origin {
@@ -47,6 +48,7 @@ func (s *Server) originOf(r *http.Request) origin {
 	if !s.proxy(o.address) {
 		return o
 	}
+	o.below = front.Path(r.Header.Get(front.Header))
 	protos := strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")
 	o.secure = o.secure || strings.EqualFold(strings.TrimSpace(protos[len(protos)-1]), "https")
 	for _, text := range slices.Backward(strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")) {

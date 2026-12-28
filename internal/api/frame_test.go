@@ -96,6 +96,16 @@ func TestTheWebPages(t *testing.T) {
 			t.Errorf("%s: %d, want 404", path, status)
 		}
 	}
+	below := []string{"X-Forwarded-Prefix", "/tools/flo/"}
+	if status, body, h := get("/explore", append(below, "Accept-Encoding", "br")...); status != 200 || !strings.Contains(body, `base: "/tools/flo"`) || !strings.Contains(body, `src="/tools/flo/_app/start.js"`) || h.Get("Content-Encoding") != "" ||
+		strings.Contains(h.Get("Content-Security-Policy"), "made-up") || !strings.Contains(h.Get("Content-Security-Policy"), "script-src 'self' 'sha256-") {
+		t.Errorf("below a path: %d %s %v", status, body, h)
+	} else if status, _, _ := get("/explore", append(below, "If-None-Match", h.Get("ETag"))...); status != http.StatusNotModified {
+		t.Errorf("below a path, a page that did not change: %d", status)
+	}
+	if status, body, _ := get("/explore", "X-Forwarded-Prefix", `/flo"</script>`); status != 200 || strings.Contains(body, "/flo") {
+		t.Errorf("a prefix that is no path: %d %s", status, body)
+	}
 	empty, err := newPages(nil)
 	must(t, err)
 	if empty.tags["index.html"] == "" {

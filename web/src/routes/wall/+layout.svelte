@@ -5,6 +5,7 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
+	import { rooted } from '#lib/root.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Connect from '#lib/wall/Connect.svelte';
 
@@ -36,7 +37,7 @@
 		trouble={{ refused: true, title: 'Your password must be changed first.', next: '' }}
 		height={320}
 	/>
-	<p><a href="/login?password&to=%2Fwall">Change it</a></p>
+	<p><a href={rooted('/login?password&to=%2Fwall')}>Change it</a></p>
 {:else if session.me}{@render children()}
 {:else if session.ready}<Connect />{/if}
 

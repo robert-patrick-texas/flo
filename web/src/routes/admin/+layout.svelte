@@ -5,11 +5,12 @@
 	import { isDemo, isHere, nameOfPage, SECTIONS } from '#lib/admin/sections.ts';
 	import Pop from '#lib/frame/Pop.svelte';
 	import Said from '#lib/frame/Said.svelte';
+	import { pathIn, rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
-	const here = $derived(page.url.pathname);
+	const here = $derived(pathIn(page.url.pathname));
 </script>
 
 {#snippet links(look: string, close?: () => void)}
@@ -42,7 +43,7 @@
 			{#if session.version?.demo && isDemo(here)}
 				<p class="demo t-attention">
 					This is the demo network. What you add or change here goes away with it.
-					<a href="/welcome">Show my own network</a>
+					<a href={rooted('/welcome')}>Show my own network</a>
 				</p>
 			{/if}
 			{@render children()}

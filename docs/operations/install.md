@@ -137,6 +137,10 @@ sudo systemctl reload nginx
 addresses in `api.trusted_proxies`. A proxy on another server needs its address there, and `api.listen` with an address that it
 can reach. Then let only the proxy reach that port.
 
+**Below a path of a site that you have,** such as `https://example.com/flo/`: take `/opt/flo/share/flo-path.conf` in place of the example. It says how.
+Put flo there only beside applications that you trust as much as flo: each of them can read what the browser keeps for that site, and with it the
+sign-in of flo.
+
 ## 7. Tell flo about the network
 
 1. [Sites, address ranges and organizations](organizations.md)

@@ -3,6 +3,7 @@
 	import type { Schema } from '../api/client.ts';
 	import SmallLine from '../charts/SmallLine.svelte';
 	import { percent } from '../format.ts';
+	import { rooted } from '../root.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import Badge from './Badge.svelte';
 	import { measured, perSecond, STATES } from './words.ts';
@@ -37,7 +38,7 @@
 			id: 'name',
 			name: 'Router',
 			text: (r) => r.name,
-			href: (r) => `/admin/routers/${r.id}`,
+			href: (r) => rooted(`/admin/routers/${r.id}`),
 			sort: (r) => r.name
 		},
 		{ id: 'state', name: 'State', cell: state, sort: rank },

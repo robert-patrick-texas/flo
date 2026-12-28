@@ -125,7 +125,7 @@ func New(o Options) (*Server, error) {
 		return nil, fmt.Errorf("the contract has no route for %v", slices.Sorted(maps.Keys(all)))
 	}
 	mux.HandleFunc("/api/", s.noRoute(routes))
-	mux.Handle("/", s.pages)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.pages.serve(w, r, s.originOf(r).below) })
 	s.handler = s.guard(mux)
 	return s, nil
 }

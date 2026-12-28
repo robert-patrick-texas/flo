@@ -9,6 +9,7 @@ import { api, type Schema } from '../api/client.ts';
 import { termsOf } from '../api/parse.ts';
 import { useGet, type Asked } from '../ask/ask.ts';
 import { selected } from '../frame/states.ts';
+import { pathIn } from '../root.ts';
 import { focus } from '../state/focus.svelte.ts';
 import { sameTime, USUAL, type Term } from '../state/terms.ts';
 
@@ -55,7 +56,7 @@ export function useOpening(own: () => Focus | undefined, revision?: () => number
 		const stored = own();
 		if (!stored || settled) return;
 		void tries;
-		const path = page.url.pathname;
+		const path = pathIn(page.url.pathname);
 		const options = focus.options();
 		/** The person can go to another page while the text is read. */
 		let here = true;

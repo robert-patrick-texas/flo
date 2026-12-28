@@ -21,6 +21,7 @@
 	import ToolLinks from '#lib/help/ToolLinks.svelte';
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import DataTable from '#lib/table/DataTable.svelte';
@@ -43,7 +44,7 @@
 			{ text: r?.address ?? '' }
 		]}
 		links={[
-			...(session.may('admin') ? [{ text: 'Change', href: `/admin/routers/${id}` }] : []),
+			...(session.may('admin') ? [{ text: 'Change', href: rooted(`/admin/routers/${id}`) }] : []),
 			{ text: 'Open in Explore', href: explore() }
 		]}
 	/>

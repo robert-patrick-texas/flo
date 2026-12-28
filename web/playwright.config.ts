@@ -21,7 +21,7 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: '../bin/mockapi -listen 127.0.0.1:8480 -web build',
+		command: '../bin/mockapi -listen 127.0.0.1:8480 -web build -below /flo',
 		url: 'http://127.0.0.1:8480/api/v1/health'
 	}
 });

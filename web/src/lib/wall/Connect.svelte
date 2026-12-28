@@ -5,6 +5,7 @@
 	import Door from '../forms/Door.svelte';
 	import Field from '../forms/Field.svelte';
 	import { Wrong } from '../forms/wrong.svelte.ts';
+	import { rooted } from '../root.ts';
 	import { session } from '../state/session.svelte.ts';
 
 	const wrong = new Wrong();
@@ -35,7 +36,7 @@
 		/>
 		<Buttons main="Connect" working="Connecting" {wrong} />
 	</form>
-	<p class="other"><a href="/login?to=%2Fwall">Sign in with your name</a></p>
+	<p class="other"><a href={rooted('/login?to=%2Fwall')}>Sign in with your name</a></p>
 </Door>
 
 <style>

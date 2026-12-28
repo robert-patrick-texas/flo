@@ -9,6 +9,7 @@
 	import { count } from '../format.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { send } from '../define/import.ts';
+	import { rooted } from '../root.ts';
 	import { KINDS } from './imports.ts';
 	import { size } from './words.ts';
 
@@ -34,7 +35,7 @@
 		const done = await wrong.during(async () => {
 			made = await send(kind as Schema['ImportInput']['kind'], chosen, replace && !!about?.columns);
 		});
-		if (done && made) await goto(`/admin/imports/${made.id}`);
+		if (done && made) await goto(rooted(`/admin/imports/${made.id}`));
 	}
 </script>
 
@@ -42,7 +43,7 @@
 	<Field label="What is in the file" bind:value={kind} options={KINDS} error={wrong.of('kind')} />
 	{#if about?.columns}<p>
 			Columns: <code>{about.columns}</code>
-			<a href="/api/v1/csv/{kind}" download="{kind}.csv"> Save what flo has now </a>
+			<a href={rooted(`/api/v1/csv/${kind}`)} download="{kind}.csv"> Save what flo has now </a>
 		</p>{/if}
 	<div>
 		<label

@@ -4,6 +4,7 @@
 	import { ROLES } from '#lib/admin/words.ts';
 	import { count, words } from '#lib/format.ts';
 	import { pageOf } from '#lib/entity/open.ts';
+	import { rooted } from '#lib/root.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 
@@ -55,7 +56,9 @@
 {#if rows.length > 0}
 	<p>
 		{#if total > rows.length}The {rows.length} busiest of {count(total)}.{/if}
-		{#if session.may('admin')}<a href="/admin/interfaces?role=not-set">Give them a role</a>{/if}
+		{#if session.may('admin')}<a href={rooted('/admin/interfaces?role=not-set')}>
+				Give them a role
+			</a>{/if}
 	</p>
 {/if}
 

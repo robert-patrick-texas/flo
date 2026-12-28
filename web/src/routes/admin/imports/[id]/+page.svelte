@@ -13,6 +13,7 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { at } from '#lib/time.ts';
 
 	const id = $derived(Number(page.params.id));
@@ -45,7 +46,7 @@
 {:else if !x}<Waiting height={320} />
 {:else}
 	<Title title={x.name} lead="{kindName(x.kind)}, by {x.by}, {at(x.at)}">
-		<a class="control" href="/admin/imports">All imports</a>
+		<a class="control" href={rooted('/admin/imports')}>All imports</a>
 	</Title>
 	<p class="state">
 		<Badge tone={stateOf(x).tone} text={stateOf(x).name} />

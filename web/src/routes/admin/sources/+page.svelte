@@ -13,6 +13,7 @@
 	import { sourceName } from '#lib/admin/sources.ts';
 	import Title from '#lib/admin/Title.svelte';
 	import { count } from '#lib/format.ts';
+	import { rooted } from '#lib/root.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
@@ -40,8 +41,8 @@
 			hold ? `flo reads ${r.name}, and changes nothing by itself.` : `flo reads ${r.name}.`,
 			{
 				link: hold
-					? { href: '/admin/imports', text: 'Imports' }
-					: { href: '/admin/jobs', text: 'Jobs' }
+					? { href: rooted('/admin/imports'), text: 'Imports' }
+					: { href: rooted('/admin/jobs'), text: 'Jobs' }
 			}
 		);
 	}

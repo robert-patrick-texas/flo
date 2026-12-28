@@ -23,13 +23,14 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { pathIn } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { session, WHO } from '#lib/state/session.svelte.ts';
 	import { at } from '#lib/time.ts';
 
 	const id = $derived(idIn(page.params['id']));
-	const path = $derived(page.url.pathname);
+	const path = $derived(pathIn(page.url.pathname));
 	const board = useDashboard(() => id);
 	const changes = new Changes();
 	const d = $derived(board.data && changes.latest(board.data));

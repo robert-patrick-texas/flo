@@ -4,6 +4,7 @@
 	import type { Snippet } from 'svelte';
 	import { useStatus } from '../ask/ask.ts';
 	import { hasFlows } from '../frame/states.ts';
+	import { rooted } from '../root.ts';
 	import { session } from '../state/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
@@ -22,7 +23,7 @@
 				The charts begin with the first flow. An admin adds the routers, and tells them to send to
 				flo.
 			</p>
-			{#if session.may('admin')}<a class="control" href="/welcome">Open Welcome</a>{/if}
+			{#if session.may('admin')}<a class="control" href={rooted('/welcome')}>Open Welcome</a>{/if}
 		</div>
 	</main>
 {:else}{@render children()}{/if}

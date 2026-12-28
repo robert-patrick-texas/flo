@@ -162,6 +162,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 // origin is where a request came from.
 type origin struct {
 	address netip.Addr
-	secure  bool // the browser used TLS
-	root    bool // root on this server, over the socket
+	secure  bool   // the browser used TLS
+	root    bool   // root on this server, over the socket
+	below   string // the path of the site that flo stands below, such as /flo
 }

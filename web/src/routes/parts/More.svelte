@@ -17,6 +17,7 @@
 	import { both, whole } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { linkOf } from '#lib/links.ts';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { ofGrid, ofRanking } from '#lib/table/numbers.ts';
@@ -195,7 +196,7 @@
 <Panel title="Circuits" span={12} ask={places}>
 	<Circuit
 		name="s14-wan-r01 Te0/0/0"
-		href="/interfaces/501"
+		href={rooted('/interfaces/501')}
 		detail="Main, 1.00 Gbps"
 		rate={1e9}
 		in={{ p95: 7.96e8, peak: 9.6e8 }}

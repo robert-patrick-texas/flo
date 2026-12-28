@@ -5,6 +5,7 @@
 	 */
 	import { api, type Schema } from '../api/client.ts';
 	import { count, percent, words } from '../format.ts';
+	import { rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Col } from '../table/DataTable.svelte';
 	import Filter from './Filter.svelte';
@@ -93,7 +94,8 @@
 {#snippet name(r: Row)}
 	{r.name}
 	<small class="second">
-		{#if !router}<a href="/admin/routers/{r.router.id}">{r.router.name}</a>, {r.site.name},{/if}
+		{#if !router}<a href={rooted(`/admin/routers/${r.router.id}`)}>{r.router.name}</a>, {r.site
+				.name},{/if}
 		{r.index === null ? 'gone from the router' : `index ${r.index}`}
 	</small>
 {/snippet}

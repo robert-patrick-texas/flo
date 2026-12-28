@@ -47,7 +47,8 @@ export async function open(
 			.addCookies([{ name: 'flo_mock', value: encodeURIComponent(scene), url: HOME }]);
 	if (theme) await page.addInitScript((name) => localStorage.setItem('flo.theme', name), theme);
 	await page.route(
-		(url) => !/^\/(api|_app|themes|fonts)\/|\.svg$/.test(url.pathname),
+		// Below a path, the mock sends the policy of that page itself.
+		(url) => !/^\/(api|_app|themes|fonts|flo)\/|\.svg$/.test(url.pathname),
 		async (route) => {
 			const response = await route.fetch();
 			await route.fulfill({

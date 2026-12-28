@@ -7,6 +7,7 @@
 	import { Wrong } from '#lib/forms/wrong.svelte.ts';
 	import { plural } from '#lib/format.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import { period } from '#lib/time.ts';
 	import { MOST_PIN_NOTE, MOST_PINS, MOST_TICKET, MOST_TITLE, type Investigation } from './pins.ts';
@@ -66,7 +67,7 @@
 			...(note.trim() ? { note: note.trim() } : {})
 		});
 		notices.say(`${title.trim()} is pinned to ${x.title}.`, {
-			link: { href: `/investigations/${x.id}`, text: 'Open it' }
+			link: { href: rooted(`/investigations/${x.id}`), text: 'Open it' }
 		});
 	}
 	const submit = async (e: SubmitEvent, all: readonly Investigation[]): Promise<void> => {

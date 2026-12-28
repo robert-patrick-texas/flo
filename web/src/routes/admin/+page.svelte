@@ -16,6 +16,7 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { MINUTE } from '#lib/time.ts';
 
 	const status = useStatus();
@@ -79,7 +80,7 @@
 						name: 'From addresses in no known range',
 						value: shareIn(quality.data, quality.data.unknown_enterprise),
 						note: 'of the traffic of the enterprise',
-						href: '/quality'
+						href: rooted('/quality')
 					}
 				]
 			: []),
@@ -91,7 +92,7 @@
 						note: noRole.data.items[0]
 							? `the busiest has ${words(noRole.data.items[0].bytes_day, 'bytes')} a day`
 							: undefined,
-						href: '/admin/interfaces?role=not-set'
+						href: rooted('/admin/interfaces?role=not-set')
 					}
 				]
 			: []),
@@ -101,7 +102,7 @@
 						name: 'Senders that wait',
 						value: count(status.data.senders_waiting),
 						note: 'flo counts and drops what they send',
-						href: '/admin/routers'
+						href: rooted('/admin/routers')
 					}
 				]
 			: [])

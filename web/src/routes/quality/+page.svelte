@@ -14,6 +14,7 @@
 	import PeriodPicker from '#lib/frame/PeriodPicker.svelte';
 	import Said from '#lib/frame/Said.svelte';
 	import { ageOf, hasFlows, missing, troubleOf } from '#lib/frame/states.ts';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { partOf } from '#lib/state/terms.ts';
@@ -140,7 +141,7 @@
 						{
 							name: 'Sources disagree',
 							value: count(q.conflicts),
-							href: admin ? '/admin/conflicts' : undefined
+							href: admin ? rooted('/admin/conflicts') : undefined
 						}
 					]
 				: []),

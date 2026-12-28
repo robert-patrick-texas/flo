@@ -10,6 +10,7 @@
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Screen from '#lib/wall/Screen.svelte';
@@ -19,7 +20,7 @@
 	const own = $derived(session.me?.display ? (session.me.dashboard_id ?? null) : null);
 	const elsewhere = $derived(own !== null && own !== id);
 	$effect(() => {
-		if (elsewhere) void goto(`/wall/${own}`, { replace: true });
+		if (elsewhere) void goto(rooted(`/wall/${own}`), { replace: true });
 	});
 	const board = useDashboard(() => (elsewhere ? null : id));
 	const d = $derived(board.data?.id === id ? board.data : undefined);

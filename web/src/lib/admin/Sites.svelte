@@ -3,6 +3,7 @@
 	import { api, type Schema } from '../api/client.ts';
 	import { count } from '../format.ts';
 	import { linkTo } from '../links.ts';
+	import { rooted } from '../root.ts';
 	import type { Col } from '../table/DataTable.svelte';
 	import Acts from './Acts.svelte';
 	import Badge from './Badge.svelte';
@@ -90,7 +91,7 @@
 	{#snippet filters()}
 		<Find label="Find a site" bind:value={find} />
 		<Filter label="Show" name="state" options={KEEPERS} />
-		<a class="quiet" href="/admin/imports?kind=sites">Import a file</a>
+		<a class="quiet" href={rooted('/admin/imports?kind=sites')}>Import a file</a>
 	{/snippet}
 </Listing>
 {#if adding}<SiteForm onclose={() => (adding = false)} />{/if}

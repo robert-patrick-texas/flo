@@ -10,6 +10,7 @@
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import { apiProblem } from './problem.ts';
 	import Waiting from '../frame/Waiting.svelte';
+	import { rooted } from '../root.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
 	import type { Term } from '../state/terms.ts';
@@ -92,7 +93,7 @@
 	}
 	const said = (id: number, board: string): void =>
 		void notices.say(`${name.trim()} is on ${board}.`, {
-			link: { href: `/dashboards/${id}`, text: 'Open it' }
+			link: { href: rooted(`/dashboards/${id}`), text: 'Open it' }
 		});
 	async function submit(e: SubmitEvent): Promise<void> {
 		e.preventDefault();

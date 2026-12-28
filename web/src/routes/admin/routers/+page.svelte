@@ -13,6 +13,7 @@
 	import Title from '#lib/admin/Title.svelte';
 	import { KEEPERS, NAMERS, STATES } from '#lib/admin/words.ts';
 	import { count, plural } from '#lib/format.ts';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
@@ -50,7 +51,7 @@
 		if (!done) return;
 		chosen.clear();
 		notices.say(`flo asks ${plural(ids.length, 'router')} for the interfaces.`, {
-			link: { href: '/admin/jobs', text: 'Jobs' }
+			link: { href: rooted('/admin/jobs'), text: 'Jobs' }
 		});
 	}
 	const cols: Col<Row>[] = [
@@ -82,7 +83,7 @@
 		checked={chosen.has(r.id)}
 		onchange={() => chosen.toggle(r.id)}
 	/>{/snippet}
-{#snippet name(r: Row)}<a href="/admin/routers/{r.id}">{r.name}</a><small class="second">
+{#snippet name(r: Row)}<a href={rooted(`/admin/routers/${r.id}`)}>{r.name}</a><small class="second">
 		{r.address}
 	</small>{/snippet}
 {#snippet state(r: Row)}
@@ -92,7 +93,7 @@
 {#snippet interfaces(r: Row)}
 	{count(r.interfaces)}
 	{#if r.without_role > 0}<small class="second">
-			<a href="/admin/interfaces?router={r.id}&role=not-set">
+			<a href={rooted(`/admin/interfaces?router=${r.id}&role=not-set`)}>
 				{count(r.without_role)} without a role
 			</a>
 		</small>{/if}
@@ -129,7 +130,7 @@
 				{ value: 'trouble', name: 'Those with a fault' }
 			]}
 		/>
-		<a class="quiet" href="/admin/imports?kind=routers">Import a file</a>
+		<a class="quiet" href={rooted('/admin/imports?kind=routers')}>Import a file</a>
 	{/snippet}
 	{#snippet above()}
 		<p class="bar">

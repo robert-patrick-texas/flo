@@ -7,6 +7,7 @@
 	import { usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
 	import Upload from '#lib/admin/Upload.svelte';
+	import { rooted } from '#lib/root.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
 
@@ -25,7 +26,7 @@
 </script>
 
 {#snippet name(r: Row)}
-	<a href="/admin/imports/{r.id}">{r.name}</a>
+	<a href={rooted(`/admin/imports/${r.id}`)}>{r.name}</a>
 	<small class="second">{kindName(r.kind)}{r.needs_approval ? `. ${r.needs_approval}` : ''}</small>
 {/snippet}
 {#snippet state(r: Row)}<Badge tone={stateOf(r).tone} text={stateOf(r).name} />{/snippet}

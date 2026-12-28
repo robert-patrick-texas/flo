@@ -1,12 +1,13 @@
 <script lang="ts">
 	/** The views of Explore. The selection and the measure go along. */
 	import { page } from '$app/state';
+	import { pathIn } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { explore, measure, MEASURES } from './choices.ts';
 	import Choice from './Choice.svelte';
 	import { tabsFor, viewOf } from './tabs.ts';
 
-	const at = $derived(viewOf(page.url.pathname));
+	const at = $derived(viewOf(pathIn(page.url.pathname)));
 	const tabs = $derived(tabsFor(focus.terms, at));
 	/** The lists have amounts of their own, in bytes. */
 	const lists = ['/conversations', '/records', '/line'];

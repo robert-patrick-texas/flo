@@ -1,5 +1,6 @@
 /** Listens to GET /live. An event only says that something is new: what is on the page is then asked again. */
 import type { QueryClient } from '@tanstack/svelte-query';
+import { rooted } from '../root.ts';
 import { due } from './ask.ts';
 
 const AGAIN = 30_000;
@@ -37,7 +38,7 @@ export function listen(client: QueryClient): () => void {
 		fresh();
 	}
 	function open(): void {
-		source = new EventSource('/api/v1/live');
+		source = new EventSource(rooted('/api/v1/live'));
 		source.addEventListener('newest', heard);
 		source.addEventListener('alerts', () => again('status', 'alerts'));
 		source.addEventListener('settings', () => again(ALL));

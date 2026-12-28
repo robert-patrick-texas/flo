@@ -3,6 +3,7 @@ import { page } from '$app/state';
 import { mount, unmount } from 'svelte';
 import type { Schema } from '#lib/api/client.ts';
 import { ACTIONS, OTHER, PIN } from '#lib/frame/actions.ts';
+import { pathIn } from '#lib/root.ts';
 import { focus } from '#lib/state/focus.svelte.ts';
 import { exact, looksOf, pageOf, pinOf } from './pins.ts';
 
@@ -22,7 +23,7 @@ export const pinChart = (
 	ask(
 		{
 			...chart,
-			page: pageOf(page.url.pathname, focus.options(), focus.view.direction === 'total'),
+			page: pageOf(pathIn(page.url.pathname), focus.options(), focus.view.direction === 'total'),
 			focus: focus.ask()
 		},
 		looks

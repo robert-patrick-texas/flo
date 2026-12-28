@@ -9,6 +9,7 @@
 	import ServerForm from '#lib/admin/ServerForm.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import { PROTOCOL } from '#lib/admin/words.ts';
+	import { rooted } from '#lib/root.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
 
@@ -79,7 +80,7 @@
 >
 	{#snippet filters()}
 		<Find label="Find a server" bind:value={find} />
-		<a class="quiet" href="/admin/imports?kind=published-servers">Import a file</a>
+		<a class="quiet" href={rooted('/admin/imports?kind=published-servers')}>Import a file</a>
 	{/snippet}
 </Listing>
 {#if editing}<ServerForm

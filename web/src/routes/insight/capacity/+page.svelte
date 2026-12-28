@@ -12,6 +12,7 @@
 	import Panel from '#lib/frame/Panel.svelte';
 	import Partial from '#lib/frame/Partial.svelte';
 	import Said from '#lib/frame/Said.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { isChosen } from '#lib/state/terms.ts';
@@ -102,7 +103,7 @@
 						height={200}
 					/>
 					{#if focus.empty && session.may('admin')}<p>
-							<a href="/admin/circuits">Add circuits</a>
+							<a href={rooted('/admin/circuits')}>Add circuits</a>
 						</p>{/if}
 				{:else}
 					<UseTable all={list} {rows} bind:order {chosen} />

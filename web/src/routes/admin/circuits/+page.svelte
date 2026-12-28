@@ -13,6 +13,7 @@
 	import { KEEPERS } from '#lib/admin/words.ts';
 	import { words } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
+	import { rooted } from '#lib/root.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 
 	type Row = Schema['Circuit'];
@@ -73,7 +74,7 @@
 	</small>
 {/snippet}
 {#snippet where(r: Row)}
-	{#if r.router && r.interface}<a href="/admin/routers/{r.router.id}">{r.router.name}</a>
+	{#if r.router && r.interface}<a href={rooted(`/admin/routers/${r.router.id}`)}>{r.router.name}</a>
 		{r.interface.name}
 	{:else}<span class="unset">◆ Not known: its load cannot be shown</span>{/if}
 {/snippet}
@@ -100,7 +101,7 @@
 	{#snippet filters()}
 		<Find label="Find a circuit" bind:value={find} />
 		<Filter label="Show" name="state" options={KEEPERS} />
-		<a class="quiet" href="/admin/imports?kind=circuits">Import a file</a>
+		<a class="quiet" href={rooted('/admin/imports?kind=circuits')}>Import a file</a>
 	{/snippet}
 </Listing>
 {#if editing}<CircuitForm

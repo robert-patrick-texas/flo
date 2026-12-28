@@ -27,7 +27,7 @@ printf '{"Replace": {"%s/VERSION": "%s/VERSION"}}\n' "$PWD" "$stage" >"$stage/ov
 mkdir -p "$stage/bin" "$stage/share/licenses"
 go build -trimpath -ldflags '-s -w' -overlay "$stage/overlay.json" -o "$stage/bin/" ./cmd/...
 
-cp packaging/config.toml packaging/release-signers packaging/nginx/flo.conf "$stage/share/"
+cp packaging/config.toml packaging/release-signers packaging/nginx/flo.conf packaging/nginx/flo-path.conf "$stage/share/"
 cp -r packaging/keys "$stage/share/keys"
 # The license and notice files of everything inside the programs and the pages.
 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/... | sort -u | while read -r module dir; do

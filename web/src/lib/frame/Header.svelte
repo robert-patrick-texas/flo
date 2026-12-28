@@ -6,6 +6,7 @@
 	import { useStatus } from '../ask/ask.ts';
 	import { plural } from '../format.ts';
 	import HelpButton from '../help/HelpButton.svelte';
+	import { pathIn, rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { session } from '../state/session.svelte.ts';
@@ -20,12 +21,14 @@
 	const blind = $derived(unchecked(status.data));
 	const mine = (p: PageLink): boolean => session.may(p.role ?? 'read-only');
 	const pages = $derived(PAGES.filter((p) => isGroup(p) || mine(p)));
-	const at = $derived((href: string) => (isAt(page.url.pathname, href) ? 'page' : undefined));
+	const at = $derived((href: string) =>
+		isAt(pathIn(page.url.pathname), href) ? 'page' : undefined
+	);
 
 	async function signOut(): Promise<void> {
 		try {
 			await session.signOut();
-			await goto('/login');
+			await goto(rooted('/login'));
 		} catch (e) {
 			notices.say(e instanceof Error ? e.message : 'Signing out failed.', { bad: true });
 		}
@@ -81,7 +84,7 @@
 		{/each}
 	</nav>
 	{#if session.version?.demo && session.may('admin')}
-		<a class="demo" href="/welcome">Demo network</a>
+		<a class="demo" href={rooted('/welcome')}>Demo network</a>
 	{:else if session.version?.demo}<span class="demo">Demo network</span>{/if}
 	<a class="icon bell" href={focus.href('/alerts')} title={blind ? UNCHECKED : 'Alerts'}>
 		<Icon name="bell" />{#if (open !== 0 || blind) && !status.isPending}<b aria-hidden="true">
@@ -102,10 +105,14 @@
 		{#snippet children(close)}
 			<p class="me"><b>{session.me?.name}</b><small>{session.me?.role}</small></p>
 			<hr />
-			{#if session.may('admin')}<a class="item" href="/welcome" onclick={close}>Welcome</a>{/if}
+			{#if session.may('admin')}<a class="item" href={rooted('/welcome')} onclick={close}>
+					Welcome
+				</a>{/if}
 			<a
 				class="item"
-				href="/login?password&to={encodeURIComponent(page.url.pathname + page.url.search)}"
+				href={rooted(
+					`/login?password&to=${encodeURIComponent(pathIn(page.url.pathname) + page.url.search)}`
+				)}
 				onclick={close}
 			>
 				Change password

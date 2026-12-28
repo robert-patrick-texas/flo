@@ -8,6 +8,7 @@
 	import Listing from '#lib/admin/Listing.svelte';
 	import { usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
@@ -73,7 +74,7 @@
 	title="Conflicts"
 	lead="Two sources say something else about the same thing. The higher source is in force until someone looks."
 >
-	<a class="control" href="/admin/sources">Which source wins</a>
+	<a class="control" href={rooted('/admin/sources')}>Which source wins</a>
 </Title>
 <Listing
 	title={accepted ? 'Looked at' : 'To look at'}

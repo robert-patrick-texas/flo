@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/front"
 )
 
 // The web pages: make web-build copies web/build to internal/api/web/build. Without them the API still works, and says so.
@@ -25,7 +26,7 @@ import (
 var built embed.FS
 
 const (
-	front     = "index.html"
+	frontPage = "index.html"
 	foreverIn = "_app/immutable/" // the name of each file there changes with its content
 )
 
@@ -65,22 +66,12 @@ func newPages(files fs.FS) (*pages, error) {
 			return nil, fmt.Errorf("csp.json of the web pages cannot be read: %w", err)
 		}
 	}
-	p.policy = policyOf(known.Scripts)
+	p.policy = front.Policy(known.Scripts)
 	return p, nil
 }
 
-// policyOf lets a page load only what flo itself gives, and run only its own scripts. hashes are those of the scripts that
-// stand in the front page. web/e2e/open.ts tests the pages with the same policy.
-func policyOf(hashes []string) string {
-	scripts := "script-src 'self'"
-	for _, h := range hashes {
-		scripts += " '" + h + "'"
-	}
-	return strings.Join([]string{"default-src 'self'", scripts, "style-src 'self'", "img-src 'self' data:", "font-src 'self'", "connect-src 'self'", "object-src 'none'",
-		"base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"}, "; ")
-}
-
-func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// serve answers a request for a page or a file. below is the path that flo stands below, or nothing.
+func (p *pages) serve(w http.ResponseWriter, r *http.Request, below string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "The web pages take only GET.", http.StatusMethodNotAllowed)
@@ -94,7 +85,7 @@ func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r) // a file of an older release: the front page in its place would break the browser
 		return
 	default:
-		name = front
+		name = frontPage
 	}
 	if _, there := p.tags[name]; !there {
 		http.Error(w, "The web pages are not in this program. The API works. To build them: make web-build, then make build.", http.StatusNotFound)
@@ -107,6 +98,10 @@ func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Vary", "Accept-Encoding")
 	h.Set("Content-Type", kindOf(name))
+	if name == frontPage && below != "" {
+		p.serveBelow(w, r, below)
+		return
+	}
 	h.Set("ETag", p.tags[name])
 	file := name
 	for _, c := range []struct{ word, ending string }{{"br", ".br"}, {"gzip", ".gz"}} {
@@ -123,6 +118,20 @@ func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+}
+
+// serveBelow gives the front page for a path of a site. It is small, so each request makes it new, and nothing is kept.
+func (p *pages) serveBelow(w http.ResponseWriter, r *http.Request, path string) {
+	page, err := fs.ReadFile(p.files, frontPage)
+	if err != nil {
+		http.Error(w, "The page cannot be read.", http.StatusInternalServerError)
+		return
+	}
+	page = front.Below(page, path)
+	sum := sha256.Sum256(page)
+	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:12])+`"`)
+	w.Header().Set("Content-Security-Policy", front.Policy(front.Hashes(page)))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(page))
 }
 
 // kindOf names the type of a file. The list of the system differs from server to server.

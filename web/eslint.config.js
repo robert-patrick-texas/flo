@@ -36,7 +36,7 @@ export default ts.config(
 		rules: {
 			'max-lines': ['error', 300],
 			'svelte/no-at-html-tags': 'error',
-			'svelte/no-navigation-without-resolve': 'off', // flo is always at the root of its address
+			'svelte/no-navigation-without-resolve': 'off', // rooted() does it: src/lib/root.ts
 			'flo/no-style-attribute': 'error',
 			'no-restricted-imports': [
 				'error',

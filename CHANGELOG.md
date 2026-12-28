@@ -22,6 +22,7 @@ The first version: a collector, the command line and the web pages on one server
 - **Imports.** CSV files, the bundle of hirdir, interfaces and counters from vakr, networks from Infoblox, address lists of cloud providers, AS data, and what `flo firewall extract` takes from a Palo Alto configuration. Each one shows its plan first.
 - **SNMP.** flo can ask the routers for their interfaces each day and for their counters, over v2c and v3. It is off for a router until it has a credential.
 - **Command line and terminal.** `flo` answers the same questions as the pages, as a table, JSON, JSON Lines or CSV. `flo internet`, `security`, `capacity`, `usual`, `path` and `server` ask what the pages of Insight and of a server ask. `flo tui` shows the network in a terminal.
+- **Below a path.** flo can stand at a path of a site that you have, such as `https://example.com/flo/`. The package has the lines for nginx.
 - **Operation.** One package for Ubuntu 26.04, `flo setup`, `flo doctor`, `flo check health`, figures for Prometheus, `flo backup` and `flo restore`. `flo self-update` takes signed releases, and goes back by itself when the new one does not work.
 
 ### Additional Notes

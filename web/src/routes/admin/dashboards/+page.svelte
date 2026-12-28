@@ -14,6 +14,7 @@
 	import { KEEPERS } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
+	import { rooted } from '#lib/root.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
 
@@ -59,7 +60,7 @@
 </script>
 
 {#snippet name(r: Row)}
-	<a href="/dashboards/{r.id}">{r.name}</a>
+	<a href={rooted(`/dashboards/${r.id}`)}>{r.name}</a>
 	{#if !r.enabled}<Badge tone="neutral" text="Disabled" />{/if}
 {/snippet}
 {#snippet act(r: Row)}

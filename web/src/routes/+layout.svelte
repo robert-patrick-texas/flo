@@ -21,6 +21,7 @@
 	import SelectionBar from '#lib/frame/SelectionBar.svelte';
 	import DemoNote from '#lib/help/DemoNote.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
+	import { pathIn, rooted } from '#lib/root.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
@@ -33,10 +34,10 @@
 
 	$effect(() => {
 		if (!session.ready || session.trouble || open) return;
-		const here = page.url.pathname + page.url.search;
+		const here = pathIn(page.url.pathname) + page.url.search;
 		const to = here === '/' ? '' : `to=${encodeURIComponent(here)}`;
-		if (session.me?.must_change) void goto(`/login?password&${to}`, { replace: true });
-		else if (!session.me) void goto('/login' + (to && `?${to}`), { replace: true });
+		if (session.me?.must_change) void goto(rooted(`/login?password&${to}`), { replace: true });
+		else if (!session.me) void goto(rooted('/login' + (to && `?${to}`)), { replace: true });
 	});
 	/** What one person saw is not shown to the next one. */
 	$effect(() => {

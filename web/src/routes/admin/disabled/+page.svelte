@@ -10,6 +10,7 @@
 	import { ago, KINDS_OFF } from '#lib/admin/words.ts';
 	import { count } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
@@ -61,7 +62,9 @@
 </script>
 
 {#snippet name(r: Row)}
-	{const href = $derived(OWN[r.kind] ?? linkTo({ kind: r.kind, id: String(r.id) }))}
+	{const href = $derived(
+		OWN[r.kind] ? rooted(OWN[r.kind] ?? '') : linkTo({ kind: r.kind, id: String(r.id) })
+	)}
 	{#if href}<a {href}>{r.name}</a>{:else}{r.name}{/if}
 	<small class="second">{r.kind.replaceAll('_', ' ')}</small>
 {/snippet}
