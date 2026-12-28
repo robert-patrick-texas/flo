@@ -76,6 +76,13 @@ export const answers = (page: Page, change: (a: Schema['Answer'], q: Schema['Que
 		await route.fulfill({ response, json });
 	});
 
+/** The status with these facts in place of those of the mock. */
+export const status = (page: Page, facts: Partial<Schema['Status']>) =>
+	page.route('**/api/v1/status', async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({ response, json: { ...(await response.json()), ...facts } });
+	});
+
 /** A line to GET /live that stays open. An answer of page.route would end, and the page asks all again after each break. */
 export async function live(page: Page): Promise<(event: string, data?: object) => Promise<void>> {
 	await page.addInitScript(() => {
