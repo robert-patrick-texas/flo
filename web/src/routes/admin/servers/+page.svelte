@@ -8,7 +8,7 @@
 	import Remove from '#lib/admin/Remove.svelte';
 	import ServerForm from '#lib/admin/ServerForm.svelte';
 	import Title from '#lib/admin/Title.svelte';
-	import { hasPorts, PROTOCOL } from '#lib/admin/words.ts';
+	import { hasPorts, protocolName } from '#lib/admin/words.ts';
 	import { toHost } from '#lib/entity/open.ts';
 	import { phone } from '#lib/explore/screen.ts';
 	import { rooted } from '#lib/root.ts';
@@ -61,7 +61,7 @@
 <!-- A phone has no room for the column of the server: there it stands below its public address. -->
 {#snippet outside(r: Row)}<div class="ends">
 		{end(r, r.public_address, r.public_port)}
-		<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>
+		<small>{protocolName(r.protocol)}</small>
 		{#if phone.current}<div class="to">
 				<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
 				{@render inside(r)}
@@ -125,18 +125,20 @@
 		min-height: max(20px, var(--touch));
 		margin-left: -6px;
 		white-space: normal;
-		overflow-wrap: anywhere;
 		text-align: left;
+	}
+	/* A long IPv6 address breaks anywhere. The least width keeps each IPv4 address in one piece. */
+	.ends {
+		min-width: 106px;
+		overflow-wrap: anywhere;
+	}
+	/* The same, and its padding. */
+	.inside {
+		min-width: 118px;
+		overflow-wrap: anywhere;
 	}
 	.to {
 		display: flex;
-		gap: 10px;
-	}
-	@media (max-width: 760px) {
-		/* Without a least width, an address that can break anywhere takes one letter a line. */
-		.ends {
-			min-width: 120px;
-			overflow-wrap: anywhere;
-		}
+		gap: 4px;
 	}
 </style>

@@ -30,4 +30,10 @@
 			white-space: normal;
 		}
 	}
+	/* On the smallest phones the buttons stand below each other before the row leaves the screen. */
+	@media (max-width: 380px) {
+		span {
+			white-space: normal;
+		}
+	}
 </style>

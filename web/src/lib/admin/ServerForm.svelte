@@ -6,7 +6,7 @@
 	import { toInput } from '../time.ts';
 	import Editor from './Editor.svelte';
 	import { choices, idOf, siteName, useSites } from './lists.ts';
-	import { hasPorts, moment, PROTOCOL } from './words.ts';
+	import { hasPorts, moment, protocolName, SERVER_PROTOCOLS } from './words.ts';
 
 	let { server, onclose }: { server?: Schema['PublishedServer'] | undefined; onclose: () => void } =
 		$props();
@@ -16,7 +16,6 @@
 	/** The field has no seconds, and one hour of the year comes twice. So a time that nobody changed goes back as it came. */
 	const kept = (text: string, stored: string | undefined): string | undefined =>
 		stored && text === time(stored) ? stored : moment(text);
-	const PROTOCOLS = Object.entries(PROTOCOL).map(([value, name]) => ({ value, name }));
 	let name = $state(old?.name ?? '');
 	let protocol = $state(String(old?.protocol ?? 6));
 	let publicAddress = $state(old?.public_address ?? '');
@@ -28,9 +27,9 @@
 	let to = $state(time(old?.to));
 	const ports = $derived(hasPorts(Number(protocol)));
 	const protocols = $derived(
-		PROTOCOLS.some((p) => p.value === protocol)
-			? PROTOCOLS
-			: [...PROTOCOLS, { value: protocol, name: `Protocol ${protocol}` }]
+		SERVER_PROTOCOLS.some((p) => p.value === protocol)
+			? SERVER_PROTOCOLS
+			: [...SERVER_PROTOCOLS, { value: protocol, name: protocolName(Number(protocol)) }]
 	);
 </script>
 
