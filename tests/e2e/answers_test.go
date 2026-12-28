@@ -54,7 +54,7 @@ func (p *played) minutes(t *testing.T, seconds uint64) {
 	t.Helper()
 	touched := func(at time.Time) bool {
 		return slices.ContainsFunc(p.truth.Expect, func(e model.Expect) bool {
-			return e.Share != nil && at.Before(e.To) && at.Add(time.Minute).After(e.From.Add(-unsaid-time.Minute))
+			return e.Share != nil && at.Before(e.To) && at.Add(time.Minute).After(e.From.Add(-unsaid))
 		})
 	}
 	a := p.ask(t, model.Query{Kind: "series", View: "counted", Measure: "bytes", Step: 60})

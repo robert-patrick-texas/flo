@@ -16,6 +16,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 | Two flow monitors of one router with different timeouts count each packet twice, and nothing says so. Their records look like the parts of one flow that a Juniper router sends from two chips | Have one monitor on each interface, as the [guide](operations/routers.md) does |
 | Two routers behind one address are seen in NetFlow v9 only, and not in IPFIX. Their traffic looks like that of one router | Give each router an address of its own |
 | The minute in which a silent router comes back can lack up to 10 seconds of its traffic and say "complete" | The minutes of the silence before it say that they are incomplete |
+| A Juniper router can report a new flow two minutes after its start. Before a gap, only the last 75 seconds say that they are incomplete. So the minute before those can lack a little and say "complete" | The minutes of the gap say that they are incomplete |
 | The clock of a router is known to a second or two. So that much of its traffic can stand in the minute beside its own | Set NTP on each router. The total of a longer period is right |
 | A copy of a packet counts twice when `flod` restarts between the two | Only a fault of the network makes copies. The page of the router names those that flo saw |
 | A damaged file of the flow database is a fault of flo, but the period does not say "incomplete" | `flo status` names the table. Bring its rows back from a backup |
